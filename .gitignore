@@ -1,0 +1,21 @@
+# Rust
+/target/
+xcp/target/
+**/*.rs.bk
+Cargo.lock
+
+# Xcode
+DerivedData/
+*.xcuserstate
+xcuserdata/
+*.xcscmblueprint
+
+# Build output
+.build/
+fixtures/*/build/
+build/
+.sdk-prepared/
+
+# General
+.DS_Store
+*.swp

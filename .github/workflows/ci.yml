@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  linux:
+    # The Swift image carries clang, swiftc and ld64.lld on Linux; Rust is added
+    # for the tool itself.
+    runs-on: ubuntu-24.04
+    container: swift:6.2
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            make build-essential ca-certificates curl lld-20
+
+      - name: Install Rust
+        run: |
+          curl -sSf https://sh.rustup.rs \
+            | sh -s -- -y --default-toolchain stable --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Build
+        run: make all
+
+      - name: Test
+        run: make test
+
+  # Reads a real iOS SDK, which only a macOS runner has: it proves the SDK
+  # parser and the stub preparation against what Apple actually ships.
+  sdk:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build xcp
+        run: cargo build --release -p xcp
+
+      - name: Inventory the installed iOS SDK
+        run: |
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          ./target/release/xcp sdk inventory --sdk "$SDK" \
+            --frameworks UIKit,Foundation --out /tmp/current.json | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Prepare the SDK for linking
+        run: |
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          ./target/release/xcp sdk prepare --sdk "$SDK" --out /tmp/prepared | tee -a "$GITHUB_STEP_SUMMARY"

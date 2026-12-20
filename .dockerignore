@@ -1,0 +1,5 @@
+# Build artifacts (host arch / platform-specific) must not leak into the image.
+xcp/target
+**/.build
+.git
+docs/DESIGN.md.bak

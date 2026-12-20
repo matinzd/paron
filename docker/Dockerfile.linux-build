@@ -1,0 +1,37 @@
+# Linux build environment for xcp.
+#
+# Base: the official Swift image (aarch64-unknown-linux-gnu) gives us swiftc,
+# clang, and lld for Linux. We add Rust so `xcp` itself can be built natively
+# inside the container, then smoke-test it by compiling + running a Swift
+# program for Linux.
+#
+# Build from the repo root:
+#   docker build -f docker/Dockerfile.linux-build -t xcp-linux .
+# Run the smoke test:
+#   docker run --rm --platform linux/arm64 xcp-linux
+FROM swift:6.2
+
+# Install Rust (to build xcp itself).
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        curl git build-essential ca-certificates \
+        # ld64.lld: Mach-O linking for iOS builds. Current SDK stubs need lld 20.
+        lld-20 \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV RUSTUP_HOME=/opt/rustup \
+    CARGO_HOME=/opt/cargo \
+    PATH=/opt/cargo/bin:$PATH
+RUN curl -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --profile minimal
+
+WORKDIR /workspace
+COPY . .
+
+# Build xcp natively for Linux.
+RUN cargo build --release -p xcp
+
+# Smoke test: compile + link + run the HelloCLI program for Linux.
+# The triple is overridden because the fixture's settings are macOS-oriented;
+# the source (a plain `print`) is platform-agnostic.
+CMD ["cargo", "run", "--release", "-p", "xcp", "--", \
+     "--build", "--run", "--triple", "aarch64-unknown-linux-gnu", \
+     "fixtures/HelloCLI/HelloCLI.xcodeproj/project.pbxproj", "--target", "HelloCLI"]
