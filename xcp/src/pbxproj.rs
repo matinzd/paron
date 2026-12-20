@@ -1,0 +1,1004 @@
+//! The `.pbxproj` object model and build-settings resolution.
+//!
+//! A pbxproj is a single top-level dictionary with an `objects` table mapping
+//! 24-char hex object IDs to objects (each tagged by an `isa` type). We model
+//! it generically, then provide typed views for the pieces `xcp` cares about:
+//! targets, build configurations, and build phases.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use crate::plist::{Plist, PlistDict};
+
+/// A parsed pbxproj document.
+#[derive(Debug, Clone)]
+pub struct PbxProject {
+    /// The ID of the root `PBXProject` object.
+    pub root_object_id: String,
+    /// All objects, keyed by their 24-char hex ID.
+    pub objects: BTreeMap<String, PbxObject>,
+}
+
+/// A single object in the `objects` table.
+#[derive(Debug, Clone)]
+pub struct PbxObject {
+    /// The object's ID (its key in the `objects` table).
+    pub id: String,
+    /// The object type, e.g. `PBXNativeTarget`.
+    pub isa: String,
+    /// All raw fields (including `isa`).
+    pub fields: PlistDict,
+}
+
+impl PbxObject {
+    pub fn get(&self, key: &str) -> Option<&Plist> {
+        self.fields.get(key)
+    }
+
+    /// Return the value of `key` as an owned string, coerced from any scalar.
+    pub fn string(&self, key: &str) -> Option<String> {
+        match self.fields.get(key)? {
+            Plist::String(s) => Some(s.clone()),
+            Plist::Bool(b) => Some(if *b { "YES" } else { "NO" }.to_string()),
+            _ => None,
+        }
+    }
+
+    /// Return the value of `key` as a list of strings, if it is an array.
+    pub fn strings(&self, key: &str) -> Option<Vec<String>> {
+        match self.fields.get(key)? {
+            Plist::Array(items) => {
+                let mut out = Vec::with_capacity(items.len());
+                for it in items {
+                    if let Plist::String(s) = it {
+                        out.push(s.clone());
+                    }
+                }
+                Some(out)
+            }
+            Plist::String(s) => Some(vec![s.clone()]),
+            _ => None,
+        }
+    }
+
+    /// Return the IDs listed under `key` (an array of object references).
+    pub fn ids(&self, key: &str) -> Vec<&str> {
+        match self.fields.get(key) {
+            Some(Plist::Array(items)) => items
+                .iter()
+                .filter_map(|it| match it {
+                    Plist::String(s) => Some(s.as_str()),
+                    _ => None,
+                })
+                .collect(),
+            _ => Vec::new(),
+        }
+    }
+}
+
+/// A resource in a target's resources build phase.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Resource {
+    /// The file on disk.
+    pub source: PathBuf,
+    /// Where it belongs inside the bundle, relative to its root, when that is
+    /// not simply its file name (a localised resource goes in `<lang>.lproj/`).
+    pub destination: Option<String>,
+}
+
+/// A file a copy-files phase places inside the bundle.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CopyFile {
+    /// The file on disk.
+    pub source: PathBuf,
+    /// The bundle subdirectory it belongs in (`Frameworks`, `PlugIns`, or empty
+    /// for the bundle root).
+    pub destination: String,
+}
+
+/// A source file belonging to a target, with its resolved absolute path.
+#[derive(Debug, Clone)]
+pub struct SourceFile {
+    /// Absolute filesystem path.
+    pub path: PathBuf,
+    /// The file type recorded on the file reference, e.g. `sourcecode.swift`.
+    pub file_type: Option<String>,
+}
+
+impl PbxProject {
+    /// Parse a pbxproj document from raw bytes.
+    pub fn parse(input: &[u8]) -> Result<Self, crate::plist::PlistError> {
+        Self::from_plist(crate::plist::parse(input)?)
+    }
+
+    /// Build the object model from an already-parsed document. Both project
+    /// formats end up here: `.pbxproj` from a property list, `.xcproj` from JSON
+    /// converted to the same shape.
+    pub fn from_plist(root: crate::plist::Plist) -> Result<Self, crate::plist::PlistError> {
+        let root_dict = match root {
+            Plist::Dict(d) => d,
+            _ => return Err(crate::plist::PlistError::UnexpectedEof),
+        };
+
+        let root_object_id = root_dict
+            .get("rootObject")
+            .and_then(|v| v.as_str_value())
+            .unwrap_or_default()
+            .to_string();
+
+        let mut objects = BTreeMap::new();
+        if let Some(Plist::Dict(objs)) = root_dict.get("objects") {
+            for (id, value) in objs.entries() {
+                if let Plist::Dict(fields) = value {
+                    let isa = fields
+                        .get("isa")
+                        .and_then(|v| v.as_str_value())
+                        .unwrap_or_default()
+                        .to_string();
+                    objects.insert(
+                        id.clone(),
+                        PbxObject {
+                            id: id.clone(),
+                            isa,
+                            fields: fields.clone(),
+                        },
+                    );
+                }
+            }
+        }
+
+        Ok(Self {
+            root_object_id,
+            objects,
+        })
+    }
+
+    /// The root `PBXProject` object.
+    pub fn project(&self) -> Option<&PbxObject> {
+        self.objects.get(&self.root_object_id)
+    }
+
+    /// Look an object up by its identifier.
+    pub fn object(&self, id: &str) -> Option<&PbxObject> {
+        self.objects.get(id)
+    }
+
+    /// All objects of a given `isa`.
+    pub fn objects_of_type(&self, isa: &str) -> Vec<&PbxObject> {
+        self.objects.values().filter(|o| o.isa == isa).collect()
+    }
+
+    /// All `PBXNativeTarget` objects.
+    /// Files and directories a target's "Copy Bundle Resources" phase names,
+    /// resolved to absolute paths. These are copied into the `.app` bundle.
+    pub fn resolve_resources(&self, base_dir: &Path, target_name: &str) -> Vec<Resource> {
+        let Some(target) = self.target(target_name) else {
+            return Vec::new();
+        };
+        let all_paths = self.resolve_all_file_paths(base_dir);
+        let mut resources = Vec::new();
+
+        for phase_id in target.strings("buildPhases").unwrap_or_default() {
+            let Some(phase) = self.objects.get(&phase_id) else {
+                continue;
+            };
+            if phase.isa != "PBXResourcesBuildPhase" {
+                continue;
+            }
+            for build_file_id in phase.strings("files").unwrap_or_default() {
+                let Some(build_file) = self.objects.get(&build_file_id) else {
+                    continue;
+                };
+                let Some(file_ref) = build_file.string("fileRef") else {
+                    continue;
+                };
+
+                // A localised resource is a variant group: one file per
+                // language, each belonging in `<language>.lproj/`.
+                if let Some(variant) = self.objects.get(&file_ref) {
+                    if variant.isa == "PBXVariantGroup" {
+                        let file_name = variant.string("name").unwrap_or_default();
+                        for child_id in variant.strings("children").unwrap_or_default() {
+                            let Some(child) = self.objects.get(&child_id) else {
+                                continue;
+                            };
+                            let Some(path) = all_paths.get(&child_id) else {
+                                continue;
+                            };
+                            let language = child.string("name").unwrap_or_default();
+                            let destination = if language.is_empty() {
+                                file_name.clone()
+                            } else {
+                                format!("{language}.lproj/{file_name}")
+                            };
+                            resources.push(Resource {
+                                source: path.clone(),
+                                destination: Some(destination),
+                            });
+                        }
+                        continue;
+                    }
+                }
+
+                if let Some(path) = all_paths.get(&file_ref) {
+                    resources.push(Resource {
+                        source: path.clone(),
+                        destination: None,
+                    });
+                }
+            }
+        }
+        resources
+    }
+
+    /// What a target's frameworks phase links, as linker arguments.
+    ///
+    /// A `PBXFrameworksBuildPhase` names frameworks and libraries by file
+    /// reference; `-framework Name` for a `.framework`, the path itself for a
+    /// `.tbd`/`.a`/`.dylib`. Projects that link through this phase rather than
+    /// through `OTHER_LDFLAGS` are the common case, so ignoring it means an app
+    /// that does not link.
+    pub fn resolve_frameworks(&self, base_dir: &Path, target_name: &str) -> Vec<String> {
+        let Some(target) = self.target(target_name) else {
+            return Vec::new();
+        };
+        let all_paths = self.resolve_all_file_paths(base_dir);
+        let mut arguments = Vec::new();
+
+        for phase_id in target.strings("buildPhases").unwrap_or_default() {
+            let Some(phase) = self.objects.get(&phase_id) else {
+                continue;
+            };
+            if phase.isa != "PBXFrameworksBuildPhase" {
+                continue;
+            }
+            for build_file_id in phase.strings("files").unwrap_or_default() {
+                let Some(build_file) = self.objects.get(&build_file_id) else {
+                    continue;
+                };
+                let Some(file_ref) = build_file.string("fileRef") else {
+                    continue;
+                };
+                let Some(reference) = self.objects.get(&file_ref) else {
+                    continue;
+                };
+                let path = reference.string("path").unwrap_or_default();
+                let name = Path::new(&path)
+                    .file_stem()
+                    .and_then(|stem| stem.to_str())
+                    .unwrap_or(&path)
+                    .to_string();
+
+                if path.ends_with(".framework") {
+                    arguments.push("-framework".to_string());
+                    arguments.push(name);
+                } else if path.ends_with(".tbd")
+                    || path.ends_with(".a")
+                    || path.ends_with(".dylib")
+                {
+                    // A path we can resolve is passed as is; an SDK-relative one
+                    // is left to the linker's search paths.
+                    match all_paths.get(&file_ref) {
+                        Some(resolved) if resolved.exists() => {
+                            arguments.push(resolved.to_string_lossy().into_owned())
+                        }
+                        _ => {
+                            if let Some(stem) = path.strip_prefix("lib") {
+                                if let Some(stem) = stem.split('.').next() {
+                                    arguments.push(format!("-l{stem}"));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        arguments
+    }
+
+    /// A target's shell script phases, as `(name, script)`.
+    pub fn script_phases(&self, target_name: &str) -> Vec<(String, String)> {
+        self.script_phases_ordered(target_name)
+            .into_iter()
+            .map(|(name, script, _)| (name, script))
+            .collect()
+    }
+
+    /// Script phases with the position that decides when they run: a script
+    /// before the sources phase generates code, one after it works on the
+    /// bundle — which is why it has to run after packaging, not before.
+    pub fn script_phases_ordered(&self, target_name: &str) -> Vec<(String, String, bool)> {
+        let Some(target) = self.target(target_name) else {
+            return Vec::new();
+        };
+        let phases = target.strings("buildPhases").unwrap_or_default();
+        let sources_at = phases.iter().position(|id| {
+            self.objects
+                .get(id)
+                .map(|phase| phase.isa == "PBXSourcesBuildPhase")
+                .unwrap_or(false)
+        });
+        let mut scripts = Vec::new();
+        for (index, phase_id) in phases.iter().enumerate() {
+            let Some(phase) = self.objects.get(phase_id) else {
+                continue;
+            };
+            if phase.isa != "PBXShellScriptBuildPhase" {
+                continue;
+            }
+            let Some(script) = phase.string("shellScript") else {
+                continue;
+            };
+            let name = phase
+                .string("name")
+                .filter(|n| !n.is_empty())
+                .unwrap_or_else(|| "Run Script".to_string());
+            let before_sources = match sources_at {
+                Some(sources) => index < sources,
+                None => true,
+            };
+            scripts.push((name, script, before_sources));
+        }
+        scripts
+    }
+
+    /// Files a target's copy-files phases place inside the bundle, with the
+    /// subdirectory each belongs in (`Frameworks`, `PlugIns`, …).
+    ///
+    /// `dstSubfolderSpec` numbers the destination: 1 is the bundle root, 6 and 7
+    /// are plug-ins, 10 is `Frameworks`. `dstPath` overrides it with a path.
+    pub fn resolve_copy_files(&self, base_dir: &Path, target_name: &str) -> Vec<CopyFile> {
+        let Some(target) = self.target(target_name) else {
+            return Vec::new();
+        };
+        let all_paths = self.resolve_all_file_paths(base_dir);
+        let mut copies = Vec::new();
+
+        for phase_id in target.strings("buildPhases").unwrap_or_default() {
+            let Some(phase) = self.objects.get(&phase_id) else {
+                continue;
+            };
+            if phase.isa != "PBXCopyFilesBuildPhase" {
+                continue;
+            }
+            let destination = phase
+                .string("dstPath")
+                .filter(|path| !path.is_empty())
+                .or_else(|| match phase.string("dstSubfolderSpec").as_deref() {
+                    Some("10") => Some("Frameworks".to_string()),
+                    Some("6") | Some("7") => Some("PlugIns".to_string()),
+                    Some("1") => Some(String::new()),
+                    _ => None,
+                });
+            let Some(destination) = destination else {
+                continue;
+            };
+
+            for build_file_id in phase.strings("files").unwrap_or_default() {
+                let Some(build_file) = self.objects.get(&build_file_id) else {
+                    continue;
+                };
+                let Some(file_ref) = build_file.string("fileRef") else {
+                    continue;
+                };
+                let Some(path) = all_paths.get(&file_ref) else {
+                    continue;
+                };
+                copies.push(CopyFile {
+                    source: path.clone(),
+                    destination: destination.clone(),
+                });
+            }
+        }
+        copies
+    }
+
+    pub fn targets(&self) -> Vec<&PbxObject> {
+        self.objects_of_type("PBXNativeTarget")
+    }
+
+    /// Find a target by its `name` field.
+    pub fn target(&self, name: &str) -> Option<&PbxObject> {
+        self.targets().into_iter().find(|t| t.string("name").as_deref() == Some(name))
+    }
+
+    /// The targets `name` depends on, in the order the project lists them.
+    ///
+    /// A target's `dependencies` hold `PBXTargetDependency` objects, each naming
+    /// the target it waits for.
+    pub fn target_dependencies(&self, name: &str) -> Vec<String> {
+        let Some(target) = self.target(name) else {
+            return Vec::new();
+        };
+        let mut names = Vec::new();
+        for dependency_id in target.strings("dependencies").unwrap_or_default() {
+            let Some(dependency) = self.objects.get(&dependency_id) else {
+                continue;
+            };
+            let Some(target_id) = dependency.string("target") else {
+                continue;
+            };
+            if let Some(dependency_target) = self.objects.get(&target_id) {
+                if let Some(dependency_name) = dependency_target.string("name") {
+                    names.push(dependency_name);
+                }
+            }
+        }
+        names
+    }
+
+    /// Every target that has to be built before `name`, dependencies first, with
+    /// `name` last. A dependency cycle is broken at the point it is found rather
+    /// than recursing forever.
+    pub fn build_order(&self, name: &str) -> Vec<String> {
+        let mut order = Vec::new();
+        let mut visiting = Vec::new();
+        self.visit(name, &mut order, &mut visiting);
+        order
+    }
+
+    fn visit(&self, name: &str, order: &mut Vec<String>, visiting: &mut Vec<String>) {
+        if order.iter().any(|built| built == name) || visiting.iter().any(|seen| seen == name) {
+            return;
+        }
+        visiting.push(name.to_string());
+        for dependency in self.target_dependencies(name) {
+            self.visit(&dependency, order, visiting);
+        }
+        visiting.pop();
+        if !order.iter().any(|built| built == name) {
+            order.push(name.to_string());
+        }
+    }
+
+    /// Whether a target produces a static library, which dependents link.
+    pub fn is_static_library(&self, name: &str) -> bool {
+        self.target(name)
+            .and_then(|t| t.string("productType"))
+            .map(|product_type| product_type.ends_with(".library.static"))
+            .unwrap_or(false)
+    }
+
+    /// Resolve every file reference in the project's group tree to an absolute
+    /// path, starting from the project's `mainGroup`.
+    fn resolve_all_file_paths(&self, base_dir: &Path) -> BTreeMap<String, PathBuf> {
+        let mut map = BTreeMap::new();
+        let main_group_id = self.project().and_then(|p| p.string("mainGroup"));
+        if let Some(gid) = main_group_id {
+            self.dfs_group(&gid, base_dir, &mut map);
+        }
+        map
+    }
+
+    /// Depth-first walk of a group, recording resolved paths for file
+    /// references it contains.
+    fn dfs_group(&self, group_id: &str, dir: &Path, map: &mut BTreeMap<String, PathBuf>) {
+        let Some(group) = self.objects.get(group_id) else { return };
+        let group_path = group.string("path").unwrap_or_default();
+        let source_tree = group.string("sourceTree").unwrap_or_default();
+        let cur_dir = if source_tree == "<absolute>" {
+            PathBuf::from(&group_path)
+        } else {
+            dir.join(&group_path)
+        };
+        for child_id in group.ids("children") {
+            let Some(obj) = self.objects.get(child_id) else { continue };
+            match obj.isa.as_str() {
+                "PBXGroup" => self.dfs_group(child_id, &cur_dir, map),
+                "PBXFileReference" => {
+                    let file_path = obj
+                        .string("path")
+                        .or_else(|| obj.string("name"))
+                        .unwrap_or_default();
+                    let file_source_tree = obj.string("sourceTree").unwrap_or_default();
+                    let full = if file_source_tree == "<absolute>" {
+                        PathBuf::from(&file_path)
+                    } else {
+                        cur_dir.join(&file_path)
+                    };
+                    map.insert(child_id.to_string(), full);
+                }
+                _ => {} // products and other object types are not sources
+            }
+        }
+    }
+
+    /// Resolve the source files of `target_name` (from its Sources build
+    /// phase) to absolute paths. `base_dir` is the directory that contains the
+    /// `.xcodeproj` bundle.
+    pub fn resolve_sources(&self, base_dir: &Path, target_name: &str) -> Vec<SourceFile> {
+        let file_paths = self.resolve_all_file_paths(base_dir);
+        let mut out = Vec::new();
+        let Some(target) = self.target(target_name) else { return out };
+        for phase_id in target.ids("buildPhases") {
+            let Some(phase) = self.objects.get(phase_id) else { continue };
+            if phase.isa != "PBXSourcesBuildPhase" {
+                continue;
+            }
+            for build_file_id in phase.ids("files") {
+                let Some(build_file) = self.objects.get(build_file_id) else { continue };
+                let Some(file_ref_id) = build_file.string("fileRef") else { continue };
+                let Some(path) = file_paths.get(&file_ref_id) else { continue };
+                let file_type = self
+                    .objects
+                    .get(&file_ref_id)
+                    .and_then(|fr| fr.string("lastKnownFileType"));
+                out.push(SourceFile { path: path.clone(), file_type });
+            }
+        }
+        out
+    }
+
+    /// Resolve the build settings for target `target_name` under configuration
+    /// `config_name`, merging project- and target-level settings and expanding
+    /// `$(VAR)` / `$(inherited)` references.
+    pub fn resolve_settings(
+        &self,
+        target_name: &str,
+        config_name: &str,
+    ) -> Result<ResolvedSettings, ResolveError> {
+        self.resolve_settings_in(target_name, config_name, Path::new("."))
+    }
+
+    /// Resolve settings with `base_dir` as the root for `.xcconfig` paths.
+    pub fn resolve_settings_in(
+        &self,
+        target_name: &str,
+        config_name: &str,
+        base_dir: &Path,
+    ) -> Result<ResolvedSettings, ResolveError> {
+        let target = self
+            .target(target_name)
+            .ok_or_else(|| ResolveError::UnknownTarget(target_name.to_string()))?;
+
+        let config_list_id = target
+            .string("buildConfigurationList")
+            .ok_or_else(|| ResolveError::MissingField("buildConfigurationList"))?;
+        let config_list = self
+            .objects
+            .get(&config_list_id)
+            .ok_or_else(|| ResolveError::MissingObject(config_list_id))?;
+
+        let target_config_id = find_config(&self.objects, config_list, config_name)
+            .ok_or_else(|| ResolveError::UnknownConfiguration(format!("{target_name}/{config_name}")))?;
+        let target_config = self
+            .objects
+            .get(target_config_id)
+            .ok_or_else(|| ResolveError::MissingObject(target_config_id.to_string()))?;
+
+        // Project-level configuration.
+        let project = self.project().ok_or(ResolveError::NoProjectObject)?;
+        let project_config_list_id = project
+            .string("buildConfigurationList")
+            .ok_or_else(|| ResolveError::MissingField("buildConfigurationList"))?;
+        let project_config_list = self
+            .objects
+            .get(&project_config_list_id)
+            .ok_or_else(|| ResolveError::MissingObject(project_config_list_id))?;
+        let project_config_id = find_config(&self.objects, project_config_list, config_name)
+            .ok_or_else(|| ResolveError::UnknownConfiguration(format!("project/{config_name}")))?;
+        let project_config = self
+            .objects
+            .get(project_config_id)
+            .ok_or_else(|| ResolveError::MissingObject(project_config_id.to_string()))?;
+
+        // A configuration may keep its settings in an `.xcconfig` file. Those are
+        // the base layer: the configuration's own settings override them, and the
+        // target's override the project's.
+        let all_paths = self.resolve_all_file_paths(base_dir);
+        let project_xcconfig = xcconfig_entries_of(project_config, &all_paths);
+        let target_xcconfig = xcconfig_entries_of(target_config, &all_paths);
+
+        let mut project_settings = collect_settings(project_config);
+        apply_xcconfig(&project_xcconfig, &mut project_settings);
+        let mut target_settings = collect_settings(target_config);
+        apply_xcconfig(&target_xcconfig, &mut target_settings);
+
+        let tname = target.string("name").unwrap_or_else(|| target_name.to_string());
+        let settings = resolve(&project_settings, &target_settings, &tname);
+
+        Ok(ResolvedSettings {
+            target: target_name.to_string(),
+            configuration: config_name.to_string(),
+            settings,
+        })
+    }
+}
+
+/// The `.xcconfig` entries a configuration names, following its
+/// `baseConfigurationReference` and the file's own includes.
+fn xcconfig_entries_of(
+    config: &PbxObject,
+    paths: &BTreeMap<String, PathBuf>,
+) -> Vec<crate::xcconfig::Entry> {
+    let Some(reference_id) = config.string("baseConfigurationReference") else {
+        return Vec::new();
+    };
+    // The file reference's own `path` is relative to its group, so the resolved
+    // path is the one to read.
+    match paths.get(&reference_id) {
+        Some(path) => crate::xcconfig::read(path),
+        None => Vec::new(),
+    }
+}
+
+/// Split a setting's text into list items, honouring quotes.
+fn split_list(value: &str) -> Vec<String> {
+    let mut items = Vec::new();
+    let mut current = String::new();
+    let mut quoted = false;
+    for ch in value.chars() {
+        match ch {
+            '"' => quoted = !quoted,
+            c if c.is_whitespace() && !quoted => {
+                if !current.is_empty() {
+                    items.push(std::mem::take(&mut current));
+                }
+            }
+            c => current.push(c),
+        }
+    }
+    if !current.is_empty() {
+        items.push(current);
+    }
+    items
+}
+
+/// Fold `.xcconfig` entries under a configuration's own settings.
+fn apply_xcconfig(entries: &[crate::xcconfig::Entry], settings: &mut BTreeMap<String, RawSetting>) {
+    if entries.is_empty() {
+        return;
+    }
+    // The file is the base layer, so its values only fill in what the
+    // configuration does not set — except where `$(inherited)` asks for both.
+    let mut flat: BTreeMap<String, String> = BTreeMap::new();
+    for (key, raw) in settings.iter() {
+        flat.insert(key.clone(), raw.items.join(" "));
+    }
+    crate::xcconfig::apply(entries, &mut flat);
+    for (key, value) in flat {
+        let existing = settings.get(&key);
+        let from_file = entries.iter().any(|(k, _)| k == &key);
+        if existing.is_none() || (from_file && existing.map(|r| r.is_list).unwrap_or(false)) {
+            settings.insert(
+                key,
+                RawSetting {
+                    items: split_list(&value),
+                    is_list: value.contains(' '),
+                },
+            );
+        }
+    }
+}
+
+/// The Xcode developer directory, from `$DEVELOPER_DIR` or `xcode-select`.
+fn developer_directory() -> Option<String> {
+    if let Ok(dir) = std::env::var("DEVELOPER_DIR") {
+        if !dir.is_empty() {
+            return Some(dir);
+        }
+    }
+    let output = std::process::Command::new("xcode-select").arg("-p").output().ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    if text.is_empty() {
+        None
+    } else {
+        Some(text)
+    }
+}
+
+/// A fully resolved set of build settings for one target/configuration.
+#[derive(Debug, Clone)]
+pub struct ResolvedSettings {
+    pub target: String,
+    pub configuration: String,
+    pub settings: BTreeMap<String, SettingValue>,
+}
+
+/// A resolved setting value: either a string or a list of strings.
+#[derive(Debug, Clone, PartialEq)]
+pub enum SettingValue {
+    Str(String),
+    List(Vec<String>),
+}
+
+#[derive(Debug)]
+pub enum ResolveError {
+    UnknownTarget(String),
+    UnknownConfiguration(String),
+    MissingField(&'static str),
+    MissingObject(String),
+    NoProjectObject,
+}
+
+impl std::fmt::Display for ResolveError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ResolveError::UnknownTarget(t) => write!(f, "unknown target '{t}'"),
+            ResolveError::UnknownConfiguration(c) => write!(f, "unknown configuration '{c}'"),
+            ResolveError::MissingField(field) => write!(f, "missing field '{field}'"),
+            ResolveError::MissingObject(id) => write!(f, "missing object {id}"),
+            ResolveError::NoProjectObject => write!(f, "no PBXProject root object"),
+        }
+    }
+}
+
+impl std::error::Error for ResolveError {}
+
+/// A raw (unexpanded) setting value, preserving list-ness.
+#[derive(Debug, Clone)]
+struct RawSetting {
+    items: Vec<String>,
+    is_list: bool,
+}
+
+fn raw_to_setting(rs: &RawSetting) -> SettingValue {
+    if rs.is_list {
+        SettingValue::List(rs.items.clone())
+    } else {
+        SettingValue::Str(rs.items.first().cloned().unwrap_or_default())
+    }
+}
+
+/// Find a configuration ID by name within an `XCConfigurationList`.
+fn find_config<'a>(
+    objects: &BTreeMap<String, PbxObject>,
+    config_list: &'a PbxObject,
+    config_name: &str,
+) -> Option<&'a str> {
+    for id in config_list.ids("buildConfigurations") {
+        if let Some(obj) = objects.get(id) {
+            if obj.string("name").as_deref() == Some(config_name) {
+                return Some(id);
+            }
+        }
+    }
+    None
+}
+
+/// Collect a configuration's `buildSettings` into raw settings.
+fn collect_settings(config: &PbxObject) -> BTreeMap<String, RawSetting> {
+    let mut out = BTreeMap::new();
+    if let Some(Plist::Dict(settings)) = config.get("buildSettings") {
+        for (key, value) in settings.entries() {
+            match value {
+                Plist::Array(items) => {
+                    let list: Vec<String> = items
+                        .iter()
+                        .map(plist_to_setting_string)
+                        .collect();
+                    out.insert(key.clone(), RawSetting { items: list, is_list: true });
+                }
+                other => {
+                    out.insert(
+                        key.clone(),
+                        RawSetting {
+                            items: vec![plist_to_setting_string(other)],
+                            is_list: false,
+                        },
+                    );
+                }
+            }
+        }
+    }
+    out
+}
+
+fn plist_to_setting_string(value: &Plist) -> String {
+    match value {
+        Plist::String(s) => s.clone(),
+        Plist::Bool(b) => if *b { "YES" } else { "NO" }.to_string(),
+        Plist::Array(items) => items.iter().map(plist_to_setting_string).collect::<Vec<_>>().join(" "),
+        Plist::Dict(_) => String::new(),
+    }
+}
+
+/// Merge project + target settings and expand variable references.
+fn resolve(
+    project_settings: &BTreeMap<String, RawSetting>,
+    target_settings: &BTreeMap<String, RawSetting>,
+    target_name: &str,
+) -> BTreeMap<String, SettingValue> {
+    // `inherited` holds the project-level values used to resolve `$(inherited)`.
+    let mut inherited: BTreeMap<String, SettingValue> = BTreeMap::new();
+    for (k, rs) in project_settings {
+        inherited.insert(k.clone(), raw_to_setting(rs));
+    }
+
+    // Working map starts as the project settings, overlaid by target settings.
+    let mut map: BTreeMap<String, SettingValue> = inherited.clone();
+    for (k, rs) in target_settings {
+        map.insert(k.clone(), raw_to_setting(rs));
+    }
+
+    // Seed the settings xcodebuild provides that projects reference: the target
+    // name, and the developer directory (test bundles link XCTest from it).
+    map.insert("TARGET_NAME".to_string(), SettingValue::Str(target_name.to_string()));
+    if let Some(developer_dir) = developer_directory() {
+        map.insert("DEVELOPER_DIR".to_string(), SettingValue::Str(developer_dir));
+    }
+
+    // Fixed-point expansion of $(VAR) and $(inherited).
+    for _ in 0..32 {
+        let mut changed = false;
+        let keys: Vec<String> = map.keys().cloned().collect();
+        for key in keys {
+            let current = map.get(&key).cloned();
+            let Some(current) = current else { continue };
+            let inherited_value = inherited.get(&key).cloned();
+            let expanded = expand_setting(&current, &map, &inherited_value);
+            if expanded != current {
+                map.insert(key, expanded);
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+
+    map
+}
+
+/// Expand a single setting value, resolving `$(VAR)` and `$(inherited)`.
+fn expand_setting(
+    value: &SettingValue,
+    map: &BTreeMap<String, SettingValue>,
+    inherited: &Option<SettingValue>,
+) -> SettingValue {
+    match value {
+        SettingValue::Str(s) => SettingValue::Str(expand_string(s, map, inherited)),
+        SettingValue::List(items) => {
+            let mut out = Vec::with_capacity(items.len());
+            for item in items {
+                // A literal `$(inherited)` element splices in the inherited
+                // list (or is dropped when nothing is inherited). We must not
+                // run it through expand_string first, or it collapses to "".
+                if item == "$(inherited)" {
+                    match inherited {
+                        Some(SettingValue::List(inh_list)) => {
+                            for s in inh_list {
+                                out.push(expand_string(s, map, inherited));
+                            }
+                        }
+                        Some(SettingValue::Str(v)) => out.push(expand_string(v, map, inherited)),
+                        None => {} // nothing inherited -> drop the element
+                    }
+                    continue;
+                }
+                out.push(expand_string(item, map, inherited));
+            }
+            SettingValue::List(out)
+        }
+    }
+}
+
+fn expand_string(
+    s: &str,
+    map: &BTreeMap<String, SettingValue>,
+    inherited: &Option<SettingValue>,
+) -> String {
+    if !s.contains("$(") {
+        return s.to_string();
+    }
+    let mut out = String::with_capacity(s.len());
+    let mut chars = s.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '$' && chars.peek() == Some(&'(') {
+            chars.next(); // consume '('
+            let mut var = String::new();
+            let mut closed = false;
+            while let Some(ch) = chars.next() {
+                if ch == ')' {
+                    closed = true;
+                    break;
+                }
+                var.push(ch);
+            }
+            if !closed {
+                out.push('$');
+                out.push('(');
+                out.push_str(&var);
+                continue;
+            }
+            if var == "inherited" {
+                if let Some(inh) = inherited {
+                    match inh {
+                        SettingValue::Str(v) => out.push_str(v),
+                        SettingValue::List(l) => out.push_str(&l.join(" ")),
+                    }
+                }
+            } else if let Some(resolved) = map.get(&var) {
+                match resolved {
+                    SettingValue::Str(v) => out.push_str(v),
+                    SettingValue::List(l) => out.push_str(&l.join(" ")),
+                }
+            } else {
+                // Unknown variable: leave as-is (xcodebuild often leaves it).
+                out.push_str(&format!("$({var})"));
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn expands_variables() {
+        let mut target = BTreeMap::new();
+        target.insert(
+            "PRODUCT_NAME".to_string(),
+            RawSetting {
+                items: vec!["$(TARGET_NAME)".to_string()],
+                is_list: false,
+            },
+        );
+        let result = resolve(&BTreeMap::new(), &target, "MyApp");
+        assert_eq!(
+            result.get("PRODUCT_NAME"),
+            Some(&SettingValue::Str("MyApp".into()))
+        );
+    }
+
+    #[test]
+    fn expands_inherited_in_list() {
+        let mut project = BTreeMap::new();
+        project.insert(
+            "LD_RUNPATH_SEARCH_PATHS".to_string(),
+            RawSetting {
+                items: vec!["@loader_path".to_string()],
+                is_list: true,
+            },
+        );
+        let mut target = BTreeMap::new();
+        target.insert(
+            "LD_RUNPATH_SEARCH_PATHS".to_string(),
+            RawSetting {
+                items: vec!["$(inherited)".to_string(), "@executable_path/Frameworks".to_string()],
+                is_list: true,
+            },
+        );
+
+        let result = resolve(&project, &target, "MyApp");
+        assert_eq!(
+            result.get("LD_RUNPATH_SEARCH_PATHS"),
+            Some(&SettingValue::List(vec![
+                "@loader_path".to_string(),
+                "@executable_path/Frameworks".to_string(),
+            ]))
+        );
+    }
+
+    #[test]
+    fn target_overrides_project() {
+        let mut project = BTreeMap::new();
+        project.insert(
+            "PRODUCT_NAME".to_string(),
+            RawSetting {
+                items: vec!["ProjectName".to_string()],
+                is_list: false,
+            },
+        );
+        let mut target = BTreeMap::new();
+        target.insert(
+            "PRODUCT_NAME".to_string(),
+            RawSetting {
+                items: vec!["TargetName".to_string()],
+                is_list: false,
+            },
+        );
+        let result = resolve(&project, &target, "MyApp");
+        assert_eq!(
+            result.get("PRODUCT_NAME"),
+            Some(&SettingValue::Str("TargetName".into()))
+        );
+    }
+}
