@@ -1,4 +1,4 @@
-//! A minimal reader for XML property lists.
+//! A minimal reader and writer for XML property lists.
 //!
 //! Xcode's `version.plist` and many `Info.plist` files are XML, so reading
 //! build numbers means parsing them. Only the plist-relevant subset is
@@ -6,6 +6,7 @@
 //! `<true/>` and `<false/>`, with comments and the doctype ignored.
 
 use crate::plist::{MAX_DEPTH, Plist};
+use crate::xml::escape;
 
 #[derive(Debug)]
 pub enum XmlPlistError {
@@ -236,6 +237,45 @@ fn decode_base64(text: &str) -> Option<Vec<u8>> {
         }
     }
     Some(out)
+}
+
+/// Serialize a plist as XML.
+pub fn to_xml(plist: &Plist) -> String {
+    let mut out = String::from(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
+         <!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \
+         \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n\
+         <plist version=\"1.0\">\n",
+    );
+    write_value(&mut out, plist, 0);
+    out.push_str("</plist>\n");
+    out
+}
+
+fn write_value(out: &mut String, plist: &Plist, depth: usize) {
+    let pad = "  ".repeat(depth);
+    match plist {
+        Plist::Dict(dict) => {
+            out.push_str(&format!("{pad}<dict>\n"));
+            for (key, value) in dict.entries() {
+                out.push_str(&format!("{pad}  <key>{}</key>\n", escape(key)));
+                write_value(out, value, depth + 1);
+            }
+            out.push_str(&format!("{pad}</dict>\n"));
+        }
+        Plist::Array(items) => {
+            out.push_str(&format!("{pad}<array>\n"));
+            for item in items {
+                write_value(out, item, depth + 1);
+            }
+            out.push_str(&format!("{pad}</array>\n"));
+        }
+        Plist::String(text) => out.push_str(&format!("{pad}<string>{}</string>\n", escape(text))),
+        Plist::Bool(value) => out.push_str(&format!(
+            "{pad}<{}/>\n",
+            if *value { "true" } else { "false" }
+        )),
+    }
 }
 
 #[cfg(test)]

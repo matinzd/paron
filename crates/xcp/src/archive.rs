@@ -107,7 +107,7 @@ fn archive_info(app_name: &std::ffi::OsStr, properties: &ArchiveProperties) -> S
             Plist::Dict(PlistDict::from_entries(application)),
         ),
     ]);
-    crate::package::to_xml(&Plist::Dict(dict))
+    crate::xmlplist::to_xml(&Plist::Dict(dict))
 }
 
 /// Zip the app inside an archive as `Payload/<name>.app`, the layout an `.ipa`

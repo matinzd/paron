@@ -15,8 +15,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::nib::{Attribute, ClassEntry, Nib, Object, Value};
-use crate::package::escape;
-use crate::xml::Element;
+use crate::xml::{Element, escape};
 
 /// One compiled file: a name inside the `.storyboardc` and its bytes.
 #[derive(Debug, Clone, PartialEq)]

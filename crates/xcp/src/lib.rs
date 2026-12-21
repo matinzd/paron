@@ -8,6 +8,7 @@
 pub mod archive;
 pub mod bplist;
 pub mod car;
+pub mod catalog;
 pub mod cms;
 pub mod command;
 pub mod doctor;

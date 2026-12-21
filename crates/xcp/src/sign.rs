@@ -1340,7 +1340,7 @@ pub fn profile_entitlements(profile: &Path) -> io::Result<Vec<u8>> {
             "profile has no entitlements",
         ));
     };
-    Ok(crate::package::to_xml(entitlements).into_bytes())
+    Ok(crate::xmlplist::to_xml(entitlements).into_bytes())
 }
 
 /// Find a provisioning profile for `identifier` on this machine: the newest one
@@ -1466,7 +1466,7 @@ pub fn resolve_entitlements(plist: &[u8], identifier: &str) -> Vec<u8> {
     if selected.is_empty() {
         return plist.to_vec();
     }
-    crate::package::to_xml(&crate::plist::Plist::Dict(selected)).into_bytes()
+    crate::xmlplist::to_xml(&crate::plist::Plist::Dict(selected)).into_bytes()
 }
 
 /// Whether a profile may be installed on `udid`, and whether it carries the app
