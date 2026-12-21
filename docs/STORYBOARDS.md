@@ -102,7 +102,7 @@ meaning the type decides.
 | `0x06` | 4 bytes | a float or 32-bit integer (`00 00 80 3f` is 1.0) |
 | `0x07` | 2 bytes | unidentified — probably a pair |
 | `0x08` | length, then bytes | a string (`85 08 8c "IBFilesOwner"` is key 5, type 8, twelve bytes) |
-| `0x09` | a nested record | a value that is itself an attribute pair |
+| `0x09` | a nested record | a value that is itself an attribute pair; it counts in the header's total and an object's run can span it |
 | `0x0a` | 4 bytes, little-endian | an integer (`88 0a 01 00 00 00` is key 8, value 1) |
 
 Read this way, both nibs come out exactly: the controller's table consumes its 323
@@ -134,12 +134,24 @@ sixteen add `UIView`, `UILabel`, `NSMutableArray`, `UIFont`, `UIFontDescriptor`,
 Both files end with `LNE\0` (the view nib also carries `LSE\0` earlier), which
 looks like a trailer rather than a table entry.
 
+## The reader
+
+`xcp::nib` parses these files, and `fixtures/StoryboardSample/compiled/` holds what
+`ibtool` produced for the sample storyboard so it is tested against the compiler
+rather than against a description of it. Two details only fell out while writing
+it: the header's integers are little-endian (nothing else in the file mixes
+endianness), and a class entry carries four anonymous bytes when a flag is set —
+`UIFont` and `UIColor` have them, the rest do not.
+
 ## What is still unknown
 
-The value types beyond strings and integers, and the connection records
-(`UIRuntimeOutletConnection` with its `UISource`/`UIDestination` pair) — the part
-that makes an outlet reach its view. Until those are decoded nothing here writes a
-nib: a nib missing its connections is a nib that builds views nobody can talk to.
+The four anonymous bytes in some class entries, the trailing `LNE`/`LSE` records,
+and which values each class requires — a nib writer needs the last of those, since
+a nib is only correct if the objects it names have the properties UIKit expects.
+
+Connections, though, are no longer a mystery: `UIRuntimeOutletConnection` is an
+object like any other, holding `UISource` and `UIDestination` values, and both are
+references — type `0x00` — to objects in the same table.
 
 Until then `xcp` stops the build when a target ships a `.storyboard` or `.xib` and
 no compiled `.storyboardc` sits beside it, and says so. A launch storyboard no
