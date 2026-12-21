@@ -1,7 +1,7 @@
 //! `xcp resources`: what a target ships, and what would have to be compiled.
 //!
-//! A project can name resources that need a compiler of their own — asset
-//! catalogs and interface files. Copying those produces a bundle that installs
+//! A project can name resources that need a compiler `xcp` does not have — a
+//! `.xib`, a data model, a Core ML model. Copying those produces a bundle that installs
 //! and finds nothing, so it is worth being able to ask what a target carries
 //! before a build.
 

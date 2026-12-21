@@ -28,11 +28,14 @@ fn run_resources_command(args: &[String]) -> i32 {
         eprintln!("usage: xcp resources --project <path> --target <name>");
         return 2;
     };
-    let document = if path.is_dir() {
-        path.join("project.pbxproj")
-    } else {
-        path.clone()
-    };
+    // Either project format, as `xcodebuild` reads them.
+    let document = xcp::xcproj::locate(&path).unwrap_or_else(|| {
+        if path.is_dir() {
+            path.join("project.pbxproj")
+        } else {
+            path.clone()
+        }
+    });
     let input = match std::fs::read(&document) {
         Ok(bytes) => bytes,
         Err(e) => {
@@ -40,7 +43,12 @@ fn run_resources_command(args: &[String]) -> i32 {
             return 1;
         }
     };
-    let project = match pbxproj::PbxProject::parse(&input) {
+    let parsed = if xcp::xcproj::is_xcproj(&document) {
+        xcp::xcproj::parse(&String::from_utf8_lossy(&input))
+    } else {
+        pbxproj::PbxProject::parse(&input).map_err(|e| e.to_string())
+    };
+    let project = match parsed {
         Ok(project) => project,
         Err(e) => {
             eprintln!("xcp resources: cannot parse {}: {e}", document.display());
@@ -267,7 +275,7 @@ fn help_text() -> String {
         "  --swiftc <cmd>      Swift compiler command (e.g. \"xcrun swiftc\")",
         "  --clang <cmd>       C/ObjC compiler command",
         "  --link-arg <arg>    extra link flag (repeatable; e.g. -L, -l)",
-        "  --objc-runtime <n>  Objective-C ABI: apple (default) or gnustep",
+        "  --objc-runtime <n>  Objective-C ABI; only apple is supported",
     ] {
         text.push_str(line);
         text.push('\n');
@@ -308,7 +316,6 @@ fn main() {
         std::process::exit(run_test_command(&args[1..]));
     }
 
-    // `xcp doctor` says whether this machine can build an iOS app.
     // `xcp storyboard` compiles a storyboard into a .storyboardc.
     if args.first().map(String::as_str) == Some("storyboard") {
         std::process::exit(xcp::storyboardtool::run_cli(&args[1..]));
@@ -319,6 +326,7 @@ fn main() {
         std::process::exit(xcp::nibtool::run_cli(&args[1..]));
     }
 
+    // `xcp doctor` says whether this machine can build an iOS app.
     if args.first().map(String::as_str) == Some("doctor") {
         std::process::exit(xcp::doctor::run_cli());
     }

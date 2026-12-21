@@ -56,17 +56,34 @@ fn a_project_that_is_not_there_is_an_error_not_a_crash() {
 fn listing_a_fixture_names_its_targets() {
     let project = fixtures().join("HelloiOS/HelloiOS.xcodeproj");
     let output = Command::new(binary())
-        .args([
-            "xcodebuild",
-            "-list",
-            "-project",
-            project.to_str().unwrap(),
-        ])
+        .args(["xcodebuild", "-list", "-project", project.to_str().unwrap()])
         .output()
         .expect("runs");
     let text = String::from_utf8_lossy(&output.stdout);
     assert!(output.status.success(), "list failed: {text}");
     assert!(text.contains("HelloiOS"), "targets not listed: {text}");
+}
+
+#[test]
+fn resources_reads_a_project_in_the_newer_format() {
+    let dir = std::env::temp_dir().join("xcp_cli_xcproj/App.xcodeproj");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let source = fixtures().join("HelloIOSObjC/HelloIOSObjC.xcodeproj");
+    let converted = Command::new(binary())
+        .args(["project", "convert", "--project", source.to_str().unwrap()])
+        .args(["--out", dir.join("project.xcproj").to_str().unwrap()])
+        .status()
+        .expect("runs");
+    assert!(converted.success());
+    let output = Command::new(binary())
+        .args(["resources", "--project", dir.to_str().unwrap()])
+        .args(["--target", "HelloIOSObjC"])
+        .output()
+        .expect("runs");
+    let text = String::from_utf8_lossy(&output.stdout);
+    assert!(output.status.success(), "resources failed: {text}");
+    assert!(text.contains("greeting.txt"), "resource not listed: {text}");
 }
 
 #[test]
@@ -78,8 +95,14 @@ fn nib_dump_reads_the_compiled_fixture() {
         .expect("runs");
     let text = String::from_utf8_lossy(&output.stdout);
     assert!(output.status.success(), "dump failed: {text}");
-    assert!(text.contains("19 objects"), "the object count is missing: {text}");
-    assert!(text.contains("UIClassSwapper"), "classes are missing: {text}");
+    assert!(
+        text.contains("19 objects"),
+        "the object count is missing: {text}"
+    );
+    assert!(
+        text.contains("UIClassSwapper"),
+        "classes are missing: {text}"
+    );
 }
 
 #[test]
@@ -142,7 +165,10 @@ fn a_storyboard_with_an_unsupported_view_is_refused_by_name() {
         ])
         .output()
         .expect("runs");
-    assert!(!output.status.success(), "an unsupported view compiled anyway");
+    assert!(
+        !output.status.success(),
+        "an unsupported view compiled anyway"
+    );
     let text = String::from_utf8_lossy(&output.stderr);
     assert!(text.contains("datePicker"), "the view is not named: {text}");
 }
