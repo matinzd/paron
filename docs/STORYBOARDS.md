@@ -230,9 +230,13 @@ defects rather than one:
    `ibtool`'s, not what it says.
 
 An oracle test compares our nib against `ibtool`'s, object for object, and is
-`#[ignore]`d until parity: we are two objects short, because `ibtool` makes a
-colour object per named colour in the file where this makes one per use. Run it
-with `--ignored` to see the first difference.
+`#[ignore]`d until parity. The object *counts* agree now — a highlighted colour has
+its own object, as `ibtool` gives it — and the first difference is the accounting
+for a record nested inside another: `ibtool`'s object table places the object after
+a nested record as though the nested one were not in the sequence, while the sum of
+its counts and its header both include it. One of those two readings is wrong and
+the next pass has to settle which by following an index into the file rather than by
+summing. Run the test with `--ignored` to see where it stands.
 
 The arithmetic is settled, and it settles a question answered wrongly twice: an
 object's `first_value` and `value_count` count the attributes it *has* — a record
