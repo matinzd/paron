@@ -466,6 +466,15 @@ fn build_view(graph: &mut Graph, element: &Element) -> Result<Built, String> {
         subviews = Some(array);
     }
 
+    // A view with a background colour carries it, and its opacity.
+    if let Some(background) = element.child("color") {
+        if background.attribute("key") == Some("backgroundColor") {
+            let colour = background_colour_object(graph, background);
+            attributes.push(("UIBackgroundColor", at(colour)));
+            attributes.push(("UIOpaque", Value::Empty));
+        }
+    }
+
     // What every view in the sample carries.
     attributes.push(("UIDeepDrawRect", Value::Empty));
     attributes.push(("UIAutoresizeSubviews", Value::Empty));
@@ -680,8 +689,6 @@ fn font_object(graph: &mut Graph, element: &Element) -> usize {
             ("UIFontDescriptorOptions", Value::Eight([0x04, 0x84, 0x00, 0x80, 0, 0, 0, 0])),
         ],
     );
-    let size = graph.reserve("NSNumber");
-    graph.fill(size, vec![("NSSize", Value::Double(point_size))]);
     let scaling_key = graph.key("UIFontPointSizeForScaling");
     graph.fill(
         font,
@@ -700,10 +707,43 @@ fn font_object(graph: &mut Graph, element: &Element) -> usize {
             ("UIFontMaximumPointSizeAfterScaling", Value::Double(0.0)),
             ("UIFontTraits", Value::Reference(0)),
             ("UISystemFont", Value::Empty),
-            ("NSName", at(size)),
+            ("NSName", at(name_string)),
+            ("NSSize", Value::Double(point_size)),
         ],
     );
     font
+}
+
+/// The colour a view paints its background with.
+fn background_colour_object(graph: &mut Graph, element: &Element) -> usize {
+    let name = match element.attribute("white") {
+        Some("1") | Some("1.0") => "whiteColor".to_string(),
+        _ => match element.attribute("systemColor") {
+            Some(system) => system.to_string(),
+            None => "blackColor".to_string(),
+        },
+    };
+    let white = if name == "whiteColor" { 1.0 } else { 0.0 };
+    let colour = graph.reserve("UIColor");
+    let name_string = graph.reserve("NSString");
+    graph.fill(name_string, vec![("NS.bytes", Value::Bytes(name.into_bytes()))]);
+    let components = graph.reserve("NSNumber");
+    graph.fill(components, vec![("NS.dblval", Value::Double(2.0))]);
+    graph.fill(
+        colour,
+        vec![
+            ("UISystemColorName", at(name_string)),
+            ("UIColorComponentCount", Value::Reference(2)),
+            ("UIWhite", Value::Number(white as f32)),
+            ("UIAlpha", Value::Number(1.0)),
+            (
+                "NSWhite",
+                Value::Bytes(if white > 0.5 { b"1".to_vec() } else { b"0".to_vec() }),
+            ),
+            ("NSColorSpace", Value::Reference(4)),
+        ],
+    );
+    colour
 }
 
 /// The colour an element asks for: its own, or the label colour.

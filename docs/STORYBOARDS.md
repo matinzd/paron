@@ -193,11 +193,18 @@ a scene needs, and every view with its bounds, centre, subviews and attributes.
 
 Where it stands: **the controller nib loads in the simulator** — the scene's
 `UIViewController` comes back — and **the view nib does not yet**; the system
-reports that it cannot load `VC-1-view-V-1`. Comparing the two nibs shows what is
-missing: `ibtool` also writes companion objects this does not — `NSColor` for a
-`UIColor`, `NSFont` for a `UIFont`, `UILayoutGuide` for the safe area, and a
-background colour object for the view. Those are the next step, and the reason the
-command is opt-in rather than part of a build.
+reports that it cannot load `VC-1-view-V-1`. The command is therefore opt-in, not
+part of a build.
+
+Comparing the two view nibs narrowed it to the values rather than the shape: our
+graph has the same objects in the same order, and adding the companions `ibtool`
+writes (`NSColor` beside a `UIColor`, `NSFont` beside a `UIFont`, the view's
+background colour) did not change the outcome. The clue is in the kind-`0x00`
+values: `UIAutoresizingMask` is one, holding 18, and object 18 in that nib is a
+`UIColor` — so a `0x00` value is *not* an object index in general, which is what
+this writer assumes it is. Working out what it encodes (a bit pattern? an index
+into another table?) is the next step, and it is what stands between a nib that
+loads and one that does not.
 
 ## What is still unknown
 
