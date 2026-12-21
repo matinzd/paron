@@ -28,6 +28,7 @@ pub mod storyboard;
 pub mod storyboardtool;
 pub mod xcodebuild;
 pub mod xcconfig;
+pub mod xcframework;
 pub mod xcproj;
 pub mod xml;
 pub mod xmlplist;

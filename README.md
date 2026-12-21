@@ -19,7 +19,7 @@ Xcode installation. The reasoning is recorded in
 | `xcodebuild`-compatible front end | done — `-project`, `-target`, `-scheme` (reads `.xcscheme`), `-configuration`, `-sdk`, `-derivedDataPath`, `-list`, `-showBuildSettings`, `build`, `clean` |
 | Target dependencies | done — dependencies build first, static libraries are archived and linked |
 | `.xcconfig` files | done — `baseConfigurationReference` chains, `#include`, `$(inherited)` |
-| Frameworks phase | done — `PBXFrameworksBuildPhase` becomes `-framework`/`-l` arguments |
+| Frameworks phase | done — `PBXFrameworksBuildPhase` becomes `-framework`/`-l` arguments; an `.xcframework` contributes the slice for the platform being built |
 | Copy-files phases | done — frameworks and plug-ins are embedded where the loader looks |
 | Asset catalogs | images ship as loose files that `imageNamed:` finds, an `AppIcon.appiconset` becomes a real app icon through `CFBundleIcons`, and a compiled `Assets.car` is shipped when one sits beside the sources. The writer for the catalogue format is in progress |
 | Interface files | **not implemented** — `.storyboard`/`.xib` fail the build with a clear message |

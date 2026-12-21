@@ -372,7 +372,18 @@ impl Executor {
             ));
         }
 
-        let mut link_args = project.resolve_frameworks(base_dir, target_name);
+        // An `.xcframework` needs its slice chosen for what is being built.
+        let platform_arch = build_target.triple.split('-').next().map(|arch| {
+            (
+                "ios".to_string(),
+                if arch == "aarch64" { "arm64".to_string() } else { arch.to_string() },
+                build_target.triple.contains("-simulator"),
+            )
+        });
+        let slice = platform_arch
+            .as_ref()
+            .map(|(platform, arch, simulator)| (platform.as_str(), arch.as_str(), *simulator));
+        let mut link_args = project.resolve_frameworks_for(base_dir, target_name, slice);
         link_args.extend(self.extra_link_args.iter().cloned());
         let link_argv = crate::command::link_arguments_for(
             &settings,
@@ -474,7 +485,7 @@ impl Executor {
                 platform: Some(platform),
                 minimum_os: Some(&minimum_os),
                 device_families: &families,
-                copy_files: &project.resolve_copy_files(base_dir, target_name),
+                copy_files: &project.resolve_copy_files_for(base_dir, target_name, slice),
                 bundle_extension: if Self::is_test_bundle(project, target_name) {
                     "xctest"
                 } else {

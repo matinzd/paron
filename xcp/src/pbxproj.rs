@@ -253,6 +253,21 @@ impl PbxProject {
     /// through `OTHER_LDFLAGS` are the common case, so ignoring it means an app
     /// that does not link.
     pub fn resolve_frameworks(&self, base_dir: &Path, target_name: &str) -> Vec<String> {
+        self.resolve_frameworks_for(base_dir, target_name, None)
+    }
+
+    /// The framework arguments, picking an `.xcframework`'s slice when one is
+    /// embedded: a framework bundle holding several platforms cannot be linked
+    /// as it is.
+    ///
+    /// `slice` is the platform and architecture to build for — `("ios", "arm64")`
+    /// — plus whether this is a simulator build.
+    pub fn resolve_frameworks_for(
+        &self,
+        base_dir: &Path,
+        target_name: &str,
+        slice: Option<(&str, &str, bool)>,
+    ) -> Vec<String> {
         let Some(target) = self.target(target_name) else {
             return Vec::new();
         };
@@ -283,7 +298,21 @@ impl PbxProject {
                     .unwrap_or(&path)
                     .to_string();
 
-                if path.ends_with(".framework") {
+                if path.ends_with(".xcframework") {
+                    let chosen = match (slice, all_paths.get(&file_ref)) {
+                        (Some((platform, arch, simulator)), Some(resolved)) => {
+                            crate::xcframework::select(resolved, platform, arch, simulator).ok()
+                        }
+                        _ => None,
+                    };
+                    if let Some(slice) = chosen {
+                        if let Some(parent) = slice.framework.parent() {
+                            arguments.push(format!("-F{}", parent.to_string_lossy()));
+                        }
+                        arguments.push("-framework".to_string());
+                        arguments.push(slice.name);
+                    }
+                } else if path.ends_with(".framework") {
                     arguments.push("-framework".to_string());
                     arguments.push(name);
                 } else if path.ends_with(".tbd")
@@ -409,6 +438,16 @@ impl PbxProject {
     /// `dstSubfolderSpec` numbers the destination: 1 is the bundle root, 6 and 7
     /// are plug-ins, 10 is `Frameworks`. `dstPath` overrides it with a path.
     pub fn resolve_copy_files(&self, base_dir: &Path, target_name: &str) -> Vec<CopyFile> {
+        self.resolve_copy_files_for(base_dir, target_name, None)
+    }
+
+    /// The same, choosing an `.xcframework`'s slice for the platform being built.
+    pub fn resolve_copy_files_for(
+        &self,
+        base_dir: &Path,
+        target_name: &str,
+        slice: Option<(&str, &str, bool)>,
+    ) -> Vec<CopyFile> {
         let Some(target) = self.target(target_name) else {
             return Vec::new();
         };
@@ -445,8 +484,24 @@ impl PbxProject {
                 let Some(path) = all_paths.get(&file_ref) else {
                     continue;
                 };
+                // An `.xcframework` is not embeddable as it stands: take the
+                // slice this build can use.
+                let path = if path.extension().and_then(|e| e.to_str()) == Some("xcframework") {
+                    match slice {
+                        Some((platform, arch, simulator))
+                            if crate::xcframework::select(path, platform, arch, simulator).is_ok() =>
+                        {
+                            crate::xcframework::select(path, platform, arch, simulator)
+                                .map(|slice| slice.framework)
+                                .unwrap_or_else(|_| path.clone())
+                        }
+                        _ => continue,
+                    }
+                } else {
+                    path.clone()
+                };
                 copies.push(CopyFile {
-                    source: path.clone(),
+                    source: path,
                     destination: destination.clone(),
                 });
             }
@@ -1060,6 +1115,94 @@ mod tests {
         assert_eq!(
             result.get("PRODUCT_NAME"),
             Some(&SettingValue::Str("TargetName".into()))
+        );
+    }
+}
+#[cfg(test)]
+mod xcframework_tests {
+    use super::*;
+
+    /// A project that links and embeds an `.xcframework`, with the bundle on disk.
+    fn project_with_a_bundle(dir: &Path) -> PbxProject {
+        let bundle = dir.join("Kit.xcframework");
+        for (identifier, platform, variant) in [
+            ("ios-arm64", "ios", ""),
+            ("ios-arm64_x86_64-simulator", "ios", "simulator"),
+        ] {
+            let framework = bundle.join(identifier).join("Kit.framework");
+            std::fs::create_dir_all(&framework).unwrap();
+            std::fs::write(framework.join("Kit"), b"\xcf\xfa\xed\xfe").unwrap();
+            let _ = (platform, variant);
+        }
+        std::fs::write(
+            bundle.join("Info.plist"),
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"><dict>\
+             <key>AvailableLibraries</key><array>\
+             <dict><key>LibraryIdentifier</key><string>ios-arm64</string>\
+             <key>SupportedPlatform</key><string>ios</string>\
+             <key>SupportedArchitectures</key><array><string>arm64</string></array></dict>\
+             <dict><key>LibraryIdentifier</key><string>ios-arm64_x86_64-simulator</string>\
+             <key>SupportedPlatform</key><string>ios</string>\
+             <key>SupportedPlatformVariant</key><string>simulator</string>\
+             <key>SupportedArchitectures</key><array><string>arm64</string><string>x86_64</string></array></dict>\
+             </array></dict></plist>",
+        )
+        .unwrap();
+
+        let text = r#"// !$*UTF8*$!
+{
+	objects = {
+		A1 = {isa = PBXProject; mainGroup = G1; targets = (T1); };
+		G1 = {isa = PBXGroup; children = (F1); sourceTree = "<group>"; };
+		F1 = {isa = PBXFileReference; path = "Kit.xcframework"; sourceTree = "<group>"; };
+		B1 = {isa = PBXBuildFile; fileRef = F1; };
+		P1 = {isa = PBXFrameworksBuildPhase; files = (B1); };
+		C1 = {isa = PBXCopyFilesBuildPhase; dstSubfolderSpec = 10; files = (B1); };
+		T1 = {isa = PBXNativeTarget; name = App; buildPhases = (P1, C1);
+		      productType = "com.apple.product-type.application"; };
+	};
+	rootObject = A1;
+}"#;
+        PbxProject::parse(text.as_bytes()).expect("parse the synthetic project")
+    }
+
+    fn temp_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("xcp_xcfw_project_{name}"));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn a_device_build_links_and_embeds_the_device_slice() {
+        let dir = temp_dir("device");
+        let project = project_with_a_bundle(&dir);
+
+        let arguments = project.resolve_frameworks_for(&dir, "App", Some(("ios", "arm64", false)));
+        let slice_dir = dir.join("Kit.xcframework/ios-arm64");
+        assert!(arguments.contains(&format!("-F{}", slice_dir.display())), "{arguments:?}");
+        assert!(arguments.contains(&"-framework".to_string()));
+        assert!(arguments.contains(&"Kit".to_string()));
+
+        let copies = project.resolve_copy_files_for(&dir, "App", Some(("ios", "arm64", false)));
+        assert_eq!(copies.len(), 1);
+        assert_eq!(copies[0].destination, "Frameworks");
+        assert!(
+            copies[0].source.ends_with("ios-arm64/Kit.framework"),
+            "embedded {}",
+            copies[0].source.display()
+        );
+    }
+
+    #[test]
+    fn a_simulator_build_takes_the_simulator_slice() {
+        let dir = temp_dir("simulator");
+        let project = project_with_a_bundle(&dir);
+        let copies = project.resolve_copy_files_for(&dir, "App", Some(("ios", "x86_64", true)));
+        assert!(
+            copies[0].source.ends_with("ios-arm64_x86_64-simulator/Kit.framework"),
+            "embedded {}",
+            copies[0].source.display()
         );
     }
 }
