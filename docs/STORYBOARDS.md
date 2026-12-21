@@ -183,6 +183,22 @@ carry, so `UIBounds` is a *typed* blob rather than a plain one. And a connection
 `UISource` and `UIDestination` are references, which is what makes an outlet reach
 its view.
 
+## Compiling one
+
+`xcp storyboard compile -in File.storyboard -out File.storyboardc` reads the XML
+and writes a catalogue: an `Info.plist` naming the entry point, a controller nib
+per scene, and a view nib. The object graphs mirror what `ibtool` writes — the
+loader proxies, the class swapper naming the view nib, the two connection records
+a scene needs, and every view with its bounds, centre, subviews and attributes.
+
+Where it stands: **the controller nib loads in the simulator** — the scene's
+`UIViewController` comes back — and **the view nib does not yet**; the system
+reports that it cannot load `VC-1-view-V-1`. Comparing the two nibs shows what is
+missing: `ibtool` also writes companion objects this does not — `NSColor` for a
+`UIColor`, `NSFont` for a `UIFont`, `UILayoutGuide` for the safe area, and a
+background colour object for the view. Those are the next step, and the reason the
+command is opt-in rather than part of a build.
+
 ## What is still unknown
 
 The four anonymous bytes in some class entries, the trailing `LNE`/`LSE` records,
