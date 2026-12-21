@@ -159,6 +159,30 @@ A nib this code wrote is accepted by the system: a storyboard compiled by
 `ibtool`, with its view nib rewritten to retitle the label, loads in the simulator
 and draws the new text.
 
+## What each class carries
+
+Compiling a storyboard with a label, a button, a text field and an image, and
+reading the result with `xcp nib dump`, gives the properties each class is built
+from. These are the tables a compiler from `.storyboard` would write:
+
+| class | properties |
+|---|---|
+| `NSObject` (the root) | `UINibTopLevelObjectsKey`, `UINibObjectsKey`, `UINibConnectionsKey`, `UINibVisibleWindowsKey`, `UINibAccessibilityConfigurationsKey`, `UINibTraitStorageListsKey`, `UINibKeyValuePairsKey`, `IBUINibLNEVersionKey` |
+| `UIView` | `UIBounds`, `UICenter`, `UISubviews`, `UIBackgroundColor`, `UIDeepDrawRect`, `UIOpaque`, `UIAutoresizeSubviews`, `UIAutoresizingMask`, `UIViewSemanticContentAttribute`, `UIViewLargeContentStoredProperties` |
+| `UILabel` | the view set minus background, plus `UIText`, `UITextColor`, `UIHighlightedColor`, `UIFont`, `UITextAlignment`, `UIBaselineAdjustment`, `UIShadowOffset`, `UIAdjustsFontSizeToFit`, `UIDisableUpdateTextColorOnTraitCollectionChange` |
+| `UIButton` | `UIBounds`, `UICenter`, `UIAutoresizingMask`, `UIFont`, `UIButtonType`, `UIButtonStatefulContent`, `UIButtonConfiguration`, `UIAdjustsImageWhenHighlighted`, `UIAdjustsImageWhenDisabled` |
+| `UIButtonContent` | `UITitle`, `UITitleColor`, `UIShadowColor` |
+| `UITextField` | `UIBounds`, `UICenter`, `UIFont`, `UITextAlignment`, `UITextColor`, `UIPlaceholder`, `UIBorderStyle`, `UIMinimumFontSize`, `UIContentHorizontalAlignment`, `UIClearButtonOffset`, `UIRoundedRectBackgroundCornerRadius`, `UIAdjustsFontSizeToFit`, `UIDisableTextColorUpdateOnTraitCollectionChange` |
+| `UIFont` | `UIFontName`, `UIFontPointSize`, `NSSize`, `UIFontTraits`, `UIFontDescriptor`, `UISystemFont`, `UIFontTextStyleForScaling`, `UIFontMaximumPointSizeAfterScaling`, `UIFontPointSizeForScaling` |
+| `UIColor` | `UISystemColorName`, or `NSColorSpace`, `UIColorComponentCount`, `UIAlpha`, `UIWhite`/`NSWhite` |
+| `UIRuntimeOutletConnection` | `UISource`, `UIDestination` |
+
+Two things are worth noticing in that table. Geometry arrives as a `0x08` blob
+beginning `07 00 00 00` followed by doubles — the same marker a `0x07` value would
+carry, so `UIBounds` is a *typed* blob rather than a plain one. And a connection's
+`UISource` and `UIDestination` are references, which is what makes an outlet reach
+its view.
+
 ## What is still unknown
 
 The four anonymous bytes in some class entries, the trailing `LNE`/`LSE` records,
