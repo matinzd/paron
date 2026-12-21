@@ -3,7 +3,7 @@
 //! A linked executable is not an app. A device looks for a directory named
 //! `<Name>.app` containing an `Info.plist` whose `CFBundleExecutable` names a
 //! Mach-O binary, plus the resources the app expects at known paths. This module
-//! builds that directory from a build's outputs, so `xcp build` ends with
+//! builds that directory from a build's outputs, so an app build ends with
 //! something that can be installed rather than a bare binary.
 
 use std::fs;
@@ -245,10 +245,12 @@ fn shipped_storyboards(resources: &[crate::pbxproj::Resource]) -> Vec<String> {
 
 /// Point the launch at something that exists.
 ///
-/// `UILaunchStoryboardName` names a compiled storyboard; with no compiler there is
-/// none, and a plist naming a missing one is a launch that fails. The modern,
-/// file-free form is a `UILaunchScreen` dictionary, so that is what the bundle
-/// gets instead when the named storyboard is not among the resources.
+/// `UILaunchStoryboardName` names a compiled storyboard, and a plist naming a
+/// missing one is a launch that fails. The modern, file-free form is a
+/// `UILaunchScreen` dictionary, so that is what the bundle gets instead unless a
+/// `.storyboardc` built elsewhere is among the resources. A launch storyboard
+/// compiled here is not relied on: the system draws it outside the app, and that
+/// has not been checked.
 fn set_launch_screen(dict: &mut PlistDict, storyboards: &[String]) {
     for key in ["UILaunchStoryboardName", "UILaunchStoryboardFile"] {
         let Some(Plist::String(name)) = dict.get(key).cloned() else {
@@ -493,7 +495,12 @@ fn copy_resource(
     }
     let target = match &resource.destination {
         Some(relative) => {
-            let target = destination.join(relative);
+            let mut target = destination.join(relative);
+            // A localised resource is named after its source; the compiled form
+            // ships under its own name, in the same `.lproj`.
+            if let (true, Some(name)) = (source != resource.source, source.file_name()) {
+                target.set_file_name(name);
+            }
             if let Some(parent) = target.parent() {
                 fs::create_dir_all(parent)?;
             }
@@ -695,7 +702,7 @@ fn expand_app_icon_set(set: &Path, destination: &Path) -> io::Result<Option<Stri
 
 /// The compiled form of an uncompiled resource, when a build host produced it
 /// next to the source: `Assets.car` beside `Assets.xcassets`, `Main.storyboardc`
-/// beside `Main.storyboard`.
+/// beside `Main.storyboard`, `View.nib` beside `View.xib`.
 pub fn compiled_counterpart(source: &Path) -> Option<PathBuf> {
     let parent = source.parent()?;
     let name = source.file_name().and_then(|n| n.to_str()).unwrap_or("");
@@ -706,12 +713,14 @@ pub fn compiled_counterpart(source: &Path) -> Option<PathBuf> {
         }
         return None;
     }
-    if name.ends_with(".storyboard") || name.ends_with(".xib") {
-        let stem = name.split('.').next().unwrap_or(name);
+    if let Some(stem) = name.strip_suffix(".storyboard") {
         let candidate = parent.join(format!("{stem}.storyboardc"));
-        if candidate.is_dir() {
-            return Some(candidate);
-        }
+        return candidate.is_dir().then_some(candidate);
+    }
+    if let Some(stem) = name.strip_suffix(".xib") {
+        // `ibtool` writes a file, or a directory when the nib has variants.
+        let candidate = parent.join(format!("{stem}.nib"));
+        return candidate.exists().then_some(candidate);
     }
     None
 }
@@ -948,6 +957,29 @@ mod tests {
             plist.contains("UILaunchScreen"),
             "no launch screen: {plist}"
         );
+    }
+
+    #[test]
+    fn a_compiled_interface_file_ships_under_its_compiled_name() {
+        let dir = temp_dir("compiled_counterparts");
+        let out = dir.join("out");
+        let base = dir.join("Base.lproj");
+        fs::create_dir_all(base.join("Main.storyboardc")).unwrap();
+        fs::write(base.join("Main.storyboardc/Info.plist"), "x").unwrap();
+        fs::write(base.join("View.nib"), "x").unwrap();
+        for source in ["Main.storyboard", "View.xib"] {
+            copy_resource(
+                &crate::pbxproj::Resource {
+                    source: base.join(source),
+                    destination: Some(format!("Base.lproj/{source}")),
+                },
+                &out,
+            )
+            .unwrap();
+        }
+        assert!(out.join("Base.lproj/Main.storyboardc/Info.plist").is_file());
+        assert!(out.join("Base.lproj/View.nib").is_file());
+        assert!(!out.join("Base.lproj/Main.storyboard").exists());
     }
 
     #[test]
