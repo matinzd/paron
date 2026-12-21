@@ -454,8 +454,11 @@ pub fn find_macho_linker_in(
     path_var: Option<std::ffi::OsString>,
 ) -> Option<PathBuf> {
     if let Some(path) = explicit {
-        if path.exists() {
+        if path.join("ld64.lld").is_file() {
             return Some(path);
+        }
+        if path.is_file() && path.ends_with("ld64.lld") {
+            return path.parent().map(Path::to_path_buf);
         }
     }
     // On macOS the compiler's own linker is Apple's `ld`, which understands
@@ -744,11 +747,16 @@ mod linker_tests {
         let linker = dir.join("ld64.lld");
         std::fs::write(&linker, b"not really a linker").unwrap();
 
-        assert_eq!(
-            find_macho_linker_in(Some(linker.clone()), None),
-            Some(linker),
-            "XCP_LD64_LLD names the linker itself, not a directory"
-        );
+        // Every caller joins `ld64.lld` to the answer, so it is a directory
+        // whether the variable names that or the linker itself.
+        for explicit in [&linker, &dir] {
+            assert_eq!(
+                find_macho_linker_in(Some(explicit.clone()), None),
+                Some(dir.clone()),
+                "XCP_LD64_LLD={}",
+                explicit.display()
+            );
+        }
     }
 
     #[test]
