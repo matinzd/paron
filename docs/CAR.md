@@ -104,29 +104,101 @@ larger ones use the same tag with `03 01 0a 04` and a predictor. An encoder
 reproducing the uncompressed frame was checked against the compiler's own bytes
 for 1×1, 2×1 and 2×2 catalogues and matched exactly.
 
-## The table inside `ISTC`
+## The rendition chunk, decoded
 
-An `ISTC` chunk is not just metadata followed by pixels: it carries a small table
-describing its own parts — `04` (the size), offsets (`0x3e9`, `0x3eb`, `0x3ec`
-in a one-image catalogue) and lengths (`20`, `28`, `8`, `32`) for the nested
-`MLEC` and `dmp2` chunks.
+An `ISTC` chunk is not metadata followed by pixels: it has three parts, and the
+middle one describes the third. Everything in it is **little-endian**, the
+prologue included. For a 4×4 image `actool` emits:
 
-That table is what a writer must recompute. Replacing the pixel payload with a
-longer uncompressed frame while leaving the table alone produces a catalogue the
-system still loads — and draws **black**, because the table's lengths no longer
-match the payload. The next step is therefore the table, not the container: the
-container, index and descriptors are already read and written correctly by
-`xcp::car`.
+| offset | bytes | meaning |
+|---|---|---|
+| `0x00` | `ISTC` | tag |
+| `0x04` | `1` | version |
+| `0x08` | `16` | alpha class: `16` opaque, `8` when the source has alpha |
+| `0x0c` | `4` | width |
+| `0x10` | `4` | height |
+| `0x14` | `100` | constant in every catalogue compiled here |
+| `0x18` | `BGRA` | pixel order |
+| `0x1c` | `1` | premultiplied alpha |
+| `0x20` | `0` | — |
+| `0x24` | `12` | source file name length, rounded up to four |
+| `0x28` | `sample.png` | the source file name, then zero padding |
+| `0xa8` | table | the attribute table below |
+| … | `MLEC` | the pixel payload below |
 
-## What writing one needs
+The prologue is a fixed 168 bytes (`0xa8`), whatever the name is.
 
-1. emit the BOMStore container: header, block table, free list, variables tree;
-2. emit the rendition list: `RENDITIONS` tree, its leaves, and `RATC` with one
-   descriptor per rendition (name, scale, idiom, pixel size, and the data);
-3. emit the image data blocks;
-4. store the pixels in the compressed form `MLEC` expects, using its
-   uncompressed frame;
-5. keep `META` consistent with the rest.
+### The attribute table
+
+At `0xa8` comes a 16-byte header and then a stream of records. Each record is an
+identifier, a payload length in bytes, and that many bytes of payload — all
+little-endian `u32`s:
+
+| offset | field | for the 4×4 sample |
+|---|---|---|
+| `0xa8` | table length in bytes | `104` |
+| `0xac` | `1` | `1` |
+| `0xb0` | `0` | `0` |
+| `0xb4` | **length of the `MLEC` chunk** | `69` |
+| `0xb8` | record `1001`, length 20 | `1, 0, 0, width, height` |
+| `0xd4` | record `1003`, length 28 | `1, 0, 0, 0, 0, width, height` |
+| `0xf8` | record `1004`, length 8 | `0, 1.0` |
+| `0x108` | record `1006`, length 4 | `1` |
+| `0x114` | record `1007`, length 4 | **row stride**: `ceil(width*4 / 32) * 32` |
+| `0x11c` | end of the table | `MLEC` begins |
+
+Compiling catalogues that differ in one property at a time gives the fields that
+move, and they are exactly three: the `MLEC` length at `0xb4`, the two pairs of
+width/height inside records `1001` and `1003`, and the stride in record `1007`
+(`4×4` → 32, `9×9` → 64 because `36` rounds up to a multiple of 32, `20×4` → 96).
+The record identifiers and the `1, 0, 0` prefixes never change.
+
+### The pixel payload
+
+`MLEC` is a 32-byte header then the frame: `MLEC`, a version (`2` opaque, `0` when
+the source has alpha), `11`, **payload length = frame length + 16**, `1`, `4`,
+**frame length**, `0`. The frame is the `dmp2` chunk described above. Because the
+lengths nest — `ISTC` length, `MLEC` length, frame length, table length — a writer
+has to recompute all four, which is why replacing pixels without touching the
+table produced a catalogue that loaded and drew black.
+
+`fixtures/AssetsSample/actool/` keeps `actool`'s own chunks for 1×1, 2×2 and 4×4
+images, so the encoder is tested against the compiler rather than itself:
+`encode_rendition` reproduces the 1×1 and 2×2 chunks byte for byte. Those two
+sizes are the ones `actool` stores uncompressed (`01`); at 3×3 and above it
+switches to the predicted variant (`03`, `04` further up). A writer here emits the
+uncompressed frame at any size, and a 4×4 catalogue rewritten that way draws
+correctly in the simulator — so the uncompressed variant is not limited to the
+sizes the compiler happens to choose it for.
+
+## Rewriting an archive
+
+`Car::rewrite` writes the container back out: a 32-byte header, the first block at
+512, every block on a 16-byte boundary, then the variable table, then the block
+index (a capacity of 256, the pointers, a zero free count, 16 reserved bytes).
+`actool` leaves a 48-byte unreferenced region between the blocks and the
+variables; a rewrite zero-fills it, and the result loads.
+
+## What a whole catalogue still needs
+
+A `RATC` chunk holds the tool string and one descriptor per rendition; the
+`RENDITIONS`, `FACETKEYS`, `APPEARANCEKEYS` and `BITMAPKEYS` trees index them, and
+the `RATC` descriptors and per-rendition key records carry a **16-bit key for the
+image set's name** (`0x4820` for `Sample`, `0x764d` for `LongerName`). The system
+computes that key from the name it is asked for and looks it up, so a catalogue
+renamed without recomputing it is not found: writing the name string and leaving
+the key alone makes `imageNamed:` return nil. That key is the one piece of the
+format still unaccounted for — not a CRC16, and not the low or high half of djb2,
+sdbm, FNV‑1/1a, Java, Jenkins one-at-a-time, lookup3, SuperFastHash, Murmur 2/3,
+xxHash32, Adler‑32, CRC‑32 or the CoreFoundation string hash, with or without
+length prefixes and NULs.
+
+So the writer is complete for the container and the rendition, and a whole
+catalogue can be produced once that key is known.
+
+`fixtures/AssetsSample/Assets.car` is a real three-file catalogue — one 4×4 PNG —
+kept precisely so the reader and the writer can be tested against what `actool`
+actually produces.
 
 `fixtures/AssetsSample/Assets.car` is a real three-file catalogue — one 4×4 PNG —
 kept precisely so the reader (and later the writer) can be tested against what
