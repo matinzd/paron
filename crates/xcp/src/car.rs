@@ -4,9 +4,9 @@
 //! archive — holding a block table, a variable tree that names the archive's
 //! chunks, and the chunks themselves (see `docs/CAR.md` for the decoded layout).
 //!
-//! This is the reader. The writer follows once the rendition descriptor format is
-//! decoded: a catalogue's renditions are the interesting part, and they live in
-//! the `RATC` chunk.
+//! This reads a catalogue, encodes a rendition ([`encode_rendition`]) and writes
+//! an archive back out ([`Car::rewrite`]). Writing a whole catalogue still needs
+//! the 16-bit key an image set is looked up by, which is not decoded.
 
 use std::collections::BTreeMap;
 

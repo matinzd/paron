@@ -7,8 +7,9 @@
 //! products. A manifest using something outside that shape is refused by name
 //! rather than guessed at.
 //!
-//! The subset a build needs is a package that lives in the project (a *local*
-//! package) with Swift sources and no package-level dependencies.
+//! A package may live in the project (a *local* package) or be named by URL (a
+//! *remote* one, cloned with `git` at the version the project asks for). Either
+//! way it has Swift sources and no package-level dependencies.
 
 use std::path::{Path, PathBuf};
 
@@ -363,7 +364,7 @@ pub fn target_command(
     })
 }
 
-/// Build every local package the project carries.
+/// What building the project's packages produced.
 ///
 /// Each target becomes a module (what `import` finds) and a static library (what
 /// the link step needs). Packages are built into `<build dir>/packages/<name>`,
@@ -376,7 +377,7 @@ pub struct PackageBuild {
     pub libraries: Vec<PathBuf>,
 }
 
-/// Build the project's local packages, returning where their modules and
+/// Build the project's packages, local and remote, returning where their modules and
 /// libraries are.
 pub fn build_local_packages(
     project: &crate::pbxproj::PbxProject,

@@ -5,8 +5,10 @@
 //! so existing scripts and muscle memory carry over, translating them onto the
 //! project model, settings resolver, and executor.
 //!
-//! Supported: -project, -target, -configuration, -sdk, -showBuildSettings,
-//! -list, -quiet, and the `build` / `clean` actions.
+//! Supported: -project, -target, -scheme, -configuration, -sdk,
+//! -derivedDataPath, -archivePath, -showBuildSettings, -list, -version, -quiet,
+//! and the `build` / `clean` / `archive` actions. -destination is accepted and
+//! ignored.
 
 use std::path::{Path, PathBuf};
 
@@ -49,7 +51,7 @@ pub struct Invocation {
     pub certificate_chain: Option<std::path::PathBuf>,
     /// `--team <id>`: which team to sign for, when the project does not say.
     pub team: Option<String>,
-    /// Which Objective-C runtime to compile against (`apple` or `gnustep`).
+    /// Which Objective-C runtime to compile against. Only `apple` is accepted.
     pub objc_runtime: ObjcRuntime,
     /// A scheme name; used as the target when -target is absent.
     pub scheme: Option<String>,

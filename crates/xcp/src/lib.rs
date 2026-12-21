@@ -2,8 +2,8 @@
 //!
 //! This library parses Xcode project configuration files (both the legacy
 //! `.pbxproj` property list and the newer `.xcproj` JSON format) into a common
-//! project model, resolves build settings, and will drive the clang/swift/lld
-//! toolchain to produce binaries.
+//! project model, resolves build settings, drives the clang/swift/lld toolchain,
+//! and packages and signs the app that comes out.
 
 pub mod archive;
 pub mod bplist;

@@ -38,8 +38,8 @@ pub struct BuildTarget {
     /// SDK path passed via `-sdk` (Apple) / `-isysroot`. `None` on Linux.
     pub sdk_path: Option<PathBuf>,
     /// Which Objective-C runtime to target when there is no Apple SDK:
-    /// `apple` (the ABI iOS and Swift use) or `gnustep` (the older ABI this
-    /// project used first). Ignored when an SDK is given.
+    /// `apple` (the ABI iOS and Swift use), or the older GNUstep ABI, which the
+    /// command line no longer offers. Ignored when an SDK is given.
     pub objc_runtime: ObjcRuntime,
 }
 

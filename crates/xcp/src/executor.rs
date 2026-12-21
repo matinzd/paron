@@ -707,24 +707,23 @@ impl Executor {
         };
         let Some(swift) = crate::ios::SwiftToolchain::for_sdk(&sdk) else {
             return Err(BuildError::SwiftToolchain(format!(
-                "no Swift modules found for the SDK at {} — set SWIFT_RESOURCE_DIR to the \
-             toolchain's usr/lib/swift directory",
+                "the SDK at {} has no Swift modules (usr/lib/swift); use a complete SDK \
+             from an Xcode installation",
                 sdk.root.display()
             )));
         };
         let swiftc = std::path::Path::new(&toolchain.swiftc[0]);
         if let Some(false) = swift.version_matches(swiftc) {
             let expected = swift.expected_version.as_deref().unwrap_or("(unknown)");
-            // The version is not the whole story: an SDK's interfaces name the
-            // compiler that built them, and a toolchain with the same number but a
-            // different build identity cannot read them.
+            // Only the version has to match; the build tag is printed because it
+            // names the toolchain Apple used.
             let identity = match &swift.expected_tag {
                 Some(tag) => format!("built by {tag}"),
                 None => "of a matching version".to_string(),
             };
             return Err(BuildError::SwiftToolchain(format!(
-                "{} cannot read the SDK's Swift {} modules ({}); install the toolchain \
-             that built the SDK and put its swiftc on PATH",
+                "{} cannot read the SDK's Swift {} modules ({}); install a Swift \
+             toolchain of that version and put its swiftc on PATH",
                 toolchain.swiftc[0], expected, identity
             )));
         }

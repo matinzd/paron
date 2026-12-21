@@ -9,6 +9,8 @@
 //! * `inventory` — scan an `.sdk` for its frameworks, classes and method
 //!   selectors, and write a JSON manifest.
 //! * `diff` — compare two manifests and report what was added or removed.
+//! * `prepare` — copy an SDK, rewriting its stubs so an available linker reads
+//!   them ([`crate::ios::prepare_stubs`]).
 //!
 //! Inventories are plain JSON so they can be checked in as baselines and
 //! regenerated whenever Apple ships a new SDK or simulator runtime.
@@ -822,7 +824,10 @@ mod coverage {
             thing.methods
         );
         assert!(
-            thing.methods.iter().any(|selector| selector.starts_with("makeWith")),
+            thing
+                .methods
+                .iter()
+                .any(|selector| selector.starts_with("makeWith")),
             "{:?}",
             thing.methods
         );
