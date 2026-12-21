@@ -1,0 +1,468 @@
+//! PNG images, decoded to 8-bit RGBA.
+//!
+//! Reads every colour type, bit depth and interlacing the format has, and says
+//! whether the numbers mean sRGB: what the file declares about its colours is
+//! reported, not applied.
+
+use crate::formats::inflate::inflate;
+
+/// A decoded image.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Png {
+    pub width: u32,
+    pub height: u32,
+    /// Row-major RGBA, eight bits a channel, alpha not premultiplied.
+    pub pixels: Vec<[u8; 4]>,
+    /// Whether the samples are grey levels rather than colours.
+    pub gray: bool,
+    /// Whether the colours are sRGB, which is also what an image that says
+    /// nothing is taken for.
+    pub srgb: bool,
+}
+
+/// What a PNG file starts with.
+pub const SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
+
+/// The most pixels an image may have: 16384 by 16384, past what iOS can draw.
+const MAX_PIXELS: u64 = 1 << 28;
+
+/// The primaries and white point of sRGB as `cHRM` stores them.
+const SRGB_CHROMATICITIES: [u32; 8] = [31270, 32900, 64000, 33000, 30000, 60000, 15000, 6000];
+
+struct Header {
+    width: usize,
+    height: usize,
+    depth: usize,
+    color: u8,
+    interlaced: bool,
+}
+
+/// Decode a PNG file.
+pub fn decode(data: &[u8]) -> Result<Png, String> {
+    let mut rest = data.strip_prefix(SIGNATURE).ok_or("not a PNG file")?;
+    let mut header = None;
+    let mut palette: &[u8] = &[];
+    let mut transparency: &[u8] = &[];
+    let mut compressed = Vec::new();
+    let mut declared_srgb = false;
+    let mut profile_srgb = None;
+    let mut measured_srgb = true;
+    loop {
+        let (length, tail) = rest.split_first_chunk().ok_or("the file is cut short")?;
+        let (kind, tail) = tail
+            .split_first_chunk::<4>()
+            .ok_or("the file is cut short")?;
+        let (body, tail) = tail
+            .split_at_checked(u32::from_be_bytes(*length) as usize)
+            .ok_or("the file is cut short")?;
+        match kind {
+            b"IHDR" => header = Some(read_header(body)?),
+            b"PLTE" => palette = body,
+            b"tRNS" => transparency = body,
+            b"IDAT" => compressed.extend_from_slice(body),
+            b"sRGB" => declared_srgb = true,
+            b"iCCP" => profile_srgb = Some(is_srgb_profile(body)),
+            // A gamma of 1/2.2, give or take what editors round it to.
+            b"gAMA" => measured_srgb &= numbers(body).all(|gamma| gamma.abs_diff(45455) < 1000),
+            b"cHRM" => {
+                measured_srgb &= numbers(body)
+                    .zip(SRGB_CHROMATICITIES)
+                    .all(|(value, expected)| value.abs_diff(expected) < 1000);
+            }
+            b"IEND" => break,
+            // An upper-case first letter marks a chunk no reader may ignore.
+            [b'A'..=b'Z', ..] => {
+                let kind = String::from_utf8_lossy(kind);
+                return Err(format!("the critical chunk {kind} is not known"));
+            }
+            _ => {}
+        }
+        // Four bytes of checksum follow the body.
+        rest = tail.get(4..).ok_or("the file is cut short")?;
+    }
+    let header = header.ok_or("the file has no header")?;
+    Ok(Png {
+        width: header.width as u32,
+        height: header.height as u32,
+        pixels: read_pixels(&header, &compressed, palette, transparency)?,
+        gray: matches!(header.color, 0 | 4),
+        srgb: profile_srgb.unwrap_or(declared_srgb || measured_srgb),
+    })
+}
+
+fn numbers(body: &[u8]) -> impl Iterator<Item = u32> {
+    body.chunks_exact(4)
+        .map(|bytes| u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
+}
+
+fn read_header(body: &[u8]) -> Result<Header, String> {
+    let &[
+        w0,
+        w1,
+        w2,
+        w3,
+        h0,
+        h1,
+        h2,
+        h3,
+        depth,
+        color,
+        0,
+        0,
+        interlace,
+    ] = body
+    else {
+        return Err("the header is not a PNG header".to_string());
+    };
+    let width = u32::from_be_bytes([w0, w1, w2, w3]);
+    let height = u32::from_be_bytes([h0, h1, h2, h3]);
+    let area = u64::from(width) * u64::from(height);
+    if area == 0 || area > MAX_PIXELS {
+        return Err(format!("an image of {width}x{height} is not supported"));
+    }
+    if !matches!(
+        (color, depth),
+        (0, 1 | 2 | 4 | 8 | 16) | (3, 1 | 2 | 4 | 8) | (2 | 4 | 6, 8 | 16)
+    ) || interlace > 1
+    {
+        return Err(format!("colour type {color} at {depth} bits is not PNG"));
+    }
+    Ok(Header {
+        width: width as usize,
+        height: height as usize,
+        depth: depth as usize,
+        color,
+        interlaced: interlace == 1,
+    })
+}
+
+/// Whether an `iCCP` chunk holds an sRGB profile, going by the description
+/// inside it: the chunk's own name is whatever the editor made up.
+fn is_srgb_profile(body: &[u8]) -> bool {
+    /// More than any display profile needs.
+    const LARGEST: usize = 1 << 22;
+    let Some(name) = body.iter().position(|&byte| byte == 0) else {
+        return false;
+    };
+    // The name, its end, and a compression method come before the zlib stream.
+    let profile = body
+        .get(name + 4..)
+        .and_then(|deflated| inflate(deflated, LARGEST).ok())
+        .unwrap_or_default();
+    let says = |text: &[u8]| profile.windows(text.len()).any(|window| window == text);
+    says(b"sRGB") || says(b"s\0R\0G\0B")
+}
+
+fn read_pixels(
+    header: &Header,
+    compressed: &[u8],
+    palette: &[u8],
+    transparency: &[u8],
+) -> Result<Vec<[u8; 4]>, String> {
+    let channels = match header.color {
+        0 | 3 => 1,
+        4 => 2,
+        2 => 3,
+        _ => 4,
+    };
+    let bits = channels * header.depth;
+    // Each pass: where it starts and how far apart its pixels are.
+    let passes: &[[usize; 4]] = if header.interlaced {
+        &[
+            [0, 0, 8, 8],
+            [4, 0, 8, 8],
+            [0, 4, 4, 8],
+            [2, 0, 4, 4],
+            [0, 2, 2, 4],
+            [1, 0, 2, 2],
+            [0, 1, 1, 2],
+        ]
+    } else {
+        &[[0, 0, 1, 1]]
+    };
+    let size = |[x, y, dx, dy]: [usize; 4]| {
+        (
+            header.width.saturating_sub(x).div_ceil(dx),
+            header.height.saturating_sub(y).div_ceil(dy),
+        )
+    };
+    let row_length = |columns: usize| (columns * bits).div_ceil(8);
+    let expected = passes
+        .iter()
+        .map(|&pass| size(pass))
+        .filter(|&(columns, _)| columns > 0)
+        .map(|(columns, rows)| rows * (1 + row_length(columns)))
+        .sum();
+
+    // The two bytes before the deflate stream are the zlib header.
+    let deflated = compressed.get(2..).ok_or("the image has no pixels")?;
+    let data = inflate(deflated, expected)?;
+    if data.len() < expected {
+        return Err("the image has fewer pixels than its size says".to_string());
+    }
+
+    let mut pixels = vec![[0; 4]; header.width * header.height];
+    let mut data = data.as_slice();
+    let step = bits.div_ceil(8);
+    for &pass in passes {
+        let (columns, rows) = size(pass);
+        if columns == 0 {
+            continue;
+        }
+        let [x, y, dx, dy] = pass;
+        let mut previous = vec![0; row_length(columns)];
+        for row in 0..rows {
+            let (line, tail) = data.split_at(1 + previous.len());
+            data = tail;
+            let mut current = line[1..].to_vec();
+            unfilter(line[0], &mut current, &previous, step)?;
+            for column in 0..columns {
+                pixels[(y + row * dy) * header.width + x + column * dx] =
+                    pixel(header, channels, &current, column, palette, transparency)?;
+            }
+            previous = current;
+        }
+    }
+    Ok(pixels)
+}
+
+/// Undo the prediction a row was stored with.
+fn unfilter(filter: u8, row: &mut [u8], above: &[u8], step: usize) -> Result<(), String> {
+    for index in 0..row.len() {
+        let left = if index < step { 0 } else { row[index - step] };
+        let up = above[index];
+        let corner = if index < step { 0 } else { above[index - step] };
+        let predicted = match filter {
+            0 => return Ok(()),
+            1 => left,
+            2 => up,
+            3 => left.midpoint(up),
+            4 => paeth(left, up, corner),
+            _ => return Err(format!("row filter {filter} is not known")),
+        };
+        row[index] = row[index].wrapping_add(predicted);
+    }
+    Ok(())
+}
+
+/// The neighbour closest to `left + up - corner`.
+fn paeth(left: u8, up: u8, corner: u8) -> u8 {
+    let estimate = i16::from(left) + i16::from(up) - i16::from(corner);
+    let distance = |value: u8| (estimate - i16::from(value)).abs();
+    if distance(left) <= distance(up) && distance(left) <= distance(corner) {
+        left
+    } else if distance(up) <= distance(corner) {
+        up
+    } else {
+        corner
+    }
+}
+
+fn pixel(
+    header: &Header,
+    channels: usize,
+    row: &[u8],
+    column: usize,
+    palette: &[u8],
+    transparency: &[u8],
+) -> Result<[u8; 4], String> {
+    let sample = |channel: usize| -> u16 {
+        let index = column * channels + channel;
+        match header.depth {
+            16 => u16::from_be_bytes([row[index * 2], row[index * 2 + 1]]),
+            8 => u16::from(row[index]),
+            depth => {
+                let shift = 8 - depth - (index * depth) % 8;
+                u16::from(row[index * depth / 8] >> shift) & ((1 << depth) - 1)
+            }
+        }
+    };
+    // To eight bits: the high byte of sixteen, a full scale for fewer.
+    let level = |value: u16| match header.depth {
+        16 => (value >> 8) as u8,
+        8 => value as u8,
+        depth => (value * 255 / ((1 << depth) - 1)) as u8,
+    };
+    // `tRNS` names the one colour that is transparent.
+    let alpha = |samples: &[u16]| {
+        let key = transparency
+            .chunks_exact(2)
+            .map(|bytes| u16::from_be_bytes([bytes[0], bytes[1]]));
+        if !transparency.is_empty() && key.eq(samples.iter().copied()) {
+            0
+        } else {
+            255
+        }
+    };
+    Ok(match header.color {
+        0 => {
+            let gray = sample(0);
+            let shown = level(gray);
+            [shown, shown, shown, alpha(&[gray])]
+        }
+        2 => {
+            let rgb = [sample(0), sample(1), sample(2)];
+            [level(rgb[0]), level(rgb[1]), level(rgb[2]), alpha(&rgb)]
+        }
+        3 => {
+            let index = sample(0) as usize;
+            let color = palette
+                .get(index * 3..index * 3 + 3)
+                .ok_or("a pixel is not in the palette")?;
+            let alpha = transparency.get(index).copied().unwrap_or(255);
+            [color[0], color[1], color[2], alpha]
+        }
+        4 => {
+            let gray = level(sample(0));
+            [gray, gray, gray, level(sample(1))]
+        }
+        _ => [
+            level(sample(0)),
+            level(sample(1)),
+            level(sample(2)),
+            level(sample(3)),
+        ],
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A PNG file, its pixel data in a stored (uncompressed) deflate block.
+    fn file(header: [u8; 13], chunks: &[(&[u8], &[u8])], rows: &[u8]) -> Vec<u8> {
+        let mut zlib = vec![0x78, 0x01, 0x01];
+        zlib.extend_from_slice(&(rows.len() as u16).to_le_bytes());
+        zlib.extend_from_slice(&(!(rows.len() as u16)).to_le_bytes());
+        zlib.extend_from_slice(rows);
+        let mut out = SIGNATURE.to_vec();
+        let mut all: Vec<(&[u8], &[u8])> = vec![(b"IHDR", &header)];
+        all.extend_from_slice(chunks);
+        all.push((b"IDAT", &zlib));
+        all.push((b"IEND", &[]));
+        for (kind, body) in all {
+            out.extend_from_slice(&(body.len() as u32).to_be_bytes());
+            out.extend_from_slice(kind);
+            out.extend_from_slice(body);
+            out.extend_from_slice(&[0; 4]);
+        }
+        out
+    }
+
+    fn header(width: u8, height: u8, depth: u8, color: u8, interlace: u8) -> [u8; 13] {
+        [
+            0, 0, 0, width, 0, 0, 0, height, depth, color, 0, 0, interlace,
+        ]
+    }
+
+    #[test]
+    fn a_fixture_decodes() {
+        let path = crate::test_fixtures::fixture(
+            "AssetsSample/Sources/Assets.xcassets/Sample.imageset/sample.png",
+        );
+        let image = decode(&std::fs::read(path).unwrap()).expect("decodes");
+        assert_eq!((image.width, image.height), (4, 4));
+        assert_eq!(image.pixels, vec![[0, 0, 255, 255]; 16]);
+        assert!(image.srgb && !image.gray);
+    }
+
+    #[test]
+    fn every_row_filter_is_undone() {
+        // Grey levels, three to a row; each row uses the next filter.
+        let rows = [
+            0, 10, 20, 30, 1, 10, 10, 10, 2, 1, 1, 1, 3, 1, 1, 1, 4, 1, 1, 1,
+        ];
+        let image = decode(&file(header(3, 5, 8, 0, 0), &[], &rows)).expect("decodes");
+        let levels: Vec<u8> = image.pixels.iter().map(|pixel| pixel[0]).collect();
+        assert_eq!(
+            levels,
+            [10, 20, 30, 10, 20, 30, 11, 21, 31, 6, 14, 23, 7, 15, 24]
+        );
+        assert!(image.gray);
+    }
+
+    #[test]
+    fn a_palette_carries_its_own_transparency() {
+        let image = decode(&file(
+            header(4, 1, 2, 3, 0),
+            &[
+                (b"PLTE", &[255, 0, 0, 0, 255, 0, 0, 0, 255]),
+                (b"tRNS", &[9]),
+            ],
+            // The indices 0, 1, 2, 1 in two bits each.
+            &[0, 0b0001_1001],
+        ))
+        .expect("decodes");
+        assert_eq!(
+            image.pixels,
+            [
+                [255, 0, 0, 9],
+                [0, 255, 0, 255],
+                [0, 0, 255, 255],
+                [0, 255, 0, 255]
+            ]
+        );
+    }
+
+    #[test]
+    fn sixteen_bit_samples_keep_their_high_byte() {
+        let rows = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+        let image = decode(&file(header(1, 1, 16, 6, 0), &[], &rows)).expect("decodes");
+        assert_eq!(image.pixels, [[1, 3, 5, 7]]);
+    }
+
+    #[test]
+    fn an_interlaced_image_is_put_back_together() {
+        // 3x3 grey levels 0..9, in the order the seven passes store them.
+        let rows = [
+            0, 0, // pass 1: (0, 0)
+            0, 2, // pass 4: (2, 0)
+            0, 6, 8, // pass 5: row 2
+            0, 1, 0, 7, // pass 6: column 1 of rows 0 and 2
+            0, 3, 4, 5, // pass 7: row 1
+        ];
+        let image = decode(&file(header(3, 3, 8, 0, 1), &[], &rows)).expect("decodes");
+        let levels: Vec<u8> = image.pixels.iter().map(|pixel| pixel[0]).collect();
+        assert_eq!(levels, [0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    }
+
+    #[test]
+    fn colours_that_are_not_srgb_are_reported() {
+        let srgb = |chunks: &[(&[u8], &[u8])]| {
+            decode(&file(header(1, 1, 8, 0, 0), chunks, &[0, 0]))
+                .expect("decodes")
+                .srgb
+        };
+        let linear = 100_000u32.to_be_bytes();
+        assert!(srgb(&[]));
+        assert!(srgb(&[(b"gAMA", &45455u32.to_be_bytes())]));
+        assert!(!srgb(&[(b"gAMA", &linear)]));
+        assert!(srgb(&[(b"gAMA", &linear), (b"sRGB", &[0])]));
+        // A profile, stored rather than compressed, wins over the rest.
+        let profile = |text: &[u8]| {
+            let mut body = b"ICC Profile\0\0\x78\x01\x01".to_vec();
+            body.extend_from_slice(&(text.len() as u16).to_le_bytes());
+            body.extend_from_slice(&(!(text.len() as u16)).to_le_bytes());
+            body.extend_from_slice(text);
+            body
+        };
+        assert!(srgb(&[(b"iCCP", &profile(b"desc sRGB IEC61966-2.1"))]));
+        assert!(!srgb(&[(b"iCCP", &profile(b"desc Display P3"))]));
+    }
+
+    #[test]
+    fn a_damaged_file_is_refused() {
+        let whole = file(header(2, 2, 8, 0, 0), &[], &[0, 1, 2, 0, 3, 4]);
+        decode(&whole).expect("the whole file decodes");
+        // The checksum that ends the file is not needed.
+        for cut in 0..whole.len() - 4 {
+            assert!(decode(&whole[..cut]).is_err(), "accepted {cut} bytes");
+        }
+        // Too few rows, a size nothing can hold, and a depth that is not PNG.
+        decode(&file(header(2, 2, 8, 0, 0), &[], &[0, 1, 2])).unwrap_err();
+        decode(&file(header(0, 2, 8, 0, 0), &[], &[])).unwrap_err();
+        decode(&file(header(1, 1, 4, 6, 0), &[], &[0, 0, 0])).unwrap_err();
+        // A palette index with no colour.
+        decode(&file(header(1, 1, 8, 3, 0), &[], &[0, 5])).unwrap_err();
+    }
+}

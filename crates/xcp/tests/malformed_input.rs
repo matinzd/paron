@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use xcp::assets::car::Car;
 use xcp::formats::json::{self, Json};
 use xcp::formats::plist::{Plist, PlistDict};
-use xcp::formats::{bplist, plist, xmlplist};
+use xcp::formats::{bplist, jpeg, plist, png, xmlplist};
 use xcp::ib::nib::Nib;
 
 /// Deep enough to overflow a test thread's stack in a reader that recurses
@@ -561,6 +561,32 @@ fn car_rewrites_an_archive_of_more_than_256_blocks() {
     let again = Car::parse(&rewritten).expect("the rewrite parses");
     assert_eq!(again.header.blocks, 301);
     assert_eq!(again.chunk(&rewritten, "LAST"), Some(&b"BOMStore"[..]));
+}
+
+// ---- Images ----
+
+#[test]
+fn png_survives_damage() {
+    let whole = fixture("HelloAssets/Resources/Assets.xcassets/Sample.imageset/sample.png");
+    png::decode(&whole).expect("the whole file decodes");
+    damaged(&whole, |bytes| {
+        if let Ok(image) = png::decode(bytes) {
+            let area = image.width as usize * image.height as usize;
+            assert_eq!(image.pixels.len(), area);
+        }
+    });
+}
+
+#[test]
+fn jpeg_survives_damage() {
+    let whole =
+        b"\xff\xd8\xff\xe1\0\x22Exif\0\0MM\0*\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0\x06\
+        \0\0\0\0\0\0\xff\xc0\0\x0b\x08\0\x02\0\x03\x01\x01\x11\0";
+    let read = jpeg::inspect(whole).expect("the whole file is read");
+    assert_eq!((read.width, read.height, read.orientation), (3, 2, 6));
+    damaged(whole, |bytes| {
+        let _ = jpeg::inspect(bytes);
+    });
 }
 
 // ---- Projects ----
