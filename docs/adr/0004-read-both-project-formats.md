@@ -1,7 +1,8 @@
 # 4. Read both project formats; `.pbxproj` first
 
 Date: 2026-12-21
-Status: Accepted (revises the original decision to support `.pbxproj` only)
+Status: Accepted (replaces the original decision to support `.pbxproj` only,
+which was edited in place and not kept as its own record)
 
 ## Context
 

@@ -1,37 +1,50 @@
 # Plan
 
-What is next, in the order it makes sense to do it. Each item says what it
-unlocks, so the order can be argued with.
+What is left to do, then what is done and what each step taught.
 
-## Now
-
-*Nothing in flight.* The pipeline builds, packages and seals an Objective-C app;
-see the stage table in the [readme](../README.md).
+The pipeline builds, packages, signs and archives Objective-C and Swift apps; see
+the stage table in the [readme](../README.md).
 
 ## Next
 
-### 1. ~~A Swift toolchain that matches the SDK~~ — done, with one rough edge
+* **A whole asset catalogue.** `xcp::car` reads a catalogue, encodes a rendition and
+  rewrites an archive. Writing a complete `Assets.car` still needs the 16-bit key
+  that an image set is looked up by ([`CAR.md`](CAR.md)). Until then images ship as
+  loose files.
+* **The rest of Interface Builder.** Simple storyboards compile. Constraints,
+  segues, outlets, other views and `.xib` files are refused, and only the entry
+  scene is listed in `Info.plist` ([`STORYBOARDS.md`](STORYBOARDS.md)).
+* **Find a matching Swift toolchain automatically.** Today its `swiftc` has to be on
+  `PATH`.
+* **Synthesise the scene manifest** when a project's `Info.plist` has none: iOS 26
+  terminates such an app at launch, and a build tool is the right place to notice
+  and say so (or to add the entry, as Xcode's template does).
+* **Metal, Core Data and Core ML compilers.** Such files stop the build today, with
+  the compiler they need named.
+* **Device families, watchOS and tvOS** — the platform abstraction is written to
+  allow it; nothing else is.
 
-**Unlocks: most real apps.** Working: with Swift 6.4.2 for Linux (swift.org) and
-that toolchain's Swift resources from Xcode (`SWIFT_RESOURCE_DIR`), a Swift app
-that imports UIKit compiles, links against Apple's stubs, packages and seals —
+## Done
+
+### 1. A Swift toolchain that matches the SDK
+
+With Swift 6.4.2, Apple's build or the open-source one, a Swift app that imports
+UIKit compiles, links against Apple's stubs, packages and seals —
 `codesign --verify --deep --strict` reports `valid on disk` for the result.
 
-What made it work, and what is left:
+What it took:
 
-* `-resource-dir` must point at Xcode's Swift resources for the version gate to
-  pass (the SDK rejects modules whose *build identity* differs, even at the same
-  version), and the C compiler's builtin headers must then be added back by hand
-  (`-Xcc -isystem <toolchain>/usr/lib/clang/<v>/include`) or every Foundation
-  import fails on `stdbool.h`;
+* the compiler's version must match the SDK's; its build tag does not have to. `xcp`
+  compares major and minor (`6.4`) and refuses a mismatch before compiling;
+* `-sdk` is enough for a matching compiler to find the SDK's modules and its own
+  `SwiftShims`. `SWIFT_RESOURCE_DIR` is only an override: it adds `-resource-dir`,
+  and then the C compiler's builtin headers have to be added back
+  (`-Xcc -isystem <toolchain>/usr/lib/clang/<v>/include`) or every Foundation import
+  fails on `stdbool.h`;
 * `swiftc` drives the link for Swift targets, so it needs `-sdk`, `-use-ld` and
   `-Xlinker -platform_version` rather than clang's `-isysroot`/`-B`/`-Wl,`.
 
-Still rough: the toolchain has to be put on `PATH` and `SWIFT_RESOURCE_DIR` set
-by hand. Finding a matching toolchain automatically (including Swift's build
-identity, which the SDK records in its interfaces) would make this invisible.
-
-### 2. ~~A real signature~~ — done
+### 2. A real signature
 
 Signing with an Apple Development identity works, verified against `codesign` on
 the machine that owns the certificate:
@@ -53,15 +66,15 @@ What made it work, in the order it was found:
 
 * only the intermediate that **issued** the leaf belongs in the chain — a keychain
   holds G1…G6 of Apple's WWDR authority and the wrong one fails verification
-  without explaining why, so `xcp` now keeps the one whose subject equals the
-  leaf's issuer;
+  without explaining why, so `xcp` follows the issuer names up from the leaf and
+  keeps only those certificates;
 * the designated requirement must be the `anchor apple generic` form naming the
   certificate — with `matchExists` 0 and `matchEqual` 1, and the development OID
   stored as content octets rather than DER;
 * the two Apple-specific signed attributes (`…100.9.1`, `…100.9.2`) must **not**
   be included: with them a verifier reports the signature as modified.
 
-### 3. ~~Install~~ — done
+### 3. Install
 
 A bundle built and signed on Linux installs on a device and launches:
 
@@ -81,10 +94,10 @@ wrong:
 | `0xe8008016` invalid entitlements | a profile grants capabilities the app never asked for; copying its `keychain-access-groups` wildcard poisons the signature |
 | `0xe8008018` identity no longer valid | the bundle was signed with the **oldest** certificate in the PKCS#12, which had expired — `xcp` now chooses the newest valid one and its matching key |
 
-### 4. ~~`.xcproj`~~ — done
+### 4. `.xcproj`
 
 `xcp` reads the newer JSON format as well as `.pbxproj`, through one model
-([ADR 4](adr/0004-pbxproj-only-not-xcproj.md)). A project converted with
+([ADR 4](adr/0004-read-both-project-formats.md)). A project converted with
 `xcp project convert` (and with its `project.pbxproj` removed) builds, packages
 and signs exactly as before.
 
@@ -93,7 +106,7 @@ The format was derived from the key names Apple's own tooling embeds — they ma
 also exercises "both front ends resolve the same project identically". A project
 written by Xcode itself would be a valuable addition to `fixtures/`.
 
-### 5. ~~Target dependencies and schemes~~ — done
+### 5. Target dependencies and schemes
 
 * Dependencies build first (`PBXTargetDependency`, with cycles broken rather than
   recursed into), a static-library target is compiled and archived to
@@ -103,7 +116,7 @@ written by Xcode itself would be a valuable addition to `fixtures/`.
   build entries and the configuration from its launch action — so
   `-scheme Everything` builds `HelloDeps` even though no target has that name.
 
-### 6. ~~Real-project settings~~ — done
+### 6. Real-project settings
 
 The three things a project written by someone else does that this tool used to
 ignore:
@@ -124,7 +137,7 @@ Plus **incremental builds** (an object is reused when its source and its recorde
 command are unchanged) and **`xcp doctor`**. `fixtures/HelloRealistic` exercises
 all of it: an xcconfig chain, a frameworks phase, and an entitlements file.
 
-### 7. ~~Simulator support~~ — done
+### 7. Simulator support
 
 `-sdk iphonesimulator` builds for the simulator: the SDK is found through
 `$IPHONESIMULATOR_SDK` or Xcode, the triple carries `-simulator`, and the link
@@ -142,7 +155,7 @@ said so:
 
 `xcrun simctl install booted` + `simctl launch booted` then show the app running.
 
-### 8. ~~Copy-files and shell script phases~~ — done
+### 8. Copy-files and shell script phases
 
 * **`PBXCopyFilesBuildPhase`** puts frameworks and plug-ins where the loader looks
   (`Frameworks/`, `PlugIns/`, or a `dstPath`), and they are sealed into the
@@ -158,7 +171,7 @@ A simulator build carries **no entitlements**: it is signed ad-hoc, and a
 restricted entitlement without a profile behind it is exactly what the simulator
 refuses to launch.
 
-### 9. ~~Test bundles~~ — done
+### 9. Test bundles
 
 `xcp test --project … --target …` builds a unit-test target as a `.xctest`
 bundle and runs it with the platform's `xctest` agent in the simulator, reporting
@@ -175,41 +188,3 @@ What a test bundle needed, beyond an application:
   `$(DEVELOPER_DIR)` has to be a setting, since projects reference it;
 * on macOS the compiler's own linker is used rather than `ld64.lld`, which is
   what a Linux host needs.
-
-## Later
-
-* **Resource compilation, now a real goal** — `actool` and `ibtool` are to be
-  built here, so nothing but the SDK depends on a Mac. Started: `Assets.car` is
-  decoded (`docs/CAR.md`) and `xcp::car` reads a catalogue `actool` produced —
-  header, block table, variable tree and chunks — against a real fixture. Next is
-  the rendition descriptor (`RATC`) so the writer can emit one, then `ibtool`'s
-  `.storyboardc`. Until then the workflows below still apply: the compiled
-  artefacts are static files, so a Mac compiles them once and `xcp` ships them
-  (see the readme's "Assets and storyboards"). Investigated for completeness: an
-  asset catalog compiles to a `BOMStore` (Apple's binary archive format) carrying
-  `RATC` rendition tables, and a storyboard to a keyed-archive `.nib` inside a
-  `.storyboardc` directory. Both are versioned binary formats with no
-  specification; reimplementing them is a project of its own, and guessing a
-  format is exactly what this repository avoids.
-
-  Meanwhile the build **refuses** to ship them rather than silently producing a
-  bundle that loses images or crashes on a launch storyboard, with
-  `XCP_COPY_UNCOMPILED_RESOURCES=1` as the explicit opt-out and `xcp resources`
-  to list what a target carries.
-* **Test bundles** — build `XCTest` bundles and run them, which needs the install
-  path for a test host.
-
-
-* **Synthesise the scene manifest** when a project's `Info.plist` has none: iOS 26
-  terminates such an app at launch, and a build tool is the right place to notice
-  and say so (or to add the entry, as Xcode's template does).
-
-* **Target dependencies** — build several targets in dependency order, and link
-  static libraries and frameworks produced by the same project.
-* **Schemes** — read `.xcscheme` files for actions, configurations and test
-  targets, rather than mapping `-scheme` onto a target name.
-* **Test targets** — build test bundles (`XCTest`), which needs 2 and 3 to run.
-* **Device families, watchOS and tvOS** — the platform abstraction is written to
-  allow it; nothing else is.
-* **Signing identities on Linux** — importing a `.p12` and signing locally,
-  without a Mac in the loop.

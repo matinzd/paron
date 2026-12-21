@@ -50,11 +50,11 @@ Each variable names a block, and the blocks are the archive's objects:
 | `RATC` | the rendition archive: the rendition descriptors themselves |
 | `FACETKEYS`, `APPEARANCEKEYS`, `KEYFORMAT`, `BITMAPKEYS` | key tables |
 | `META` | the catalogue's metadata, tagged `META`; empty for a catalogue without extended attributes |
-| unnamed blocks | the rendition data (PNG/JPEG blobs, one per rendition) |
+| unnamed blocks | the rendition data (`ISTC` chunks, one per rendition; see below) |
 
-A tree block is `{ u32 count; { u32 blockIndex; u8 nameLength; char name[]; }[count]; }`
-— the same shape as the variables area, which is what makes `dumpbom`-style
-navigation possible.
+A tree block is `tree`, then four big-endian `u32`s: version, the block index of the
+first leaf, block size, and path count. A leaf is `{ u16 isLeaf; u16 count;
+u32 forward; u32 backward; { u32 index0; u32 index1; }[count]; }`.
 
 ## How the layout was established
 
@@ -80,7 +80,7 @@ container and the index:
 | block | tag | content |
 |---|---|---|
 | descriptor payload | — | `scale` and `idiom` as small integers a few bytes apart (changing 1x to 2x flips one byte, universal to iphone flips the next), plus references into the key tables |
-| image metadata | `ISTC` | `bitDepth, width, height, length` as four `u32`s, then `BGRA` and a flag, then the source file name (`sample.png`) |
+| image metadata | `ISTC` | version, alpha class, width and height, then `BGRA` and a flag, then the source file name (`sample.png`); decoded in full below |
 | image data | `MLEC` | the pixels, compressed — the only place they exist in the file |
 | catalogue metadata | `META` | build strings (`Xcode 27.2 (27B52) via AssetCatalogAgent-AssetRuntime`) and the catalogue's own info |
 
@@ -230,10 +230,6 @@ catalogue's images as loose files, which the system also reads (see the README).
 `fixtures/AssetsSample/Assets.car` is a real three-file catalogue — one 4×4 PNG —
 kept precisely so the reader and the writer can be tested against what `actool`
 actually produces.
-
-`fixtures/AssetsSample/Assets.car` is a real three-file catalogue — one 4×4 PNG —
-kept precisely so the reader (and later the writer) can be tested against what
-`actool` actually produces.
 
 ## Storyboards
 

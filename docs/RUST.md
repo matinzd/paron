@@ -28,7 +28,7 @@ Tests that only need the public API go in `tests/`. Unit tests stay beside the
 code they exercise, in a `#[cfg(test)] mod tests` at the bottom of the module.
 A test that reads a fixture resolves it from the repository root — through
 `crate::test_fixtures::fixture` in a unit test, and through the `fixture` helper
-at the top of `tests/integration.rs` — never through a relative path, because
+at the top of `tests/integration.rs` (`fixtures` in `tests/cli.rs`) — never through a relative path, because
 the working directory a test runs in is not a property the test controls.
 
 ## Edition, toolchain and MSRV
@@ -44,7 +44,7 @@ the working directory a test runs in is not a property the test controls.
 ## Commands
 
 ```sh
-make check      # formatting, lints and tests: the same gates CI runs
+make check      # formatting, lints, documentation and tests, as CI runs them
 make fmt        # rewrite the sources
 cargo lint      # clippy over every target with warnings as errors
 cargo doc-check # rustdoc with warnings as errors

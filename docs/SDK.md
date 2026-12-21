@@ -1,8 +1,8 @@
 # Reading Apple's SDK
 
-`xcp` builds against the SDK installed with Xcode, so it has to be able to read
-what that SDK contains — for `-showBuildSettings` output, for the framework search
-paths, and to compare one SDK release against another. `xcp sdk` does that.
+`xcp` builds against the SDK installed with Xcode. It can also list what that SDK
+contains, compare one release against another, and prepare a copy that an available
+linker can read. `xcp sdk` does that.
 
 ## Commands
 

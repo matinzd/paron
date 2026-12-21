@@ -15,17 +15,16 @@ Xcode installation. The reasoning is recorded in
 
 | Stage | Status |
 |---|---|
-| Project parsing, settings, sources | done — `.pbxproj`, `$(VAR)`/`$(inherited)`, `compile_commands.json` |
-| `xcodebuild`-compatible front end | done — `-project`, `-target`, `-scheme` (reads `.xcscheme`), `-configuration`, `-sdk`, `-derivedDataPath`, `-list`, `-showBuildSettings`, `build`, `clean` |
+| Project parsing, settings, sources | done — `.pbxproj` and `.xcproj`, `$(VAR)`/`$(inherited)`, `compile_commands.json` |
+| `xcodebuild`-compatible front end | done — `-project`, `-target`, `-scheme` (reads `.xcscheme`), `-configuration`, `-sdk`, `-derivedDataPath`, `-list`, `-showBuildSettings`, `build`, `clean`, `archive` |
 | Target dependencies | done — dependencies build first, static libraries are archived and linked |
-| Swift packages | **local packages only** — a package living in the project is built (module plus static library) and linked; remote packages are refused by name |
+| Swift packages | done for plain Swift packages — local ones and remote ones (cloned with `git` at the version the project asks for) are built (module plus static library) and linked; a package that depends on other packages or declares resources is refused |
 | `.xcconfig` files | done — `baseConfigurationReference` chains, `#include`, `$(inherited)` |
 | Frameworks phase | done — `PBXFrameworksBuildPhase` becomes `-framework`/`-l` arguments; an `.xcframework` contributes the slice for the platform being built |
 | Copy-files phases | done — frameworks and plug-ins are embedded where the loader looks |
-| Asset catalogs | images ship as loose files that `imageNamed:` finds, an `AppIcon.appiconset` becomes a real app icon through `CFBundleIcons`, and a compiled `Assets.car` is shipped when one sits beside the sources. The writer for the catalogue format is in progress |
-| Interface files | `.storyboard` compiles into a `.storyboardc` (view controller, view, labels, buttons, text fields, image views); `.xib` is still refused with a clear message |
+| Asset catalogs | images ship as loose files that `imageNamed:` finds, an `AppIcon.appiconset` becomes a real app icon through `CFBundleIcons`, and a compiled `Assets.car` is shipped when one sits beside the sources. Writing a whole `Assets.car` is not possible yet |
 | String catalogs | done — `.xcstrings` compiles to one `.strings` (or `.stringsdict`) per language |
-| Storyboards | done for the common screen: `xcp` compiles them during packaging, so an Interface Builder screen needs no Mac |
+| Interface files | simple storyboards compile during packaging (view controller, view, labels, buttons, text fields, image views). A storyboard with constraints, segues or outlets, and any `.xib`, is refused by name unless its compiled form sits beside it |
 | Metal, Core Data, Core ML | **not implemented** — such sources and resources stop the build, naming the compiler they need (`XCP_IGNORE_UNCOMPILED_SOURCES`, `XCP_COPY_UNCOMPILED_RESOURCES` override) |
 | Shell script phases | done — run in phase order with the environment a script expects; declared inputs and outputs (including `.xcfilelist`) let an up-to-date phase be skipped |
 | Incremental builds | done — objects are reused when the source and the command are unchanged |
@@ -36,7 +35,7 @@ Xcode installation. The reasoning is recorded in
 | Archiving | done — `xcodebuild archive` writes an `.xcarchive` and, with `--ipa`, a `Payload/` zip |
 | Signing (ad-hoc) | done — the bundle seals and passes `codesign --verify --strict` |
 | Signing (identity) | done — real Apple Development signature, verified by `codesign` |
-| Device install | **done** — installed and launched on an iPhone from Linux |
+| Device install | **done** — a bundle built and signed on Linux installs and launches on an iPhone, with `devicectl` or `ideviceinstaller` |
 | Simulator | **done** — `-sdk iphonesimulator`, installed and launched with `simctl` |
 | Test bundles | **done** — `xcp test` builds a `.xctest` and runs it with the platform's agent |
 
@@ -101,14 +100,15 @@ project model out on a Linux binary.
 ## Quick start
 
 Requires Rust, and for iOS builds clang, `ld64.lld` (in `lld-21`), and an iOS SDK
-from an Xcode installation.
+from an Xcode installation. Signing with an identity also needs `openssl`, and
+remote Swift packages need `git`.
 
 ```sh
 xcp doctor      # is this machine ready? (toolchain, linker, SDK, signing)
 make            # build the tool
 make test       # the test suite
 make ios-app        # the Objective-C fixture, against $IPHONEOS_SDK
-make ios-swift-app  # the Swift fixture (also needs SWIFT_RESOURCE_DIR)
+make ios-swift-app  # the Swift fixture (needs a swiftc of the SDK's version)
 make docker-test   # the suite inside the Linux container
 make docker-shell  # a shell on a fresh copy of the tree in the container
 ```
@@ -121,7 +121,8 @@ The container image is `docker/Dockerfile.linux-build`.
   It does *not* have to be Apple's build: an open-source 6.4.2
   (`Apple Swift version 6.4.2 (swift-6.4.2-RELEASE)`, installed with `swiftly`)
   compiles, links and runs an app against the 27.2 SDK, verified in the simulator.
-  Mismatched versions are refused, and refused early:
+  A different major or minor version is refused before anything compiles. On a Mac,
+  Xcode's own compiler is a match:
 
   ```sh
   PATH=$(dirname "$(xcrun -f swiftc)"):$PATH make ios-swift-app
@@ -152,15 +153,17 @@ The container image is `docker/Dockerfile.linux-build`.
   Sealed Resources version=2 rules=10 files=1
   ```
 
-  Two details cost real time and are worth knowing: only the intermediate that
+  Two details cost real time and are worth knowing: only certificates that
   actually **issued** the leaf can be in the chain (a keychain holds several
-  generations, and the wrong one fails verification with no explanation), and
+  generations of the intermediate, and the wrong one fails verification with no
+  explanation, so `xcp` drops them), and
   the two Apple-specific signed attributes (`1.2.840.113635.100.9.1`, `…9.2`)
   must **not** be added — with them a verifier reports the signature as modified.
-* **`actool`/`ibtool` are not reimplemented**, and they do not have to be: see
-  [Assets and storyboards](#assets-and-storyboards) for the three workflows that
-  build without them. Uncompiled resources are refused rather than shipped, and
-  the compiled artefacts are picked up when they exist.
+* **`actool` and `ibtool` are only partly replaced.** Simple storyboards compile and
+  catalogue images ship as loose files; see
+  [Assets and storyboards](#assets-and-storyboards) for that and for the two
+  workflows that cover the rest. What cannot be compiled is refused rather than
+  shipped, and compiled artefacts are picked up when they exist.
 * **Installing works.** A bundle built and signed on Linux installs and launches
   on a device:
 
@@ -218,11 +221,11 @@ run anything — without them the app installs and then refuses to start.
 
 ## Assets and storyboards
 
-`actool` compiles `.xcassets` into `Assets.car` and `ibtool` compiles
-`.storyboard`/`.xib` into `.storyboardc`. `ibtool` is not implemented here;
-[`docs/STORYBOARDS.md`](docs/STORYBOARDS.md) records what its output looks like.
-Neither compiler has to be used — there are three ways to build an app that
-needs them:
+`actool` compiles `.xcassets` into `Assets.car`, and `ibtool` compiles a
+`.storyboard` into a `.storyboardc` and a `.xib` into a `.nib`. `xcp` compiles
+simple storyboards itself ([`docs/STORYBOARDS.md`](docs/STORYBOARDS.md) records the
+format and what is refused). For the rest, there are three ways to build an app that
+needs these compilers:
 
 **1. Compile once on a Mac, commit the artefact.** The compiled form is a static
 file the app reads; regenerate it when the sources change.
@@ -235,7 +238,8 @@ git add Resources/Assets.car
 ```
 
 `xcp` picks an `Assets.car` sitting beside its `Assets.xcassets` (or a
-`Main.storyboardc` beside `Main.storyboard`) and ships *that* instead of the
+`Main.storyboardc` beside `Main.storyboard`, or a `View.nib` beside `View.xib`) and
+ships *that* instead of the
 source, so the project does not even have to change.
 
 **2. Compile on a Mac as part of the build.** A `PBXShellScriptBuildPhase` runs any
@@ -264,12 +268,12 @@ needs the 16-bit key an image set is looked up by, which is still open — see
 `docs/CAR.md`.
 
 What the missing compilers cost: per-device asset variants, tinting and focus
-variants, named colours and symbol images, nib-installed controllers
-(`UIViewController(nibName:)`), shaders, data models and Core ML models. None of
-those are dropped quietly — a target that carries one stops the build and names
-the compiler it needs, because an app missing its `default.metallib` or `.momd` is
+variants, named colours and symbol images, `.xib` files
+(`UIViewController(nibName:)`), shaders, data models and Core ML models. The
+catalogue features are left out without a message. The others stop the build, which
+names the compiler it needs, because an app missing its `default.metallib` or `.momd` is
 an app that fails at runtime rather than builds smaller. A launch storyboard is no longer among them: when
-the named one does not ship, the bundle's plist gets the file-free
+no compiled one ships beside the sources, the bundle's plist gets the file-free
 `UILaunchScreen` dictionary instead, so the app launches with a blank launch
 screen rather than failing.
 
@@ -325,21 +329,21 @@ names usually say which runtime rule fired.
 
 ## Plan
 
-What is next — the compiled asset catalogue, and nib compilation — is in
+What is next — a whole asset catalogue, and the rest of Interface Builder — is in
 [`docs/PLAN.md`](docs/PLAN.md); the formats themselves are in
 [`docs/CAR.md`](docs/CAR.md) and [`docs/STORYBOARDS.md`](docs/STORYBOARDS.md).
 
 ## Decisions
 
 Architecture decision records live in [`docs/adr/`](docs/adr/README.md): why the
-SDK is used rather than reimplemented, why the tool is in Rust, why `.pbxproj`
-only, what the compile database is for, how packaging and signing are staged, and
+SDK is used rather than reimplemented, why the tool is in Rust, why both
+project formats are read, what the compile database is for, how packaging and signing are staged, and
 how verification runs.
 
 ## Development
 
 ```sh
-make check      # formatting, lints and tests: what CI gates on
+make check      # formatting, lints, documentation and tests: what CI gates on
 ```
 
 Where code goes, the lint policy and the conventions for errors, panics and

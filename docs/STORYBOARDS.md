@@ -55,11 +55,13 @@ counted in each table — which is how the layout was confirmed rather than assu
 
 ### Integers
 
-Section contents are encoded as variable-length integers. A byte with its high bit
-set carries the last seven bits of the value and ends it; bytes before it continue
-the value, most significant first. So `88` is 8 and `81 88` is 136. Every byte in
-the tables measured has that bit set, which is how the section boundaries were
-found: a byte below `0x80` would mean the decode had run off the end.
+Section contents are encoded as variable-length integers: seven bits a byte,
+**least significant first**, and the byte with its high bit set is the last. So
+`88` is 8 and `0a 81` is 138. In the two nibs above every integer is below 128 and
+takes one byte, which says nothing about the order of a longer one.
+`fixtures/StoryboardSample/Labels.storyboard` has six labels, so its value indices
+go past 127; `ibtool`'s output for it (`compiled/Labels-view.nib`) is what settles
+the order.
 
 ### Objects
 
@@ -100,10 +102,10 @@ meaning the type decides.
 | `0x04` | none | a flag |
 | `0x05` | none | empty |
 | `0x06` | 4 bytes | a float or 32-bit integer (`00 00 80 3f` is 1.0) |
-| `0x07` | 2 bytes | unidentified — probably a pair |
-| `0x08` | length, then bytes | a string (`85 08 8c "IBFilesOwner"` is key 5, type 8, twelve bytes) |
+| `0x07` | 8 bytes | a double (`20.0`, a font size) |
+| `0x08` | length, then bytes | a string, or a geometry blob (`85 08 8c "IBFilesOwner"` is key 5, type 8, twelve bytes) |
 | `0x09` | a nested record | a value that is itself an attribute pair; it counts in the header's total and an object's run can span it |
-| `0x0a` | 4 bytes, little-endian | an integer (`88 0a 01 00 00 00` is key 8, value 1) |
+| `0x0a` | 4 bytes, little-endian | an integer, usually an index into the object table (`88 0a 01 00 00 00` is key 8, object 1) |
 
 Read this way, both nibs come out exactly: the controller's table consumes its 323
 bytes and yields the 43 values its header claims, and the view's consumes its 711
@@ -117,7 +119,7 @@ length runs off the end of the table or stops short of the class table, and a
 missing type shows up as a byte where a type should be.
 
 A colour shows what the types are for. `labelColor` in the view nib reads
-`b7 00 02 b1 06 … af 06 00 00 80 3f a9 08 81 30 aa 00 04`: a reference, four
+`b7 00 02 b1 06 … af 06 00 00 80 3f a9 08 81 30 aa 00 04`: a small number, four
 floats — `0.0, 1.0` among them — a one-character string and a small integer. The
 same sequence appears twice, once per colour, which is what a reader wants of a
 format like this: the same attribute always looks the same.
@@ -153,7 +155,7 @@ a serialiser that round-trips its own output proves nothing.
 That test earned its keep twice. Type `0x08` holds bytes rather than text: colour
 components and geometry arrive through it too, so a reader that decodes it as a
 string corrupts them. And type `0x07` is eight bytes, a double — `20.0` in the
-sample — not the two the first pass assumed.
+sample — where a first pass had assumed two.
 
 A nib this code wrote is accepted by the system: a storyboard compiled by
 `ibtool`, with its view nib rewritten to retitle the label, loads in the simulator
@@ -178,8 +180,8 @@ from. These are the tables a compiler from `.storyboard` would write:
 | `UIRuntimeOutletConnection` | `UISource`, `UIDestination` |
 
 Two things are worth noticing in that table. Geometry arrives as a `0x08` blob
-beginning `07 00 00 00` followed by doubles — the same marker a `0x07` value would
-carry, so `UIBounds` is a *typed* blob rather than a plain one. And a connection's
+beginning with the single byte `07`, followed by doubles — the same marker a `0x07`
+value would carry, so `UIBounds` is a *typed* blob rather than a plain one. And a connection's
 `UISource` and `UIDestination` are references, which is what makes an outlet reach
 its view.
 
@@ -191,8 +193,8 @@ per scene, and a view nib. The object graphs mirror what `ibtool` writes — the
 loader proxies, the class swapper naming the view nib, the two connection records
 a scene needs, and every view with its bounds, centre, subviews and attributes.
 
-**It works.** A storyboard with a view controller, a view and labels, buttons,
-text fields or image views compiles into a catalogue that the simulator loads and
+**It works** for a simple screen. A storyboard with a view controller, a view and
+labels, buttons, text fields or image views compiles into a catalogue that the simulator loads and
 draws: the label's text, its frame, the view's background. `xcp` compiles a
 `.storyboard` resource during packaging, so an app whose screen comes from Interface
 Builder builds with no Mac involved.
@@ -211,22 +213,26 @@ read backwards:
 Numbers alone had misled twice; following an index into the file settled it in one
 step.
 
+## What is not compiled
+
+* **Constraints, segues, outlets and actions.** A storyboard that uses one is
+  refused, with the element named. Leaving it out would give a nib that loads and
+  then lays out wrong or crashes.
+* **Views outside the supported list** (a date picker, for example), refused the
+  same way.
+* **`.xib` files.** The build stops and says so, unless a compiled `.nib` sits
+  beside the source.
+* **Scenes after the first.** Their nibs are written, but `Info.plist` lists only
+  the entry point, so `instantiateViewController(withIdentifier:)` does not find
+  them.
+
+A `.storyboardc` compiled elsewhere and placed beside the `.storyboard` is shipped
+as it is, so a storyboard that `xcp` refuses can still be built that way.
+
+A launch storyboard is a separate case: the packaging step gives `Info.plist` the
+file-free `UILaunchScreen` dictionary unless a ready-made `.storyboardc` ships.
+
 ## What is still unknown
 
-The four anonymous bytes in some class entries, the trailing `LNE`/`LSE` records,
-and which values each class requires. The last is what stands between rewriting a
-nib and compiling one from a storyboard: a rewrite keeps every property ibtool
-wrote, while a fresh nib has to know that a `UILabel` wants `UIText` and a font
-and a text colour, and that a `UIView` wants bounds, a centre and a content mode.
-
-So the writer exists and is verified, but it writes *from* a nib, not yet from a
-`.storyboard`.
-
-Connections, though, are no longer a mystery: `UIRuntimeOutletConnection` is an
-object like any other, holding `UISource` and `UIDestination` values, and both are
-references — type `0x00` — to objects in the same table.
-
-Until then `xcp` stops the build when a target ships a `.storyboard` or `.xib` and
-no compiled `.storyboardc` sits beside it, and says so. A launch storyboard no
-longer needs one: the packaging step gives `Info.plist` the file-free
-`UILaunchScreen` dictionary when the storyboard it names is not present.
+The four anonymous bytes in some class entries, the eight bytes of type `0x03`, and
+the trailing `LNE`/`LSE` records.

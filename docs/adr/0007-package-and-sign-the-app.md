@@ -1,6 +1,6 @@
 # 7. Deliver an installable app: packaging and signing are part of the pipeline
 
-Date: 2026-12-25
+Date: 2026-12-21
 Status: Accepted
 
 ## Context
@@ -48,7 +48,7 @@ the team identifier. `codesign` on the machine that owns the certificate reports
 
 Getting there required assembling the CMS `SignedData` in `xcp` rather than
 delegating to `openssl cms`, and two rules that nothing documents: the chain may
-only contain the certificate that issued the leaf, and the Apple-specific signed
+only contain certificates that issued the leaf, and the Apple-specific signed
 attributes must not be added.
 
 A device rejects an unsigned or ad-hoc bundle with `0xe8008018`, so installing
@@ -58,7 +58,7 @@ needs a development identity and a profile: `xcp` takes a PKCS#12 and a
 
 ## Consequences
 
-* `xcp build` ends with something that can be installed, not a bare binary.
+* A build of an app ends with something that can be installed, not a bare binary.
 * `Info.plist` handling and resource placement become `xcp`'s job, and are
   testable without a device: the bundle can be inspected.
 * Signing is where device-side trust is decided; ad-hoc signing first keeps the

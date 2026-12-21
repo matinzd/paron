@@ -11,11 +11,11 @@ device ([ADR 2](adr/0002-build-with-apples-sdk.md)).
 
 | Stage | What it does | Status |
 |---|---|---|
-| 1. Project | `.pbxproj` → object model, settings resolution, source and resource resolution, `compile_commands.json` | done |
+| 1. Project | `.pbxproj` or `.xcproj` → object model, settings resolution, source and resource resolution, `compile_commands.json` | done |
 | 2. Cross-compile | `arm64-apple-ios` triples, SDK as sysroot, `ld64.lld`, stub preparation | done |
-| 3. Package | `<Name>.app`: executable, processed `Info.plist`, resources | done |
+| 3. Package | `<Name>.app`: executable, processed `Info.plist`, resources (what is compiled and what is refused is in the [readme](../README.md)) | done |
 | 4. Sign | ad-hoc or with an Apple identity: `_CodeSignature/CodeResources`, code directory sealing `Info.plist`, resources and entitlements | done |
-| 5. Install | hand the bundle to a device (`devicectl`, `libimobiledevice`) | blocked on a provisioning profile |
+| 5. Install | hand the bundle to a device, with `devicectl` or `ideviceinstaller`; `xcp` has no install command | done, outside `xcp` |
 
 Each stage produces an artefact that can be inspected on its own, which is how
 every stage is tested: the compile database, the Mach-O, the bundle, the
@@ -34,7 +34,7 @@ signature.
 
 Both formats are read, because they carry the same object model: `.pbxproj` is a
 NeXTSTEP or XML or binary property list, and `.xcproj` is JSON with the same keys
-([ADR 4](adr/0004-pbxproj-only-not-xcproj.md)); `xcp project convert` writes the
+([ADR 4](adr/0004-read-both-project-formats.md)); `xcp project convert` writes the
 newer one.
 
 ## Architecture
@@ -47,10 +47,10 @@ newer one.
    │            ↓                             │
    │ linker (ld64.lld) ── SDK stubs           │
    │            ↓                             │
-   │ package ── sign ── install               │
+   │ package ── sign                          │
    └──────────────────────────────────────────┘
               ↓
-        <Name>.app  →  device
+        <Name>.app  →  devicectl / ideviceinstaller  →  device
 ```
 
 `xcp` is the only program. It reads the project, computes a compile database
@@ -63,20 +63,29 @@ compilers in parallel through argv prefixes
 ## Toolchain
 
 Open source, used as-is: clang and swiftc from the Swift toolchain, `ld64.lld` for
-Mach-O linking. The SDK comes from the user's Xcode installation; `xcp` never
+Mach-O linking. Three more programs run when a project needs them: `ar` for static
+libraries, `openssl` to sign with an identity or read a provisioning profile, and
+`git` to fetch a remote Swift package. A project's own script phases run with
+`/bin/sh`. The SDK comes from the user's Xcode installation; `xcp` never
 ships or redistributes it.
 
 ## `xcodebuild`-compatible front end
 
 `xcp xcodebuild` accepts the flags build scripts already pass — `-project`,
-`-target`, `-scheme`, `-configuration`, `-sdk`, `-derivedDataPath`, `-destination`,
-`-list`, `-showBuildSettings`, `-version`, `-quiet`, `build`, `clean` — uses
-xcodebuild's exit codes, and prints `** BUILD SUCCEEDED **` / `** BUILD FAILED **`.
+`-target`, `-scheme`, `-configuration`, `-sdk`, `-derivedDataPath`, `-archivePath`,
+`-list`, `-showBuildSettings`, `-version`, `-quiet`, `build`, `clean`, `archive` —
+and prints `** BUILD SUCCEEDED **` / `** BUILD FAILED **`. `-destination` is accepted
+and ignored.
+
+It exits 0 on success, 1 when a build fails and 2 for a usage or project error.
+Those are not `xcodebuild`'s own numbers (64 for a bad option, 66 for a missing
+project), so a script should test for non-zero.
 
 ## What is next
 
-[`docs/PLAN.md`](PLAN.md) holds the ordered backlog: a Swift toolchain matching
-the SDK, a real signature, install, `.xcproj`, resource compilation.
+[`docs/PLAN.md`](PLAN.md) holds the backlog. What is left is mostly resource
+compilation: a whole asset catalogue, and the parts of Interface Builder files that
+are refused today.
 
 ## Testing
 

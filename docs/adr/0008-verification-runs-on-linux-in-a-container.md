@@ -1,13 +1,13 @@
-# 19. Verify on Linux, in a container, with headless tests
+# 8. Verify on Linux, in a container, with headless tests
 
-Date: 2026-12-25
+Date: 2026-12-21
 Status: Accepted
 
 ## Context
 
 Development happens on macOS with Xcode installed; the target is Linux. Trusting
 that "it compiles on macOS" is exactly the failure mode this project exists to
-remove. Display code needs a compositor, which a headless machine lacks.
+remove.
 
 ## Decision
 

@@ -23,3 +23,10 @@ and clang tooling.
 * `xcp` prints and replays the exact commands it ran, which is how most ABI and
   flag bugs were found.
 * One in-memory format to keep in sync instead of "the code does both".
+
+## Note, 2026-12-21
+
+The code does not follow this record fully. The executor builds its own commands
+with the same function the database uses (`compile_arguments`) and does not read the
+database. `compile_commands.json` is written only by `xcp --compile-db <file>`, and
+it leaves out the include paths of Swift packages.
