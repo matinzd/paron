@@ -238,6 +238,7 @@ kept precisely so the reader (and later the writer) can be tested against what
 ## Storyboards
 
 `.storyboardc` is a directory: an `Info.plist` mapping controller identifiers to
-nib names, and one keyed-archive `.nib` per scene. Writing those means
-reproducing Interface Builder's UIKit object graph, which is a separate (and
-larger) job; it is not started.
+nib names, and one `NIBArchive` per scene — not a keyed archive, despite the
+extension. Writing those means reproducing Interface Builder's UIKit object
+graph; [`STORYBOARDS.md`](STORYBOARDS.md) records the format and how far the
+decode has gone.

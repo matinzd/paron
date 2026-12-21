@@ -51,8 +51,10 @@ delegating to `openssl cms`, and two rules that nothing documents: the chain may
 only contain the certificate that issued the leaf, and the Apple-specific signed
 attributes must not be added.
 
-The install step is not implemented; a device rejects the bundle with
-`0xe8008018` for want of a development provisioning profile.
+A device rejects an unsigned or ad-hoc bundle with `0xe8008018`, so installing
+needs a development identity and a profile: `xcp` takes a PKCS#12 and a
+`.mobileprovision`, embeds the profile, seals with its entitlements, and
+`devicectl` installs the result.
 
 ## Consequences
 

@@ -15,8 +15,10 @@
 //!    a code directory (with the special slots and freshly computed page hashes)
 //!    and a designated requirement.
 //!
-//! Only ad-hoc signatures are produced — what a development install accepts.
-//! A real identity adds a CMS blob, which is not implemented yet.
+//! Ad-hoc is what a development install accepts; a real identity adds a CMS
+//! `SignedData` rather than a placeholder, which [`crate::cms`] assembles —
+//! `openssl cms` cannot carry the Apple-specific signed attributes the system
+//! insists on.
 
 use std::fs;
 use std::io;

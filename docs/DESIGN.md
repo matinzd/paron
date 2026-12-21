@@ -32,9 +32,10 @@ signature.
 
 ## Project file formats
 
-`.pbxproj` (NeXTSTEP property list) is parsed; the newer `.xcproj` JSON format is
-documented here for reference and not implemented
-([ADR 4](adr/0004-pbxproj-only-not-xcproj.md)).
+Both formats are read, because they carry the same object model: `.pbxproj` is a
+NeXTSTEP or XML or binary property list, and `.xcproj` is JSON with the same keys
+([ADR 4](adr/0004-pbxproj-only-not-xcproj.md)); `xcp project convert` writes the
+newer one.
 
 ## Architecture
 
