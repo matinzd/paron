@@ -12,7 +12,7 @@ remove. Display code needs a compositor, which a headless machine lacks.
 ## Decision
 
 * Every feature is verified inside a Linux container image
-  (`xcp-linux:latest`: Swift 6.2, rustup, make, `lld-20`), on arm64.
+  (`xcp-linux:latest`: Swift 6.4, rustup, make, `lld-21`), on arm64.
 * Artefacts are inspected rather than eyeballed: the compile database, the
   Mach-O header and load commands, the bundle, the `Info.plist`, the signature.
 * Copy the tree into the container (`docker cp`) and run there; a bind mount has

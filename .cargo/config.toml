@@ -1,0 +1,6 @@
+[alias]
+# The gates CI runs; `make check` runs all of them.
+lint = "clippy --workspace --all-targets --all-features -- -D warnings"
+fmt-check = "fmt --all -- --check"
+doc-check = "doc --workspace --no-deps --document-private-items"
+test-all = "test --workspace --all-targets"

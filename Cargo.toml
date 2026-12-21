@@ -1,3 +1,106 @@
 [workspace]
-members = ["xcp"]
+members = ["crates/xcp"]
+# A virtual workspace has no package edition to infer the resolver from, so it
+# is stated here rather than left to the (2024) member edition.
 resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+# Bumped deliberately: adopt a new minimum only when a feature needs it, and
+# keep it a few releases behind current stable. See docs/RUST.md.
+rust-version = "1.85"
+publish = false
+
+[workspace.dependencies]
+serde = { version = "1", default-features = false, features = ["std"] }
+serde_json = { version = "1", default-features = false, features = ["std"] }
+
+# Lint policy. Enforced with `cargo clippy -- -D warnings` in CI and
+# `make check` locally; see docs/RUST.md for the reasoning behind the opt-outs.
+[workspace.lints.rust]
+ambiguous_negative_literals = "warn"
+missing_debug_implementations = "warn"
+redundant_imports = "warn"
+redundant_lifetimes = "warn"
+trivial_numeric_casts = "warn"
+unused_lifetimes = "warn"
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+cargo = { level = "warn", priority = -1 }
+complexity = { level = "warn", priority = -1 }
+correctness = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+perf = { level = "warn", priority = -1 }
+style = { level = "warn", priority = -1 }
+suspicious = { level = "warn", priority = -1 }
+
+# Restriction lints from the Microsoft Pragmatic Rust Guidelines
+# (https://microsoft.github.io/rust-guidelines/).
+allow_attributes_without_reason = "warn"
+as_pointer_underscore = "warn"
+assertions_on_result_states = "warn"
+clone_on_ref_ptr = "warn"
+deref_by_slicing = "warn"
+disallowed_script_idents = "warn"
+empty_drop = "warn"
+empty_enum_variants_with_brackets = "warn"
+empty_structs_with_brackets = "warn"
+fn_to_numeric_cast_any = "warn"
+if_then_some_else_none = "warn"
+map_err_ignore = "warn"
+redundant_type_annotations = "warn"
+renamed_function_params = "warn"
+semicolon_outside_block = "warn"
+undocumented_unsafe_blocks = "warn"
+unnecessary_safety_comment = "warn"
+unnecessary_safety_doc = "warn"
+unneeded_field_pattern = "warn"
+unused_result_ok = "warn"
+too_long_first_doc_paragraph = "warn"
+
+# Opt-outs. Each of these fires on code that is deliberate here; the reason is
+# the same everywhere, so it is recorded once instead of on every site.
+missing_errors_doc = "allow"          # per-module docs describe error surfaces
+must_use_candidate = "allow"        # builders and parsers are chained, not ignored
+unreadable_literal = "allow"        # magic numbers and bit masks in binary formats
+cast_possible_truncation = "allow"  # deliberately narrowing ABI-derived integers
+cast_possible_wrap = "allow"        # deliberately narrowing ABI-derived integers
+cast_sign_loss = "allow"            # deliberately reinterpreting sign-bit-free fields
+cast_lossless = "allow"             # widening casts document the target type
+doc_markdown = "allow"              # Xcode identifiers are not Rust item names
+assert_is_empty = "allow"           # `assert!(x.is_empty())` states the intent
+too_many_lines = "allow"            # format tables are long by nature
+literal_string_with_formatting_args = "allow"
+
+# Not yet clean; each is scheduled to be fixed and then removed from this list.
+map_unwrap_or = "allow"
+redundant_closure_for_method_calls = "allow"
+format_push_string = "allow"
+single_match_else = "allow"
+match_wildcard_for_single_variants = "allow"
+unnecessary_debug_formatting = "allow"
+manual_let_else = "allow"
+case_sensitive_file_extension_comparisons = "allow"
+unnecessary_wraps = "allow"
+explicit_iter_loop = "allow"
+unnested_or_patterns = "allow"
+many_single_char_names = "allow"
+elidable_lifetime_names = "allow"
+ignored_unit_patterns = "allow"
+items_after_statements = "allow"
+unused_self = "allow"
+needless_pass_by_value = "allow"
+ref_option = "allow"
+similar_names = "allow"
+match_same_arms = "allow"
+assigning_clones = "allow"
+semicolon_if_nothing_returned = "allow"
+needless_raw_string_hashes = "allow"
+format_collect = "allow"
+stable_sort_primitive = "allow"
+match_bool = "allow"
+implicit_clone = "allow"
+uninlined_format_args = "allow"
+manual_string_new = "allow"

@@ -2,13 +2,21 @@
 #
 #   make            build the tool
 #   make test       the test suite
+#   make check      everything CI gates on: formatting, lints, tests
+#   make fmt        format the sources
+#   make lint       clippy over every target, warnings as errors
+#   make doc        build the documentation, warnings as errors
+#   make audit      known vulnerabilities in the dependency tree
 #   make ios-app    build the fixture app against Apple's SDK (needs IPHONEOS_SDK)
 #   make docker-test / docker-shell
 #                   run the suite or a shell inside the Linux container
+#
+# Conventions and the lint policy are in docs/RUST.md.
 
 MAKEFLAGS += --no-print-directory
 
-.PHONY: all xcp test ios-app ios-assets-app ios-swift-app run-hello-deps docker-test docker-shell clean
+.PHONY: all xcp test check fmt fmt-check lint doc audit ios-app ios-assets-app \
+	ios-swift-app run-hello-deps docker-test docker-shell clean
 
 all: xcp
 
@@ -17,6 +25,25 @@ xcp:
 
 test:
 	cargo test
+
+check: fmt-check lint test
+
+fmt:
+	cargo fmt --all
+
+fmt-check:
+	cargo fmt-check
+
+# The workspace lint table turns off what this codebase deliberately does; see
+# the comments next to each entry in the root Cargo.toml.
+lint:
+	cargo lint
+
+doc:
+	RUSTDOCFLAGS="-D warnings" cargo doc-check
+
+audit:
+	cargo audit
 
 # ---- iOS: build an app bundle against Apple's SDK ----
 #

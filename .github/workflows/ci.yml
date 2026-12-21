@@ -8,25 +8,38 @@ jobs:
   linux:
     # The Swift image carries clang, swiftc and ld64.lld on Linux; Rust is added
     # for the tool itself.
-    runs-on: ubuntu-24.04
-    container: swift:6.2
+    runs-on: ubuntu-26.04
+    container: swift:6.4
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install build dependencies
         run: |
           apt-get update
           apt-get install -y --no-install-recommends \
-            make build-essential ca-certificates curl lld-20
+            make build-essential ca-certificates curl lld-21
 
+      # `rust-toolchain.toml` names the toolchain and its components, so rustup
+      # installs exactly what the gates were run with.
       - name: Install Rust
         run: |
           curl -sSf https://sh.rustup.rs \
-            | sh -s -- -y --default-toolchain stable --profile minimal
+            | sh -s -- -y --default-toolchain none --profile minimal
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      # The gates from docs/RUST.md, in the order a failing one is cheapest to
+      # act on.
+      - name: Formatting
+        run: make fmt-check
+
+      - name: Lints
+        run: make lint
 
       - name: Build
         run: make all
+
+      - name: Documentation
+        run: make doc
 
       - name: Test
         run: make test
@@ -34,9 +47,9 @@ jobs:
   # Reads a real iOS SDK, which only a macOS runner has: it proves the SDK
   # parser and the stub preparation against what Apple actually ships.
   sdk:
-    runs-on: macos-14
+    runs-on: macos-26
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Build xcp
         run: cargo build --release -p xcp
@@ -51,3 +64,12 @@ jobs:
         run: |
           SDK=$(xcrun --sdk iphoneos --show-sdk-path)
           ./target/release/xcp sdk prepare --sdk "$SDK" --out /tmp/prepared | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # Fails when a dependency (or a transitive one) has a published advisory.
+  audit:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: rustsec/audit-check@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}

@@ -1,0 +1,7 @@
+[toolchain]
+# Pinned so that `cargo fmt --check` and `cargo clippy` reproduce the same
+# result for everyone; rustup installs this toolchain on first use.
+# See docs/RUST.md for how this relates to the crate's `rust-version`.
+channel = "1.100.1"
+components = ["clippy", "rustfmt"]
+profile = "minimal"

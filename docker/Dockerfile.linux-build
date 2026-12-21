@@ -9,19 +9,22 @@
 #   docker build -f docker/Dockerfile.linux-build -t xcp-linux .
 # Run the smoke test:
 #   docker run --rm --platform linux/arm64 xcp-linux
-FROM swift:6.2
+FROM swift:6.4
 
 # Install Rust (to build xcp itself).
 RUN apt-get update && apt-get install -y --no-install-recommends \
         curl git build-essential ca-certificates \
-        # ld64.lld: Mach-O linking for iOS builds. Current SDK stubs need lld 20.
-        lld-20 \
+        # ld64.lld: Mach-O linking for iOS builds. The image bundles LLD 21; the
+        # same package a Linux user installs is added so both are the same version.
+        lld-21 \
     && rm -rf /var/lib/apt/lists/*
 
 ENV RUSTUP_HOME=/opt/rustup \
     CARGO_HOME=/opt/cargo \
     PATH=/opt/cargo/bin:$PATH
-RUN curl -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --profile minimal
+# `rust-toolchain.toml` names the toolchain and its components, so rustup installs
+# exactly what the sources were checked with.
+RUN curl -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain none --profile minimal
 
 WORKDIR /workspace
 COPY . .

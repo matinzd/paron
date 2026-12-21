@@ -99,7 +99,7 @@ project model out on a Linux binary.
 
 ## Quick start
 
-Requires Rust, and for iOS builds clang, `ld64.lld` (in `lld-20`), and an iOS SDK
+Requires Rust, and for iOS builds clang, `ld64.lld` (in `lld-21`), and an iOS SDK
 from an Xcode installation.
 
 ```sh
@@ -334,3 +334,12 @@ Architecture decision records live in [`docs/adr/`](docs/adr/README.md): why the
 SDK is used rather than reimplemented, why the tool is in Rust, why `.pbxproj`
 only, what the compile database is for, how packaging and signing are staged, and
 how verification runs.
+
+## Development
+
+```sh
+make check      # formatting, lints and tests: what CI gates on
+```
+
+Where code goes, the lint policy and the conventions for errors, panics and
+documentation are in [`docs/RUST.md`](docs/RUST.md).

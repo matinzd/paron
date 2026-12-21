@@ -1,8 +1,7 @@
 # Rust
 /target/
-xcp/target/
+**/target/
 **/*.rs.bk
-Cargo.lock
 
 # Xcode
 DerivedData/

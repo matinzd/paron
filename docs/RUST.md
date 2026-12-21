@@ -1,0 +1,122 @@
+# Writing Rust in this repository
+
+The code follows the [Pragmatic Rust Guidelines][guidelines] and the
+[Rust API Guidelines][api]. This page records the parts a contributor has to
+know: where code goes, what CI gates on, and the few decisions the workspace
+makes once so that review does not have to make them again.
+
+## Layout
+
+```
+Cargo.toml            workspace: shared edition, MSRV, dependencies, lints
+rust-toolchain.toml   the toolchain the lints and formatting are checked with
+rustfmt.toml          formatting settings
+crates/
+  xcp/                the tool: library plus a thin `main.rs`
+    src/
+    tests/            integration tests against the public API
+fixtures/             Xcode projects and compiled artefacts the tests read
+```
+
+Crates live directly under `crates/`, one directory each, with every crate
+listed as a workspace member. A crate's metadata and dependency versions are
+declared once in the root `Cargo.toml` (`[workspace.package]`,
+`[workspace.dependencies]`) and inherited, so a version can never disagree with
+itself across the workspace.
+
+Tests that only need the public API go in `tests/`. Unit tests stay beside the
+code they exercise, in a `#[cfg(test)] mod tests` at the bottom of the module.
+A test that reads a fixture resolves it from the repository root — through
+`crate::test_fixtures::fixture` in a unit test, and through the `fixture` helper
+at the top of `tests/integration.rs` — never through a relative path, because
+the working directory a test runs in is not a property the test controls.
+
+## Edition, toolchain and MSRV
+
+* The edition is **2024**.
+* `rust-toolchain.toml` pins the toolchain the gates were last run with, so
+  `cargo fmt --check` and `cargo clippy` give the same answer everywhere.
+* `rust-version` is the minimum a user needs. Raise it only when a feature
+  requires it, and keep it a few releases behind current stable; it is not tied
+  to the pinned toolchain. Clippy's `incompatible_msrv` lint, which is on by
+  default, keeps the code honest about it.
+
+## Commands
+
+```sh
+make check      # formatting, lints and tests: the same gates CI runs
+make fmt        # rewrite the sources
+cargo lint      # clippy over every target with warnings as errors
+cargo doc-check # rustdoc with warnings as errors
+make audit      # cargo-audit over Cargo.lock (`cargo install cargo-audit`)
+```
+
+`Cargo.lock` is committed: this is an application, and the build has to be the
+same one that was tested.
+
+## Lints
+
+The lint table at the bottom of the root `Cargo.toml` enables:
+
+* the compiler lints for ambiguous negative literals, missing `Debug`
+  implementations, redundant imports and lifetimes, and trivial numeric casts;
+* `unsafe_code = "forbid"` — the tool parses untrusted files, and it should do
+  so in safe Rust or not at all;
+* every clippy group except `nursery`, plus the `restriction` lints the
+  guidelines recommend (`undocumented_unsafe_blocks`, `map_err_ignore`,
+  `unused_result_ok`, `allow_attributes_without_reason`, and the rest).
+
+Warnings are errors in CI (`cargo clippy -- -D warnings`), so a lint is either
+satisfied, fixed, or turned off in the workspace table with a comment saying why.
+
+Lints are switched off for one of two recorded reasons:
+
+* **Not applicable here.** A parser of binary formats writes bit masks as
+  literals and narrows ABI-derived integers on purpose, so `unreadable_literal`
+  and the `cast_*` lints would only demand noise.
+* **Not yet clean.** Each entry under that heading in `Cargo.toml` is a
+  mechanical cleanup waiting to happen: fix the sites, delete the line. Nothing
+  new should be added to that list.
+
+Suppress a lint at a single site with `#[expect(...)]` and a `reason`, never a
+bare `#[allow]`:
+
+```rust
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a link line is assembled from the settings, the target and the objects"
+)]
+pub fn link_arguments(/* ... */) {}
+```
+
+`#[expect]` warns when the lint no longer fires, so the annotation goes away with
+the problem it was added for.
+
+## Documentation
+
+Every module has `//!` documentation that says what it is for and which formats
+it handles; public items have `///` documentation whose first sentence is one
+line. Docs describe the code as it is, not the history of how it got there —
+decisions that need a narrative belong in `docs/adr/`, and measurements in
+`docs/DESIGN.md`.
+
+## Errors and panics
+
+* Library code returns a `Result` with a context-carrying error; `main.rs`
+  prints it and exits non-zero.
+* A detected programming bug — an invariant the type system could not express —
+  is a panic with a message that names the invariant.
+* `println!` is only for the CLI's own output; everything else reports through
+  the command's exit code and `stderr`.
+
+## References
+
+* [Pragmatic Rust Guidelines][guidelines] — the source of the lint set and the
+  API conventions used above.
+* [Rust API Guidelines][api] — naming, traits, and the `as_`/`to_`/`into_`
+  conversion conventions.
+* [Rust Style Guide][style] — formatting beyond what `rustfmt` decides.
+
+[guidelines]: https://microsoft.github.io/rust-guidelines/
+[api]: https://rust-lang.github.io/api-guidelines/checklist.html
+[style]: https://doc.rust-lang.org/nightly/style-guide/
