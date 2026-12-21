@@ -212,35 +212,35 @@ fn copy_and_rewrite(source: &Path, destination: &Path, rewritten: &mut usize) ->
 /// Swift version, and only a matching compiler can read them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SwiftToolchain {
-    /// Directory holding the SDK's Swift modules and stdlib (`usr/lib/swift`).
-    pub resource_dir: PathBuf,
+    /// The build tag the SDK's interfaces were produced by, e.g.
+    /// `swiftlang-6.4.2.1.9`.
+    pub expected_tag: Option<String>,
+    /// A resource directory to force, from `$SWIFT_RESOURCE_DIR`.
+    pub resource_dir: Option<PathBuf>,
     /// The Swift version the SDK's interfaces were built with, if knowable.
     pub expected_version: Option<String>,
 }
 
 impl SwiftToolchain {
-    /// Work out what to use for `sdk`: a resource directory from
-    /// `$SWIFT_RESOURCE_DIR` or the SDK's own `usr/lib/swift`, and the version
-    /// recorded in a `.swiftinterface`.
+    /// What the SDK says about its Swift modules, and any resource directory the
+    /// caller insists on.
+    ///
+    /// A compiler that ships with the same toolchain as the SDK needs nothing:
+    /// `-sdk` is enough for it to find the platform's modules *and* its own
+    /// `SwiftShims`. `$SWIFT_RESOURCE_DIR` therefore only takes effect when it is
+    /// set, and it is not a substitute for a matching compiler — the shims live
+    /// in the toolchain, not in the SDK.
     pub fn for_sdk(sdk: &IosSdk) -> Option<SwiftToolchain> {
-        let resource_dir = match std::env::var_os("SWIFT_RESOURCE_DIR") {
-            Some(dir) => PathBuf::from(dir),
-            None => {
-                let in_sdk = sdk.root.join("usr/lib/swift");
-                if in_sdk.join("Swift.swiftmodule").exists() {
-                    in_sdk
-                } else {
-                    return None;
-                }
-            }
-        };
+        let in_sdk = sdk.root.join("usr/lib/swift");
+        let interface = interface_text(&in_sdk)?;
         Some(SwiftToolchain {
-            expected_version: interface_swift_version(&resource_dir),
-            resource_dir,
+            expected_version: interface_swift_version(&in_sdk),
+            expected_tag: interface_swift_tag(&interface),
+            resource_dir: std::env::var_os("SWIFT_RESOURCE_DIR").map(PathBuf::from),
         })
     }
 
-    /// Whether `swiftc` reports the version this SDK needs. `None` when the SDK
+    /// Whether `swiftc` can read the SDK's Swift modules. `None` when the SDK
     /// does not say, in which case the check is skipped rather than guessed.
     pub fn version_matches(&self, swiftc: &Path) -> Option<bool> {
         let expected = self.expected_version.as_deref()?;
@@ -249,7 +249,10 @@ impl SwiftToolchain {
             .output()
             .ok()?;
         let text = String::from_utf8_lossy(&output.stdout);
-        Some(matches_version(&text, expected))
+        Some(
+            matches_version(&text, expected)
+                && matches_build_tag(&text, self.expected_tag.as_deref()),
+        )
     }
 
     /// Arguments that point the compiler at the SDK's Swift modules, and at the
@@ -260,15 +263,18 @@ impl SwiftToolchain {
     /// everything that touches a C header fails with "file not found" rather than
     /// anything resembling the cause.
     pub fn arguments(&self, swiftc: &Path) -> Vec<String> {
-        let mut argv = vec![
-            "-resource-dir".to_string(),
-            self.resource_dir.to_string_lossy().into_owned(),
-        ];
-        if let Some(include) = clang_builtin_include(swiftc) {
+        let mut argv = Vec::new();
+        if let Some(dir) = &self.resource_dir {
+            argv.push("-resource-dir".to_string());
+            argv.push(dir.to_string_lossy().into_owned());
+        }
+        if self.resource_dir.is_some() {
+            if let Some(include) = clang_builtin_include(swiftc) {
             argv.push("-Xcc".to_string());
             argv.push("-isystem".to_string());
-            argv.push("-Xcc".to_string());
-            argv.push(include.to_string_lossy().into_owned());
+                argv.push("-Xcc".to_string());
+                argv.push(include.to_string_lossy().into_owned());
+            }
         }
         argv
     }
@@ -310,6 +316,19 @@ fn resolve_on_path(name: &str) -> Option<PathBuf> {
 
 /// The Swift version from a `.swiftinterface` header, e.g. `6.4.2` from
 /// `// swift-compiler-version: Apple Swift version 6.4.2 effective-5.10 ...`.
+/// The first `.swiftinterface` of the SDK's Swift module.
+fn interface_text(resource_dir: &Path) -> Option<String> {
+    let modules = resource_dir.join("Swift.swiftmodule");
+    for entry in fs::read_dir(&modules).ok()? {
+        let path = entry.ok()?.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("swiftinterface") {
+            continue;
+        }
+        return fs::read_to_string(&path).ok();
+    }
+    None
+}
+
 pub fn interface_swift_version(resource_dir: &Path) -> Option<String> {
     let modules = resource_dir.join("Swift.swiftmodule");
     for entry in fs::read_dir(&modules).ok()? {
@@ -339,11 +358,7 @@ fn version_from_interface(text: &str) -> Option<String> {
 
 /// Whether `swiftc --version` output satisfies `expected` (same major.minor).
 pub fn matches_version(output: &str, expected: &str) -> bool {
-    let reported = output
-        .lines()
-        .find(|line| line.starts_with("Swift version"))
-        .and_then(|line| line.split_whitespace().nth(2));
-    let Some(reported) = reported else {
+    let Some(reported) = reported_swift_version(output) else {
         return false;
     };
     fn major_minor(text: &str) -> (u32, u32) {
@@ -352,7 +367,43 @@ pub fn matches_version(output: &str, expected: &str) -> bool {
         let minor = parts.next().and_then(|p| p.parse().ok()).unwrap_or(0);
         (major, minor)
     }
-    major_minor(reported) == major_minor(expected)
+    major_minor(&reported) == major_minor(expected)
+}
+
+/// The version `swiftc --version` reports.
+///
+/// The line does not always start with it — Xcode's compiler prints
+/// `swift-driver version: 1.168.6 Apple Swift version 6.4.2 (...) — so the
+/// marker is searched for rather than anchored.
+pub fn reported_swift_version(output: &str) -> Option<String> {
+    let after = output.split("Swift version").nth(1)?;
+    let version = after.split_whitespace().next()?;
+    if version.chars().next()?.is_ascii_digit() {
+        Some(version.to_string())
+    } else {
+        None
+    }
+}
+
+/// The build tag in the parentheses, `swiftlang-6.4.2.1.9` or
+/// `swift-6.4.2-RELEASE`.
+pub fn reported_swift_tag(output: &str) -> Option<String> {
+    let after = output.split("Swift version").nth(1)?;
+    let open = after.find('(')?;
+    let rest = &after[open + 1..];
+    let close = rest.find(')')?;
+    Some(rest[..close].split_whitespace().next()?.to_string())
+}
+
+/// Whatever an SDK's `.swiftinterface` says about the build tag.
+pub fn interface_swift_tag(text: &str) -> Option<String> {
+    let marker = "swift-compiler-version:";
+    let start = text.find(marker)? + marker.len();
+    let line = text[start..].lines().next()?.trim();
+    let open = line.find('(')?;
+    let rest = &line[open + 1..];
+    let close = rest.find(')')?;
+    Some(rest[..close].split_whitespace().next()?.to_string())
 }
 
 /// Find a Mach-O linker: `$XCP_LD64_LLD`, then `PATH`, then the usual LLVM
@@ -405,6 +456,21 @@ pub fn find_macho_linker_in(
         }
     }
     None
+}
+
+/// Whether the toolchain is built by whoever built the SDK.
+///
+/// The interface records `swiftlang-6.4.2.1.9`; an open-source toolchain of the
+/// same version reports `swift-6.4.2-RELEASE` and cannot read Apple's modules,
+/// so the tags have to agree when both are known.
+pub fn matches_build_tag(output: &str, expected: Option<&str>) -> bool {
+    let Some(expected) = expected else {
+        return true;
+    };
+    if !expected.starts_with("swiftlang") {
+        return true;
+    }
+    matches!(reported_swift_tag(output), Some(tag) if tag == expected)
 }
 
 /// The first `"key": "value"` string in a flat JSON object. `SDKSettings.json`
@@ -547,12 +613,26 @@ mod tests {
         )
         .unwrap();
         let toolchain = SwiftToolchain {
-            resource_dir: dir.clone(),
+            resource_dir: Some(dir.clone()),
             expected_version: interface_swift_version(&dir),
+            expected_tag: None,
         };
         let argv = toolchain.arguments(Path::new("/nonexistent/swiftc"));
         assert_eq!(argv[0], "-resource-dir");
         assert_eq!(argv[1], dir.to_string_lossy());
+
+        // Without an explicit resource directory nothing is added: a compiler
+        // shipped with the SDK's toolchain finds the modules through `-sdk` and
+        // finds its own `SwiftShims`, which a redirected resource directory
+        // hides.
+        let hosts_own = SwiftToolchain {
+            resource_dir: None,
+            expected_version: None,
+            expected_tag: None,
+        };
+        assert!(hosts_own
+            .arguments(Path::new("/nonexistent/swiftc"))
+            .is_empty());
 
         // A real toolchain also points the importer at its C builtin headers.
         let fake_toolchain = dir.clone();
@@ -647,5 +727,51 @@ mod linker_tests {
         // Either a system install answers, or there is none — but never a path
         // that does not exist.
         assert!(found.as_ref().is_none_or(|path| path.join("ld64.lld").exists()));
+    }
+}
+
+#[cfg(test)]
+mod swift_version_tests {
+    use super::*;
+
+    // What Xcode's compiler prints: the version is not at the start of the line.
+    const APPLE: &str = "swift-driver version: 1.168.6 Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)\nTarget: arm64-apple-macosx27.2.0\n";
+    // What an open-source toolchain of the same version prints.
+    const SOURCE: &str = "Swift version 6.4.2 (swift-6.4.2-RELEASE)\nTarget: x86_64-unknown-linux-gnu\n";
+
+    #[test]
+    fn the_version_is_found_however_the_line_begins() {
+        assert_eq!(reported_swift_version(APPLE).as_deref(), Some("6.4.2"));
+        assert_eq!(reported_swift_version(SOURCE).as_deref(), Some("6.4.2"));
+        assert_eq!(reported_swift_version("no version here"), None);
+    }
+
+    #[test]
+    fn a_matching_apple_toolchain_is_accepted() {
+        assert!(matches_version(APPLE, "6.4.2"));
+        assert!(matches_build_tag(APPLE, Some("swiftlang-6.4.2.1.9")));
+    }
+
+    #[test]
+    fn the_open_source_toolchain_is_refused_even_at_the_same_version() {
+        // The SDK's interfaces name the compiler that built them, and Apple's
+        // modules are not readable by the open-source one.
+        assert!(matches_version(SOURCE, "6.4.2"));
+        assert!(!matches_build_tag(SOURCE, Some("swiftlang-6.4.2.1.9")));
+    }
+
+    #[test]
+    fn a_different_version_is_refused() {
+        assert!(!matches_version(SOURCE, "6.5.1"));
+        assert!(!matches_version(APPLE, "6.5"));
+    }
+
+    #[test]
+    fn the_tag_is_read_from_an_interface() {
+        let text = "// swift-compiler-version: Apple Swift version 6.4.2 effective-5.10 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)\n";
+        assert_eq!(interface_swift_tag(text).as_deref(), Some("swiftlang-6.4.2.1.9"));
+        assert_eq!(version_from_interface(text).as_deref(), Some("6.4.2"));
+        // An interface that says nothing about the tag leaves the check off.
+        assert!(matches_build_tag(SOURCE, None));
     }
 }

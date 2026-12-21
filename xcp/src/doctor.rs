@@ -70,16 +70,20 @@ pub fn run() -> Vec<Check> {
             // Swift support needs the SDK's Swift modules.
             match crate::ios::SwiftToolchain::for_sdk(&sdk) {
                 Some(swift) => {
-                    let expected = swift.expected_version.clone().unwrap_or_else(|| "unknown".to_string());
+                    let expected = swift
+                        .expected_version
+                        .clone()
+                        .unwrap_or_else(|| "unknown".to_string());
+                    let tag = swift.expected_tag.clone().unwrap_or_default();
                     checks.push(Check::pass(
                         "Swift modules",
-                        format!("{expected} (from {})", swift.resource_dir.display()),
+                        format!("{expected} ({tag}), built by {expected_tag_note}",
+                                expected_tag_note = "the SDK's own toolchain"),
                     ));
                 }
                 None => checks.push(Check::fail(
                     "Swift modules",
-                    "set SWIFT_RESOURCE_DIR to the Swift toolchain's usr/lib/swift; \
-                     without it only Objective-C sources build",
+                    "the SDK carries no Swift modules; only Objective-C sources build",
                 )),
             }
         }
