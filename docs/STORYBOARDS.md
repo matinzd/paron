@@ -90,22 +90,33 @@ really is: the storyboard's attributes, named.
 ### Values
 
 The value table is a flat run of records, one per property: a key index as one of
-those integers, then a **type as a plain byte**, then a payload whose shape the
-type decides.
+those integers, then a **type as a plain byte**, then a payload whose length and
+meaning the type decides.
 
 | type | payload | read as |
 |---|---|---|
-| `0x00` | one integer | a reference to an object by index |
+| `0x00` | 1 byte | a reference to an object by index |
+| `0x03` | 8 bytes | unidentified — sits where a view's transform would |
+| `0x04` | none | a flag |
 | `0x05` | none | empty |
+| `0x06` | 4 bytes | a float or 32-bit integer (`00 00 80 3f` is 1.0) |
+| `0x07` | 2 bytes | unidentified — probably a pair |
 | `0x08` | length, then bytes | a string (`85 08 8c "IBFilesOwner"` is key 5, type 8, twelve bytes) |
-| `0x0a` | four bytes, little-endian | an integer (`88 0a 01 00 00 00` is key 8, value 1) |
+| `0x09` | 2 bytes | unidentified — probably a pair |
+| `0x0a` | 4 bytes, little-endian | an integer (`88 0a 01 00 00 00` is key 8, value 1) |
 
-Reading the controller nib this way consumes its table exactly — 323 bytes, and
-the records end where the class table begins — which is the check that the shapes
-are right. The view nib decodes the same way until a record with type `0x07` or
-`0x09`, whose payload is not identified yet; both appear where a view's geometry
-and colour would be, so they are probably the primitive encodings (`NSRect`,
-`NSColor`) rather than anything structural.
+Read this way, the controller nib's table consumes its 323 bytes exactly and
+yields exactly the 43 values its header claims — the check that the shapes are
+right rather than a guess. The view nib consumes its 711 bytes to the last one but
+reports 97 of the 101 values its header claims, so four records are being swallowed
+somewhere: either `0x07`/`0x09` hold a nested record that this reading flattens, or
+a payload-less type has a payload after all. That is where the decode stands.
+
+A colour shows what the types are for. `labelColor` in the view nib reads
+`b7 00 02 b1 06 … af 06 00 00 80 3f a9 08 81 30 aa 00 04`: a reference, four
+floats — `0.0, 1.0` among them — a one-character string and a small integer. The
+same sequence appears twice, once per colour, which is what a reader wants of a
+format like this: the same attribute always looks the same.
 
 ### Classes
 
