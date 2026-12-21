@@ -216,8 +216,10 @@ run anything — without them the app installs and then refuses to start.
 ## Assets and storyboards
 
 `actool` compiles `.xcassets` into `Assets.car` and `ibtool` compiles
-`.storyboard`/`.xib` into `.storyboardc`. `ibtool` is not implemented here at all,
-and neither has to be — there are three ways to build an app that uses them:
+`.storyboard`/`.xib` into `.storyboardc`. `ibtool` is not implemented here;
+[`docs/STORYBOARDS.md`](docs/STORYBOARDS.md) records what its output looks like.
+Neither compiler has to be used — there are three ways to build an app that
+needs them:
 
 **1. Compile once on a Mac, commit the artefact.** The compiled form is a static
 file the app reads; regenerate it when the sources change.
@@ -237,7 +239,7 @@ source, so the project does not even have to change.
 command, so a project can fetch the artefacts from a Mac over `ssh` — or a macOS
 CI job can compile them and hand them to the Linux build.
 
-**3. Let `xcp` ship the images.** An uncompiled catalogue does not have to stop
+**3. Let `xcp` ship what it can.** An uncompiled catalogue does not have to stop
 the build: `xcp` copies each image set out as a loose file — `Sample.imageset`
 becomes `Sample.png`, its 2x and 3x entries `Sample@2x.png` and `Sample@3x.png` —
 and `imageNamed:` looks for exactly that when the bundle carries no `Assets.car`.
@@ -300,8 +302,9 @@ names usually say which runtime rule fired.
 
 ## Plan
 
-What is next — Swift toolchain, real signing, install, `.xcproj`, resource
-compilation — is in [`docs/PLAN.md`](docs/PLAN.md).
+What is next — the compiled asset catalogue, and nib compilation — is in
+[`docs/PLAN.md`](docs/PLAN.md); the formats themselves are in
+[`docs/CAR.md`](docs/CAR.md) and [`docs/STORYBOARDS.md`](docs/STORYBOARDS.md).
 
 ## Decisions
 
