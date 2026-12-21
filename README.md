@@ -201,7 +201,8 @@ xcp test --project MyApp.xcodeproj --target MyAppTests
 A unit-test target is built as a `.xctest` bundle (linked with `-bundle
 -undefined dynamic_lookup`, since a test bundle has no entry point and resolves
 its host's symbols when loaded) and handed to the platform's own `xctest` agent in
-the simulator. The exit code is 1 when anything fails, or when nothing ran.
+the simulator. The exit code is 1 when a test fails or when nothing ran. A
+build that fails first exits with `xcodebuild`'s code (65).
 
 ## Running in the simulator
 

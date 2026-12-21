@@ -65,11 +65,23 @@ pub struct Invocation {
     pub action: Action,
 }
 
-/// A parse failure, with a message suitable for the user.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ParseError(pub String);
+/// The exit codes `xcodebuild` uses, measured against Xcode 27.2. They are the
+/// ones `sysexits.h` names.
+///
+/// A bad option, an option with no value, or an SDK that is not there.
+const EXIT_USAGE: i32 = 64;
+/// An unknown action, target or scheme, or a build that failed.
+const EXIT_FAILED: i32 = 65;
+/// No project, or one that does not exist.
+const EXIT_NO_PROJECT: i32 = 66;
+/// A project that is there and cannot be read.
+const EXIT_UNREADABLE: i32 = 74;
 
-impl std::fmt::Display for ParseError {
+/// Why an invocation failed: a message for the user, and the exit code.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Failure(pub String, pub i32);
+
+impl std::fmt::Display for Failure {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}", self.0)
     }
@@ -80,7 +92,7 @@ impl std::fmt::Display for ParseError {
 /// The action may appear before or after the flags, as with the real tool. A
 /// `-project` pointing at a `.xcodeproj` directory is expanded to its
 /// `project.pbxproj`.
-pub fn parse(args: &[String]) -> Result<Invocation, ParseError> {
+pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
     let mut project: Option<PathBuf> = None;
     let mut target = None;
     let mut configuration = None;
@@ -100,36 +112,35 @@ pub fn parse(args: &[String]) -> Result<Invocation, ParseError> {
 
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
+        let mut value = || {
+            iter.next()
+                .cloned()
+                .ok_or_else(|| Failure(format!("option '{arg}' requires an argument"), EXIT_USAGE))
+        };
         match arg.as_str() {
-            "-project" => {
-                let value = iter
-                    .next()
-                    .ok_or_else(|| ParseError("-project requires a path".into()))?;
-                project = Some(project_path(value));
-            }
-            "-target" => target = iter.next().cloned(),
-            "-configuration" => configuration = iter.next().cloned(),
-            "-sdk" => sdk = iter.next().cloned(),
-            "--sdk-root" => sdk_root = iter.next().map(std::path::PathBuf::from),
-            "--identity" => identity = iter.next().cloned(),
-            "--profile" => profile = iter.next().map(std::path::PathBuf::from),
-            "--certificate-chain" => certificate_chain = iter.next().map(std::path::PathBuf::from),
-            "--team" => team = iter.next().cloned(),
+            "-project" => project = Some(project_path(&value()?)),
+            "-target" => target = Some(value()?),
+            "-configuration" => configuration = Some(value()?),
+            "-sdk" => sdk = Some(value()?),
+            "--sdk-root" => sdk_root = Some(value()?.into()),
+            "--identity" => identity = Some(value()?),
+            "--profile" => profile = Some(value()?.into()),
+            "--certificate-chain" => certificate_chain = Some(value()?.into()),
+            "--team" => team = Some(value()?),
             "--objc-runtime" | "-objc-runtime" => {
-                let name = iter
-                    .next()
-                    .ok_or_else(|| ParseError("--objc-runtime requires a name".into()))?;
-                objc_runtime = ObjcRuntime::parse(name)
-                    .ok_or_else(|| ParseError(format!("unknown Objective-C runtime '{name}'")))?;
+                let name = value()?;
+                objc_runtime = ObjcRuntime::parse(&name).ok_or_else(|| {
+                    Failure(format!("unknown Objective-C runtime '{name}'"), EXIT_USAGE)
+                })?;
             }
-            "-scheme" => scheme = iter.next().cloned(),
-            "-derivedDataPath" => derived_data = iter.next().map(PathBuf::from),
-            "-archivePath" | "--archive-path" => archive_path = iter.next().map(PathBuf::from),
-            "--ipa" => ipa_path = iter.next().map(PathBuf::from),
+            "-scheme" => scheme = Some(value()?),
+            "-derivedDataPath" => derived_data = Some(value()?.into()),
+            "-archivePath" | "--archive-path" => archive_path = Some(value()?.into()),
+            "--ipa" => ipa_path = Some(value()?.into()),
             // -destination selects a simulator or device; we build for the host
             // or -sdk, so accept and ignore it rather than failing scripts.
             "-destination" => {
-                iter.next();
+                value()?;
             }
             "-quiet" => quiet = true,
             "-version" => action = Some(Action::Version),
@@ -139,9 +150,14 @@ pub fn parse(args: &[String]) -> Result<Invocation, ParseError> {
             "clean" => action = Some(Action::Clean),
             "archive" => action = Some(Action::Archive),
             other if other.starts_with('-') => {
-                return Err(ParseError(format!("unsupported option '{other}'")));
+                return Err(Failure(format!("unsupported option '{other}'"), EXIT_USAGE));
             }
-            other => return Err(ParseError(format!("unsupported action '{other}'"))),
+            other => {
+                return Err(Failure(
+                    format!("unsupported action '{other}'"),
+                    EXIT_FAILED,
+                ));
+            }
         }
     }
 
@@ -167,7 +183,7 @@ pub fn parse(args: &[String]) -> Result<Invocation, ParseError> {
         });
     }
 
-    let project = project.ok_or_else(|| ParseError("no -project given".into()))?;
+    let project = project.ok_or_else(|| Failure("no -project given".into(), EXIT_NO_PROJECT))?;
     Ok(Invocation {
         project,
         target,
@@ -283,14 +299,14 @@ pub fn configurations(project: &PbxProject) -> Vec<String> {
 
 /// Run the invocation, printing `xcodebuild`-style output.
 ///
-/// Returns the process exit code: 0 on success, 1 when a build fails, 2 for
-/// usage problems.
+/// Returns the process exit code: 0 on success, otherwise the code `xcodebuild`
+/// gives for the same failure.
 pub fn run(args: &[String]) -> i32 {
     let invocation = match parse(args) {
         Ok(invocation) => invocation,
         Err(e) => {
             eprintln!("xcodebuild: error: {e}");
-            return 2;
+            return e.1;
         }
     };
 
@@ -314,7 +330,11 @@ pub fn run(args: &[String]) -> i32 {
                 "xcodebuild: error: cannot read {}: {e}",
                 project_path.display()
             );
-            return 2;
+            return if e.kind() == std::io::ErrorKind::NotFound {
+                EXIT_NO_PROJECT
+            } else {
+                EXIT_UNREADABLE
+            };
         }
     };
     let project = match crate::xcproj::is_xcproj(&project_path) {
@@ -328,14 +348,14 @@ pub fn run(args: &[String]) -> i32 {
                     "xcodebuild: error: cannot parse {}: {e}",
                     project_path.display()
                 );
-                return 2;
+                return EXIT_UNREADABLE;
             }
         },
         false => match PbxProject::parse(&input) {
             Ok(project) => project,
             Err(e) => {
                 eprintln!("xcodebuild: error: cannot parse project: {e}");
-                return 2;
+                return EXIT_UNREADABLE;
             }
         },
     };
@@ -378,7 +398,7 @@ pub fn run(args: &[String]) -> i32 {
                 Ok(target) => target,
                 Err(e) => {
                     eprintln!("xcodebuild: error: {e}");
-                    return 2;
+                    return EXIT_FAILED;
                 }
             };
             let configuration = invocation.configuration.as_deref().unwrap_or("Debug");
@@ -388,7 +408,7 @@ pub fn run(args: &[String]) -> i32 {
                 Ok(settings) => settings,
                 Err(e) => {
                     eprintln!("xcodebuild: error: {e}");
-                    return 2;
+                    return EXIT_FAILED;
                 }
             };
             println!("Build settings for action build and target {target}:");
@@ -423,7 +443,7 @@ pub fn run(args: &[String]) -> i32 {
                         "xcodebuild: error: cannot clean {}: {e}",
                         build_dir.display()
                     );
-                    1
+                    EXIT_FAILED
                 }
             }
         }
@@ -453,6 +473,8 @@ pub fn project_dir(project_file: &Path) -> PathBuf {
     project_file
         .parent()
         .and_then(|p| p.parent())
+        // `-project App.xcodeproj` leaves nothing in front of the project.
+        .filter(|p| !p.as_os_str().is_empty())
         .map(|p| p.to_path_buf())
         .unwrap_or_else(|| PathBuf::from("."))
 }
@@ -472,11 +494,10 @@ fn project_name(project_file: &Path) -> String {
 fn perform_build(
     project: &PbxProject,
     invocation: &Invocation,
-) -> Result<crate::executor::BuildOutput, String> {
-    let target = match resolve_target(project, invocation, Path::new(&invocation.project)) {
-        Ok(target) => target,
-        Err(e) => return Err(e.to_string()),
-    };
+) -> Result<crate::executor::BuildOutput, Failure> {
+    let failed = |message: String| Failure(message, EXIT_FAILED);
+    let target =
+        resolve_target(project, invocation, Path::new(&invocation.project)).map_err(failed)?;
     let configuration = invocation.configuration.as_deref().unwrap_or("Debug");
     let base_dir = project_dir(&invocation.project);
     let build_dir = build_dir_for(&invocation.project, invocation.derived_data.as_deref());
@@ -518,9 +539,12 @@ fn perform_build(
                     }
                 }
                 None => {
-                    return Err("no iOS Simulator SDK found. Pass --sdk-root, set \
-                                IPHONESIMULATOR_SDK, or install Xcode."
-                        .to_string());
+                    return Err(Failure(
+                        "no iOS Simulator SDK found. Pass --sdk-root, set \
+                         IPHONESIMULATOR_SDK, or install Xcode."
+                            .to_string(),
+                        EXIT_USAGE,
+                    ));
                 }
             }
         }
@@ -538,14 +562,18 @@ fn perform_build(
                     }
                 }
                 None => {
-                    return Err("no iOS SDK found. Pass --sdk-root, set IPHONEOS_SDK, or \
-                                install Xcode."
-                        .to_string());
+                    return Err(Failure(
+                        "no iOS SDK found. Pass --sdk-root, set IPHONEOS_SDK, or \
+                         install Xcode."
+                            .to_string(),
+                        EXIT_USAGE,
+                    ));
                 }
             }
         }
         Some(sdk) => BuildTarget {
-            triple: triple_for_sdk(sdk),
+            triple: triple_for_sdk(sdk)
+                .ok_or_else(|| Failure(format!("SDK \"{sdk}\" cannot be located."), EXIT_USAGE))?,
             sdk_path: None,
             objc_runtime: invocation.objc_runtime,
         },
@@ -605,7 +633,7 @@ fn perform_build(
             &build_target,
             false,
         )
-        .map_err(|e| e.to_string())
+        .map_err(|e| failed(e.to_string()))
 }
 
 /// `archive`: build, then package the app the way an `.xcarchive` and an `.ipa`
@@ -616,13 +644,13 @@ fn archive(project: &PbxProject, invocation: &Invocation) -> i32 {
         Err(e) => {
             eprintln!("xcodebuild: error: {e}");
             eprintln!("** ARCHIVE FAILED **");
-            return 1;
+            return e.1;
         }
     };
     let Some(bundle) = output.app_bundle else {
         eprintln!("xcodebuild: error: this target produces no app bundle to archive");
         eprintln!("** ARCHIVE FAILED **");
-        return 1;
+        return EXIT_FAILED;
     };
     let archive_path = invocation
         .archive_path
@@ -642,7 +670,7 @@ fn archive(project: &PbxProject, invocation: &Invocation) -> i32 {
     if let Err(e) = crate::archive::write_archive(&bundle.path, &archive_path, &properties) {
         eprintln!("xcodebuild: error: {e}");
         eprintln!("** ARCHIVE FAILED **");
-        return 1;
+        return EXIT_FAILED;
     }
     println!("    Archive {}", archive_path.display());
 
@@ -650,7 +678,7 @@ fn archive(project: &PbxProject, invocation: &Invocation) -> i32 {
         if let Err(e) = crate::archive::write_ipa(&bundle.path, ipa) {
             eprintln!("xcodebuild: error: {e}");
             eprintln!("** ARCHIVE FAILED **");
-            return 1;
+            return EXIT_FAILED;
         }
         println!("    Export {}", ipa.display());
     }
@@ -682,9 +710,11 @@ fn build(project: &PbxProject, invocation: &Invocation) -> i32 {
                 // An application product is reported as its bundle, which is
                 // what gets installed.
                 let artefact = match &output.app_bundle {
-                    Some(bundle) => bundle.path.display().to_string(),
-                    None => output.exe_path.display().to_string(),
+                    Some(bundle) => &bundle.path,
+                    None => &output.exe_path,
                 };
+                let here = std::env::current_dir().unwrap_or_default();
+                let artefact = artefact.strip_prefix(&here).unwrap_or(artefact).display();
                 println!(
                     "    Built {artefact} for {}",
                     invocation.target.as_deref().unwrap_or("target")
@@ -696,7 +726,7 @@ fn build(project: &PbxProject, invocation: &Invocation) -> i32 {
         Err(e) => {
             eprintln!("xcodebuild: error: {e}");
             eprintln!("** BUILD FAILED **");
-            1
+            e.1
         }
     }
 }
@@ -730,18 +760,19 @@ fn host_arch() -> &'static str {
     }
 }
 
-fn triple_for_sdk(sdk: &str) -> String {
+/// The triple an SDK's name stands for, or `None` for a name that is no SDK.
+fn triple_for_sdk(sdk: &str) -> Option<String> {
     let sdk = sdk.to_ascii_lowercase();
     let arch = host_arch();
     if sdk.starts_with("iphoneos") {
         // The device is arm64; only the simulator follows the host.
-        "arm64-apple-ios17.0".to_string()
+        Some("arm64-apple-ios17.0".to_string())
     } else if sdk.starts_with("iphonesimulator") {
-        format!("{arch}-apple-ios17.0-simulator")
+        Some(format!("{arch}-apple-ios17.0-simulator"))
     } else if sdk.starts_with("macosx") {
-        format!("{arch}-apple-macosx14.0")
+        Some(format!("{arch}-apple-macosx14.0"))
     } else {
-        host_triple()
+        None
     }
 }
 
@@ -854,10 +885,18 @@ mod tests {
     fn sdk_names_map_to_triples() {
         // A device triple is arm64 on every build host: an Intel Mac or an
         // x86_64 Linux box still produces an arm64 app.
-        assert_eq!(triple_for_sdk("iphoneos"), "arm64-apple-ios17.0");
-        assert!(triple_for_sdk("iphonesimulator").contains("apple-ios"));
-        assert!(triple_for_sdk("macosx").contains("apple-macosx"));
-        assert_eq!(triple_for_sdk("weird-sdk"), host_triple());
+        assert_eq!(
+            triple_for_sdk("iphoneos").as_deref(),
+            Some("arm64-apple-ios17.0")
+        );
+        assert!(
+            triple_for_sdk("iphonesimulator")
+                .unwrap()
+                .contains("apple-ios")
+        );
+        assert!(triple_for_sdk("macosx").unwrap().contains("apple-macosx"));
+        // Building for the host instead would hide a misspelt name.
+        assert_eq!(triple_for_sdk("weird-sdk"), None);
     }
 
     #[test]
@@ -902,6 +941,11 @@ mod tests {
         assert_eq!(
             project_dir(Path::new("/work/App.xcodeproj/project.pbxproj")),
             PathBuf::from("/work")
+        );
+        // `-project App.xcodeproj`, from the project's own directory.
+        assert_eq!(
+            project_dir(Path::new("App.xcodeproj/project.pbxproj")),
+            PathBuf::from(".")
         );
     }
 }

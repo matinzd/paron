@@ -53,6 +53,38 @@ fn a_project_that_is_not_there_is_an_error_not_a_crash() {
 }
 
 #[test]
+fn failures_exit_with_xcodebuild_s_codes() {
+    // Measured with Xcode 27.2's `xcodebuild` and the same arguments.
+    let project = fixtures().join("HelloCLI/HelloCLI.xcodeproj");
+    let project = project.to_str().unwrap();
+    let broken = std::env::temp_dir().join("xcp_cli_broken.xcodeproj");
+    std::fs::create_dir_all(&broken).unwrap();
+    std::fs::write(broken.join("project.pbxproj"), "{ garbage").unwrap();
+    for (arguments, code) in [
+        (vec!["-bogus"], 64),
+        (vec!["-project"], 64),
+        (vec!["-project", project, "-target"], 64),
+        (vec!["-project", project, "-sdk", "nosuchsdk", "build"], 64),
+        (vec!["-project", project, "bogusaction"], 65),
+        (vec!["-project", project, "-target", "Nope", "build"], 65),
+        (
+            vec!["-project", project, "-target", "Nope", "-showBuildSettings"],
+            65,
+        ),
+        (vec!["build"], 66),
+        (vec!["-project", "/nonexistent.xcodeproj", "-list"], 66),
+        (vec!["-project", broken.to_str().unwrap(), "-list"], 74),
+    ] {
+        let status = Command::new(binary())
+            .arg("xcodebuild")
+            .args(&arguments)
+            .status()
+            .expect("runs");
+        assert_eq!(status.code(), Some(code), "{arguments:?}");
+    }
+}
+
+#[test]
 fn listing_a_fixture_names_its_targets() {
     let project = fixtures().join("HelloiOS/HelloiOS.xcodeproj");
     let output = Command::new(binary())

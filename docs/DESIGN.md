@@ -77,9 +77,15 @@ ships or redistributes it.
 and prints `** BUILD SUCCEEDED **` / `** BUILD FAILED **`. `-destination` is accepted
 and ignored.
 
-It exits 0 on success, 1 when a build fails and 2 for a usage or project error.
-Those are not `xcodebuild`'s own numbers (64 for a bad option, 66 for a missing
-project), so a script should test for non-zero.
+It exits with `xcodebuild`'s own codes, measured against Xcode 27.2:
+
+| Code | When |
+|---|---|
+| 0 | success |
+| 64 | a bad option, an option with no value, or an SDK that is not there |
+| 65 | an unknown action, target or scheme, or a build that failed |
+| 66 | no project given, or one that does not exist |
+| 74 | a project that cannot be read or parsed |
 
 ## What is next
 
