@@ -806,9 +806,17 @@ fn xcconfig_entries_of(
         return Vec::new();
     };
     // The file reference's own `path` is relative to its group, so the resolved
-    // path is the one to read.
+    // path is the one to read. A file that is named but unreadable, or that
+    // `#include`s something that is not there, is reported rather than treated as
+    // empty — silently losing signing or endpoint settings is the worse outcome.
     match paths.get(&reference_id) {
-        Some(path) => crate::xcconfig::read(path),
+        Some(path) => match crate::xcconfig::try_read(path) {
+            Ok(entries) => entries,
+            Err(error) => {
+                eprintln!("xcp: {error}");
+                Vec::new()
+            }
+        },
         None => Vec::new(),
     }
 }

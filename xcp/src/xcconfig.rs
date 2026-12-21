@@ -177,3 +177,134 @@ mod tests {
         assert!(entries.len() < 100);
     }
 }
+
+/// Read a file, failing when a required `#include` cannot be found.
+///
+/// `#include?` is the optional form and stays silent, which is what it is for; a
+/// required one that is missing means the file is not what it claims, and a build
+/// that carries on would silently lose every setting in it.
+pub fn try_read(path: &Path) -> Result<Vec<Entry>, String> {
+    let mut entries = Vec::new();
+    try_read_into(path, &mut entries, 0)?;
+    Ok(entries)
+}
+
+fn try_read_into(path: &Path, entries: &mut Vec<Entry>, depth: usize) -> Result<(), String> {
+    if depth > 16 {
+        return Err(format!("{}: includes nest too deeply", path.display()));
+    }
+    let text = std::fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))?;
+    for line in text.lines() {
+        let line = strip_comment(line).trim();
+        if line.is_empty() {
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix("#include") {
+            let (rest, optional) = match rest.trim().strip_prefix('?') {
+                Some(rest) => (rest, true),
+                None => (rest, false),
+            };
+            let name = rest.trim().trim_matches('"').trim();
+            match find_include(path, name) {
+                Some(included) => try_read_into(&included, entries, depth + 1)?,
+                None if optional => {}
+                None => {
+                    return Err(format!(
+                        "{}: #include \"{name}\" was not found",
+                        path.display()
+                    ))
+                }
+            }
+            continue;
+        }
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
+        let key = key.trim();
+        if !key.is_empty() {
+            entries.push((key.to_string(), value.trim().to_string()));
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod coverage {
+    use super::*;
+
+    fn temp_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("xcp_xcconfig_{name}"));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn settings(entries: &[Entry]) -> BTreeMap<String, String> {
+        let mut map = BTreeMap::new();
+        apply(entries, &mut map);
+        map
+    }
+
+    #[test]
+    fn an_include_is_resolved_against_the_including_file() {
+        // A file in `Config/` includes its sibling: resolving against the project
+        // instead would silently pick up nothing.
+        let dir = temp_dir("include");
+        std::fs::create_dir_all(dir.join("Config")).unwrap();
+        std::fs::write(dir.join("Config/Base.xcconfig"), "SHARED = base\n").unwrap();
+        std::fs::write(
+            dir.join("Config/App.xcconfig"),
+            "#include \"Base.xcconfig\"\nOWN = app\n",
+        )
+        .unwrap();
+
+        let map = settings(&read(&dir.join("Config/App.xcconfig")));
+        assert_eq!(map.get("SHARED").map(String::as_str), Some("base"));
+        assert_eq!(map.get("OWN").map(String::as_str), Some("app"));
+    }
+
+    #[test]
+    fn a_required_include_that_is_missing_is_reported() {
+        let dir = temp_dir("required");
+        std::fs::write(dir.join("App.xcconfig"), "#include \"Missing.xcconfig\"\n").unwrap();
+        let error = try_read(&dir.join("App.xcconfig")).expect_err("a missing include is an error");
+        assert!(error.contains("Missing.xcconfig"), "unhelpful: {error}");
+    }
+
+    #[test]
+    fn an_optional_include_that_is_missing_is_not() {
+        let dir = temp_dir("optional");
+        std::fs::write(
+            dir.join("App.xcconfig"),
+            "#include? \"Missing.xcconfig\"\nOWN = app\n",
+        )
+        .unwrap();
+        let entries = try_read(&dir.join("App.xcconfig")).expect("parses");
+        assert_eq!(settings(&entries).get("OWN").map(String::as_str), Some("app"));
+    }
+
+    #[test]
+    fn inherited_extends_what_came_before() {
+        let dir = temp_dir("inherited");
+        std::fs::write(
+            dir.join("App.xcconfig"),
+            "PATHS = /first\nPATHS = $(inherited) /second\n",
+        )
+        .unwrap();
+        let map = settings(&read(&dir.join("App.xcconfig")));
+        let paths = map.get("PATHS").expect("PATHS");
+        assert!(paths.contains("/first"), "{paths}");
+        assert!(paths.contains("/second"), "{paths}");
+    }
+
+    #[test]
+    fn a_value_containing_a_slash_is_not_a_comment() {
+        let dir = temp_dir("url");
+        std::fs::write(dir.join("App.xcconfig"), "ENDPOINT = https://example.com/api\n").unwrap();
+        let map = settings(&read(&dir.join("App.xcconfig")));
+        assert_eq!(
+            map.get("ENDPOINT").map(String::as_str),
+            Some("https://example.com/api")
+        );
+    }
+}
