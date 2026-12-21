@@ -48,6 +48,43 @@ pub fn locate(path: &Path) -> Option<PathBuf> {
     None
 }
 
+/// The document that holds the project at `path`: see [`locate`].
+pub fn document(path: &Path) -> PathBuf {
+    locate(path).unwrap_or_else(|| {
+        if path.is_dir() {
+            path.join("project.pbxproj")
+        } else {
+            path.to_path_buf()
+        }
+    })
+}
+
+/// The directory that holds the `.xcodeproj` a document is in, as an absolute
+/// path. The project's own paths are relative to it.
+pub fn base_dir(document: &Path) -> PathBuf {
+    let document = std::path::absolute(document).unwrap_or_else(|_| document.to_path_buf());
+    document
+        .ancestors()
+        .nth(2)
+        .map_or_else(|| PathBuf::from("/"), Path::to_path_buf)
+}
+
+/// Read the project at `path`, in either format, and find its [`base_dir`].
+pub fn open(path: &Path) -> Result<(PbxProject, PathBuf), String> {
+    let document = document(path);
+    let bytes =
+        std::fs::read(&document).map_err(|e| format!("cannot read {}: {e}", document.display()))?;
+    let project = if is_xcproj(&document) {
+        std::str::from_utf8(&bytes)
+            .map_err(|e| e.to_string())
+            .and_then(parse)
+    } else {
+        PbxProject::parse(&bytes).map_err(|e| e.to_string())
+    }
+    .map_err(|e| format!("cannot parse {}: {e}", document.display()))?;
+    Ok((project, base_dir(&document)))
+}
+
 /// Parse an `.xcproj` document.
 pub fn parse(text: &str) -> Result<PbxProject, String> {
     let document = crate::json::parse(text)?;

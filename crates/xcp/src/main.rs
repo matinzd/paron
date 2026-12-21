@@ -9,6 +9,15 @@ use std::process::Command;
 use xcp::command::{BuildTarget, Toolchain};
 use xcp::pbxproj;
 
+/// The value that follows `flag`. A flag without one is an error, because to go on
+/// is to do something other than what was asked.
+fn value<'a>(arguments: &mut impl Iterator<Item = &'a String>, flag: &str) -> String {
+    arguments.next().cloned().unwrap_or_else(|| {
+        eprintln!("error: {flag} needs a value");
+        std::process::exit(2);
+    })
+}
+
 /// `xcp resources --project <path> --target <name>`.
 fn run_resources_command(args: &[String]) -> i32 {
     let mut project: Option<PathBuf> = None;
@@ -16,8 +25,8 @@ fn run_resources_command(args: &[String]) -> i32 {
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
         match arg.as_str() {
-            "--project" | "-project" => project = iter.next().map(PathBuf::from),
-            "--target" | "-target" => target = iter.next().cloned(),
+            "--project" | "-project" => project = Some(value(&mut iter, arg).into()),
+            "--target" | "-target" => target = Some(value(&mut iter, arg)),
             other => {
                 eprintln!("xcp resources: unexpected argument '{other}'");
                 return 2;
@@ -28,38 +37,13 @@ fn run_resources_command(args: &[String]) -> i32 {
         eprintln!("usage: xcp resources --project <path> --target <name>");
         return 2;
     };
-    // Either project format, as `xcodebuild` reads them.
-    let document = xcp::xcproj::locate(&path).unwrap_or_else(|| {
-        if path.is_dir() {
-            path.join("project.pbxproj")
-        } else {
-            path.clone()
-        }
-    });
-    let input = match std::fs::read(&document) {
-        Ok(bytes) => bytes,
+    let (project, base_dir) = match xcp::xcproj::open(&path) {
+        Ok(opened) => opened,
         Err(e) => {
-            eprintln!("xcp resources: cannot read {}: {e}", document.display());
+            eprintln!("xcp resources: {e}");
             return 1;
         }
     };
-    let parsed = if xcp::xcproj::is_xcproj(&document) {
-        xcp::xcproj::parse(&String::from_utf8_lossy(&input))
-    } else {
-        pbxproj::PbxProject::parse(&input).map_err(|e| e.to_string())
-    };
-    let project = match parsed {
-        Ok(project) => project,
-        Err(e) => {
-            eprintln!("xcp resources: cannot parse {}: {e}", document.display());
-            return 1;
-        }
-    };
-    let base_dir = document
-        .parent()
-        .and_then(|p| p.parent())
-        .map(|p| p.to_path_buf())
-        .unwrap_or_else(|| PathBuf::from("."));
     xcp::resources::run_cli(&project, &base_dir, &target)
 }
 
@@ -73,19 +57,11 @@ fn run_test_command(args: &[String]) -> i32 {
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
         match arg.as_str() {
-            "--project" | "-project" => project = iter.next().map(PathBuf::from),
-            "--target" | "-target" => target = iter.next().cloned(),
-            "--device" => {
-                if let Some(value) = iter.next() {
-                    device = value.clone();
-                }
-            }
-            "--sdk" => {
-                if let Some(value) = iter.next() {
-                    sdk = value.clone();
-                }
-            }
-            "--sdk-root" => sdk_root = iter.next().map(PathBuf::from),
+            "--project" | "-project" => project = Some(value(&mut iter, arg).into()),
+            "--target" | "-target" => target = Some(value(&mut iter, arg)),
+            "--device" => device = value(&mut iter, arg),
+            "--sdk" => sdk = value(&mut iter, arg),
+            "--sdk-root" => sdk_root = Some(value(&mut iter, arg).into()),
             other => {
                 eprintln!("xcp test: unexpected argument '{other}'");
                 return 2;
@@ -121,11 +97,7 @@ fn run_test_command(args: &[String]) -> i32 {
     }
 
     // Find the bundle the build produced.
-    let base_dir = project_path
-        .canonicalize()
-        .ok()
-        .and_then(|p| p.parent().map(|p| p.to_path_buf()))
-        .unwrap_or_else(|| PathBuf::from("."));
+    let base_dir = xcp::xcproj::base_dir(&xcp::xcproj::document(&project_path));
     let bundle = base_dir
         .join(".build")
         .join(&target_name)
@@ -201,8 +173,8 @@ fn run_project_command(args: &[String]) -> i32 {
     let mut iter = args.iter().skip(1);
     while let Some(arg) = iter.next() {
         match arg.as_str() {
-            "--project" | "-project" => project_path = iter.next().map(PathBuf::from),
-            "--out" => out = iter.next().map(PathBuf::from),
+            "--project" | "-project" => project_path = Some(value(&mut iter, arg).into()),
+            "--out" => out = Some(value(&mut iter, arg).into()),
             other => {
                 eprintln!("xcp project convert: unexpected argument '{other}'");
                 return 2;
@@ -260,15 +232,15 @@ fn run_project_command(args: &[String]) -> i32 {
 fn help_text() -> String {
     let mut text = String::new();
     text.push_str("xcp — Xcode build system for Linux\n\n");
-    text.push_str("usage: xcp [options] <project.pbxproj>\n\noptions:\n");
+    text.push_str("usage: xcp [options] <project>\n\noptions:\n");
     for line in [
-        "  --project <path>    the project to read (a .pbxproj or .xcproj)",
+        "  --project <path>    the project to read (an .xcodeproj, .pbxproj or .xcproj)",
         "  --dump              print the parsed object model",
         "  --target <name>     resolve settings for this target",
         "  --config <name>     configuration (default: Debug)",
         "  --compile-db <out>  write compile_commands.json for the target",
         "  --build             compile + link the target",
-        "  --run               run the produced binary after building",
+        "  --run               build, then run the produced binary",
         "  --triple <triple>   LLVM target triple (default: derived)",
         "  --sdk <path>        SDK path (passed via -sdk)",
         "  --build-dir <path>  object/binary output directory (default: .build)",
@@ -357,7 +329,7 @@ fn main() {
     let mut objc_runtime = xcp::command::ObjcRuntime::default();
     let mut dump = false;
 
-    let mut iter = args.into_iter();
+    let mut iter = args.iter();
     while let Some(arg) = iter.next() {
         match arg.as_str() {
             "-h" | "--help" => {
@@ -370,18 +342,22 @@ fn main() {
                 std::process::exit(0);
             }
             "--dump" => dump = true,
-            "--target" => target = iter.next(),
-            "--config" => config = iter.next(),
-            "--compile-db" => compile_db = iter.next().map(PathBuf::from),
+            "--target" => target = Some(value(&mut iter, arg)),
+            "--config" => config = Some(value(&mut iter, arg)),
+            "--compile-db" => compile_db = Some(value(&mut iter, arg).into()),
             "--build" => build = true,
-            "--run" => run = true,
-            "--triple" => triple = iter.next(),
-            "--sdk" => sdk = iter.next().map(PathBuf::from),
-            "--build-dir" => build_dir = iter.next().map(PathBuf::from),
-            "--swiftc" => swiftc_cmd = iter.next(),
-            "--clang" => clang_cmd = iter.next(),
+            // There is nothing to run without a build.
+            "--run" => {
+                build = true;
+                run = true;
+            }
+            "--triple" => triple = Some(value(&mut iter, arg)),
+            "--sdk" => sdk = Some(value(&mut iter, arg).into()),
+            "--build-dir" => build_dir = Some(value(&mut iter, arg).into()),
+            "--swiftc" => swiftc_cmd = Some(value(&mut iter, arg)),
+            "--clang" => clang_cmd = Some(value(&mut iter, arg)),
             "--objc-runtime" => {
-                let name = iter.next().unwrap_or_default();
+                let name = value(&mut iter, arg);
                 match xcp::command::ObjcRuntime::parse(&name) {
                     Some(runtime) => objc_runtime = runtime,
                     None => {
@@ -392,16 +368,19 @@ fn main() {
                     }
                 }
             }
-            "--link-arg" => {
-                if let Some(a) = iter.next() {
-                    link_args.push(a);
-                }
-            }
+            "--link-arg" => link_args.push(value(&mut iter, arg)),
             // Also accept the `--link-arg=<value>` spelling.
             a if a.starts_with("--link-arg=") => {
                 link_args.push(a["--link-arg=".len()..].to_string());
             }
-            path => project_path = Some(PathBuf::from(path)),
+            "--project" => project_path = Some(value(&mut iter, arg).into()),
+            path if project_path.is_none() && !path.starts_with('-') => {
+                project_path = Some(PathBuf::from(path));
+            }
+            other => {
+                eprintln!("error: unexpected argument '{other}' (try --help)");
+                std::process::exit(2);
+            }
         }
     }
 
@@ -413,24 +392,10 @@ fn main() {
         }
     };
 
-    let input = std::fs::read(&project_path).unwrap_or_else(|e| {
-        eprintln!("error: cannot read {}: {e}", project_path.display());
+    let (project, base_dir) = xcp::xcproj::open(&project_path).unwrap_or_else(|e| {
+        eprintln!("error: {e}");
         std::process::exit(1);
     });
-
-    let project = match xcp::xcproj::locate(&project_path) {
-        Some(path) if xcp::xcproj::is_xcproj(&path) => {
-            let text = std::fs::read_to_string(&path).unwrap_or_default();
-            xcp::xcproj::parse(&text).unwrap_or_else(|e| {
-                eprintln!("error: cannot parse {}: {e}", path.display());
-                std::process::exit(1);
-            })
-        }
-        _ => pbxproj::PbxProject::parse(&input).unwrap_or_else(|e| {
-            eprintln!("error: failed to parse pbxproj: {e}");
-            std::process::exit(1);
-        }),
-    };
 
     if dump {
         println!("root object: {}", project.root_object_id);
@@ -459,13 +424,6 @@ fn main() {
     });
     let config_name = config.unwrap_or_else(|| "Debug".to_string());
 
-    // The directory containing the .xcodeproj bundle, as an absolute path.
-    let base_dir = project_path
-        .canonicalize()
-        .ok()
-        .and_then(|p| p.parent().and_then(|p| p.parent()).map(|p| p.to_path_buf()))
-        .unwrap_or_else(|| PathBuf::from("."));
-
     let resolved = project
         .resolve_settings_in(&target_name, &config_name, &base_dir)
         .unwrap_or_else(|e| {
@@ -476,7 +434,6 @@ fn main() {
     // Compile commands run in the project's directory, so nothing they name may be
     // relative to this one.
     let absolute = |path: PathBuf| std::path::absolute(&path).unwrap_or(path);
-    let base_dir = absolute(base_dir);
     let build_target = make_build_target(&resolved, triple, sdk.map(absolute), objc_runtime);
     let out_build_dir = absolute(build_dir.unwrap_or_else(|| base_dir.join(".build")));
     let toolchain = Toolchain {
@@ -604,6 +561,10 @@ fn derive_triple(settings: &pbxproj::ResolvedSettings) -> Option<String> {
             let v = setting_str(settings, "IPHONEOS_DEPLOYMENT_TARGET")?;
             Some(format!("arm64-apple-ios{v}"))
         }
+        "iphonesimulator" => {
+            let v = setting_str(settings, "IPHONEOS_DEPLOYMENT_TARGET")?;
+            Some(format!("{arch}-apple-ios{v}-simulator"))
+        }
         "macosx" => {
             let v = setting_str(settings, "MACOSX_DEPLOYMENT_TARGET")?;
             Some(format!("{arch}-apple-macosx{v}"))
@@ -616,7 +577,7 @@ fn derive_triple(settings: &pbxproj::ResolvedSettings) -> Option<String> {
 fn resolve_sdk_from_settings(settings: &pbxproj::ResolvedSettings) -> Option<PathBuf> {
     let sdkroot = setting_str(settings, "SDKROOT")?;
     let flag = match sdkroot {
-        "iphoneos" | "iphonesim" | "macosx" => sdkroot,
+        "iphoneos" | "iphonesimulator" | "macosx" => sdkroot,
         _ => return None,
     };
     let out = Command::new("xcrun")

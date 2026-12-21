@@ -25,13 +25,109 @@ fn help_lists_the_commands_and_succeeds() {
     }
 }
 
-#[test]
-fn an_unknown_flag_is_refused() {
+/// Run the binary, and return its exit code, standard output and standard error.
+fn xcp(arguments: &[&str]) -> (Option<i32>, String, String) {
     let output = Command::new(binary())
-        .args(["--definitely-not-a-flag"])
+        .args(arguments)
         .output()
         .expect("runs");
-    assert!(!output.status.success(), "an unknown flag exited 0");
+    (
+        output.status.code(),
+        String::from_utf8_lossy(&output.stdout).into_owned(),
+        String::from_utf8_lossy(&output.stderr).into_owned(),
+    )
+}
+
+#[test]
+fn an_argument_that_means_nothing_is_named_and_refused() {
+    let project = fixtures().join("HelloCLI/HelloCLI.xcodeproj/project.pbxproj");
+    let project = project.to_str().unwrap();
+    for arguments in [
+        vec!["--definitely-not-a-flag"],
+        // After a project, where it used to replace the project's path.
+        vec![project, "--definitely-not-a-flag"],
+        // Before one, where it used to be forgotten.
+        vec!["--definitely-not-a-flag", project],
+        vec!["--dump", project, "second.xcodeproj"],
+    ] {
+        let (code, _, error) = xcp(&arguments);
+        assert_eq!(code, Some(2), "{arguments:?}: {error}");
+        assert!(error.contains("unexpected argument"), "got {error}");
+    }
+}
+
+#[test]
+fn a_flag_without_its_value_is_refused() {
+    let project = fixtures().join("HelloCLI/HelloCLI.xcodeproj/project.pbxproj");
+    let project = project.to_str().unwrap();
+    for flag in [
+        "--project",
+        "--target",
+        "--config",
+        "--compile-db",
+        "--triple",
+        "--sdk",
+        "--build-dir",
+        "--swiftc",
+        "--clang",
+        "--objc-runtime",
+        "--link-arg",
+    ] {
+        let (code, _, error) = xcp(&[project, flag]);
+        assert_eq!(code, Some(2), "{flag}: {error}");
+        assert!(
+            error.contains(&format!("{flag} needs a value")),
+            "got {error}"
+        );
+    }
+    for arguments in [
+        ["resources", "--target"],
+        ["test", "--device"],
+        ["test", "--sdk"],
+    ] {
+        let (code, _, error) = xcp(&arguments);
+        assert_eq!(code, Some(2), "{arguments:?}: {error}");
+        assert!(error.contains("needs a value"), "got {error}");
+    }
+}
+
+#[test]
+fn a_project_can_be_named_by_its_directory_or_its_document() {
+    let directory = fixtures().join("HelloCLI/HelloCLI.xcodeproj");
+    let document = directory.join("project.pbxproj");
+    let (directory, document) = (directory.to_str().unwrap(), document.to_str().unwrap());
+    let (code, expected, error) = xcp(&[document]);
+    assert_eq!(code, Some(0), "{error}");
+    assert!(expected.contains("target: HelloCLI"), "got {expected}");
+    for arguments in [
+        vec![directory],
+        vec!["--project", directory],
+        vec!["--project", document],
+    ] {
+        let (code, text, error) = xcp(&arguments);
+        assert_eq!(code, Some(0), "{arguments:?}: {error}");
+        assert_eq!(text, expected, "{arguments:?}");
+    }
+}
+
+#[test]
+fn run_builds_first() {
+    // The compiler does not exist, so an attempt to build is what fails.
+    let project = fixtures().join("HelloCLI/HelloCLI.xcodeproj");
+    let out = std::env::temp_dir().join("xcp_cli_run");
+    let (code, text, _) = xcp(&[
+        project.to_str().unwrap(),
+        "--run",
+        "--triple",
+        "arm64-apple-macosx14.0",
+        "--clang",
+        "/nonexistent/clang",
+        "--swiftc",
+        "/nonexistent/swiftc",
+        "--build-dir",
+        out.to_str().unwrap(),
+    ]);
+    assert_eq!(code, Some(1), "nothing was built: {text}");
 }
 
 #[test]
