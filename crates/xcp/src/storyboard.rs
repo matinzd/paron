@@ -8,11 +8,11 @@
 //!
 //! The subset is what a simple screen needs: a view controller with a view, and
 //! views inside it — labels, buttons, text fields, image views — laid out with
-//! frames, and the outlets that connect them. Auto layout constraints and segues
+//! frames or Auto Layout constraints, and the outlets that connect them. Segues
 //! are not compiled yet, and a storyboard that uses them is refused rather than
 //! compiled wrong.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::nib::{Attribute, ClassEntry, Nib, Object, Value};
 use crate::xml::Element;
@@ -69,23 +69,21 @@ fn compile_xib(document: &Element) -> Result<Nib, String> {
         return Err("a xib declares no placeholders".to_string());
     }
 
-    let mut graph = Graph::new();
-    let prelude = prelude(&mut graph, &placeholders);
-
     let root = objects
         .children
         .iter()
         .find(|child| child.name != "placeholder")
         .ok_or("a xib declares no view")?;
-    let built = build_view(&mut graph, root)?;
+    refuse_uncompiled(root)?;
 
-    // Numbered as ibtool numbers them: the objects array, the connections array,
-    // the connections themselves, then the empty list everything else points at.
-    let objects_array = graph.reserve("NSArray");
-    let connections_array = graph.reserve("NSArray");
-    let mut connections = Vec::new();
+    let mut graph = Graph::new(document.child("resources"));
+    let proxies = proxies(&mut graph, &placeholders);
+    let tree = view_tree(&mut graph, root, false)?;
+
     let mut outlets = Vec::new();
     collect_outlets(document, &mut outlets);
+    outlets.sort_by_key(|(_, property, _)| *property);
+    let mut connections = Vec::new();
     for (source, property, destination) in outlets {
         let (Some(&source), Some(&destination)) =
             (graph.ids.get(source), graph.ids.get(destination))
@@ -95,41 +93,14 @@ fn compile_xib(document: &Element) -> Result<Nib, String> {
                  cannot find"
             ));
         };
-        let connection = graph.reserve("UIRuntimeOutletConnection");
-        let name = graph.reserve("NSString");
-        graph.fill(
-            name,
-            vec![("NS.bytes", Value::Bytes(property.as_bytes().to_vec()))],
-        );
-        graph.fill(
-            connection,
-            vec![
-                ("UILabel", at(name)),
-                ("UISource", at(source)),
-                ("UIDestination", at(destination)),
-            ],
-        );
-        connections.push(connection);
+        connections.push(outlet(&mut graph, property, source, destination));
     }
-    let empty_array = graph.reserve("NSArray");
-    fill_array(&mut graph, empty_array, &[]);
 
-    let mut forward = prelude.proxies.clone();
-    forward.push(built.object);
-    let mut all_objects = prelude.proxies.clone();
-    all_objects.push(built.object);
-    all_objects.extend(built.children.iter().copied());
-    fill_array(&mut graph, objects_array, &all_objects);
-    fill_array(&mut graph, connections_array, &connections);
-    fill_array(&mut graph, prelude.top_level, &forward);
-    fill_root(
-        &mut graph,
-        &prelude,
-        objects_array,
-        connections_array,
-        empty_array,
-    );
-    Ok(graph.nib())
+    let mut top_level = proxies;
+    top_level.push(tree.root);
+    let mut objects = top_level.clone();
+    objects.extend(tree.contents);
+    Ok(graph.finish(&top_level, &objects, &connections))
 }
 
 /// Every `<outlet>` in a document, as (source id, property, destination id).
@@ -192,11 +163,11 @@ fn compile_storyboard(document: &Element) -> Result<CompiledStoryboard, String> 
         let view_name = format!("{id}-view-{}", view_id(controller)?);
         files.push(CompiledFile {
             name: format!("{nib_name}.nib"),
-            bytes: controller_nib(&class, &view_name)?.write(),
+            bytes: controller_nib(&class, &view_name).write(),
         });
         files.push(CompiledFile {
             name: format!("{view_name}.nib"),
-            bytes: view_nib(controller)?.write(),
+            bytes: view_nib(controller, document.child("resources"))?.write(),
         });
     }
     let entry_point = entry_point.ok_or("the entry point names no scene")?;
@@ -210,28 +181,18 @@ fn compile_storyboard(document: &Element) -> Result<CompiledStoryboard, String> 
 
 /// Refuse a scene that uses something this does not compile.
 ///
-/// Leaving a constraint or a segue out gives a nib that loads and then lays out
-/// wrong, or a screen that cannot be reached, so the build stops instead. An
-/// outlet *is* compiled — it becomes a connection — so `<connections>` holding
-/// nothing else is fine; a segue or a constraint inside one is not.
+/// Leaving a segue out gives a screen that cannot be reached, and a size-class
+/// variation or a layout guide left out gives one that lays out wrong, so the
+/// build stops instead. An outlet *is* compiled — it becomes a connection.
 fn refuse_uncompiled(element: &Element) -> Result<(), String> {
-    match element.name.as_str() {
-        "constraints" | "connections" if !element.children.is_empty() => {
-            let what = element
-                .children
-                .iter()
-                .map(|child| child.name.as_str())
-                .find(|name| *name != "outlet")
-                .or_else(|| element.children.first().map(|child| child.name.as_str()));
-            match what {
-                Some(name) if name != "outlet" => Err(format!(
-                    "<{name}> in <{}> is not supported yet",
-                    element.name
-                )),
-                _ => Ok(()),
-            }
-        }
-        _ => element.children.iter().try_for_each(refuse_uncompiled),
+    let refused = match element.name.as_str() {
+        "connections" => element.children.iter().find(|child| child.name != "outlet"),
+        "variation" | "layoutGuides" => Some(element),
+        _ => None,
+    };
+    match refused {
+        Some(refused) => Err(format!("<{}> is not supported yet", refused.name)),
+        None => element.children.iter().try_for_each(refuse_uncompiled),
     }
 }
 
@@ -274,113 +235,202 @@ fn catalogue_plist(entry_point: &str) -> String {
 
 // ---- Building object graphs ----
 
-/// Collects objects, keys and classes for one nib, interning names as it goes.
-struct Graph {
-    objects: Vec<Object>,
-    keys: Vec<String>,
-    classes: Vec<ClassEntry>,
-    /// Attributes per object, laid out into a value table when the graph is
-    /// finished: object records index the *flat* sequence, so the values have to
-    /// be written in object order, nested records counted.
-    attributes: Vec<Vec<(u32, Value)>>,
-    /// The object each storyboard identifier became, for connections to resolve.
+/// An object being built: its class and its attributes, by name.
+struct Node {
+    class: String,
+    attributes: Vec<(&'static str, Value)>,
+}
+
+/// Collects the objects of one nib.
+///
+/// A [`Value::Integer`] refers to an object by the order it was reserved in.
+/// [`Graph::nib`] renumbers them, so the order things are built in is free.
+struct Graph<'a> {
+    /// The document's `<resources>`, which say what a system colour looks like.
+    resources: Option<&'a Element>,
+    objects: Vec<Node>,
+    /// The object each storyboard identifier became, for connections and
+    /// constraints to resolve.
     ids: BTreeMap<String, usize>,
 }
 
-impl Graph {
-    fn new() -> Graph {
-        Graph {
+impl<'a> Graph<'a> {
+    /// A graph holding the root, which is always object zero.
+    fn new(resources: Option<&'a Element>) -> Graph<'a> {
+        let mut graph = Graph {
+            resources,
             objects: Vec::new(),
-            keys: Vec::new(),
-            classes: Vec::new(),
-            attributes: Vec::new(),
             ids: BTreeMap::new(),
-        }
-    }
-
-    fn key(&mut self, name: &str) -> u32 {
-        if let Some(index) = self.keys.iter().position(|key| key == name) {
-            return index as u32;
-        }
-        self.keys.push(name.to_string());
-        (self.keys.len() - 1) as u32
-    }
-
-    fn class(&mut self, name: &str) -> u32 {
-        if let Some(index) = self.classes.iter().position(|entry| entry.name == name) {
-            return index as u32;
-        }
-        self.classes.push(ClassEntry {
-            name: name.to_string(),
-            extra: None,
-        });
-        (self.classes.len() - 1) as u32
+        };
+        graph.reserve("NSObject");
+        graph
     }
 
     /// Reserve an object, returning its index. Attributes are added afterwards,
-    /// because they usually refer to objects that come later.
+    /// because they may refer to objects that come later.
     fn reserve(&mut self, class: &str) -> usize {
-        let class = self.class(class);
-        self.objects.push(Object {
-            class,
-            first_value: 0,
-            value_count: 0,
-        });
-        self.attributes.push(Vec::new());
-        self.objects.len() - 1
+        self.add(class, Vec::new())
     }
 
     /// Fill in an object's attributes.
-    fn fill(&mut self, object: usize, attributes: Vec<(&str, Value)>) {
-        let mut entries = Vec::with_capacity(attributes.len());
-        for (name, value) in attributes {
-            let key = self.key(name);
-            entries.push((key, value));
-        }
-        self.attributes[object] = entries;
+    fn fill(&mut self, object: usize, attributes: Vec<(&'static str, Value)>) {
+        self.objects[object].attributes = attributes;
     }
 
-    /// Lay the values out in object order and build the nib.
+    /// Add an object whose attributes are already known.
     ///
-    /// Lay the values out in object order and build the nib.
-    ///
-    /// A run counts every record it covers, a nested one included, so the
-    /// positions and lengths are measured against the flat sequence.
-    fn nib(self) -> Nib {
-        let mut values = Vec::new();
-        let mut objects = self.objects;
-        let mut flat = 0u32;
-        for (index, attributes) in self.attributes.iter().enumerate() {
-            objects[index].first_value = flat;
-            objects[index].value_count = attributes
+    /// Strings, fonts and colours are values: two that are equal are one object,
+    /// which every place that uses it refers to.
+    fn add(&mut self, class: &str, attributes: Vec<(&'static str, Value)>) -> usize {
+        const SHARED: [&str; 6] = [
+            "NSString",
+            "NSNumber",
+            "NSDictionary",
+            "UIColor",
+            "UIFont",
+            "UIFontDescriptor",
+        ];
+        if SHARED.contains(&class) {
+            let equal = |node: &Node| node.class == class && node.attributes == attributes;
+            if let Some(index) = self.objects.iter().position(equal) {
+                return index;
+            }
+        }
+        self.objects.push(Node {
+            class: class.to_string(),
+            attributes,
+        });
+        self.objects.len() - 1
+    }
+
+    fn string(&mut self, text: &str) -> usize {
+        self.add(
+            "NSString",
+            vec![("NS.bytes", Value::Bytes(text.as_bytes().to_vec()))],
+        )
+    }
+
+    /// A collection, as the nib expresses one: its entries one after another. A
+    /// dictionary is the same, with each key before its value.
+    fn collection(&mut self, class: &str, entries: &[usize]) -> usize {
+        let mut attributes = vec![("NSInlinedValue", Value::Empty)];
+        attributes.extend(
+            entries
                 .iter()
-                .map(|(_, value)| 1 + nested_records(value))
-                .sum::<u32>();
-            flat += objects[index].value_count;
-            for (key, value) in attributes {
+                .map(|entry| ("UINibEncoderEmptyKey", at(*entry))),
+        );
+        self.add(class, attributes)
+    }
+
+    /// Fill in the root with the lists it points at, and build the nib.
+    fn finish(mut self, top_level: &[usize], objects: &[usize], connections: &[usize]) -> Nib {
+        let top_level = self.collection("NSArray", top_level);
+        let objects = self.collection("NSArray", objects);
+        let connections = self.collection("NSArray", connections);
+        let empty = self.collection("NSArray", &[]);
+        self.fill(
+            0,
+            vec![
+                ("UINibTopLevelObjectsKey", at(top_level)),
+                ("UINibObjectsKey", at(objects)),
+                ("UINibConnectionsKey", at(connections)),
+                ("UINibVisibleWindowsKey", at(empty)),
+                ("UINibAccessibilityConfigurationsKey", at(empty)),
+                ("UINibTraitStorageListsKey", at(empty)),
+                ("UINibKeyValuePairsKey", at(empty)),
+                ("IBUINibLNEVersionKey", Value::Small(1)),
+            ],
+        );
+        self.nib()
+    }
+
+    /// The objects in the order `ibtool` numbers them: each one where it is first
+    /// referred to, following every attribute to its end before the next.
+    fn order(&self) -> Vec<usize> {
+        let mut seen = vec![false; self.objects.len()];
+        let mut order = Vec::with_capacity(self.objects.len());
+        let mut pending = vec![0];
+        while let Some(object) = pending.pop() {
+            if std::mem::replace(&mut seen[object], true) {
+                continue;
+            }
+            order.push(object);
+            let references = self.objects[object].attributes.iter().rev();
+            pending.extend(references.filter_map(|(_, value)| match value {
+                Value::Integer(index) => Some(*index as usize),
+                _ => None,
+            }));
+        }
+        order
+    }
+
+    /// Number the objects and lay their values out in that order.
+    fn nib(self) -> Nib {
+        let order = self.order();
+        let mut numbers = vec![0; self.objects.len()];
+        for (number, object) in order.iter().enumerate() {
+            numbers[*object] = number;
+        }
+
+        let mut keys: Vec<String> = Vec::new();
+        let mut classes: Vec<String> = Vec::new();
+        let mut values = Vec::new();
+        let mut objects = Vec::with_capacity(order.len());
+        for node in order.iter().map(|object| &self.objects[*object]) {
+            objects.push(Object {
+                class: intern(&mut classes, &node.class),
+                first_value: values.len() as u32,
+                value_count: node.attributes.len() as u32,
+            });
+            for (key, value) in &node.attributes {
                 values.push(Attribute {
-                    key: *key,
-                    value: value.clone(),
+                    key: intern(&mut keys, key),
+                    value: match value {
+                        Value::Integer(index) => at(numbers[*index as usize]),
+                        other => other.clone(),
+                    },
                 });
             }
         }
+
+        // A colour and a font name the class to use where theirs is missing.
+        let mut entries: Vec<ClassEntry> = Vec::new();
+        for class in classes.clone() {
+            let fallback = match class.as_str() {
+                "UIColor" => Some("NSColor"),
+                "UIFont" => Some("NSFont"),
+                _ => None,
+            };
+            entries.push(ClassEntry {
+                extra: fallback.map(|name| intern(&mut classes, name).to_le_bytes()),
+                name: class,
+            });
+        }
+        let fallbacks = classes.split_off(entries.len());
+        entries.extend(
+            fallbacks
+                .into_iter()
+                .map(|name| ClassEntry { name, extra: None }),
+        );
+
         Nib {
             objects,
-            keys: self.keys,
+            keys,
             values,
-            classes: self.classes,
+            classes: entries,
             header_constant: 10,
             trailer: b"LNE\0".to_vec(),
         }
     }
 }
 
-/// How many records a value covers besides itself.
-fn nested_records(value: &Value) -> u32 {
-    match value {
-        Value::Nested(nested) => 1 + nested_records(&nested.value),
-        _ => 0,
-    }
+/// The index of a name in a table, adding it when it is new.
+fn intern(table: &mut Vec<String>, name: &str) -> u32 {
+    let index = table.iter().position(|entry| entry == name);
+    index.unwrap_or_else(|| {
+        table.push(name.to_string());
+        table.len() - 1
+    }) as u32
 }
 
 /// A rectangle as the nib holds it: a `07` marker and four doubles.
@@ -401,6 +451,15 @@ fn point(x: f64, y: f64) -> Value {
     Value::Bytes(bytes)
 }
 
+/// A number, in the narrowest form that holds it, as `ibtool` writes one.
+fn number(value: i64) -> Value {
+    match value {
+        0..=0x7f => Value::Small(value as u8),
+        0x80..=0x7fff => Value::Short(value as i16),
+        _ => Value::Eight(value.to_le_bytes()),
+    }
+}
+
 /// A referenced object, which most attributes express as an integer index.
 fn at(index: usize) -> Value {
     Value::Integer(index as i32)
@@ -417,60 +476,41 @@ fn frame_of(element: &Element) -> (f64, f64, f64, f64) {
     (read("x"), read("y"), read("width"), read("height"))
 }
 
-/// Every object in the file: the proxies the loader passes in, then the real
-/// objects, then an empty connections list.
-struct Prelude {
-    root: usize,
-    top_level: usize,
-    proxies: Vec<usize>,
-}
-
-/// The shape every nib starts with: a root, the two loader proxies, and the
-/// arrays the root points at.
-fn prelude(graph: &mut Graph, placeholders: &[(&str, Option<&str>)]) -> Prelude {
-    let root = graph.reserve("NSObject");
-    let top_level = graph.reserve("NSArray");
+/// The objects the loader passes in, each a proxy naming what it stands for.
+fn proxies(graph: &mut Graph, placeholders: &[(&str, Option<&str>)]) -> Vec<usize> {
     let mut proxies = Vec::new();
     for (name, id) in placeholders {
-        let proxy = graph.reserve("UIProxyObject");
-        let string = graph.reserve("NSString");
-        graph.fill(
-            string,
-            vec![("NS.bytes", Value::Bytes(name.as_bytes().to_vec()))],
+        let string = graph.string(name);
+        let proxy = graph.add(
+            "UIProxyObject",
+            vec![("UIProxiedObjectIdentifier", at(string))],
         );
-        graph.fill(proxy, vec![("UIProxiedObjectIdentifier", at(string))]);
         if let Some(id) = id {
             graph.ids.insert(id.to_string(), proxy);
         }
         proxies.push(proxy);
     }
-    Prelude {
-        root,
-        top_level,
-        proxies,
-    }
+    proxies
 }
 
-/// An array of object references, as the nib expresses one.
-fn fill_array(graph: &mut Graph, array: usize, entries: &[usize]) {
-    let mut attributes = vec![("NSInlinedValue", Value::Empty)];
-    for entry in entries {
-        attributes.push(("UINibEncoderEmptyKey", at(*entry)));
-    }
-    graph.fill(array, attributes);
+/// A connection that sets a property of one object to another.
+fn outlet(graph: &mut Graph, property: &str, source: usize, destination: usize) -> usize {
+    let name = graph.string(property);
+    graph.add(
+        "UIRuntimeOutletConnection",
+        vec![
+            ("UILabel", at(name)),
+            ("UISource", at(source)),
+            ("UIDestination", at(destination)),
+        ],
+    )
 }
 
-/// Finish the root once the objects it lists are known.
 /// The controller's nib: a class swapper naming the view nib, the loader proxies,
 /// and the two connections a scene needs.
-///
-/// The objects are numbered the way `ibtool` numbers them — the arrays the root
-/// points at come after what they describe, and a connection record is followed by
-/// the string naming the property it sets — because the objects array decides what
-/// is instantiated in what order.
-fn controller_nib(class: &str, view_nib: &str) -> Result<Nib, String> {
-    let mut graph = Graph::new();
-    let prelude = prelude(
+fn controller_nib(class: &str, view_nib: &str) -> Nib {
+    let mut graph = Graph::new(None);
+    let mut top_level = proxies(
         &mut graph,
         &[
             ("IBFilesOwner", None),
@@ -478,22 +518,13 @@ fn controller_nib(class: &str, view_nib: &str) -> Result<Nib, String> {
             ("UIStoryboardPlaceholder", None),
         ],
     );
+    let (owner, storyboard) = (top_level[0], top_level[2]);
 
-    let swapper = graph.reserve("UIClassSwapper");
-    let external = graph.reserve("NSDictionary");
-    let nib_name = graph.reserve("NSString");
-    let class_name = graph.reserve("NSString");
-    graph.fill(external, vec![("NSInlinedValue", Value::Empty)]);
-    graph.fill(
-        nib_name,
-        vec![("NS.bytes", Value::Bytes(view_nib.as_bytes().to_vec()))],
-    );
-    graph.fill(
-        class_name,
-        vec![("NS.bytes", Value::Bytes(class.as_bytes().to_vec()))],
-    );
-    graph.fill(
-        swapper,
+    let external = graph.collection("NSDictionary", &[]);
+    let nib_name = graph.string(view_nib);
+    let class_name = graph.string(class);
+    let swapper = graph.add(
+        "UIClassSwapper",
         vec![
             ("UIExternalObjectsTableForViewLoading", at(external)),
             ("UINibName", at(nib_name)),
@@ -501,268 +532,494 @@ fn controller_nib(class: &str, view_nib: &str) -> Result<Nib, String> {
             ("UIOriginalClassName", at(class_name)),
         ],
     );
+    top_level.push(swapper);
 
-    let objects_array = graph.reserve("NSArray");
-    let connections_array = graph.reserve("NSArray");
-
-    // The storyboard itself, reachable from the controller.
-    let to_storyboard = graph.reserve("UIRuntimeOutletConnection");
-    let storyboard_name = graph.reserve("NSString");
-    graph.fill(
-        storyboard_name,
-        vec![("NS.bytes", Value::Bytes(b"storyboard".to_vec()))],
-    );
-    graph.fill(
-        to_storyboard,
-        vec![
-            ("UILabel", at(storyboard_name)),
-            ("UISource", at(swapper)),
-            ("UIDestination", at(prelude.proxies[2])),
-        ],
-    );
-
-    // The controller the scene's view belongs to, set on the file's owner.
-    let to_controller = graph.reserve("UIRuntimeOutletConnection");
-    let scene_property = graph.reserve("NSString");
-    graph.fill(
-        scene_property,
-        vec![("NS.bytes", Value::Bytes(b"sceneViewController".to_vec()))],
-    );
-    graph.fill(
-        to_controller,
-        vec![
-            ("UILabel", at(scene_property)),
-            ("UISource", at(prelude.proxies[0])),
-            ("UIDestination", at(swapper)),
-        ],
-    );
-
-    let empty_array = graph.reserve("NSArray");
-    fill_array(&mut graph, empty_array, &[]);
-
-    let entries = {
-        let mut entries = prelude.proxies.clone();
-        entries.push(swapper);
-        entries
-    };
-    fill_array(&mut graph, prelude.top_level, &entries);
-    fill_array(&mut graph, objects_array, &entries);
-    fill_array(
-        &mut graph,
-        connections_array,
-        &[to_storyboard, to_controller],
-    );
-    fill_root(
-        &mut graph,
-        &prelude,
-        objects_array,
-        connections_array,
-        empty_array,
-    );
-    Ok(graph.nib())
+    // The storyboard itself, reachable from the controller, and the controller
+    // the scene's view belongs to, set on the file's owner.
+    let connections = [
+        outlet(&mut graph, "storyboard", swapper, storyboard),
+        outlet(&mut graph, "sceneViewController", owner, swapper),
+    ];
+    graph.finish(&top_level, &top_level, &connections)
 }
 
-/// The root's own attributes, pointing at arrays made by the caller.
-fn fill_root(
-    graph: &mut Graph,
-    prelude: &Prelude,
-    objects: usize,
-    connections: usize,
-    empty: usize,
-) {
-    let root = prelude.root;
-    graph.fill(
-        root,
-        vec![
-            ("UINibTopLevelObjectsKey", at(prelude.top_level)),
-            ("UINibObjectsKey", at(objects)),
-            ("UINibConnectionsKey", at(connections)),
-            ("UINibVisibleWindowsKey", at(empty)),
-            ("UINibAccessibilityConfigurationsKey", at(empty)),
-            ("UINibTraitStorageListsKey", at(empty)),
-            ("UINibKeyValuePairsKey", at(empty)),
-            ("IBUINibLNEVersionKey", Value::Small(1)),
-        ],
-    );
-}
-
-/// The view's nib: the view tree under a `UIView`.
-fn view_nib(controller: &Element) -> Result<Nib, String> {
-    let mut graph = Graph::new();
-    let prelude = prelude(
+/// The view's nib: the view tree, and the connection that gives the file's owner
+/// its view.
+fn view_nib(controller: &Element, resources: Option<&Element>) -> Result<Nib, String> {
+    let mut graph = Graph::new(resources);
+    let mut top_level = proxies(
         &mut graph,
         &[("IBFilesOwner", None), ("IBFirstResponder", None)],
     );
+    let owner = top_level[0];
 
-    let root_view = controller.child("view").ok_or("no view")?;
-    let built = build_view(&mut graph, root_view)?;
-
-    // Numbered as ibtool numbers them: the arrays the root points at, then the
-    // guide, then the connection that gives the file's owner its view.
-    let objects_array = graph.reserve("NSArray");
-
-    let guide = graph.reserve("UILayoutGuide");
-    let identifier = graph.reserve("NSString");
-    graph.fill(identifier, vec![("NS.bytes", Value::Bytes(Vec::new()))]);
-    let owning_key = graph.key("UILayoutGuideIdentifier");
-    graph.fill(
-        guide,
-        vec![
-            (
-                "UILayoutGuideOwningView",
-                Value::Nested(Box::new(Attribute {
-                    key: owning_key,
-                    value: at(identifier),
-                })),
-            ),
-            ("UILayoutGuideOwningViewIsLocked", Value::Flag),
-            ("UILayoutGuideShouldBeArchived", Value::Flag),
-            ("UILayoutGuideAllowsNegativeDimensions", Value::Flag),
-        ],
-    );
-
-    let connections_array = graph.reserve("NSArray");
-    let connection = graph.reserve("UIRuntimeOutletConnection");
-    let view_name = graph.reserve("NSString");
-    graph.fill(
-        view_name,
-        vec![("NS.bytes", Value::Bytes(b"view".to_vec()))],
-    );
-    graph.fill(
-        connection,
-        vec![
-            ("UILabel", at(view_name)),
-            ("UISource", at(prelude.proxies[0])),
-            ("UIDestination", at(built.object)),
-        ],
-    );
-
-    let empty_array = graph.reserve("NSArray");
-    fill_array(&mut graph, empty_array, &[]);
-
-    // The top level names the loader's proxies and the view it hands them; the
-    // objects array names every view the storyboard declares.
-    let mut forward = prelude.proxies.clone();
-    forward.push(built.object);
-    let mut objects = prelude.proxies.clone();
-    objects.push(built.object);
-    objects.push(guide);
-    objects.extend(built.children.iter().copied());
-    fill_array(&mut graph, objects_array, &objects);
-    fill_array(&mut graph, connections_array, &[connection]);
-    fill_array(&mut graph, prelude.top_level, &forward);
-    fill_root(
-        &mut graph,
-        &prelude,
-        objects_array,
-        connections_array,
-        empty_array,
-    );
-    Ok(graph.nib())
+    let tree = view_tree(&mut graph, controller.child("view").ok_or("no view")?, true)?;
+    top_level.push(tree.root);
+    let mut objects = top_level.clone();
+    objects.extend(tree.contents);
+    let connections = [outlet(&mut graph, "view", owner, tree.root)];
+    Ok(graph.finish(&top_level, &objects, &connections))
 }
 
-/// A view that has been built, with the views it contains.
-struct Built {
-    object: usize,
-    children: Vec<usize>,
+// ---- Views ----
+
+/// A view and everything inside it.
+struct ViewTree {
+    root: usize,
+    /// What the nib's objects array lists after the root: for each view, its
+    /// constraints and its subviews, and then the same for each subview.
+    contents: Vec<usize>,
 }
 
-/// The objects declared inside an element's `<subviews>`.
-fn children_of(graph: &mut Graph, element: &Element) -> Result<Vec<usize>, String> {
-    let mut out = Vec::new();
-    let Some(subviews) = element.child("subviews") else {
-        return Ok(out);
+/// What a view tree shares while its views are being built.
+struct Scope<'a> {
+    /// Every item a constraint relates. A view that none does keeps its frame.
+    constrained: BTreeSet<&'a str>,
+    /// The empty identifier the placeholder guides share.
+    unnamed: usize,
+    contents: Vec<usize>,
+}
+
+/// Build a view and what it holds; `in_scene` when a controller loads it.
+fn view_tree(graph: &mut Graph, root: &Element, in_scene: bool) -> Result<ViewTree, String> {
+    // Reserved before any is filled in, because a constraint can name a view that
+    // comes after it.
+    let mut constrained = BTreeSet::new();
+    declare(graph, root, &mut constrained)?;
+    let mut scope = Scope {
+        constrained,
+        unnamed: graph.string(""),
+        contents: Vec::new(),
     };
-    for child in &subviews.children {
-        let built = build_view(graph, child)?;
-        out.extend(built.children);
-        out.push(built.object);
-    }
-    Ok(out)
+    build_view(graph, &mut scope, root, in_scene)?;
+    Ok(ViewTree {
+        root: graph.ids[id_of(root)?],
+        contents: scope.contents,
+    })
 }
 
-/// Build one view, its children first (so their indices are known), then the
-/// array that holds them.
-fn build_view(graph: &mut Graph, element: &Element) -> Result<Built, String> {
+fn id_of(element: &Element) -> Result<&str, String> {
+    element
+        .attribute("id")
+        .ok_or_else(|| format!("a <{}> has no id", element.name))
+}
+
+/// The views an element holds.
+fn subviews(element: &Element) -> &[Element] {
+    element
+        .child("subviews")
+        .map_or(&[], |subviews| &subviews.children)
+}
+
+/// Every constraint an element holds in the document.
+fn declared_constraints(element: &Element) -> impl Iterator<Item = &Element> {
+    element
+        .children_named("constraints")
+        .flat_map(|constraints| &constraints.children)
+}
+
+/// The constraints an element holds, without the ones Interface Builder keeps
+/// only for itself and removes at build time.
+fn constraints(element: &Element) -> impl Iterator<Item = &Element> {
+    declared_constraints(element)
+        .filter(|constraint| constraint.attribute("placeholder") != Some("YES"))
+}
+
+fn safe_area(element: &Element) -> Option<&Element> {
+    element
+        .children_named("viewLayoutGuide")
+        .find(|guide| guide.attribute("key") == Some("safeArea"))
+}
+
+/// Reserve an object for every view, constraint and safe area in a tree, by id.
+fn declare<'a>(
+    graph: &mut Graph,
+    element: &'a Element,
+    constrained: &mut BTreeSet<&'a str>,
+) -> Result<(), String> {
     let class = match element.attribute("customClass") {
-        Some(class) => class.to_string(),
+        // The loader makes the class it names out of the stock one's attributes.
+        Some(_) => "UIClassSwapper",
         None => class_for_element(&element.name)?,
     };
-    // Numbered the way ibtool numbers them: the view, then the array that will
-    // hold its subviews, then the subviews themselves.
-    let object = graph.reserve(&class);
-    if let Some(id) = element.attribute("id") {
-        graph.ids.insert(id.to_string(), object);
+    let view = graph.reserve(class);
+    let id = id_of(element)?;
+    graph.ids.insert(id.to_string(), view);
+    if let Some(guide) = safe_area(element) {
+        let object = graph.reserve("UILayoutGuide");
+        graph.ids.insert(id_of(guide)?.to_string(), object);
     }
-    let has_children = element
-        .child("subviews")
-        .is_some_and(|subviews| !subviews.children.is_empty());
-    let subviews_array = has_children.then(|| graph.reserve("NSMutableArray"));
-    let children = children_of(graph, element)?;
+    for constraint in constraints(element) {
+        let object = graph.reserve("NSLayoutConstraint");
+        graph.ids.insert(id_of(constraint)?.to_string(), object);
+    }
+    // A constraint removed at build time still says its views do not use their
+    // frames: the program replaces it with one of its own.
+    for constraint in declared_constraints(element) {
+        constrained.insert(constraint.attribute("firstItem").unwrap_or(id));
+        constrained.extend(constraint.attribute("secondItem"));
+    }
+    subviews(element)
+        .iter()
+        .try_for_each(|child| declare(graph, child, constrained))
+}
+
+/// Fill in one view and everything inside it.
+fn build_view(
+    graph: &mut Graph,
+    scope: &mut Scope,
+    element: &Element,
+    is_scene_view: bool,
+) -> Result<(), String> {
+    let id = id_of(element)?;
+    let object = graph.ids[id];
+    let stock_class = class_for_element(&element.name)?;
+    let is = |name: &str, value: &str| element.attribute(name) == Some(value);
 
     let (x, y, width, height) = frame_of(element);
     // A view's bounds are its size; where it sits is its centre.
-    let mut attributes: Vec<(&str, Value)> = vec![
+    let mut attributes: Vec<(&'static str, Value)> = vec![
         ("UIBounds", rect(0.0, 0.0, width, height)),
         ("UICenter", point(x + width / 2.0, y + height / 2.0)),
     ];
 
-    let mut subviews = None;
-    if let Some(array) = subviews_array {
-        fill_array(graph, array, &children);
-        subviews = Some(array);
-    }
-
-    // A view with a background colour carries it, and its opacity.
-    if let Some(background) = element.child("color") {
-        if background.attribute("key") == Some("backgroundColor") {
-            let colour = background_colour_object(graph, background);
-            attributes.push(("UIBackgroundColor", at(colour)));
-            attributes.push(("UIOpaque", Value::Empty));
-        }
-    }
-
-    // `UISubviews` comes straight after the geometry, and every view is opaque
-    // unless it has a background colour to say otherwise.
-    if let Some(array) = subviews {
+    let children = subviews(element)
+        .iter()
+        .map(|child| id_of(child).map(|id| graph.ids[id]))
+        .collect::<Result<Vec<_>, _>>()?;
+    if !children.is_empty() {
+        let array = graph.collection("NSMutableArray", &children);
         attributes.push(("UISubviews", at(array)));
     }
+    if let Some(colour) = colour_of(graph, element, "backgroundColor")? {
+        attributes.push(("UIBackgroundColor", at(colour)));
+    }
     attributes.push(("UIDeepDrawRect", Value::Empty));
-    // A label draws its text over whatever is behind it, so it is not opaque;
-    // everything else is, unless its background colour says otherwise.
-    if class != "UILabel" && !attributes.iter().any(|(key, _)| *key == "UIOpaque") {
+    if !is("opaque", "NO") {
         attributes.push(("UIOpaque", Value::Empty));
+    }
+    if is("hidden", "YES") {
+        attributes.push(("UIHidden", Value::Empty));
+    }
+    if let Some(tag) = number_attribute(element, "tag")? {
+        attributes.push(("UITag", number(tag as i64)));
+    }
+    if is("userInteractionEnabled", "NO") {
+        attributes.push(("UIUserInteractionDisabled", Value::Empty));
     }
     attributes.push(("UIAutoresizeSubviews", Value::Empty));
     // The mask is a bit field carried in the value itself, not an object.
-    attributes.push((
-        "UIAutoresizingMask",
-        Value::Small(autoresizing(element) as u8),
-    ));
+    attributes.push(("UIAutoresizingMask", Value::Small(autoresizing(element))));
+    if let Some(alpha) = number_attribute(element, "alpha")? {
+        attributes.push(("UIAlpha", Value::Number(alpha as f32)));
+    }
+    let content_mode = content_mode(element);
+    if content_mode != 0 {
+        attributes.push(("UIContentMode", Value::Small(content_mode)));
+    }
+    if is("clipsSubviews", "YES") {
+        attributes.push(("UIClipsToBounds", Value::Empty));
+    }
+
+    // Auto Layout: whether the frame still counts, the constraints this view
+    // holds, and its safe area when one of those uses it.
+    let sizes_itself = constraints(element).any(|constraint| {
+        constraint
+            .attribute("firstItem")
+            .is_none_or(|item| item == id)
+            && constraint
+                .attribute("secondItem")
+                .is_none_or(|item| item == id)
+    });
+    let is_placed =
+        is("translatesAutoresizingMaskIntoConstraints", "NO") && scope.constrained.contains(id);
+    if is_placed || sizes_itself {
+        attributes.push((
+            "UIViewDoesNotTranslateAutoresizingMaskIntoConstraints",
+            Value::Empty,
+        ));
+    }
+    let held = constraints(element)
+        .map(|element| constraint(graph, element, object))
+        .collect::<Result<Vec<_>, _>>()?;
+    if !held.is_empty() {
+        let array = graph.collection("NSMutableArray", &held);
+        attributes.push(("UIViewAutolayoutConstraints", at(array)));
+    }
+    let guide = safe_area(element);
+    if let Some(guide) = guide {
+        let id = id_of(guide)?;
+        let guide = graph.ids[id];
+        fill_safe_area(graph, guide, object);
+        if constraints(element).any(|constraint| {
+            constraint.attribute("firstItem") == Some(id)
+                || constraint.attribute("secondItem") == Some(id)
+        }) {
+            let array = graph.collection("NSMutableArray", &[guide]);
+            attributes.push(("UIViewLayoutGuides", at(array)));
+        }
+    }
+    for (key, kind, normal) in [
+        ("UIViewContentHuggingPriority", "HuggingPriority", 250.0),
+        (
+            "UIViewContentCompressionResistancePriority",
+            "CompressionResistancePriority",
+            750.0,
+        ),
+    ] {
+        let horizontal = number_attribute(element, &format!("horizontal{kind}"))?;
+        let vertical = number_attribute(element, &format!("vertical{kind}"))?;
+        if horizontal.is_some() || vertical.is_some() {
+            let pair = format!(
+                "{{{}, {}}}",
+                horizontal.unwrap_or(normal),
+                vertical.unwrap_or(normal)
+            );
+            attributes.push((key, at(graph.string(&pair))));
+        }
+    }
+
     attributes.push(("UIViewSemanticContentAttribute", Value::Small(0)));
-    let empty_key = graph.key("UINibEncoderEmptyKey");
-    attributes.push((
-        "UIViewLargeContentStoredProperties",
-        Value::Nested(Box::new(Attribute {
-            key: empty_key,
-            value: Value::Empty,
-        })),
-    ));
-    match class.as_str() {
-        "UILabel" => label_attributes(graph, element, &mut attributes),
-        "UIButton" => button_attributes(graph, element, &mut attributes),
-        "UITextField" => text_field_attributes(graph, element, &mut attributes),
+    attributes.push(("UIViewLargeContentStoredProperties", Value::Nil));
+    match stock_class {
+        "UILabel" => label_attributes(graph, element, &mut attributes)?,
+        "UIButton" => button_attributes(graph, element, &mut attributes)?,
+        "UITextField" => text_field_attributes(graph, element, &mut attributes)?,
         "UIImageView" => image_view_attributes(graph, element, &mut attributes),
         _ => {}
     }
-
+    if let Some(class) = custom_class(element) {
+        attributes.push(("UIClassName", at(graph.string(&class))));
+        attributes.push(("UIOriginalClassName", at(graph.string(stock_class))));
+    }
     graph.fill(object, attributes);
-    Ok(Built { object, children })
+
+    // `ibtool` lists an empty guide for a scene's view, and for every other view
+    // that declares a safe area, whether or not a constraint uses it.
+    if is_scene_view || guide.is_some() {
+        let placeholder = graph.add(
+            "UILayoutGuide",
+            vec![
+                ("UILayoutGuideOwningView", Value::Nil),
+                ("UILayoutGuideIdentifier", at(scope.unnamed)),
+                ("UILayoutGuideOwningViewIsLocked", Value::Flag),
+                ("UILayoutGuideShouldBeArchived", Value::Flag),
+                ("UILayoutGuideAllowsNegativeDimensions", Value::Flag),
+            ],
+        );
+        scope.contents.push(placeholder);
+    }
+    scope.contents.extend(held);
+    scope.contents.extend(children);
+    subviews(element)
+        .iter()
+        .try_for_each(|child| build_view(graph, scope, child, false))
 }
 
+/// The class an element's `customClass` names, as the runtime knows it: a Swift
+/// class is found by its mangled name, which carries its module.
+fn custom_class(element: &Element) -> Option<String> {
+    let class = element.attribute("customClass")?;
+    Some(match element.attribute("customModule") {
+        Some(module) => format!("_TtC{}{module}{}{class}", module.len(), class.len()),
+        None => class.to_string(),
+    })
+}
+
+/// A numeric attribute, if the element has it.
+fn number_attribute(element: &Element, name: &str) -> Result<Option<f64>, String> {
+    element
+        .attribute(name)
+        .map(|text| {
+            text.parse()
+                .map_err(|error| format!("<{}> has {name}=\"{text}\": {error}", element.name))
+        })
+        .transpose()
+}
+
+// ---- Auto Layout ----
+
+/// An attribute a constraint relates: its `NSLayoutAttribute` number, the plain
+/// attribute behind a margin one, and which way that margin lies.
+fn layout_attribute(name: &str) -> Result<(u8, u8, f64), String> {
+    let plain = |number| (number, number, 0.0);
+    Ok(match name {
+        "left" => plain(1),
+        "right" => plain(2),
+        "top" => plain(3),
+        "bottom" => plain(4),
+        "leading" => plain(5),
+        "trailing" => plain(6),
+        "width" => plain(7),
+        "height" => plain(8),
+        "centerX" => plain(9),
+        "centerY" => plain(10),
+        "baseline" => plain(11),
+        "firstBaseline" => plain(12),
+        "leftMargin" => (13, 1, 1.0),
+        "rightMargin" => (14, 2, -1.0),
+        "topMargin" => (15, 3, 1.0),
+        "bottomMargin" => (16, 4, -1.0),
+        "leadingMargin" => (17, 5, 1.0),
+        "trailingMargin" => (18, 6, -1.0),
+        "centerXWithinMargins" => (19, 9, 0.0),
+        "centerYWithinMargins" => (20, 10, 0.0),
+        other => {
+            return Err(format!(
+                "the layout attribute '{other}' is not supported yet"
+            ));
+        }
+    })
+}
+
+/// The margin the plain form of a margin constraint assumes.
+const STANDARD_MARGIN: f64 = 8.0;
+
+/// Fill in one constraint; `owner` is the view that holds it, which is what a
+/// constraint relates when it names no first item.
+///
+/// Every attribute is written twice. The `V2` keys carry what the storyboard
+/// says; the plain ones say the same without margins, for a system that has none.
+fn constraint(graph: &mut Graph, element: &Element, owner: usize) -> Result<usize, String> {
+    let id = id_of(element)?;
+    let name = |key| element.attribute(key);
+    let item = |graph: &Graph, item: &str| {
+        graph.ids.get(item).copied().ok_or_else(|| {
+            format!("the constraint {id} refers to {item}, which is not supported yet")
+        })
+    };
+
+    let first = match name("firstItem") {
+        Some(first) => item(graph, first)?,
+        None => owner,
+    };
+    let attribute = name("firstAttribute")
+        .ok_or_else(|| format!("the constraint {id} has no firstAttribute"))?;
+    let (attribute, plain, margin) = layout_attribute(attribute)?;
+    let mut plain_offset = -margin * STANDARD_MARGIN;
+    let mut attributes = vec![
+        ("NSFirstItem", at(first)),
+        ("NSFirstAttributeV2", Value::Small(attribute)),
+        ("NSFirstAttribute", Value::Small(plain)),
+    ];
+    match name("relation") {
+        None | Some("equal") => {}
+        Some("lessThanOrEqual") => attributes.push(("NSRelation", number(-1))),
+        Some("greaterThanOrEqual") => attributes.push(("NSRelation", number(1))),
+        Some(other) => return Err(format!("the constraint {id} has the relation '{other}'")),
+    }
+    if let Some(text) = name("multiplier") {
+        let multiplier =
+            ratio(text).ok_or_else(|| format!("the constraint {id} multiplies by '{text}'"))?;
+        if !same(multiplier.into(), 1.0) {
+            attributes.push(("NSMultiplier", Value::Double(multiplier.into())));
+        }
+    }
+    if let Some(second) = name("secondItem") {
+        let attribute = name("secondAttribute")
+            .ok_or_else(|| format!("the constraint {id} has no secondAttribute"))?;
+        let (attribute, plain, margin) = layout_attribute(attribute)?;
+        plain_offset += margin * STANDARD_MARGIN;
+        attributes.push(("NSSecondItem", at(item(graph, second)?)));
+        attributes.push(("NSSecondAttributeV2", Value::Small(attribute)));
+        attributes.push(("NSSecondAttribute", Value::Small(plain)));
+    }
+
+    // Standard spacing is a name the system resolves; the number beside it is
+    // only what the canvas shows.
+    let symbolic = match (name("symbolic"), name("symbolType")) {
+        (None, None) => false,
+        (Some("YES"), None) | (_, Some("standard")) => true,
+        _ => {
+            return Err(format!(
+                "the constraint {id} uses spacing that is not supported yet"
+            ));
+        }
+    };
+    let constant = if symbolic {
+        attributes.push(("NSSymbolicConstant", at(graph.string("NSSpace"))));
+        0.0
+    } else {
+        number_attribute(element, "constant")?.unwrap_or(0.0)
+    };
+    if constant != 0.0 {
+        attributes.push(("NSConstantV2", Value::Double(constant)));
+    }
+    attributes.push(("NSShouldBeArchived", Value::Empty));
+    match number_attribute(element, "priority")? {
+        None | Some(1000.0) => {}
+        Some(priority) => attributes.push(("NSPriority", number(priority as i64))),
+    }
+    if let Some(identifier) = name("identifier") {
+        attributes.push(("NSLayoutIdentifier", at(graph.string(identifier))));
+    }
+    if constant + plain_offset != 0.0 {
+        attributes.push(("NSConstant", Value::Double(constant + plain_offset)));
+    }
+
+    let object = graph.ids[id];
+    graph.fill(object, attributes);
+    Ok(object)
+}
+
+/// A multiplier: a number, or a ratio such as `16:9`. `ibtool` keeps it to single
+/// precision.
+fn ratio(text: &str) -> Option<f32> {
+    match text.split_once(':') {
+        Some((width, height)) => {
+            let (width, height): (f32, f32) = (width.parse().ok()?, height.parse().ok()?);
+            Some(width / height)
+        }
+        None => text.parse().ok(),
+    }
+}
+
+/// Fill in a view's safe area guide, with the constraints that pin it to the view
+/// until the system moves it.
+fn fill_safe_area(graph: &mut Graph, guide: usize, view: usize) {
+    const IDENTIFIER: &str = "UIViewSafeAreaLayoutGuide";
+    let sides = [
+        ("top", 3, guide, view),
+        ("left", 1, guide, view),
+        ("bottom", 4, view, guide),
+        ("right", 2, view, guide),
+    ]
+    .map(|(side, attribute, first, second)| {
+        let identifier = graph.string(&format!("{IDENTIFIER}-{side}"));
+        graph.add(
+            "NSLayoutConstraint",
+            vec![
+                ("NSFirstItem", at(first)),
+                ("NSFirstAttributeV2", Value::Small(attribute)),
+                ("NSFirstAttribute", Value::Small(attribute)),
+                ("NSSecondItem", at(second)),
+                ("NSSecondAttributeV2", Value::Small(attribute)),
+                ("NSSecondAttribute", Value::Small(attribute)),
+                ("NSShouldBeArchived", Value::Flag),
+                ("NSLayoutIdentifier", at(identifier)),
+            ],
+        )
+    });
+    let system_constraints = graph.collection("NSArray", &sides);
+    let identifier = graph.string(IDENTIFIER);
+    graph.fill(
+        guide,
+        vec![
+            ("UILayoutGuideOwningView", at(view)),
+            ("UILayoutGuideIdentifier", at(identifier)),
+            ("UILayoutGuideOwningViewIsLocked", Value::Empty),
+            ("UILayoutGuideShouldBeArchived", Value::Empty),
+            ("UILayoutGuideAllowsNegativeDimensions", Value::Empty),
+            ("UILayoutGuideSystemConstraints", at(system_constraints)),
+        ],
+    );
+}
+
+// ---- What each kind of view carries ----
+
 /// The element name that stands for a stock class.
-fn class_for_element(name: &str) -> Result<String, String> {
-    let class = match name {
+fn class_for_element(name: &str) -> Result<&'static str, String> {
+    Ok(match name {
         "view" => "UIView",
         "label" => "UILabel",
         "button" => "UIButton",
@@ -775,138 +1032,148 @@ fn class_for_element(name: &str) -> Result<String, String> {
         "slider" => "UISlider",
         "activityIndicatorView" => "UIActivityIndicatorView",
         other => return Err(format!("<{other}> is not supported yet")),
-    };
-    Ok(class.to_string())
+    })
 }
 
-/// A view's autoresizing mask, worth zero unless the element says otherwise.
-fn autoresizing(element: &Element) -> u16 {
+/// A view's autoresizing mask. One that says nothing keeps its place from the top
+/// left, which is what Interface Builder draws.
+fn autoresizing(element: &Element) -> u8 {
     let Some(mask) = element.child("autoresizingMask") else {
-        return 0;
+        return 4 | 32;
     };
-    // The bits UIRuntime stores, as Interface Builder writes them.
-    let mut value = 0u16;
-    if mask.attribute("flexibleMaxX") == Some("YES") {
-        value |= 1;
-    }
-    if mask.attribute("widthSizable") == Some("YES") {
-        value |= 2;
-    }
-    if mask.attribute("flexibleMinX") == Some("YES") {
-        value |= 4;
-    }
-    if mask.attribute("heightSizable") == Some("YES") {
-        value |= 16;
-    }
-    if mask.attribute("flexibleMaxY") == Some("YES") {
-        value |= 32;
-    }
-    if mask.attribute("flexibleMinY") == Some("YES") {
-        value |= 64;
-    }
-    value
+    // The bits of `UIView.AutoresizingMask`.
+    [
+        ("flexibleMinX", 1),
+        ("widthSizable", 2),
+        ("flexibleMaxX", 4),
+        ("flexibleMinY", 8),
+        ("heightSizable", 16),
+        ("flexibleMaxY", 32),
+    ]
+    .into_iter()
+    .filter(|(name, _)| mask.attribute(name) == Some("YES"))
+    .map(|(_, bit)| bit)
+    .sum()
 }
 
 fn label_attributes(
     graph: &mut Graph,
     element: &Element,
     attributes: &mut Vec<(&'static str, Value)>,
-) {
-    // A label takes no touches, and its content mode sits with the other view
-    // attributes rather than after them.
-    let interaction = attributes
-        .iter()
-        .position(|(key, _)| *key == "UIDeepDrawRect")
-        .map(|index| index + 1)
-        .unwrap_or(0);
-    attributes.insert(interaction, ("UIUserInteractionDisabled", Value::Empty));
-    let content_mode = content_mode(element);
-    let content_at = attributes
-        .iter()
-        .position(|(key, _)| *key == "UIViewSemanticContentAttribute")
-        .unwrap_or(attributes.len());
-    attributes.insert(content_at, ("UIContentMode", Value::Small(content_mode)));
+) -> Result<(), String> {
     if let Some(text) = element.attribute("text") {
-        let string = graph.reserve("NSString");
-        graph.fill(
-            string,
-            vec![("NS.bytes", Value::Bytes(text.as_bytes().to_vec()))],
-        );
-        attributes.push(("UIText", at(string)));
+        attributes.push(("UIText", at(graph.string(text))));
     }
     let font = font_object(graph, element);
     attributes.push(("UIFont", at(font)));
-    // `ibtool` gives the highlighted colour an object of its own even when it is
-    // the same colour; a nib that shares one comes out a object short of what it
-    // writes for the same storyboard.
-    let colour = colour_object(graph, element);
+    let colour = match colour_of(graph, element, "textColor")? {
+        Some(colour) => colour,
+        None => system_colour(graph, "labelColor")?,
+    };
     attributes.push(("UITextColor", at(colour)));
-    let highlighted = named_colour_object(graph, "blackColor", 0.0);
-    attributes.push(("UIHighlightedColor", at(highlighted)));
-    let mut offset = vec![0x07];
-    offset.extend_from_slice(&0.0f64.to_le_bytes());
-    offset.extend_from_slice(&(-1.0f64).to_le_bytes());
-    attributes.push(("UIShadowOffset", Value::Bytes(offset)));
-    attributes.push(("UIBaselineAdjustment", Value::Small(1)));
-    attributes.push(("UIAdjustsFontSizeToFit", Value::Empty));
-    attributes.push(("UITextAlignment", Value::Small(0)));
+    if !is_nil(element, "highlightedColor") {
+        let highlighted = match colour_of(graph, element, "highlightedColor")? {
+            Some(colour) => colour,
+            None => grey(graph, Some("blackColor"), 0.0, 1.0),
+        };
+        attributes.push(("UIHighlightedColor", at(highlighted)));
+    }
+    attributes.push(("UIShadowOffset", point(0.0, -1.0)));
+    if let Some(lines) = number_attribute(element, "numberOfLines")? {
+        attributes.push(("UINumberOfLines", number(lines as i64)));
+    }
+    match element.attribute("baselineAdjustment") {
+        Some("alignBaselines") => {}
+        Some("none") => attributes.push(("UIBaselineAdjustment", Value::Small(2))),
+        _ => attributes.push(("UIBaselineAdjustment", Value::Small(1))),
+    }
+    if element.attribute("adjustsFontSizeToFit") != Some("NO") {
+        attributes.push(("UIAdjustsFontSizeToFit", Value::Empty));
+    }
+    let line_break = match element.attribute("lineBreakMode") {
+        Some("wordWrap") => 0,
+        Some("characterWrap") => 1,
+        Some("clip") => 2,
+        Some("headTruncation") => 3,
+        Some("middleTruncation") => 5,
+        _ => 4,
+    };
+    if line_break != 4 {
+        attributes.push(("UILineBreakMode", Value::Small(line_break)));
+    }
+    attributes.push(("UITextAlignment", Value::Small(text_alignment(element))));
     attributes.push((
         "UIDisableUpdateTextColorOnTraitCollectionChange",
-        Value::Empty,
+        if is_nil(element, "textColor") {
+            Value::Flag
+        } else {
+            Value::Empty
+        },
     ));
+    Ok(())
+}
+
+/// `textAlignment`, as `NSTextAlignment`'s numbers.
+fn text_alignment(element: &Element) -> u8 {
+    match element.attribute("textAlignment") {
+        Some("center") => 1,
+        Some("right") => 2,
+        Some("justified") => 3,
+        Some("natural") => 4,
+        _ => 0,
+    }
 }
 
 fn button_attributes(
     graph: &mut Graph,
     element: &Element,
     attributes: &mut Vec<(&'static str, Value)>,
-) {
-    let font = font_object(graph, element);
-    attributes.push(("UIFont", at(font)));
-    attributes.push(("UIButtonType", Value::Small(1)));
-    attributes.push(("UIAdjustsImageWhenHighlighted", Value::Empty));
-    attributes.push(("UIAdjustsImageWhenDisabled", Value::Empty));
-    // The button's stateful content: a dictionary of title, colours and shadow.
-    let content = graph.reserve("UIButtonContent");
+) -> Result<(), String> {
+    // What the button shows in each state: one entry, for the normal one.
+    let state = graph.add("NSNumber", vec![("NS.intval", Value::Small(0))]);
     let title = element
         .child("state")
         .and_then(|state| state.attribute("title"))
         .or_else(|| element.attribute("title"))
         .unwrap_or("Button");
-    let string = graph.reserve("NSString");
-    graph.fill(
-        string,
-        vec![("NS.bytes", Value::Bytes(title.as_bytes().to_vec()))],
+    let title = graph.string(title);
+    let colour = grey(graph, Some("blackColor"), 0.0, 1.0);
+    let content = graph.add(
+        "UIButtonContent",
+        vec![
+            ("UITitle", at(title)),
+            ("UITitleColor", at(colour)),
+            ("UIShadowColor", at(colour)),
+        ],
     );
-    let colour = colour_object(graph, element);
-    graph.fill(
-        content,
-        vec![("UITitle", at(string)), ("UITitleColor", at(colour))],
-    );
-    let dictionary = graph.reserve("NSMutableDictionary");
-    fill_array(graph, dictionary, &[content]);
+    let dictionary = graph.collection("NSMutableDictionary", &[state, content]);
     attributes.push(("UIButtonStatefulContent", at(dictionary)));
+    attributes.push(("UIAdjustsImageWhenHighlighted", Value::Empty));
+    attributes.push(("UIAdjustsImageWhenDisabled", Value::Empty));
+    attributes.push(("UIButtonType", Value::Small(1)));
+    let font = font_object(graph, element);
+    attributes.push(("UIFont", at(font)));
+    attributes.push(("UIButtonConfiguration", Value::Nil));
+    Ok(())
 }
 
 fn text_field_attributes(
     graph: &mut Graph,
     element: &Element,
     attributes: &mut Vec<(&'static str, Value)>,
-) {
+) -> Result<(), String> {
     let font = font_object(graph, element);
     attributes.push(("UIFont", at(font)));
-    let colour = colour_object(graph, element);
+    let colour = match colour_of(graph, element, "textColor")? {
+        Some(colour) => colour,
+        None => system_colour(graph, "labelColor")?,
+    };
     attributes.push(("UITextColor", at(colour)));
     if let Some(placeholder) = element.attribute("placeholder") {
-        let string = graph.reserve("NSString");
-        graph.fill(
-            string,
-            vec![("NS.bytes", Value::Bytes(placeholder.as_bytes().to_vec()))],
-        );
-        attributes.push(("UIPlaceholder", at(string)));
+        attributes.push(("UIPlaceholder", at(graph.string(placeholder))));
     }
     attributes.push(("UIBorderStyle", Value::Small(1)));
-    attributes.push(("UITextAlignment", Value::Small(0)));
+    attributes.push(("UITextAlignment", Value::Small(text_alignment(element))));
     attributes.push(("UIContentHorizontalAlignment", Value::Small(0)));
     attributes.push(("UIMinimumFontSize", Value::Double(17.0)));
     attributes.push(("UIAdjustsFontSizeToFit", Value::Empty));
@@ -914,6 +1181,7 @@ fn text_field_attributes(
         "UIDisableTextColorUpdateOnTraitCollectionChange",
         Value::Empty,
     ));
+    Ok(())
 }
 
 fn image_view_attributes(
@@ -922,23 +1190,15 @@ fn image_view_attributes(
     attributes: &mut Vec<(&'static str, Value)>,
 ) {
     if let Some(image) = element.attribute("image") {
-        let placeholder = graph.reserve("UIImageNibPlaceholder");
-        let string = graph.reserve("NSString");
-        graph.fill(
-            string,
-            vec![("NS.bytes", Value::Bytes(image.as_bytes().to_vec()))],
-        );
-        graph.fill(placeholder, vec![("NS.bytes", at(string))]);
+        let name = graph.string(image);
+        let placeholder = graph.add("UIImageNibPlaceholder", vec![("NS.bytes", at(name))]);
         attributes.push(("UIImage", at(placeholder)));
     }
-    attributes.push(("UIUserInteractionDisabled", Value::Empty));
-    attributes.push(("UIContentMode", Value::Small(content_mode(element))));
 }
 
 /// `contentMode="left"` and friends, as UIRuntime's numbers.
 fn content_mode(element: &Element) -> u8 {
     match element.attribute("contentMode") {
-        Some("scaleToFill") => 0,
         Some("scaleAspectFit") => 1,
         Some("scaleAspectFill") => 2,
         Some("redraw") => 3,
@@ -962,165 +1222,167 @@ fn font_object(graph: &mut Graph, element: &Element) -> usize {
         .and_then(|d| d.attribute("pointSize"))
         .and_then(|size| size.parse::<f64>().ok())
         .unwrap_or(17.0);
-    let name = match description.and_then(|d| d.attribute("name")) {
-        Some(name) => name.to_string(),
-        None => ".SFUI-Regular".to_string(),
-    };
+    let name = description
+        .and_then(|d| d.attribute("name"))
+        .unwrap_or(".SFUI-Regular");
+    let name = graph.string(name);
 
-    let font = graph.reserve("UIFont");
-    let name_string = graph.reserve("NSString");
-    graph.fill(
-        name_string,
-        vec![("NS.bytes", Value::Bytes(name.as_bytes().to_vec()))],
-    );
-    let descriptor = graph.reserve("UIFontDescriptor");
-    // Numbered as ibtool numbers them: the dictionary, then what it holds.
-    let descriptor_attributes = graph.reserve("NSDictionary");
     // The descriptor's attributes: which usage the font is for, and its size.
-    let usage_key = graph.reserve("NSString");
-    let usage_value = graph.reserve("NSString");
-    let size_key = graph.reserve("NSString");
-    let size_value = graph.reserve("NSNumber");
-    for (object, text) in [
-        (usage_key, "NSCTFontUIUsageAttribute"),
-        (usage_value, "CTFontRegularUsage"),
-        (size_key, "NSFontSizeAttribute"),
-    ] {
-        graph.fill(
-            object,
-            vec![("NS.bytes", Value::Bytes(text.as_bytes().to_vec()))],
-        );
-    }
-    graph.fill(size_value, vec![("NS.dblval", Value::Double(point_size))]);
-    fill_array(
-        graph,
-        descriptor_attributes,
-        &[usage_key, usage_value, size_key, size_value],
-    );
-    graph.fill(
-        descriptor,
+    let entries = [
+        graph.string("NSCTFontUIUsageAttribute"),
+        graph.string("CTFontRegularUsage"),
+        graph.string("NSFontSizeAttribute"),
+        graph.add("NSNumber", vec![("NS.dblval", Value::Double(point_size))]),
+    ];
+    let descriptor_attributes = graph.collection("NSDictionary", &entries);
+    let descriptor = graph.add(
+        "UIFontDescriptor",
         vec![
             ("UIFontDescriptorAttributes", at(descriptor_attributes)),
-            (
-                "UIFontDescriptorOptions",
-                Value::Eight([0x04, 0x84, 0x00, 0x80, 0, 0, 0, 0]),
-            ),
+            ("UIFontDescriptorOptions", number(0x8000_8404)),
         ],
     );
-    let scaling_key = graph.key("UIFontPointSizeForScaling");
-    graph.fill(
-        font,
+    graph.add(
+        "UIFont",
         vec![
-            ("UIFontName", at(name_string)),
+            ("UIFontName", at(name)),
             ("UIFontDescriptor", at(descriptor)),
             ("UIFontPointSize", Value::Double(point_size)),
-            (
-                "UIFontTextStyleForScaling",
-                Value::Nested(Box::new(Attribute {
-                    key: scaling_key,
-                    value: Value::Double(0.0),
-                })),
-            ),
+            ("UIFontTextStyleForScaling", Value::Nil),
+            ("UIFontPointSizeForScaling", Value::Double(0.0)),
             ("UIFontMaximumPointSizeAfterScaling", Value::Double(0.0)),
             ("UIFontTraits", Value::Small(0)),
             ("UISystemFont", Value::Empty),
-            ("NSName", at(name_string)),
+            ("NSName", at(name)),
             ("NSSize", Value::Double(point_size)),
         ],
-    );
-    font
+    )
 }
 
-/// A colour by the system name it carries, as its own object.
-fn named_colour_object(graph: &mut Graph, name: &str, white: f64) -> usize {
-    let colour = graph.reserve("UIColor");
-    let name_string = graph.reserve("NSString");
-    graph.fill(
-        name_string,
-        vec![("NS.bytes", Value::Bytes(name.as_bytes().to_vec()))],
-    );
-    graph.fill(
-        colour,
-        vec![
-            ("UISystemColorName", at(name_string)),
-            ("UIColorComponentCount", Value::Small(2)),
-            ("UIWhite", Value::Number(white as f32)),
-            ("UIAlpha", Value::Number(1.0)),
-            (
-                "NSWhite",
-                Value::Bytes(if white > 0.5 {
-                    b"1".to_vec()
-                } else {
-                    b"0".to_vec()
-                }),
-            ),
-            ("NSColorSpace", Value::Small(4)),
-        ],
-    );
-    colour
+// ---- Colours ----
+
+/// Whether an element says a property is nil, rather than saying nothing.
+fn is_nil(element: &Element, key: &str) -> bool {
+    element
+        .children_named("nil")
+        .any(|nil| nil.attribute("key") == Some(key))
 }
 
-/// The colour a view paints its background with.
-fn background_colour_object(graph: &mut Graph, element: &Element) -> usize {
-    let name = match element.attribute("white") {
-        Some("1") | Some("1.0") => "whiteColor".to_string(),
-        _ => match element.attribute("systemColor") {
-            Some(system) => system.to_string(),
-            None => "blackColor".to_string(),
-        },
+/// The colour an element gives a property, if it gives one.
+fn colour_of(graph: &mut Graph, element: &Element, key: &str) -> Result<Option<usize>, String> {
+    let Some(colour) = element
+        .children_named("color")
+        .find(|colour| colour.attribute("key") == Some(key))
+    else {
+        return Ok(None);
     };
-    let white = if name == "whiteColor" { 1.0 } else { 0.0 };
-    let colour = graph.reserve("UIColor");
-    let name_string = graph.reserve("NSString");
-    graph.fill(
-        name_string,
-        vec![("NS.bytes", Value::Bytes(name.into_bytes()))],
-    );
-    graph.fill(
-        colour,
-        vec![
-            ("UISystemColorName", at(name_string)),
-            ("UIColorComponentCount", Value::Small(2)),
-            ("UIWhite", Value::Number(white as f32)),
-            ("UIAlpha", Value::Number(1.0)),
-            (
-                "NSWhite",
-                Value::Bytes(if white > 0.5 {
-                    b"1".to_vec()
-                } else {
-                    b"0".to_vec()
-                }),
-            ),
-            ("NSColorSpace", Value::Small(4)),
-        ],
-    );
-    colour
+    if let Some(name) = colour.attribute("systemColor") {
+        return Ok(Some(system_colour(graph, name)?));
+    }
+    colour_object(graph, colour, None).map(Some)
 }
 
-/// The colour an element asks for: its own, or the label colour.
-fn colour_object(graph: &mut Graph, element: &Element) -> usize {
-    let name = element
-        .child("color")
-        .and_then(|colour| colour.attribute("systemColor"))
-        .unwrap_or("labelColor");
-    let colour = graph.reserve("UIColor");
-    let name_string = graph.reserve("NSString");
-    graph.fill(
-        name_string,
-        vec![("NS.bytes", Value::Bytes(name.as_bytes().to_vec()))],
-    );
-    graph.fill(
-        colour,
-        vec![
-            ("UISystemColorName", at(name_string)),
-            ("UIColorComponentCount", Value::Small(2)),
-            ("UIWhite", Value::Number(0.0)),
-            ("UIAlpha", Value::Number(1.0)),
-            ("NSWhite", Value::Bytes(vec![b'0'])),
-            ("NSColorSpace", Value::Small(4)),
-        ],
-    );
-    colour
+/// A colour given by its components, and the name the system resolves it by.
+fn colour_object(graph: &mut Graph, colour: &Element, name: Option<&str>) -> Result<usize, String> {
+    let alpha = number_attribute(colour, "alpha")?.unwrap_or(1.0);
+    if let Some(white) = number_attribute(colour, "white")? {
+        let name = name.or(match (white, alpha) {
+            (1.0, 1.0) => Some("whiteColor"),
+            (0.0, 1.0) => Some("blackColor"),
+            (0.0, 0.0) => Some("clearColor"),
+            _ => None,
+        });
+        return Ok(grey(graph, name, white, alpha));
+    }
+    let (Some(red), Some(green), Some(blue)) = (
+        number_attribute(colour, "red")?,
+        number_attribute(colour, "green")?,
+        number_attribute(colour, "blue")?,
+    ) else {
+        let key = colour.attribute("key").unwrap_or("colour");
+        return Err(format!("the {key} is of a kind that is not supported yet"));
+    };
+    let mut attributes = colour_name(graph, name);
+    attributes.push(("UIColorComponentCount", Value::Small(4)));
+    component(&mut attributes, "UIRed", "UIRed-Double", red);
+    component(&mut attributes, "UIGreen", "UIGreen-Double", green);
+    component(&mut attributes, "UIBlue", "UIBlue-Double", blue);
+    component(&mut attributes, "UIAlpha", "UIAlpha-Double", alpha);
+    attributes.push(("NSRGB", components(&[red, green, blue], alpha)));
+    attributes.push(("NSColorSpace", Value::Small(2)));
+    Ok(graph.add("UIColor", attributes))
+}
+
+fn colour_name(graph: &mut Graph, name: Option<&str>) -> Vec<(&'static str, Value)> {
+    name.map(|name| ("UISystemColorName", at(graph.string(name))))
+        .into_iter()
+        .collect()
+}
+
+/// A colour the system knows by name, with the components the document's
+/// resources give it. The name is what the system resolves; a colour the document
+/// does not describe is black to anything that only reads components.
+fn system_colour(graph: &mut Graph, name: &str) -> Result<usize, String> {
+    let described = graph.resources.and_then(|resources| {
+        resources
+            .children_named("systemColor")
+            .find(|colour| colour.attribute("name") == Some(name))
+            .and_then(|colour| colour.child("color"))
+    });
+    match described {
+        Some(colour) => colour_object(graph, colour, Some(name)),
+        None => Ok(grey(graph, Some(name), 0.0, 1.0)),
+    }
+}
+
+fn grey(graph: &mut Graph, name: Option<&str>, white: f64, alpha: f64) -> usize {
+    let mut attributes = colour_name(graph, name);
+    attributes.push(("UIColorComponentCount", Value::Small(2)));
+    component(&mut attributes, "UIWhite", "UIWhite-Double", white);
+    component(&mut attributes, "UIAlpha", "UIAlpha-Double", alpha);
+    attributes.push(("NSWhite", components(&[white], alpha)));
+    attributes.push(("NSColorSpace", Value::Small(4)));
+    graph.add("UIColor", attributes)
+}
+
+/// Whether two numbers are the same one. A margin of error would be wrong here:
+/// `ibtool` leaves a value out only when nothing is lost by it.
+#[expect(clippy::float_cmp, reason = "the values must be exactly equal")]
+fn same(a: f64, b: f64) -> bool {
+    a == b
+}
+
+/// One colour component: in single precision, and to ten decimals when that loses
+/// some.
+fn component(
+    attributes: &mut Vec<(&'static str, Value)>,
+    key: &'static str,
+    exact_key: &'static str,
+    value: f64,
+) {
+    attributes.push((key, Value::Number(value as f32)));
+    if !same(f64::from(value as f32), value) {
+        attributes.push((exact_key, Value::Double((value * 1e10).round() / 1e10)));
+    }
+}
+
+/// Colour components as text, to three significant digits, with the alpha only
+/// when the colour is not solid.
+fn components(values: &[f64], alpha: f64) -> Value {
+    let mut parts: Vec<String> = values.iter().copied().map(three_digits).collect();
+    if !same(alpha, 1.0) {
+        parts.push(three_digits(alpha));
+    }
+    Value::Bytes(parts.join(" ").into_bytes())
+}
+
+fn three_digits(value: f64) -> String {
+    if value == 0.0 {
+        return "0".to_string();
+    }
+    let decimals = (2.0 - value.abs().log10().floor()).max(0.0);
+    let scale = 10f64.powf(decimals);
+    format!("{}", (value * scale).round() / scale)
 }
 
 #[cfg(test)]
@@ -1128,12 +1390,14 @@ mod tests {
     use super::*;
     use crate::xml;
 
-    fn sample() -> Element {
-        let text = std::fs::read_to_string(crate::test_fixtures::fixture(
-            "StoryboardSample/Main.storyboard",
-        ))
-        .expect("read the sample storyboard");
+    fn source(name: &str) -> Element {
+        let path = crate::test_fixtures::fixture("StoryboardSample").join(name);
+        let text = std::fs::read_to_string(path).expect("read the sample");
         xml::parse(&text).expect("parses")
+    }
+
+    fn sample() -> Element {
+        source("Main.storyboard")
     }
 
     #[test]
@@ -1217,56 +1481,107 @@ mod tests {
         );
     }
 
-    /// A nib's shape: each object's class and the attributes it carries, named.
+    /// Everything a nib holds, one line for each object, in an order that does not
+    /// depend on how the constraints were listed.
     ///
-    /// A record nested inside another is part of the attribute that carries it,
-    /// so the comparison is of each object's *own* attributes; how a nested one
-    /// is displayed is not the format.
-    fn structure(nib: &Nib) -> Vec<(String, Vec<(String, String)>)> {
+    /// `ibtool` sorts a view's constraints by a rule of its own, which says nothing
+    /// about the layout they describe. So they are sorted here by what they say,
+    /// and the objects numbered again from the root.
+    fn contents(nib: &Nib) -> Vec<String> {
+        let text = |index: i32| {
+            let object = &nib.objects[index as usize];
+            match (nib.class_of(object), nib.attributes_of(object).first()) {
+                (Some("NSString"), Some(attribute)) => format!("{:?}", attribute.value),
+                (Some("UILayoutGuide"), Some(owner)) => format!("guide of {:?}", owner.value),
+                _ => format!("{index}"),
+            }
+        };
+        let describe = |index: i32| -> String {
+            let object = &nib.objects[index as usize];
+            let attributes = nib.attributes_of(object).iter();
+            attributes
+                .map(|attribute| {
+                    let key = &nib.keys[attribute.key as usize];
+                    match attribute.value {
+                        Value::Integer(index) => format!("{key} {} ", text(index)),
+                        ref value => format!("{key} {value:?} "),
+                    }
+                })
+                .collect()
+        };
+        let is_constraint = |value: &Value| match value {
+            Value::Integer(index) => {
+                nib.class_of(&nib.objects[*index as usize]) == Some("NSLayoutConstraint")
+            }
+            _ => false,
+        };
+
+        let mut graph = Graph {
+            resources: None,
+            objects: Vec::new(),
+            ids: BTreeMap::new(),
+        };
+        for object in &nib.objects {
+            let class = nib.class_of(object).expect("a class");
+            let mut attributes: Vec<(&'static str, Value)> = nib
+                .attributes_of(object)
+                .iter()
+                .map(|attribute| {
+                    let key = nib.keys[attribute.key as usize].clone();
+                    (&*key.leak(), attribute.value.clone())
+                })
+                .collect();
+            if class.ends_with("Array") {
+                let mut sorted: Vec<Value> = attributes
+                    .iter()
+                    .map(|(_, value)| value.clone())
+                    .filter(|value| is_constraint(value))
+                    .collect();
+                sorted.sort_by_key(|value| match value {
+                    Value::Integer(index) => describe(*index),
+                    _ => unreachable!("only constraints are sorted"),
+                });
+                let mut sorted = sorted.into_iter();
+                for (_, value) in &mut attributes {
+                    if is_constraint(value) {
+                        *value = sorted.next().expect("as many as were taken out");
+                    }
+                }
+            }
+            graph.add(class, attributes);
+        }
+
+        let nib = graph.nib();
         nib.objects
             .iter()
-            .map(|object| {
-                // What the object is *made of*: its attributes, as a set, minus
-                // the placeholders the format uses to carry a nested record.
-                // Where those records sit is `ibtool`'s bookkeeping, and getting
-                // it byte-exact is not what makes a nib load.
-                let mut attributes: Vec<(String, String)> = nib
-                    .attributes_of(object)
-                    .into_iter()
-                    .map(|attribute| {
-                        let key = nib
-                            .keys
-                            .get(attribute.key as usize)
-                            .cloned()
-                            .unwrap_or_default();
-                        (key, kind_name(&attribute.value).to_string())
-                    })
-                    .filter(|(key, _)| {
-                        !key.starts_with("UINibEncoderEmptyKey")
-                            && key != "UIViewLargeContentStoredProperties"
-                            && key != "UIFontTextStyleForScaling"
-                            && key != "UILayoutGuideOwningView"
-                    })
-                    .collect();
-                attributes.sort();
-                attributes.dedup();
-                (nib.class_of(object).unwrap_or("?").to_string(), attributes)
+            .enumerate()
+            .map(|(index, object)| {
+                let mut line = format!("{index} {}", nib.class_of(object).expect("a class"));
+                for attribute in nib.attributes_of(object) {
+                    let key = &nib.keys[attribute.key as usize];
+                    line += &match &attribute.value {
+                        Value::Bytes(bytes) => format!("  {key}={}", bytes.escape_ascii()),
+                        value => format!("  {key}={value:?}"),
+                    };
+                }
+                line
             })
             .collect()
     }
 
-    fn kind_name(value: &Value) -> &'static str {
-        match value {
-            Value::Small(_) => "small",
-            Value::Flag => "flag",
-            Value::Empty => "empty",
-            Value::Number(_) => "number",
-            Value::Integer(_) => "integer",
-            Value::Eight(_) => "eight",
-            Value::Double(_) => "double",
-            Value::Bytes(_) => "bytes",
-            Value::Nested(_) => "nested",
+    /// Check one compiled file against what `ibtool` wrote for the same source.
+    fn assert_same_as_ibtool(compiled: &CompiledStoryboard, name: &str, oracle: &str) {
+        let file = compiled
+            .files
+            .iter()
+            .find(|file| file.name == name)
+            .unwrap_or_else(|| panic!("{name} was not compiled"));
+        let ours = contents(&Nib::parse(&file.bytes).expect("our nib parses"));
+        let theirs = contents(&compiled_by_ibtool(oracle));
+        for (mine, expected) in ours.iter().zip(&theirs) {
+            assert_eq!(mine, expected, "{oracle}: ours is first, ibtool's second");
         }
+        assert_eq!(ours.len(), theirs.len(), "{oracle}: object count differs");
     }
 
     /// The oracle: what `ibtool` compiles this storyboard into, kept as a fixture.
@@ -1283,39 +1598,26 @@ mod tests {
         // trusting here: the format is what it is because UIKit reads it.
         let compiled = compile(&sample(), "Main").expect("compiles");
         for name in ["UIViewController-VC-1.nib", "VC-1-view-V-1.nib"] {
-            let file = compiled
-                .files
-                .iter()
-                .find(|file| file.name == name)
-                .unwrap_or_else(|| panic!("{name} was not compiled"));
-            let ours = Nib::parse(&file.bytes).expect("our nib parses");
-            let theirs = compiled_by_ibtool(name);
-            // Classes and their attributes, in order. How `ibtool` accounts for a
-            // nested record inside a run differs from object to object, so the
-            // comparison is of what each object declares.
-            let ours = structure(&ours);
-            let theirs = structure(&theirs);
-            assert_eq!(ours.len(), theirs.len(), "{name}: object count differs");
-            for (index, (mine, expected)) in ours.iter().zip(theirs.iter()).enumerate() {
-                assert_eq!(
-                    mine.0, expected.0,
-                    "{name}: object {index} is a {} where ibtool writes a {}",
-                    mine.0, expected.0
-                );
-                assert_eq!(
-                    mine.1, expected.1,
-                    "{name}: object {index} ({}) differs from what ibtool writes",
-                    mine.0
-                );
-            }
+            assert_same_as_ibtool(&compiled, name, name);
         }
+        let labels = compile(&source("Labels.storyboard"), "Labels").expect("compiles");
+        let view = &labels.files[1].name;
+        assert_same_as_ibtool(&labels, view, "Labels-view.nib");
+    }
+
+    #[test]
+    fn compiled_constraints_are_the_ones_ibtool_writes() {
+        // A constraint of every kind: each relation, priorities, ratios, margins,
+        // standard spacing, nested views, safe areas used and unused, and one that
+        // Interface Builder keeps out of the build.
+        let compiled = compile(&source("Constraints.storyboard"), "Main").expect("compiles");
+        assert_same_as_ibtool(&compiled, "VC-1-view-V-1.nib", "Constraints-view.nib");
+        let xib = compile(&source("Constraints.xib"), "Constraints").expect("compiles");
+        assert_same_as_ibtool(&xib, "Constraints.nib", "Constraints.nib");
     }
 
     fn xib() -> Element {
-        let text =
-            std::fs::read_to_string(crate::test_fixtures::fixture("StoryboardSample/View.xib"))
-                .expect("read the xib fixture");
-        crate::xml::parse(&text).expect("parses")
+        source("View.xib")
     }
 
     #[test]
@@ -1349,9 +1651,7 @@ mod tests {
     fn a_compiled_xib_has_the_shape_ibtool_gives_it() {
         // The oracle again: what ibtool wrote for the same xib.
         let compiled = compile(&xib(), "View").expect("compiles");
-        let ours = Nib::parse(&compiled.files[0].bytes).expect("parses");
-        let theirs = compiled_by_ibtool("View.nib");
-        assert_eq!(structure(&ours), structure(&theirs));
+        assert_same_as_ibtool(&compiled, "View.nib", "View.nib");
     }
 
     #[test]
@@ -1366,13 +1666,9 @@ mod tests {
     }
 
     #[test]
-    fn constraints_segues_and_outlets_are_refused_by_name() {
+    fn variations_and_segues_are_refused_by_name() {
         for (in_view, in_controller, name) in [
-            (
-                "<constraints><constraint id=\"C-1\"/></constraints>",
-                "",
-                "constraint",
-            ),
+            ("<variation key=\"default\"/>", "", "variation"),
             (
                 "",
                 "<connections><segue id=\"S-1\"/></connections>",

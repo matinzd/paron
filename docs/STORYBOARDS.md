@@ -98,21 +98,21 @@ meaning the type decides.
 | type | payload | read as |
 |---|---|---|
 | `0x00` | 1 byte | a small number — an enumeration or bit mask, *not* an object index |
-| `0x03` | 8 bytes | unidentified — sits where a view's transform would |
-| `0x04` | none | a flag |
-| `0x05` | none | empty |
+| `0x01` | 2 bytes, little-endian | a number that does not fit in one byte (up to 32767) |
+| `0x03` | 8 bytes, little-endian | a larger number, or a negative one |
+| `0x04` | none | false |
+| `0x05` | none | true |
 | `0x06` | 4 bytes | a float or 32-bit integer (`00 00 80 3f` is 1.0) |
 | `0x07` | 8 bytes | a double (`20.0`, a font size) |
 | `0x08` | length, then bytes | a string, or a geometry blob (`85 08 8c "IBFilesOwner"` is key 5, type 8, twelve bytes) |
-| `0x09` | a nested record | a value that is itself an attribute pair; it counts in the header's total and an object's run can span it |
+| `0x09` | none | nil |
 | `0x0a` | 4 bytes, little-endian | an integer, usually an index into the object table (`88 0a 01 00 00 00` is key 8, object 1) |
 
 Read this way, both nibs come out exactly: the controller's table consumes its 323
 bytes and yields the 43 values its header claims, and the view's consumes its 711
-bytes and yields 101 — of which 97 are top-level and four sit *inside* type `0x09`
-records. The header counts nested values too, which is what made the count look
-wrong until `0x09` was read as containing a record rather than as two opaque
-bytes.
+bytes and yields 101. An earlier reading took `0x09` for a record nested in
+another one. It is nil, a value like the rest, and every object's run then tiles the
+table with nothing left over.
 
 That arithmetic is what makes this a decode rather than a guess: a wrong payload
 length runs off the end of the table or stops short of the class table, and a
@@ -142,8 +142,9 @@ looks like a trailer rather than a table entry.
 `ibtool` produced for the sample storyboard so it is tested against the compiler
 rather than against a description of it. Two details only fell out while writing
 it: the header's integers are little-endian (nothing else in the file mixes
-endianness), and a class entry carries four anonymous bytes when a flag is set —
-`UIFont` and `UIColor` have them, the rest do not.
+endianness), and a class entry can carry four more bytes: the index of the class to
+use when the first does not exist. `UIFont` falls back to `NSFont`, and `UIColor` to
+`NSColor`.
 
 ## Writing one
 
@@ -200,12 +201,9 @@ draws: the label's text, its frame, the view's background. `xcp` compiles a
 Builder builds with no Mac involved.
 
 Getting the last defects out took the oracle test this note kept pointing at — our
-nib against `ibtool`'s, object for object — and it settled two things that had been
+nib against `ibtool`'s, object for object — and it settled something that had been
 read backwards:
 
-* an object's run indexes the **flat** sequence, nested records included; following
-  an index into the file shows every object's first record matching its class, which
-  the other reading does not;
 * a label's **highlighted colour** is its own object even when it is the same colour
   as the text, and the objects the root points at are numbered *after* the objects
   they describe, with a connection record followed by the string naming its property.
@@ -213,13 +211,62 @@ read backwards:
 Numbers alone had misled twice; following an index into the file settled it in one
 step.
 
+The tests compare value for value: an object's class, every attribute, its order and
+its exact value, and the order of the objects themselves. Comparing only the classes
+and the types, as an earlier version did, hid wrong autoresizing masks and lost
+colours.
+
+## The order of the objects
+
+`ibtool` numbers objects depth first: an object, then what its first attribute
+refers to, then the next. Equal strings, numbers, colours and fonts are one object.
+Arrays are not shared.
+
+The root's `UINibObjectsKey` array lists the proxies, the view, and then for each
+view: an empty `UILayoutGuide` (for a scene's view, or a view that declares a safe
+area), its constraints, its subviews, and the same again for each subview. The order
+of the constraints inside one view depends on neither the document nor the
+identifiers. It has no effect on the layout, so the tests compare them as a set.
+
+## Constraints
+
+A constraint is an `NSLayoutConstraint` in the `UIViewAutolayoutConstraints` array
+of the view that holds it:
+
+| property | when | value |
+|---|---|---|
+| `NSFirstItem`, `NSSecondItem` | second only if there is one | the view or layout guide; the holder when `firstItem` is absent |
+| `NSFirstAttributeV2`, `NSSecondAttributeV2` | always | the `NSLayoutAttribute` number |
+| `NSFirstAttribute`, `NSSecondAttribute` | always | the same, with a margin attribute replaced by its plain one |
+| `NSRelation` | not equal | -1 or 1 |
+| `NSMultiplier` | not 1 | a double, rounded to single precision; `16:9` is a ratio |
+| `NSSymbolicConstant` | `symbolic="YES"` | `NSSpace` |
+| `NSConstantV2` | not 0 | the constant |
+| `NSConstant` | not 0 | the constant, moved by 8 for each margin attribute |
+| `NSPriority` | not 1000 | the priority |
+| `NSLayoutIdentifier` | `identifier` | a string |
+
+* A constraint with `placeholder="YES"` is left out.
+* A view's safe area is a `UILayoutGuide` with four constraints of its own. It is
+  written only when a constraint uses it, and `UIViewLayoutGuides` lists it only when
+  that constraint belongs to the same view.
+* `UIViewDoesNotTranslateAutoresizingMaskIntoConstraints` is written when the
+  document says so **and** a constraint names the view (a placeholder counts), or when
+  the view holds a constraint that relates only itself. So a view that says so but has
+  no constraints keeps its frame.
+
+In the simulator, `Constraints.storyboard` compiled by `xcp` and by `ibtool` gives the
+same frames for every view, on a screen wider than the one it was drawn for.
+
 ## What is not compiled
 
-* **Constraints, segues and actions.** A storyboard that uses one is refused, with
+* **Segues and actions.** A storyboard that uses one is refused, with
   the element named. Leaving it out would give a nib that loads and then lays out
   wrong, or a screen that cannot be reached. **Outlets are compiled** — an
   `<outlet property="view" destination="V-1"/>` becomes the connection that sets
   it, which is what `initWithNibName:` needs to hand a controller its view.
+* **Size class variations, the keyboard layout guide and `lastBaseline`**, refused the
+  same way.
 * **Views outside the supported list** (a date picker, for example), refused the
   same way.
 * **Scenes after the first.** Their nibs are written, but `Info.plist` lists only
@@ -234,5 +281,4 @@ file-free `UILaunchScreen` dictionary unless a ready-made `.storyboardc` ships.
 
 ## What is still unknown
 
-The four anonymous bytes in some class entries, the eight bytes of type `0x03`, and
-the trailing `LNE`/`LSE` records.
+The trailing `LNE`/`LSE` records.

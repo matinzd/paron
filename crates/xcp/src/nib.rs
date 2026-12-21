@@ -36,15 +36,19 @@ pub enum Value {
     /// mode, an autoresizing mask, a component count. Not an object index: an
     /// object is referred to by [`Value::Integer`].
     Small(u8),
-    /// A flag with no payload of its own.
+    /// Two bytes read as an integer: a number too large for one byte, such as a
+    /// constraint's priority.
+    Short(i16),
+    /// A boolean that is false.
     Flag,
-    /// Nothing at all.
+    /// A boolean that is true.
     Empty,
     /// Four bytes read as a float — a colour component, an alpha.
     Number(f32),
     /// Four bytes read as an integer.
     Integer(i32),
-    /// Eight bytes this reader does not name yet.
+    /// Eight bytes holding an integer: a font descriptor's options, or a negative
+    /// number, which `ibtool` never writes any shorter.
     Eight([u8; 8]),
     /// Eight bytes read as a double — a font size, a coordinate.
     Double(f64),
@@ -52,8 +56,8 @@ pub enum Value {
     /// text — but not always: colour components and geometry arrive this way too,
     /// so the payload is kept as it is.
     Bytes(Vec<u8>),
-    /// A value that is itself an attribute.
-    Nested(Box<Attribute>),
+    /// No object at all: an attribute that is present and nil.
+    Nil,
 }
 
 /// A parsed nib.
@@ -62,9 +66,7 @@ pub struct Nib {
     pub objects: Vec<Object>,
     /// Attribute names, in the file's own order.
     pub keys: Vec<String>,
-    /// The top-level values, in the file's order. Records nested inside a
-    /// `0x09` value hang off it rather than appearing here; [`Nib::flat_values`]
-    /// is the sequence object runs index into, which includes them.
+    /// Every value, in the file's order: the sequence object runs index into.
     pub values: Vec<Attribute>,
     /// Classes, by the index objects use.
     pub classes: Vec<ClassEntry>,
@@ -153,19 +155,19 @@ impl Nib {
         // Values: a key, a type byte, then a payload the type decides.
         let mut values = Vec::with_capacity(value_count.min(data.len()));
         let mut cursor = values_at;
-        let mut records = 0;
         while cursor < classes_at {
-            let attribute = read_attribute(data, &mut cursor, classes_at, &mut records)?;
-            values.push(attribute);
+            values.push(read_attribute(data, &mut cursor, classes_at)?);
         }
         if cursor != classes_at {
             return Err(format!(
                 "the value table ends at {cursor}, but the classes begin at {classes_at}"
             ));
         }
-        // Nested records count too, which is why this compares after the fact.
-        if records != value_count {
-            return Err(format!("{records} values read, {value_count} expected"));
+        if values.len() != value_count {
+            return Err(format!(
+                "{} values read, {value_count} expected",
+                values.len()
+            ));
         }
 
         // Classes: a length that counts the name and its terminator, a flag,
@@ -223,67 +225,20 @@ impl Nib {
         })
     }
 
-    /// Every value in file order, a record nested inside another following it —
-    /// the sequence object runs index into.
-    pub fn flat_values(&self) -> Vec<Attribute> {
-        fn push(out: &mut Vec<Attribute>, attribute: &Attribute) {
-            out.push(attribute.clone());
-            if let Value::Nested(nested) = &attribute.value {
-                push(out, nested);
-            }
-        }
-        let mut out = Vec::new();
-        for attribute in &self.values {
-            push(&mut out, attribute);
-        }
-        out
-    }
-
-    /// The attributes of one object, in order.
-    ///
     /// An object's attributes, in order.
-    ///
-    /// A run indexes the *flat* sequence: a record that nests another is followed
-    /// by the record it carries, and both count. Following an index into the file
-    /// settles it — with this reading every object's first record matches its
-    /// class, and with the other reading they drift apart after the first nested
-    /// record.
-    pub fn attributes_of(&self, object: &Object) -> Vec<Attribute> {
-        let flat = self.flat_values();
-        let start = (object.first_value as usize).min(flat.len());
+    pub fn attributes_of(&self, object: &Object) -> &[Attribute] {
+        let start = (object.first_value as usize).min(self.values.len());
         let end = start
             .saturating_add(object.value_count as usize)
-            .min(flat.len());
-        flat[start..end].to_vec()
-    }
-
-    /// An object's attributes with any record nested inside another folded into
-    /// the attribute that carries it.
-    ///
-    /// This is the list an object *declares*: a value that nests another is one
-    /// attribute, and the record it carries is not an attribute of its own.
-    pub fn declared_attributes(&self, object: &Object) -> Vec<Attribute> {
-        let span = self.attributes_of(object);
-        let mut out = Vec::with_capacity(span.len());
-        let mut skip = 0usize;
-        for attribute in span {
-            if skip > 0 {
-                skip -= 1;
-                continue;
-            }
-            if let Value::Nested(nested) = &attribute.value {
-                skip = 1 + nested_records(nested);
-            }
-            out.push(attribute);
-        }
-        out
+            .min(self.values.len());
+        &self.values[start..end]
     }
 
     /// An attribute of an object, by key name.
-    pub fn attribute(&self, object: &Object, key: &str) -> Option<Attribute> {
+    pub fn attribute(&self, object: &Object, key: &str) -> Option<&Attribute> {
         let index = self.keys.iter().position(|name| name == key)? as u32;
         self.attributes_of(object)
-            .into_iter()
+            .iter()
             .find(|attribute| attribute.key == index)
     }
 
@@ -349,13 +304,10 @@ impl Nib {
         let keys_at = objects_at + objects.len();
         let values_at = keys_at + keys.len();
         let classes_at = values_at + values.len();
-        // The value count includes the records nested inside others: the header
-        // counts every record in the table, not every top-level one.
-        let value_records = self.flat_values().len();
         for (count, offset) in [
             (self.objects.len(), objects_at),
             (self.keys.len(), keys_at),
-            (value_records, values_at),
+            (self.values.len(), values_at),
             (self.classes.len(), classes_at),
         ] {
             out.extend_from_slice(&(count as u32).to_le_bytes());
@@ -381,13 +333,17 @@ fn write_varint(out: &mut Vec<u8>, value: u32) {
     out.push(rest as u8 | 0x80);
 }
 
-/// One value record, with any record nested inside it written where it belongs.
+/// One value record.
 fn write_attribute(out: &mut Vec<u8>, attribute: &Attribute) {
     write_varint(out, attribute.key);
     match &attribute.value {
         Value::Small(value) => {
             out.push(0x00);
             out.push(*value);
+        }
+        Value::Short(value) => {
+            out.push(0x01);
+            out.extend_from_slice(&value.to_le_bytes());
         }
         Value::Eight(bytes) => {
             out.push(0x03);
@@ -408,22 +364,11 @@ fn write_attribute(out: &mut Vec<u8>, attribute: &Attribute) {
             write_varint(out, bytes.len() as u32);
             out.extend_from_slice(bytes);
         }
-        Value::Nested(nested) => {
-            out.push(0x09);
-            write_attribute(out, nested);
-        }
+        Value::Nil => out.push(0x09),
         Value::Integer(number) => {
             out.push(0x0a);
             out.extend_from_slice(&number.to_le_bytes());
         }
-    }
-}
-
-/// How many records a nested value covers besides itself.
-fn nested_records(nested: &Attribute) -> usize {
-    match &nested.value {
-        Value::Nested(inner) => 1 + nested_records(inner),
-        _ => 0,
     }
 }
 
@@ -450,17 +395,11 @@ fn read_varint(data: &[u8], cursor: &mut usize, limit: usize) -> Result<u32, Str
     Err("an integer is longer than 32 bits".to_string())
 }
 
-/// One value record, reading any record nested inside it as well.
-fn read_attribute(
-    data: &[u8],
-    cursor: &mut usize,
-    limit: usize,
-    records: &mut usize,
-) -> Result<Attribute, String> {
+/// One value record.
+fn read_attribute(data: &[u8], cursor: &mut usize, limit: usize) -> Result<Attribute, String> {
     let key = read_varint(data, cursor, limit)?;
     let kind = *data.get(*cursor).ok_or("a value has no type byte")?;
     *cursor += 1;
-    *records += 1;
 
     let value = match kind {
         0x00 => {
@@ -469,6 +408,13 @@ fn read_attribute(
             let value = *data.get(*cursor).ok_or("a small number is missing")?;
             *cursor += 1;
             Value::Small(value)
+        }
+        0x01 => {
+            let slice = data
+                .get(*cursor..*cursor + 2)
+                .ok_or("a two-byte number is missing")?;
+            *cursor += 2;
+            Value::Short(i16::from_le_bytes([slice[0], slice[1]]))
         }
         0x03 => {
             let slice = data
@@ -506,12 +452,7 @@ fn read_attribute(
             *cursor += length;
             Value::Bytes(slice.to_vec())
         }
-        0x09 => {
-            // A record nested inside a value: an attribute of its own, which the
-            // file counts and object runs can span.
-            let nested = read_attribute(data, cursor, limit, records)?;
-            Value::Nested(Box::new(nested))
-        }
+        0x09 => Value::Nil,
         0x0a => {
             let slice = data
                 .get(*cursor..*cursor + 4)
@@ -552,12 +493,6 @@ mod tests {
         assert_eq!(nib.objects.len(), 19);
         assert_eq!(nib.keys.len(), 19);
         assert_eq!(nib.values.len(), 43);
-        assert!(
-            !nib.values
-                .iter()
-                .any(|a| matches!(a.value, Value::Nested(_))),
-            "a controller nib nests nothing"
-        );
         assert_eq!(nib.classes.len(), 7);
 
         // The tables name what a controller nib holds.
@@ -578,11 +513,9 @@ mod tests {
         let nib = Nib::parse(&compiled("VC-1-view-V-1.nib")).expect("parses");
         assert_eq!(nib.objects.len(), 29);
         assert_eq!(nib.keys.len(), 59);
-        // 101 values in all, four of them nested inside another.
-        assert_eq!(nib.flat_values().len(), 101);
-        let top = nib.values.len();
-        assert_eq!(top, 97);
-        assert_eq!(nib.flat_values().len() - top, 4, "four nested records");
+        assert_eq!(nib.values.len(), 101);
+        let nils = nib.values.iter().filter(|a| a.value == Value::Nil).count();
+        assert_eq!(nils, 4, "four attributes are nil");
         assert_eq!(nib.classes.len(), 16);
         let names = class_names(&nib);
         assert!(names.contains(&"UILabel"), "{names:?}");
@@ -599,36 +532,19 @@ mod tests {
 
     #[test]
     fn object_runs_are_contiguous_and_cover_the_values() {
-        // Followed into the file this is exact: the runs partition the flat
-        // sequence, and each object's first record is the one its class implies.
-        // What holds for every nib: the runs go forward without gaps, and
-        // together they reach the end of the value list. `ibtool` is not
-        // perfectly uniform about a nested record — one object's count spans the
-        // record its neighbour would otherwise start on — so this asserts the
-        // shape that matters rather than an exact per-object equality.
-        let nib = Nib::parse(&compiled("VC-1-view-V-1.nib")).expect("parses");
-        let mut previous = 0usize;
-        let mut reached = 0usize;
-        for object in &nib.objects {
-            assert!(
-                object.first_value as usize >= previous,
-                "object starts before the one before it ends"
-            );
-            previous = object.first_value as usize;
-            assert!(
-                nib.class_of(object).is_some(),
-                "object has an unknown class"
-            );
-            reached = reached.max(object.first_value as usize + object.value_count as usize);
+        // Each object's run starts where the one before it ends, and the last one
+        // ends with the table: what says a nil stands alone, and does not carry
+        // the record after it.
+        for name in ["VC-1-view-V-1.nib", "Labels-view.nib"] {
+            let nib = Nib::parse(&compiled(name)).expect("parses");
+            let mut next = 0;
+            for object in &nib.objects {
+                assert_eq!(object.first_value, next, "{name}: the runs do not tile");
+                next += object.value_count;
+                assert!(nib.class_of(object).is_some(), "an unknown class");
+            }
+            assert_eq!(next as usize, nib.values.len(), "{name}");
         }
-        assert_eq!(
-            reached,
-            nib.flat_values().len(),
-            "the runs do not tile the value sequence"
-        );
-        // The header's count is the flat one, and the four nested records are
-        // what makes it larger than the list of attributes.
-        assert_eq!(nib.flat_values().len(), nib.values.len() + 4);
     }
 
     #[test]
@@ -712,13 +628,7 @@ mod tests {
         // `Labels.storyboard`, whose value indices go past that.
         let original = compiled("Labels-view.nib");
         let nib = Nib::parse(&original).expect("parses");
-        assert!(nib.flat_values().len() > 128, "the sample is too small");
-        let mut next = 0;
-        for object in &nib.objects {
-            assert_eq!(object.first_value, next, "the runs do not tile the values");
-            next += object.value_count;
-        }
-        assert_eq!(next as usize, nib.flat_values().len());
+        assert!(nib.values.len() > 128, "the sample is too small");
         assert_eq!(nib.write(), original);
     }
 

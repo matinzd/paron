@@ -93,12 +93,10 @@ pub fn run_cli(args: &[String]) -> i32 {
 }
 
 fn print_dump(path: &str, nib: &Nib) {
-    let flat = nib.flat_values();
     println!(
-        "{path}: {} objects, {} keys, {} values ({} top-level), {} classes",
+        "{path}: {} objects, {} keys, {} values, {} classes",
         nib.objects.len(),
         nib.keys.len(),
-        flat.len(),
         nib.values.len(),
         nib.classes.len()
     );
@@ -130,8 +128,10 @@ fn print_dump(path: &str, nib: &Nib) {
 fn describe(value: &Value) -> String {
     match value {
         Value::Small(value) => format!("{value}"),
-        Value::Flag => "flag".to_string(),
-        Value::Empty => "empty".to_string(),
+        Value::Short(value) => format!("{value}"),
+        Value::Flag => "false".to_string(),
+        Value::Empty => "true".to_string(),
+        Value::Nil => "nil".to_string(),
         Value::Number(number) => format!("{number}"),
         Value::Double(number) => format!("{number}"),
         Value::Integer(number) => format!("{number}"),
@@ -140,7 +140,6 @@ fn describe(value: &Value) -> String {
             Ok(text) if text.chars().all(|c| !c.is_control()) => format!("{text:?}"),
             _ => format!("{} bytes {}", bytes.len(), hex(bytes)),
         },
-        Value::Nested(inner) => format!("nested {}", describe(&inner.value)),
     }
 }
 

@@ -11,8 +11,8 @@ the stage table in the [readme](../README.md).
   rewrites an archive. Writing a complete `Assets.car` still needs the 16-bit key
   that an image set is looked up by ([`CAR.md`](CAR.md)). Until then images ship as
   loose files.
-* **The rest of Interface Builder.** Simple storyboards compile. Constraints,
-  segues, outlets, other views and `.xib` files are refused, and only the entry
+* **The rest of Interface Builder.** Simple storyboards and xibs compile, with
+  outlets and constraints. Segues and other views are refused, and only the entry
   scene is listed in `Info.plist` ([`STORYBOARDS.md`](STORYBOARDS.md)).
 * **Find a matching Swift toolchain automatically.** Today its `swiftc` has to be on
   `PATH`.
