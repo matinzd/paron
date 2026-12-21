@@ -281,7 +281,8 @@ mod coverage {
 
     #[test]
     fn a_string_with_every_escape_is_decoded() {
-        let value = parse(r#""tab\there \"quoted\" back\\slash \u00e9 \ud83d\ude00""#).expect("parses");
+        let value =
+            parse(r#""tab\there \"quoted\" back\\slash \u00e9 \ud83d\ude00""#).expect("parses");
         assert_eq!(
             value,
             Json::String("tab\there \"quoted\" back\\slash é 😀".to_string())

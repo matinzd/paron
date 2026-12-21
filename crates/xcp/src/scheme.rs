@@ -353,7 +353,10 @@ mod coverage {
     fn xml_entities_in_names_and_configurations_are_decoded() {
         let scheme = parse(TRICKY, "App").expect("parses");
         assert!(
-            scheme.build_entries.iter().any(|entry| entry.target == "A & B"),
+            scheme
+                .build_entries
+                .iter()
+                .any(|entry| entry.target == "A & B"),
             "entity not decoded: {:?}",
             scheme.build_entries
         );
@@ -368,7 +371,10 @@ mod coverage {
             .iter()
             .find(|entry| entry.target == "Helper")
             .expect("Helper");
-        assert!(!helper.build_for_running, "buildForRunning=\"NO\" was ignored");
+        assert!(
+            !helper.build_for_running,
+            "buildForRunning=\"NO\" was ignored"
+        );
         let main = scheme
             .build_entries
             .iter()
@@ -379,7 +385,7 @@ mod coverage {
 
     #[test]
     fn a_scheme_that_says_nothing_useful_is_refused() {
-        assert!(parse("<Scheme></Scheme>", "Empty").is_err());
+        parse("<Scheme></Scheme>", "Empty").unwrap_err();
     }
 
     #[test]
@@ -389,7 +395,11 @@ mod coverage {
         let project = dir.join("App.xcodeproj");
         std::fs::create_dir_all(project.join("xcshareddata/xcschemes")).unwrap();
         std::fs::create_dir_all(project.join("xcuserdata/someone.xcuserdatad/xcschemes")).unwrap();
-        std::fs::write(project.join("xcshareddata/xcschemes/Shared.xcscheme"), TRICKY).unwrap();
+        std::fs::write(
+            project.join("xcshareddata/xcschemes/Shared.xcscheme"),
+            TRICKY,
+        )
+        .unwrap();
         std::fs::write(
             project.join("xcuserdata/someone.xcuserdatad/xcschemes/Personal.xcscheme"),
             TRICKY,
@@ -399,7 +409,13 @@ mod coverage {
         let mut found = names(&project);
         found.sort();
         assert_eq!(found, vec!["Personal".to_string(), "Shared".to_string()]);
-        assert!(load(&project, "Shared").is_some(), "shared scheme not found");
-        assert!(load(&project, "Personal").is_some(), "personal scheme not found");
+        assert!(
+            load(&project, "Shared").is_some(),
+            "shared scheme not found"
+        );
+        assert!(
+            load(&project, "Personal").is_some(),
+            "personal scheme not found"
+        );
     }
 }

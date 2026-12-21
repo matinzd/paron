@@ -255,7 +255,7 @@ mod coverage {
         let exit = run_cli();
         assert_eq!(
             exit,
-            if failures > 0 { 1 } else { 0 },
+            i32::from(failures > 0),
             "{failures} of {} checks failed but the exit code was {exit}",
             checks.len()
         );

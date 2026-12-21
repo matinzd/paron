@@ -2,7 +2,7 @@
 #
 #   make            build the tool
 #   make test       the test suite
-#   make check      everything CI gates on: formatting, lints, tests
+#   make check      what CI gates on: formatting, lints, documentation, tests
 #   make fmt        format the sources
 #   make lint       clippy over every target, warnings as errors
 #   make doc        build the documentation, warnings as errors
@@ -26,7 +26,7 @@ xcp:
 test:
 	cargo test
 
-check: fmt-check lint test
+check: fmt-check lint doc test
 
 fmt:
 	cargo fmt --all
