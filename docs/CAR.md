@@ -187,14 +187,45 @@ the `RATC` descriptors and per-rendition key records carry a **16-bit key for th
 image set's name** (`0x4820` for `Sample`, `0x764d` for `LongerName`). The system
 computes that key from the name it is asked for and looks it up, so a catalogue
 renamed without recomputing it is not found: writing the name string and leaving
-the key alone makes `imageNamed:` return nil. That key is the one piece of the
-format still unaccounted for — not a CRC16, and not the low or high half of djb2,
-sdbm, FNV‑1/1a, Java, Jenkins one-at-a-time, lookup3, SuperFastHash, Murmur 2/3,
-xxHash32, Adler‑32, CRC‑32 or the CoreFoundation string hash, with or without
-length prefixes and NULs.
+the key alone makes `imageNamed:` return nil. That key is the one piece of the format still unaccounted for. What the compiler
+was made to tell us about it, by compiling catalogues that differ in one name:
+
+| name | key | name | key |
+|---|---|---|---|
+| `A` | `0xaa16` | `AAAA` | `0xeb38` |
+| `B` | `0x0ba3` | `AAAAA` | `0x7331` |
+| `AA` | `0xe4fa` | `AAB` | `0x72bb` |
+| `AB` | `0x4587` | `ABA` | `0x9247` |
+| `BA` | `0x6513` | `BAA` | `0xb257` |
+| `Sample` | `0x4820` | `sample` | `0x4820` |
+| `Sample1` | `0xe945` | `Hello` / `hello` | `0x5865` |
+
+The name is **case-folded** before hashing — `Hello` and `hello` give the same key,
+which is why a case-sensitive hash could not have matched. Order matters (`AB` and
+`BA` differ), and the key is a function of the name alone: the same name keeps its
+key across catalogues with different layouts, scales and image sizes.
+
+Ruled out so far, each checked against all of the names above: every CRC‑16
+polynomial (all 65536, with both reflections, four initial values, both final
+xors, and the case-folded bytes), every multiplicative-add and multiplicative-xor
+16‑bit hash over the whole multiplier range, djb2/djb2-xor/sdbm/Java/Berkeley
+families, FNV‑1 and FNV‑1a (also with all 65536 seeds), Jenkins one-at-a-time and
+lookup3, SuperFastHash, Murmur 2 and 3 (all seeds), xxHash32, Adler‑32, CRC‑32 and
+CRC‑32C, the CoreFoundation string hash (`CFHash`/`NSString.hash`), and digest
+prefixes of MD5/SHA‑1/SHA‑256/SHA‑512/BLAKE2 — with and without length prefixes,
+NUL terminators, case folding, five‑bit masking and UTF‑16 encodings. Several of
+those were also tried with a final avalanche (`fmix32`, the xxHash avalanche,
+Murmur2's mix, Wang's and splitmix's finalisers).
+
+What that leaves is a hash with a strong final mix and an unknown state size, or
+something outside this family entirely. It is worth noting how the value is used
+rather than how it is computed: a catalogue renamed without recomputing it is not
+found (`imageNamed:` returns nil), so the key must match what the system derives at
+runtime.
 
 So the writer is complete for the container and the rendition, and a whole
-catalogue can be produced once that key is known.
+catalogue can be produced once that key is known. Until then `xcp` ships a
+catalogue's images as loose files, which the system also reads (see the README).
 
 `fixtures/AssetsSample/Assets.car` is a real three-file catalogue — one 4×4 PNG —
 kept precisely so the reader and the writer can be tested against what `actool`
