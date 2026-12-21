@@ -394,6 +394,7 @@ pub fn pixels_of(istc: &[u8]) -> Option<(u16, u16, &[u8])> {
 }
 
 /// Decode a hex string, ignoring spaces, for test data.
+#[cfg(test)]
 fn hex_bytes(text: &str) -> Option<Vec<u8>> {
     let digits: Vec<u8> = text
         .chars()

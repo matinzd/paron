@@ -6,7 +6,6 @@
 //! builds that directory from a build's outputs, so `xcp build` ends with
 //! something that can be installed rather than a bare binary.
 
-use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};

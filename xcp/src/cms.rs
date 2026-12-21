@@ -53,10 +53,6 @@ fn oid(der: &[u8]) -> Vec<u8> {
     tlv(TAG_OID, der)
 }
 
-fn integer_from_der(der: &[u8]) -> Vec<u8> {
-    der.to_vec() // already `INTEGER …`
-}
-
 fn octet_string(bytes: &[u8]) -> Vec<u8> {
     tlv(TAG_OCTET_STRING, bytes)
 }

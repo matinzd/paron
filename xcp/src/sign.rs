@@ -517,6 +517,9 @@ pub struct SignResult {
 
 /// The fixed fields of an existing code directory, kept so the rebuilt one says
 /// everything the linker's did.
+// Laid out exactly as the file has it, so the offsets below `code_limit` are
+// visible; the parser fills every field even where nothing reads it back.
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy)]
 struct CodeDirectoryHeader {
     version: u32,
@@ -1078,7 +1081,8 @@ pub fn sign_executable(
     let mut size_guess = location.data_size;
     let mut superblob = Vec::new();
     let mut output = Vec::new();
-    let mut cd = Vec::new();
+    // The code directory is rebuilt each pass, since the size it records changes.
+    let mut cd;
 
     for _ in 0..4 {
         output = data[..code_limit].to_vec();
@@ -1596,7 +1600,6 @@ pub fn cms_sign(
 
     // RSA PKCS#1 v1.5 over the attributes, SHA-256.
     let attrs_text = attributes.to_string_lossy().into_owned();
-    let key_text = key.to_string_lossy().into_owned();
     let sig_text = signature.to_string_lossy().into_owned();
     let key_text = material.key.to_string_lossy().into_owned();
     openssl(

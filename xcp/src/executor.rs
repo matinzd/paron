@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::command::{
-    compile_arguments, language_of, link_arguments, BuildTarget, Lang, Toolchain,
+    compile_arguments, language_of, BuildTarget, Lang, Toolchain,
 };
 use crate::pbxproj::{PbxProject, ResolveError, SettingValue};
 
