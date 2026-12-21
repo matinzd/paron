@@ -1,0 +1,89 @@
+# xcp — design
+
+## Goal
+
+Build real iOS apps on a Linux machine. The build system is reimplemented from the
+project formats Xcode writes; the SDK is **not** — it is used as shipped,
+cross-compiled against and linked into an app that calls Apple's frameworks on the
+device ([ADR 2](adr/0002-build-with-apples-sdk.md)).
+
+## Pipeline
+
+| Stage | What it does | Status |
+|---|---|---|
+| 1. Project | `.pbxproj` → object model, settings resolution, source and resource resolution, `compile_commands.json` | done |
+| 2. Cross-compile | `arm64-apple-ios` triples, SDK as sysroot, `ld64.lld`, stub preparation | done |
+| 3. Package | `<Name>.app`: executable, processed `Info.plist`, resources | done |
+| 4. Sign | ad-hoc or with an Apple identity: `_CodeSignature/CodeResources`, code directory sealing `Info.plist`, resources and entitlements | done |
+| 5. Install | hand the bundle to a device (`devicectl`, `libimobiledevice`) | blocked on a provisioning profile |
+
+Each stage produces an artefact that can be inspected on its own, which is how
+every stage is tested: the compile database, the Mach-O, the bundle, the
+signature.
+
+## What we measured on the source machine (macOS 27.2, Xcode 27.2)
+
+| Component | Finding |
+|---|---|
+| `xcodebuild` | 101 KB shim; the real build system lives in `IDEFoundation.framework` (10 MB) + `DevToolsCore`/`DevToolsSupport` |
+| `iPhoneOS.sdk` | 83 MB of headers, module maps and `.tbd` stubs — small enough to use directly as a sysroot |
+| SDK stubs | list `arm64e-ios, arm64e.x1-ios`; linkers reject the second spelling |
+| Swift interfaces | built by Apple Swift 6.4.2; a 6.2 toolchain cannot parse them |
+
+## Project file formats
+
+`.pbxproj` (NeXTSTEP property list) is parsed; the newer `.xcproj` JSON format is
+documented here for reference and not implemented
+([ADR 4](adr/0004-pbxproj-only-not-xcproj.md)).
+
+## Architecture
+
+```
+   ┌─────────────── xcp (Rust) ───────────────┐
+   │ project → settings → compile database    │
+   │            ↓                             │
+   │ parallel executor ── clang / swiftc      │
+   │            ↓                             │
+   │ linker (ld64.lld) ── SDK stubs           │
+   │            ↓                             │
+   │ package ── sign ── install               │
+   └──────────────────────────────────────────┘
+              ↓
+        <Name>.app  →  device
+```
+
+`xcp` is the only program. It reads the project, computes a compile database
+([ADR 5](adr/0005-compile-database-between-resolve-and-build.md)), runs the
+compilers in parallel through argv prefixes
+([ADR 6](adr/0006-toolchain-as-argv-prefixes.md)), links against the SDK with
+`ld64.lld`, assembles the bundle and seals it
+([ADR 7](adr/0007-package-and-sign-the-app.md)).
+
+## Toolchain
+
+Open source, used as-is: clang and swiftc from the Swift toolchain, `ld64.lld` for
+Mach-O linking. The SDK comes from the user's Xcode installation; `xcp` never
+ships or redistributes it.
+
+## `xcodebuild`-compatible front end
+
+`xcp xcodebuild` accepts the flags build scripts already pass — `-project`,
+`-target`, `-scheme`, `-configuration`, `-sdk`, `-derivedDataPath`, `-destination`,
+`-list`, `-showBuildSettings`, `-version`, `-quiet`, `build`, `clean` — uses
+xcodebuild's exit codes, and prints `** BUILD SUCCEEDED **` / `** BUILD FAILED **`.
+
+## What is next
+
+[`docs/PLAN.md`](PLAN.md) holds the ordered backlog: a Swift toolchain matching
+the SDK, a real signature, install, `.xcproj`, resource compilation.
+
+## Testing
+
+Every feature lands with a test that asserts an observable artefact
+([ADR 9](adr/0009-every-feature-lands-with-a-test.md)). Commands are inspected as
+argv, artefacts as files: the compile database, the Mach-O header and load
+commands, the bundle layout, the `Info.plist`, the signature. Verification runs on
+Linux in a container ([ADR 8](adr/0008-verification-runs-on-linux-in-a-container.md)).
+
+The authoritative check for the pipeline is `codesign` on a Mac, applied to a
+bundle produced by `xcp`.
