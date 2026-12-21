@@ -454,12 +454,30 @@ fn build(project: &PbxProject, invocation: &Invocation) -> i32 {
     // this machine (--sdk-root, $IPHONEOS_SDK, or an Xcode installation) and
     // becomes the sysroot, so the app compiles against Apple's headers and links
     // against its stubs. Without -sdk, the host triple is used.
+    // A project's deployment target decides what the binary claims to run on; the
+    // SDK's own version is only a fallback. Xcode compiles `-target
+    // arm64-apple-ios17.0` against the newest SDK, so a build here produces the
+    // same triple whatever SDK happens to be installed.
+    let deployment_of = |fallback: &str| -> String {
+        project
+            .resolve_settings_in(&target, configuration, &base_dir)
+            .ok()
+            .and_then(|settings| {
+                let value = settings.settings.get("IPHONEOS_DEPLOYMENT_TARGET")?;
+                match value {
+                    crate::pbxproj::SettingValue::Str(text) => Some(text.clone()),
+                    crate::pbxproj::SettingValue::List(items) => items.first().cloned(),
+                }
+            })
+            .unwrap_or_else(|| fallback.to_string())
+    };
+
     let build_target = match &invocation.sdk {
         Some(sdk) if sdk.to_ascii_lowercase().starts_with("iphonesimulator") => {
             let simulator = IosSdk::discover_simulator(invocation.sdk_root.as_deref());
             match &simulator {
                 Some(found) => {
-                    let deployment = found.version.clone();
+                    let deployment = deployment_of(&found.version);
                     BuildTarget {
                         // The simulator is a separate platform to the linker, and
                         // the triple says so.
@@ -481,9 +499,11 @@ fn build(project: &PbxProject, invocation: &Invocation) -> i32 {
             let ios = IosSdk::discover(invocation.sdk_root.as_deref());
             match &ios {
                 Some(found) => {
-                    let deployment = found.version.clone();
+                    let deployment = deployment_of(&found.version);
                     BuildTarget {
-                        triple: format!("{}-apple-ios{}", host_arch(), deployment),
+                        // A device is arm64 whatever runs the build: an Intel or
+                        // x86_64 host still produces an arm64 app.
+                        triple: format!("arm64-apple-ios{deployment}"),
                         sdk_path: Some(found.root.clone()),
                         objc_runtime: invocation.objc_runtime,
                     }
@@ -603,7 +623,8 @@ fn triple_for_sdk(sdk: &str) -> String {
     let sdk = sdk.to_ascii_lowercase();
     let arch = host_arch();
     if sdk.starts_with("iphoneos") {
-        format!("{arch}-apple-ios17.0")
+        // The device is arm64; only the simulator follows the host.
+        "arm64-apple-ios17.0".to_string()
     } else if sdk.starts_with("iphonesimulator") {
         format!("{arch}-apple-ios17.0-simulator")
     } else if sdk.starts_with("macosx") {
@@ -682,7 +703,10 @@ mod tests {
 
     #[test]
     fn sdk_names_map_to_triples() {
-        assert!(triple_for_sdk("iphoneos").contains("apple-ios"));
+        // A device triple is arm64 on every build host: an Intel Mac or an
+        // x86_64 Linux box still produces an arm64 app.
+        assert_eq!(triple_for_sdk("iphoneos"), "arm64-apple-ios17.0");
+        assert!(triple_for_sdk("iphonesimulator").contains("apple-ios"));
         assert!(triple_for_sdk("macosx").contains("apple-macosx"));
         assert_eq!(triple_for_sdk("weird-sdk"), host_triple());
     }

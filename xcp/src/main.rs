@@ -518,8 +518,9 @@ fn derive_triple(settings: &pbxproj::ResolvedSettings) -> Option<String> {
     let arch = host_arch();
     match sdkroot {
         "iphoneos" => {
+            // A device runs arm64 whatever the build host is.
             let v = setting_str(settings, "IPHONEOS_DEPLOYMENT_TARGET")?;
-            Some(format!("{arch}-apple-ios{v}"))
+            Some(format!("arm64-apple-ios{v}"))
         }
         "macosx" => {
             let v = setting_str(settings, "MACOSX_DEPLOYMENT_TARGET")?;

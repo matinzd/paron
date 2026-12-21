@@ -355,10 +355,26 @@ pub fn matches_version(output: &str, expected: &str) -> bool {
     major_minor(reported) == major_minor(expected)
 }
 
-/// Find a Mach-O linker: `$XCP_LD64_LLD`, then the usual LLVM names.
+/// Find a Mach-O linker: `$XCP_LD64_LLD`, then `PATH`, then the usual LLVM
+/// install directories.
+///
+/// `PATH` matters because a toolchain does not have to be installed system-wide:
+/// a userspace LLVM unpacked somewhere is as good as one from the package
+/// manager, and the VM this was tested on has no root. Without any of these the
+/// compiler would pick the host `ld`, which cannot link Mach-O at all.
 pub fn find_macho_linker() -> Option<PathBuf> {
-    if let Some(path) = std::env::var_os("XCP_LD64_LLD") {
-        let path = PathBuf::from(path);
+    find_macho_linker_in(
+        std::env::var_os("XCP_LD64_LLD").map(PathBuf::from),
+        std::env::var_os("PATH"),
+    )
+}
+
+/// The search itself, with the environment passed in so it can be tested.
+pub fn find_macho_linker_in(
+    explicit: Option<PathBuf>,
+    path_var: Option<std::ffi::OsString>,
+) -> Option<PathBuf> {
+    if let Some(path) = explicit {
         if path.exists() {
             return Some(path);
         }
@@ -368,10 +384,17 @@ pub fn find_macho_linker() -> Option<PathBuf> {
     if cfg!(target_os = "macos") {
         return None;
     }
+    if let Some(path) = path_var {
+        for dir in std::env::split_paths(&path) {
+            if dir.join("ld64.lld").exists() {
+                return Some(dir);
+            }
+        }
+    }
     let candidates = [
+        "/usr/lib/llvm-21/bin",
         "/usr/lib/llvm-20/bin",
         "/usr/lib/llvm-19/bin",
-        "/usr/lib/llvm-21/bin",
         "/usr/lib/llvm-18/bin",
         "/usr/bin",
     ];
@@ -576,5 +599,53 @@ mod tests {
         assert!(!stub.contains("arm64e.x1-ios"));
         // The rest of the file is untouched.
         assert!(stub.starts_with("--- !tapi-tbd\ntbd-version: 4\n"));
+    }
+}
+
+#[cfg(test)]
+mod linker_tests {
+    use super::*;
+
+    #[test]
+    fn a_userspace_linker_is_found_on_the_path() {
+        // No root, no system install: a toolchain unpacked somewhere and put on
+        // PATH has to be enough.
+        let dir = std::env::temp_dir().join("xcp_linker_path");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("ld64.lld"), b"not really a linker").unwrap();
+
+        let path = std::env::join_paths([&dir]).unwrap();
+        if cfg!(target_os = "macos") {
+            // macOS links with Apple's own `ld`; there is nothing to look for.
+            assert_eq!(find_macho_linker_in(None, Some(path)), None);
+            return;
+        }
+        assert_eq!(find_macho_linker_in(None, Some(path)), Some(dir));
+    }
+
+    #[test]
+    fn an_explicit_linker_wins() {
+        let dir = std::env::temp_dir().join("xcp_linker_explicit");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let linker = dir.join("ld64.lld");
+        std::fs::write(&linker, b"not really a linker").unwrap();
+
+        assert_eq!(
+            find_macho_linker_in(Some(linker.clone()), None),
+            Some(linker),
+            "XCP_LD64_LLD names the linker itself, not a directory"
+        );
+    }
+
+    #[test]
+    fn an_explicit_linker_that_is_not_there_falls_through() {
+        let missing = std::env::temp_dir().join("xcp_linker_missing").join("ld64.lld");
+        let empty = std::env::join_paths([std::env::temp_dir()]).unwrap();
+        let found = find_macho_linker_in(Some(missing), Some(empty));
+        // Either a system install answers, or there is none — but never a path
+        // that does not exist.
+        assert!(found.as_ref().is_none_or(|path| path.join("ld64.lld").exists()));
     }
 }

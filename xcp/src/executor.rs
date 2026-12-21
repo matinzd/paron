@@ -10,6 +10,11 @@ use crate::command::{
 use crate::pbxproj::{PbxProject, ResolveError, SettingValue};
 
 /// Errors that can occur during a build.
+/// An iOS device target, as opposed to the simulator or the host.
+fn is_ios_device(target: &BuildTarget) -> bool {
+    target.triple.contains("-apple-ios") && !target.triple.ends_with("-simulator")
+}
+
 #[derive(Debug)]
 pub enum BuildError {
     /// Settings resolution failed.
@@ -265,6 +270,19 @@ impl Executor {
             .any(|s| language_of(&s.path) == Lang::Swift);
         // What the target's frameworks phase asks for, then the project's own
         // linker flags, then anything from the command line.
+        // Linking for a device needs an LLVM Mach-O linker; without one the
+        // compiler would fall back to the host `ld` and complain about Mach-O
+        // flags, which says nothing about the real problem.
+        if is_ios_device(build_target) && !cfg!(target_os = "macos")
+            && crate::ios::find_macho_linker().is_none()
+        {
+            return Err(BuildError::Link(
+                "no Mach-O linker (ld64.lld) found: install lld, put it on PATH, or \
+                 set XCP_LD64_LLD to the directory that holds it"
+                    .to_string(),
+            ));
+        }
+
         let mut link_args = project.resolve_frameworks(base_dir, target_name);
         link_args.extend(self.extra_link_args.iter().cloned());
         let link_argv = crate::command::link_arguments_for(
