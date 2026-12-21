@@ -15,10 +15,9 @@
 //!    a code directory (with the special slots and freshly computed page hashes)
 //!    and a designated requirement.
 //!
-//! Ad-hoc is what a development install accepts; a real identity adds a CMS
-//! `SignedData` rather than a placeholder, which [`crate::cms`] assembles —
-//! `openssl cms` cannot carry the Apple-specific signed attributes the system
-//! insists on.
+//! Ad-hoc is enough for `codesign --verify` and the simulator; a device wants a
+//! real identity and a profile. That adds a CMS `SignedData` rather than a
+//! placeholder, which [`crate::cms`] assembles.
 
 use std::fs;
 use std::io;
@@ -1267,7 +1266,8 @@ fn grow_linkedit(data: &mut [u8], delta: i64) -> io::Result<()> {
     Ok(())
 }
 
-/// Run `openssl`, which does the two things Rust here does not: PKCS#12 and CMS.
+/// Run `openssl`, which does what the Rust here does not: PKCS#12, X.509
+/// conversion, RSA, and reading a profile's CMS envelope.
 fn openssl(args: &[&str], stdin: Option<&[u8]>) -> io::Result<Vec<u8>> {
     use std::io::Write;
     use std::process::{Command, Stdio};
@@ -1550,10 +1550,10 @@ pub fn identity_subjects(identity: &SigningIdentity) -> Option<(String, String)>
 /// device checks.
 ///
 /// The signature structure is assembled here rather than by `openssl cms`,
-/// because Apple's verifier wants two signed attributes that bind the CMS to the
-/// code directory and the `cms` command cannot add attributes. openssl still
-/// does the two things it is good at: reading the PKCS#12 (Apple's exports are
-/// RC2, hence `-legacy`) and the RSA operation over the attributes.
+/// whose output Apple's verifier does not accept ([`crate::cms`] says which
+/// attributes it does). openssl still does the two things it is good at: reading
+/// the PKCS#12 (Apple's exports are RC2, hence `-legacy`) and the RSA operation
+/// over the attributes.
 pub fn cms_sign(
     code_directory: &[u8],
     identity: &SigningIdentity,
@@ -1657,23 +1657,9 @@ pub fn cms_sign(
             chain_der.push(fs::read(&der_path)?);
         }
 
-        let leaf_issuer = crate::cms::issuer_name(&leaf_bytes);
-        if let Some(issuer) = &leaf_issuer {
-            let matching: Vec<Vec<u8>> = chain_der
-                .iter()
-                .filter(|cert| crate::cms::subject_name(cert).as_deref() == Some(issuer.as_slice()))
-                .cloned()
-                .collect();
-            if !matching.is_empty() {
-                // Keep the issuer first, then whatever else was given (the root).
-                let rest: Vec<Vec<u8>> = chain_der
-                    .iter()
-                    .filter(|cert| !matching.iter().any(|m| m == *cert))
-                    .cloned()
-                    .collect();
-                chain_der = matching;
-                chain_der.extend(rest);
-            }
+        let issuers = issuing_chain(&leaf_bytes, &chain_der);
+        if !issuers.is_empty() {
+            chain_der = issuers;
         }
     }
 
@@ -1719,6 +1705,23 @@ pub fn cms_sign(
 
     let _ = fs::remove_dir_all(&dir);
     Ok(signed_data)
+}
+
+/// The certificates among `candidates` that issued `leaf`: its issuer, that
+/// one's issuer, and so on up to the root.
+fn issuing_chain(leaf: &[u8], candidates: &[Vec<u8>]) -> Vec<Vec<u8>> {
+    let mut chain: Vec<Vec<u8>> = Vec::new();
+    let mut issuer = crate::cms::issuer_name(leaf);
+    while let Some(name) = issuer {
+        let Some(next) = candidates.iter().find(|cert| {
+            !chain.contains(cert) && crate::cms::subject_name(cert).as_ref() == Some(&name)
+        }) else {
+            break;
+        };
+        issuer = crate::cms::issuer_name(next);
+        chain.push(next.clone());
+    }
+    chain
 }
 
 /// Sign a bundle: write `CodeResources`, then seal the executable.
@@ -1969,6 +1972,25 @@ mod tests {
     }
 
     #[test]
+    fn only_the_certificates_that_issued_the_leaf_stay_in_the_chain() {
+        // `TBSCertificate`: serial, algorithm, issuer, validity, subject.
+        fn certificate(issuer: u8, subject: u8) -> Vec<u8> {
+            let fields = [2, 1, 1, 48, 0, 48, 1, issuer, 48, 0, 48, 1, subject];
+            let mut tbs = vec![48, fields.len() as u8];
+            tbs.extend(fields);
+            let mut out = vec![48, tbs.len() as u8];
+            out.extend(tbs);
+            out
+        }
+        let root = certificate(b'R', b'R');
+        let issuer = certificate(b'R', b'3');
+        let other_generation = certificate(b'R', b'6');
+        let leaf = certificate(b'3', b'L');
+        let given = [root.clone(), other_generation, issuer.clone()];
+        assert_eq!(issuing_chain(&leaf, &given), vec![issuer, root]);
+    }
+
+    #[test]
     fn an_adhoc_requirement_is_just_the_identifier() {
         // Ground truth from `codesign --requirements '=designated => identifier
         // "com.example.hello-ios-objc"'`:
@@ -2092,7 +2114,10 @@ mod coverage {
     #[test]
     fn a_profile_without_the_keys_it_needs_is_passed_through() {
         let profile = b"<plist version=\"1.0\"><dict><key>something-else</key><string>x</string></dict></plist>";
-        assert_eq!(resolve_entitlements(profile, "com.example.app"), profile.to_vec());
+        assert_eq!(
+            resolve_entitlements(profile, "com.example.app"),
+            profile.to_vec()
+        );
     }
 
     #[test]

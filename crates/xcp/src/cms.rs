@@ -1,15 +1,10 @@
-//! A minimal CMS `SignedData` builder, because `openssl cms` cannot add the
-//! signed attributes Apple's verifier requires.
+//! A minimal CMS `SignedData` builder, because Apple's verifier does not accept
+//! what `openssl cms` emits.
 //!
-//! Two of them matter:
-//!
-//! * `1.2.840.113635.100.9.2` — the code-directory hash, as
-//!   `SET { SEQUENCE { OID sha256, OCTET STRING hash } }`;
-//! * `1.2.840.113635.100.9.1` — a hash-agility property list holding the same
-//!   hash, as `SET { OCTET STRING <plist> }`.
-//!
-//! Together they bind the signature to the code directory, which is what a
-//! verifier reads before it evaluates trust.
+//! The signed attributes are the three standard ones: content type, the hash of
+//! the code directory, and the signing time. Apple's own signatures also carry
+//! `1.2.840.113635.100.9.1` and `…9.2`; [`signed_attributes`] says why they are
+//! left out here.
 
 /// DER tag numbers used here.
 const TAG_INTEGER: u8 = 0x02;
