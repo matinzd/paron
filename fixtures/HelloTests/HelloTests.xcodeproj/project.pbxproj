@@ -1,0 +1,176 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		EE0000000000000000000003 /* GreetingTests.m in Sources */ = {isa = PBXBuildFile; fileRef = EE0000000000000000000001 /* GreetingTests.m */; };
+		EE0000000000000000000030 /* XCTest.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = EE0000000000000000000031 /* XCTest.framework */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		EE0000000000000000000001 /* GreetingTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = GreetingTests.m; sourceTree = "<group>"; };
+		EE0000000000000000000002 /* HelloTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = HelloTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		EE0000000000000000000031 /* XCTest.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = XCTest.framework; path = Developer/Library/Frameworks/XCTest.framework; sourceTree = DEVELOPER_DIR; };
+		EE0000000000000000000040 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		EE0000000000000000000032 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EE0000000000000000000030 /* XCTest.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		EE0000000000000000000004 = {
+			isa = PBXGroup;
+			children = (
+				EE0000000000000000000005 /* Tests */,
+				EE0000000000000000000040 /* Info.plist */,
+				EE0000000000000000000006 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		EE0000000000000000000005 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				EE0000000000000000000001 /* GreetingTests.m */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		EE0000000000000000000006 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				EE0000000000000000000002 /* HelloTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		EE0000000000000000000007 /* HelloTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EE0000000000000000000008 /* Build configuration list for PBXNativeTarget "HelloTests" */;
+			buildPhases = (
+				EE0000000000000000000009 /* Sources */,
+				EE0000000000000000000032 /* Frameworks */,
+			);
+			dependencies = (
+			);
+			name = HelloTests;
+			productName = HelloTests;
+			productReference = EE0000000000000000000002 /* HelloTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		EE000000000000000000000A /* Project object */ = {
+			isa = PBXProject;
+			buildConfigurationList = EE000000000000000000000B /* Build configuration list for PBXProject "HelloTests" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = EE0000000000000000000004;
+			productRefGroup = EE0000000000000000000006 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				EE0000000000000000000007 /* HelloTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		EE0000000000000000000009 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EE0000000000000000000003 /* GreetingTests.m in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		EE000000000000000000000C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				SDKROOT = iphoneos;
+			};
+			name = Debug;
+		};
+		EE000000000000000000000D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				SDKROOT = iphoneos;
+			};
+			name = Release;
+		};
+		EE000000000000000000000E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_NAME = HelloTests;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.example.hello-tests";
+				INFOPLIST_FILE = Info.plist;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(DEVELOPER_DIR)/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks",
+					"$(DEVELOPER_DIR)/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks",
+				);
+				OTHER_LDFLAGS = "-framework XCTest";
+			};
+			name = Debug;
+		};
+		EE000000000000000000000F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_NAME = HelloTests;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.example.hello-tests";
+				INFOPLIST_FILE = Info.plist;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(DEVELOPER_DIR)/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks",
+					"$(DEVELOPER_DIR)/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks",
+				);
+				OTHER_LDFLAGS = "-framework XCTest";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		EE0000000000000000000008 /* Build configuration list for PBXNativeTarget "HelloTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EE000000000000000000000E /* Debug */,
+				EE000000000000000000000F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		EE000000000000000000000B /* Build configuration list for PBXProject "HelloTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EE000000000000000000000C /* Debug */,
+				EE000000000000000000000D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = EE000000000000000000000A /* Project object */;
+}

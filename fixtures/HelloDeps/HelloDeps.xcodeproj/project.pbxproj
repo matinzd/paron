@@ -1,0 +1,269 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		CC0000000000000000000003 /* main.c in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000000001 /* main.c */; };
+		CC0000000000000000000013 /* greeting.c in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000000011 /* greeting.c */; };
+		CC0000000000000000000021 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000000022 /* Localizable.strings */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		CC0000000000000000000001 /* main.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = main.c; sourceTree = "<group>"; };
+		CC0000000000000000000002 /* HelloDeps */ = {isa = PBXFileReference; explicitFileType = "com.apple.product-type.tool"; includeInIndex = 0; path = HelloDeps; sourceTree = BUILT_PRODUCTS_DIR; };
+		CC0000000000000000000011 /* greeting.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = greeting.c; sourceTree = "<group>"; };
+		CC0000000000000000000012 /* libGreeting.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libGreeting.a; sourceTree = BUILT_PRODUCTS_DIR; };
+		CC0000000000000000000017 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		CC0000000000000000000023 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXVariantGroup section */
+		CC0000000000000000000022 /* Localizable.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				CC0000000000000000000023 /* en */,
+			);
+			name = Localizable.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
+
+/* Begin PBXGroup section */
+		CC0000000000000000000004 = {
+			isa = PBXGroup;
+			children = (
+				CC0000000000000000000015 /* Lib */,
+				CC0000000000000000000016 /* App */,
+				CC0000000000000000000006 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		CC0000000000000000000006 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				CC0000000000000000000002 /* HelloDeps */,
+				CC0000000000000000000012 /* libGreeting.a */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		CC0000000000000000000015 /* Lib */ = {
+			isa = PBXGroup;
+			children = (
+				CC0000000000000000000014 /* Sources */,
+			);
+			path = Lib;
+			sourceTree = "<group>";
+		};
+		CC0000000000000000000014 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				CC0000000000000000000011 /* greeting.c */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		CC0000000000000000000016 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				CC0000000000000000000018 /* Sources */,
+				CC0000000000000000000022 /* Localizable.strings */,
+				CC0000000000000000000017 /* Info.plist */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		CC0000000000000000000018 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				CC0000000000000000000001 /* main.c */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		CC0000000000000000000007 /* HelloDeps */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CC0000000000000000000008 /* Build configuration list for PBXNativeTarget "HelloDeps" */;
+			buildPhases = (
+				CC0000000000000000000009 /* Sources */,
+				CC0000000000000000000024 /* Resources */,
+			);
+			dependencies = (
+				CC000000000000000000001A /* PBXTargetDependency */,
+			);
+			name = HelloDeps;
+			productName = HelloDeps;
+			productReference = CC0000000000000000000002 /* HelloDeps */;
+			productType = "com.apple.product-type.tool";
+		};
+		CC000000000000000000000A /* Greeting */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CC000000000000000000000B /* Build configuration list for PBXNativeTarget "Greeting" */;
+			buildPhases = (
+				CC000000000000000000000C /* Sources */,
+			);
+			dependencies = (
+			);
+			name = Greeting;
+			productName = Greeting;
+			productReference = CC0000000000000000000012 /* libGreeting.a */;
+			productType = "com.apple.product-type.library.static";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		CC000000000000000000000D /* Project object */ = {
+			isa = PBXProject;
+			buildConfigurationList = CC000000000000000000000E /* Build configuration list for PBXProject "HelloDeps" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = CC0000000000000000000004;
+			productRefGroup = CC0000000000000000000006 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				CC0000000000000000000007 /* HelloDeps */,
+				CC000000000000000000000A /* Greeting */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		CC0000000000000000000009 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CC0000000000000000000003 /* main.c in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CC000000000000000000000C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CC0000000000000000000013 /* greeting.c in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXResourcesBuildPhase section */
+		CC0000000000000000000024 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CC0000000000000000000021 /* Localizable.strings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		CC000000000000000000001A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = CC000000000000000000000A /* Greeting */;
+			targetProxy = CC000000000000000000001B /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin PBXContainerItemProxy section */
+		CC000000000000000000001B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = CC000000000000000000000D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = CC000000000000000000000A;
+			remoteInfo = Greeting;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin XCBuildConfiguration section */
+		CC000000000000000000000F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		CC0000000000000000000010 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+			};
+			name = Release;
+		};
+		CC000000000000000000001C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_NAME = HelloDeps;
+				INFOPLIST_FILE = App/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.example.hello-deps";
+			};
+			name = Debug;
+		};
+		CC000000000000000000001D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_NAME = HelloDeps;
+				INFOPLIST_FILE = App/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.example.hello-deps";
+			};
+			name = Release;
+		};
+		CC000000000000000000001E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_NAME = Greeting;
+			};
+			name = Debug;
+		};
+		CC000000000000000000001F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_NAME = Greeting;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		CC0000000000000000000008 /* Build configuration list for PBXNativeTarget "HelloDeps" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CC000000000000000000001C /* Debug */,
+				CC000000000000000000001D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		CC000000000000000000000B /* Build configuration list for PBXNativeTarget "Greeting" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CC000000000000000000001E /* Debug */,
+				CC000000000000000000001F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		CC000000000000000000000E /* Build configuration list for PBXProject "HelloDeps" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CC000000000000000000000F /* Debug */,
+				CC0000000000000000000010 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = CC000000000000000000000D /* Project object */;
+}

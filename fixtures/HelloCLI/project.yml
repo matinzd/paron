@@ -1,0 +1,15 @@
+name: HelloCLI
+options:
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+targets:
+  HelloCLI:
+    type: application
+    platform: macOS
+    sources:
+      - Sources
+    settings:
+      base:
+        PRODUCT_NAME: HelloCLI
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.hellocli

@@ -1,0 +1,62 @@
+// A minimal iOS application, for building a real .app bundle.
+//
+// It uses UIKit the way any iOS app does: an app delegate, a window, a view
+// controller with a label. Nothing here is specific to xcp — it compiles against
+// Apple's SDK and links against Apple's frameworks.
+
+#import <UIKit/UIKit.h>
+
+@interface AppDelegate : UIResponder <UIApplicationDelegate>
+@end
+
+@implementation AppDelegate
+
+- (BOOL)application:(UIApplication *)application
+    didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
+    (void)application;
+    (void)launchOptions;
+    return YES;
+}
+
+@end
+
+// The scene lifecycle, which current iOS requires: an app without a scene
+// manifest is terminated at launch with a runtime issue rather than a warning.
+@interface SceneDelegate : UIResponder <UIWindowSceneDelegate>
+@property(nonatomic, strong) UIWindow *window;
+@end
+
+@implementation SceneDelegate
+
+- (void)scene:(UIScene *)scene
+    willConnectToSession:(UISceneSession *)session
+                 options:(UISceneConnectionOptions *)connectionOptions {
+    (void)session;
+    (void)connectionOptions;
+    if (![scene isKindOfClass:[UIWindowScene class]]) {
+        return;
+    }
+
+    UIViewController *controller = [[UIViewController alloc] init];
+    controller.view.backgroundColor = [UIColor whiteColor];
+
+    UILabel *label = [[UILabel alloc] initWithFrame:CGRectMake(20, 80, 280, 40)];
+    // A literal, not NSLocalizedString: without a strings table the lookup returns
+    // nil and the screen stays blank.
+    label.text = @"Hello from Linux";
+    label.textAlignment = NSTextAlignmentCenter;
+    [controller.view addSubview:label];
+
+    self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
+    self.window.rootViewController = controller;
+    [self.window makeKeyAndVisible];
+}
+
+@end
+
+int main(int argc, char *argv[]) {
+    @autoreleasepool {
+        return UIApplicationMain(argc, argv, nil,
+                                 NSStringFromClass([AppDelegate class]));
+    }
+}

@@ -1,0 +1,224 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		DD0000000000000000000003 /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = DD0000000000000000000001 /* main.m */; };
+		DD0000000000000000000030 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = DD0000000000000000000031 /* Foundation.framework */; };
+		DD0000000000000000000061 /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = DD0000000000000000000060 /* UIKit.framework */; };
+		DD0000000000000000000051 /* payload.txt in CopyFiles */ = {isa = PBXBuildFile; fileRef = DD0000000000000000000050 /* payload.txt */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		DD0000000000000000000054 /* Embed Payload */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = Frameworks;
+			dstSubfolderSpec = 10;
+			files = (
+				DD0000000000000000000051 /* payload.txt in CopyFiles */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		DD0000000000000000000001 /* main.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = main.m; sourceTree = "<group>"; };
+		DD0000000000000000000002 /* HelloRealistic.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HelloRealistic.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		DD0000000000000000000031 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
+		DD0000000000000000000060 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
+		DD0000000000000000000040 /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
+		DD0000000000000000000041 /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
+		DD0000000000000000000042 /* HelloRealistic.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = HelloRealistic.entitlements; sourceTree = "<group>"; };
+		DD0000000000000000000044 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		DD0000000000000000000050 /* payload.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = payload.txt; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		DD0000000000000000000032 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DD0000000000000000000030 /* Foundation.framework in Frameworks */,
+				DD0000000000000000000061 /* UIKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		DD0000000000000000000004 = {
+			isa = PBXGroup;
+			children = (
+				DD0000000000000000000005 /* Sources */,
+				DD0000000000000000000043 /* Config */,
+				DD0000000000000000000052 /* Embed */,
+				DD0000000000000000000042 /* HelloRealistic.entitlements */,
+				DD0000000000000000000044 /* Info.plist */,
+				DD0000000000000000000006 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		DD0000000000000000000005 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				DD0000000000000000000001 /* main.m */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		DD0000000000000000000006 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				DD0000000000000000000002 /* HelloRealistic.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		DD0000000000000000000043 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				DD0000000000000000000040 /* Base.xcconfig */,
+				DD0000000000000000000041 /* Debug.xcconfig */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		DD0000000000000000000052 /* Embed */ = {
+			isa = PBXGroup;
+			children = (
+				DD0000000000000000000050 /* payload.txt */,
+			);
+			path = Embed;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		DD0000000000000000000007 /* HelloRealistic */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = DD0000000000000000000008 /* Build configuration list for PBXNativeTarget "HelloRealistic" */;
+			buildPhases = (
+				DD0000000000000000000009 /* Sources */,
+				DD0000000000000000000032 /* Frameworks */,
+				DD0000000000000000000053 /* Generate */,
+				DD0000000000000000000054 /* Embed Payload */,
+			);
+			dependencies = (
+			);
+			name = HelloRealistic;
+			productName = HelloRealistic;
+			productReference = DD0000000000000000000002 /* HelloRealistic.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		DD000000000000000000000A /* Project object */ = {
+			isa = PBXProject;
+			buildConfigurationList = DD000000000000000000000B /* Build configuration list for PBXProject "HelloRealistic" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = DD0000000000000000000004;
+			productRefGroup = DD0000000000000000000006 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				DD0000000000000000000007 /* HelloRealistic */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		DD0000000000000000000053 /* Generate */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			name = Generate;
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "mkdir -p \"$BUILT_PRODUCTS_DIR/HelloRealistic.app\" && printf \"generated for %s\\n\" \"$CONFIGURATION\" > \"$BUILT_PRODUCTS_DIR/HelloRealistic.app/Generated.txt\"";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		DD0000000000000000000009 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DD0000000000000000000003 /* main.m in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		DD000000000000000000000C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = DD0000000000000000000041 /* Debug.xcconfig */;
+			buildSettings = {
+				SDKROOT = iphoneos;
+			};
+			name = Debug;
+		};
+		DD000000000000000000000D /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = DD0000000000000000000040 /* Base.xcconfig */;
+			buildSettings = {
+				SDKROOT = iphoneos;
+			};
+			name = Release;
+		};
+		DD000000000000000000000E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_NAME = HelloRealistic;
+				CODE_SIGN_ENTITLEMENTS = HelloRealistic.entitlements;
+				INFOPLIST_FILE = Info.plist;
+			};
+			name = Debug;
+		};
+		DD000000000000000000000F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_NAME = HelloRealistic;
+				CODE_SIGN_ENTITLEMENTS = HelloRealistic.entitlements;
+				INFOPLIST_FILE = Info.plist;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		DD0000000000000000000008 /* Build configuration list for PBXNativeTarget "HelloRealistic" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DD000000000000000000000E /* Debug */,
+				DD000000000000000000000F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		DD000000000000000000000B /* Build configuration list for PBXProject "HelloRealistic" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DD000000000000000000000C /* Debug */,
+				DD000000000000000000000D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = DD000000000000000000000A /* Project object */;
+}
