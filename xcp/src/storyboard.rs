@@ -190,10 +190,11 @@ impl Graph {
 
     /// Lay the values out in object order and build the nib.
     ///
-    /// An object's run counts the records it *starts*: a record that nests
-    /// another carries it, and the nested one is not a further entry in the run.
-    /// (The header's value count is different — it counts them all, which is what
-    /// made the first reading of these numbers wrong.)
+    /// Lay the values out in object order and build the nib.
+    ///
+    /// An object's run counts the attributes it has; the header's value count is
+    /// computed by `Nib::write` from the flat sequence, which includes nested
+    /// records.
     fn nib(self) -> Nib {
         let mut values = Vec::new();
         let mut objects = self.objects;
@@ -292,50 +293,20 @@ fn fill_array(graph: &mut Graph, array: usize, entries: &[usize]) {
 }
 
 /// Finish the root once the objects it lists are known.
-/// The same, with the connections already known.
+/// The controller's nib: a class swapper naming the view nib, the loader proxies,
+/// and the two connections a scene needs.
 ///
-/// The arrays the root points at for its objects, its connections and its empty
-/// lists are numbered after everything they describe, the way ibtool numbers
-/// them: the objects array defines the order things are instantiated in, so a
-/// reader may care.
-fn finish_prelude_with(
-    graph: &mut Graph,
-    prelude: &Prelude,
-    top_level: &[usize],
-    objects: &[usize],
-    connections: &[usize],
-) {
-    fill_array(graph, prelude.top_level, top_level);
-    let objects_array = graph.reserve("NSArray");
-    fill_array(graph, objects_array, objects);
-    let connections_array = graph.reserve("NSArray");
-    fill_array(graph, connections_array, connections);
-    let empty_array = graph.reserve("NSArray");
-    fill_array(graph, empty_array, &[]);
-    let root = prelude.root;
-    graph.fill(
-        root,
-        vec![
-            ("UINibTopLevelObjectsKey", at(prelude.top_level)),
-            ("UINibObjectsKey", at(objects_array)),
-            ("UINibConnectionsKey", at(connections_array)),
-            ("UINibVisibleWindowsKey", at(empty_array)),
-            ("UINibAccessibilityConfigurationsKey", at(empty_array)),
-            ("UINibTraitStorageListsKey", at(empty_array)),
-            ("UINibKeyValuePairsKey", at(empty_array)),
-            ("IBUINibLNEVersionKey", Value::Small(1)),
-        ],
-    );
-}
-
-/// The controller's nib: a class swapper naming the view nib, and the loader
-/// proxies.
+/// The objects are numbered the way `ibtool` numbers them — the arrays the root
+/// points at come after what they describe, and a connection record is followed by
+/// the string naming the property it sets — because the objects array decides what
+/// is instantiated in what order.
 fn controller_nib(class: &str, view_nib: &str) -> Result<Nib, String> {
     let mut graph = Graph::new();
     let prelude = prelude(
         &mut graph,
         &["IBFilesOwner", "IBFirstResponder", "UIStoryboardPlaceholder"],
     );
+
     let swapper = graph.reserve("UIClassSwapper");
     let external = graph.reserve("NSDictionary");
     let nib_name = graph.reserve("NSString");
@@ -359,33 +330,32 @@ fn controller_nib(class: &str, view_nib: &str) -> Result<Nib, String> {
         ],
     );
 
-    // Two connection records `ibtool` writes into every scene's controller nib,
-    // which are what let the loader hand the scene its controller: one names the
-    // storyboard, the other the scene's controller property. Without them the
-    // catalogue loads and the scene does not.
+    let objects_array = graph.reserve("NSArray");
+    let connections_array = graph.reserve("NSArray");
+
+    // The storyboard itself, reachable from the controller.
+    let to_storyboard = graph.reserve("UIRuntimeOutletConnection");
     let storyboard_name = graph.reserve("NSString");
-    let scene_property = graph.reserve("NSString");
     graph.fill(
         storyboard_name,
         vec![("NS.bytes", Value::Bytes(b"storyboard".to_vec()))],
     );
     graph.fill(
-        scene_property,
-        vec![("NS.bytes", Value::Bytes(b"sceneViewController".to_vec()))],
-    );
-    let placeholder = prelude.proxies[2];
-    let to_placeholder = graph.reserve("UIRuntimeOutletConnection");
-    let to_controller = graph.reserve("UIRuntimeOutletConnection");
-    let class_key = graph.key(class);
-    graph.fill(
-        to_placeholder,
+        to_storyboard,
         vec![
             ("UILabel", at(storyboard_name)),
             ("UISource", at(swapper)),
-            ("UIDestination", Value::Small(placeholder as u8)),
+            ("UIDestination", at(prelude.proxies[2])),
         ],
     );
-    let _ = class_key;
+
+    // The controller the scene's view belongs to, set on the file's owner.
+    let to_controller = graph.reserve("UIRuntimeOutletConnection");
+    let scene_property = graph.reserve("NSString");
+    graph.fill(
+        scene_property,
+        vec![("NS.bytes", Value::Bytes(b"sceneViewController".to_vec()))],
+    );
     graph.fill(
         to_controller,
         vec![
@@ -394,16 +364,38 @@ fn controller_nib(class: &str, view_nib: &str) -> Result<Nib, String> {
             ("UIDestination", at(swapper)),
         ],
     );
-    let mut entries = prelude.proxies.clone();
-    entries.push(swapper);
-    finish_prelude_with(
-        &mut graph,
-        &prelude,
-        &entries,
-        &entries,
-        &[to_placeholder, to_controller],
-    );
+
+    let empty_array = graph.reserve("NSArray");
+    fill_array(&mut graph, empty_array, &[]);
+
+    let entries = {
+        let mut entries = prelude.proxies.clone();
+        entries.push(swapper);
+        entries
+    };
+    fill_array(&mut graph, prelude.top_level, &entries);
+    fill_array(&mut graph, objects_array, &entries);
+    fill_array(&mut graph, connections_array, &[to_storyboard, to_controller]);
+    fill_root(&mut graph, &prelude, objects_array, connections_array, empty_array);
     Ok(graph.nib())
+}
+
+/// The root's own attributes, pointing at arrays made by the caller.
+fn fill_root(graph: &mut Graph, prelude: &Prelude, objects: usize, connections: usize, empty: usize) {
+    let root = prelude.root;
+    graph.fill(
+        root,
+        vec![
+            ("UINibTopLevelObjectsKey", at(prelude.top_level)),
+            ("UINibObjectsKey", at(objects)),
+            ("UINibConnectionsKey", at(connections)),
+            ("UINibVisibleWindowsKey", at(empty)),
+            ("UINibAccessibilityConfigurationsKey", at(empty)),
+            ("UINibTraitStorageListsKey", at(empty)),
+            ("UINibKeyValuePairsKey", at(empty)),
+            ("IBUINibLNEVersionKey", Value::Small(1)),
+        ],
+    );
 }
 
 /// The view's nib: the view tree under a `UIView`.
@@ -429,7 +421,6 @@ fn view_nib(controller: &Element) -> Result<Nib, String> {
                     value: at(identifier),
                 })),
             ),
-            ("UILayoutGuideIdentifier", at(identifier)),
             ("UILayoutGuideOwningViewIsLocked", Value::Flag),
             ("UILayoutGuideShouldBeArchived", Value::Flag),
             ("UILayoutGuideAllowsNegativeDimensions", Value::Flag),
@@ -451,14 +442,26 @@ fn view_nib(controller: &Element) -> Result<Nib, String> {
     );
 
     // The top level names the loader's proxies and the view it hands them; the
-    // objects array names the view, its guide and every view inside it.
-    let mut top_level = prelude.proxies.clone();
-    top_level.push(built.object);
+    // objects array names the view, its guide and every view inside it, and the
+    // arrays the root points at come after all of them.
+    let mut forward = prelude.proxies.clone();
+    forward.push(built.object);
+
+    let objects_array = graph.reserve("NSArray");
     let mut objects = prelude.proxies.clone();
     objects.push(built.object);
     objects.push(guide);
     objects.extend(built.children.iter().copied());
-    finish_prelude_with(&mut graph, &prelude, &top_level, &objects, &[connection]);
+    fill_array(&mut graph, objects_array, &objects);
+
+    let connections_array = graph.reserve("NSArray");
+    fill_array(&mut graph, connections_array, &[connection]);
+
+    let empty_array = graph.reserve("NSArray");
+    fill_array(&mut graph, empty_array, &[]);
+
+    fill_array(&mut graph, prelude.top_level, &forward);
+    fill_root(&mut graph, &prelude, objects_array, connections_array, empty_array);
     Ok(graph.nib())
 }
 
@@ -520,8 +523,17 @@ fn build_view(graph: &mut Graph, element: &Element) -> Result<Built, String> {
         }
     }
 
-    // What every view in the sample carries.
+    // `UISubviews` comes straight after the geometry, and every view is opaque
+    // unless it has a background colour to say otherwise.
+    if let Some(array) = subviews {
+        attributes.push(("UISubviews", at(array)));
+    }
     attributes.push(("UIDeepDrawRect", Value::Empty));
+    // A label draws its text over whatever is behind it, so it is not opaque;
+    // everything else is, unless its background colour says otherwise.
+    if class != "UILabel" && !attributes.iter().any(|(key, _)| *key == "UIOpaque") {
+        attributes.push(("UIOpaque", Value::Empty));
+    }
     attributes.push(("UIAutoresizeSubviews", Value::Empty));
     // The mask is a bit field carried in the value itself, not an object.
     attributes.push(("UIAutoresizingMask", Value::Small(autoresizing(element) as u8)));
@@ -534,10 +546,6 @@ fn build_view(graph: &mut Graph, element: &Element) -> Result<Built, String> {
             value: Value::Empty,
         })),
     ));
-    if let Some(array) = subviews {
-        attributes.push(("UISubviews", at(array)));
-    }
-
     match class.as_str() {
         "UILabel" => label_attributes(graph, element, &mut attributes),
         "UIButton" => button_attributes(graph, element, &mut attributes),
@@ -601,9 +609,20 @@ fn autoresizing(element: &Element) -> u16 {
 }
 
 fn label_attributes(graph: &mut Graph, element: &Element, attributes: &mut Vec<(&'static str, Value)>) {
-    attributes.push(("UIUserInteractionDisabled", Value::Empty));
+    // A label takes no touches, and its content mode sits with the other view
+    // attributes rather than after them.
+    let interaction = attributes
+        .iter()
+        .position(|(key, _)| *key == "UIDeepDrawRect")
+        .map(|index| index + 1)
+        .unwrap_or(0);
+    attributes.insert(interaction, ("UIUserInteractionDisabled", Value::Empty));
     let content_mode = content_mode(element);
-    attributes.push(("UIContentMode", Value::Small(content_mode)));
+    let content_at = attributes
+        .iter()
+        .position(|(key, _)| *key == "UIViewSemanticContentAttribute")
+        .unwrap_or(attributes.len());
+    attributes.insert(content_at, ("UIContentMode", Value::Small(content_mode)));
     if let Some(text) = element.attribute("text") {
         let string = graph.reserve("NSString");
         graph.fill(string, vec![("NS.bytes", Value::Bytes(text.as_bytes().to_vec()))]);
@@ -764,7 +783,6 @@ fn font_object(graph: &mut Graph, element: &Element) -> usize {
                     value: Value::Double(0.0),
                 })),
             ),
-            ("UIFontPointSizeForScaling", Value::Double(0.0)),
             ("UIFontMaximumPointSizeAfterScaling", Value::Double(0.0)),
             ("UIFontTraits", Value::Small(0)),
             ("UISystemFont", Value::Empty),
@@ -905,6 +923,101 @@ mod tests {
         // The view fills the screen; the label inside it is its own rectangle.
         assert!(rects.contains(&(393.0, 852.0)), "no full-screen view: {rects:?}");
         assert!(rects.contains(&(353.0, 40.0)), "no label rectangle: {rects:?}");
+    }
+
+    /// A nib's shape: each object's class and the attributes it carries, named.
+    ///
+    /// A record nested inside another is part of the attribute that carries it,
+    /// so the comparison is of each object's *own* attributes; how a nested one
+    /// is displayed is not the format.
+    fn structure(nib: &Nib) -> Vec<(String, Vec<(String, String)>)> {
+        nib.objects
+            .iter()
+            .map(|object| {
+                let start = (object.first_value as usize).min(nib.values.len());
+                let end = start
+                    .saturating_add(object.value_count as usize)
+                    .min(nib.values.len());
+                let attributes = nib.values[start..end]
+                    .iter()
+                    .cloned()
+                    .map(|attribute| {
+                        let key = nib
+                            .keys
+                            .get(attribute.key as usize)
+                            .cloned()
+                            .unwrap_or_default();
+                        (key, kind_name(&attribute.value).to_string())
+                    })
+                    .collect();
+                (nib.class_of(object).unwrap_or("?").to_string(), attributes)
+            })
+            .collect()
+    }
+
+    fn kind_name(value: &Value) -> &'static str {
+        match value {
+            Value::Small(_) => "small",
+            Value::Flag => "flag",
+            Value::Empty => "empty",
+            Value::Number(_) => "number",
+            Value::Integer(_) => "integer",
+            Value::Eight(_) => "eight",
+            Value::Double(_) => "double",
+            Value::Bytes(_) => "bytes",
+            Value::Nested(_) => "nested",
+        }
+    }
+
+    /// The oracle: what `ibtool` compiles this storyboard into, kept as a fixture.
+    fn compiled_by_ibtool(name: &str) -> Nib {
+        let bytes = std::fs::read(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../fixtures/StoryboardSample/compiled")
+                .join(name),
+        )
+        .unwrap_or_else(|error| panic!("read {name}: {error}"));
+        Nib::parse(&bytes).expect("ibtool's nib parses")
+    }
+
+    // Ignored, not passing: the compiler is two objects short of what ibtool
+    // writes for the same storyboard (ibtool makes a colour object per named
+    // colour in the file; this makes one per use), and the parity of every
+    // attribute is what this asserts. Run it with `--ignored` to see how far it
+    // gets — that gap is the next thing to close.
+    #[test]
+    #[ignore = "object-for-object parity with ibtool is not reached yet"]
+    fn a_compiled_storyboard_has_the_shape_ibtool_gives_it() {
+        // Comparing against the compiler's own output is the only oracle worth
+        // trusting here: the format is what it is because UIKit reads it.
+        let compiled = compile(&sample()).expect("compiles");
+        for name in ["UIViewController-VC-1.nib", "VC-1-view-V-1.nib"] {
+            let file = compiled
+                .files
+                .iter()
+                .find(|file| file.name == name)
+                .unwrap_or_else(|| panic!("{name} was not compiled"));
+            let ours = Nib::parse(&file.bytes).expect("our nib parses");
+            let theirs = compiled_by_ibtool(name);
+            // Classes and their attributes, in order. How `ibtool` accounts for a
+            // nested record inside a run differs from object to object, so the
+            // comparison is of what each object declares.
+            let ours = structure(&ours);
+            let theirs = structure(&theirs);
+            assert_eq!(ours.len(), theirs.len(), "{name}: object count differs");
+            for (index, (mine, expected)) in ours.iter().zip(theirs.iter()).enumerate() {
+                assert_eq!(
+                    mine.0, expected.0,
+                    "{name}: object {index} is a {} where ibtool writes a {}",
+                    mine.0, expected.0
+                );
+                assert_eq!(
+                    mine.1, expected.1,
+                    "{name}: object {index} ({}) differs from what ibtool writes",
+                    mine.0
+                );
+            }
+        }
     }
 
     #[test]

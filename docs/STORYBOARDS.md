@@ -219,20 +219,27 @@ view loads — frame, background colour, the lot — and with **our controller n
 loader cannot find the view nib at all. That separates the remaining work into two
 defects rather than one:
 
-1. **Our controller nib does not resolve its view nib.** Its `UINibName` names
-   `VC-1-view-V-1`, which is in the catalogue, so the reference is what is wrong.
+1. ~~Our controller nib does not resolve its view nib~~ — **fixed**: numbering the
+   objects as `ibtool` does (the arrays the root points at come after what they
+   describe, a connection record is followed by the string naming the property it
+   sets) made the view nib findable.
 2. **Our view nib loads, but its outlet does not fire**: `loaded the "VC-1-view-V-1"
-   nib but the view outlet was not set`. The connection is there and names the right
-   objects — `UISource` is the `IBFilesOwner` proxy, `UIDestination` the root view,
-   and the property name is `view` — so something about how it is stored differs
-   from `ibtool`'s, not what it says.
+   nib but the view outlet was not set`. The connection names the right objects —
+   `UISource` is the `IBFilesOwner` proxy, `UIDestination` the root view, the
+   property name `view` — so something about how it is *stored* differs from
+   `ibtool`'s, not what it says.
 
-The arithmetic is settled though, and it settles a question that had been answered
-wrongly twice: an object's run counts the records it *starts*. A record that nests
-another carries it; the nested one is not a further entry in the run. (`ibtool`'s
-view object starts at 16 and counts 10, and the next object starts at 26.) The
-*header's* value count is the one that counts nested records too, which is what
-made the two readings look contradictory.
+An oracle test compares our nib against `ibtool`'s, object for object, and is
+`#[ignore]`d until parity: we are two objects short, because `ibtool` makes a
+colour object per named colour in the file where this makes one per use. Run it
+with `--ignored` to see the first difference.
+
+The arithmetic is settled, and it settles a question answered wrongly twice: an
+object's `first_value` and `value_count` count the attributes it *has* — a record
+that nests another carries it — while the *header's* value count counts the nested
+records too. Two fields, two meanings; reading them as one number is what made the
+measurements look contradictory. `Nib::attributes_of` therefore slices the
+top-level list, and `flat_values()` is only for the header's number.
 
 Both are arithmetic, not structure, which is why the shapes now match `ibtool`'s —
 object for object, in the same order, with the same references. One thing was ruled

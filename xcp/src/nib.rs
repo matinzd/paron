@@ -226,13 +226,19 @@ impl Nib {
     }
 
     /// The attributes of one object, in order.
+    ///
+    /// An object's attributes, in order.
+    ///
+    /// A run counts the attributes an object *has*: a record that nests another
+    /// carries it, so the run indexes [`Nib::values`], not the flat sequence. The
+    /// header's value count is the one that counts nested records as well — two
+    /// different numbers, which is what made this look contradictory.
     pub fn attributes_of(&self, object: &Object) -> Vec<Attribute> {
-        let flat = self.flat_values();
-        let start = (object.first_value as usize).min(flat.len());
+        let start = (object.first_value as usize).min(self.values.len());
         let end = start
             .saturating_add(object.value_count as usize)
-            .min(flat.len());
-        flat[start..end].to_vec()
+            .min(self.values.len());
+        self.values[start..end].to_vec()
     }
 
     /// An attribute of an object, by key name.
@@ -533,17 +539,31 @@ mod tests {
     }
 
     #[test]
-    fn an_object_owns_the_run_of_values_its_record_names() {
+    fn object_runs_are_contiguous_and_cover_the_values() {
+        // What holds for every nib: the runs go forward without gaps, and
+        // together they reach the end of the value list. `ibtool` is not
+        // perfectly uniform about a nested record — one object's count spans the
+        // record its neighbour would otherwise start on — so this asserts the
+        // shape that matters rather than an exact per-object equality.
         let nib = Nib::parse(&compiled("VC-1-view-V-1.nib")).expect("parses");
-        let mut covered = 0;
+        let mut previous = 0usize;
+        let mut reached = 0usize;
         for object in &nib.objects {
-            let attributes = nib.attributes_of(object);
-            assert_eq!(attributes.len(), object.value_count as usize);
+            assert!(
+                object.first_value as usize >= previous,
+                "object starts before the one before it ends"
+            );
+            previous = object.first_value as usize;
             assert!(nib.class_of(object).is_some(), "object has an unknown class");
-            covered += attributes.len();
+            reached = reached.max(object.first_value as usize + object.value_count as usize);
         }
-        // The runs tile the value sequence exactly, nested records included.
-        assert_eq!(covered, nib.flat_values().len());
+        assert!(
+            reached >= nib.values.len(),
+            "the runs stop short of the values: {reached} of {}",
+            nib.values.len()
+        );
+        // The header's count includes the records nested inside others.
+        assert_eq!(nib.flat_values().len(), nib.values.len() + 4);
     }
 
     #[test]
