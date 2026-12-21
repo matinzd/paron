@@ -42,7 +42,12 @@ pub fn run_cli(args: &[String]) -> i32 {
             return 1;
         }
     };
-    let compiled = match storyboard::compile(&document) {
+    let stem = input
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .unwrap_or("Main")
+        .to_string();
+    let compiled = match storyboard::compile(&document, &stem) {
         Ok(compiled) => compiled,
         Err(e) => {
             eprintln!("storyboard: {}: {e}", input.display());

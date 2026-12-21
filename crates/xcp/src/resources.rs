@@ -83,13 +83,12 @@ pub fn run_cli(project: &crate::pbxproj::PbxProject, base_dir: &Path, target: &s
 mod tests {
 
     #[test]
-    fn an_interface_file_needs_a_compiler() {
-        // An asset catalog does not — its images ship as loose files — and a
-        // `.storyboard` does not either, since `xcp` compiles it. A `.xib` still
-        // does.
+    fn interface_files_are_compiled_here() {
+        // An asset catalog ships its images loose, and both `.storyboard` and
+        // `.xib` compile here, so none of them asks for a compiler nobody has.
         assert!(crate::package::uncompiled_kind("Assets.xcassets").is_none());
         assert!(crate::package::uncompiled_kind("Main.storyboard").is_none());
-        assert!(crate::package::uncompiled_kind("View.xib").is_some());
+        assert!(crate::package::uncompiled_kind("View.xib").is_none());
         assert!(crate::package::uncompiled_kind("greeting.txt").is_none());
         assert!(crate::package::uncompiled_kind("en.lproj").is_none());
     }

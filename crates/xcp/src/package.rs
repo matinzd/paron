@@ -463,7 +463,7 @@ fn copy_resource(
         .source
         .file_name()
         .and_then(|n| n.to_str())
-        .is_some_and(|name| name.ends_with(".storyboard"));
+        .is_some_and(|name| name.ends_with(".storyboard") || name.ends_with(".xib"));
     if storyboard && compiled_counterpart(&resource.source).is_none() {
         compile_storyboard(&resource.source, destination)?;
         return Ok(None);
@@ -530,17 +530,23 @@ fn compile_storyboard(source: &Path, destination: &Path) -> io::Result<()> {
             format!("{}: {error}", source.display()),
         )
     })?;
-    let compiled = crate::storyboard::compile(&document).map_err(|error| {
+    let stem = source
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .unwrap_or("Main");
+    let compiled = crate::storyboard::compile(&document, stem).map_err(|error| {
         io::Error::new(
             io::ErrorKind::InvalidData,
             format!("{}: {error}", source.display()),
         )
     })?;
-    let name = source
-        .file_stem()
-        .and_then(|stem| stem.to_str())
-        .unwrap_or("Main");
-    let directory = destination.join(format!("{name}.storyboardc"));
+    // A storyboard compiles to a directory of nibs; a xib to one `.nib` file.
+    if compiled.files.len() == 1 && compiled.files[0].name.ends_with(".nib") {
+        let file = &compiled.files[0];
+        fs::write(destination.join(&file.name), &file.bytes)?;
+        return Ok(());
+    }
+    let directory = destination.join(format!("{stem}.storyboardc"));
     fs::create_dir_all(&directory)?;
     for file in &compiled.files {
         fs::write(directory.join(&file.name), &file.bytes)?;
@@ -577,10 +583,7 @@ fn compile_string_catalogue(source: &Path, destination: &Path) -> io::Result<()>
 /// The resource kinds that need a compiler of their own, and what compiling
 /// them would produce.
 pub fn uncompiled_kind(name: &str) -> Option<&'static str> {
-    if name.ends_with(".xib") {
-        // A `.xib` is still not compiled; a `.storyboard` is.
-        Some("an interface file: `ibtool` compiles it into .nib")
-    } else if name.ends_with(".xcdatamodeld") {
+    if name.ends_with(".xcdatamodeld") {
         Some("a data model: `momc` compiles it into .momd")
     } else if name.ends_with(".mlmodel") || name.ends_with(".mlpackage") {
         Some("a Core ML model: `coremlc` compiles it into .mlmodelc")
@@ -851,6 +854,29 @@ mod tests {
         assert!(bundle.join("Sample.png").is_file());
         // The catalogue itself is not shipped: an app cannot read it.
         assert!(!bundle.join("Assets.xcassets").exists());
+    }
+
+    #[test]
+    fn a_xib_compiles_into_a_nib_file() {
+        let bundle = temp_dir("xib");
+        copy_resource(
+            &crate::pbxproj::Resource {
+                source: crate::test_fixtures::fixture("StoryboardSample/View.xib"),
+                destination: None,
+            },
+            &bundle,
+        )
+        .expect("compiles");
+
+        let nib = bundle.join("View.nib");
+        assert!(nib.is_file(), "a xib should compile to one .nib file");
+        let parsed = crate::nib::Nib::parse(&std::fs::read(&nib).unwrap()).expect("a readable nib");
+        assert!(parsed
+            .classes
+            .iter()
+            .any(|entry| entry.name == "UIView"));
+        // The source is not shipped: an app cannot read a xib.
+        assert!(!bundle.join("View.xib").exists());
     }
 
     #[test]

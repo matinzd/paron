@@ -1,14 +1,18 @@
 //! Compiling a `.storyboard` into a `.storyboardc`.
 //!
 //! A storyboard is XML; a compiled one is an `Info.plist` naming its entry point
-//! and one nib per scene. `xcp::nib` writes the nibs — this builds the object
-//! graphs they hold, mirroring what `ibtool` produces for the same file (see
-//! `docs/STORYBOARDS.md` for the encoding each attribute uses).
+//! and one nib per scene. A xib is XML too, and compiles to one nib. `xcp::nib`
+//! writes the nibs — this builds the object graphs they hold, mirroring what
+//! `ibtool` produces for the same file (see `docs/STORYBOARDS.md` for the
+//! encoding each attribute uses).
 //!
 //! The subset is what a simple screen needs: a view controller with a view, and
 //! views inside it — labels, buttons, text fields, image views — laid out with
-//! frames. Auto layout constraints, segues and outlets are not compiled yet, and
-//! a storyboard that uses them is refused rather than compiled wrong.
+//! frames, and the outlets that connect them. Auto layout constraints and segues
+//! are not compiled yet, and a storyboard that uses them is refused rather than
+//! compiled wrong.
+
+use std::collections::BTreeMap;
 
 use crate::nib::{Attribute, ClassEntry, Nib, Object, Value};
 use crate::xml::Element;
@@ -28,8 +32,118 @@ pub struct CompiledStoryboard {
     pub entry_point: String,
 }
 
+/// Compile a document: a storyboard has scenes, a xib has its objects at the top.
+pub fn compile(document: &Element, name: &str) -> Result<CompiledStoryboard, String> {
+    if document.child("scenes").is_none() {
+        let nib = compile_xib(document)?;
+        return Ok(CompiledStoryboard {
+            files: vec![CompiledFile {
+                name: format!("{name}.nib"),
+                bytes: nib.write(),
+            }],
+            entry_point: String::new(),
+        });
+    }
+    compile_storyboard(document)
+}
+
+/// Compile a xib into one nib.
+///
+/// A xib is a view and the placeholders that load it. Its nib holds no
+/// connections and no layout guide: the loader takes the first view in the
+/// top-level list as the owner's view, which is what `initWithNibName:` expects.
+fn compile_xib(document: &Element) -> Result<Nib, String> {
+    let objects = document.child("objects").ok_or("a xib has no <objects>")?;
+
+    // The placeholders name what the loader passes in; `IBFilesOwner` first, as
+    // the file declares them.
+    let placeholders: Vec<(&str, Option<&str>)> = objects
+        .children_named("placeholder")
+        .filter_map(|placeholder| {
+            placeholder
+                .attribute("placeholderIdentifier")
+                .map(|identifier| (identifier, placeholder.attribute("id")))
+        })
+        .collect();
+    if placeholders.is_empty() {
+        return Err("a xib declares no placeholders".to_string());
+    }
+
+    let mut graph = Graph::new();
+    let prelude = prelude(&mut graph, &placeholders);
+
+    let root = objects
+        .children
+        .iter()
+        .find(|child| child.name != "placeholder")
+        .ok_or("a xib declares no view")?;
+    let built = build_view(&mut graph, root)?;
+
+    // Numbered as ibtool numbers them: the objects array, the connections array,
+    // the connections themselves, then the empty list everything else points at.
+    let objects_array = graph.reserve("NSArray");
+    let connections_array = graph.reserve("NSArray");
+    let mut connections = Vec::new();
+    let mut outlets = Vec::new();
+    collect_outlets(document, &mut outlets);
+    for (source, property, destination) in outlets {
+        let (Some(&source), Some(&destination)) =
+            (graph.ids.get(source), graph.ids.get(destination))
+        else {
+            return Err(format!(
+                "the outlet '{property}' connects {source} to {destination}, which this \
+                 cannot find"
+            ));
+        };
+        let connection = graph.reserve("UIRuntimeOutletConnection");
+        let name = graph.reserve("NSString");
+        graph.fill(name, vec![("NS.bytes", Value::Bytes(property.as_bytes().to_vec()))]);
+        graph.fill(
+            connection,
+            vec![
+                ("UILabel", at(name)),
+                ("UISource", at(source)),
+                ("UIDestination", at(destination)),
+            ],
+        );
+        connections.push(connection);
+    }
+    let empty_array = graph.reserve("NSArray");
+    fill_array(&mut graph, empty_array, &[]);
+
+    let mut forward = prelude.proxies.clone();
+    forward.push(built.object);
+    let mut all_objects = prelude.proxies.clone();
+    all_objects.push(built.object);
+    all_objects.extend(built.children.iter().copied());
+    fill_array(&mut graph, objects_array, &all_objects);
+    fill_array(&mut graph, connections_array, &connections);
+    fill_array(&mut graph, prelude.top_level, &forward);
+    fill_root(&mut graph, &prelude, objects_array, connections_array, empty_array);
+    Ok(graph.nib())
+}
+
+/// Every `<outlet>` in a document, as (source id, property, destination id).
+fn collect_outlets<'a>(element: &'a Element, out: &mut Vec<(&'a str, &'a str, &'a str)>) {
+    if let Some(connections) = element.child("connections") {
+        for outlet in connections.children_named("outlet") {
+            if let (Some(property), Some(destination)) = (
+                outlet.attribute("property"),
+                outlet.attribute("destination"),
+            ) {
+                if let Some(source) = element.attribute("id") {
+                    out.push((source, property, destination));
+                }
+            }
+        }
+    }
+    for child in &element.children {
+        collect_outlets(child, out);
+    }
+}
+
 /// Compile a storyboard document.
-pub fn compile(document: &Element) -> Result<CompiledStoryboard, String> {
+fn compile_storyboard(document: &Element) -> Result<CompiledStoryboard, String> {
     if document.name != "document" {
         return Err(format!("expected a <document>, found <{}>", document.name));
     }
@@ -87,16 +201,26 @@ pub fn compile(document: &Element) -> Result<CompiledStoryboard, String> {
 
 /// Refuse a scene that uses something this does not compile.
 ///
-/// Leaving a constraint or an outlet out gives a nib that loads and then lays
-/// out wrong, or crashes on a `nil` outlet, so the build stops instead.
+/// Leaving a constraint or a segue out gives a nib that loads and then lays out
+/// wrong, or a screen that cannot be reached, so the build stops instead. An
+/// outlet *is* compiled — it becomes a connection — so `<connections>` holding
+/// nothing else is fine; a segue or a constraint inside one is not.
 fn refuse_uncompiled(element: &Element) -> Result<(), String> {
     match element.name.as_str() {
         "constraints" | "connections" if !element.children.is_empty() => {
-            let what = &element.children[0].name;
-            Err(format!(
-                "<{what}> in <{}> is not supported yet",
-                element.name
-            ))
+            let what = element
+                .children
+                .iter()
+                .map(|child| child.name.as_str())
+                .find(|name| *name != "outlet")
+                .or_else(|| element.children.first().map(|child| child.name.as_str()));
+            match what {
+                Some(name) if name != "outlet" => Err(format!(
+                    "<{name}> in <{}> is not supported yet",
+                    element.name
+                )),
+                _ => Ok(()),
+            }
         }
         _ => element.children.iter().try_for_each(refuse_uncompiled),
     }
@@ -150,6 +274,8 @@ struct Graph {
     /// finished: object records index the *flat* sequence, so the values have to
     /// be written in object order, nested records counted.
     attributes: Vec<Vec<(u32, Value)>>,
+    /// The object each storyboard identifier became, for connections to resolve.
+    ids: BTreeMap<String, usize>,
 }
 
 impl Graph {
@@ -159,6 +285,7 @@ impl Graph {
             keys: Vec::new(),
             classes: Vec::new(),
             attributes: Vec::new(),
+            ids: BTreeMap::new(),
         }
     }
 
@@ -291,12 +418,11 @@ struct Prelude {
 
 /// The shape every nib starts with: a root, the two loader proxies, and the
 /// arrays the root points at.
-fn prelude(graph: &mut Graph, placeholders: &[&str]) -> Prelude {
+fn prelude(graph: &mut Graph, placeholders: &[(&str, Option<&str>)]) -> Prelude {
     let root = graph.reserve("NSObject");
     let top_level = graph.reserve("NSArray");
     let mut proxies = Vec::new();
-    let mut proxy_objects = Vec::new();
-    for name in placeholders {
+    for (name, id) in placeholders {
         let proxy = graph.reserve("UIProxyObject");
         let string = graph.reserve("NSString");
         graph.fill(
@@ -304,8 +430,10 @@ fn prelude(graph: &mut Graph, placeholders: &[&str]) -> Prelude {
             vec![("NS.bytes", Value::Bytes(name.as_bytes().to_vec()))],
         );
         graph.fill(proxy, vec![("UIProxiedObjectIdentifier", at(string))]);
+        if let Some(id) = id {
+            graph.ids.insert(id.to_string(), proxy);
+        }
         proxies.push(proxy);
-        proxy_objects.push(proxy);
     }
     Prelude {
         root,
@@ -336,9 +464,9 @@ fn controller_nib(class: &str, view_nib: &str) -> Result<Nib, String> {
     let prelude = prelude(
         &mut graph,
         &[
-            "IBFilesOwner",
-            "IBFirstResponder",
-            "UIStoryboardPlaceholder",
+            ("IBFilesOwner", None),
+            ("IBFirstResponder", None),
+            ("UIStoryboardPlaceholder", None),
         ],
     );
 
@@ -452,7 +580,10 @@ fn fill_root(
 /// The view's nib: the view tree under a `UIView`.
 fn view_nib(controller: &Element) -> Result<Nib, String> {
     let mut graph = Graph::new();
-    let prelude = prelude(&mut graph, &["IBFilesOwner", "IBFirstResponder"]);
+    let prelude = prelude(
+        &mut graph,
+        &[("IBFilesOwner", None), ("IBFirstResponder", None)],
+    );
 
     let root_view = controller.child("view").ok_or("no view")?;
     let built = build_view(&mut graph, root_view)?;
@@ -551,6 +682,9 @@ fn build_view(graph: &mut Graph, element: &Element) -> Result<Built, String> {
     // Numbered the way ibtool numbers them: the view, then the array that will
     // hold its subviews, then the subviews themselves.
     let object = graph.reserve(&class);
+    if let Some(id) = element.attribute("id") {
+        graph.ids.insert(id.to_string(), object);
+    }
     let has_children = element
         .child("subviews")
         .is_some_and(|subviews| !subviews.children.is_empty());
@@ -933,8 +1067,6 @@ fn background_colour_object(graph: &mut Graph, element: &Element) -> usize {
         name_string,
         vec![("NS.bytes", Value::Bytes(name.into_bytes()))],
     );
-    let components = graph.reserve("NSNumber");
-    graph.fill(components, vec![("NS.dblval", Value::Double(2.0))]);
     graph.fill(
         colour,
         vec![
@@ -997,7 +1129,7 @@ mod tests {
 
     #[test]
     fn a_storyboard_compiles_to_a_catalogue_and_two_nibs() {
-        let compiled = compile(&sample()).expect("compiles");
+        let compiled = compile(&sample(), "Main").expect("compiles");
         let names: Vec<&str> = compiled.files.iter().map(|f| f.name.as_str()).collect();
         assert_eq!(
             names,
@@ -1032,7 +1164,7 @@ mod tests {
 
     #[test]
     fn the_catalogue_plist_names_the_entry_point() {
-        let compiled = compile(&sample()).expect("compiles");
+        let compiled = compile(&sample(), "Main").expect("compiles");
         let plist = compiled
             .files
             .iter()
@@ -1045,7 +1177,7 @@ mod tests {
 
     #[test]
     fn a_view_carries_its_frame_and_centre() {
-        let compiled = compile(&sample()).expect("compiles");
+        let compiled = compile(&sample(), "Main").expect("compiles");
         let view = compiled
             .files
             .iter()
@@ -1140,7 +1272,7 @@ mod tests {
     fn a_compiled_storyboard_has_the_shape_ibtool_gives_it() {
         // Comparing against the compiler's own output is the only oracle worth
         // trusting here: the format is what it is because UIKit reads it.
-        let compiled = compile(&sample()).expect("compiles");
+        let compiled = compile(&sample(), "Main").expect("compiles");
         for name in ["UIViewController-VC-1.nib", "VC-1-view-V-1.nib"] {
             let file = compiled
                 .files
@@ -1170,6 +1302,46 @@ mod tests {
         }
     }
 
+    fn xib() -> Element {
+        let text = std::fs::read_to_string(crate::test_fixtures::fixture(
+            "StoryboardSample/View.xib",
+        ))
+        .expect("read the xib fixture");
+        crate::xml::parse(&text).expect("parses")
+    }
+
+    #[test]
+    fn a_xib_compiles_to_one_nib() {
+        let compiled = compile(&xib(), "View").expect("compiles");
+        assert_eq!(compiled.files.len(), 1, "a xib is one nib");
+        assert_eq!(compiled.files[0].name, "View.nib");
+
+        let nib = Nib::parse(&compiled.files[0].bytes).expect("parses back");
+        let classes: Vec<&str> = nib.classes.iter().map(|entry| entry.name.as_str()).collect();
+        assert!(classes.contains(&"UIView"), "{classes:?}");
+        assert!(classes.contains(&"UILabel"));
+        // The two placeholders a xib always declares.
+        let identifiers: Vec<&str> = nib
+            .values
+            .iter()
+            .filter_map(|attribute| match &attribute.value {
+                Value::Bytes(bytes) => std::str::from_utf8(bytes).ok(),
+                _ => None,
+            })
+            .collect();
+        assert!(identifiers.contains(&"IBFilesOwner"), "{identifiers:?}");
+        assert!(identifiers.contains(&"IBFirstResponder"));
+    }
+
+    #[test]
+    fn a_compiled_xib_has_the_shape_ibtool_gives_it() {
+        // The oracle again: what ibtool wrote for the same xib.
+        let compiled = compile(&xib(), "View").expect("compiles");
+        let ours = Nib::parse(&compiled.files[0].bytes).expect("parses");
+        let theirs = compiled_by_ibtool("View.nib");
+        assert_eq!(structure(&ours), structure(&theirs));
+    }
+
     #[test]
     fn a_storyboard_using_something_unsupported_is_refused() {
         let text = "<document initialViewController=\"V-1\"><scenes><scene><objects>\
@@ -1177,7 +1349,7 @@ mod tests {
                     <datePicker id=\"D-1\"/></subviews></view></viewController>\
                     </objects></scene></scenes></document>";
         let document = xml::parse(text).expect("parses");
-        let error = compile(&document).expect_err("a date picker is not supported");
+        let error = compile(&document, "Main").expect_err("a date picker is not supported");
         assert!(error.contains("datePicker"), "unhelpful error: {error}");
     }
 
@@ -1196,8 +1368,8 @@ mod tests {
             ),
             (
                 "",
-                "<connections><outlet id=\"O-1\"/></connections>",
-                "outlet",
+                "<connections><segue id=\"S-2\" kind=\"show\"/></connections>",
+                "segue",
             ),
         ] {
             let text = format!(
@@ -1206,7 +1378,7 @@ mod tests {
                  </viewController></objects></scene></scenes></document>"
             );
             let document = xml::parse(&text).expect("parses");
-            let error = compile(&document).expect_err(name);
+            let error = compile(&document, "Main").expect_err(name);
             assert!(
                 error.contains(&format!("<{name}>")),
                 "unhelpful error: {error}"
