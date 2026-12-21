@@ -871,10 +871,7 @@ mod tests {
         let nib = bundle.join("View.nib");
         assert!(nib.is_file(), "a xib should compile to one .nib file");
         let parsed = crate::nib::Nib::parse(&std::fs::read(&nib).unwrap()).expect("a readable nib");
-        assert!(parsed
-            .classes
-            .iter()
-            .any(|entry| entry.name == "UIView"));
+        assert!(parsed.classes.iter().any(|entry| entry.name == "UIView"));
         // The source is not shipped: an app cannot read a xib.
         assert!(!bundle.join("View.xib").exists());
     }

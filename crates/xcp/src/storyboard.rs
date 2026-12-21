@@ -97,7 +97,10 @@ fn compile_xib(document: &Element) -> Result<Nib, String> {
         };
         let connection = graph.reserve("UIRuntimeOutletConnection");
         let name = graph.reserve("NSString");
-        graph.fill(name, vec![("NS.bytes", Value::Bytes(property.as_bytes().to_vec()))]);
+        graph.fill(
+            name,
+            vec![("NS.bytes", Value::Bytes(property.as_bytes().to_vec()))],
+        );
         graph.fill(
             connection,
             vec![
@@ -119,7 +122,13 @@ fn compile_xib(document: &Element) -> Result<Nib, String> {
     fill_array(&mut graph, objects_array, &all_objects);
     fill_array(&mut graph, connections_array, &connections);
     fill_array(&mut graph, prelude.top_level, &forward);
-    fill_root(&mut graph, &prelude, objects_array, connections_array, empty_array);
+    fill_root(
+        &mut graph,
+        &prelude,
+        objects_array,
+        connections_array,
+        empty_array,
+    );
     Ok(graph.nib())
 }
 
@@ -1303,10 +1312,9 @@ mod tests {
     }
 
     fn xib() -> Element {
-        let text = std::fs::read_to_string(crate::test_fixtures::fixture(
-            "StoryboardSample/View.xib",
-        ))
-        .expect("read the xib fixture");
+        let text =
+            std::fs::read_to_string(crate::test_fixtures::fixture("StoryboardSample/View.xib"))
+                .expect("read the xib fixture");
         crate::xml::parse(&text).expect("parses")
     }
 
@@ -1317,7 +1325,11 @@ mod tests {
         assert_eq!(compiled.files[0].name, "View.nib");
 
         let nib = Nib::parse(&compiled.files[0].bytes).expect("parses back");
-        let classes: Vec<&str> = nib.classes.iter().map(|entry| entry.name.as_str()).collect();
+        let classes: Vec<&str> = nib
+            .classes
+            .iter()
+            .map(|entry| entry.name.as_str())
+            .collect();
         assert!(classes.contains(&"UIView"), "{classes:?}");
         assert!(classes.contains(&"UILabel"));
         // The two placeholders a xib always declares.
