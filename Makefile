@@ -8,7 +8,7 @@
 
 MAKEFLAGS += --no-print-directory
 
-.PHONY: all xcp test ios-app ios-swift-app run-hello-deps docker-test docker-shell clean
+.PHONY: all xcp test ios-app ios-assets-app ios-swift-app run-hello-deps docker-test docker-shell clean
 
 all: xcp
 
@@ -31,6 +31,16 @@ ios-app: xcp
 	    -project fixtures/HelloIOSObjC/HelloIOSObjC.xcodeproj \
 	    -target HelloIOSObjC -sdk iphoneos --sdk-root .sdk-prepared build
 	@echo "app: fixtures/HelloIOSObjC/.build/HelloIOSObjC/HelloIOSObjC.app"
+
+# An app whose picture comes from an asset catalogue: xcp cannot compile one, so
+# the image sets ship as loose files that `imageNamed:` finds.
+ios-assets-app: xcp
+	@test -n "$(IOS_SDK)" || (echo "set IPHONEOS_SDK to an iPhoneOS.sdk directory" && exit 2)
+	./target/release/xcp sdk prepare --sdk "$(IOS_SDK)" --out .sdk-prepared
+	./target/release/xcp xcodebuild \
+	    -project fixtures/HelloAssets/HelloAssets.xcodeproj \
+	    -target HelloAssets -sdk iphoneos --sdk-root .sdk-prepared build
+	@echo "app: fixtures/HelloAssets/.build/HelloAssets/HelloAssets.app"
 
 # The Swift app needs a toolchain that can read the SDK's Swift modules — the
 # same Swift version the SDK was built with — plus that toolchain's Swift

@@ -321,3 +321,56 @@ fn sdk_inventory_and_diff_work_on_a_fixture() {
     assert!(stdout.contains("- UIKit.UIView.removeFromSuperview"), "got:\n{stdout}");
 }
 
+
+/// An asset catalogue reaches the bundle without a compiler: its images ship as
+/// loose files, which `imageNamed:` looks for when there is no `Assets.car`.
+#[test]
+fn an_asset_catalogue_is_packaged_as_loose_images() {
+    let fixture = Path::new("../fixtures/HelloAssets");
+    let project = PbxProject::parse(
+        &std::fs::read(fixture.join("HelloAssets.xcodeproj/project.pbxproj")).expect("read project"),
+    )
+    .expect("parse HelloAssets");
+    let resources = project.resolve_resources(fixture, "HelloAssets");
+    assert_eq!(resources.len(), 1, "one resource: the catalogue");
+    assert!(
+        resources[0].source.ends_with("Assets.xcassets"),
+        "got {}",
+        resources[0].source.display()
+    );
+
+    // Packaging copies each image set out under its own name.
+    let products = std::env::temp_dir().join("xcp_assets_integration");
+    let _ = std::fs::remove_dir_all(&products);
+    std::fs::create_dir_all(&products).unwrap();
+    let executable = products.join("HelloAssets");
+    std::fs::write(&executable, b"\xcf\xfa\xed\xfe fake mach-o").unwrap();
+    let bundle = xcp::package::assemble(&xcp::package::BundleSpec {
+        name: "HelloAssets",
+        executable: &executable,
+        info_plist: None,
+        resources: &resources,
+        settings: &[],
+        destination: &products,
+        platform: None,
+        minimum_os: None,
+        device_families: &[1],
+        copy_files: &[],
+        bundle_extension: "app",
+        package_type: "APPL",
+    })
+    .expect("assembles");
+
+    let image = bundle.path.join("Sample.png");
+    assert!(image.is_file(), "no image at {}", image.display());
+    // The set's own PNG, byte for byte.
+    let source = fixture.join("Resources/Assets.xcassets/Sample.imageset/sample.png");
+    assert_eq!(
+        std::fs::read(&image).unwrap(),
+        std::fs::read(&source).unwrap()
+    );
+    assert!(
+        !bundle.path.join("Assets.xcassets").exists(),
+        "the catalogue itself must not ship"
+    );
+}

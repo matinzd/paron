@@ -581,6 +581,26 @@ mod tests {
     }
 
     #[test]
+    fn copying_a_catalogue_without_a_compiled_form_ships_its_images() {
+        // The packaging path, not just the expansion: a catalogue resource with no
+        // `Assets.car` beside it lands as loose images in the bundle root.
+        let source = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../fixtures/AssetsSample/Sources/Assets.xcassets");
+        let bundle = temp_dir("catalogue_copy");
+        copy_resource(
+            &crate::pbxproj::Resource {
+                source: source.clone(),
+                destination: None,
+            },
+            &bundle,
+        )
+        .expect("copies");
+        assert!(bundle.join("Sample.png").is_file());
+        // The catalogue itself is not shipped: an app cannot read it.
+        assert!(!bundle.join("Assets.xcassets").exists());
+    }
+
+    #[test]
     fn a_scale_names_the_file_the_way_ios_looks_it_up() {
         let dir = temp_dir("assets_scale");
         let catalogue = dir.join("Assets.xcassets");
