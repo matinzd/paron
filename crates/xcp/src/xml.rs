@@ -8,6 +8,8 @@
 
 use std::collections::BTreeMap;
 
+use crate::plist::MAX_DEPTH;
+
 /// An element: its name, attributes, children and text.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Element {
@@ -43,7 +45,7 @@ pub fn parse(text: &str) -> Result<Element, String> {
         pos: 0,
     };
     parser.skip_misc()?;
-    let root = parser.element()?;
+    let root = parser.element(0)?;
     parser.skip_misc()?;
     Ok(root)
 }
@@ -78,7 +80,12 @@ impl Parser<'_> {
         }
     }
 
-    fn element(&mut self) -> Result<Element, String> {
+    /// Read an element inside `depth` others. A limit on that stops a damaged file
+    /// from using up the stack.
+    fn element(&mut self, depth: usize) -> Result<Element, String> {
+        if depth == MAX_DEPTH {
+            return Err(format!("nested too deeply at {}", self.pos));
+        }
         if !self.rest().starts_with('<') {
             return Err(format!("expected an element at {}", self.pos));
         }
@@ -133,7 +140,7 @@ impl Parser<'_> {
                 continue;
             }
             if self.rest().starts_with('<') {
-                children.push(self.element()?);
+                children.push(self.element(depth + 1)?);
                 continue;
             }
             if self.pos >= self.bytes.len() {
@@ -254,6 +261,16 @@ mod tests {
             "StoryboardSample/Main.storyboard",
         ))
         .expect("read the sample storyboard")
+    }
+
+    #[test]
+    fn a_document_nested_too_deeply_is_refused() {
+        let nested = |depth: usize| "<a>".repeat(depth) + &"</a>".repeat(depth);
+        parse(&nested(MAX_DEPTH)).expect("is not too deep");
+        for depth in [MAX_DEPTH + 1, 100_000] {
+            let error = parse(&nested(depth)).expect_err("is refused");
+            assert!(error.contains("nested too deeply"), "{error}");
+        }
     }
 
     #[test]
