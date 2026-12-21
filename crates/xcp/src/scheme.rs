@@ -141,9 +141,7 @@ pub fn parse(text: &str, name: &str) -> Result<Scheme, String> {
         // The target is named by the entry's <BuildableReference>.
         let body_end = entry.find("</BuildActionEntry>").unwrap_or(entry.len());
         let body = &entry[end..body_end];
-        let target = body
-            .find("BlueprintName")
-            .and_then(|at| attribute(&body[at..body.len().min(at + 400)], "BlueprintName"));
+        let target = attribute(body, "BlueprintName");
 
         if let Some(target) = target {
             scheme.build_entries.push(BuildEntry {
@@ -288,6 +286,20 @@ mod tests {
     fn reads_the_launch_configuration() {
         let scheme = parse(SAMPLE, "App").expect("parses");
         assert_eq!(scheme.launch_configuration.as_deref(), Some("Debug"));
+    }
+
+    #[test]
+    fn a_long_target_name_that_is_not_ascii_is_read_whole() {
+        // Both sides of a character boundary at every offset.
+        for padding in 0..4 {
+            let name = format!("{}{}", "a".repeat(padding), "é😀".repeat(100));
+            let text = SAMPLE.replace(
+                "BlueprintName=\"App\"",
+                &format!("BlueprintName=\"{name}\""),
+            );
+            let scheme = parse(&text, "App").expect("parses");
+            assert_eq!(scheme.build_entries[0].target, name);
+        }
     }
 
     #[test]

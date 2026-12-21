@@ -5,7 +5,7 @@
 //! it generically, then provide typed views for the pieces `xcp` cares about:
 //! targets, build configurations, and build phases.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use crate::plist::{Plist, PlistDict, PlistError};
@@ -131,6 +131,25 @@ pub struct SourceFile {
     pub file_type: Option<String>,
 }
 
+/// What a walk of the group tree has found so far.
+struct GroupPaths<'a> {
+    /// The directory that holds the project, which `SOURCE_ROOT` names.
+    base_dir: &'a Path,
+    files: BTreeMap<String, PathBuf>,
+    visited: BTreeSet<String>,
+}
+
+impl GroupPaths<'_> {
+    /// Where `object` is, given the directory of the group that holds it.
+    fn locate(&self, object: &PbxObject, group_dir: &Path, path: &str) -> PathBuf {
+        match object.string("sourceTree").as_deref() {
+            Some("<absolute>") => PathBuf::from(path),
+            Some("SOURCE_ROOT") => self.base_dir.join(path),
+            _ => group_dir.join(path),
+        }
+    }
+}
+
 impl PbxProject {
     /// Parse a pbxproj document from raw bytes.
     pub fn parse(input: &[u8]) -> Result<Self, PlistError> {
@@ -236,7 +255,14 @@ impl PbxProject {
                             let destination = if language.is_empty() {
                                 file_name.clone()
                             } else {
-                                format!("{language}.lproj/{file_name}")
+                                // The base may be a storyboard and its
+                                // translations `.strings`, so the name is the
+                                // file's own.
+                                let name =
+                                    path.file_name().map_or(file_name.as_str().into(), |name| {
+                                        name.to_string_lossy()
+                                    });
+                                format!("{language}.lproj/{name}")
                             };
                             resources.push(Resource {
                                 source: path.clone(),
@@ -655,45 +681,43 @@ impl PbxProject {
     /// Resolve every file reference in the project's group tree to an absolute
     /// path, starting from the project's `mainGroup`.
     fn resolve_all_file_paths(&self, base_dir: &Path) -> BTreeMap<String, PathBuf> {
-        let mut map = BTreeMap::new();
-        let main_group_id = self.project().and_then(|p| p.string("mainGroup"));
-        if let Some(gid) = main_group_id {
-            self.dfs_group(&gid, base_dir, &mut map);
+        let mut paths = GroupPaths {
+            base_dir,
+            files: BTreeMap::new(),
+            visited: BTreeSet::new(),
+        };
+        if let Some(id) = self.project().and_then(|p| p.string("mainGroup")) {
+            self.walk_group(&id, base_dir, &mut paths);
         }
-        map
+        paths.files
     }
 
-    /// Depth-first walk of a group, recording resolved paths for file
-    /// references it contains.
-    fn dfs_group(&self, group_id: &str, dir: &Path, map: &mut BTreeMap<String, PathBuf>) {
+    /// Depth-first walk of a group, recording the path of each file it holds.
+    fn walk_group(&self, group_id: &str, dir: &Path, paths: &mut GroupPaths) {
         let Some(group) = self.objects.get(group_id) else {
             return;
         };
-        let group_path = group.string("path").unwrap_or_default();
-        let source_tree = group.string("sourceTree").unwrap_or_default();
-        let cur_dir = if source_tree == "<absolute>" {
-            PathBuf::from(&group_path)
-        } else {
-            dir.join(&group_path)
-        };
+        // A group that holds itself, which a bad merge can leave behind.
+        if !paths.visited.insert(group_id.to_string()) {
+            return;
+        }
+        let group_dir = paths.locate(group, dir, &group.string("path").unwrap_or_default());
         for child_id in group.ids("children") {
-            let Some(obj) = self.objects.get(child_id) else {
+            let Some(child) = self.objects.get(child_id) else {
                 continue;
             };
-            match obj.isa.as_str() {
-                "PBXGroup" => self.dfs_group(child_id, &cur_dir, map),
-                "PBXFileReference" => {
-                    let file_path = obj
+            match child.isa.as_str() {
+                // A variant group holds one file per language.
+                "PBXGroup" | "PBXVariantGroup" => self.walk_group(child_id, &group_dir, paths),
+                // A version group is one thing on disk, the `.xcdatamodeld`; its
+                // children are the versions inside it.
+                "PBXFileReference" | "XCVersionGroup" => {
+                    let name = child
                         .string("path")
-                        .or_else(|| obj.string("name"))
+                        .or_else(|| child.string("name"))
                         .unwrap_or_default();
-                    let file_source_tree = obj.string("sourceTree").unwrap_or_default();
-                    let full = if file_source_tree == "<absolute>" {
-                        PathBuf::from(&file_path)
-                    } else {
-                        cur_dir.join(&file_path)
-                    };
-                    map.insert(child_id.to_string(), full);
+                    let path = paths.locate(child, &group_dir, &name);
+                    paths.files.insert(child_id.to_string(), path);
                 }
                 _ => {} // products and other object types are not sources
             }
@@ -723,17 +747,28 @@ impl PbxProject {
                 let Some(file_ref_id) = build_file.string("fileRef") else {
                     continue;
                 };
-                let Some(path) = file_paths.get(&file_ref_id) else {
+                let Some(file_ref) = self.objects.get(&file_ref_id) else {
                     continue;
                 };
-                let file_type = self
-                    .objects
-                    .get(&file_ref_id)
-                    .and_then(|fr| fr.string("lastKnownFileType"));
-                out.push(SourceFile {
-                    path: path.clone(),
-                    file_type,
-                });
+                // A localised source, such as an `.intentdefinition`, is a
+                // variant group with one file per language.
+                let ids = if file_ref.isa == "PBXVariantGroup" {
+                    file_ref.ids("children")
+                } else {
+                    vec![file_ref_id.as_str()]
+                };
+                for id in ids {
+                    let Some(path) = file_paths.get(id) else {
+                        continue;
+                    };
+                    out.push(SourceFile {
+                        path: path.clone(),
+                        file_type: self
+                            .objects
+                            .get(id)
+                            .and_then(|file| file.string("lastKnownFileType")),
+                    });
+                }
             }
         }
         out
@@ -1056,7 +1091,7 @@ fn resolve_in(
             let Some(current) = inherited.get(&key).cloned() else {
                 continue;
             };
-            let expanded = expand_setting(&current, &inherited, &None);
+            let expanded = expand_setting(&key, &current, &inherited, &None);
             if expanded != current {
                 inherited.insert(key, expanded);
                 changed = true;
@@ -1103,7 +1138,7 @@ fn resolve_in(
             let current = map.get(&key).cloned();
             let Some(current) = current else { continue };
             let inherited_value = inherited.get(&key).cloned();
-            let expanded = expand_setting(&current, &map, &inherited_value);
+            let expanded = expand_setting(&key, &current, &map, &inherited_value);
             if expanded != current {
                 map.insert(key, expanded);
                 changed = true;
@@ -1117,14 +1152,19 @@ fn resolve_in(
     map
 }
 
-/// Expand a single setting value, resolving `$(VAR)` and `$(inherited)`.
+/// The longest value a setting expands to. A reference that would pass it is
+/// dropped.
+const MAX_SETTING_LENGTH: usize = 1 << 20;
+
+/// Expand the value of setting `key`, resolving `$(VAR)` and `$(inherited)`.
 fn expand_setting(
+    key: &str,
     value: &SettingValue,
     map: &BTreeMap<String, SettingValue>,
     inherited: &Option<SettingValue>,
 ) -> SettingValue {
     match value {
-        SettingValue::Str(s) => SettingValue::Str(expand_string(s, map, inherited)),
+        SettingValue::Str(s) => SettingValue::Str(expand_string(key, s, map, inherited)),
         SettingValue::List(items) => {
             let mut out = Vec::with_capacity(items.len());
             for item in items {
@@ -1135,15 +1175,17 @@ fn expand_setting(
                     match inherited {
                         Some(SettingValue::List(inh_list)) => {
                             for s in inh_list {
-                                out.push(expand_string(s, map, inherited));
+                                out.push(expand_string(key, s, map, inherited));
                             }
                         }
-                        Some(SettingValue::Str(v)) => out.push(expand_string(v, map, inherited)),
+                        Some(SettingValue::Str(v)) => {
+                            out.push(expand_string(key, v, map, inherited))
+                        }
                         None => {} // nothing inherited -> drop the element
                     }
                     continue;
                 }
-                out.push(expand_string(item, map, inherited));
+                out.push(expand_string(key, item, map, inherited));
             }
             SettingValue::List(out)
         }
@@ -1151,6 +1193,7 @@ fn expand_setting(
 }
 
 fn expand_string(
+    key: &str,
     s: &str,
     map: &BTreeMap<String, SettingValue>,
     inherited: &Option<SettingValue>,
@@ -1178,21 +1221,24 @@ fn expand_string(
                 out.push_str(&var);
                 continue;
             }
-            if var == "inherited" {
-                if let Some(inh) = inherited {
-                    match inh {
-                        SettingValue::Str(v) => out.push_str(v),
-                        SettingValue::List(l) => out.push_str(&l.join(" ")),
-                    }
-                }
-            } else if let Some(resolved) = map.get(&var) {
-                match resolved {
-                    SettingValue::Str(v) => out.push_str(v),
-                    SettingValue::List(l) => out.push_str(&l.join(" ")),
-                }
+            // A setting that names itself means the value it inherits.
+            let inherits = var == "inherited" || var == key;
+            let value = if inherits {
+                inherited.as_ref()
             } else {
+                map.get(&var)
+            };
+            let text = match value {
+                Some(SettingValue::Str(text)) => text.clone(),
+                Some(SettingValue::List(items)) => items.join(" "),
+                None if inherits => String::new(),
                 // Unknown variable: leave as-is (xcodebuild often leaves it).
-                out.push_str(&format!("$({var})"));
+                None => format!("$({var})"),
+            };
+            // Settings that each name another twice double at every step, so a
+            // short project could ask for more memory than there is.
+            if out.len() + text.len() <= MAX_SETTING_LENGTH {
+                out.push_str(&text);
             }
         } else {
             out.push(c);
@@ -1436,6 +1482,135 @@ mod resolver_coverage {
             paths.iter().any(|path| path.ends_with("Sources/main.m")),
             "group file resolved wrong: {paths:?}"
         );
+    }
+
+    /// The path of every resource and source of `App`, relative to `/repo`.
+    fn paths_of(objects: &str, children: &str, files: &str) -> Vec<(String, Option<String>)> {
+        let text = format!(
+            "{{ objects = {{
+                A1 = {{isa = PBXProject; mainGroup = G1; targets = (T1); }};
+                G1 = {{isa = PBXGroup; children = (G2); sourceTree = \"<group>\"; }};
+                G2 = {{isa = PBXGroup; children = ({children}); path = App; sourceTree = \"<group>\"; }};
+                {objects}
+                P1 = {{isa = PBXSourcesBuildPhase; files = ({files}); }};
+                P2 = {{isa = PBXResourcesBuildPhase; files = ({files}); }};
+                T1 = {{isa = PBXNativeTarget; name = App; buildPhases = (P1, P2); }};
+            }}; rootObject = A1; }}"
+        );
+        let project = PbxProject::parse(text.as_bytes()).expect("parses");
+        let root = Path::new("/repo");
+        let relative = |path: &Path| {
+            path.strip_prefix(root)
+                .unwrap()
+                .to_string_lossy()
+                .into_owned()
+        };
+        let sources = project.resolve_sources(root, "App");
+        let resources = project.resolve_resources(root, "App");
+        assert_eq!(
+            sources.iter().map(|s| &s.path).collect::<Vec<_>>(),
+            resources.iter().map(|r| &r.source).collect::<Vec<_>>(),
+            "a file has one path, whichever phase names it"
+        );
+        resources
+            .into_iter()
+            .map(|r| (relative(&r.source), r.destination))
+            .collect()
+    }
+
+    #[test]
+    fn a_source_root_file_in_a_nested_group_is_not_joined_to_the_group() {
+        let paths = paths_of(
+            r#"F1 = {isa = PBXFileReference; path = "Shared/a.m"; sourceTree = SOURCE_ROOT; };
+               G3 = {isa = PBXGroup; path = Other; children = (F2); sourceTree = SOURCE_ROOT; };
+               F2 = {isa = PBXFileReference; path = "b.m"; sourceTree = "<group>"; };
+               B1 = {isa = PBXBuildFile; fileRef = F1; };
+               B2 = {isa = PBXBuildFile; fileRef = F2; };"#,
+            "F1, G3",
+            "B1, B2",
+        );
+        assert_eq!(
+            paths,
+            [
+                ("Shared/a.m".to_string(), None),
+                ("Other/b.m".to_string(), None)
+            ]
+        );
+    }
+
+    #[test]
+    fn a_localised_file_is_found_in_its_variant_group() {
+        // The shape Xcode writes: the languages are children of the variant
+        // group only, not of the group around it.
+        let paths = paths_of(
+            r#"V1 = {isa = PBXVariantGroup; name = Main.storyboard; children = (F1, F2); sourceTree = "<group>"; };
+               F1 = {isa = PBXFileReference; name = Base; path = Base.lproj/Main.storyboard; sourceTree = "<group>"; };
+               F2 = {isa = PBXFileReference; name = nl; path = nl.lproj/Main.strings; sourceTree = "<group>"; };
+               B1 = {isa = PBXBuildFile; fileRef = V1; };"#,
+            "V1",
+            "B1",
+        );
+        assert_eq!(paths.len(), 2, "got {paths:?}");
+        assert_eq!(paths[0].0, "App/Base.lproj/Main.storyboard");
+        assert_eq!(paths[1].0, "App/nl.lproj/Main.strings");
+        assert_eq!(
+            paths[1].1.as_deref(),
+            Some("nl.lproj/Main.strings"),
+            "translations of a storyboard are a `.strings` file"
+        );
+    }
+
+    #[test]
+    fn a_data_model_is_found_so_the_build_can_refuse_it() {
+        let paths = paths_of(
+            r#"V1 = {isa = XCVersionGroup; path = Model.xcdatamodeld; children = (F1); currentVersion = F1; sourceTree = "<group>"; };
+               F1 = {isa = PBXFileReference; path = Model.xcdatamodel; sourceTree = "<group>"; };
+               B1 = {isa = PBXBuildFile; fileRef = V1; };"#,
+            "V1",
+            "B1",
+        );
+        assert_eq!(paths, [("App/Model.xcdatamodeld".to_string(), None)]);
+    }
+
+    #[test]
+    fn a_group_that_holds_itself_is_walked_once() {
+        let paths = paths_of(
+            r#"F1 = {isa = PBXFileReference; path = a.m; sourceTree = "<group>"; };
+               B1 = {isa = PBXBuildFile; fileRef = F1; };"#,
+            "G2, G1, F1",
+            "B1",
+        );
+        assert_eq!(paths, [("App/a.m".to_string(), None)]);
+    }
+
+    #[test]
+    fn a_setting_that_names_itself_inherits() {
+        let project = project(r#"OTHER_LDFLAGS = "$(OTHER_LDFLAGS) -lz $(OTHER_LDFLAGS)";"#);
+        let settings = project
+            .resolve_settings_in("App", "Debug", Path::new("/repo"))
+            .unwrap();
+        assert_eq!(
+            settings.settings["OTHER_LDFLAGS"],
+            SettingValue::Str(" -lz ".to_string())
+        );
+    }
+
+    #[test]
+    fn settings_that_double_each_other_stay_small() {
+        use std::fmt::Write;
+        let mut chain = "S0 = \"0123456789\";".to_string();
+        for index in 1..64 {
+            let previous = index - 1;
+            write!(chain, "S{index} = \"$(S{previous})$(S{previous})\";").unwrap();
+        }
+        let settings = project(&chain)
+            .resolve_settings_in("App", "Debug", Path::new("/repo"))
+            .unwrap();
+        for (key, value) in &settings.settings {
+            if let SettingValue::Str(text) = value {
+                assert!(text.len() <= MAX_SETTING_LENGTH, "{key} is {}", text.len());
+            }
+        }
     }
 
     #[test]
