@@ -215,13 +215,13 @@ step.
 
 ## What is not compiled
 
-* **Constraints, segues, outlets and actions.** A storyboard that uses one is
-  refused, with the element named. Leaving it out would give a nib that loads and
-  then lays out wrong or crashes.
+* **Constraints, segues and actions.** A storyboard that uses one is refused, with
+  the element named. Leaving it out would give a nib that loads and then lays out
+  wrong, or a screen that cannot be reached. **Outlets are compiled** — an
+  `<outlet property="view" destination="V-1"/>` becomes the connection that sets
+  it, which is what `initWithNibName:` needs to hand a controller its view.
 * **Views outside the supported list** (a date picker, for example), refused the
   same way.
-* **`.xib` files.** The build stops and says so, unless a compiled `.nib` sits
-  beside the source.
 * **Scenes after the first.** Their nibs are written, but `Info.plist` lists only
   the entry point, so `instantiateViewController(withIdentifier:)` does not find
   them.
