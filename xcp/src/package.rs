@@ -135,6 +135,24 @@ pub fn sign_bundle(
     crate::sign::sign_bundle(&bundle.path, executable_name, &identifier, options)
 }
 
+/// The module name a Swift build uses for a product, the way Xcode derives it:
+/// every character that is not alphanumeric or an underscore becomes one, and a
+/// leading digit is prefixed with an underscore.
+///
+/// `Info.plist` refers to it — `NSPrincipalClass` is
+/// `$(PRODUCT_MODULE_NAME).AppDelegate` — so it has to be resolvable, and Xcode
+/// computes it rather than storing it in the project.
+pub fn product_module_name(product_name: &str) -> String {
+    let mut module: String = product_name
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '_' { c } else { '_' })
+        .collect();
+    if module.chars().next().is_some_and(|c| c.is_ascii_digit()) {
+        module.insert(0, '_');
+    }
+    module
+}
+
 /// Read the project's `Info.plist`, expand `$(VAR)` references, and make sure
 /// the keys the device requires are present.
 fn processed_info(
@@ -855,6 +873,59 @@ mod tests {
         let plist = fs::read_to_string(&bundle.info_plist).unwrap();
         assert!(plist.contains("UILaunchStoryboardName"), "got {plist}");
         assert!(!plist.contains("UILaunchScreen"));
+    }
+
+    #[test]
+    fn the_module_name_is_derived_from_the_product_name() {
+        // What a Swift app's Info.plist asks for: `$(PRODUCT_MODULE_NAME)`.
+        assert_eq!(product_module_name("HelloiOS"), "HelloiOS");
+        assert_eq!(product_module_name("My App"), "My_App");
+        assert_eq!(product_module_name("app-name"), "app_name");
+        assert_eq!(product_module_name("2Things"), "_2Things");
+        assert_eq!(product_module_name("Ünicode"), "_nicode");
+    }
+
+    #[test]
+    fn a_swift_info_plist_gets_a_principal_class_that_exists() {
+        // The crash this prevents: the plist names
+        // `$(PRODUCT_MODULE_NAME).AppDelegate` and the module name has to
+        // resolve, or UIKit cannot instantiate the delegate and the app aborts
+        // in UIApplicationMain.
+        let dir = temp_dir("principal_class");
+        let info = dir.join("Info.plist");
+        fs::write(
+            &info,
+            "<?xml version=\"1.0\"?>\n<plist version=\"1.0\">\n<dict>\n\
+             <key>CFBundleIdentifier</key><string>com.example.swift</string>\n\
+             <key>NSPrincipalClass</key><string>$(PRODUCT_MODULE_NAME).AppDelegate</string>\n\
+             </dict>\n</plist>\n",
+        )
+        .unwrap();
+        let exe = fake_executable(&dir);
+        let products = dir.join("products");
+        fs::create_dir_all(&products).unwrap();
+        let module = ("PRODUCT_MODULE_NAME".to_string(), product_module_name("My App"));
+        let bundle = assemble(&BundleSpec {
+            name: "My App",
+            executable: &exe,
+            info_plist: Some(&info),
+            resources: &[],
+            settings: std::slice::from_ref(&module),
+            destination: &products,
+            platform: Some("iPhoneOS"),
+            minimum_os: Some("17.0"),
+            device_families: &[1],
+            copy_files: &[],
+            bundle_extension: "app",
+            package_type: "APPL",
+        })
+        .unwrap();
+        let plist = fs::read_to_string(&bundle.info_plist).unwrap();
+        assert!(
+            plist.contains("<string>My_App.AppDelegate</string>"),
+            "the module name was not expanded: {plist}"
+        );
+        assert!(!plist.contains("$("), "something is left unexpanded: {plist}");
     }
 
     #[test]

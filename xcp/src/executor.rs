@@ -319,7 +319,7 @@ impl Executor {
             let resources = project.resolve_resources(base_dir, target_name);
             // Resource kinds that need a compiler of their own are reported by
             // the packager, which is where they are copied.
-            let settings_pairs = settings
+            let mut settings_pairs = settings
                 .settings
                 .iter()
                 .filter_map(|(key, value)| match value {
@@ -327,6 +327,13 @@ impl Executor {
                     _ => None,
                 })
                 .collect::<Vec<_>>();
+            // `$(PRODUCT_MODULE_NAME)` reaches `Info.plist` — Swift's
+            // `NSPrincipalClass` is written that way — and Xcode derives it from
+            // the product name rather than storing it.
+            if !settings_pairs.iter().any(|(key, _)| key == "PRODUCT_MODULE_NAME") {
+                let module = crate::package::product_module_name(exe_name);
+                settings_pairs.push(("PRODUCT_MODULE_NAME".to_string(), module));
+            }
 
             // The platform and deployment target, which the bundle's Info.plist
             // has to record for the system to launch it.

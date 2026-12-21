@@ -219,6 +219,14 @@ fn swift_arguments(
             }
         }
     }
+    // The module name is not cosmetic: a class's Objective-C name is
+    // `<module>.<Class>`, and a Swift app's `Info.plist` names its delegate as
+    // `$(PRODUCT_MODULE_NAME).AppDelegate`. Left to itself the compiler names the
+    // module after the file, so the class the plist asks for does not exist and
+    // UIKit aborts in `UIApplicationMain`.
+    argv.push("-module-name".to_string());
+    argv.push(module_name(settings));
+
     // `main.swift` is the conventional script-mode entry point (top-level code
     // allowed). Other files are parsed as a library, which is what `@main`
     // types require.
@@ -255,6 +263,22 @@ fn swift_arguments(
     argv.push(obj_path.to_string_lossy().into_owned());
     argv.push(source.path.to_string_lossy().into_owned());
     Some(argv)
+}
+
+/// `PRODUCT_MODULE_NAME`, or what Xcode would derive from `PRODUCT_NAME`.
+fn module_name(settings: &ResolvedSettings) -> String {
+    let string_of = |key: &str| match settings.settings.get(key) {
+        Some(SettingValue::Str(text)) => Some(text.clone()),
+        Some(SettingValue::List(items)) => items.first().cloned(),
+        None => None,
+    };
+    if let Some(name) = string_of("PRODUCT_MODULE_NAME") {
+        return name;
+    }
+    let product = string_of("PRODUCT_NAME")
+        .or_else(|| string_of("TARGET_NAME"))
+        .unwrap_or_else(|| "App".to_string());
+    crate::package::product_module_name(&product)
 }
 
 fn clang_arguments(
