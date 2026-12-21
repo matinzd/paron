@@ -196,7 +196,7 @@ fn copy_and_rewrite(source: &Path, destination: &Path, rewritten: &mut usize) ->
 
         if path.extension().and_then(|e| e.to_str()) == Some("tbd") {
             let text = fs::read_to_string(&path)?;
-            let patched = text.replace("arm64e.x1-ios", "arm64-ios");
+            let patched = rewrite_unknown_architectures(&text);
             if patched != text {
                 *rewritten += 1;
             }
@@ -206,6 +206,30 @@ fn copy_and_rewrite(source: &Path, destination: &Path, rewritten: &mut usize) ->
         }
     }
     Ok(())
+}
+
+/// Replace the architecture spelling Apple writes and linkers do not know.
+///
+/// `arm64e.x1-ios` is not a triple any linker parses; `arm64-ios` is the same
+/// library under a name they do. Apple writes it in *every* platform's stubs —
+/// iOS, macOS, Mac Catalyst, watchOS — so rewriting only iOS's leaves the rest
+/// unlinkable.
+pub fn rewrite_unknown_architectures(text: &str) -> String {
+    const PREFIX: &str = "arm64e.x1-";
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find(PREFIX) {
+        out.push_str(&rest[..start]);
+        let tail = &rest[start + PREFIX.len()..];
+        let platform_length = tail
+            .find(|c: char| !(c.is_ascii_alphanumeric()))
+            .unwrap_or(tail.len());
+        out.push_str("arm64-");
+        out.push_str(&tail[..platform_length]);
+        rest = &tail[platform_length..];
+    }
+    out.push_str(rest);
+    out
 }
 
 /// The Swift toolchain an SDK expects: its interfaces are built by a specific
@@ -764,5 +788,86 @@ mod swift_version_tests {
             Some("swiftlang-6.4.2.1.9")
         );
         assert_eq!(version_from_interface(text).as_deref(), Some("6.4.2"));
+    }
+}
+
+#[cfg(test)]
+mod stub_rewriting {
+    use super::*;
+
+    fn temp_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("xcp_stubs_{name}"));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    /// An SDK whose stubs carry the architecture spellings Apple ships, one per
+    /// platform.
+    fn sdk_with_stubs(dir: &Path) -> PathBuf {
+        let root = dir.join("SDK");
+        let lib = root.join("usr/lib");
+        std::fs::create_dir_all(&lib).unwrap();
+        // (file, platform): the file name is a library's, the platform is what
+        // Apple writes in the architecture.
+        for (file, platform) in [
+            ("ios", "ios"),
+            ("macos", "macos"),
+            ("catalyst", "maccatalyst"),
+            ("watchos", "watchos"),
+        ] {
+            std::fs::write(
+                lib.join(format!("lib{file}.tbd")),
+                format!(
+                    "--- !tapi-tbd\ntbd-version: 4\ntargets: [ arm64e-{platform}, arm64e.x1-{platform} ]\n"
+                ),
+            )
+            .unwrap();
+        }
+        root
+    }
+
+    #[test]
+    fn every_platforms_architecture_spelling_is_rewritten() {
+        // A linker does not know `arm64e.x1-<platform>`; Apple writes it in every
+        // platform's stubs, not only iOS's.
+        let dir = temp_dir("all");
+        let source = sdk_with_stubs(&dir);
+        let destination = dir.join("prepared");
+        let rewritten = prepare_stubs(&source, &destination).expect("prepares");
+        assert_eq!(rewritten, 4, "one stub per platform should be rewritten");
+
+        for (file, platform) in [
+            ("ios", "ios"),
+            ("macos", "macos"),
+            ("catalyst", "maccatalyst"),
+            ("watchos", "watchos"),
+        ] {
+            let text =
+                std::fs::read_to_string(destination.join(format!("usr/lib/lib{file}.tbd"))).unwrap();
+            assert!(
+                !text.contains("arm64e.x1-"),
+                "{platform} still carries the unknown spelling: {text}"
+            );
+            assert!(
+                text.contains(&format!("arm64-{platform}")),
+                "{platform} lost its architecture: {text}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_stub_without_the_unknown_spelling_is_left_alone() {
+        let dir = temp_dir("untouched");
+        let root = dir.join("SDK/usr/lib");
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("libplain.tbd"), "targets: [ arm64-ios ]\n").unwrap();
+        let destination = dir.join("prepared");
+        let rewritten = prepare_stubs(&dir.join("SDK"), &destination).expect("prepares");
+        assert_eq!(rewritten, 0);
+        assert_eq!(
+            std::fs::read_to_string(destination.join("usr/lib/libplain.tbd")).unwrap(),
+            "targets: [ arm64-ios ]\n"
+        );
     }
 }
