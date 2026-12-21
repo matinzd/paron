@@ -1,14 +1,14 @@
 //! SDK and simulator-runtime inventories.
 //!
-//! The runtime and UIKit here reimplement Apple's APIs, so we need to know
-//! what those APIs *are* for a given SDK, and to notice when they change.
+//! A build depends on which APIs an SDK actually has — a project cannot use a
+//! class its SDK does not ship, and an SDK update changes that set. This records
+//! it, so the difference between two SDKs can be read rather than guessed at.
 //!
 //! Three operations:
 //!
 //! * `inventory` — scan an `.sdk` for its frameworks, classes and method
 //!   selectors, and write a JSON manifest.
 //! * `diff` — compare two manifests and report what was added or removed.
-//!   parts of the SDK we implement.
 //!
 //! Inventories are plain JSON so they can be checked in as baselines and
 //! regenerated whenever Apple ships a new SDK or simulator runtime.
@@ -791,5 +791,115 @@ mod tests {
         assert!(classes.contains_key("UIView"));
         assert!(classes.contains_key("UILabel"));
         assert!(!classes.contains_key("_foo"));
+    }
+}
+
+#[cfg(test)]
+mod coverage {
+    use super::*;
+
+    fn classes(text: &str) -> BTreeMap<String, ClassInfo> {
+        let mut map = BTreeMap::new();
+        scan_header_text(text, &mut map);
+        map
+    }
+
+    #[test]
+    fn a_class_and_its_selectors_are_read_from_a_header() {
+        let map = classes(
+            r#"
+            @interface Thing : NSObject
+            - (void)doIt;
+            + (instancetype)makeWith:(NSInteger)count;
+            @property (nonatomic, readonly) NSString *name;
+            @end
+            "#,
+        );
+        let thing = map.get("Thing").expect("Thing");
+        assert!(
+            thing.methods.iter().any(|selector| selector == "doIt"),
+            "{:?}",
+            thing.methods
+        );
+        assert!(
+            thing.methods.iter().any(|selector| selector.starts_with("makeWith")),
+            "{:?}",
+            thing.methods
+        );
+    }
+
+    #[test]
+    fn a_category_does_not_become_a_class_of_its_own() {
+        // Categories appear in every SDK header and add methods to a class that
+        // is declared elsewhere; reading one as a class would report an API that
+        // does not exist.
+        let map = classes(
+            r#"
+            @interface Thing (Extras)
+            - (void)extra;
+            @end
+            "#,
+        );
+        assert!(
+            !map.keys().any(|name| name.contains("Extras")),
+            "a category became a class: {:?}",
+            map.keys().collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn selectors_inside_comments_are_ignored() {
+        let map = classes(
+            r#"
+            // - (void)notReal;
+            /* - (void)alsoNotReal; */
+            @interface Thing : NSObject
+            - (void)real;
+            @end
+            "#,
+        );
+        let thing = map.get("Thing").expect("Thing");
+        assert!(
+            !thing.methods.iter().any(|selector| selector == "notReal"),
+            "a commented-out selector was read: {:?}",
+            thing.methods
+        );
+        assert!(thing.methods.iter().any(|selector| selector == "real"));
+    }
+
+    #[test]
+    fn a_multi_line_method_declaration_is_read_once() {
+        // Apple's headers wrap long declarations, and the selector is assembled
+        // from the pieces.
+        let map = classes(
+            r#"
+            @interface Thing : NSObject
+            - (void)doSomething:(NSInteger)one
+                      withOther:(NSString *)two
+                            and:(CGFloat)three;
+            @end
+            "#,
+        );
+        let thing = map.get("Thing").expect("Thing");
+        let warning = format!("{:?}", thing.methods);
+        assert!(
+            thing
+                .methods
+                .iter()
+                .any(|selector| selector.starts_with("doSomething:withOther:and:")),
+            "the wrapped selector was not assembled: {warning}"
+        );
+    }
+
+    #[test]
+    fn an_inventory_diff_names_what_was_added_and_removed() {
+        // The name is the framework's: the same one either side, so what the diff
+        // reports is the classes.
+        let old = inventory_from_symbols("UIKit", "_OBJC_CLASS_$_Kept\n_OBJC_CLASS_$_Gone\n");
+        let new = inventory_from_symbols("UIKit", "_OBJC_CLASS_$_Kept\n_OBJC_CLASS_$_Added\n");
+        let diff = diff(&old, &new);
+        let text = format!("{diff:?}");
+        assert!(text.contains("Added"), "added class missing: {text}");
+        assert!(text.contains("Gone"), "removed class missing: {text}");
     }
 }
