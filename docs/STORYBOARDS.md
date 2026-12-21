@@ -33,8 +33,8 @@ UIViewControllerIdentifiersToNibNames   = { UIViewController-VC-1 : UIViewContro
 
 `UIStoryboard(name:bundle:)` reads the first and third; `instantiateInitialViewController`
 reads the second, which is absent when the storyboard has no entry point. The map
-lists every scene that something leads to: the entry point, and the ones with a
-`storyboardIdentifier`. `ibtool` leaves the others out of the build, and so does `xcp`.
+lists every scene that something leads to: the entry point, the ones with a
+`storyboardIdentifier`, and the ones a segue from such a scene leads to. `ibtool` leaves the others out of the build, and so does `xcp`.
 
 ## The nib: `NIBArchive`, version 1
 
@@ -265,14 +265,20 @@ same frames for every view, on a screen wider than the one it was drawn for.
 ## Controllers
 
 A controller's nib holds the controller, listed as a `UIClassSwapper` when it is the
-entry point, has a `storyboardIdentifier` or has a custom class, and as an object of the
-stock class otherwise. A swapper adds `UIClassName` and `UIOriginalClassName`.
+entry point, has a `storyboardIdentifier` or a custom class, or is made by the program
+(`destinationCreationSelector`), and as an object of the stock class otherwise. A swapper adds `UIClassName` and `UIOriginalClassName`.
 
 A Swift class goes by its mangled name, `_TtC<length><module><length><class>`. With
 `customModuleProvider="target"` the module is the one being built (`ibtool --module`,
 `xcp storyboard compile -module`), even when the document names another.
 
 A controller with no view has no `UINibName` and no view nib.
+
+A navigation controller's nib holds its root controller too, in `UIChildViewControllers`
+and `UIViewControllers`, and its bar. The bar's width and height do not come from the
+document, only its top does. The root's view still has a nib of its own, but the root
+is not in `Info.plist` unless something else leads to it. The nib has a second
+`UIStoryboardPlaceholder` proxy, so that each controller gets the storyboard.
 
 ## Outlets and actions of a scene
 
@@ -292,9 +298,36 @@ In the simulator, `Scenes.storyboard` compiled by `xcp` and by `ibtool` gives th
 result: the outlets are set, the actions reach the controller, and
 `instantiateViewController(withIdentifier:)` finds each scene.
 
+## Segues
+
+A segue is a template in the `UIStoryboardSegueTemplates` array of the controller it
+starts from: the ones the controller performs itself, then the ones its views trigger.
+`UIDestinationViewControllerIdentifier` is the name of the destination's nib, and an
+outlet named `viewController` connects the template to its controller. The order of
+those outlets has no effect, so the tests compare them as a set.
+
+| kind | class | adds |
+|---|---|---|
+| `show`, `showDetail` | `UIStoryboardShowSegueTemplate` | `UIActionName`, the method that shows it |
+| `presentation` | `UIStoryboardPresentationSegueTemplate` | the presentation and transition styles, `UIAnimates` if `NO` |
+| `custom` | `UIStoryboardSegueTemplate` | `UISegueClassName` |
+| `embed` | `UIStoryboardEmbedSegueTemplate` | `UIPerformOnViewLoad` |
+| `unwind` | `UIStoryboardUnwindSegueTemplate` | `UIAction`; the destination is nil |
+| `push`, `modal` | `UIStoryboardPushSegueTemplate`, `UIStoryboardModalSegueTemplate` | |
+
+A segue that a view triggers is one more `UpstreamPlaceholder` of the view's nib, after
+the controller if that is one. A button (`touchUpInside`) or a text field
+(`editingDidEnd`) sends it `perform:`, and a container view is its `containerView`
+outlet.
+
+In the simulator, `Segues.storyboard` compiled by `xcp` and by `ibtool` gives the same
+result for each kind but `push` and `modal`, which iOS 8 replaced: the same screens
+appear, and `prepare(for:sender:)` and the unwind action get the same calls.
+
 ## What is not compiled
 
-* **Segues.** A storyboard that uses one is refused, with
+* **Popover segues, and a segue from anything but a button, a text field or a container
+  view.** A storyboard that uses one is refused, with
   the element named. Leaving it out would give a nib that loads and then lays out
   wrong, or a screen that cannot be reached. **Outlets are compiled** — an
   `<outlet property="view" destination="V-1"/>` becomes the connection that sets
@@ -303,8 +336,9 @@ result: the outlets are set, the actions reach the controller, and
   same way.
 * **Views outside the supported list** (a date picker, for example), refused the
   same way.
-* **Controllers other than `<viewController>`**, bar button items, tab bar items and
-  gesture recognizers, refused the same way.
+* **Controllers other than a view controller and a navigation controller**, a navigation
+  controller inside another, the bar's style, bars that hide themselves, bar button
+  items, tab bar items and gesture recognizers, refused the same way.
 
 A `.storyboardc` compiled elsewhere and placed beside the `.storyboard` is shipped
 as it is, so a storyboard that `xcp` refuses can still be built that way.

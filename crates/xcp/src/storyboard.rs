@@ -8,9 +8,9 @@
 //!
 //! The subset is what a simple screen needs: a view controller with a view, and
 //! views inside it — labels, buttons, text fields, image views — laid out with
-//! frames or Auto Layout constraints, and the outlets and actions that connect
-//! them. Segues are not compiled yet, and a storyboard that uses them is refused
-//! rather than compiled wrong.
+//! frames or Auto Layout constraints, the outlets and actions that connect them,
+//! and the segues between scenes, inside a navigation controller or not. Anything
+//! else is refused rather than compiled wrong.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -38,6 +38,19 @@ struct Context<'a> {
     resources: Option<&'a Element>,
     /// The Swift module being built, which a class of the target belongs to.
     module: Option<&'a str>,
+    /// The scenes a segue can lead to.
+    scenes: &'a [Scene<'a>],
+}
+
+impl<'a> Context<'a> {
+    /// The scene a segue leads to.
+    fn destination(&self, segue: &Element) -> Result<&'a Scene<'a>, String> {
+        let id = segue.attribute("destination").unwrap_or_default();
+        self.scenes
+            .iter()
+            .find(|scene| scene.id == id)
+            .ok_or_else(|| format!("a segue leads to {id}, which is not a scene"))
+    }
 }
 
 /// Compile a document: a storyboard has scenes, a xib has its objects at the top.
@@ -53,6 +66,7 @@ pub fn compile(
     let context = Context {
         resources: document.child("resources"),
         module,
+        scenes: &[],
     };
     if document.child("scenes").is_none() {
         let nib = compile_xib(document, context)?;
@@ -109,7 +123,10 @@ fn compile_xib(document: &Element, context: Context) -> Result<Nib, String> {
 }
 
 /// A scene of a storyboard: a view controller, and how the others find it.
+#[derive(Debug)]
 struct Scene<'a> {
+    /// Everything the scene holds, of which the controller is one object.
+    element: &'a Element,
     controller: &'a Element,
     id: &'a str,
     /// The name of its nib, which is also what a segue calls it.
@@ -137,6 +154,7 @@ impl<'a> Scene<'a> {
             .find(|child| child.attribute("placeholderIdentifier") == Some("IBFirstResponder"))
             .and_then(|child| child.attribute("id"));
         Ok(Scene {
+            element: scene,
             controller,
             id,
             name,
@@ -160,20 +178,62 @@ impl<'a> Scene<'a> {
             .transpose()
     }
 
-    /// What the view's nib refers to and the controller's nib holds, by
-    /// identifier: the loader passes each to the view's nib under a name that
-    /// says its position here.
-    fn upstream(&self) -> Vec<&'a str> {
-        let uses_controller = connections_in(self.controller)
-            .iter()
-            .any(|(source, connection)| {
-                *source == self.id || connection.attribute("destination") == Some(self.id)
+    fn is_navigation_controller(&self) -> bool {
+        self.controller.name == "navigationController"
+    }
+
+    /// Every segue that starts here, first the ones the controller performs itself.
+    /// A relationship is not one: its destination is part of this scene's nib.
+    fn segues(&self) -> Vec<&'a Element> {
+        let segues = connections_in(self.controller)
+            .into_iter()
+            .filter(|(_, segue)| {
+                segue.name == "segue" && segue.attribute("kind") != Some("relationship")
             });
-        if uses_controller {
-            vec![self.id]
-        } else {
-            Vec::new()
+        let (own, triggered): (Vec<_>, Vec<_>) =
+            segues.partition(|(source, _)| std::ptr::eq(*source, self.controller));
+        own.into_iter()
+            .chain(triggered)
+            .map(|(_, segue)| segue)
+            .collect()
+    }
+
+    /// The scene a navigation controller starts with, which its nib holds.
+    fn root(&self, context: Context<'a>) -> Result<Option<&'a Scene<'a>>, String> {
+        if !self.is_navigation_controller() {
+            return Ok(None);
         }
+        let relationship = connections_in(self.controller)
+            .into_iter()
+            .map(|(_, connection)| connection)
+            .find(|segue| segue.attribute("relationship") == Some("rootViewController"))
+            .ok_or("a navigation controller has no root view controller")?;
+        let root = context.destination(relationship)?;
+        if root.is_navigation_controller() {
+            return Err("a navigation controller holds another one".to_string());
+        }
+        Ok(Some(root))
+    }
+
+    /// What the view's nib refers to and the controller's nib holds, by
+    /// identifier: the controller, and the segues that its views trigger. The
+    /// loader passes each to the view's nib under a name that says its position
+    /// here.
+    fn upstream(&self) -> Result<Vec<&'a str>, String> {
+        let connections = connections_in(self.controller);
+        let uses_controller = connections.iter().any(|(source, connection)| {
+            connection.name != "segue"
+                && (std::ptr::eq(*source, self.controller)
+                    || connection.attribute("destination") == Some(self.id))
+        });
+        let triggered = connections.iter().filter(|(source, connection)| {
+            connection.name == "segue" && !std::ptr::eq(*source, self.controller)
+        });
+        uses_controller
+            .then_some(Ok(self.id))
+            .into_iter()
+            .chain(triggered.map(|(_, segue)| id_of(segue)))
+            .collect()
     }
 }
 
@@ -196,31 +256,39 @@ fn compile_storyboard(document: &Element, context: Context) -> Result<CompiledSt
     }
 
     let initial = document.attribute("initialViewController");
-    let mut scenes = Vec::new();
-    for scene in document
+    let scenes = document
         .children_named("scenes")
         .flat_map(|scenes| scenes.children_named("scene"))
-    {
-        scenes.push((Scene::new(scene, initial)?, scene));
-    }
+        .map(|scene| Scene::new(scene, initial))
+        .collect::<Result<Vec<_>, _>>()?;
     if scenes.is_empty() {
         return Err("the storyboard has no scenes".to_string());
     }
-    if initial.is_some() && !scenes.iter().any(|(scene, _)| scene.is_initial) {
+    if initial.is_some() && !scenes.iter().any(|scene| scene.is_initial) {
         return Err("the entry point names no scene".to_string());
     }
-
-    // A scene nothing leads to is left out, as `ibtool` does.
-    scenes.retain(|(scene, _)| scene.is_entry_point());
+    let context = Context {
+        scenes: &scenes,
+        ..context
+    };
+    let Reachable { listed, loaded } = reachable(context)?;
 
     let mut files = Vec::new();
-    for (scene, element) in &scenes {
-        refuse_uncompiled(element)?;
-        files.push(CompiledFile {
-            name: format!("{}.nib", scene.name),
-            bytes: controller_nib(scene, context)?.write(),
-        });
-        if let (Some(view), Some(name)) = (scene.view(), scene.view_nib_name()?) {
+    for scene in &scenes {
+        if loaded.contains(scene.id) {
+            refuse_uncompiled(scene.element)?;
+        }
+        if listed.contains(scene.id) {
+            files.push(CompiledFile {
+                name: format!("{}.nib", scene.name),
+                bytes: controller_nib(scene, context)?.write(),
+            });
+        }
+        if let (true, Some(view), Some(name)) = (
+            loaded.contains(scene.id),
+            scene.view(),
+            scene.view_nib_name()?,
+        ) {
             files.push(CompiledFile {
                 name: format!("{name}.nib"),
                 bytes: view_nib(scene, view, context)?.write(),
@@ -228,12 +296,48 @@ fn compile_storyboard(document: &Element, context: Context) -> Result<CompiledSt
         }
     }
 
-    let scenes: Vec<&Scene> = scenes.iter().map(|(scene, _)| scene).collect();
+    let listed: Vec<&Scene> = scenes
+        .iter()
+        .filter(|scene| listed.contains(scene.id))
+        .collect();
     files.push(CompiledFile {
         name: "Info.plist".to_string(),
-        bytes: catalogue_plist(&scenes).into_bytes(),
+        bytes: catalogue_plist(&listed).into_bytes(),
     });
     Ok(CompiledStoryboard { files })
+}
+
+/// The scenes something leads to, by identifier. `ibtool` leaves the others out.
+struct Reachable<'a> {
+    /// The ones a program or a segue asks for, which have a nib of their own.
+    listed: BTreeSet<&'a str>,
+    /// Those, and the ones another scene's nib holds.
+    loaded: BTreeSet<&'a str>,
+}
+
+fn reachable(context: Context<'_>) -> Result<Reachable<'_>, String> {
+    let entry_points = context.scenes.iter().filter(|scene| scene.is_entry_point());
+    let mut listed: BTreeSet<&str> = entry_points.map(|scene| scene.id).collect();
+    let mut loaded = BTreeSet::new();
+    let mut pending: Vec<&Scene> = context
+        .scenes
+        .iter()
+        .filter(|scene| scene.is_entry_point())
+        .collect();
+    while let Some(scene) = pending.pop() {
+        if !loaded.insert(scene.id) {
+            continue;
+        }
+        pending.extend(scene.root(context)?);
+        for segue in scene.segues() {
+            if segue.attribute("kind") != Some("unwind") {
+                let destination = context.destination(segue)?;
+                listed.insert(destination.id);
+                pending.push(destination);
+            }
+        }
+    }
+    Ok(Reachable { listed, loaded })
 }
 
 /// Refuse a scene that uses something this does not compile.
@@ -245,7 +349,13 @@ fn refuse_uncompiled(element: &Element) -> Result<(), String> {
     let refused = match element.name.as_str() {
         "variation" | "layoutGuides" => Some(element),
         "objects" => element.children.iter().find(|object| {
-            object.name != "placeholder" && object.name != "exit" && object.name != "viewController"
+            ![
+                "placeholder",
+                "exit",
+                "viewController",
+                "navigationController",
+            ]
+            .contains(&object.name.as_str())
         }),
         _ => None,
     };
@@ -563,14 +673,13 @@ fn outlet(graph: &mut Graph, property: &str, source: usize, destination: usize) 
     )
 }
 
-/// Every connection an element and what it holds declare, each with the identifier
-/// of the object that declares it.
-fn connections_in(element: &Element) -> Vec<(&str, &Element)> {
-    let id = element.attribute("id").unwrap_or_default();
-    let mut found: Vec<(&str, &Element)> = element
+/// Every connection an element and what it holds declare, each with the element
+/// that declares it.
+fn connections_in(element: &Element) -> Vec<(&Element, &Element)> {
+    let mut found: Vec<(&Element, &Element)> = element
         .children_named("connections")
         .flat_map(|connections| &connections.children)
-        .map(|connection| (id, connection))
+        .map(|connection| (element, connection))
         .collect();
     for child in &element.children {
         found.extend(connections_in(child));
@@ -603,6 +712,31 @@ fn connections(
 
     for (source, connection) in connections_in(element) {
         let kind = connection.name.as_str();
+        if kind == "segue" {
+            // The controller performs its own. What a view triggers is the
+            // template, which the controller's nib holds.
+            if std::ptr::eq(source, element) {
+                continue;
+            }
+            let (Some(&view), Some(&template)) = (
+                graph.ids.get(id_of(source)?),
+                graph.ids.get(id_of(connection)?),
+            ) else {
+                return Err("a <segue> outside a scene is not supported yet".to_string());
+            };
+            if source.name == "containerView" {
+                outlets.push(("containerView", template, view));
+            } else if actions
+                .iter()
+                .any(|(_, selector, from, _)| *selector == "perform:" && *from == view)
+            {
+                return Err("a second <segue> from one control is not supported".to_string());
+            } else {
+                actions.push((segue_trigger(source)?, "perform:", view, template));
+            }
+            continue;
+        }
+        let source = id_of(source)?;
         let required = |name: &str| {
             connection
                 .attribute(name)
@@ -687,6 +821,15 @@ fn connections(
     Ok(connections)
 }
 
+/// The event of a control that performs its segue.
+fn segue_trigger(control: &Element) -> Result<i64, String> {
+    match control.name.as_str() {
+        "button" => control_event("touchUpInside"),
+        "textField" => control_event("editingDidEnd"),
+        other => Err(format!("a <segue> from a <{other}> is not supported yet")),
+    }
+}
+
 /// The `UIControl.Event` bit an action's event has.
 fn control_event(name: &str) -> Result<i64, String> {
     let bit = match name {
@@ -714,46 +857,113 @@ fn boolean(value: bool) -> Value {
     if value { Value::Empty } else { Value::Flag }
 }
 
-/// A controller's nib: the controller, the loader proxies, and the two connections
+/// A controller's nib: the controller, the loader proxies, and the connections
 /// every scene needs.
-fn controller_nib(scene: &Scene, context: Context) -> Result<Nib, String> {
+fn controller_nib<'a>(scene: &Scene<'a>, context: Context<'a>) -> Result<Nib, String> {
     let mut graph = Graph::new(context);
-    let mut top_level = proxies(
-        &mut graph,
-        &[
-            ("IBFilesOwner", None),
-            ("IBFirstResponder", scene.first_responder),
-            ("UIStoryboardPlaceholder", None),
-        ],
-    );
-    let (owner, storyboard) = (top_level[0], top_level[2]);
+    let root = scene.root(context)?;
+    let mut placeholders = vec![
+        ("IBFilesOwner", None),
+        ("IBFirstResponder", scene.first_responder),
+        ("UIStoryboardPlaceholder", None),
+    ];
+    if root.is_some() {
+        // Each controller has a proxy of its own for the storyboard.
+        placeholders.insert(0, ("UIStoryboardPlaceholder", None));
+    }
+    let mut top_level = proxies(&mut graph, &placeholders);
+    let storyboard = top_level[top_level.len() - 1];
+    let owner = top_level[top_level.len() - 3];
+
+    let mut parts = ControllerParts::default();
+    let controller = add_controller(&mut graph, scene, None, &mut parts)?;
+    top_level.push(controller);
+    let mut objects = top_level.clone();
+    objects.extend(parts.objects);
+
+    // The storyboard itself, reachable from the controller, and the controller
+    // the scene's view belongs to, set on the file's owner.
+    let mut connections = vec![outlet(&mut graph, "storyboard", controller, storyboard)];
+    if let Some(root) = root {
+        let root = graph.ids[root.id];
+        connections.push(outlet(&mut graph, "storyboard", root, top_level[0]));
+    }
+    connections.push(outlet(&mut graph, "sceneViewController", owner, controller));
+    for (template, controller) in parts.segues {
+        connections.push(outlet(&mut graph, "viewController", template, controller));
+    }
+    Ok(graph.finish(&top_level, &objects, &connections))
+}
+
+/// What a controller's nib lists besides the controller it is named after.
+#[derive(Default)]
+struct ControllerParts {
+    objects: Vec<usize>,
+    /// Each segue template, and the controller that performs it.
+    segues: Vec<(usize, usize)>,
+}
+
+/// The navigation controller that holds another controller, and its bar.
+#[derive(Clone, Copy)]
+struct Parent {
+    controller: usize,
+    bar: usize,
+}
+
+/// Add a scene's controller, and the one it holds if it is a navigation controller.
+fn add_controller<'a>(
+    graph: &mut Graph<'a>,
+    scene: &Scene<'a>,
+    parent: Option<Parent>,
+    parts: &mut ControllerParts,
+) -> Result<usize, String> {
+    let element = scene.controller;
+    refuse_controller_contents(element)?;
 
     // The loader makes a stock controller directly. A swapper is what gives it
-    // another class, or an identity that something outside the storyboard uses.
-    let element = scene.controller;
+    // another class, or an identity that something outside the storyboard uses, or
+    // lets the program make it.
     let stock_class = stock_class(element);
-    let custom_class = custom_class(element, context.module);
-    let is_swapped = scene.is_entry_point() || custom_class.is_some();
+    let custom_class = custom_class(element, graph.context.module);
+    let made_by_program = graph.context.scenes.iter().any(|other| {
+        other.segues().iter().any(|segue| {
+            segue.attribute("destination") == Some(scene.id)
+                && segue.attribute("destinationCreationSelector").is_some()
+        })
+    });
+    let is_swapped = scene.is_entry_point() || custom_class.is_some() || made_by_program;
     let controller = graph.reserve(if is_swapped {
         "UIClassSwapper"
     } else {
         &stock_class
     });
     graph.ids.insert(scene.id.to_string(), controller);
-    top_level.push(controller);
-    let mut objects = top_level.clone();
+
+    let root = scene.root(graph.context)?;
+    let bar = root.map(|_| graph.reserve("UINavigationBar"));
+    parts.objects.extend(bar);
+    let item = navigation_item(graph, element, parent.map(|parent| parent.bar))?;
+    if element.child("navigationItem").is_some() {
+        parts.objects.extend(item);
+    }
+    let mut templates = Vec::new();
+    for segue in scene.segues() {
+        let template = segue_template(graph, segue)?;
+        graph.ids.insert(id_of(segue)?.to_string(), template);
+        parts.segues.push((template, controller));
+        templates.push(template);
+    }
+    parts.objects.extend(&templates);
 
     let mut attributes = Vec::new();
     if let Some(title) = element.attribute("title") {
         attributes.push(("UITitle", at(graph.string(title))));
     }
-    if let Some(item) = navigation_item(&mut graph, element)? {
-        attributes.push(("UINavigationItem", at(item)));
-        objects.push(item);
-    }
+    attributes.extend(item.map(|item| ("UINavigationItem", at(item))));
+    let upstream = scene.upstream()?;
     if let Some(name) = scene.view_nib_name()? {
         let mut external = Vec::new();
-        for (position, id) in scene.upstream().into_iter().enumerate() {
+        for (position, id) in upstream.into_iter().enumerate() {
             external.push(graph.string(&upstream_name(position)));
             external.push(graph.ids[id]);
         }
@@ -762,52 +972,271 @@ fn controller_nib(scene: &Scene, context: Context) -> Result<Nib, String> {
         graph.fill(table, inlined(&external));
         attributes.push(("UIExternalObjectsTableForViewLoading", at(table)));
         attributes.push(("UINibName", at(graph.string(&name))));
+    } else if !upstream.is_empty() {
+        return Err(format!(
+            "the connections of {} are not supported yet, because it has no view",
+            scene.id
+        ));
     }
-    controller_attributes(&mut graph, element, &mut attributes)?;
+    identifiers(graph, element, &mut attributes);
+    attributes.extend(parent.map(|parent| ("UIParentViewController", at(parent.controller))));
+
+    let mut held = None;
+    if let (Some(root), Some(bar)) = (root, bar) {
+        let root = add_root(graph, root, Parent { controller, bar }, parts)?;
+        let children = graph.collection("NSMutableArray", &[root]);
+        attributes.push(("UIChildViewControllers", at(children)));
+        held = Some((root, bar));
+    }
+    if !templates.is_empty() {
+        let templates = graph.collection("NSArray", &templates);
+        attributes.push(("UIStoryboardSegueTemplates", at(templates)));
+    }
+    presentation(element, &mut attributes)?;
+    if let Some((root, bar)) = held {
+        let controllers = graph.collection("NSMutableArray", &[root]);
+        attributes.push(("UIViewControllers", at(controllers)));
+        attributes.push(("UINavigationBar", at(bar)));
+        fill_navigation_bar(graph, element, Parent { controller, bar }, root)?;
+        if element.attribute("navigationBarHidden") == Some("YES") {
+            attributes.push(("UINavigationBarHidden", Value::Empty));
+        }
+        if element.attribute("toolbarHidden") == Some("NO") {
+            attributes.push(("UIToolbarShown", Value::Empty));
+        }
+    }
     if is_swapped {
         let class = custom_class.as_ref().unwrap_or(&stock_class);
         attributes.push(("UIClassName", at(graph.string(class))));
         attributes.push(("UIOriginalClassName", at(graph.string(&stock_class))));
     }
     graph.fill(controller, attributes);
-
-    // The storyboard itself, reachable from the controller, and the controller
-    // the scene's view belongs to, set on the file's owner.
-    let connections = [
-        outlet(&mut graph, "storyboard", controller, storyboard),
-        outlet(&mut graph, "sceneViewController", owner, controller),
-    ];
-    Ok(graph.finish(&top_level, &objects, &connections))
+    Ok(controller)
 }
 
-/// What a controller's element says about it, besides its view and its class.
-fn controller_attributes(
+/// Add the controller a navigation controller starts with.
+fn add_root<'a>(
+    graph: &mut Graph<'a>,
+    root: &Scene<'a>,
+    parent: Parent,
+    parts: &mut ControllerParts,
+) -> Result<usize, String> {
+    let mut held = ControllerParts::default();
+    let controller = add_controller(graph, root, Some(parent), &mut held)?;
+    parts.objects.push(controller);
+    parts.objects.extend(held.objects);
+    parts.segues.extend(held.segues);
+    Ok(controller)
+}
+
+/// Fill in a navigation controller's bar, which shows the item of `root`.
+///
+/// The bar takes its width from the screen and its height from the system, so only
+/// where it starts comes from the document.
+fn fill_navigation_bar(
     graph: &mut Graph,
-    element: &Element,
-    attributes: &mut Vec<(&'static str, Value)>,
+    controller: &Element,
+    parent: Parent,
+    root: usize,
 ) -> Result<(), String> {
-    // What only the canvas uses is left out: a simulated bar, or a size to draw at.
-    let refused = element.children.iter().find(|child| {
-        !["view", "navigationItem", "connections", "nil", "size"].contains(&child.name.as_str())
-            && !child.name.starts_with("simulated")
-    });
+    const HEIGHT: f64 = 54.0;
+    let element = controller
+        .child("navigationBar")
+        .ok_or("a navigation controller has no navigation bar")?;
+    let refused = element
+        .children
+        .iter()
+        .find(|child| child.name != "rect" && child.name != "autoresizingMask");
     if let Some(refused) = refused {
-        return Err(format!("<{}> is not supported yet", refused.name));
+        return Err(format!(
+            "a <{}> of a navigation bar is not supported yet",
+            refused.name
+        ));
+    }
+    let hiding = [
+        "hidesBarsOnSwipe",
+        "hidesBarsOnTap",
+        "hidesBarsWhenKeyboardAppears",
+        "hidesBarsWhenVerticallyCompact",
+    ];
+    if let Some(name) = hiding
+        .into_iter()
+        .find(|name| controller.attribute(name) == Some("YES"))
+    {
+        return Err(format!("{name} is not supported yet"));
+    }
+    if element.attribute("barStyle").is_some() {
+        return Err("the style of a navigation bar is not supported yet".to_string());
     }
 
-    let is = |name: &str| element.attribute(name) == Some("YES");
+    let is_opaque = element.attribute("translucent") == Some("NO");
+    let (_, y, _, _) = frame_of(element);
+    let mut attributes = vec![
+        ("UIBounds", rect(0.0, 0.0, 0.0, HEIGHT)),
+        ("UICenter", point(0.0, y + HEIGHT / 2.0)),
+        ("UIDeepDrawRect", Value::Empty),
+    ];
+    if is_opaque {
+        attributes.push(("UIOpaque", Value::Empty));
+    }
+    let hugging = graph.string("{250, 250}");
+    attributes.extend([
+        ("UIAutoresizeSubviews", Value::Empty),
+        ("UIAutoresizingMask", Value::Small(2)),
+        ("UIViewContentHuggingPriority", at(hugging)),
+        ("UIViewLayoutMargins", rect(0.0, 0.0, 0.0, 0.0)),
+        ("UIViewLayoutMarginsAreDirectional", Value::Empty),
+        ("UIViewSemanticContentAttribute", Value::Small(0)),
+        ("UIViewLargeContentStoredProperties", Value::Nil),
+    ]);
+    if element.attribute("largeTitles") == Some("YES") {
+        attributes.push(("UIBarPrefersLargeTitles", Value::Empty));
+    }
+    let item = graph.objects[root]
+        .attributes
+        .iter()
+        .find_map(|(key, value)| match value {
+            Value::Integer(item) if *key == "UINavigationItem" => Some(*item as usize),
+            _ => None,
+        });
+    let items: Vec<usize> = item.into_iter().collect();
+    let items = graph.collection("NSMutableArray", &items);
+    attributes.extend([
+        ("UIIsLocked", Value::Empty),
+        ("UIItems", at(items)),
+        ("UIDelegate", at(parent.controller)),
+        ("UIBarPosition", Value::Small(2)),
+        (
+            "UIBarTranslucence",
+            Value::Small(if is_opaque { 2 } else { 1 }),
+        ),
+    ]);
+    graph.fill(parent.bar, attributes);
+    Ok(())
+}
+
+/// The template a segue is made from each time it is performed.
+fn segue_template(graph: &mut Graph, segue: &Element) -> Result<usize, String> {
+    let name = |key| segue.attribute(key);
+    let kind = name("kind").unwrap_or_default();
+    let class = match kind {
+        "show" | "showDetail" => "UIStoryboardShowSegueTemplate",
+        "presentation" => "UIStoryboardPresentationSegueTemplate",
+        "custom" => "UIStoryboardSegueTemplate",
+        "embed" => "UIStoryboardEmbedSegueTemplate",
+        "push" => "UIStoryboardPushSegueTemplate",
+        "modal" => "UIStoryboardModalSegueTemplate",
+        "unwind" => "UIStoryboardUnwindSegueTemplate",
+        other => return Err(format!("a <segue> of kind '{other}' is not supported yet")),
+    };
+
+    let mut attributes = Vec::new();
+    if let Some(identifier) = name("identifier") {
+        attributes.push(("UIIdentifier", at(graph.string(identifier))));
+    }
+    match (kind, custom_class(segue, graph.context.module)) {
+        ("custom", Some(class)) => {
+            attributes.push(("UISegueClassName", at(graph.string(&class))));
+        }
+        ("custom", None) => return Err("a custom <segue> has no class".to_string()),
+        (_, Some(class)) => {
+            return Err(format!(
+                "a <segue> of kind '{kind}' with the class {class} is not supported yet"
+            ));
+        }
+        (_, None) => {}
+    }
+    let destination = match kind {
+        "unwind" => Value::Nil,
+        _ => at(graph.string(&graph.context.destination(segue)?.name)),
+    };
+    attributes.push(("UIDestinationViewControllerIdentifier", destination));
+    if let Some(selector) = name("destinationCreationSelector") {
+        let selector = graph.string(selector);
+        attributes.push((
+            "UICustomPrepareForChildViewControllersSegueName",
+            at(selector),
+        ));
+    }
+    match kind {
+        "show" => {
+            let action = graph.string("showViewController:sender:");
+            attributes.push(("UIActionName", at(action)));
+        }
+        "showDetail" => {
+            let action = graph.string("showDetailViewController:sender:");
+            attributes.push(("UIActionName", at(action)));
+        }
+        "embed" => {
+            attributes.push(("UIPerformOnViewLoad", Value::Empty));
+            attributes.push(("UIContainerView", Value::Nil));
+        }
+        "push" => {
+            attributes.push(("UIDestinationContainmentContext", Value::Small(0)));
+            attributes.push(("UISplitViewControllerIndex", Value::Small(0)));
+        }
+        "unwind" => {
+            let action = name("unwindAction").ok_or("an unwind <segue> has no action")?;
+            attributes.push(("UIAction", at(graph.string(action))));
+        }
+        _ => {}
+    }
+    if name("animates") == Some("NO") {
+        attributes.push(("UIAnimates", Value::Flag));
+    }
+    if let Some(style) = name("modalPresentationStyle") {
+        attributes.push(("UIModalPresentationStyle", presentation_style(style)?));
+    }
+    if let Some(style) = name("modalTransitionStyle") {
+        attributes.push(("UIModalTransitionStyle", transition_style(style)?));
+    }
+    Ok(graph.add(class, attributes))
+}
+
+/// Refuse what a controller's element holds and this does not compile. What only
+/// the canvas uses is left out: a simulated bar, or a size to draw at.
+fn refuse_controller_contents(controller: &Element) -> Result<(), String> {
+    const KNOWN: [&str; 6] = [
+        "view",
+        "navigationItem",
+        "navigationBar",
+        "connections",
+        "nil",
+        "size",
+    ];
+    let is_compiled = |child: &Element| {
+        KNOWN.contains(&child.name.as_str())
+            || child.name.starts_with("simulated")
+            || (child.name == "toolbarItems" && child.children.is_empty())
+    };
+    let refused = controller.children.iter().find(|child| !is_compiled(child));
+    match refused {
+        Some(refused) => Err(format!("<{}> is not supported yet", refused.name)),
+        None => Ok(()),
+    }
+}
+
+/// The identifiers a controller goes by.
+fn identifiers(graph: &mut Graph, element: &Element, attributes: &mut Vec<(&'static str, Value)>) {
     let identifier = element.attribute("storyboardIdentifier");
     if let Some(identifier) = identifier {
         attributes.push(("UIStoryboardIdentifier", at(graph.string(identifier))));
     }
-    let restoration = if is("useStoryboardIdentifierAsRestorationIdentifier") {
-        element.attribute("restorationIdentifier").or(identifier)
-    } else {
-        element.attribute("restorationIdentifier")
-    };
+    let shared = element.attribute("useStoryboardIdentifierAsRestorationIdentifier") == Some("YES");
+    let restoration = element
+        .attribute("restorationIdentifier")
+        .or(identifier.filter(|_| shared));
     if let Some(identifier) = restoration {
         attributes.push(("UIRestorationIdentifier", at(graph.string(identifier))));
     }
+}
+
+/// How a controller is presented and laid out.
+fn presentation(
+    element: &Element,
+    attributes: &mut Vec<(&'static str, Value)>,
+) -> Result<(), String> {
+    let is = |name: &str| element.attribute(name) == Some("YES");
     if is("definesPresentationContext") {
         attributes.push(("UIDefinesPresentationContext", Value::Empty));
     }
@@ -851,7 +1280,9 @@ fn transition_style(name: &str) -> Result<Value, String> {
 
 /// The `UIModalPresentationStyle` a name stands for.
 fn presentation_style(name: &str) -> Result<Value, String> {
-    Ok(Value::Small(match name {
+    Ok(number(match name {
+        "automatic" => -2,
+        "none" => 0,
         "fullScreen" => 0,
         "pageSheet" => 1,
         "formSheet" => 2,
@@ -869,10 +1300,19 @@ fn presentation_style(name: &str) -> Result<Value, String> {
     }))
 }
 
-/// What a navigation bar shows for a controller, if its element says.
-fn navigation_item(graph: &mut Graph, controller: &Element) -> Result<Option<usize>, String> {
+/// What a navigation bar shows for a controller, if its element says or if it is
+/// in one already.
+fn navigation_item(
+    graph: &mut Graph,
+    controller: &Element,
+    bar: Option<usize>,
+) -> Result<Option<usize>, String> {
+    let bar = bar.map(|bar| ("UINavigationBar", at(bar)));
     let Some(element) = controller.child("navigationItem") else {
-        return Ok(None);
+        return Ok(bar.map(|bar| {
+            let attributes = vec![("UILargeTitleDisplayMode", Value::Small(0)), bar];
+            graph.add("UINavigationItem", attributes)
+        }));
     };
     if let Some(refused) = element.children.first() {
         return Err(format!("<{}> is not supported yet", refused.name));
@@ -904,6 +1344,7 @@ fn navigation_item(graph: &mut Graph, controller: &Element) -> Result<Option<usi
         }
     };
     attributes.push(("UILargeTitleDisplayMode", Value::Small(large_title)));
+    attributes.extend(bar);
     Ok(Some(graph.add("UINavigationItem", attributes)))
 }
 
@@ -912,7 +1353,7 @@ fn navigation_item(graph: &mut Graph, controller: &Element) -> Result<Option<usi
 fn view_nib(scene: &Scene, view: &Element, context: Context) -> Result<Nib, String> {
     let mut graph = Graph::new(context);
     let upstream: Vec<(String, &str)> = scene
-        .upstream()
+        .upstream()?
         .into_iter()
         .enumerate()
         .map(|(position, id)| (upstream_name(position), id))
@@ -1398,7 +1839,7 @@ fn fill_safe_area(graph: &mut Graph, guide: usize, view: usize) {
 /// The element name that stands for a stock class.
 fn class_for_element(name: &str) -> Result<&'static str, String> {
     Ok(match name {
-        "view" => "UIView",
+        "view" | "containerView" => "UIView",
         "label" => "UILabel",
         "button" => "UIButton",
         "textField" => "UITextField",
@@ -1859,10 +2300,11 @@ mod tests {
     }
 
     /// Everything a nib holds, one line for each object, in an order that does not
-    /// depend on how the constraints were listed.
+    /// depend on how the constraints and the segues were listed.
     ///
     /// `ibtool` sorts a view's constraints by a rule of its own, which says nothing
-    /// about the layout they describe. So they are sorted here by what they say,
+    /// about the layout they describe, and the connections of a controller's segues
+    /// by another. So they are sorted here by what they say,
     /// and the objects numbered again from the root.
     fn contents(nib: &Nib) -> Vec<String> {
         let text = |index: i32| {
@@ -1886,17 +2328,25 @@ mod tests {
                 })
                 .collect()
         };
-        let is_constraint = |value: &Value| match value {
-            Value::Integer(index) => {
-                nib.class_of(&nib.objects[*index as usize]) == Some("NSLayoutConstraint")
+        // A constraint, or the connection that gives a segue its controller.
+        let is_unordered = |value: &Value| {
+            let Value::Integer(index) = value else {
+                return false;
+            };
+            match nib.class_of(&nib.objects[*index as usize]) {
+                Some("NSLayoutConstraint") => true,
+                Some("UIRuntimeOutletConnection") => {
+                    describe(*index).contains(&format!("{:?}", b"viewController"))
+                }
+                _ => false,
             }
-            _ => false,
         };
 
         let mut graph = Graph {
             context: Context {
                 resources: None,
                 module: None,
+                scenes: &[],
             },
             objects: Vec::new(),
             ids: BTreeMap::new(),
@@ -1915,15 +2365,15 @@ mod tests {
                 let mut sorted: Vec<Value> = attributes
                     .iter()
                     .map(|(_, value)| value.clone())
-                    .filter(|value| is_constraint(value))
+                    .filter(|value| is_unordered(value))
                     .collect();
                 sorted.sort_by_key(|value| match value {
                     Value::Integer(index) => describe(*index),
-                    _ => unreachable!("only constraints are sorted"),
+                    _ => unreachable!("only objects are sorted"),
                 });
                 let mut sorted = sorted.into_iter();
                 for (_, value) in &mut attributes {
-                    if is_constraint(value) {
+                    if is_unordered(value) {
                         *value = sorted.next().expect("as many as were taken out");
                     }
                 }
@@ -2048,33 +2498,84 @@ mod tests {
         assert!(error.contains("datePicker"), "unhelpful error: {error}");
     }
 
+    /// Why a storyboard is refused: one scene, with these in its view and in its
+    /// controller, and these scenes after it.
+    fn refusal(in_view: &str, in_controller: &str, scenes: &str) -> String {
+        let text = format!(
+            "<document initialViewController=\"V-1\"><scenes><scene><objects>\
+             <viewController id=\"V-1\"><view key=\"view\" id=\"WV-1\">{in_view}</view>\
+             {in_controller}</viewController></objects></scene>{scenes}</scenes></document>"
+        );
+        let document = xml::parse(&text).expect("parses");
+        compile(&document, "Main", None).expect_err("is refused")
+    }
+
     #[test]
-    fn variations_and_segues_are_refused_by_name() {
-        for (in_view, in_controller, name) in [
-            ("<variation key=\"default\"/>", "", "variation"),
+    fn what_is_not_compiled_is_refused_by_name() {
+        let segue = |attributes: &str| {
+            let segue = format!("<segue id=\"S-1\" destination=\"V-1\" {attributes}/>");
+            refusal("", &format!("<connections>{segue}</connections>"), "")
+        };
+        let from = |view: &str| {
+            let segue = "<segue id=\"S-1\" destination=\"V-1\" kind=\"show\"/>";
+            let view = format!("<{view} id=\"T-1\"><connections>{segue}</connections></{view}>");
+            refusal(&format!("<subviews>{view}</subviews>"), "", "")
+        };
+        for (error, name) in [
             (
-                "",
-                "<connections><segue id=\"S-1\"/></connections>",
-                "segue",
+                refusal("<variation key=\"default\"/>", "", ""),
+                "<variation>",
             ),
             (
-                "",
-                "<connections><segue id=\"S-2\" kind=\"show\"/></connections>",
-                "segue",
+                refusal("", "<tabBarItem key=\"tabBarItem\"/>", ""),
+                "<tabBarItem>",
             ),
+            (segue("kind=\"popoverPresentation\""), "popoverPresentation"),
+            (segue("kind=\"custom\""), "class"),
+            (segue("kind=\"unwind\""), "action"),
+            (from("label"), "<label>"),
         ] {
-            let text = format!(
-                "<document initialViewController=\"V-1\"><scenes><scene><objects>\
-                 <viewController id=\"V-1\"><view id=\"WV-1\">{in_view}</view>{in_controller}\
-                 </viewController></objects></scene></scenes></document>"
-            );
-            let document = xml::parse(&text).expect("parses");
-            let error = compile(&document, "Main", None).expect_err(name);
-            assert!(
-                error.contains(&format!("<{name}>")),
-                "unhelpful error: {error}"
-            );
+            assert!(error.contains(name), "unhelpful error: {error}");
         }
+    }
+
+    #[test]
+    fn a_segue_that_leads_nowhere_is_refused() {
+        let error = refusal(
+            "",
+            "<connections><segue id=\"S-1\" kind=\"show\" destination=\"GONE\"/></connections>",
+            "",
+        );
+        assert!(error.contains("GONE"), "unhelpful error: {error}");
+    }
+
+    #[test]
+    fn a_navigation_controller_without_a_root_is_refused() {
+        let lead =
+            "<connections><segue id=\"S-1\" kind=\"show\" destination=\"N-1\"/></connections>";
+        let bar = "<navigationBar key=\"navigationBar\" id=\"B-1\"/>";
+        let navigation = |relationship: &str| {
+            format!(
+                "<scene><objects><navigationController id=\"N-1\">{bar}{relationship}\
+                 </navigationController></objects></scene>"
+            )
+        };
+        let error = refusal("", lead, &navigation(""));
+        assert!(error.contains("root view controller"), "{error}");
+        // One that holds itself would otherwise be compiled for ever.
+        let itself = "<connections><segue id=\"S-2\" kind=\"relationship\" \
+                      relationship=\"rootViewController\" destination=\"N-1\"/></connections>";
+        let error = refusal("", lead, &navigation(itself));
+        assert!(error.contains("holds another one"), "{error}");
+    }
+
+    #[test]
+    fn segues_are_the_ones_ibtool_writes() {
+        // A navigation controller, and a segue of each kind: performed by a button,
+        // by the program, by a container view, and back through an exit.
+        let compiled =
+            compile(&source("Segues.storyboard"), "Segues", Some("SceneApp")).expect("compiles");
+        assert_same_catalogue(&compiled, "Segues.storyboardc");
     }
 
     /// Check every file of a storyboard against what `ibtool` wrote, and that there
