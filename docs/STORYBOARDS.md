@@ -35,38 +35,44 @@ reads the second. This file is small enough to write directly.
 
 ## The nib: `NIBArchive`, version 1
 
-The `.nib` files are **not** keyed-archive plists. Each begins with `NIBArchive`
-ten bytes of magic, a `u32` version, and then a fixed header. For the controller
-nib above (911 bytes in total) the header reads:
+The `.nib` files are **not** keyed-archive plists. Each begins with `NIBArchive`,
+ten bytes of magic, a `u32` version, one constant `u32` (`10` in every file
+measured), and then four *(count, offset)* pairs. A 50-byte header, so the first
+table always starts at 50.
 
-| offset | value | what it appears to be |
+For the controller nib above (911 bytes) and the view nib (2185 bytes):
+
+| field | controller | view |
 |---|---|---|
-| `0x0a` | `1` | version |
-| `0x0e` | `10` | objects |
-| `0x12` | `19` | keys |
-| `0x16` | `50` | where the object records start (= the header's own length) |
-| `0x1a` | `19` | keys, again |
-| `0x1e` | `107` | where the key table starts |
-| `0x22` | `43` | values |
-| `0x26` | `476` | where the value table starts |
-| `0x2a` | `7` | classes |
-| `0x2e` | `799` | where the class table starts |
+| `objects` / `objectsOffset` | 19 / 50 | 29 / 50 |
+| `keys` / `keysOffset` | 19 / 107 | 59 / 137 |
+| `values` / `valuesOffset` | 43 / 476 | 101 / 1251 |
+| `classes` / `classesOffset` | 7 / 799 | 16 / 1962 |
 
-The four sections follow each other — objects from `0x32`, then keys at `107`,
-values at `476`, classes at `799` — so a writer emits them in that order and the
-offsets are just running positions.
+The sections tile the file exactly — the key table ends where the values begin,
+the values end where the classes begin, and the header's counts match the entries
+counted in each table — which is how the layout was confirmed rather than assumed.
 
 ### Integers
 
 Section contents are encoded as variable-length integers. A byte with its high bit
-set **ends** a value and carries the low seven bits; the bytes before it continue
-it, most significant first. So `88` is 8, and `81 88` is `1 * 128 + 8 = 136`.
-The section begins `80 80 88 …`, which decodes to `0, 0, 8, …`.
+set carries the last seven bits of the value and ends it; bytes before it continue
+the value, most significant first. So `88` is 8 and `81 88` is 136. Every byte in
+the tables measured has that bit set, which is how the section boundaries were
+found: a byte below `0x80` would mean the decode had run off the end.
+
+### Objects
+
+Each object is **three integers**: its class index, the first index of its run in
+the value table, and how many values it owns. The view nib's twenty-nine objects
+begin `0,0,8  1,8,4  2,12,1  3,13,1 …` and the runs tile the value table:
+`0+8 = 8`, `8+4 = 12`, `12+1 = 13`, … `100+1 = 101`. That arithmetic closing
+exactly on the header's value count is what identifies the three fields.
 
 ### Keys
 
-The key table is a run of length-prefixed strings, each length itself being one of
-those integers. Nineteen keys, in order, for the controller nib:
+The key table is a run of length-prefixed strings (the length being one of those
+integers). Nineteen keys for the controller nib:
 
 ```
 UISource  UIClassName  UILabel  UIDestination  UINibTopLevelObjectsKey
@@ -76,16 +82,27 @@ UINibKeyValuePairsKey  UINibConnectionsKey  NS.bytes  IBUINibLNEVersionKey
 UINibTraitStorageListsKey  UINibObjectsKey  UIProxiedObjectIdentifier  UINibName
 ```
 
-The view nib adds the property keys a view carries — `UIBounds`, `UICenter`,
-`UIAutoresizingMask`, `UIContentMode`, `UISubviews`, `UISystemColorName`,
-`UIText`, `UITextColor`, `UIFontPointSize`, `UILayoutGuideOwningView` and so on —
-which is what nib compilation really is: the storyboard's attributes, named.
+The view nib carries fifty-nine, adding the attributes a view has — `UIBounds`,
+`UICenter`, `UIAutoresizingMask`, `UIContentMode`, `UISubviews`, `UIFontPointSize`,
+`UIText`, `UITextColor`, `UISystemColorName`, … — which is what nib compilation
+really is: the storyboard's attributes, named.
+
+### Values
+
+The value table is a flat run of records, one per property, each beginning with a
+key index and a type. Two types are already legible from the bytes:
+
+* **a string** — `85 08 8c "IBFilesOwner"`: key 5, type 8, length 12, the bytes;
+* **an integer** — `88 0a 01 00 00 00`: key 8, type 10, four bytes.
+
+Other records have a shape of their own (`b5 00 01 a6 05`), which is where the
+decode currently stops.
 
 ### Classes
 
 The class table is a run of entries, `‹length› 0x80 ‹name›\0`, where the length
-counts the name and its terminator: `89 80 NSObject 00` is nine. The seven classes
-of the controller nib are `NSObject`, `NSArray`, `UIProxyObject`, `NSString`,
+counts the name and its terminator: `89 80 NSObject 00` is nine. The controller
+nib's seven are `NSObject`, `NSArray`, `UIProxyObject`, `NSString`,
 `UIClassSwapper`, `NSDictionary`, `UIRuntimeOutletConnection`; the view nib's
 sixteen add `UIView`, `UILabel`, `NSMutableArray`, `UIFont`, `UIFontDescriptor`,
 `NSNumber`, `UIColor`, `UILayoutGuide`, `NSColor` and `NSFont`.
@@ -95,12 +112,10 @@ looks like a trailer rather than a table entry.
 
 ## What is still unknown
 
-The object records themselves — the `(key, value)` pairs between `0x32` and the
-key table — and the value table's encoding are not decoded yet, so nothing here
-writes a nib. The strings show what a nib holds: a top-level object list, a
-per-object class and property set, and connection records
-(`UIRuntimeOutletConnection`, `UISource`/`UIDestination`, `UIProxiedObjectIdentifier`),
-which is the shape a writer has to reproduce.
+The value types beyond strings and integers, and the connection records
+(`UIRuntimeOutletConnection` with its `UISource`/`UIDestination` pair) — the part
+that makes an outlet reach its view. Until those are decoded nothing here writes a
+nib: a nib missing its connections is a nib that builds views nobody can talk to.
 
 Until then `xcp` stops the build when a target ships a `.storyboard` or `.xib` and
 no compiled `.storyboardc` sits beside it, and says so. A launch storyboard no
