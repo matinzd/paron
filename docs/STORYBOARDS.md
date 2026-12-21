@@ -214,12 +214,23 @@ What the comparison settled:
   (`NSCTFontUIUsageAttribute` → `CTFontRegularUsage`, `NSFontSizeAttribute` → the
   point size); ours was empty.
 
-With those in place our view nib has the same objects, in the same order, with the
-same attributes as `ibtool`'s — and is still refused. What has *not* been ruled out:
-the `UIFont`'s `NSFont` and the `UIColor`'s `NSColor` companions (written by
-`ibtool`, not by this), the `UILayoutGuide` object, and the per-class default
-`UIAutoresizingMask` (36 for a label, whatever the storyboard says). Those are where
-the next pass starts.
+Two more, found by mixing the parts: with **`ibtool`'s controller nib and ours** the
+view loads — frame, background colour, the lot — and with **our controller nib** the
+loader cannot find the view nib at all. That separates the remaining work into two
+defects rather than one:
+
+1. **Our controller nib does not resolve its view nib.** Its `UINibName` names
+   `VC-1-view-V-1`, which is in the catalogue, so the reference is what is wrong.
+2. **Our view nib loads, but does not attach its subviews**: the view comes back with
+   `subviews 0` instead of the label. The `UISubviews` value points at the array and
+   the array at the label, so this is the same kind of index arithmetic that put
+   `first_value` one place out for everything after a nested record — which is now
+   fixed in the graph builder, but the *object's* `value_count` may need to count
+   nested records too.
+
+Both are arithmetic, not structure, which is why the shapes now match `ibtool`'s.
+The view nib used to be refused outright and now loads, so this pass moved the
+boundary; the command stays opt-in until both are closed.
 
 ## What is still unknown
 

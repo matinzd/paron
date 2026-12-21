@@ -160,12 +160,7 @@ impl Graph {
         }
         self.classes.push(ClassEntry {
             name: name.to_string(),
-            // UIFont and UIColor are the two whose entries carry four bytes.
-            extra: match name {
-                "UIFont" => Some([0x0f, 0, 0, 0]),
-                "UIColor" => Some([0x0e, 0, 0, 0]),
-                _ => None,
-            },
+            extra: None,
         });
         (self.classes.len() - 1) as u32
     }
@@ -194,12 +189,21 @@ impl Graph {
     }
 
     /// Lay the values out in object order and build the nib.
+    ///
+    /// Object records index the *flat* sequence, so a value that nests another
+    /// shifts everything after it. Counting only the top-level values here put
+    /// every object after the first nested one one place out.
     fn nib(self) -> Nib {
         let mut values = Vec::new();
         let mut objects = self.objects;
+        let mut flat = 0u32;
         for (index, attributes) in self.attributes.iter().enumerate() {
-            objects[index].first_value = values.len() as u32;
+            objects[index].first_value = flat;
             objects[index].value_count = attributes.len() as u32;
+            flat += attributes
+                .iter()
+                .map(|(_, value)| 1 + nested_records(value))
+                .sum::<u32>();
             for (key, value) in attributes {
                 values.push(Attribute {
                     key: *key,
@@ -215,6 +219,14 @@ impl Graph {
             header_constant: 10,
             trailer: b"LNE\0".to_vec(),
         }
+    }
+}
+
+/// How many records a value carries besides itself.
+fn nested_records(value: &Value) -> u32 {
+    match value {
+        Value::Nested(nested) => 1 + nested_records(&nested.value),
+        _ => 0,
     }
 }
 
@@ -414,14 +426,51 @@ fn view_nib(controller: &Element) -> Result<Nib, String> {
     let root_view = controller.child("view").ok_or("no view")?;
     let built = build_view(&mut graph, root_view)?;
 
+    // The safe-area guide, which every view nib carries.
+    let identifier = graph.reserve("NSString");
+    graph.fill(identifier, vec![("NS.bytes", Value::Bytes(Vec::new()))]);
+    let guide = graph.reserve("UILayoutGuide");
+    let owning_key = graph.key("UILayoutGuideIdentifier");
+    graph.fill(
+        guide,
+        vec![
+            (
+                "UILayoutGuideOwningView",
+                Value::Nested(Box::new(Attribute {
+                    key: owning_key,
+                    value: at(identifier),
+                })),
+            ),
+            ("UILayoutGuideIdentifier", at(identifier)),
+            ("UILayoutGuideOwningViewIsLocked", Value::Flag),
+            ("UILayoutGuideShouldBeArchived", Value::Flag),
+            ("UILayoutGuideAllowsNegativeDimensions", Value::Flag),
+        ],
+    );
+
+    // The connection that gives the file's owner its view: without it the
+    // controller has no view to show.
+    let view_name = graph.reserve("NSString");
+    graph.fill(view_name, vec![("NS.bytes", Value::Bytes(b"view".to_vec()))]);
+    let connection = graph.reserve("UIRuntimeOutletConnection");
+    graph.fill(
+        connection,
+        vec![
+            ("UILabel", at(view_name)),
+            ("UISource", at(prelude.proxies[0])),
+            ("UIDestination", at(built.object)),
+        ],
+    );
+
     // The top level names the loader's proxies and the view it hands them; the
-    // objects array names every view the storyboard declares.
+    // objects array names the view, its guide and every view inside it.
     let mut top_level = prelude.proxies.clone();
     top_level.push(built.object);
     let mut objects = prelude.proxies.clone();
-    objects.extend(built.children.iter().copied());
     objects.push(built.object);
-    finish_prelude_with(&mut graph, &prelude, &top_level, &objects, &[]);
+    objects.push(guide);
+    objects.extend(built.children.iter().copied());
+    finish_prelude_with(&mut graph, &prelude, &top_level, &objects, &[connection]);
     Ok(graph.nib())
 }
 
