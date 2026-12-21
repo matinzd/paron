@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use crate::command::{BuildTarget, Lang, Toolchain, compile_arguments, language_of};
+use crate::command::{BuildTarget, Lang, Toolchain, language_of};
 use crate::pbxproj::{PbxProject, ResolveError, SettingValue};
 
 /// Errors that can occur during a build.
@@ -304,7 +304,7 @@ impl Executor {
         let target_dir = build_dir.join(name);
         std::fs::create_dir_all(&target_dir)?;
         Self::check_swift_toolchain(&sources, build_target, &self.toolchain)?;
-        let objects = self.compile(&sources, &settings, build_target, &target_dir, base_dir)?;
+        let objects = self.compile(project, &settings, build_target, base_dir, build_dir, name)?;
 
         if !project.is_static_library(name) {
             return Ok(None);
@@ -379,7 +379,14 @@ impl Executor {
         // errors.
         Self::check_swift_toolchain(&sources, build_target, &self.toolchain)?;
 
-        let objects = self.compile(&sources, &settings, build_target, &target_dir, base_dir)?;
+        let objects = self.compile(
+            project,
+            &settings,
+            build_target,
+            base_dir,
+            build_dir,
+            target_name,
+        )?;
 
         // The executable is named after PRODUCT_NAME (falling back to target).
         let exe_name = settings
@@ -730,50 +737,45 @@ impl Executor {
         Ok(())
     }
 
-    /// Compile each source to its own object file, running the compile
-    /// commands in parallel. Returns the object paths in source order.
+    /// Write the target's compile database and run it, in parallel. Returns the
+    /// object paths in source order.
     fn compile(
         &self,
-        sources: &[crate::pbxproj::SourceFile],
+        project: &PbxProject,
         settings: &crate::pbxproj::ResolvedSettings,
         target: &BuildTarget,
-        obj_dir: &Path,
         base_dir: &Path,
+        build_dir: &Path,
+        target_name: &str,
     ) -> Result<Vec<PathBuf>, BuildError> {
         // A source nothing here can compile is a broken app rather than a
         // smaller build, so it stops the build unless it is explicitly ignored.
         if std::env::var_os("XCP_IGNORE_UNCOMPILED_SOURCES").is_none() {
-            let offenders = crate::command::uncompiled_sources(sources);
+            let sources = project.resolve_sources(base_dir, target_name);
+            let offenders = crate::command::uncompiled_sources(&sources);
             if !offenders.is_empty() {
                 return Err(BuildError::UncompiledSources(offenders));
             }
         }
 
-        let mut jobs: Vec<(PathBuf, Vec<String>)> = Vec::with_capacity(sources.len());
-        for source in sources {
-            let stem = source
-                .path
-                .file_stem()
-                .and_then(|s| s.to_str())
-                .unwrap_or("out");
-            let obj_path = obj_dir.join(format!("{stem}.o"));
-            if let Some(mut argv) = compile_arguments(
-                source,
-                settings,
-                target,
-                &self.toolchain,
-                &obj_path,
-                base_dir,
-            ) {
-                for dir in &self.extra_include_dirs {
-                    argv.push(format!("-I{}", dir.display()));
-                }
-                jobs.push((obj_path, argv));
-            }
-        }
-        if jobs.is_empty() {
+        let database = crate::command::build_compile_db(
+            project,
+            base_dir,
+            build_dir,
+            target_name,
+            settings,
+            target,
+            &self.toolchain,
+            &self.extra_include_dirs,
+        );
+        if database.is_empty() {
             return Err(BuildError::NoSources("no compilable sources".to_string()));
         }
+        let json = serde_json::to_string_pretty(&database).map_err(std::io::Error::from)?;
+        std::fs::write(
+            build_dir.join(target_name).join("compile_commands.json"),
+            json,
+        )?;
 
         // Incremental: an object is reusable when the source has not changed and
         // the command that produced it is the same. The command is recorded next
@@ -782,33 +784,35 @@ impl Executor {
         //
         // Every object still goes on the link line — only the stale ones are
         // compiled.
-        let all_objects: Vec<PathBuf> = jobs.iter().map(|(path, _)| path.clone()).collect();
-        let mut reused = 0usize;
-        jobs.retain(|(obj_path, argv)| {
-            if is_up_to_date(obj_path, argv) {
-                reused += 1;
-                false
-            } else {
-                true
-            }
-        });
+        let all_objects: Vec<PathBuf> = database
+            .iter()
+            .map(|entry| PathBuf::from(&entry.output))
+            .collect();
+        let jobs: Vec<_> = database
+            .iter()
+            .filter(|entry| !is_up_to_date(Path::new(&entry.output), &entry.arguments))
+            .collect();
+        let reused = database.len() - jobs.len();
         if reused > 0 {
             eprintln!("xcp: {reused} object(s) up to date");
         }
 
-        let mut objects = Vec::with_capacity(jobs.len());
         let mut errors = Vec::new();
 
         std::thread::scope(|s| {
             let handles: Vec<_> = jobs
                 .iter()
-                .map(|(obj_path, argv)| {
+                .map(|entry| {
                     s.spawn(|| {
-                        let output = Command::new(&argv[0]).args(&argv[1..]).output();
+                        let argv = &entry.arguments;
+                        let output = Command::new(&argv[0])
+                            .args(&argv[1..])
+                            .current_dir(&entry.directory)
+                            .output();
                         match output {
                             Ok(o) if o.status.success() => {
-                                record_command(obj_path, argv);
-                                Ok(obj_path.clone())
+                                record_command(Path::new(&entry.output), argv);
+                                Ok(())
                             }
                             Ok(o) => Err(String::from_utf8_lossy(&o.stderr).trim().to_string()),
                             Err(e) => Err(e.to_string()),
@@ -819,7 +823,7 @@ impl Executor {
 
             for h in handles {
                 match h.join() {
-                    Ok(Ok(obj)) => objects.push(obj),
+                    Ok(Ok(())) => {}
                     Ok(Err(msg)) => errors.push(msg),
                     Err(_) => errors.push("compile thread panicked".to_string()),
                 }

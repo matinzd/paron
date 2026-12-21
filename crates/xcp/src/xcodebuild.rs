@@ -499,8 +499,14 @@ fn perform_build(
     let target =
         resolve_target(project, invocation, Path::new(&invocation.project)).map_err(failed)?;
     let configuration = invocation.configuration.as_deref().unwrap_or("Debug");
-    let base_dir = project_dir(&invocation.project);
-    let build_dir = build_dir_for(&invocation.project, invocation.derived_data.as_deref());
+    // Compile commands run in the project's directory, so nothing they name may be
+    // relative to the one `xcp` was started in.
+    let absolute = |path: &Path| std::path::absolute(path).map_err(|e| failed(e.to_string()));
+    let base_dir = absolute(&project_dir(&invocation.project))?;
+    let build_dir = absolute(&build_dir_for(
+        &invocation.project,
+        invocation.derived_data.as_deref(),
+    ))?;
 
     // With `-sdk iphoneos` the build targets a device: the SDK is located on
     // this machine (--sdk-root, $IPHONEOS_SDK, or an Xcode installation) and
@@ -534,7 +540,7 @@ fn perform_build(
                         // The simulator is a separate platform to the linker, and
                         // the triple says so.
                         triple: format!("{}-apple-ios{}-simulator", host_arch(), deployment),
-                        sdk_path: Some(found.root.clone()),
+                        sdk_path: Some(absolute(&found.root)?),
                         objc_runtime: invocation.objc_runtime,
                     }
                 }
@@ -557,7 +563,7 @@ fn perform_build(
                         // A device is arm64 whatever runs the build: an Intel or
                         // x86_64 host still produces an arm64 app.
                         triple: format!("arm64-apple-ios{deployment}"),
-                        sdk_path: Some(found.root.clone()),
+                        sdk_path: Some(absolute(&found.root)?),
                         objc_runtime: invocation.objc_runtime,
                     }
                 }

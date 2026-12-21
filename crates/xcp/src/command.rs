@@ -130,6 +130,8 @@ pub struct CompileEntry {
     pub file: String,
     /// The full argument vector (JSON array form, no shell quoting needed).
     pub arguments: Vec<String>,
+    /// The object file the command writes.
+    pub output: String,
 }
 
 /// Build the compile arguments for a single source file.
@@ -589,10 +591,16 @@ fn setting_eq(settings: &ResolvedSettings, key: &str, expected: &str) -> bool {
     matches!(settings.settings.get(key), Some(SettingValue::Str(s)) if s == expected)
 }
 
-/// Build a full `compile_commands.json` entry list for a target.
+/// Build a full `compile_commands.json` entry list for a target: the commands the
+/// executor runs.
 ///
+/// `include_dirs` are the modules of the Swift packages the build made first.
 /// `base_dir` is the directory containing the `.xcodeproj` (the working
 /// directory for commands); `build_dir` is where object files are written.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "an entry is assembled from the project, its settings and the toolchain"
+)]
 pub fn build_compile_db(
     project: &crate::pbxproj::PbxProject,
     base_dir: &Path,
@@ -601,6 +609,7 @@ pub fn build_compile_db(
     settings: &ResolvedSettings,
     target: &BuildTarget,
     toolchain: &Toolchain,
+    include_dirs: &[PathBuf],
 ) -> Vec<CompileEntry> {
     let sources = project.resolve_sources(base_dir, target_name);
     let mut entries = Vec::with_capacity(sources.len());
@@ -614,13 +623,19 @@ pub fn build_compile_db(
                 .and_then(|s| s.to_str())
                 .unwrap_or("out")
         ));
-        if let Some(arguments) =
+        if let Some(mut arguments) =
             compile_arguments(source, settings, target, toolchain, &obj_path, base_dir)
         {
+            arguments.extend(
+                include_dirs
+                    .iter()
+                    .map(|dir| format!("-I{}", dir.display())),
+            );
             entries.push(CompileEntry {
                 directory: base_dir.to_string_lossy().into_owned(),
                 file: source.path.to_string_lossy().into_owned(),
                 arguments,
+                output: obj_path.to_string_lossy().into_owned(),
             });
         }
     }

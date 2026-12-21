@@ -208,7 +208,14 @@ fn compile_db_produces_working_swiftc_command() {
     };
 
     let entries = xcp::command::build_compile_db(
-        &project, base_dir, &build_dir, "HelloiOS", &resolved, &target, &toolchain,
+        &project,
+        base_dir,
+        &build_dir,
+        "HelloiOS",
+        &resolved,
+        &target,
+        &toolchain,
+        &[],
     );
 
     assert_eq!(entries.len(), 1, "expected one compile entry");
@@ -296,6 +303,22 @@ fn executor_builds_and_runs_cli() {
 
     assert_eq!(output.run_stdout.as_deref(), Some("Hello from xcp"));
     assert!(output.exe_path.exists(), "executable not produced");
+
+    // The build ran from its compile database, and left it beside the products.
+    let database = std::fs::read_to_string(build_dir.join("HelloCLI/compile_commands.json"))
+        .expect("the compile database");
+    let entries: serde_json::Value = serde_json::from_str(&database).expect("valid JSON");
+    let entry = &entries[0];
+    let arguments: Vec<&str> = entry["arguments"]
+        .as_array()
+        .expect("arguments")
+        .iter()
+        .filter_map(|argument| argument.as_str())
+        .collect();
+    let object = Path::new(entry["output"].as_str().expect("an output"));
+    assert!(object.exists());
+    let ran = std::fs::read_to_string(object.with_extension("cmd")).expect("what ran");
+    assert_eq!(ran, arguments.join(" "));
 }
 
 /// `xcp sdk` end to end: inventory a fixture SDK, diff it, and report drift.

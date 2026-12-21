@@ -26,7 +26,9 @@ and clang tooling.
 
 ## Note, 2026-12-21
 
-The code does not follow this record fully. The executor builds its own commands
-with the same function the database uses (`compile_arguments`) and does not read the
-database. `compile_commands.json` is written only by `xcp --compile-db <file>`, and
-it leaves out the include paths of Swift packages.
+Until this date the executor built its own commands and `compile_commands.json` was
+written only on request. Both now follow this record: the executor runs the
+database's entries, and each build writes them to
+`<build dir>/<target>/compile_commands.json`. `xcp --compile-db <file>` writes the
+database without building, so it leaves out the module paths of Swift packages,
+which exist only after a build.

@@ -473,8 +473,12 @@ fn main() {
             std::process::exit(1);
         });
 
-    let build_target = make_build_target(&resolved, triple, sdk, objc_runtime);
-    let out_build_dir = build_dir.unwrap_or_else(|| base_dir.join(".build"));
+    // Compile commands run in the project's directory, so nothing they name may be
+    // relative to this one.
+    let absolute = |path: PathBuf| std::path::absolute(&path).unwrap_or(path);
+    let base_dir = absolute(base_dir);
+    let build_target = make_build_target(&resolved, triple, sdk.map(absolute), objc_runtime);
+    let out_build_dir = absolute(build_dir.unwrap_or_else(|| base_dir.join(".build")));
     let toolchain = Toolchain {
         swiftc: swiftc_cmd
             .as_deref()
@@ -499,6 +503,7 @@ fn main() {
             &resolved,
             &build_target,
             &toolchain,
+            &[],
         );
         let json = serde_json::to_string_pretty(&entries).unwrap_or_else(|e| {
             eprintln!("error: serialize compile db: {e}");
@@ -627,7 +632,15 @@ fn resolve_sdk_from_settings(settings: &pbxproj::ResolvedSettings) -> Option<Pat
 /// Split a command string into an argv on whitespace, so `"xcrun swiftc"`
 /// becomes `["xcrun", "swiftc"]`. Paths with spaces are not supported.
 fn split_command(cmd: &str) -> Vec<String> {
-    cmd.split_whitespace().map(|s| s.to_string()).collect()
+    let mut argv: Vec<String> = cmd.split_whitespace().map(|s| s.to_string()).collect();
+    // A bare name is looked up on `PATH`; a path has to survive the change of
+    // directory a compile command runs in.
+    if let Some(program) = argv.first_mut().filter(|program| program.contains('/')) {
+        if let Ok(path) = std::path::absolute(&*program) {
+            *program = path.to_string_lossy().into_owned();
+        }
+    }
+    argv
 }
 
 fn setting_str<'a>(settings: &'a pbxproj::ResolvedSettings, key: &str) -> Option<&'a str> {

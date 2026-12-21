@@ -54,7 +54,8 @@ newer one.
 ```
 
 `xcp` is the only program. It reads the project, computes a compile database
-([ADR 5](adr/0005-compile-database-between-resolve-and-build.md)), runs the
+([ADR 5](adr/0005-compile-database-between-resolve-and-build.md)), writes it to
+`<build dir>/<target>/compile_commands.json`, runs its commands with the
 compilers in parallel through argv prefixes
 ([ADR 6](adr/0006-toolchain-as-argv-prefixes.md)), links against the SDK with
 `ld64.lld`, assembles the bundle and seals it
