@@ -381,14 +381,45 @@ image reference's `renderingMode`, and the `application` state of a button.
 In the simulator, `Settings.storyboard` compiled by `xcp` and by `ibtool` gives the same
 properties for every view, and the same picture of the screen.
 
+## Colours
+
+`crates/xcp/src/ib/colour.rs` converts them, and `Colours.storyboard` in the tests has one of
+each kind. The conversion was decoded from what macOS returns for given colours.
+
+A nib holds a colour in extended sRGB (`NSColorSpace` 2) or in grey with a gamma of 2.2
+(`NSColorSpace` 4). `ibtool` converts the rest, in single precision:
+
+| Colour space in the document | What `ibtool` does |
+| --- | --- |
+| `sRGB`, `genericGamma22GrayColorSpace`, `deviceWhite` | nothing: the numbers as they are |
+| `displayP3` | to extended sRGB, so a component can be under 0 or over 1 |
+| `deviceRGB`, `calibratedRGB`, `adobeRGB1998` | to Display P3, cut to 0…1, and then to extended sRGB |
+| `calibratedWhite` | from a gamma of 1.8 to the one of sRGB |
+
+* **The curves** are `exp2(gamma * log2(x))`, with a polynomial for each function. They are
+  close to the exact value and not the nearest one, so a maths library gives another last
+  digit. `xcp` has the same polynomials, and that is why its numbers are the same.
+* The numbers of the document are read to ten significant digits and cut to 0…1. A
+  missing one is 0.
+* A component is there in single precision, and also in double (`UIRed-Double`) when that
+  is not the same number. A converted one has only the first.
+* A grey that is white, black or clear gets the name of that colour.
+* **System colours** come from a table in `ibtool`, not from the document's resources. The
+  table here is the one of Xcode 27.2. A name that is not in it is refused.
+* **Named colours**, the ones of an asset catalogue, have `UIDynamicCatalogName` and the
+  components the document's resources give. `ibtool` converts these in one step, without
+  Display P3, and does not round them to ten digits. The program looks the name up in its
+  `Assets.car` and takes the components when it is not there. `xcp` puts no named colours in
+  an app, so there the colour is the one for light mode, in dark mode too.
+
 ## What is not compiled
 
 * **Button configurations** (the filled, tinted, gray and plain styles), **menus** and
   **attributed text**, refused with the element named.
-* **Colours from an asset catalogue**, refused the same way.
-* **Colours outside sRGB.** `ibtool` converts a Display P3 or a calibrated colour. `xcp`
-  writes its components as they are, so the colour is a little different.
-
+* **CMYK colours and the system colours of macOS** (`colorSpace="catalog"`), refused the same
+  way. macOS converts CMYK with a colour profile, which `xcp` does not have. So is an sRGB, Display P3 or
+  Adobe RGB colour with a component over 1 when all are steps of 1/255: `ibtool` packs those
+  into bytes, and one that is too large gives an unrelated colour.
 * **Popover segues, and a segue from anything but a button, a text field or a container
   view.** A storyboard that uses one is refused, with
   the element named. Leaving it out would give a nib that loads and then lays out

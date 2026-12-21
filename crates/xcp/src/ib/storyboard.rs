@@ -16,6 +16,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::formats::xml::{Element, escape};
 use crate::formats::xmlplist::decode_base64;
+use crate::ib::colour::{self, Colour, Components};
 use crate::ib::nib::{Attribute, ClassEntry, Nib, Object, Value};
 
 /// One compiled file: a name inside the `.storyboardc` and its bytes.
@@ -34,7 +35,7 @@ pub struct CompiledStoryboard {
 /// What every nib of a document depends on.
 #[derive(Debug, Clone, Copy)]
 struct Context<'a> {
-    /// The document's `<resources>`, which say what a system colour looks like.
+    /// The document's `<resources>`, which describe the colours of the asset catalogue and the images.
     resources: Option<&'a Element>,
     /// The Swift module being built, which a class of the target belongs to.
     module: Option<&'a str>,
@@ -1714,7 +1715,7 @@ fn custom_class(element: &Element, target_module: Option<&str>) -> Option<String
 }
 
 /// A numeric attribute, if the element has it.
-fn number_attribute(element: &Element, name: &str) -> Result<Option<f64>, String> {
+pub(super) fn number_attribute(element: &Element, name: &str) -> Result<Option<f64>, String> {
     element
         .attribute(name)
         .map(|text| {
@@ -1968,7 +1969,7 @@ fn label_attributes(
     if !is_nil(element, "highlightedColor") {
         let highlighted = match colour_of(graph, element, "highlightedColor")? {
             Some(colour) => colour,
-            None => grey(graph, Some("blackColor"), 0.0, 1.0),
+            None => black(graph),
         };
         attributes.push(("UIHighlightedColor", at(highlighted)));
     }
@@ -2218,7 +2219,7 @@ fn button_content(graph: &mut Graph, element: &Element) -> Result<usize, String>
                 None => None,
             };
             let colour = match colour {
-                None if number == 0 => Some(grey(graph, Some("blackColor"), 0.0, 1.0)),
+                None if number == 0 => Some(black(graph)),
                 colour => colour,
             };
             content.extend(colour.map(|colour| (key, at(colour))));
@@ -2965,113 +2966,135 @@ fn colour_of(graph: &mut Graph, element: &Element, key: &str) -> Result<Option<u
     else {
         return Ok(None);
     };
-    if let Some(name) = colour.attribute("systemColor") {
-        return Ok(Some(system_colour(graph, name)?));
+    let system = ["systemColor", "cocoaTouchSystemColor"]
+        .iter()
+        .find_map(|attribute| colour.attribute(attribute));
+    if let Some(name) = system {
+        return system_colour(graph, name).map(Some);
     }
-    colour_object(graph, colour, None).map(Some)
+    if let (Some(name), None) = (colour.attribute("name"), colour.attribute("colorSpace")) {
+        return named_colour(graph, name).map(Some);
+    }
+    let mut colour = colour::read(colour, false)?;
+    let name = plain_name(&mut colour);
+    let name = name.map(|name| ("UISystemColorName", at(graph.string(name))));
+    Ok(Some(colour_object(
+        graph,
+        name.into_iter().collect(),
+        &colour,
+    )))
 }
 
-/// A colour given by its components, and the name the system resolves it by.
-fn colour_object(graph: &mut Graph, colour: &Element, name: Option<&str>) -> Result<usize, String> {
-    let alpha = number_attribute(colour, "alpha")?.unwrap_or(1.0);
-    if let Some(white) = number_attribute(colour, "white")? {
-        let name = name.or(match (white, alpha) {
-            (1.0, 1.0) => Some("whiteColor"),
-            (0.0, 1.0) => Some("blackColor"),
-            (0.0, 0.0) => Some("clearColor"),
-            _ => None,
-        });
-        return Ok(grey(graph, name, white, alpha));
-    }
-    let (Some(red), Some(green), Some(blue)) = (
-        number_attribute(colour, "red")?,
-        number_attribute(colour, "green")?,
-        number_attribute(colour, "blue")?,
-    ) else {
-        let key = colour.attribute("key").unwrap_or("colour");
-        return Err(format!("the {key} is of a kind that is not supported yet"));
+/// The name of white, black and clear, which `ibtool` gives a grey that is within the
+/// precision of a component of one of them.
+fn plain_name(colour: &mut Colour) -> Option<&'static str> {
+    let Components::Grey(white) = &mut colour.components else {
+        return None;
     };
-    let mut attributes = colour_name(graph, name);
-    attributes.push(("UIColorComponentCount", Value::Small(4)));
-    component(&mut attributes, "UIRed", "UIRed-Double", red);
-    component(&mut attributes, "UIGreen", "UIGreen-Double", green);
-    component(&mut attributes, "UIBlue", "UIBlue-Double", blue);
-    component(&mut attributes, "UIAlpha", "UIAlpha-Double", alpha);
-    attributes.push(("NSRGB", components(&[red, green, blue], alpha)));
-    attributes.push(("NSColorSpace", Value::Small(2)));
-    Ok(graph.add("UIColor", attributes))
-}
-
-fn colour_name(graph: &mut Graph, name: Option<&str>) -> Vec<(&'static str, Value)> {
-    name.map(|name| ("UISystemColorName", at(graph.string(name))))
+    let near = |a: f64, b: f64| (a - b).abs() <= f32::EPSILON.into();
+    let plain = [
+        ("whiteColor", 1.0, 1.0),
+        ("blackColor", 0.0, 1.0),
+        ("clearColor", 0.0, 0.0),
+    ];
+    let (name, exact_white, exact_alpha) = plain
         .into_iter()
-        .collect()
+        .find(|plain| near(*white, plain.1) && near(colour.alpha, plain.2))?;
+    (*white, colour.alpha) = (exact_white, exact_alpha);
+    Some(name)
 }
 
-/// A colour the system knows by name, with the components the document's
-/// resources give it. The name is what the system resolves; a colour the document
-/// does not describe is black to anything that only reads components.
+/// The colour of a text that has none of its own.
+fn black(graph: &mut Graph) -> usize {
+    let colour = Colour {
+        components: Components::Grey(0.0),
+        alpha: 1.0,
+    };
+    let name = ("UISystemColorName", at(graph.string("blackColor")));
+    colour_object(graph, vec![name], &colour)
+}
+
+/// A colour the system knows by name. The name is what it resolves; the components
+/// are for anything that only reads those.
 fn system_colour(graph: &mut Graph, name: &str) -> Result<usize, String> {
+    let colour = colour::system(name)
+        .ok_or_else(|| format!("the system colour {name} is not one this version knows"))?;
+    let name = ("UISystemColorName", at(graph.string(name)));
+    Ok(colour_object(graph, vec![name], &colour))
+}
+
+/// A colour of an asset catalogue. The program looks it up by its name, and takes the
+/// components, which the document's resources give, when the catalogue does not have it.
+fn named_colour(graph: &mut Graph, name: &str) -> Result<usize, String> {
     let described = graph.context.resources.and_then(|resources| {
         resources
-            .children_named("systemColor")
+            .children_named("namedColor")
             .find(|colour| colour.attribute("name") == Some(name))
             .and_then(|colour| colour.child("color"))
     });
-    match described {
-        Some(colour) => colour_object(graph, colour, Some(name)),
-        None => Ok(grey(graph, Some(name), 0.0, 1.0)),
-    }
+    let described =
+        described.ok_or_else(|| format!("the document's resources lack the colour {name}"))?;
+    let colour = colour::read(described, true)?;
+    let names = vec![
+        ("UIDynamicCatalogName", at(graph.string(name))),
+        ("UIDynamicCatalogUseNibBundle", Value::Empty),
+    ];
+    Ok(colour_object(graph, names, &colour))
 }
 
-fn grey(graph: &mut Graph, name: Option<&str>, white: f64, alpha: f64) -> usize {
-    let mut attributes = colour_name(graph, name);
-    attributes.push(("UIColorComponentCount", Value::Small(2)));
-    component(&mut attributes, "UIWhite", "UIWhite-Double", white);
-    component(&mut attributes, "UIAlpha", "UIAlpha-Double", alpha);
-    attributes.push(("NSWhite", components(&[white], alpha)));
-    attributes.push(("NSColorSpace", Value::Small(4)));
+/// A colour with the attributes that name it.
+fn colour_object(
+    graph: &mut Graph,
+    mut attributes: Vec<(&'static str, Value)>,
+    colour: &Colour,
+) -> usize {
+    let (parts, text, space): (Vec<_>, _, _) = match colour.components {
+        Components::Grey(white) => (vec![("UIWhite", "UIWhite-Double", white)], "NSWhite", 4),
+        Components::Rgb([red, green, blue]) => (
+            vec![
+                ("UIRed", "UIRed-Double", red),
+                ("UIGreen", "UIGreen-Double", green),
+                ("UIBlue", "UIBlue-Double", blue),
+            ],
+            "NSRGB",
+            2,
+        ),
+    };
+    let count = parts.len() as u8 + 1;
+    attributes.push(("UIColorComponentCount", Value::Small(count)));
+    let mut digits: Vec<String> = parts.iter().map(|part| three_digits(part.2)).collect();
+    if !same(colour.alpha, 1.0) {
+        digits.push(three_digits(colour.alpha));
+    }
+    let alpha = ("UIAlpha", "UIAlpha-Double", colour.alpha);
+    for (key, exact_key, value) in parts.into_iter().chain([alpha]) {
+        // In single precision, and again in double when that loses some.
+        attributes.push((key, Value::Number(value as f32)));
+        if !same(f64::from(value as f32), value) {
+            attributes.push((exact_key, Value::Double(value)));
+        }
+    }
+    attributes.push((text, Value::Bytes(digits.join(" ").into_bytes())));
+    attributes.push(("NSColorSpace", Value::Small(space)));
     graph.add("UIColor", attributes)
 }
 
 /// Whether two numbers are the same one. A margin of error would be wrong here:
 /// `ibtool` leaves a value out only when nothing is lost by it.
 #[expect(clippy::float_cmp, reason = "the values must be exactly equal")]
-fn same(a: f64, b: f64) -> bool {
+pub(super) fn same(a: f64, b: f64) -> bool {
     a == b
 }
 
-/// One colour component: in single precision, and to ten decimals when that loses
-/// some.
-fn component(
-    attributes: &mut Vec<(&'static str, Value)>,
-    key: &'static str,
-    exact_key: &'static str,
-    value: f64,
-) {
-    attributes.push((key, Value::Number(value as f32)));
-    if !same(f64::from(value as f32), value) {
-        attributes.push((exact_key, Value::Double((value * 1e10).round() / 1e10)));
-    }
-}
-
-/// Colour components as text, to three significant digits, with the alpha only
-/// when the colour is not solid.
-fn components(values: &[f64], alpha: f64) -> Value {
-    let mut parts: Vec<String> = values.iter().copied().map(three_digits).collect();
-    if !same(alpha, 1.0) {
-        parts.push(three_digits(alpha));
-    }
-    Value::Bytes(parts.join(" ").into_bytes())
-}
-
+/// A number as text with three significant digits, as `%.3g` writes it.
 fn three_digits(value: f64) -> String {
-    if value == 0.0 {
-        return "0".to_string();
+    let value = colour::significant(value, 3);
+    if value == 0.0 || value.abs() >= 1e-4 {
+        return value.to_string();
     }
-    let decimals = (2.0 - value.abs().log10().floor()).max(0.0);
-    let scale = 10f64.powf(decimals);
-    format!("{}", (value * scale).round() / scale)
+    let text = format!("{value:e}");
+    let (digits, exponent) = text.split_once("e-").expect("a small number");
+    format!("{digits}e-{exponent:0>2}")
 }
 
 #[cfg(test)]
@@ -3397,6 +3420,10 @@ mod tests {
             let view = format!("<{view} id=\"T-1\">{child}</{view}>");
             refusal(&format!("<subviews>{view}</subviews>"), "", "")
         };
+        let colour = |attributes: &str| {
+            let colour = format!("<color key=\"backgroundColor\" {attributes}/>");
+            inside("view", &colour)
+        };
         for (error, name) in [
             (
                 refusal("<variation key=\"default\"/>", "", ""),
@@ -3449,6 +3476,23 @@ mod tests {
                 ),
                 "borderStyle=\"odd\"",
             ),
+            (
+                colour("cyan=\"1\" alpha=\"1\" colorSpace=\"deviceCMYK\""),
+                "deviceCMYK",
+            ),
+            (
+                colour("name=\"labelColor\" catalog=\"System\" colorSpace=\"catalog\""),
+                "catalog",
+            ),
+            (
+                colour(
+                    "red=\"1.2\" green=\"0.2\" blue=\"0\" alpha=\"1\" colorSpace=\"custom\" \
+                     customColorSpace=\"sRGB\"",
+                ),
+                "over 1",
+            ),
+            (colour("systemColor=\"oddColor\""), "oddColor"),
+            (colour("name=\"Brand\""), "Brand"),
         ] {
             assert!(error.contains(name), "unhelpful error: {error}");
         }
@@ -3497,6 +3541,14 @@ mod tests {
         // runtime attributes, on the views and on the controller.
         let compiled = compile(&source("Settings.storyboard"), "Settings", None).expect("compiles");
         assert_same_catalogue(&compiled, "Settings.storyboardc");
+    }
+
+    #[test]
+    fn colours_are_the_ones_ibtool_writes() {
+        // Every colour space, system colour and way to name one, on a view of its own:
+        // the values a conversion gives, to the last bit.
+        let compiled = compile(&source("Colours.storyboard"), "Colours", None).expect("compiles");
+        assert_same_catalogue(&compiled, "Colours.storyboardc");
     }
 
     #[test]
