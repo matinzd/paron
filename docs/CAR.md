@@ -225,7 +225,7 @@ runtime.
 
 So the writer is complete for the container and the rendition, and a whole
 catalogue can be produced once that key is known. Until then `xcp` ships a
-catalogue's images as loose files, which the system also reads (see the README).
+catalogue's images as loose files, which the system also reads ([`ASSETS.md`](ASSETS.md)).
 
 `fixtures/AssetsSample/Assets.car` is a real three-file catalogue — one 4×4 PNG —
 kept precisely so the reader and the writer can be tested against what `actool`

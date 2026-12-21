@@ -3,7 +3,7 @@
 What is left to do, then what is done and what each step taught.
 
 The pipeline builds, packages, signs and archives Objective-C and Swift apps; see
-the stage table in the [readme](../README.md).
+the stage table in [`FEATURES.md`](FEATURES.md).
 
 ## Next
 

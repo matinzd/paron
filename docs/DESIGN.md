@@ -13,7 +13,7 @@ device ([ADR 2](adr/0002-build-with-apples-sdk.md)).
 |---|---|---|
 | 1. Project | `.pbxproj` or `.xcproj` → object model, settings resolution, source and resource resolution, `compile_commands.json` | done |
 | 2. Cross-compile | `arm64-apple-ios` triples, SDK as sysroot, `ld64.lld`, stub preparation | done |
-| 3. Package | `<Name>.app`: executable, processed `Info.plist`, resources (what is compiled and what is refused is in the [readme](../README.md)) | done |
+| 3. Package | `<Name>.app`: executable, processed `Info.plist`, resources (what is refused is in [`LIMITATIONS.md`](LIMITATIONS.md)) | done |
 | 4. Sign | ad-hoc or with an Apple identity: `_CodeSignature/CodeResources`, code directory sealing `Info.plist`, resources and entitlements | done |
 | 5. Install | hand the bundle to a device, with `devicectl` or `ideviceinstaller`; `xcp` has no install command | done, outside `xcp` |
 

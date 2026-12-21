@@ -1,0 +1,61 @@
+# Known limitations
+
+What `xcp` cannot do yet. When something is not supported, the build stops and names it. It
+prints a warning when the app still works without it. The exceptions are marked **no
+message**. What is planned is in [`PLAN.md`](PLAN.md).
+
+## Storyboards and xibs
+
+These stop the build. A `.storyboardc` or `.nib` compiled on a Mac and placed beside the
+source is used in its place ([`ASSETS.md`](ASSETS.md)).
+
+* **Button configurations** (the filled, tinted, gray and plain styles), **menus** and
+  **attributed text**.
+* **Popover segues, and a segue from anything but a button, a text field or a container
+  view.**
+* **Size class variations, the keyboard layout guide and `lastBaseline`.**
+* **Views outside the supported list**, for example a date picker.
+* **Controllers other than a view controller and a navigation controller**, a navigation
+  controller inside another, the bar's style, bars that hide themselves, bar button items,
+  tab bar items and gesture recognizers.
+
+### Colours
+
+All other colours have exactly the values that `ibtool` writes
+([`STORYBOARDS.md`](STORYBOARDS.md#colours)). These stop the build, and all are rare:
+
+| Colour | Why | When it happens |
+| --- | --- | --- |
+| CMYK | macOS converts it with a colour profile that `xcp` does not have | the colour was picked with the CMYK sliders |
+| A system colour of macOS (`colorSpace="catalog"`) | `xcp` builds for iOS | the element was copied from a Mac app |
+| A system colour that `xcp` does not know | the table is the one of Xcode 27.2 | a newer Xcode adds a colour. Add it to `system` in `crates/xcp/src/ib/colour.rs` |
+| A named colour that is not in the document's `<resources>` | its components are not known | the file was edited by hand |
+| An sRGB, Display P3 or Adobe RGB colour with an alpha over 1, or with a component over 1 when all are steps of 1/255 | `ibtool` packs these into bytes, and a number that is too large gives an unrelated colour | the file was edited by hand |
+
+A colour of an asset catalogue compiles. An app without an `Assets.car` shows its light mode
+look in dark mode too, and the build prints a warning.
+
+## Asset catalogues
+
+* `xcp` cannot write a whole `Assets.car`. Images and the app icon ship as loose files.
+* Named colours, symbol images, variants for a device, tinting and focus variants, and
+  rendering intents are left out: **no message**.
+
+An `Assets.car` compiled on a Mac has none of these limits ([`ASSETS.md`](ASSETS.md)).
+
+## Other files that need a compiler of Apple
+
+* **Metal shaders, Core Data models, Core ML models and intent definitions** stop the build,
+  which names the compiler they need. An app without its `default.metallib` or `.momd` would
+  fail when it runs. `XCP_IGNORE_UNCOMPILED_SOURCES` and `XCP_COPY_UNCOMPILED_RESOURCES`
+  override this.
+
+## Projects and toolchain
+
+* **The SDK must be supplied**, from an Xcode installation. `xcp` never ships it.
+* **Swift must have the major and minor version of the SDK's compiler**, 6.4 for an Xcode 27
+  SDK. Another version is refused ([`USAGE.md`](USAGE.md#the-swift-toolchain)).
+* **A Swift package that depends on other packages or declares resources** is refused.
+* **iOS only.** watchOS and tvOS are not supported.
+* **No install command.** Use `devicectl` on a Mac or `ideviceinstaller` on Linux
+  ([`DEVICE.md`](DEVICE.md#installing)).

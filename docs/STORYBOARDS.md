@@ -410,29 +410,13 @@ A nib holds a colour in extended sRGB (`NSColorSpace` 2) or in grey with a gamma
   components the document's resources give. `ibtool` converts these in one step, without
   Display P3, and does not round them to ten digits. The program looks the name up in its
   `Assets.car` and takes the components when it is not there. `xcp` puts no named colours in
-  an app, so there the colour is the one for light mode, in dark mode too.
+  an app, so there the colour is the one for light mode, in dark mode too. The build
+  prints a warning when an app without an `Assets.car` uses one.
 
 ## What is not compiled
 
-* **Button configurations** (the filled, tinted, gray and plain styles), **menus** and
-  **attributed text**, refused with the element named.
-* **CMYK colours and the system colours of macOS** (`colorSpace="catalog"`), refused the same
-  way. macOS converts CMYK with a colour profile, which `xcp` does not have. So is an sRGB, Display P3 or
-  Adobe RGB colour with a component over 1 when all are steps of 1/255: `ibtool` packs those
-  into bytes, and one that is too large gives an unrelated colour.
-* **Popover segues, and a segue from anything but a button, a text field or a container
-  view.** A storyboard that uses one is refused, with
-  the element named. Leaving it out would give a nib that loads and then lays out
-  wrong, or a screen that cannot be reached. **Outlets are compiled** — an
-  `<outlet property="view" destination="V-1"/>` becomes the connection that sets
-  it, which is what `initWithNibName:` needs to hand a controller its view.
-* **Size class variations, the keyboard layout guide and `lastBaseline`**, refused the
-  same way.
-* **Views outside the supported list** (a date picker, for example), refused the
-  same way.
-* **Controllers other than a view controller and a navigation controller**, a navigation
-  controller inside another, the bar's style, bars that hide themselves, bar button
-  items, tab bar items and gesture recognizers, refused the same way.
+[`LIMITATIONS.md`](LIMITATIONS.md) has the list. The build stops and names the element,
+because a nib without it would load and then lay out wrong, or lack a screen.
 
 A `.storyboardc` compiled elsewhere and placed beside the `.storyboard` is shipped
 as it is, so a storyboard that `xcp` refuses can still be built that way.
