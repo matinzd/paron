@@ -206,3 +206,50 @@ mod tests {
         assert_eq!(check.detail, "install it");
     }
 }
+
+#[cfg(test)]
+mod coverage {
+    use super::*;
+
+    #[test]
+    fn the_checks_are_the_ones_a_build_needs_in_order() {
+        // A build needs a compiler, a linker, an SDK, the Swift modules that SDK
+        // expects, an identity to sign with and a profile to sign for. A check
+        // that disappears from here disappears from the output too, which is how
+        // a machine looks ready when it is not.
+        let names: Vec<&str> = run().iter().map(|check| check.name).collect();
+        for expected in ["clang", "swiftc", "Mach-O linker", "iOS SDK", "signing"] {
+            assert!(
+                names.iter().any(|name| name.contains(expected)),
+                "{expected} is not checked: {names:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn every_check_names_itself_and_reports_something() {
+        for check in run() {
+            assert!(!check.name.is_empty());
+            assert!(
+                !check.detail.trim().is_empty(),
+                "{} says nothing",
+                check.name
+            );
+        }
+    }
+
+    #[test]
+    fn a_failed_check_exits_non_zero() {
+        // The exit code is what a script reads, so it has to follow the failures
+        // and not the successes.
+        let checks = run();
+        let failures = checks.iter().filter(|check| !check.ok).count();
+        let exit = run_cli();
+        assert_eq!(
+            exit,
+            if failures > 0 { 1 } else { 0 },
+            "{failures} of {} checks failed but the exit code was {exit}",
+            checks.len()
+        );
+    }
+}

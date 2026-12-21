@@ -32,13 +32,20 @@ pub fn entries(
                 .file_name()
                 .and_then(|n| n.to_str())
                 .unwrap_or("");
+            // A compiled artefact beside the source means the build ships that
+            // and needs no compiler, so the report must not ask for one either.
+            let uncompiled = if crate::package::compiled_counterpart(&resource.source).is_some() {
+                None
+            } else {
+                crate::package::uncompiled_kind(name)
+            };
             Entry {
                 source: resource.source.display().to_string(),
                 destination: resource
                     .destination
                     .clone()
                     .unwrap_or_else(|| name.to_string()),
-                uncompiled: crate::package::uncompiled_kind(name),
+                uncompiled,
             }
         })
         .collect();
@@ -84,5 +91,76 @@ mod tests {
         assert!(crate::package::uncompiled_kind("View.xib").is_some());
         assert!(crate::package::uncompiled_kind("greeting.txt").is_none());
         assert!(crate::package::uncompiled_kind("en.lproj").is_none());
+    }
+}
+
+#[cfg(test)]
+mod coverage {
+    use super::*;
+
+    /// A project with one target whose resources phase lists the given files.
+    fn project_with(resources: &[&str]) -> crate::pbxproj::PbxProject {
+        let mut files = String::new();
+        let mut phases = String::new();
+        let mut children = String::new();
+        for (index, path) in resources.iter().enumerate() {
+            let name = format!("F{index}");
+            let build = format!("B{index}");
+            children.push_str(&format!("{name}, "));
+            files.push_str(&format!(
+                "{name} = {{isa = PBXFileReference; path = \"{path}\"; sourceTree = \"<group>\"; }}; \
+                 {build} = {{isa = PBXBuildFile; fileRef = {name}; }}; "
+            ));
+            phases.push_str(&format!("{build}, "));
+        }
+        let text = format!(
+            "{{ objects = {{ A1 = {{isa = PBXProject; mainGroup = G1; targets = (T1); }}; \
+             G1 = {{isa = PBXGroup; children = ({children}); sourceTree = \"<group>\"; }}; \
+             {files} P1 = {{isa = PBXResourcesBuildPhase; files = ({phases}); }}; \
+             T1 = {{isa = PBXNativeTarget; name = App; buildPhases = (P1); \
+                   productType = \"com.apple.product-type.application\"; }}; }}; \
+             rootObject = A1; }}"
+        );
+        crate::pbxproj::PbxProject::parse(text.as_bytes()).expect("parse")
+    }
+
+    #[test]
+    fn a_resource_that_needs_a_compiler_is_reported_as_such() {
+        let dir = std::env::temp_dir().join("xcp_resources_plain");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let project = project_with(&["Main.storyboard", "notes.txt"]);
+        let entries = entries(&project, &dir, "App");
+
+        let storyboard = entries
+            .iter()
+            .find(|entry| entry.destination == "Main.storyboard")
+            .expect("the storyboard");
+        assert!(
+            storyboard.uncompiled.is_some(),
+            "a storyboard with no compiled form should need ibtool"
+        );
+        let notes = entries
+            .iter()
+            .find(|entry| entry.destination == "notes.txt")
+            .expect("notes");
+        assert!(notes.uncompiled.is_none(), "a text file needs no compiler");
+    }
+
+    #[test]
+    fn a_resource_whose_compiled_form_is_present_needs_nothing() {
+        // What the report says and what the build does have to agree: with a
+        // `.storyboardc` beside the source, packaging ships that and no compiler
+        // is needed — reporting otherwise sends the reader looking for one.
+        let dir = std::env::temp_dir().join("xcp_resources_compiled");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("Main.storyboardc")).unwrap();
+        let project = project_with(&["Main.storyboard"]);
+        let entries = entries(&project, &dir, "App");
+        assert_eq!(entries.len(), 1);
+        assert!(
+            entries[0].uncompiled.is_none(),
+            "a compiled storyboard is reported as needing a compiler"
+        );
     }
 }
