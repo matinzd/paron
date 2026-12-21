@@ -80,7 +80,7 @@ container and the index:
 | block | tag | content |
 |---|---|---|
 | descriptor payload | — | `scale` and `idiom` as small integers a few bytes apart (changing 1x to 2x flips one byte, universal to iphone flips the next), plus references into the key tables |
-| image metadata | `ISTC` | version, alpha class, width and height, then `BGRA` and a flag, then the source file name (`sample.png`); decoded in full below |
+| image metadata | `ISTC` | version, rendering intent, width and height, then `BGRA` and a flag, then the source file name (`sample.png`); decoded in full below |
 | image data | `MLEC` | the pixels, compressed — the only place they exist in the file |
 | catalogue metadata | `META` | build strings (`Xcode 27.2 (27B52) via AssetCatalogAgent-AssetRuntime`) and the catalogue's own info |
 
@@ -114,15 +114,15 @@ prologue included. For a 4×4 image `actool` emits:
 |---|---|---|
 | `0x00` | `ISTC` | tag |
 | `0x04` | `1` | version |
-| `0x08` | `16` | alpha class: `16` opaque, `8` when the source has alpha |
+| `0x08` | `16` | `template-rendering-intent`: `0` original, `8` template, `16` automatic; `0` in an icon |
 | `0x0c` | `4` | width |
 | `0x10` | `4` | height |
-| `0x14` | `100` | constant in every catalogue compiled here |
-| `0x18` | `BGRA` | pixel order |
-| `0x1c` | `1` | premultiplied alpha |
+| `0x14` | `100` | scale, in hundredths: `200` for 2x |
+| `0x18` | `BGRA` | pixel order; `GEPJ` for a JPEG file |
+| `0x1c` | `1` | colour space: `1` sRGB, `0` when the payload says |
 | `0x20` | `0` | — |
-| `0x24` | `12` | source file name length, rounded up to four |
-| `0x28` | `sample.png` | the source file name, then zero padding |
+| `0x24` | `12` | layout: `12` an image, `1003` a part of an atlas, `1004` an atlas, `1009` a colour, `1010` the sizes of an icon |
+| `0x28` | `sample.png` | the source file name, in 128 bytes that end with a zero |
 | `0xa8` | table | the attribute table below |
 | … | `MLEC` | the pixel payload below |
 
@@ -155,21 +155,30 @@ The record identifiers and the `1, 0, 0` prefixes never change.
 
 ### The pixel payload
 
-`MLEC` is a 32-byte header then the frame: `MLEC`, a version (`2` opaque, `0` when
-the source has alpha), `11`, **payload length = frame length + 16**, `1`, `4`,
-**frame length**, `0`. The frame is the `dmp2` chunk described above. Because the
+`MLEC` is a 32-byte header then the frame: `MLEC`, a flag (`2` for an opaque image,
+`0` for one with alpha), the compression, here `11`, **payload length = frame length +
+16**, `1`, `4`, **frame length**, `0`. The frame is the `dmp2` chunk described above. Because the
 lengths nest — `ISTC` length, `MLEC` length, frame length, table length — a writer
 has to recompute all four, which is why replacing pixels without touching the
 table produced a catalogue that loaded and drew black.
 
 `fixtures/AssetsSample/actool/` keeps `actool`'s own chunks for 1×1, 2×2 and 4×4
 images, so the encoder is tested against the compiler rather than itself:
-`encode_rendition` reproduces the 1×1 and 2×2 chunks byte for byte. Those two
+`rendition::bitmap` reproduces the 1×1 and 2×2 chunks byte for byte. Those two
 sizes are the ones `actool` stores uncompressed (`01`); at 3×3 and above it
-switches to the predicted variant (`03`, `04` further up). A writer here emits the
-uncompressed frame at any size, and a 4×4 catalogue rewritten that way draws
-correctly in the simulator — so the uncompressed variant is not limited to the
-sizes the compiler happens to choose it for.
+switches to the predicted variant (`03`, `04` further up), which is not decoded.
+The uncompressed frame is read at any size.
+
+A larger image is written here the way `actool` does it for iOS 9 to 12, and for app
+icons still: compression `4`, which is LZFSE, and `1` added to the flag. The header is
+then four words, the last one the number of blocks. Each block is `KCBC`, eight zero
+bytes, the number of rows, the length, and an LZFSE stream of those rows, padded to
+the stride. `actool` cuts an image in thirds. The streams here are of the simplest kind
+(`bvxn`), and with those iOS 27 drew the end of a block black when it held 2 MB that
+hardly compressed. Blocks of 1 MB were right, so the limit is 512 KB.
+
+A JPEG file is kept as it is: `DWAR`, `0`, its length, and the file. The prologue has no
+width and height, the table has no stride, and record `1006` is the EXIF orientation.
 
 ## Rewriting an archive
 
@@ -179,53 +188,51 @@ index (a capacity of 256, the pointers, a zero free count, 16 reserved bytes).
 `actool` leaves a 48-byte unreferenced region between the blocks and the
 variables; a rewrite zero-fills it, and the result loads.
 
-## What a whole catalogue still needs
+## The tables
 
-A `RATC` chunk holds the tool string and one descriptor per rendition; the
-`RENDITIONS`, `FACETKEYS`, `APPEARANCEKEYS` and `BITMAPKEYS` trees index them, and
-the `RATC` descriptors and per-rendition key records carry a **16-bit key for the
-image set's name** (`0x4820` for `Sample`, `0x764d` for `LongerName`). The system
-computes that key from the name it is asked for and looks it up, so a catalogue
-renamed without recomputing it is not found: writing the name string and leaving
-the key alone makes `imageNamed:` return nil. That key is the one piece of the format still unaccounted for. What the compiler
-was made to tell us about it, by compiling catalogues that differ in one name:
+`car_writer` writes these; its test compares each block with the one in
+`fixtures/AssetsSample/Assets.car`.
 
-| name | key | name | key |
-|---|---|---|---|
-| `A` | `0xaa16` | `AAAA` | `0xeb38` |
-| `B` | `0x0ba3` | `AAAAA` | `0x7331` |
-| `AA` | `0xe4fa` | `AAB` | `0x72bb` |
-| `AB` | `0x4587` | `ABA` | `0x9247` |
-| `BA` | `0x6513` | `BAA` | `0xb257` |
-| `Sample` | `0x4820` | `sample` | `0x4820` |
-| `Sample1` | `0xe945` | `Hello` / `hello` | `0x5865` |
+`KEYFORMAT` lists the attributes that make up a rendition's key, by number: `7`
+appearance (`1` is dark), `13` language, `12` scale, `15` device (`0` any, `1` iPhone,
+`2` iPad, `4` CarPlay, `6` the App Store), `16` screen size, `9` icon size (only when
+there is an icon), `17` identifier, `1` element (`85`) and `2` part (`181` an image,
+`220` an icon, `218` the sizes of an icon).
 
-The name is **case-folded** before hashing — `Hello` and `hello` give the same key,
-which is why a case-sensitive hash could not have matched. Order matters (`AB` and
-`BA` differ), and the key is a function of the name alone: the same name keeps its
-key across catalogues with different layouts, scales and image sizes.
+* `RENDITIONS`: from a key, one 16-bit value for each attribute, to an `ISTC` chunk.
+* `FACETKEYS`: from a name to its element, part and identifier.
+* `APPEARANCEKEYS`: from `UIAppearanceAny` and `UIAppearanceDark` to their numbers.
+* `BITMAPKEYS`: from an identifier to a mask, for each attribute, of the values it has
+  among the renditions. The keys are in the entries themselves, not in blocks.
 
-Ruled out so far, each checked against all of the names above: every CRC‑16
-polynomial (all 65536, with both reflections, four initial values, both final
-xors, and the case-folded bytes), every multiplicative-add and multiplicative-xor
-16‑bit hash over the whole multiplier range, djb2/djb2-xor/sdbm/Java/Berkeley
-families, FNV‑1 and FNV‑1a (also with all 65536 seeds), Jenkins one-at-a-time and
-lookup3, SuperFastHash, Murmur 2 and 3 (all seeds), xxHash32, Adler‑32, CRC‑32 and
-CRC‑32C, the CoreFoundation string hash (`CFHash`/`NSString.hash`), and digest
-prefixes of MD5/SHA‑1/SHA‑256/SHA‑512/BLAKE2 — with and without length prefixes,
-NUL terminators, case folding, five‑bit masking and UTF‑16 encodings. Several of
-those were also tried with a final avalanche (`fmix32`, the xxHash avalanche,
-Murmur2's mix, Wang's and splitmix's finalisers).
+A tree's head has, after the path count, a byte that is `1` for keys in the entries, and
+the length of a key, or `0xffffffff` when they differ. When they are all as long, each
+page ends with four zero bytes and **a copy of its keys**. The system reads that copy: a
+key changed only in its block is not found.
 
-What that leaves is a hash with a strong final mix and an unknown state size, or
-something outside this family entirely. It is worth noting how the value is used
-rather than how it is computed: a catalogue renamed without recomputing it is not
-found (`imageNamed:` returns nil), so the key must match what the system derives at
-runtime.
+A page holds up to 256 entries here (64 in `BITMAPKEYS`, whose pages are 1024 bytes).
+When there are more, a page of pages has `isLeaf` 0, a pair of child and key for each
+page but the last, where the key is the last one in that page, and then the last child.
 
-So the writer is complete for the container and the rendition, and a whole
-catalogue can be produced once that key is known. Until then `xcp` ships a
-catalogue's images as loose files, which the system also reads ([`ASSETS.md`](ASSETS.md)).
+### The identifier
+
+`actool` makes the identifier of `Sample`, `0x2048`, from the name, and how is not
+known. It does not have to be: the system finds the identifier in `FACETKEYS` and looks
+for it in `RENDITIONS`, and never computes it. This was checked in the simulator with
+the fixture. Changed to another value in both tables, the copy of the keys included, the
+image loads; changed in only one, `imageNamed:` returns nil. So `car_writer` numbers the
+assets from 1, and two names never share an identifier.
+
+### App icons
+
+Every image of an icon is a rendition of part `220`. Its icon size is the place of its
+size among all the sizes in the set, from 1. For each device there is also a rendition
+of part `218`, scale 1 and icon size 0, with layout `1010`: `SISM`, `1`, a count, and
+the width, height and number of each size. An icon for any device, such as a single
+1024×1024 one, is there once for iPhone and once for iPad.
+
+`actool` also leaves two loose files for the home screen, `AppIcon60x60@2x.png` and
+`AppIcon76x76@2x~ipad.png`. The iOS 27.2 simulator shows the icon without them.
 
 `fixtures/AssetsSample/Assets.car` is a real three-file catalogue — one 4×4 PNG —
 kept precisely so the reader and the writer can be tested against what `actool`

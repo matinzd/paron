@@ -404,10 +404,9 @@ fn sdk_inventory_and_diff_work_on_a_fixture() {
     );
 }
 
-/// An asset catalogue reaches the bundle without a compiler: its images ship as
-/// loose files, which `imageNamed:` looks for when there is no `Assets.car`.
+/// An asset catalogue is compiled into the `Assets.car` of the bundle.
 #[test]
-fn an_asset_catalogue_is_packaged_as_loose_images() {
+fn an_asset_catalogue_is_packaged_compiled() {
     let fixture = fixture("HelloAssets");
     let project = PbxProject::parse(
         &std::fs::read(fixture.join("HelloAssets.xcodeproj/project.pbxproj"))
@@ -423,7 +422,6 @@ fn an_asset_catalogue_is_packaged_as_loose_images() {
         .expect("the asset catalogue is a resource");
     assert!(catalogue.source.is_dir());
 
-    // Packaging copies each image set out under its own name.
     let products = std::env::temp_dir().join("xcp_assets_integration");
     let _ = std::fs::remove_dir_all(&products);
     std::fs::create_dir_all(&products).unwrap();
@@ -445,14 +443,11 @@ fn an_asset_catalogue_is_packaged_as_loose_images() {
     })
     .expect("assembles");
 
-    let image = bundle.path.join("Sample.png");
-    assert!(image.is_file(), "no image at {}", image.display());
-    // The set's own PNG, byte for byte.
-    let source = fixture.join("Resources/Assets.xcassets/Sample.imageset/sample.png");
-    assert_eq!(
-        std::fs::read(&image).unwrap(),
-        std::fs::read(&source).unwrap()
-    );
+    let data = std::fs::read(bundle.path.join("Assets.car")).expect("the compiled catalogue");
+    let car = xcp::assets::car::Car::parse(&data).expect("parses");
+    let names = car.tree_of(&data, "FACETKEYS").expect("the names");
+    assert_eq!(names.paths, 2, "an image set and the app icon");
+    assert!(data.windows(6).any(|window| window == b"Sample"));
     assert!(
         !bundle.path.join("Assets.xcassets").exists(),
         "the catalogue itself must not ship"

@@ -3,8 +3,8 @@
 `actool` compiles `.xcassets` into `Assets.car`, and `ibtool` compiles a
 `.storyboard` into a `.storyboardc` and a `.xib` into a `.nib`. `xcp` compiles
 simple storyboards itself ([`STORYBOARDS.md`](STORYBOARDS.md) records the
-format and what is refused). For the rest, there are three ways to build an app that
-needs these compilers:
+format and what is refused), and the images and app icon of a catalogue. There are three
+ways to build an app that needs these compilers:
 
 **1. Compile once on a Mac, commit the artefact.** The compiled form is a static
 file the app reads; regenerate it when the sources change.
@@ -25,23 +25,19 @@ source, so the project does not even have to change.
 command, so a project can fetch the artefacts from a Mac over `ssh` — or a macOS
 CI job can compile them and hand them to the Linux build.
 
-**3. Let `xcp` ship what it can.** An uncompiled catalogue does not have to stop
-the build: `xcp` copies each image set out as a loose file — `Sample.imageset`
-becomes `Sample.png`, its 2x and 3x entries `Sample@2x.png` and `Sample@3x.png` —
-and `imageNamed:` looks for exactly that when the bundle carries no `Assets.car`.
-The app needs no change.
+**3. Let `xcp` compile it.** Image sets and the app icon compile into an `Assets.car`:
 
-An `AppIcon.appiconset` is carried too: its images are copied out as
-`AppIcon60x60@2x.png` and friends, and `Info.plist` gains a `CFBundleIcons` entry
-naming `AppIcon60x60`, which is what the launcher reads when there is no
-catalogue. Both paths were checked on a simulator: the app draws its image and its
-icon appears on the home screen.
+* PNG and JPEG images, by scale and by device (iPhone, iPad, CarPlay), with dark
+  variants and rendering intents, in folders with or without a namespace.
+* The app icon, from one 1024×1024 image or one image for each size. `Info.plist` gets
+  the `CFBundleIcons` entries that `actool` would give.
 
-The writer is `xcp::assets::car`: it emits a rendition (prologue, attribute table, `MLEC`,
-pixel frame) that reproduces `actool`'s own bytes for small images, and rewrites
-the archive around it, which the simulator draws correctly. A whole catalogue also
-needs the 16-bit key an image set is looked up by, which is still open — see
-[`CAR.md`](CAR.md).
+An image that does not compile ships as a loose file under the name `imageNamed:` tries,
+for example `Sample@2x.png`, and the build prints a warning. The app finds a PNG that way.
+
+The result was compared with `actool`'s in the iOS 27.2 simulator: the same images load
+for each scale, device and appearance, and the icon shows on the home screen.
+[`CAR.md`](CAR.md) records the format.
 
 A launch storyboard does not need a compiler: when
 no compiled one ships beside the sources, the bundle's plist gets the file-free

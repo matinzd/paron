@@ -32,14 +32,26 @@ All other colours have exactly the values that `ibtool` writes
 | A named colour that is not in the document's `<resources>` | its components are not known | the file was edited by hand |
 | An sRGB, Display P3 or Adobe RGB colour with an alpha over 1, or with a component over 1 when all are steps of 1/255 | `ibtool` packs these into bytes, and a number that is too large gives an unrelated colour | the file was edited by hand |
 
-A colour of an asset catalogue compiles. An app without an `Assets.car` shows its light mode
-look in dark mode too, and the build prints a warning.
+A colour of an asset catalogue compiles. The app shows its light mode look in dark mode too,
+unless an `Assets.car` compiled on a Mac has the colour. The build prints a warning.
 
 ## Asset catalogues
 
-* `xcp` cannot write a whole `Assets.car`. Images and the app icon ship as loose files.
-* Named colours, symbol images, variants for a device, tinting and focus variants, and
-  rendering intents are left out: **no message**.
+Image sets and the app icon compile into an `Assets.car`. The build prints a warning for
+each thing it leaves out. A damaged `Contents.json` stops the build.
+
+* **Colour sets.** `colorNamed:` finds nothing, and a storyboard shows the light mode look
+  of the colour in dark mode too.
+* **Symbols, data sets and sprite atlases.**
+* **Dark and tinted app icons**, slicing and alignment insets, and images for a size class,
+  a display gamut or a language.
+* **PDF, SVG and HEIC images, and a PNG that is not sRGB** ship as loose files. The app
+  finds such a PNG by its name. It does not find the others without their extension.
+* **The file is larger than `actool`'s**, which predicts pixels before it compresses them.
+* **A single 1024×1024 icon is not resized into loose files**: **no message**. The home
+  screen takes it from `Assets.car`.
+* **Not tested: a real device and an App Store upload.** The iOS 27.2 simulator is where the
+  file was checked.
 
 An `Assets.car` compiled on a Mac has none of these limits ([`ASSETS.md`](ASSETS.md)).
 

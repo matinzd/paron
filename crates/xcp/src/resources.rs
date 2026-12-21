@@ -62,7 +62,7 @@ fn destination(resource: &Resource) -> String {
     let shipped = shipped_source(resource);
     let stem = shipped.file_stem().unwrap_or_default().to_string_lossy();
     match shipped.extension().and_then(|extension| extension.to_str()) {
-        Some("xcassets") => "(its images, loose)".to_string(),
+        Some("xcassets") => "Assets.car".to_string(),
         Some("xcstrings") => format!("*.lproj/{stem}.strings"),
         _ => crate::package::bundled_path(resource).display().to_string(),
     }
@@ -123,8 +123,7 @@ mod tests {
 
     #[test]
     fn interface_files_are_compiled_here() {
-        // An asset catalog ships its images loose, and both `.storyboard` and
-        // `.xib` compile here, so none of them asks for a compiler nobody has.
+        // An asset catalog, a `.storyboard` and a `.xib` compile here, so none of them asks for a compiler nobody has.
         assert!(crate::package::uncompiled_kind("Assets.xcassets").is_none());
         assert!(crate::package::uncompiled_kind("Main.storyboard").is_none());
         assert!(crate::package::uncompiled_kind("View.xib").is_none());
@@ -224,8 +223,8 @@ mod coverage {
         assert_eq!(
             landed,
             [
-                ("(its images, loose)", true),
                 ("*.lproj/Localizable.strings", true),
+                ("Assets.car", true),
                 ("View.nib", true),
                 ("notes.txt", false),
             ]

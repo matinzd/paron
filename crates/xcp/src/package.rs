@@ -10,7 +10,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::assets::catalog::{CatalogExpansion, expand_asset_catalog};
+use crate::assets::catalog::{self, AppIcon};
 use crate::formats::plist::{Plist, PlistDict};
 use crate::formats::xmlplist::to_xml;
 
@@ -76,16 +76,19 @@ pub fn assemble(spec: &BundleSpec<'_>) -> io::Result<AppBundle> {
         .iter()
         .find(|(key, _)| key == "PRODUCT_MODULE_NAME")
         .map(|(_, module)| module.as_str());
-    let mut icons: Vec<String> = Vec::new();
-    for resource in spec.resources {
-        if let Some(expansion) = copy_resource(resource, &app_path, module)? {
-            for icon in expansion.icons {
-                if !icons.contains(&icon) {
-                    icons.push(icon);
-                }
-            }
-        }
+    let (catalogs, others): (Vec<_>, Vec<_>) = spec.resources.iter().partition(|resource| {
+        resource.source.extension().is_some_and(|e| e == "xcassets")
+            && compiled_counterpart(&resource.source).is_none()
+    });
+    for resource in others {
+        copy_resource(resource, &app_path, module)?;
     }
+    let catalogs: Vec<PathBuf> = catalogs
+        .into_iter()
+        .map(|resource| resource.source.clone())
+        .collect();
+    let icon = compile_asset_catalogs(&catalogs, spec, &app_path)?;
+    let icon = icon.as_ref();
 
     // Copy-files phases: frameworks and plug-ins go into their own directory
     // inside the bundle, where the loader looks for them.
@@ -115,8 +118,8 @@ pub fn assemble(spec: &BundleSpec<'_>) -> io::Result<AppBundle> {
 
     let storyboards = shipped_storyboards(spec.resources);
     let info = match spec.info_plist {
-        Some(path) if path.exists() => processed_info(path, spec, &icons, &storyboards)?,
-        _ => default_info(spec, &icons),
+        Some(path) if path.exists() => processed_info(path, spec, icon, &storyboards)?,
+        _ => default_info(spec, icon),
     };
     let info_plist = app_path.join("Info.plist");
     fs::write(&info_plist, info)?;
@@ -176,7 +179,7 @@ pub fn product_module_name(product_name: &str) -> String {
 fn processed_info(
     path: &Path,
     spec: &BundleSpec<'_>,
-    icons: &[String],
+    icon: Option<&AppIcon>,
     storyboards: &[String],
 ) -> io::Result<String> {
     let mut plist = crate::formats::plist::parse_any(&fs::read(path)?).map_err(|e| {
@@ -230,7 +233,9 @@ fn processed_info(
         );
     }
 
-    set_icons(&mut dict, icons);
+    if let Some(icon) = icon {
+        set_icon(&mut dict, icon);
+    }
     set_launch_screen(&mut dict, storyboards);
     Ok(to_xml(&Plist::Dict(dict)))
 }
@@ -279,34 +284,73 @@ fn set_launch_screen(dict: &mut PlistDict, storyboards: &[String]) {
     }
 }
 
-/// Name the icons a catalogue shipped, when the plist does not already.
-///
-/// Without `Assets.car` the launcher reads `CFBundleIcons`, whose entries are file
-/// base names: `AppIcon60x60` finds `AppIcon60x60@2x.png` and `@3x` beside it.
-fn set_icons(dict: &mut PlistDict, icons: &[String]) {
-    if icons.is_empty() || dict.get("CFBundleIcons").is_some() {
-        return;
-    }
-    let files = Plist::Array(
-        icons
+/// Compile the asset catalogues of a target into `app`, and give its icon.
+fn compile_asset_catalogs(
+    catalogs: &[PathBuf],
+    spec: &BundleSpec<'_>,
+    app: &Path,
+) -> io::Result<Option<AppIcon>> {
+    let car = app.join("Assets.car");
+    let options = catalog::Options {
+        app_icon: spec
+            .settings
             .iter()
-            .map(|icon| Plist::String(icon.clone()))
-            .collect(),
-    );
-    let primary = PlistDict::from_entries(vec![("CFBundleIconFiles".to_string(), files)]);
-    dict.insert(
-        "CFBundleIcons",
-        Plist::Dict(PlistDict::from_entries(vec![(
-            "CFBundlePrimaryIcon".to_string(),
-            Plist::Dict(primary),
-        )])),
-    );
-    // The name form some systems read first.
-    dict.insert("CFBundleIconName", Plist::String(icons[0].clone()));
+            .find(|(key, _)| key == "ASSETCATALOG_COMPILER_APPICON_NAME")
+            .map(|(_, name)| name.as_str()),
+        minimum_os: spec.minimum_os,
+        // One that a Mac compiled is already in place, and an app reads only one.
+        loose: car.exists(),
+    };
+    let compiled = catalog::compile(catalogs, options)
+        .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
+    for warning in &compiled.warnings {
+        eprintln!("xcp: warning: {warning}");
+    }
+    if let Some(bytes) = compiled.car {
+        fs::write(car, bytes)?;
+    }
+    for (name, source) in &compiled.loose {
+        let target = app.join(name);
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::copy(source, target)?;
+    }
+    Ok(compiled.icon)
+}
+
+/// Name the app's icon, unless the plist already does.
+///
+/// `CFBundleIconName` is the icon in `Assets.car`. `CFBundleIconFiles` are loose
+/// files by the start of their names: `AppIcon60x60` finds `AppIcon60x60@2x.png`.
+fn set_icon(dict: &mut PlistDict, icon: &AppIcon) {
+    let pad_files = [icon.files.as_slice(), &icon.pad_files].concat();
+    for (key, files) in [
+        ("CFBundleIcons", &icon.files),
+        ("CFBundleIcons~ipad", &pad_files),
+    ] {
+        let mut primary = PlistDict::from_entries(Vec::new());
+        if !files.is_empty() {
+            let files = files.iter().cloned().map(Plist::String).collect();
+            primary.insert("CFBundleIconFiles", Plist::Array(files));
+        }
+        if let Some(name) = &icon.name {
+            set_string(&mut primary, "CFBundleIconName", name);
+        }
+        // The plist may have only alternate icons.
+        let mut icons = match dict.get(key) {
+            Some(Plist::Dict(icons)) => icons.clone(),
+            _ => PlistDict::from_entries(Vec::new()),
+        };
+        if icons.get("CFBundlePrimaryIcon").is_none() {
+            icons.insert("CFBundlePrimaryIcon", Plist::Dict(primary));
+            dict.insert(key, Plist::Dict(icons));
+        }
+    }
 }
 
 /// The smallest plist a device will launch: used when a target has none.
-fn default_info(spec: &BundleSpec<'_>, icons: &[String]) -> String {
+fn default_info(spec: &BundleSpec<'_>, icon: Option<&AppIcon>) -> String {
     let identifier = format!("com.example.{}", spec.name.to_lowercase());
     let mut dict = PlistDict::from_entries(vec![
         (
@@ -327,7 +371,9 @@ fn default_info(spec: &BundleSpec<'_>, icons: &[String]) -> String {
             Plist::String("6.0".to_string()),
         ),
     ]);
-    set_icons(&mut dict, icons);
+    if let Some(icon) = icon {
+        set_icon(&mut dict, icon);
+    }
     if let Some(platform) = spec.platform {
         dict.insert(
             "CFBundleSupportedPlatforms",
@@ -434,7 +480,7 @@ fn copy_resource(
     resource: &crate::pbxproj::Resource,
     destination: &Path,
     module: Option<&str>,
-) -> io::Result<Option<CatalogExpansion>> {
+) -> io::Result<()> {
     // Ship the compiled form when the build host produced one beside the source:
     // the source catalogue is not what an app reads.
     let source = compiled_counterpart(&resource.source).unwrap_or_else(|| resource.source.clone());
@@ -450,7 +496,7 @@ fn copy_resource(
     if storyboard && compiled_counterpart(&resource.source).is_none() {
         let target = destination.join(bundled_path(resource));
         compile_storyboard(&resource.source, &target, module)?;
-        return Ok(None);
+        return Ok(());
     }
     // A string catalogue compiles: one `.strings` per language, in that
     // language's `.lproj`.
@@ -461,21 +507,7 @@ fn copy_resource(
         == Some("xcstrings")
     {
         compile_string_catalogue(&resource.source, destination)?;
-        return Ok(None);
-    }
-    // An uncompiled catalogue still ships its images: `imageNamed:` looks for a
-    // file of that name when the bundle has no catalogue. The images land at the
-    // bundle root under the name the app asks for, so `Sample.imageset` becomes
-    // `Sample.png`.
-    if source.is_dir()
-        && resource
-            .source
-            .file_name()
-            .and_then(|n| n.to_str())
-            .is_some_and(|name| name.ends_with(".xcassets"))
-        && compiled_counterpart(&resource.source).is_none()
-    {
-        return expand_asset_catalog(&resource.source, destination).map(Some);
+        return Ok(());
     }
     let target = destination.join(bundled_path(resource));
     if let Some(parent) = target.parent() {
@@ -486,7 +518,7 @@ fn copy_resource(
     } else {
         fs::copy(source, &target)?;
     }
-    Ok(None)
+    Ok(())
 }
 
 /// Compile a `.storyboard` or a `.xib` into `target`. `module` is the Swift module
@@ -728,26 +760,6 @@ mod tests {
         let path = dir.join("binary");
         fs::write(&path, b"\xcf\xfa\xed\xfe fake mach-o").unwrap();
         path
-    }
-
-    #[test]
-    fn copying_a_catalogue_without_a_compiled_form_ships_its_images() {
-        // The packaging path, not just the expansion: a catalogue resource with no
-        // `Assets.car` beside it lands as loose images in the bundle root.
-        let source = crate::test_fixtures::fixture("AssetsSample/Sources/Assets.xcassets");
-        let bundle = temp_dir("catalogue_copy");
-        copy_resource(
-            &crate::pbxproj::Resource {
-                source: source.clone(),
-                destination: None,
-            },
-            &bundle,
-            None,
-        )
-        .expect("copies");
-        assert!(bundle.join("Sample.png").is_file());
-        // The catalogue itself is not shipped: an app cannot read it.
-        assert!(!bundle.join("Assets.xcassets").exists());
     }
 
     #[test]
@@ -1075,48 +1087,25 @@ mod tests {
         );
     }
 
-    #[test]
-    fn an_app_icon_set_becomes_a_named_icon_and_a_plist_entry() {
-        // Without a compiled catalogue the launcher reads `CFBundleIcons`, whose
-        // entries are file base names.
-        let dir = temp_dir("app_icon");
-        let catalogue = dir.join("Assets.xcassets");
-        let set = catalogue.join("AppIcon.appiconset");
-        fs::create_dir_all(&set).unwrap();
-        fs::write(
-            set.join("Contents.json"),
-            r#"{"images":[
-                 {"filename":"icon2x.png","idiom":"iphone","scale":"2x","size":"60x60"},
-                 {"filename":"icon3x.png","idiom":"iphone","scale":"3x","size":"60x60"}],
-                 "info":{"version":1}}"#,
-        )
-        .unwrap();
-        fs::write(set.join("icon2x.png"), b"two").unwrap();
-        fs::write(set.join("icon3x.png"), b"three").unwrap();
-
-        let out = dir.join("bundle");
-        fs::create_dir_all(&out).unwrap();
-        let expansion = expand_asset_catalog(&catalogue, &out).unwrap();
-        assert_eq!(expansion.icons, vec!["AppIcon60x60".to_string()]);
-        assert!(out.join("AppIcon60x60@2x.png").is_file());
-        assert!(out.join("AppIcon60x60@3x.png").is_file());
-
-        // And a bundle assembled from it names the icon in its plist.
-        let exe = fake_executable(&dir);
-        let info = dir.join("Info.plist");
-        fs::write(&info, "<?xml version=\"1.0\"?><plist version=\"1.0\"><dict><key>CFBundleIdentifier</key><string>com.example.icons</string></dict></plist>").unwrap();
-        let products = dir.join("products");
-        fs::create_dir_all(&products).unwrap();
+    /// Assemble an app from `resources` in `dir`, with `info` in its `Info.plist`.
+    fn assemble_with(dir: &Path, resources: &[PathBuf], info: &str) -> (PathBuf, PlistDict) {
+        let plist = dir.join("Info.plist");
+        let text = format!("<plist version=\"1.0\"><dict>{info}</dict></plist>");
+        fs::write(&plist, text).unwrap();
+        let resources: Vec<_> = resources
+            .iter()
+            .map(|source| crate::pbxproj::Resource {
+                source: source.clone(),
+                destination: None,
+            })
+            .collect();
         let bundle = assemble(&BundleSpec {
             name: "Icons",
-            executable: &exe,
-            info_plist: Some(&info),
-            resources: &[crate::pbxproj::Resource {
-                source: catalogue.clone(),
-                destination: None,
-            }],
+            executable: &fake_executable(dir),
+            info_plist: Some(&plist),
+            resources: &resources,
             settings: &[],
-            destination: &products,
+            destination: &dir.join("products"),
             platform: Some("iPhoneOS"),
             minimum_os: Some("17.0"),
             device_families: &[1],
@@ -1125,16 +1114,104 @@ mod tests {
             package_type: "APPL",
         })
         .unwrap();
-        let plist = fs::read_to_string(&bundle.info_plist).unwrap();
-        assert!(
-            plist.contains("CFBundleIcons"),
-            "no CFBundleIcons in {plist}"
+        let plist = fs::read(&bundle.info_plist).unwrap();
+        match crate::formats::plist::parse_any(&plist).unwrap() {
+            Plist::Dict(dict) => (bundle.path, dict),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    /// A catalogue with an icon for the home screens of iPhone and iPad.
+    fn icon_catalog(dir: &Path) -> PathBuf {
+        let set = dir.join("Assets.xcassets/AppIcon.appiconset");
+        fs::create_dir_all(&set).unwrap();
+        fs::write(
+            set.join("Contents.json"),
+            r#"{"images":[
+                 {"filename":"i.png","idiom":"iphone","scale":"2x","size":"60x60"},
+                 {"filename":"i.png","idiom":"iphone","scale":"3x","size":"60x60"},
+                 {"filename":"i.png","idiom":"ipad","scale":"2x","size":"76x76"}]}"#,
+        )
+        .unwrap();
+        let image = "AssetsSample/Sources/Assets.xcassets/Sample.imageset/sample.png";
+        fs::copy(crate::test_fixtures::fixture(image), set.join("i.png")).unwrap();
+        dir.join("Assets.xcassets")
+    }
+
+    fn primary_icon(info: &PlistDict, key: &str) -> Plist {
+        info.get(key)
+            .and_then(|icons| match icons {
+                Plist::Dict(icons) => icons.get("CFBundlePrimaryIcon").cloned(),
+                _ => None,
+            })
+            .unwrap_or_else(|| panic!("no {key} in {info:?}"))
+    }
+
+    #[test]
+    fn an_app_icon_is_in_the_catalogue_and_in_the_plist() {
+        let dir = temp_dir("app_icon");
+        let catalog = icon_catalog(&dir);
+        let (app, info) = assemble_with(&dir, &[catalog], "");
+        for file in [
+            "Assets.car",
+            "AppIcon60x60@2x.png",
+            "AppIcon76x76@2x~ipad.png",
+        ] {
+            assert!(app.join(file).is_file(), "no {file}");
+        }
+        assert!(!app.join("Assets.xcassets").exists());
+        // The keys `actool` gives for the same catalogue.
+        let expected = |files: &[&str]| {
+            let files = files.iter().map(|file| Plist::String((*file).to_string()));
+            Plist::Dict(PlistDict::from_entries(vec![
+                (
+                    "CFBundleIconFiles".to_string(),
+                    Plist::Array(files.collect()),
+                ),
+                (
+                    "CFBundleIconName".to_string(),
+                    Plist::String("AppIcon".to_string()),
+                ),
+            ]))
+        };
+        assert_eq!(
+            primary_icon(&info, "CFBundleIcons"),
+            expected(&["AppIcon60x60"])
         );
-        assert!(
-            plist.contains("AppIcon60x60"),
-            "the icon base name is missing"
+        assert_eq!(
+            primary_icon(&info, "CFBundleIcons~ipad"),
+            expected(&["AppIcon60x60", "AppIcon76x76"])
         );
-        assert!(bundle.path.join("AppIcon60x60@2x.png").is_file());
+    }
+
+    #[test]
+    fn an_icon_the_plist_names_is_kept() {
+        let dir = temp_dir("app_icon_named");
+        let catalog = icon_catalog(&dir);
+        let own = "<key>CFBundleIcons</key><dict><key>CFBundlePrimaryIcon</key>\
+                   <string>mine</string></dict>";
+        let (_, info) = assemble_with(&dir, &[catalog], own);
+        assert_eq!(
+            primary_icon(&info, "CFBundleIcons"),
+            Plist::String("mine".to_string())
+        );
+    }
+
+    #[test]
+    fn a_catalogue_compiled_elsewhere_is_not_replaced() {
+        let dir = temp_dir("app_icon_precompiled");
+        let catalog = icon_catalog(&dir);
+        let mac = dir.join("Mac");
+        fs::create_dir_all(mac.join("Media.xcassets")).unwrap();
+        fs::write(mac.join("Assets.car"), b"from a Mac").unwrap();
+        let (app, info) = assemble_with(&dir, &[catalog, mac.join("Media.xcassets")], "");
+        assert_eq!(fs::read(app.join("Assets.car")).unwrap(), b"from a Mac");
+        // The other catalogue ships as files, and the plist names no compiled icon.
+        assert!(app.join("AppIcon60x60@3x.png").is_file());
+        let Plist::Dict(icon) = primary_icon(&info, "CFBundleIcons") else {
+            panic!("no icon");
+        };
+        assert!(icon.get("CFBundleIconName").is_none());
     }
 
     #[test]

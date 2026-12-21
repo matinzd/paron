@@ -59,8 +59,8 @@ ios-app: xcp
 	    -target HelloIOSObjC -sdk iphoneos --sdk-root .sdk-prepared build
 	@echo "app: fixtures/HelloIOSObjC/.build/HelloIOSObjC/HelloIOSObjC.app"
 
-# An app whose picture comes from an asset catalogue: xcp cannot compile one, so
-# the image sets ship as loose files that `imageNamed:` finds.
+# An app whose picture and icon come from an asset catalogue, which xcp compiles
+# into `Assets.car`.
 ios-assets-app: xcp
 	@test -n "$(IOS_SDK)" || (echo "set IPHONEOS_SDK to an iPhoneOS.sdk directory" && exit 2)
 	./target/release/xcp sdk prepare --sdk "$(IOS_SDK)" --out .sdk-prepared

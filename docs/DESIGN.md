@@ -91,7 +91,7 @@ It exits with `xcodebuild`'s own codes, measured against Xcode 27.2:
 ## What is next
 
 [`docs/PLAN.md`](PLAN.md) holds the backlog. What is left is mostly resource
-compilation: a whole asset catalogue, and the parts of Interface Builder files that
+compilation: the rest of asset catalogues, and the parts of Interface Builder files that
 are refused today.
 
 ## Testing

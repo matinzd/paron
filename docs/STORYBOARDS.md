@@ -411,7 +411,7 @@ A nib holds a colour in extended sRGB (`NSColorSpace` 2) or in grey with a gamma
   Display P3, and does not round them to ten digits. The program looks the name up in its
   `Assets.car` and takes the components when it is not there. `xcp` puts no named colours in
   an app, so there the colour is the one for light mode, in dark mode too. The build
-  prints a warning when an app without an `Assets.car` uses one.
+  prints a warning, either for the storyboard or for the colour set it leaves out.
 
 ## What is not compiled
 

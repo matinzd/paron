@@ -40,8 +40,7 @@
     UIViewController *controller = [[UIViewController alloc] init];
     controller.view.backgroundColor = [UIColor whiteColor];
 
-    // The image comes from the asset catalogue, which `xcp` cannot compile: the
-    // image set ships as `Sample.png` and `imageNamed:` finds it there.
+    // The image comes from the asset catalogue, compiled into `Assets.car`.
     UIImage *image = [UIImage imageNamed:@"Sample"];
     NSLog(@"assets: %@ %@", image ? @"loaded" : @"nil",
           NSStringFromCGSize(image.size));

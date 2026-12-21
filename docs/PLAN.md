@@ -7,10 +7,11 @@ the stage table in [`FEATURES.md`](FEATURES.md).
 
 ## Next
 
-* **A whole asset catalogue.** `xcp::assets::car` reads a catalogue, encodes a rendition and
-  rewrites an archive. Writing a complete `Assets.car` still needs the 16-bit key
-  that an image set is looked up by ([`CAR.md`](CAR.md)). Until then images ship as
-  loose files.
+* **The rest of asset catalogues.** Image sets and the app icon compile
+  ([`CAR.md`](CAR.md)). Left out with a warning: colour sets, symbols, data sets,
+  sprite atlases, dark and tinted icons, slicing, and images for a size class or a
+  display gamut. PDF, SVG and HEIC images ship as files the app does not find by name.
+  The pixel predictor of `dmp2` would make the file smaller.
 * **The rest of Interface Builder.** Simple storyboards and xibs compile, with
   outlets, actions, constraints, segues and navigation controllers. Other views and
   other controllers are refused, and so are button configurations, menus and attributed
