@@ -234,9 +234,15 @@ view object starts at 16 and counts 10, and the next object starts at 26.) The
 *header's* value count is the one that counts nested records too, which is what
 made the two readings look contradictory.
 
-Both are arithmetic, not structure, which is why the shapes now match `ibtool`'s.
+Both are arithmetic, not structure, which is why the shapes now match `ibtool`'s —
+object for object, in the same order, with the same references. One thing was ruled
+out along the way: the two connection records in the controller nib are *required*
+(without them the scene's controller does not load at all), so they are not what
+breaks the view-nib lookup.
+
 The view nib used to be refused outright and now loads, so this pass moved the
-boundary; the command stays opt-in until both are closed.
+boundary rather than closing it. The command stays opt-in until both defects are
+closed.
 
 ## What is still unknown
 
