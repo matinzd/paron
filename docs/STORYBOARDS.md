@@ -17,8 +17,9 @@ gives three files:
 | `UIViewController-VC-1.nib` | the controller, and what it is connected to |
 | `VC-1-view-V-1.nib` | the view tree that fills the controller's view |
 
-The names come from the storyboard's own identifiers: a controller's nib is
-`<Class>-<id>.nib`, a view's is `<owner-id>-view-<view-id>.nib`.
+The names come from the storyboard's own identifiers. A controller's nib is
+`<storyboardIdentifier>.nib`, or `<Class>-<id>.nib` when it has none; the class is the
+stock one, whatever `customClass` says. A view's nib is `<owner-id>-view-<view-id>.nib`.
 
 ## The index
 
@@ -31,7 +32,9 @@ UIViewControllerIdentifiersToNibNames   = { UIViewController-VC-1 : UIViewContro
 ```
 
 `UIStoryboard(name:bundle:)` reads the first and third; `instantiateInitialViewController`
-reads the second. This file is small enough to write directly.
+reads the second, which is absent when the storyboard has no entry point. The map
+lists every scene that something leads to: the entry point, and the ones with a
+`storyboardIdentifier`. `ibtool` leaves the others out of the build, and so does `xcp`.
 
 ## The nib: `NIBArchive`, version 1
 
@@ -99,7 +102,8 @@ meaning the type decides.
 |---|---|---|
 | `0x00` | 1 byte | a small number — an enumeration or bit mask, *not* an object index |
 | `0x01` | 2 bytes, little-endian | a number that does not fit in one byte (up to 32767) |
-| `0x03` | 8 bytes, little-endian | a larger number, or a negative one |
+| `0x02` | 4 bytes, little-endian | a larger number, such as the event of a text field |
+| `0x03` | 8 bytes, little-endian | a number that needs all of them, or a negative one |
 | `0x04` | none | false |
 | `0x05` | none | true |
 | `0x06` | 4 bytes | a float or 32-bit integer (`00 00 80 3f` is 1.0) |
@@ -258,9 +262,39 @@ of the view that holds it:
 In the simulator, `Constraints.storyboard` compiled by `xcp` and by `ibtool` gives the
 same frames for every view, on a screen wider than the one it was drawn for.
 
+## Controllers
+
+A controller's nib holds the controller, listed as a `UIClassSwapper` when it is the
+entry point, has a `storyboardIdentifier` or has a custom class, and as an object of the
+stock class otherwise. A swapper adds `UIClassName` and `UIOriginalClassName`.
+
+A Swift class goes by its mangled name, `_TtC<length><module><length><class>`. With
+`customModuleProvider="target"` the module is the one being built (`ibtool --module`,
+`xcp storyboard compile -module`), even when the document names another.
+
+A controller with no view has no `UINibName` and no view nib.
+
+## Outlets and actions of a scene
+
+The connections of a scene are in the view's nib, but the controller is not. So the
+view's nib has a proxy named `UpstreamPlaceholder-1` after its first responder, and the
+controller's `UIExternalObjectsTableForViewLoading` dictionary maps that name to the
+controller. The connections refer to the proxy. They are listed in this order:
+
+1. `UIRuntimeOutletCollectionConnection`, by property: the objects are one
+   `NSMutableArray`, and `runtimeCollectionClassName` is `NSArray` unless the document
+   says otherwise.
+2. `UIRuntimeOutletConnection`, by property. The one that sets `view` is among them.
+3. `UIRuntimeEventConnection`, by event and then by selector. `UIEventMask` is the
+   `UIControl.Event` bit.
+
+In the simulator, `Scenes.storyboard` compiled by `xcp` and by `ibtool` gives the same
+result: the outlets are set, the actions reach the controller, and
+`instantiateViewController(withIdentifier:)` finds each scene.
+
 ## What is not compiled
 
-* **Segues and actions.** A storyboard that uses one is refused, with
+* **Segues.** A storyboard that uses one is refused, with
   the element named. Leaving it out would give a nib that loads and then lays out
   wrong, or a screen that cannot be reached. **Outlets are compiled** — an
   `<outlet property="view" destination="V-1"/>` becomes the connection that sets
@@ -269,9 +303,8 @@ same frames for every view, on a screen wider than the one it was drawn for.
   same way.
 * **Views outside the supported list** (a date picker, for example), refused the
   same way.
-* **Scenes after the first.** Their nibs are written, but `Info.plist` lists only
-  the entry point, so `instantiateViewController(withIdentifier:)` does not find
-  them.
+* **Controllers other than `<viewController>`**, bar button items, tab bar items and
+  gesture recognizers, refused the same way.
 
 A `.storyboardc` compiled elsewhere and placed beside the `.storyboard` is shipped
 as it is, so a storyboard that `xcp` refuses can still be built that way.

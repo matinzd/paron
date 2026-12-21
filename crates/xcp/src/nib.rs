@@ -39,6 +39,9 @@ pub enum Value {
     /// Two bytes read as an integer: a number too large for one byte, such as a
     /// constraint's priority.
     Short(i16),
+    /// Four bytes read as an integer: a number too large for two bytes, such as
+    /// the control event of a text field. Not an object index either.
+    Long(i32),
     /// A boolean that is false.
     Flag,
     /// A boolean that is true.
@@ -345,6 +348,10 @@ fn write_attribute(out: &mut Vec<u8>, attribute: &Attribute) {
             out.push(0x01);
             out.extend_from_slice(&value.to_le_bytes());
         }
+        Value::Long(value) => {
+            out.push(0x02);
+            out.extend_from_slice(&value.to_le_bytes());
+        }
         Value::Eight(bytes) => {
             out.push(0x03);
             out.extend_from_slice(bytes);
@@ -415,6 +422,13 @@ fn read_attribute(data: &[u8], cursor: &mut usize, limit: usize) -> Result<Attri
                 .ok_or("a two-byte number is missing")?;
             *cursor += 2;
             Value::Short(i16::from_le_bytes([slice[0], slice[1]]))
+        }
+        0x02 => {
+            let slice = data
+                .get(*cursor..*cursor + 4)
+                .ok_or("a four-byte number is missing")?;
+            *cursor += 4;
+            Value::Long(i32::from_le_bytes([slice[0], slice[1], slice[2], slice[3]]))
         }
         0x03 => {
             let slice = data

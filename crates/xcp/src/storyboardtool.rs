@@ -7,14 +7,19 @@ use crate::{storyboard, xml};
 pub fn run_cli(args: &[String]) -> i32 {
     let mut input: Option<PathBuf> = None;
     let mut output: Option<PathBuf> = None;
+    let mut module: Option<&str> = None;
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
         match arg.as_str() {
             "compile" => {}
             "-in" | "--in" => input = iter.next().map(PathBuf::from),
             "-out" | "--out" => output = iter.next().map(PathBuf::from),
+            "-module" | "--module" => module = iter.next().map(String::as_str),
             "-h" | "--help" => {
-                println!("xcp storyboard compile -in <File.storyboard> -out <File.storyboardc>");
+                println!(
+                    "xcp storyboard compile -in <File.storyboard> -out <File.storyboardc> \
+                     [-module <Swift module>]"
+                );
                 return 0;
             }
             other => {
@@ -47,7 +52,7 @@ pub fn run_cli(args: &[String]) -> i32 {
         .and_then(|stem| stem.to_str())
         .unwrap_or("Main")
         .to_string();
-    let compiled = match storyboard::compile(&document, &stem) {
+    let compiled = match storyboard::compile(&document, &stem, module) {
         Ok(compiled) => compiled,
         Err(e) => {
             eprintln!("storyboard: {}: {e}", input.display());

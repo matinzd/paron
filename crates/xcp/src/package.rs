@@ -69,9 +69,14 @@ pub fn assemble(spec: &BundleSpec<'_>) -> io::Result<AppBundle> {
     fs::copy(spec.executable, &executable)?;
     make_executable(&executable)?;
 
+    let module = spec
+        .settings
+        .iter()
+        .find(|(key, _)| key == "PRODUCT_MODULE_NAME")
+        .map(|(_, module)| module.as_str());
     let mut icons: Vec<String> = Vec::new();
     for resource in spec.resources {
-        if let Some(expansion) = copy_resource(resource, &app_path)? {
+        if let Some(expansion) = copy_resource(resource, &app_path, module)? {
             for icon in expansion.icons {
                 if !icons.contains(&icon) {
                     icons.push(icon);
@@ -433,7 +438,8 @@ fn write_value(out: &mut String, plist: &Plist, depth: usize) {
     }
 }
 
-fn escape(text: &str) -> String {
+/// Text as it may appear in XML.
+pub(crate) fn escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for ch in text.chars() {
         match ch {
@@ -473,6 +479,7 @@ pub(crate) fn bundled_path(resource: &crate::pbxproj::Resource) -> PathBuf {
 fn copy_resource(
     resource: &crate::pbxproj::Resource,
     destination: &Path,
+    module: Option<&str>,
 ) -> io::Result<Option<CatalogExpansion>> {
     // Ship the compiled form when the build host produced one beside the source:
     // the source catalogue is not what an app reads.
@@ -487,7 +494,8 @@ fn copy_resource(
         .and_then(|n| n.to_str())
         .is_some_and(|name| name.ends_with(".storyboard") || name.ends_with(".xib"));
     if storyboard && compiled_counterpart(&resource.source).is_none() {
-        compile_storyboard(&resource.source, &destination.join(bundled_path(resource)))?;
+        let target = destination.join(bundled_path(resource));
+        compile_storyboard(&resource.source, &target, module)?;
         return Ok(None);
     }
     // A string catalogue compiles: one `.strings` per language, in that
@@ -527,8 +535,9 @@ fn copy_resource(
     Ok(None)
 }
 
-/// Compile a `.storyboard` or a `.xib` into `target`.
-fn compile_storyboard(source: &Path, target: &Path) -> io::Result<()> {
+/// Compile a `.storyboard` or a `.xib` into `target`. `module` is the Swift module
+/// of the target the document belongs to.
+fn compile_storyboard(source: &Path, target: &Path, module: Option<&str>) -> io::Result<()> {
     let text = fs::read_to_string(source)?;
     let document = crate::xml::parse(&text).map_err(|error| {
         io::Error::new(
@@ -540,7 +549,7 @@ fn compile_storyboard(source: &Path, target: &Path) -> io::Result<()> {
         .file_stem()
         .and_then(|stem| stem.to_str())
         .unwrap_or("Main");
-    let compiled = crate::storyboard::compile(&document, stem).map_err(|error| {
+    let compiled = crate::storyboard::compile(&document, stem, module).map_err(|error| {
         io::Error::new(
             io::ErrorKind::InvalidData,
             format!("{}: {error}", source.display()),
@@ -872,11 +881,31 @@ mod tests {
                 destination: None,
             },
             &bundle,
+            None,
         )
         .expect("copies");
         assert!(bundle.join("Sample.png").is_file());
         // The catalogue itself is not shipped: an app cannot read it.
         assert!(!bundle.join("Assets.xcassets").exists());
+    }
+
+    #[test]
+    fn a_storyboard_finds_its_classes_in_the_module_being_built() {
+        // The document still names the module the target had when it was drawn.
+        let bundle = temp_dir("storyboard_module");
+        copy_resource(
+            &crate::pbxproj::Resource {
+                source: crate::test_fixtures::fixture("StoryboardSample/Scenes.storyboard"),
+                destination: None,
+            },
+            &bundle,
+            Some("SceneApp"),
+        )
+        .expect("compiles");
+        let nib = bundle.join("Scenes.storyboardc/UIViewController-HOM-01.nib");
+        let nib = crate::nib::Nib::parse(&std::fs::read(nib).unwrap()).expect("a readable nib");
+        let class = crate::nib::Value::Bytes(b"_TtC8SceneApp14HomeController".to_vec());
+        assert!(nib.values.iter().any(|attribute| attribute.value == class));
     }
 
     #[test]
@@ -888,6 +917,7 @@ mod tests {
                 destination: None,
             },
             &bundle,
+            None,
         )
         .expect("compiles");
 
@@ -920,6 +950,7 @@ mod tests {
                 destination: None,
             },
             &bundle,
+            None,
         )
         .expect("compiles");
 
@@ -1019,6 +1050,7 @@ mod tests {
                     destination: Some(format!("{language}.lproj/{source}")),
                 },
                 &bundle,
+                None,
             )
             .expect("compiles");
         }
@@ -1061,6 +1093,7 @@ mod tests {
                     destination: Some(format!("Base.lproj/{source}")),
                 },
                 &out,
+                None,
             )
             .unwrap();
         }

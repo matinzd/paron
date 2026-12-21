@@ -129,6 +129,7 @@ fn describe(value: &Value) -> String {
     match value {
         Value::Small(value) => format!("{value}"),
         Value::Short(value) => format!("{value}"),
+        Value::Long(value) => format!("{value}"),
         Value::Flag => "false".to_string(),
         Value::Empty => "true".to_string(),
         Value::Nil => "nil".to_string(),

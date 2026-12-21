@@ -8,13 +8,14 @@
 //!
 //! The subset is what a simple screen needs: a view controller with a view, and
 //! views inside it — labels, buttons, text fields, image views — laid out with
-//! frames or Auto Layout constraints, and the outlets that connect them. Segues
-//! are not compiled yet, and a storyboard that uses them is refused rather than
-//! compiled wrong.
+//! frames or Auto Layout constraints, and the outlets and actions that connect
+//! them. Segues are not compiled yet, and a storyboard that uses them is refused
+//! rather than compiled wrong.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::nib::{Attribute, ClassEntry, Nib, Object, Value};
+use crate::package::escape;
 use crate::xml::Element;
 
 /// One compiled file: a name inside the `.storyboardc` and its bytes.
@@ -28,31 +29,49 @@ pub struct CompiledFile {
 #[derive(Debug, Clone, PartialEq)]
 pub struct CompiledStoryboard {
     pub files: Vec<CompiledFile>,
-    /// The entry point's nib name, which the catalogue's plist records.
-    pub entry_point: String,
+}
+
+/// What every nib of a document depends on.
+#[derive(Debug, Clone, Copy)]
+struct Context<'a> {
+    /// The document's `<resources>`, which say what a system colour looks like.
+    resources: Option<&'a Element>,
+    /// The Swift module being built, which a class of the target belongs to.
+    module: Option<&'a str>,
 }
 
 /// Compile a document: a storyboard has scenes, a xib has its objects at the top.
-pub fn compile(document: &Element, name: &str) -> Result<CompiledStoryboard, String> {
+///
+/// `module` is the Swift module of the target the document belongs to. A custom
+/// class that inherits its module from the target is looked up there; without one,
+/// it is looked up in the module the document names.
+pub fn compile(
+    document: &Element,
+    name: &str,
+    module: Option<&str>,
+) -> Result<CompiledStoryboard, String> {
+    let context = Context {
+        resources: document.child("resources"),
+        module,
+    };
     if document.child("scenes").is_none() {
-        let nib = compile_xib(document)?;
+        let nib = compile_xib(document, context)?;
         return Ok(CompiledStoryboard {
             files: vec![CompiledFile {
                 name: format!("{name}.nib"),
                 bytes: nib.write(),
             }],
-            entry_point: String::new(),
         });
     }
-    compile_storyboard(document)
+    compile_storyboard(document, context)
 }
 
 /// Compile a xib into one nib.
 ///
-/// A xib is a view and the placeholders that load it. Its nib holds no
-/// connections and no layout guide: the loader takes the first view in the
+/// A xib is a view and the placeholders that load it. Its nib holds no layout guide
+/// that no constraint uses: the loader takes the first view in the
 /// top-level list as the owner's view, which is what `initWithNibName:` expects.
-fn compile_xib(document: &Element) -> Result<Nib, String> {
+fn compile_xib(document: &Element, context: Context) -> Result<Nib, String> {
     let objects = document.child("objects").ok_or("a xib has no <objects>")?;
 
     // The placeholders name what the loader passes in; `IBFilesOwner` first, as
@@ -76,118 +95,158 @@ fn compile_xib(document: &Element) -> Result<Nib, String> {
         .ok_or("a xib declares no view")?;
     refuse_uncompiled(root)?;
 
-    let mut graph = Graph::new(document.child("resources"));
+    let mut graph = Graph::new(context);
     let proxies = proxies(&mut graph, &placeholders);
     let tree = view_tree(&mut graph, root, false)?;
 
-    let mut outlets = Vec::new();
-    collect_outlets(document, &mut outlets);
-    outlets.sort_by_key(|(_, property, _)| *property);
-    let mut connections = Vec::new();
-    for (source, property, destination) in outlets {
-        let (Some(&source), Some(&destination)) =
-            (graph.ids.get(source), graph.ids.get(destination))
-        else {
-            return Err(format!(
-                "the outlet '{property}' connects {source} to {destination}, which this \
-                 cannot find"
-            ));
-        };
-        connections.push(outlet(&mut graph, property, source, destination));
-    }
+    let connections = connections(&mut graph, objects, None)?;
 
     let mut top_level = proxies;
     top_level.push(tree.root);
-    let mut objects = top_level.clone();
-    objects.extend(tree.contents);
-    Ok(graph.finish(&top_level, &objects, &connections))
+    let mut contents = top_level.clone();
+    contents.extend(tree.contents);
+    Ok(graph.finish(&top_level, &contents, &connections))
 }
 
-/// Every `<outlet>` in a document, as (source id, property, destination id).
-fn collect_outlets<'a>(element: &'a Element, out: &mut Vec<(&'a str, &'a str, &'a str)>) {
-    if let Some(connections) = element.child("connections") {
-        for outlet in connections.children_named("outlet") {
-            if let (Some(property), Some(destination)) = (
-                outlet.attribute("property"),
-                outlet.attribute("destination"),
-            ) {
-                if let Some(source) = element.attribute("id") {
-                    out.push((source, property, destination));
-                }
-            }
+/// A scene of a storyboard: a view controller, and how the others find it.
+struct Scene<'a> {
+    controller: &'a Element,
+    id: &'a str,
+    /// The name of its nib, which is also what a segue calls it.
+    name: String,
+    is_initial: bool,
+    /// The identifier its first responder goes by in connections.
+    first_responder: Option<&'a str>,
+}
+
+impl<'a> Scene<'a> {
+    fn new(scene: &'a Element, initial: Option<&str>) -> Result<Scene<'a>, String> {
+        let objects = scene.child("objects").ok_or("a scene has no <objects>")?;
+        let controller = objects
+            .children
+            .iter()
+            .find(|child| child.name.ends_with("Controller"))
+            .ok_or("a scene has no view controller")?;
+        let id = id_of(controller)?;
+        let name = match controller.attribute("storyboardIdentifier") {
+            Some(identifier) => identifier.to_string(),
+            None => format!("{}-{id}", stock_class(controller)),
+        };
+        let first_responder = objects
+            .children_named("placeholder")
+            .find(|child| child.attribute("placeholderIdentifier") == Some("IBFirstResponder"))
+            .and_then(|child| child.attribute("id"));
+        Ok(Scene {
+            controller,
+            id,
+            name,
+            is_initial: initial == Some(id),
+            first_responder,
+        })
+    }
+
+    /// Whether a program can ask for it, which keeps it in the build.
+    fn is_entry_point(&self) -> bool {
+        self.is_initial || self.controller.attribute("storyboardIdentifier").is_some()
+    }
+
+    fn view(&self) -> Option<&'a Element> {
+        self.controller.child("view")
+    }
+
+    fn view_nib_name(&self) -> Result<Option<String>, String> {
+        self.view()
+            .map(|view| Ok(format!("{}-view-{}", self.id, id_of(view)?)))
+            .transpose()
+    }
+
+    /// What the view's nib refers to and the controller's nib holds, by
+    /// identifier: the loader passes each to the view's nib under a name that
+    /// says its position here.
+    fn upstream(&self) -> Vec<&'a str> {
+        let uses_controller = connections_in(self.controller)
+            .iter()
+            .any(|(source, connection)| {
+                *source == self.id || connection.attribute("destination") == Some(self.id)
+            });
+        if uses_controller {
+            vec![self.id]
+        } else {
+            Vec::new()
         }
     }
-    for child in &element.children {
-        collect_outlets(child, out);
-    }
+}
+
+fn upstream_name(position: usize) -> String {
+    format!("UpstreamPlaceholder-{}", position + 1)
+}
+
+/// The class Interface Builder starts from for a controller element, whatever
+/// `customClass` says.
+fn stock_class(controller: &Element) -> String {
+    let mut name = controller.name.clone();
+    name[..1].make_ascii_uppercase();
+    format!("UI{name}")
 }
 
 /// Compile a storyboard document.
-fn compile_storyboard(document: &Element) -> Result<CompiledStoryboard, String> {
+fn compile_storyboard(document: &Element, context: Context) -> Result<CompiledStoryboard, String> {
     if document.name != "document" {
         return Err(format!("expected a <document>, found <{}>", document.name));
     }
 
+    let initial = document.attribute("initialViewController");
     let mut scenes = Vec::new();
-    for scenes_element in document.children_named("scenes") {
-        for scene in scenes_element.children_named("scene") {
-            let objects = scene.child("objects").ok_or("a scene has no <objects>")?;
-            let controller = objects
-                .children
-                .iter()
-                .find(|child| child.name.ends_with("Controller"))
-                .ok_or("a scene has no view controller")?;
-            refuse_uncompiled(controller)?;
-            scenes.push(controller);
-        }
+    for scene in document
+        .children_named("scenes")
+        .flat_map(|scenes| scenes.children_named("scene"))
+    {
+        scenes.push((Scene::new(scene, initial)?, scene));
     }
     if scenes.is_empty() {
         return Err("the storyboard has no scenes".to_string());
     }
+    if initial.is_some() && !scenes.iter().any(|(scene, _)| scene.is_initial) {
+        return Err("the entry point names no scene".to_string());
+    }
 
-    let initial = document
-        .attribute("initialViewController")
-        .map(|id| id.to_string())
-        .or_else(|| scenes[0].attribute("id").map(|id| id.to_string()))
-        .ok_or("the entry point has no id")?;
+    // A scene nothing leads to is left out, as `ibtool` does.
+    scenes.retain(|(scene, _)| scene.is_entry_point());
 
     let mut files = Vec::new();
-    let mut entry_point = None;
-    for controller in &scenes {
-        let id = controller.attribute("id").ok_or("a controller has no id")?;
-        let class = controller_class(controller);
-        let nib_name = format!("{class}-{id}");
-        if id == initial {
-            entry_point = Some(nib_name.clone());
+    for (scene, element) in &scenes {
+        refuse_uncompiled(element)?;
+        files.push(CompiledFile {
+            name: format!("{}.nib", scene.name),
+            bytes: controller_nib(scene, context)?.write(),
+        });
+        if let (Some(view), Some(name)) = (scene.view(), scene.view_nib_name()?) {
+            files.push(CompiledFile {
+                name: format!("{name}.nib"),
+                bytes: view_nib(scene, view, context)?.write(),
+            });
         }
-        let view_name = format!("{id}-view-{}", view_id(controller)?);
-        files.push(CompiledFile {
-            name: format!("{nib_name}.nib"),
-            bytes: controller_nib(&class, &view_name).write(),
-        });
-        files.push(CompiledFile {
-            name: format!("{view_name}.nib"),
-            bytes: view_nib(controller, document.child("resources"))?.write(),
-        });
     }
-    let entry_point = entry_point.ok_or("the entry point names no scene")?;
 
+    let scenes: Vec<&Scene> = scenes.iter().map(|(scene, _)| scene).collect();
     files.push(CompiledFile {
         name: "Info.plist".to_string(),
-        bytes: catalogue_plist(&entry_point).into_bytes(),
+        bytes: catalogue_plist(&scenes).into_bytes(),
     });
-    Ok(CompiledStoryboard { files, entry_point })
+    Ok(CompiledStoryboard { files })
 }
 
 /// Refuse a scene that uses something this does not compile.
 ///
-/// Leaving a segue out gives a screen that cannot be reached, and a size-class
-/// variation or a layout guide left out gives one that lays out wrong, so the
-/// build stops instead. An outlet *is* compiled — it becomes a connection.
+/// A size-class variation or a layout guide left out gives a screen that lays out
+/// wrong, and a gesture recogniser left out one that does not respond, so the build
+/// stops instead.
 fn refuse_uncompiled(element: &Element) -> Result<(), String> {
     let refused = match element.name.as_str() {
-        "connections" => element.children.iter().find(|child| child.name != "outlet"),
         "variation" | "layoutGuides" => Some(element),
+        "objects" => element.children.iter().find(|object| {
+            object.name != "placeholder" && object.name != "exit" && object.name != "viewController"
+        }),
         _ => None,
     };
     match refused {
@@ -196,39 +255,34 @@ fn refuse_uncompiled(element: &Element) -> Result<(), String> {
     }
 }
 
-/// The class a view controller element asks for: the stock one, or its
-/// `customClass`.
-fn controller_class(controller: &Element) -> String {
-    match controller.attribute("customClass") {
-        Some(class) => class.to_string(),
-        None => match controller.name.as_str() {
-            "viewController" => "UIViewController".to_string(),
-            "tableViewController" => "UITableViewController".to_string(),
-            "navigationController" => "UINavigationController".to_string(),
-            "tabBarController" => "UITabBarController".to_string(),
-            other => format!("UI{other}"),
-        },
-    }
-}
-
-fn view_id(controller: &Element) -> Result<&str, String> {
-    controller
-        .child("view")
-        .and_then(|view| view.attribute("id"))
-        .ok_or_else(|| "a view controller has no view".to_string())
-}
-
-/// The `Info.plist` that names the storyboard's entry point.
-fn catalogue_plist(entry_point: &str) -> String {
+/// The `Info.plist` that names the storyboard's entry point, and the nib of every
+/// scene a program or a segue can ask for.
+fn catalogue_plist(scenes: &[&Scene]) -> String {
+    let entry_point = scenes
+        .iter()
+        .find(|scene| scene.is_initial)
+        .map(|scene| {
+            format!(
+                "\t<key>UIStoryboardDesignatedEntryPointIdentifier</key>\n\
+                 \t<string>{}</string>\n",
+                escape(&scene.name)
+            )
+        })
+        .unwrap_or_default();
+    let names: String = scenes
+        .iter()
+        .map(|scene| {
+            let name = escape(&scene.name);
+            format!("\t\t<key>{name}</key>\n\t\t<string>{name}</string>\n")
+        })
+        .collect();
     format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
          <!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \
          \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n\
-         <plist version=\"1.0\">\n<dict>\n\
-         \t<key>UIStoryboardDesignatedEntryPointIdentifier</key>\n\t<string>{entry_point}</string>\n\
+         <plist version=\"1.0\">\n<dict>\n{entry_point}\
          \t<key>UIStoryboardVersion</key>\n\t<integer>1</integer>\n\
-         \t<key>UIViewControllerIdentifiersToNibNames</key>\n\t<dict>\n\
-         \t\t<key>{entry_point}</key>\n\t\t<string>{entry_point}</string>\n\
+         \t<key>UIViewControllerIdentifiersToNibNames</key>\n\t<dict>\n{names}\
          \t</dict>\n</dict>\n</plist>\n"
     )
 }
@@ -246,8 +300,7 @@ struct Node {
 /// A [`Value::Integer`] refers to an object by the order it was reserved in.
 /// [`Graph::nib`] renumbers them, so the order things are built in is free.
 struct Graph<'a> {
-    /// The document's `<resources>`, which say what a system colour looks like.
-    resources: Option<&'a Element>,
+    context: Context<'a>,
     objects: Vec<Node>,
     /// The object each storyboard identifier became, for connections and
     /// constraints to resolve.
@@ -256,9 +309,9 @@ struct Graph<'a> {
 
 impl<'a> Graph<'a> {
     /// A graph holding the root, which is always object zero.
-    fn new(resources: Option<&'a Element>) -> Graph<'a> {
+    fn new(context: Context<'a>) -> Graph<'a> {
         let mut graph = Graph {
-            resources,
+            context,
             objects: Vec::new(),
             ids: BTreeMap::new(),
         };
@@ -280,7 +333,7 @@ impl<'a> Graph<'a> {
     /// Add an object whose attributes are already known.
     ///
     /// Strings, fonts and colours are values: two that are equal are one object,
-    /// which every place that uses it refers to.
+    /// which every place that uses it refers to. So is an array with nothing in it.
     fn add(&mut self, class: &str, attributes: Vec<(&'static str, Value)>) -> usize {
         const SHARED: [&str; 6] = [
             "NSString",
@@ -290,7 +343,7 @@ impl<'a> Graph<'a> {
             "UIFont",
             "UIFontDescriptor",
         ];
-        if SHARED.contains(&class) {
+        if SHARED.contains(&class) || (class == "NSArray" && attributes.len() == 1) {
             let equal = |node: &Node| node.class == class && node.attributes == attributes;
             if let Some(index) = self.objects.iter().position(equal) {
                 return index;
@@ -313,13 +366,7 @@ impl<'a> Graph<'a> {
     /// A collection, as the nib expresses one: its entries one after another. A
     /// dictionary is the same, with each key before its value.
     fn collection(&mut self, class: &str, entries: &[usize]) -> usize {
-        let mut attributes = vec![("NSInlinedValue", Value::Empty)];
-        attributes.extend(
-            entries
-                .iter()
-                .map(|entry| ("UINibEncoderEmptyKey", at(*entry))),
-        );
-        self.add(class, attributes)
+        self.add(class, inlined(entries))
     }
 
     /// Fill in the root with the lists it points at, and build the nib.
@@ -424,6 +471,15 @@ impl<'a> Graph<'a> {
     }
 }
 
+fn inlined(entries: &[usize]) -> Vec<(&'static str, Value)> {
+    let entries = entries
+        .iter()
+        .map(|entry| ("UINibEncoderEmptyKey", at(*entry)));
+    std::iter::once(("NSInlinedValue", Value::Empty))
+        .chain(entries)
+        .collect()
+}
+
 /// The index of a name in a table, adding it when it is new.
 fn intern(table: &mut Vec<String>, name: &str) -> u32 {
     let index = table.iter().position(|entry| entry == name);
@@ -456,6 +512,7 @@ fn number(value: i64) -> Value {
     match value {
         0..=0x7f => Value::Small(value as u8),
         0x80..=0x7fff => Value::Short(value as i16),
+        0x8000..=0x7fff_ffff => Value::Long(value as i32),
         _ => Value::Eight(value.to_le_bytes()),
     }
 }
@@ -506,58 +563,373 @@ fn outlet(graph: &mut Graph, property: &str, source: usize, destination: usize) 
     )
 }
 
-/// The controller's nib: a class swapper naming the view nib, the loader proxies,
-/// and the two connections a scene needs.
-fn controller_nib(class: &str, view_nib: &str) -> Nib {
-    let mut graph = Graph::new(None);
+/// Every connection an element and what it holds declare, each with the identifier
+/// of the object that declares it.
+fn connections_in(element: &Element) -> Vec<(&str, &Element)> {
+    let id = element.attribute("id").unwrap_or_default();
+    let mut found: Vec<(&str, &Element)> = element
+        .children_named("connections")
+        .flat_map(|connections| &connections.children)
+        .map(|connection| (id, connection))
+        .collect();
+    for child in &element.children {
+        found.extend(connections_in(child));
+    }
+    found
+}
+
+/// An outlet collection being gathered: one element of the document for each
+/// object in it.
+struct Collection<'a> {
+    source: usize,
+    property: &'a str,
+    destinations: Vec<usize>,
+    class: &'a str,
+    appends: bool,
+}
+
+/// The connections declared inside an element, in the order `ibtool` lists them:
+/// collections, then outlets, each by name, then the actions by event and name.
+/// `view` is the owner a scene's view is given to, and the view.
+fn connections(
+    graph: &mut Graph,
+    element: &Element,
+    view: Option<(usize, usize)>,
+) -> Result<Vec<usize>, String> {
+    let mut collections: Vec<Collection> = Vec::new();
+    let mut outlets: Vec<(&str, usize, usize)> = Vec::new();
+    outlets.extend(view.map(|(owner, view)| ("view", owner, view)));
+    let mut actions: Vec<(i64, &str, usize, usize)> = Vec::new();
+
+    for (source, connection) in connections_in(element) {
+        let kind = connection.name.as_str();
+        let required = |name: &str| {
+            connection
+                .attribute(name)
+                .ok_or_else(|| format!("an <{kind}> of {source} has no {name}"))
+        };
+        if !["outlet", "outletCollection", "action"].contains(&kind) {
+            return Err(format!("<{kind}> is not supported yet"));
+        }
+        let destination = required("destination")?;
+        let object = |id: &str| {
+            graph.ids.get(id).copied().ok_or_else(|| {
+                format!(
+                    "an <{kind}> connects {source} to {destination}, and this cannot \
+                     find {id}"
+                )
+            })
+        };
+        let (from, to) = (object(source)?, object(destination)?);
+        match kind {
+            "outlet" => outlets.push((required("property")?, from, to)),
+            "outletCollection" => {
+                let property = required("property")?;
+                let known = collections
+                    .iter_mut()
+                    .find(|known| known.source == from && known.property == property);
+                match known {
+                    Some(known) => known.destinations.push(to),
+                    None => collections.push(Collection {
+                        source: from,
+                        property,
+                        destinations: vec![to],
+                        class: connection.attribute("collectionClass").unwrap_or("NSArray"),
+                        appends: connection.attribute("appends") == Some("YES"),
+                    }),
+                }
+            }
+            _ => {
+                let event = control_event(required("eventType")?)?;
+                actions.push((event, required("selector")?, from, to));
+            }
+        }
+    }
+
+    collections.sort_by_key(|collection| collection.property);
+    outlets.sort_by_key(|(property, ..)| *property);
+    actions.sort_by_key(|(event, selector, ..)| (*event, *selector));
+
+    let mut connections = Vec::new();
+    for collection in collections {
+        let name = graph.string(collection.property);
+        let destinations = graph.collection("NSMutableArray", &collection.destinations);
+        let class = graph.string(collection.class);
+        connections.push(graph.add(
+            "UIRuntimeOutletCollectionConnection",
+            vec![
+                ("UILabel", at(name)),
+                ("UISource", at(collection.source)),
+                ("UIDestination", at(destinations)),
+                ("runtimeCollectionClassName", at(class)),
+                (
+                    "addsContentToExistingCollection",
+                    boolean(collection.appends),
+                ),
+            ],
+        ));
+    }
+    for (property, source, destination) in outlets {
+        connections.push(outlet(graph, property, source, destination));
+    }
+    for (event, selector, source, destination) in actions {
+        let selector = graph.string(selector);
+        connections.push(graph.add(
+            "UIRuntimeEventConnection",
+            vec![
+                ("UILabel", at(selector)),
+                ("UISource", at(source)),
+                ("UIDestination", at(destination)),
+                ("UIEventMask", number(event)),
+            ],
+        ));
+    }
+    Ok(connections)
+}
+
+/// The `UIControl.Event` bit an action's event has.
+fn control_event(name: &str) -> Result<i64, String> {
+    let bit = match name {
+        "touchDown" => 0,
+        "touchDownRepeat" => 1,
+        "touchDragInside" => 2,
+        "touchDragOutside" => 3,
+        "touchDragEnter" => 4,
+        "touchDragExit" => 5,
+        "touchUpInside" => 6,
+        "touchUpOutside" => 7,
+        "touchCancel" => 8,
+        "valueChanged" => 12,
+        "primaryActionTriggered" => 13,
+        "editingDidBegin" => 16,
+        "editingChanged" => 17,
+        "editingDidEnd" => 18,
+        "editingDidEndOnExit" => 19,
+        other => return Err(format!("the control event '{other}' is not supported yet")),
+    };
+    Ok(1 << bit)
+}
+
+fn boolean(value: bool) -> Value {
+    if value { Value::Empty } else { Value::Flag }
+}
+
+/// A controller's nib: the controller, the loader proxies, and the two connections
+/// every scene needs.
+fn controller_nib(scene: &Scene, context: Context) -> Result<Nib, String> {
+    let mut graph = Graph::new(context);
     let mut top_level = proxies(
         &mut graph,
         &[
             ("IBFilesOwner", None),
-            ("IBFirstResponder", None),
+            ("IBFirstResponder", scene.first_responder),
             ("UIStoryboardPlaceholder", None),
         ],
     );
     let (owner, storyboard) = (top_level[0], top_level[2]);
 
-    let external = graph.collection("NSDictionary", &[]);
-    let nib_name = graph.string(view_nib);
-    let class_name = graph.string(class);
-    let swapper = graph.add(
-        "UIClassSwapper",
-        vec![
-            ("UIExternalObjectsTableForViewLoading", at(external)),
-            ("UINibName", at(nib_name)),
-            ("UIClassName", at(class_name)),
-            ("UIOriginalClassName", at(class_name)),
-        ],
-    );
-    top_level.push(swapper);
+    // The loader makes a stock controller directly. A swapper is what gives it
+    // another class, or an identity that something outside the storyboard uses.
+    let element = scene.controller;
+    let stock_class = stock_class(element);
+    let custom_class = custom_class(element, context.module);
+    let is_swapped = scene.is_entry_point() || custom_class.is_some();
+    let controller = graph.reserve(if is_swapped {
+        "UIClassSwapper"
+    } else {
+        &stock_class
+    });
+    graph.ids.insert(scene.id.to_string(), controller);
+    top_level.push(controller);
+    let mut objects = top_level.clone();
+
+    let mut attributes = Vec::new();
+    if let Some(title) = element.attribute("title") {
+        attributes.push(("UITitle", at(graph.string(title))));
+    }
+    if let Some(item) = navigation_item(&mut graph, element)? {
+        attributes.push(("UINavigationItem", at(item)));
+        objects.push(item);
+    }
+    if let Some(name) = scene.view_nib_name()? {
+        let mut external = Vec::new();
+        for (position, id) in scene.upstream().into_iter().enumerate() {
+            external.push(graph.string(&upstream_name(position)));
+            external.push(graph.ids[id]);
+        }
+        // The loader keeps this one, so it is not shared with an equal one.
+        let table = graph.reserve("NSDictionary");
+        graph.fill(table, inlined(&external));
+        attributes.push(("UIExternalObjectsTableForViewLoading", at(table)));
+        attributes.push(("UINibName", at(graph.string(&name))));
+    }
+    controller_attributes(&mut graph, element, &mut attributes)?;
+    if is_swapped {
+        let class = custom_class.as_ref().unwrap_or(&stock_class);
+        attributes.push(("UIClassName", at(graph.string(class))));
+        attributes.push(("UIOriginalClassName", at(graph.string(&stock_class))));
+    }
+    graph.fill(controller, attributes);
 
     // The storyboard itself, reachable from the controller, and the controller
     // the scene's view belongs to, set on the file's owner.
     let connections = [
-        outlet(&mut graph, "storyboard", swapper, storyboard),
-        outlet(&mut graph, "sceneViewController", owner, swapper),
+        outlet(&mut graph, "storyboard", controller, storyboard),
+        outlet(&mut graph, "sceneViewController", owner, controller),
     ];
-    graph.finish(&top_level, &top_level, &connections)
+    Ok(graph.finish(&top_level, &objects, &connections))
 }
 
-/// The view's nib: the view tree, and the connection that gives the file's owner
-/// its view.
-fn view_nib(controller: &Element, resources: Option<&Element>) -> Result<Nib, String> {
-    let mut graph = Graph::new(resources);
-    let mut top_level = proxies(
-        &mut graph,
-        &[("IBFilesOwner", None), ("IBFirstResponder", None)],
-    );
+/// What a controller's element says about it, besides its view and its class.
+fn controller_attributes(
+    graph: &mut Graph,
+    element: &Element,
+    attributes: &mut Vec<(&'static str, Value)>,
+) -> Result<(), String> {
+    // What only the canvas uses is left out: a simulated bar, or a size to draw at.
+    let refused = element.children.iter().find(|child| {
+        !["view", "navigationItem", "connections", "nil", "size"].contains(&child.name.as_str())
+            && !child.name.starts_with("simulated")
+    });
+    if let Some(refused) = refused {
+        return Err(format!("<{}> is not supported yet", refused.name));
+    }
+
+    let is = |name: &str| element.attribute(name) == Some("YES");
+    let identifier = element.attribute("storyboardIdentifier");
+    if let Some(identifier) = identifier {
+        attributes.push(("UIStoryboardIdentifier", at(graph.string(identifier))));
+    }
+    let restoration = if is("useStoryboardIdentifierAsRestorationIdentifier") {
+        element.attribute("restorationIdentifier").or(identifier)
+    } else {
+        element.attribute("restorationIdentifier")
+    };
+    if let Some(identifier) = restoration {
+        attributes.push(("UIRestorationIdentifier", at(graph.string(identifier))));
+    }
+    if is("definesPresentationContext") {
+        attributes.push(("UIDefinesPresentationContext", Value::Empty));
+    }
+    if is("providesPresentationContextTransitionStyle") {
+        attributes.push(("UIProvidesPresentationContextTransitionStyle", Value::Empty));
+    }
+    match element.attribute("modalTransitionStyle") {
+        None | Some("coverVertical") => {}
+        Some(name) => attributes.push(("UIModalTransitionStyle", transition_style(name)?)),
+    }
+    match element.attribute("modalPresentationStyle") {
+        None | Some("automatic" | "none") => {}
+        Some(name) => attributes.push(("UIModalPresentationStyle", presentation_style(name)?)),
+    }
+    if is("hidesBottomBarWhenPushed") {
+        attributes.push(("UIHidesBottomBarWhenPushed", Value::Empty));
+    }
+    if is("extendedLayoutIncludesOpaqueBars") {
+        attributes.push(("UIKeyExtendedLayoutIncludesOpaqueBars", Value::Small(1)));
+    }
+    if element.attribute("automaticallyAdjustsScrollViewInsets") == Some("NO") {
+        attributes.push(("UIKeyAutomaticallyAdjustsScrollViewInsets", Value::Small(0)));
+    }
+    Ok(())
+}
+
+/// The `UIModalTransitionStyle` a name stands for.
+fn transition_style(name: &str) -> Result<Value, String> {
+    Ok(Value::Small(match name {
+        "coverVertical" => 0,
+        "flipHorizontal" => 1,
+        "crossDissolve" => 2,
+        "partialCurl" => 3,
+        other => {
+            return Err(format!(
+                "the modal transition '{other}' is not supported yet"
+            ));
+        }
+    }))
+}
+
+/// The `UIModalPresentationStyle` a name stands for.
+fn presentation_style(name: &str) -> Result<Value, String> {
+    Ok(Value::Small(match name {
+        "fullScreen" => 0,
+        "pageSheet" => 1,
+        "formSheet" => 2,
+        "currentContext" => 3,
+        "custom" => 4,
+        "overFullScreen" => 5,
+        "overCurrentContext" => 6,
+        "popover" => 7,
+        "blurOverFullScreen" => 8,
+        other => {
+            return Err(format!(
+                "the modal presentation '{other}' is not supported yet"
+            ));
+        }
+    }))
+}
+
+/// What a navigation bar shows for a controller, if its element says.
+fn navigation_item(graph: &mut Graph, controller: &Element) -> Result<Option<usize>, String> {
+    let Some(element) = controller.child("navigationItem") else {
+        return Ok(None);
+    };
+    if let Some(refused) = element.children.first() {
+        return Err(format!("<{}> is not supported yet", refused.name));
+    }
+    let mut attributes = Vec::new();
+    if let Some(title) = element.attribute("title") {
+        let title = graph.string(title);
+        let no_attributes = graph.collection("NSDictionary", &[]);
+        let styled = graph.add(
+            "NSAttributedString",
+            vec![("NSString", at(title)), ("NSAttributes", at(no_attributes))],
+        );
+        attributes.push(("UITitle", at(title)));
+        attributes.push(("UIAttributedTitle", at(styled)));
+    }
+    if let Some(prompt) = element.attribute("prompt") {
+        attributes.push(("UIPrompt", at(graph.string(prompt))));
+    }
+    let groups = graph.collection("NSArray", &[]);
+    attributes.push(("UICenterItemGroups", at(groups)));
+    let large_title = match element.attribute("largeTitleDisplayMode") {
+        None | Some("automatic") => 0,
+        Some("always") => 1,
+        Some("never") => 2,
+        Some(other) => {
+            return Err(format!(
+                "the large title mode '{other}' is not supported yet"
+            ));
+        }
+    };
+    attributes.push(("UILargeTitleDisplayMode", Value::Small(large_title)));
+    Ok(Some(graph.add("UINavigationItem", attributes)))
+}
+
+/// A view's nib: the view tree, and the connections between it, its controller,
+/// and the program.
+fn view_nib(scene: &Scene, view: &Element, context: Context) -> Result<Nib, String> {
+    let mut graph = Graph::new(context);
+    let upstream: Vec<(String, &str)> = scene
+        .upstream()
+        .into_iter()
+        .enumerate()
+        .map(|(position, id)| (upstream_name(position), id))
+        .collect();
+    let mut placeholders = vec![
+        ("IBFilesOwner", None),
+        ("IBFirstResponder", scene.first_responder),
+    ];
+    placeholders.extend(upstream.iter().map(|(name, id)| (name.as_str(), Some(*id))));
+    let mut top_level = proxies(&mut graph, &placeholders);
     let owner = top_level[0];
 
-    let tree = view_tree(&mut graph, controller.child("view").ok_or("no view")?, true)?;
+    let tree = view_tree(&mut graph, view, true)?;
     top_level.push(tree.root);
     let mut objects = top_level.clone();
     objects.extend(tree.contents);
-    let connections = [outlet(&mut graph, "view", owner, tree.root)];
+    let connections = connections(&mut graph, scene.controller, Some((owner, tree.root)))?;
     Ok(graph.finish(&top_level, &objects, &connections))
 }
 
@@ -788,7 +1160,7 @@ fn build_view(
         "UIImageView" => image_view_attributes(graph, element, &mut attributes),
         _ => {}
     }
-    if let Some(class) = custom_class(element) {
+    if let Some(class) = custom_class(element, graph.context.module) {
         attributes.push(("UIClassName", at(graph.string(&class))));
         attributes.push(("UIOriginalClassName", at(graph.string(stock_class))));
     }
@@ -817,10 +1189,16 @@ fn build_view(
 }
 
 /// The class an element's `customClass` names, as the runtime knows it: a Swift
-/// class is found by its mangled name, which carries its module.
-fn custom_class(element: &Element) -> Option<String> {
+/// class is found by its mangled name, which carries its module. A class of the
+/// target takes `target_module`, whatever the document last called it.
+fn custom_class(element: &Element, target_module: Option<&str>) -> Option<String> {
     let class = element.attribute("customClass")?;
-    Some(match element.attribute("customModule") {
+    let named = element.attribute("customModule");
+    let module = match element.attribute("customModuleProvider") {
+        Some("target") => target_module.or(named),
+        _ => named,
+    };
+    Some(match module {
         Some(module) => format!("_TtC{}{module}{}{class}", module.len(), class.len()),
         None => class.to_string(),
     })
@@ -1323,7 +1701,7 @@ fn colour_name(graph: &mut Graph, name: Option<&str>) -> Vec<(&'static str, Valu
 /// resources give it. The name is what the system resolves; a colour the document
 /// does not describe is black to anything that only reads components.
 fn system_colour(graph: &mut Graph, name: &str) -> Result<usize, String> {
-    let described = graph.resources.and_then(|resources| {
+    let described = graph.context.resources.and_then(|resources| {
         resources
             .children_named("systemColor")
             .find(|colour| colour.attribute("name") == Some(name))
@@ -1402,7 +1780,7 @@ mod tests {
 
     #[test]
     fn a_storyboard_compiles_to_a_catalogue_and_two_nibs() {
-        let compiled = compile(&sample(), "Main").expect("compiles");
+        let compiled = compile(&sample(), "Main", None).expect("compiles");
         let names: Vec<&str> = compiled.files.iter().map(|f| f.name.as_str()).collect();
         assert_eq!(
             names,
@@ -1412,7 +1790,6 @@ mod tests {
                 "Info.plist"
             ]
         );
-        assert_eq!(compiled.entry_point, "UIViewController-VC-1");
 
         // The nibs parse back, and the view nib holds the label's text.
         let view = compiled
@@ -1437,7 +1814,7 @@ mod tests {
 
     #[test]
     fn the_catalogue_plist_names_the_entry_point() {
-        let compiled = compile(&sample(), "Main").expect("compiles");
+        let compiled = compile(&sample(), "Main", None).expect("compiles");
         let plist = compiled
             .files
             .iter()
@@ -1450,7 +1827,7 @@ mod tests {
 
     #[test]
     fn a_view_carries_its_frame_and_centre() {
-        let compiled = compile(&sample(), "Main").expect("compiles");
+        let compiled = compile(&sample(), "Main", None).expect("compiles");
         let view = compiled
             .files
             .iter()
@@ -1517,7 +1894,10 @@ mod tests {
         };
 
         let mut graph = Graph {
-            resources: None,
+            context: Context {
+                resources: None,
+                module: None,
+            },
             objects: Vec::new(),
             ids: BTreeMap::new(),
         };
@@ -1548,7 +1928,10 @@ mod tests {
                     }
                 }
             }
-            graph.add(class, attributes);
+            graph.objects.push(Node {
+                class: class.to_string(),
+                attributes,
+            });
         }
 
         let nib = graph.nib();
@@ -1596,11 +1979,11 @@ mod tests {
     fn a_compiled_storyboard_has_the_shape_ibtool_gives_it() {
         // Comparing against the compiler's own output is the only oracle worth
         // trusting here: the format is what it is because UIKit reads it.
-        let compiled = compile(&sample(), "Main").expect("compiles");
+        let compiled = compile(&sample(), "Main", None).expect("compiles");
         for name in ["UIViewController-VC-1.nib", "VC-1-view-V-1.nib"] {
             assert_same_as_ibtool(&compiled, name, name);
         }
-        let labels = compile(&source("Labels.storyboard"), "Labels").expect("compiles");
+        let labels = compile(&source("Labels.storyboard"), "Labels", None).expect("compiles");
         let view = &labels.files[1].name;
         assert_same_as_ibtool(&labels, view, "Labels-view.nib");
     }
@@ -1610,9 +1993,9 @@ mod tests {
         // A constraint of every kind: each relation, priorities, ratios, margins,
         // standard spacing, nested views, safe areas used and unused, and one that
         // Interface Builder keeps out of the build.
-        let compiled = compile(&source("Constraints.storyboard"), "Main").expect("compiles");
+        let compiled = compile(&source("Constraints.storyboard"), "Main", None).expect("compiles");
         assert_same_as_ibtool(&compiled, "VC-1-view-V-1.nib", "Constraints-view.nib");
-        let xib = compile(&source("Constraints.xib"), "Constraints").expect("compiles");
+        let xib = compile(&source("Constraints.xib"), "Constraints", None).expect("compiles");
         assert_same_as_ibtool(&xib, "Constraints.nib", "Constraints.nib");
     }
 
@@ -1622,7 +2005,7 @@ mod tests {
 
     #[test]
     fn a_xib_compiles_to_one_nib() {
-        let compiled = compile(&xib(), "View").expect("compiles");
+        let compiled = compile(&xib(), "View", None).expect("compiles");
         assert_eq!(compiled.files.len(), 1, "a xib is one nib");
         assert_eq!(compiled.files[0].name, "View.nib");
 
@@ -1650,7 +2033,7 @@ mod tests {
     #[test]
     fn a_compiled_xib_has_the_shape_ibtool_gives_it() {
         // The oracle again: what ibtool wrote for the same xib.
-        let compiled = compile(&xib(), "View").expect("compiles");
+        let compiled = compile(&xib(), "View", None).expect("compiles");
         assert_same_as_ibtool(&compiled, "View.nib", "View.nib");
     }
 
@@ -1661,7 +2044,7 @@ mod tests {
                     <datePicker id=\"D-1\"/></subviews></view></viewController>\
                     </objects></scene></scenes></document>";
         let document = xml::parse(text).expect("parses");
-        let error = compile(&document, "Main").expect_err("a date picker is not supported");
+        let error = compile(&document, "Main", None).expect_err("a date picker is not supported");
         assert!(error.contains("datePicker"), "unhelpful error: {error}");
     }
 
@@ -1686,11 +2069,65 @@ mod tests {
                  </viewController></objects></scene></scenes></document>"
             );
             let document = xml::parse(&text).expect("parses");
-            let error = compile(&document, "Main").expect_err(name);
+            let error = compile(&document, "Main", None).expect_err(name);
             assert!(
                 error.contains(&format!("<{name}>")),
                 "unhelpful error: {error}"
             );
         }
+    }
+
+    /// Check every file of a storyboard against what `ibtool` wrote, and that there
+    /// are no others.
+    fn assert_same_catalogue(compiled: &CompiledStoryboard, oracle: &str) {
+        let directory = crate::test_fixtures::fixture("StoryboardSample/compiled").join(oracle);
+        let mut theirs: Vec<String> = std::fs::read_dir(&directory)
+            .expect("the oracle")
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect();
+        let mut ours: Vec<String> = compiled
+            .files
+            .iter()
+            .map(|file| file.name.clone())
+            .collect();
+        theirs.sort();
+        ours.sort();
+        assert_eq!(ours, theirs);
+        for file in &compiled.files {
+            if file.name.ends_with(".nib") {
+                assert_same_as_ibtool(compiled, &file.name, &format!("{oracle}/{}", file.name));
+                continue;
+            }
+            let ours = std::str::from_utf8(&file.bytes).expect("our plist is text");
+            let ours = crate::xmlplist::parse(ours).expect("our plist parses");
+            let theirs = std::fs::read(directory.join(&file.name)).expect("the oracle");
+            let theirs = crate::bplist::parse(&theirs).expect("ibtool's plist parses");
+            assert_eq!(sorted(&ours), sorted(&theirs), "{oracle}/{}", file.name);
+        }
+    }
+
+    /// A plist with every dictionary in the order of its keys.
+    fn sorted(plist: &crate::plist::Plist) -> crate::plist::Plist {
+        use crate::plist::{Plist, PlistDict};
+        let Plist::Dict(dict) = plist else {
+            return plist.clone();
+        };
+        let mut entries: Vec<(String, Plist)> = dict
+            .entries()
+            .iter()
+            .map(|(key, value)| (key.clone(), sorted(value)))
+            .collect();
+        entries.sort_by(|(a, _), (b, _)| a.cmp(b));
+        Plist::Dict(PlistDict::from_entries(entries))
+    }
+
+    #[test]
+    fn every_scene_is_compiled_as_ibtool_does() {
+        // A scene with outlets and actions, one with an identifier, one with no
+        // view, and one that nothing leads to, which is left out. The first belongs
+        // to the module being built, not to the one the document names.
+        let compiled =
+            compile(&source("Scenes.storyboard"), "Scenes", Some("SceneApp")).expect("compiles");
+        assert_same_catalogue(&compiled, "Scenes.storyboardc");
     }
 }
