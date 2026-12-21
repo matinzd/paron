@@ -43,6 +43,7 @@ pub fn compile(document: &Element) -> Result<CompiledStoryboard, String> {
                 .iter()
                 .find(|child| child.name.ends_with("Controller"))
                 .ok_or("a scene has no view controller")?;
+            refuse_uncompiled(controller)?;
             scenes.push(controller);
         }
     }
@@ -82,6 +83,23 @@ pub fn compile(document: &Element) -> Result<CompiledStoryboard, String> {
         bytes: catalogue_plist(&entry_point).into_bytes(),
     });
     Ok(CompiledStoryboard { files, entry_point })
+}
+
+/// Refuse a scene that uses something this does not compile.
+///
+/// Leaving a constraint or an outlet out gives a nib that loads and then lays
+/// out wrong, or crashes on a `nil` outlet, so the build stops instead.
+fn refuse_uncompiled(element: &Element) -> Result<(), String> {
+    match element.name.as_str() {
+        "constraints" | "connections" if !element.children.is_empty() => {
+            let what = &element.children[0].name;
+            Err(format!(
+                "<{what}> in <{}> is not supported yet",
+                element.name
+            ))
+        }
+        _ => element.children.iter().try_for_each(refuse_uncompiled),
+    }
 }
 
 /// The class a view controller element asks for: the stock one, or its
@@ -493,7 +511,13 @@ fn view_nib(controller: &Element) -> Result<Nib, String> {
     fill_array(&mut graph, objects_array, &objects);
     fill_array(&mut graph, connections_array, &[connection]);
     fill_array(&mut graph, prelude.top_level, &forward);
-    fill_root(&mut graph, &prelude, objects_array, connections_array, empty_array);
+    fill_root(
+        &mut graph,
+        &prelude,
+        objects_array,
+        connections_array,
+        empty_array,
+    );
     Ok(graph.nib())
 }
 
@@ -868,7 +892,10 @@ fn font_object(graph: &mut Graph, element: &Element) -> usize {
 fn named_colour_object(graph: &mut Graph, name: &str, white: f64) -> usize {
     let colour = graph.reserve("UIColor");
     let name_string = graph.reserve("NSString");
-    graph.fill(name_string, vec![("NS.bytes", Value::Bytes(name.as_bytes().to_vec()))]);
+    graph.fill(
+        name_string,
+        vec![("NS.bytes", Value::Bytes(name.as_bytes().to_vec()))],
+    );
     graph.fill(
         colour,
         vec![
@@ -878,7 +905,11 @@ fn named_colour_object(graph: &mut Graph, name: &str, white: f64) -> usize {
             ("UIAlpha", Value::Number(1.0)),
             (
                 "NSWhite",
-                Value::Bytes(if white > 0.5 { b"1".to_vec() } else { b"0".to_vec() }),
+                Value::Bytes(if white > 0.5 {
+                    b"1".to_vec()
+                } else {
+                    b"0".to_vec()
+                }),
             ),
             ("NSColorSpace", Value::Small(4)),
         ],
@@ -1148,5 +1179,38 @@ mod tests {
         let document = xml::parse(text).expect("parses");
         let error = compile(&document).expect_err("a date picker is not supported");
         assert!(error.contains("datePicker"), "unhelpful error: {error}");
+    }
+
+    #[test]
+    fn constraints_segues_and_outlets_are_refused_by_name() {
+        for (in_view, in_controller, name) in [
+            (
+                "<constraints><constraint id=\"C-1\"/></constraints>",
+                "",
+                "constraint",
+            ),
+            (
+                "",
+                "<connections><segue id=\"S-1\"/></connections>",
+                "segue",
+            ),
+            (
+                "",
+                "<connections><outlet id=\"O-1\"/></connections>",
+                "outlet",
+            ),
+        ] {
+            let text = format!(
+                "<document initialViewController=\"V-1\"><scenes><scene><objects>\
+                 <viewController id=\"V-1\"><view id=\"WV-1\">{in_view}</view>{in_controller}\
+                 </viewController></objects></scene></scenes></document>"
+            );
+            let document = xml::parse(&text).expect("parses");
+            let error = compile(&document).expect_err(name);
+            assert!(
+                error.contains(&format!("<{name}>")),
+                "unhelpful error: {error}"
+            );
+        }
     }
 }
