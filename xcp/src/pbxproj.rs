@@ -786,7 +786,7 @@ impl PbxProject {
         apply_xcconfig(&target_xcconfig, &mut target_settings);
 
         let tname = target.string("name").unwrap_or_else(|| target_name.to_string());
-        let settings = resolve(&project_settings, &target_settings, &tname);
+        let settings = resolve_in(&project_settings, &target_settings, &tname, Some(base_dir));
 
         Ok(ResolvedSettings {
             target: target_name.to_string(),
@@ -993,10 +993,40 @@ fn resolve(
     target_settings: &BTreeMap<String, RawSetting>,
     target_name: &str,
 ) -> BTreeMap<String, SettingValue> {
-    // `inherited` holds the project-level values used to resolve `$(inherited)`.
-    let mut inherited: BTreeMap<String, SettingValue> = BTreeMap::new();
-    for (k, rs) in project_settings {
-        inherited.insert(k.clone(), raw_to_setting(rs));
+    resolve_in(project_settings, target_settings, target_name, None)
+}
+
+/// The same, knowing where the project lives so `$(SRCROOT)` can be expanded.
+fn resolve_in(
+    project_settings: &BTreeMap<String, RawSetting>,
+    target_settings: &BTreeMap<String, RawSetting>,
+    target_name: &str,
+    base_dir: Option<&Path>,
+) -> BTreeMap<String, SettingValue> {
+    // The project's own values first, expanded with nothing to inherit: a
+    // `$(inherited)` at project level has no parent, and splicing the project's
+    // value into itself multiplies the list once per expansion pass — which is
+    // how a header search path became thirty copies of itself.
+    let mut inherited: BTreeMap<String, SettingValue> = project_settings
+        .iter()
+        .map(|(key, raw)| (key.clone(), raw_to_setting(raw)))
+        .collect();
+    for _ in 0..16 {
+        let mut changed = false;
+        let keys: Vec<String> = inherited.keys().cloned().collect();
+        for key in keys {
+            let Some(current) = inherited.get(&key).cloned() else {
+                continue;
+            };
+            let expanded = expand_setting(&current, &inherited, &None);
+            if expanded != current {
+                inherited.insert(key, expanded);
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
     }
 
     // Working map starts as the project settings, overlaid by target settings.
@@ -1010,6 +1040,15 @@ fn resolve(
     map.insert("TARGET_NAME".to_string(), SettingValue::Str(target_name.to_string()));
     if let Some(developer_dir) = developer_directory() {
         map.insert("DEVELOPER_DIR".to_string(), SettingValue::Str(developer_dir));
+    }
+    // Paths in a project are written relative to these, so they have to resolve
+    // for anything that names a directory: header search paths, framework paths,
+    // a script's inputs.
+    if let Some(base_dir) = base_dir {
+        let root = base_dir.to_string_lossy().into_owned();
+        map.insert("SRCROOT".to_string(), SettingValue::Str(root.clone()));
+        map.insert("PROJECT_DIR".to_string(), SettingValue::Str(root.clone()));
+        map.insert("SOURCE_ROOT".to_string(), SettingValue::Str(root));
     }
 
     // Fixed-point expansion of $(VAR) and $(inherited).
@@ -1278,6 +1317,112 @@ mod xcframework_tests {
             copies[0].source.ends_with("ios-arm64_x86_64-simulator/Kit.framework"),
             "embedded {}",
             copies[0].source.display()
+        );
+    }
+}
+
+#[cfg(test)]
+mod resolver_coverage {
+    use super::*;
+
+    /// A project with a group tree, a target and build settings, as Xcode writes
+    /// one.
+    fn project(extra_settings: &str) -> PbxProject {
+        let text = format!(
+            r#"// !$*UTF8*$!
+{{
+	objects = {{
+		A1 = {{isa = PBXProject; mainGroup = G1; targets = (T1); buildConfigurationList = L1; }};
+		L1 = {{isa = XCConfigurationList; buildConfigurations = (C1); }};
+		C1 = {{isa = XCBuildConfiguration; name = Debug; buildSettings = {{
+			PRODUCT_NAME = "$(TARGET_NAME)";
+			HEADER_SEARCH_PATHS = ("$(inherited)", "/project/include");
+			{extra_settings}
+		}}; }};
+		G1 = {{isa = PBXGroup; children = (G2, F3); sourceTree = "<group>"; }};
+		G2 = {{isa = PBXGroup; children = (F1); path = Sources; sourceTree = "<group>"; }};
+		F1 = {{isa = PBXFileReference; path = "main.m"; sourceTree = "<group>"; }};
+		F3 = {{isa = PBXFileReference; path = "Top.swift"; sourceTree = SOURCE_ROOT; }};
+		B1 = {{isa = PBXBuildFile; fileRef = F1; }};
+		B2 = {{isa = PBXBuildFile; fileRef = F3; }};
+		P1 = {{isa = PBXSourcesBuildPhase; files = (B1, B2); }};
+		T1 = {{isa = PBXNativeTarget; name = App; buildPhases = (P1);
+		      buildConfigurationList = L2; productType = "com.apple.product-type.application"; }};
+		L2 = {{isa = XCConfigurationList; buildConfigurations = (C2); }};
+		C2 = {{isa = XCBuildConfiguration; name = Debug; buildSettings = {{
+			HEADER_SEARCH_PATHS = ("$(inherited)", "$(SRCROOT)/target");
+		}}; }};
+	}};
+	rootObject = A1;
+}}"#
+        );
+        PbxProject::parse(text.as_bytes()).expect("parse the synthetic project")
+    }
+
+    #[test]
+    fn a_file_referenced_from_the_project_root_resolves_there() {
+        // `sourceTree = SOURCE_ROOT` is how Xcode writes a file that is not
+        // inside a group's directory; joining it to the group gives a path that
+        // does not exist.
+        let dir = std::env::temp_dir().join("xcp_source_root");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let project = project("");
+        let sources = project.resolve_sources(&dir, "App");
+        let paths: Vec<String> = sources
+            .iter()
+            .map(|source| source.path.display().to_string())
+            .collect();
+        assert_eq!(paths.len(), 2, "got {paths:?}");
+        assert!(
+            paths.iter().any(|path| path.ends_with("Top.swift") && path.starts_with(dir.to_str().unwrap())),
+            "SOURCE_ROOT file resolved wrong: {paths:?}"
+        );
+        assert!(
+            paths.iter().any(|path| path.ends_with("Sources/main.m")),
+            "group file resolved wrong: {paths:?}"
+        );
+    }
+
+    #[test]
+    fn inherited_paths_are_joined_not_replaced() {
+        let project = project("");
+        let settings = project
+            .resolve_settings_in("App", "Debug", Path::new("/repo"))
+            .expect("resolves");
+        let paths = match settings.settings.get("HEADER_SEARCH_PATHS") {
+            Some(SettingValue::List(items)) => items.clone(),
+            other => panic!("expected a list, got {other:?}"),
+        };
+        // The target's own entry first, then what it inherited from the project.
+        assert!(
+            paths.iter().any(|path| path.ends_with("/target")),
+            "{paths:?}"
+        );
+        assert!(
+            paths.iter().any(|path| path.ends_with("/project/include")),
+            "{paths:?}"
+        );
+        assert!(
+            paths.iter().any(|path| path == "/repo/target"),
+            "SRCROOT was not expanded: {paths:?}"
+        );
+    }
+
+    #[test]
+    fn a_condition_named_setting_does_not_override_the_plain_one() {
+        // Xcode writes `SETTING[sdk=iphoneos*]`; a build that ignores the
+        // condition must not let it win, and must not fail on it either.
+        let project = project(
+            r#""OTHER_LDFLAGS" = "-lplain"; "OTHER_LDFLAGS[sdk=iphoneos*]" = "-licondition";"#,
+        );
+        let settings = project
+            .resolve_settings_in("App", "Debug", Path::new("/repo"))
+            .expect("resolves");
+        let flags = settings.settings.get("OTHER_LDFLAGS").cloned();
+        assert!(
+            matches!(&flags, Some(SettingValue::Str(text)) if text.contains("plain")),
+            "the unconditional value was lost: {flags:?}"
         );
     }
 }
