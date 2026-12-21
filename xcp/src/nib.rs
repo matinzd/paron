@@ -44,13 +44,14 @@ pub enum Value {
     Integer(i32),
     /// Eight bytes this reader does not name yet.
     Eight([u8; 8]),
-    /// Two bytes this reader does not name yet.
-    Pair([u8; 2]),
-    /// A string.
-    Text(String),
-    /// A value that is itself an attribute: the index of that record in
-    /// [`Nib::values`], which holds it in its own right.
-    Nested(u32),
+    /// Eight bytes read as a double — a font size, a coordinate.
+    Double(f64),
+    /// Length-prefixed bytes. Usually a string — an attribute name, a label's
+    /// text — but not always: colour components and geometry arrive this way too,
+    /// so the payload is kept as it is.
+    Bytes(Vec<u8>),
+    /// A value that is itself an attribute.
+    Nested(Box<Attribute>),
 }
 
 /// A parsed nib.
@@ -59,11 +60,24 @@ pub struct Nib {
     pub objects: Vec<Object>,
     /// Attribute names, in the file's own order.
     pub keys: Vec<String>,
-    /// Every value in the file's order, a record nested inside another
-    /// included — which is what object runs index into.
+    /// The top-level values, in the file's order. Records nested inside a
+    /// `0x09` value hang off it rather than appearing here; [`Nib::flat_values`]
+    /// is the sequence object runs index into, which includes them.
     pub values: Vec<Attribute>,
-    /// Class names, by the index objects use.
-    pub classes: Vec<String>,
+    /// Classes, by the index objects use.
+    pub classes: Vec<ClassEntry>,
+    /// The unnamed integer the header carries: 10 in every file measured.
+    pub header_constant: u32,
+    /// Bytes that follow the class table — `LNE\0`, and `LSE\0` in a view nib.
+    pub trailer: Vec<u8>,
+}
+
+/// A class an object can name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ClassEntry {
+    pub name: String,
+    /// Four bytes `UIFont` and `UIColor` carry and the rest do not.
+    pub extra: Option<[u8; 4]>,
 }
 
 /// The header's integers are little-endian, unlike everything that follows.
@@ -84,6 +98,7 @@ impl Nib {
         if version != 1 {
             return Err(format!("NIBArchive version {version}, expected 1"));
         }
+        let header_constant = le32(data, 14)?;
         // Four (count, offset) pairs, in the order objects, keys, values, classes.
         let mut counts = [0u32; 4];
         let mut offsets = [0u32; 4];
@@ -136,8 +151,9 @@ impl Nib {
         // Values: a key, a type byte, then a payload the type decides.
         let mut values = Vec::with_capacity(value_count);
         let mut cursor = values_at;
+        let mut records = 0;
         while cursor < classes_at {
-            let attribute = read_attribute(data, &mut cursor, classes_at, &mut values)?;
+            let attribute = read_attribute(data, &mut cursor, classes_at, &mut records)?;
             values.push(attribute);
         }
         if cursor != classes_at {
@@ -146,11 +162,8 @@ impl Nib {
             ));
         }
         // Nested records count too, which is why this compares after the fact.
-        if values.len() != value_count {
-            return Err(format!(
-                "{} values read, {value_count} expected",
-                values.len()
-            ));
+        if records != value_count {
+            return Err(format!("{records} values read, {value_count} expected"));
         }
 
         // Classes: a length that counts the name and its terminator, a flag,
@@ -161,18 +174,26 @@ impl Nib {
         for _ in 0..class_count {
             let length = read_varint(data, &mut cursor, data.len())? as usize;
             let flag = read_varint(data, &mut cursor, data.len())?;
-            if flag != 0 {
-                // UIFont and UIColor carry this and the rest do not; what the
-                // four bytes mean is not known yet, only that they are always
-                // there when the flag is set.
+            let extra = if flag != 0 {
+                // UIFont and UIColor carry these and the rest do not; what they
+                // mean is not known, only that they are always there.
+                let slice = data.get(cursor..cursor + 4).ok_or("class bytes are missing")?;
+                let mut bytes = [0u8; 4];
+                bytes.copy_from_slice(slice);
                 cursor += 4;
-            }
+                Some(bytes)
+            } else {
+                None
+            };
             // The length counts the name and its terminating zero, so the name
             // is one byte shorter than it says.
             let name = data
                 .get(cursor..cursor + length.saturating_sub(1))
                 .ok_or("a class name runs past the class table")?;
-            classes.push(String::from_utf8_lossy(name).into_owned());
+            classes.push(ClassEntry {
+                name: String::from_utf8_lossy(name).into_owned(),
+                extra,
+            });
             cursor += length.saturating_sub(1) + 1; // name, then its terminator
         }
 
@@ -181,27 +202,181 @@ impl Nib {
             keys,
             values,
             classes,
+            header_constant,
+            trailer: data[cursor..].to_vec(),
         })
     }
 
+    /// Every value in file order, a record nested inside another following it —
+    /// the sequence object runs index into.
+    pub fn flat_values(&self) -> Vec<Attribute> {
+        fn push(out: &mut Vec<Attribute>, attribute: &Attribute) {
+            out.push(attribute.clone());
+            if let Value::Nested(nested) = &attribute.value {
+                push(out, nested);
+            }
+        }
+        let mut out = Vec::new();
+        for attribute in &self.values {
+            push(&mut out, attribute);
+        }
+        out
+    }
+
     /// The attributes of one object, in order.
-    pub fn attributes_of(&self, object: &Object) -> &[Attribute] {
-        let start = object.first_value as usize;
-        let end = start.saturating_add(object.value_count as usize).min(self.values.len());
-        &self.values[start.min(self.values.len())..end]
+    pub fn attributes_of(&self, object: &Object) -> Vec<Attribute> {
+        let flat = self.flat_values();
+        let start = (object.first_value as usize).min(flat.len());
+        let end = start
+            .saturating_add(object.value_count as usize)
+            .min(flat.len());
+        flat[start..end].to_vec()
     }
 
     /// An attribute of an object, by key name.
-    pub fn attribute<'a>(&'a self, object: &Object, key: &str) -> Option<&'a Attribute> {
+    pub fn attribute(&self, object: &Object, key: &str) -> Option<Attribute> {
         let index = self.keys.iter().position(|name| name == key)? as u32;
         self.attributes_of(object)
-            .iter()
+            .into_iter()
             .find(|attribute| attribute.key == index)
     }
 
     /// The class name of an object.
     pub fn class_of(&self, object: &Object) -> Option<&str> {
-        self.classes.get(object.class as usize).map(|name| name.as_str())
+        self.classes
+            .get(object.class as usize)
+            .map(|entry| entry.name.as_str())
+    }
+}
+
+impl Nib {
+    /// Write the nib back out.
+    ///
+    /// The layout mirrors the reader: a 50-byte header whose four offsets are
+    /// computed here, then objects, keys, values and classes, then whatever the
+    /// file ended with. Reading a nib and writing it again reproduces the bytes
+    /// the compiler produced, which is the test that matters — a serialiser that
+    /// merely round-trips its own output proves nothing.
+    pub fn write(&self) -> Vec<u8> {
+        let mut objects = Vec::new();
+        for object in &self.objects {
+            write_varint(&mut objects, object.class);
+            write_varint(&mut objects, object.first_value);
+            write_varint(&mut objects, object.value_count);
+        }
+
+        let mut keys = Vec::new();
+        for key in &self.keys {
+            write_varint(&mut keys, key.len() as u32);
+            keys.extend_from_slice(key.as_bytes());
+        }
+
+        let mut values = Vec::new();
+        for attribute in &self.values {
+            write_attribute(&mut values, attribute);
+        }
+
+        let mut classes = Vec::new();
+        for class in &self.classes {
+            write_varint(&mut classes, class.name.len() as u32 + 1);
+            match class.extra {
+                Some(extra) => {
+                    write_varint(&mut classes, 1);
+                    classes.extend_from_slice(&extra);
+                }
+                None => write_varint(&mut classes, 0),
+            }
+            classes.extend_from_slice(class.name.as_bytes());
+            classes.push(0);
+        }
+
+        let mut out = Vec::with_capacity(
+            50 + objects.len() + keys.len() + values.len() + classes.len() + self.trailer.len(),
+        );
+        out.extend_from_slice(b"NIBArchive");
+        out.extend_from_slice(&1u32.to_le_bytes());
+        out.extend_from_slice(&self.header_constant.to_le_bytes());
+
+        // The header records where each table starts; the tables follow one
+        // another, so the offsets are running sums.
+        let objects_at = 50;
+        let keys_at = objects_at + objects.len();
+        let values_at = keys_at + keys.len();
+        let classes_at = values_at + values.len();
+        // The value count includes the records nested inside others: the header
+        // counts every record in the table, not every top-level one.
+        let value_records = self.flat_values().len();
+        for (count, offset) in [
+            (self.objects.len(), objects_at),
+            (self.keys.len(), keys_at),
+            (value_records, values_at),
+            (self.classes.len(), classes_at),
+        ] {
+            out.extend_from_slice(&(count as u32).to_le_bytes());
+            out.extend_from_slice(&(offset as u32).to_le_bytes());
+        }
+        out.extend_from_slice(&objects);
+        out.extend_from_slice(&keys);
+        out.extend_from_slice(&values);
+        out.extend_from_slice(&classes);
+        out.extend_from_slice(&self.trailer);
+        out
+    }
+}
+
+/// A variable-length integer, written the way the tables carry them: the last
+/// byte has its high bit set, the ones before it do not.
+fn write_varint(out: &mut Vec<u8>, value: u32) {
+    let mut groups = Vec::with_capacity(5);
+    let mut rest = value;
+    loop {
+        groups.push((rest & 0x7f) as u8);
+        rest >>= 7;
+        if rest == 0 {
+            break;
+        }
+    }
+    for (index, group) in groups.iter().rev().enumerate() {
+        let last = index + 1 == groups.len();
+        out.push(group | if last { 0x80 } else { 0 });
+    }
+}
+
+/// One value record, with any record nested inside it written where it belongs.
+fn write_attribute(out: &mut Vec<u8>, attribute: &Attribute) {
+    write_varint(out, attribute.key);
+    match &attribute.value {
+        Value::Reference(index) => {
+            out.push(0x00);
+            out.push(*index);
+        }
+        Value::Eight(bytes) => {
+            out.push(0x03);
+            out.extend_from_slice(bytes);
+        }
+        Value::Flag => out.push(0x04),
+        Value::Empty => out.push(0x05),
+        Value::Number(number) => {
+            out.push(0x06);
+            out.extend_from_slice(&number.to_le_bytes());
+        }
+        Value::Double(number) => {
+            out.push(0x07);
+            out.extend_from_slice(&number.to_le_bytes());
+        }
+        Value::Bytes(bytes) => {
+            out.push(0x08);
+            write_varint(out, bytes.len() as u32);
+            out.extend_from_slice(bytes);
+        }
+        Value::Nested(nested) => {
+            out.push(0x09);
+            write_attribute(out, nested);
+        }
+        Value::Integer(number) => {
+            out.push(0x0a);
+            out.extend_from_slice(&number.to_le_bytes());
+        }
     }
 }
 
@@ -227,11 +402,12 @@ fn read_attribute(
     data: &[u8],
     cursor: &mut usize,
     limit: usize,
-    values: &mut Vec<Attribute>,
+    records: &mut usize,
 ) -> Result<Attribute, String> {
     let key = read_varint(data, cursor, limit)?;
     let kind = *data.get(*cursor).ok_or("a value has no type byte")?;
     *cursor += 1;
+    *records += 1;
 
     let value = match kind {
         0x00 => {
@@ -257,25 +433,25 @@ fn read_attribute(
             Value::Number(value)
         }
         0x07 => {
-            let slice = data.get(*cursor..*cursor + 2).ok_or("a pair is missing")?;
-            *cursor += 2;
-            Value::Pair([slice[0], slice[1]])
+            let slice = data.get(*cursor..*cursor + 8).ok_or("a double is missing")?;
+            let mut bytes = [0u8; 8];
+            bytes.copy_from_slice(slice);
+            *cursor += 8;
+            Value::Double(f64::from_le_bytes(bytes))
         }
         0x08 => {
             let length = read_varint(data, cursor, limit)? as usize;
             let slice = data
                 .get(*cursor..*cursor + length)
-                .ok_or("a string runs past the value table")?;
+                .ok_or("a value runs past the value table")?;
             *cursor += length;
-            Value::Text(String::from_utf8_lossy(slice).into_owned())
+            Value::Bytes(slice.to_vec())
         }
         0x09 => {
             // A record nested inside a value: an attribute of its own, which the
             // file counts and object runs can span.
-            let index = values.len() as u32;
-            let nested = read_attribute(data, cursor, limit, values)?;
-            values.push(nested);
-            Value::Nested(index)
+            let nested = read_attribute(data, cursor, limit, records)?;
+            Value::Nested(Box::new(nested))
         }
         0x0a => {
             let slice = data.get(*cursor..*cursor + 4).ok_or("an integer is missing")?;
@@ -290,6 +466,10 @@ fn read_attribute(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn class_names(nib: &Nib) -> Vec<&str> {
+        nib.classes.iter().map(|entry| entry.name.as_str()).collect()
+    }
 
     fn compiled(name: &str) -> Vec<u8> {
         std::fs::read(
@@ -318,10 +498,11 @@ mod tests {
         assert!(nib.keys.contains(&"UINibConnectionsKey".to_string()));
         // A controller nib does not name its own class: the object is a
         // `UIClassSwapper` that swaps in `UIViewController` at load time.
-        assert!(nib.classes.contains(&"UIClassSwapper".to_string()), "{:?}", nib.classes);
-        assert!(nib.classes.contains(&"UIRuntimeOutletConnection".to_string()));
-        for class in &nib.classes {
-            assert!(!class.is_empty(), "an empty class name");
+        let names = class_names(&nib);
+        assert!(names.contains(&"UIClassSwapper"), "{names:?}");
+        assert!(names.contains(&"UIRuntimeOutletConnection"));
+        for name in names {
+            assert!(!name.is_empty(), "an empty class name");
         }
     }
 
@@ -330,17 +511,23 @@ mod tests {
         let nib = Nib::parse(&compiled("VC-1-view-V-1.nib")).expect("parses");
         assert_eq!(nib.objects.len(), 29);
         assert_eq!(nib.keys.len(), 59);
-        // 101 values, four of which are nested inside others.
-        assert_eq!(nib.values.len(), 101);
-        let nested = nib
-            .values
-            .iter()
-            .filter(|attribute| matches!(attribute.value, Value::Nested(_)))
-            .count();
-        assert_eq!(nested, 4, "the view nib nests four records");
+        // 101 values in all, four of them nested inside another.
+        assert_eq!(nib.flat_values().len(), 101);
+        let top = nib.values.len();
+        assert_eq!(top, 97);
+        assert_eq!(nib.flat_values().len() - top, 4, "four nested records");
         assert_eq!(nib.classes.len(), 16);
-        assert!(nib.classes.contains(&"UILabel".to_string()));
-        assert!(nib.classes.contains(&"UIView".to_string()));
+        let names = class_names(&nib);
+        assert!(names.contains(&"UILabel"), "{names:?}");
+        assert!(names.contains(&"UIView"));
+        // UIFont and UIColor are the two that carry four extra bytes.
+        let with_extra: Vec<&str> = nib
+            .classes
+            .iter()
+            .filter(|entry| entry.extra.is_some())
+            .map(|entry| entry.name.as_str())
+            .collect();
+        assert_eq!(with_extra, vec!["UIFont", "UIColor"]);
     }
 
     #[test]
@@ -354,7 +541,7 @@ mod tests {
             covered += attributes.len();
         }
         // The runs tile the value sequence exactly, nested records included.
-        assert_eq!(covered, nib.values.len());
+        assert_eq!(covered, nib.flat_values().len());
     }
 
     #[test]
@@ -364,7 +551,7 @@ mod tests {
             .values
             .iter()
             .filter_map(|attribute| match &attribute.value {
-                Value::Text(text) => Some(text.as_str()),
+                Value::Bytes(bytes) => std::str::from_utf8(bytes).ok(),
                 _ => None,
             })
             .collect();
@@ -408,6 +595,53 @@ mod tests {
             dict.get("UIStoryboardVersion").and_then(|value| value.as_str_value()),
             Some("1")
         );
+    }
+
+    #[test]
+    fn writing_a_nib_reproduces_the_compiler_s_bytes() {
+        // The serialiser is only worth having if it reproduces what ibtool
+        // wrote, not merely its own output.
+        for name in ["UIViewController-VC-1.nib", "VC-1-view-V-1.nib"] {
+            let original = compiled(name);
+            let nib = Nib::parse(&original).expect("parses");
+            let written = nib.write();
+            assert_eq!(
+                written, original,
+                "{name}: the rewrite differs at byte {}",
+                written
+                    .iter()
+                    .zip(original.iter())
+                    .position(|(a, b)| a != b)
+                    .unwrap_or(usize::MAX)
+            );
+        }
+    }
+
+    #[test]
+    fn a_changed_value_survives_a_round_trip() {
+        let original = compiled("VC-1-view-V-1.nib");
+        let mut nib = Nib::parse(&original).expect("parses");
+
+        // Retitle the label, the way an edit to a storyboard would.
+        let text = nib
+            .values
+            .iter_mut()
+            .find(|attribute| {
+                matches!(&attribute.value, Value::Bytes(b) if b == b"From a storyboard")
+            })
+            .expect("the label's text");
+        text.value = Value::Bytes(b"Edited from Linux".to_vec());
+
+        let written = nib.write();
+        let again = Nib::parse(&written).expect("the rewrite parses");
+        assert_eq!(again, nib, "the rewrite does not read back as what was written");
+        assert!(again.values.iter().any(|attribute| {
+            matches!(&attribute.value, Value::Bytes(b) if b == b"Edited from Linux")
+        }));
+
+        // Everything else is untouched: the file is the same length minus the
+        // characters the shorter text dropped.
+        assert_eq!(written.len(), original.len() - (17 - 17));
     }
 
     #[test]

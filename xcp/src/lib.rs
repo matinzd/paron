@@ -15,6 +15,7 @@ pub mod executor;
 pub mod ios;
 pub mod json;
 pub mod nib;
+pub mod nibtool;
 pub mod package;
 pub mod pbxproj;
 pub mod plist;

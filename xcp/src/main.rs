@@ -248,6 +248,11 @@ fn main() {
     }
 
     // `xcp doctor` says whether this machine can build an iOS app.
+    // `xcp nib` reads a compiled nib, and can rewrite one.
+    if args.first().map(String::as_str) == Some("nib") {
+        std::process::exit(xcp::nibtool::run_cli(&args[1..]));
+    }
+
     if args.first().map(String::as_str) == Some("doctor") {
         std::process::exit(xcp::doctor::run_cli());
     }
