@@ -27,6 +27,7 @@ pub mod sign;
 pub mod xcodebuild;
 pub mod xcconfig;
 pub mod xcproj;
+pub mod xml;
 pub mod xmlplist;
 
 pub use command::{BuildTarget, CompileEntry, Lang, Toolchain};

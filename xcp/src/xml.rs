@@ -1,0 +1,316 @@
+//! A minimal XML reader, for interface files.
+//!
+//! A storyboard is XML with no schema: elements, attributes and text, all of
+//! which matter. This reads that much — comments, the XML declaration and the
+//! doctype are skipped, entities are decoded, and nesting is preserved. It is not
+//! a validating parser and does not pretend to be: it is enough to read what
+//! Interface Builder writes.
+
+use std::collections::BTreeMap;
+
+/// An element: its name, attributes, children and text.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Element {
+    pub name: String,
+    pub attributes: BTreeMap<String, String>,
+    pub children: Vec<Element>,
+    /// The element's own text, with entities decoded and whitespace trimmed.
+    pub text: String,
+}
+
+impl Element {
+    /// An attribute, if the element has it.
+    pub fn attribute(&self, name: &str) -> Option<&str> {
+        self.attributes.get(name).map(|value| value.as_str())
+    }
+
+    /// The first child with this name.
+    pub fn child(&self, name: &str) -> Option<&Element> {
+        self.children.iter().find(|child| child.name == name)
+    }
+
+    /// Every child with this name.
+    pub fn children_named<'a>(&'a self, name: &'a str) -> impl Iterator<Item = &'a Element> {
+        self.children.iter().filter(move |child| child.name == name)
+    }
+}
+
+/// Parse a document and return its root element.
+pub fn parse(text: &str) -> Result<Element, String> {
+    let mut parser = Parser {
+        bytes: text.as_bytes(),
+        text,
+        pos: 0,
+    };
+    parser.skip_misc()?;
+    let root = parser.element()?;
+    parser.skip_misc()?;
+    Ok(root)
+}
+
+struct Parser<'a> {
+    bytes: &'a [u8],
+    text: &'a str,
+    pos: usize,
+}
+
+impl Parser<'_> {
+    fn rest(&self) -> &str {
+        &self.text[self.pos..]
+    }
+
+    /// Skip whitespace, comments, the declaration and the doctype.
+    fn skip_misc(&mut self) -> Result<(), String> {
+        loop {
+            while self.pos < self.bytes.len() && self.bytes[self.pos].is_ascii_whitespace() {
+                self.pos += 1;
+            }
+            let rest = self.rest();
+            if rest.starts_with("<?") {
+                self.pos += rest.find("?>").ok_or("unterminated declaration")? + 2;
+            } else if rest.starts_with("<!--") {
+                self.pos += rest.find("-->").ok_or("unterminated comment")? + 3;
+            } else if rest.starts_with("<!DOCTYPE") {
+                self.pos += rest.find('>').ok_or("unterminated doctype")? + 1;
+            } else {
+                return Ok(());
+            }
+        }
+    }
+
+    fn element(&mut self) -> Result<Element, String> {
+        if !self.rest().starts_with('<') {
+            return Err(format!("expected an element at {}", self.pos));
+        }
+        self.pos += 1;
+        let name = self.name()?;
+        let mut attributes = BTreeMap::new();
+        loop {
+            self.skip_space();
+            let rest = self.rest();
+            if rest.starts_with("/>") {
+                self.pos += 2;
+                return Ok(Element {
+                    name,
+                    attributes,
+                    children: Vec::new(),
+                    text: String::new(),
+                });
+            }
+            if rest.starts_with('>') {
+                self.pos += 1;
+                break;
+            }
+            let key = self.name()?;
+            self.skip_space();
+            if !self.rest().starts_with('=') {
+                return Err(format!("attribute {key} has no value at {}", self.pos));
+            }
+            self.pos += 1;
+            self.skip_space();
+            let value = self.quoted()?;
+            attributes.insert(key, value);
+        }
+
+        let mut children = Vec::new();
+        let mut text = String::new();
+        loop {
+            if self.rest().starts_with("</") {
+                self.pos += 2;
+                let closing = self.name()?;
+                if closing != name {
+                    return Err(format!("<{name}> closed by </{closing}>"));
+                }
+                self.skip_space();
+                if !self.rest().starts_with('>') {
+                    return Err("unterminated closing tag".to_string());
+                }
+                self.pos += 1;
+                break;
+            }
+            if self.rest().starts_with("<!--") {
+                self.skip_misc()?;
+                continue;
+            }
+            if self.rest().starts_with('<') {
+                children.push(self.element()?);
+                continue;
+            }
+            if self.pos >= self.bytes.len() {
+                return Err(format!("<{name}> is not closed"));
+            }
+            // Text: collect up to the next tag.
+            let start = self.pos;
+            while self.pos < self.bytes.len() && self.bytes[self.pos] != b'<' {
+                self.pos += 1;
+            }
+            text.push_str(&decode_entities(&self.text[start..self.pos]));
+        }
+        Ok(Element {
+            name,
+            attributes,
+            children,
+            text: text.trim().to_string(),
+        })
+    }
+
+    fn name(&mut self) -> Result<String, String> {
+        let start = self.pos;
+        while self.pos < self.bytes.len() {
+            let byte = self.bytes[self.pos];
+            if byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.' | b':') {
+                self.pos += 1;
+            } else {
+                break;
+            }
+        }
+        if start == self.pos {
+            return Err(format!("expected a name at {start}"));
+        }
+        Ok(self.text[start..self.pos].to_string())
+    }
+
+    fn quoted(&mut self) -> Result<String, String> {
+        let quote = *self.bytes.get(self.pos).ok_or("expected a quoted value")?;
+        if quote != b'"' && quote != b'\'' {
+            return Err(format!("expected a quote at {}", self.pos));
+        }
+        self.pos += 1;
+        let start = self.pos;
+        while self.pos < self.bytes.len() && self.bytes[self.pos] != quote {
+            self.pos += 1;
+        }
+        if self.pos >= self.bytes.len() {
+            return Err("unterminated attribute value".to_string());
+        }
+        let value = decode_entities(&self.text[start..self.pos]);
+        self.pos += 1;
+        Ok(value)
+    }
+
+    fn skip_space(&mut self) {
+        while self.pos < self.bytes.len() && self.bytes[self.pos].is_ascii_whitespace() {
+            self.pos += 1;
+        }
+    }
+}
+
+/// Decode the entities XML defines, and numeric character references.
+fn decode_entities(text: &str) -> String {
+    if !text.contains('&') {
+        return text.to_string();
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find('&') {
+        out.push_str(&rest[..start]);
+        let tail = &rest[start..];
+        match tail.find(';') {
+            Some(end) => {
+                let entity = &tail[1..end];
+                let decoded = match entity {
+                    "lt" => Some('<'),
+                    "gt" => Some('>'),
+                    "amp" => Some('&'),
+                    "quot" => Some('"'),
+                    "apos" => Some('\''),
+                    other => other
+                        .strip_prefix("#x")
+                        .and_then(|hex| u32::from_str_radix(hex, 16).ok())
+                        .or_else(|| {
+                            other
+                                .strip_prefix('#')
+                                .and_then(|dec| dec.parse::<u32>().ok())
+                        })
+                        .and_then(char::from_u32),
+                };
+                match decoded {
+                    Some(character) => {
+                        out.push(character);
+                        rest = &tail[end + 1..];
+                    }
+                    None => {
+                        out.push('&');
+                        rest = &tail[1..];
+                    }
+                }
+            }
+            None => {
+                out.push('&');
+                rest = &tail[1..];
+            }
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample() -> String {
+        std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../fixtures/StoryboardSample/Main.storyboard"),
+        )
+        .expect("read the sample storyboard")
+    }
+
+    #[test]
+    fn a_storyboard_reads_as_a_tree() {
+        let root = parse(&sample()).expect("parses");
+        assert_eq!(root.name, "document");
+        assert_eq!(root.attribute("initialViewController"), Some("VC-1"));
+        assert_eq!(root.attribute("targetRuntime"), Some("iOS.CocoaTouch"));
+
+        let scenes = root.child("scenes").expect("scenes");
+        assert_eq!(scenes.children_named("scene").count(), 1);
+        let objects = scenes.child("scene").unwrap().child("objects").expect("objects");
+        let controller = objects.child("viewController").expect("a view controller");
+        assert_eq!(controller.attribute("id"), Some("VC-1"));
+
+        let view = controller.child("view").expect("its view");
+        assert_eq!(view.attribute("id"), Some("V-1"));
+        let label = view
+            .child("subviews")
+            .and_then(|subviews| subviews.child("label"))
+            .expect("a label");
+        assert_eq!(label.attribute("text"), Some("From a storyboard"));
+    }
+
+    #[test]
+    fn entities_and_text_are_decoded() {
+        let root = parse("<a b=\"x &amp; y\">left &lt; right</a>").expect("parses");
+        assert_eq!(root.attribute("b"), Some("x & y"));
+        assert_eq!(root.text, "left < right");
+        assert_eq!(
+            parse("<a>caf&#233; &#x41;</a>").unwrap().text,
+            "café A"
+        );
+    }
+
+    #[test]
+    fn self_closing_and_empty_elements_parse() {
+        let root = parse("<point x=\"1\" y=\"2\"/>").expect("parses");
+        assert_eq!(root.attribute("x"), Some("1"));
+        assert!(root.children.is_empty());
+        let nested = parse("<a><b/></a>").expect("parses");
+        assert_eq!(nested.child("b").map(|e| e.name.as_str()), Some("b"));
+    }
+
+    #[test]
+    fn a_malformed_document_is_rejected() {
+        assert!(parse("<a><b></a>").is_err(), "mismatched close accepted");
+        assert!(parse("<a").is_err(), "unterminated tag accepted");
+        assert!(parse("<a b=x/>").is_err(), "unquoted attribute accepted");
+    }
+
+    #[test]
+    fn declarations_and_comments_are_skipped() {
+        let text = "<?xml version=\"1.0\"?>\n<!-- a comment -->\n<!DOCTYPE x>\n<root><!-- inner --><a/></root>";
+        let root = parse(text).expect("parses");
+        assert_eq!(root.name, "root");
+        assert_eq!(root.children.len(), 1);
+    }
+}
