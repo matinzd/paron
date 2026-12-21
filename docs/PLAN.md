@@ -12,6 +12,13 @@ the stage table in [`FEATURES.md`](FEATURES.md).
   sprite atlases, dark and tinted icons, slicing, and images for a size class or a
   display gamut. PDF, SVG and HEIC images ship as files the app does not find by name.
   The pixel predictor of `dmp2` would make the file smaller.
+* **Test a compiled asset catalogue on a real device.** `Assets.car` has only been
+  checked in the iOS 27.2 simulator, for images and for the home screen icon.
+* **Test an App Store upload with a compiled asset catalogue.** xtool reported
+  [uploads stuck in processing](https://github.com/xtool-org/xtool/pull/325) with a
+  catalogue written by a similar tool. The store may also ask for a loose 120×120 icon,
+  which a single 1024×1024 icon does not give here. Until this is tested, do not rely
+  on `xcp` for a store build.
 * **The rest of Interface Builder.** Simple storyboards and xibs compile, with
   outlets, actions, constraints, segues and navigation controllers. Other views and
   other controllers are refused, and so are button configurations, menus and attributed
