@@ -102,15 +102,19 @@ meaning the type decides.
 | `0x06` | 4 bytes | a float or 32-bit integer (`00 00 80 3f` is 1.0) |
 | `0x07` | 2 bytes | unidentified — probably a pair |
 | `0x08` | length, then bytes | a string (`85 08 8c "IBFilesOwner"` is key 5, type 8, twelve bytes) |
-| `0x09` | 2 bytes | unidentified — probably a pair |
+| `0x09` | a nested record | a value that is itself an attribute pair |
 | `0x0a` | 4 bytes, little-endian | an integer (`88 0a 01 00 00 00` is key 8, value 1) |
 
-Read this way, the controller nib's table consumes its 323 bytes exactly and
-yields exactly the 43 values its header claims — the check that the shapes are
-right rather than a guess. The view nib consumes its 711 bytes to the last one but
-reports 97 of the 101 values its header claims, so four records are being swallowed
-somewhere: either `0x07`/`0x09` hold a nested record that this reading flattens, or
-a payload-less type has a payload after all. That is where the decode stands.
+Read this way, both nibs come out exactly: the controller's table consumes its 323
+bytes and yields the 43 values its header claims, and the view's consumes its 711
+bytes and yields 101 — of which 97 are top-level and four sit *inside* type `0x09`
+records. The header counts nested values too, which is what made the count look
+wrong until `0x09` was read as containing a record rather than as two opaque
+bytes.
+
+That arithmetic is what makes this a decode rather than a guess: a wrong payload
+length runs off the end of the table or stops short of the class table, and a
+missing type shows up as a byte where a type should be.
 
 A colour shows what the types are for. `labelColor` in the view nib reads
 `b7 00 02 b1 06 … af 06 00 00 80 3f a9 08 81 30 aa 00 04`: a reference, four
