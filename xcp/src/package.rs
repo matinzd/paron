@@ -451,6 +451,17 @@ fn copy_resource(
     let source = compiled_counterpart(&resource.source)
         .unwrap_or_else(|| resource.source.clone());
     let source = source.as_path();
+    // A string catalogue compiles: one `.strings` per language, in that
+    // language's `.lproj`.
+    if resource
+        .source
+        .extension()
+        .and_then(|extension| extension.to_str())
+        == Some("xcstrings")
+    {
+        compile_string_catalogue(&resource.source, destination)?;
+        return Ok(None);
+    }
     // An uncompiled catalogue still ships its images: `imageNamed:` looks for a
     // file of that name when the bundle has no catalogue. The images land at the
     // bundle root under the name the app asks for, so `Sample.imageset` becomes
@@ -486,6 +497,32 @@ fn copy_resource(
         fs::copy(source, &target)?;
     }
     Ok(None)
+}
+
+/// Compile a `.xcstrings` into the `.strings` files the system reads.
+///
+/// The table is named after the file: `Localizable.xcstrings` becomes
+/// `Localizable.strings` in each language's `.lproj`.
+fn compile_string_catalogue(source: &Path, destination: &Path) -> io::Result<()> {
+    let text = fs::read_to_string(source)?;
+    let table = source
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .unwrap_or("Localizable");
+    let compiled = crate::xcstrings::compile(&text, table).map_err(|error| {
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("{}: {error}", source.display()),
+        )
+    })?;
+    for file in compiled {
+        let target = destination.join(&file.path);
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        fs::write(&target, file.contents)?;
+    }
+    Ok(())
 }
 
 /// The resource kinds that need a compiler of their own, and what compiling
@@ -765,6 +802,40 @@ mod tests {
         assert!(bundle.join("Sample.png").is_file());
         // The catalogue itself is not shipped: an app cannot read it.
         assert!(!bundle.join("Assets.xcassets").exists());
+    }
+
+    #[test]
+    fn a_string_catalogue_compiles_into_language_directories() {
+        let dir = temp_dir("strings");
+        let source = dir.join("Localizable.xcstrings");
+        fs::write(
+            &source,
+            r#"{"sourceLanguage":"en","strings":{
+                 "Hello":{"localizations":{
+                   "en":{"stringUnit":{"state":"translated","value":"Hello"}},
+                   "de":{"stringUnit":{"state":"translated","value":"Hallo"}}}}}}"#,
+        )
+        .unwrap();
+        let bundle = dir.join("bundle");
+        fs::create_dir_all(&bundle).unwrap();
+
+        copy_resource(
+            &crate::pbxproj::Resource {
+                source: source.clone(),
+                destination: None,
+            },
+            &bundle,
+        )
+        .expect("compiles");
+
+        for (language, value) in [("en", "Hello"), ("de", "Hallo")] {
+            let path = bundle.join(format!("{language}.lproj/Localizable.strings"));
+            assert!(path.is_file(), "no {}", path.display());
+            let text = fs::read_to_string(&path).unwrap();
+            assert!(text.contains(&format!("\"Hello\" = \"{value}\";")), "{text}");
+        }
+        // The catalogue itself is not shipped: it is a source, not a resource.
+        assert!(!bundle.join("Localizable.xcstrings").exists());
     }
 
     #[test]

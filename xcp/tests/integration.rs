@@ -332,12 +332,13 @@ fn an_asset_catalogue_is_packaged_as_loose_images() {
     )
     .expect("parse HelloAssets");
     let resources = project.resolve_resources(fixture, "HelloAssets");
-    assert_eq!(resources.len(), 1, "one resource: the catalogue");
-    assert!(
-        resources[0].source.ends_with("Assets.xcassets"),
-        "got {}",
-        resources[0].source.display()
-    );
+    // The catalogue and the string catalogue; both compile into the bundle.
+    assert_eq!(resources.len(), 2, "got {:?}", resources);
+    let catalogue = resources
+        .iter()
+        .find(|resource| resource.source.ends_with("Assets.xcassets"))
+        .expect("the asset catalogue is a resource");
+    assert!(catalogue.source.is_dir());
 
     // Packaging copies each image set out under its own name.
     let products = std::env::temp_dir().join("xcp_assets_integration");

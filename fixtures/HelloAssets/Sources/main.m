@@ -53,7 +53,9 @@
     UILabel *label = [[UILabel alloc] initWithFrame:CGRectMake(20, 500, 335, 40)];
     // A literal, not NSLocalizedString: without a strings table the lookup returns
     // nil and the screen stays blank.
-    label.text = @"Hello from Linux";
+    // Localised from the compiled string catalogue, which is what makes the
+    // `de.lproj` copy reachable at all.
+    label.text = NSLocalizedString(@"Hello from Linux", nil);
     label.textAlignment = NSTextAlignmentCenter;
     [controller.view addSubview:label];
 
