@@ -16,7 +16,7 @@ pub struct Element {
     pub name: String,
     pub attributes: BTreeMap<String, String>,
     pub children: Vec<Element>,
-    /// The element's own text, with entities decoded and whitespace trimmed.
+    /// The element's own text, with entities decoded.
     pub text: String,
 }
 
@@ -157,7 +157,7 @@ impl Parser<'_> {
             name,
             attributes,
             children,
-            text: text.trim().to_string(),
+            text,
         })
     }
 

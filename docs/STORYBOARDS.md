@@ -178,7 +178,8 @@ from. These are the tables a compiler from `.storyboard` would write:
 | `UIView` | `UIBounds`, `UICenter`, `UISubviews`, `UIBackgroundColor`, `UIDeepDrawRect`, `UIOpaque`, `UIAutoresizeSubviews`, `UIAutoresizingMask`, `UIViewSemanticContentAttribute`, `UIViewLargeContentStoredProperties` |
 | `UILabel` | the view set minus background, plus `UIText`, `UITextColor`, `UIHighlightedColor`, `UIFont`, `UITextAlignment`, `UIBaselineAdjustment`, `UIShadowOffset`, `UIAdjustsFontSizeToFit`, `UIDisableUpdateTextColorOnTraitCollectionChange` |
 | `UIButton` | `UIBounds`, `UICenter`, `UIAutoresizingMask`, `UIFont`, `UIButtonType`, `UIButtonStatefulContent`, `UIButtonConfiguration`, `UIAdjustsImageWhenHighlighted`, `UIAdjustsImageWhenDisabled` |
-| `UIButtonContent` | `UITitle`, `UITitleColor`, `UIShadowColor` |
+| `UIButtonContent` | `UITitle`, `UIImage`, `UIImageSymbolConfiguration`, `UIBackgroundImage`, `UITitleColor`, `UIShadowColor` |
+| `UIImageNibPlaceholder` | `UIImageWidth`, `UIImageHeight`, `UIResourceName`, `UISystemSymbolResourceName`, `UISymbolImageConfiguration`, `UIResourceCatalogName` |
 | `UITextField` | `UIBounds`, `UICenter`, `UIFont`, `UITextAlignment`, `UITextColor`, `UIPlaceholder`, `UIBorderStyle`, `UIMinimumFontSize`, `UIContentHorizontalAlignment`, `UIClearButtonOffset`, `UIRoundedRectBackgroundCornerRadius`, `UIAdjustsFontSizeToFit`, `UIDisableTextColorUpdateOnTraitCollectionChange` |
 | `UIFont` | `UIFontName`, `UIFontPointSize`, `NSSize`, `UIFontTraits`, `UIFontDescriptor`, `UISystemFont`, `UIFontTextStyleForScaling`, `UIFontMaximumPointSizeAfterScaling`, `UIFontPointSizeForScaling` |
 | `UIColor` | `UISystemColorName`, or `NSColorSpace`, `UIColorComponentCount`, `UIAlpha`, `UIWhite`/`NSWhite` |
@@ -324,7 +325,69 @@ In the simulator, `Segues.storyboard` compiled by `xcp` and by `ibtool` gives th
 result for each kind but `push` and `modal`, which iOS 8 replaced: the same screens
 appear, and `prepare(for:sender:)` and the unwind action get the same calls.
 
+## Settings of a view
+
+`Settings.storyboard` in the tests sets each of these. The order of the keys is
+`ibtool`'s.
+
+**Fonts.** The system font names a face and what the system calls its use. The options
+of its descriptor are `0x80008404`.
+
+| weight or type | face | use | `UIFontTraits` |
+|---|---|---|---|
+| `ultraLight` | `.SFUI-Ultralight` | `CTFontUltraLightUsage` | 16 |
+| `thin` | `.SFUI-Thin` | `CTFontThinUsage` | 4 |
+| `light` | `.SFUI-Light` | `CTFontLightUsage` | 8 |
+| `regular` | `.SFUI-Regular` | `CTFontRegularUsage` | 0 |
+| `medium` | `.SFUI-Medium` | `CTFontMediumUsage` | 0 |
+| `semibold` | `.SFUI-Semibold` | `CTFontDemiUsage` | 2 |
+| `bold`, `boldSystem` | `.SFUI-Bold` | `CTFontEmphasizedUsage`, and `CTFontBoldUsage` as the override | 2 |
+| `heavy` | `.SFUI-Heavy` | `CTFontHeavyUsage` | 2 |
+| `black` | `.SFUI-Black` | `CTFontBlackUsage` | 2 |
+| `italicSystem` | `.SFUI-RegularItalic` | `CTFontObliqueUsage` | 1 |
+
+* A text style has `UIIBTextStyle` in place of the descriptor and a point size of 0.
+  `NSSize` is its size at the smallest setting.
+* A font of the program is a descriptor with its name. `ibtool` writes more when the font
+  is installed on the Mac that runs it. `xcp` always writes the short form.
+* An element that asks for no font gets 17 points, and a text field 12.
+* A label wants a minimum font size and a minimum scale. The document gives one, and the
+  other follows from the font's size. The scale wins if there are both.
+
+**Images** are a `UIImageNibPlaceholder`: the name, and the same name again as
+`UISystemSymbolResourceName` when the element says `catalog="system"`. The loader finds the
+image by that name and takes the size from it. `ibtool` writes a size of 1 by 1, and 0 by 0
+for a symbol.
+
+**Buttons.** `UIButtonStatefulContent` maps the number of a state (normal 0, highlighted 1,
+disabled 2, selected 4, focused 8) to a `UIButtonContent`. The normal state is always there
+and always has both colours. The others have only what the document sets. The info, contact
+and close buttons draw a symbol, so they have neither content nor a font.
+
+**Runtime attributes** are the `UINibKeyValuePairsKey` array of the root: a
+`UINibKeyValuePair` for each, with `UIObject`, `UIValue` and `UIKeyPath`. The ones of a
+controller are in the controller's nib.
+
+**Text** with a line break or a space at its end is not an attribute but a `<string>` child,
+sometimes in base64 (`base64-UTF8="YES"`).
+
+**Accessibility** settings are the `UINibAccessibilityConfigurationsKey` array of the root,
+in the order the objects are listed in. The key for the object is `UIAccessibileObject`,
+spelled that way. `ibtool` leaves out the value and the language.
+
+`ibtool` also ignores `tintAdjustmentMode`, `largeContentTitle`, a font's `design`, an
+image reference's `renderingMode`, and the `application` state of a button.
+
+In the simulator, `Settings.storyboard` compiled by `xcp` and by `ibtool` gives the same
+properties for every view, and the same picture of the screen.
+
 ## What is not compiled
+
+* **Button configurations** (the filled, tinted, gray and plain styles), **menus** and
+  **attributed text**, refused with the element named.
+* **Colours from an asset catalogue**, refused the same way.
+* **Colours outside sRGB.** `ibtool` converts a Display P3 or a calibrated colour. `xcp`
+  writes its components as they are, so the colour is a little different.
 
 * **Popover segues, and a segue from anything but a button, a text field or a container
   view.** A storyboard that uses one is refused, with

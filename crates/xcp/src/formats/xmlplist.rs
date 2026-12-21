@@ -217,7 +217,7 @@ fn data_as_hex(text: &str) -> Result<String, XmlPlistError> {
 }
 
 /// Decode base64, ignoring whitespace. `None` when it holds anything else.
-fn decode_base64(text: &str) -> Option<Vec<u8>> {
+pub(crate) fn decode_base64(text: &str) -> Option<Vec<u8>> {
     let mut out = Vec::new();
     let mut buffer: u32 = 0;
     let mut bits = 0u32;

@@ -24,7 +24,7 @@ Xcode installation. The reasoning is recorded in
 | Copy-files phases | done — frameworks and plug-ins are embedded where the loader looks |
 | Asset catalogs | images ship as loose files that `imageNamed:` finds, an `AppIcon.appiconset` becomes a real app icon through `CFBundleIcons`, and a compiled `Assets.car` is shipped when one sits beside the sources. Writing a whole `Assets.car` is not possible yet |
 | String catalogs | done — `.xcstrings` compiles to one `.strings` (or `.stringsdict`) per language |
-| Interface files | storyboards compile into a `.storyboardc` and xibs into a `.nib` during packaging (view and navigation controllers, view, labels, buttons, text fields, image views, outlets, actions, Auto Layout constraints, several scenes, segues). Anything else is refused by name |
+| Interface files | storyboards compile into a `.storyboardc` and xibs into a `.nib` during packaging (view and navigation controllers, view, labels, buttons, text fields, image views, outlets, actions, Auto Layout constraints, several scenes, segues, fonts, images, accessibility settings, runtime attributes). Anything else is refused by name |
 | Metal, Core Data, Core ML | **not implemented** — such sources and resources stop the build, naming the compiler they need (`XCP_IGNORE_UNCOMPILED_SOURCES`, `XCP_COPY_UNCOMPILED_RESOURCES` override) |
 | Shell script phases | done — run in phase order with the environment a script expects; declared inputs and outputs (including `.xcfilelist`) let an up-to-date phase be skipped |
 | Incremental builds | done — objects are reused when the source and the command are unchanged |

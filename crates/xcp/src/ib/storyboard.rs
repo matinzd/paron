@@ -15,6 +15,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::formats::xml::{Element, escape};
+use crate::formats::xmlplist::decode_base64;
 use crate::ib::nib::{Attribute, ClassEntry, Nib, Object, Value};
 
 /// One compiled file: a name inside the `.storyboardc` and its bytes.
@@ -346,7 +347,9 @@ fn reachable(context: Context<'_>) -> Result<Reachable<'_>, String> {
 /// stops instead.
 fn refuse_uncompiled(element: &Element) -> Result<(), String> {
     let refused = match element.name.as_str() {
-        "variation" | "layoutGuides" => Some(element),
+        "variation" | "layoutGuides" | "buttonConfiguration" | "menu" => Some(element),
+        // The others are comments on an object.
+        "attributedString" if element.attribute("key") != Some("userComments") => Some(element),
         "objects" => element.children.iter().find(|object| {
             ![
                 "placeholder",
@@ -414,6 +417,10 @@ struct Graph<'a> {
     /// The object each storyboard identifier became, for connections and
     /// constraints to resolve.
     ids: BTreeMap<String, usize>,
+    /// The properties the document sets by name once the objects exist.
+    runtime_attributes: Vec<usize>,
+    /// Each object with accessibility settings, and those settings.
+    accessibility: Vec<(usize, usize)>,
 }
 
 impl<'a> Graph<'a> {
@@ -423,6 +430,8 @@ impl<'a> Graph<'a> {
             context,
             objects: Vec::new(),
             ids: BTreeMap::new(),
+            runtime_attributes: Vec::new(),
+            accessibility: Vec::new(),
         };
         graph.reserve("NSObject");
         graph
@@ -441,10 +450,11 @@ impl<'a> Graph<'a> {
 
     /// Add an object whose attributes are already known.
     ///
-    /// Strings, fonts and colours are values: two that are equal are one object,
+    /// Strings, fonts, colours and images are values: two that are equal are one object,
     /// which every place that uses it refers to. So is an array with nothing in it.
     fn add(&mut self, class: &str, attributes: Vec<(&'static str, Value)>) -> usize {
-        const SHARED: [&str; 6] = [
+        const SHARED: [&str; 7] = [
+            "UIImageNibPlaceholder",
             "NSString",
             "NSNumber",
             "NSDictionary",
@@ -480,6 +490,14 @@ impl<'a> Graph<'a> {
 
     /// Fill in the root with the lists it points at, and build the nib.
     fn finish(mut self, top_level: &[usize], objects: &[usize], connections: &[usize]) -> Nib {
+        // The settings are in the order the objects are listed in.
+        let mut accessibility = std::mem::take(&mut self.accessibility);
+        accessibility.sort_by_key(|(object, _)| objects.iter().position(|other| other == object));
+        let accessibility: Vec<usize> = accessibility.iter().map(|(_, setting)| *setting).collect();
+        let accessibility = self.collection("NSArray", &accessibility);
+        let runtime_attributes = std::mem::take(&mut self.runtime_attributes);
+        let runtime_attributes = self.collection("NSArray", &runtime_attributes);
+
         let top_level = self.collection("NSArray", top_level);
         let objects = self.collection("NSArray", objects);
         let connections = self.collection("NSArray", connections);
@@ -491,9 +509,9 @@ impl<'a> Graph<'a> {
                 ("UINibObjectsKey", at(objects)),
                 ("UINibConnectionsKey", at(connections)),
                 ("UINibVisibleWindowsKey", at(empty)),
-                ("UINibAccessibilityConfigurationsKey", at(empty)),
+                ("UINibAccessibilityConfigurationsKey", at(accessibility)),
                 ("UINibTraitStorageListsKey", at(empty)),
-                ("UINibKeyValuePairsKey", at(empty)),
+                ("UINibKeyValuePairsKey", at(runtime_attributes)),
                 ("IBUINibLNEVersionKey", Value::Small(1)),
             ],
         );
@@ -937,6 +955,7 @@ fn add_controller<'a>(
         &stock_class
     });
     graph.ids.insert(scene.id.to_string(), controller);
+    runtime_attributes(graph, element, controller)?;
 
     let root = scene.root(graph.context)?;
     let bar = root.map(|_| graph.reserve("UINavigationBar"));
@@ -1195,7 +1214,8 @@ fn segue_template(graph: &mut Graph, segue: &Element) -> Result<usize, String> {
 /// Refuse what a controller's element holds and this does not compile. What only
 /// the canvas uses is left out: a simulated bar, or a size to draw at.
 fn refuse_controller_contents(controller: &Element) -> Result<(), String> {
-    const KNOWN: [&str; 6] = [
+    const KNOWN: [&str; 7] = [
+        "userDefinedRuntimeAttributes",
         "view",
         "navigationItem",
         "navigationBar",
@@ -1507,7 +1527,11 @@ fn build_view(
         attributes.push(("UIBackgroundColor", at(colour)));
     }
     attributes.push(("UIDeepDrawRect", Value::Empty));
-    if !is("opaque", "NO") {
+    let is_symbol = element.child("preferredSymbolConfiguration").is_some()
+        && ["image", "highlightedImage"].iter().any(|key| {
+            element.attribute(key).is_some() || keyed(element, "imageReference", key).is_some()
+        });
+    if !is("opaque", "NO") && !is_symbol {
         attributes.push(("UIOpaque", Value::Empty));
     }
     if is("hidden", "YES") {
@@ -1519,11 +1543,19 @@ fn build_view(
     if is("userInteractionEnabled", "NO") {
         attributes.push(("UIUserInteractionDisabled", Value::Empty));
     }
-    attributes.push(("UIAutoresizeSubviews", Value::Empty));
+    if is("multipleTouchEnabled", "YES") {
+        attributes.push(("UIMultipleTouchEnabled", Value::Empty));
+    }
+    if !is("autoresizesSubviews", "NO") {
+        attributes.push(("UIAutoresizeSubviews", Value::Empty));
+    }
     // The mask is a bit field carried in the value itself, not an object.
     attributes.push(("UIAutoresizingMask", Value::Small(autoresizing(element))));
     if let Some(alpha) = number_attribute(element, "alpha")? {
         attributes.push(("UIAlpha", Value::Number(alpha as f32)));
+    }
+    if is("clearsContextBeforeDrawing", "NO") {
+        attributes.push(("UIClearsContextBeforeDrawing", Value::Flag));
     }
     let content_mode = content_mode(element);
     if content_mode != 0 {
@@ -1531,6 +1563,9 @@ fn build_view(
     }
     if is("clipsSubviews", "YES") {
         attributes.push(("UIClipsToBounds", Value::Empty));
+    }
+    if let Some(colour) = colour_of(graph, element, "tintColor")? {
+        attributes.push(("UITintColor", at(colour)));
     }
 
     // Auto Layout: whether the frame still counts, the constraints this view
@@ -1591,13 +1626,47 @@ fn build_view(
         }
     }
 
-    attributes.push(("UIViewSemanticContentAttribute", Value::Small(0)));
+    // The buttons that are only a symbol keep to its size.
+    if ["detailDisclosure", "infoLight", "infoDark", "contactAdd"]
+        .iter()
+        .any(|kind| is("buttonType", kind))
+        && !attributes
+            .iter()
+            .any(|(key, _)| *key == "UIViewContentHuggingPriority")
+    {
+        attributes.push((
+            "UIViewContentHuggingPriority",
+            at(graph.string("{250, 250}")),
+        ));
+    }
+
+    margins(element, &mut attributes)?;
+    if let Some(identifier) = element.attribute("restorationIdentifier") {
+        attributes.push(("UIRestorationIdentifier", at(graph.string(identifier))));
+    }
+    let semantic = choice(
+        element,
+        "semanticContentAttribute",
+        &[
+            "unspecified",
+            "playback",
+            "spatial",
+            "forceLeftToRight",
+            "forceRightToLeft",
+        ],
+    )?;
+    attributes.push((
+        "UIViewSemanticContentAttribute",
+        semantic.unwrap_or(Value::Small(0)),
+    ));
     attributes.push(("UIViewLargeContentStoredProperties", Value::Nil));
+    runtime_attributes(graph, element, object)?;
+    accessibility(graph, element, object)?;
     match stock_class {
         "UILabel" => label_attributes(graph, element, &mut attributes)?,
         "UIButton" => button_attributes(graph, element, &mut attributes)?,
         "UITextField" => text_field_attributes(graph, element, &mut attributes)?,
-        "UIImageView" => image_view_attributes(graph, element, &mut attributes),
+        "UIImageView" => image_view_attributes(graph, element, &mut attributes)?,
         _ => {}
     }
     if let Some(class) = custom_class(element, graph.context.module) {
@@ -1879,10 +1948,17 @@ fn label_attributes(
     element: &Element,
     attributes: &mut Vec<(&'static str, Value)>,
 ) -> Result<(), String> {
-    if let Some(text) = element.attribute("text") {
-        attributes.push(("UIText", at(graph.string(text))));
+    let is = |name: &str| element.attribute(name) == Some("YES");
+    if let Some(text) = text_of(element, "text")? {
+        attributes.push(("UIText", at(graph.string(&text))));
     }
-    let font = font_object(graph, element);
+    if is("adjustsFontForContentSizeCategory") {
+        attributes.push(("UIAdjustsFontForContentSizeCategory", Value::Empty));
+    }
+    if is("showsExpansionTextWhenTruncated") {
+        attributes.push(("UIShowsExpansionTextWhenTruncated", Value::Empty));
+    }
+    let font = font_object(graph, element, 17.0)?;
     attributes.push(("UIFont", at(font)));
     let colour = match colour_of(graph, element, "textColor")? {
         Some(colour) => colour,
@@ -1896,7 +1972,11 @@ fn label_attributes(
         };
         attributes.push(("UIHighlightedColor", at(highlighted)));
     }
-    attributes.push(("UIShadowOffset", point(0.0, -1.0)));
+    if let Some(colour) = colour_of(graph, element, "shadowColor")? {
+        attributes.push(("UIShadowColor", at(colour)));
+    }
+    let offset = size_of(element, "shadowOffset")?.unwrap_or(point(0.0, -1.0));
+    attributes.push(("UIShadowOffset", offset));
     if let Some(lines) = number_attribute(element, "numberOfLines")? {
         attributes.push(("UINumberOfLines", number(lines as i64)));
     }
@@ -1905,8 +1985,17 @@ fn label_attributes(
         Some("none") => attributes.push(("UIBaselineAdjustment", Value::Small(2))),
         _ => attributes.push(("UIBaselineAdjustment", Value::Small(1))),
     }
+    let mut minimum_scale = None;
     if element.attribute("adjustsFontSizeToFit") != Some("NO") {
         attributes.push(("UIAdjustsFontSizeToFit", Value::Empty));
+        // The document gives either; the label wants both.
+        let size = font_size(element, 17.0)?;
+        let scale = number_attribute(element, "minimumScaleFactor")?.filter(|scale| *scale > 0.0);
+        let minimum = number_attribute(element, "minimumFontSize")?.filter(|size| *size > 0.0);
+        minimum_scale = scale.or(minimum.map(|minimum| minimum / size));
+        if let Some(size) = scale.map(|scale| scale * size).or(minimum) {
+            attributes.push(("UIMinimumFontSize", Value::Number(size as f32)));
+        }
     }
     let line_break = match element.attribute("lineBreakMode") {
         Some("wordWrap") => 0,
@@ -1920,6 +2009,20 @@ fn label_attributes(
         attributes.push(("UILineBreakMode", Value::Small(line_break)));
     }
     attributes.push(("UITextAlignment", Value::Small(text_alignment(element))));
+    if element.attribute("enabled") == Some("NO") {
+        attributes.push(("UIEnabled", Value::Flag));
+    }
+    if let Some(scale) = minimum_scale {
+        attributes.push(("UIMinimumScaleFactor", Value::Number(scale as f32)));
+    }
+    if is("adjustsLetterSpacingToFitWidth") {
+        attributes.push(("UIAdjustsLetterSpacingToFit", Value::Empty));
+    }
+    if let Some(width) =
+        number_attribute(element, "preferredMaxLayoutWidth")?.filter(|width| *width > 0.0)
+    {
+        attributes.push(("UIPreferredMaxLayoutWidth", Value::Number(width as f32)));
+    }
     attributes.push((
         "UIDisableUpdateTextColorOnTraitCollectionChange",
         if is_nil(element, "textColor") {
@@ -1942,47 +2045,19 @@ fn text_alignment(element: &Element) -> u8 {
     }
 }
 
-fn button_attributes(
-    graph: &mut Graph,
+/// What every control has: its state, and where its content sits.
+fn control_attributes(
     element: &Element,
     attributes: &mut Vec<(&'static str, Value)>,
 ) -> Result<(), String> {
-    // What the button shows in each state: one entry, for the normal one.
-    let state = graph.add("NSNumber", vec![("NS.intval", Value::Small(0))]);
-    let title = element
-        .child("state")
-        .and_then(|state| state.attribute("title"))
-        .or_else(|| element.attribute("title"))
-        .unwrap_or("Button");
-    let title = graph.string(title);
-    let colour = grey(graph, Some("blackColor"), 0.0, 1.0);
-    let content = graph.add(
-        "UIButtonContent",
-        vec![
-            ("UITitle", at(title)),
-            ("UITitleColor", at(colour)),
-            ("UIShadowColor", at(colour)),
-        ],
-    );
-    let dictionary = graph.collection("NSMutableDictionary", &[state, content]);
-    attributes.push(("UIButtonStatefulContent", at(dictionary)));
-    attributes.push(("UIAdjustsImageWhenHighlighted", Value::Empty));
-    attributes.push(("UIAdjustsImageWhenDisabled", Value::Empty));
-    attributes.push(("UIButtonType", Value::Small(1)));
-    let font = font_object(graph, element);
-    attributes.push(("UIFont", at(font)));
-    attributes.push(("UIButtonConfiguration", Value::Nil));
-    Ok(())
-}
-
-fn text_field_attributes(
-    graph: &mut Graph,
-    element: &Element,
-    attributes: &mut Vec<(&'static str, Value)>,
-) -> Result<(), String> {
-    let is = |name: &str| element.attribute(name) == Some("YES");
-    if element.attribute("enabled") == Some("NO") {
-        attributes.push(("UIDisabled", Value::Empty));
+    for (name, value, key) in [
+        ("highlighted", "YES", "UIHighlighted"),
+        ("selected", "YES", "UISelected"),
+        ("enabled", "NO", "UIDisabled"),
+    ] {
+        if element.attribute(name) == Some(value) {
+            attributes.push((key, Value::Empty));
+        }
     }
     let vertical = choice(
         element,
@@ -1999,21 +2074,430 @@ fn text_field_attributes(
         &["center", "left", "right", "fill", "leading", "trailing"],
     )?;
     attributes.extend(horizontal.map(|alignment| ("UIContentHorizontalAlignment", alignment)));
+    Ok(())
+}
 
-    let font = font_object(graph, element);
+fn button_attributes(
+    graph: &mut Graph,
+    element: &Element,
+    attributes: &mut Vec<(&'static str, Value)>,
+) -> Result<(), String> {
+    let is = |name: &str| element.attribute(name) == Some("YES");
+    control_attributes(element, attributes)?;
+    if is("pointerInteraction") {
+        attributes.push(("UIPointerInteractionEnabled", Value::Empty));
+    }
+    if is("showsMenuAsPrimaryAction") {
+        attributes.push(("UIContextMenuIsPrimary", Value::Empty));
+    }
+
+    let kind = match element.attribute("buttonType") {
+        Some("custom") | None => 0,
+        Some("system" | "roundedRect") => 1,
+        Some("detailDisclosure") => 2,
+        Some("infoLight") => 3,
+        Some("infoDark") => 4,
+        Some("contactAdd") => 5,
+        Some("plain") => 6,
+        Some("close") => 7,
+        Some(other) => return Err(format!("the button type '{other}' is not supported yet")),
+    };
+    // The others draw a symbol of their own, and have no text.
+    let has_title = matches!(kind, 0 | 1 | 6);
+    if has_title && kind != 6 {
+        let content = button_content(graph, element)?;
+        attributes.push(("UIButtonStatefulContent", at(content)));
+    }
+    let line_break = choice(
+        element,
+        "lineBreakMode",
+        &[
+            "wordWrap",
+            "characterWrap",
+            "clip",
+            "headTruncation",
+            "tailTruncation",
+            "middleTruncation",
+        ],
+    )?;
+    match (line_break, element.attribute("lineBreakMode")) {
+        (_, None | Some("middleTruncation")) => {}
+        (mode, Some(_)) => {
+            attributes.push(("UILineBreakMode", mode.unwrap_or(Value::Small(0))));
+        }
+    }
+    if is("reversesTitleShadowWhenHighlighted") {
+        attributes.push(("UIReversesTitleShadowWhenHighlighted", Value::Empty));
+    }
+    if is("showsTouchWhenHighlighted") {
+        attributes.push(("UIShowsTouchWhenHighlighted", Value::Empty));
+    }
+    if element.attribute("adjustsImageWhenHighlighted") != Some("NO") {
+        attributes.push(("UIAdjustsImageWhenHighlighted", Value::Empty));
+    }
+    if element.attribute("adjustsImageWhenDisabled") != Some("NO") {
+        attributes.push(("UIAdjustsImageWhenDisabled", Value::Empty));
+    }
+    if kind != 0 {
+        attributes.push(("UIButtonType", Value::Small(kind)));
+    }
+    if is("adjustsImageSizeForAccessibilityContentSizeCategory") {
+        attributes.push((
+            "UIAdjustsImageSizeForAccessibilityContentSizeCategory",
+            Value::Empty,
+        ));
+    }
+    if has_title {
+        let font = font_object(graph, element, 17.0)?;
+        attributes.push(("UIFont", at(font)));
+    }
+    let role = choice(
+        element,
+        "role",
+        &["normal", "primary", "cancel", "destructive"],
+    )?;
+    attributes.extend(role.map(|role| ("UIButtonRole", role)));
+    for (name, key) in [
+        ("contentEdgeInsets", "UIContentEdgeInsets"),
+        ("titleEdgeInsets", "UITitleEdgeInsets"),
+    ] {
+        attributes.extend(inset(element, name)?.map(|inset| (key, inset)));
+    }
+    let shadow = size_of(element, "titleShadowOffset")?;
+    attributes.extend(shadow.map(|offset| ("UITitleShadowOffset", offset)));
+    let inset = inset(element, "imageEdgeInsets")?;
+    attributes.extend(inset.map(|inset| ("UIImageEdgeInsets", inset)));
+    let style = choice(
+        element,
+        "preferredBehavioralStyle",
+        &["automatic", "pad", "mac"],
+    )?;
+    attributes.extend(style.map(|style| ("UIBehavioralStyle", style)));
+    if is("springLoaded") {
+        attributes.push(("UISpringLoaded", Value::Empty));
+    }
+    if is("changesSelectionAsPrimaryAction") {
+        attributes.push(("UIButtonChangesSelectionAsPrimaryAction", Value::Empty));
+    }
+    attributes.push(("UIButtonConfiguration", Value::Nil));
+    Ok(())
+}
+
+/// What a button shows in each state: the state's number, then its content. There
+/// is always one for the normal state, which the others fall back on.
+fn button_content(graph: &mut Graph, element: &Element) -> Result<usize, String> {
+    let mut entries = Vec::new();
+    for (name, number) in [
+        ("normal", 0),
+        ("highlighted", 1),
+        ("disabled", 2),
+        ("selected", 4),
+        ("focused", 8),
+    ] {
+        let state = element
+            .children_named("state")
+            .find(|state| state.attribute("key") == Some(name));
+        let mut content = Vec::new();
+        if let Some(state) = state {
+            if let Some(title) = text_of(state, "title")? {
+                content.push(("UITitle", at(graph.string(&title))));
+            }
+            let image = image_of(graph, state, "image")?;
+            content.extend(image.map(|image| ("UIImage", at(image))));
+            let symbol = symbol_configuration(graph, state)?;
+            content.extend(symbol.map(|symbol| ("UIImageSymbolConfiguration", at(symbol))));
+            let background = image_of(graph, state, "backgroundImage")?;
+            content.extend(background.map(|image| ("UIBackgroundImage", at(image))));
+        }
+        for (key, name) in [
+            ("UITitleColor", "titleColor"),
+            ("UIShadowColor", "titleShadowColor"),
+        ] {
+            let colour = match state {
+                Some(state) => colour_of(graph, state, name)?,
+                None => None,
+            };
+            let colour = match colour {
+                None if number == 0 => Some(grey(graph, Some("blackColor"), 0.0, 1.0)),
+                colour => colour,
+            };
+            content.extend(colour.map(|colour| (key, at(colour))));
+        }
+        if !content.is_empty() {
+            entries.push(graph.add("NSNumber", vec![("NS.intval", Value::Small(number))]));
+            entries.push(graph.add("UIButtonContent", content));
+        }
+    }
+    Ok(graph.collection("NSMutableDictionary", &entries))
+}
+
+/// An inset, which the document gives as the edges of a rectangle: top, left,
+/// bottom, right.
+fn inset(element: &Element, key: &str) -> Result<Option<Value>, String> {
+    let Some(inset) = keyed(element, "inset", key) else {
+        return Ok(None);
+    };
+    let edge = |name| number_attribute(inset, name).map(|edge| edge.unwrap_or(0.0));
+    Ok(Some(rect(
+        edge("minY")?,
+        edge("minX")?,
+        edge("maxY")?,
+        edge("maxX")?,
+    )))
+}
+
+fn size_of(element: &Element, key: &str) -> Result<Option<Value>, String> {
+    let Some(size) = keyed(element, "size", key) else {
+        return Ok(None);
+    };
+    let side = |name| number_attribute(size, name).map(|side| side.unwrap_or(0.0));
+    Ok(Some(point(side("width")?, side("height")?)))
+}
+
+/// A property that is text. One with a line break or a space at its end is in a
+/// child of its own.
+fn text_of(element: &Element, key: &str) -> Result<Option<String>, String> {
+    if let Some(text) = element.attribute(key) {
+        return Ok(Some(text.to_string()));
+    }
+    let Some(child) = keyed(element, "string", key).or(keyed(element, "mutableString", key)) else {
+        return Ok(None);
+    };
+    if child.attribute("base64-UTF8") != Some("YES") {
+        return Ok(Some(child.text.clone()));
+    }
+    decode_base64(&child.text)
+        .and_then(|bytes| String::from_utf8(bytes).ok())
+        .map(Some)
+        .ok_or_else(|| format!("the {key} of a <{}> is not valid base64", element.name))
+}
+
+/// The child of a kind that gives the property `key`.
+fn keyed<'a>(element: &'a Element, kind: &'a str, key: &str) -> Option<&'a Element> {
+    element
+        .children_named(kind)
+        .find(|child| child.attribute("key") == Some(key))
+}
+
+/// The space a view keeps around what it holds.
+fn margins(element: &Element, attributes: &mut Vec<(&'static str, Value)>) -> Result<(), String> {
+    let directional = keyed(element, "directionalEdgeInsets", "directionalLayoutMargins");
+    let fixed = keyed(element, "edgeInsets", "layoutMargins");
+    if let Some(margins) = directional.or(fixed) {
+        let (left, right) = match directional {
+            Some(_) => ("leading", "trailing"),
+            None => ("left", "right"),
+        };
+        let edge = |name| number_attribute(margins, name).map(|edge| edge.unwrap_or(0.0));
+        let margins = rect(edge("top")?, edge(left)?, edge("bottom")?, edge(right)?);
+        attributes.push(("UIViewLayoutMargins", margins));
+    }
+    if element.attribute("preservesSuperviewLayoutMargins") == Some("YES") {
+        attributes.push(("UIViewPreservesSuperviewMargins", Value::Empty));
+        // One bit for each edge.
+        attributes.push(("UIViewPreservesSpecificSuperviewMargins", Value::Small(15)));
+    }
+    if directional.is_some() {
+        attributes.push(("UIViewLayoutMarginsAreDirectional", Value::Empty));
+    }
+    if element.attribute("insetsLayoutMarginsFromSafeArea") == Some("NO") {
+        attributes.push(("UIViewInsetsLayoutMarginsFromSafeArea", Value::Small(0)));
+    }
+    Ok(())
+}
+
+/// The properties an element sets by name, which the loader does last.
+fn runtime_attributes(graph: &mut Graph, element: &Element, object: usize) -> Result<(), String> {
+    let declared = element
+        .children_named("userDefinedRuntimeAttributes")
+        .flat_map(|attributes| &attributes.children);
+    for attribute in declared {
+        let path = attribute
+            .attribute("keyPath")
+            .ok_or("a user-defined runtime attribute has no key path")?;
+        let value = runtime_value(graph, attribute)
+            .map_err(|error| format!("the runtime attribute '{path}': {error}"))?;
+        let path = graph.string(path);
+        let pair = graph.add(
+            "UINibKeyValuePair",
+            vec![
+                ("UIObject", at(object)),
+                ("UIValue", value),
+                ("UIKeyPath", at(path)),
+            ],
+        );
+        graph.runtime_attributes.push(pair);
+    }
+    Ok(())
+}
+
+fn runtime_value(graph: &mut Graph, attribute: &Element) -> Result<Value, String> {
+    let text = attribute.attribute("value");
+    // The rest are in a child of their own.
+    let part = |name: &str| {
+        let child = attribute
+            .children
+            .iter()
+            .find(|child| child.attribute("key") == Some("value"))
+            .ok_or("it has no value")?;
+        number_attribute(child, name)?.ok_or_else(|| format!("its value has no {name}"))
+    };
+    let mut boxed = |kind, key, text: String| {
+        let text = graph.string(&text);
+        at(graph.add(
+            "NSValue",
+            vec![("NS.special", Value::Small(kind)), (key, at(text))],
+        ))
+    };
+    Ok(match attribute.attribute("type").unwrap_or_default() {
+        "nil" => Value::Nil,
+        "boolean" => {
+            let value = u8::from(text == Some("YES"));
+            at(graph.add("NSNumber", vec![("NS.intval", Value::Small(value))]))
+        }
+        "number" => {
+            let value = part("value")?;
+            let value = if same(value, value.trunc()) {
+                ("NS.intval", number(value as i64))
+            } else {
+                ("NS.dblval", Value::Double(value))
+            };
+            at(graph.add("NSNumber", vec![value]))
+        }
+        "string" => {
+            let text = text_of(attribute, "value")?.unwrap_or_default();
+            at(graph.string(&text))
+        }
+        "point" => boxed(
+            1,
+            "NS.pointval",
+            format!("{{{}, {}}}", part("x")?, part("y")?),
+        ),
+        "size" => boxed(
+            2,
+            "NS.sizeval",
+            format!("{{{}, {}}}", part("width")?, part("height")?),
+        ),
+        "rect" => boxed(
+            3,
+            "NS.rectval",
+            format!(
+                "{{{{{}, {}}}, {{{}, {}}}}}",
+                part("x")?,
+                part("y")?,
+                part("width")?,
+                part("height")?
+            ),
+        ),
+        "range" => {
+            let mut whole = |name| {
+                let value = number(part(name)? as i64);
+                Ok::<_, String>(at(graph.add("NSNumber", vec![("NS.intval", value)])))
+            };
+            let (length, location) = (whole("length")?, whole("location")?);
+            at(graph.add(
+                "NSValue",
+                vec![
+                    ("NS.special", Value::Small(4)),
+                    ("NS.rangeval.length", length),
+                    ("NS.rangeval.location", location),
+                ],
+            ))
+        }
+        "color" => at(colour_of(graph, attribute, "value")?.ok_or("it has no colour")?),
+        "image" => at(image_object(
+            graph,
+            attribute,
+            text.ok_or("it names no image")?,
+            None,
+        )),
+        other => return Err(format!("the type '{other}' is not supported yet")),
+    })
+}
+
+/// What an element tells assistive technology, and tests that look for it.
+fn accessibility(graph: &mut Graph, element: &Element, object: usize) -> Result<(), String> {
+    /// The bit each trait is, in `UIAccessibilityTraits`.
+    const TRAITS: [(&str, i64); 16] = [
+        ("button", 1),
+        ("link", 1 << 1),
+        ("image", 1 << 2),
+        ("selected", 1 << 3),
+        ("playsSound", 1 << 4),
+        ("keyboardKey", 1 << 5),
+        ("staticText", 1 << 6),
+        ("summaryElement", 1 << 7),
+        ("notEnabled", 1 << 8),
+        ("updatesFrequently", 1 << 9),
+        ("searchField", 1 << 10),
+        ("startsMediaSession", 1 << 11),
+        ("adjustable", 1 << 12),
+        ("allowsDirectInteraction", 1 << 13),
+        ("causesPageTurn", 1 << 14),
+        ("header", 1 << 16),
+    ];
+    let Some(settings) = keyed(element, "accessibility", "accessibilityConfiguration") else {
+        return Ok(());
+    };
+    // The misspelling is in the format.
+    let mut attributes = vec![("UIAccessibileObject", at(object))];
+    for (name, key) in [
+        ("hint", "UIAccessibilityHint"),
+        ("identifier", "UIAccessibilityIdentifier"),
+        ("label", "UIAccessibilityLabel"),
+    ] {
+        if let Some(text) = text_of(settings, name)? {
+            attributes.push((key, at(graph.string(&text))));
+        }
+    }
+    if let Some(traits) = settings.child("accessibilityTraits") {
+        let bits = TRAITS
+            .iter()
+            .filter(|(name, _)| traits.attribute(name) == Some("YES"))
+            .map(|(_, bit)| bit)
+            .sum();
+        let bits = graph.add("NSNumber", vec![("NS.intval", number(bits))]);
+        attributes.push(("UIAccessibilityTraits", at(bits)));
+    }
+    if let Some(is_element) = keyed(settings, "bool", "isElement") {
+        let value = u8::from(is_element.attribute("value") == Some("YES"));
+        let value = graph.add("NSNumber", vec![("NS.intval", Value::Small(value))]);
+        attributes.push(("UIIsAccessibilityElement", at(value)));
+    }
+    let settings = graph.add("UIRuntimeAccessibilityConfiguration", attributes);
+    graph.accessibility.push((object, settings));
+    Ok(())
+}
+
+fn text_field_attributes(
+    graph: &mut Graph,
+    element: &Element,
+    attributes: &mut Vec<(&'static str, Value)>,
+) -> Result<(), String> {
+    let is = |name: &str| element.attribute(name) == Some("YES");
+    control_attributes(element, attributes)?;
+    if is("adjustsFontForContentSizeCategory") {
+        attributes.push(("UIAdjustsFontForContentSizeCategory", Value::Empty));
+    }
+
+    let font = font_object(graph, element, 12.0)?;
     attributes.push(("UIFont", at(font)));
-    if let Some(placeholder) = element.attribute("placeholder") {
-        attributes.push(("UIPlaceholder", at(graph.string(placeholder))));
+    if let Some(placeholder) = text_of(element, "placeholder")? {
+        attributes.push(("UIPlaceholder", at(graph.string(&placeholder))));
     }
     attributes.push(("UITextAlignment", Value::Small(text_alignment(element))));
-    if let Some(text) = element.attribute("text") {
-        attributes.push(("UIText", at(graph.string(text))));
+    if let Some(text) = text_of(element, "text")? {
+        attributes.push(("UIText", at(graph.string(&text))));
     }
     let colour = match colour_of(graph, element, "textColor")? {
         Some(colour) => colour,
         None => system_colour(graph, "labelColor")?,
     };
     attributes.push(("UITextColor", at(colour)));
+    let background = image_of(graph, element, "background")?;
+    attributes.extend(background.map(|image| ("UITextFieldBackground", at(image))));
+    let disabled = image_of(graph, element, "disabledBackground")?;
+    attributes.extend(disabled.map(|image| ("UITextFieldDisabledBackground", at(image))));
     let border = choice(
         element,
         "borderStyle",
@@ -2045,7 +2529,7 @@ fn text_field_attributes(
         "UIDisableTextColorUpdateOnTraitCollectionChange",
         Value::Empty,
     ));
-    if element.attribute("borderStyle") == Some("roundedRect") {
+    if element.attribute("borderStyle") == Some("roundedRect") || background.is_some() {
         attributes.push(("UIRoundedRectBackgroundCornerRadius", Value::Double(0.0)));
     }
     Ok(())
@@ -2163,12 +2647,124 @@ fn image_view_attributes(
     graph: &mut Graph,
     element: &Element,
     attributes: &mut Vec<(&'static str, Value)>,
-) {
-    if let Some(image) = element.attribute("image") {
-        let name = graph.string(image);
-        let placeholder = graph.add("UIImageNibPlaceholder", vec![("NS.bytes", at(name))]);
-        attributes.push(("UIImage", at(placeholder)));
+) -> Result<(), String> {
+    let image = image_of(graph, element, "image")?;
+    attributes.extend(image.map(|image| ("UIImage", at(image))));
+    let highlighted = image_of(graph, element, "highlightedImage")?;
+    attributes.extend(highlighted.map(|image| ("UIHighlightedImage", at(image))));
+    if element.attribute("highlighted") == Some("YES") {
+        attributes.push(("UIHighlighted", Value::Double(1.0)));
     }
+    if element.attribute("adjustsImageSizeForAccessibilityContentSizeCategory") == Some("YES") {
+        attributes.push((
+            "UIAdjustsImageSizeForAccessibilityContentSizeCategory",
+            Value::Empty,
+        ));
+    }
+    let symbol = symbol_configuration(graph, element)?;
+    attributes.extend(symbol.map(|symbol| ("UIPreferredSymbolConfiguration", at(symbol))));
+    Ok(())
+}
+
+/// The image an element names for `key`, in an attribute or in a reference that
+/// also says how to draw it.
+fn image_of(graph: &mut Graph, element: &Element, key: &str) -> Result<Option<usize>, String> {
+    if let Some(name) = element.attribute(key) {
+        return Ok(Some(image_object(graph, element, name, None)));
+    }
+    let Some(reference) = keyed(element, "imageReference", key) else {
+        return Ok(None);
+    };
+    let name = reference
+        .attribute("image")
+        .ok_or_else(|| format!("the {key} names no image"))?;
+    let scale = symbol_scale(reference, "symbolScale")?;
+    let symbol =
+        scale.map(|scale| graph.add("UIImageSymbolConfiguration", vec![("UISymbolScale", scale)]));
+    Ok(Some(image_object(graph, reference, name, symbol)))
+}
+
+/// An image that `element` names, which the loader finds by that name: one of the
+/// program's, or a symbol of the system.
+fn image_object(graph: &mut Graph, element: &Element, name: &str, symbol: Option<usize>) -> usize {
+    // An element that names two images has one `catalog` for both, so the
+    // document's resources can say that this one is not in it.
+    let described = graph.context.resources.and_then(|resources| {
+        resources
+            .children_named("image")
+            .find(|image| image.attribute("name") == Some(name))
+    });
+    let is_in_system = |element: &Element| element.attribute("catalog") == Some("system");
+    let is_system = is_in_system(element) && described.is_none_or(is_in_system);
+    let name = at(graph.string(name));
+    // The loader takes the size from the image itself.
+    let size = if is_system { 0.0 } else { 1.0 };
+    graph.add(
+        "UIImageNibPlaceholder",
+        vec![
+            ("UIImageWidth", Value::Number(size)),
+            ("UIImageHeight", Value::Number(size)),
+            ("UIResourceName", name.clone()),
+            (
+                "UISystemSymbolResourceName",
+                if is_system { name } else { Value::Nil },
+            ),
+            ("UISymbolImageConfiguration", symbol.map_or(Value::Nil, at)),
+            ("UIResourceCatalogName", Value::Nil),
+        ],
+    )
+}
+
+fn symbol_scale(element: &Element, name: &str) -> Result<Option<Value>, String> {
+    match element.attribute(name) {
+        Some("default") => Ok(Some(number(-1))),
+        _ => choice(element, name, &["unspecified", "small", "medium", "large"]),
+    }
+}
+
+/// The size and weight an element asks for its symbols in.
+fn symbol_configuration(graph: &mut Graph, element: &Element) -> Result<Option<usize>, String> {
+    let Some(symbol) = keyed(
+        element,
+        "preferredSymbolConfiguration",
+        "preferredSymbolConfiguration",
+    ) else {
+        return Ok(None);
+    };
+    let mut attributes = Vec::new();
+    if let Some(font) = symbol.child("fontDescription") {
+        let style = font
+            .attribute("style")
+            .ok_or("a symbol the size of a font that is not a text style is not supported yet")?;
+        let (style, ..) = text_style(style)?;
+        // The weight is the style's own, which is regular.
+        attributes.push(("UISymbolWeight", Value::Small(4)));
+        attributes.push(("UITextStyle", at(graph.string(style))));
+        return Ok(Some(graph.add("UIImageSymbolConfiguration", attributes)));
+    }
+    let scale = symbol_scale(symbol, "scale")?;
+    attributes.extend(scale.map(|scale| ("UISymbolScale", scale)));
+    if let Some(size) = number_attribute(symbol, "pointSize")? {
+        attributes.push(("UIPointSize", Value::Number(size as f32)));
+    }
+    let weight = choice(
+        symbol,
+        "weight",
+        &[
+            "unspecified",
+            "ultraLight",
+            "thin",
+            "light",
+            "regular",
+            "medium",
+            "semibold",
+            "bold",
+            "heavy",
+            "black",
+        ],
+    )?;
+    attributes.extend(weight.map(|weight| ("UISymbolWeight", weight)));
+    Ok(Some(graph.add("UIImageSymbolConfiguration", attributes)))
 }
 
 /// `contentMode="left"` and friends, as UIRuntime's numbers.
@@ -2190,46 +2786,164 @@ fn content_mode(element: &Element) -> u8 {
     }
 }
 
-/// The font an element asks for, defaulting to the system font at 17.
-fn font_object(graph: &mut Graph, element: &Element) -> usize {
-    let description = element.child("fontDescription");
-    let point_size = description
-        .and_then(|d| d.attribute("pointSize"))
-        .and_then(|size| size.parse::<f64>().ok())
-        .unwrap_or(17.0);
-    let name = description
-        .and_then(|d| d.attribute("name"))
-        .unwrap_or(".SFUI-Regular");
-    let name = graph.string(name);
+/// A text style's name, its size at the user's default setting, and its size at the
+/// smallest one, which is what `ibtool` writes.
+const TEXT_STYLES: [(&str, f64, f64); 11] = [
+    ("UICTFontTextStyleTitle0", 34.0, 31.0),
+    ("UICTFontTextStyleTitle1", 28.0, 25.0),
+    ("UICTFontTextStyleTitle2", 22.0, 19.0),
+    ("UICTFontTextStyleTitle3", 20.0, 17.0),
+    ("UICTFontTextStyleHeadline", 17.0, 14.0),
+    ("UICTFontTextStyleBody", 17.0, 14.0),
+    ("UICTFontTextStyleCallout", 16.0, 13.0),
+    ("UICTFontTextStyleSubhead", 15.0, 12.0),
+    ("UICTFontTextStyleFootnote", 13.0, 12.0),
+    ("UICTFontTextStyleCaption1", 12.0, 11.0),
+    ("UICTFontTextStyleCaption2", 11.0, 11.0),
+];
 
-    // The descriptor's attributes: which usage the font is for, and its size.
-    let entries = [
-        graph.string("NSCTFontUIUsageAttribute"),
-        graph.string("CTFontRegularUsage"),
-        graph.string("NSFontSizeAttribute"),
-        graph.add("NSNumber", vec![("NS.dblval", Value::Double(point_size))]),
-    ];
-    let descriptor_attributes = graph.collection("NSDictionary", &entries);
+fn text_style(name: &str) -> Result<(&'static str, f64, f64), String> {
+    TEXT_STYLES
+        .into_iter()
+        .find(|(known, ..)| *known == name)
+        .ok_or_else(|| format!("the text style '{name}' is not supported yet"))
+}
+
+/// The size of the font an element asks for, or `default` if it asks for none.
+fn font_size(element: &Element, default: f64) -> Result<f64, String> {
+    let Some(description) = element.child("fontDescription") else {
+        return Ok(default);
+    };
+    if let Some(style) = description.attribute("style") {
+        return text_style(style).map(|(_, size, _)| size);
+    }
+    Ok(number_attribute(description, "pointSize")?.unwrap_or(default))
+}
+
+/// The font an element asks for: one of the program's by name, a text style, or
+/// the system font in some weight.
+fn font_object(graph: &mut Graph, element: &Element, default: f64) -> Result<usize, String> {
+    let description = element.child("fontDescription");
+    let asked = |name: &str| description.and_then(|description| description.attribute(name));
+    let size = font_size(element, default)?;
+
+    if let Some(style) = asked("style") {
+        let (style, _, smallest) = text_style(style)?;
+        let (name, traits) = match style {
+            "UICTFontTextStyleHeadline" => (".SFUI-Semibold", 2),
+            _ => (".SFUI-Regular", 0),
+        };
+        let style = graph.string(style);
+        let first = ("UIIBTextStyle", at(style));
+        // The system decides the size, from the user's setting.
+        return Ok(font(graph, name, first, 0.0, smallest, traits));
+    }
+
+    let point_size = graph.add("NSNumber", vec![("NS.dblval", Value::Double(size))]);
+    if let Some(name) = asked("name") {
+        let entries = [
+            graph.string("NSFontNameAttribute"),
+            graph.string(name),
+            graph.string("NSFontSizeAttribute"),
+            point_size,
+        ];
+        let entries = graph.collection("NSDictionary", &entries);
+        let descriptor = graph.add(
+            "UIFontDescriptor",
+            vec![
+                ("UIFontDescriptorAttributes", at(entries)),
+                ("UIFontDescriptorOptions", Value::Small(0)),
+            ],
+        );
+        let name = graph.string(name);
+        return Ok(graph.add(
+            "UIFont",
+            vec![
+                ("UIFontName", at(name)),
+                ("UIFontDescriptor", at(descriptor)),
+                ("UIFontPointSize", Value::Double(size)),
+                ("UIFontTraits", Value::Small(0)),
+                ("UISystemFont", Value::Flag),
+                ("NSName", at(name)),
+                ("NSSize", Value::Double(size)),
+            ],
+        ));
+    }
+
+    let kind = match asked("type") {
+        Some("boldSystem") => "bold",
+        Some("italicSystem") => "italic",
+        Some("system") | None => asked("weight").unwrap_or("regular"),
+        Some(other) => return Err(format!("the font type '{other}' is not supported yet")),
+    };
+    // The face, what the system calls its use, and `UIFontTraits`.
+    let (name, usage, traits) = match kind {
+        "ultraLight" => (".SFUI-Ultralight", "CTFontUltraLightUsage", 16),
+        "thin" => (".SFUI-Thin", "CTFontThinUsage", 4),
+        "light" => (".SFUI-Light", "CTFontLightUsage", 8),
+        "regular" => (".SFUI-Regular", "CTFontRegularUsage", 0),
+        "medium" => (".SFUI-Medium", "CTFontMediumUsage", 0),
+        "semibold" => (".SFUI-Semibold", "CTFontDemiUsage", 2),
+        "bold" => (".SFUI-Bold", "CTFontEmphasizedUsage", 2),
+        "heavy" => (".SFUI-Heavy", "CTFontHeavyUsage", 2),
+        "black" => (".SFUI-Black", "CTFontBlackUsage", 2),
+        "italic" => (".SFUI-RegularItalic", "CTFontObliqueUsage", 1),
+        other => return Err(format!("the font weight '{other}' is not supported yet")),
+    };
+    let mut entries = Vec::new();
+    if kind == "italic" {
+        let italic = graph.add("NSNumber", vec![("NS.intval", Value::Small(1))]);
+        let symbolic = graph.string("NSCTFontSymbolicTrait");
+        entries.push(graph.string("NSCTFontTraitsAttribute"));
+        entries.push(graph.collection("NSDictionary", &[symbolic, italic]));
+    }
+    entries.push(graph.string("NSCTFontUIUsageAttribute"));
+    entries.push(graph.string(usage));
+    if kind == "bold" {
+        entries.push(graph.string("NSCTFontUIUsageOverrideAttribute"));
+        entries.push(graph.string("CTFontBoldUsage"));
+    }
+    entries.push(graph.string("NSFontSizeAttribute"));
+    entries.push(point_size);
+    let class = match kind {
+        "bold" => "NSMutableDictionary",
+        _ => "NSDictionary",
+    };
+    let entries = graph.collection(class, &entries);
     let descriptor = graph.add(
         "UIFontDescriptor",
         vec![
-            ("UIFontDescriptorAttributes", at(descriptor_attributes)),
+            ("UIFontDescriptorAttributes", at(entries)),
             ("UIFontDescriptorOptions", number(0x8000_8404)),
         ],
     );
+    let first = ("UIFontDescriptor", at(descriptor));
+    Ok(font(graph, name, first, size, size, traits))
+}
+
+/// A font of the system: its face, what describes it, and its sizes.
+fn font(
+    graph: &mut Graph,
+    name: &str,
+    description: (&'static str, Value),
+    point_size: f64,
+    size: f64,
+    traits: u8,
+) -> usize {
+    let name = graph.string(name);
     graph.add(
         "UIFont",
         vec![
             ("UIFontName", at(name)),
-            ("UIFontDescriptor", at(descriptor)),
+            description,
             ("UIFontPointSize", Value::Double(point_size)),
             ("UIFontTextStyleForScaling", Value::Nil),
             ("UIFontPointSizeForScaling", Value::Double(0.0)),
             ("UIFontMaximumPointSizeAfterScaling", Value::Double(0.0)),
-            ("UIFontTraits", Value::Small(0)),
+            ("UIFontTraits", Value::Small(traits)),
             ("UISystemFont", Value::Empty),
             ("NSName", at(name)),
-            ("NSSize", Value::Double(point_size)),
+            ("NSSize", Value::Double(size)),
         ],
     )
 }
@@ -2506,6 +3220,8 @@ mod tests {
             },
             objects: Vec::new(),
             ids: BTreeMap::new(),
+            runtime_attributes: Vec::new(),
+            accessibility: Vec::new(),
         };
         for object in &nib.objects {
             let class = nib.class_of(object).expect("a class");
@@ -2677,6 +3393,10 @@ mod tests {
             let view = format!("<{view} id=\"T-1\"><connections>{segue}</connections></{view}>");
             refusal(&format!("<subviews>{view}</subviews>"), "", "")
         };
+        let inside = |view: &str, child: &str| {
+            let view = format!("<{view} id=\"T-1\">{child}</{view}>");
+            refusal(&format!("<subviews>{view}</subviews>"), "", "")
+        };
         for (error, name) in [
             (
                 refusal("<variation key=\"default\"/>", "", ""),
@@ -2690,6 +3410,37 @@ mod tests {
             (segue("kind=\"custom\""), "class"),
             (segue("kind=\"unwind\""), "action"),
             (from("label"), "<label>"),
+            (
+                inside("button", "<buttonConfiguration key=\"configuration\"/>"),
+                "<buttonConfiguration>",
+            ),
+            (inside("button", "<menu key=\"menu\"/>"), "<menu>"),
+            (
+                inside(
+                    "label",
+                    "<string key=\"text\" base64-UTF8=\"YES\">?</string>",
+                ),
+                "base64",
+            ),
+            (
+                inside("label", "<attributedString key=\"attributedText\"/>"),
+                "<attributedString>",
+            ),
+            (
+                inside(
+                    "label",
+                    "<fontDescription key=\"fontDescription\" style=\"Odd\"/>",
+                ),
+                "'Odd'",
+            ),
+            (
+                inside(
+                    "view",
+                    "<userDefinedRuntimeAttributes><userDefinedRuntimeAttribute \
+                     type=\"odd\" keyPath=\"a.b\"/></userDefinedRuntimeAttributes>",
+                ),
+                "'a.b'",
+            ),
             (
                 refusal(
                     "<subviews><textField id=\"T-1\" borderStyle=\"odd\"/></subviews>",
@@ -2738,6 +3489,14 @@ mod tests {
         // Four fields, which between them set every attribute that is compiled.
         let compiled = compile(&source("Fields.storyboard"), "Fields", None).expect("compiles");
         assert_same_catalogue(&compiled, "Fields.storyboardc");
+    }
+
+    #[test]
+    fn settings_are_the_ones_ibtool_writes() {
+        // Fonts, images, the states of a button, tints, margins, accessibility and
+        // runtime attributes, on the views and on the controller.
+        let compiled = compile(&source("Settings.storyboard"), "Settings", None).expect("compiles");
+        assert_same_catalogue(&compiled, "Settings.storyboardc");
     }
 
     #[test]

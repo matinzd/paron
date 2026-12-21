@@ -13,7 +13,8 @@ the stage table in the [readme](../README.md).
   loose files.
 * **The rest of Interface Builder.** Simple storyboards and xibs compile, with
   outlets, actions, constraints, segues and navigation controllers. Other views and
-  other controllers are refused ([`STORYBOARDS.md`](STORYBOARDS.md)).
+  other controllers are refused, and so are button configurations, menus and attributed
+  text ([`STORYBOARDS.md`](STORYBOARDS.md)).
 * **Find a matching Swift toolchain automatically.** Today its `swiftc` has to be on
   `PATH`.
 * **Synthesise the scene manifest** when a project's `Info.plist` has none: iOS 26
