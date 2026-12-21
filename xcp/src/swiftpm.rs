@@ -394,7 +394,17 @@ pub fn build_local_packages(
         module_dirs: Vec::new(),
         libraries: Vec::new(),
     };
-    for root in project.local_packages(base_dir) {
+    // A project may point at packages that live in it and at packages it fetches;
+    // both are built the same way once they are on disk.
+    let mut roots = project.local_packages(base_dir);
+    for reference in project.remote_packages() {
+        let requirement = Requirement::from_reference(&reference)?;
+        let name = package_name_from_url(&reference.url);
+        let destination = build_dir.join("packages").join(&name);
+        let root = resolve_remote(&reference.url, &requirement, &destination)?;
+        roots.push(root);
+    }
+    for root in roots {
         let package = Package::load(&root)?;
         let out_dir = build_dir.join("packages").join(&package.name);
         std::fs::create_dir_all(&out_dir)
@@ -429,6 +439,222 @@ pub fn build_local_packages(
         build.module_dirs.push(out_dir);
     }
     Ok(build)
+}
+
+/// A version requirement, as SwiftPM expresses one.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Requirement<'a> {
+    /// `from:` and `upToNextMajorVersion`: this version or a later one below the
+    /// next major.
+    UpToNextMajor(&'a str),
+    /// `upToNextMinorVersion`: below the next minor.
+    UpToNextMinor(&'a str),
+    /// `exact:`.
+    Exact(&'a str),
+    Branch(&'a str),
+    Revision(&'a str),
+    /// `range:`.
+    Range(&'a str, &'a str),
+}
+
+impl<'a> Requirement<'a> {
+    /// The requirement a project's reference expresses.
+    pub fn from_reference(reference: &crate::pbxproj::RemotePackage) -> Result<Requirement<'_>, String> {
+        let version = reference.version.as_deref();
+        match reference.kind.as_str() {
+            "upToNextMajorVersion" | "" => version
+                .map(Requirement::UpToNextMajor)
+                .ok_or_else(|| format!("{} has no version", reference.url)),
+            "upToNextMinorVersion" => version
+                .map(Requirement::UpToNextMinor)
+                .ok_or_else(|| format!("{} has no version", reference.url)),
+            "exactVersion" => version
+                .map(Requirement::Exact)
+                .ok_or_else(|| format!("{} has no version", reference.url)),
+            "branch" => reference
+                .branch
+                .as_deref()
+                .map(Requirement::Branch)
+                .ok_or_else(|| format!("{} has no branch", reference.url)),
+            "revision" => reference
+                .revision
+                .as_deref()
+                .map(Requirement::Revision)
+                .ok_or_else(|| format!("{} has no revision", reference.url)),
+            other => Err(format!(
+                "{} is pinned by '{other}', which this cannot resolve",
+                reference.url
+            )),
+        }
+    }
+
+    /// Whether `version` satisfies the requirement.
+    pub fn accepts(&self, version: &str) -> bool {
+        let Some(candidate) = Semver::parse(version) else {
+            return false;
+        };
+        match self {
+            Requirement::Exact(wanted) => Semver::parse(wanted).is_some_and(|wanted| wanted == candidate),
+            Requirement::UpToNextMajor(wanted) => Semver::parse(wanted).is_some_and(|wanted| {
+                candidate >= wanted && candidate.major == wanted.major
+            }),
+            Requirement::UpToNextMinor(wanted) => Semver::parse(wanted).is_some_and(|wanted| {
+                candidate >= wanted && candidate.major == wanted.major && candidate.minor == wanted.minor
+            }),
+            Requirement::Range(low, high) => {
+                let low = Semver::parse(low);
+                let high = Semver::parse(high);
+                match (low, high) {
+                    (Some(low), Some(high)) => candidate >= low && candidate < high,
+                    _ => false,
+                }
+            }
+            // A branch or a revision names no version to compare.
+            Requirement::Branch(_) | Requirement::Revision(_) => false,
+        }
+    }
+}
+
+/// A version, compared the way SwiftPM compares them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Semver {
+    pub major: u64,
+    pub minor: u64,
+    pub patch: u64,
+}
+
+impl Semver {
+    /// `1`, `1.2`, `1.2.3` and the same with a `v` or `-suffix`.
+    pub fn parse(text: &str) -> Option<Semver> {
+        let text = text.trim().trim_start_matches('v');
+        let core = text.split(['-', '+']).next()?;
+        let mut parts = core.split('.');
+        let major = parts.next()?.parse().ok()?;
+        let minor = parts.next().unwrap_or("0").parse().ok()?;
+        let patch = parts.next().unwrap_or("0").parse().ok()?;
+        Some(Semver { major, minor, patch })
+    }
+}
+
+/// Pick the version to check out from a repository's tags: the highest that the
+/// requirement accepts.
+pub fn choose_version<'a, I>(requirement: &Requirement<'_>, tags: I) -> Option<String>
+where
+    I: IntoIterator<Item = &'a str>,
+{
+    let mut best: Option<(Semver, String)> = None;
+    for tag in tags {
+        // A pre-release is not what a version requirement asks for; SwiftPM
+        // ignores them unless the requirement names one.
+        let trimmed = tag.trim().trim_start_matches('v');
+        if trimmed.contains('-') {
+            continue;
+        }
+        let Some(version) = Semver::parse(tag) else {
+            continue;
+        };
+        if !requirement.accepts(tag) {
+            continue;
+        }
+        if best.as_ref().is_none_or(|(current, _)| version > *current) {
+            best = Some((version, tag.to_string()));
+        }
+    }
+    best.map(|(_, tag)| tag)
+}
+
+/// Check out a remote package into `destination`, returning where it landed.
+///
+/// The clone is shallow and at the chosen tag: a build needs the sources of one
+/// revision, not the history. A package already checked out there is left alone,
+/// which is what makes a rebuild cheap.
+pub fn resolve_remote(
+    url: &str,
+    requirement: &Requirement<'_>,
+    destination: &Path,
+) -> Result<PathBuf, String> {
+    if destination.join("Package.swift").is_file() {
+        return Ok(destination.to_path_buf());
+    }
+    let reference = match requirement {
+        Requirement::Branch(branch) => branch.to_string(),
+        Requirement::Revision(revision) => revision.to_string(),
+        _ => {
+            let tags = git_tags(url)?;
+            let names: Vec<&str> = tags.iter().map(|tag| tag.as_str()).collect();
+            choose_version(requirement, names).ok_or_else(|| {
+                format!(
+                    "{url} has no tag satisfying the requirement{}",
+                    match requirement {
+                        Requirement::UpToNextMajor(v) | Requirement::UpToNextMinor(v) | Requirement::Exact(v) => format!(" {v}"),
+                        Requirement::Range(low, high) => format!(" {low}..<{high}"),
+                        _ => String::new(),
+                    }
+                )
+            })?
+        }
+    };
+
+    if let Some(parent) = destination.parent() {
+        std::fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    }
+    let destination_text = destination.to_string_lossy().into_owned();
+    let cloned = git(&[
+        "clone",
+        "--quiet",
+        "--depth",
+        "1",
+        "--branch",
+        &reference,
+        url,
+        &destination_text,
+    ]);
+    if cloned.is_err() {
+        // Not a branch or a tag: fetch the revision on its own.
+        git(&["init", "--quiet", &destination_text])?;
+        git(&["-C", &destination_text, "remote", "add", "origin", url])?;
+        git(&["-C", &destination_text, "fetch", "--quiet", "--depth", "1", "origin", &reference])?;
+        git(&["-C", &destination_text, "checkout", "--quiet", "FETCH_HEAD"])?;
+    }
+    Ok(destination.to_path_buf())
+}
+
+/// Run `git` and return its stdout.
+fn git(arguments: &[&str]) -> Result<String, String> {
+    let output = std::process::Command::new("git")
+        .args(arguments)
+        .output()
+        .map_err(|error| format!("git: {error}"))?;
+    if !output.status.success() {
+        return Err(format!(
+            "git {}: {}",
+            arguments.join(" "),
+            String::from_utf8_lossy(&output.stderr).trim()
+        ));
+    }
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+}
+
+/// The tags a repository publishes.
+fn git_tags(url: &str) -> Result<Vec<String>, String> {
+    let output = git(&["ls-remote", "--tags", "--refs", url])?;
+    Ok(output
+        .lines()
+        .filter_map(|line| line.split("refs/tags/").nth(1))
+        .map(|tag| tag.trim().to_string())
+        .filter(|tag| !tag.is_empty())
+        .collect())
+}
+
+/// The name a repository's package goes by on disk.
+fn package_name_from_url(url: &str) -> String {
+    let trimmed = url.trim_end_matches('/').trim_end_matches(".git");
+    trimmed
+        .rsplit('/')
+        .next()
+        .filter(|name| !name.is_empty())
+        .unwrap_or("package")
+        .to_string()
 }
 
 /// The Swift sources of a target directory.
@@ -596,6 +822,106 @@ let package = Package(
         // The sources are absolute paths, so the file is found by its tail.
         assert!(command.arguments.iter().any(|argument| argument.ends_with("Hello.swift")));
         assert!(command.arguments.iter().any(|argument| argument.ends_with("libGreeting.a")));
+    }
+
+    #[test]
+    fn a_version_requirement_picks_the_highest_tag_it_accepts() {
+        let tags = ["1.0.0", "1.2.0", "v1.4.3", "2.0.0", "1.5.0-beta"];
+
+        let major = Requirement::UpToNextMajor("1.0.0");
+        assert_eq!(choose_version(&major, tags).as_deref(), Some("v1.4.3"));
+
+        let minor = Requirement::UpToNextMinor("1.2.0");
+        assert_eq!(choose_version(&minor, tags).as_deref(), Some("1.2.0"));
+
+        let exact = Requirement::Exact("1.0.0");
+        assert_eq!(choose_version(&exact, tags).as_deref(), Some("1.0.0"));
+
+        let none = Requirement::UpToNextMajor("3.0.0");
+        assert_eq!(choose_version(&none, tags), None);
+    }
+
+    #[test]
+    fn a_requirement_without_a_version_is_refused() {
+        let reference = crate::pbxproj::RemotePackage {
+            url: "https://example.com/Thing.git".to_string(),
+            kind: "branch".to_string(),
+            version: None,
+            branch: None,
+            revision: None,
+        };
+        let error = Requirement::from_reference(&reference).expect_err("no branch named");
+        assert!(error.contains("no branch"), "unhelpful: {error}");
+    }
+
+    /// A repository with two tags, standing in for one this would fetch.
+    fn make_repository(dir: &Path) -> String {
+        std::fs::create_dir_all(dir.join("Sources/Greeting")).unwrap();
+        let status = std::process::Command::new("git")
+            .args(["init", "--quiet", dir.to_str().unwrap()])
+            .status()
+            .unwrap();
+        assert!(status.success(), "git init");
+        std::fs::write(
+            dir.join("Package.swift"),
+            "// swift-tools-version:5.9\nimport PackageDescription\n\nlet package = Package(\n    name: \"Greeting\",\n    targets: [.target(name: \"Greeting\", path: \"Sources/Greeting\")]\n)\n",
+        )
+        .unwrap();
+        for (tag, text) in [("1.0.0", "v1"), ("1.1.0", "v11")] {
+            std::fs::write(
+                dir.join("Sources/Greeting/Greeting.swift"),
+                format!("public let version = \"{text}\"\n"),
+            )
+            .unwrap();
+            // Signing and identity are the machine's business, not the test's:
+            // a global `commit.gpgsign` would have git reach for a signing agent
+            // that is not there.
+            let quiet = [
+                "-c",
+                "commit.gpgsign=false",
+                "-c",
+                "user.name=xcp",
+                "-c",
+                "user.email=xcp@example.com",
+            ];
+            for arguments in [
+                vec!["-C", dir.to_str().unwrap(), "add", "-A"],
+                vec!["-C", dir.to_str().unwrap(), "commit", "-qm", tag],
+                vec!["-C", dir.to_str().unwrap(), "tag", tag],
+            ] {
+                let status = std::process::Command::new("git")
+                    .args(quiet)
+                    .args(&arguments)
+                    .env("GIT_AUTHOR_NAME", "xcp")
+                    .env("GIT_AUTHOR_EMAIL", "xcp@example.com")
+                    .env("GIT_COMMITTER_NAME", "xcp")
+                    .env("GIT_COMMITTER_EMAIL", "xcp@example.com")
+                    .status()
+                    .unwrap();
+                assert!(status.success(), "git {:?}", arguments);
+            }
+        }
+        dir.to_str().unwrap().to_string()
+    }
+
+    #[test]
+    fn a_remote_package_is_checked_out_at_the_version_the_project_asks_for() {
+        let dir = std::env::temp_dir().join("xcp_swiftpm_remote");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let url = make_repository(&dir.join("repo"));
+
+        let requirement = Requirement::UpToNextMinor("1.0.0");
+        let destination = dir.join("checkout");
+        let root = resolve_remote(&url, &requirement, &destination).expect("resolves");
+        assert!(root.join("Package.swift").is_file());
+        let source = std::fs::read_to_string(root.join("Sources/Greeting/Greeting.swift")).unwrap();
+        assert!(source.contains("v1"), "checked out {source:?}");
+        assert!(!source.contains("v11"), "took a version the requirement forbids");
+
+        // Resolving again reuses what is there.
+        let again = resolve_remote(&url, &requirement, &destination).expect("resolves again");
+        assert_eq!(again, root);
     }
 
     #[test]

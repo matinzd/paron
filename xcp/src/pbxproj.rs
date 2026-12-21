@@ -86,6 +86,18 @@ pub struct Resource {
     pub destination: Option<String>,
 }
 
+/// A package the project fetches, and how it is pinned.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemotePackage {
+    pub url: String,
+    /// `upToNextMajorVersion`, `upToNextMinorVersion`, `exactVersion`, `branch`,
+    /// `revision` or `range`.
+    pub kind: String,
+    pub version: Option<String>,
+    pub branch: Option<String>,
+    pub revision: Option<String>,
+}
+
 /// A shell script phase, and what it declares it reads and writes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScriptPhase {
@@ -360,6 +372,45 @@ impl PbxProject {
         }
         out.sort();
         out.dedup();
+        out
+    }
+
+    /// The packages a project fetches, with how they are pinned.
+    ///
+    /// A remote package is an `XCRemoteSwiftPackageReference`: a repository URL
+    /// and a requirement — a version rule, a branch or a revision.
+    pub fn remote_packages(&self) -> Vec<RemotePackage> {
+        let mut out = Vec::new();
+        for (_, object) in self.objects.iter() {
+            if object.isa != "XCRemoteSwiftPackageReference" {
+                continue;
+            }
+            let Some(url) = object.string("repositoryURL") else {
+                continue;
+            };
+            // The requirement is an inline dictionary inside the reference.
+            let requirement = match object.get("requirement") {
+                Some(crate::plist::Plist::Dict(dict)) => Some(dict.clone()),
+                _ => None,
+            };
+            let field = |key: &str| -> Option<String> {
+                requirement
+                    .as_ref()
+                    .and_then(|requirement| requirement.get(key))
+                    .and_then(|value| value.as_str_value())
+                    .map(|value| value.to_string())
+                    .filter(|value| !value.is_empty())
+            };
+            out.push(RemotePackage {
+                url,
+                kind: field("kind").unwrap_or_default(),
+                version: field("minimumVersion").or_else(|| field("version")),
+                branch: field("branch"),
+                revision: field("revision"),
+            });
+        }
+        out.sort_by(|a, b| a.url.cmp(&b.url));
+        out.dedup_by(|a, b| a.url == b.url);
         out
     }
 
