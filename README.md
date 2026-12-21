@@ -113,20 +113,20 @@ The container image is `docker/Dockerfile.linux-build`.
 
 ## Known limitations
 
-* **Swift needs a matching toolchain on the build host.** The SDK's Swift
-  modules are built by Apple Swift **6.4.2**; a Linux toolchain of the same
-  series works, plus that toolchain's Swift resources from Xcode:
+* **Swift needs a toolchain built by Apple.** An SDK's `.swiftinterface` records
+  the compiler that produced it — `Apple Swift version 6.4.2 … (swiftlang-6.4.2.1.9)`
+  — and the module loader refuses a compiler with a different build identity. An
+  open-source toolchain of the same version (`swift-6.4.2-RELEASE`) reports the
+  same number and is still refused, so "same version" is not enough:
 
   ```sh
-  PATH=/path/to/swift-6.4.2/usr/bin:$PATH \
-  SWIFT_RESOURCE_DIR=/Applications/Xcode.app/Contents/Developer/Toolchains/\
-  XcodeDefault.xctoolchain/usr/lib/swift make ios-swift-app
+  PATH=$(dirname "$(xcrun -f swiftc)"):$PATH make ios-swift-app
   ```
 
-  `xcp` refuses to start when the toolchain cannot read the SDK's modules, rather
-  than failing inside the module loader. Automatically locating that toolchain —
-  and checking Swift's build identity, which the SDK also records — is not done
-  yet.
+  `xcp` compares the build tag as well as the version and stops before the
+  compiler does, saying which toolchain is needed. `SWIFT_RESOURCE_DIR` is only
+  an override — a compiler from the SDK's own toolchain finds its modules and its
+  `SwiftShims` through `-sdk`.
 * **Signing works** with an identity, and ad-hoc without one. Ad-hoc:
 
   ```

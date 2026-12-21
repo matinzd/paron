@@ -48,16 +48,25 @@ pub fn run() -> Vec<Check> {
         "install a Swift toolchain; for Swift apps it must match the SDK's Swift version",
     ));
 
-    // The Mach-O linker, which no default toolchain ships.
-    match crate::ios::find_macho_linker() {
-        Some(directory) => checks.push(Check::pass(
-            "ld64.lld",
-            format!("{}", directory.join("ld64.lld").display()),
-        )),
-        None => checks.push(Check::fail(
-            "ld64.lld",
-            "install lld (Ubuntu: `apt install lld-20`) or set XCP_LD64_LLD",
-        )),
+    // The Mach-O linker. On macOS the compiler's own linker is Apple's `ld`,
+    // which is the right one; elsewhere it has to be found.
+    if cfg!(target_os = "macos") {
+        checks.push(Check::pass(
+            "Mach-O linker",
+            "Apple's own `ld`, used through the compiler",
+        ));
+    } else {
+        match crate::ios::find_macho_linker() {
+            Some(directory) => checks.push(Check::pass(
+                "ld64.lld",
+                format!("{}", directory.join("ld64.lld").display()),
+            )),
+            None => checks.push(Check::fail(
+                "ld64.lld",
+                "install lld (Ubuntu: `apt install lld-21`), put it on PATH, or \
+                 set XCP_LD64_LLD",
+            )),
+        }
     }
 
     // The SDK.
@@ -74,12 +83,11 @@ pub fn run() -> Vec<Check> {
                         .expected_version
                         .clone()
                         .unwrap_or_else(|| "unknown".to_string());
-                    let tag = swift.expected_tag.clone().unwrap_or_default();
-                    checks.push(Check::pass(
-                        "Swift modules",
-                        format!("{expected} ({tag}), built by {expected_tag_note}",
-                                expected_tag_note = "the SDK's own toolchain"),
-                    ));
+                    let detail = match &swift.expected_tag {
+                        Some(tag) => format!("{expected}, built by {tag}"),
+                        None => expected.clone(),
+                    };
+                    checks.push(Check::pass("Swift modules", detail));
                 }
                 None => checks.push(Check::fail(
                     "Swift modules",

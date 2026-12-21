@@ -42,13 +42,12 @@ ios-assets-app: xcp
 	    -target HelloAssets -sdk iphoneos --sdk-root .sdk-prepared build
 	@echo "app: fixtures/HelloAssets/.build/HelloAssets/HelloAssets.app"
 
-# The Swift app needs a toolchain that can read the SDK's Swift modules — the
-# same Swift version the SDK was built with — plus that toolchain's Swift
-# resources from Xcode. Both are selected by the environment:
-#   PATH=/path/to/swift-6.4.2/usr/bin:$PATH SWIFT_RESOURCE_DIR=<Xcode>/.../usr/lib/swift
+# The Swift app needs a toolchain built by whoever built the SDK: the interfaces
+# name their compiler, and a different build identity is refused even at the same
+# version. In practice that is Xcode's:
+#   PATH=$(dirname "$(xcrun -f swiftc)"):$PATH make ios-swift-app
 ios-swift-app: xcp
 	@test -n "$(IOS_SDK)" || (echo "set IPHONEOS_SDK to an iPhoneOS.sdk directory" && exit 2)
-	@test -n "$(SWIFT_RESOURCE_DIR)" || (echo "set SWIFT_RESOURCE_DIR to the Swift toolchain's usr/lib/swift" && exit 2)
 	./target/release/xcp sdk prepare --sdk "$(IOS_SDK)" --out .sdk-prepared
 	./target/release/xcp xcodebuild \
 	    -project fixtures/HelloiOS/HelloiOS.xcodeproj \
