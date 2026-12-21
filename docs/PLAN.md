@@ -7,14 +7,17 @@ the stage table in [`FEATURES.md`](FEATURES.md).
 
 ## Next
 
-* **The rest of asset catalogues.** Image sets and the app icon compile
-  ([`CAR.md`](CAR.md)). Left out with a warning: colour sets, symbols, data sets,
-  sprite atlases, dark and tinted icons, slicing, and images for a size class or a
-  display gamut. The pixel predictor of `dmp2` would make the file smaller.
-* **PDF, SVG and HEIC images in a catalogue** (parked). `actool` compiles all three into
+* **Colour sets in a catalogue.** They are left out with a warning today, so
+  `colorNamed:` finds nothing. This is the next step.
+* **PDF, SVG and HEIC images in a catalogue.** `actool` compiles all three into
   `Assets.car`: it draws a PDF or an SVG at each scale, and keeps the vector too when
   "Preserve Vector Data" is on. `xcp` cannot draw or decode them, so it ships the files
-  loose with a warning, and `imageNamed:` does not find them by name.
+  loose with a warning, and `imageNamed:` does not find them by name. PDF and SVG come
+  first, because many apps use them for icons.
+* **The rest of asset catalogues.** Image sets and the app icon compile
+  ([`CAR.md`](CAR.md)). Left out with a warning: symbols, data sets, sprite atlases,
+  dark and tinted icons, slicing, and images for a size class or a display gamut. The
+  pixel predictor of `dmp2` would make the file smaller.
 * **Test a compiled asset catalogue on a real device.** `Assets.car` has only been
   checked in the iOS 27.2 simulator, for images and for the home screen icon.
 * **Test an App Store upload with a compiled asset catalogue.** xtool reported
