@@ -176,7 +176,7 @@ fn sdk_info(sdk: &Path) -> SdkInfo {
 
     if let Ok(bytes) = std::fs::read(sdk.join("SDKSettings.plist")) {
         // Apple ships SDKSettings.plist as a binary plist; older ones are ASCII.
-        let parsed = read_plist(&bytes);
+        let parsed = plist::parse_any(&bytes);
         if let Ok(Plist::Dict(dict)) = parsed {
             info.version = dict
                 .get("Version")
@@ -208,7 +208,7 @@ fn sdk_info(sdk: &Path) -> SdkInfo {
             let Ok(bytes) = std::fs::read(platform.join(file)) else {
                 continue;
             };
-            let parsed = read_plist(&bytes);
+            let parsed = plist::parse_any(&bytes);
             if let Ok(Plist::Dict(dict)) = parsed {
                 info.build = dict
                     .get("ProductBuildVersion")
@@ -224,20 +224,6 @@ fn sdk_info(sdk: &Path) -> SdkInfo {
     }
 
     info
-}
-
-/// Read a property list in whichever format Apple used: binary, XML, or the
-/// old-style ASCII plist.
-fn read_plist(bytes: &[u8]) -> Result<Plist, String> {
-    if crate::bplist::is_binary(bytes) {
-        return crate::bplist::parse(bytes).map_err(|e| e.to_string());
-    }
-    if let Ok(text) = std::str::from_utf8(bytes) {
-        if crate::xmlplist::is_xml(text) {
-            return crate::xmlplist::parse(text).map_err(|e| e.to_string());
-        }
-    }
-    plist::parse(bytes).map_err(|e| format!("{e:?}"))
 }
 
 fn read_dir_sorted(dir: &Path) -> Vec<PathBuf> {

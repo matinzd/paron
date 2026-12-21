@@ -1821,8 +1821,8 @@ pub fn sign_bundle(
 
 /// The `CFBundleIdentifier` in a bundle's `Info.plist`, if it has one.
 pub fn bundle_identifier(info_plist: &Path) -> Option<String> {
-    let text = fs::read_to_string(info_plist).ok()?;
-    match crate::xmlplist::parse(&text).ok()? {
+    let bytes = fs::read(info_plist).ok()?;
+    match crate::plist::parse_any(&bytes).ok()? {
         crate::plist::Plist::Dict(dict) => match dict.get("CFBundleIdentifier")? {
             crate::plist::Plist::String(value) => Some(value.clone()),
             _ => None,

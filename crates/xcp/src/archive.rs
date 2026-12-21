@@ -36,7 +36,17 @@ pub fn write_archive(
     let app_name = app
         .file_name()
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "the app has no name"))?;
+    // Replacing an earlier archive is what a rebuild asks for. Anything else at
+    // that path, such as a mistyped `-archivePath`, is not ours to delete.
     if archive_path.exists() {
+        let is_archive = archive_path.join("Products").is_dir();
+        let is_empty = archive_path.is_dir() && fs::read_dir(archive_path)?.next().is_none();
+        if !is_archive && !is_empty {
+            return Err(io::Error::new(
+                io::ErrorKind::AlreadyExists,
+                format!("{} exists and is not an archive", archive_path.display()),
+            ));
+        }
         fs::remove_dir_all(archive_path)?;
     }
     let products = archive_path.join("Products/Applications");
@@ -45,7 +55,7 @@ pub fn write_archive(
     // dSYMs is part of the shape even when the build produced none: tooling
     // looks for it rather than for its absence.
     fs::create_dir_all(archive_path.join("dSYMs"))?;
-    copy_tree(app, &products.join(app_name))?;
+    crate::package::copy_tree(app, &products.join(app_name))?;
 
     let info = archive_info(app_name, properties);
     fs::write(archive_path.join("Info.plist"), info)?;
@@ -107,7 +117,7 @@ pub fn write_ipa(app: &Path, ipa_path: &Path) -> io::Result<()> {
         .file_name()
         .and_then(|n| n.to_str())
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "the app has no name"))?;
-    let mut entries: Vec<(String, Vec<u8>)> = Vec::new();
+    let mut entries = Vec::new();
     collect(app, &format!("Payload/{app_name}"), &mut entries)?;
     if entries.is_empty() {
         return Err(io::Error::new(
@@ -119,7 +129,7 @@ pub fn write_ipa(app: &Path, ipa_path: &Path) -> io::Result<()> {
 }
 
 /// Every file under `root`, named relative to it, in a stable order.
-fn collect(root: &Path, prefix: &str, out: &mut Vec<(String, Vec<u8>)>) -> io::Result<()> {
+fn collect(root: &Path, prefix: &str, out: &mut Vec<ZipEntry>) -> io::Result<()> {
     let mut entries: Vec<_> = fs::read_dir(root)?.collect::<Result<Vec<_>, _>>()?;
     entries.sort_by_key(|entry| entry.file_name());
     for entry in entries {
@@ -128,14 +138,59 @@ fn collect(root: &Path, prefix: &str, out: &mut Vec<(String, Vec<u8>)>) -> io::R
         let meta = fs::symlink_metadata(&path)?;
         if meta.is_dir() {
             collect(&path, &name, out)?;
+        } else if meta.is_symlink() {
+            out.push(ZipEntry {
+                name,
+                data: fs::read_link(&path)?
+                    .to_string_lossy()
+                    .into_owned()
+                    .into_bytes(),
+                mode: SYMLINK,
+            });
         } else {
-            out.push((name, fs::read(&path)?));
+            out.push(ZipEntry {
+                name,
+                data: fs::read(&path)?,
+                mode: if is_executable(&meta) {
+                    EXECUTABLE_FILE
+                } else {
+                    REGULAR_FILE
+                },
+            });
         }
     }
     Ok(())
 }
 
+#[cfg(unix)]
+fn is_executable(meta: &fs::Metadata) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    meta.permissions().mode() & 0o111 != 0
+}
+
+#[cfg(not(unix))]
+fn is_executable(_meta: &fs::Metadata) -> bool {
+    false
+}
+
 // ---- Zip, store only ----
+
+/// One file of a zip archive.
+#[derive(Debug, Clone)]
+pub struct ZipEntry {
+    /// The path inside the archive, with `/` between its parts.
+    pub name: String,
+    /// The file's contents, or what a symbolic link points at.
+    pub data: Vec<u8>,
+    /// The Unix file type and permissions.
+    pub mode: u32,
+}
+
+/// The modes an entry gets. The permissions on disk are reduced to these, so
+/// that an archive does not depend on the umask of who built it.
+const REGULAR_FILE: u32 = 0o100_644;
+const EXECUTABLE_FILE: u32 = 0o100_755;
+const SYMLINK: u32 = 0o120_777;
 
 const LOCAL_HEADER: u32 = 0x0403_4b50;
 const CENTRAL_HEADER: u32 = 0x0201_4b50;
@@ -144,26 +199,41 @@ const END_OF_CENTRAL: u32 = 0x0605_4b50;
 /// honoured and executables stay executable.
 const MADE_BY_UNIX: u16 = 3 << 8;
 const VERSION_NEEDED: u16 = 20;
+/// General purpose flag 11: the name is UTF-8.
+const UTF8_NAME: u16 = 1 << 11;
+
+/// A length or a count as the header stores it. A larger one needs the zip64
+/// extension, which is not written.
+fn field<T: TryFrom<usize>>(value: usize) -> io::Result<T> {
+    T::try_from(value).ok().ok_or_else(|| {
+        io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!("too large for a zip without zip64: {value}"),
+        )
+    })
+}
 
 /// Write a zip archive holding `entries` uncompressed.
-pub fn write_zip(path: &Path, entries: &[(String, Vec<u8>)]) -> io::Result<()> {
+pub fn write_zip(path: &Path, entries: &[ZipEntry]) -> io::Result<()> {
     let mut out = Vec::new();
     let mut central = Vec::new();
 
-    for (name, data) in entries {
+    for ZipEntry { name, data, mode } in entries {
+        let size: u32 = field(data.len())?;
+        let name_length: u16 = field(name.len())?;
         let crc = crc32(data);
-        let offset = out.len() as u32;
+        let offset: u32 = field(out.len())?;
         // Local header.
         push_u32(&mut out, LOCAL_HEADER);
         push_u16(&mut out, VERSION_NEEDED);
-        push_u16(&mut out, 0); // flags
+        push_u16(&mut out, UTF8_NAME);
         push_u16(&mut out, 0); // method: stored
         push_u16(&mut out, 0); // time
         push_u16(&mut out, 0x21); // date: 1980-01-01, so archives are reproducible
         push_u32(&mut out, crc);
-        push_u32(&mut out, data.len() as u32);
-        push_u32(&mut out, data.len() as u32);
-        push_u16(&mut out, name.len() as u16);
+        push_u32(&mut out, size);
+        push_u32(&mut out, size);
+        push_u16(&mut out, name_length);
         push_u16(&mut out, 0); // extra length
         out.extend_from_slice(name.as_bytes());
         out.extend_from_slice(data);
@@ -172,31 +242,32 @@ pub fn write_zip(path: &Path, entries: &[(String, Vec<u8>)]) -> io::Result<()> {
         push_u32(&mut central, CENTRAL_HEADER);
         push_u16(&mut central, MADE_BY_UNIX);
         push_u16(&mut central, VERSION_NEEDED);
-        push_u16(&mut central, 0);
+        push_u16(&mut central, UTF8_NAME);
         push_u16(&mut central, 0);
         push_u16(&mut central, 0);
         push_u16(&mut central, 0x21);
         push_u32(&mut central, crc);
-        push_u32(&mut central, data.len() as u32);
-        push_u32(&mut central, data.len() as u32);
-        push_u16(&mut central, name.len() as u16);
+        push_u32(&mut central, size);
+        push_u32(&mut central, size);
+        push_u16(&mut central, name_length);
         push_u16(&mut central, 0);
         push_u16(&mut central, 0);
         push_u16(&mut central, 0);
         push_u16(&mut central, 0);
-        push_u32(&mut central, 0o100644 << 16); // regular file, rw-r--r--
+        push_u32(&mut central, mode << 16);
         push_u32(&mut central, offset);
         central.extend_from_slice(name.as_bytes());
     }
 
-    let central_offset = out.len() as u32;
-    let central_size = central.len() as u32;
+    let central_offset: u32 = field(out.len())?;
+    let central_size: u32 = field(central.len())?;
+    let count: u16 = field(entries.len())?;
     out.extend_from_slice(&central);
     push_u32(&mut out, END_OF_CENTRAL);
     push_u16(&mut out, 0);
     push_u16(&mut out, 0);
-    push_u16(&mut out, entries.len() as u16);
-    push_u16(&mut out, entries.len() as u16);
+    push_u16(&mut out, count);
+    push_u16(&mut out, count);
     push_u32(&mut out, central_size);
     push_u32(&mut out, central_offset);
     push_u16(&mut out, 0);
@@ -234,22 +305,6 @@ pub fn crc32(data: &[u8]) -> u32 {
         crc = table[((crc ^ *byte as u32) & 0xff) as usize] ^ (crc >> 8);
     }
     crc ^ 0xffff_ffff
-}
-
-fn copy_tree(from: &Path, to: &Path) -> io::Result<()> {
-    fs::create_dir_all(to)?;
-    for entry in fs::read_dir(from)? {
-        let entry = entry?;
-        let source = entry.path();
-        let target = to.join(entry.file_name());
-        let meta = fs::symlink_metadata(&source)?;
-        if meta.is_dir() {
-            copy_tree(&source, &target)?;
-        } else {
-            fs::copy(&source, &target)?;
-        }
-    }
-    Ok(())
 }
 
 #[cfg(test)]
@@ -343,11 +398,93 @@ mod tests {
         }
     }
 
+    /// The name, flags and mode of each entry in a zip's central directory.
+    fn central_directory(data: &[u8]) -> Vec<(String, u16, u32)> {
+        let u16_at = |at: usize| u16::from_le_bytes(data[at..at + 2].try_into().unwrap());
+        let u32_at = |at: usize| u32::from_le_bytes(data[at..at + 4].try_into().unwrap());
+        let end = data.len() - 22;
+        let mut at = u32_at(end + 16) as usize;
+        (0..u16_at(end + 10))
+            .map(|_| {
+                assert_eq!(u32_at(at), CENTRAL_HEADER);
+                let length = usize::from(u16_at(at + 28));
+                let name = String::from_utf8(data[at + 46..at + 46 + length].to_vec()).unwrap();
+                let entry = (name, u16_at(at + 8), u32_at(at + 38) >> 16);
+                at += 46 + length;
+                entry
+            })
+            .collect()
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_ipa_keeps_execute_bits_links_and_names() {
+        use std::os::unix::fs::{PermissionsExt, symlink};
+        let dir = temp_dir("modes");
+        let app = fake_app(&dir);
+        fs::set_permissions(app.join("Sample"), fs::Permissions::from_mode(0o755)).unwrap();
+        fs::write(app.join("één.txt"), b"1").unwrap();
+        // A link to a directory cannot be read as a file.
+        symlink("_CodeSignature", app.join("Link")).unwrap();
+
+        let ipa = dir.join("Sample.ipa");
+        write_ipa(&app, &ipa).expect("writes an ipa");
+        let entries = central_directory(&fs::read(&ipa).unwrap());
+        let mode = |name: &str| {
+            let name = format!("Payload/Sample.app/{name}");
+            let entry = entries.iter().find(|entry| entry.0 == name);
+            entry.unwrap_or_else(|| panic!("no {name}")).2
+        };
+        assert_eq!(mode("Sample"), 0o100_755);
+        assert_eq!(mode("Info.plist"), 0o100_644);
+        assert_eq!(mode("één.txt"), 0o100_644);
+        assert_eq!(mode("Link"), 0o120_777);
+        assert!(
+            entries.iter().all(|entry| entry.1 == UTF8_NAME),
+            "a name is not marked as UTF-8"
+        );
+    }
+
+    #[test]
+    fn a_zip_with_more_entries_than_it_can_count_is_refused() {
+        let entry = ZipEntry {
+            name: "a".to_string(),
+            data: Vec::new(),
+            mode: REGULAR_FILE,
+        };
+        let path = temp_dir("count").join("many.zip");
+        let error = write_zip(&path, &vec![entry; 65_536]).unwrap_err();
+        assert!(error.to_string().contains("65536"), "got {error}");
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn an_archive_replaces_an_archive_and_nothing_else() {
+        let dir = temp_dir("replace");
+        let app = fake_app(&dir);
+        let properties = ArchiveProperties::default();
+        let archive = dir.join("Sample.xcarchive");
+        write_archive(&app, &archive, &properties).expect("the first");
+        write_archive(&app, &archive, &properties).expect("the second");
+
+        // `-archivePath .` would otherwise delete the project, and the app.
+        write_archive(&app, &dir, &properties).unwrap_err();
+        assert!(app.join("Sample").is_file(), "the app was deleted");
+    }
+
     #[test]
     fn a_zip_entry_describes_its_data() {
         let dir = temp_dir("entry");
         let path = dir.join("one.zip");
-        write_zip(&path, &[("hello.txt".to_string(), b"hello".to_vec())]).unwrap();
+        write_zip(
+            &path,
+            &[ZipEntry {
+                name: "hello.txt".to_string(),
+                data: b"hello".to_vec(),
+                mode: REGULAR_FILE,
+            }],
+        )
+        .unwrap();
         let data = fs::read(&path).unwrap();
 
         // Local header: signature, then the CRC, sizes and name length.

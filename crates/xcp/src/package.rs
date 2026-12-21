@@ -167,14 +167,12 @@ fn processed_info(
     icons: &[String],
     storyboards: &[String],
 ) -> io::Result<String> {
-    let text = fs::read_to_string(path)?;
-    let mut plist = if crate::xmlplist::is_xml(&text) {
-        crate::xmlplist::parse(&text)
-            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, format!("{path:?}: {e:?}")))?
-    } else {
-        crate::bplist::parse(&fs::read(path)?)
-            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, format!("{path:?}: {e:?}")))?
-    };
+    let mut plist = crate::plist::parse_any(&fs::read(path)?).map_err(|e| {
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("{}: {e}", path.display()),
+        )
+    })?;
 
     expand_variables(&mut plist, spec.settings);
 
@@ -448,6 +446,30 @@ fn escape(text: &str) -> String {
     out
 }
 
+/// Where a resource lands in the bundle, relative to its root.
+///
+/// An interface file ships under its compiled name, in the `.lproj` the source
+/// belongs to. The two kinds that become several files, `.xcassets` and
+/// `.xcstrings`, are not covered: they have no one path.
+pub(crate) fn bundled_path(resource: &crate::pbxproj::Resource) -> PathBuf {
+    let mut path = match &resource.destination {
+        Some(relative) => PathBuf::from(relative),
+        None => PathBuf::from(resource.source.file_name().unwrap_or_default()),
+    };
+    if let Some(name) = compiled_counterpart(&resource.source)
+        .as_deref()
+        .and_then(Path::file_name)
+    {
+        path.set_file_name(name);
+        return path;
+    }
+    match path.extension().and_then(|extension| extension.to_str()) {
+        Some("storyboard") => path.with_extension("storyboardc"),
+        Some("xib") => path.with_extension("nib"),
+        _ => path,
+    }
+}
+
 fn copy_resource(
     resource: &crate::pbxproj::Resource,
     destination: &Path,
@@ -465,7 +487,7 @@ fn copy_resource(
         .and_then(|n| n.to_str())
         .is_some_and(|name| name.ends_with(".storyboard") || name.ends_with(".xib"));
     if storyboard && compiled_counterpart(&resource.source).is_none() {
-        compile_storyboard(&resource.source, destination)?;
+        compile_storyboard(&resource.source, &destination.join(bundled_path(resource)))?;
         return Ok(None);
     }
     // A string catalogue compiles: one `.strings` per language, in that
@@ -493,26 +515,10 @@ fn copy_resource(
     {
         return expand_asset_catalog(&resource.source, destination).map(Some);
     }
-    let target = match &resource.destination {
-        Some(relative) => {
-            let mut target = destination.join(relative);
-            // A localised resource is named after its source; the compiled form
-            // ships under its own name, in the same `.lproj`.
-            if let (true, Some(name)) = (source != resource.source, source.file_name()) {
-                target.set_file_name(name);
-            }
-            if let Some(parent) = target.parent() {
-                fs::create_dir_all(parent)?;
-            }
-            target
-        }
-        None => {
-            let name = source.file_name().ok_or_else(|| {
-                io::Error::new(io::ErrorKind::InvalidInput, "resource has no name")
-            })?;
-            destination.join(name)
-        }
-    };
+    let target = destination.join(bundled_path(resource));
+    if let Some(parent) = target.parent() {
+        fs::create_dir_all(parent)?;
+    }
     if source.is_dir() {
         copy_tree(source, &target)?;
     } else {
@@ -521,8 +527,8 @@ fn copy_resource(
     Ok(None)
 }
 
-/// Compile a `.storyboard` into the directory the system loads.
-fn compile_storyboard(source: &Path, destination: &Path) -> io::Result<()> {
+/// Compile a `.storyboard` or a `.xib` into `target`.
+fn compile_storyboard(source: &Path, target: &Path) -> io::Result<()> {
     let text = fs::read_to_string(source)?;
     let document = crate::xml::parse(&text).map_err(|error| {
         io::Error::new(
@@ -542,14 +548,14 @@ fn compile_storyboard(source: &Path, destination: &Path) -> io::Result<()> {
     })?;
     // A storyboard compiles to a directory of nibs; a xib to one `.nib` file.
     if compiled.files.len() == 1 && compiled.files[0].name.ends_with(".nib") {
-        let file = &compiled.files[0];
-        fs::write(destination.join(&file.name), &file.bytes)?;
-        return Ok(());
+        if let Some(parent) = target.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        return fs::write(target, &compiled.files[0].bytes);
     }
-    let directory = destination.join(format!("{stem}.storyboardc"));
-    fs::create_dir_all(&directory)?;
+    fs::create_dir_all(target)?;
     for file in &compiled.files {
-        fs::write(directory.join(&file.name), &file.bytes)?;
+        fs::write(target.join(&file.name), &file.bytes)?;
     }
     Ok(())
 }
@@ -772,19 +778,36 @@ fn check_uncompiled_resources(resources: &[crate::pbxproj::Resource]) -> io::Res
     ))
 }
 
-fn copy_tree(source: &Path, destination: &Path) -> io::Result<()> {
+/// Copy a directory, keeping the symbolic links inside it as links.
+pub(crate) fn copy_tree(source: &Path, destination: &Path) -> io::Result<()> {
     fs::create_dir_all(destination)?;
     for entry in fs::read_dir(source)? {
         let entry = entry?;
         let path = entry.path();
         let target = destination.join(entry.file_name());
-        if entry.file_type()?.is_dir() {
+        let kind = entry.file_type()?;
+        if kind.is_dir() {
             copy_tree(&path, &target)?;
+        } else if kind.is_symlink() {
+            symlink(&fs::read_link(&path)?, &target)?;
         } else {
             fs::copy(&path, &target)?;
         }
     }
     Ok(())
+}
+
+#[cfg(unix)]
+fn symlink(original: &Path, link: &Path) -> io::Result<()> {
+    std::os::unix::fs::symlink(original, link)
+}
+
+#[cfg(not(unix))]
+fn symlink(_original: &Path, link: &Path) -> io::Result<()> {
+    Err(io::Error::new(
+        io::ErrorKind::Unsupported,
+        format!("cannot make the symbolic link {}", link.display()),
+    ))
 }
 
 #[cfg(unix)]
@@ -983,6 +1006,47 @@ mod tests {
     }
 
     #[test]
+    fn a_localised_interface_file_compiles_into_its_language_directory() {
+        let bundle = temp_dir("localised_interface");
+        for (source, language) in [
+            ("Main.storyboard", "Base"),
+            ("Main.storyboard", "nl"),
+            ("View.xib", "Base"),
+        ] {
+            copy_resource(
+                &crate::pbxproj::Resource {
+                    source: crate::test_fixtures::fixture(format!("StoryboardSample/{source}")),
+                    destination: Some(format!("{language}.lproj/{source}")),
+                },
+                &bundle,
+            )
+            .expect("compiles");
+        }
+        for shipped in [
+            "Base.lproj/Main.storyboardc/Info.plist",
+            "nl.lproj/Main.storyboardc/Info.plist",
+            "Base.lproj/View.nib",
+        ] {
+            assert!(bundle.join(shipped).is_file(), "{shipped} is missing");
+        }
+        assert!(!bundle.join("Main.storyboardc").exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_copied_directory_keeps_its_symbolic_links() {
+        let dir = temp_dir("copy_links");
+        let source = dir.join("source");
+        fs::create_dir_all(source.join("Versions/A")).unwrap();
+        symlink(Path::new("A"), &source.join("Versions/Current")).unwrap();
+        copy_tree(&source, &dir.join("copy")).expect("copies");
+        assert_eq!(
+            fs::read_link(dir.join("copy/Versions/Current")).unwrap(),
+            Path::new("A")
+        );
+    }
+
+    #[test]
     fn a_compiled_interface_file_ships_under_its_compiled_name() {
         let dir = temp_dir("compiled_counterparts");
         let out = dir.join("out");
@@ -1003,6 +1067,29 @@ mod tests {
         assert!(out.join("Base.lproj/Main.storyboardc/Info.plist").is_file());
         assert!(out.join("Base.lproj/View.nib").is_file());
         assert!(!out.join("Base.lproj/Main.storyboard").exists());
+    }
+
+    #[test]
+    fn a_binary_info_plist_is_read() {
+        let dir = temp_dir("binary_info");
+        let source = crate::test_fixtures::fixture("Plists/sample-binary.plist");
+        let bundle = assemble(&BundleSpec {
+            name: "Binary",
+            executable: &fake_executable(&dir),
+            info_plist: Some(&source),
+            resources: &[],
+            settings: &[],
+            destination: &dir,
+            platform: Some("iPhoneOS"),
+            minimum_os: Some("17.0"),
+            device_families: &[1],
+            copy_files: &[],
+            bundle_extension: "app",
+            package_type: "APPL",
+        })
+        .expect("assembles");
+        let plist = fs::read_to_string(&bundle.info_plist).unwrap();
+        assert!(plist.contains("a value"), "got {plist}");
     }
 
     #[test]
