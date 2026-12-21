@@ -107,6 +107,11 @@ pub fn assemble(spec: &BundleSpec<'_>) -> io::Result<AppBundle> {
         }
     }
     check_uncompiled_resources(spec.resources)?;
+    if !app_path.join("Assets.car").exists() {
+        for warning in catalogue_colour_warnings(spec.resources)? {
+            eprintln!("xcp: warning: {warning}");
+        }
+    }
 
     let storyboards = shipped_storyboards(spec.resources);
     let info = match spec.info_plist {
@@ -518,6 +523,42 @@ fn compile_storyboard(source: &Path, target: &Path, module: Option<&str>) -> io:
     Ok(())
 }
 
+/// A warning for each interface file that uses colours of an asset catalogue, for an app
+/// without an `Assets.car`. The program then takes the copy in the interface file, and
+/// that is only the colour for light mode.
+fn catalogue_colour_warnings(resources: &[crate::pbxproj::Resource]) -> io::Result<Vec<String>> {
+    let mut warnings = Vec::new();
+    for resource in resources {
+        let source = &resource.source;
+        if !source.is_file()
+            || !source
+                .extension()
+                .is_some_and(|extension| extension == "storyboard" || extension == "xib")
+        {
+            continue;
+        }
+        // One that does not parse has stopped the build, or ships compiled.
+        let Ok(document) = crate::formats::xml::parse(&fs::read_to_string(source)?) else {
+            continue;
+        };
+        let names: Vec<_> = document
+            .child("resources")
+            .into_iter()
+            .flat_map(|resources| resources.children_named("namedColor"))
+            .filter_map(|colour| colour.attribute("name"))
+            .collect();
+        if !names.is_empty() {
+            warnings.push(format!(
+                "{}: the app has no Assets.car, so these colours of an asset catalogue have \
+                 their light mode look in dark mode too: {}",
+                source.display(),
+                names.join(", ")
+            ));
+        }
+    }
+    Ok(warnings)
+}
+
 /// Compile a `.xcstrings` into the `.strings` files the system reads.
 ///
 /// The table is named after the file: `Localizable.xcstrings` becomes
@@ -726,6 +767,22 @@ mod tests {
         let nib = crate::ib::nib::Nib::parse(&std::fs::read(nib).unwrap()).expect("a readable nib");
         let class = crate::ib::nib::Value::Bytes(b"_TtC8SceneApp14HomeController".to_vec());
         assert!(nib.values.iter().any(|attribute| attribute.value == class));
+    }
+
+    #[test]
+    fn a_catalogue_colour_without_a_catalogue_gives_a_warning() {
+        let warnings = |name: &str| {
+            catalogue_colour_warnings(&[crate::pbxproj::Resource {
+                source: crate::test_fixtures::fixture(name),
+                destination: None,
+            }])
+            .expect("reads")
+        };
+        let colours = warnings("StoryboardSample/Colours.storyboard");
+        assert_eq!(colours.len(), 1);
+        assert!(colours[0].contains("displayP3 steps"), "{colours:?}");
+        assert!(warnings("StoryboardSample/Settings.storyboard").is_empty());
+        assert!(warnings("AssetsSample/Sources/Assets.xcassets").is_empty());
     }
 
     #[test]
