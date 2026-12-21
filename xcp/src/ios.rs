@@ -249,10 +249,11 @@ impl SwiftToolchain {
             .output()
             .ok()?;
         let text = String::from_utf8_lossy(&output.stdout);
-        Some(
-            matches_version(&text, expected)
-                && matches_build_tag(&text, self.expected_tag.as_deref()),
-        )
+        // Only the version is compared. A toolchain of the same version built by
+        // someone other than Apple reads these modules perfectly well — an
+        // open-source 6.4.2 builds against the 27.2 SDK — so a differing build
+        // tag is not a reason to refuse.
+        Some(matches_version(&text, expected))
     }
 
     /// Arguments that point the compiler at the SDK's Swift modules, and at the
@@ -456,21 +457,6 @@ pub fn find_macho_linker_in(
         }
     }
     None
-}
-
-/// Whether the toolchain is built by whoever built the SDK.
-///
-/// The interface records `swiftlang-6.4.2.1.9`; an open-source toolchain of the
-/// same version reports `swift-6.4.2-RELEASE` and cannot read Apple's modules,
-/// so the tags have to agree when both are known.
-pub fn matches_build_tag(output: &str, expected: Option<&str>) -> bool {
-    let Some(expected) = expected else {
-        return true;
-    };
-    if !expected.starts_with("swiftlang") {
-        return true;
-    }
-    matches!(reported_swift_tag(output), Some(tag) if tag == expected)
 }
 
 /// The first `"key": "value"` string in a flat JSON object. `SDKSettings.json`
@@ -747,17 +733,11 @@ mod swift_version_tests {
     }
 
     #[test]
-    fn a_matching_apple_toolchain_is_accepted() {
+    fn either_build_of_the_same_version_is_accepted() {
+        // Apple's own compiler and an open-source one of the same version both
+        // read the SDK's modules; the build tag is not a reason to refuse.
         assert!(matches_version(APPLE, "6.4.2"));
-        assert!(matches_build_tag(APPLE, Some("swiftlang-6.4.2.1.9")));
-    }
-
-    #[test]
-    fn the_open_source_toolchain_is_refused_even_at_the_same_version() {
-        // The SDK's interfaces name the compiler that built them, and Apple's
-        // modules are not readable by the open-source one.
         assert!(matches_version(SOURCE, "6.4.2"));
-        assert!(!matches_build_tag(SOURCE, Some("swiftlang-6.4.2.1.9")));
     }
 
     #[test]
@@ -771,7 +751,5 @@ mod swift_version_tests {
         let text = "// swift-compiler-version: Apple Swift version 6.4.2 effective-5.10 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)\n";
         assert_eq!(interface_swift_tag(text).as_deref(), Some("swiftlang-6.4.2.1.9"));
         assert_eq!(version_from_interface(text).as_deref(), Some("6.4.2"));
-        // An interface that says nothing about the tag leaves the check off.
-        assert!(matches_build_tag(SOURCE, None));
     }
 }

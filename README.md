@@ -114,20 +114,18 @@ The container image is `docker/Dockerfile.linux-build`.
 
 ## Known limitations
 
-* **Swift needs a toolchain built by Apple.** An SDK's `.swiftinterface` records
-  the compiler that produced it — `Apple Swift version 6.4.2 … (swiftlang-6.4.2.1.9)`
-  — and the module loader refuses a compiler with a different build identity. An
-  open-source toolchain of the same version (`swift-6.4.2-RELEASE`) reports the
-  same number and is still refused, so "same version" is not enough:
+* **Swift needs a toolchain of the SDK's own version** — 6.4.2 for an Xcode 27 SDK.
+  It does *not* have to be Apple's build: an open-source 6.4.2
+  (`Apple Swift version 6.4.2 (swift-6.4.2-RELEASE)`, installed with `swiftly`)
+  compiles, links and runs an app against the 27.2 SDK, verified in the simulator.
+  Mismatched versions are refused, and refused early:
 
   ```sh
   PATH=$(dirname "$(xcrun -f swiftc)"):$PATH make ios-swift-app
   ```
 
-  `xcp` compares the build tag as well as the version and stops before the
-  compiler does, saying which toolchain is needed. `SWIFT_RESOURCE_DIR` is only
-  an override — a compiler from the SDK's own toolchain finds its modules and its
-  `SwiftShims` through `-sdk`.
+  `SWIFT_RESOURCE_DIR` is only an override; a compiler finds the SDK's modules and
+  its own `SwiftShims` through `-sdk`.
 * **Signing works** with an identity, and ad-hoc without one. Ad-hoc:
 
   ```

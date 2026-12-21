@@ -42,9 +42,8 @@ ios-assets-app: xcp
 	    -target HelloAssets -sdk iphoneos --sdk-root .sdk-prepared build
 	@echo "app: fixtures/HelloAssets/.build/HelloAssets/HelloAssets.app"
 
-# The Swift app needs a toolchain built by whoever built the SDK: the interfaces
-# name their compiler, and a different build identity is refused even at the same
-# version. In practice that is Xcode's:
+# The Swift app needs a toolchain of the SDK's own version — Apple's or an
+# open-source build of it, either works:
 #   PATH=$(dirname "$(xcrun -f swiftc)"):$PATH make ios-swift-app
 ios-swift-app: xcp
 	@test -n "$(IOS_SDK)" || (echo "set IPHONEOS_SDK to an iPhoneOS.sdk directory" && exit 2)
