@@ -194,6 +194,9 @@ fn copy_and_rewrite(source: &Path, destination: &Path, rewritten: &mut usize) ->
             continue;
         }
 
+        // Xcode's files are read-only and a copy keeps that, so a second
+        // preparation has to replace them rather than write over them.
+        let _ = fs::remove_file(&target);
         if path.extension().and_then(|e| e.to_str()) == Some("tbd") {
             let text = fs::read_to_string(&path)?;
             let patched = rewrite_unknown_architectures(&text);
@@ -567,6 +570,22 @@ mod tests {
     }
 
     #[test]
+    fn preparing_twice_replaces_read_only_files() {
+        let dir = std::env::temp_dir().join("xcp_ios_prepare_twice");
+        let _ = fs::remove_dir_all(&dir);
+        let source = dir.join("sdk");
+        fs::create_dir_all(&source).unwrap();
+        let header = source.join("UIKit.h");
+        fs::write(&header, "@import Foundation;").unwrap();
+        let mut permissions = fs::metadata(&header).unwrap().permissions();
+        permissions.set_readonly(true);
+        fs::set_permissions(&header, permissions).unwrap();
+        for _ in 0..2 {
+            prepare_stubs(&source, &dir.join("out")).unwrap();
+        }
+    }
+
+    #[test]
     fn link_arguments_select_a_macho_linker_and_platform_version() {
         let dir = temp_dir("link");
         let root = fake_sdk(&dir);
@@ -843,8 +862,8 @@ mod stub_rewriting {
             ("catalyst", "maccatalyst"),
             ("watchos", "watchos"),
         ] {
-            let text =
-                std::fs::read_to_string(destination.join(format!("usr/lib/lib{file}.tbd"))).unwrap();
+            let text = std::fs::read_to_string(destination.join(format!("usr/lib/lib{file}.tbd")))
+                .unwrap();
             assert!(
                 !text.contains("arm64e.x1-"),
                 "{platform} still carries the unknown spelling: {text}"
