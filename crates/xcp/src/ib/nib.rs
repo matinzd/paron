@@ -598,8 +598,8 @@ mod tests {
             "StoryboardSample/compiled/Info.plist",
         ))
         .expect("read the storyboard's Info.plist");
-        let plist = crate::bplist::parse(&bytes).expect("parses as a binary plist");
-        let crate::plist::Plist::Dict(dict) = plist else {
+        let plist = crate::formats::bplist::parse(&bytes).expect("parses as a binary plist");
+        let crate::formats::plist::Plist::Dict(dict) = plist else {
             panic!("the storyboard's Info.plist is not a dictionary");
         };
         assert_eq!(

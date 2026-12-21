@@ -13,9 +13,9 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::json::Json;
+use crate::formats::json::Json;
+use crate::formats::plist::{Plist, PlistDict};
 use crate::pbxproj::PbxProject;
-use crate::plist::{Plist, PlistDict};
 
 /// The file name Xcode uses inside an `.xcodeproj`.
 pub const PROJECT_FILE: &str = "project.xcproj";
@@ -87,7 +87,7 @@ pub fn open(path: &Path) -> Result<(PbxProject, PathBuf), String> {
 
 /// Parse an `.xcproj` document.
 pub fn parse(text: &str) -> Result<PbxProject, String> {
-    let document = crate::json::parse(text)?;
+    let document = crate::formats::json::parse(text)?;
     let value = to_plist(&document);
     PbxProject::from_plist(value).map_err(|e| e.to_string())
 }
@@ -273,7 +273,7 @@ mod tests {
         let project = parse(SAMPLE).expect("parses");
         let root = project.project().expect("root object");
         assert_eq!(root.string("objectVersion"), None); // not on the root object
-        let parsed = crate::json::parse(SAMPLE).unwrap();
+        let parsed = crate::formats::json::parse(SAMPLE).unwrap();
         assert_eq!(
             parsed.get("objectVersion").and_then(Json::as_str),
             Some("77")

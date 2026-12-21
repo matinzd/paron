@@ -42,10 +42,10 @@ pub fn expand_asset_catalog(catalog: &Path, destination: &Path) -> io::Result<Ca
             Ok(text) => text,
             Err(_) => continue,
         };
-        let Ok(json) = crate::json::parse(&contents) else {
+        let Ok(json) = crate::formats::json::parse(&contents) else {
             continue;
         };
-        let Some(crate::json::Json::Array(images)) = json.get("images") else {
+        let Some(crate::formats::json::Json::Array(images)) = json.get("images") else {
             continue;
         };
         for image in images {
@@ -81,10 +81,10 @@ fn expand_app_icon_set(set: &Path, destination: &Path) -> io::Result<Option<Stri
     let Ok(contents) = fs::read_to_string(set.join("Contents.json")) else {
         return Ok(None);
     };
-    let Ok(json) = crate::json::parse(&contents) else {
+    let Ok(json) = crate::formats::json::parse(&contents) else {
         return Ok(None);
     };
-    let Some(crate::json::Json::Array(images)) = json.get("images") else {
+    let Some(crate::formats::json::Json::Array(images)) = json.get("images") else {
         return Ok(None);
     };
     let mut named: Option<String> = None;

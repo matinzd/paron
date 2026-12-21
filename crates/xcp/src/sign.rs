@@ -1320,15 +1320,15 @@ pub fn profile_entitlements(profile: &Path) -> io::Result<Vec<u8>> {
         ],
         None,
     )?;
-    let parsed = if crate::bplist::parse(&plist).is_ok() {
-        crate::bplist::parse(&plist)
+    let parsed = if crate::formats::bplist::parse(&plist).is_ok() {
+        crate::formats::bplist::parse(&plist)
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, format!("{e:?}")))?
     } else {
         let text = String::from_utf8_lossy(&plist).into_owned();
-        crate::xmlplist::parse(&text)
+        crate::formats::xmlplist::parse(&text)
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, format!("{e:?}")))?
     };
-    let crate::plist::Plist::Dict(dict) = parsed else {
+    let crate::formats::plist::Plist::Dict(dict) = parsed else {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
             "profile is not a dictionary",
@@ -1340,7 +1340,7 @@ pub fn profile_entitlements(profile: &Path) -> io::Result<Vec<u8>> {
             "profile has no entitlements",
         ));
     };
-    Ok(crate::xmlplist::to_xml(entitlements).into_bytes())
+    Ok(crate::formats::xmlplist::to_xml(entitlements).into_bytes())
 }
 
 /// Find a provisioning profile for `identifier` on this machine: the newest one
@@ -1402,15 +1402,15 @@ fn profile_expiry(path: &Path) -> Option<i64> {
         None,
     )
     .ok()?;
-    let parsed = if crate::bplist::parse(&plist).is_ok() {
-        crate::bplist::parse(&plist).ok()?
+    let parsed = if crate::formats::bplist::parse(&plist).is_ok() {
+        crate::formats::bplist::parse(&plist).ok()?
     } else {
-        crate::xmlplist::parse(&String::from_utf8_lossy(&plist)).ok()?
+        crate::formats::xmlplist::parse(&String::from_utf8_lossy(&plist)).ok()?
     };
-    let crate::plist::Plist::Dict(dict) = parsed else {
+    let crate::formats::plist::Plist::Dict(dict) = parsed else {
         return None;
     };
-    let crate::plist::Plist::String(text) = dict.get("ExpirationDate")? else {
+    let crate::formats::plist::Plist::String(text) = dict.get("ExpirationDate")? else {
         return None;
     };
     // 2027-11-22T16:16:20Z
@@ -1434,13 +1434,13 @@ fn profile_expiry(path: &Path) -> Option<i64> {
 /// requested — and a wildcard `keychain-access-groups` among them makes a
 /// device reject the bundle for invalid entitlements.
 pub fn resolve_entitlements(plist: &[u8], identifier: &str) -> Vec<u8> {
-    let Ok(crate::plist::Plist::Dict(granted)) =
-        crate::xmlplist::parse(&String::from_utf8_lossy(plist))
+    let Ok(crate::formats::plist::Plist::Dict(granted)) =
+        crate::formats::xmlplist::parse(&String::from_utf8_lossy(plist))
     else {
         return plist.to_vec();
     };
 
-    let mut selected = crate::plist::PlistDict::from_entries(Vec::new());
+    let mut selected = crate::formats::plist::PlistDict::from_entries(Vec::new());
     for key in [
         "application-identifier",
         "com.apple.developer.team-identifier",
@@ -1451,10 +1451,10 @@ pub fn resolve_entitlements(plist: &[u8], identifier: &str) -> Vec<u8> {
         };
         let value = match (key, value) {
             // A team profile grants `<team>.*`; the signature must name the app.
-            ("application-identifier", crate::plist::Plist::String(text)) => {
+            ("application-identifier", crate::formats::plist::Plist::String(text)) => {
                 match text.split_once('.') {
                     Some((team, "*")) => {
-                        crate::plist::Plist::String(format!("{team}.{identifier}"))
+                        crate::formats::plist::Plist::String(format!("{team}.{identifier}"))
                     }
                     _ => value.clone(),
                 }
@@ -1466,7 +1466,7 @@ pub fn resolve_entitlements(plist: &[u8], identifier: &str) -> Vec<u8> {
     if selected.is_empty() {
         return plist.to_vec();
     }
-    crate::xmlplist::to_xml(&crate::plist::Plist::Dict(selected)).into_bytes()
+    crate::formats::xmlplist::to_xml(&crate::formats::plist::Plist::Dict(selected)).into_bytes()
 }
 
 /// Whether a profile may be installed on `udid`, and whether it carries the app
@@ -1822,9 +1822,9 @@ pub fn sign_bundle(
 /// The `CFBundleIdentifier` in a bundle's `Info.plist`, if it has one.
 pub fn bundle_identifier(info_plist: &Path) -> Option<String> {
     let bytes = fs::read(info_plist).ok()?;
-    match crate::plist::parse_any(&bytes).ok()? {
-        crate::plist::Plist::Dict(dict) => match dict.get("CFBundleIdentifier")? {
-            crate::plist::Plist::String(value) => Some(value.clone()),
+    match crate::formats::plist::parse_any(&bytes).ok()? {
+        crate::formats::plist::Plist::Dict(dict) => match dict.get("CFBundleIdentifier")? {
+            crate::formats::plist::Plist::String(value) => Some(value.clone()),
             _ => None,
         },
         _ => None,

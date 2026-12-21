@@ -11,7 +11,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::json::Json;
+use crate::formats::json::Json;
 
 /// A key's text per language: `(key, text)` pairs, grouped by language.
 type Entries = BTreeMap<String, Vec<(String, String)>>;
@@ -33,7 +33,7 @@ pub struct CompiledStrings {
 /// `table` is the catalogue's name without the extension — `Localizable` for
 /// `Localizable.xcstrings` — which is the name iOS looks the strings up by.
 pub fn compile(text: &str, table: &str) -> Result<Vec<CompiledStrings>, String> {
-    let catalogue = crate::json::parse(text)?;
+    let catalogue = crate::formats::json::parse(text)?;
     let Some(Json::Object(strings)) = catalogue.get("strings") else {
         return Err("the catalogue has no strings".to_string());
     };

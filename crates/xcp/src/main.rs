@@ -290,12 +290,12 @@ fn main() {
 
     // `xcp storyboard` compiles a storyboard into a .storyboardc.
     if args.first().map(String::as_str) == Some("storyboard") {
-        std::process::exit(xcp::storyboardtool::run_cli(&args[1..]));
+        std::process::exit(xcp::ib::storyboardtool::run_cli(&args[1..]));
     }
 
     // `xcp nib` reads a compiled nib, and can rewrite one.
     if args.first().map(String::as_str) == Some("nib") {
-        std::process::exit(xcp::nibtool::run_cli(&args[1..]));
+        std::process::exit(xcp::ib::nibtool::run_cli(&args[1..]));
     }
 
     // `xcp doctor` says whether this machine can build an iOS app.

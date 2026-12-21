@@ -266,7 +266,7 @@ icon appears on the home screen.
 What is lost is the rest of a catalogue — named colours, symbol images, per-device
 variant selection and rendering intents.
 
-The writer is `xcp::car`: it emits a rendition (prologue, attribute table, `MLEC`,
+The writer is `xcp::assets::car`: it emits a rendition (prologue, attribute table, `MLEC`,
 pixel frame) that reproduces `actool`'s own bytes for small images, and rewrites
 the archive around it, which the simulator draws correctly. A whole catalogue also
 needs the 16-bit key an image set is looked up by, which is still open — see

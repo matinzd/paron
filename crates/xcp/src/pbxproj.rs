@@ -8,7 +8,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use crate::plist::{Plist, PlistDict, PlistError};
+use crate::formats::plist::{Plist, PlistDict, PlistError};
 
 /// A parsed pbxproj document.
 #[derive(Debug, Clone)]
@@ -153,7 +153,7 @@ impl GroupPaths<'_> {
 impl PbxProject {
     /// Parse a pbxproj document from raw bytes.
     pub fn parse(input: &[u8]) -> Result<Self, PlistError> {
-        Self::from_plist(crate::plist::parse(input)?)
+        Self::from_plist(crate::formats::plist::parse(input)?)
     }
 
     /// Build the object model from an already-parsed document. Both project
@@ -415,7 +415,7 @@ impl PbxProject {
             };
             // The requirement is an inline dictionary inside the reference.
             let requirement = match object.get("requirement") {
-                Some(crate::plist::Plist::Dict(dict)) => Some(dict.clone()),
+                Some(crate::formats::plist::Plist::Dict(dict)) => Some(dict.clone()),
                 _ => None,
             };
             let field = |key: &str| -> Option<String> {

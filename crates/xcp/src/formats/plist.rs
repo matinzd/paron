@@ -431,12 +431,12 @@ impl<'a> Parser<'a> {
 /// Read a property list in whichever format it was written: binary, XML, or the
 /// old-style text one.
 pub(crate) fn parse_any(bytes: &[u8]) -> Result<Plist, String> {
-    if crate::bplist::is_binary(bytes) {
-        return crate::bplist::parse(bytes).map_err(|e| e.to_string());
+    if crate::formats::bplist::is_binary(bytes) {
+        return crate::formats::bplist::parse(bytes).map_err(|e| e.to_string());
     }
     if let Ok(text) = std::str::from_utf8(bytes) {
-        if crate::xmlplist::is_xml(text) {
-            return crate::xmlplist::parse(text).map_err(|e| e.to_string());
+        if crate::formats::xmlplist::is_xml(text) {
+            return crate::formats::xmlplist::parse(text).map_err(|e| e.to_string());
         }
     }
     parse(bytes).map_err(|e| e.to_string())

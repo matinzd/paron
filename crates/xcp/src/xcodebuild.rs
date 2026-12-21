@@ -716,14 +716,16 @@ fn archive(project: &PbxProject, invocation: &Invocation) -> i32 {
 fn plist_value(info_plist: &Path, key: &str) -> Option<String> {
     let bytes = std::fs::read(info_plist).ok()?;
     let plist = match String::from_utf8(bytes.clone()) {
-        Ok(text) if crate::xmlplist::is_xml(&text) => crate::xmlplist::parse(&text).ok()?,
-        _ => crate::bplist::parse(&bytes).ok()?,
+        Ok(text) if crate::formats::xmlplist::is_xml(&text) => {
+            crate::formats::xmlplist::parse(&text).ok()?
+        }
+        _ => crate::formats::bplist::parse(&bytes).ok()?,
     };
-    let crate::plist::Plist::Dict(dict) = plist else {
+    let crate::formats::plist::Plist::Dict(dict) = plist else {
         return None;
     };
     match dict.get(key)? {
-        crate::plist::Plist::String(value) => Some(value.clone()),
+        crate::formats::plist::Plist::String(value) => Some(value.clone()),
         _ => None,
     }
 }

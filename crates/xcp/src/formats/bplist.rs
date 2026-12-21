@@ -6,7 +6,7 @@
 
 use std::cell::Cell;
 
-use crate::plist::{MAX_DEPTH, Plist};
+use crate::formats::plist::{MAX_DEPTH, Plist};
 
 const HEADER: &[u8] = b"bplist00";
 const TRAILER_LEN: usize = 32;
@@ -264,7 +264,9 @@ impl<'a> Reader<'a> {
                     let value = self.object(read_uint(value_raw) as usize, depth + 1)?;
                     entries.push((key, value));
                 }
-                Ok(Plist::Dict(crate::plist::PlistDict::from_entries(entries)))
+                Ok(Plist::Dict(crate::formats::plist::PlistDict::from_entries(
+                    entries,
+                )))
             }
             _ => Err(BPlistError::Unsupported(marker)),
         }

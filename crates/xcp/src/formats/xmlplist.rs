@@ -5,8 +5,8 @@
 //! supported: `<dict>`, `<array>`, `<string>`, `<integer>`, `<real>`,
 //! `<true/>` and `<false/>`, with comments and the doctype ignored.
 
-use crate::plist::{MAX_DEPTH, Plist};
-use crate::xml::escape;
+use crate::formats::plist::{MAX_DEPTH, Plist};
+use crate::formats::xml::escape;
 
 #[derive(Debug)]
 pub enum XmlPlistError {
@@ -140,7 +140,7 @@ impl<'a> Parser<'a> {
             return Err(XmlPlistError::Malformed(format!("missing {closing}")));
         }
         self.bump(closing.len());
-        Ok(crate::xml::decode_entities(&rest[..end]))
+        Ok(crate::formats::xml::decode_entities(&rest[..end]))
     }
 
     fn value(&mut self, depth: usize) -> Result<Plist, XmlPlistError> {
@@ -169,7 +169,9 @@ impl<'a> Parser<'a> {
                     };
                     entries.push((key, self.value(depth + 1)?));
                 }
-                Ok(Plist::Dict(crate::plist::PlistDict::from_entries(entries)))
+                Ok(Plist::Dict(crate::formats::plist::PlistDict::from_entries(
+                    entries,
+                )))
             }
             "array" => {
                 let mut items = Vec::new();
@@ -368,7 +370,8 @@ mod coverage {
         // One document, two encodings: what each reader produces has to match, or
         // a project means something different depending on how it was saved.
         let xml = parse(&String::from_utf8(fixture("sample-xml.plist")).unwrap()).expect("xml");
-        let binary = crate::bplist::parse(&fixture("sample-binary.plist")).expect("binary");
+        let binary =
+            crate::formats::bplist::parse(&fixture("sample-binary.plist")).expect("binary");
 
         let (Plist::Dict(xml), Plist::Dict(binary)) = (xml, binary) else {
             panic!("both are dictionaries");

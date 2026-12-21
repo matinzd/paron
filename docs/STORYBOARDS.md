@@ -142,7 +142,7 @@ looks like a trailer rather than a table entry.
 
 ## The reader and the writer
 
-`xcp::nib` parses these files, and `fixtures/StoryboardSample/compiled/` holds what
+`xcp::ib::nib` parses these files, and `fixtures/StoryboardSample/compiled/` holds what
 `ibtool` produced for the sample storyboard so it is tested against the compiler
 rather than against a description of it. Two details only fell out while writing
 it: the header's integers are little-endian (nothing else in the file mixes

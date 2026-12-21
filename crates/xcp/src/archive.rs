@@ -12,7 +12,7 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use crate::plist::{Plist, PlistDict};
+use crate::formats::plist::{Plist, PlistDict};
 
 /// What an archive's `Info.plist` says about the app inside it.
 #[derive(Debug, Clone, Default)]
@@ -107,7 +107,7 @@ fn archive_info(app_name: &std::ffi::OsStr, properties: &ArchiveProperties) -> S
             Plist::Dict(PlistDict::from_entries(application)),
         ),
     ]);
-    crate::xmlplist::to_xml(&Plist::Dict(dict))
+    crate::formats::xmlplist::to_xml(&Plist::Dict(dict))
 }
 
 /// Zip the app inside an archive as `Payload/<name>.app`, the layout an `.ipa`

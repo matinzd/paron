@@ -9,7 +9,7 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::plist::Plist;
+use crate::formats::plist::Plist;
 
 /// The slice a build can use.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,10 +32,10 @@ pub fn select(bundle: &Path, platform: &str, arch: &str, simulator: bool) -> Res
     let plist_path = bundle.join("Info.plist");
     let bytes = std::fs::read(&plist_path).map_err(|e| format!("{}: {e}", plist_path.display()))?;
     let plist = match String::from_utf8(bytes.clone()) {
-        Ok(text) if crate::xmlplist::is_xml(&text) => {
-            crate::xmlplist::parse(&text).map_err(|e| format!("{plist_path:?}: {e:?}"))?
+        Ok(text) if crate::formats::xmlplist::is_xml(&text) => {
+            crate::formats::xmlplist::parse(&text).map_err(|e| format!("{plist_path:?}: {e:?}"))?
         }
-        _ => crate::bplist::parse(&bytes).map_err(|e| format!("{plist_path:?}: {e:?}"))?,
+        _ => crate::formats::bplist::parse(&bytes).map_err(|e| format!("{plist_path:?}: {e:?}"))?,
     };
     let Plist::Dict(dict) = plist else {
         return Err(format!("{plist_path:?} is not a dictionary"));
@@ -44,7 +44,7 @@ pub fn select(bundle: &Path, platform: &str, arch: &str, simulator: bool) -> Res
         return Err(format!("{plist_path:?} lists no slices"));
     };
 
-    let mut best: Option<&crate::plist::PlistDict> = None;
+    let mut best: Option<&crate::formats::plist::PlistDict> = None;
     let mut best_score = 0;
     for library in libraries {
         let Plist::Dict(library) = library else {

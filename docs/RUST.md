@@ -33,6 +33,9 @@ rustfmt.toml          formatting settings
 crates/
   xcp/                the tool: library plus a thin `main.rs`
     src/
+      formats/        readers and writers that know only a file format
+      ib/             storyboards, xibs and nibs
+      assets/         asset catalogues and `Assets.car`
     tests/            integration tests against the public API
 fixtures/             Xcode projects and compiled artefacts the tests read
 ```
@@ -42,6 +45,12 @@ listed as a workspace member. A crate's metadata and dependency versions are
 declared once in the root `Cargo.toml` (`[workspace.package]`,
 `[workspace.dependencies]`) and inherited, so a version can never disagree with
 itself across the workspace.
+
+Inside `xcp`, `ib` and `assets` may use `formats`, and none of the three may use
+a module of the build: packaging calls them, not the other way round. Unit tests
+may read a neighbour's format to check a result. They are folders and not crates
+because only `xcp` uses them; a second user, or a heavy dependency that only one
+of them needs, is the reason to split one out.
 
 Tests that only need the public API go in `tests/`. Unit tests stay beside the
 code they exercise, in a `#[cfg(test)] mod tests` at the bottom of the module.

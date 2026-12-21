@@ -10,9 +10,9 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::catalog::{CatalogExpansion, expand_asset_catalog};
-use crate::plist::{Plist, PlistDict};
-use crate::xmlplist::to_xml;
+use crate::assets::catalog::{CatalogExpansion, expand_asset_catalog};
+use crate::formats::plist::{Plist, PlistDict};
+use crate::formats::xmlplist::to_xml;
 
 /// A finished bundle.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -174,7 +174,7 @@ fn processed_info(
     icons: &[String],
     storyboards: &[String],
 ) -> io::Result<String> {
-    let mut plist = crate::plist::parse_any(&fs::read(path)?).map_err(|e| {
+    let mut plist = crate::formats::plist::parse_any(&fs::read(path)?).map_err(|e| {
         io::Error::new(
             io::ErrorKind::InvalidData,
             format!("{}: {e}", path.display()),
@@ -488,7 +488,7 @@ fn copy_resource(
 /// of the target the document belongs to.
 fn compile_storyboard(source: &Path, target: &Path, module: Option<&str>) -> io::Result<()> {
     let text = fs::read_to_string(source)?;
-    let document = crate::xml::parse(&text).map_err(|error| {
+    let document = crate::formats::xml::parse(&text).map_err(|error| {
         io::Error::new(
             io::ErrorKind::InvalidData,
             format!("{}: {error}", source.display()),
@@ -498,7 +498,7 @@ fn compile_storyboard(source: &Path, target: &Path, module: Option<&str>) -> io:
         .file_stem()
         .and_then(|stem| stem.to_str())
         .unwrap_or("Main");
-    let compiled = crate::storyboard::compile(&document, stem, module).map_err(|error| {
+    let compiled = crate::ib::storyboard::compile(&document, stem, module).map_err(|error| {
         io::Error::new(
             io::ErrorKind::InvalidData,
             format!("{}: {error}", source.display()),
@@ -723,8 +723,8 @@ mod tests {
         )
         .expect("compiles");
         let nib = bundle.join("Scenes.storyboardc/UIViewController-HOM-01.nib");
-        let nib = crate::nib::Nib::parse(&std::fs::read(nib).unwrap()).expect("a readable nib");
-        let class = crate::nib::Value::Bytes(b"_TtC8SceneApp14HomeController".to_vec());
+        let nib = crate::ib::nib::Nib::parse(&std::fs::read(nib).unwrap()).expect("a readable nib");
+        let class = crate::ib::nib::Value::Bytes(b"_TtC8SceneApp14HomeController".to_vec());
         assert!(nib.values.iter().any(|attribute| attribute.value == class));
     }
 
@@ -743,7 +743,8 @@ mod tests {
 
         let nib = bundle.join("View.nib");
         assert!(nib.is_file(), "a xib should compile to one .nib file");
-        let parsed = crate::nib::Nib::parse(&std::fs::read(&nib).unwrap()).expect("a readable nib");
+        let parsed =
+            crate::ib::nib::Nib::parse(&std::fs::read(&nib).unwrap()).expect("a readable nib");
         assert!(parsed.classes.iter().any(|entry| entry.name == "UIView"));
         // The source is not shipped: an app cannot read a xib.
         assert!(!bundle.join("View.xib").exists());

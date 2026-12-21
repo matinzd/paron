@@ -10,7 +10,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::plist::MAX_DEPTH;
+use crate::formats::plist::MAX_DEPTH;
 
 /// A JSON value.
 #[derive(Debug, Clone, PartialEq)]

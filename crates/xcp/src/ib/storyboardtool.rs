@@ -2,7 +2,8 @@
 
 use std::path::{Path, PathBuf};
 
-use crate::{storyboard, xml};
+use crate::formats::xml;
+use crate::ib::storyboard;
 
 pub fn run_cli(args: &[String]) -> i32 {
     let mut input: Option<PathBuf> = None;

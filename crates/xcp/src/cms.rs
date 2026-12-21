@@ -269,8 +269,8 @@ const TAG_CONTEXT_16: u8 = 0xb0;
 /// Apple's DER entitlements start with, and a system checks it.
 const TAG_APPLICATION_16: u8 = 0x70;
 
-fn der_entitlement_value(value: &crate::plist::Plist) -> Vec<u8> {
-    use crate::plist::Plist;
+fn der_entitlement_value(value: &crate::formats::plist::Plist) -> Vec<u8> {
+    use crate::formats::plist::Plist;
     match value {
         Plist::String(text) => tlv(TAG_UTF8_STRING, text.as_bytes()),
         Plist::Bool(flag) => tlv(TAG_BOOLEAN, &[if *flag { 0xff } else { 0x00 }]),
@@ -299,8 +299,8 @@ fn der_entitlement_value(value: &crate::plist::Plist) -> Vec<u8> {
 /// Encode an entitlements plist as the DER form a modern signature carries.
 pub fn der_entitlements(entitlements_xml: &[u8]) -> Option<Vec<u8>> {
     let text = String::from_utf8_lossy(entitlements_xml).into_owned();
-    let plist = crate::xmlplist::parse(&text).ok()?;
-    let crate::plist::Plist::Dict(_) = &plist else {
+    let plist = crate::formats::xmlplist::parse(&text).ok()?;
+    let crate::formats::plist::Plist::Dict(_) = &plist else {
         return None;
     };
     let version = tlv(TAG_INTEGER, &[1]);

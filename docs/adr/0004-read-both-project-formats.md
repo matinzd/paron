@@ -37,3 +37,7 @@ Read both, through one model:
 * The format is implemented from the key names Apple's own tooling embeds and from
   round-tripping our fixtures; a project written by Xcode itself is worth adding
   to `fixtures/` as soon as one is available.
+
+## Note, 2026-12-21
+
+The JSON reader is now `xcp::formats::json`.

@@ -7,7 +7,7 @@ the stage table in the [readme](../README.md).
 
 ## Next
 
-* **A whole asset catalogue.** `xcp::car` reads a catalogue, encodes a rendition and
+* **A whole asset catalogue.** `xcp::assets::car` reads a catalogue, encodes a rendition and
   rewrites an archive. Writing a complete `Assets.car` still needs the 16-bit key
   that an image set is looked up by ([`CAR.md`](CAR.md)). Until then images ship as
   loose files.

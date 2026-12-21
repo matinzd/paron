@@ -6,11 +6,11 @@
 
 use std::path::{Path, PathBuf};
 
-use xcp::car::Car;
-use xcp::json::{self, Json};
-use xcp::nib::Nib;
-use xcp::plist::{Plist, PlistDict};
-use xcp::{bplist, plist, xmlplist};
+use xcp::assets::car::Car;
+use xcp::formats::json::{self, Json};
+use xcp::formats::plist::{Plist, PlistDict};
+use xcp::formats::{bplist, plist, xmlplist};
+use xcp::ib::nib::Nib;
 
 /// Deep enough to overflow a test thread's stack in a reader that recurses
 /// without a limit.
@@ -458,7 +458,7 @@ fn use_car(car: &Car, data: &[u8]) {
     }
     for index in 0..car.blocks.len() {
         car.leaf(data, index);
-        xcp::car::pixels_of(car.block_of(data, index));
+        xcp::assets::car::pixels_of(car.block_of(data, index));
     }
 }
 

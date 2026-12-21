@@ -5,7 +5,7 @@
 
 use std::path::Path;
 
-use crate::nib::{Nib, Value};
+use crate::ib::nib::{Nib, Value};
 
 pub fn run_cli(args: &[String]) -> i32 {
     let mut path: Option<String> = None;

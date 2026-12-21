@@ -1,7 +1,7 @@
 //! Compiling a `.storyboard` into a `.storyboardc`.
 //!
 //! A storyboard is XML; a compiled one is an `Info.plist` naming its entry point
-//! and one nib per scene. A xib is XML too, and compiles to one nib. `xcp::nib`
+//! and one nib per scene. A xib is XML too, and compiles to one nib. `xcp::ib::nib`
 //! writes the nibs — this builds the object graphs they hold, mirroring what
 //! `ibtool` produces for the same file (see `docs/STORYBOARDS.md` for the
 //! encoding each attribute uses).
@@ -14,8 +14,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::nib::{Attribute, ClassEntry, Nib, Object, Value};
-use crate::xml::{Element, escape};
+use crate::formats::xml::{Element, escape};
+use crate::ib::nib::{Attribute, ClassEntry, Nib, Object, Value};
 
 /// One compiled file: a name inside the `.storyboardc` and its bytes.
 #[derive(Debug, Clone, PartialEq)]
@@ -2363,7 +2363,7 @@ fn three_digits(value: f64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::xml;
+    use crate::formats::xml;
 
     fn source(name: &str) -> Element {
         let path = crate::test_fixtures::fixture("StoryboardSample").join(name);
@@ -2771,16 +2771,16 @@ mod tests {
                 continue;
             }
             let ours = std::str::from_utf8(&file.bytes).expect("our plist is text");
-            let ours = crate::xmlplist::parse(ours).expect("our plist parses");
+            let ours = crate::formats::xmlplist::parse(ours).expect("our plist parses");
             let theirs = std::fs::read(directory.join(&file.name)).expect("the oracle");
-            let theirs = crate::bplist::parse(&theirs).expect("ibtool's plist parses");
+            let theirs = crate::formats::bplist::parse(&theirs).expect("ibtool's plist parses");
             assert_eq!(sorted(&ours), sorted(&theirs), "{oracle}/{}", file.name);
         }
     }
 
     /// A plist with every dictionary in the order of its keys.
-    fn sorted(plist: &crate::plist::Plist) -> crate::plist::Plist {
-        use crate::plist::{Plist, PlistDict};
+    fn sorted(plist: &crate::formats::plist::Plist) -> crate::formats::plist::Plist {
+        use crate::formats::plist::{Plist, PlistDict};
         let Plist::Dict(dict) = plist else {
             return plist.clone();
         };

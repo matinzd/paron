@@ -20,7 +20,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::plist::{self, Plist};
+use crate::formats::plist::{self, Plist};
 
 /// One SDK's API surface.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

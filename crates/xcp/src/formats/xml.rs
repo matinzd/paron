@@ -8,7 +8,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::plist::MAX_DEPTH;
+use crate::formats::plist::MAX_DEPTH;
 
 /// An element: its name, attributes, children and text.
 #[derive(Debug, Clone, PartialEq)]
