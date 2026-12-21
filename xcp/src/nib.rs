@@ -32,8 +32,10 @@ pub struct Attribute {
 /// What a value holds. The type byte in the file says which of these it is.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
-    /// An object, by index.
-    Reference(u8),
+    /// One byte holding a small number: an enumeration or a bit mask — a content
+    /// mode, an autoresizing mask, a component count. Not an object index: an
+    /// object is referred to by [`Value::Integer`].
+    Small(u8),
     /// A flag with no payload of its own.
     Flag,
     /// Nothing at all.
@@ -346,9 +348,9 @@ fn write_varint(out: &mut Vec<u8>, value: u32) {
 fn write_attribute(out: &mut Vec<u8>, attribute: &Attribute) {
     write_varint(out, attribute.key);
     match &attribute.value {
-        Value::Reference(index) => {
+        Value::Small(value) => {
             out.push(0x00);
-            out.push(*index);
+            out.push(*value);
         }
         Value::Eight(bytes) => {
             out.push(0x03);
@@ -413,9 +415,9 @@ fn read_attribute(
         0x00 => {
             // A reference is one byte, not a variable-length integer: it is an
             // index into the object table and never needs more.
-            let index = *data.get(*cursor).ok_or("a reference is missing")?;
+            let value = *data.get(*cursor).ok_or("a small number is missing")?;
             *cursor += 1;
-            Value::Reference(index)
+            Value::Small(value)
         }
         0x03 => {
             let slice = data.get(*cursor..*cursor + 8).ok_or("eight bytes are missing")?;

@@ -123,7 +123,7 @@ fn print_dump(path: &str, nib: &Nib) {
 
 fn describe(value: &Value) -> String {
     match value {
-        Value::Reference(index) => format!("-> object {index}"),
+        Value::Small(value) => format!("{value}"),
         Value::Flag => "flag".to_string(),
         Value::Empty => "empty".to_string(),
         Value::Number(number) => format!("{number}"),

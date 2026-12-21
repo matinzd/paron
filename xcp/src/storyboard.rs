@@ -258,9 +258,6 @@ struct Prelude {
     root: usize,
     top_level: usize,
     proxies: Vec<usize>,
-    objects_array: usize,
-    connections: usize,
-    empty_array: usize,
 }
 
 /// The shape every nib starts with: a root, the two loader proxies, and the
@@ -278,16 +275,10 @@ fn prelude(graph: &mut Graph, placeholders: &[&str]) -> Prelude {
         proxies.push(proxy);
         proxy_objects.push(proxy);
     }
-    let objects_array = graph.reserve("NSArray");
-    let connections = graph.reserve("NSArray");
-    let empty_array = graph.reserve("NSArray");
     Prelude {
         root,
         top_level,
         proxies,
-        objects_array,
-        connections,
-        empty_array,
     }
 }
 
@@ -301,33 +292,38 @@ fn fill_array(graph: &mut Graph, array: usize, entries: &[usize]) {
 }
 
 /// Finish the root once the objects it lists are known.
-fn finish_prelude(graph: &mut Graph, prelude: &Prelude, entries: &[usize]) {
-    finish_prelude_with(graph, prelude, entries, &[])
-}
-
 /// The same, with the connections already known.
+///
+/// The arrays the root points at for its objects, its connections and its empty
+/// lists are numbered after everything they describe, the way ibtool numbers
+/// them: the objects array defines the order things are instantiated in, so a
+/// reader may care.
 fn finish_prelude_with(
     graph: &mut Graph,
     prelude: &Prelude,
-    entries: &[usize],
+    top_level: &[usize],
+    objects: &[usize],
     connections: &[usize],
 ) {
-    fill_array(graph, prelude.top_level, entries);
-    fill_array(graph, prelude.objects_array, entries);
-    fill_array(graph, prelude.connections, connections);
-    fill_array(graph, prelude.empty_array, &[]);
+    fill_array(graph, prelude.top_level, top_level);
+    let objects_array = graph.reserve("NSArray");
+    fill_array(graph, objects_array, objects);
+    let connections_array = graph.reserve("NSArray");
+    fill_array(graph, connections_array, connections);
+    let empty_array = graph.reserve("NSArray");
+    fill_array(graph, empty_array, &[]);
     let root = prelude.root;
     graph.fill(
         root,
         vec![
             ("UINibTopLevelObjectsKey", at(prelude.top_level)),
-            ("UINibObjectsKey", at(prelude.objects_array)),
-            ("UINibConnectionsKey", at(prelude.connections)),
-            ("UINibVisibleWindowsKey", at(prelude.empty_array)),
-            ("UINibAccessibilityConfigurationsKey", at(prelude.empty_array)),
-            ("UINibTraitStorageListsKey", at(prelude.empty_array)),
-            ("UINibKeyValuePairsKey", at(prelude.empty_array)),
-            ("IBUINibLNEVersionKey", Value::Reference(prelude.top_level as u8)),
+            ("UINibObjectsKey", at(objects_array)),
+            ("UINibConnectionsKey", at(connections_array)),
+            ("UINibVisibleWindowsKey", at(empty_array)),
+            ("UINibAccessibilityConfigurationsKey", at(empty_array)),
+            ("UINibTraitStorageListsKey", at(empty_array)),
+            ("UINibKeyValuePairsKey", at(empty_array)),
+            ("IBUINibLNEVersionKey", Value::Small(1)),
         ],
     );
 }
@@ -386,7 +382,7 @@ fn controller_nib(class: &str, view_nib: &str) -> Result<Nib, String> {
         vec![
             ("UILabel", at(storyboard_name)),
             ("UISource", at(swapper)),
-            ("UIDestination", Value::Reference(placeholder as u8)),
+            ("UIDestination", Value::Small(placeholder as u8)),
         ],
     );
     let _ = class_key;
@@ -400,7 +396,13 @@ fn controller_nib(class: &str, view_nib: &str) -> Result<Nib, String> {
     );
     let mut entries = prelude.proxies.clone();
     entries.push(swapper);
-    finish_prelude_with(&mut graph, &prelude, &entries, &[to_placeholder, to_controller]);
+    finish_prelude_with(
+        &mut graph,
+        &prelude,
+        &entries,
+        &entries,
+        &[to_placeholder, to_controller],
+    );
     Ok(graph.nib())
 }
 
@@ -412,12 +414,14 @@ fn view_nib(controller: &Element) -> Result<Nib, String> {
     let root_view = controller.child("view").ok_or("no view")?;
     let built = build_view(&mut graph, root_view)?;
 
-    // The top level lists the loader's proxies and every view the storyboard
-    // declares, children before the view that holds them.
-    let mut entries = prelude.proxies.clone();
-    entries.extend(built.children.iter().copied());
-    entries.push(built.object);
-    finish_prelude(&mut graph, &prelude, &entries);
+    // The top level names the loader's proxies and the view it hands them; the
+    // objects array names every view the storyboard declares.
+    let mut top_level = prelude.proxies.clone();
+    top_level.push(built.object);
+    let mut objects = prelude.proxies.clone();
+    objects.extend(built.children.iter().copied());
+    objects.push(built.object);
+    finish_prelude_with(&mut graph, &prelude, &top_level, &objects, &[]);
     Ok(graph.nib())
 }
 
@@ -448,8 +452,13 @@ fn build_view(graph: &mut Graph, element: &Element) -> Result<Built, String> {
         Some(class) => class.to_string(),
         None => class_for_element(&element.name)?,
     };
-    // The parent is reserved before its children, the way ibtool numbers them.
+    // Numbered the way ibtool numbers them: the view, then the array that will
+    // hold its subviews, then the subviews themselves.
     let object = graph.reserve(&class);
+    let has_children = element
+        .child("subviews")
+        .is_some_and(|subviews| !subviews.children.is_empty());
+    let subviews_array = has_children.then(|| graph.reserve("NSMutableArray"));
     let children = children_of(graph, element)?;
 
     let (x, y, width, height) = frame_of(element);
@@ -460,8 +469,7 @@ fn build_view(graph: &mut Graph, element: &Element) -> Result<Built, String> {
     ];
 
     let mut subviews = None;
-    if !children.is_empty() {
-        let array = graph.reserve("NSMutableArray");
+    if let Some(array) = subviews_array {
         fill_array(graph, array, &children);
         subviews = Some(array);
     }
@@ -478,10 +486,9 @@ fn build_view(graph: &mut Graph, element: &Element) -> Result<Built, String> {
     // What every view in the sample carries.
     attributes.push(("UIDeepDrawRect", Value::Empty));
     attributes.push(("UIAutoresizeSubviews", Value::Empty));
-    let mask = graph.reserve("NSNumber");
-    graph.fill(mask, vec![("NS.dblval", Value::Double(f64::from(autoresizing(element))))]);
-    attributes.push(("UIAutoresizingMask", Value::Reference(mask as u8)));
-    attributes.push(("UIViewSemanticContentAttribute", Value::Reference(0)));
+    // The mask is a bit field carried in the value itself, not an object.
+    attributes.push(("UIAutoresizingMask", Value::Small(autoresizing(element) as u8)));
+    attributes.push(("UIViewSemanticContentAttribute", Value::Small(0)));
     let empty_key = graph.key("UINibEncoderEmptyKey");
     attributes.push((
         "UIViewLargeContentStoredProperties",
@@ -559,7 +566,7 @@ fn autoresizing(element: &Element) -> u16 {
 fn label_attributes(graph: &mut Graph, element: &Element, attributes: &mut Vec<(&'static str, Value)>) {
     attributes.push(("UIUserInteractionDisabled", Value::Empty));
     let content_mode = content_mode(element);
-    attributes.push(("UIContentMode", Value::Reference(content_mode)));
+    attributes.push(("UIContentMode", Value::Small(content_mode)));
     if let Some(text) = element.attribute("text") {
         let string = graph.reserve("NSString");
         graph.fill(string, vec![("NS.bytes", Value::Bytes(text.as_bytes().to_vec()))]);
@@ -574,9 +581,9 @@ fn label_attributes(graph: &mut Graph, element: &Element, attributes: &mut Vec<(
     offset.extend_from_slice(&0.0f64.to_le_bytes());
     offset.extend_from_slice(&(-1.0f64).to_le_bytes());
     attributes.push(("UIShadowOffset", Value::Bytes(offset)));
-    attributes.push(("UIBaselineAdjustment", Value::Reference(1)));
+    attributes.push(("UIBaselineAdjustment", Value::Small(1)));
     attributes.push(("UIAdjustsFontSizeToFit", Value::Empty));
-    attributes.push(("UITextAlignment", Value::Reference(0)));
+    attributes.push(("UITextAlignment", Value::Small(0)));
     attributes.push((
         "UIDisableUpdateTextColorOnTraitCollectionChange",
         Value::Empty,
@@ -586,7 +593,7 @@ fn label_attributes(graph: &mut Graph, element: &Element, attributes: &mut Vec<(
 fn button_attributes(graph: &mut Graph, element: &Element, attributes: &mut Vec<(&'static str, Value)>) {
     let font = font_object(graph, element);
     attributes.push(("UIFont", at(font)));
-    attributes.push(("UIButtonType", Value::Reference(1)));
+    attributes.push(("UIButtonType", Value::Small(1)));
     attributes.push(("UIAdjustsImageWhenHighlighted", Value::Empty));
     attributes.push(("UIAdjustsImageWhenDisabled", Value::Empty));
     // The button's stateful content: a dictionary of title, colours and shadow.
@@ -621,9 +628,9 @@ fn text_field_attributes(graph: &mut Graph, element: &Element, attributes: &mut 
         graph.fill(string, vec![("NS.bytes", Value::Bytes(placeholder.as_bytes().to_vec()))]);
         attributes.push(("UIPlaceholder", at(string)));
     }
-    attributes.push(("UIBorderStyle", Value::Reference(1)));
-    attributes.push(("UITextAlignment", Value::Reference(0)));
-    attributes.push(("UIContentHorizontalAlignment", Value::Reference(0)));
+    attributes.push(("UIBorderStyle", Value::Small(1)));
+    attributes.push(("UITextAlignment", Value::Small(0)));
+    attributes.push(("UIContentHorizontalAlignment", Value::Small(0)));
     attributes.push(("UIMinimumFontSize", Value::Double(17.0)));
     attributes.push(("UIAdjustsFontSizeToFit", Value::Empty));
     attributes.push((
@@ -641,7 +648,7 @@ fn image_view_attributes(graph: &mut Graph, element: &Element, attributes: &mut 
         attributes.push(("UIImage", at(placeholder)));
     }
     attributes.push(("UIUserInteractionDisabled", Value::Empty));
-    attributes.push(("UIContentMode", Value::Reference(content_mode(element))));
+    attributes.push(("UIContentMode", Value::Small(content_mode(element))));
 }
 
 /// `contentMode="left"` and friends, as UIRuntime's numbers.
@@ -680,8 +687,25 @@ fn font_object(graph: &mut Graph, element: &Element) -> usize {
     let name_string = graph.reserve("NSString");
     graph.fill(name_string, vec![("NS.bytes", Value::Bytes(name.as_bytes().to_vec()))]);
     let descriptor = graph.reserve("UIFontDescriptor");
+    // The descriptor's attributes: which usage the font is for, and its size.
+    let usage_key = graph.reserve("NSString");
+    let usage_value = graph.reserve("NSString");
+    let size_key = graph.reserve("NSString");
+    let size_value = graph.reserve("NSNumber");
+    for (object, text) in [
+        (usage_key, "NSCTFontUIUsageAttribute"),
+        (usage_value, "CTFontRegularUsage"),
+        (size_key, "NSFontSizeAttribute"),
+    ] {
+        graph.fill(object, vec![("NS.bytes", Value::Bytes(text.as_bytes().to_vec()))]);
+    }
+    graph.fill(size_value, vec![("NS.dblval", Value::Double(point_size))]);
     let descriptor_attributes = graph.reserve("NSDictionary");
-    graph.fill(descriptor_attributes, vec![("NSInlinedValue", Value::Empty)]);
+    fill_array(
+        graph,
+        descriptor_attributes,
+        &[usage_key, usage_value, size_key, size_value],
+    );
     graph.fill(
         descriptor,
         vec![
@@ -705,7 +729,7 @@ fn font_object(graph: &mut Graph, element: &Element) -> usize {
             ),
             ("UIFontPointSizeForScaling", Value::Double(0.0)),
             ("UIFontMaximumPointSizeAfterScaling", Value::Double(0.0)),
-            ("UIFontTraits", Value::Reference(0)),
+            ("UIFontTraits", Value::Small(0)),
             ("UISystemFont", Value::Empty),
             ("NSName", at(name_string)),
             ("NSSize", Value::Double(point_size)),
@@ -733,14 +757,14 @@ fn background_colour_object(graph: &mut Graph, element: &Element) -> usize {
         colour,
         vec![
             ("UISystemColorName", at(name_string)),
-            ("UIColorComponentCount", Value::Reference(2)),
+            ("UIColorComponentCount", Value::Small(2)),
             ("UIWhite", Value::Number(white as f32)),
             ("UIAlpha", Value::Number(1.0)),
             (
                 "NSWhite",
                 Value::Bytes(if white > 0.5 { b"1".to_vec() } else { b"0".to_vec() }),
             ),
-            ("NSColorSpace", Value::Reference(4)),
+            ("NSColorSpace", Value::Small(4)),
         ],
     );
     colour
@@ -759,11 +783,11 @@ fn colour_object(graph: &mut Graph, element: &Element) -> usize {
         colour,
         vec![
             ("UISystemColorName", at(name_string)),
-            ("UIColorComponentCount", Value::Reference(2)),
+            ("UIColorComponentCount", Value::Small(2)),
             ("UIWhite", Value::Number(0.0)),
             ("UIAlpha", Value::Number(1.0)),
             ("NSWhite", Value::Bytes(vec![b'0'])),
-            ("NSColorSpace", Value::Reference(4)),
+            ("NSColorSpace", Value::Small(4)),
         ],
     );
     colour

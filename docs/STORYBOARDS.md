@@ -95,7 +95,7 @@ meaning the type decides.
 
 | type | payload | read as |
 |---|---|---|
-| `0x00` | 1 byte | a reference to an object by index |
+| `0x00` | 1 byte | a small number — an enumeration or bit mask, *not* an object index |
 | `0x03` | 8 bytes | unidentified — sits where a view's transform would |
 | `0x04` | none | a flag |
 | `0x05` | none | empty |
@@ -196,15 +196,30 @@ Where it stands: **the controller nib loads in the simulator** — the scene's
 reports that it cannot load `VC-1-view-V-1`. The command is therefore opt-in, not
 part of a build.
 
-Comparing the two view nibs narrowed it to the values rather than the shape: our
-graph has the same objects in the same order, and adding the companions `ibtool`
-writes (`NSColor` beside a `UIColor`, `NSFont` beside a `UIFont`, the view's
-background colour) did not change the outcome. The clue is in the kind-`0x00`
-values: `UIAutoresizingMask` is one, holding 18, and object 18 in that nib is a
-`UIColor` — so a `0x00` value is *not* an object index in general, which is what
-this writer assumes it is. Working out what it encodes (a bit pattern? an index
-into another table?) is the next step, and it is what stands between a nib that
-loads and one that does not.
+What the comparison settled:
+
+* **`0x00` is a small number, not an object index.** `UIAutoresizingMask` holds
+  18 for a view that resizes in both directions — 2 (width) plus 16 (height) — and
+  `UIContentMode` holds 7 for `left`, which is the same number the mode maps to.
+  An object is referred to by `0x0a`, a four-byte integer. Writing a `0x00` as an
+  index was the first mistake.
+* **Objects are numbered the way `ibtool` numbers them**: the root, the top-level
+  array, the loader's proxies, the view, its subviews array, then the subviews —
+  and the arrays the root points at for objects, connections and the empty lists
+  come *after* everything they describe. The objects array defines instantiation
+  order, so this is not cosmetic.
+* **The top-level array names the proxies and the root view**; the objects array
+  names every view in the file.
+* The font descriptor carries a two-entry attributes dictionary
+  (`NSCTFontUIUsageAttribute` → `CTFontRegularUsage`, `NSFontSizeAttribute` → the
+  point size); ours was empty.
+
+With those in place our view nib has the same objects, in the same order, with the
+same attributes as `ibtool`'s — and is still refused. What has *not* been ruled out:
+the `UIFont`'s `NSFont` and the `UIColor`'s `NSColor` companions (written by
+`ibtool`, not by this), the `UILayoutGuide` object, and the per-class default
+`UIAutoresizingMask` (36 for a label, whatever the storyboard says). Those are where
+the next pass starts.
 
 ## What is still unknown
 
