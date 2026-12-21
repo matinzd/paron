@@ -1981,26 +1981,183 @@ fn text_field_attributes(
     element: &Element,
     attributes: &mut Vec<(&'static str, Value)>,
 ) -> Result<(), String> {
+    let is = |name: &str| element.attribute(name) == Some("YES");
+    if element.attribute("enabled") == Some("NO") {
+        attributes.push(("UIDisabled", Value::Empty));
+    }
+    let vertical = choice(
+        element,
+        "contentVerticalAlignment",
+        &["center", "top", "bottom", "fill"],
+    )?;
+    if let Some(alignment) = vertical {
+        attributes.push(("UIContentVerticalAlignment", alignment.clone()));
+        attributes.push(("UIContentVerticalAlignment2", alignment));
+    }
+    let horizontal = choice(
+        element,
+        "contentHorizontalAlignment",
+        &["center", "left", "right", "fill", "leading", "trailing"],
+    )?;
+    attributes.extend(horizontal.map(|alignment| ("UIContentHorizontalAlignment", alignment)));
+
     let font = font_object(graph, element);
     attributes.push(("UIFont", at(font)));
+    if let Some(placeholder) = element.attribute("placeholder") {
+        attributes.push(("UIPlaceholder", at(graph.string(placeholder))));
+    }
+    attributes.push(("UITextAlignment", Value::Small(text_alignment(element))));
+    if let Some(text) = element.attribute("text") {
+        attributes.push(("UIText", at(graph.string(text))));
+    }
     let colour = match colour_of(graph, element, "textColor")? {
         Some(colour) => colour,
         None => system_colour(graph, "labelColor")?,
     };
     attributes.push(("UITextColor", at(colour)));
-    if let Some(placeholder) = element.attribute("placeholder") {
-        attributes.push(("UIPlaceholder", at(graph.string(placeholder))));
+    let border = choice(
+        element,
+        "borderStyle",
+        &["none", "line", "bezel", "roundedRect"],
+    )?;
+    attributes.extend(border.map(|border| ("UIBorderStyle", border)));
+    if is("clearsOnBeginEditing") {
+        attributes.push(("UIClearsOnBeginEditing", Value::Empty));
     }
-    attributes.push(("UIBorderStyle", Value::Small(1)));
-    attributes.push(("UITextAlignment", Value::Small(text_alignment(element))));
-    attributes.push(("UIContentHorizontalAlignment", Value::Small(0)));
-    attributes.push(("UIMinimumFontSize", Value::Double(17.0)));
-    attributes.push(("UIAdjustsFontSizeToFit", Value::Empty));
+    if element.attribute("adjustsFontSizeToFit") != Some("NO") {
+        attributes.push(("UIAdjustsFontSizeToFit", Value::Empty));
+    }
+    let minimum = element
+        .attribute("minimumFontSize")
+        .and_then(|size| size.parse::<f32>().ok())
+        .filter(|size| *size > 0.0);
+    attributes.extend(minimum.map(|size| ("UIMinimumFontSize", Value::Number(size))));
+    let clear_button = choice(
+        element,
+        "clearButtonMode",
+        &["never", "whileEditing", "unlessEditing", "always"],
+    )?;
+    attributes.extend(clear_button.map(|mode| ("UIClearButtonMode", mode)));
+    attributes.push(("UIClearButtonOffset", point(3.0, 1.0)));
+    if let Some(traits) = element.child("textInputTraits") {
+        text_input_traits(graph, traits, attributes)?;
+    }
     attributes.push((
         "UIDisableTextColorUpdateOnTraitCollectionChange",
         Value::Empty,
     ));
+    if element.attribute("borderStyle") == Some("roundedRect") {
+        attributes.push(("UIRoundedRectBackgroundCornerRadius", Value::Double(0.0)));
+    }
     Ok(())
+}
+
+/// Which keyboard a text field gets, and what it does to what is typed.
+fn text_input_traits(
+    graph: &mut Graph,
+    traits: &Element,
+    attributes: &mut Vec<(&'static str, Value)>,
+) -> Result<(), String> {
+    const THREE_WAY: &[&str] = &["default", "no", "yes"];
+    let is_secure = traits.attribute("secureTextEntry") == Some("YES");
+    let add = |attributes: &mut Vec<_>, name, key, choices: &[&str]| {
+        choice(traits, name, choices)
+            .map(|value| attributes.extend(value.map(|value| (key, value))))
+    };
+    for (name, key, choices) in [
+        (
+            "autocapitalizationType",
+            "UIAutocapitalizationType",
+            ["none", "words", "sentences", "allCharacters"].as_slice(),
+        ),
+        ("autocorrectionType", "UIAutocorrectionType", THREE_WAY),
+        ("spellCheckingType", "UISpellCheckingType", THREE_WAY),
+        (
+            "keyboardAppearance",
+            "UIKeyboardAppearance",
+            &["default", "alert|dark", "light"],
+        ),
+        (
+            "keyboardType",
+            "UIKeyboardType",
+            &[
+                "default",
+                "alphabet",
+                "numbersAndPunctuation",
+                "URL",
+                "numberPad",
+                "phonePad",
+                "namePhonePad",
+                "emailAddress",
+                "decimalPad",
+                "twitter",
+                "webSearch",
+                "ASCIICapableNumberPad",
+            ],
+        ),
+        (
+            "returnKeyType",
+            "UIReturnKeyType",
+            &[
+                "default",
+                "go",
+                "google",
+                "join",
+                "next",
+                "route",
+                "search",
+                "send",
+                "yahoo",
+                "done",
+                "emergencyCall",
+                "continue",
+            ],
+        ),
+    ] {
+        if name == "autocorrectionType" && is_secure {
+            // A password is not corrected, whatever the document says.
+            attributes.push((key, Value::Small(1)));
+            continue;
+        }
+        add(attributes, name, key, choices)?;
+    }
+    if traits.attribute("enablesReturnKeyAutomatically") == Some("YES") {
+        attributes.push(("UIEnablesReturnKeyAutomatically", Value::Empty));
+    }
+    if is_secure {
+        attributes.push(("UISecureTextEntry", Value::Empty));
+    }
+    if let Some(content) = traits.attribute("textContentType") {
+        attributes.push(("UITextContentType", at(graph.string(content))));
+    }
+    for (name, key) in [
+        ("smartInsertDeleteType", "UITextSmartInsertDeleteType"),
+        ("smartQuotesType", "UITextSmartQuotesType"),
+        ("smartDashesType", "UITextSmartDashesType"),
+    ] {
+        add(attributes, name, key, THREE_WAY)?;
+    }
+    if is_secure {
+        attributes.push(("UITextInlinePredictionType", Value::Small(1)));
+    }
+    Ok(())
+}
+
+/// The position of an attribute's value among its choices, where `|` separates two
+/// names of one, unless it is the first,
+/// which is what an object has already.
+fn choice(element: &Element, name: &str, choices: &[&str]) -> Result<Option<Value>, String> {
+    let Some(value) = element.attribute(name) else {
+        return Ok(None);
+    };
+    match choices
+        .iter()
+        .position(|choice| choice.split('|').any(|name| name == value))
+    {
+        Some(0) => Ok(None),
+        Some(position) => Ok(Some(Value::Small(position as u8))),
+        None => Err(format!("{name}=\"{value}\" is not supported yet")),
+    }
 }
 
 fn image_view_attributes(
@@ -2534,6 +2691,14 @@ mod tests {
             (segue("kind=\"custom\""), "class"),
             (segue("kind=\"unwind\""), "action"),
             (from("label"), "<label>"),
+            (
+                refusal(
+                    "<subviews><textField id=\"T-1\" borderStyle=\"odd\"/></subviews>",
+                    "",
+                    "",
+                ),
+                "borderStyle=\"odd\"",
+            ),
         ] {
             assert!(error.contains(name), "unhelpful error: {error}");
         }
@@ -2567,6 +2732,13 @@ mod tests {
                       relationship=\"rootViewController\" destination=\"N-1\"/></connections>";
         let error = refusal("", lead, &navigation(itself));
         assert!(error.contains("holds another one"), "{error}");
+    }
+
+    #[test]
+    fn text_fields_are_the_ones_ibtool_writes() {
+        // Four fields, which between them set every attribute that is compiled.
+        let compiled = compile(&source("Fields.storyboard"), "Fields", None).expect("compiles");
+        assert_same_catalogue(&compiled, "Fields.storyboardc");
     }
 
     #[test]
