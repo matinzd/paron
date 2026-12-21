@@ -196,7 +196,7 @@ impl Parser<'_> {
 }
 
 /// Decode the entities XML defines, and numeric character references.
-fn decode_entities(text: &str) -> String {
+pub(crate) fn decode_entities(text: &str) -> String {
     if !text.contains('&') {
         return text.to_string();
     }

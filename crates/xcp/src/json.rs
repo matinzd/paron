@@ -10,6 +10,8 @@
 
 use std::collections::BTreeMap;
 
+use crate::plist::MAX_DEPTH;
+
 /// A JSON value.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Json {
@@ -43,7 +45,7 @@ impl Json {
 pub fn parse(text: &str) -> Result<Json, String> {
     let bytes = text.as_bytes();
     let mut pos = 0usize;
-    let value = parse_value(bytes, &mut pos)?;
+    let value = parse_value(bytes, &mut pos, 0)?;
     skip_whitespace(bytes, &mut pos);
     if pos != bytes.len() {
         return Err(format!("trailing input at byte {pos}"));
@@ -57,14 +59,15 @@ fn skip_whitespace(bytes: &[u8], pos: &mut usize) {
     }
 }
 
-fn parse_value(bytes: &[u8], pos: &mut usize) -> Result<Json, String> {
+fn parse_value(bytes: &[u8], pos: &mut usize, depth: usize) -> Result<Json, String> {
     skip_whitespace(bytes, pos);
     let Some(&byte) = bytes.get(*pos) else {
         return Err("unexpected end of input".to_string());
     };
     match byte {
-        b'{' => parse_object(bytes, pos),
-        b'[' => parse_array(bytes, pos),
+        b'{' | b'[' if depth == MAX_DEPTH => Err(format!("nested too deeply at byte {pos}")),
+        b'{' => parse_object(bytes, pos, depth + 1),
+        b'[' => parse_array(bytes, pos, depth + 1),
         b'"' => Ok(Json::String(parse_string(bytes, pos)?)),
         b't' => expect(bytes, pos, "true").map(|_| Json::Bool(true)),
         b'f' => expect(bytes, pos, "false").map(|_| Json::Bool(false)),
@@ -82,7 +85,7 @@ fn expect(bytes: &[u8], pos: &mut usize, word: &str) -> Result<(), String> {
     }
 }
 
-fn parse_object(bytes: &[u8], pos: &mut usize) -> Result<Json, String> {
+fn parse_object(bytes: &[u8], pos: &mut usize, depth: usize) -> Result<Json, String> {
     *pos += 1; // {
     let mut map = BTreeMap::new();
     skip_whitespace(bytes, pos);
@@ -98,7 +101,7 @@ fn parse_object(bytes: &[u8], pos: &mut usize) -> Result<Json, String> {
             return Err(format!("expected ':' at byte {pos}"));
         }
         *pos += 1;
-        let value = parse_value(bytes, pos)?;
+        let value = parse_value(bytes, pos, depth)?;
         map.insert(key, value);
         skip_whitespace(bytes, pos);
         match bytes.get(*pos) {
@@ -114,7 +117,7 @@ fn parse_object(bytes: &[u8], pos: &mut usize) -> Result<Json, String> {
     }
 }
 
-fn parse_array(bytes: &[u8], pos: &mut usize) -> Result<Json, String> {
+fn parse_array(bytes: &[u8], pos: &mut usize, depth: usize) -> Result<Json, String> {
     *pos += 1; // [
     let mut items = Vec::new();
     skip_whitespace(bytes, pos);
@@ -123,7 +126,7 @@ fn parse_array(bytes: &[u8], pos: &mut usize) -> Result<Json, String> {
         return Ok(Json::Array(items));
     }
     loop {
-        items.push(parse_value(bytes, pos)?);
+        items.push(parse_value(bytes, pos, depth)?);
         skip_whitespace(bytes, pos);
         match bytes.get(*pos) {
             Some(b',') => {
@@ -143,79 +146,96 @@ fn parse_string(bytes: &[u8], pos: &mut usize) -> Result<String, String> {
         return Err(format!("expected a string at byte {pos}"));
     }
     *pos += 1;
-    let mut out = String::new();
+    // The text is UTF-8 and is copied as bytes: a character may be several.
+    let mut out = Vec::new();
     while let Some(&byte) = bytes.get(*pos) {
         *pos += 1;
         match byte {
-            b'"' => return Ok(out),
+            b'"' => return Ok(String::from_utf8_lossy(&out).into_owned()),
             b'\\' => {
                 let Some(&escape) = bytes.get(*pos) else {
                     return Err("unterminated escape".to_string());
                 };
                 *pos += 1;
                 match escape {
-                    b'"' => out.push('"'),
-                    b'\\' => out.push('\\'),
-                    b'/' => out.push('/'),
-                    b'b' => out.push('\u{8}'),
-                    b'f' => out.push('\u{c}'),
-                    b'n' => out.push('\n'),
-                    b'r' => out.push('\r'),
-                    b't' => out.push('\t'),
-                    b'u' => {
-                        let hex = bytes
-                            .get(*pos..*pos + 4)
-                            .ok_or_else(|| "truncated \\u escape".to_string())?;
-                        let code = u32::from_str_radix(
-                            std::str::from_utf8(hex).map_err(|e| e.to_string())?,
-                            16,
-                        )
-                        .map_err(|e| e.to_string())?;
-                        *pos += 4;
-                        // Surrogate pairs: a high surrogate is followed by one
-                        // more \u escape.
-                        if (0xd800..0xdc00).contains(&code)
-                            && bytes.get(*pos) == Some(&b'\\')
-                            && bytes.get(*pos + 1) == Some(&b'u')
-                        {
-                            let low_hex = bytes
-                                .get(*pos + 2..*pos + 6)
-                                .ok_or_else(|| "truncated \\u escape".to_string())?;
-                            let low = u32::from_str_radix(
-                                std::str::from_utf8(low_hex).map_err(|e| e.to_string())?,
-                                16,
-                            )
-                            .map_err(|e| e.to_string())?;
-                            *pos += 6;
-                            let combined = 0x10000 + ((code - 0xd800) << 10) + (low - 0xdc00);
-                            out.push(char::from_u32(combined).unwrap_or('\u{fffd}'));
-                            continue;
-                        }
-                        out.push(char::from_u32(code).unwrap_or('\u{fffd}'));
-                    }
-                    other => out.push(other as char),
+                    b'"' | b'\\' | b'/' => out.push(escape),
+                    b'b' => out.push(0x08),
+                    b'f' => out.push(0x0c),
+                    b'n' => out.push(b'\n'),
+                    b'r' => out.push(b'\r'),
+                    b't' => out.push(b'\t'),
+                    b'u' => out.extend_from_slice(escaped(bytes, pos)?.to_string().as_bytes()),
+                    _ => return Err(format!("unknown escape at byte {}", *pos - 1)),
                 }
             }
-            _ => out.push(byte as char),
+            0..=0x1f => return Err(format!("control character at byte {}", *pos - 1)),
+            _ => out.push(byte),
         }
     }
     Err("unterminated string".to_string())
 }
 
+/// The character of a `\u` escape, whose digits start at `pos`. One outside the
+/// basic plane is written as two escapes, a surrogate pair.
+fn escaped(bytes: &[u8], pos: &mut usize) -> Result<char, String> {
+    let start = *pos;
+    let mut units = vec![unit(bytes, pos)?];
+    if (0xd800..0xdc00).contains(&units[0]) && bytes[*pos..].starts_with(b"\\u") {
+        *pos += 2;
+        units.push(unit(bytes, pos)?);
+    }
+    match char::decode_utf16(units).next() {
+        Some(Ok(character)) => Ok(character),
+        _ => Err(format!("half a surrogate pair at byte {start}")),
+    }
+}
+
+/// Four hexadecimal digits.
+fn unit(bytes: &[u8], pos: &mut usize) -> Result<u16, String> {
+    let mut value = 0;
+    for _ in 0..4 {
+        let digit = bytes
+            .get(*pos)
+            .and_then(|byte| (*byte as char).to_digit(16))
+            .ok_or_else(|| format!("expected four hexadecimal digits at byte {pos}"))?;
+        value = value << 4 | digit as u16;
+        *pos += 1;
+    }
+    Ok(value)
+}
+
 fn parse_number(bytes: &[u8], pos: &mut usize) -> Result<Json, String> {
     let start = *pos;
+    let error = |at: usize| Err(format!("unexpected character at byte {at}"));
+    let digits = |pos: &mut usize| {
+        let first = *pos;
+        while bytes.get(*pos).is_some_and(u8::is_ascii_digit) {
+            *pos += 1;
+        }
+        *pos - first
+    };
     if bytes.get(*pos) == Some(&b'-') {
         *pos += 1;
     }
-    while let Some(&byte) = bytes.get(*pos) {
-        if byte.is_ascii_digit() || matches!(byte, b'.' | b'e' | b'E' | b'+' | b'-') {
-            *pos += 1;
-        } else {
-            break;
+    let leading_zero = bytes.get(*pos) == Some(&b'0');
+    let whole = digits(pos);
+    if whole == 0 || (leading_zero && whole > 1) {
+        return error(*pos);
+    }
+    if bytes.get(*pos) == Some(&b'.') {
+        *pos += 1;
+        if digits(pos) == 0 {
+            return error(*pos);
         }
     }
-    if start == *pos {
-        return Err(format!("unexpected character at byte {pos}"));
+    if matches!(bytes.get(*pos), Some(b'e' | b'E')) {
+        *pos += 1;
+        if matches!(bytes.get(*pos), Some(b'+' | b'-')) {
+            *pos += 1;
+        }
+        if digits(pos) == 0 {
+            return error(*pos);
+        }
     }
     Ok(Json::Number(
         String::from_utf8_lossy(&bytes[start..*pos]).into_owned(),

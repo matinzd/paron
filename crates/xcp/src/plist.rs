@@ -2,8 +2,8 @@
 //! `.pbxproj` files.
 //!
 //! This is a hand-written recursive-descent parser over the subset Xcode emits:
-//! dictionaries `{}`, arrays `()`, strings (bare or quoted), numbers, and
-//! `YES`/`NO` booleans, with `//` and `/* */` comments.
+//! dictionaries `{}`, arrays `()`, strings (bare or quoted), data `<>`, numbers,
+//! and `YES`/`NO` booleans, with `//` and `/* */` comments.
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Plist {
@@ -64,10 +64,29 @@ impl PlistDict {
 #[derive(Debug)]
 pub enum PlistError {
     UnexpectedEof,
-    UnexpectedChar { pos: usize, ch: char },
-    UnterminatedString { pos: usize },
-    UnterminatedComment { pos: usize },
+    UnexpectedChar {
+        pos: usize,
+        ch: char,
+    },
+    UnterminatedString {
+        pos: usize,
+    },
+    UnterminatedComment {
+        pos: usize,
+    },
+    /// Containers nested deeper than [`MAX_DEPTH`].
+    TooDeep {
+        pos: usize,
+    },
+    /// A property list that is not a project, and what it lacks.
+    NotAProject(&'static str),
 }
+
+/// How deeply containers may nest, in every property list and JSON reader here.
+///
+/// The readers recurse, so without a limit a file of nothing but opening
+/// brackets overflows the stack. Real documents stay below twenty.
+pub(crate) const MAX_DEPTH: usize = 128;
 
 impl Plist {
     /// Return the value as a string slice if it is a bare/quoted string.
@@ -100,6 +119,8 @@ impl std::fmt::Display for PlistError {
             PlistError::UnterminatedComment { pos } => {
                 write!(f, "unterminated comment at byte {pos}")
             }
+            PlistError::TooDeep { pos } => write!(f, "nested too deeply at byte {pos}"),
+            PlistError::NotAProject(what) => write!(f, "not a project: it has no {what}"),
         }
     }
 }
@@ -107,16 +128,29 @@ impl std::fmt::Display for PlistError {
 impl std::error::Error for PlistError {}
 
 pub fn parse(input: &[u8]) -> Result<Plist, PlistError> {
-    let mut p = Parser { src: input, pos: 0 };
+    let mut p = Parser {
+        src: input,
+        pos: 0,
+        depth: 0,
+    };
     let value = p.parse_value()?;
     // The whole document should be consumed (modulo trailing whitespace/comments).
     p.skip_ws_and_comments();
+    if p.peek() == Some(b';') {
+        p.pos += 1;
+        p.skip_ws_and_comments();
+    }
+    if p.pos < input.len() {
+        return Err(p.unexpected());
+    }
     Ok(value)
 }
 
 struct Parser<'a> {
     src: &'a [u8],
     pos: usize,
+    /// How many containers are open around the current position.
+    depth: usize,
 }
 
 impl<'a> Parser<'a> {
@@ -155,6 +189,18 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// The error for whatever is at the current position.
+    fn unexpected(&self) -> PlistError {
+        let rest = &self.src[self.pos..];
+        let character = String::from_utf8_lossy(&rest[..rest.len().min(4)])
+            .chars()
+            .next();
+        match character {
+            Some(ch) => PlistError::UnexpectedChar { pos: self.pos, ch },
+            None => PlistError::UnexpectedEof,
+        }
+    }
+
     fn fail<T>(&self, e: PlistError) -> Result<T, PlistError> {
         Err(e)
     }
@@ -166,8 +212,20 @@ impl<'a> Parser<'a> {
             return self.fail(PlistError::UnexpectedEof);
         };
         match b {
-            b'{' => self.parse_dict(),
-            b'(' => self.parse_array(),
+            b'{' | b'(' => {
+                if self.depth == MAX_DEPTH {
+                    return self.fail(PlistError::TooDeep { pos: self.pos });
+                }
+                self.depth += 1;
+                let value = if b == b'{' {
+                    self.parse_dict()
+                } else {
+                    self.parse_array()
+                };
+                self.depth -= 1;
+                value
+            }
+            b'<' => self.parse_data(),
             b'"' => Ok(Plist::String(self.parse_quoted_string()?)),
             _ => self.parse_bare_token(),
         }
@@ -183,19 +241,12 @@ impl<'a> Parser<'a> {
                     self.pos += 1;
                     return Ok(Plist::Dict(PlistDict { entries }));
                 }
-                Some(b) if b.is_ascii_whitespace() || b == b'}' => {
-                    // shouldn't happen; handled above
-                    return self.fail(PlistError::UnexpectedChar {
-                        pos: self.pos,
-                        ch: b as char,
-                    });
-                }
                 None => return self.fail(PlistError::UnexpectedEof),
                 _ => {
                     let key = self.parse_key()?;
                     self.skip_ws_and_comments();
                     let Some(b'=') = self.peek() else {
-                        return self.fail(PlistError::UnexpectedEof);
+                        return Err(self.unexpected());
                     };
                     self.pos += 1; // consume '='
                     let value = self.parse_value()?;
@@ -253,35 +304,91 @@ impl<'a> Parser<'a> {
     fn parse_quoted_string(&mut self) -> Result<String, PlistError> {
         let start = self.pos;
         self.pos += 1; // consume opening '"'
-        let mut out = String::new();
+        // The file is UTF-8, so its text is copied as bytes: a character may be
+        // several of them.
+        let mut out = Vec::new();
         loop {
             let Some(b) = self.peek() else {
                 return self.fail(PlistError::UnterminatedString { pos: start });
             };
+            self.pos += 1;
             match b {
-                b'"' => {
-                    self.pos += 1;
-                    return Ok(out);
-                }
+                b'"' => return Ok(String::from_utf8_lossy(&out).into_owned()),
                 b'\\' => {
-                    self.pos += 1;
                     let Some(esc) = self.peek() else {
                         return self.fail(PlistError::UnterminatedString { pos: start });
                     };
+                    let decoded = match esc {
+                        b'a' => '\x07',
+                        b'b' => '\x08',
+                        b'f' => '\x0c',
+                        b'n' => '\n',
+                        b'r' => '\r',
+                        b't' => '\t',
+                        b'v' => '\x0b',
+                        b'U' => {
+                            self.pos += 1;
+                            out.extend_from_slice(self.code(4, 16)?.to_string().as_bytes());
+                            continue;
+                        }
+                        b'0'..=b'7' => {
+                            out.extend_from_slice(self.code(3, 8)?.to_string().as_bytes());
+                            continue;
+                        }
+                        other => {
+                            out.push(other);
+                            self.pos += 1;
+                            continue;
+                        }
+                    };
                     self.pos += 1;
-                    match esc {
-                        b'n' => out.push('\n'),
-                        b't' => out.push('\t'),
-                        b'r' => out.push('\r'),
-                        b'0' => out.push('\0'),
-                        other => out.push(other as char),
-                    }
+                    out.push(decoded as u8);
                 }
-                _ => {
-                    out.push(b as char);
-                    self.pos += 1;
-                }
+                _ => out.push(b),
             }
+        }
+    }
+
+    /// The character an escape gives by number: up to `digits` digits in `radix`.
+    fn code(&mut self, digits: usize, radix: u32) -> Result<char, PlistError> {
+        let start = self.pos;
+        let mut code = 0;
+        while self.pos < start + digits {
+            let Some(digit) = self.peek().and_then(|b| (b as char).to_digit(radix)) else {
+                break;
+            };
+            code = code * radix + digit;
+            self.pos += 1;
+        }
+        // Past ASCII an octal escape is in the NeXTSTEP character set, which
+        // nothing written this century uses.
+        let known = self.pos > start && (radix == 16 || code < 0x80);
+        match char::from_u32(code).filter(|_| known) {
+            Some(character) => Ok(character),
+            None => {
+                self.pos = start;
+                Err(self.unexpected())
+            }
+        }
+    }
+
+    /// Data, `<0a0b0c0d 0e0f>`, kept as one string without the spaces that group
+    /// its digits.
+    fn parse_data(&mut self) -> Result<Plist, PlistError> {
+        self.pos += 1; // consume '<'
+        let mut out = String::from("<");
+        loop {
+            match self.peek() {
+                Some(b'>') if out.len() % 2 == 1 => {
+                    self.pos += 1;
+                    out.push('>');
+                    return Ok(Plist::String(out));
+                }
+                Some(b) if b.is_ascii_hexdigit() => out.push(b.to_ascii_lowercase() as char),
+                Some(b) if b.is_ascii_whitespace() => {}
+                _ => return Err(self.unexpected()),
+            }
+            self.pos += 1;
         }
     }
 
@@ -300,7 +407,7 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_bare_token_as_string(&mut self) -> Result<String, PlistError> {
-        let mut out = String::new();
+        let start = self.pos;
         while let Some(b) = self.peek() {
             if b.is_ascii_whitespace()
                 || matches!(b, b';' | b',' | b'{' | b'}' | b'(' | b')' | b'=')
@@ -312,16 +419,12 @@ impl<'a> Parser<'a> {
             {
                 break;
             }
-            out.push(b as char);
             self.pos += 1;
         }
-        if out.is_empty() {
-            return self.fail(PlistError::UnexpectedChar {
-                pos: self.pos,
-                ch: '?',
-            });
+        if self.pos == start {
+            return Err(self.unexpected());
         }
-        Ok(out)
+        Ok(String::from_utf8_lossy(&self.src[start..self.pos]).into_owned())
     }
 }
 

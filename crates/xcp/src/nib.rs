@@ -115,7 +115,7 @@ impl Nib {
 
         // Objects: three integers each — the class, where the object's values
         // start, and how many there are.
-        let mut objects = Vec::with_capacity(object_count);
+        let mut objects = Vec::with_capacity(object_count.min(data.len()));
         let mut cursor = objects_at;
         for _ in 0..object_count {
             let class = read_varint(data, &mut cursor, keys_at)?;
@@ -134,7 +134,7 @@ impl Nib {
         }
 
         // Keys: length-prefixed strings.
-        let mut keys = Vec::with_capacity(key_count);
+        let mut keys = Vec::with_capacity(key_count.min(data.len()));
         let mut cursor = keys_at;
         for _ in 0..key_count {
             let length = read_varint(data, &mut cursor, values_at)? as usize;
@@ -151,7 +151,7 @@ impl Nib {
         }
 
         // Values: a key, a type byte, then a payload the type decides.
-        let mut values = Vec::with_capacity(value_count);
+        let mut values = Vec::with_capacity(value_count.min(data.len()));
         let mut cursor = values_at;
         let mut records = 0;
         while cursor < classes_at {
@@ -171,7 +171,7 @@ impl Nib {
         // Classes: a length that counts the name and its terminator, a flag,
         // four anonymous bytes when the flag is set, the name and its
         // terminator.
-        let mut classes = Vec::with_capacity(class_count);
+        let mut classes = Vec::with_capacity(class_count.min(data.len()));
         let mut cursor = classes_at;
         for _ in 0..class_count {
             let length = read_varint(data, &mut cursor, data.len())? as usize;
@@ -191,14 +191,26 @@ impl Nib {
             };
             // The length counts the name and its terminating zero, so the name
             // is one byte shorter than it says.
-            let name = data
-                .get(cursor..cursor + length.saturating_sub(1))
-                .ok_or("a class name runs past the class table")?;
+            let Some((0, name)) = data
+                .get(cursor..cursor + length)
+                .and_then(|bytes| bytes.split_last())
+            else {
+                return Err("a class name does not end where it says".to_string());
+            };
             classes.push(ClassEntry {
                 name: String::from_utf8_lossy(name).into_owned(),
                 extra,
             });
-            cursor += length.saturating_sub(1) + 1; // name, then its terminator
+            cursor += length;
+        }
+
+        for (index, object) in objects.iter().enumerate() {
+            let end = object.first_value as usize + object.value_count as usize;
+            if object.class as usize >= class_count || end > value_count {
+                return Err(format!(
+                    "object {index} refers to what the file does not hold"
+                ));
+            }
         }
 
         Ok(Nib {
@@ -421,11 +433,15 @@ fn read_varint(data: &[u8], cursor: &mut usize, limit: usize) -> Result<u32, Str
     let mut value = 0u32;
     // Five groups of seven bits are all a `u32` can hold.
     for shift in (0..35).step_by(7) {
-        if *cursor >= limit {
-            return Err(format!("an integer runs past {limit}"));
-        }
-        let byte = data[*cursor];
+        let byte = match data.get(*cursor) {
+            Some(byte) if *cursor < limit => *byte,
+            _ => return Err(format!("an integer runs past {limit}")),
+        };
         *cursor += 1;
+        // The fifth group has room for four bits.
+        if shift == 28 && byte & 0x70 != 0 {
+            break;
+        }
         value |= ((byte & 0x7f) as u32) << shift;
         if byte & 0x80 != 0 {
             return Ok(value);

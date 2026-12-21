@@ -52,7 +52,7 @@ pub fn locate(path: &Path) -> Option<PathBuf> {
 pub fn parse(text: &str) -> Result<PbxProject, String> {
     let document = crate::json::parse(text)?;
     let value = to_plist(&document);
-    PbxProject::from_plist(value).map_err(|e| format!("{e:?}"))
+    PbxProject::from_plist(value).map_err(|e| e.to_string())
 }
 
 /// Convert a JSON value to the property-list model.

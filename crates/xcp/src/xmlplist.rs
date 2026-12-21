@@ -5,7 +5,7 @@
 //! supported: `<dict>`, `<array>`, `<string>`, `<integer>`, `<real>`,
 //! `<true/>` and `<false/>`, with comments and the doctype ignored.
 
-use crate::plist::Plist;
+use crate::plist::{MAX_DEPTH, Plist};
 
 #[derive(Debug)]
 pub enum XmlPlistError {
@@ -35,8 +35,17 @@ pub fn parse(text: &str) -> Result<Plist, XmlPlistError> {
     }
     let mut parser = Parser { text, pos: 0 };
     parser.skip_misc()?;
-    let _ = parser.expect_open("plist");
-    let value = parser.value()?;
+    let wrapped = parser.expect_open("plist").is_some();
+    let value = parser.value(0)?;
+    if wrapped && !parser.at_close("plist") {
+        return Err(XmlPlistError::Malformed("missing </plist>".into()));
+    }
+    parser.skip_misc()?;
+    if !parser.rest().is_empty() {
+        return Err(XmlPlistError::Malformed(
+            "content after the document".into(),
+        ));
+    }
     Ok(value)
 }
 
@@ -105,140 +114,106 @@ impl<'a> Parser<'a> {
         false
     }
 
-    /// Read text up to `</name>`.
+    /// Consume `<name>` or `<name/>`, returning the name and whether it was the
+    /// second form, which has no content.
+    fn open(&mut self) -> Option<(&'a str, bool)> {
+        self.skip_misc().ok()?;
+        let rest = self.rest().strip_prefix('<')?;
+        let length = rest.find(|c: char| !c.is_ascii_alphanumeric())?;
+        let tail = rest[length..].trim_start();
+        let (after, empty) = match tail.strip_prefix("/>") {
+            Some(after) => (after, true),
+            None => (tail.strip_prefix('>')?, false),
+        };
+        self.pos = self.text.len() - after.len();
+        Some((&rest[..length], empty))
+    }
+
+    /// Read text up to `</name>`, as it is written: spaces in a string count.
     fn text_until(&mut self, name: &str) -> Result<String, XmlPlistError> {
         let rest = self.rest();
+        let end = rest.find('<').unwrap_or(rest.len());
+        self.bump(end);
         let closing = format!("</{name}>");
-        match rest.find(&closing) {
-            Some(index) => {
-                let text = unescape(rest[..index].trim());
-                self.bump(index + closing.len());
-                Ok(text)
-            }
-            None => Err(XmlPlistError::Malformed(format!("missing {closing}"))),
+        if !self.rest().starts_with(&closing) {
+            return Err(XmlPlistError::Malformed(format!("missing {closing}")));
         }
+        self.bump(closing.len());
+        Ok(crate::xml::decode_entities(&rest[..end]))
     }
 
-    fn value(&mut self) -> Result<Plist, XmlPlistError> {
+    fn value(&mut self, depth: usize) -> Result<Plist, XmlPlistError> {
         self.skip_misc()?;
         let rest = self.rest();
-        // An empty container is written closed: `<dict/>`, `<array/>`. Reading
-        // those as unsupported failed whole files that only had one empty list.
-        if rest.starts_with("<dict/>") {
-            self.bump("<dict/>".len());
-            return Ok(Plist::Dict(crate::plist::PlistDict::from_entries(
-                Vec::new(),
-            )));
+        let unsupported = || {
+            let start: String = rest.chars().take(24).collect();
+            XmlPlistError::Malformed(format!("unsupported element at: {start}"))
+        };
+        let (name, empty) = self.open().ok_or_else(unsupported)?;
+        if matches!(name, "dict" | "array") && depth == MAX_DEPTH {
+            return Err(XmlPlistError::Malformed("nested too deeply".into()));
         }
-        if rest.starts_with("<array/>") {
-            self.bump("<array/>".len());
-            return Ok(Plist::Array(Vec::new()));
-        }
-        if rest.starts_with("<dict>") {
-            self.bump("<dict>".len());
-            let mut entries = Vec::new();
-            loop {
-                if self.at_close("dict") {
-                    break;
+        match name {
+            "dict" => {
+                let mut entries = Vec::new();
+                while !empty && !self.at_close("dict") {
+                    let key = match self.open() {
+                        Some(("key", false)) => self.text_until("key")?,
+                        Some(("key", true)) => String::new(),
+                        _ => {
+                            return Err(XmlPlistError::Malformed(
+                                "unexpected content in <dict>".into(),
+                            ));
+                        }
+                    };
+                    entries.push((key, self.value(depth + 1)?));
                 }
-                if self.rest().starts_with("<key>") {
-                    self.bump("<key>".len());
-                    let key = self.text_until("key")?;
-                    let value = self.value()?;
-                    entries.push((key, value));
+                Ok(Plist::Dict(crate::plist::PlistDict::from_entries(entries)))
+            }
+            "array" => {
+                let mut items = Vec::new();
+                while !empty && !self.at_close("array") {
+                    items.push(self.value(depth + 1)?);
+                }
+                Ok(Plist::Array(items))
+            }
+            "true" | "false" => {
+                if !empty {
+                    self.text_until(name)?;
+                }
+                Ok(Plist::Bool(name == "true"))
+            }
+            // Dates and binary data appear in provisioning profiles and in real
+            // property lists. They are carried as text: nothing xcp reads them
+            // for needs a richer type yet, and rejecting them fails a whole
+            // profile.
+            "string" | "integer" | "real" | "date" | "data" => {
+                let text = if empty {
+                    String::new()
                 } else {
-                    // Comments or whitespace only.
-                    let before = self.pos;
-                    self.skip_misc()?;
-                    if self.pos == before {
-                        return Err(XmlPlistError::Malformed(
-                            "unexpected content in <dict>".into(),
-                        ));
-                    }
+                    self.text_until(name)?
+                };
+                match name {
+                    "string" => Ok(Plist::String(text)),
+                    "data" => data_as_hex(&text).map(Plist::String),
+                    _ => Ok(Plist::String(text.trim().to_string())),
                 }
             }
-            return Ok(Plist::Dict(crate::plist::PlistDict::from_entries(entries)));
+            _ => Err(unsupported()),
         }
-        if rest.starts_with("<array>") {
-            self.bump("<array>".len());
-            let mut items = Vec::new();
-            loop {
-                if self.at_close("array") {
-                    break;
-                }
-                let before = self.pos;
-                self.skip_misc()?;
-                if self.at_close("array") {
-                    break;
-                }
-                if self.pos == before && !self.rest().starts_with('<') {
-                    return Err(XmlPlistError::Malformed(
-                        "unexpected content in <array>".into(),
-                    ));
-                }
-                items.push(self.value()?);
-            }
-            return Ok(Plist::Array(items));
-        }
-        if rest.starts_with("<string>") {
-            self.bump("<string>".len());
-            return Ok(Plist::String(self.text_until("string")?));
-        }
-        if rest.starts_with("<integer>") {
-            self.bump("<integer>".len());
-            let text = self.text_until("integer")?;
-            return Ok(Plist::String(text));
-        }
-        if rest.starts_with("<real>") {
-            self.bump("<real>".len());
-            let text = self.text_until("real")?;
-            return Ok(Plist::String(text));
-        }
-        // Dates and binary data appear in provisioning profiles and in real
-        // property lists. They are carried as text: nothing xcp reads them for
-        // needs a richer type yet, and rejecting them fails a whole profile.
-        if rest.starts_with("<date>") {
-            self.bump("<date>".len());
-            return Ok(Plist::String(self.text_until("date")?));
-        }
-        if rest.starts_with("<data>") {
-            self.bump("<data>".len());
-            let text = self.text_until("data")?;
-            // XML carries data as base64; the other two formats carry it as hex
-            // between angle brackets, and all three should read alike.
-            let bytes = decode_base64(&text).unwrap_or_default();
-            let mut hex = String::with_capacity(bytes.len() * 2 + 2);
-            hex.push('<');
-            for byte in &bytes {
-                hex.push_str(&format!("{byte:02x}"));
-            }
-            hex.push('>');
-            return Ok(Plist::String(hex));
-        }
-        if rest.starts_with("<true/>") {
-            self.bump("<true/>".len());
-            return Ok(Plist::Bool(true));
-        }
-        if rest.starts_with("<false/>") {
-            self.bump("<false/>".len());
-            return Ok(Plist::Bool(false));
-        }
-        Err(XmlPlistError::Malformed(format!(
-            "unsupported element at: {}",
-            &rest[..rest.len().min(24)]
-        )))
     }
 }
 
-fn unescape(text: &str) -> String {
-    text.replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&apos;", "'")
-        .replace("&amp;", "&")
+/// XML carries data as base64; the other two formats carry it as hex between
+/// angle brackets, and all three should read alike.
+fn data_as_hex(text: &str) -> Result<String, XmlPlistError> {
+    let bytes = decode_base64(text)
+        .ok_or_else(|| XmlPlistError::Malformed("<data> is not base64".into()))?;
+    let hex: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
+    Ok(format!("<{hex}>"))
 }
 
-/// Decode base64, ignoring whitespace. A malformed string decodes to nothing.
+/// Decode base64, ignoring whitespace. `None` when it holds anything else.
 fn decode_base64(text: &str) -> Option<Vec<u8>> {
     let mut out = Vec::new();
     let mut buffer: u32 = 0;

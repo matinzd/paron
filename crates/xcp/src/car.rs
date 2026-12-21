@@ -90,6 +90,11 @@ impl Car {
         // list. Entry 0 is the null block the archive always starts with, and the
         // variable tree refers to entries by their index.
         let capacity = be32(data, header.index_offset as usize)? as usize;
+        if capacity > data.len() / 8 {
+            return Err(format!(
+                "a table of {capacity} blocks does not fit the file"
+            ));
+        }
         let mut blocks = Vec::with_capacity(capacity);
         for index in 0..capacity {
             let offset = header.index_offset as usize + 4 + index * 8;
@@ -112,10 +117,9 @@ impl Car {
                 .get(start..start + name_length)
                 .ok_or("truncated variable name")?;
             let name = String::from_utf8_lossy(name).into_owned();
-            let block = blocks.get(block_index).copied().unwrap_or(Block {
-                address: 0,
-                length: 0,
-            });
+            let block = *blocks
+                .get(block_index)
+                .ok_or_else(|| format!("{name} names block {block_index}, which is not there"))?;
             variables.insert(name, block);
             offset = start + name_length;
         }
@@ -185,7 +189,8 @@ impl Car {
         if block.length == 0 {
             return None;
         }
-        data.get(block.address as usize..(block.address + block.length) as usize)
+        let start = block.address as usize;
+        data.get(start..start + block.length as usize)
     }
 
     /// The names of the chunks a catalogue carries.
@@ -219,10 +224,11 @@ impl Car {
         const HEADER: usize = 32;
         const FIRST_BLOCK: usize = 512;
         const ALIGN: usize = 16;
-        const CAPACITY: usize = 256;
 
         let used = self.header.blocks as usize;
-        let mut contents = Vec::with_capacity(used);
+        // The compiler makes room for 256 blocks, and for more when it needs it.
+        let capacity = used.max(256);
+        let mut contents = Vec::with_capacity(used.min(self.blocks.len()));
         for index in 0..used {
             let block = self
                 .blocks
@@ -263,7 +269,7 @@ impl Car {
             .to_vec();
         let vars_offset = aligned(position);
         let index_offset = aligned(vars_offset + vars.len());
-        let index_length = 4 + CAPACITY * 8 + 4 + 16;
+        let index_length = 4 + capacity * 8 + 4 + 16;
 
         let mut out = vec![0u8; index_offset + index_length];
         out[..8].copy_from_slice(b"BOMStore");
@@ -279,7 +285,7 @@ impl Car {
         }
         out[vars_offset..vars_offset + vars.len()].copy_from_slice(&vars);
 
-        out[index_offset..index_offset + 4].copy_from_slice(&(CAPACITY as u32).to_be_bytes());
+        out[index_offset..index_offset + 4].copy_from_slice(&(capacity as u32).to_be_bytes());
         for index in 0..used {
             let at = index_offset + 4 + index * 8;
             out[at..at + 4].copy_from_slice(&(offsets[index] as u32).to_be_bytes());

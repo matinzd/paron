@@ -8,7 +8,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use crate::plist::{Plist, PlistDict};
+use crate::plist::{Plist, PlistDict, PlistError};
 
 /// A parsed pbxproj document.
 #[derive(Debug, Clone)]
@@ -133,43 +133,44 @@ pub struct SourceFile {
 
 impl PbxProject {
     /// Parse a pbxproj document from raw bytes.
-    pub fn parse(input: &[u8]) -> Result<Self, crate::plist::PlistError> {
+    pub fn parse(input: &[u8]) -> Result<Self, PlistError> {
         Self::from_plist(crate::plist::parse(input)?)
     }
 
     /// Build the object model from an already-parsed document. Both project
     /// formats end up here: `.pbxproj` from a property list, `.xcproj` from JSON
     /// converted to the same shape.
-    pub fn from_plist(root: crate::plist::Plist) -> Result<Self, crate::plist::PlistError> {
+    pub fn from_plist(root: Plist) -> Result<Self, PlistError> {
         let root_dict = match root {
             Plist::Dict(d) => d,
-            _ => return Err(crate::plist::PlistError::UnexpectedEof),
+            _ => return Err(PlistError::NotAProject("top-level dictionary")),
         };
 
         let root_object_id = root_dict
             .get("rootObject")
             .and_then(|v| v.as_str_value())
-            .unwrap_or_default()
+            .ok_or(PlistError::NotAProject("rootObject"))?
             .to_string();
 
+        let Some(Plist::Dict(objs)) = root_dict.get("objects") else {
+            return Err(PlistError::NotAProject("objects"));
+        };
         let mut objects = BTreeMap::new();
-        if let Some(Plist::Dict(objs)) = root_dict.get("objects") {
-            for (id, value) in objs.entries() {
-                if let Plist::Dict(fields) = value {
-                    let isa = fields
-                        .get("isa")
-                        .and_then(|v| v.as_str_value())
-                        .unwrap_or_default()
-                        .to_string();
-                    objects.insert(
-                        id.clone(),
-                        PbxObject {
-                            id: id.clone(),
-                            isa,
-                            fields: fields.clone(),
-                        },
-                    );
-                }
+        for (id, value) in objs.entries() {
+            if let Plist::Dict(fields) = value {
+                let isa = fields
+                    .get("isa")
+                    .and_then(|v| v.as_str_value())
+                    .unwrap_or_default()
+                    .to_string();
+                objects.insert(
+                    id.clone(),
+                    PbxObject {
+                        id: id.clone(),
+                        isa,
+                        fields: fields.clone(),
+                    },
+                );
             }
         }
 

@@ -1,10 +1,12 @@
 //! A minimal reader for Apple's binary property lists (`bplist00`).
 //!
 //! `SDKSettings.plist` ships in this format, so reading an SDK's version means
-//! parsing it. Only the types needed for that are supported: dictionaries,
-//! arrays, strings, integers, reals, and booleans.
+//! parsing it. Every type a property list can hold is read: dictionaries,
+//! arrays, strings, integers, reals, booleans, dates and data.
 
-use crate::plist::Plist;
+use std::cell::Cell;
+
+use crate::plist::{MAX_DEPTH, Plist};
 
 const HEADER: &[u8] = b"bplist00";
 const TRAILER_LEN: usize = 32;
@@ -14,6 +16,9 @@ pub enum BPlistError {
     NotBinary,
     Truncated,
     Unsupported(u8),
+    /// Containers that hold themselves, or that nest or repeat far beyond what a
+    /// file of this size describes.
+    TooLarge,
 }
 
 impl std::fmt::Display for BPlistError {
@@ -23,6 +28,9 @@ impl std::fmt::Display for BPlistError {
             BPlistError::Truncated => write!(f, "truncated binary plist"),
             BPlistError::Unsupported(marker) => {
                 write!(f, "unsupported binary plist object 0x{marker:02x}")
+            }
+            BPlistError::TooLarge => {
+                write!(f, "binary plist nests or repeats its objects without end")
             }
         }
     }
@@ -37,6 +45,21 @@ struct Reader<'a> {
     bytes: &'a [u8],
     ref_size: usize,
     offsets: Vec<usize>,
+    /// How many more objects, and bytes of text, may be read. An object may be
+    /// referred to any number of times, so a small file can describe a document
+    /// that no memory holds.
+    objects_left: Cell<usize>,
+    text_left: Cell<usize>,
+}
+
+/// Take `amount` from what is `left`.
+fn spend(left: &Cell<usize>, amount: usize) -> Result<(), BPlistError> {
+    left.set(
+        left.get()
+            .checked_sub(amount)
+            .ok_or(BPlistError::TooLarge)?,
+    );
+    Ok(())
 }
 
 /// Parse a binary plist into the same `Plist` type the ASCII parser produces.
@@ -55,7 +78,7 @@ pub fn parse(bytes: &[u8]) -> Result<Plist, BPlistError> {
     let top_object = read_uint(&trailer[16..24]) as usize;
     let table_offset = read_uint(&trailer[24..32]) as usize;
 
-    if offset_size == 0 || ref_size == 0 || num_objects == 0 {
+    if !(1..=8).contains(&offset_size) || !(1..=8).contains(&ref_size) || num_objects == 0 {
         return Err(BPlistError::Truncated);
     }
     // A truncated file may claim counts that overflow: check with arithmetic
@@ -83,8 +106,12 @@ pub fn parse(bytes: &[u8]) -> Result<Plist, BPlistError> {
         bytes,
         ref_size,
         offsets,
+        // A reference takes a byte, so only shared containers go past the
+        // file's own length.
+        objects_left: Cell::new(bytes.len() + (1 << 20)),
+        text_left: Cell::new(1 << 28),
     };
-    reader.object(top_object)
+    reader.object(top_object, 0)
 }
 
 fn read_uint(bytes: &[u8]) -> u64 {
@@ -93,15 +120,19 @@ fn read_uint(bytes: &[u8]) -> u64 {
 
 impl<'a> Reader<'a> {
     /// Read an object reference `index` (an object number).
-    fn object(&self, index: usize) -> Result<Plist, BPlistError> {
+    fn object(&self, index: usize, depth: usize) -> Result<Plist, BPlistError> {
+        if depth > MAX_DEPTH {
+            return Err(BPlistError::TooLarge);
+        }
+        spend(&self.objects_left, 1)?;
         let offset = *self.offsets.get(index).ok_or(BPlistError::Truncated)?;
         if offset >= self.bytes.len() {
             return Err(BPlistError::Truncated);
         }
-        self.value_at(offset)
+        self.value_at(offset, depth)
     }
 
-    fn value_at(&self, offset: usize) -> Result<Plist, BPlistError> {
+    fn value_at(&self, offset: usize, depth: usize) -> Result<Plist, BPlistError> {
         let marker = self.bytes[offset];
         let kind = marker >> 4;
         let info = marker & 0x0f;
@@ -130,6 +161,10 @@ impl<'a> Reader<'a> {
                     8 => i64::from_be_bytes([
                         raw[0], raw[1], raw[2], raw[3], raw[4], raw[5], raw[6], raw[7],
                     ]),
+                    // An unsigned integer too large for the row above.
+                    16 if read_uint(&raw[..8]) == 0 => {
+                        return Ok(Plist::String(read_uint(&raw[8..]).to_string()));
+                    }
                     _ => return Err(BPlistError::Unsupported(marker)),
                 };
                 Ok(Plist::String(value.to_string()))
@@ -148,6 +183,16 @@ impl<'a> Reader<'a> {
                 };
                 Ok(Plist::String(value.to_string()))
             }
+            0x3 => {
+                let raw = self
+                    .bytes
+                    .get(offset + 1..offset + 9)
+                    .ok_or(BPlistError::Truncated)?;
+                date_text(f64::from_bits(read_uint(raw)))
+                    .filter(|_| info == 0x3)
+                    .map(Plist::String)
+                    .ok_or(BPlistError::Unsupported(marker))
+            }
             0x4 => {
                 // Data, written the way the NeXTSTEP format writes it: as hex
                 // between angle brackets. A plist carries it for things like a
@@ -158,6 +203,7 @@ impl<'a> Reader<'a> {
                     .bytes
                     .get(start..start + count)
                     .ok_or(BPlistError::Truncated)?;
+                spend(&self.text_left, count * 2)?;
                 let mut text = String::with_capacity(count * 2 + 2);
                 text.push('<');
                 for byte in raw {
@@ -170,6 +216,7 @@ impl<'a> Reader<'a> {
                 // ASCII or UTF-16 string.
                 let (count, start) = self.length(offset, info)?;
                 let raw = self.bytes.get(start..).ok_or(BPlistError::Truncated)?;
+                spend(&self.text_left, count)?;
                 if kind == 0x5 {
                     let text = raw.get(..count).ok_or(BPlistError::Truncated)?;
                     Ok(Plist::String(String::from_utf8_lossy(text).into_owned()))
@@ -192,7 +239,7 @@ impl<'a> Reader<'a> {
                         .bytes
                         .get(ref_start..ref_start + self.ref_size)
                         .ok_or(BPlistError::Truncated)?;
-                    items.push(self.object(read_uint(raw) as usize)?);
+                    items.push(self.object(read_uint(raw) as usize, depth + 1)?);
                 }
                 Ok(Plist::Array(items))
             }
@@ -205,7 +252,7 @@ impl<'a> Reader<'a> {
                         .bytes
                         .get(key_start..key_start + self.ref_size)
                         .ok_or(BPlistError::Truncated)?;
-                    let key = match self.object(read_uint(key_raw) as usize)? {
+                    let key = match self.object(read_uint(key_raw) as usize, depth + 1)? {
                         Plist::String(text) => text,
                         _ => return Err(BPlistError::Unsupported(marker)),
                     };
@@ -214,7 +261,7 @@ impl<'a> Reader<'a> {
                         .bytes
                         .get(value_start..value_start + self.ref_size)
                         .ok_or(BPlistError::Truncated)?;
-                    let value = self.object(read_uint(value_raw) as usize)?;
+                    let value = self.object(read_uint(value_raw) as usize, depth + 1)?;
                     entries.push((key, value));
                 }
                 Ok(Plist::Dict(crate::plist::PlistDict::from_entries(entries)))
@@ -233,13 +280,61 @@ impl<'a> Reader<'a> {
             return Err(BPlistError::Unsupported(int_marker));
         }
         let size = 1usize << (int_marker & 0x0f);
+        if size > 8 {
+            return Err(BPlistError::Unsupported(int_marker));
+        }
         let start = offset + 2;
         let raw = self
             .bytes
             .get(start..start + size)
             .ok_or(BPlistError::Truncated)?;
-        Ok((read_uint(raw) as usize, start + size))
+        // Whatever is counted takes at least a byte each. A larger number is
+        // wrong, and would overflow the arithmetic done with it.
+        let count = read_uint(raw) as usize;
+        if count > self.bytes.len() {
+            return Err(BPlistError::Truncated);
+        }
+        Ok((count, start + size))
     }
+}
+
+/// A date the way an XML property list writes it. The file holds seconds since
+/// the start of 2001; `None` when that is not a date with a four-digit year.
+fn date_text(seconds: f64) -> Option<String> {
+    // The first second of year 1, and the last of year 9999.
+    if !(-63_113_904_000.0..252_423_993_600.0).contains(&seconds) {
+        return None;
+    }
+    let seconds = seconds.floor() as i64;
+    let time = seconds.rem_euclid(86_400);
+    let mut days = seconds.div_euclid(86_400);
+    let mut year = 2001;
+    let leap = |year: i64| year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let year_length = |year: i64| if leap(year) { 366 } else { 365 };
+    while days < 0 {
+        year -= 1;
+        days += year_length(year);
+    }
+    while days >= year_length(year) {
+        days -= year_length(year);
+        year += 1;
+    }
+    let february = if leap(year) { 29 } else { 28 };
+    let mut month = 1;
+    for length in [31, february, 31, 30, 31, 30, 31, 31, 30, 31, 30] {
+        if days < length {
+            break;
+        }
+        days -= length;
+        month += 1;
+    }
+    Some(format!(
+        "{year:04}-{month:02}-{:02}T{:02}:{:02}:{:02}Z",
+        days + 1,
+        time / 3600,
+        time / 60 % 60,
+        time % 60
+    ))
 }
 
 #[cfg(test)]
