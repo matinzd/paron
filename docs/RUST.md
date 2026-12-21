@@ -1,9 +1,28 @@
 # Writing Rust in this repository
 
-The code follows the [Pragmatic Rust Guidelines][guidelines] and the
+The code follows the [rust-skills][skills] rules and the
 [Rust API Guidelines][api]. This page records the parts a contributor has to
 know: where code goes, what CI gates on, and the few decisions the workspace
 makes once so that review does not have to make them again.
+
+## The rust-skills rules
+
+The rules are an agent skill, copied into
+[`.claude/skills/rust-skills`](../.claude/skills/rust-skills/SKILL.md). Claude Code
+finds it there; anyone else can start from the index in `SKILL.md`. The copy is
+version 1.7.0, commit `0e94a9e`. Do not edit it: to update, replace `SKILL.md`,
+`LICENSE`, `rules/` and `references/` with a newer upstream copy, and change the
+version here.
+
+Where a rule and this repository disagree, this page and the root `Cargo.toml`
+win. In particular:
+
+* The lint table stays as it is, although the rules pick `pedantic` lints one by
+  one and this workspace enables the group.
+* The rules assume Rust 1.100. Library features newer than our `rust-version`
+  cannot be used.
+* A rule that suggests a crate, such as `anyhow` or `thiserror`, is not a reason
+  to add a dependency.
 
 ## Layout
 
@@ -62,9 +81,10 @@ The lint table at the bottom of the root `Cargo.toml` enables:
   implementations, redundant imports and lifetimes, and trivial numeric casts;
 * `unsafe_code = "forbid"` — the tool parses untrusted files, and it should do
   so in safe Rust or not at all;
-* every clippy group except `nursery`, plus the `restriction` lints the
-  guidelines recommend (`undocumented_unsafe_blocks`, `map_err_ignore`,
-  `unused_result_ok`, `allow_attributes_without_reason`, and the rest).
+* every clippy group except `nursery`, plus the `restriction` lints Microsoft's
+  [Pragmatic Rust Guidelines][guidelines] recommend
+  (`undocumented_unsafe_blocks`, `map_err_ignore`, `unused_result_ok`,
+  `allow_attributes_without_reason`, and the rest).
 
 Warnings are errors in CI (`cargo clippy -- -D warnings`), so a lint is either
 satisfied, fixed, or turned off in the workspace table with a comment saying why.
@@ -111,12 +131,16 @@ decisions that need a narrative belong in `docs/adr/`, and measurements in
 
 ## References
 
-* [Pragmatic Rust Guidelines][guidelines] — the source of the lint set and the
-  API conventions used above.
+* [rust-skills][skills] — the rules the code follows. Its
+  [crosswalk](../.claude/skills/rust-skills/references/pragmatic-rust-guidelines.md)
+  maps each Microsoft guideline to its own rules.
+* [Pragmatic Rust Guidelines][guidelines] — Microsoft's guidelines, the source
+  of the lint set only.
 * [Rust API Guidelines][api] — naming, traits, and the `as_`/`to_`/`into_`
   conversion conventions.
 * [Rust Style Guide][style] — formatting beyond what `rustfmt` decides.
 
+[skills]: https://github.com/leonardomso/rust-skills
 [guidelines]: https://microsoft.github.io/rust-guidelines/
 [api]: https://rust-lang.github.io/api-guidelines/checklist.html
 [style]: https://doc.rust-lang.org/nightly/style-guide/
