@@ -72,8 +72,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn an_asset_catalog_and_a_storyboard_need_compilers() {
-        assert!(crate::package::uncompiled_kind("Assets.xcassets").is_some());
+    fn a_storyboard_needs_a_compiler() {
+        // An asset catalog does not: its images ship as loose files, which
+        // `imageNamed:` also looks for.
+        assert!(crate::package::uncompiled_kind("Assets.xcassets").is_none());
         assert!(crate::package::uncompiled_kind("Main.storyboard").is_some());
         assert!(crate::package::uncompiled_kind("View.xib").is_some());
         assert!(crate::package::uncompiled_kind("greeting.txt").is_none());

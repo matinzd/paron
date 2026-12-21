@@ -346,6 +346,21 @@ fn copy_resource(resource: &crate::pbxproj::Resource, destination: &Path) -> io:
     let source = compiled_counterpart(&resource.source)
         .unwrap_or_else(|| resource.source.clone());
     let source = source.as_path();
+    // An uncompiled catalogue still ships its images: `imageNamed:` looks for a
+    // file of that name when the bundle has no catalogue. The images land at the
+    // bundle root under the name the app asks for, so `Sample.imageset` becomes
+    // `Sample.png`.
+    if source.is_dir()
+        && resource
+            .source
+            .file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|name| name.ends_with(".xcassets"))
+        && compiled_counterpart(&resource.source).is_none()
+    {
+        expand_asset_catalog(&resource.source, destination)?;
+        return Ok(());
+    }
     let target = match &resource.destination {
         Some(relative) => {
             let target = destination.join(relative);
@@ -371,13 +386,69 @@ fn copy_resource(resource: &crate::pbxproj::Resource, destination: &Path) -> io:
 /// The resource kinds that need a compiler of their own, and what compiling
 /// them would produce.
 pub fn uncompiled_kind(name: &str) -> Option<&'static str> {
-    if name.ends_with(".xcassets") {
-        Some("an asset catalog: `actool` compiles it into Assets.car")
-    } else if name.ends_with(".storyboard") || name.ends_with(".xib") {
+    if name.ends_with(".storyboard") || name.ends_with(".xib") {
         Some("an interface file: `ibtool` compiles it into .storyboardc")
     } else {
         None
     }
+}
+
+/// The images of an asset catalogue, copied as loose files.
+///
+/// Without `actool` there is no `Assets.car`, but `imageNamed:` also looks for a
+/// file of the requested name in the bundle, so an image set can still reach the
+/// app: `Sample.imageset/sample.png` ships as `Sample.png`, and a 2x or 3x entry
+/// as `Sample@2x.png` / `Sample@3x.png`. The rest of a catalogue — colours,
+/// symbols, app icons, rendering intents — needs the compiled form and is not
+/// carried here.
+pub fn expand_asset_catalog(catalog: &Path, destination: &Path) -> io::Result<usize> {
+    let mut copied = 0;
+    for entry in fs::read_dir(catalog)? {
+        let entry = entry?;
+        let path = entry.path();
+        let name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("")
+            .to_string();
+        let Some(set) = name.strip_suffix(".imageset") else {
+            continue;
+        };
+        let contents = match fs::read_to_string(path.join("Contents.json")) {
+            Ok(text) => text,
+            Err(_) => continue,
+        };
+        let Ok(json) = crate::json::parse(&contents) else {
+            continue;
+        };
+        let Some(crate::json::Json::Array(images)) = json.get("images") else {
+            continue;
+        };
+        for image in images {
+            let Some(filename) = image.get("filename").and_then(|f| f.as_str()) else {
+                continue;
+            };
+            let from = path.join(filename);
+            if !from.is_file() {
+                continue;
+            }
+            // The scale decides the suffix, not the file name: a catalogue may
+            // call its 2x image anything.
+            let suffix = match image.get("scale").and_then(|s| s.as_str()) {
+                Some("2x") => "@2x",
+                Some("3x") => "@3x",
+                _ => "",
+            };
+            let extension = from
+                .extension()
+                .and_then(|e| e.to_str())
+                .unwrap_or("png");
+            let to = destination.join(format!("{set}{suffix}.{extension}"));
+            fs::copy(&from, &to)?;
+            copied += 1;
+        }
+    }
+    Ok(copied)
 }
 
 /// The compiled form of an uncompiled resource, when a build host produced it
@@ -487,6 +558,54 @@ mod tests {
         let path = dir.join("binary");
         fs::write(&path, b"\xcf\xfa\xed\xfe fake mach-o").unwrap();
         path
+    }
+
+    #[test]
+    fn an_asset_catalogue_ships_its_images_as_loose_files() {
+        // Without a compiler the images still reach the app: `imageNamed:` falls
+        // back to a file of the requested name in the bundle.
+        let catalogue = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../fixtures/AssetsSample/Sources/Assets.xcassets");
+        let out = temp_dir("assets_loose");
+        let copied = expand_asset_catalog(&catalogue, &out).expect("expands");
+        assert_eq!(copied, 1, "one image in the sample catalogue");
+
+        let shipped = out.join("Sample.png");
+        assert!(shipped.is_file(), "the set name names the file");
+        let source = catalogue.join("Sample.imageset/sample.png");
+        assert_eq!(
+            fs::read(&shipped).unwrap(),
+            fs::read(&source).unwrap(),
+            "the image is copied unchanged"
+        );
+    }
+
+    #[test]
+    fn a_scale_names_the_file_the_way_ios_looks_it_up() {
+        let dir = temp_dir("assets_scale");
+        let catalogue = dir.join("Assets.xcassets");
+        let set = catalogue.join("Icon.imageset");
+        fs::create_dir_all(&set).unwrap();
+        fs::write(
+            set.join("Contents.json"),
+            r#"{"images":[
+                 {"filename":"one.png","idiom":"universal","scale":"1x"},
+                 {"filename":"two.png","idiom":"universal","scale":"2x"},
+                 {"filename":"three.png","idiom":"universal","scale":"3x"}],
+                 "info":{"version":1}}"#,
+        )
+        .unwrap();
+        for name in ["one.png", "two.png", "three.png"] {
+            fs::write(set.join(name), name.as_bytes()).unwrap();
+        }
+        let out = dir.join("bundle");
+        fs::create_dir_all(&out).unwrap();
+        assert_eq!(expand_asset_catalog(&catalogue, &out).unwrap(), 3);
+
+        for expected in ["Icon.png", "Icon@2x.png", "Icon@3x.png"] {
+            assert!(out.join(expected).is_file(), "missing {expected}");
+        }
+        assert_eq!(fs::read(out.join("Icon@2x.png")).unwrap(), b"two.png");
     }
 
     #[test]

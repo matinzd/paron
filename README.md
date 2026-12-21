@@ -21,7 +21,8 @@ Xcode installation. The reasoning is recorded in
 | `.xcconfig` files | done — `baseConfigurationReference` chains, `#include`, `$(inherited)` |
 | Frameworks phase | done — `PBXFrameworksBuildPhase` becomes `-framework`/`-l` arguments |
 | Copy-files phases | done — frameworks and plug-ins are embedded where the loader looks |
-| Resource compilation | **not implemented** — `.xcassets`/`.storyboard` fail the build with a clear message |
+| Asset catalogs | images ship as loose files that `imageNamed:` finds; a compiled `Assets.car` is shipped when one sits beside the sources. The writer for the catalogue format is in progress |
+| Interface files | **not implemented** — `.storyboard`/`.xib` fail the build with a clear message |
 | Shell script phases | done — run in phase order, with the environment a script expects |
 | Incremental builds | done — objects are reused when the source and the command are unchanged |
 | `xcp doctor` | done — says whether this machine can build, and what to install |
@@ -215,8 +216,8 @@ run anything — without them the app installs and then refuses to start.
 ## Assets and storyboards
 
 `actool` compiles `.xcassets` into `Assets.car` and `ibtool` compiles
-`.storyboard`/`.xib` into `.storyboardc`. Neither is implemented here, and neither
-has to be — there are three ways to build an app that uses them:
+`.storyboard`/`.xib` into `.storyboardc`. `ibtool` is not implemented here at all,
+and neither has to be — there are three ways to build an app that uses them:
 
 **1. Compile once on a Mac, commit the artefact.** The compiled form is a static
 file the app reads; regenerate it when the sources change.
@@ -236,9 +237,18 @@ source, so the project does not even have to change.
 command, so a project can fetch the artefacts from a Mac over `ssh` — or a macOS
 CI job can compile them and hand them to the Linux build.
 
-**3. Avoid them.** Ship loose images and load them by path, and build the UI in
-code instead of Interface Builder. Everything else — copy-files phases, `.lproj`
-localisation, entitlements — works without either compiler.
+**3. Let `xcp` ship the images.** An uncompiled catalogue does not have to stop
+the build: `xcp` copies each image set out as a loose file — `Sample.imageset`
+becomes `Sample.png`, its 2x and 3x entries `Sample@2x.png` and `Sample@3x.png` —
+and `imageNamed:` looks for exactly that when the bundle carries no `Assets.car`.
+The app needs no change; what is lost is the rest of a catalogue (colours,
+symbols, app icons, rendering intents), so this covers images and nothing else.
+
+The writer is `xcp::car`: it emits a rendition (prologue, attribute table, `MLEC`,
+pixel frame) that reproduces `actool`'s own bytes for small images, and rewrites
+the archive around it, which the simulator draws correctly. A whole catalogue also
+needs the 16-bit key an image set is looked up by, which is still open — see
+`docs/CAR.md`.
 
 What the missing compilers cost: per-device asset variants, tinting and focus
 variants, asset-catalog app icons (`actool` also writes the `Info.plist` keys for
