@@ -218,12 +218,20 @@ mod coverage {
         // that disappears from here disappears from the output too, which is how
         // a machine looks ready when it is not.
         let names: Vec<&str> = run().iter().map(|check| check.name).collect();
-        for expected in ["clang", "swiftc", "Mach-O linker", "iOS SDK", "signing"] {
+        for expected in ["clang", "swiftc", "iOS SDK", "signing"] {
             assert!(
                 names.iter().any(|name| name.contains(expected)),
                 "{expected} is not checked: {names:?}"
             );
         }
+        // The linker check is named for what the platform needs: Apple's own `ld`
+        // on macOS, `ld64.lld` elsewhere.
+        assert!(
+            names
+                .iter()
+                .any(|name| name.contains("Mach-O") || name.contains("ld64.lld")),
+            "no linker is checked: {names:?}"
+        );
     }
 
     #[test]
