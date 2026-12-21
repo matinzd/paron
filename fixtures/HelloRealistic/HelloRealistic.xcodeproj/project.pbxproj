@@ -144,10 +144,16 @@
 			buildActionMask = 2147483647;
 			files = (
 			);
+			inputPaths = (
+				"$(SRCROOT)/Sources/main.m",
+			);
 			name = Generate;
+			outputPaths = (
+				"$(BUILT_PRODUCTS_DIR)/Generated.stamp",
+			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "mkdir -p \"$BUILT_PRODUCTS_DIR/HelloRealistic.app\" && printf \"generated for %s\\n\" \"$CONFIGURATION\" > \"$BUILT_PRODUCTS_DIR/HelloRealistic.app/Generated.txt\"";
+			shellScript = "mkdir -p \"$BUILT_PRODUCTS_DIR/HelloRealistic.app\" && printf \"generated for %s\\n\" \"$CONFIGURATION\" > \"$BUILT_PRODUCTS_DIR/HelloRealistic.app/Generated.txt\" && printf \"generated\\n\" > \"$BUILT_PRODUCTS_DIR/Generated.stamp\"";
 		};
 /* End PBXShellScriptBuildPhase section */
 

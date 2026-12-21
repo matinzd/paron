@@ -374,3 +374,24 @@ fn an_asset_catalogue_is_packaged_as_loose_images() {
         "the catalogue itself must not ship"
     );
 }
+
+/// A script phase's declared inputs and outputs are read, which is what lets a
+/// build skip it when nothing it reads has changed.
+#[test]
+fn a_script_phase_declares_what_it_reads_and_writes() {
+    let fixture = Path::new("../fixtures/HelloRealistic");
+    let project = PbxProject::parse(
+        &std::fs::read(fixture.join("HelloRealistic.xcodeproj/project.pbxproj"))
+            .expect("read the fixture"),
+    )
+    .expect("parse HelloRealistic");
+
+    let phases = project.script_phase_details("HelloRealistic");
+    assert_eq!(phases.len(), 1, "the fixture has one script phase");
+    let phase = &phases[0];
+    assert_eq!(phase.name, "Generate");
+    // The fixture lists it after Sources, so it runs after them.
+    assert!(!phase.before_sources);
+    assert_eq!(phase.input_paths, vec!["$(SRCROOT)/Sources/main.m"]);
+    assert_eq!(phase.output_paths, vec!["$(BUILT_PRODUCTS_DIR)/Generated.stamp"]);
+}

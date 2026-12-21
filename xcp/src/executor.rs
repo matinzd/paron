@@ -10,6 +10,95 @@ use crate::command::{
 use crate::pbxproj::{PbxProject, ResolveError, SettingValue};
 
 /// Errors that can occur during a build.
+/// The files a script phase reads and writes, from its paths and its
+/// `.xcfilelist` files.
+///
+/// Paths are relative to the project unless they say otherwise, and build
+/// settings in them are expanded the way a script's environment would be.
+pub fn script_paths(
+    phase: &crate::pbxproj::ScriptPhase,
+    project_dir: &Path,
+    products_dir: &Path,
+    target: &str,
+    configuration: &str,
+) -> (Vec<PathBuf>, Vec<PathBuf>) {
+    let expand = |text: &str| -> PathBuf {
+        let text = text
+            .replace("$(SRCROOT)", &project_dir.to_string_lossy())
+            .replace("${SRCROOT}", &project_dir.to_string_lossy())
+            .replace("$(PROJECT_DIR)", &project_dir.to_string_lossy())
+            .replace("${PROJECT_DIR}", &project_dir.to_string_lossy())
+            .replace("$(BUILT_PRODUCTS_DIR)", &products_dir.to_string_lossy())
+            .replace("${BUILT_PRODUCTS_DIR}", &products_dir.to_string_lossy())
+            .replace("$(TARGET_BUILD_DIR)", &products_dir.to_string_lossy())
+            .replace("${TARGET_BUILD_DIR}", &products_dir.to_string_lossy())
+            .replace("$(TARGET_NAME)", target)
+            .replace("${TARGET_NAME}", target)
+            .replace("$(CONFIGURATION)", configuration)
+            .replace("${CONFIGURATION}", configuration);
+        let path = PathBuf::from(text);
+        if path.is_absolute() {
+            path
+        } else {
+            project_dir.join(path)
+        }
+    };
+
+    let collect = |paths: &[String], lists: &[String]| -> Vec<PathBuf> {
+        let mut out: Vec<PathBuf> = paths.iter().map(|path| expand(path)).collect();
+        for list in lists {
+            let list_path = expand(list);
+            let Ok(contents) = std::fs::read_to_string(&list_path) else {
+                continue;
+            };
+            for line in contents.lines() {
+                let line = line.trim();
+                if line.is_empty() || line.starts_with('#') {
+                    continue;
+                }
+                out.push(expand(line));
+            }
+        }
+        out
+    };
+
+    (
+        collect(&phase.input_paths, &phase.input_file_lists),
+        collect(&phase.output_paths, &phase.output_file_lists),
+    )
+}
+
+/// Whether a phase can be skipped: it declared outputs, they all exist, and none
+/// of its inputs is newer than them.
+///
+/// A phase that declares no outputs is never skipped — it may produce something
+/// the build cannot see, and running it is the safe answer.
+pub fn script_is_up_to_date(inputs: &[PathBuf], outputs: &[PathBuf]) -> bool {
+    if outputs.is_empty() {
+        return false;
+    }
+    let mut newest_output = None;
+    for output in outputs {
+        let Ok(modified) = std::fs::metadata(output).and_then(|meta| meta.modified()) else {
+            return false;
+        };
+        newest_output = Some(newest_output.map_or(modified, |newest: std::time::SystemTime| newest.max(modified)));
+    }
+    let Some(newest_output) = newest_output else {
+        return false;
+    };
+    for input in inputs {
+        let Ok(modified) = std::fs::metadata(input).and_then(|meta| meta.modified()) else {
+            // A missing input means the phase cannot be judged stale.
+            return false;
+        };
+        if modified > newest_output {
+            return false;
+        }
+    }
+    true
+}
+
 /// An iOS device target, as opposed to the simulator or the host.
 fn is_ios_device(target: &BuildTarget) -> bool {
     target.triple.contains("-apple-ios") && !target.triple.ends_with("-simulator")
@@ -484,8 +573,20 @@ impl Executor {
         let project_dir = absolute(base_dir);
         let products_dir = absolute(target_dir);
 
-        for (name, script, early) in project.script_phases_ordered(target_name) {
-            if early != before_sources {
+        let settings = project
+            .resolve_settings_in(target_name, config_name, base_dir)
+            .ok();
+        for phase in project.script_phase_details(target_name) {
+            if phase.before_sources != before_sources {
+                continue;
+            }
+            let name = phase.name.clone();
+            let script = phase.script.clone();
+            // A phase that declares its inputs and outputs is only run when
+            // something it reads has changed — the same rule Xcode applies.
+            let (inputs, outputs) = script_paths(&phase, &project_dir, &products_dir, target_name, config_name);
+            if script_is_up_to_date(&inputs, &outputs) {
+                eprintln!("xcp: skipping script phase '{name}' (up to date)");
                 continue;
             }
             eprintln!("xcp: running script phase '{name}'");
@@ -697,4 +798,95 @@ fn is_up_to_date(obj_path: &Path, argv: &[String]) -> bool {
 /// Record how an object was produced, for the next build.
 fn record_command(obj_path: &Path, argv: &[String]) {
     let _ = std::fs::write(command_record(obj_path), argv.join(" "));
+}
+
+#[cfg(test)]
+mod script_phase_tests {
+    use super::*;
+    use crate::pbxproj::ScriptPhase;
+
+    fn temp_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("xcp_scripts_{name}"));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn phase() -> ScriptPhase {
+        ScriptPhase {
+            name: "Generate".to_string(),
+            script: "true".to_string(),
+            before_sources: true,
+            input_paths: Vec::new(),
+            output_paths: Vec::new(),
+            input_file_lists: Vec::new(),
+            output_file_lists: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn paths_are_expanded_and_file_lists_are_read() {
+        let dir = temp_dir("paths");
+        let products = dir.join(".build");
+        std::fs::create_dir_all(&products).unwrap();
+        // A file list names one input per line, with comments ignored.
+        std::fs::write(
+            dir.join("inputs.xcfilelist"),
+            "# what this phase reads\n$(SRCROOT)/one.txt\n\n${PROJECT_DIR}/two.txt\n",
+        )
+        .unwrap();
+
+        let mut phase = phase();
+        phase.input_paths = vec!["$(SRCROOT)/literal.txt".to_string()];
+        phase.input_file_lists = vec!["$(SRCROOT)/inputs.xcfilelist".to_string()];
+        phase.output_paths = vec!["$(BUILT_PRODUCTS_DIR)/$(TARGET_NAME)/out.txt".to_string()];
+
+        let (inputs, outputs) = script_paths(&phase, &dir, &products, "App", "Debug");
+        assert_eq!(
+            inputs,
+            vec![dir.join("literal.txt"), dir.join("one.txt"), dir.join("two.txt")]
+        );
+        assert_eq!(outputs, vec![products.join("App/out.txt")]);
+    }
+
+    #[test]
+    fn a_phase_without_outputs_always_runs() {
+        let dir = temp_dir("no_outputs");
+        let input = dir.join("in.txt");
+        std::fs::write(&input, b"x").unwrap();
+        assert!(!script_is_up_to_date(&[input], &[]));
+    }
+
+    #[test]
+    fn a_phase_whose_outputs_are_newer_is_skipped() {
+        let dir = temp_dir("up_to_date");
+        let input = dir.join("in.txt");
+        let output = dir.join("out.txt");
+        std::fs::write(&input, b"x").unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::fs::write(&output, b"y").unwrap();
+        assert!(script_is_up_to_date(&[input.clone()], &[output.clone()]));
+
+        // Touch the input: now the phase has work to do.
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::fs::write(&input, b"x2").unwrap();
+        assert!(!script_is_up_to_date(&[input], &[output]));
+    }
+
+    #[test]
+    fn a_missing_output_or_input_means_run() {
+        let dir = temp_dir("missing");
+        let input = dir.join("in.txt");
+        std::fs::write(&input, b"x").unwrap();
+        assert!(
+            !script_is_up_to_date(&[input.clone()], &[dir.join("absent.txt")]),
+            "a missing output cannot be up to date"
+        );
+        let output = dir.join("out.txt");
+        std::fs::write(&output, b"y").unwrap();
+        assert!(
+            !script_is_up_to_date(&[dir.join("absent-input.txt")], &[output]),
+            "a missing input cannot be judged stale"
+        );
+    }
 }

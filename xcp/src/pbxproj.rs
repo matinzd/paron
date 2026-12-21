@@ -86,6 +86,20 @@ pub struct Resource {
     pub destination: Option<String>,
 }
 
+/// A shell script phase, and what it declares it reads and writes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScriptPhase {
+    pub name: String,
+    pub script: String,
+    /// Whether it runs before the sources phase rather than after it.
+    pub before_sources: bool,
+    pub input_paths: Vec<String>,
+    pub output_paths: Vec<String>,
+    /// `.xcfilelist` files: one path per line, `#` for comments.
+    pub input_file_lists: Vec<String>,
+    pub output_file_lists: Vec<String>,
+}
+
 /// A file a copy-files phase places inside the bundle.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CopyFile {
@@ -302,6 +316,53 @@ impl PbxProject {
             .into_iter()
             .map(|(name, script, _)| (name, script))
             .collect()
+    }
+
+    /// A target's script phases with what they declare.
+    ///
+    /// A phase may name its inputs and outputs, directly or through
+    /// `.xcfilelist` files, which is what lets a build skip it when nothing it
+    /// reads has changed.
+    pub fn script_phase_details(&self, target_name: &str) -> Vec<ScriptPhase> {
+        let Some(target) = self.target(target_name) else {
+            return Vec::new();
+        };
+        let phases = target.strings("buildPhases").unwrap_or_default();
+        let sources_at = phases.iter().position(|id| {
+            self.objects
+                .get(id)
+                .map(|phase| phase.isa == "PBXSourcesBuildPhase")
+                .unwrap_or(false)
+        });
+        let mut scripts = Vec::new();
+        for (index, phase_id) in phases.iter().enumerate() {
+            let Some(phase) = self.objects.get(phase_id) else {
+                continue;
+            };
+            if phase.isa != "PBXShellScriptBuildPhase" {
+                continue;
+            }
+            let Some(script) = phase.string("shellScript") else {
+                continue;
+            };
+            let strings = |key: &str| phase.strings(key).unwrap_or_default();
+            scripts.push(ScriptPhase {
+                name: phase
+                    .string("name")
+                    .filter(|n| !n.is_empty())
+                    .unwrap_or_else(|| "Run Script".to_string()),
+                script,
+                before_sources: match sources_at {
+                    Some(sources) => index < sources,
+                    None => true,
+                },
+                input_paths: strings("inputPaths"),
+                output_paths: strings("outputPaths"),
+                input_file_lists: strings("inputFileListPaths"),
+                output_file_lists: strings("outputFileListPaths"),
+            });
+        }
+        scripts
     }
 
     /// Script phases with the position that decides when they run: a script

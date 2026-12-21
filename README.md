@@ -24,7 +24,7 @@ Xcode installation. The reasoning is recorded in
 | Asset catalogs | images ship as loose files that `imageNamed:` finds, an `AppIcon.appiconset` becomes a real app icon through `CFBundleIcons`, and a compiled `Assets.car` is shipped when one sits beside the sources. The writer for the catalogue format is in progress |
 | Interface files | **not implemented** — `.storyboard`/`.xib` fail the build with a clear message |
 | Metal, Core Data, Core ML | **not implemented** — such sources and resources stop the build, naming the compiler they need (`XCP_IGNORE_UNCOMPILED_SOURCES`, `XCP_COPY_UNCOMPILED_RESOURCES` override) |
-| Shell script phases | done — run in phase order, with the environment a script expects |
+| Shell script phases | done — run in phase order with the environment a script expects; declared inputs and outputs (including `.xcfilelist`) let an up-to-date phase be skipped |
 | Incremental builds | done — objects are reused when the source and the command are unchanged |
 | `xcp doctor` | done — says whether this machine can build, and what to install |
 | Cross-compilation to iOS | done — iOS triples, sysroot, `ld64.lld`, SDK stub preparation, Swift toolchain selection |
