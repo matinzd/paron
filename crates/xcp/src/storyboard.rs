@@ -667,9 +667,13 @@ fn label_attributes(
     }
     let font = font_object(graph, element);
     attributes.push(("UIFont", at(font)));
+    // `ibtool` gives the highlighted colour an object of its own even when it is
+    // the same colour; a nib that shares one comes out a object short of what it
+    // writes for the same storyboard.
     let colour = colour_object(graph, element);
     attributes.push(("UITextColor", at(colour)));
-    attributes.push(("UIHighlightedColor", at(colour)));
+    let highlighted = named_colour_object(graph, "blackColor", 0.0);
+    attributes.push(("UIHighlightedColor", at(highlighted)));
     let mut offset = vec![0x07];
     offset.extend_from_slice(&0.0f64.to_le_bytes());
     offset.extend_from_slice(&(-1.0f64).to_le_bytes());
@@ -855,6 +859,28 @@ fn font_object(graph: &mut Graph, element: &Element) -> usize {
         ],
     );
     font
+}
+
+/// A colour by the system name it carries, as its own object.
+fn named_colour_object(graph: &mut Graph, name: &str, white: f64) -> usize {
+    let colour = graph.reserve("UIColor");
+    let name_string = graph.reserve("NSString");
+    graph.fill(name_string, vec![("NS.bytes", Value::Bytes(name.as_bytes().to_vec()))]);
+    graph.fill(
+        colour,
+        vec![
+            ("UISystemColorName", at(name_string)),
+            ("UIColorComponentCount", Value::Small(2)),
+            ("UIWhite", Value::Number(white as f32)),
+            ("UIAlpha", Value::Number(1.0)),
+            (
+                "NSWhite",
+                Value::Bytes(if white > 0.5 { b"1".to_vec() } else { b"0".to_vec() }),
+            ),
+            ("NSColorSpace", Value::Small(4)),
+        ],
+    );
+    colour
 }
 
 /// The colour a view paints its background with.
