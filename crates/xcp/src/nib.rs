@@ -231,16 +231,40 @@ impl Nib {
     ///
     /// An object's attributes, in order.
     ///
-    /// A run counts the attributes an object *has*: a record that nests another
-    /// carries it, so the run indexes [`Nib::values`], not the flat sequence. The
-    /// header's value count is the one that counts nested records as well — two
-    /// different numbers, which is what made this look contradictory.
+    /// A run indexes the *flat* sequence: a record that nests another is followed
+    /// by the record it carries, and both count. Following an index into the file
+    /// settles it — with this reading every object's first record matches its
+    /// class, and with the other reading they drift apart after the first nested
+    /// record.
     pub fn attributes_of(&self, object: &Object) -> Vec<Attribute> {
-        let start = (object.first_value as usize).min(self.values.len());
+        let flat = self.flat_values();
+        let start = (object.first_value as usize).min(flat.len());
         let end = start
             .saturating_add(object.value_count as usize)
-            .min(self.values.len());
-        self.values[start..end].to_vec()
+            .min(flat.len());
+        flat[start..end].to_vec()
+    }
+
+    /// An object's attributes with any record nested inside another folded into
+    /// the attribute that carries it.
+    ///
+    /// This is the list an object *declares*: a value that nests another is one
+    /// attribute, and the record it carries is not an attribute of its own.
+    pub fn declared_attributes(&self, object: &Object) -> Vec<Attribute> {
+        let span = self.attributes_of(object);
+        let mut out = Vec::with_capacity(span.len());
+        let mut skip = 0usize;
+        for attribute in span {
+            if skip > 0 {
+                skip -= 1;
+                continue;
+            }
+            if let Value::Nested(nested) = &attribute.value {
+                skip = 1 + nested_records(nested);
+            }
+            out.push(attribute);
+        }
+        out
     }
 
     /// An attribute of an object, by key name.
@@ -387,6 +411,14 @@ fn write_attribute(out: &mut Vec<u8>, attribute: &Attribute) {
             out.push(0x0a);
             out.extend_from_slice(&number.to_le_bytes());
         }
+    }
+}
+
+/// How many records a nested value covers besides itself.
+fn nested_records(nested: &Attribute) -> usize {
+    match &nested.value {
+        Value::Nested(inner) => 1 + nested_records(inner),
+        _ => 0,
     }
 }
 
@@ -556,6 +588,8 @@ mod tests {
 
     #[test]
     fn object_runs_are_contiguous_and_cover_the_values() {
+        // Followed into the file this is exact: the runs partition the flat
+        // sequence, and each object's first record is the one its class implies.
         // What holds for every nib: the runs go forward without gaps, and
         // together they reach the end of the value list. `ibtool` is not
         // perfectly uniform about a nested record — one object's count spans the
@@ -576,12 +610,13 @@ mod tests {
             );
             reached = reached.max(object.first_value as usize + object.value_count as usize);
         }
-        assert!(
-            reached >= nib.values.len(),
-            "the runs stop short of the values: {reached} of {}",
-            nib.values.len()
+        assert_eq!(
+            reached,
+            nib.flat_values().len(),
+            "the runs do not tile the value sequence"
         );
-        // The header's count includes the records nested inside others.
+        // The header's count is the flat one, and the four nested records are
+        // what makes it larger than the list of attributes.
         assert_eq!(nib.flat_values().len(), nib.values.len() + 4);
     }
 

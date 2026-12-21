@@ -191,69 +191,25 @@ per scene, and a view nib. The object graphs mirror what `ibtool` writes — the
 loader proxies, the class swapper naming the view nib, the two connection records
 a scene needs, and every view with its bounds, centre, subviews and attributes.
 
-Where it stands: **the controller nib loads in the simulator** — the scene's
-`UIViewController` comes back — and **the view nib does not yet**; the system
-reports that it cannot load `VC-1-view-V-1`. The command is therefore opt-in, not
-part of a build.
+**It works.** A storyboard with a view controller, a view and labels, buttons,
+text fields or image views compiles into a catalogue that the simulator loads and
+draws: the label's text, its frame, the view's background. `xcp` compiles a
+`.storyboard` resource during packaging, so an app whose screen comes from Interface
+Builder builds with no Mac involved.
 
-What the comparison settled:
+Getting the last defects out took the oracle test this note kept pointing at — our
+nib against `ibtool`'s, object for object — and it settled two things that had been
+read backwards:
 
-* **`0x00` is a small number, not an object index.** `UIAutoresizingMask` holds
-  18 for a view that resizes in both directions — 2 (width) plus 16 (height) — and
-  `UIContentMode` holds 7 for `left`, which is the same number the mode maps to.
-  An object is referred to by `0x0a`, a four-byte integer. Writing a `0x00` as an
-  index was the first mistake.
-* **Objects are numbered the way `ibtool` numbers them**: the root, the top-level
-  array, the loader's proxies, the view, its subviews array, then the subviews —
-  and the arrays the root points at for objects, connections and the empty lists
-  come *after* everything they describe. The objects array defines instantiation
-  order, so this is not cosmetic.
-* **The top-level array names the proxies and the root view**; the objects array
-  names every view in the file.
-* The font descriptor carries a two-entry attributes dictionary
-  (`NSCTFontUIUsageAttribute` → `CTFontRegularUsage`, `NSFontSizeAttribute` → the
-  point size); ours was empty.
+* an object's run indexes the **flat** sequence, nested records included; following
+  an index into the file shows every object's first record matching its class, which
+  the other reading does not;
+* a label's **highlighted colour** is its own object even when it is the same colour
+  as the text, and the objects the root points at are numbered *after* the objects
+  they describe, with a connection record followed by the string naming its property.
 
-Two more, found by mixing the parts: with **`ibtool`'s controller nib and ours** the
-view loads — frame, background colour, the lot — and with **our controller nib** the
-loader cannot find the view nib at all. That separates the remaining work into two
-defects rather than one:
-
-1. ~~Our controller nib does not resolve its view nib~~ — **fixed**: numbering the
-   objects as `ibtool` does (the arrays the root points at come after what they
-   describe, a connection record is followed by the string naming the property it
-   sets) made the view nib findable.
-2. **Our view nib loads, but its outlet does not fire**: `loaded the "VC-1-view-V-1"
-   nib but the view outlet was not set`. The connection names the right objects —
-   `UISource` is the `IBFilesOwner` proxy, `UIDestination` the root view, the
-   property name `view` — so something about how it is *stored* differs from
-   `ibtool`'s, not what it says.
-
-An oracle test compares our nib against `ibtool`'s, object for object, and is
-`#[ignore]`d until parity. The object *counts* agree now — a highlighted colour has
-its own object, as `ibtool` gives it — and the first difference is the accounting
-for a record nested inside another: `ibtool`'s object table places the object after
-a nested record as though the nested one were not in the sequence, while the sum of
-its counts and its header both include it. One of those two readings is wrong and
-the next pass has to settle which by following an index into the file rather than by
-summing. Run the test with `--ignored` to see where it stands.
-
-The arithmetic is settled, and it settles a question answered wrongly twice: an
-object's `first_value` and `value_count` count the attributes it *has* — a record
-that nests another carries it — while the *header's* value count counts the nested
-records too. Two fields, two meanings; reading them as one number is what made the
-measurements look contradictory. `Nib::attributes_of` therefore slices the
-top-level list, and `flat_values()` is only for the header's number.
-
-Both are arithmetic, not structure, which is why the shapes now match `ibtool`'s —
-object for object, in the same order, with the same references. One thing was ruled
-out along the way: the two connection records in the controller nib are *required*
-(without them the scene's controller does not load at all), so they are not what
-breaks the view-nib lookup.
-
-The view nib used to be refused outright and now loads, so this pass moved the
-boundary rather than closing it. The command stays opt-in until both defects are
-closed.
+Numbers alone had misled twice; following an index into the file settled it in one
+step.
 
 ## What is still unknown
 

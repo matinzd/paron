@@ -454,6 +454,18 @@ fn copy_resource(
     // the source catalogue is not what an app reads.
     let source = compiled_counterpart(&resource.source).unwrap_or_else(|| resource.source.clone());
     let source = source.as_path();
+    // A storyboard compiles into a `.storyboardc` — an `Info.plist` and a nib per
+    // scene — which is what the system loads. A compiled one beside the source
+    // wins, since that is where a Mac-built artefact lands.
+    let storyboard = resource
+        .source
+        .file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|name| name.ends_with(".storyboard"));
+    if storyboard && compiled_counterpart(&resource.source).is_none() {
+        compile_storyboard(&resource.source, destination)?;
+        return Ok(None);
+    }
     // A string catalogue compiles: one `.strings` per language, in that
     // language's `.lproj`.
     if resource
@@ -502,6 +514,33 @@ fn copy_resource(
     Ok(None)
 }
 
+/// Compile a `.storyboard` into the directory the system loads.
+fn compile_storyboard(source: &Path, destination: &Path) -> io::Result<()> {
+    let text = fs::read_to_string(source)?;
+    let document = crate::xml::parse(&text).map_err(|error| {
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("{}: {error}", source.display()),
+        )
+    })?;
+    let compiled = crate::storyboard::compile(&document).map_err(|error| {
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("{}: {error}", source.display()),
+        )
+    })?;
+    let name = source
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .unwrap_or("Main");
+    let directory = destination.join(format!("{name}.storyboardc"));
+    fs::create_dir_all(&directory)?;
+    for file in &compiled.files {
+        fs::write(directory.join(&file.name), &file.bytes)?;
+    }
+    Ok(())
+}
+
 /// Compile a `.xcstrings` into the `.strings` files the system reads.
 ///
 /// The table is named after the file: `Localizable.xcstrings` becomes
@@ -531,8 +570,9 @@ fn compile_string_catalogue(source: &Path, destination: &Path) -> io::Result<()>
 /// The resource kinds that need a compiler of their own, and what compiling
 /// them would produce.
 pub fn uncompiled_kind(name: &str) -> Option<&'static str> {
-    if name.ends_with(".storyboard") || name.ends_with(".xib") {
-        Some("an interface file: `ibtool` compiles it into .storyboardc")
+    if name.ends_with(".xib") {
+        // A `.xib` is still not compiled; a `.storyboard` is.
+        Some("an interface file: `ibtool` compiles it into .nib")
     } else if name.ends_with(".xcdatamodeld") {
         Some("a data model: `momc` compiles it into .momd")
     } else if name.ends_with(".mlmodel") || name.ends_with(".mlpackage") {
