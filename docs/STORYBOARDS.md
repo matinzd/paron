@@ -221,12 +221,18 @@ defects rather than one:
 
 1. **Our controller nib does not resolve its view nib.** Its `UINibName` names
    `VC-1-view-V-1`, which is in the catalogue, so the reference is what is wrong.
-2. **Our view nib loads, but does not attach its subviews**: the view comes back with
-   `subviews 0` instead of the label. The `UISubviews` value points at the array and
-   the array at the label, so this is the same kind of index arithmetic that put
-   `first_value` one place out for everything after a nested record — which is now
-   fixed in the graph builder, but the *object's* `value_count` may need to count
-   nested records too.
+2. **Our view nib loads, but its outlet does not fire**: `loaded the "VC-1-view-V-1"
+   nib but the view outlet was not set`. The connection is there and names the right
+   objects — `UISource` is the `IBFilesOwner` proxy, `UIDestination` the root view,
+   and the property name is `view` — so something about how it is stored differs
+   from `ibtool`'s, not what it says.
+
+The arithmetic is settled though, and it settles a question that had been answered
+wrongly twice: an object's run counts the records it *starts*. A record that nests
+another carries it; the nested one is not a further entry in the run. (`ibtool`'s
+view object starts at 16 and counts 10, and the next object starts at 26.) The
+*header's* value count is the one that counts nested records too, which is what
+made the two readings look contradictory.
 
 Both are arithmetic, not structure, which is why the shapes now match `ibtool`'s.
 The view nib used to be refused outright and now loads, so this pass moved the

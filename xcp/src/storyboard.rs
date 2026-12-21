@@ -190,20 +190,16 @@ impl Graph {
 
     /// Lay the values out in object order and build the nib.
     ///
-    /// Object records index the *flat* sequence, so a value that nests another
-    /// shifts everything after it. Counting only the top-level values here put
-    /// every object after the first nested one one place out.
+    /// An object's run counts the records it *starts*: a record that nests
+    /// another carries it, and the nested one is not a further entry in the run.
+    /// (The header's value count is different — it counts them all, which is what
+    /// made the first reading of these numbers wrong.)
     fn nib(self) -> Nib {
         let mut values = Vec::new();
         let mut objects = self.objects;
-        let mut flat = 0u32;
         for (index, attributes) in self.attributes.iter().enumerate() {
-            objects[index].first_value = flat;
+            objects[index].first_value = values.len() as u32;
             objects[index].value_count = attributes.len() as u32;
-            flat += attributes
-                .iter()
-                .map(|(_, value)| 1 + nested_records(value))
-                .sum::<u32>();
             for (key, value) in attributes {
                 values.push(Attribute {
                     key: *key,
@@ -219,14 +215,6 @@ impl Graph {
             header_constant: 10,
             trailer: b"LNE\0".to_vec(),
         }
-    }
-}
-
-/// How many records a value carries besides itself.
-fn nested_records(value: &Value) -> u32 {
-    match value {
-        Value::Nested(nested) => 1 + nested_records(&nested.value),
-        _ => 0,
     }
 }
 
