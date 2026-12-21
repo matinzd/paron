@@ -45,6 +45,8 @@ each thing it leaves out. A damaged `Contents.json` stops the build.
 * **Symbols, data sets and sprite atlases.**
 * **Dark and tinted app icons**, slicing and alignment insets, and images for a size class,
   a display gamut or a language.
+* **Icon Composer files** (`.icon`) are copied into the app as they are, so the app has a
+  blank icon: **no message**.
 * **PDF, SVG and HEIC images, and a PNG that is not sRGB** ship as loose files. The app
   finds such a PNG by its name. It does not find the others without their extension.
 * **The file is larger than `actool`'s**, which predicts pixels before it compresses them.
