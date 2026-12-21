@@ -261,3 +261,72 @@ mod tests {
         parse("{} extra").unwrap_err();
     }
 }
+
+#[cfg(test)]
+mod coverage {
+    use super::*;
+
+    #[test]
+    fn numbers_keep_their_text_even_when_json_would_round_them() {
+        // A UUID-like integer or a version in a project file must not come back
+        // changed: this reader carries numbers as written.
+        let value = parse("{\"a\": 1.0, \"b\": 9007199254740993, \"c\": -0.5e10}").expect("parses");
+        assert_eq!(value.get("a").and_then(|v| v.as_str()), Some("1.0"));
+        assert_eq!(
+            value.get("b").and_then(|v| v.as_str()),
+            Some("9007199254740993")
+        );
+        assert_eq!(value.get("c").and_then(|v| v.as_str()), Some("-0.5e10"));
+    }
+
+    #[test]
+    fn a_string_with_every_escape_is_decoded() {
+        let value = parse(r#""tab\there \"quoted\" back\\slash \u00e9 \ud83d\ude00""#).expect("parses");
+        assert_eq!(
+            value,
+            Json::String("tab\there \"quoted\" back\\slash é 😀".to_string())
+        );
+    }
+
+    #[test]
+    fn the_last_of_a_repeated_key_wins() {
+        // A project file with a key twice takes the later one, as a dictionary
+        // would; the alternative — keeping both — produces a dict that cannot be
+        // looked up.
+        let value = parse("{\"a\": 1, \"a\": 2}").expect("parses");
+        assert_eq!(value.get("a").and_then(|v| v.as_str()), Some("2"));
+    }
+
+    #[test]
+    fn deep_nesting_is_read_to_the_end() {
+        let mut text = String::new();
+        for _ in 0..64 {
+            text.push_str("{\"a\":");
+        }
+        text.push('1');
+        for _ in 0..64 {
+            text.push('}');
+        }
+        let value = parse(&text).expect("parses");
+        let mut current = &value;
+        for _ in 0..64 {
+            current = current.get("a").expect("a level");
+        }
+        assert_eq!(current.as_str(), Some("1"));
+    }
+
+    #[test]
+    fn malformed_documents_are_refused() {
+        for text in [
+            "{\"a\": }",
+            "{\"a\" 1}",
+            "[1,]",
+            "{\"a\": 1,}",
+            "unquoted",
+            "{\"a\": \"unterminated}",
+            "",
+        ] {
+            assert!(parse(text).is_err(), "accepted malformed JSON: {text:?}");
+        }
+    }
+}

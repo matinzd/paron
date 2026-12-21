@@ -248,6 +248,48 @@ fn run_project_command(args: &[String]) -> i32 {
     0
 }
 
+/// What `--help` prints.
+fn help_text() -> String {
+    let mut text = String::new();
+    text.push_str("xcp — Xcode build system for Linux\n\n");
+    text.push_str("usage: xcp [options] <project.pbxproj>\n\noptions:\n");
+    for line in [
+        "  --project <path>    the project to read (a .pbxproj or .xcproj)",
+        "  --dump              print the parsed object model",
+        "  --target <name>     resolve settings for this target",
+        "  --config <name>     configuration (default: Debug)",
+        "  --compile-db <out>  write compile_commands.json for the target",
+        "  --build             compile + link the target",
+        "  --run               run the produced binary after building",
+        "  --triple <triple>   LLVM target triple (default: derived)",
+        "  --sdk <path>        SDK path (passed via -sdk)",
+        "  --build-dir <path>  object/binary output directory (default: .build)",
+        "  --swiftc <cmd>      Swift compiler command (e.g. \"xcrun swiftc\")",
+        "  --clang <cmd>       C/ObjC compiler command",
+        "  --link-arg <arg>    extra link flag (repeatable; e.g. -L, -l)",
+        "  --objc-runtime <n>  Objective-C ABI: apple (default) or gnustep",
+    ] {
+        text.push_str(line);
+        text.push('\n');
+    }
+    text.push_str("\nsubcommands:\n");
+    for line in [
+        "  xcodebuild <args>   the xcodebuild-compatible front end (build, clean,",
+        "                      archive, -list, -showBuildSettings)",
+        "  test                build and run a test bundle",
+        "  sdk <command>       SDK inventory, diff and stub preparation",
+        "  storyboard compile  compile a .storyboard into a .storyboardc",
+        "  nib <command>       dump a compiled nib, or edit one",
+        "  project convert     write a project in the newer .xcproj format",
+        "  resources           what a target ships, and what needs compiling",
+        "  doctor              whether this machine can build",
+    ] {
+        text.push_str(line);
+        text.push('\n');
+    }
+    text
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
 
@@ -311,29 +353,12 @@ fn main() {
     while let Some(arg) = iter.next() {
         match arg.as_str() {
             "-h" | "--help" => {
-                eprintln!("xcp — Xcode build system for Linux\n");
-                eprintln!("usage: xcp [options] <project.pbxproj>\n");
-                eprintln!("options:");
-                eprintln!("  --dump              print the parsed object model");
-                eprintln!("  --target <name>     resolve settings for this target");
-                eprintln!("  --config <name>     configuration (default: Debug)");
-                eprintln!("  --compile-db <out>  write compile_commands.json for the target");
-                eprintln!("  --build             compile + link the target");
-                eprintln!("  --run               run the produced binary after building");
-                eprintln!("  --triple <triple>   LLVM target triple (default: derived)");
-                eprintln!("  --sdk <path>        SDK path (passed via -sdk)");
-                eprintln!("  --build-dir <path>  object/binary output directory (default: .build)");
-                eprintln!("  --swiftc <cmd>    Swift compiler command (e.g. \"xcrun swiftc\")");
-                eprintln!("  --clang <cmd>     C/ObjC compiler command");
-                eprintln!("  --link-arg <arg>  extra link flag (repeatable; e.g. -L, -l)");
-                eprintln!("  --objc-runtime <n> Objective-C ABI: apple (default) or gnustep");
-                eprintln!();
-                eprintln!("subcommands:");
-                eprintln!("  sdk <command>       SDK/runtime inventory, diff, and coverage");
-                eprintln!("  xcodebuild <args>   xcodebuild-compatible front end (e.g.");
-                eprintln!(
-                    "                      xcp xcodebuild -project A.xcodeproj -target T build)"
-                );
+                // To stdout, and tolerant of a closed pipe: `xcp --help | head`
+                // is how people read it, so neither stderr nor a panic will do.
+                use std::io::Write;
+                let mut out = std::io::stdout().lock();
+                let _ = out.write_all(help_text().as_bytes());
+                let _ = out.flush();
                 std::process::exit(0);
             }
             "--dump" => dump = true,
