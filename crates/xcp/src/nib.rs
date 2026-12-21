@@ -4,7 +4,7 @@
 //! plists: the file opens with `NIBArchive`, and behind a 50-byte header sit four
 //! tables — objects, keys, values, classes — that tile the rest of the file
 //! exactly. `docs/STORYBOARDS.md` records how they were decoded; this is the
-//! reader, and the shape a writer will have to produce.
+//! reader and the writer ([`Nib::write`]).
 //!
 //! The reader is strict on purpose. A table whose records do not end precisely
 //! where the next table begins is not a file this understands, and saying so is
@@ -358,22 +358,15 @@ impl Nib {
     }
 }
 
-/// A variable-length integer, written the way the tables carry them: the last
-/// byte has its high bit set, the ones before it do not.
+/// A variable-length integer, written the way the tables carry them: seven bits
+/// a byte, least significant first, and the last byte has its high bit set.
 fn write_varint(out: &mut Vec<u8>, value: u32) {
-    let mut groups = Vec::with_capacity(5);
     let mut rest = value;
-    loop {
-        groups.push((rest & 0x7f) as u8);
+    while rest > 0x7f {
+        out.push((rest & 0x7f) as u8);
         rest >>= 7;
-        if rest == 0 {
-            break;
-        }
     }
-    for (index, group) in groups.iter().rev().enumerate() {
-        let last = index + 1 == groups.len();
-        out.push(group | if last { 0x80 } else { 0 });
-    }
+    out.push(rest as u8 | 0x80);
 }
 
 /// One value record, with any record nested inside it written where it belongs.
@@ -422,21 +415,23 @@ fn nested_records(nested: &Attribute) -> usize {
     }
 }
 
-/// A variable-length integer: bytes whose high bit is clear carry the leading
-/// seven bits of the value, and the byte with the high bit set ends it.
+/// A variable-length integer: seven bits a byte, least significant first, and
+/// the byte with the high bit set ends it.
 fn read_varint(data: &[u8], cursor: &mut usize, limit: usize) -> Result<u32, String> {
     let mut value = 0u32;
-    loop {
+    // Five groups of seven bits are all a `u32` can hold.
+    for shift in (0..35).step_by(7) {
         if *cursor >= limit {
             return Err(format!("an integer runs past {limit}"));
         }
         let byte = data[*cursor];
         *cursor += 1;
-        value = (value << 7) | (byte & 0x7f) as u32;
+        value |= ((byte & 0x7f) as u32) << shift;
         if byte & 0x80 != 0 {
             return Ok(value);
         }
     }
+    Err("an integer is longer than 32 bits".to_string())
 }
 
 /// One value record, reading any record nested inside it as well.
@@ -453,8 +448,8 @@ fn read_attribute(
 
     let value = match kind {
         0x00 => {
-            // A reference is one byte, not a variable-length integer: it is an
-            // index into the object table and never needs more.
+            // One plain byte, not a variable-length integer: an enumeration or a
+            // bit mask. References to objects are type `0x0a`.
             let value = *data.get(*cursor).ok_or("a small number is missing")?;
             *cursor += 1;
             Value::Small(value)
@@ -692,6 +687,32 @@ mod tests {
                     .unwrap_or(usize::MAX)
             );
         }
+    }
+
+    #[test]
+    fn a_nib_with_more_than_127_values_reproduces_the_compiler_s_bytes() {
+        // Below 128 every integer is one byte, so the small samples cannot tell
+        // which end of a longer one comes first. `ibtool` wrote this file for
+        // `Labels.storyboard`, whose value indices go past that.
+        let original = compiled("Labels-view.nib");
+        let nib = Nib::parse(&original).expect("parses");
+        assert!(nib.flat_values().len() > 128, "the sample is too small");
+        let mut next = 0;
+        for object in &nib.objects {
+            assert_eq!(object.first_value, next, "the runs do not tile the values");
+            next += object.value_count;
+        }
+        assert_eq!(next as usize, nib.flat_values().len());
+        assert_eq!(nib.write(), original);
+    }
+
+    #[test]
+    fn integers_put_their_least_significant_bits_first() {
+        let mut out = Vec::new();
+        write_varint(&mut out, 138);
+        assert_eq!(out, vec![0x0a, 0x81]);
+        assert_eq!(read_varint(&out, &mut 0, 2), Ok(138));
+        read_varint(&[0; 6], &mut 0, 6).unwrap_err();
     }
 
     #[test]
