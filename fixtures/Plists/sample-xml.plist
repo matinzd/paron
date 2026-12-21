@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Array</key>
+	<array>
+		<string>one</string>
+		<integer>2</integer>
+		<real>3.5</real>
+		<false/>
+	</array>
+	<key>Data</key>
+	<data>
+	CgsM
+	</data>
+	<key>EmptyArray</key>
+	<array/>
+	<key>EmptyDict</key>
+	<dict/>
+	<key>False</key>
+	<false/>
+	<key>Integer</key>
+	<integer>42</integer>
+	<key>Negative</key>
+	<integer>-7</integer>
+	<key>Nested</key>
+	<dict>
+		<key>Deeper</key>
+		<dict>
+			<key>Leaf</key>
+			<integer>1</integer>
+		</dict>
+		<key>Inner</key>
+		<string>yes</string>
+	</dict>
+	<key>Real</key>
+	<real>1.5</real>
+	<key>String</key>
+	<string>a value</string>
+	<key>True</key>
+	<true/>
+	<key>Unicode</key>
+	<string>café ☕</string>
+</dict>
+</plist>

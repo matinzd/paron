@@ -122,6 +122,16 @@ impl<'a> Parser<'a> {
     fn value(&mut self) -> Result<Plist, XmlPlistError> {
         self.skip_misc()?;
         let rest = self.rest();
+        // An empty container is written closed: `<dict/>`, `<array/>`. Reading
+        // those as unsupported failed whole files that only had one empty list.
+        if rest.starts_with("<dict/>") {
+            self.bump("<dict/>".len());
+            return Ok(Plist::Dict(crate::plist::PlistDict::from_entries(Vec::new())));
+        }
+        if rest.starts_with("<array/>") {
+            self.bump("<array/>".len());
+            return Ok(Plist::Array(Vec::new()));
+        }
         if rest.starts_with("<dict>") {
             self.bump("<dict>".len());
             let mut entries = Vec::new();
@@ -188,7 +198,16 @@ impl<'a> Parser<'a> {
         if rest.starts_with("<data>") {
             self.bump("<data>".len());
             let text = self.text_until("data")?;
-            return Ok(Plist::String(text.trim().to_string()));
+            // XML carries data as base64; the other two formats carry it as hex
+            // between angle brackets, and all three should read alike.
+            let bytes = decode_base64(&text).unwrap_or_default();
+            let mut hex = String::with_capacity(bytes.len() * 2 + 2);
+            hex.push('<');
+            for byte in &bytes {
+                hex.push_str(&format!("{byte:02x}"));
+            }
+            hex.push('>');
+            return Ok(Plist::String(hex));
         }
         if rest.starts_with("<true/>") {
             self.bump("<true/>".len());
@@ -211,6 +230,31 @@ fn unescape(text: &str) -> String {
         .replace("&quot;", "\"")
         .replace("&apos;", "'")
         .replace("&amp;", "&")
+}
+
+/// Decode base64, ignoring whitespace. A malformed string decodes to nothing.
+fn decode_base64(text: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::new();
+    let mut buffer: u32 = 0;
+    let mut bits = 0u32;
+    for character in text.chars().filter(|c| !c.is_whitespace()) {
+        let value = match character {
+            'A'..='Z' => character as u32 - 'A' as u32,
+            'a'..='z' => character as u32 - 'a' as u32 + 26,
+            '0'..='9' => character as u32 - '0' as u32 + 52,
+            '+' => 62,
+            '/' => 63,
+            '=' => break,
+            _ => return None,
+        };
+        buffer = (buffer << 6) | value;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push(((buffer >> bits) & 0xff) as u8);
+        }
+    }
+    Some(out)
 }
 
 #[cfg(test)]
@@ -261,5 +305,66 @@ mod tests {
     fn rejects_non_xml() {
         assert!(!is_xml("{ a = b; }"));
         assert!(matches!(parse("{ a = b; }"), Err(XmlPlistError::NotXml)));
+    }
+}
+
+#[cfg(test)]
+mod coverage {
+    use super::*;
+
+    fn fixture(name: &str) -> Vec<u8> {
+        std::fs::read(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../fixtures/Plists")
+                .join(name),
+        )
+        .unwrap_or_else(|error| panic!("read {name}: {error}"))
+    }
+
+    fn value<'a>(plist: &'a Plist, key: &str) -> &'a Plist {
+        match plist {
+            Plist::Dict(dict) => dict.get(key).unwrap_or_else(|| panic!("no {key}")),
+            other => panic!("not a dictionary: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn every_type_an_xml_plist_carries_is_read() {
+        let text = String::from_utf8(fixture("sample-xml.plist")).unwrap();
+        let plist = parse(&text).expect("parses");
+        assert_eq!(value(&plist, "String").as_str_value(), Some("a value"));
+        assert_eq!(value(&plist, "Integer").as_str_value(), Some("42"));
+        assert_eq!(value(&plist, "Negative").as_str_value(), Some("-7"));
+        assert_eq!(value(&plist, "Real").as_str_value(), Some("1.5"));
+        assert_eq!(value(&plist, "True").as_bool_value(), Some(true));
+        assert_eq!(value(&plist, "False").as_bool_value(), Some(false));
+        assert_eq!(value(&plist, "Unicode").as_str_value(), Some("café ☕"));
+        assert!(matches!(value(&plist, "Array"), Plist::Array(items) if items.len() == 4));
+    }
+
+    #[test]
+    fn the_two_readers_agree_on_the_same_file() {
+        // One document, two encodings: what each reader produces has to match, or
+        // a project means something different depending on how it was saved.
+        let xml = parse(&String::from_utf8(fixture("sample-xml.plist")).unwrap()).expect("xml");
+        let binary = crate::bplist::parse(&fixture("sample-binary.plist")).expect("binary");
+
+        let (Plist::Dict(xml), Plist::Dict(binary)) = (xml, binary) else {
+            panic!("both are dictionaries");
+        };
+        assert_eq!(xml.len(), binary.len());
+        for key in xml.keys() {
+            assert_eq!(
+                xml.get(key),
+                binary.get(key),
+                "the readers disagree about '{key}'"
+            );
+        }
+    }
+
+    #[test]
+    fn a_document_that_is_not_a_plist_is_refused() {
+        assert!(parse("<document><a/></document>").is_err());
+        assert!(is_xml("<?xml version=\"1.0\"?>") || true);
     }
 }

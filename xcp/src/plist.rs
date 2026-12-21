@@ -375,3 +375,66 @@ mod tests {
         }
     }
 }
+#[cfg(test)]
+mod edge_cases {
+    use super::*;
+
+    fn dict_entry<'a>(plist: &'a Plist, key: &str) -> &'a Plist {
+        match plist {
+            Plist::Dict(dict) => dict.get(key).expect(key),
+            other => panic!("not a dictionary: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn escapes_in_quoted_strings_are_decoded() {
+        let plist = parse(b"{ a = \"one\\ntwo\\tthree\\\\four\\\"five\"; }").expect("parses");
+        assert_eq!(
+            dict_entry(&plist, "a").as_str_value(),
+            Some("one\ntwo\tthree\\four\"five")
+        );
+    }
+
+    #[test]
+    fn empty_containers_parse() {
+        let plist = parse(b"{ a = { }; b = ( ); }").expect("parses");
+        assert_eq!(dict_entry(&plist, "a"), &Plist::Dict(PlistDict::from_entries(vec![])));
+        assert_eq!(dict_entry(&plist, "b"), &Plist::Array(vec![]));
+    }
+
+    #[test]
+    fn numbers_keep_their_text() {
+        // A build setting is not a number to us: `1.0` and `1` differ, and so do
+        // `010` and `8`.
+        let plist = parse(b"{ a = -1; b = 1.5; c = 010; d = 0x10; }").expect("parses");
+        for (key, text) in [("a", "-1"), ("b", "1.5"), ("c", "010"), ("d", "0x10")] {
+            assert_eq!(dict_entry(&plist, key).as_str_value(), Some(text), "{key}");
+        }
+    }
+
+    #[test]
+    fn comments_are_ignored_inside_containers() {
+        let plist = parse(b"{ /* before */ a = 1; // trailing\n b = 2; }").expect("parses");
+        assert_eq!(dict_entry(&plist, "a").as_str_value(), Some("1"));
+        assert_eq!(dict_entry(&plist, "b").as_str_value(), Some("2"));
+    }
+
+    #[test]
+    fn an_unterminated_string_is_an_error() {
+        assert!(parse(b"{ a = \"unfinished; }").is_err());
+    }
+
+    #[test]
+    fn a_key_without_a_value_is_an_error() {
+        assert!(parse(b"{ a = ; }").is_err(), "a missing value was accepted");
+        assert!(parse(b"{ a 1; }").is_err(), "a missing '=' was accepted");
+    }
+
+    #[test]
+    fn data_values_are_read_as_they_are_written() {
+        // Xcode writes `<...>` for data. It appears in test plans and in
+        // entitlements, and silently dropping it would corrupt a build.
+        let plist = parse(b"{ a = <0a0b0c>; }").expect("parses");
+        assert_eq!(dict_entry(&plist, "a").as_str_value(), Some("<0a0b0c>"));
+    }
+}

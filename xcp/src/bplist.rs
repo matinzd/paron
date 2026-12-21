@@ -58,14 +58,23 @@ pub fn parse(bytes: &[u8]) -> Result<Plist, BPlistError> {
     if offset_size == 0 || ref_size == 0 || num_objects == 0 {
         return Err(BPlistError::Truncated);
     }
-    if table_offset + num_objects * offset_size > bytes.len() {
+    // A truncated file may claim counts that overflow: check with arithmetic
+    // that cannot, rather than panicking inside a build.
+    let table_length = num_objects
+        .checked_mul(offset_size)
+        .ok_or(BPlistError::Truncated)?;
+    let table_end = table_offset
+        .checked_add(table_length)
+        .ok_or(BPlistError::Truncated)?;
+    if table_end > bytes.len() {
         return Err(BPlistError::Truncated);
     }
 
-    let mut offsets = Vec::with_capacity(num_objects);
+    let mut offsets = Vec::with_capacity(num_objects.min(4096));
     for i in 0..num_objects {
         let start = table_offset + i * offset_size;
-        offsets.push(read_uint(&bytes[start..start + offset_size]) as usize);
+        let raw = bytes.get(start..start + offset_size).ok_or(BPlistError::Truncated)?;
+        offsets.push(read_uint(raw) as usize);
     }
 
     let reader = Reader {
@@ -103,13 +112,25 @@ impl<'a> Reader<'a> {
                 _ => Err(BPlistError::Unsupported(marker)),
             },
             0x1 => {
+                // Integers are two's complement, so a negative one has to be read
+                // as signed: `-7` is eight bytes of `f9` repeated, and reading
+                // them unsigned turns it into a very large number.
                 let size = 1usize << info;
                 let start = offset + 1;
                 let raw = self
                     .bytes
                     .get(start..start + size)
                     .ok_or(BPlistError::Truncated)?;
-                Ok(Plist::String(read_uint(raw).to_string()))
+                let value = match size {
+                    1 => i8::from_be_bytes([raw[0]]) as i64,
+                    2 => i16::from_be_bytes([raw[0], raw[1]]) as i64,
+                    4 => i32::from_be_bytes([raw[0], raw[1], raw[2], raw[3]]) as i64,
+                    8 => i64::from_be_bytes([
+                        raw[0], raw[1], raw[2], raw[3], raw[4], raw[5], raw[6], raw[7],
+                    ]),
+                    _ => return Err(BPlistError::Unsupported(marker)),
+                };
+                Ok(Plist::String(value.to_string()))
             }
             0x2 => {
                 let size = 1usize << info;
@@ -124,6 +145,24 @@ impl<'a> Reader<'a> {
                     _ => return Err(BPlistError::Unsupported(marker)),
                 };
                 Ok(Plist::String(value.to_string()))
+            }
+            0x4 => {
+                // Data, written the way the NeXTSTEP format writes it: as hex
+                // between angle brackets. A plist carries it for things like a
+                // test plan's configuration, and dropping it would silently
+                // change what a build reads.
+                let (count, start) = self.length(offset, info)?;
+                let raw = self
+                    .bytes
+                    .get(start..start + count)
+                    .ok_or(BPlistError::Truncated)?;
+                let mut text = String::with_capacity(count * 2 + 2);
+                text.push('<');
+                for byte in raw {
+                    text.push_str(&format!("{byte:02x}"));
+                }
+                text.push('>');
+                Ok(Plist::String(text))
             }
             0x5 | 0x6 => {
                 // ASCII or UTF-16 string.
@@ -230,5 +269,71 @@ mod tests {
             dict.get("CanonicalName").and_then(Plist::as_str_value),
             Some("iphoneos99.0")
         );
+    }
+}
+
+#[cfg(test)]
+mod coverage {
+    use super::*;
+
+    fn sample() -> Plist {
+        let bytes = std::fs::read(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../fixtures/Plists/sample-binary.plist"),
+        )
+        .expect("read the binary fixture, written by Python's plistlib");
+        parse(&bytes).expect("parses")
+    }
+
+    fn value<'a>(plist: &'a Plist, key: &str) -> &'a Plist {
+        match plist {
+            Plist::Dict(dict) => dict.get(key).unwrap_or_else(|| panic!("no {key}")),
+            other => panic!("not a dictionary: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn every_type_a_binary_plist_carries_is_read() {
+        let plist = sample();
+        assert_eq!(value(&plist, "String").as_str_value(), Some("a value"));
+        assert_eq!(value(&plist, "Integer").as_str_value(), Some("42"));
+        assert_eq!(value(&plist, "Negative").as_str_value(), Some("-7"));
+        assert_eq!(value(&plist, "Real").as_str_value(), Some("1.5"));
+        assert_eq!(value(&plist, "True").as_bool_value(), Some(true));
+        assert_eq!(value(&plist, "False").as_bool_value(), Some(false));
+        // A binary plist of the same content read as XML must agree with this,
+        // which is what the XML reader's test asserts.
+        // Data is written as hex between angle brackets, the way the NeXTSTEP
+        // format writes it — so both readers agree on the same file's contents.
+        assert_eq!(value(&plist, "Data").as_str_value(), Some("<0a0b0c>"));
+        assert!(matches!(value(&plist, "Array"), Plist::Array(items) if items.len() == 4));
+        assert!(matches!(value(&plist, "EmptyDict"), Plist::Dict(dict) if dict.is_empty()));
+        assert!(matches!(value(&plist, "EmptyArray"), Plist::Array(items) if items.is_empty()));
+    }
+
+    #[test]
+    fn a_nested_dictionary_is_reached() {
+        let plist = sample();
+        let nested = value(&plist, "Nested");
+        let deeper = match nested {
+            Plist::Dict(dict) => dict.get("Deeper").expect("Deeper"),
+            other => panic!("not a dictionary: {other:?}"),
+        };
+        assert!(matches!(deeper, Plist::Dict(dict) if dict.get("Leaf").is_some()));
+    }
+
+    #[test]
+    fn a_truncated_file_is_refused() {
+        let bytes = std::fs::read(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../fixtures/Plists/sample-binary.plist"),
+        )
+        .unwrap();
+        for cut in [4, 20, bytes.len() / 2] {
+            assert!(
+                parse(&bytes[..cut]).is_err(),
+                "a file truncated to {cut} bytes was accepted"
+            );
+        }
     }
 }
