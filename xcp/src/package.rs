@@ -476,6 +476,12 @@ fn copy_resource(
 pub fn uncompiled_kind(name: &str) -> Option<&'static str> {
     if name.ends_with(".storyboard") || name.ends_with(".xib") {
         Some("an interface file: `ibtool` compiles it into .storyboardc")
+    } else if name.ends_with(".xcdatamodeld") {
+        Some("a data model: `momc` compiles it into .momd")
+    } else if name.ends_with(".mlmodel") || name.ends_with(".mlpackage") {
+        Some("a Core ML model: `coremlc` compiles it into .mlmodelc")
+    } else if name.ends_with(".intentdefinition") {
+        Some("an intents file: `ibtool` compiles it into .intentdefinitionc")
     } else {
         None
     }

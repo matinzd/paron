@@ -88,6 +88,37 @@ pub enum Lang {
     None,
 }
 
+/// Source kinds that need a compiler this tool does not have, and what compiling
+/// them would produce.
+///
+/// These are not skipped silently: an unbuilt `.metal` is an app that cannot load
+/// its shaders, and an unbuilt data model is one that fails on its first fetch.
+pub fn uncompiled_source_kind(path: &Path) -> Option<&'static str> {
+    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+    let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("");
+    match extension {
+        "metal" => Some("the Metal compiler, which produces default.metallib"),
+        "xcdatamodeld" | "xcdatamodel" => Some("`momc`, which produces a .momd"),
+        "mlmodel" | "mlpackage" => Some("`coremlc`, which produces a .mlmodelc"),
+        "intentdefinition" => Some("`ibtool`, which produces a .intentdefinitionc"),
+        _ if name.ends_with(".xcdatamodeld") => Some("`momc`, which produces a .momd"),
+        _ => None,
+    }
+}
+
+/// The sources a target lists that nothing here can compile.
+pub fn uncompiled_sources(
+    sources: &[crate::pbxproj::SourceFile],
+) -> Vec<(String, &'static str)> {
+    sources
+        .iter()
+        .filter_map(|source| {
+            uncompiled_source_kind(&source.path)
+                .map(|what| (source.path.display().to_string(), what))
+        })
+        .collect()
+}
+
 pub fn language_of(path: &Path) -> Lang {
     match path.extension().and_then(|s| s.to_str()) {
         Some("swift") => Lang::Swift,
@@ -823,5 +854,51 @@ mod tests {
         let joined = argv.join(" ");
         assert!(joined.contains("-I /proj/include"), "got {joined}");
         assert!(joined.contains("-I /abs/inc"), "got {joined}");
+    }
+}
+
+#[cfg(test)]
+mod uncompiled_tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn source(path: &str) -> crate::pbxproj::SourceFile {
+        crate::pbxproj::SourceFile {
+            path: PathBuf::from(path),
+            file_type: None,
+        }
+    }
+
+    #[test]
+    fn source_kinds_nothing_compiles_are_named() {
+        assert!(uncompiled_source_kind(Path::new("Shaders/Blur.metal")).is_some());
+        assert!(uncompiled_source_kind(Path::new("Model.xcdatamodeld")).is_some());
+        assert!(uncompiled_source_kind(Path::new("Classifier.mlmodel")).is_some());
+        assert!(uncompiled_source_kind(Path::new("Intents.intentdefinition")).is_some());
+        // What this tool does compile, and what it never compiled anyway, are not
+        // offenders: a header in the Sources phase is normal.
+        assert!(uncompiled_source_kind(Path::new("main.m")).is_none());
+        assert!(uncompiled_source_kind(Path::new("App.swift")).is_none());
+        assert!(uncompiled_source_kind(Path::new("Header.h")).is_none());
+        assert!(uncompiled_source_kind(Path::new("README.md")).is_none());
+    }
+
+    #[test]
+    fn a_target_that_needs_a_missing_compiler_is_reported_with_its_files() {
+        let sources = [
+            source("Sources/App.swift"),
+            source("Sources/Blur.metal"),
+            source("Resources/Model.xcdatamodeld"),
+        ];
+        let offenders = uncompiled_sources(&sources);
+        assert_eq!(offenders.len(), 2, "got {offenders:?}");
+        assert!(offenders[0].0.ends_with("Blur.metal"));
+        assert!(offenders[1].0.ends_with("Model.xcdatamodeld"));
+    }
+
+    #[test]
+    fn an_ordinary_target_has_no_offenders() {
+        let sources = [source("main.m"), source("Helper.c"), source("View.mm")];
+        assert!(uncompiled_sources(&sources).is_empty());
     }
 }

@@ -23,6 +23,7 @@ Xcode installation. The reasoning is recorded in
 | Copy-files phases | done — frameworks and plug-ins are embedded where the loader looks |
 | Asset catalogs | images ship as loose files that `imageNamed:` finds, an `AppIcon.appiconset` becomes a real app icon through `CFBundleIcons`, and a compiled `Assets.car` is shipped when one sits beside the sources. The writer for the catalogue format is in progress |
 | Interface files | **not implemented** — `.storyboard`/`.xib` fail the build with a clear message |
+| Metal, Core Data, Core ML | **not implemented** — such sources and resources stop the build, naming the compiler they need (`XCP_IGNORE_UNCOMPILED_SOURCES`, `XCP_COPY_UNCOMPILED_RESOURCES` override) |
 | Shell script phases | done — run in phase order, with the environment a script expects |
 | Incremental builds | done — objects are reused when the source and the command are unchanged |
 | `xcp doctor` | done — says whether this machine can build, and what to install |
@@ -261,8 +262,11 @@ needs the 16-bit key an image set is looked up by, which is still open — see
 `docs/CAR.md`.
 
 What the missing compilers cost: per-device asset variants, tinting and focus
-variants, named colours and symbol images, and nib-installed controllers
-(`UIViewController(nibName:)`). A launch storyboard is no longer among them: when
+variants, named colours and symbol images, nib-installed controllers
+(`UIViewController(nibName:)`), shaders, data models and Core ML models. None of
+those are dropped quietly — a target that carries one stops the build and names
+the compiler it needs, because an app missing its `default.metallib` or `.momd` is
+an app that fails at runtime rather than builds smaller. A launch storyboard is no longer among them: when
 the named one does not ship, the bundle's plist gets the file-free
 `UILaunchScreen` dictionary instead, so the app launches with a blank launch
 screen rather than failing.

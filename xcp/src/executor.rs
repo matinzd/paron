@@ -16,6 +16,8 @@ pub enum BuildError {
     Resolve(ResolveError),
     /// The target has no source files.
     NoSources(String),
+    /// Sources that need a compiler this tool does not have.
+    UncompiledSources(Vec<(String, &'static str)>),
     /// One or more compile commands failed.
     Compile(Vec<String>),
     /// The link step failed.
@@ -37,6 +39,16 @@ impl std::fmt::Display for BuildError {
         match self {
             BuildError::Resolve(e) => write!(f, "resolve settings: {e}"),
             BuildError::NoSources(t) => write!(f, "target '{t}' has no compilable sources"),
+            BuildError::UncompiledSources(files) => {
+                write!(f, "these sources need a compiler that is not implemented:")?;
+                for (path, what) in files {
+                    write!(f, "\n  {path} — needs {what}")?;
+                }
+                write!(
+                    f,
+                    "\n\nset XCP_IGNORE_UNCOMPILED_SOURCES=1 to build without them"
+                )
+            }
             BuildError::Compile(errors) => {
                 write!(f, "compilation failed:\n{}", errors.join("\n"))
             }
@@ -528,6 +540,15 @@ impl Executor {
         obj_dir: &Path,
         base_dir: &Path,
     ) -> Result<Vec<PathBuf>, BuildError> {
+        // A source nothing here can compile is a broken app rather than a
+        // smaller build, so it stops the build unless it is explicitly ignored.
+        if std::env::var_os("XCP_IGNORE_UNCOMPILED_SOURCES").is_none() {
+            let offenders = crate::command::uncompiled_sources(sources);
+            if !offenders.is_empty() {
+                return Err(BuildError::UncompiledSources(offenders));
+            }
+        }
+
         let mut jobs: Vec<(PathBuf, Vec<String>)> = Vec::with_capacity(sources.len());
         for source in sources {
             let stem = source
