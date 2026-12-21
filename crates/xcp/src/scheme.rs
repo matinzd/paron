@@ -109,6 +109,10 @@ pub fn names(project: &Path) -> Vec<String> {
 /// and the parts that matter are `<BuildActionEntry>` elements with a
 /// `BlueprintName`, and the `<LaunchAction>`'s `buildConfiguration`.
 pub fn parse(text: &str, name: &str) -> Result<Scheme, String> {
+    // A commented-out `<BuildActionEntry>` is what Xcode leaves behind when a
+    // target is disabled in a scheme. Reading it as a target asks for a build of
+    // something the project may no longer have.
+    let text = &strip_comments(text);
     let mut scheme = Scheme {
         name: name.to_string(),
         ..Scheme::default()
@@ -124,7 +128,7 @@ pub fn parse(text: &str, name: &str) -> Result<Scheme, String> {
     }
 
     // Build action entries.
-    let mut rest = text;
+    let mut rest: &str = text;
     while let Some(position) = rest.find("<BuildActionEntry") {
         let entry = &rest[position..];
         let end = entry.find('>').ok_or("unterminated <BuildActionEntry>")?;
@@ -157,13 +161,74 @@ pub fn parse(text: &str, name: &str) -> Result<Scheme, String> {
     Ok(scheme)
 }
 
-/// The value of `name="..."` in an XML tag or attribute list.
+/// The value of `name="..."` in an XML tag or attribute list, with entities
+/// decoded: a target called `A & B` is written `A &amp; B`.
 fn attribute(text: &str, name: &str) -> Option<String> {
     let needle = format!("{name}=\"");
     let start = text.find(&needle)? + needle.len();
     let rest = &text[start..];
     let end = rest.find('"')?;
-    Some(rest[..end].to_string())
+    Some(decode_entities(&rest[..end]))
+}
+
+/// Remove `<!-- ... -->`, which may hold elements that look like the real ones.
+fn strip_comments(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find("<!--") {
+        out.push_str(&rest[..start]);
+        match rest[start..].find("-->") {
+            Some(end) => rest = &rest[start + end + 3..],
+            None => return out, // an unterminated comment swallows the rest
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
+fn decode_entities(text: &str) -> String {
+    if !text.contains('&') {
+        return text.to_string();
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(start) = rest.find('&') {
+        out.push_str(&rest[..start]);
+        let tail = &rest[start..];
+        match tail.find(';') {
+            Some(end) => {
+                let entity = &tail[1..end];
+                let decoded = match entity {
+                    "amp" => Some('&'),
+                    "lt" => Some('<'),
+                    "gt" => Some('>'),
+                    "quot" => Some('"'),
+                    "apos" => Some('\''),
+                    other => other
+                        .strip_prefix("#x")
+                        .and_then(|hex| u32::from_str_radix(hex, 16).ok())
+                        .or_else(|| other.strip_prefix('#').and_then(|dec| dec.parse().ok()))
+                        .and_then(char::from_u32),
+                };
+                match decoded {
+                    Some(character) => {
+                        out.push(character);
+                        rest = &tail[end + 1..];
+                    }
+                    None => {
+                        out.push('&');
+                        rest = &tail[1..];
+                    }
+                }
+            }
+            None => {
+                out.push('&');
+                rest = &tail[1..];
+            }
+        }
+    }
+    out.push_str(rest);
+    out
 }
 
 #[cfg(test)]
@@ -241,5 +306,100 @@ mod tests {
         let scheme = load(&root, "App").expect("loads");
         assert_eq!(scheme.build_entries.len(), 2);
         assert!(load(&root, "Missing").is_none());
+    }
+}
+
+#[cfg(test)]
+mod coverage {
+    use super::*;
+
+    /// A scheme with the shapes Xcode writes, including the ones a string search
+    /// can get wrong.
+    const TRICKY: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+<Scheme LastUpgradeVersion="2700" version="1.7">
+   <!-- <BuildActionEntry buildForRunning="YES"><BuildableReference BlueprintName="Commented" /></BuildActionEntry> -->
+   <BuildAction>
+      <BuildActionEntries>
+         <BuildActionEntry buildForRunning="YES">
+            <BuildableReference BuildableIdentifier="primary" BlueprintName="A &amp; B" ReferencedContainer="container:App.xcodeproj"></BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry buildForRunning="NO">
+            <BuildableReference BuildableIdentifier="primary" BlueprintName="Helper" ReferencedContainer="container:App.xcodeproj"></BuildableReference>
+         </BuildActionEntry>
+      </BuildActionEntries>
+   </BuildAction>
+   <LaunchAction buildConfiguration="Debug &amp; Test"></LaunchAction>
+</Scheme>
+"#;
+
+    #[test]
+    fn an_entry_inside_a_comment_is_not_a_target() {
+        // The reader searches for text, so a commented-out entry is the mistake it
+        // is most likely to make: Xcode keeps commented entries when a target is
+        // disabled, and building one that is not in the project fails the build.
+        let scheme = parse(TRICKY, "App").expect("parses");
+        let targets: Vec<&str> = scheme
+            .build_entries
+            .iter()
+            .map(|entry| entry.target.as_str())
+            .collect();
+        assert!(
+            !targets.iter().any(|target| target.contains("Commented")),
+            "a commented-out entry was read as a target: {targets:?}"
+        );
+    }
+
+    #[test]
+    fn xml_entities_in_names_and_configurations_are_decoded() {
+        let scheme = parse(TRICKY, "App").expect("parses");
+        assert!(
+            scheme.build_entries.iter().any(|entry| entry.target == "A & B"),
+            "entity not decoded: {:?}",
+            scheme.build_entries
+        );
+        assert_eq!(scheme.launch_configuration.as_deref(), Some("Debug & Test"));
+    }
+
+    #[test]
+    fn an_entry_not_built_for_running_is_marked() {
+        let scheme = parse(TRICKY, "App").expect("parses");
+        let helper = scheme
+            .build_entries
+            .iter()
+            .find(|entry| entry.target == "Helper")
+            .expect("Helper");
+        assert!(!helper.build_for_running, "buildForRunning=\"NO\" was ignored");
+        let main = scheme
+            .build_entries
+            .iter()
+            .find(|entry| entry.target == "A & B")
+            .expect("main");
+        assert!(main.build_for_running);
+    }
+
+    #[test]
+    fn a_scheme_that_says_nothing_useful_is_refused() {
+        assert!(parse("<Scheme></Scheme>", "Empty").is_err());
+    }
+
+    #[test]
+    fn a_scheme_is_found_by_either_directory() {
+        let dir = std::env::temp_dir().join("xcp_scheme_dirs");
+        let _ = std::fs::remove_dir_all(&dir);
+        let project = dir.join("App.xcodeproj");
+        std::fs::create_dir_all(project.join("xcshareddata/xcschemes")).unwrap();
+        std::fs::create_dir_all(project.join("xcuserdata/someone.xcuserdatad/xcschemes")).unwrap();
+        std::fs::write(project.join("xcshareddata/xcschemes/Shared.xcscheme"), TRICKY).unwrap();
+        std::fs::write(
+            project.join("xcuserdata/someone.xcuserdatad/xcschemes/Personal.xcscheme"),
+            TRICKY,
+        )
+        .unwrap();
+
+        let mut found = names(&project);
+        found.sort();
+        assert_eq!(found, vec!["Personal".to_string(), "Shared".to_string()]);
+        assert!(load(&project, "Shared").is_some(), "shared scheme not found");
+        assert!(load(&project, "Personal").is_some(), "personal scheme not found");
     }
 }
