@@ -24,6 +24,9 @@ docker cp -q . "$cid":/ws
 # xcp compiled for macOS, objects from another architecture, stale fixture
 # binaries. Strip them so everything the command builds is built there.
 docker exec "$cid" sh -c 'cd /ws && rm -rf target fixtures/*/.build .sdk-prepared' >/dev/null 2>&1 || true
+# In a git worktree `.git` is a file naming a path on the host, and every git
+# command run under it fails.
+docker exec "$cid" sh -c 'cd /ws && if [ -f .git ]; then rm .git; fi'
 
 docker exec -e "TERM=${TERM:-xterm}" "$cid" sh -c "cd /ws && $*"
 
