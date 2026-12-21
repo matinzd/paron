@@ -134,7 +134,7 @@ sixteen add `UIView`, `UILabel`, `NSMutableArray`, `UIFont`, `UIFontDescriptor`,
 Both files end with `LNE\0` (the view nib also carries `LSE\0` earlier), which
 looks like a trailer rather than a table entry.
 
-## The reader
+## The reader and the writer
 
 `xcp::nib` parses these files, and `fixtures/StoryboardSample/compiled/` holds what
 `ibtool` produced for the sample storyboard so it is tested against the compiler
@@ -143,11 +143,32 @@ it: the header's integers are little-endian (nothing else in the file mixes
 endianness), and a class entry carries four anonymous bytes when a flag is set —
 `UIFont` and `UIColor` have them, the rest do not.
 
+## Writing one
+
+`Nib::write` lays a nib out again: the header with its four computed offsets, then
+objects, keys, values and classes, then the trailer. Reading `ibtool`'s output and
+writing it back reproduces its bytes **exactly**, which is the test that matters —
+a serialiser that round-trips its own output proves nothing.
+
+That test earned its keep twice. Type `0x08` holds bytes rather than text: colour
+components and geometry arrive through it too, so a reader that decodes it as a
+string corrupts them. And type `0x07` is eight bytes, a double — `20.0` in the
+sample — not the two the first pass assumed.
+
+A nib this code wrote is accepted by the system: a storyboard compiled by
+`ibtool`, with its view nib rewritten to retitle the label, loads in the simulator
+and draws the new text.
+
 ## What is still unknown
 
 The four anonymous bytes in some class entries, the trailing `LNE`/`LSE` records,
-and which values each class requires — a nib writer needs the last of those, since
-a nib is only correct if the objects it names have the properties UIKit expects.
+and which values each class requires. The last is what stands between rewriting a
+nib and compiling one from a storyboard: a rewrite keeps every property ibtool
+wrote, while a fresh nib has to know that a `UILabel` wants `UIText` and a font
+and a text colour, and that a `UIView` wants bounds, a centre and a content mode.
+
+So the writer exists and is verified, but it writes *from* a nib, not yet from a
+`.storyboard`.
 
 Connections, though, are no longer a mystery: `UIRuntimeOutletConnection` is an
 object like any other, holding `UISource` and `UIDestination` values, and both are
