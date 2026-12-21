@@ -89,14 +89,23 @@ really is: the storyboard's attributes, named.
 
 ### Values
 
-The value table is a flat run of records, one per property, each beginning with a
-key index and a type. Two types are already legible from the bytes:
+The value table is a flat run of records, one per property: a key index as one of
+those integers, then a **type as a plain byte**, then a payload whose shape the
+type decides.
 
-* **a string** — `85 08 8c "IBFilesOwner"`: key 5, type 8, length 12, the bytes;
-* **an integer** — `88 0a 01 00 00 00`: key 8, type 10, four bytes.
+| type | payload | read as |
+|---|---|---|
+| `0x00` | one integer | a reference to an object by index |
+| `0x05` | none | empty |
+| `0x08` | length, then bytes | a string (`85 08 8c "IBFilesOwner"` is key 5, type 8, twelve bytes) |
+| `0x0a` | four bytes, little-endian | an integer (`88 0a 01 00 00 00` is key 8, value 1) |
 
-Other records have a shape of their own (`b5 00 01 a6 05`), which is where the
-decode currently stops.
+Reading the controller nib this way consumes its table exactly — 323 bytes, and
+the records end where the class table begins — which is the check that the shapes
+are right. The view nib decodes the same way until a record with type `0x07` or
+`0x09`, whose payload is not identified yet; both appear where a view's geometry
+and colour would be, so they are probably the primitive encodings (`NSRect`,
+`NSColor`) rather than anything structural.
 
 ### Classes
 
