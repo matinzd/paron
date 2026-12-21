@@ -6,6 +6,7 @@
 //! builds that directory from a build's outputs, so `xcp build` ends with
 //! something that can be installed rather than a bare binary.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -68,8 +69,15 @@ pub fn assemble(spec: &BundleSpec<'_>) -> io::Result<AppBundle> {
     fs::copy(spec.executable, &executable)?;
     make_executable(&executable)?;
 
+    let mut icons: Vec<String> = Vec::new();
     for resource in spec.resources {
-        copy_resource(resource, &app_path)?;
+        if let Some(expansion) = copy_resource(resource, &app_path)? {
+            for icon in expansion.icons {
+                if !icons.contains(&icon) {
+                    icons.push(icon);
+                }
+            }
+        }
     }
 
     // Copy-files phases: frameworks and plug-ins go into their own directory
@@ -92,8 +100,8 @@ pub fn assemble(spec: &BundleSpec<'_>) -> io::Result<AppBundle> {
     check_uncompiled_resources(spec.resources)?;
 
     let info = match spec.info_plist {
-        Some(path) if path.exists() => processed_info(path, spec)?,
-        _ => default_info(spec),
+        Some(path) if path.exists() => processed_info(path, spec, &icons)?,
+        _ => default_info(spec, &icons),
     };
     let info_plist = app_path.join("Info.plist");
     fs::write(&info_plist, info)?;
@@ -128,7 +136,7 @@ pub fn sign_bundle(
 
 /// Read the project's `Info.plist`, expand `$(VAR)` references, and make sure
 /// the keys the device requires are present.
-fn processed_info(path: &Path, spec: &BundleSpec<'_>) -> io::Result<String> {
+fn processed_info(path: &Path, spec: &BundleSpec<'_>, icons: &[String]) -> io::Result<String> {
     let text = fs::read_to_string(path)?;
     let mut plist = if crate::xmlplist::is_xml(&text) {
         crate::xmlplist::parse(&text).map_err(|e| {
@@ -184,13 +192,43 @@ fn processed_info(path: &Path, spec: &BundleSpec<'_>) -> io::Result<String> {
         );
     }
 
+    set_icons(&mut dict, icons);
     Ok(to_xml(&Plist::Dict(dict)))
 }
 
+/// Name the icons a catalogue shipped, when the plist does not already.
+///
+/// Without `Assets.car` the launcher reads `CFBundleIcons`, whose entries are file
+/// base names: `AppIcon60x60` finds `AppIcon60x60@2x.png` and `@3x` beside it.
+fn set_icons(dict: &mut PlistDict, icons: &[String]) {
+    if icons.is_empty() || dict.get("CFBundleIcons").is_some() {
+        return;
+    }
+    let files = Plist::Array(
+        icons
+            .iter()
+            .map(|icon| Plist::String(icon.clone()))
+            .collect(),
+    );
+    let primary = PlistDict::from_entries(vec![(
+        "CFBundleIconFiles".to_string(),
+        files,
+    )]);
+    dict.insert(
+        "CFBundleIcons",
+        Plist::Dict(PlistDict::from_entries(vec![(
+            "CFBundlePrimaryIcon".to_string(),
+            Plist::Dict(primary),
+        )])),
+    );
+    // The name form some systems read first.
+    dict.insert("CFBundleIconName", Plist::String(icons[0].clone()));
+}
+
 /// The smallest plist a device will launch: used when a target has none.
-fn default_info(spec: &BundleSpec<'_>) -> String {
+fn default_info(spec: &BundleSpec<'_>, icons: &[String]) -> String {
     let identifier = format!("com.example.{}", spec.name.to_lowercase());
-    let dict = PlistDict::from_entries(vec![
+    let mut dict = PlistDict::from_entries(vec![
         (
             "CFBundleExecutable".to_string(),
             Plist::String(spec.name.to_string()),
@@ -209,6 +247,7 @@ fn default_info(spec: &BundleSpec<'_>) -> String {
             Plist::String("6.0".to_string()),
         ),
     ]);
+    set_icons(&mut dict, icons);
     let mut dict = dict;
     if let Some(platform) = spec.platform {
         dict.insert(
@@ -340,7 +379,10 @@ fn escape(text: &str) -> String {
     out
 }
 
-fn copy_resource(resource: &crate::pbxproj::Resource, destination: &Path) -> io::Result<()> {
+fn copy_resource(
+    resource: &crate::pbxproj::Resource,
+    destination: &Path,
+) -> io::Result<Option<CatalogExpansion>> {
     // Ship the compiled form when the build host produced one beside the source:
     // the source catalogue is not what an app reads.
     let source = compiled_counterpart(&resource.source)
@@ -358,8 +400,7 @@ fn copy_resource(resource: &crate::pbxproj::Resource, destination: &Path) -> io:
             .is_some_and(|name| name.ends_with(".xcassets"))
         && compiled_counterpart(&resource.source).is_none()
     {
-        expand_asset_catalog(&resource.source, destination)?;
-        return Ok(());
+        return expand_asset_catalog(&resource.source, destination).map(Some);
     }
     let target = match &resource.destination {
         Some(relative) => {
@@ -377,10 +418,11 @@ fn copy_resource(resource: &crate::pbxproj::Resource, destination: &Path) -> io:
         }
     };
     if source.is_dir() {
-        copy_tree(source, &target)
+        copy_tree(source, &target)?;
     } else {
-        fs::copy(source, &target).map(|_| ())
+        fs::copy(source, &target)?;
     }
+    Ok(None)
 }
 
 /// The resource kinds that need a compiler of their own, and what compiling
@@ -401,8 +443,18 @@ pub fn uncompiled_kind(name: &str) -> Option<&'static str> {
 /// as `Sample@2x.png` / `Sample@3x.png`. The rest of a catalogue — colours,
 /// symbols, app icons, rendering intents — needs the compiled form and is not
 /// carried here.
-pub fn expand_asset_catalog(catalog: &Path, destination: &Path) -> io::Result<usize> {
-    let mut copied = 0;
+/// What a catalogue put in the bundle.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct CatalogExpansion {
+    /// Images copied out of image sets.
+    pub images: usize,
+    /// Icon names an app can list in `CFBundleIconFiles`: the size-named base,
+    /// for which the 2x and 3x files sit beside it.
+    pub icons: Vec<String>,
+}
+
+pub fn expand_asset_catalog(catalog: &Path, destination: &Path) -> io::Result<CatalogExpansion> {
+    let mut expansion = CatalogExpansion::default();
     for entry in fs::read_dir(catalog)? {
         let entry = entry?;
         let path = entry.path();
@@ -412,6 +464,9 @@ pub fn expand_asset_catalog(catalog: &Path, destination: &Path) -> io::Result<us
             .unwrap_or("")
             .to_string();
         let Some(set) = name.strip_suffix(".imageset") else {
+            if let Some(base) = expand_app_icon_set(&path, destination)? {
+                expansion.icons.push(base);
+            }
             continue;
         };
         let contents = match fs::read_to_string(path.join("Contents.json")) {
@@ -445,10 +500,51 @@ pub fn expand_asset_catalog(catalog: &Path, destination: &Path) -> io::Result<us
                 .unwrap_or("png");
             let to = destination.join(format!("{set}{suffix}.{extension}"));
             fs::copy(&from, &to)?;
-            copied += 1;
+            expansion.images += 1;
         }
     }
-    Ok(copied)
+    Ok(expansion)
+}
+
+/// Copy an `*.appiconset`'s images out as `AppIcon<size>[@2x|@3x].png`.
+///
+/// A device without a compiled catalogue falls back to `CFBundleIcons`, which
+/// names a file base such as `AppIcon60x60` and then looks for `@2x` and `@3x`
+/// beside it. Returns that base name when the set held anything.
+fn expand_app_icon_set(set: &Path, destination: &Path) -> io::Result<Option<String>> {
+    let Ok(contents) = fs::read_to_string(set.join("Contents.json")) else {
+        return Ok(None);
+    };
+    let Ok(json) = crate::json::parse(&contents) else {
+        return Ok(None);
+    };
+    let Some(crate::json::Json::Array(images)) = json.get("images") else {
+        return Ok(None);
+    };
+    let mut named: Option<String> = None;
+    for image in images {
+        let (Some(filename), Some(size)) = (
+            image.get("filename").and_then(|f| f.as_str()),
+            image.get("size").and_then(|s| s.as_str()),
+        ) else {
+            continue;
+        };
+        let from = set.join(filename);
+        if !from.is_file() {
+            continue;
+        }
+        let suffix = match image.get("scale").and_then(|s| s.as_str()) {
+            Some("2x") => "@2x",
+            Some("3x") => "@3x",
+            _ => "",
+        };
+        let extension = from.extension().and_then(|e| e.to_str()).unwrap_or("png");
+        let base = format!("AppIcon{size}");
+        let to = destination.join(format!("{base}{suffix}.{extension}"));
+        fs::copy(&from, &to)?;
+        named.get_or_insert(base);
+    }
+    Ok(named)
 }
 
 /// The compiled form of an uncompiled resource, when a build host produced it
@@ -567,8 +663,9 @@ mod tests {
         let catalogue = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../fixtures/AssetsSample/Sources/Assets.xcassets");
         let out = temp_dir("assets_loose");
-        let copied = expand_asset_catalog(&catalogue, &out).expect("expands");
-        assert_eq!(copied, 1, "one image in the sample catalogue");
+        let expansion = expand_asset_catalog(&catalogue, &out).expect("expands");
+        assert_eq!(expansion.images, 1, "one image in the sample catalogue");
+        assert!(expansion.icons.is_empty(), "the sample has no app icon");
 
         let shipped = out.join("Sample.png");
         assert!(shipped.is_file(), "the set name names the file");
@@ -620,12 +717,68 @@ mod tests {
         }
         let out = dir.join("bundle");
         fs::create_dir_all(&out).unwrap();
-        assert_eq!(expand_asset_catalog(&catalogue, &out).unwrap(), 3);
+        assert_eq!(expand_asset_catalog(&catalogue, &out).unwrap().images, 3);
 
         for expected in ["Icon.png", "Icon@2x.png", "Icon@3x.png"] {
             assert!(out.join(expected).is_file(), "missing {expected}");
         }
         assert_eq!(fs::read(out.join("Icon@2x.png")).unwrap(), b"two.png");
+    }
+
+    #[test]
+    fn an_app_icon_set_becomes_a_named_icon_and_a_plist_entry() {
+        // Without a compiled catalogue the launcher reads `CFBundleIcons`, whose
+        // entries are file base names.
+        let dir = temp_dir("app_icon");
+        let catalogue = dir.join("Assets.xcassets");
+        let set = catalogue.join("AppIcon.appiconset");
+        fs::create_dir_all(&set).unwrap();
+        fs::write(
+            set.join("Contents.json"),
+            r#"{"images":[
+                 {"filename":"icon2x.png","idiom":"iphone","scale":"2x","size":"60x60"},
+                 {"filename":"icon3x.png","idiom":"iphone","scale":"3x","size":"60x60"}],
+                 "info":{"version":1}}"#,
+        )
+        .unwrap();
+        fs::write(set.join("icon2x.png"), b"two").unwrap();
+        fs::write(set.join("icon3x.png"), b"three").unwrap();
+
+        let out = dir.join("bundle");
+        fs::create_dir_all(&out).unwrap();
+        let expansion = expand_asset_catalog(&catalogue, &out).unwrap();
+        assert_eq!(expansion.icons, vec!["AppIcon60x60".to_string()]);
+        assert!(out.join("AppIcon60x60@2x.png").is_file());
+        assert!(out.join("AppIcon60x60@3x.png").is_file());
+
+        // And a bundle assembled from it names the icon in its plist.
+        let exe = fake_executable(&dir);
+        let info = dir.join("Info.plist");
+        fs::write(&info, "<?xml version=\"1.0\"?><plist version=\"1.0\"><dict><key>CFBundleIdentifier</key><string>com.example.icons</string></dict></plist>").unwrap();
+        let products = dir.join("products");
+        fs::create_dir_all(&products).unwrap();
+        let bundle = assemble(&BundleSpec {
+            name: "Icons",
+            executable: &exe,
+            info_plist: Some(&info),
+            resources: &[crate::pbxproj::Resource {
+                source: catalogue.clone(),
+                destination: None,
+            }],
+            settings: &[],
+            destination: &products,
+            platform: Some("iPhoneOS"),
+            minimum_os: Some("17.0"),
+            device_families: &[1],
+            copy_files: &[],
+            bundle_extension: "app",
+            package_type: "APPL",
+        })
+        .unwrap();
+        let plist = fs::read_to_string(&bundle.info_plist).unwrap();
+        assert!(plist.contains("CFBundleIcons"), "no CFBundleIcons in {plist}");
+        assert!(plist.contains("AppIcon60x60"), "the icon base name is missing");
+        assert!(bundle.path.join("AppIcon60x60@2x.png").is_file());
     }
 
     #[test]

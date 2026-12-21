@@ -21,7 +21,7 @@ Xcode installation. The reasoning is recorded in
 | `.xcconfig` files | done — `baseConfigurationReference` chains, `#include`, `$(inherited)` |
 | Frameworks phase | done — `PBXFrameworksBuildPhase` becomes `-framework`/`-l` arguments |
 | Copy-files phases | done — frameworks and plug-ins are embedded where the loader looks |
-| Asset catalogs | images ship as loose files that `imageNamed:` finds; a compiled `Assets.car` is shipped when one sits beside the sources. The writer for the catalogue format is in progress |
+| Asset catalogs | images ship as loose files that `imageNamed:` finds, an `AppIcon.appiconset` becomes a real app icon through `CFBundleIcons`, and a compiled `Assets.car` is shipped when one sits beside the sources. The writer for the catalogue format is in progress |
 | Interface files | **not implemented** — `.storyboard`/`.xib` fail the build with a clear message |
 | Shell script phases | done — run in phase order, with the environment a script expects |
 | Incremental builds | done — objects are reused when the source and the command are unchanged |
@@ -241,8 +241,16 @@ CI job can compile them and hand them to the Linux build.
 the build: `xcp` copies each image set out as a loose file — `Sample.imageset`
 becomes `Sample.png`, its 2x and 3x entries `Sample@2x.png` and `Sample@3x.png` —
 and `imageNamed:` looks for exactly that when the bundle carries no `Assets.car`.
-The app needs no change; what is lost is the rest of a catalogue (colours,
-symbols, app icons, rendering intents), so this covers images and nothing else.
+The app needs no change.
+
+An `AppIcon.appiconset` is carried too: its images are copied out as
+`AppIcon60x60@2x.png` and friends, and `Info.plist` gains a `CFBundleIcons` entry
+naming `AppIcon60x60`, which is what the launcher reads when there is no
+catalogue. Both paths were checked on a simulator: the app draws its image and its
+icon appears on the home screen.
+
+What is lost is the rest of a catalogue — named colours, symbol images, per-device
+variant selection and rendering intents.
 
 The writer is `xcp::car`: it emits a rendition (prologue, attribute table, `MLEC`,
 pixel frame) that reproduces `actool`'s own bytes for small images, and rewrites
