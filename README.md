@@ -30,6 +30,7 @@ Xcode installation. The reasoning is recorded in
 | Cross-compilation to iOS | done — iOS triples, sysroot, `ld64.lld`, SDK stub preparation, Swift toolchain selection |
 | Linking against the SDK | done — links against Apple's `Foundation.tbd`/`UIKit.tbd` |
 | Packaging `.app` | done — bundle layout, `Info.plist` variable expansion, resources |
+| Archiving | done — `xcodebuild archive` writes an `.xcarchive` and, with `--ipa`, a `Payload/` zip |
 | Signing (ad-hoc) | done — the bundle seals and passes `codesign --verify --strict` |
 | Signing (identity) | done — real Apple Development signature, verified by `codesign` |
 | Device install | **done** — installed and launched on an iPhone from Linux |
@@ -270,6 +271,23 @@ an app that fails at runtime rather than builds smaller. A launch storyboard is 
 the named one does not ship, the bundle's plist gets the file-free
 `UILaunchScreen` dictionary instead, so the app launches with a blank launch
 screen rather than failing.
+
+## Archiving
+
+`xcodebuild archive` builds and packages what it produced the way a handover
+expects: `Archive.xcarchive/Products/Applications/<App>.app`, a `dSYMs` directory,
+and an `Info.plist` naming the app and its versions. `--ipa` also writes a
+`Payload/<App>.app` zip:
+
+```sh
+xcp xcodebuild archive -project App/App.xcodeproj -target App -sdk iphoneos \
+    --sdk-root .sdk-prepared \
+    -archivePath build/App.xcarchive --ipa build/App.ipa
+```
+
+The zip is stored rather than deflated — no dependency, and every unarchiver
+reads it — and its entries carry a fixed timestamp, so two archives of the same
+build are the same bytes.
 
 ## Running on a device
 

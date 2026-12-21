@@ -26,6 +26,8 @@ pub enum Action {
     Build,
     /// Remove the build products.
     Clean,
+    /// Build, then package the app as an `.xcarchive` (and optionally an `.ipa`).
+    Archive,
     /// Print the tool's version.
     Version,
 }
@@ -54,6 +56,10 @@ pub struct Invocation {
     /// -derivedDataPath: where products go (defaults to `<project dir>/.build`).
     pub derived_data: Option<PathBuf>,
     pub quiet: bool,
+    /// `-archivePath`: where the `.xcarchive` goes.
+    pub archive_path: Option<PathBuf>,
+    /// `--ipa`: also write an `.ipa` here.
+    pub ipa_path: Option<PathBuf>,
     pub action: Action,
 }
 
@@ -86,6 +92,8 @@ pub fn parse(args: &[String]) -> Result<Invocation, ParseError> {
     let mut scheme = None;
     let mut derived_data = None;
     let mut quiet = false;
+    let mut archive_path: Option<PathBuf> = None;
+    let mut ipa_path: Option<PathBuf> = None;
     let mut action: Option<Action> = None;
 
     let mut iter = args.iter();
@@ -114,6 +122,8 @@ pub fn parse(args: &[String]) -> Result<Invocation, ParseError> {
             }
             "-scheme" => scheme = iter.next().cloned(),
             "-derivedDataPath" => derived_data = iter.next().map(PathBuf::from),
+            "-archivePath" | "--archive-path" => archive_path = iter.next().map(PathBuf::from),
+            "--ipa" => ipa_path = iter.next().map(PathBuf::from),
             // -destination selects a simulator or device; we build for the host
             // or -sdk, so accept and ignore it rather than failing scripts.
             "-destination" => {
@@ -125,6 +135,7 @@ pub fn parse(args: &[String]) -> Result<Invocation, ParseError> {
             "-showBuildSettings" => action = Some(Action::ShowBuildSettings),
             "build" => action = Some(Action::Build),
             "clean" => action = Some(Action::Clean),
+            "archive" => action = Some(Action::Archive),
             other if other.starts_with('-') => {
                 return Err(ParseError(format!("unsupported option '{other}'")));
             }
@@ -148,6 +159,8 @@ pub fn parse(args: &[String]) -> Result<Invocation, ParseError> {
             scheme,
             derived_data,
             quiet,
+            archive_path: None,
+            ipa_path: None,
             action: Action::Version,
         });
     }
@@ -167,6 +180,8 @@ pub fn parse(args: &[String]) -> Result<Invocation, ParseError> {
         scheme,
         derived_data,
         quiet,
+        archive_path,
+        ipa_path,
         action: action.unwrap_or(Action::Build),
     })
 }
@@ -323,6 +338,7 @@ pub fn run(args: &[String]) -> i32 {
     match invocation.action {
         // Handled above, before the project is read.
         Action::Version => 0,
+        Action::Archive => archive(&project, &invocation),
         Action::List => {
             let mut targets = Vec::new();
             for t in project.targets() {
@@ -438,13 +454,16 @@ fn project_name(project_file: &Path) -> String {
         .to_string()
 }
 
-fn build(project: &PbxProject, invocation: &Invocation) -> i32 {
+/// Build the invocation's target and hand back what was produced.
+///
+/// `build` prints and `archive` packages, but they run the same steps.
+fn perform_build(
+    project: &PbxProject,
+    invocation: &Invocation,
+) -> Result<crate::executor::BuildOutput, String> {
     let target = match resolve_target(project, invocation, Path::new(&invocation.project)) {
         Ok(target) => target,
-        Err(e) => {
-            eprintln!("xcodebuild: error: {e}");
-            return 2;
-        }
+        Err(e) => return Err(e.to_string()),
     };
     let configuration = invocation.configuration.as_deref().unwrap_or("Debug");
     let base_dir = project_dir(&invocation.project);
@@ -487,11 +506,9 @@ fn build(project: &PbxProject, invocation: &Invocation) -> i32 {
                     }
                 }
                 None => {
-                    eprintln!(
-                        "xcodebuild: error: no iOS Simulator SDK found. Pass --sdk-root, \
-                         set IPHONESIMULATOR_SDK, or install Xcode."
-                    );
-                    return 2;
+                    return Err("no iOS Simulator SDK found. Pass --sdk-root, set \
+                                IPHONESIMULATOR_SDK, or install Xcode."
+                        .to_string())
                 }
             }
         }
@@ -509,11 +526,9 @@ fn build(project: &PbxProject, invocation: &Invocation) -> i32 {
                     }
                 }
                 None => {
-                    eprintln!(
-                        "xcodebuild: error: no iOS SDK found. Pass --sdk-root, set \
-                         IPHONEOS_SDK, or install Xcode."
-                    );
-                    return 2;
+                    return Err("no iOS SDK found. Pass --sdk-root, set IPHONEOS_SDK, or \
+                                install Xcode."
+                        .to_string())
                 }
             }
         }
@@ -560,15 +575,88 @@ fn build(project: &PbxProject, invocation: &Invocation) -> i32 {
             .to_string(),
         ),
     };
-    match executor.build_with_dependencies(
-        project,
-        &base_dir,
-        &build_dir,
-        &target,
-        configuration,
-        &build_target,
-        false,
-    ) {
+    executor
+        .build_with_dependencies(
+            project,
+            &base_dir,
+            &build_dir,
+            &target,
+            configuration,
+            &build_target,
+            false,
+        )
+        .map_err(|e| e.to_string())
+}
+
+/// `archive`: build, then package the app the way an `.xcarchive` and an `.ipa`
+/// are laid out.
+fn archive(project: &PbxProject, invocation: &Invocation) -> i32 {
+    let output = match perform_build(project, invocation) {
+        Ok(output) => output,
+        Err(e) => {
+            eprintln!("xcodebuild: error: {e}");
+            eprintln!("** ARCHIVE FAILED **");
+            return 1;
+        }
+    };
+    let Some(bundle) = output.app_bundle else {
+        eprintln!("xcodebuild: error: this target produces no app bundle to archive");
+        eprintln!("** ARCHIVE FAILED **");
+        return 1;
+    };
+    let archive_path = invocation
+        .archive_path
+        .clone()
+        .unwrap_or_else(|| bundle.path.with_extension("xcarchive"));
+    let properties = crate::archive::ArchiveProperties {
+        identifier: crate::sign::bundle_identifier(&bundle.info_plist),
+        short_version: plist_value(&bundle.info_plist, "CFBundleShortVersionString"),
+        version: plist_value(&bundle.info_plist, "CFBundleVersion"),
+        signing_identity: invocation.identity.clone(),
+        name: bundle
+            .path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .map(|s| s.to_string()),
+    };
+    if let Err(e) = crate::archive::write_archive(&bundle.path, &archive_path, &properties) {
+        eprintln!("xcodebuild: error: {e}");
+        eprintln!("** ARCHIVE FAILED **");
+        return 1;
+    }
+    println!("    Archive {}", archive_path.display());
+
+    if let Some(ipa) = &invocation.ipa_path {
+        if let Err(e) = crate::archive::write_ipa(&bundle.path, ipa) {
+            eprintln!("xcodebuild: error: {e}");
+            eprintln!("** ARCHIVE FAILED **");
+            return 1;
+        }
+        println!("    Export {}", ipa.display());
+    }
+    println!("** ARCHIVE SUCCEEDED **");
+    0
+}
+
+/// A string out of a bundle's `Info.plist`, when it can be read.
+fn plist_value(info_plist: &Path, key: &str) -> Option<String> {
+    let bytes = std::fs::read(info_plist).ok()?;
+    let plist = match String::from_utf8(bytes.clone()) {
+        Ok(text) if crate::xmlplist::is_xml(&text) => crate::xmlplist::parse(&text).ok()?,
+        _ => crate::bplist::parse(&bytes).ok()?,
+    };
+    let crate::plist::Plist::Dict(dict) = plist else {
+        return None;
+    };
+    match dict.get(key)? {
+        crate::plist::Plist::String(value) => Some(value.clone()),
+        _ => None,
+    }
+}
+
+/// `build`: run the build and report it.
+fn build(project: &PbxProject, invocation: &Invocation) -> i32 {
+    match perform_build(project, invocation) {
         Ok(output) => {
             if !invocation.quiet {
                 // An application product is reported as its bundle, which is
@@ -577,7 +665,7 @@ fn build(project: &PbxProject, invocation: &Invocation) -> i32 {
                     Some(bundle) => bundle.path.display().to_string(),
                     None => output.exe_path.display().to_string(),
                 };
-                println!("    Built {artefact} for {target} ({configuration})");
+                println!("    Built {artefact} for {}", invocation.target.as_deref().unwrap_or("target"));
                 println!("** BUILD SUCCEEDED **");
             }
             0
@@ -672,9 +760,38 @@ mod tests {
                 scheme: None,
                 derived_data: None,
                 quiet: false,
+                archive_path: None,
+                ipa_path: None,
                 action: Action::Build,
             }
         );
+    }
+
+    #[test]
+    fn archive_takes_a_path_and_an_optional_ipa() {
+        let parsed = parse(&args(&[
+            "archive",
+            "-project",
+            "App.xcodeproj",
+            "-target",
+            "App",
+            "-sdk",
+            "iphoneos",
+            "-archivePath",
+            "out/App.xcarchive",
+            "--ipa",
+            "out/App.ipa",
+        ]))
+        .expect("parse");
+        assert_eq!(parsed.action, Action::Archive);
+        assert_eq!(parsed.archive_path, Some(PathBuf::from("out/App.xcarchive")));
+        assert_eq!(parsed.ipa_path, Some(PathBuf::from("out/App.ipa")));
+
+        // An archive without -archivePath still parses; the action names the
+        // default location when it runs.
+        let bare = parse(&args(&["archive", "-project", "App.xcodeproj"])).expect("parse");
+        assert_eq!(bare.archive_path, None);
+        assert_eq!(bare.ipa_path, None);
     }
 
     #[test]

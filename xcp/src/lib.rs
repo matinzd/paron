@@ -5,6 +5,7 @@
 //! project model, resolves build settings, and will drive the clang/swift/lld
 //! toolchain to produce binaries.
 
+pub mod archive;
 pub mod bplist;
 pub mod car;
 pub mod cms;
