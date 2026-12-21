@@ -18,6 +18,7 @@ Xcode installation. The reasoning is recorded in
 | Project parsing, settings, sources | done — `.pbxproj`, `$(VAR)`/`$(inherited)`, `compile_commands.json` |
 | `xcodebuild`-compatible front end | done — `-project`, `-target`, `-scheme` (reads `.xcscheme`), `-configuration`, `-sdk`, `-derivedDataPath`, `-list`, `-showBuildSettings`, `build`, `clean` |
 | Target dependencies | done — dependencies build first, static libraries are archived and linked |
+| Swift packages | **local packages only** — a package living in the project is built (module plus static library) and linked; remote packages are refused by name |
 | `.xcconfig` files | done — `baseConfigurationReference` chains, `#include`, `$(inherited)` |
 | Frameworks phase | done — `PBXFrameworksBuildPhase` becomes `-framework`/`-l` arguments; an `.xcframework` contributes the slice for the platform being built |
 | Copy-files phases | done — frameworks and plug-ins are embedded where the loader looks |

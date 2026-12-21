@@ -25,6 +25,7 @@ pub mod sdk;
 pub mod test_runner;
 pub mod sign;
 pub mod storyboard;
+pub mod swiftpm;
 pub mod storyboardtool;
 pub mod xcodebuild;
 pub mod xcconfig;

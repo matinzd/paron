@@ -455,6 +455,7 @@ fn main() {
             sign_options: xcp::sign::SignOptions::default(),
             toolchain: toolchain.clone(),
             extra_link_args: link_args.clone(),
+            extra_include_dirs: Vec::new(),
         };
         let output = executor
             .build(

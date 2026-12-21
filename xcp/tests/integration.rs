@@ -231,6 +231,7 @@ fn executor_builds_and_runs_cli() {
         sign_options: xcp::sign::SignOptions::default(),
         toolchain,
         extra_link_args: Vec::new(),
+        extra_include_dirs: Vec::new(),
     };
 
     let output = executor

@@ -339,6 +339,30 @@ impl PbxProject {
         arguments
     }
 
+    /// The directories of the packages that live in the project.
+    ///
+    /// A local package is referenced by `XCLocalSwiftPackageReference`, whose
+    /// `relativePath` is the package's directory — the one holding its
+    /// `Package.swift`.
+    pub fn local_packages(&self, base_dir: &Path) -> Vec<PathBuf> {
+        let mut out = Vec::new();
+        for (_, object) in self.objects.iter() {
+            if object.isa != "XCLocalSwiftPackageReference" {
+                continue;
+            }
+            let Some(path) = object.string("relativePath") else {
+                continue;
+            };
+            let dir = base_dir.join(path);
+            if dir.join("Package.swift").is_file() {
+                out.push(dir);
+            }
+        }
+        out.sort();
+        out.dedup();
+        out
+    }
+
     /// A target's shell script phases, as `(name, script)`.
     pub fn script_phases(&self, target_name: &str) -> Vec<(String, String)> {
         self.script_phases_ordered(target_name)

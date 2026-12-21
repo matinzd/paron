@@ -190,6 +190,9 @@ pub struct Executor {
     /// Extra flags appended to the link command (library paths, `-l` flags,
     /// `-Wl,--whole-archive`, ...). Populated by the CLI's `--link-arg`.
     pub extra_link_args: Vec<String>,
+    /// Extra `-I` directories for compilation: where a local package's modules
+    /// were built.
+    pub extra_include_dirs: Vec<PathBuf>,
 }
 
 impl Default for Executor {
@@ -198,6 +201,7 @@ impl Default for Executor {
             toolchain: Toolchain::default(),
             sign_options: crate::sign::SignOptions::default(),
             extra_link_args: Vec::new(),
+            extra_include_dirs: Vec::new(),
         }
     }
 }
@@ -236,6 +240,24 @@ impl Executor {
         }
 
         let mut executor = self.clone();
+        // A local package is part of the project: its targets become modules to
+        // import and libraries to link.
+        let swiftc = std::path::Path::new(&self.toolchain.swiftc[0]);
+        let packages = crate::swiftpm::build_local_packages(
+            project,
+            base_dir,
+            build_dir,
+            &build_target.triple,
+            build_target.sdk_path.as_deref(),
+            swiftc,
+        )
+        .map_err(BuildError::SwiftToolchain)?;
+        executor.extra_include_dirs.extend(packages.module_dirs.iter().cloned());
+        for library in &packages.libraries {
+            executor
+                .extra_link_args
+                .push(library.display().to_string());
+        }
         for dir in &library_dirs {
             executor.extra_link_args.push(format!("-L{}", dir.display()));
         }
@@ -584,9 +606,6 @@ impl Executor {
         let project_dir = absolute(base_dir);
         let products_dir = absolute(target_dir);
 
-        let settings = project
-            .resolve_settings_in(target_name, config_name, base_dir)
-            .ok();
         for phase in project.script_phase_details(target_name) {
             if phase.before_sources != before_sources {
                 continue;
@@ -701,9 +720,12 @@ impl Executor {
                 .and_then(|s| s.to_str())
                 .unwrap_or("out");
             let obj_path = obj_dir.join(format!("{stem}.o"));
-            if let Some(argv) =
+            if let Some(mut argv) =
                 compile_arguments(source, settings, target, &self.toolchain, &obj_path, base_dir)
             {
+                for dir in &self.extra_include_dirs {
+                    argv.push(format!("-I{}", dir.display()));
+                }
                 jobs.push((obj_path, argv));
             }
         }
