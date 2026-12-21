@@ -2018,3 +2018,98 @@ mod tests {
         assert!(String::from_utf8_lossy(expression).contains("Apple Development: X"));
     }
 }
+
+#[cfg(test)]
+mod coverage {
+    use super::*;
+
+    /// A minimal 64-bit Mach-O header with the given load commands.
+    fn macho(commands: &[(u32, u32, u32)]) -> Vec<u8> {
+        let mut data = Vec::new();
+        data.extend_from_slice(&0xfeed_facfu32.to_le_bytes());
+        data.extend_from_slice(&0x0100_000cu32.to_le_bytes()); // arm64
+        data.extend_from_slice(&0u32.to_le_bytes());
+        data.extend_from_slice(&2u32.to_le_bytes()); // MH_EXECUTE
+        data.extend_from_slice(&(commands.len() as u32).to_le_bytes());
+        data.extend_from_slice(&0u32.to_le_bytes());
+        data.extend_from_slice(&0u32.to_le_bytes());
+        data.extend_from_slice(&0u32.to_le_bytes());
+        for (command, size, offset) in commands {
+            data.extend_from_slice(&command.to_le_bytes());
+            data.extend_from_slice(&size.to_le_bytes());
+            data.extend_from_slice(&offset.to_le_bytes());
+            data.extend_from_slice(&0u32.to_le_bytes());
+        }
+        data.resize(1024, 0);
+        data
+    }
+
+    #[test]
+    fn a_signature_load_command_is_found() {
+        // LC_CODE_SIGNATURE, 16 bytes, data at 900.
+        let data = macho(&[(0x1d, 16, 900)]);
+        let location = find_signature(&data).expect("a signature command");
+        assert_eq!(location.data_offset, 900);
+    }
+
+    #[test]
+    fn a_binary_without_a_signature_command_has_none() {
+        // LC_SEGMENT_64 then nothing: the linker wrote no signature.
+        let data = macho(&[(0x19, 72, 0)]);
+        assert!(find_signature(&data).is_none());
+    }
+
+    #[test]
+    fn something_that_is_not_a_mach_o_has_no_signature() {
+        assert!(find_signature(b"not a mach-o at all, but long enough").is_none());
+        assert!(find_signature(&[]).is_none());
+    }
+
+    #[test]
+    fn a_team_profile_grants_the_app_its_own_identifier() {
+        // A profile grants `<team>.*`; the signature has to name the app, or the
+        // device refuses it, and the keychain wildcard must not be copied across.
+        let profile = br#"<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>application-identifier</key><string>ABCDE12345.*</string>
+<key>com.apple.developer.team-identifier</key><string>ABCDE12345</string>
+<key>get-task-allow</key><true/>
+<key>keychain-access-groups</key><array><string>ABCDE12345.*</string></array>
+</dict></plist>"#;
+        let resolved = resolve_entitlements(profile, "com.example.app");
+        let text = String::from_utf8(resolved).expect("utf-8");
+        assert!(
+            text.contains("ABCDE12345.com.example.app"),
+            "the wildcard was not resolved: {text}"
+        );
+        assert!(
+            !text.contains("keychain-access-groups"),
+            "the wildcard keychain group was copied: {text}"
+        );
+        assert!(text.contains("get-task-allow"));
+    }
+
+    #[test]
+    fn a_profile_without_the_keys_it_needs_is_passed_through() {
+        let profile = b"<plist version=\"1.0\"><dict><key>something-else</key><string>x</string></dict></plist>";
+        assert_eq!(resolve_entitlements(profile, "com.example.app"), profile.to_vec());
+    }
+
+    #[test]
+    fn the_der_form_of_entitlements_is_what_the_platform_expects() {
+        // The DER form is an APPLICATION 16 wrapper holding a version and the
+        // dictionary, and a signature without it is refused by a current device.
+        let xml = br#"<plist version="1.0"><dict>
+<key>application-identifier</key><string>ABCDE12345.com.example.app</string>
+<key>get-task-allow</key><true/>
+</dict></plist>"#;
+        let der = crate::cms::der_entitlements(xml).expect("encodes");
+        assert_eq!(der[0], 0x70, "outer tag is not APPLICATION 16");
+        // The wrapper's length covers what follows, and the key names appear in
+        // the order the plist had them.
+        let text = String::from_utf8_lossy(&der).into_owned();
+        let identifier = text.find("application-identifier").expect("the key");
+        let task = text.find("get-task-allow").expect("the key");
+        assert!(identifier < task, "the keys were reordered");
+    }
+}
