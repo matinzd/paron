@@ -612,10 +612,7 @@ fn perform_build(
             })
     });
     executor.sign_options = crate::sign::SignOptions {
-        identity: invocation
-            .identity
-            .as_deref()
-            .map(crate::sign::SigningIdentity::parse),
+        identity: signing_identity(invocation, std::env::var("XCP_IDENTITY").ok()),
         profile: invocation.profile.clone(),
         certificate_chain: invocation.certificate_chain.clone(),
         entitlements_file,
@@ -642,6 +639,26 @@ fn perform_build(
         .map_err(|e| failed(e.to_string()))
 }
 
+/// What to sign with: `--identity`, else `$XCP_IDENTITY` for a device build.
+///
+/// The simulator and the host take an ad-hoc signature, so a variable left set in
+/// the environment does not change those builds.
+fn signing_identity(
+    invocation: &Invocation,
+    from_environment: Option<String>,
+) -> Option<crate::sign::SigningIdentity> {
+    let device = invocation
+        .sdk
+        .as_deref()
+        .is_some_and(|sdk| sdk.to_ascii_lowercase().starts_with("iphoneos"));
+    invocation
+        .identity
+        .clone()
+        .or_else(|| from_environment.filter(|value| device && !value.is_empty()))
+        .as_deref()
+        .map(crate::sign::SigningIdentity::parse)
+}
+
 /// `archive`: build, then package the app the way an `.xcarchive` and an `.ipa`
 /// are laid out.
 fn archive(project: &PbxProject, invocation: &Invocation) -> i32 {
@@ -666,7 +683,10 @@ fn archive(project: &PbxProject, invocation: &Invocation) -> i32 {
         identifier: crate::sign::bundle_identifier(&bundle.info_plist),
         short_version: plist_value(&bundle.info_plist, "CFBundleShortVersionString"),
         version: plist_value(&bundle.info_plist, "CFBundleVersion"),
-        signing_identity: invocation.identity.clone(),
+        // The certificate's name: the option itself carries the password.
+        signing_identity: signing_identity(invocation, std::env::var("XCP_IDENTITY").ok())
+            .and_then(|identity| crate::sign::identity_subjects(&identity))
+            .map(|(name, _)| name),
         name: bundle
             .path
             .file_stem()
@@ -788,6 +808,24 @@ mod tests {
 
     fn args(items: &[&str]) -> Vec<String> {
         items.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn the_environment_s_identity_is_the_default_for_a_device_only() {
+        let signs_with = |extra: &[&str]| {
+            let mut list = vec!["-project", "App.xcodeproj"];
+            list.extend(extra);
+            signing_identity(&parse(&args(&list)).unwrap(), Some("env.p12:pw".into()))
+                .map(|identity| (identity.p12, identity.password))
+        };
+        let env = Some((PathBuf::from("env.p12"), "pw".to_string()));
+        assert_eq!(signs_with(&["-sdk", "iphoneos"]), env);
+        assert_eq!(signs_with(&["-sdk", "iphonesimulator"]), None);
+        assert_eq!(signs_with(&[]), None);
+        assert_eq!(
+            signs_with(&["-sdk", "iphoneos", "--identity", "flag.p12"]),
+            Some((PathBuf::from("flag.p12"), String::new()))
+        );
     }
 
     #[test]

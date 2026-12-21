@@ -4,8 +4,6 @@
 //! error that names something else: no linker, no SDK, no certificate, an
 //! expired one.
 
-use std::path::Path;
-
 /// The outcome of one check.
 #[derive(Debug)]
 pub struct Check {
@@ -106,9 +104,10 @@ pub fn run() -> Vec<Check> {
     }
 
     // Signing: an identity, and a profile that covers a device.
-    match std::env::var_os("XCP_IDENTITY") {
-        Some(path) => {
-            let path = Path::new(&path);
+    match std::env::var("XCP_IDENTITY").ok() {
+        Some(identity) => {
+            // `path[:password]`, as `--identity` takes it; only the path is shown.
+            let path = crate::sign::SigningIdentity::parse(&identity).p12;
             if path.is_file() {
                 checks.push(Check::pass("signing identity", path.display().to_string()));
             } else {

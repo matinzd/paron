@@ -153,6 +153,10 @@ The container image is `docker/Dockerfile.linux-build`.
   Sealed Resources version=2 rules=10 files=1
   ```
 
+  `XCP_IDENTITY` holds the same `<p12>[:password]` value and is the default for
+  `--identity` when building with `-sdk iphoneos`. Simulator and host builds ignore
+  it. `xcp doctor` checks that the file exists.
+
   Two details cost real time and are worth knowing: only certificates that
   actually **issued** the leaf can be in the chain (a keychain holds several
   generations of the intermediate, and the wrong one fails verification with no
