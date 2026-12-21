@@ -1,11 +1,13 @@
 //! `xcp resources`: what a target ships, and what would have to be compiled.
 //!
-//! A project can name resources that need a compiler `xcp` does not have — a
-//! `.xib`, a data model, a Core ML model. Copying those produces a bundle that installs
+//! A project can name resources that need a compiler `xcp` does not have, such as
+//! a data model or a Core ML model. Copying those produces a bundle that installs
 //! and finds nothing, so it is worth being able to ask what a target carries
 //! before a build.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
+
+use crate::pbxproj::{PbxProject, Resource};
 
 /// One resource, as the build sees it.
 #[derive(Debug, Clone)]
@@ -13,16 +15,14 @@ pub struct Entry {
     pub source: String,
     /// Where it lands in the bundle.
     pub destination: String,
+    /// Whether the project names a file that is not on disk.
+    pub missing: bool,
     /// What would have to compile it, when nothing does.
     pub uncompiled: Option<&'static str>,
 }
 
 /// Every resource of `target_name`, sorted by destination.
-pub fn entries(
-    project: &crate::pbxproj::PbxProject,
-    base_dir: &Path,
-    target_name: &str,
-) -> Vec<Entry> {
+pub fn entries(project: &PbxProject, base_dir: &Path, target_name: &str) -> Vec<Entry> {
     let mut entries: Vec<Entry> = project
         .resolve_resources(base_dir, target_name)
         .into_iter()
@@ -40,11 +40,9 @@ pub fn entries(
                 crate::package::uncompiled_kind(name)
             };
             Entry {
+                missing: uncompiled.is_none() && !shipped_source(&resource).exists(),
+                destination: destination(&resource),
                 source: resource.source.display().to_string(),
-                destination: resource
-                    .destination
-                    .clone()
-                    .unwrap_or_else(|| name.to_string()),
                 uncompiled,
             }
         })
@@ -53,28 +51,69 @@ pub fn entries(
     entries
 }
 
-/// Print the resources of a target, and whether any would be shipped uncompiled.
-pub fn run_cli(project: &crate::pbxproj::PbxProject, base_dir: &Path, target: &str) -> i32 {
+/// What the build reads: a compiled form beside the source, or the source.
+fn shipped_source(resource: &Resource) -> PathBuf {
+    crate::package::compiled_counterpart(&resource.source)
+        .unwrap_or_else(|| resource.source.clone())
+}
+
+/// Where a resource lands, in the words a person would look for.
+fn destination(resource: &Resource) -> String {
+    let shipped = shipped_source(resource);
+    let stem = shipped.file_stem().unwrap_or_default().to_string_lossy();
+    match shipped.extension().and_then(|extension| extension.to_str()) {
+        Some("xcassets") => "(its images, loose)".to_string(),
+        Some("xcstrings") => format!("*.lproj/{stem}.strings"),
+        _ => crate::package::bundled_path(resource).display().to_string(),
+    }
+}
+
+/// Print the resources of a target, and what would stop them from shipping.
+///
+/// Returns 1 for a target the project does not have, and 0 otherwise.
+pub fn run_cli(project: &PbxProject, base_dir: &Path, target: &str) -> i32 {
+    if project.target(target).is_none() {
+        let names: Vec<String> = project
+            .targets()
+            .iter()
+            .filter_map(|target| target.string("name"))
+            .collect();
+        eprintln!(
+            "xcp resources: target '{target}' not found (available: {})",
+            names.join(", ")
+        );
+        return 1;
+    }
     let entries = entries(project, base_dir, target);
     if entries.is_empty() {
         println!("{target} has no resources");
-        return 0;
     }
-    let mut need_compilers = 0;
     for entry in &entries {
-        match entry.uncompiled {
-            Some(what) => {
-                need_compilers += 1;
-                println!(
-                    "  {:<32} {}  [needs {what}]",
-                    entry.destination, entry.source
-                );
-            }
-            None => println!("  {:<32} {}", entry.destination, entry.source),
-        }
+        let note = match entry.uncompiled {
+            Some(what) => format!("  [needs {what}]"),
+            None if entry.missing => "  [not on disk]".to_string(),
+            None => String::new(),
+        };
+        println!("  {:<32} {}{note}", entry.destination, entry.source);
     }
+
+    // A data model or a shader is usually listed with the sources.
+    let sources = crate::command::uncompiled_sources(&project.resolve_sources(base_dir, target));
+    for (source, what) in &sources {
+        println!("  {:<32} {source}  [needs {what}]", "(from the sources)");
+    }
+
+    let need_compilers = sources.len()
+        + entries
+            .iter()
+            .filter(|entry| entry.uncompiled.is_some())
+            .count();
     if need_compilers > 0 {
-        println!("\n{need_compilers} resource(s) need a compiler that is not implemented.");
+        println!("\n{need_compilers} file(s) need a compiler that is not implemented.");
+    }
+    let missing = entries.iter().filter(|entry| entry.missing).count();
+    if missing > 0 {
+        println!("\n{missing} resource(s) are not on disk, so the build will fail.");
     }
     0
 }
@@ -134,7 +173,7 @@ mod coverage {
 
         let storyboard = entries
             .iter()
-            .find(|entry| entry.destination == "Main.storyboard")
+            .find(|entry| entry.destination == "Main.storyboardc")
             .expect("the storyboard");
         // A storyboard compiles here now, so it asks for nothing.
         assert!(
@@ -162,6 +201,34 @@ mod coverage {
         assert!(
             entries[0].uncompiled.is_none(),
             "a compiled storyboard is reported as needing a compiler"
+        );
+    }
+
+    #[test]
+    fn a_resource_is_reported_where_it_lands() {
+        let dir = std::env::temp_dir().join("xcp_resources_destinations");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("notes.txt"), "x").unwrap();
+        let project = project_with(&[
+            "notes.txt",
+            "View.xib",
+            "Localizable.xcstrings",
+            "Assets.xcassets",
+        ]);
+        let entries = entries(&project, &dir, "App");
+        let landed: Vec<(&str, bool)> = entries
+            .iter()
+            .map(|entry| (entry.destination.as_str(), entry.missing))
+            .collect();
+        assert_eq!(
+            landed,
+            [
+                ("(its images, loose)", true),
+                ("*.lproj/Localizable.strings", true),
+                ("View.nib", true),
+                ("notes.txt", false),
+            ]
         );
     }
 }

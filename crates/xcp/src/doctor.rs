@@ -4,11 +4,15 @@
 //! error that names something else: no linker, no SDK, no certificate, an
 //! expired one.
 
+use std::path::{Path, PathBuf};
+
 /// The outcome of one check.
 #[derive(Debug)]
 pub struct Check {
     pub name: &'static str,
     pub ok: bool,
+    /// Whether a build works but a device will not install what it makes.
+    pub limited: bool,
     /// What to do about it when it is not ok.
     pub detail: String,
 }
@@ -18,7 +22,15 @@ impl Check {
         Check {
             name,
             ok: true,
+            limited: false,
             detail: detail.into(),
+        }
+    }
+
+    fn limited(name: &'static str, detail: impl Into<String>) -> Check {
+        Check {
+            limited: true,
+            ..Check::pass(name, detail)
         }
     }
 
@@ -26,6 +38,7 @@ impl Check {
         Check {
             name,
             ok: false,
+            limited: false,
             detail: detail.into(),
         }
     }
@@ -35,16 +48,18 @@ impl Check {
 pub fn run() -> Vec<Check> {
     let mut checks = Vec::new();
 
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let sdk = crate::ios::IosSdk::discover(None);
+    let swift = sdk.as_ref().and_then(crate::ios::SwiftToolchain::for_sdk);
+
     // The C compiler and the Swift compiler.
-    checks.push(which(
-        "clang",
-        &["clang"],
-        "install clang (it comes with the Swift toolchain)",
-    ));
-    checks.push(which(
-        "swiftc",
-        &["swiftc"],
-        "install a Swift toolchain; for Swift apps it must match the SDK's Swift version",
+    checks.push(match find_program("clang", &path) {
+        Some(clang) => Check::pass("clang", clang.display().to_string()),
+        None => Check::fail("clang", "install clang (it comes with the Swift toolchain)"),
+    });
+    checks.push(swiftc_check(
+        find_program("swiftc", &path).as_deref(),
+        swift.as_ref(),
     ));
 
     // The Mach-O linker. On macOS the compiler's own linker is Apple's `ld`,
@@ -69,14 +84,14 @@ pub fn run() -> Vec<Check> {
     }
 
     // The SDK.
-    match crate::ios::IosSdk::discover(None) {
+    match &sdk {
         Some(sdk) => {
             checks.push(Check::pass(
                 "iOS SDK",
                 format!("{} ({})", sdk.name, sdk.root.display()),
             ));
             // Swift support needs the SDK's Swift modules.
-            match crate::ios::SwiftToolchain::for_sdk(&sdk) {
+            match &swift {
                 Some(swift) => {
                     let expected = swift
                         .expected_version
@@ -104,7 +119,8 @@ pub fn run() -> Vec<Check> {
     }
 
     // Signing: an identity, and a profile that covers a device.
-    match std::env::var("XCP_IDENTITY").ok() {
+    let identity = std::env::var("XCP_IDENTITY").ok();
+    match identity.filter(|identity| !identity.is_empty()) {
         Some(identity) => {
             // `path[:password]`, as `--identity` takes it; only the path is shown.
             let path = crate::sign::SigningIdentity::parse(&identity).p12;
@@ -120,7 +136,7 @@ pub fn run() -> Vec<Check> {
                 ));
             }
         }
-        None => checks.push(Check::pass(
+        None => checks.push(Check::limited(
             "signing identity",
             "none configured: builds are ad-hoc signed, which a device will not install",
         )),
@@ -131,27 +147,47 @@ pub fn run() -> Vec<Check> {
             "provisioning profile",
             profile.display().to_string(),
         )),
-        None => checks.push(Check::pass(
+        None => checks.push(Check::limited(
             "provisioning profile",
-            "none found: pass --profile to sign for a device",
+            "no wildcard profile found; a build looks for one that names its app, or \
+             takes --profile",
         )),
     }
 
     checks
 }
 
-/// Whether a program is on `PATH`.
-fn which(name: &'static str, candidates: &[&str], advice: &str) -> Check {
-    let path = std::env::var_os("PATH").unwrap_or_default();
-    for directory in std::env::split_paths(&path) {
-        for candidate in candidates {
-            let full = directory.join(candidate);
-            if full.is_file() {
-                return Check::pass(name, full.display().to_string());
-            }
-        }
+/// The Swift compiler, and whether it can read the SDK's Swift modules: one of
+/// another version cannot, and the build refuses it.
+fn swiftc_check(swiftc: Option<&Path>, sdk: Option<&crate::ios::SwiftToolchain>) -> Check {
+    let Some(swiftc) = swiftc else {
+        return Check::fail(
+            "swiftc",
+            "install a Swift toolchain; for Swift apps it must match the SDK's Swift version",
+        );
+    };
+    match sdk {
+        Some(sdk) if sdk.version_matches(swiftc) == Some(false) => Check::fail(
+            "swiftc",
+            format!(
+                "{} is not Swift {}, which the SDK's modules need; install that toolchain \
+                 (Objective-C apps build without it)",
+                swiftc.display(),
+                sdk.expected_version.as_deref().unwrap_or("(unknown)"),
+            ),
+        ),
+        _ => Check::pass("swiftc", swiftc.display().to_string()),
     }
-    Check::fail(name, advice)
+}
+
+/// Find a program in the directories of a `PATH`, as a shell would.
+fn find_program(name: &str, path: &std::ffi::OsStr) -> Option<PathBuf> {
+    std::env::split_paths(path)
+        .map(|directory| directory.join(name))
+        .find(|program| {
+            std::fs::metadata(program)
+                .is_ok_and(|meta| meta.is_file() && crate::archive::is_executable(&meta))
+        })
 }
 
 /// Print the checks and return an exit code: 0 when everything a build needs is
@@ -160,7 +196,11 @@ pub fn run_cli() -> i32 {
     let checks = run();
     let mut failures = 0;
     for check in &checks {
-        let mark = if check.ok { "ok  " } else { "FAIL" };
+        let mark = match check {
+            Check { ok: false, .. } => "FAIL",
+            Check { limited: true, .. } => "note",
+            _ => "ok  ",
+        };
         println!("{mark}  {:<22} {}", check.name, check.detail);
         if !check.ok {
             failures += 1;
@@ -171,6 +211,9 @@ pub fn run_cli() -> i32 {
         1
     } else {
         println!("\nEverything a build needs is present.");
+        if checks.iter().any(|check| check.limited) {
+            println!("A device needs a signed app as well: see the notes above.");
+        }
         0
     }
 }
@@ -192,17 +235,47 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     #[test]
-    fn which_finds_a_program_that_exists() {
-        let check = which("sh", &["sh"], "install a shell");
-        assert!(check.ok);
+    fn a_program_is_a_file_that_can_be_run() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join("xcp_doctor_path");
+        let _ = std::fs::remove_dir_all(&dir);
+        for name in ["plain", "real"] {
+            std::fs::create_dir_all(dir.join(name)).unwrap();
+            std::fs::write(dir.join(name).join("tool"), "#!/bin/sh\n").unwrap();
+        }
+        let real = dir.join("real/tool");
+        std::fs::set_permissions(&real, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        // The first one cannot be run, so a shell passes over it.
+        let path = std::env::join_paths([dir.join("plain"), dir.join("real")]).unwrap();
+        assert_eq!(find_program("tool", &path), Some(real));
+        assert_eq!(find_program("no-such-program", &path), None);
     }
 
+    #[cfg(unix)]
     #[test]
-    fn which_reports_a_missing_program() {
-        let check = which("no-such-program", &["no-such-program"], "install it");
-        assert!(!check.ok);
-        assert_eq!(check.detail, "install it");
+    fn a_swiftc_of_another_version_fails_with_the_version_to_install() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join("xcp_doctor_swiftc");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let swiftc = dir.join("swiftc");
+        std::fs::write(&swiftc, "#!/bin/sh\necho 'Swift version 6.1 (swift-6.1)'\n").unwrap();
+        std::fs::set_permissions(&swiftc, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let sdk = |version: &str| crate::ios::SwiftToolchain {
+            expected_tag: None,
+            resource_dir: None,
+            expected_version: Some(version.to_string()),
+        };
+
+        let wrong = swiftc_check(Some(&swiftc), Some(&sdk("6.4.2")));
+        assert!(!wrong.ok);
+        assert!(wrong.detail.contains("6.4.2"), "got {}", wrong.detail);
+        assert!(swiftc_check(Some(&swiftc), Some(&sdk("6.1"))).ok);
+        assert!(swiftc_check(Some(&swiftc), None).ok);
+        assert!(!swiftc_check(None, None).ok);
     }
 }
 

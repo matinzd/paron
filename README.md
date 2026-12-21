@@ -28,7 +28,7 @@ Xcode installation. The reasoning is recorded in
 | Metal, Core Data, Core ML | **not implemented** — such sources and resources stop the build, naming the compiler they need (`XCP_IGNORE_UNCOMPILED_SOURCES`, `XCP_COPY_UNCOMPILED_RESOURCES` override) |
 | Shell script phases | done — run in phase order with the environment a script expects; declared inputs and outputs (including `.xcfilelist`) let an up-to-date phase be skipped |
 | Incremental builds | done — objects are reused when the source and the command are unchanged |
-| `xcp doctor` | done — says whether this machine can build, and what to install |
+| `xcp doctor` | done — says whether this machine can build, whether `swiftc` matches the SDK, and what to install |
 | Cross-compilation to iOS | done — iOS triples, sysroot, `ld64.lld`, SDK stub preparation, Swift toolchain selection |
 | Linking against the SDK | done — links against Apple's `Foundation.tbd`/`UIKit.tbd` |
 | Packaging `.app` | done — bundle layout, `Info.plist` variable expansion, resources |

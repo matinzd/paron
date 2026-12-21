@@ -74,7 +74,7 @@ pub enum PlistError {
     UnterminatedComment {
         pos: usize,
     },
-    /// Containers nested deeper than [`MAX_DEPTH`].
+    /// Containers nested deeper than `MAX_DEPTH`.
     TooDeep {
         pos: usize,
     },

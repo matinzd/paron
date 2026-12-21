@@ -300,3 +300,56 @@ fn a_storyboard_with_an_unsupported_view_is_refused_by_name() {
     let text = String::from_utf8_lossy(&output.stderr);
     assert!(text.contains("datePicker"), "the view is not named: {text}");
 }
+
+#[test]
+fn resources_refuses_a_target_that_is_not_there() {
+    let project = fixtures().join("HelloIOSObjC/HelloIOSObjC.xcodeproj");
+    let (code, _, error) = xcp(&[
+        "resources",
+        "--project",
+        project.to_str().unwrap(),
+        "--target",
+        "Nope",
+    ]);
+    assert_eq!(code, Some(1));
+    assert!(error.contains("HelloIOSObjC"), "names no target: {error}");
+}
+
+#[test]
+fn resources_reports_a_data_model_among_the_sources() {
+    let dir = std::env::temp_dir().join("xcp_cli_model/App.xcodeproj");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join("project.pbxproj"),
+        r#"{ objects = {
+            A1 = {isa = PBXProject; mainGroup = G1; targets = (T1); };
+            G1 = {isa = PBXGroup; children = (V1); sourceTree = "<group>"; };
+            V1 = {isa = XCVersionGroup; path = Model.xcdatamodeld; sourceTree = "<group>"; };
+            B1 = {isa = PBXBuildFile; fileRef = V1; };
+            P1 = {isa = PBXSourcesBuildPhase; files = (B1); };
+            T1 = {isa = PBXNativeTarget; name = App; buildPhases = (P1); };
+        }; rootObject = A1; }"#,
+    )
+    .unwrap();
+    let arguments = [
+        "resources",
+        "--project",
+        dir.to_str().unwrap(),
+        "--target",
+        "App",
+    ];
+    let (code, text, error) = xcp(&arguments);
+    assert_eq!(code, Some(0), "{error}");
+    assert!(text.contains("Model.xcdatamodeld"), "got {text}");
+    assert!(text.contains("1 file(s) need a compiler"), "got {text}");
+}
+
+#[test]
+fn a_fixture_s_localised_strings_are_where_its_project_says() {
+    let project = fixtures().join("HelloDeps/HelloDeps.xcodeproj");
+    let project = project.to_str().unwrap();
+    let (code, text, error) = xcp(&["resources", "--project", project, "--target", "HelloDeps"]);
+    assert_eq!(code, Some(0), "{error}");
+    assert!(text.contains("en.lproj/Localizable.strings"), "got {text}");
+    assert!(!text.contains("not on disk"), "got {text}");
+}
