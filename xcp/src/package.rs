@@ -99,8 +99,9 @@ pub fn assemble(spec: &BundleSpec<'_>) -> io::Result<AppBundle> {
     }
     check_uncompiled_resources(spec.resources)?;
 
+    let storyboards = shipped_storyboards(spec.resources);
     let info = match spec.info_plist {
-        Some(path) if path.exists() => processed_info(path, spec, &icons)?,
+        Some(path) if path.exists() => processed_info(path, spec, &icons, &storyboards)?,
         _ => default_info(spec, &icons),
     };
     let info_plist = app_path.join("Info.plist");
@@ -136,7 +137,12 @@ pub fn sign_bundle(
 
 /// Read the project's `Info.plist`, expand `$(VAR)` references, and make sure
 /// the keys the device requires are present.
-fn processed_info(path: &Path, spec: &BundleSpec<'_>, icons: &[String]) -> io::Result<String> {
+fn processed_info(
+    path: &Path,
+    spec: &BundleSpec<'_>,
+    icons: &[String],
+    storyboards: &[String],
+) -> io::Result<String> {
     let text = fs::read_to_string(path)?;
     let mut plist = if crate::xmlplist::is_xml(&text) {
         crate::xmlplist::parse(&text).map_err(|e| {
@@ -193,7 +199,47 @@ fn processed_info(path: &Path, spec: &BundleSpec<'_>, icons: &[String]) -> io::R
     }
 
     set_icons(&mut dict, icons);
+    set_launch_screen(&mut dict, storyboards);
     Ok(to_xml(&Plist::Dict(dict)))
+}
+
+/// The compiled storyboards a build actually ships, by stem.
+fn shipped_storyboards(resources: &[crate::pbxproj::Resource]) -> Vec<String> {
+    let mut names = Vec::new();
+    for resource in resources {
+        let shipped = compiled_counterpart(&resource.source)
+            .unwrap_or_else(|| resource.source.clone());
+        let name = shipped
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("")
+            .to_string();
+        if let Some(stem) = name.strip_suffix(".storyboardc") {
+            names.push(stem.to_string());
+        }
+    }
+    names
+}
+
+/// Point the launch at something that exists.
+///
+/// `UILaunchStoryboardName` names a compiled storyboard; with no compiler there is
+/// none, and a plist naming a missing one is a launch that fails. The modern,
+/// file-free form is a `UILaunchScreen` dictionary, so that is what the bundle
+/// gets instead when the named storyboard is not among the resources.
+fn set_launch_screen(dict: &mut PlistDict, storyboards: &[String]) {
+    for key in ["UILaunchStoryboardName", "UILaunchStoryboardFile"] {
+        let Some(Plist::String(name)) = dict.get(key).cloned() else {
+            continue;
+        };
+        if storyboards.iter().any(|stem| stem == &name) {
+            continue;
+        }
+        dict.entries_mut().retain(|(k, _)| k != key);
+        if dict.get("UILaunchScreen").is_none() {
+            dict.insert("UILaunchScreen", Plist::Dict(PlistDict::from_entries(Vec::new())));
+        }
+    }
 }
 
 /// Name the icons a catalogue shipped, when the plist does not already.
@@ -573,9 +619,10 @@ pub fn compiled_counterpart(source: &Path) -> Option<PathBuf> {
 /// Refuse to ship resources that need a compiler we do not have.
 ///
 /// Copying them produces a bundle that installs and then finds nothing — a
-/// missing `Assets.car` loses images, a missing `.storyboardc` crashes at launch
-/// because the launch storyboard is named in `Info.plist`. The build stops with
-/// the file named; `XCP_COPY_UNCOMPILED_RESOURCES=1` copies them anyway.
+/// controller asked for by name has no nib to load. (A launch storyboard no longer
+/// stops a launch: `set_launch_screen` gives the plist the file-free form.) The
+/// build stops with the file named; `XCP_COPY_UNCOMPILED_RESOURCES=1` copies them
+/// anyway.
 fn check_uncompiled_resources(resources: &[crate::pbxproj::Resource]) -> io::Result<()> {
     let copy_anyway = std::env::var_os("XCP_COPY_UNCOMPILED_RESOURCES").is_some();
     let mut offenders: Vec<String> = Vec::new();
@@ -723,6 +770,85 @@ mod tests {
             assert!(out.join(expected).is_file(), "missing {expected}");
         }
         assert_eq!(fs::read(out.join("Icon@2x.png")).unwrap(), b"two.png");
+    }
+
+    #[test]
+    fn a_launch_storyboard_that_does_not_ship_becomes_a_launch_screen() {
+        let dir = temp_dir("launch_screen");
+        let info = dir.join("Info.plist");
+        fs::write(
+            &info,
+            "<?xml version=\"1.0\"?>\n<plist version=\"1.0\">\n<dict>\n\
+             <key>CFBundleIdentifier</key><string>com.example.launch</string>\n\
+             <key>UILaunchStoryboardName</key><string>LaunchScreen</string>\n\
+             </dict>\n</plist>\n",
+        )
+        .unwrap();
+        let exe = fake_executable(&dir);
+        let products = dir.join("products");
+        fs::create_dir_all(&products).unwrap();
+        let bundle = assemble(&BundleSpec {
+            name: "Launching",
+            executable: &exe,
+            info_plist: Some(&info),
+            resources: &[],
+            settings: &[],
+            destination: &products,
+            platform: Some("iPhoneOS"),
+            minimum_os: Some("17.0"),
+            device_families: &[1],
+            copy_files: &[],
+            bundle_extension: "app",
+            package_type: "APPL",
+        })
+        .unwrap();
+        let plist = fs::read_to_string(&bundle.info_plist).unwrap();
+        assert!(
+            !plist.contains("UILaunchStoryboardName"),
+            "the plist still names a storyboard that is not there: {plist}"
+        );
+        assert!(plist.contains("UILaunchScreen"), "no launch screen: {plist}");
+    }
+
+    #[test]
+    fn a_shipped_launch_storyboard_keeps_its_plist_entry() {
+        // When a compiled storyboard is present the plist is left alone.
+        let dir = temp_dir("launch_kept");
+        let storyboardc = dir.join("LaunchScreen.storyboardc");
+        fs::create_dir_all(&storyboardc).unwrap();
+        let info = dir.join("Info.plist");
+        fs::write(
+            &info,
+            "<?xml version=\"1.0\"?>\n<plist version=\"1.0\">\n<dict>\n\
+             <key>CFBundleIdentifier</key><string>com.example.launch</string>\n\
+             <key>UILaunchStoryboardName</key><string>LaunchScreen</string>\n\
+             </dict>\n</plist>\n",
+        )
+        .unwrap();
+        let exe = fake_executable(&dir);
+        let products = dir.join("products");
+        fs::create_dir_all(&products).unwrap();
+        let bundle = assemble(&BundleSpec {
+            name: "Kept",
+            executable: &exe,
+            info_plist: Some(&info),
+            resources: &[crate::pbxproj::Resource {
+                source: storyboardc,
+                destination: None,
+            }],
+            settings: &[],
+            destination: &products,
+            platform: Some("iPhoneOS"),
+            minimum_os: Some("17.0"),
+            device_families: &[1],
+            copy_files: &[],
+            bundle_extension: "app",
+            package_type: "APPL",
+        })
+        .unwrap();
+        let plist = fs::read_to_string(&bundle.info_plist).unwrap();
+        assert!(plist.contains("UILaunchStoryboardName"), "got {plist}");
+        assert!(!plist.contains("UILaunchScreen"));
     }
 
     #[test]

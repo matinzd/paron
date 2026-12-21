@@ -259,8 +259,11 @@ needs the 16-bit key an image set is looked up by, which is still open — see
 `docs/CAR.md`.
 
 What the missing compilers cost: per-device asset variants, tinting and focus
-variants, asset-catalog app icons (`actool` also writes the `Info.plist` keys for
-them), and nib-installed controllers (`UIViewController(nibName:)`).
+variants, named colours and symbol images, and nib-installed controllers
+(`UIViewController(nibName:)`). A launch storyboard is no longer among them: when
+the named one does not ship, the bundle's plist gets the file-free
+`UILaunchScreen` dictionary instead, so the app launches with a blank launch
+screen rather than failing.
 
 ## Running on a device
 
