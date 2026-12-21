@@ -515,7 +515,8 @@ fn store(blocks: &[(u32, u32)], capacity: u32, variables: &[(u32, &str)]) -> Vec
     let mut out = b"BOMStore".to_vec();
     for number in [
         1,
-        blocks.len() as u32,
+        // The null block at the start is not counted.
+        blocks.len() as u32 - 1,
         32 + vars.len() as u32,
         index.len() as u32,
         32,
@@ -559,7 +560,7 @@ fn car_rewrites_an_archive_of_more_than_256_blocks() {
         .rewrite(&data, &std::collections::BTreeMap::new())
         .expect("rewrites");
     let again = Car::parse(&rewritten).expect("the rewrite parses");
-    assert_eq!(again.header.blocks, 301);
+    assert_eq!(again.header.blocks, 300);
     assert_eq!(again.chunk(&rewritten, "LAST"), Some(&b"BOMStore"[..]));
 }
 

@@ -1,0 +1,364 @@
+//! The renditions of `Assets.car`: one image, at one scale, for one device.
+//!
+//! A rendition is an `ISTC` chunk: a 184-byte prologue that says what it is, an
+//! attribute table, and a payload. Everything in it is little-endian.
+//! `docs/CAR.md` records how each part was decoded from `actool`'s output.
+
+use crate::assets::lzvn;
+
+/// How a control may recolour an image, `template-rendering-intent` in a
+/// catalogue.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Intent {
+    /// Always as drawn.
+    Original = 0,
+    /// Only the shape counts; the control gives the colour.
+    Template = 8,
+    /// The control decides.
+    Automatic = 16,
+}
+
+/// The attribute that repeats an image's scale and says it is drawn whole.
+const OPACITY: (u32, [u32; 2]) = (1004, [0, 1.0f32.to_bits()]);
+
+/// Encode a bitmap whose `pixels` are row-major BGRA, alpha premultiplied.
+pub fn bitmap(
+    width: u32,
+    height: u32,
+    pixels: &[[u8; 4]],
+    intent: Intent,
+    scale: u32,
+    source: &str,
+) -> Vec<u8> {
+    let stride = (width * 4).next_multiple_of(32);
+    let mut table = size_records(width, height);
+    record(&mut table, 1006, &[1]);
+    record(&mut table, 1007, &[stride]);
+    chunk(
+        &Prologue {
+            flags: intent as u32,
+            width,
+            height,
+            scale: scale * 100,
+            format: *b"BGRA",
+            color_space: 1,
+            layout: 12,
+            name: source,
+        },
+        &table,
+        &pixel_payload(width, height, stride as usize, pixels),
+    )
+}
+
+/// Wrap a JPEG file, which the system decodes itself. `orientation` is the EXIF
+/// one, 1 for an image stored the way up it is shown.
+pub fn jpeg(
+    width: u32,
+    height: u32,
+    orientation: u32,
+    file: &[u8],
+    intent: Intent,
+    scale: u32,
+    source: &str,
+) -> Vec<u8> {
+    let mut table = size_records(width, height);
+    record(&mut table, 1006, &[orientation]);
+    let mut payload = b"DWAR".to_vec();
+    payload.extend_from_slice(&0u32.to_le_bytes());
+    payload.extend_from_slice(&(file.len() as u32).to_le_bytes());
+    payload.extend_from_slice(file);
+    chunk(
+        &Prologue {
+            flags: intent as u32,
+            width: 0,
+            height: 0,
+            scale: scale * 100,
+            format: *b"GEPJ",
+            color_space: 0,
+            layout: 12,
+            name: source,
+        },
+        &table,
+        &payload,
+    )
+}
+
+/// The list of the sizes an app icon comes in: width, height, and the index the
+/// renditions of that size are filed under.
+pub fn icon_sizes(name: &str, sizes: &[[u32; 3]]) -> Vec<u8> {
+    let mut table = Vec::new();
+    record(&mut table, OPACITY.0, &[0, 0]);
+    record(&mut table, 1006, &[1]);
+    let mut payload = b"SISM".to_vec();
+    payload.extend_from_slice(&1u32.to_le_bytes());
+    payload.extend_from_slice(&(sizes.len() as u32).to_le_bytes());
+    for number in sizes.as_flattened() {
+        payload.extend_from_slice(&number.to_le_bytes());
+    }
+    chunk(
+        &Prologue {
+            flags: 0,
+            width: 0,
+            height: 0,
+            scale: 0,
+            format: [0; 4],
+            color_space: 0,
+            layout: 1010,
+            name,
+        },
+        &table,
+        &payload,
+    )
+}
+
+struct Prologue<'a> {
+    flags: u32,
+    width: u32,
+    height: u32,
+    /// In hundredths.
+    scale: u32,
+    format: [u8; 4],
+    color_space: u32,
+    layout: u32,
+    name: &'a str,
+}
+
+fn chunk(prologue: &Prologue<'_>, table: &[u8], payload: &[u8]) -> Vec<u8> {
+    /// Room for the name, which ends with a zero.
+    const NAME: usize = 128;
+    let mut out = Vec::with_capacity(184 + table.len() + payload.len());
+    out.extend_from_slice(b"ISTC");
+    for number in [
+        1,
+        prologue.flags,
+        prologue.width,
+        prologue.height,
+        prologue.scale,
+        u32::from_le_bytes(prologue.format),
+        prologue.color_space,
+        0,
+        prologue.layout,
+    ] {
+        out.extend_from_slice(&number.to_le_bytes());
+    }
+    let name = prologue.name.as_bytes();
+    let name_end = out.len() + NAME;
+    out.extend_from_slice(&name[..name.len().min(NAME - 1)]);
+    out.resize(name_end, 0);
+    for number in [table.len() as u32, 1, 0, payload.len() as u32] {
+        out.extend_from_slice(&number.to_le_bytes());
+    }
+    out.extend_from_slice(table);
+    out.extend_from_slice(payload);
+    out
+}
+
+/// Append a record: an identifier, a length in bytes, and the values.
+fn record(table: &mut Vec<u8>, id: u32, values: &[u32]) {
+    table.extend_from_slice(&id.to_le_bytes());
+    table.extend_from_slice(&((values.len() * 4) as u32).to_le_bytes());
+    for value in values {
+        table.extend_from_slice(&value.to_le_bytes());
+    }
+}
+
+/// The part of the table every image has: one slice, covering all of it.
+fn size_records(width: u32, height: u32) -> Vec<u8> {
+    let mut table = Vec::new();
+    record(&mut table, 1001, &[1, 0, 0, width, height]);
+    record(&mut table, 1003, &[1, 0, 0, 0, 0, width, height]);
+    record(&mut table, OPACITY.0, &OPACITY.1);
+    table
+}
+
+/// The pixels, `MLEC`: as they are, or compressed when that is shorter.
+fn pixel_payload(width: u32, height: u32, stride: usize, pixels: &[[u8; 4]]) -> Vec<u8> {
+    let opaque = pixels.iter().all(|pixel| pixel[3] == 0xff);
+    let compressed = compressed_payload(stride, opaque, width, height, pixels);
+    let raw_length = 32 + 12 + pixels.len() * 4;
+    let (Ok(short_width), Ok(short_height)) = (u16::try_from(width), u16::try_from(height)) else {
+        return compressed;
+    };
+    if compressed.len() < raw_length {
+        return compressed;
+    }
+    let frame = frame(short_width, short_height, pixels);
+    let mut out = b"MLEC".to_vec();
+    for number in [
+        if opaque { 2 } else { 0 },
+        11,
+        frame.len() as u32 + 16,
+        1,
+        4,
+        frame.len() as u32,
+        0,
+    ] {
+        out.extend_from_slice(&number.to_le_bytes());
+    }
+    out.extend_from_slice(&frame);
+    out
+}
+
+/// A `dmp2` frame with no predictor and no compression.
+fn frame(width: u16, height: u16, pixels: &[[u8; 4]]) -> Vec<u8> {
+    let mut out = b"dmp2\x01\x01\x0a\x04".to_vec();
+    out.extend_from_slice(&width.to_le_bytes());
+    out.extend_from_slice(&height.to_le_bytes());
+    out.extend_from_slice(pixels.as_flattened());
+    out
+}
+
+/// `KCBC` blocks, each a run of rows in an LZFSE stream of its own. The rows are
+/// padded to the stride the attribute table gives.
+fn compressed_payload(
+    stride: usize,
+    opaque: bool,
+    width: u32,
+    height: u32,
+    pixels: &[[u8; 4]],
+) -> Vec<u8> {
+    /// The most a block may decode to. iOS showed the end of blocks of 2 MB as
+    /// black when they hardly compressed, and those of 1 MB in full.
+    const LARGEST: usize = 1 << 19;
+    // Thirds, and what is left over, as `actool` divides a smaller image.
+    let rows = (height as usize / 3).min(LARGEST / stride).max(1);
+    let blocks: Vec<Vec<u8>> = pixels
+        .chunks(rows * width as usize)
+        .map(|part| {
+            let mut padded = Vec::with_capacity(rows * stride);
+            for row in part.chunks(width as usize) {
+                padded.extend_from_slice(row.as_flattened());
+                padded.resize(padded.len().next_multiple_of(stride), 0);
+            }
+            let mut block = b"KCBC".to_vec();
+            block.extend_from_slice(&[0; 8]);
+            block.extend_from_slice(&((padded.len() / stride) as u32).to_le_bytes());
+            let stream = lzvn::compress(&padded);
+            block.extend_from_slice(&(stream.len() as u32).to_le_bytes());
+            block.extend_from_slice(&stream);
+            block
+        })
+        .collect();
+    let mut out = b"MLEC".to_vec();
+    for number in [if opaque { 3 } else { 1 }, 4, blocks.len() as u32] {
+        out.extend_from_slice(&number.to_le_bytes());
+    }
+    out.extend(blocks.into_iter().flatten());
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const RED: [u8; 4] = [0, 0, 0xff, 0xff];
+
+    fn compiled(name: &str) -> Vec<u8> {
+        std::fs::read(crate::test_fixtures::fixture("AssetsSample/actool").join(name))
+            .unwrap_or_else(|error| panic!("read {name}: {error}"))
+    }
+
+    fn word(bytes: &[u8], at: usize) -> usize {
+        u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()) as usize
+    }
+
+    #[test]
+    fn an_encoded_rendition_is_the_one_the_compiler_wrote() {
+        // `actool` stores a 1x1 and a 2x2 image uncompressed; for those two its
+        // chunk and ours have to be the same bytes, not merely similar ones.
+        for size in [1, 2] {
+            let pixels = vec![RED; (size * size) as usize];
+            assert_eq!(
+                bitmap(size, size, &pixels, Intent::Automatic, 1, "sample.png"),
+                compiled(&format!("{size}x{size}.istc"))
+            );
+        }
+    }
+
+    #[test]
+    fn a_frame_is_the_one_the_compiler_wrote() {
+        // From catalogues of a 2x1 and a 2x2 image.
+        let green = [0, 0xff, 0, 0xff];
+        let blue = [0xff, 0, 0, 0xff];
+        assert_eq!(
+            frame(2, 1, &[RED, green]),
+            b"dmp2\x01\x01\x0a\x04\x02\0\x01\0\0\0\xff\xff\0\xff\0\xff"
+        );
+        assert_eq!(
+            frame(2, 2, &[RED, green, blue, [0xff; 4]]),
+            b"dmp2\x01\x01\x0a\x04\x02\0\x02\0\0\0\xff\xff\0\xff\0\xff\xff\0\0\xff\xff\xff\xff\xff"
+        );
+    }
+
+    #[test]
+    fn a_larger_image_differs_from_the_compiler_s_only_in_its_payload() {
+        // `actool` predicts the pixels of a 4x4 image, which is not done here.
+        let ours = bitmap(4, 4, &[RED; 16], Intent::Automatic, 1, "sample.png");
+        let theirs = compiled("4x4-predicted.istc");
+        let table_end = 184 + word(&theirs, 168);
+        assert_eq!(ours[..180], theirs[..180]);
+        assert_eq!(ours[184..table_end], theirs[184..table_end]);
+        assert_eq!(word(&ours, 180), ours.len() - table_end);
+    }
+
+    #[test]
+    fn transparency_is_not_a_rendering_intent() {
+        let clear = [[0; 4]; 1];
+        let chunk = bitmap(1, 1, &clear, Intent::Automatic, 1, "a.png");
+        assert_eq!(word(&chunk, 8), 16, "drawn as it is");
+        let payload = 184 + word(&chunk, 168);
+        assert_eq!(word(&chunk, payload + 4), 0, "not opaque");
+        let chunk = bitmap(1, 1, &clear, Intent::Template, 1, "a.png");
+        assert_eq!(word(&chunk, 8), 8);
+    }
+
+    #[test]
+    fn a_compressed_image_holds_every_row() {
+        // 7 rows go into blocks of 2, 2, 2 and 1, each row padded to 32 bytes.
+        let pixels: Vec<[u8; 4]> = (0..70 * 7).map(|n| [(n / 70) as u8, 0, 0, 255]).collect();
+        let chunk = bitmap(70, 7, &pixels, Intent::Automatic, 2, "rows.png");
+        let mut at = 184 + word(&chunk, 168);
+        assert_eq!(&chunk[at..at + 4], b"MLEC");
+        assert_eq!(word(&chunk, at + 4), 3, "opaque");
+        assert_eq!(word(&chunk, at + 8), 4, "LZFSE");
+        assert_eq!(word(&chunk, at + 12), 4, "four blocks");
+        at += 16;
+        let mut rows = Vec::new();
+        for expected in [2, 2, 2, 1] {
+            assert_eq!(&chunk[at..at + 4], b"KCBC");
+            assert_eq!(word(&chunk, at + 12), expected);
+            let end = at + 20 + word(&chunk, at + 16);
+            rows.extend(lzvn::decompress(&chunk[at + 20..end]));
+            at = end;
+        }
+        assert_eq!(at, chunk.len());
+        assert_eq!(rows.len(), 288 * 7);
+        for (index, row) in rows.chunks(288).enumerate() {
+            assert_eq!(row[..280], *pixels[index * 70..][..70].as_flattened());
+            assert_eq!(row[280..], [0; 8]);
+        }
+    }
+
+    #[test]
+    fn a_long_file_name_is_cut_to_the_room_there_is() {
+        let chunk = bitmap(1, 1, &[RED], Intent::Original, 1, &"n".repeat(300));
+        assert_eq!(chunk[40 + 126], b'n');
+        assert_eq!(chunk[40 + 127], 0);
+        assert_eq!(word(&chunk, 168), 104, "the table follows as usual");
+    }
+
+    #[test]
+    fn a_large_image_is_cut_into_blocks_the_system_reads_whole() {
+        let pixels = vec![RED; 1000 * 1200];
+        let chunk = bitmap(1000, 1200, &pixels, Intent::Automatic, 1, "large.png");
+        let mut at = 184 + word(&chunk, 168) + 16;
+        let mut rows = 0;
+        while at < chunk.len() {
+            assert_eq!(&chunk[at..at + 4], b"KCBC");
+            assert!(word(&chunk, at + 12) * 4000 <= 1 << 19);
+            rows += word(&chunk, at + 12);
+            at += 20 + word(&chunk, at + 16);
+        }
+        assert_eq!(rows, 1200);
+    }
+}

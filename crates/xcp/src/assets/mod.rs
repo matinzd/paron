@@ -3,4 +3,7 @@
 //! These modules depend only on [`crate::formats`], never on the build.
 
 pub mod car;
+pub mod car_writer;
 pub mod catalog;
+mod lzvn;
+pub mod rendition;

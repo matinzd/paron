@@ -4,9 +4,8 @@
 //! archive — holding a block table, a variable tree that names the archive's
 //! chunks, and the chunks themselves (see `docs/CAR.md` for the decoded layout).
 //!
-//! This reads a catalogue, encodes a rendition ([`encode_rendition`]) and writes
-//! an archive back out ([`Car::rewrite`]). Writing a whole catalogue still needs
-//! the 16-bit key an image set is looked up by, which is not decoded.
+//! This reads a catalogue and writes an archive back out ([`Car::rewrite`]).
+//! [`car_writer`](super::car_writer) writes a new one.
 
 use std::collections::BTreeMap;
 
@@ -211,186 +210,80 @@ impl Car {
     }
 
     /// Write the archive back, with the given blocks replaced.
-    ///
-    /// The layout follows the compiler's: a 32-byte header, the first block at
-    /// 512, every block on a 16-byte boundary, then the variable table, then the
-    /// block index. Replacing a block updates the pointers and lengths that
-    /// describe it, which is what makes a rewritten rendition readable.
     pub fn rewrite(
         &self,
         data: &[u8],
         replacements: &BTreeMap<usize, Vec<u8>>,
     ) -> Result<Vec<u8>, String> {
-        const HEADER: usize = 32;
-        const FIRST_BLOCK: usize = 512;
-        const ALIGN: usize = 16;
-
-        let used = self.header.blocks as usize;
-        // The compiler makes room for 256 blocks, and for more when it needs it.
-        let capacity = used.max(256);
-        let mut contents = Vec::with_capacity(used.min(self.blocks.len()));
-        for index in 0..used {
-            let block = self
-                .blocks
-                .get(index)
-                .ok_or("the block table is shorter than the header says")?;
-            let bytes = match replacements.get(&index) {
-                Some(replacement) => replacement.clone(),
-                None if block.length == 0 => Vec::new(),
-                None => {
-                    let start = block.address as usize;
-                    let end = start + block.length as usize;
-                    data.get(start..end)
-                        .ok_or_else(|| format!("block {index} runs past the file"))?
-                        .to_vec()
-                }
-            };
-            contents.push(bytes);
+        // The header does not count the null block the table starts with.
+        let used = (self.header.blocks as usize + 1).min(self.blocks.len());
+        if used < self.header.blocks as usize {
+            return Err("the block table is shorter than the header says".to_string());
         }
-
-        let aligned = |value: usize| value.div_ceil(ALIGN) * ALIGN;
-        let mut offsets = Vec::with_capacity(used);
-        let mut position = FIRST_BLOCK;
-        for bytes in &contents {
-            if bytes.is_empty() {
-                offsets.push(0);
-                continue;
-            }
-            position = aligned(position);
-            offsets.push(position);
-            position += bytes.len();
+        let mut contents: Vec<&[u8]> = Vec::with_capacity(used);
+        for (index, block) in self.blocks[..used].iter().enumerate() {
+            let start = block.address as usize;
+            contents.push(match replacements.get(&index) {
+                Some(replacement) => replacement,
+                None if block.length == 0 => &[],
+                None => data
+                    .get(start..start + block.length as usize)
+                    .ok_or_else(|| format!("block {index} runs past the file"))?,
+            });
         }
-
-        let vars_start = self.header.vars_offset as usize;
-        let vars_length = self.header.vars_length as usize;
-        let vars = data
-            .get(vars_start..vars_start + vars_length)
-            .ok_or("the variable table runs past the file")?
-            .to_vec();
-        let vars_offset = aligned(position);
-        let index_offset = aligned(vars_offset + vars.len());
-        let index_length = 4 + capacity * 8 + 4 + 16;
-
-        let mut out = vec![0u8; index_offset + index_length];
-        out[..8].copy_from_slice(b"BOMStore");
-        out[8..12].copy_from_slice(&1u32.to_be_bytes());
-        out[12..16].copy_from_slice(&(used as u32).to_be_bytes());
-        out[16..20].copy_from_slice(&(index_offset as u32).to_be_bytes());
-        out[20..24].copy_from_slice(&(index_length as u32).to_be_bytes());
-        out[24..28].copy_from_slice(&(vars_offset as u32).to_be_bytes());
-        out[28..32].copy_from_slice(&(vars.len() as u32).to_be_bytes());
-        for (index, bytes) in contents.iter().enumerate() {
-            let offset = offsets[index];
-            out[offset..offset + bytes.len()].copy_from_slice(bytes);
-        }
-        out[vars_offset..vars_offset + vars.len()].copy_from_slice(&vars);
-
-        out[index_offset..index_offset + 4].copy_from_slice(&(capacity as u32).to_be_bytes());
-        for index in 0..used {
-            let at = index_offset + 4 + index * 8;
-            out[at..at + 4].copy_from_slice(&(offsets[index] as u32).to_be_bytes());
-            out[at + 4..at + 8].copy_from_slice(&(contents[index].len() as u32).to_be_bytes());
-        }
-        let _ = HEADER;
-        Ok(out)
+        let start = self.header.vars_offset as usize;
+        let names = data
+            .get(start..start + self.header.vars_length as usize)
+            .ok_or("the variable table runs past the file")?;
+        Ok(lay_out(&contents, names))
     }
 }
 
-// ---- Pixel stream ----
-//
-// The pixels of a rendition are a `dmp2` frame: the tag, four bytes that encode
-// the format (8 bits per channel, BGRA, premultiplied alpha), the width and
-// height as `u16`, then the pixels row-major as `BGRA`. No predictor and no
-// compression: a solid image is its colour repeated.
+/// Lay an archive out from its blocks, the null one first, and its variable table.
+///
+/// The layout follows the compiler's: a 32-byte header, the first block at 512,
+/// every block on a 16-byte boundary, then the variable table, then the block
+/// index.
+pub(super) fn lay_out(contents: &[&[u8]], names: &[u8]) -> Vec<u8> {
+    const FIRST_BLOCK: usize = 512;
+    const ALIGN: usize = 16;
 
-/// Encode `pixels` (row-major, BGRA) as the frame a rendition carries.
-pub fn encode_pixels(width: u16, height: u16, pixels: &[[u8; 4]]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(12 + pixels.len() * 4);
-    out.extend_from_slice(b"dmp2");
-    // 8 bits per channel, BGRA order, alpha premultiplied — what every
-    // catalogue in this project has been compiled with.
-    out.extend_from_slice(&[0x01, 0x01, 0x0a, 0x04]);
-    // The frame's dimensions are little-endian, unlike the container.
-    out.extend_from_slice(&width.to_le_bytes());
-    out.extend_from_slice(&height.to_le_bytes());
-    for pixel in pixels.iter().take((width as usize) * (height as usize)) {
-        out.extend_from_slice(pixel);
+    // The compiler makes room for 256 blocks, and for more when it needs it.
+    let capacity = contents.len().max(256);
+    let mut out = vec![0; FIRST_BLOCK];
+    let mut index = (capacity as u32).to_be_bytes().to_vec();
+    for bytes in contents {
+        out.resize(out.len().next_multiple_of(ALIGN), 0);
+        let address = if bytes.is_empty() { 0 } else { out.len() };
+        index.extend_from_slice(&(address as u32).to_be_bytes());
+        index.extend_from_slice(&(bytes.len() as u32).to_be_bytes());
+        out.extend_from_slice(bytes);
+    }
+    // The rest of the table, the free list, which is empty, and what the compiler
+    // leaves after it.
+    index.resize(4 + capacity * 8 + 4 + 16, 0);
+
+    out.resize(out.len().next_multiple_of(ALIGN), 0);
+    let names_offset = out.len();
+    out.extend_from_slice(names);
+    out.resize(out.len().next_multiple_of(ALIGN), 0);
+    let index_offset = out.len();
+    out.extend_from_slice(&index);
+
+    out[..8].copy_from_slice(b"BOMStore");
+    let header = [
+        1,
+        contents.len() - 1,
+        index_offset,
+        index.len(),
+        names_offset,
+        names.len(),
+    ];
+    for (field, number) in out[8..32].chunks_exact_mut(4).zip(header) {
+        field.copy_from_slice(&(number as u32).to_be_bytes());
     }
     out
 }
-
-/// The rendition a catalogue stores: one image's metadata and its pixels.
-///
-/// A rendition is a single `ISTC` chunk. Its 168-byte prologue names the source
-/// image and its size; an attribute table follows, describing the pixel payload
-/// that comes after it (`docs/CAR.md` records how the table was decoded from
-/// `actool`'s output). Every field in the chunk is little-endian.
-///
-/// # Panics
-///
-/// If the prologue and the attribute table do not add up to the fixed layout
-/// size, which means `PROLOGUE_LENGTH` and the records disagree.
-pub fn encode_rendition(width: u16, height: u16, pixels: &[[u8; 4]], source: &str) -> Vec<u8> {
-    let frame = encode_pixels(width, height, pixels);
-    let payload_length = frame.len() + 16;
-
-    // The prologue: the tag, a version, how the pixels treat alpha, the image's
-    // size, its colour space, and the name of the file it came from.
-    let opaque = pixels.iter().all(|pixel| pixel[3] == 0xff);
-    let mut out = Vec::with_capacity(PROLOGUE_LENGTH + 104 + 32 + frame.len());
-    out.extend_from_slice(b"ISTC");
-    out.extend_from_slice(&1u32.to_le_bytes());
-    out.extend_from_slice(&if opaque { 16u32 } else { 8 }.to_le_bytes());
-    out.extend_from_slice(&(width as u32).to_le_bytes());
-    out.extend_from_slice(&(height as u32).to_le_bytes());
-    out.extend_from_slice(&100u32.to_le_bytes());
-    out.extend_from_slice(b"BGRA");
-    out.extend_from_slice(&1u32.to_le_bytes());
-    out.extend_from_slice(&0u32.to_le_bytes());
-    let padded = source.len().div_ceil(4) * 4;
-    out.extend_from_slice(&(padded as u32).to_le_bytes());
-    out.extend_from_slice(source.as_bytes());
-    out.resize(PROLOGUE_LENGTH, 0);
-
-    // The attribute table. Each record is an identifier, a payload length in
-    // bytes, and the payload itself; the five records below describe one image.
-    let stride = (width as u32 * 4).div_ceil(32) * 32;
-    let mut table = Vec::with_capacity(104);
-    let mut record = |id: u32, values: &[u32]| {
-        table.extend_from_slice(&id.to_le_bytes());
-        table.extend_from_slice(&((values.len() * 4) as u32).to_le_bytes());
-        for value in values {
-            table.extend_from_slice(&value.to_le_bytes());
-        }
-    };
-    record(1001, &[1, 0, 0, width as u32, height as u32]);
-    record(1003, &[1, 0, 0, 0, 0, width as u32, height as u32]);
-    record(1004, &[0, 1.0f32.to_bits()]);
-    record(1006, &[1]);
-    record(1007, &[stride]);
-
-    out.extend_from_slice(&(table.len() as u32).to_le_bytes());
-    out.extend_from_slice(&1u32.to_le_bytes());
-    out.extend_from_slice(&0u32.to_le_bytes());
-    out.extend_from_slice(&((32 + frame.len()) as u32).to_le_bytes());
-    out.extend_from_slice(&table);
-    assert_eq!(out.len(), 0xb8 + table.len());
-
-    // The pixel payload, `MLEC`: a header describing one frame, then the frame.
-    out.extend_from_slice(b"MLEC");
-    out.extend_from_slice(&if opaque { 2u32 } else { 0 }.to_le_bytes());
-    out.extend_from_slice(&11u32.to_le_bytes());
-    out.extend_from_slice(&(payload_length as u32).to_le_bytes());
-    out.extend_from_slice(&1u32.to_le_bytes());
-    out.extend_from_slice(&4u32.to_le_bytes());
-    out.extend_from_slice(&(frame.len() as u32).to_le_bytes());
-    out.extend_from_slice(&0u32.to_le_bytes());
-    out.extend_from_slice(&frame);
-    out
-}
-
-/// Where the rendition's own attributes begin.
-const PROLOGUE_LENGTH: usize = 0xa8;
 
 /// The `dmp2` frame inside an `ISTC` chunk, when there is one.
 pub fn pixels_of(istc: &[u8]) -> Option<(u16, u16, &[u8])> {
@@ -407,25 +300,6 @@ pub fn pixels_of(istc: &[u8]) -> Option<(u16, u16, &[u8])> {
         .map(|pixels| (width, height, pixels))
 }
 
-/// Decode a hex string, ignoring spaces, for test data.
-#[cfg(test)]
-fn hex_bytes(text: &str) -> Option<Vec<u8>> {
-    let digits: Vec<u8> = text
-        .chars()
-        .filter(|c| !c.is_whitespace())
-        .map(|c| c.to_digit(16).map(|d| d as u8))
-        .collect::<Option<Vec<u8>>>()?;
-    if digits.len() % 2 != 0 {
-        return None;
-    }
-    Some(
-        digits
-            .chunks(2)
-            .map(|pair| (pair[0] << 4) | pair[1])
-            .collect(),
-    )
-}
-
 fn be32(data: &[u8], offset: usize) -> Result<u32, String> {
     let bytes = data
         .get(offset..offset + 4)
@@ -436,6 +310,7 @@ fn be32(data: &[u8], offset: usize) -> Result<u32, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::assets::rendition::{Intent, bitmap};
 
     fn sample() -> Vec<u8> {
         std::fs::read(crate::test_fixtures::fixture("AssetsSample/Assets.car"))
@@ -507,39 +382,6 @@ mod tests {
     }
 
     #[test]
-    fn the_pixel_frame_reproduces_what_the_compiler_emitted() {
-        // The suffixes `actool` produced for three catalogues, captured from its
-        // output; our encoder has to agree with them byte for byte.
-        let red = [0x00, 0x00, 0xff, 0xff];
-        let green = [0x00, 0xff, 0x00, 0xff];
-        let blue = [0xff, 0x00, 0x00, 0xff];
-        let white = [0xff, 0xff, 0xff, 0xff];
-
-        assert_eq!(
-            encode_pixels(1, 1, &[red]),
-            hex_bytes("646d703201010a0401000100 0000ffff").expect("hex")
-        );
-        assert_eq!(
-            encode_pixels(2, 1, &[red, green]),
-            hex_bytes("646d703201010a0402000100 0000ffff 00ff00ff").expect("hex")
-        );
-        assert_eq!(
-            encode_pixels(2, 2, &[red, green, blue, white]),
-            hex_bytes("646d703201010a0402000200 0000ffff 00ff00ff ff0000ff ffffffff").expect("hex")
-        );
-    }
-
-    #[test]
-    fn the_pixel_frame_is_readable_back() {
-        let pixels = [[0x00u8, 0x00, 0xff, 0xff], [0x00, 0xff, 0x00, 0xff]];
-        let frame = encode_pixels(2, 1, &pixels);
-        let (width, height, decoded) = pixels_of(&frame).expect("decodes");
-        assert_eq!((width, height), (2, 1));
-        assert_eq!(&decoded[..4], &pixels[0]);
-        assert_eq!(&decoded[4..8], &pixels[1]);
-    }
-
-    #[test]
     fn the_sample_catalogue_carries_one_small_rendition() {
         let data = sample();
         let car = Car::parse(&data).expect("parses");
@@ -561,8 +403,7 @@ mod tests {
             .expect("a pixel frame");
         let frame = &istc[start..];
         // A 4x4 image is large enough for the compiler to use the predicted
-        // variant (`03`); an encoder here emits the uncompressed one (`01`),
-        // which the same tag introduces.
+        // variant (`03`).
         assert_eq!(frame[4], 0x03, "the sample uses the predicted variant");
         assert_eq!((frame[8], frame[9]), (0x04, 0x00), "width 4, little-endian");
         assert_eq!(
@@ -576,50 +417,6 @@ mod tests {
     fn a_file_that_is_not_a_bom_is_rejected() {
         Car::parse(b"not a bom").unwrap_err();
         Car::parse(&[]).unwrap_err();
-    }
-
-    fn compiled(name: &str) -> Vec<u8> {
-        std::fs::read(crate::test_fixtures::fixture("AssetsSample/actool").join(name))
-            .unwrap_or_else(|error| panic!("read {name}: {error}"))
-    }
-
-    #[test]
-    fn an_encoded_rendition_is_the_one_the_compiler_wrote() {
-        // `actool` stores a 1x1 and a 2x2 image uncompressed; for those two its
-        // chunk and ours have to be the same bytes, not merely similar ones.
-        let red = [0x00u8, 0x00, 0xff, 0xff];
-        assert_eq!(
-            encode_rendition(1, 1, &[red], "sample.png"),
-            compiled("1x1.istc")
-        );
-        assert_eq!(
-            encode_rendition(2, 2, &[red; 4], "sample.png"),
-            compiled("2x2.istc")
-        );
-    }
-
-    #[test]
-    fn an_encoded_rendition_says_what_it_holds() {
-        let green = [0x00u8, 0xff, 0x00, 0xff];
-        let chunk = encode_rendition(4, 4, &[green; 16], "sample.png");
-        assert_eq!(&chunk[..4], b"ISTC");
-        // Little-endian throughout, the prologue included.
-        assert_eq!(u32::from_le_bytes(chunk[4..8].try_into().unwrap()), 1);
-        assert_eq!(u32::from_le_bytes(chunk[0x0c..0x10].try_into().unwrap()), 4);
-        assert_eq!(u32::from_le_bytes(chunk[0x10..0x14].try_into().unwrap()), 4);
-        assert!(chunk.windows(4).any(|window| window == b"MLEC"));
-        let (width, height, pixels) = pixels_of(&chunk).expect("a frame");
-        assert_eq!((width, height), (4, 4));
-        assert_eq!(pixels, &[green[0], green[1], green[2], green[3]].repeat(16));
-        // The attribute table describes the payload that follows it.
-        let table_length = u32::from_le_bytes(chunk[0xa8..0xac].try_into().unwrap()) as usize;
-        assert_eq!(table_length, 104);
-        assert_eq!(
-            0xb8 + table_length,
-            chunk.windows(4).position(|w| w == b"MLEC").unwrap()
-        );
-        let mlec_length = u32::from_le_bytes(chunk[0xb4..0xb8].try_into().unwrap()) as usize;
-        assert_eq!(mlec_length, chunk.len() - 0xb8 - table_length);
     }
 
     #[test]
@@ -638,7 +435,7 @@ mod tests {
             rewritten.len(),
             "the index reaches the end of the file"
         );
-        for index in 0..car.header.blocks as usize {
+        for index in 0..=car.header.blocks as usize {
             let before = car.blocks[index];
             let after = car.block_of(&rewritten, index);
             assert_eq!(
@@ -673,7 +470,7 @@ mod tests {
             .expect("a rendition block");
 
         let green = [0x00u8, 0xff, 0x00, 0xff];
-        let chunk = encode_rendition(4, 4, &[green; 16], "sample.png");
+        let chunk = bitmap(4, 4, &[green; 16], Intent::Automatic, 1, "sample.png");
         let mut replacements = BTreeMap::new();
         replacements.insert(rendition, chunk.clone());
         let rewritten = car.rewrite(&data, &replacements).expect("rewrites");
@@ -707,7 +504,7 @@ mod tests {
             .expect("a rendition block");
         replacements.insert(
             rendition,
-            encode_rendition(4, 4, &[green; 16], "sample.png"),
+            bitmap(4, 4, &[green; 16], Intent::Automatic, 1, "sample.png"),
         );
         let rewritten = car.rewrite(&data, &replacements).expect("rewrites");
         let again = Car::parse(&rewritten).expect("parses");
