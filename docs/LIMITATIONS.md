@@ -15,7 +15,9 @@ source is used in its place ([`ASSETS.md`](ASSETS.md)).
 * **Popover segues, and a segue from anything but a button, a text field or a container
   view.**
 * **Size class variations, the keyboard layout guide and `lastBaseline`.**
-* **Views outside the supported list**, for example a date picker.
+* **Any view but a plain view, a label, a button, a text field, an image view and a container
+  view.** For example a switch, a slider, a stack view, a scroll view, a table view or a date
+  picker.
 * **Controllers other than a view controller and a navigation controller**, a navigation
   controller inside another, the bar's style, bars that hide themselves, bar button items,
   tab bar items and gesture recognizers.

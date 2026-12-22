@@ -1929,12 +1929,6 @@ fn class_for_element(name: &str) -> Result<&'static str, String> {
         "button" => "UIButton",
         "textField" => "UITextField",
         "imageView" => "UIImageView",
-        "tableView" => "UITableView",
-        "scrollView" => "UIScrollView",
-        "stackView" => "UIStackView",
-        "switch" => "UISwitch",
-        "slider" => "UISlider",
-        "activityIndicatorView" => "UIActivityIndicatorView",
         other => return Err(format!("<{other}> is not supported yet")),
     })
 }
@@ -3779,6 +3773,16 @@ mod tests {
                 "<attributedString>",
             ),
             (inside("button", "<menu key=\"menu\"/>"), "<menu>"),
+            // Their own settings are not compiled, so the view would lose them.
+            (inside("switch", ""), "<switch>"),
+            (inside("slider", ""), "<slider>"),
+            (inside("stackView", ""), "<stackView>"),
+            (inside("scrollView", ""), "<scrollView>"),
+            (inside("tableView", ""), "<tableView>"),
+            (
+                inside("activityIndicatorView", ""),
+                "<activityIndicatorView>",
+            ),
             (
                 inside(
                     "label",
