@@ -242,6 +242,11 @@ pub fn describe(nib: &Nib) -> Result<String, String> {
                     });
                     write!(text, "@{number}")
                 }
+                // The nib of a table view cell that is made while the app runs.
+                Value::Bytes(bytes) if bytes.starts_with(b"NIBArchive") => {
+                    let nested = Nib::parse(bytes).map_err(|error| error.to_string())?;
+                    write!(text, "{{{}}}", describe(&nested)?)
+                }
                 Value::Bytes(bytes) => write!(text, "{}", without_random(bytes)),
                 value => write!(text, "{value:?}"),
             };
