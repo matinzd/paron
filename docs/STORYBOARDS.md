@@ -227,10 +227,10 @@ colours.
 refers to, then the next. Equal strings, numbers, colours and fonts are one object.
 Arrays are not shared.
 
-The root's `UINibObjectsKey` array lists the proxies, the view, and then for each
-view: an empty `UILayoutGuide` (for a scene's view, or a view that declares a safe
-area), its constraints, its subviews, and the same again for each subview. The order
-of the constraints inside one view depends on neither the document nor the
+The root's `UINibObjectsKey` array lists the objects level by level: the proxies and the
+view, then what the view holds, then what each of those holds. A view holds an empty
+`UILayoutGuide` (for a scene's view, or a view that declares a safe area), its
+constraints and its subviews. The order of the constraints inside one view depends on neither the document nor the
 identifiers. It has no effect on the layout, so the tests compare them as a set.
 
 ## Constraints
@@ -295,6 +295,13 @@ controller. The connections refer to the proxy. They are listed in this order:
 3. `UIRuntimeEventConnection`, by event and then by selector. `UIEventMask` is the
    `UIControl.Event` bit.
 
+Connections that are equal in all of that go by the view they start from: the views one
+view holds, together and in the document's order, and then what each of those holds, the
+last of them first. Accessibility settings are in that order too. The segues that views
+trigger (`UpstreamPlaceholder-2` and up) go level by level instead, and the dictionary
+is sorted by name as text, so `UpstreamPlaceholder-10` comes before
+`UpstreamPlaceholder-2`. `Order.storyboard` in the tests has all of these.
+
 In the simulator, `Scenes.storyboard` compiled by `xcp` and by `ibtool` gives the same
 result: the outlets are set, the actions reach the controller, and
 `instantiateViewController(withIdentifier:)` finds each scene.
@@ -304,8 +311,8 @@ result: the outlets are set, the actions reach the controller, and
 A segue is a template in the `UIStoryboardSegueTemplates` array of the controller it
 starts from: the ones the controller performs itself, then the ones its views trigger.
 `UIDestinationViewControllerIdentifier` is the name of the destination's nib, and an
-outlet named `viewController` connects the template to its controller. The order of
-those outlets has no effect, so the tests compare them as a set.
+outlet named `viewController` connects the template to its controller. Those outlets are
+sorted by the class of the template, and are otherwise in the reverse order.
 
 | kind | class | adds |
 |---|---|---|
@@ -366,13 +373,14 @@ and close buttons draw a symbol, so they have neither content nor a font.
 
 **Runtime attributes** are the `UINibKeyValuePairsKey` array of the root: a
 `UINibKeyValuePair` for each, with `UIObject`, `UIValue` and `UIKeyPath`. The ones of a
-controller are in the controller's nib.
+controller are in the controller's nib. They are sorted by the position of the object in
+`UINibObjectsKey`, counted from one and compared as text: 10 comes before 2.
 
 **Text** with a line break or a space at its end is not an attribute but a `<string>` child,
 sometimes in base64 (`base64-UTF8="YES"`).
 
 **Accessibility** settings are the `UINibAccessibilityConfigurationsKey` array of the root,
-in the order the objects are listed in. The key for the object is `UIAccessibileObject`,
+in the order connections take the views in. The key for the object is `UIAccessibileObject`,
 spelled that way. `ibtool` leaves out the value and the language.
 
 A `tintColor` that is the system colour `tintColor` is the default, and `ibtool` leaves it

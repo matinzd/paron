@@ -117,10 +117,8 @@ fn compile_xib(document: &Element, context: Context) -> Result<Nib, String> {
     let connections = connections(&mut graph, objects, None)?;
 
     let mut top_level = proxies;
-    top_level.push(tree.root);
-    let mut contents = top_level.clone();
-    contents.extend(tree.contents);
-    Ok(graph.finish(&top_level, &contents, &connections))
+    top_level.push(tree);
+    Ok(graph.finish(&top_level, &connections))
 }
 
 /// A scene of a storyboard: a view controller, and how the others find it.
@@ -170,7 +168,7 @@ impl<'a> Scene<'a> {
     }
 
     fn view(&self) -> Option<&'a Element> {
-        self.controller.child("view")
+        view_of(self.controller)
     }
 
     fn view_nib_name(&self) -> Result<Option<String>, String> {
@@ -219,23 +217,32 @@ impl<'a> Scene<'a> {
     /// What the view's nib refers to and the controller's nib holds, by
     /// identifier: the controller, and the segues that its views trigger. The
     /// loader passes each to the view's nib under a name that says its position
-    /// here.
+    /// here: the segues of a view come after the ones of the views around it.
     fn upstream(&self) -> Result<Vec<&'a str>, String> {
-        let connections = connections_in(self.controller);
-        let uses_controller = connections.iter().any(|(source, connection)| {
-            connection.name != "segue"
-                && (std::ptr::eq(*source, self.controller)
-                    || connection.attribute("destination") == Some(self.id))
-        });
-        let triggered = connections.iter().filter(|(source, connection)| {
-            connection.name == "segue" && !std::ptr::eq(*source, self.controller)
-        });
+        let uses_controller =
+            connections_in(self.controller)
+                .into_iter()
+                .any(|(source, connection)| {
+                    connection.name != "segue"
+                        && (std::ptr::eq(source, self.controller)
+                            || connection.attribute("destination") == Some(self.id))
+                });
+        let triggered = by_depth(self.controller)
+            .into_iter()
+            .skip(1)
+            .flat_map(declared_connections)
+            .filter(|connection| connection.name == "segue");
         uses_controller
             .then_some(Ok(self.id))
             .into_iter()
-            .chain(triggered.map(|(_, segue)| id_of(segue)))
+            .chain(triggered.map(id_of))
             .collect()
     }
+}
+
+/// The view a controller loads.
+fn view_of(controller: &Element) -> Option<&Element> {
+    controller.child("view")
 }
 
 fn upstream_name(position: usize) -> String {
@@ -420,10 +427,13 @@ struct Graph<'a> {
     /// The object each storyboard identifier became, for connections and
     /// constraints to resolve.
     ids: BTreeMap<String, usize>,
-    /// The properties the document sets by name once the objects exist.
-    runtime_attributes: Vec<usize>,
-    /// Each object with accessibility settings, and those settings.
-    accessibility: Vec<(usize, usize)>,
+    /// What each object holds that the nib lists as objects of their own.
+    contents: BTreeMap<usize, Vec<usize>>,
+    /// The properties the document sets by name once the objects exist, each with its
+    /// object.
+    runtime_attributes: Vec<(usize, usize)>,
+    /// The accessibility settings of each object that has them.
+    accessibility: Vec<usize>,
 }
 
 impl<'a> Graph<'a> {
@@ -433,6 +443,7 @@ impl<'a> Graph<'a> {
             context,
             objects: Vec::new(),
             ids: BTreeMap::new(),
+            contents: BTreeMap::new(),
             runtime_attributes: Vec::new(),
             accessibility: Vec::new(),
         };
@@ -505,18 +516,37 @@ impl<'a> Graph<'a> {
         self.add(class, inlined(entries))
     }
 
+    /// The objects the nib lists: the ones at the top, what each of those holds, and
+    /// so on down.
+    fn listed(&self, top_level: &[usize]) -> Vec<usize> {
+        let mut listed = top_level.to_vec();
+        let mut next = 0;
+        while let Some(object) = listed.get(next) {
+            listed.extend(self.contents.get(object).into_iter().flatten());
+            next += 1;
+        }
+        listed
+    }
+
     /// Fill in the root with the lists it points at, and build the nib.
-    fn finish(mut self, top_level: &[usize], objects: &[usize], connections: &[usize]) -> Nib {
-        // The settings are in the order the objects are listed in.
-        let mut accessibility = std::mem::take(&mut self.accessibility);
-        accessibility.sort_by_key(|(object, _)| objects.iter().position(|other| other == object));
-        let accessibility: Vec<usize> = accessibility.iter().map(|(_, setting)| *setting).collect();
+    fn finish(mut self, top_level: &[usize], connections: &[usize]) -> Nib {
+        let objects = self.listed(top_level);
+        let accessibility = std::mem::take(&mut self.accessibility);
         let accessibility = self.collection("NSArray", &accessibility);
-        let runtime_attributes = std::mem::take(&mut self.runtime_attributes);
+        // `ibtool` counts the objects from one, and sorts the numbers as text: 10 comes
+        // before 2.
+        let number = |object: &usize| {
+            let position = objects.iter().position(|other| other == object);
+            position.map(|position| (position + 1).to_string())
+        };
+        let mut runtime_attributes = std::mem::take(&mut self.runtime_attributes);
+        runtime_attributes.sort_by_key(|(object, _)| number(object));
+        let runtime_attributes: Vec<usize> =
+            runtime_attributes.iter().map(|(_, pair)| *pair).collect();
         let runtime_attributes = self.collection("NSArray", &runtime_attributes);
 
         let top_level = self.collection("NSArray", top_level);
-        let objects = self.collection("NSArray", objects);
+        let objects = self.collection("NSArray", &objects);
         let connections = self.collection("NSArray", connections);
         let empty = self.collection("NSArray", &[]);
         self.fill(
@@ -707,18 +737,57 @@ fn outlet(graph: &mut Graph, property: &str, source: usize, destination: usize) 
     )
 }
 
+/// The connections that start at an element.
+fn declared_connections(element: &Element) -> impl Iterator<Item = &Element> {
+    element
+        .children_named("connections")
+        .flat_map(|connections| &connections.children)
+}
+
 /// Every connection an element and what it holds declare, each with the element
 /// that declares it.
 fn connections_in(element: &Element) -> Vec<(&Element, &Element)> {
-    let mut found: Vec<(&Element, &Element)> = element
-        .children_named("connections")
-        .flat_map(|connections| &connections.children)
+    let mut found: Vec<(&Element, &Element)> = declared_connections(element)
         .map(|connection| (element, connection))
         .collect();
     for child in &element.children {
         found.extend(connections_in(child));
     }
     found
+}
+
+/// The views an element holds, and the objects at the top of a xib.
+fn held_views(element: &Element) -> Vec<&Element> {
+    match element.name.as_str() {
+        "objects" => element.children.iter().collect(),
+        name if name.ends_with("Controller") => view_of(element).into_iter().collect(),
+        _ => subviews(element).iter().collect(),
+    }
+}
+
+/// An element and the views inside it, each after every view that is less deep.
+fn by_depth(root: &Element) -> Vec<&Element> {
+    let mut order = vec![root];
+    let mut next = 0;
+    while let Some(element) = order.get(next) {
+        order.extend(held_views(element));
+        next += 1;
+    }
+    order
+}
+
+/// An element and the views inside it: what one holds together, and then what each of
+/// those holds, the last of them first. `ibtool` takes connections that are otherwise
+/// equal in this order, and accessibility settings.
+fn from_the_last(root: &Element) -> Vec<&Element> {
+    let mut order = vec![root];
+    let mut pending = vec![root];
+    while let Some(element) = pending.pop() {
+        let held = held_views(element);
+        order.extend(&held);
+        pending.extend(held);
+    }
+    order
 }
 
 /// An outlet collection being gathered: one element of the document for each
@@ -744,7 +813,20 @@ fn connections(
     outlets.extend(view.map(|(owner, view)| ("view", owner, view)));
     let mut actions: Vec<(i64, &str, usize, usize)> = Vec::new();
 
-    for (source, connection) in connections_in(element) {
+    let sources = from_the_last(element);
+    let missed = connections_in(element)
+        .into_iter()
+        .find(|(source, _)| !sources.iter().any(|known| std::ptr::eq(*known, *source)));
+    if let Some((source, _)) = missed {
+        return Err(format!(
+            "the connections of a <{}> are not supported yet",
+            source.name
+        ));
+    }
+    let declared = sources.into_iter().flat_map(|source| {
+        declared_connections(source).map(move |connection| (source, connection))
+    });
+    for (source, connection) in declared {
         let kind = connection.name.as_str();
         if kind == "segue" {
             // The controller performs its own. What a view triggers is the
@@ -909,11 +991,9 @@ fn controller_nib<'a>(scene: &Scene<'a>, context: Context<'a>) -> Result<Nib, St
     let storyboard = top_level[top_level.len() - 1];
     let owner = top_level[top_level.len() - 3];
 
-    let mut parts = ControllerParts::default();
-    let controller = add_controller(&mut graph, scene, None, &mut parts)?;
+    let mut segues = Vec::new();
+    let controller = add_controller(&mut graph, scene, None, &mut segues)?;
     top_level.push(controller);
-    let mut objects = top_level.clone();
-    objects.extend(parts.objects);
 
     // The storyboard itself, reachable from the controller, and the controller
     // the scene's view belongs to, set on the file's owner.
@@ -923,18 +1003,11 @@ fn controller_nib<'a>(scene: &Scene<'a>, context: Context<'a>) -> Result<Nib, St
         connections.push(outlet(&mut graph, "storyboard", root, top_level[0]));
     }
     connections.push(outlet(&mut graph, "sceneViewController", owner, controller));
-    for (template, controller) in parts.segues {
+    segues.sort_by_key(|(template, _)| graph.objects[*template].class.clone());
+    for (template, controller) in segues {
         connections.push(outlet(&mut graph, "viewController", template, controller));
     }
-    Ok(graph.finish(&top_level, &objects, &connections))
-}
-
-/// What a controller's nib lists besides the controller it is named after.
-#[derive(Default)]
-struct ControllerParts {
-    objects: Vec<usize>,
-    /// Each segue template, and the controller that performs it.
-    segues: Vec<(usize, usize)>,
+    Ok(graph.finish(&top_level, &connections))
 }
 
 /// The navigation controller that holds another controller, and its bar.
@@ -945,11 +1018,12 @@ struct Parent {
 }
 
 /// Add a scene's controller, and the one it holds if it is a navigation controller.
+/// `segues` gathers each segue template, and the controller that performs it.
 fn add_controller<'a>(
     graph: &mut Graph<'a>,
     scene: &Scene<'a>,
     parent: Option<Parent>,
-    parts: &mut ControllerParts,
+    segues: &mut Vec<(usize, usize)>,
 ) -> Result<usize, String> {
     let element = scene.controller;
     refuse_controller_contents(element)?;
@@ -976,19 +1050,24 @@ fn add_controller<'a>(
 
     let root = scene.root(graph.context)?;
     let bar = root.map(|_| graph.reserve("UINavigationBar"));
-    parts.objects.extend(bar);
+    let mut contents: Vec<usize> = bar.into_iter().collect();
     let item = navigation_item(graph, element, parent.map(|parent| parent.bar))?;
     if element.child("navigationItem").is_some() {
-        parts.objects.extend(item);
+        contents.extend(item);
     }
     let mut templates = Vec::new();
     for segue in scene.segues() {
         let template = segue_template(graph, segue)?;
         graph.ids.insert(id_of(segue)?.to_string(), template);
-        parts.segues.push((template, controller));
         templates.push(template);
     }
-    parts.objects.extend(&templates);
+    segues.extend(
+        templates
+            .iter()
+            .rev()
+            .map(|template| (*template, controller)),
+    );
+    contents.extend(&templates);
 
     let mut attributes = Vec::new();
     if let Some(title) = element.attribute("title") {
@@ -997,9 +1076,16 @@ fn add_controller<'a>(
     attributes.extend(item.map(|item| ("UINavigationItem", at(item))));
     let upstream = scene.upstream()?;
     if let Some(name) = scene.view_nib_name()? {
+        // As text, `UpstreamPlaceholder-10` comes before `UpstreamPlaceholder-2`.
+        let mut named: Vec<(String, &str)> = upstream
+            .into_iter()
+            .enumerate()
+            .map(|(position, id)| (upstream_name(position), id))
+            .collect();
+        named.sort();
         let mut external = Vec::new();
-        for (position, id) in upstream.into_iter().enumerate() {
-            external.push(graph.string(&upstream_name(position)));
+        for (name, id) in named {
+            external.push(graph.string(&name));
             external.push(graph.ids[id]);
         }
         // The loader keeps this one, so it is not shared with an equal one.
@@ -1018,7 +1104,8 @@ fn add_controller<'a>(
 
     let mut held = None;
     if let (Some(root), Some(bar)) = (root, bar) {
-        let root = add_root(graph, root, Parent { controller, bar }, parts)?;
+        let root = add_controller(graph, root, Some(Parent { controller, bar }), segues)?;
+        contents.push(root);
         let children = graph.collection("NSMutableArray", &[root]);
         attributes.push(("UIChildViewControllers", at(children)));
         held = Some((root, bar));
@@ -1046,21 +1133,7 @@ fn add_controller<'a>(
         attributes.push(("UIOriginalClassName", at(graph.string(&stock_class))));
     }
     graph.fill(controller, attributes);
-    Ok(controller)
-}
-
-/// Add the controller a navigation controller starts with.
-fn add_root<'a>(
-    graph: &mut Graph<'a>,
-    root: &Scene<'a>,
-    parent: Parent,
-    parts: &mut ControllerParts,
-) -> Result<usize, String> {
-    let mut held = ControllerParts::default();
-    let controller = add_controller(graph, root, Some(parent), &mut held)?;
-    parts.objects.push(controller);
-    parts.objects.extend(held.objects);
-    parts.segues.extend(held.segues);
+    graph.contents.insert(controller, contents);
     Ok(controller)
 }
 
@@ -1403,22 +1476,12 @@ fn view_nib(scene: &Scene, view: &Element, context: Context) -> Result<Nib, Stri
     let owner = top_level[0];
 
     let tree = view_tree(&mut graph, view, true)?;
-    top_level.push(tree.root);
-    let mut objects = top_level.clone();
-    objects.extend(tree.contents);
-    let connections = connections(&mut graph, scene.controller, Some((owner, tree.root)))?;
-    Ok(graph.finish(&top_level, &objects, &connections))
+    top_level.push(tree);
+    let connections = connections(&mut graph, scene.controller, Some((owner, tree)))?;
+    Ok(graph.finish(&top_level, &connections))
 }
 
 // ---- Views ----
-
-/// A view and everything inside it.
-struct ViewTree {
-    root: usize,
-    /// What the nib's objects array lists after the root: for each view, its
-    /// constraints and its subviews, and then the same for each subview.
-    contents: Vec<usize>,
-}
 
 /// What a view tree shares while its views are being built.
 struct Scope<'a> {
@@ -1426,25 +1489,23 @@ struct Scope<'a> {
     constrained: BTreeSet<&'a str>,
     /// The empty identifier the placeholder guides share.
     unnamed: usize,
-    contents: Vec<usize>,
 }
 
 /// Build a view and what it holds; `in_scene` when a controller loads it.
-fn view_tree(graph: &mut Graph, root: &Element, in_scene: bool) -> Result<ViewTree, String> {
+fn view_tree(graph: &mut Graph, root: &Element, in_scene: bool) -> Result<usize, String> {
     // Reserved before any is filled in, because a constraint can name a view that
     // comes after it.
     let mut constrained = BTreeSet::new();
     declare(graph, root, &mut constrained)?;
-    let mut scope = Scope {
+    let scope = Scope {
         constrained,
         unnamed: graph.string(""),
-        contents: Vec::new(),
     };
-    build_view(graph, &mut scope, root, in_scene)?;
-    Ok(ViewTree {
-        root: graph.ids[id_of(root)?],
-        contents: scope.contents,
-    })
+    build_view(graph, &scope, root, in_scene)?;
+    for element in from_the_last(root) {
+        accessibility(graph, element, graph.ids[id_of(element)?])?;
+    }
+    Ok(graph.ids[id_of(root)?])
 }
 
 fn id_of(element: &Element) -> Result<&str, String> {
@@ -1516,7 +1577,7 @@ fn declare<'a>(
 /// Fill in one view and everything inside it.
 fn build_view(
     graph: &mut Graph,
-    scope: &mut Scope,
+    scope: &Scope,
     element: &Element,
     is_scene_view: bool,
 ) -> Result<(), String> {
@@ -1567,7 +1628,10 @@ fn build_view(
         attributes.push(("UIAutoresizeSubviews", Value::Empty));
     }
     // The mask is a bit field carried in the value itself, not an object.
-    attributes.push(("UIAutoresizingMask", Value::Small(autoresizing(element))));
+    let mask = autoresizing(element);
+    if mask != 0 {
+        attributes.push(("UIAutoresizingMask", Value::Small(mask)));
+    }
     if let Some(alpha) = number_attribute(element, "alpha")? {
         attributes.push(("UIAlpha", Value::Number(alpha as f32)));
     }
@@ -1678,7 +1742,6 @@ fn build_view(
     ));
     attributes.push(("UIViewLargeContentStoredProperties", Value::Nil));
     runtime_attributes(graph, element, object)?;
-    accessibility(graph, element, object)?;
     match stock_class {
         "UILabel" => label_attributes(graph, element, &mut attributes)?,
         "UIButton" => button_attributes(graph, element, &mut attributes)?,
@@ -1694,6 +1757,7 @@ fn build_view(
 
     // `ibtool` lists an empty guide for a scene's view, and for every other view
     // that declares a safe area, whether or not a constraint uses it.
+    let mut contents = Vec::new();
     if is_scene_view || guide.is_some() {
         let placeholder = graph.add(
             "UILayoutGuide",
@@ -1705,10 +1769,11 @@ fn build_view(
                 ("UILayoutGuideAllowsNegativeDimensions", Value::Flag),
             ],
         );
-        scope.contents.push(placeholder);
+        contents.push(placeholder);
     }
-    scope.contents.extend(held);
-    scope.contents.extend(children);
+    contents.extend(held);
+    contents.extend(children);
+    graph.contents.insert(object, contents);
     subviews(element)
         .iter()
         .try_for_each(|child| build_view(graph, scope, child, false))
@@ -2594,7 +2659,7 @@ fn runtime_attributes(graph: &mut Graph, element: &Element, object: usize) -> Re
                 ("UIKeyPath", at(path)),
             ],
         );
-        graph.runtime_attributes.push(pair);
+        graph.runtime_attributes.push((object, pair));
     }
     Ok(())
 }
@@ -2733,7 +2798,7 @@ fn accessibility(graph: &mut Graph, element: &Element, object: usize) -> Result<
         attributes.push(("UIIsAccessibilityElement", at(value)));
     }
     let settings = graph.add("UIRuntimeAccessibilityConfiguration", attributes);
-    graph.accessibility.push((object, settings));
+    graph.accessibility.push(settings);
     Ok(())
 }
 
@@ -3537,18 +3602,11 @@ mod tests {
                 })
                 .collect()
         };
-        // A constraint, or the connection that gives a segue its controller.
-        let is_unordered = |value: &Value| {
-            let Value::Integer(index) = value else {
-                return false;
-            };
-            match nib.class_of(&nib.objects[*index as usize]) {
-                Some("NSLayoutConstraint") => true,
-                Some("UIRuntimeOutletConnection") => {
-                    describe(*index).contains(&format!("{:?}", b"viewController"))
-                }
-                _ => false,
+        let is_unordered = |value: &Value| match value {
+            Value::Integer(index) => {
+                nib.class_of(&nib.objects[*index as usize]) == Some("NSLayoutConstraint")
             }
+            _ => false,
         };
 
         let mut graph = Graph {
@@ -3559,6 +3617,7 @@ mod tests {
             },
             objects: Vec::new(),
             ids: BTreeMap::new(),
+            contents: BTreeMap::new(),
             runtime_attributes: Vec::new(),
             accessibility: Vec::new(),
         };
@@ -3907,6 +3966,14 @@ mod tests {
         let compiled =
             compile(&source("Segues.storyboard"), "Segues", Some("SceneApp")).expect("compiles");
         assert_same_catalogue(&compiled, "Segues.storyboardc");
+    }
+
+    #[test]
+    fn objects_and_connections_are_in_the_order_ibtool_has_them() {
+        // Views three deep, each with a connection, accessibility settings or a runtime
+        // attribute, more than ten segues from them, and four of the controller.
+        let compiled = compile(&source("Order.storyboard"), "Order", None).expect("compiles");
+        assert_same_catalogue(&compiled, "Order.storyboardc");
     }
 
     /// Check every file of a storyboard against what `ibtool` wrote, and that there
