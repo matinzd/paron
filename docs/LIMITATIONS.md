@@ -10,7 +10,7 @@ message**. What is planned is in [`PLAN.md`](PLAN.md), and
 These stop the build. A `.storyboardc` or `.nib` compiled on a Mac and placed beside the
 source is used in its place ([`ASSETS.md`](ASSETS.md)).
 
-* **Menus** and **attributed text**, also in the title of a button.
+* **Menus.**
 * **A button style other than plain, gray, tinted and filled.** `ibtool` of Xcode 27.2
   does not know another one either: it drops the style without a message.
 * **Popover segues, and a segue from anything but a button, a text field, a table view cell or
@@ -19,14 +19,22 @@ source is used in its place ([`ASSETS.md`](ASSETS.md)).
 * **Any view but a plain view, a label, a button, a text field, an image view, a table view and
   a container view.** For example a switch, a slider, a stack view, a scroll view, a collection
   view or a date picker.
-* **A xib with more than one object at its top**, and a text field with
-  `allowsEditingTextAttributes`.
+* **A xib with more than one object at its top.**
+* **In attributed text:** a font of macOS that iOS does not have, such as `titleBar`.
 * **In a table view:** a refresh control, and a cell's background view or selected background
   view. `ibtool` drops the refresh control without a message.
 * **Controllers other than a view controller, a table view controller, a navigation controller
   and a tab bar controller**, a navigation controller inside another, a controller that two
   others hold, the style of a navigation bar, bars that hide themselves, the appearance
   settings of a tab bar or its items, bar button items and gesture recognizers.
+
+These give a warning. `ibtool` drops the same things without a message:
+
+* **In attributed text:** links, tab stops, lists, a writing direction, and every attribute that
+  is not in [`STORYBOARDS.md`](STORYBOARDS.md#attributed-text). A label keeps only its first
+  paragraph style.
+* **A text field that takes attributed text and has none** loses its font, its colour and its
+  plain text.
 
 This compiles, but not as with Xcode:
 

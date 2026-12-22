@@ -18,9 +18,11 @@ use crate::formats::xml::{Element, escape};
 use crate::formats::xmlplist::decode_base64;
 use crate::ib::colour::{self, Colour, Components};
 use crate::ib::nib::{Attribute, ClassEntry, Nib, Object, Value};
+use text::attributed_text;
 
 mod tab_bar;
 mod table;
+mod text;
 
 /// One compiled file: a name inside the `.storyboardc` and its bytes.
 #[derive(Debug, Clone, PartialEq)]
@@ -338,6 +340,14 @@ fn compile_storyboard(document: &Element, context: Context) -> Result<CompiledSt
     Ok(CompiledStoryboard { files })
 }
 
+/// What a document says that its compiled form does not hold, one line for each object.
+/// The screen still works without it.
+pub fn warnings(document: &Element) -> Vec<String> {
+    let mut warnings = Vec::new();
+    text::left_out(document, &mut warnings);
+    warnings
+}
+
 /// The scenes something leads to, by identifier. `ibtool` leaves the others out.
 struct Reachable<'a> {
     /// The ones a program or a segue asks for, which have a nib of their own.
@@ -379,8 +389,6 @@ fn reachable(context: Context<'_>) -> Result<Reachable<'_>, String> {
 fn refuse_uncompiled(element: &Element) -> Result<(), String> {
     let refused = match element.name.as_str() {
         "variation" | "layoutGuides" | "menu" => Some(element),
-        // The others are comments on an object.
-        "attributedString" if element.attribute("key") != Some("userComments") => Some(element),
         "objects" => element.children.iter().find(|object| {
             ![
                 "placeholder",
@@ -392,7 +400,19 @@ fn refuse_uncompiled(element: &Element) -> Result<(), String> {
             ]
             .contains(&object.name.as_str())
         }),
-        _ => None,
+        name => element.children_named("attributedString").find(|text| {
+            !matches!(
+                (name, text.attribute("key")),
+                // Comments on an object.
+                (_, Some("userComments"))
+                    | ("label" | "textField", Some("attributedText"))
+                    | ("state", Some("attributedTitle"))
+                    | (
+                        "buttonConfiguration",
+                        Some("attributedTitle" | "attributedSubtitle")
+                    )
+            )
+        }),
     };
     match refused {
         Some(refused) => Err(format!("<{}> is not supported yet", refused.name)),
@@ -401,7 +421,7 @@ fn refuse_uncompiled(element: &Element) -> Result<(), String> {
 }
 
 /// Refuse what an element has that is not of these kinds and not under these keys.
-/// [`refuse_uncompiled`] leaves only comments of the attributed strings.
+/// [`refuse_uncompiled`] has checked the attributed strings.
 fn refuse_others(element: &Element, known: &[&str], keys: &[&str]) -> Result<(), String> {
     let refused = element.children.iter().find(|child| {
         let key = child.attribute("key").unwrap_or_default();
@@ -482,6 +502,10 @@ struct Graph<'a> {
     runtime_attributes: Vec<(usize, usize)>,
     /// The accessibility settings of each object that has them.
     accessibility: Vec<usize>,
+    /// The font of every attributed text that gives none.
+    plain_font: Option<usize>,
+    /// The shadow that every text field gives its text.
+    field_shadow: Option<usize>,
 }
 
 impl<'a> Graph<'a> {
@@ -494,6 +518,8 @@ impl<'a> Graph<'a> {
             contents: BTreeMap::new(),
             runtime_attributes: Vec::new(),
             accessibility: Vec::new(),
+            plain_font: None,
+            field_shadow: None,
         };
         graph.reserve("NSObject");
         graph
@@ -630,6 +656,7 @@ impl<'a> Graph<'a> {
         let mut order = Vec::with_capacity(self.objects.len());
         let mut pending = vec![0];
         while let Some(object) = pending.pop() {
+            let object = self.first_equal(object, &order);
             if std::mem::replace(&mut seen[object], true) {
                 continue;
             }
@@ -653,12 +680,52 @@ impl<'a> Graph<'a> {
         order
     }
 
+    /// The object that stands for this one. 2 and 2.0 are equal, and so are dictionaries
+    /// that hold equal things: the nib has only the one it comes to first.
+    fn first_equal(&self, object: usize, order: &[usize]) -> usize {
+        let node = &self.objects[object];
+        if !node.is_shared || !["NSNumber", "NSDictionary"].contains(&node.class.as_str()) {
+            return object;
+        }
+        let equal = order
+            .iter()
+            .find(|other| self.objects[**other].is_shared && self.are_equal(object, **other));
+        equal.copied().unwrap_or(object)
+    }
+
+    /// Whether two objects say the same, with everything they refer to.
+    fn are_equal(&self, one: usize, other: usize) -> bool {
+        if one == other {
+            return true;
+        }
+        let (one, other) = (&self.objects[one], &self.objects[other]);
+        if one.class != other.class || one.attributes.len() != other.attributes.len() {
+            return false;
+        }
+        let mut pairs = one.attributes.iter().zip(&other.attributes);
+        if one.class == "NSNumber" {
+            return pairs.all(|((_, one), (_, other))| as_double(one) == as_double(other));
+        }
+        pairs.all(|((key, one), (other_key, other))| {
+            key == other_key
+                && match (one, other) {
+                    (Value::Integer(one), Value::Integer(other)) => {
+                        self.are_equal(*one as usize, *other as usize)
+                    }
+                    _ => one == other,
+                }
+        })
+    }
+
     /// Number the objects and lay their values out in that order.
     fn nib(self) -> Nib {
         let order = self.order();
         let mut numbers = vec![0; self.objects.len()];
         for (number, object) in order.iter().enumerate() {
             numbers[*object] = number;
+        }
+        for object in 0..self.objects.len() {
+            numbers[object] = numbers[self.first_equal(object, &order)];
         }
 
         let mut keys: Vec<String> = Vec::new();
@@ -756,6 +823,20 @@ fn number(value: i64) -> Value {
         0x80..=0x7fff => Value::Short(value as i16),
         0x8000..=0x7fff_ffff => Value::Long(value as i32),
         _ => Value::Eight(value.to_le_bytes()),
+    }
+}
+
+/// What a number object holds, however it is written.
+fn as_double(value: &Value) -> Option<f64> {
+    match value {
+        Value::Small(value) => Some((*value).into()),
+        Value::Short(value) => Some((*value).into()),
+        Value::Long(value) => Some((*value).into()),
+        Value::Eight(bytes) => i32::try_from(i64::from_le_bytes(*bytes))
+            .ok()
+            .map(Into::into),
+        Value::Double(value) => Some(*value),
+        _ => None,
     }
 }
 
@@ -2422,7 +2503,16 @@ fn label_attributes(
     attributes: &mut Attributes,
 ) -> Result<(), String> {
     let is = |name: &str| element.attribute(name) == Some("YES");
-    let text = text_of(element, "text")?;
+    let is_attributed = is("usesAttributedText");
+    let attributed = match is_attributed {
+        true => attributed_text(graph, element, "attributedText")?,
+        false => None,
+    };
+    let text = match &attributed {
+        Some(attributed) => Some(attributed.text()),
+        None if is_attributed => None,
+        None => text_of(element, "text")?,
+    };
     let text = text.map_or(Value::Nil, |text| at(graph.string(&text)));
     attributes.push(("UIText", text));
     if is("adjustsFontForContentSizeCategory") {
@@ -2431,12 +2521,22 @@ fn label_attributes(
     if is("showsExpansionTextWhenTruncated") {
         attributes.push(("UIShowsExpansionTextWhenTruncated", Value::Empty));
     }
-    let font = font_object(graph, element.child("fontDescription"), 17.0)?;
-    attributes.push(("UIFont", at(font)));
-    let colour = match colour_of(graph, element, "textColor")? {
-        Some(colour) => colour,
-        None => label_colour(graph),
+    let (font, colour) = match &attributed {
+        Some(text) => (
+            at(match text.first("NSFont") {
+                Some(font) => font,
+                None => plain_font(graph),
+            }),
+            text.first_colour(),
+        ),
+        None if is_attributed => (Value::Nil, None),
+        None => (
+            at(font_object(graph, element.child("fontDescription"), 17.0)?),
+            colour_of(graph, element, "textColor")?,
+        ),
     };
+    attributes.push(("UIFont", font));
+    let colour = colour.unwrap_or_else(|| label_colour(graph));
     attributes.push(("UITextColor", at(colour)));
     if !is_nil(element, "highlightedColor") {
         let highlighted = match colour_of(graph, element, "highlightedColor")? {
@@ -2449,7 +2549,9 @@ fn label_attributes(
         attributes.push(("UIShadowColor", at(colour)));
     }
     let offset = size_of(element, "shadowOffset")?.unwrap_or(point(0.0, -1.0));
-    attributes.push(("UIShadowOffset", offset));
+    if offset != point(0.0, 0.0) {
+        attributes.push(("UIShadowOffset", offset));
+    }
     if let Some(lines) = number_attribute(element, "numberOfLines")? {
         attributes.push(("UINumberOfLines", number(lines as i64)));
     }
@@ -2462,11 +2564,18 @@ fn label_attributes(
     if element.attribute("adjustsFontSizeToFit") != Some("NO") {
         attributes.push(("UIAdjustsFontSizeToFit", Value::Empty));
         // The document gives either; the label wants both.
-        let size = font_size(element.child("fontDescription"), 17.0)?;
+        let size = match &attributed {
+            Some(text) => text.font_size(graph).unwrap_or(17.0),
+            None if is_attributed => 17.0,
+            None => font_size(element.child("fontDescription"), 17.0)?,
+        };
         let scale = number_attribute(element, "minimumScaleFactor")?.filter(|scale| *scale > 0.0);
         let minimum = number_attribute(element, "minimumFontSize")?.filter(|size| *size > 0.0);
         minimum_scale = scale.or(minimum.map(|minimum| minimum / size));
-        if let Some(size) = scale.map(|scale| scale * size).or(minimum) {
+        // Without a font there is no size to scale.
+        let has_font = !is_attributed || attributed.is_some();
+        let scaled = scale.map(|scale| has_font.then_some(scale * size));
+        if let Some(size) = scaled.unwrap_or(minimum) {
             attributes.push(("UIMinimumFontSize", Value::Number(size as f32)));
         }
     }
@@ -2481,15 +2590,25 @@ fn label_attributes(
     if line_break != 4 {
         attributes.push(("UILineBreakMode", Value::Small(line_break)));
     }
-    let strategy = keyed(element, "lineBreakStrategy", "lineBreakStrategy");
-    if let Some(strategy) = strategy.filter(|it| it.attribute("standard") != Some("YES")) {
-        let bit = |name, bit| u8::from(strategy.attribute(name) == Some("YES")) * bit;
-        let bits = bit("pushOut", 1) | bit("hangulWordPriority", 2);
-        attributes.push(("UILineBreakStrategy", Value::Small(bits)));
-    }
-    attributes.push(("UITextAlignment", Value::Small(text_alignment(element))));
+    let strategy = keyed(element, "lineBreakStrategy", "lineBreakStrategy")
+        .filter(|strategy| strategy.attribute("standard") != Some("YES"))
+        .map(|strategy| {
+            let bit = |name, bit| u8::from(strategy.attribute(name) == Some("YES")) * bit;
+            bit("pushOut", 1) | bit("hangulWordPriority", 2)
+        });
+    attributes.extend(strategy.map(|bits| ("UILineBreakStrategy", Value::Small(bits))));
+    let alignment = match &attributed {
+        Some(text) => text.alignment().unwrap_or(4),
+        None if is_attributed => 0,
+        None => text_alignment(element),
+    };
+    attributes.push(("UITextAlignment", Value::Small(alignment)));
     if element.attribute("enabled") == Some("NO") {
         attributes.push(("UIEnabled", Value::Flag));
+    }
+    if let Some(text) = &attributed {
+        let text = text.label_object(graph, element, line_break, strategy)?;
+        attributes.push(("UIAttributedText", at(text)));
     }
     if is("enablesMarqueeWhenAncestorFocused") {
         attributes.push(("UIEnablesMarqueeWhenAncestorFocused", Value::Empty));
@@ -2507,7 +2626,7 @@ fn label_attributes(
     }
     attributes.push((
         "UIDisableUpdateTextColorOnTraitCollectionChange",
-        if is_nil(element, "textColor") {
+        if is_attributed || is_nil(element, "textColor") {
             Value::Flag
         } else {
             Value::Empty
@@ -2736,8 +2855,20 @@ fn button_configuration(
     let base_foreground = colour("baseForegroundColor")?;
     let image = image_of(graph, element, "image")?;
     let symbol = symbol_configuration(graph, element, "preferredSymbolConfigurationForImage")?;
-    let title = configured_text(graph, element, "title", "titleFontDescription")?;
-    let subtitle = configured_text(graph, element, "subtitle", "subtitleFontDescription")?;
+    let title = configured_text(
+        graph,
+        element,
+        "title",
+        "titleFontDescription",
+        "attributedTitle",
+    )?;
+    let subtitle = configured_text(
+        graph,
+        element,
+        "subtitle",
+        "subtitleFontDescription",
+        "attributedSubtitle",
+    )?;
     let placement = match element.attribute("imagePlacement") {
         None | Some("leading") => 2,
         Some("top") => 1,
@@ -2909,7 +3040,11 @@ fn configured_text(
     element: &Element,
     key: &str,
     font_key: &str,
+    attributed_key: &str,
 ) -> Result<usize, String> {
+    if let Some(text) = attributed_text(graph, element, attributed_key)? {
+        return text.object(graph);
+    }
     let text = text_of(element, key)?.unwrap_or_default();
     let mut attributes = vec![("NSString", at(graph.string(&text)))];
     if !text.is_empty() {
@@ -2946,6 +3081,9 @@ fn button_content(graph: &mut Graph, element: &Element) -> Result<usize, String>
         if let Some(state) = state {
             if let Some(title) = text_of(state, "title")? {
                 content.push(("UITitle", at(graph.string(&title))));
+            }
+            if let Some(title) = attributed_text(graph, state, "attributedTitle")? {
+                content.push(("UIAttributedTitle", at(title.object(graph)?)));
             }
             let image = image_of(graph, state, "image")?;
             content.extend(image.map(|image| ("UIImage", at(image))));
@@ -3224,28 +3362,47 @@ fn text_field_attributes(
 ) -> Result<(), String> {
     let is = |name: &str| element.attribute(name) == Some("YES");
     control_attributes(element, attributes)?;
-    if is("allowsEditingTextAttributes") {
-        // `ibtool` leaves out the text, the font and the colour of such a field.
-        return Err("allowsEditingTextAttributes is not supported yet".to_string());
-    }
+    // The text of such a field has the font and the colour, and the field itself has none.
+    let is_attributed = is("usesAttributedText") || is("allowsEditingTextAttributes");
+    let attributed = match is_attributed {
+        true => attributed_text(graph, element, "attributedText")?,
+        false => None,
+    };
     if is("adjustsFontForContentSizeCategory") {
         attributes.push(("UIAdjustsFontForContentSizeCategory", Value::Empty));
     }
 
-    let font = font_object(graph, element.child("fontDescription"), 12.0)?;
-    attributes.push(("UIFont", at(font)));
+    let font = match is_attributed {
+        true => attributed.as_ref().and_then(|text| text.first("NSFont")),
+        false => Some(font_object(graph, element.child("fontDescription"), 12.0)?),
+    };
+    attributes.extend(font.map(|font| ("UIFont", at(font))));
     if let Some(placeholder) = text_of(element, "placeholder")? {
         attributes.push(("UIPlaceholder", at(graph.string(&placeholder))));
     }
-    attributes.push(("UITextAlignment", Value::Small(text_alignment(element))));
-    if let Some(text) = text_of(element, "text")? {
-        attributes.push(("UIText", at(graph.string(&text))));
-    }
-    let colour = match colour_of(graph, element, "textColor")? {
-        Some(colour) => colour,
-        None => label_colour(graph),
+    let alignment = match is_attributed {
+        true => attributed.as_ref().and_then(|text| text.alignment()),
+        false => Some(text_alignment(element)),
     };
-    attributes.push(("UITextColor", at(colour)));
+    attributes.push(("UITextAlignment", Value::Small(alignment.unwrap_or(0))));
+    let colour = match (is_attributed, &attributed) {
+        (true, Some(attributed)) => {
+            let text = attributed.field_object(graph)?;
+            attributes.push(("UIAttributedText", at(text)));
+            let text = text::mutable_string(graph, &attributed.text());
+            attributes.push(("UIText", at(text)));
+            attributed.first("NSColor")
+        }
+        (true, None) => None,
+        (false, _) => {
+            if let Some(text) = text_of(element, "text")? {
+                attributes.push(("UIText", at(graph.string(&text))));
+            }
+            let colour = colour_of(graph, element, "textColor")?;
+            Some(colour.unwrap_or_else(|| label_colour(graph)))
+        }
+    };
+    attributes.extend(colour.map(|colour| ("UITextColor", at(colour))));
     let background = image_of(graph, element, "background")?;
     attributes.extend(background.map(|image| ("UITextFieldBackground", at(image))));
     let disabled = image_of(graph, element, "disabledBackground")?;
@@ -3261,6 +3418,9 @@ fn text_field_attributes(
     }
     if element.attribute("adjustsFontSizeToFit") != Some("NO") {
         attributes.push(("UIAdjustsFontSizeToFit", Value::Empty));
+    }
+    if is("allowsEditingTextAttributes") {
+        attributes.push(("UIAllowsEditingTextAttributes", Value::Empty));
     }
     let minimum = element
         .attribute("minimumFontSize")
@@ -3279,7 +3439,7 @@ fn text_field_attributes(
     }
     attributes.push((
         "UIDisableTextColorUpdateOnTraitCollectionChange",
-        Value::Empty,
+        truth(attributed.is_none()),
     ));
     if element.attribute("borderStyle") == Some("roundedRect") || background.is_some() {
         attributes.push(("UIRoundedRectBackgroundCornerRadius", Value::Double(0.0)));
@@ -3622,43 +3782,79 @@ fn font_object(
         return Ok(font(graph, name, first, 0.0, smallest, traits));
     }
 
-    let point_size = graph.add("NSNumber", vec![("NS.dblval", Value::Double(size))]);
     if let Some(name) = asked("name") {
-        let entries = [
-            graph.string("NSFontNameAttribute"),
-            graph.string(name),
-            graph.string("NSFontSizeAttribute"),
-            point_size,
-        ];
-        let entries = graph.collection("NSDictionary", &entries);
-        let descriptor = graph.add(
-            "UIFontDescriptor",
-            vec![
-                ("UIFontDescriptorAttributes", at(entries)),
-                ("UIFontDescriptorOptions", Value::Small(0)),
-            ],
-        );
-        let name = graph.string(name);
-        return Ok(graph.add(
-            "UIFont",
-            vec![
-                ("UIFontName", at(name)),
-                ("UIFontDescriptor", at(descriptor)),
-                ("UIFontPointSize", Value::Double(size)),
-                ("UIFontTraits", Value::Small(0)),
-                ("UISystemFont", Value::Flag),
-                ("NSName", at(name)),
-                ("NSSize", Value::Double(size)),
-            ],
-        ));
+        return Ok(named_font(graph, name, size));
     }
-
     let kind = match asked("type") {
         Some("boldSystem") => "bold",
         Some("italicSystem") => "italic",
         Some("system") | None => asked("weight").unwrap_or("regular"),
         Some(other) => return Err(format!("the font type '{other}' is not supported yet")),
     };
+    system_font(graph, kind, size)
+}
+
+/// One of the fonts of the program.
+fn named_font(graph: &mut Graph, name: &str, size: f64) -> usize {
+    let point_size = graph.add("NSNumber", vec![("NS.dblval", Value::Double(size))]);
+    let entries = [
+        graph.string("NSFontNameAttribute"),
+        graph.string(name),
+        graph.string("NSFontSizeAttribute"),
+        point_size,
+    ];
+    let entries = graph.collection("NSDictionary", &entries);
+    let descriptor = graph.add(
+        "UIFontDescriptor",
+        vec![
+            ("UIFontDescriptorAttributes", at(entries)),
+            ("UIFontDescriptorOptions", Value::Small(0)),
+        ],
+    );
+    let name = graph.string(name);
+    graph.add(
+        "UIFont",
+        vec![
+            ("UIFontName", at(name)),
+            ("UIFontDescriptor", at(descriptor)),
+            ("UIFontPointSize", Value::Double(size)),
+            ("UIFontTraits", Value::Small(0)),
+            ("UISystemFont", Value::Flag),
+            ("NSName", at(name)),
+            ("NSSize", Value::Double(size)),
+        ],
+    )
+}
+
+/// The font of an attributed text that gives none. It looks like the usual font, but its
+/// descriptor has no options and shares nothing with the others.
+fn plain_font(graph: &mut Graph) -> usize {
+    if let Some(font) = graph.plain_font {
+        return font;
+    }
+    let entries = [
+        graph.string("NSCTFontUIUsageAttribute"),
+        graph.string("CTFontRegularUsage"),
+        graph.string("NSFontSizeAttribute"),
+        graph.add("NSNumber", vec![("NS.dblval", Value::Double(17.0))]),
+    ];
+    let entries = graph.push("NSDictionary", inlined(&entries), false);
+    let descriptor = graph.add(
+        "UIFontDescriptor",
+        vec![
+            ("UIFontDescriptorAttributes", at(entries)),
+            ("UIFontDescriptorOptions", Value::Small(0)),
+        ],
+    );
+    let first = ("UIFontDescriptor", at(descriptor));
+    let font = font(graph, ".SFUI-Regular", first, 17.0, 17.0, 0);
+    graph.plain_font = Some(font);
+    font
+}
+
+/// The font of the system, in a weight or italic.
+fn system_font(graph: &mut Graph, kind: &str, size: f64) -> Result<usize, String> {
+    let point_size = graph.add("NSNumber", vec![("NS.dblval", Value::Double(size))]);
     // The face, what the system calls its use, and `UIFontTraits`.
     let (name, usage, traits) = match kind {
         "ultraLight" => (".SFUI-Ultralight", "CTFontUltraLightUsage", 16),
@@ -4061,6 +4257,8 @@ mod tests {
             contents: BTreeMap::new(),
             runtime_attributes: Vec::new(),
             accessibility: Vec::new(),
+            plain_font: None,
+            field_shadow: None,
         };
         for object in &nib.objects {
             let class = nib.class_of(object).expect("a class");
@@ -4320,17 +4518,10 @@ mod tests {
                 "imagePlacement=\"middle\"",
             ),
             (
-                configuration(
-                    "style=\"filled\"",
-                    "<attributedString key=\"attributedTitle\"/>",
-                ),
+                configuration("style=\"filled\"", "<attributedString key=\"other\"/>"),
                 "<attributedString>",
             ),
             (inside("button", "<menu key=\"menu\"/>"), "<menu>"),
-            (
-                inside("textField allowsEditingTextAttributes=\"YES\"", ""),
-                "allowsEditingTextAttributes",
-            ),
             // Their own settings are not compiled, so the view would lose them.
             (inside("switch", ""), "<switch>"),
             (inside("slider", ""), "<slider>"),
@@ -4369,8 +4560,13 @@ mod tests {
                 "base64",
             ),
             (
-                inside("label", "<attributedString key=\"attributedText\"/>"),
-                "<attributedString>",
+                inside(
+                    "label usesAttributedText=\"YES\"",
+                    "<attributedString key=\"attributedText\"><fragment content=\"A\">\
+                     <attributes><font key=\"NSFont\" metaFont=\"titleBar\"/></attributes>\
+                     </fragment></attributedString>",
+                ),
+                "titleBar",
             ),
             (
                 inside(
@@ -4452,6 +4648,52 @@ mod tests {
         // Four fields, which between them set every attribute that is compiled.
         let compiled = compile(&source("Fields.storyboard"), "Fields", None).expect("compiles");
         assert_same_catalogue(&compiled, "Fields.storyboardc");
+    }
+
+    #[test]
+    fn attributed_text_is_the_one_ibtool_writes() {
+        // Labels, text fields, a button and a button with a configuration, with text of
+        // one look and of more, and every attribute that is compiled.
+        let compiled = compile(&source("Text.storyboard"), "Text", None).expect("compiles");
+        assert_same_catalogue(&compiled, "Text.storyboardc");
+    }
+
+    #[test]
+    fn what_attributed_text_loses_gives_a_warning() {
+        assert_eq!(
+            warnings(&source("Text.storyboard")),
+            [
+                "the text \"One two\" loses what a compiled interface does not hold: NSLink",
+                "the text \"Buy now\" loses what a compiled interface does not hold: \
+                 baseWritingDirection",
+            ]
+        );
+        assert_eq!(warnings(&source("Labels.storyboard")), [""; 0]);
+
+        let text = |attributes: &str| {
+            let fragment = format!("<fragment content=\"A\"><attributes>{attributes}</attributes>");
+            xml::parse(&format!(
+                "<label usesAttributedText=\"YES\"><attributedString key=\"attributedText\">\
+                 {fragment}</fragment><fragment content=\"B\"><attributes><paragraphStyle \
+                 key=\"NSParagraphStyle\" alignment=\"left\"/></attributes></fragment>\
+                 </attributedString></label>"
+            ))
+            .expect("parses")
+        };
+        let style = |inside: &str| {
+            format!(
+                "<paragraphStyle key=\"NSParagraphStyle\" alignment=\"left\">{inside}</paragraphStyle>"
+            )
+        };
+        assert_eq!(warnings(&text(&style(""))), [""; 0]);
+        let tabs = warnings(&text(&style(
+            "<tabStops><textTab location=\"28\"/></tabStops>",
+        )));
+        assert!(tabs[0].ends_with("every paragraph style after the first, tabStops"));
+
+        let field = "<textField allowsEditingTextAttributes=\"YES\" text=\"A\"/>";
+        let field = warnings(&xml::parse(field).expect("parses"));
+        assert!(field[0].ends_with("so it loses its text"), "{field:?}");
     }
 
     #[test]

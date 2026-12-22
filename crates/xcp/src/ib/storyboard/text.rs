@@ -1,0 +1,493 @@
+//! Attributed text: the runs of an `<attributedString>`, and how a label, a text field
+//! and a button hold them.
+
+use std::collections::BTreeSet;
+
+use super::{
+    Attributes, Graph, at, choice, colour_of, inlined, keyed, named_font, number, number_attribute,
+    system_font, text_of,
+};
+use crate::formats::xml::Element;
+use crate::ib::nib::Value;
+
+/// The text of an `<attributedString>`: each part with the same look, one after another.
+pub(super) struct AttributedText<'a> {
+    runs: Vec<Run<'a>>,
+}
+
+/// A part of the text, and what it says about its look, by name.
+struct Run<'a> {
+    text: String,
+    objects: Vec<(&'static str, usize)>,
+    paragraph: Option<&'a Element>,
+}
+
+/// What `ibtool` takes from the attributes of a fragment, beside its paragraph style.
+const COLOURS: [&str; 3] = ["NSBackgroundColor", "NSColor", "NSStrokeColor"];
+const NUMBERS: [&str; 6] = [
+    "NSBaselineOffset",
+    "NSKern",
+    "NSLigature",
+    "NSStrikethrough",
+    "NSStrokeWidth",
+    "NSUnderline",
+];
+const PARAGRAPH: &str = "NSParagraphStyle";
+
+/// How far the shadow of a label is from its text: the width and the height.
+const DEFAULT_OFFSET: (f64, f64) = (0.0, -1.0);
+
+/// The text an element has for `key`, if it has an attributed one.
+pub(super) fn attributed_text<'a>(
+    graph: &mut Graph,
+    element: &'a Element,
+    key: &str,
+) -> Result<Option<AttributedText<'a>>, String> {
+    let Some(element) = keyed(element, "attributedString", key) else {
+        return Ok(None);
+    };
+    let mut runs: Vec<Run> = Vec::new();
+    for fragment in element.children_named("fragment") {
+        let text = text_of(fragment, "content")?.unwrap_or_default();
+        if text.is_empty() {
+            continue;
+        }
+        let run = match fragment.child("attributes") {
+            Some(attributes) => run(graph, text, attributes)?,
+            None => Run {
+                text,
+                objects: Vec::new(),
+                paragraph: None,
+            },
+        };
+        match runs.last_mut() {
+            Some(last) if last.looks_like(&run)? => last.text.push_str(&run.text),
+            _ => runs.push(run),
+        }
+    }
+    Ok(Some(AttributedText { runs }))
+}
+
+fn run<'a>(graph: &mut Graph, text: String, attributes: &'a Element) -> Result<Run<'a>, String> {
+    let mut objects = Vec::new();
+    for name in COLOURS {
+        let colour = colour_of(graph, attributes, name)?;
+        objects.extend(colour.map(|colour| (name, colour)));
+    }
+    for name in NUMBERS {
+        let real = keyed(attributes, "real", name);
+        let Some(element) = real.or(keyed(attributes, "integer", name)) else {
+            continue;
+        };
+        let value = number_attribute(element, "value")?.unwrap_or(0.0);
+        let value = match real {
+            Some(_) => ("NS.dblval", Value::Double(value)),
+            None => ("NS.intval", number(value as i64)),
+        };
+        objects.push((name, graph.add("NSNumber", vec![value])));
+    }
+    if let Some(font) = keyed(attributes, "font", "NSFont") {
+        objects.push(("NSFont", font_of(graph, font)?));
+    }
+    Ok(Run {
+        text,
+        objects,
+        paragraph: keyed(attributes, "paragraphStyle", PARAGRAPH),
+    })
+}
+
+impl Run<'_> {
+    fn looks_like(&self, other: &Run) -> Result<bool, String> {
+        let style = |run: &Run| run.paragraph.map(own_paragraph).transpose();
+        Ok(self.objects == other.objects && style(self)? == style(other)?)
+    }
+
+    fn object(&self, name: &str) -> Option<usize> {
+        let found = self.objects.iter().find(|(key, _)| *key == name);
+        found.map(|(_, object)| *object)
+    }
+}
+
+/// A font of the text. The document names these another way than the font of a label.
+fn font_of(graph: &mut Graph, font: &Element) -> Result<usize, String> {
+    let size = number_attribute(font, "size")?.filter(|size| *size > 0.0);
+    if let Some(name) = font.attribute("name") {
+        return Ok(named_font(graph, name, size.unwrap_or(12.0)));
+    }
+    // Each with the size it has when the document gives none.
+    let (kind, default) = match font.attribute("metaFont") {
+        Some("system" | "message" | "menu") => ("regular", Some(13.0)),
+        Some("controlContent" | "cellTitle") => ("regular", Some(12.0)),
+        Some("smallSystem" | "toolTip" | "palette") => ("regular", Some(11.0)),
+        Some("label") => ("regular", Some(10.0)),
+        Some("miniSystem") => ("regular", Some(9.0)),
+        Some("menuBar") => ("regular", Some(14.0)),
+        Some("user") => return Ok(named_font(graph, "Helvetica", size.unwrap_or(12.0))),
+        Some("systemBold") => ("bold", Some(13.0)),
+        Some("systemUltraLight") => ("ultraLight", None),
+        Some("systemThin") => ("thin", None),
+        Some("systemLight") => ("light", None),
+        Some("systemMedium") => ("medium", None),
+        Some("systemSemibold") => ("semibold", None),
+        Some("systemHeavy") => ("heavy", None),
+        Some("systemBlack") => ("black", None),
+        other => {
+            return Err(format!(
+                "the font '{}' of attributed text is not supported yet",
+                other.unwrap_or_default()
+            ));
+        }
+    };
+    let size = size.or(default);
+    let size = size.ok_or("a font of attributed text has no size")?;
+    system_font(graph, kind, size)
+}
+
+/// A paragraph style, as the document has it.
+fn own_paragraph(element: &Element) -> Result<Attributes, String> {
+    let line_break = choice(
+        element,
+        "lineBreakMode",
+        &[
+            "wordWrapping",
+            "charWrapping",
+            "clipping",
+            "truncatingHead",
+            "truncatingTail",
+            "truncatingMiddle",
+        ],
+    )?;
+    paragraph(element, line_break)
+}
+
+fn paragraph(element: &Element, line_break: Option<Value>) -> Result<Attributes, String> {
+    let mut attributes = Vec::new();
+    // Numbered as on a Mac, where the right is before the center.
+    let alignment = match text_alignment(element) {
+        1 => 2,
+        2 => 1,
+        other => other,
+    };
+    if alignment != 0 {
+        attributes.push(("NSAlignment", Value::Small(alignment)));
+    }
+    attributes.extend(line_break.map(|mode| ("NSLineBreakMode", mode)));
+    for (key, name) in [
+        ("NSLineSpacing", "lineSpacing"),
+        ("NSParagraphSpacing", "paragraphSpacing"),
+        ("NSHeadIndent", "headIndent"),
+        ("NSFirstLineHeadIndent", "firstLineHeadIndent"),
+        ("NSTailIndent", "tailIndent"),
+        ("NSMinLineHeight", "minimumLineHeight"),
+        ("NSMaxLineHeight", "maximumLineHeight"),
+        ("NSLineHeightMultiple", "lineHeightMultiple"),
+        ("NSParagraphSpacingBefore", "paragraphSpacingBefore"),
+        ("NSHyphenationFactor", "hyphenationFactor"),
+    ] {
+        let value = number_attribute(element, name)?.filter(|value| *value != 0.0);
+        attributes.extend(value.map(|value| (key, Value::Double(value))));
+    }
+    attributes.push(("NSTabStops", Value::Nil));
+    if !matches!(
+        element.attribute("baseWritingDirection"),
+        None | Some("natural")
+    ) {
+        attributes.push(("NSWritingDirection", Value::Number(1.0)));
+    }
+    Ok(attributes)
+}
+
+/// `NSTextAlignment`'s number on iOS. A style that gives none has the natural one.
+fn text_alignment(paragraph: &Element) -> u8 {
+    match paragraph.attribute("alignment") {
+        Some("left") => 0,
+        Some("center") => 1,
+        Some("right") => 2,
+        Some("justified") => 3,
+        _ => 4,
+    }
+}
+
+impl AttributedText<'_> {
+    pub(super) fn text(&self) -> String {
+        self.runs.iter().map(|run| run.text.as_str()).collect()
+    }
+
+    /// What the first part that has it says. The control takes this for itself.
+    pub(super) fn first(&self, name: &str) -> Option<usize> {
+        self.runs.iter().find_map(|run| run.object(name))
+    }
+
+    /// The colour of the first character, which a label takes.
+    pub(super) fn first_colour(&self) -> Option<usize> {
+        self.runs.first()?.object("NSColor")
+    }
+
+    /// The size of the first font.
+    pub(super) fn font_size(&self, graph: &Graph) -> Option<f64> {
+        let font = &graph.objects[self.first("NSFont")?];
+        font.attributes
+            .iter()
+            .find_map(|attribute| match attribute {
+                ("NSSize", Value::Double(size)) => Some(*size),
+                _ => None,
+            })
+    }
+
+    fn first_paragraph(&self) -> Option<&Element> {
+        self.runs.iter().find_map(|run| run.paragraph)
+    }
+
+    /// The alignment of the first paragraph style, which the control takes too.
+    pub(super) fn alignment(&self) -> Option<u8> {
+        self.first_paragraph().map(text_alignment)
+    }
+
+    /// The text of a button, as the document has it.
+    pub(super) fn object(&self, graph: &mut Graph) -> Result<usize, String> {
+        self.styled(graph, None)
+    }
+
+    /// The text of a text field, which gives it a `shadow`.
+    pub(super) fn field_object(&self, graph: &mut Graph) -> Result<usize, String> {
+        let shadow = graph.field_shadow.unwrap_or_else(|| {
+            let shadow = vec![
+                ("NSShadowVert", Value::Double(-DEFAULT_OFFSET.1)),
+                ("NSShadowColor", Value::Nil),
+            ];
+            graph.push("NSShadow", shadow, false)
+        });
+        graph.field_shadow = Some(shadow);
+        self.styled(graph, Some(shadow))
+    }
+
+    fn styled(&self, graph: &mut Graph, shadow: Option<usize>) -> Result<usize, String> {
+        let mut looks = Vec::new();
+        for run in &self.runs {
+            let mut objects = run.objects.clone();
+            if let Some(style) = run.paragraph {
+                let style = own_paragraph(style)?;
+                objects.push((PARAGRAPH, graph.add("NSParagraphStyle", style)));
+            }
+            objects.extend(shadow.map(|shadow| ("NSShadow", shadow)));
+            looks.push((run.text.as_str(), look(graph, objects)));
+        }
+        let text = graph.string(&self.text());
+        Ok(attributed_string(graph, "NSAttributedString", text, &looks))
+    }
+
+    /// The text of a label. A label has one paragraph style for all of its text, with its
+    /// own line breaks. Its shadow is in the text too, unless
+    /// it is the usual one and the text has one look.
+    pub(super) fn label_object(
+        &self,
+        graph: &mut Graph,
+        label: &Element,
+        line_break: u8,
+        strategy: Option<u8>,
+    ) -> Result<usize, String> {
+        let style = match self.first_paragraph() {
+            Some(style) => {
+                let line_break = (line_break != 0).then_some(Value::Small(line_break));
+                let mut style = paragraph(style, line_break)?;
+                let strategy = strategy.map_or(Value::Long(0xffff), Value::Small);
+                style.push(("NSLineBreakStrategy", strategy));
+                Some(graph.add("NSMutableParagraphStyle", style))
+            }
+            None => None,
+        };
+        let has_shadow = self.runs.len() > 1
+            || keyed(label, "color", "shadowColor").is_some()
+            || shadow_offset(label)? != DEFAULT_OFFSET;
+        let shadow = match has_shadow {
+            true => Some(label_shadow(graph, label)?),
+            false => None,
+        };
+        let mut looks = Vec::new();
+        for run in &self.runs {
+            let mut objects = run.objects.clone();
+            objects.extend(style.map(|style| (PARAGRAPH, style)));
+            objects.extend(shadow.map(|shadow| ("NSShadow", shadow)));
+            looks.push((run.text.as_str(), look(graph, objects)));
+        }
+        let text = mutable_string(graph, &self.text());
+        Ok(attributed_string(
+            graph,
+            "NSMutableAttributedString",
+            text,
+            &looks,
+        ))
+    }
+}
+
+/// The dictionary that says how a run looks. It has its keys by name.
+fn look(graph: &mut Graph, mut objects: Vec<(&'static str, usize)>) -> usize {
+    objects.sort();
+    let mut entries = Vec::new();
+    for (name, object) in objects {
+        entries.extend([graph.string(name), object]);
+    }
+    graph.collection("NSDictionary", &entries)
+}
+
+pub(super) fn mutable_string(graph: &mut Graph, text: &str) -> usize {
+    let bytes = Value::Bytes(text.as_bytes().to_vec());
+    graph.push("NSMutableString", vec![("NS.bytes", bytes)], false)
+}
+
+/// The shadow of a label, which counts up where the label counts down.
+fn label_shadow(graph: &mut Graph, label: &Element) -> Result<usize, String> {
+    let (width, height) = shadow_offset(label)?;
+    let sides = [("NSShadowHoriz", width), ("NSShadowVert", -height)];
+    let sides = sides.into_iter().filter(|(_, side)| *side != 0.0);
+    let mut attributes: Attributes = sides
+        .map(|(key, side)| (key, Value::Double(side)))
+        .collect();
+    let colour = colour_of(graph, label, "shadowColor")?;
+    attributes.push(("NSShadowColor", colour.map_or(Value::Nil, at)));
+    Ok(graph.add("NSShadow", attributes))
+}
+
+fn shadow_offset(label: &Element) -> Result<(f64, f64), String> {
+    let Some(offset) = keyed(label, "size", "shadowOffset") else {
+        return Ok(DEFAULT_OFFSET);
+    };
+    let side = |name| number_attribute(offset, name).map(|side| side.unwrap_or(0.0));
+    Ok((side("width")?, side("height")?))
+}
+
+/// Text and the look of each part of it. Parts with the same look refer to it once, and a
+/// table says how many characters each has and which look: two numbers, of seven bits a byte.
+fn attributed_string(
+    graph: &mut Graph,
+    class: &str,
+    text: usize,
+    parts: &[(&str, usize)],
+) -> usize {
+    let mut attributes = vec![("NSString", at(text))];
+    let mut looks: Vec<usize> = Vec::new();
+    let mut lengths: Vec<(usize, usize)> = Vec::new();
+    for (text, look) in parts {
+        let known = looks.iter().position(|other| other == look);
+        let position = known.unwrap_or_else(|| {
+            looks.push(*look);
+            looks.len() - 1
+        });
+        let length = text.encode_utf16().count();
+        match lengths.last_mut() {
+            Some((last, look)) if *look == position => *last += length,
+            _ => lengths.push((length, position)),
+        }
+    }
+    match looks[..] {
+        [] => {}
+        [look] => attributes.push(("NSAttributes", at(look))),
+        _ => {
+            let mut table = Vec::new();
+            for (length, look) in lengths {
+                push_varint(&mut table, length);
+                push_varint(&mut table, look);
+            }
+            let looks = graph.push("NSMutableArray", inlined(&looks), false);
+            let table = vec![("NS.bytes", Value::Bytes(table))];
+            let table = graph.push("NSMutableData", table, false);
+            attributes.push(("NSAttributes", at(looks)));
+            attributes.push(("NSAttributeInfo", at(table)));
+        }
+    }
+    graph.push(class, attributes, false)
+}
+
+fn push_varint(bytes: &mut Vec<u8>, mut value: usize) {
+    while value >= 0x80 {
+        bytes.push(value as u8 | 0x80);
+        value >>= 7;
+    }
+    bytes.push(value as u8);
+}
+
+/// The settings of a paragraph style that an app does not get.
+const PARAGRAPH_LOSES: [&str; 3] = [
+    "allowsDefaultTighteningForTruncation",
+    "baseWritingDirection",
+    "tighteningFactorForTruncation",
+];
+
+/// What the attributed text of a document says that its nib does not hold. `ibtool` leaves
+/// it out too, and says nothing.
+pub(super) fn left_out(element: &Element, warnings: &mut Vec<String>) {
+    let is = |name: &str| element.attribute(name) == Some("YES");
+    let is_field = element.name == "textField";
+    let is_attributed = is("usesAttributedText") || (is_field && is("allowsEditingTextAttributes"));
+    if matches!(element.name.as_str(), "label" | "textField")
+        && is_attributed
+        && keyed(element, "attributedString", "attributedText").is_none()
+    {
+        let children = element.children.iter().map(|child| child.attribute("key"));
+        let mut lost: Vec<&str> = children
+            .flatten()
+            .chain(element.attribute("text").map(|_| "text"))
+            .filter(|key| ["fontDescription", "text", "textColor"].contains(key))
+            .collect();
+        lost.sort();
+        if !lost.is_empty() {
+            warnings.push(format!(
+                "a <{}> that takes attributed text has none, so it loses its {}",
+                element.name,
+                lost.join(", ")
+            ));
+        }
+    }
+    if element.name == "attributedString" && element.attribute("key") != Some("userComments") {
+        warnings.extend(lost_attributes(element));
+    }
+    for child in &element.children {
+        left_out(child, warnings);
+    }
+}
+
+fn lost_attributes(element: &Element) -> Option<String> {
+    let mut names = BTreeSet::new();
+    let mut styles: Vec<&Element> = Vec::new();
+    let fragments = || element.children_named("fragment");
+    for attributes in fragments().filter_map(|fragment| fragment.child("attributes")) {
+        for attribute in &attributes.children {
+            let key = attribute.attribute("key").unwrap_or(&attribute.name);
+            // The font before the system replaced it says nothing about the look.
+            let is_known = [PARAGRAPH, "NSFont", "NSOriginalFont"].contains(&key)
+                || COLOURS.contains(&key)
+                || NUMBERS.contains(&key);
+            if !is_known {
+                names.insert(key);
+            }
+        }
+        if let Some(style) = keyed(attributes, "paragraphStyle", PARAGRAPH) {
+            let lists = style.children.iter().filter(|it| !it.children.is_empty());
+            names.extend(lists.map(|list| list.name.as_str()));
+            // The nib has a direction, and UIKit reads it as the natural one.
+            let is_lost = |name: &str| match style.attribute(name) {
+                None | Some("natural" | "NO") => false,
+                Some(value) => value.parse() != Ok(0.0),
+            };
+            names.extend(PARAGRAPH_LOSES.into_iter().filter(|name| is_lost(name)));
+            styles.push(style);
+        }
+    }
+    // Text of a label. The others keep every style.
+    if element.attribute("key") == Some("attributedText")
+        && styles.windows(2).any(|pair| pair[0] != pair[1])
+    {
+        names.insert("every paragraph style after the first");
+    }
+    if names.is_empty() {
+        return None;
+    }
+    let text: String = fragments()
+        .filter_map(|fragment| text_of(fragment, "content").ok().flatten())
+        .collect();
+    Some(format!(
+        "the text \"{}\" loses what a compiled interface does not hold: {}",
+        text.escape_debug(),
+        names.into_iter().collect::<Vec<_>>().join(", ")
+    ))
+}

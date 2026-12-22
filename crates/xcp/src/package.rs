@@ -397,6 +397,9 @@ fn compile_storyboard(source: &Path, target: &Path, module: Option<&str>) -> io:
             format!("{}: {error}", source.display()),
         )
     })?;
+    for warning in crate::ib::storyboard::warnings(&document) {
+        eprintln!("xcp: warning: {}: {warning}", source.display());
+    }
     // A storyboard compiles to a directory of nibs; a xib to one `.nib` file.
     if compiled.files.len() == 1 && compiled.files[0].name.ends_with(".nib") {
         if let Some(parent) = target.parent() {

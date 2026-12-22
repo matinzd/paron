@@ -10,13 +10,13 @@ Measured against Xcode 27.2 (27B52).
 | Area | Apple has | Same | Partly | Refused | Differs | Lost |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Storyboard elements | 71 | 13 | 0 | 58 | 0 | 0 |
-| Settings of those elements | 380 | 139 | 4 | 237 | 0 | 0 |
+| Settings of those elements | 380 | 140 | 4 | 236 | 0 | 0 |
 | Segues | 9 | 8 | 0 | 1 | 0 | 0 |
 | Layout attributes of a constraint | 20 | 20 | 0 | 0 | 0 | 0 |
 | Control events of an action | 15 | 15 | 0 | 0 | 0 | 0 |
 | Runtime attribute types | 10 | 10 | 0 | 0 | 0 | 0 |
 | Types and states of a button | 11 | 11 | 0 | 0 | 0 | 0 |
-| Other features | 17 | 12 | 0 | 4 | 1 | 0 |
+| Other features | 17 | 13 | 0 | 3 | 1 | 0 |
 | Kinds of set in an asset catalogue | 22 | 3 | 0 | 19 | 0 | 0 |
 
 Not counted: 248 fields of Interface Builder's inspectors that match no setting found here. They are in the lists as **Not tested**.
@@ -130,7 +130,7 @@ has are on `view`, and those of a control are on one control.
 | `tableViewCell` | Same | 8 of 9 |
 | `tableViewController` | Same | 1 of 2 |
 | `tapGestureRecognizer` | Refused | 0 of 3 |
-| `textField` | Same | 23 of 24 |
+| `textField` | Same | 24 of 24 |
 | `textView` | Refused | 0 of 10 |
 | `toolbar` | Refused | 0 of 8 |
 | `toolbarAppearance` | Refused | 0 of 2 |
@@ -398,8 +398,7 @@ has are on `view`, and those of a control are on one control.
 
 **`textField`** (view)
 
-* **Refused** (1): `allowsEditingTextAttributes`
-* **Same** (23): `adjustsFontSizeToFit`, `autocapitalizationType`, `autocorrectionType`, `background`, `borderStyle`, `clearButtonMode`, `clearsOnBeginEditing`, `disabledBackground`, `enablesReturnKeyAutomatically`, `font`, `keyboardAppearance`, `keyboardType`, `minimumFontSize`, `placeholder`, `returnKeyType`, `secureTextEntry`, `smartDashesType`, `smartInsertDeleteType`, `smartQuotesType`, `spellCheckingType`, `text`, `textAlignment`, `textColor`
+* **Same** (24): `adjustsFontSizeToFit`, `allowsEditingTextAttributes`, `autocapitalizationType`, `autocorrectionType`, `background`, `borderStyle`, `clearButtonMode`, `clearsOnBeginEditing`, `disabledBackground`, `enablesReturnKeyAutomatically`, `font`, `keyboardAppearance`, `keyboardType`, `minimumFontSize`, `placeholder`, `returnKeyType`, `secureTextEntry`, `smartDashesType`, `smartInsertDeleteType`, `smartQuotesType`, `spellCheckingType`, `text`, `textAlignment`, `textColor`
 * **Not tested** (4): `adjustsFontForContentSizeCategory`, `attributedText`, `fontDescription`, `sizingRule`
 
 **`textView`** (view)
@@ -469,8 +468,8 @@ has are on `view`, and those of a control are on one control.
 ## Other features
 
 * **Differs** (1): custom font
-* **Refused** (4): attributed text, font for a size class, menu of a button, constraint to the keyboard
-* **Same** (12): accessibility label, font of a text style, font weight, system colour, constraint to the safe area, constraint with a multiplier and a priority, constraint that is an inequality, `outlet`, outlet collection, custom class of a view, static table cells, table cell to reuse
+* **Refused** (3): font for a size class, menu of a button, constraint to the keyboard
+* **Same** (13): accessibility label, attributed text, font of a text style, font weight, system colour, constraint to the safe area, constraint with a multiplier and a priority, constraint that is an inequality, `outlet`, outlet collection, custom class of a view, static table cells, table cell to reuse
 
 ## Kinds of set in an asset catalogue
 

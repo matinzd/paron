@@ -61,6 +61,10 @@ pub fn run_cli(args: &[String]) -> i32 {
         }
     };
 
+    for warning in storyboard::warnings(&document) {
+        eprintln!("storyboard: warning: {}: {warning}", input.display());
+    }
+
     if let Err(e) = write_catalogue(&output, &compiled) {
         eprintln!("storyboard: {}: {e}", output.display());
         return 1;

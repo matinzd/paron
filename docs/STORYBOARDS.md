@@ -452,6 +452,39 @@ image reference's `renderingMode`, and the `application` state of a button.
 In the simulator, `Settings.storyboard` compiled by `xcp` and by `ibtool` gives the same
 properties for every view, and the same picture of the screen.
 
+## Attributed text
+
+An `<attributedString>` has a `<fragment>` for each part of the text. It becomes an
+`NSAttributedString`. Neighbours with the same look are one part.
+
+* With one look, `NSAttributes` is a dictionary. With more, it is an array of dictionaries, and
+  the bytes of `NSAttributeInfo` have two numbers for each part: how many UTF-16 units it has,
+  and which dictionary. A number has seven bits a byte, the low ones first, and the high bit
+  says that more follows. An empty text has neither key.
+* These attributes compile, and the dictionary has them in this order: `NSBackgroundColor`,
+  `NSBaselineOffset`, `NSColor`, `NSFont`, `NSKern`, `NSLigature`, `NSParagraphStyle`,
+  `NSStrikethrough`, `NSStrokeColor`, `NSStrokeWidth`, `NSUnderline`. `ibtool` drops all the
+  others without a message, and `xcp` gives a warning.
+* An `NSParagraphStyle` numbers the alignments as macOS does: `right` is 1 and `center` 2. Any
+  writing direction but the natural one is 1.0, which UIKit reads as the natural one. `ibtool`
+  drops the tab stops, the lists and the tightening. `xcp` gives a warning for each of these.
+
+Each control changes the text:
+
+| Control | Class of the text | What changes |
+| --- | --- | --- |
+| A button's `attributedTitle`, a configuration's `attributedTitle` and `attributedSubtitle` | `NSAttributedString` | nothing |
+| A label with `usesAttributedText` | `NSMutableAttributedString` | the first paragraph style is the one of all the text, with the line breaks of the label. The label's shadow is added when the text has more than one part, or when the shadow is not the usual one |
+| A text field with `usesAttributedText` or `allowsEditingTextAttributes` | `NSAttributedString` | the usual shadow is always added |
+
+A label and a text field take their own font and alignment from the text, not from their
+settings. They take the first font there is. A label takes the colour of the first character,
+and a text field the first colour there is. A label whose text gives no font has the system
+font with `UIFontDescriptorOptions` 0. A text field then has no `UIFont`.
+
+Equal dictionaries are one object, and so are equal numbers: when 2 and 2.0 are both used, the
+nib has only the one it comes to first.
+
 ## Button styles
 
 A `<buttonConfiguration>` with the style `plain`, `gray`, `tinted` or `filled` becomes a
@@ -468,7 +501,7 @@ A `<buttonConfiguration>` with the style `plain`, `gray`, `tinted` or `filled` b
 | `titleAlignment` | `automatic` 0, `leading` 1, `center` 2, `trailing` 3 |
 
 * The title and the subtitle are an `NSAttributedString`, with an `NSFont` if the document
-  gives one. An empty text has no attributes.
+  gives one, or attributed text of the document. An empty text has no attributes.
 * `UIButtonConfigurationContentInset` is a string, `{top, leading, bottom, trailing}`, and is
   there only when the document gives the insets.
 * `UIBackgroundConfiguration` is what is behind the button. A `hasCustomized-` key for each
