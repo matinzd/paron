@@ -21,7 +21,7 @@ tools are covered, counted by a script, is in [`COVERAGE.md`](COVERAGE.md).
 | Shell script phases | done — run in phase order with the environment a script expects; declared inputs and outputs (including `.xcfilelist`) let an up-to-date phase be skipped |
 | Incremental builds | done — objects are reused when the source and the command are unchanged |
 | `xcp doctor` | done — says whether this machine can build, whether `swiftc` matches the SDK, and what to install |
-| Cross-compilation to iOS | done — iOS triples, sysroot, `ld64.lld`, SDK stub preparation, Swift toolchain selection. On Linux, `xcp` adds the macros of SwiftUI and what else a Swift toolchain does not have for iOS ([`SWIFT.md`](SWIFT.md)) |
+| Cross-compilation to iOS | done — iOS triples, sysroot, `ld64.lld`, SDK stub preparation, Swift toolchain selection. On Linux, `xcp` adds the macros of SwiftUI and SwiftData and what else a Swift toolchain does not have for iOS ([`SWIFT.md`](SWIFT.md)) |
 | Linking against the SDK | done — links against Apple's `Foundation.tbd`/`UIKit.tbd` |
 | Packaging `.app` | done — bundle layout, `Info.plist` from a file, from build settings or from both, `PkgInfo`, resources |
 | Archiving | done — `xcodebuild archive` writes an `.xcarchive` and, with `--ipa`, a `Payload/` zip |

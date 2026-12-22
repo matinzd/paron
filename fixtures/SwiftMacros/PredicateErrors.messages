@@ -1,0 +1,4 @@
+5:30: error: The hasPrefix(_:) function is not supported in this predicate
+6:70: error: The hasPrefix(_:) function is not supported in this predicate
+7:56: error: Member access without an explicit base is not supported in this predicate
+8:30: error: The localizedCaseInsensitiveContains(_:) function is not supported in this predicate

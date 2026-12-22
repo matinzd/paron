@@ -1,0 +1,129 @@
+@__swiftmacro_1m0024PredicateTextswift_ynAHffMX4_8_9PredicatefMf_.swift
+------------------------------
+Foundation.Predicate<P>({
+    PredicateExpressions.Foundation::build_localizedStandardContains(
+        PredicateExpressions.Foundation::build_KeyPath(
+            root: PredicateExpressions.Foundation::build_Arg($0),
+            keyPath: \.d
+        ),
+        PredicateExpressions.Foundation::build_Arg("q")
+    )
+})
+------------------------------
+@__swiftmacro_1m0024PredicateTextswift_ynAHffMX5_8_9PredicatefMf0_.swift
+------------------------------
+Foundation.Predicate<P>({
+    PredicateExpressions.Foundation::build_Equal(
+        lhs: PredicateExpressions.Foundation::build_flatMap(
+            PredicateExpressions.Foundation::build_KeyPath(
+                root: PredicateExpressions.Foundation::build_Arg($0),
+                keyPath: \.b
+            )
+        ) {
+            PredicateExpressions.Foundation::build_localizedStandardContains(
+                PredicateExpressions.Foundation::build_Arg($0),
+                PredicateExpressions.Foundation::build_Arg(text)
+            )
+        },
+        rhs: PredicateExpressions.Foundation::build_Arg(true)
+    )
+})
+------------------------------
+@__swiftmacro_1m0024PredicateTextswift_ynAHffMX6_8_9PredicatefMf1_.swift
+------------------------------
+Foundation.Predicate<P>({ p in
+    PredicateExpressions.Foundation::build_NilCoalesce(
+        lhs: PredicateExpressions.Foundation::build_flatMap(
+            PredicateExpressions.Foundation::build_KeyPath(
+                root: PredicateExpressions.Foundation::build_Arg(p),
+                keyPath: \.b
+            )
+        ) { b in
+            PredicateExpressions.Foundation::build_Disjunction(
+                lhs: PredicateExpressions.Foundation::build_localizedStandardContains(
+                    PredicateExpressions.Foundation::build_Arg(b),
+                    PredicateExpressions.Foundation::build_Arg(text)
+                ),
+                rhs: PredicateExpressions.Foundation::build_contains(
+                    PredicateExpressions.Foundation::build_KeyPath(
+                        root: PredicateExpressions.Foundation::build_Arg(p),
+                        keyPath: \.d
+                    ),
+                    PredicateExpressions.Foundation::build_Arg("a")
+                )
+            )
+        },
+        rhs: PredicateExpressions.Foundation::build_Arg(
+            false
+        )
+    )
+})
+------------------------------
+@__swiftmacro_1m0024PredicateTextswift_ynAHffMX9_8_9PredicatefMf2_.swift
+------------------------------
+Foundation.Predicate<P>({
+    PredicateExpressions.Foundation::build_contains(
+        PredicateExpressions.Foundation::build_KeyPath(
+            root: PredicateExpressions.Foundation::build_Arg($0),
+            keyPath: \.e
+        )
+    ) {
+        PredicateExpressions.Foundation::build_localizedStandardContains(
+            PredicateExpressions.Foundation::build_Arg($0),
+            PredicateExpressions.Foundation::build_Arg(text)
+        )
+    }
+})
+------------------------------
+@__swiftmacro_1m0024PredicateTextswift_ynAHffMX10_8_9PredicatefMf3_.swift
+------------------------------
+Foundation.Predicate<P>({
+    PredicateExpressions.Foundation::build_Equal(
+        lhs: PredicateExpressions.Foundation::build_localizedCompare(
+            PredicateExpressions.Foundation::build_KeyPath(
+                root: PredicateExpressions.Foundation::build_Arg($0),
+                keyPath: \.d
+            ),
+            PredicateExpressions.Foundation::build_Arg(text)
+        ),
+        rhs: PredicateExpressions.Foundation::build_Arg(x)
+    )
+})
+------------------------------
+@__swiftmacro_1m0024PredicateTextswift_ynAHffMX11_8_9PredicatefMf4_.swift
+------------------------------
+Foundation.Predicate<P>({
+    PredicateExpressions.Foundation::build_Conjunction(
+        lhs: PredicateExpressions.Foundation::build_Equal(
+            lhs: PredicateExpressions.Foundation::build_caseInsensitiveCompare(
+                PredicateExpressions.Foundation::build_KeyPath(
+                    root: PredicateExpressions.Foundation::build_Arg($0),
+                    keyPath: \.d
+                ),
+                PredicateExpressions.Foundation::build_Arg("a")
+            ),
+            rhs: PredicateExpressions.Foundation::build_Arg(x)
+        ),
+        rhs: PredicateExpressions.Foundation::build_Comparison(
+            lhs: PredicateExpressions.Foundation::build_KeyPath(
+                root: PredicateExpressions.Foundation::build_Arg($0),
+                keyPath: \.a
+            ),
+            rhs: PredicateExpressions.Foundation::build_Arg(1),
+            op: .greaterThan
+        )
+    )
+})
+------------------------------
+@__swiftmacro_1m0024PredicateTextswift_ynAHffMX12_8_10ExpressionfMf_.swift
+------------------------------
+Foundation.Expression<P, Bool>({
+    PredicateExpressions.Foundation::build_localizedStandardContains(
+        PredicateExpressions.Foundation::build_KeyPath(
+            root: PredicateExpressions.Foundation::build_Arg($0),
+            keyPath: \.d
+        ),
+        PredicateExpressions.Foundation::build_Arg("q")
+    )
+})
+------------------------------

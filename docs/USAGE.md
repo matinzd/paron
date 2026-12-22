@@ -63,7 +63,7 @@ It does *not* have to be Apple's build: an open-source 6.4.2
 (`Apple Swift version 6.4.2 (swift-6.4.2-RELEASE)`, installed with `swiftly`)
 compiles, links and runs an app against the 27.2 SDK, verified on a Mac and in the
 simulator. On Linux, 6.4.4 from swift.org does the same, and `xcp` adds what that toolchain
-does not have for iOS, such as the macros of SwiftUI ([`SWIFT.md`](SWIFT.md)).
+does not have for iOS, such as the macros of SwiftUI and SwiftData ([`SWIFT.md`](SWIFT.md)).
 A different major or minor version is refused before anything compiles. On a Mac,
 Xcode's own compiler is a match:
 

@@ -1,0 +1,74 @@
+4:1: error: '@Model' cannot be applied to struct type 'AStruct'
+4:1: error: @Model requires an initializer be provided for 'AStruct'
+5:1: error: '@Model' cannot be applied to actor type 'AnActor'
+5:1: error: @Model requires an initializer be provided for 'AnActor'
+6:1: error: '@Model' cannot be applied to a class 'Generic' with a generic clause '<T>'
+10:1: error: @Model requires an initializer be provided for 'GenericWithoutInit'
+10:34: error: '@Model' cannot be applied to a class 'GenericWithoutInit' with a generic clause '<T: Hashable, U>'
+11:1: error: @Model requires an initializer be provided for 'WithoutInit'
+12:1: error: @Model requires an initializer be provided for 'InitInCondition'
+22:9: error: A stored property cannot be named 'description'
+23:9: error: A default value requires a fully qualified domain named value
+24:9: error: A default value requires a fully qualified domain named value
+25:9: error: A default value requires a fully qualified domain named value
+26:9: error: A default value requires a fully qualified domain named value
+27:9: error: A default value requires a fully qualified domain named value
+28:35: error: A default value requires a fully qualified domain named value
+32:9: error: A stored property cannot be named 'description'
+37:5: error: @Transient requires non-optional property 'a' to have a default value
+38:5: error: @Transient requires non-optional property 'b' to have a default value
+39:5: error: @Transient requires non-optional property 'c' to have a default value
+40:5: error: @Transient requires non-optional property 'd' to have a default value
+41:5: error: @Transient requires non-optional property 'e' to have a default value
+47:5: warning: @Attribute can only be used with a stored property
+47:5: warning: @Attribute has no effect on computed property 'computed'
+48:5: warning: @Relationship can only be used with a stored property
+48:5: warning: @Relationship has no effect on computed property 'computedToo'
+49:5: warning: @Attribute can only be used with a stored property
+49:5: warning: @Attribute has no effect on computed property 'shared'
+50:5: warning: @Attribute can only be used with a persistable property
+51:5: warning: @Relationship can only be used with a persistable property
+52:5: warning: @Attribute(.ephemeral) requires non-optional property 'ephemeral' to have a default value; this will be an error in a future version
+53:5: warning: @Attribute(.ephemeral) requires non-optional property 'ephemeralToo' to have a default value; this will be an error in a future version
+54:5: error: @Attribute and @Relationship cannot be composed
+55:45: error: @Attribute and @Relationship cannot be composed
+61:5: warning: @Attribute can only be used within a class
+62:5: warning: @Relationship can only be used within a class
+63:5: warning: @Attribute can only be used with a persistable property
+63:5: warning: @Attribute can only be used within a class
+64:5: warning: @Attribute can only be used with a stored property
+64:5: warning: @Attribute can only be used within a class
+68:5: error: #Unique can only be used within a class
+71:5: error: #Index can only be used within a class
+82:5: error: #Unique can only be used once per PersistentModel
+83:5: error: #Index can only be used once per PersistentModel
+89:44: error: #Unique has a duplicate constraint - [\.a]
+90:47: error: #Index has a duplicate index - [\.a]
+96:13: error: #Unique is constrained to another PersistentModel - 'Twice' expected - 'OfAnother'
+97:12: error: #Index is constrained to another PersistentModel - 'Twice' expected - 'OfAnother'
+103:17: error: #Unique is constrained to another PersistentModel - 'Names.LongName' expected - 'LongName'
+110:21: error: #Unique expects an Array Expression with Keypaths - paths
+111:20: error: #Index expects an Array Expression with Keypaths - paths
+116:31: error: A transient property - transient - cannot be used in an Unique Constraint
+116:51: error: A computed property - computed - cannot be used in an Unique Constraint
+116:65: error: A computed property - shared - cannot be used in an Unique Constraint
+116:77: error: A non-stored property - persistentModelID - cannot be used in an Unique Constraint
+117:30: error: A transient property - transient - cannot be used in an Index
+117:50: error: A computed property - computed - cannot be used in an Index
+117:83: error: A non-stored property - x - cannot be used in an Index
+126:39: error: A non-stored property - count - cannot be used in an Unique Constraint
+126:47: error: #Unique has a duplicate constraint - [\.text.count]
+126:55: error: A non-stored property - count - cannot be used in an Unique Constraint
+127:41: error: A transient property - transient - cannot be used in an Index
+127:54: error: A computed property - computed - cannot be used in an Index
+138:1: error: A PersistentModel Subclass is required to have platform availability specified
+142:1: error: A PersistentModel Subclass requires iOS 26.0 or greater
+146:1: error: A PersistentModel Subclass requires macOS 26.0 or greater
+146:1: error: A PersistentModel Subclass requires tvOS 26.0 or greater
+146:1: error: A PersistentModel Subclass requires visionOS 26.0 or greater
+146:1: error: A PersistentModel Subclass requires watchOS 26.0 or greater
+150:1: error: A PersistentModel Subclass requires iOS 26.0 or greater
+154:1: error: A PersistentModel Subclass is required to have platform availability specified
+158:1: error: A PersistentModel Subclass is required to have platform availability specified
+163:5: error: A PersistentModel Subclass is required to have platform availability specified
+168:1: error: @Model requires an initializer be provided for 'SubclassWithoutInit'

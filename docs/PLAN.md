@@ -44,10 +44,8 @@ the stage table in [`FEATURES.md`](FEATURES.md).
   Other views and other controllers are refused, and so are menus and attributed text
   ([`LIMITATIONS.md`](LIMITATIONS.md#storyboards-and-xibs)). [`COVERAGE.md`](COVERAGE.md)
   counts what is left.
-* **The rest of Apple's macros on Linux.** SwiftData, FoundationModels, AppIntents, TipKit and
-  `@Animatable` stop the build ([`SWIFT.md`](SWIFT.md#the-macros)). SwiftData is the one that
-  most apps need. `#Predicate` with `localizedStandardContains` belongs to it: the Linux
-  toolchain refuses it, and Apple's expansion shows what to make.
+* **The rest of Apple's macros on Linux.** FoundationModels, AppIntents and TipKit stop the
+  build ([`SWIFT.md`](SWIFT.md#the-macros)).
 * **Build a Swift app against Apple's SDK in CI.** The licence does not let the repository have
   the SDK, so the tests on Linux use small modules in its place. A build of
   `fixtures/HelloSwiftUI` and `fixtures/HelloiOS` in the container, and a run in the simulator,

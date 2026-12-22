@@ -1,0 +1,9 @@
+10:16: error: Property missing a type annotation
+11:16: error: Property missing a type annotation
+12:16: error: Expected an identifier for the property
+12:16: error: Expected an identifier for the property
+13:5: error: @Query can only be applied to a 'var' declaration with a simple name
+13:5: error: @Query can only be applied to a 'var' declaration with a simple name
+14:5: error: @Query can only be applied to a 'var' declaration
+15:44: error: 'sectionBy:' is required when the result type is 'SectionedResults' — use @Query(sort:sectionBy:) var sections: SectionedResults<Element, String>
+16:29: error: 'sectionBy:' is required when the result type is 'SectionedResults' — use @Query(sort:sectionBy:) var sectionsToo: SectionedResults<Element, String>

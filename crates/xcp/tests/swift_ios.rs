@@ -58,6 +58,7 @@ fn an_availability_check_asks_the_system_for_the_right_version() {
 #[cfg(target_os = "linux")]
 mod linux {
     use super::{run, temp_dir};
+    use std::collections::BTreeSet;
     use std::fs;
     use std::path::{Path, PathBuf};
     use std::process::Command;
@@ -81,7 +82,7 @@ mod linux {
         let adapted = xcp::swift::adapt(&Toolchain::default(), &target).unwrap();
         let mut command = Command::new(&adapted.swiftc[0]);
         for pair in adapted.swiftc.windows(2) {
-            if pair[0] == "-load-plugin-library" {
+            if ["-load-plugin-library", "-Xfrontend"].contains(&pair[0].as_str()) {
                 command.args(pair);
             }
         }
@@ -90,6 +91,43 @@ mod linux {
             .arg("-parse-as-library")
             .arg("-I")
             .arg(modules);
+        command
+    }
+
+    /// The modules in `Stubs`, for the source files that need them.
+    fn stubs(folder: &str, options: &[&str]) -> PathBuf {
+        let modules = temp_dir(folder);
+        for name in [
+            "SwiftUICore",
+            "DeveloperToolsSupport",
+            "SwiftUI",
+            "UIKit",
+            "SwiftData",
+            "_SwiftData_SwiftUI",
+        ] {
+            run(swiftc_with_plugins(&modules)
+                .args(options)
+                .args(["-emit-module", "-module-name", name, "-o"])
+                .arg(modules.join(format!("{name}.swiftmodule")))
+                .arg(format!("Stubs/{name}.swift")));
+        }
+        let overlays = modules.join("SwiftData.swiftcrossimport");
+        fs::create_dir(&overlays).unwrap();
+        fs::write(
+            overlays.join("SwiftUI.swiftoverlay"),
+            "---\nversion: 1\nmodules:\n  - name: _SwiftData_SwiftUI\n",
+        )
+        .unwrap();
+        modules
+    }
+
+    /// The command that prints what the macros make of a source file.
+    fn dump(modules: &Path, source: &Path) -> Command {
+        let mut command = swiftc_with_plugins(modules);
+        command
+            .args(["-module-name", "m", "-package-name", "p", "-typecheck"])
+            .arg(source)
+            .args(["-Xfrontend", "-dump-macro-expansions"]);
         command
     }
 
@@ -103,35 +141,106 @@ mod linux {
         while let Some(line) = lines.next() {
             if line.starts_with("@__swiftmacro_") && lines.next() == Some(&rule) {
                 let code = lines.by_ref().take_while(|line| *line != rule);
-                found.push(code.flat_map(str::split_whitespace).collect());
+                let code: String = code.flat_map(str::split_whitespace).collect();
+                found.push(with_sorted_json(&code));
             }
         }
         found
     }
 
+    /// `@Animatable` writes JSON, and Apple's has the keys in another order each time.
+    fn with_sorted_json(code: &str) -> String {
+        let parts = code.split_once("#\"{").and_then(|(before, rest)| {
+            let (json, after) = rest.split_once("}\"#")?;
+            let json: serde_json::Value = serde_json::from_str(&format!("{{{json}}}")).ok()?;
+            Some(format!("{before}{json}{after}"))
+        });
+        parts.unwrap_or_else(|| code.to_string())
+    }
+
+    fn assert_same_expansions(dump: &str, record: &str) {
+        let apple = fs::read_to_string(fixtures().join(format!("{record}.expansions"))).unwrap();
+        let (mut ours, apple) = (expansions(dump), expansions(&apple));
+        assert!(!apple.is_empty(), "{record} has no recorded expansions");
+        // Ours can have more: this compiler also prints the ones inside a `#Preview`.
+        for code in apple {
+            let place = ours.iter().position(|it| *it == code);
+            let place = place.unwrap_or_else(|| panic!("{record}: not made: {code}"));
+            ours.swap_remove(place);
+        }
+    }
+
     #[test]
     fn the_macros_make_the_code_that_apple_s_make() {
-        let modules = temp_dir("macros");
-        for name in ["SwiftUICore", "DeveloperToolsSupport", "SwiftUI", "UIKit"] {
-            run(swiftc_with_plugins(&modules)
-                .args(["-emit-module", "-module-name", name, "-o"])
-                .arg(modules.join(format!("{name}.swiftmodule")))
-                .arg(format!("Stubs/{name}.swift")));
+        let modules = stubs("macros", &[]);
+        for name in ["State", "Entry", "Preview", "Predicate", "Model", "Query"] {
+            let source = format!("{name}.swift");
+            assert_same_expansions(&run(&mut dump(&modules, Path::new(&source))), name);
         }
-        for name in ["State", "Entry", "Preview", "Predicate"] {
-            let dump = run(swiftc_with_plugins(&modules)
-                .args(["-module-name", "m", "-package-name", "p", "-typecheck"])
-                .arg(format!("{name}.swift"))
-                .args(["-Xfrontend", "-dump-macro-expansions"]));
-            let apple = fs::read_to_string(fixtures().join(format!("{name}.expansions"))).unwrap();
-            let (mut ours, apple) = (expansions(&dump), expansions(&apple));
-            assert!(!apple.is_empty(), "{name} has no recorded expansions");
-            // Ours can have more: this compiler also prints the ones inside a `#Preview`.
-            for code in apple {
-                let place = ours.iter().position(|it| *it == code);
-                let place = place.unwrap_or_else(|| panic!("{name}.swift: not made: {code}"));
-                ours.swap_remove(place);
-            }
+        let dumped = run(&mut dump(&modules, Path::new("Animatable.swift")));
+        assert_same_expansions(&dumped, "AnimatableValues");
+        // The `Foundation` of this machine does not have the functions in this one, so the
+        // compiler refuses the code. The code is what Apple's macro makes.
+        let dumped = dump(&modules, Path::new("PredicateText.swift"))
+            .output()
+            .unwrap();
+        assert_same_expansions(&String::from_utf8_lossy(&dumped.stderr), "PredicateText");
+    }
+
+    #[test]
+    fn animatable_makes_pairs_for_the_versions_before_ios_26() {
+        let modules = stubs("macros-pairs", &["-D", "BEFORE_IOS_26"]);
+        let dumped = run(&mut dump(&modules, Path::new("Animatable.swift")));
+        assert_same_expansions(&dumped, "AnimatablePairs");
+    }
+
+    /// The messages of the macros about `source`, with their lines and columns.
+    fn messages(modules: &Path, source: &Path) -> BTreeSet<String> {
+        let output = dump(modules, source).output().unwrap();
+        let name = source.file_name().unwrap().to_str().unwrap();
+        String::from_utf8_lossy(&output.stderr)
+            .lines()
+            .filter_map(|line| {
+                let message = line.strip_prefix(name)?.strip_prefix(':')?;
+                Some(message.rsplit_once(" (from macro '")?.0.to_string())
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_macros_refuse_what_apple_s_refuse() {
+        let modules = stubs("macro-errors", &[]);
+        for name in ["Model", "Query", "Animatable", "Predicate"] {
+            let record = fixtures().join(format!("{name}Errors.messages"));
+            let apple = fs::read_to_string(record).unwrap();
+            let apple: BTreeSet<_> = apple.lines().map(String::from).collect();
+            assert!(!apple.is_empty(), "{name}Errors has no recorded messages");
+            let source = format!("{name}Errors.swift");
+            assert_eq!(messages(&modules, Path::new(&source)), apple, "{source}");
+        }
+    }
+
+    /// Apple's plugin stops working for these, so there is nothing to compare with.
+    #[test]
+    fn a_unique_constraint_through_an_optional_is_an_error() {
+        let modules = stubs("macro-optional", &[]);
+        let source = modules.join("main.swift");
+        fs::write(
+            &source,
+            "import SwiftData
+struct Place: Codable { var x = 1 }
+@Model final class A {
+    #Unique<A>([\\.place?.x], [\\.place!.x])
+    var place: Place?
+    init() {}
+}",
+        )
+        .unwrap();
+        let output = dump(&modules, &source).output().unwrap();
+        let output = String::from_utf8_lossy(&output.stderr);
+        for path in ["\\.place?.x", "\\.place!.x"] {
+            let message = format!("An unsupported keypath got past compilation for '{path}'");
+            assert!(output.contains(&message), "{output}");
         }
     }
 

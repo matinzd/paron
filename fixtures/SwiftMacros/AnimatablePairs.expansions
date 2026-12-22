@@ -1,0 +1,1228 @@
+@__swiftmacro_1m3One10AnimatablefMm_.swift
+------------------------------
+#_SwiftUIAnimatableDataProperty(animatableMacroContext: #"{"animatableDataName":"$s1m3One10AnimatablefMm_15_animatableDatafMu_","fileName":"\"Animatable.swift\"","varDecls":[{"name":"a","line":"3"}]}"#, kind: SwiftUICore._animatableMacroKind())
+
+nonisolated var animatableData: some VectorArithmetic {
+    get {
+        $s1m3One10AnimatablefMm_15_animatableDatafMu_
+    }
+    set {
+        nonisolated func inferType<T, U>(_ t: T) -> U {
+            t as! U
+        }
+        $s1m3One10AnimatablefMm_15_animatableDatafMu_ = inferType(newValue)
+    }
+}
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_33_720EA055AA9D7121ADFE05661DCF6610Ll30_SwiftUIAnimatableDataPropertyfMf_.swift
+------------------------------
+@SwiftUICore._AnimatablePairData
+private nonisolated var $s1m3One10AnimatablefMm_15_animatableDatafMu_ = {
+    #sourceLocation(file: "Animatable.swift", line: 3)
+    let a = #_SwiftUIAnimatableProperty(Self[_animatableType: \.a])
+    #sourceLocation()
+    return a.zero
+}()
+------------------------------
+@__swiftmacro_1m3One10AnimatablefMe_.swift
+------------------------------
+extension One: nonisolated SwiftUICore.Animatable {
+}
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf_.swift
+------------------------------
+Self[_animatableType: \.a]
+------------------------------
+@__swiftmacro_1m3OneV45$s1m3One10AnimatablefMm_15_animatableDatafMu_33_720EA055AA9D7121ADFE05661DCF6610LL19_AnimatablePairDatafMa_.swift
+------------------------------
+{
+    get {
+        let a = self[_animatableValue: \.a]
+        return a
+    }
+    set {
+        self[_animatableValue: \.a] = newValue
+    }
+}
+------------------------------
+@__swiftmacro_1m3Two10AnimatablefMm_.swift
+------------------------------
+#_SwiftUIAnimatableDataProperty(animatableMacroContext: #"{"fileName":"\"Animatable.swift\"","animatableDataName":"$s1m3Two10AnimatablefMm_15_animatableDatafMu_","varDecls":[{"name":"a","line":"4"},{"name":"b","line":"4"}]}"#, kind: SwiftUICore._animatableMacroKind())
+
+nonisolated var animatableData: some VectorArithmetic {
+    get {
+        $s1m3Two10AnimatablefMm_15_animatableDatafMu_
+    }
+    set {
+        nonisolated func inferType<T, U>(_ t: T) -> U {
+            t as! U
+        }
+        $s1m3Two10AnimatablefMm_15_animatableDatafMu_ = inferType(newValue)
+    }
+}
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_33_720EA055AA9D7121ADFE05661DCF6610Ll30_SwiftUIAnimatableDataPropertyfMf_.swift
+------------------------------
+@SwiftUICore._AnimatablePairData
+private nonisolated var $s1m3Two10AnimatablefMm_15_animatableDatafMu_ = {
+    #sourceLocation(file: "Animatable.swift", line: 4)
+    let a = #_SwiftUIAnimatableProperty(Self[_animatableType: \.a])
+    #sourceLocation()
+    #sourceLocation(file: "Animatable.swift", line: 4)
+    let b = #_SwiftUIAnimatableProperty(Self[_animatableType: \.b])
+    #sourceLocation()
+    return SwiftUICore.AnimatablePair(
+        a,
+        b
+    )
+}()
+------------------------------
+@__swiftmacro_1m3Two10AnimatablefMe_.swift
+------------------------------
+extension Two: nonisolated SwiftUICore.Animatable {
+}
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf_.swift
+------------------------------
+Self[_animatableType: \.a]
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf0_.swift
+------------------------------
+Self[_animatableType: \.b]
+------------------------------
+@__swiftmacro_1m3TwoV45$s1m3Two10AnimatablefMm_15_animatableDatafMu_33_720EA055AA9D7121ADFE05661DCF6610LL19_AnimatablePairDatafMa_.swift
+------------------------------
+{
+    get {
+        let a = self[_animatableValue: \.a]
+        let b = self[_animatableValue: \.b]
+        return SwiftUICore.AnimatablePair(
+            a,
+            b
+        )
+    }
+    set {
+        self[_animatableValue: \.a] = newValue.first
+        self[_animatableValue: \.b] = newValue.second
+    }
+}
+------------------------------
+@__swiftmacro_1m5Three10AnimatablefMm_.swift
+------------------------------
+#_SwiftUIAnimatableDataProperty(animatableMacroContext: #"{"animatableDataName":"$s1m5Three10AnimatablefMm_15_animatableDatafMu_","varDecls":[{"name":"a","line":"5"},{"name":"b","line":"5"},{"name":"c","line":"5"}],"fileName":"\"Animatable.swift\""}"#, kind: SwiftUICore._animatableMacroKind())
+
+nonisolated var animatableData: some VectorArithmetic {
+    get {
+        $s1m5Three10AnimatablefMm_15_animatableDatafMu_
+    }
+    set {
+        nonisolated func inferType<T, U>(_ t: T) -> U {
+            t as! U
+        }
+        $s1m5Three10AnimatablefMm_15_animatableDatafMu_ = inferType(newValue)
+    }
+}
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_33_720EA055AA9D7121ADFE05661DCF6610Ll30_SwiftUIAnimatableDataPropertyfMf_.swift
+------------------------------
+@SwiftUICore._AnimatablePairData
+private nonisolated var $s1m5Three10AnimatablefMm_15_animatableDatafMu_ = {
+    #sourceLocation(file: "Animatable.swift", line: 5)
+    let a = #_SwiftUIAnimatableProperty(Self[_animatableType: \.a])
+    #sourceLocation()
+    #sourceLocation(file: "Animatable.swift", line: 5)
+    let b = #_SwiftUIAnimatableProperty(Self[_animatableType: \.b])
+    #sourceLocation()
+    #sourceLocation(file: "Animatable.swift", line: 5)
+    let c = #_SwiftUIAnimatableProperty(Self[_animatableType: \.c])
+    #sourceLocation()
+    return SwiftUICore.AnimatablePair(
+        a.zero,
+        SwiftUICore.AnimatablePair(
+        b,
+        c
+        )
+    )
+}()
+------------------------------
+@__swiftmacro_1m5Three10AnimatablefMe_.swift
+------------------------------
+extension Three: nonisolated SwiftUICore.Animatable {
+}
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf_.swift
+------------------------------
+Self[_animatableType: \.a]
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf0_.swift
+------------------------------
+Self[_animatableType: \.b]
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf1_.swift
+------------------------------
+Self[_animatableType: \.c]
+------------------------------
+@__swiftmacro_1m5ThreeV47$s1m5Three10AnimatablefMm_15_animatableDatafMu_33_720EA055AA9D7121ADFE05661DCF6610LL19_AnimatablePairDatafMa_.swift
+------------------------------
+{
+    get {
+        let a = self[_animatableValue: \.a]
+        let b = self[_animatableValue: \.b]
+        let c = self[_animatableValue: \.c]
+        return SwiftUICore.AnimatablePair(
+            a,
+            SwiftUICore.AnimatablePair(
+            b,
+            c
+            )
+        )
+    }
+    set {
+        self[_animatableValue: \.a] = newValue.first
+        self[_animatableValue: \.b] = newValue.second.first
+        self[_animatableValue: \.c] = newValue.second.second
+    }
+}
+------------------------------
+@__swiftmacro_1m4Five10AnimatablefMm_.swift
+------------------------------
+#_SwiftUIAnimatableDataProperty(animatableMacroContext: #"{"animatableDataName":"$s1m4Five10AnimatablefMm_15_animatableDatafMu_","varDecls":[{"name":"a","line":"6"},{"name":"b","line":"6"},{"name":"c","line":"6"},{"name":"d","line":"6"},{"name":"e","line":"6"}],"fileName":"\"Animatable.swift\""}"#, kind: SwiftUICore._animatableMacroKind())
+
+nonisolated var animatableData: some VectorArithmetic {
+    get {
+        $s1m4Five10AnimatablefMm_15_animatableDatafMu_
+    }
+    set {
+        nonisolated func inferType<T, U>(_ t: T) -> U {
+            t as! U
+        }
+        $s1m4Five10AnimatablefMm_15_animatableDatafMu_ = inferType(newValue)
+    }
+}
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_33_720EA055AA9D7121ADFE05661DCF6610Ll30_SwiftUIAnimatableDataPropertyfMf_.swift
+------------------------------
+@SwiftUICore._AnimatablePairData
+private nonisolated var $s1m4Five10AnimatablefMm_15_animatableDatafMu_ = {
+    #sourceLocation(file: "Animatable.swift", line: 6)
+    let a = #_SwiftUIAnimatableProperty(Self[_animatableType: \.a])
+    #sourceLocation()
+    #sourceLocation(file: "Animatable.swift", line: 6)
+    let b = #_SwiftUIAnimatableProperty(Self[_animatableType: \.b])
+    #sourceLocation()
+    #sourceLocation(file: "Animatable.swift", line: 6)
+    let c = #_SwiftUIAnimatableProperty(Self[_animatableType: \.c])
+    #sourceLocation()
+    #sourceLocation(file: "Animatable.swift", line: 6)
+    let d = #_SwiftUIAnimatableProperty(Self[_animatableType: \.d])
+    #sourceLocation()
+    #sourceLocation(file: "Animatable.swift", line: 6)
+    let e = #_SwiftUIAnimatableProperty(Self[_animatableType: \.e])
+    #sourceLocation()
+    return SwiftUICore.AnimatablePair(
+        SwiftUICore.AnimatablePair(
+        a,
+        b
+        ),
+        SwiftUICore.AnimatablePair(
+        c.zero,
+        SwiftUICore.AnimatablePair(
+        d,
+        e
+        )
+        )
+    )
+}()
+------------------------------
+@__swiftmacro_1m4Five10AnimatablefMe_.swift
+------------------------------
+extension Five: nonisolated SwiftUICore.Animatable {
+}
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf_.swift
+------------------------------
+Self[_animatableType: \.a]
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf0_.swift
+------------------------------
+Self[_animatableType: \.b]
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf1_.swift
+------------------------------
+Self[_animatableType: \.c]
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf2_.swift
+------------------------------
+Self[_animatableType: \.d]
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf3_.swift
+------------------------------
+Self[_animatableType: \.e]
+------------------------------
+@__swiftmacro_1m4FiveV46$s1m4Five10AnimatablefMm_15_animatableDatafMu_33_720EA055AA9D7121ADFE05661DCF6610LL19_AnimatablePairDatafMa_.swift
+------------------------------
+{
+    get {
+        let a = self[_animatableValue: \.a]
+        let b = self[_animatableValue: \.b]
+        let c = self[_animatableValue: \.c]
+        let d = self[_animatableValue: \.d]
+        let e = self[_animatableValue: \.e]
+        return SwiftUICore.AnimatablePair(
+            SwiftUICore.AnimatablePair(
+            a,
+            b
+            ),
+            SwiftUICore.AnimatablePair(
+            c,
+            SwiftUICore.AnimatablePair(
+            d,
+            e
+            )
+            )
+        )
+    }
+    set {
+        self[_animatableValue: \.a] = newValue.first.first
+        self[_animatableValue: \.b] = newValue.first.second
+        self[_animatableValue: \.c] = newValue.second.first
+        self[_animatableValue: \.d] = newValue.second.second.first
+        self[_animatableValue: \.e] = newValue.second.second.second
+    }
+}
+------------------------------
+@__swiftmacro_1m4Nine10AnimatablefMm_.swift
+------------------------------
+#_SwiftUIAnimatableDataProperty(animatableMacroContext: #"{"animatableDataName":"$s1m4Nine10AnimatablefMm_15_animatableDatafMu_","varDecls":[{"name":"a","line":"8"},{"name":"b","line":"9"},{"name":"c","line":"10"},{"name":"d","line":"11"},{"name":"e","line":"12"},{"name":"f","line":"13"},{"name":"g","line":"14"},{"name":"h","line":"15"},{"name":"i","line":"16"}],"fileName":"\"Animatable.swift\""}"#, kind: SwiftUICore._animatableMacroKind())
+
+nonisolated var animatableData: some VectorArithmetic {
+    get {
+        $s1m4Nine10AnimatablefMm_15_animatableDatafMu_
+    }
+    set {
+        nonisolated func inferType<T, U>(_ t: T) -> U {
+            t as! U
+        }
+        $s1m4Nine10AnimatablefMm_15_animatableDatafMu_ = inferType(newValue)
+    }
+}
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_33_720EA055AA9D7121ADFE05661DCF6610Ll30_SwiftUIAnimatableDataPropertyfMf_.swift
+------------------------------
+@SwiftUICore._AnimatablePairData
+private nonisolated var $s1m4Nine10AnimatablefMm_15_animatableDatafMu_ = {
+    #sourceLocation(file: "Animatable.swift", line: 8)
+    let a = #_SwiftUIAnimatableProperty(Self[_animatableType: \.a])
+    #sourceLocation()
+    #sourceLocation(file: "Animatable.swift", line: 9)
+    let b = #_SwiftUIAnimatableProperty(Self[_animatableType: \.b])
+    #sourceLocation()
+    #sourceLocation(file: "Animatable.swift", line: 10)
+    let c = #_SwiftUIAnimatableProperty(Self[_animatableType: \.c])
+    #sourceLocation()
+    #sourceLocation(file: "Animatable.swift", line: 11)
+    let d = #_SwiftUIAnimatableProperty(Self[_animatableType: \.d])
+    #sourceLocation()
+    #sourceLocation(file: "Animatable.swift", line: 12)
+    let e = #_SwiftUIAnimatableProperty(Self[_animatableType: \.e])
+    #sourceLocation()
+    #sourceLocation(file: "Animatable.swift", line: 13)
+    let f = #_SwiftUIAnimatableProperty(Self[_animatableType: \.f])
+    #sourceLocation()
+    #sourceLocation(file: "Animatable.swift", line: 14)
+    let g = #_SwiftUIAnimatableProperty(Self[_animatableType: \.g])
+    #sourceLocation()
+    #sourceLocation(file: "Animatable.swift", line: 15)
+    let h = #_SwiftUIAnimatableProperty(Self[_animatableType: \.h])
+    #sourceLocation()
+    #sourceLocation(file: "Animatable.swift", line: 16)
+    let i = #_SwiftUIAnimatableProperty(Self[_animatableType: \.i])
+    #sourceLocation()
+    return SwiftUICore.AnimatablePair(
+        SwiftUICore.AnimatablePair(
+        SwiftUICore.AnimatablePair(
+        a,
+        b
+        ),
+        SwiftUICore.AnimatablePair(
+        c,
+        d
+        )
+        ),
+        SwiftUICore.AnimatablePair(
+        SwiftUICore.AnimatablePair(
+        e,
+        f
+        ),
+        SwiftUICore.AnimatablePair(
+        g.zero,
+        SwiftUICore.AnimatablePair(
+        h,
+        i
+        )
+        )
+        )
+    )
+}()
+------------------------------
+@__swiftmacro_1m4Nine10AnimatablefMe_.swift
+------------------------------
+extension Nine: nonisolated SwiftUICore.Animatable {
+}
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf_.swift
+------------------------------
+Self[_animatableType: \.a]
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf0_.swift
+------------------------------
+Self[_animatableType: \.b]
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf1_.swift
+------------------------------
+Self[_animatableType: \.c]
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf2_.swift
+------------------------------
+Self[_animatableType: \.d]
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf3_.swift
+------------------------------
+Self[_animatableType: \.e]
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf4_.swift
+------------------------------
+Self[_animatableType: \.f]
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf5_.swift
+------------------------------
+Self[_animatableType: \.g]
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf6_.swift
+------------------------------
+Self[_animatableType: \.h]
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf7_.swift
+------------------------------
+Self[_animatableType: \.i]
+------------------------------
+@__swiftmacro_1m4NineV46$s1m4Nine10AnimatablefMm_15_animatableDatafMu_33_720EA055AA9D7121ADFE05661DCF6610LL19_AnimatablePairDatafMa_.swift
+------------------------------
+{
+    get {
+        let a = self[_animatableValue: \.a]
+        let b = self[_animatableValue: \.b]
+        let c = self[_animatableValue: \.c]
+        let d = self[_animatableValue: \.d]
+        let e = self[_animatableValue: \.e]
+        let f = self[_animatableValue: \.f]
+        let g = self[_animatableValue: \.g]
+        let h = self[_animatableValue: \.h]
+        let i = self[_animatableValue: \.i]
+        return SwiftUICore.AnimatablePair(
+            SwiftUICore.AnimatablePair(
+            SwiftUICore.AnimatablePair(
+            a,
+            b
+            ),
+            SwiftUICore.AnimatablePair(
+            c,
+            d
+            )
+            ),
+            SwiftUICore.AnimatablePair(
+            SwiftUICore.AnimatablePair(
+            e,
+            f
+            ),
+            SwiftUICore.AnimatablePair(
+            g,
+            SwiftUICore.AnimatablePair(
+            h,
+            i
+            )
+            )
+            )
+        )
+    }
+    set {
+        self[_animatableValue: \.a] = newValue.first.first.first
+        self[_animatableValue: \.b] = newValue.first.first.second
+        self[_animatableValue: \.c] = newValue.first.second.first
+        self[_animatableValue: \.d] = newValue.first.second.second
+        self[_animatableValue: \.e] = newValue.second.first.first
+        self[_animatableValue: \.f] = newValue.second.first.second
+        self[_animatableValue: \.g] = newValue.second.second.first
+        self[_animatableValue: \.h] = newValue.second.second.second.first
+        self[_animatableValue: \.i] = newValue.second.second.second.second
+    }
+}
+------------------------------
+@__swiftmacro_1m5Kinds10AnimatablefMm_.swift
+------------------------------
+#_SwiftUIAnimatableDataProperty(animatableMacroContext: #"{"animatableDataName":"$s1m5Kinds10AnimatablefMm_15_animatableDatafMu_","varDecls":[{"name":"number","line":"19"},{"name":"inferred","line":"20"},{"name":"angle","line":"21"},{"name":"pair","line":"22"},{"name":"observed","line":"23"},{"name":"hidden","line":"24"},{"name":"`in`","line":"25"}],"fileName":"\"Animatable.swift\""}"#, kind: SwiftUICore._animatableMacroKind())
+
+nonisolated var animatableData: some VectorArithmetic {
+    get {
+        $s1m5Kinds10AnimatablefMm_15_animatableDatafMu_
+    }
+    set {
+        nonisolated func inferType<T, U>(_ t: T) -> U {
+            t as! U
+        }
+        $s1m5Kinds10AnimatablefMm_15_animatableDatafMu_ = inferType(newValue)
+    }
+}
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_33_720EA055AA9D7121ADFE05661DCF6610Ll30_SwiftUIAnimatableDataPropertyfMf_.swift
+------------------------------
+@SwiftUICore._AnimatablePairData
+private nonisolated var $s1m5Kinds10AnimatablefMm_15_animatableDatafMu_ = {
+    #sourceLocation(file: "Animatable.swift", line: 19)
+    let number = #_SwiftUIAnimatableProperty(Self[_animatableType: \.number])
+    #sourceLocation()
+    #sourceLocation(file: "Animatable.swift", line: 20)
+    let inferred = #_SwiftUIAnimatableProperty(Self[_animatableType: \.inferred])
+    #sourceLocation()
+    #sourceLocation(file: "Animatable.swift", line: 21)
+    let angle = #_SwiftUIAnimatableProperty(Self[_animatableType: \.angle])
+    #sourceLocation()
+    #sourceLocation(file: "Animatable.swift", line: 22)
+    let pair = #_SwiftUIAnimatableProperty(Self[_animatableType: \.pair])
+    #sourceLocation()
+    #sourceLocation(file: "Animatable.swift", line: 23)
+    let observed = #_SwiftUIAnimatableProperty(Self[_animatableType: \.observed])
+    #sourceLocation()
+    #sourceLocation(file: "Animatable.swift", line: 24)
+    let hidden = #_SwiftUIAnimatableProperty(Self[_animatableType: \.hidden])
+    #sourceLocation()
+    #sourceLocation(file: "Animatable.swift", line: 25)
+    let `in` = #_SwiftUIAnimatableProperty(Self[_animatableType: \.`in`])
+    #sourceLocation()
+    return SwiftUICore.AnimatablePair(
+        SwiftUICore.AnimatablePair(
+        number.zero,
+        SwiftUICore.AnimatablePair(
+        inferred,
+        angle
+        )
+        ),
+        SwiftUICore.AnimatablePair(
+        SwiftUICore.AnimatablePair(
+        pair,
+        observed
+        ),
+        SwiftUICore.AnimatablePair(
+        hidden,
+        `in`
+        )
+        )
+    )
+}()
+------------------------------
+@__swiftmacro_1m5Kinds10AnimatablefMe_.swift
+------------------------------
+extension Kinds: nonisolated SwiftUICore.Animatable {
+}
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf_.swift
+------------------------------
+Self[_animatableType: \.number]
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf0_.swift
+------------------------------
+Self[_animatableType: \.inferred]
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf1_.swift
+------------------------------
+Self[_animatableType: \.angle]
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf2_.swift
+------------------------------
+Self[_animatableType: \.pair]
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf3_.swift
+------------------------------
+Self[_animatableType: \.observed]
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf4_.swift
+------------------------------
+Self[_animatableType: \.hidden]
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf5_.swift
+------------------------------
+Self[_animatableType: \.`in`]
+------------------------------
+@__swiftmacro_1m5KindsV47$s1m5Kinds10AnimatablefMm_15_animatableDatafMu_33_720EA055AA9D7121ADFE05661DCF6610LL19_AnimatablePairDatafMa_.swift
+------------------------------
+{
+    get {
+        let number = self[_animatableValue: \.number]
+        let inferred = self[_animatableValue: \.inferred]
+        let angle = self[_animatableValue: \.angle]
+        let pair = self[_animatableValue: \.pair]
+        let observed = self[_animatableValue: \.observed]
+        let hidden = self[_animatableValue: \.hidden]
+        let `in` = self[_animatableValue: \.`in`]
+        return SwiftUICore.AnimatablePair(
+            SwiftUICore.AnimatablePair(
+            number,
+            SwiftUICore.AnimatablePair(
+            inferred,
+            angle
+            )
+            ),
+            SwiftUICore.AnimatablePair(
+            SwiftUICore.AnimatablePair(
+            pair,
+            observed
+            ),
+            SwiftUICore.AnimatablePair(
+            hidden,
+            `in`
+            )
+            )
+        )
+    }
+    set {
+        self[_animatableValue: \.number] = newValue.first.first
+        self[_animatableValue: \.inferred] = newValue.first.second.first
+        self[_animatableValue: \.angle] = newValue.first.second.second
+        self[_animatableValue: \.pair] = newValue.second.first.first
+        self[_animatableValue: \.observed] = newValue.second.first.second
+        self[_animatableValue: \.hidden] = newValue.second.second.first
+        self[_animatableValue: \.`in`] = newValue.second.second.second
+    }
+}
+------------------------------
+@__swiftmacro_1m11NotAnimated10AnimatablefMm_.swift
+------------------------------
+#_SwiftUIAnimatableDataProperty(animatableMacroContext: #"{"animatableDataName":"$s1m11NotAnimated10AnimatablefMm_15_animatableDatafMu_","varDecls":[{"name":"a","line":"28"}],"fileName":"\"Animatable.swift\""}"#, kind: SwiftUICore._animatableMacroKind())
+
+nonisolated var animatableData: some VectorArithmetic {
+    get {
+        $s1m11NotAnimated10AnimatablefMm_15_animatableDatafMu_
+    }
+    set {
+        nonisolated func inferType<T, U>(_ t: T) -> U {
+            t as! U
+        }
+        $s1m11NotAnimated10AnimatablefMm_15_animatableDatafMu_ = inferType(newValue)
+    }
+}
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_33_720EA055AA9D7121ADFE05661DCF6610Ll30_SwiftUIAnimatableDataPropertyfMf_.swift
+------------------------------
+@SwiftUICore._AnimatablePairData
+private nonisolated var $s1m11NotAnimated10AnimatablefMm_15_animatableDatafMu_ = {
+    #sourceLocation(file: "Animatable.swift", line: 28)
+    let a = #_SwiftUIAnimatableProperty(Self[_animatableType: \.a])
+    #sourceLocation()
+    return a.zero
+}()
+------------------------------
+@__swiftmacro_1m11NotAnimated10AnimatablefMe_.swift
+------------------------------
+extension NotAnimated: nonisolated SwiftUICore.Animatable {
+}
+------------------------------
+@__swiftmacro_1m11NotAnimatedV7ignored17AnimatableIgnoredfMa_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m11NotAnimatedV15ignoredConstant17AnimatableIgnoredfMa_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m11NotAnimatedV15ignoredComputed17AnimatableIgnoredfMa_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m11NotAnimatedV11ignoredLong17AnimatableIgnoredfMa_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m11NotAnimatedV14ignoredLongToo17AnimatableIgnoredfMa_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf_.swift
+------------------------------
+Self[_animatableType: \.a]
+------------------------------
+@__swiftmacro_1m11NotAnimatedV06$s1m11A45Animated10AnimatablefMm_15_animatableDatafMu_33_720EA055AA9D7121ADFE05661DCF6610LL19_AnimatablePairDatafMa_.swift
+------------------------------
+{
+    get {
+        let a = self[_animatableValue: \.a]
+        return a
+    }
+    set {
+        self[_animatableValue: \.a] = newValue
+    }
+}
+------------------------------
+@__swiftmacro_1m10PublicType10AnimatablefMm_.swift
+------------------------------
+#_SwiftUIAnimatableDataProperty(animatableMacroContext: #"{"fileName":"\"Animatable.swift\"","varDecls":[{"line":"48","name":"a"}],"animatableDataName":"$s1m10PublicType10AnimatablefMm_15_animatableDatafMu_"}"#, kind: SwiftUICore._animatableMacroKind())
+
+public nonisolated var animatableData: some VectorArithmetic {
+    get {
+        $s1m10PublicType10AnimatablefMm_15_animatableDatafMu_
+    }
+    set {
+        nonisolated func inferType<T, U>(_ t: T) -> U {
+            t as! U
+        }
+        $s1m10PublicType10AnimatablefMm_15_animatableDatafMu_ = inferType(newValue)
+    }
+}
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_33_720EA055AA9D7121ADFE05661DCF6610Ll30_SwiftUIAnimatableDataPropertyfMf_.swift
+------------------------------
+@SwiftUICore._AnimatablePairData
+private nonisolated var $s1m10PublicType10AnimatablefMm_15_animatableDatafMu_ = {
+    #sourceLocation(file: "Animatable.swift", line: 48)
+    let a = #_SwiftUIAnimatableProperty(Self[_animatableType: \.a])
+    #sourceLocation()
+    return a.zero
+}()
+------------------------------
+@__swiftmacro_1m10PublicType10AnimatablefMe_.swift
+------------------------------
+extension PublicType: nonisolated SwiftUICore.Animatable {
+}
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf_.swift
+------------------------------
+Self[_animatableType: \.a]
+------------------------------
+@__swiftmacro_1m10PublicTypeV06$s1m10A41Type10AnimatablefMm_15_animatableDatafMu_33_720EA055AA9D7121ADFE05661DCF6610LL19_AnimatablePairDatafMa_.swift
+------------------------------
+{
+    get {
+        let a = self[_animatableValue: \.a]
+        return a
+    }
+    set {
+        self[_animatableValue: \.a] = newValue
+    }
+}
+------------------------------
+@__swiftmacro_1m11PackageType10AnimatablefMm_.swift
+------------------------------
+#_SwiftUIAnimatableDataProperty(animatableMacroContext: #"{"varDecls":[{"name":"a","line":"49"}],"animatableDataName":"$s1m11PackageType10AnimatablefMm_15_animatableDatafMu_","fileName":"\"Animatable.swift\""}"#, kind: SwiftUICore._animatableMacroKind())
+
+package nonisolated var animatableData: some VectorArithmetic {
+    get {
+        $s1m11PackageType10AnimatablefMm_15_animatableDatafMu_
+    }
+    set {
+        nonisolated func inferType<T, U>(_ t: T) -> U {
+            t as! U
+        }
+        $s1m11PackageType10AnimatablefMm_15_animatableDatafMu_ = inferType(newValue)
+    }
+}
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_33_720EA055AA9D7121ADFE05661DCF6610Ll30_SwiftUIAnimatableDataPropertyfMf_.swift
+------------------------------
+@SwiftUICore._AnimatablePairData
+private nonisolated var $s1m11PackageType10AnimatablefMm_15_animatableDatafMu_ = {
+    #sourceLocation(file: "Animatable.swift", line: 49)
+    let a = #_SwiftUIAnimatableProperty(Self[_animatableType: \.a])
+    #sourceLocation()
+    return a.zero
+}()
+------------------------------
+@__swiftmacro_1m11PackageType10AnimatablefMe_.swift
+------------------------------
+extension PackageType: nonisolated SwiftUICore.Animatable {
+}
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf_.swift
+------------------------------
+Self[_animatableType: \.a]
+------------------------------
+@__swiftmacro_1m11PackageTypeV06$s1m11A41Type10AnimatablefMm_15_animatableDatafMu_33_720EA055AA9D7121ADFE05661DCF6610LL19_AnimatablePairDatafMa_.swift
+------------------------------
+{
+    get {
+        let a = self[_animatableValue: \.a]
+        return a
+    }
+    set {
+        self[_animatableValue: \.a] = newValue
+    }
+}
+------------------------------
+@__swiftmacro_1m12InternalType10AnimatablefMm_.swift
+------------------------------
+#_SwiftUIAnimatableDataProperty(animatableMacroContext: #"{"varDecls":[{"name":"a","line":"50"}],"animatableDataName":"$s1m12InternalType10AnimatablefMm_15_animatableDatafMu_","fileName":"\"Animatable.swift\""}"#, kind: SwiftUICore._animatableMacroKind())
+
+internal nonisolated var animatableData: some VectorArithmetic {
+    get {
+        $s1m12InternalType10AnimatablefMm_15_animatableDatafMu_
+    }
+    set {
+        nonisolated func inferType<T, U>(_ t: T) -> U {
+            t as! U
+        }
+        $s1m12InternalType10AnimatablefMm_15_animatableDatafMu_ = inferType(newValue)
+    }
+}
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_33_720EA055AA9D7121ADFE05661DCF6610Ll30_SwiftUIAnimatableDataPropertyfMf_.swift
+------------------------------
+@SwiftUICore._AnimatablePairData
+private nonisolated var $s1m12InternalType10AnimatablefMm_15_animatableDatafMu_ = {
+    #sourceLocation(file: "Animatable.swift", line: 50)
+    let a = #_SwiftUIAnimatableProperty(Self[_animatableType: \.a])
+    #sourceLocation()
+    return a.zero
+}()
+------------------------------
+@__swiftmacro_1m12InternalType10AnimatablefMe_.swift
+------------------------------
+extension InternalType: nonisolated SwiftUICore.Animatable {
+}
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf_.swift
+------------------------------
+Self[_animatableType: \.a]
+------------------------------
+@__swiftmacro_1m12InternalTypeV06$s1m12A41Type10AnimatablefMm_15_animatableDatafMu_33_720EA055AA9D7121ADFE05661DCF6610LL19_AnimatablePairDatafMa_.swift
+------------------------------
+{
+    get {
+        let a = self[_animatableValue: \.a]
+        return a
+    }
+    set {
+        self[_animatableValue: \.a] = newValue
+    }
+}
+------------------------------
+@__swiftmacro_1m15FilePrivateType33_720EA055AA9D7121ADFE05661DCF6610LL10AnimatablefMm_.swift
+------------------------------
+#_SwiftUIAnimatableDataProperty(animatableMacroContext: #"{"varDecls":[{"name":"a","line":"51"}],"animatableDataName":"$s1m15FilePrivateType33_720EA055AA9D7121ADFE05661DCF6610LL10AnimatablefMm_15_animatableDatafMu_","fileName":"\"Animatable.swift\""}"#, kind: SwiftUICore._animatableMacroKind())
+
+fileprivate nonisolated var animatableData: some VectorArithmetic {
+    get {
+        $s1m15FilePrivateType33_720EA055AA9D7121ADFE05661DCF6610LL10AnimatablefMm_15_animatableDatafMu_
+    }
+    set {
+        nonisolated func inferType<T, U>(_ t: T) -> U {
+            t as! U
+        }
+        $s1m15FilePrivateType33_720EA055AA9D7121ADFE05661DCF6610LL10AnimatablefMm_15_animatableDatafMu_ = inferType(newValue)
+    }
+}
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_.swift
+------------------------------
+@SwiftUICore._AnimatablePairData
+private nonisolated var $s1m15FilePrivateType33_720EA055AA9D7121ADFE05661DCF6610LL10AnimatablefMm_15_animatableDatafMu_ = {
+    #sourceLocation(file: "Animatable.swift", line: 51)
+    let a = #_SwiftUIAnimatableProperty(Self[_animatableType: \.a])
+    #sourceLocation()
+    return a.zero
+}()
+------------------------------
+@__swiftmacro_1m15FilePrivateType33_720EA055AA9D7121ADFE05661DCF6610LL10AnimatablefMe_.swift
+------------------------------
+extension FilePrivateType: nonisolated SwiftUICore.Animatable {
+}
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_33_720EA055AA9D7121ADFE05661DCF6610Ll01_abD0fMf_.swift
+------------------------------
+Self[_animatableType: \.a]
+------------------------------
+@__swiftmacro_1m15FilePrivateType33_720EA055AA9D7121ADFE05661DCF6610LLV06$s1m15ab10Type33_720defgH39LL10AnimatablefMm_15_animatableDatafMu_19_AnimatablePairDatafMa_.swift
+------------------------------
+{
+    get {
+        let a = self[_animatableValue: \.a]
+        return a
+    }
+    set {
+        self[_animatableValue: \.a] = newValue
+    }
+}
+------------------------------
+@__swiftmacro_1m11PrivateType33_720EA055AA9D7121ADFE05661DCF6610LL10AnimatablefMm_.swift
+------------------------------
+#_SwiftUIAnimatableDataProperty(animatableMacroContext: #"{"varDecls":[{"name":"a","line":"52"}],"animatableDataName":"$s1m11PrivateType33_720EA055AA9D7121ADFE05661DCF6610LL10AnimatablefMm_15_animatableDatafMu_","fileName":"\"Animatable.swift\""}"#, kind: SwiftUICore._animatableMacroKind())
+
+fileprivate nonisolated var animatableData: some VectorArithmetic {
+    get {
+        $s1m11PrivateType33_720EA055AA9D7121ADFE05661DCF6610LL10AnimatablefMm_15_animatableDatafMu_
+    }
+    set {
+        nonisolated func inferType<T, U>(_ t: T) -> U {
+            t as! U
+        }
+        $s1m11PrivateType33_720EA055AA9D7121ADFE05661DCF6610LL10AnimatablefMm_15_animatableDatafMu_ = inferType(newValue)
+    }
+}
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_.swift
+------------------------------
+@SwiftUICore._AnimatablePairData
+private nonisolated var $s1m11PrivateType33_720EA055AA9D7121ADFE05661DCF6610LL10AnimatablefMm_15_animatableDatafMu_ = {
+    #sourceLocation(file: "Animatable.swift", line: 52)
+    let a = #_SwiftUIAnimatableProperty(Self[_animatableType: \.a])
+    #sourceLocation()
+    return a.zero
+}()
+------------------------------
+@__swiftmacro_1m11PrivateType33_720EA055AA9D7121ADFE05661DCF6610LL10AnimatablefMe_.swift
+------------------------------
+extension PrivateType: nonisolated SwiftUICore.Animatable {
+}
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_33_720EA055AA9D7121ADFE05661DCF6610Ll01_abD0fMf_.swift
+------------------------------
+Self[_animatableType: \.a]
+------------------------------
+@__swiftmacro_1m11PrivateType33_720EA055AA9D7121ADFE05661DCF6610LLV06$s1m11a10Type33_720cdefG39LL10AnimatablefMm_15_animatableDatafMu_19_AnimatablePairDatafMa_.swift
+------------------------------
+{
+    get {
+        let a = self[_animatableValue: \.a]
+        return a
+    }
+    set {
+        self[_animatableValue: \.a] = newValue
+    }
+}
+------------------------------
+@__swiftmacro_1m11PublicClass10AnimatablefMm_.swift
+------------------------------
+#_SwiftUIAnimatableDataProperty(animatableMacroContext: #"{"varDecls":[{"name":"a","line":"53"}],"animatableDataName":"$s1m11PublicClass10AnimatablefMm_15_animatableDatafMu_","fileName":"\"Animatable.swift\""}"#, kind: SwiftUICore._animatableMacroKind())
+
+public nonisolated var animatableData: some VectorArithmetic {
+    get {
+        $s1m11PublicClass10AnimatablefMm_15_animatableDatafMu_
+    }
+    set {
+        nonisolated func inferType<T, U>(_ t: T) -> U {
+            t as! U
+        }
+        $s1m11PublicClass10AnimatablefMm_15_animatableDatafMu_ = inferType(newValue)
+    }
+}
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_33_720EA055AA9D7121ADFE05661DCF6610Ll30_SwiftUIAnimatableDataPropertyfMf_.swift
+------------------------------
+@SwiftUICore._AnimatablePairData
+private nonisolated var $s1m11PublicClass10AnimatablefMm_15_animatableDatafMu_ = {
+    #sourceLocation(file: "Animatable.swift", line: 53)
+    let a = #_SwiftUIAnimatableProperty(Self[_animatableType: \.a])
+    #sourceLocation()
+    return a.zero
+}()
+------------------------------
+@__swiftmacro_1m11PublicClass10AnimatablefMe_.swift
+------------------------------
+extension PublicClass: nonisolated SwiftUICore.Animatable {
+}
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf_.swift
+------------------------------
+Self[_animatableType: \.a]
+------------------------------
+@__swiftmacro_1m11PublicClassC06$s1m11A42Class10AnimatablefMm_15_animatableDatafMu_33_720EA055AA9D7121ADFE05661DCF6610LL19_AnimatablePairDatafMa_.swift
+------------------------------
+{
+    get {
+        let a = self[_animatableValue: \.a]
+        return a
+    }
+    set {
+        self[_animatableValue: \.a] = newValue
+    }
+}
+------------------------------
+@__swiftmacro_1m10Conforming10AnimatablefMm_.swift
+------------------------------
+#_SwiftUIAnimatableDataProperty(animatableMacroContext: #"{"varDecls":[{"name":"a","line":"54"}],"animatableDataName":"$s1m10Conforming10AnimatablefMm_15_animatableDatafMu_","fileName":"\"Animatable.swift\""}"#, kind: SwiftUICore._animatableMacroKind())
+
+nonisolated var animatableData: some VectorArithmetic {
+    get {
+        $s1m10Conforming10AnimatablefMm_15_animatableDatafMu_
+    }
+    set {
+        nonisolated func inferType<T, U>(_ t: T) -> U {
+            t as! U
+        }
+        $s1m10Conforming10AnimatablefMm_15_animatableDatafMu_ = inferType(newValue)
+    }
+}
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_33_720EA055AA9D7121ADFE05661DCF6610Ll30_SwiftUIAnimatableDataPropertyfMf_.swift
+------------------------------
+@SwiftUICore._AnimatablePairData
+private nonisolated var $s1m10Conforming10AnimatablefMm_15_animatableDatafMu_ = {
+    #sourceLocation(file: "Animatable.swift", line: 54)
+    let a = #_SwiftUIAnimatableProperty(Self[_animatableType: \.a])
+    #sourceLocation()
+    return a.zero
+}()
+------------------------------
+@__swiftmacro_1m10Conforming10AnimatablefMe_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf_.swift
+------------------------------
+Self[_animatableType: \.a]
+------------------------------
+@__swiftmacro_1m10ConformingV53$s1m10Conforming10AnimatablefMm_15_animatableDatafMu_33_720EA055AA9D7121ADFE05661DCF6610LL19_AnimatablePairDatafMa_.swift
+------------------------------
+{
+    get {
+        let a = self[_animatableValue: \.a]
+        return a
+    }
+    set {
+        self[_animatableValue: \.a] = newValue
+    }
+}
+------------------------------
+@__swiftmacro_1m7Generic10AnimatablefMm_.swift
+------------------------------
+#_SwiftUIAnimatableDataProperty(animatableMacroContext: #"{"varDecls":[{"name":"a","line":"55"}],"animatableDataName":"$s1m7Generic10AnimatablefMm_15_animatableDatafMu_","fileName":"\"Animatable.swift\""}"#, kind: SwiftUICore._animatableMacroKind())
+
+nonisolated var animatableData: some VectorArithmetic {
+    get {
+        $s1m7Generic10AnimatablefMm_15_animatableDatafMu_
+    }
+    set {
+        nonisolated func inferType<T, U>(_ t: T) -> U {
+            t as! U
+        }
+        $s1m7Generic10AnimatablefMm_15_animatableDatafMu_ = inferType(newValue)
+    }
+}
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_33_720EA055AA9D7121ADFE05661DCF6610Ll30_SwiftUIAnimatableDataPropertyfMf_.swift
+------------------------------
+@SwiftUICore._AnimatablePairData
+private nonisolated var $s1m7Generic10AnimatablefMm_15_animatableDatafMu_ = {
+    #sourceLocation(file: "Animatable.swift", line: 55)
+    let a = #_SwiftUIAnimatableProperty(Self[_animatableType: \.a])
+    #sourceLocation()
+    return a.zero
+}()
+------------------------------
+@__swiftmacro_1m7Generic10AnimatablefMe_.swift
+------------------------------
+extension Generic: nonisolated SwiftUICore.Animatable {
+}
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf_.swift
+------------------------------
+Self[_animatableType: \.a]
+------------------------------
+@__swiftmacro_1m7GenericV49$s1m7Generic10AnimatablefMm_15_animatableDatafMu_33_720EA055AA9D7121ADFE05661DCF6610LL19_AnimatablePairDatafMa_.swift
+------------------------------
+{
+    get {
+        let a = self[_animatableValue: \.a]
+        return a
+    }
+    set {
+        self[_animatableValue: \.a] = newValue
+    }
+}
+------------------------------
+@__swiftmacro_1m8LongName10AnimatablefMm_.swift
+------------------------------
+#_SwiftUIAnimatableDataProperty(animatableMacroContext: #"{"fileName":"\"Animatable.swift\"","varDecls":[{"line":"56","name":"a"}],"animatableDataName":"$s1m8LongName10AnimatablefMm_15_animatableDatafMu_"}"#, kind: SwiftUICore._animatableMacroKind())
+
+nonisolated var animatableData: some VectorArithmetic {
+    get {
+        $s1m8LongName10AnimatablefMm_15_animatableDatafMu_
+    }
+    set {
+        nonisolated func inferType<T, U>(_ t: T) -> U {
+            t as! U
+        }
+        $s1m8LongName10AnimatablefMm_15_animatableDatafMu_ = inferType(newValue)
+    }
+}
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_33_720EA055AA9D7121ADFE05661DCF6610Ll30_SwiftUIAnimatableDataPropertyfMf_.swift
+------------------------------
+@SwiftUICore._AnimatablePairData
+private nonisolated var $s1m8LongName10AnimatablefMm_15_animatableDatafMu_ = {
+    #sourceLocation(file: "Animatable.swift", line: 56)
+    let a = #_SwiftUIAnimatableProperty(Self[_animatableType: \.a])
+    #sourceLocation()
+    return a.zero
+}()
+------------------------------
+@__swiftmacro_1m8LongName10AnimatablefMe_.swift
+------------------------------
+extension LongName: nonisolated SwiftUICore.Animatable {
+}
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf_.swift
+------------------------------
+Self[_animatableType: \.a]
+------------------------------
+@__swiftmacro_1m8LongNameV05$s1m8A41Name10AnimatablefMm_15_animatableDatafMu_33_720EA055AA9D7121ADFE05661DCF6610LL19_AnimatablePairDatafMa_.swift
+------------------------------
+{
+    get {
+        let a = self[_animatableValue: \.a]
+        return a
+    }
+    set {
+        self[_animatableValue: \.a] = newValue
+    }
+}
+------------------------------
+@__swiftmacro_1m9Available10AnimatablefMm_.swift
+------------------------------
+#_SwiftUIAnimatableDataProperty(animatableMacroContext: #"{"animatableDataName":"$s1m9Available10AnimatablefMm_15_animatableDatafMu_","varDecls":[{"name":"a","line":"57"}],"fileName":"\"Animatable.swift\""}"#, kind: SwiftUICore._animatableMacroKind())
+
+nonisolated var animatableData: some VectorArithmetic {
+    get {
+        $s1m9Available10AnimatablefMm_15_animatableDatafMu_
+    }
+    set {
+        nonisolated func inferType<T, U>(_ t: T) -> U {
+            t as! U
+        }
+        $s1m9Available10AnimatablefMm_15_animatableDatafMu_ = inferType(newValue)
+    }
+}
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_33_720EA055AA9D7121ADFE05661DCF6610Ll30_SwiftUIAnimatableDataPropertyfMf_.swift
+------------------------------
+@SwiftUICore._AnimatablePairData
+private nonisolated var $s1m9Available10AnimatablefMm_15_animatableDatafMu_ = {
+    #sourceLocation(file: "Animatable.swift", line: 57)
+    let a = #_SwiftUIAnimatableProperty(Self[_animatableType: \.a])
+    #sourceLocation()
+    return a.zero
+}()
+------------------------------
+@__swiftmacro_1m9Available10AnimatablefMe_.swift
+------------------------------
+@available(iOS 17, *)
+extension Available: nonisolated SwiftUICore.Animatable {
+}
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf_.swift
+------------------------------
+Self[_animatableType: \.a]
+------------------------------
+@__swiftmacro_1m9AvailableV51$s1m9Available10AnimatablefMm_15_animatableDatafMu_33_720EA055AA9D7121ADFE05661DCF6610LL19_AnimatablePairDatafMa_.swift
+------------------------------
+{
+    get {
+        let a = self[_animatableValue: \.a]
+        return a
+    }
+    set {
+        self[_animatableValue: \.a] = newValue
+    }
+}
+------------------------------
+@__swiftmacro_1m5OuterV6Nested10AnimatablefMm_.swift
+------------------------------
+#_SwiftUIAnimatableDataProperty(animatableMacroContext: #"{"varDecls":[{"name":"a","line":"58"}],"animatableDataName":"$s1m5OuterV6Nested10AnimatablefMm_15_animatableDatafMu_","fileName":"\"Animatable.swift\""}"#, kind: SwiftUICore._animatableMacroKind())
+
+nonisolated var animatableData: some VectorArithmetic {
+    get {
+        $s1m5OuterV6Nested10AnimatablefMm_15_animatableDatafMu_
+    }
+    set {
+        nonisolated func inferType<T, U>(_ t: T) -> U {
+            t as! U
+        }
+        $s1m5OuterV6Nested10AnimatablefMm_15_animatableDatafMu_ = inferType(newValue)
+    }
+}
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_33_720EA055AA9D7121ADFE05661DCF6610Ll30_SwiftUIAnimatableDataPropertyfMf_.swift
+------------------------------
+@SwiftUICore._AnimatablePairData
+private nonisolated var $s1m5OuterV6Nested10AnimatablefMm_15_animatableDatafMu_ = {
+    #sourceLocation(file: "Animatable.swift", line: 58)
+    let a = #_SwiftUIAnimatableProperty(Self[_animatableType: \.a])
+    #sourceLocation()
+    return a.zero
+}()
+------------------------------
+@__swiftmacro_1m5OuterV6Nested10AnimatablefMe_.swift
+------------------------------
+extension Outer.Nested: nonisolated SwiftUICore.Animatable {
+}
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf_.swift
+------------------------------
+Self[_animatableType: \.a]
+------------------------------
+@__swiftmacro_1m5OuterV6NestedV05$s1m5A45V6Nested10AnimatablefMm_15_animatableDatafMu_33_720EA055AA9D7121ADFE05661DCF6610LL19_AnimatablePairDatafMa_.swift
+------------------------------
+{
+    get {
+        let a = self[_animatableValue: \.a]
+        return a
+    }
+    set {
+        self[_animatableValue: \.a] = newValue
+    }
+}
+------------------------------
+@__swiftmacro_1m5OuterV11InExtension10AnimatablefMm_.swift
+------------------------------
+#_SwiftUIAnimatableDataProperty(animatableMacroContext: #"{"varDecls":[{"name":"a","line":"59"}],"animatableDataName":"$s1m5OuterV11InExtension10AnimatablefMm_15_animatableDatafMu_","fileName":"\"Animatable.swift\""}"#, kind: SwiftUICore._animatableMacroKind())
+
+nonisolated var animatableData: some VectorArithmetic {
+    get {
+        $s1m5OuterV11InExtension10AnimatablefMm_15_animatableDatafMu_
+    }
+    set {
+        nonisolated func inferType<T, U>(_ t: T) -> U {
+            t as! U
+        }
+        $s1m5OuterV11InExtension10AnimatablefMm_15_animatableDatafMu_ = inferType(newValue)
+    }
+}
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_33_720EA055AA9D7121ADFE05661DCF6610Ll30_SwiftUIAnimatableDataPropertyfMf_.swift
+------------------------------
+@SwiftUICore._AnimatablePairData
+private nonisolated var $s1m5OuterV11InExtension10AnimatablefMm_15_animatableDatafMu_ = {
+    #sourceLocation(file: "Animatable.swift", line: 59)
+    let a = #_SwiftUIAnimatableProperty(Self[_animatableType: \.a])
+    #sourceLocation()
+    return a.zero
+}()
+------------------------------
+@__swiftmacro_1m5OuterV11InExtension10AnimatablefMe_.swift
+------------------------------
+extension Outer.InExtension: nonisolated SwiftUICore.Animatable {
+}
+------------------------------
+@__swiftmacro_1m0021Animatableswift_IfFDefMX0_0_30_SwiftUIAnimatableDataPropertyfMf_01_abD0fMf_.swift
+------------------------------
+Self[_animatableType: \.a]
+------------------------------
+@__swiftmacro_1m5OuterV11InExtensionV05$s1m5a3V11B46Extension10AnimatablefMm_15_animatableDatafMu_33_720EA055AA9D7121ADFE05661DCF6610LL19_AnimatablePairDatafMa_.swift
+------------------------------
+{
+    get {
+        let a = self[_animatableValue: \.a]
+        return a
+    }
+    set {
+        self[_animatableValue: \.a] = newValue
+    }
+}
+------------------------------

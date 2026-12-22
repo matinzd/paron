@@ -1,0 +1,372 @@
+@__swiftmacro_1m4Item5ModelfMm_.swift
+------------------------------
+@Transient
+private var _$backingData: any SwiftData.BackingData<Item> = Item.createBackingData()
+
+public var persistentBackingData: any SwiftData.BackingData<Item> {
+    get {
+        return _$backingData
+    }
+    set {
+        _$backingData = newValue
+    }
+}
+
+class var schemaMetadata: [SwiftData.Schema.PropertyMetadata] {
+  return [
+    SwiftData.Schema.PropertyMetadata(name: "name", keypath: \Item.name, defaultValue: "", metadata: nil),
+    SwiftData.Schema.PropertyMetadata(name: "number", keypath: \Item.number, defaultValue: 1, metadata: nil)
+  ]
+}
+
+init(backingData: any SwiftData.BackingData<Item>) {
+  _name = _SwiftDataNoType()
+  _number = _SwiftDataNoType()
+  self.persistentBackingData = backingData
+}
+
+@Transient private let _$observationRegistrar = Observation.ObservationRegistrar()
+
+internal nonisolated func access<_M>(
+    keyPath: KeyPath<Item, _M>
+) {
+  _$observationRegistrar.access(self, keyPath: keyPath)
+}
+
+internal nonisolated func withMutation<_M, _MR>(
+  keyPath: KeyPath<Item, _M>,
+  _ mutation: () throws -> _MR
+) rethrows -> _MR {
+  try _$observationRegistrar.withMutation(of: self, keyPath: keyPath, mutation)
+}
+
+struct _SwiftDataNoType {
+}
+------------------------------
+@__swiftmacro_1m4ItemC4name5ModelfMr_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m4ItemC4name18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _name: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m4ItemC6number5ModelfMr0_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m4ItemC6number18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _number: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m4ItemC4init5ModelfMr1_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m4ItemC13_$backingData33_21844A75F06AD8D7ED0E65A01CD1C6FDLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m4ItemC22_$observationRegistrar33_21844A75F06AD8D7ED0E65A01CD1C6FDLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m4ItemC5_name33_21844A75F06AD8D7ED0E65A01CD1C6FDLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m4ItemC7_number33_21844A75F06AD8D7ED0E65A01CD1C6FDLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m4Item5ModelfMe_.swift
+------------------------------
+extension Item: nonisolated SwiftData.PersistentModel {
+}
+
+extension Item: nonisolated Observation.Observable {
+}
+
+@available(swift, deprecated: 5.9, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use Item's persistentModelID instead")
+@available(*, unavailable, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use Item's persistentModelID instead")
+extension Item: Sendable {
+}
+------------------------------
+@__swiftmacro_1m4ItemC4name18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _name)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.name, to: initialValue)
+        _name = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.name)
+        return self.getValue(forKey: \.name)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.name) {
+            self.setValue(forKey: \.name, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m4ItemC6number18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _number)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.number, to: initialValue)
+        _number = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.number)
+        return self.getValue(forKey: \.number)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.number) {
+            self.setValue(forKey: \.number, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m7QueriesV5plain5QueryfMp_.swift
+------------------------------
+private(set) var _plain: SwiftData.Query<[Item].Element, [Item]> = .init()
+------------------------------
+@__swiftmacro_1m7QueriesV11parentheses5QueryfMp_.swift
+------------------------------
+private(set) var _parentheses: SwiftData.Query<[Item].Element, [Item]> = .init()
+------------------------------
+@__swiftmacro_1m7QueriesV6hidden33_21844A75F06AD8D7ED0E65A01CD1C6FDLL5QueryfMp_.swift
+------------------------------
+private(set) var _hidden: SwiftData.Query<[Item].Element, [Item]> = .init()
+------------------------------
+@__swiftmacro_1m7QueriesV4long33_21844A75F06AD8D7ED0E65A01CD1C6FDLL5QueryfMp_.swift
+------------------------------
+private(set) var _long: SwiftData.Query<Swift.Array<Item>.Element, Swift.Array<Item>> = .init()
+------------------------------
+@__swiftmacro_1m7QueriesV9qualified5QueryfMp_.swift
+------------------------------
+private(set) var _qualified: SwiftData.Query<[Item].Element, [Item]> = .init()
+------------------------------
+@__swiftmacro_1m7QueriesV9withValue5QueryfMp_.swift
+------------------------------
+private(set) var _withValue: SwiftData.Query<[Item].Element, [Item]> = .init()
+------------------------------
+@__swiftmacro_1m7QueriesV6sorted5QueryfMp_.swift
+------------------------------
+private(set) var _sorted: SwiftData.Query<[Item].Element, [Item]> = .init(sort: \Item.name)
+------------------------------
+@__swiftmacro_1m7QueriesV8animated5QueryfMp_.swift
+------------------------------
+private(set) var _animated: SwiftData.Query<[Item].Element, [Item]> = .init(sort: \Item.name, order: .reverse, animation: .default)
+------------------------------
+@__swiftmacro_1m7QueriesV8filtered5QueryfMp_.swift
+------------------------------
+private(set) var _filtered: SwiftData.Query<[Item].Element, [Item]> = .init(filter: #Predicate<Item> {
+        $0.number > 1
+    }, sort: [SortDescriptor(\Item.name)])
+------------------------------
+@__swiftmacro_1m7QueriesV9described5QueryfMp_.swift
+------------------------------
+private(set) var _described: SwiftData.Query<[Item].Element, [Item]> = .init(FetchDescriptor<Item>())
+------------------------------
+@__swiftmacro_1m7QueriesV8sections5QueryfMp_.swift
+------------------------------
+private(set) var _sections: SwiftData.Query<Item, SectionedResults<Item, String>> = .init(sort: \Item.name, sectionBy: \Item.name)
+------------------------------
+@__swiftmacro_1m7QueriesV5state33_21844A75F06AD8D7ED0E65A01CD1C6FDLL5StatefMp_.swift
+------------------------------
+private var __state = SwiftUICore.State._makeStorage({
+        1
+    })
+
+@SwiftUICore._StatePropertyWrapperStorage(initialValue: "JHMxbTdRdWVyaWVzVjVzdGF0ZTMzXzIxODQ0QTc1RjA2QUQ4RDdFRDBFNjVBMDFDRDFDNkZETEw1U3RhdGVmTXBfMjBfaW5pdGlhbFN0b3JlZFZhbHVlX2ZNdV8=")
+private var _state: SwiftUICore.State<_>! = SwiftUICore._stateNil(of: {
+        SwiftUICore.State(initialValue: 1)
+    })
+
+@SwiftUICore._StateProjectedValue
+private var $state = SwiftUICore.State(initialValue: 1).projectedValue
+
+@SwiftUICore._StateInitialStoredValue("U3dpZnRVSUNvcmUuU3RhdGUuX21ha2VTdG9yYWdlKHsgMSB9KQ==")
+private static var $s1m7QueriesV5state33_21844A75F06AD8D7ED0E65A01CD1C6FDLL5StatefMp_20_initialStoredValue_fMu_ = (SwiftUICore.State._makeStorage(initialValue: 1))
+------------------------------
+@__swiftmacro_1m7QueriesV5state33_21844A75F06AD8D7ED0E65A01CD1C6FDLL5StatefMa_.swift
+------------------------------
+{
+    get {
+        __state.wrappedValue
+    }
+    nonmutating set {
+        __state.wrappedValue = newValue
+    }
+}
+------------------------------
+@__swiftmacro_1m7QueriesV6_state33_21844A75F06AD8D7ED0E65A01CD1C6FDLL28_StatePropertyWrapperStoragefMa_.swift
+------------------------------
+{
+    @storageRestrictions(initializes: __state)
+    init(initialValue) {
+        if initialValue == nil {
+            __state = Self.$s1m7QueriesV5state33_21844A75F06AD8D7ED0E65A01CD1C6FDLL5StatefMp_20_initialStoredValue_fMu_
+        } else {
+            __state = SwiftUICore.State._makeStorage(initialValue: initialValue.wrappedValue)
+        }
+    }
+    get {
+        SwiftUICore.State(initialValue: __state.wrappedValue)
+    }
+    set {
+        if newValue != nil {
+            __state = SwiftUICore.State._makeStorage(initialValue: newValue.wrappedValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m7QueriesV5plain5QueryfMa_.swift
+------------------------------
+{
+    get {
+        _plain.wrappedValue
+    }
+}
+------------------------------
+@__swiftmacro_1m7QueriesV11parentheses5QueryfMa_.swift
+------------------------------
+{
+    get {
+        _parentheses.wrappedValue
+    }
+}
+------------------------------
+@__swiftmacro_1m7QueriesV6hidden33_21844A75F06AD8D7ED0E65A01CD1C6FDLL5QueryfMa_.swift
+------------------------------
+{
+    get {
+        _hidden.wrappedValue
+    }
+}
+------------------------------
+@__swiftmacro_1m7QueriesV4long33_21844A75F06AD8D7ED0E65A01CD1C6FDLL5QueryfMa_.swift
+------------------------------
+{
+    get {
+        _long.wrappedValue
+    }
+}
+------------------------------
+@__swiftmacro_1m7QueriesV9qualified5QueryfMa_.swift
+------------------------------
+{
+    get {
+        _qualified.wrappedValue
+    }
+}
+------------------------------
+@__swiftmacro_1m7QueriesV9withValue5QueryfMa_.swift
+------------------------------
+{
+    get {
+        _withValue.wrappedValue
+    }
+}
+------------------------------
+@__swiftmacro_1m7QueriesV6sorted5QueryfMa_.swift
+------------------------------
+{
+    get {
+        _sorted.wrappedValue
+    }
+}
+------------------------------
+@__swiftmacro_1m7QueriesV8animated5QueryfMa_.swift
+------------------------------
+{
+    get {
+        _animated.wrappedValue
+    }
+}
+------------------------------
+@__swiftmacro_1m7QueriesV8filtered5QueryfMa_.swift
+------------------------------
+{
+    get {
+        _filtered.wrappedValue
+    }
+}
+------------------------------
+@__swiftmacro_1m0016Queryswift_eCJAcfMX19_8_5QueryfMp_9PredicatefMf0_.swift
+------------------------------
+Foundation.Predicate<Item>({
+    PredicateExpressions.Foundation::build_Comparison(
+        lhs: PredicateExpressions.Foundation::build_KeyPath(
+            root: PredicateExpressions.Foundation::build_Arg($0),
+            keyPath: \.number
+        ),
+        rhs: PredicateExpressions.Foundation::build_Arg(1),
+        op: .greaterThan
+    )
+})
+------------------------------
+@__swiftmacro_1m7QueriesV9described5QueryfMa_.swift
+------------------------------
+{
+    get {
+        _described.wrappedValue
+    }
+}
+------------------------------
+@__swiftmacro_1m7QueriesV8sections5QueryfMa_.swift
+------------------------------
+{
+    get {
+        _sections.wrappedValue
+    }
+}
+------------------------------
+@__swiftmacro_1m7QueriesV6$state33_21844A75F06AD8D7ED0E65A01CD1C6FDLL20_StateProjectedValuefMa_.swift
+------------------------------
+{
+    get {
+        __state.projectedValue
+    }
+}
+------------------------------
+@__swiftmacro_1m7QueriesV05$s1m7A80V5state33_21844A75F06AD8D7ED0E65A01CD1C6FDLL5StatefMp_20_initialStoredValue_fMu_06_21844defghijkL2FDLL013_StateInitialqR0fMa_.swift
+------------------------------
+{
+    get {
+        SwiftUICore.State._makeStorage({
+                1
+            })
+    }
+}
+------------------------------
+@__swiftmacro_1m8InAClassC5items5QueryfMp_.swift
+------------------------------
+private(set) var _items: SwiftData.Query<[Item].Element, [Item]> = .init()
+------------------------------
+@__swiftmacro_1m8InAClassC5items5QueryfMa_.swift
+------------------------------
+{
+    get {
+        _items.wrappedValue
+    }
+}
+------------------------------
+@__swiftmacro_1m6global5QueryfMa_.swift
+------------------------------
+{
+    get {
+        _global.wrappedValue
+    }
+}
+------------------------------
+@__swiftmacro_1m6global5QueryfMp_.swift
+------------------------------
+private(set) var _global: SwiftData.Query<[Item].Element, [Item]> = .init()
+------------------------------

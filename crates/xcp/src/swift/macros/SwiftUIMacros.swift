@@ -1,6 +1,6 @@
 // The macros of SwiftUI, for a host that cannot load Apple's plugin.
 //
-// `@State` and `@Entry` are macros in the SDK of iOS 27. Their plugin is a library for
+// `@State`, `@Entry` and `@Animatable` are macros in the SDK. Their plugin is a library for
 // macOS, so on Linux `xcp` compiles this one with the user's own Swift toolchain. The
 // expansions are the ones that Apple's plugin gives: `swiftc -dump-macro-expansions` on a
 // Mac shows them, and `docs/SWIFT.md` says how to compare.
@@ -15,10 +15,12 @@ struct Failure: Error, CustomStringConvertible {
     init(_ description: String) { self.description = description }
 }
 
-struct Message: DiagnosticMessage {
+struct Message: DiagnosticMessage, FixItMessage, NoteMessage {
     let message: String
     let severity: DiagnosticSeverity
     var diagnosticID: MessageID { MessageID(domain: "xcp", id: message) }
+    var fixItID: MessageID { diagnosticID }
+    var noteID: MessageID { diagnosticID }
 }
 
 /// The one variable that an attached macro is on.
@@ -484,6 +486,350 @@ public struct EntryTypeCheckClassMacro: ExpressionMacro {
     public static func expansion(
         of node: some FreestandingMacroExpansionSyntax, in context: some MacroExpansionContext
     ) throws -> ExprSyntax { "()" }
+}
+
+// MARK: - Animatable
+
+/// The properties that `@Animatable` animates: every variable that is stored.
+private func animatedProperties(of declaration: some DeclGroupSyntax) -> [PatternBindingSyntax] {
+    declaration.memberBlock.members.flatMap { member -> [PatternBindingSyntax] in
+        guard let variable = member.decl.as(VariableDeclSyntax.self),
+            variable.bindingSpecifier.tokenKind == .keyword(.var),
+            !variable.modifiers.contains(where: { $0.name.tokenKind == .keyword(.lazy) }),
+            !variable.attributes.contains(where: isAnimatableIgnored)
+        else { return [] }
+        return variable.bindings.filter { binding in
+            guard binding.pattern.is(IdentifierPatternSyntax.self) else { return false }
+            guard case .accessors(let accessors) = binding.accessorBlock?.accessors else {
+                return binding.accessorBlock == nil
+            }
+            let observers: [TokenKind] = [.keyword(.willSet), .keyword(.didSet)]
+            return accessors.allSatisfy { observers.contains($0.accessorSpecifier.tokenKind) }
+        }
+    }
+}
+
+private func isAnimatableIgnored(_ attribute: AttributeListSyntax.Element) -> Bool {
+    let name = attribute.as(AttributeSyntax.self)?.attributeName.trimmedDescription ?? ""
+    return ["", "SwiftUI.", "SwiftUICore."].contains { $0 + "AnimatableIgnored" == name }
+}
+
+/// Report a macro that does nothing on `declaration`, and offer to take it away.
+private func diagnoseUseless(
+    _ node: AttributeSyntax, on declaration: some DeclSyntaxProtocol, _ text: String,
+    _ severity: DiagnosticSeverity, _ context: some MacroExpansionContext
+) {
+    let removal = Message(message: "Remove '@\(node.attributeName.trimmed)'", severity: .note)
+    let change = FixIt.Change.replace(
+        oldNode: Syntax(node), newNode: Syntax(AttributeListSyntax([])))
+    context.diagnose(
+        Diagnostic(
+            node: declaration, message: Message(message: text, severity: severity),
+            fixIts: [FixIt(message: removal, changes: [change])]))
+}
+
+/// What `@Animatable` tells `#_SwiftUIAnimatableDataProperty`, in the text of an argument.
+struct AnimatableContext {
+    /// The name of the variable with the data.
+    var name: String
+    /// A string literal, with its quotes.
+    var file: String
+    var properties: [(name: String, line: String)]
+
+    /// JSON, as in Apple's plugin.
+    var text: String {
+        let properties = properties.map { #"{"name":"\#($0.name)","line":"\#($0.line)"}"# }
+        let file = file.map { #""\"#.contains($0) ? "\\\($0)" : "\($0)" }.joined()
+        return #"{"animatableDataName":"\#(name)","fileName":"\#(file)","#
+            + #""varDecls":[\#(properties.joined(separator: ","))]}"#
+    }
+
+    init(name: String, file: String, properties: [(name: String, line: String)]) {
+        (self.name, self.file, self.properties) = (name, file, properties)
+    }
+
+    /// Read what `text` wrote. The strings in it are enough: their order is known.
+    init?(_ text: String) {
+        var strings: [String] = []
+        var current: String?
+        var isEscaped = false
+        for character in text {
+            guard let open = current else {
+                if character == "\"" { current = "" }
+                continue
+            }
+            if !isEscaped && character == "\\" {
+                isEscaped = true
+            } else if !isEscaped && character == "\"" {
+                strings.append(open)
+                current = nil
+            } else {
+                current = open + String(character)
+                isEscaped = false
+            }
+        }
+        guard strings.count >= 5, strings.count % 4 == 1 else { return nil }
+        name = strings[1]
+        file = strings[3]
+        properties = stride(from: 5, to: strings.count, by: 4).map {
+            (name: strings[$0 + 1], line: strings[$0 + 3])
+        }
+    }
+}
+
+public struct AnimatableValuesMacro: MemberMacro, ExtensionMacro {
+    public static func expansion(
+        of node: AttributeSyntax,
+        providingMembersOf declaration: some DeclGroupSyntax,
+        conformingTo protocols: [TypeSyntax],
+        in context: some MacroExpansionContext
+    ) throws -> [DeclSyntax] {
+        if declaration.is(ActorDeclSyntax.self) {
+            let text = "'@Animatable' macro cannot attach to actors."
+            diagnoseUseless(node, on: declaration, text, .error, context)
+            return []
+        }
+        let hasData = declaration.memberBlock.members.contains { member in
+            member.decl.as(VariableDeclSyntax.self)?.bindings.contains {
+                $0.pattern.trimmedDescription == "animatableData"
+            } ?? false
+        }
+        if hasData {
+            let text = "'@Animatable' macro has no effect on types with 'animatableData' property."
+            diagnoseUseless(node, on: declaration, text, .warning, context)
+            return []
+        }
+        let properties = animatedProperties(of: declaration)
+        guard let first = properties.first else {
+            let text = "'@Animatable' macro has no effect; it can only attach to types with "
+                + "animatable properties."
+            diagnoseUseless(node, on: declaration, text, .error, context)
+            return []
+        }
+        func place(_ binding: PatternBindingSyntax) -> AbstractSourceLocation? {
+            context.location(of: binding, at: .afterLeadingTrivia, filePathMode: .filePath)
+        }
+        let data = AnimatableContext(
+            name: context.makeUniqueName("_animatableData").text,
+            file: place(first)?.file.description ?? "\"\"",
+            properties: properties.map {
+                ($0.pattern.trimmedDescription, place($0)?.line.description ?? "1")
+            })
+        let access = declaration.modifiers.first { modifier in
+            modifier.detail == nil
+                && ["open", "public", "package", "internal", "fileprivate", "private"]
+                    .contains(modifier.name.text)
+        }?.name.text
+        // A private member of a private type would be too private for the protocol.
+        let modifier = access.map { ($0 == "private" ? "fileprivate" : $0) + " " } ?? ""
+        return [
+            """
+            #_SwiftUIAnimatableDataProperty(animatableMacroContext: #"\(raw: data.text)"#, kind: SwiftUICore._animatableMacroKind())
+            """,
+            """
+            \(raw: modifier)nonisolated var animatableData: some VectorArithmetic {
+                get { \(raw: data.name) }
+                set {
+                    nonisolated func inferType<T, U>(_ t: T) -> U { t as! U }
+                    \(raw: data.name) = inferType(newValue)
+                }
+            }
+            """,
+        ]
+    }
+
+    public static func expansion(
+        of node: AttributeSyntax,
+        attachedTo declaration: some DeclGroupSyntax,
+        providingExtensionsOf type: some TypeSyntaxProtocol,
+        conformingTo protocols: [TypeSyntax],
+        in context: some MacroExpansionContext
+    ) throws -> [ExtensionDeclSyntax] {
+        if protocols.isEmpty { return [] }
+        let availability = declaration.attributes
+            .filter { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "available" }
+            .map { "\($0.trimmed)\n" }.joined()
+        return [
+            try ExtensionDeclSyntax(
+                """
+                \(raw: availability)extension \(type.trimmed): nonisolated SwiftUICore.Animatable {}
+                """)
+        ]
+    }
+}
+
+public struct AnimatableIgnoredMacro: AccessorMacro {
+    public static func expansion(
+        of node: AttributeSyntax,
+        providingAccessorsOf declaration: some DeclSyntaxProtocol,
+        in context: some MacroExpansionContext
+    ) throws -> [AccessorDeclSyntax] {
+        let outer = context.lexicalContext.first?.asProtocol(WithAttributesSyntax.self)
+        let isAnimatable = outer?.attributes.contains { attribute in
+            attribute.as(AttributeSyntax.self)?.attributeName.trimmedDescription
+                .split(separator: ".").last == "Animatable"
+        }
+        if isAnimatable != true {
+            let text = "'@AnimatableIgnored' macro has no effect outside of an '@Animatable' type."
+            diagnoseUseless(node, on: declaration, text, .warning, context)
+        }
+        return []
+    }
+}
+
+/// The variable behind `animatableData`. Its closure is only there for the type of it.
+private func animatableDataProperty(
+    _ node: some FreestandingMacroExpansionSyntax, macro: String,
+    value: ([String]) -> String
+) throws -> [DeclSyntax] {
+    guard let literal = node.arguments.first?.expression.as(StringLiteralExprSyntax.self),
+        let text = literal.representedLiteralValue, let data = AnimatableContext(text)
+    else { throw Failure("'#\(node.macroName.text)' is only for the use of '@Animatable'") }
+    let types = data.properties.map { name, line in
+        """
+        #sourceLocation(file: \(data.file), line: \(line))
+        let \(name) = #_SwiftUIAnimatableProperty(Self[_animatableType: \\.\(name)])
+        #sourceLocation()
+        """
+    }
+    return [
+        """
+        @SwiftUICore.\(raw: macro)
+        private nonisolated var \(raw: data.name) = {
+            \(raw: types.joined(separator: "\n"))
+            return \(raw: value(data.properties.map(\.name)))
+        }()
+        """
+    ]
+}
+
+private final class KeyPaths: SyntaxVisitor {
+    var names: [String] = []
+
+    override func visit(_ node: KeyPathExprSyntax) -> SyntaxVisitorContinueKind {
+        names.append(node.components.trimmedDescription.filter { $0 != "." })
+        return .skipChildren
+    }
+}
+
+/// The names of the properties, from the key paths in the closure of the variable.
+private func animatedNames(in declaration: some DeclSyntaxProtocol) throws -> [String] {
+    let visitor = KeyPaths(viewMode: .sourceAccurate)
+    visitor.walk(declaration)
+    if visitor.names.isEmpty {
+        throw Failure("'@_AnimatableData' macro did not discover any key paths to animated properties.")
+    }
+    return visitor.names
+}
+
+private func animatableAccessors(
+    _ names: [String], value: String, places: [String]
+) -> [AccessorDeclSyntax] {
+    let reads = names.map { "let \($0) = self[_animatableValue: \\.\($0)]" }
+    let writes = zip(names, places).map { "self[_animatableValue: \\.\($0)] = newValue\($1)" }
+    return [
+        "get {\n\(raw: reads.joined(separator: "\n"))\nreturn \(raw: value)\n}",
+        "set {\n\(raw: writes.joined(separator: "\n"))\n}",
+    ]
+}
+
+// iOS 26 and later have a type for any number of values.
+
+private func values(_ names: [String]) -> String {
+    "SwiftUICore.AnimatableValues(\(names.joined(separator: ", ")))"
+}
+
+public struct AnimatableValuesDataPropertyMacro: DeclarationMacro {
+    public static func expansion(
+        of node: some FreestandingMacroExpansionSyntax, in context: some MacroExpansionContext
+    ) throws -> [DeclSyntax] {
+        try animatableDataProperty(node, macro: "_AnimatableData", value: values)
+    }
+}
+
+public struct AnimatableValuesDataMacro: AccessorMacro {
+    public static func expansion(
+        of node: AttributeSyntax,
+        providingAccessorsOf declaration: some DeclSyntaxProtocol,
+        in context: some MacroExpansionContext
+    ) throws -> [AccessorDeclSyntax] {
+        let names = try animatedNames(in: declaration)
+        let places = names.count == 1 ? [".value"] : names.indices.map { ".value.\($0)" }
+        return animatableAccessors(names, value: values(names), places: places)
+    }
+}
+
+// The versions before have pairs, and pairs of pairs.
+
+/// `alone` is what follows a value that is next to a pair.
+private func pairs(_ names: ArraySlice<String>, alone: String) -> String {
+    if names.count == 1 { return names.first! + alone }
+    let half = names.startIndex + names.count / 2
+    // Two values are as they are: `AnimatablePair` takes two types too.
+    let alone = names.count == 2 ? "" : alone
+    let (first, second) = (names[..<half], names[half...])
+    return "SwiftUICore.AnimatablePair(\(pairs(first, alone: alone)), \(pairs(second, alone: alone)))"
+}
+
+/// Where in the pairs each value is.
+private func pairPlaces(_ count: Int) -> [String] {
+    if count == 1 { return [""] }
+    return pairPlaces(count / 2).map { ".first" + $0 }
+        + pairPlaces(count - count / 2).map { ".second" + $0 }
+}
+
+public struct AnimatablePairDataPropertyMacro: DeclarationMacro {
+    public static func expansion(
+        of node: some FreestandingMacroExpansionSyntax, in context: some MacroExpansionContext
+    ) throws -> [DeclSyntax] {
+        try animatableDataProperty(node, macro: "_AnimatablePairData") {
+            pairs($0[...], alone: ".zero")
+        }
+    }
+}
+
+public struct AnimatablePairDataMacro: AccessorMacro {
+    public static func expansion(
+        of node: AttributeSyntax,
+        providingAccessorsOf declaration: some DeclSyntaxProtocol,
+        in context: some MacroExpansionContext
+    ) throws -> [AccessorDeclSyntax] {
+        let names = try animatedNames(in: declaration)
+        return animatableAccessors(
+            names, value: pairs(names[...], alone: ""), places: pairPlaces(names.count))
+    }
+}
+
+/// The SDK picks this one for a property that can be animated, and the next for any other.
+public struct AnimatablePropertyMacro: ExpressionMacro {
+    public static func expansion(
+        of node: some FreestandingMacroExpansionSyntax, in context: some MacroExpansionContext
+    ) throws -> ExprSyntax {
+        guard let type = node.arguments.first?.expression else {
+            throw Failure("'#\(node.macroName.text)' needs a type")
+        }
+        return type.trimmed
+    }
+}
+
+public struct InvalidAnimatablePropertyMacro: ExpressionMacro {
+    public static func expansion(
+        of node: some FreestandingMacroExpansionSyntax, in context: some MacroExpansionContext
+    ) throws -> ExprSyntax {
+        let notes = [
+            "Mark this property with '@AnimatableIgnored'.",
+            "Conform the type of this property to 'Animatable' or 'VectorArithmetic'.",
+        ]
+        context.diagnose(
+            Diagnostic(
+                node: node,
+                message: Message(
+                    message: "Cannot automatically synthesize 'animatableData'.", severity: .error),
+                notes: notes.map {
+                    Note(node: Syntax(node), message: Message(message: $0, severity: .note))
+                }))
+        return "EmptyAnimatableData.self"
+    }
 }
 
 // MARK: - Base64

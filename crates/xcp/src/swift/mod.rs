@@ -21,7 +21,7 @@ use std::sync::Mutex;
 use crate::command::{BuildTarget, Toolchain, is_ios_triple, is_simulator_triple, version_of};
 
 /// The plugins, by the name of the module that the SDK gives its macros.
-const PLUGINS: [(&str, &str); 3] = [
+const PLUGINS: [(&str, &str); 4] = [
     ("SwiftUIMacros", include_str!("macros/SwiftUIMacros.swift")),
     (
         "PreviewsMacros",
@@ -30,6 +30,10 @@ const PLUGINS: [(&str, &str); 3] = [
     (
         "FoundationMacros",
         include_str!("macros/FoundationMacros.swift"),
+    ),
+    (
+        "SwiftDataMacros",
+        include_str!("macros/SwiftDataMacros.swift"),
     ),
 ];
 
@@ -124,6 +128,9 @@ impl Support {
             arguments.push("-load-plugin-library".to_string());
             arguments.push(text(plugin(&self.folder, module)));
         }
+        // `@Query` is in a module that `import SwiftData` and `import SwiftUI` load together.
+        // Only the compiler of Xcode does that without being asked.
+        arguments.extend(["-Xfrontend", "-enable-cross-import-overlays"].map(String::from));
         arguments
     }
 }
@@ -145,7 +152,9 @@ fn cache_folder() -> Result<PathBuf, String> {
         .map(PathBuf::from)
         .or_else(|| from("HOME").map(|home| Path::new(&home).join(".cache")))
         .map(|cache| cache.join("xcp/swift"))
-        .ok_or_else(|| "set HOME or XDG_CACHE_HOME, for the macros of SwiftUI".to_string())
+        .ok_or_else(|| {
+            "set HOME or XDG_CACHE_HOME, for the macros of Apple's frameworks".to_string()
+        })
 }
 
 /// A folder of resources with the headers of clang and nothing else. Without a `shims` in
@@ -165,7 +174,7 @@ fn make_resources(folder: &Path, toolchain: &Path) -> io::Result<()> {
 
 /// Compile the plugins, all at the same time.
 fn make_plugins(folder: &Path, swiftc: &[String], toolchain: &Path) -> Result<(), String> {
-    eprintln!("xcp: compiling the macros of SwiftUI for this Swift toolchain, once");
+    eprintln!("xcp: compiling the macros of Apple's frameworks for this Swift toolchain, once");
     let host = toolchain.join("host");
     let original = host.join("plugins/libFoundationMacros.so");
     let constants = format!(

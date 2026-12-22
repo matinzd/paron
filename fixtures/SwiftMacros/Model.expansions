@@ -1,0 +1,4568 @@
+@__swiftmacro_1m5Empty5ModelfMm_.swift
+------------------------------
+@Transient
+private var _$backingData: any SwiftData.BackingData<Empty> = Empty.createBackingData()
+
+public var persistentBackingData: any SwiftData.BackingData<Empty> {
+    get {
+        return _$backingData
+    }
+    set {
+        _$backingData = newValue
+    }
+}
+
+class var schemaMetadata: [SwiftData.Schema.PropertyMetadata] {
+  return [
+
+  ]
+}
+
+init(backingData: any SwiftData.BackingData<Empty>) {
+
+  self.persistentBackingData = backingData
+}
+
+@Transient private let _$observationRegistrar = Observation.ObservationRegistrar()
+
+internal nonisolated func access<_M>(
+    keyPath: KeyPath<Empty, _M>
+) {
+  _$observationRegistrar.access(self, keyPath: keyPath)
+}
+
+internal nonisolated func withMutation<_M, _MR>(
+  keyPath: KeyPath<Empty, _M>,
+  _ mutation: () throws -> _MR
+) rethrows -> _MR {
+  try _$observationRegistrar.withMutation(of: self, keyPath: keyPath, mutation)
+}
+
+struct _SwiftDataNoType {
+}
+------------------------------
+@__swiftmacro_1m5EmptyC4init5ModelfMr_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5EmptyC13_$backingData33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5EmptyC22_$observationRegistrar33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5Empty5ModelfMe_.swift
+------------------------------
+extension Empty: nonisolated SwiftData.PersistentModel {
+}
+
+extension Empty: nonisolated Observation.Observable {
+}
+
+@available(swift, deprecated: 5.9, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use Empty's persistentModelID instead")
+@available(*, unavailable, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use Empty's persistentModelID instead")
+extension Empty: Sendable {
+}
+------------------------------
+@__swiftmacro_1m10Properties5ModelfMm_.swift
+------------------------------
+@Transient
+private var _$backingData: any SwiftData.BackingData<Properties> = Properties.createBackingData()
+
+public var persistentBackingData: any SwiftData.BackingData<Properties> {
+    get {
+        return _$backingData
+    }
+    set {
+        _$backingData = newValue
+    }
+}
+
+class var schemaMetadata: [SwiftData.Schema.PropertyMetadata] {
+  return [
+    SwiftData.Schema.PropertyMetadata(name: "number", keypath: \Properties.number, defaultValue: 1, metadata: nil),
+    SwiftData.Schema.PropertyMetadata(name: "text", keypath: \Properties.text, defaultValue: "a", metadata: nil),
+    SwiftData.Schema.PropertyMetadata(name: "date", keypath: \Properties.date, defaultValue: nil, metadata: nil),
+    SwiftData.Schema.PropertyMetadata(name: "optional", keypath: \Properties.optional, defaultValue: nil, metadata: nil),
+    SwiftData.Schema.PropertyMetadata(name: "optionalWithValue", keypath: \Properties.optionalWithValue, defaultValue: 1, metadata: nil),
+    SwiftData.Schema.PropertyMetadata(name: "unwrapped", keypath: \Properties.unwrapped, defaultValue: nil, metadata: nil),
+    SwiftData.Schema.PropertyMetadata(name: "generic", keypath: \Properties.generic, defaultValue: nil, metadata: nil),
+    SwiftData.Schema.PropertyMetadata(name: "kind", keypath: \Properties.kind, defaultValue: Kind.a, metadata: nil),
+    SwiftData.Schema.PropertyMetadata(name: "optionalKind", keypath: \Properties.optionalKind, defaultValue: Kind.b, metadata: nil),
+    SwiftData.Schema.PropertyMetadata(name: "place", keypath: \Properties.place, defaultValue: Place(x: 2), metadata: nil),
+    SwiftData.Schema.PropertyMetadata(name: "list", keypath: \Properties.list, defaultValue: [1, 2], metadata: nil),
+    SwiftData.Schema.PropertyMetadata(name: "map", keypath: \Properties.map, defaultValue: [:], metadata: nil),
+    SwiftData.Schema.PropertyMetadata(name: "flag", keypath: \Properties.flag, defaultValue: !true, metadata: nil),
+    SwiftData.Schema.PropertyMetadata(name: "negative", keypath: \Properties.negative, defaultValue: -1e3, metadata: nil),
+    SwiftData.Schema.PropertyMetadata(name: "call", keypath: \Properties.call, defaultValue: Date(timeIntervalSince1970: 0).addingTimeInterval(1), metadata: nil),
+    SwiftData.Schema.PropertyMetadata(name: "constant", keypath: \Properties.constant, defaultValue: 1, metadata: nil),
+    SwiftData.Schema.PropertyMetadata(name: "constantType", keypath: \Properties.constantType, defaultValue: 1, metadata: nil),
+    SwiftData.Schema.PropertyMetadata(name: "later", keypath: \Properties.later, defaultValue: nil, metadata: nil),
+    SwiftData.Schema.PropertyMetadata(name: "observed", keypath: \Properties.observed, defaultValue: 1, metadata: nil),
+    SwiftData.Schema.PropertyMetadata(name: "unsafe", keypath: \Properties.unsafe, defaultValue: 1, metadata: nil)
+  ]
+}
+
+init(backingData: any SwiftData.BackingData<Properties>) {
+  _number = _SwiftDataNoType()
+  _text = _SwiftDataNoType()
+  _date = _SwiftDataNoType()
+  _optional = _SwiftDataNoType()
+  _optionalWithValue = _SwiftDataNoType()
+  _unwrapped = _SwiftDataNoType()
+  _generic = _SwiftDataNoType()
+  _kind = _SwiftDataNoType()
+  _optionalKind = _SwiftDataNoType()
+  _place = _SwiftDataNoType()
+  _list = _SwiftDataNoType()
+  _map = _SwiftDataNoType()
+  _flag = _SwiftDataNoType()
+  _negative = _SwiftDataNoType()
+  _call = _SwiftDataNoType()
+  _constant = _SwiftDataNoType()
+  _constantType = _SwiftDataNoType()
+  _later = _SwiftDataNoType()
+  _observed = _SwiftDataNoType()
+  _unsafe = _SwiftDataNoType()
+  self.persistentBackingData = backingData
+}
+
+@Transient private let _$observationRegistrar = Observation.ObservationRegistrar()
+
+internal nonisolated func access<_M>(
+    keyPath: KeyPath<Properties, _M>
+) {
+  _$observationRegistrar.access(self, keyPath: keyPath)
+}
+
+internal nonisolated func withMutation<_M, _MR>(
+  keyPath: KeyPath<Properties, _M>,
+  _ mutation: () throws -> _MR
+) rethrows -> _MR {
+  try _$observationRegistrar.withMutation(of: self, keyPath: keyPath, mutation)
+}
+
+struct _SwiftDataNoType {
+}
+------------------------------
+@__swiftmacro_1m10PropertiesC6number5ModelfMr_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m10PropertiesC6number18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _number: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m10PropertiesC4text5ModelfMr0_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m10PropertiesC4text18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _text: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m10PropertiesC4date5ModelfMr1_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m10PropertiesC4date18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _date: _SwiftDataNoType
+------------------------------
+@__swiftmacro_1m10PropertiesC8optional5ModelfMr2_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m10PropertiesC8optional18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _optional: _SwiftDataNoType?
+------------------------------
+@__swiftmacro_1m10PropertiesC17optionalWithValue5ModelfMr3_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m10PropertiesC17optionalWithValue18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _optionalWithValue: _SwiftDataNoType? = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m10PropertiesC9unwrapped5ModelfMr4_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m10PropertiesC9unwrapped18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _unwrapped: _SwiftDataNoType!
+------------------------------
+@__swiftmacro_1m10PropertiesC7generic5ModelfMr5_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m10PropertiesC7generic18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _generic: _SwiftDataNoType
+------------------------------
+@__swiftmacro_1m10PropertiesC4kind5ModelfMr6_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m10PropertiesC4kind18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _kind: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m10PropertiesC12optionalKind5ModelfMr7_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m10PropertiesC12optionalKind18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _optionalKind: _SwiftDataNoType? = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m10PropertiesC5place5ModelfMr8_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m10PropertiesC5place18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _place: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m10PropertiesC4list5ModelfMr9_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m10PropertiesC4list18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _list: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m10PropertiesC3map5ModelfMr10_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m10PropertiesC3map18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _map: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m10PropertiesC4flag5ModelfMr11_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m10PropertiesC4flag18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _flag: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m10PropertiesC8negative5ModelfMr12_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m10PropertiesC8negative18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _negative: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m10PropertiesC4call5ModelfMr13_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m10PropertiesC4call18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _call: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m10PropertiesC8constant5ModelfMr14_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m10PropertiesC8constant18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _constant: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m10PropertiesC12constantType5ModelfMr15_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m10PropertiesC12constantType18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _constantType: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m10PropertiesC5later5ModelfMr16_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m10PropertiesC5later18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _later: _SwiftDataNoType
+------------------------------
+@__swiftmacro_1m10PropertiesC8observed5ModelfMr17_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m10PropertiesC8observed18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _observed: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m10PropertiesC6unsafe5ModelfMr18_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m10PropertiesC6unsafe18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _unsafe: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m10PropertiesC4init5ModelfMr19_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10PropertiesC13_$backingData33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10PropertiesC22_$observationRegistrar33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10PropertiesC7_number33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10PropertiesC5_text33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10PropertiesC5_date33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10PropertiesC9_optional33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10PropertiesC18_optionalWithValue33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10PropertiesC10_unwrapped33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10PropertiesC8_generic33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10PropertiesC5_kind33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10PropertiesC13_optionalKind33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10PropertiesC6_place33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10PropertiesC5_list33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10PropertiesC4_map33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10PropertiesC5_flag33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10PropertiesC9_negative33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10PropertiesC5_call33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10PropertiesC9_constant33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10PropertiesC13_constantType33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10PropertiesC6_later33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10PropertiesC9_observed33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10PropertiesC7_unsafe33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10Properties5ModelfMe_.swift
+------------------------------
+extension Properties: nonisolated SwiftData.PersistentModel {
+}
+
+extension Properties: nonisolated Observation.Observable {
+}
+
+@available(swift, deprecated: 5.9, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use Properties's persistentModelID instead")
+@available(*, unavailable, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use Properties's persistentModelID instead")
+extension Properties: Sendable {
+}
+------------------------------
+@__swiftmacro_1m10PropertiesC6number18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _number)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.number, to: initialValue)
+        _number = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.number)
+        return self.getValue(forKey: \.number)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.number) {
+            self.setValue(forKey: \.number, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m10PropertiesC4text18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _text)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.text, to: initialValue)
+        _text = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.text)
+        return self.getValue(forKey: \.text)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.text) {
+            self.setValue(forKey: \.text, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m10PropertiesC4date18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _date)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.date, to: initialValue)
+        _date = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.date)
+        return self.getValue(forKey: \.date)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.date) {
+            self.setValue(forKey: \.date, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m10PropertiesC8optional18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _optional)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.optional, to: initialValue)
+        _optional = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.optional)
+        return self.getValue(forKey: \.optional)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.optional) {
+            self.setValue(forKey: \.optional, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m10PropertiesC17optionalWithValue18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _optionalWithValue)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.optionalWithValue, to: initialValue)
+        _optionalWithValue = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.optionalWithValue)
+        return self.getValue(forKey: \.optionalWithValue)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.optionalWithValue) {
+            self.setValue(forKey: \.optionalWithValue, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m10PropertiesC9unwrapped18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _unwrapped)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.unwrapped, to: initialValue)
+        _unwrapped = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.unwrapped)
+        return self.getValue(forKey: \.unwrapped)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.unwrapped) {
+            self.setValue(forKey: \.unwrapped, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m10PropertiesC7generic18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _generic)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.generic, to: initialValue)
+        _generic = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.generic)
+        return self.getValue(forKey: \.generic)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.generic) {
+            self.setValue(forKey: \.generic, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m10PropertiesC4kind18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _kind)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.kind, to: initialValue)
+        _kind = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.kind)
+        return self.getValue(forKey: \.kind)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.kind) {
+            self.setValue(forKey: \.kind, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m10PropertiesC12optionalKind18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _optionalKind)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.optionalKind, to: initialValue)
+        _optionalKind = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.optionalKind)
+        return self.getValue(forKey: \.optionalKind)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.optionalKind) {
+            self.setValue(forKey: \.optionalKind, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m10PropertiesC5place18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _place)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.place, to: initialValue)
+        _place = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.place)
+        return self.getValue(forKey: \.place)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.place) {
+            self.setValue(forKey: \.place, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m10PropertiesC4list18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _list)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.list, to: initialValue)
+        _list = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.list)
+        return self.getValue(forKey: \.list)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.list) {
+            self.setValue(forKey: \.list, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m10PropertiesC3map18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _map)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.map, to: initialValue)
+        _map = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.map)
+        return self.getValue(forKey: \.map)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.map) {
+            self.setValue(forKey: \.map, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m10PropertiesC4flag18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _flag)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.flag, to: initialValue)
+        _flag = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.flag)
+        return self.getValue(forKey: \.flag)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.flag) {
+            self.setValue(forKey: \.flag, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m10PropertiesC8negative18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _negative)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.negative, to: initialValue)
+        _negative = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.negative)
+        return self.getValue(forKey: \.negative)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.negative) {
+            self.setValue(forKey: \.negative, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m10PropertiesC4call18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _call)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.call, to: initialValue)
+        _call = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.call)
+        return self.getValue(forKey: \.call)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.call) {
+            self.setValue(forKey: \.call, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m10PropertiesC8constant18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _constant)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.constant, to: initialValue)
+        _constant = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.constant)
+        return self.getValue(forKey: \.constant)
+    }
+}
+------------------------------
+@__swiftmacro_1m10PropertiesC12constantType18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _constantType)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.constantType, to: initialValue)
+        _constantType = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.constantType)
+        return self.getValue(forKey: \.constantType)
+    }
+}
+------------------------------
+@__swiftmacro_1m10PropertiesC5later18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _later)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.later, to: initialValue)
+        _later = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.later)
+        return self.getValue(forKey: \.later)
+    }
+}
+------------------------------
+@__swiftmacro_1m10PropertiesC8observed18_PersistedPropertyfMa_.swift
+------------------------------
+@storageRestrictions(accesses: _$backingData, initializes: _observed)
+init(initialValue) {
+    _$backingData.setValue(forKey: \.observed, to: initialValue)
+    _observed = _SwiftDataNoType()
+}
+
+get {
+    _$observationRegistrar.access(self, keyPath: \.observed)
+    return self.getValue(forKey: \.observed)
+}
+
+set {
+    _$observationRegistrar.withMutation(of: self, keyPath: \.observed) {
+        self.setValue(forKey: \.observed, to: newValue)
+    }
+}
+------------------------------
+@__swiftmacro_1m10PropertiesC6unsafe18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _unsafe)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.unsafe, to: initialValue)
+        _unsafe = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.unsafe)
+        return self.getValue(forKey: \.unsafe)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.unsafe) {
+            self.setValue(forKey: \.unsafe, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m5Names5ModelfMm_.swift
+------------------------------
+@Transient
+private var _$backingData: any SwiftData.BackingData<Names> = Names.createBackingData()
+
+public var persistentBackingData: any SwiftData.BackingData<Names> {
+    get {
+        return _$backingData
+    }
+    set {
+        _$backingData = newValue
+    }
+}
+
+class var schemaMetadata: [SwiftData.Schema.PropertyMetadata] {
+  return [
+    SwiftData.Schema.PropertyMetadata(name: "class", keypath: \Names.class, defaultValue: "", metadata: nil),
+    SwiftData.Schema.PropertyMetadata(name: "in", keypath: \Names.in, defaultValue: nil, metadata: nil),
+    SwiftData.Schema.PropertyMetadata(name: "ünï", keypath: \Names.ünï, defaultValue: 1, metadata: nil),
+    SwiftData.Schema.PropertyMetadata(name: "id", keypath: \Names.id, defaultValue: "", metadata: nil),
+    SwiftData.Schema.PropertyMetadata(name: "hashValue", keypath: \Names.hashValue, defaultValue: 1, metadata: nil),
+    SwiftData.Schema.PropertyMetadata(name: "persistentModelID", keypath: \Names.persistentModelID, defaultValue: "", metadata: nil),
+    SwiftData.Schema.PropertyMetadata(name: "hasChanges", keypath: \Names.hasChanges, defaultValue: 1, metadata: nil),
+    SwiftData.Schema.PropertyMetadata(name: "isDeleted", keypath: \Names.isDeleted, defaultValue: true, metadata: nil),
+    SwiftData.Schema.PropertyMetadata(name: "modelContext", keypath: \Names.modelContext, defaultValue: 1, metadata: nil),
+    SwiftData.Schema.PropertyMetadata(name: "schemaMetadata", keypath: \Names.schemaMetadata, defaultValue: 1, metadata: nil),
+    SwiftData.Schema.PropertyMetadata(name: "backingData", keypath: \Names.backingData, defaultValue: 1, metadata: nil)
+  ]
+}
+
+init(backingData: any SwiftData.BackingData<Names>) {
+  _class = _SwiftDataNoType()
+  _in = _SwiftDataNoType()
+  _ünï = _SwiftDataNoType()
+  _id = _SwiftDataNoType()
+  _hashValue = _SwiftDataNoType()
+  _persistentModelID = _SwiftDataNoType()
+  _hasChanges = _SwiftDataNoType()
+  _isDeleted = _SwiftDataNoType()
+  _modelContext = _SwiftDataNoType()
+  _schemaMetadata = _SwiftDataNoType()
+  _backingData = _SwiftDataNoType()
+  self.persistentBackingData = backingData
+}
+
+@Transient private let _$observationRegistrar = Observation.ObservationRegistrar()
+
+internal nonisolated func access<_M>(
+    keyPath: KeyPath<Names, _M>
+) {
+  _$observationRegistrar.access(self, keyPath: keyPath)
+}
+
+internal nonisolated func withMutation<_M, _MR>(
+  keyPath: KeyPath<Names, _M>,
+  _ mutation: () throws -> _MR
+) rethrows -> _MR {
+  try _$observationRegistrar.withMutation(of: self, keyPath: keyPath, mutation)
+}
+
+struct _SwiftDataNoType {
+}
+------------------------------
+@__swiftmacro_1m5NamesC5class5ModelfMr_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m5NamesC5class18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _class: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m5NamesC2in5ModelfMr0_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m5NamesC2in18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _in: _SwiftDataNoType?
+------------------------------
+@__swiftmacro_1m5NamesC007n_ngaBb5ModelfMr1_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m5NamesC007n_ngaBb18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _ünï: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m5NamesC2id5ModelfMr2_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m5NamesC2id18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _id: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m5NamesC9hashValue5ModelfMr3_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m5NamesC9hashValue18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _hashValue: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m5NamesC17persistentModelID0C0fMr4_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m5NamesC17persistentModelID18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _persistentModelID: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m5NamesC10hasChanges5ModelfMr5_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m5NamesC10hasChanges18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _hasChanges: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m5NamesC9isDeleted5ModelfMr6_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m5NamesC9isDeleted18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _isDeleted: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m5NamesC12modelContext5ModelfMr7_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m5NamesC12modelContext18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _modelContext: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m5NamesC14schemaMetadata5ModelfMr8_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m5NamesC14schemaMetadata18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _schemaMetadata: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m5NamesC11backingData5ModelfMr9_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m5NamesC11backingData18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _backingData: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m5NamesC4init5ModelfMr10_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5NamesC13_$backingData33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5NamesC22_$observationRegistrar33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5NamesC6_class33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5NamesC3_in33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5NamesC008__n_ujaEc33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5NamesC3_id33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5NamesC10_hashValue33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5NamesC18_persistentModelID33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5NamesC11_hasChanges33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5NamesC10_isDeleted33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5NamesC13_modelContext33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5NamesC15_schemaMetadata33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5NamesC12_backingData33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5Names5ModelfMe_.swift
+------------------------------
+extension Names: nonisolated SwiftData.PersistentModel {
+}
+
+extension Names: nonisolated Observation.Observable {
+}
+
+@available(swift, deprecated: 5.9, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use Names's persistentModelID instead")
+@available(*, unavailable, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use Names's persistentModelID instead")
+extension Names: Sendable {
+}
+------------------------------
+@__swiftmacro_1m5NamesC5class18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _class)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.class, to: initialValue)
+        _class = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.class)
+        return self.getValue(forKey: \.class)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.class) {
+            self.setValue(forKey: \.class, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m5NamesC2in18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _in)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.in, to: initialValue)
+        _in = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.in)
+        return self.getValue(forKey: \.in)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.in) {
+            self.setValue(forKey: \.in, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m5NamesC007n_ngaBb18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _ünï)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.ünï, to: initialValue)
+        _ünï = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.ünï)
+        return self.getValue(forKey: \.ünï)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.ünï) {
+            self.setValue(forKey: \.ünï, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m5NamesC2id18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _id)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.id, to: initialValue)
+        _id = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.id)
+        return self.getValue(forKey: \.id)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.id) {
+            self.setValue(forKey: \.id, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m5NamesC9hashValue18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _hashValue)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.hashValue, to: initialValue)
+        _hashValue = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.hashValue)
+        return self.getValue(forKey: \.hashValue)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.hashValue) {
+            self.setValue(forKey: \.hashValue, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m5NamesC17persistentModelID18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _persistentModelID)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.persistentModelID, to: initialValue)
+        _persistentModelID = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.persistentModelID)
+        return self.getValue(forKey: \.persistentModelID)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.persistentModelID) {
+            self.setValue(forKey: \.persistentModelID, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m5NamesC10hasChanges18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _hasChanges)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.hasChanges, to: initialValue)
+        _hasChanges = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.hasChanges)
+        return self.getValue(forKey: \.hasChanges)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.hasChanges) {
+            self.setValue(forKey: \.hasChanges, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m5NamesC9isDeleted18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _isDeleted)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.isDeleted, to: initialValue)
+        _isDeleted = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.isDeleted)
+        return self.getValue(forKey: \.isDeleted)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.isDeleted) {
+            self.setValue(forKey: \.isDeleted, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m5NamesC12modelContext18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _modelContext)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.modelContext, to: initialValue)
+        _modelContext = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.modelContext)
+        return self.getValue(forKey: \.modelContext)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.modelContext) {
+            self.setValue(forKey: \.modelContext, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m5NamesC14schemaMetadata18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _schemaMetadata)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.schemaMetadata, to: initialValue)
+        _schemaMetadata = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.schemaMetadata)
+        return self.getValue(forKey: \.schemaMetadata)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.schemaMetadata) {
+            self.setValue(forKey: \.schemaMetadata, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m5NamesC11backingData18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _backingData)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.backingData, to: initialValue)
+        _backingData = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.backingData)
+        return self.getValue(forKey: \.backingData)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.backingData) {
+            self.setValue(forKey: \.backingData, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m9NotStored5ModelfMm_.swift
+------------------------------
+@Transient
+private var _$backingData: any SwiftData.BackingData<NotStored> = NotStored.createBackingData()
+
+public var persistentBackingData: any SwiftData.BackingData<NotStored> {
+    get {
+        return _$backingData
+    }
+    set {
+        _$backingData = newValue
+    }
+}
+
+class var schemaMetadata: [SwiftData.Schema.PropertyMetadata] {
+  return [
+
+  ]
+}
+
+init(backingData: any SwiftData.BackingData<NotStored>) {
+
+  self.persistentBackingData = backingData
+}
+
+@Transient private let _$observationRegistrar = Observation.ObservationRegistrar()
+
+internal nonisolated func access<_M>(
+    keyPath: KeyPath<NotStored, _M>
+) {
+  _$observationRegistrar.access(self, keyPath: keyPath)
+}
+
+internal nonisolated func withMutation<_M, _MR>(
+  keyPath: KeyPath<NotStored, _M>,
+  _ mutation: () throws -> _MR
+) rethrows -> _MR {
+  try _$observationRegistrar.withMutation(of: self, keyPath: keyPath, mutation)
+}
+
+struct _SwiftDataNoType {
+}
+------------------------------
+@__swiftmacro_1m9NotStoredC9transient5ModelfMr_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9NotStoredC9transient9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9NotStoredC17transientOptional5ModelfMr0_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9NotStoredC17transientOptional9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9NotStoredC17transientConstant5ModelfMr1_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9NotStoredC17transientConstant9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9NotStoredC17transientComputed5ModelfMr2_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9NotStoredC17transientComputed9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9NotStoredC15transientStatic5ModelfMr3_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9NotStoredC15transientStatic9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9NotStoredC13transientLazy5ModelfMr4_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9NotStoredC13transientLazy9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9NotStoredC17transientFunction5ModelfMr5_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9NotStoredC4both5ModelfMr6_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9NotStoredC11description5ModelfMr7_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9NotStoredC8computed5ModelfMr8_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9NotStoredC6getter5ModelfMr9_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9NotStoredC15getterAndSetter5ModelfMr10_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9NotStoredC6shared5ModelfMr11_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9NotStoredC4type5ModelfMr12_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9NotStoredC5first5ModelfMr13_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9NotStoredC6second5ModelfMr14_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9NotStoredC9subscript5ModelfMr15_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9NotStoredC8function5ModelfMr16_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9NotStoredC6Nested5ModelfMr17_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9NotStoredC11inCondition5ModelfMr18_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m9NotStoredC6deinit5ModelfMr19_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9NotStoredC4init5ModelfMr20_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9NotStoredC17transientFunction9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9NotStoredC4both9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9NotStoredC4both9AttributefMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9NotStoredC11description9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9NotStoredC11inCondition18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _inCondition: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m9NotStoredC13_$backingData33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9NotStoredC22_$observationRegistrar33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9NotStoredC12_inCondition33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9NotStored5ModelfMe_.swift
+------------------------------
+extension NotStored: nonisolated SwiftData.PersistentModel {
+}
+
+extension NotStored: nonisolated Observation.Observable {
+}
+
+@available(swift, deprecated: 5.9, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use NotStored's persistentModelID instead")
+@available(*, unavailable, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use NotStored's persistentModelID instead")
+extension NotStored: Sendable {
+}
+------------------------------
+@__swiftmacro_1m9NotStoredC11inCondition18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _inCondition)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.inCondition, to: initialValue)
+        _inCondition = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.inCondition)
+        return self.getValue(forKey: \.inCondition)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.inCondition) {
+            self.setValue(forKey: \.inCondition, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m10Attributes5ModelfMm_.swift
+------------------------------
+@Transient
+private var _$backingData: any SwiftData.BackingData<Attributes> = Attributes.createBackingData()
+
+public var persistentBackingData: any SwiftData.BackingData<Attributes> {
+    get {
+        return _$backingData
+    }
+    set {
+        _$backingData = newValue
+    }
+}
+
+class var schemaMetadata: [SwiftData.Schema.PropertyMetadata] {
+  return [
+    SwiftData.Schema.PropertyMetadata(name: "plain", keypath: \Attributes.plain, defaultValue: 1, metadata: SwiftData.Schema.Attribute ()),
+    SwiftData.Schema.PropertyMetadata(name: "parentheses", keypath: \Attributes.parentheses, defaultValue: 1, metadata: SwiftData.Schema.Attribute()),
+    SwiftData.Schema.PropertyMetadata(name: "unique", keypath: \Attributes.unique, defaultValue: nil, metadata: SwiftData.Schema.Attribute(.unique)),
+    SwiftData.Schema.PropertyMetadata(name: "many", keypath: \Attributes.many, defaultValue: nil, metadata: SwiftData.Schema.Attribute(.unique, .spotlight, originalName: "old", hashModifier: "h")),
+    SwiftData.Schema.PropertyMetadata(name: "data", keypath: \Attributes.data, defaultValue: nil, metadata: SwiftData.Schema.Attribute(.externalStorage)),
+    SwiftData.Schema.PropertyMetadata(name: "constant", keypath: \Attributes.constant, defaultValue: 1, metadata: SwiftData.Schema.Attribute(.allowsCloudEncryption)),
+    SwiftData.Schema.PropertyMetadata(name: "ephemeral", keypath: \Attributes.ephemeral, defaultValue: 1, metadata: SwiftData.Schema.Attribute(.ephemeral)),
+    SwiftData.Schema.PropertyMetadata(name: "ephemeralOptional", keypath: \Attributes.ephemeralOptional, defaultValue: nil, metadata: SwiftData.Schema.Attribute(.ephemeral)),
+    SwiftData.Schema.PropertyMetadata(name: "transformable", keypath: \Attributes.transformable, defaultValue: [], metadata: SwiftData.Schema.Attribute(.transformable(by: "x"))),
+    SwiftData.Schema.PropertyMetadata(name: "transformableLater", keypath: \Attributes.transformableLater, defaultValue: nil, metadata: SwiftData.Schema.Attribute(.unique, .transformable(by: "x"))),
+    SwiftData.Schema.PropertyMetadata(name: "transformableLong", keypath: \Attributes.transformableLong, defaultValue: nil, metadata: SwiftData.Schema.Attribute(Schema.Attribute.Option.transformable(by: "x"))),
+    SwiftData.Schema.PropertyMetadata(name: "transformableText", keypath: \Attributes.transformableText, defaultValue: [1], metadata: SwiftData.Schema.Attribute(originalName: ".transformable"))
+  ]
+}
+
+init(backingData: any SwiftData.BackingData<Attributes>) {
+  _plain = _SwiftDataNoType()
+  _parentheses = _SwiftDataNoType()
+  _unique = _SwiftDataNoType()
+  _many = _SwiftDataNoType()
+  _data = _SwiftDataNoType()
+  _constant = _SwiftDataNoType()
+  _ephemeral = _SwiftDataNoType()
+  _ephemeralOptional = _SwiftDataNoType()
+  _transformable = _SwiftDataNoType()
+  _transformableLater = _SwiftDataNoType()
+  _transformableLong = _SwiftDataNoType()
+  _transformableText = _SwiftDataNoType()
+  self.persistentBackingData = backingData
+}
+
+@Transient private let _$observationRegistrar = Observation.ObservationRegistrar()
+
+internal nonisolated func access<_M>(
+    keyPath: KeyPath<Attributes, _M>
+) {
+  _$observationRegistrar.access(self, keyPath: keyPath)
+}
+
+internal nonisolated func withMutation<_M, _MR>(
+  keyPath: KeyPath<Attributes, _M>,
+  _ mutation: () throws -> _MR
+) rethrows -> _MR {
+  try _$observationRegistrar.withMutation(of: self, keyPath: keyPath, mutation)
+}
+
+struct _SwiftDataNoType {
+}
+------------------------------
+@__swiftmacro_1m10AttributesC5plain5ModelfMr_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m10AttributesC5plain18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _plain: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m10AttributesC5plain9AttributefMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10AttributesC11parentheses5ModelfMr0_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m10AttributesC11parentheses18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _parentheses: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m10AttributesC11parentheses9AttributefMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10AttributesC6unique5ModelfMr1_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m10AttributesC6unique18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _unique: _SwiftDataNoType
+------------------------------
+@__swiftmacro_1m10AttributesC6unique9AttributefMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10AttributesC4many5ModelfMr2_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m10AttributesC4many18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _many: _SwiftDataNoType?
+------------------------------
+@__swiftmacro_1m10AttributesC4many9AttributefMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10AttributesC4data5ModelfMr3_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m10AttributesC4data18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _data: _SwiftDataNoType?
+------------------------------
+@__swiftmacro_1m10AttributesC4data9AttributefMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10AttributesC8constant5ModelfMr4_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m10AttributesC8constant18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _constant: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m10AttributesC8constant9AttributefMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10AttributesC9ephemeral5ModelfMr5_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m10AttributesC9ephemeral18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _ephemeral: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m10AttributesC9ephemeral9AttributefMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10AttributesC17ephemeralOptional5ModelfMr6_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m10AttributesC17ephemeralOptional18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _ephemeralOptional: _SwiftDataNoType?
+------------------------------
+@__swiftmacro_1m10AttributesC17ephemeralOptional9AttributefMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10AttributesC13transformable5ModelfMr7_.swift
+------------------------------
+@_TransformablePersistedProperty
+------------------------------
+@__swiftmacro_1m10AttributesC13transformable31_TransformablePersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _transformable: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m10AttributesC13transformable9AttributefMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10AttributesC18transformableLater5ModelfMr8_.swift
+------------------------------
+@_TransformablePersistedProperty
+------------------------------
+@__swiftmacro_1m10AttributesC18transformableLater31_TransformablePersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _transformableLater: _SwiftDataNoType
+------------------------------
+@__swiftmacro_1m10AttributesC18transformableLater9AttributefMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10AttributesC17transformableLong5ModelfMr9_.swift
+------------------------------
+@_TransformablePersistedProperty
+------------------------------
+@__swiftmacro_1m10AttributesC17transformableLong31_TransformablePersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _transformableLong: _SwiftDataNoType?
+------------------------------
+@__swiftmacro_1m10AttributesC17transformableLong9AttributefMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10AttributesC17transformableText5ModelfMr10_.swift
+------------------------------
+@_TransformablePersistedProperty
+------------------------------
+@__swiftmacro_1m10AttributesC17transformableText31_TransformablePersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _transformableText: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m10AttributesC17transformableText9AttributefMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10AttributesC4init5ModelfMr11_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10AttributesC13_$backingData33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10AttributesC22_$observationRegistrar33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10AttributesC6_plain33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10AttributesC12_parentheses33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10AttributesC7_unique33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10AttributesC5_many33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10AttributesC5_data33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10AttributesC9_constant33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10AttributesC10_ephemeral33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10AttributesC18_ephemeralOptional33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10AttributesC14_transformable33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10AttributesC19_transformableLater33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10AttributesC18_transformableLong33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10AttributesC18_transformableText33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10Attributes5ModelfMe_.swift
+------------------------------
+extension Attributes: nonisolated SwiftData.PersistentModel {
+}
+
+extension Attributes: nonisolated Observation.Observable {
+}
+
+@available(swift, deprecated: 5.9, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use Attributes's persistentModelID instead")
+@available(*, unavailable, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use Attributes's persistentModelID instead")
+extension Attributes: Sendable {
+}
+------------------------------
+@__swiftmacro_1m10AttributesC5plain18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _plain)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.plain, to: initialValue)
+        _plain = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.plain)
+        return self.getValue(forKey: \.plain)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.plain) {
+            self.setValue(forKey: \.plain, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m10AttributesC11parentheses18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _parentheses)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.parentheses, to: initialValue)
+        _parentheses = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.parentheses)
+        return self.getValue(forKey: \.parentheses)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.parentheses) {
+            self.setValue(forKey: \.parentheses, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m10AttributesC6unique18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _unique)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.unique, to: initialValue)
+        _unique = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.unique)
+        return self.getValue(forKey: \.unique)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.unique) {
+            self.setValue(forKey: \.unique, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m10AttributesC4many18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _many)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.many, to: initialValue)
+        _many = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.many)
+        return self.getValue(forKey: \.many)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.many) {
+            self.setValue(forKey: \.many, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m10AttributesC4data18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _data)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.data, to: initialValue)
+        _data = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.data)
+        return self.getValue(forKey: \.data)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.data) {
+            self.setValue(forKey: \.data, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m10AttributesC8constant18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _constant)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.constant, to: initialValue)
+        _constant = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.constant)
+        return self.getValue(forKey: \.constant)
+    }
+}
+------------------------------
+@__swiftmacro_1m10AttributesC9ephemeral18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _ephemeral)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.ephemeral, to: initialValue)
+        _ephemeral = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.ephemeral)
+        return self.getValue(forKey: \.ephemeral)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.ephemeral) {
+            self.setValue(forKey: \.ephemeral, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m10AttributesC17ephemeralOptional18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _ephemeralOptional)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.ephemeralOptional, to: initialValue)
+        _ephemeralOptional = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.ephemeralOptional)
+        return self.getValue(forKey: \.ephemeralOptional)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.ephemeralOptional) {
+            self.setValue(forKey: \.ephemeralOptional, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m10AttributesC13transformable31_TransformablePersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _transformable)
+    init(initialValue) {
+        _$backingData.setTransformableValue(forKey: \.transformable, to: initialValue)
+        _transformable = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.transformable)
+        return self.getTransformableValue(forKey: \.transformable)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.transformable) {
+            self.setTransformableValue(forKey: \.transformable, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m10AttributesC18transformableLater31_TransformablePersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _transformableLater)
+    init(initialValue) {
+        _$backingData.setTransformableValue(forKey: \.transformableLater, to: initialValue)
+        _transformableLater = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.transformableLater)
+        return self.getTransformableValue(forKey: \.transformableLater)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.transformableLater) {
+            self.setTransformableValue(forKey: \.transformableLater, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m10AttributesC17transformableLong31_TransformablePersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _transformableLong)
+    init(initialValue) {
+        _$backingData.setTransformableValue(forKey: \.transformableLong, to: initialValue)
+        _transformableLong = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.transformableLong)
+        return self.getTransformableValue(forKey: \.transformableLong)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.transformableLong) {
+            self.setTransformableValue(forKey: \.transformableLong, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m10AttributesC17transformableText31_TransformablePersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _transformableText)
+    init(initialValue) {
+        _$backingData.setTransformableValue(forKey: \.transformableText, to: initialValue)
+        _transformableText = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.transformableText)
+        return self.getTransformableValue(forKey: \.transformableText)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.transformableText) {
+            self.setTransformableValue(forKey: \.transformableText, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m5Owner5ModelfMm_.swift
+------------------------------
+@Transient
+private var _$backingData: any SwiftData.BackingData<Owner> = Owner.createBackingData()
+
+public var persistentBackingData: any SwiftData.BackingData<Owner> {
+    get {
+        return _$backingData
+    }
+    set {
+        _$backingData = newValue
+    }
+}
+
+class var schemaMetadata: [SwiftData.Schema.PropertyMetadata] {
+  return [
+    SwiftData.Schema.PropertyMetadata(name: "plain", keypath: \Owner.plain, defaultValue: nil, metadata: SwiftData.Schema.Relationship ()),
+    SwiftData.Schema.PropertyMetadata(name: "parentheses", keypath: \Owner.parentheses, defaultValue: nil, metadata: SwiftData.Schema.Relationship()),
+    SwiftData.Schema.PropertyMetadata(name: "pets", keypath: \Owner.pets, defaultValue: nil, metadata: SwiftData.Schema.Relationship(deleteRule: .cascade, minimumModelCount: 1, maximumModelCount: 2, originalName: "x", inverse: \Pet.owner, hashModifier: "h")),
+    SwiftData.Schema.PropertyMetadata(name: "other", keypath: \Owner.other, defaultValue: nil, metadata: nil)
+  ]
+}
+
+init(backingData: any SwiftData.BackingData<Owner>) {
+  _plain = _SwiftDataNoType()
+  _parentheses = _SwiftDataNoType()
+  _pets = _SwiftDataNoType()
+  _other = _SwiftDataNoType()
+  self.persistentBackingData = backingData
+}
+
+@Transient private let _$observationRegistrar = Observation.ObservationRegistrar()
+
+internal nonisolated func access<_M>(
+    keyPath: KeyPath<Owner, _M>
+) {
+  _$observationRegistrar.access(self, keyPath: keyPath)
+}
+
+internal nonisolated func withMutation<_M, _MR>(
+  keyPath: KeyPath<Owner, _M>,
+  _ mutation: () throws -> _MR
+) rethrows -> _MR {
+  try _$observationRegistrar.withMutation(of: self, keyPath: keyPath, mutation)
+}
+
+struct _SwiftDataNoType {
+}
+------------------------------
+@__swiftmacro_1m5OwnerC5plain5ModelfMr_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m5OwnerC5plain18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _plain: _SwiftDataNoType?
+------------------------------
+@__swiftmacro_1m5OwnerC5plain12RelationshipfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5OwnerC11parentheses5ModelfMr0_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m5OwnerC11parentheses18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _parentheses: _SwiftDataNoType?
+------------------------------
+@__swiftmacro_1m5OwnerC11parentheses12RelationshipfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5OwnerC4pets5ModelfMr1_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m3PetC5owner5ModelfMr_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m3PetC4init5ModelfMr0_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m3PetC5owner18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _owner)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.owner, to: initialValue)
+        _owner = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.owner)
+        return self.getValue(forKey: \.owner)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.owner) {
+            self.setValue(forKey: \.owner, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m3Pet5ModelfMe_.swift
+------------------------------
+extension Pet: nonisolated SwiftData.PersistentModel {
+}
+
+extension Pet: nonisolated Observation.Observable {
+}
+
+@available(swift, deprecated: 5.9, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use Pet's persistentModelID instead")
+@available(*, unavailable, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use Pet's persistentModelID instead")
+extension Pet: Sendable {
+}
+------------------------------
+@__swiftmacro_1m5Owner5ModelfMe_.swift
+------------------------------
+extension Owner: nonisolated SwiftData.PersistentModel {
+}
+
+extension Owner: nonisolated Observation.Observable {
+}
+
+@available(swift, deprecated: 5.9, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use Owner's persistentModelID instead")
+@available(*, unavailable, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use Owner's persistentModelID instead")
+extension Owner: Sendable {
+}
+------------------------------
+@__swiftmacro_1m5OwnerC4pets18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _pets: _SwiftDataNoType
+------------------------------
+@__swiftmacro_1m5OwnerC4pets12RelationshipfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5OwnerC9transient5ModelfMr2_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5OwnerC9transient9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5OwnerC9transient12RelationshipfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5OwnerC5other5ModelfMr3_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m5OwnerC5other18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _other: _SwiftDataNoType?
+------------------------------
+@__swiftmacro_1m5OwnerC4init5ModelfMr4_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5OwnerC13_$backingData33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5OwnerC22_$observationRegistrar33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5OwnerC6_plain33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5OwnerC12_parentheses33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5OwnerC5_pets33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5OwnerC6_other33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5OwnerC5plain18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _plain)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.plain, to: initialValue)
+        _plain = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.plain)
+        return self.getValue(forKey: \.plain)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.plain) {
+            self.setValue(forKey: \.plain, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m5OwnerC11parentheses18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _parentheses)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.parentheses, to: initialValue)
+        _parentheses = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.parentheses)
+        return self.getValue(forKey: \.parentheses)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.parentheses) {
+            self.setValue(forKey: \.parentheses, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m5OwnerC4pets18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _pets)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.pets, to: initialValue)
+        _pets = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.pets)
+        return self.getValue(forKey: \.pets)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.pets) {
+            self.setValue(forKey: \.pets, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m5OwnerC5other18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _other)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.other, to: initialValue)
+        _other = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.other)
+        return self.getValue(forKey: \.other)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.other) {
+            self.setValue(forKey: \.other, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m3Pet5ModelfMm_.swift
+------------------------------
+@Transient
+private var _$backingData: any SwiftData.BackingData<Pet> = Pet.createBackingData()
+
+public var persistentBackingData: any SwiftData.BackingData<Pet> {
+    get {
+        return _$backingData
+    }
+    set {
+        _$backingData = newValue
+    }
+}
+
+class var schemaMetadata: [SwiftData.Schema.PropertyMetadata] {
+  return [
+    SwiftData.Schema.PropertyMetadata(name: "owner", keypath: \Pet.owner, defaultValue: nil, metadata: nil)
+  ]
+}
+
+init(backingData: any SwiftData.BackingData<Pet>) {
+  _owner = _SwiftDataNoType()
+  self.persistentBackingData = backingData
+}
+
+@Transient private let _$observationRegistrar = Observation.ObservationRegistrar()
+
+internal nonisolated func access<_M>(
+    keyPath: KeyPath<Pet, _M>
+) {
+  _$observationRegistrar.access(self, keyPath: keyPath)
+}
+
+internal nonisolated func withMutation<_M, _MR>(
+  keyPath: KeyPath<Pet, _M>,
+  _ mutation: () throws -> _MR
+) rethrows -> _MR {
+  try _$observationRegistrar.withMutation(of: self, keyPath: keyPath, mutation)
+}
+
+struct _SwiftDataNoType {
+}
+------------------------------
+@__swiftmacro_1m3PetC5owner18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _owner: _SwiftDataNoType?
+------------------------------
+@__swiftmacro_1m3PetC13_$backingData33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m3PetC22_$observationRegistrar33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m3PetC6_owner33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m11Constraints5ModelfMm_.swift
+------------------------------
+@Transient
+private var _$backingData: any SwiftData.BackingData<Constraints> = Constraints.createBackingData()
+
+public var persistentBackingData: any SwiftData.BackingData<Constraints> {
+    get {
+        return _$backingData
+    }
+    set {
+        _$backingData = newValue
+    }
+}
+
+class var schemaMetadata: [SwiftData.Schema.PropertyMetadata] {
+  let storedProperties = [
+    SwiftData.Schema.PropertyMetadata(name: "a", keypath: \Constraints.a, defaultValue: 1, metadata: nil),
+    SwiftData.Schema.PropertyMetadata(name: "b", keypath: \Constraints.b, defaultValue: 1, metadata: nil)
+  ]
+  var otherProperties = [SwiftData.Schema.PropertyMetadata]()
+  if #available(macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2, *) {
+    otherProperties.append(
+      SwiftData.Schema.PropertyMetadata(name: "SwiftData.Schema.Index", keypath: \SwiftData.Schema.encodingVersion, defaultValue: nil, metadata: SwiftData.Schema.Index<Constraints>([\.a], [\.b, \.a])))
+  }
+  if #available(macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2, *) {
+    otherProperties.append(
+      SwiftData.Schema.PropertyMetadata(name: "SwiftData.Schema.Unique", keypath: \SwiftData.Schema.encodingVersion, defaultValue: nil, metadata: SwiftData.Schema.Unique<Constraints>([\.a], [\.a, \.b], [\.b, \.a])))
+  }
+  return storedProperties + otherProperties
+}
+
+init(backingData: any SwiftData.BackingData<Constraints>) {
+  _a = _SwiftDataNoType()
+  _b = _SwiftDataNoType()
+  self.persistentBackingData = backingData
+}
+
+@Transient private let _$observationRegistrar = Observation.ObservationRegistrar()
+
+internal nonisolated func access<_M>(
+    keyPath: KeyPath<Constraints, _M>
+) {
+  _$observationRegistrar.access(self, keyPath: keyPath)
+}
+
+internal nonisolated func withMutation<_M, _MR>(
+  keyPath: KeyPath<Constraints, _M>,
+  _ mutation: () throws -> _MR
+) rethrows -> _MR {
+  try _$observationRegistrar.withMutation(of: self, keyPath: keyPath, mutation)
+}
+
+struct _SwiftDataNoType {
+}
+------------------------------
+@__swiftmacro_1m11ConstraintsC1_5ModelfMr_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m11ConstraintsC1_5ModelfMr0_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m11ConstraintsC1a5ModelfMr1_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m11ConstraintsC1a18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _a: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m11ConstraintsC1b5ModelfMr2_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m11ConstraintsC1b18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _b: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m11ConstraintsC4init5ModelfMr3_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m11ConstraintsC13_$backingData33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m11ConstraintsC22_$observationRegistrar33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m11Constraints5ModelfMe_.swift
+------------------------------
+extension Constraints: nonisolated SwiftData.PersistentModel {
+}
+
+extension Constraints: nonisolated Observation.Observable {
+}
+
+@available(swift, deprecated: 5.9, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use Constraints's persistentModelID instead")
+@available(*, unavailable, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use Constraints's persistentModelID instead")
+extension Constraints: Sendable {
+}
+------------------------------
+@__swiftmacro_1m11ConstraintsC1a18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _a)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.a, to: initialValue)
+        _a = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.a)
+        return self.getValue(forKey: \.a)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.a) {
+            self.setValue(forKey: \.a, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m11ConstraintsC1b18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _b)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.b, to: initialValue)
+        _b = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.b)
+        return self.getValue(forKey: \.b)
+    }
+}
+------------------------------
+@__swiftmacro_1m0016Modelswift_eCJAcfMX115_4_33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLl6UniquefMf_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m0016Modelswift_eCJAcfMX116_4_33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLl5IndexfMf_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m11ConstraintsC2_a33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m11ConstraintsC2_b33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10OnlyUnique5ModelfMm_.swift
+------------------------------
+@Transient
+private var _$backingData: any SwiftData.BackingData<OnlyUnique> = OnlyUnique.createBackingData()
+
+public var persistentBackingData: any SwiftData.BackingData<OnlyUnique> {
+    get {
+        return _$backingData
+    }
+    set {
+        _$backingData = newValue
+    }
+}
+
+class var schemaMetadata: [SwiftData.Schema.PropertyMetadata] {
+  let storedProperties = [
+    SwiftData.Schema.PropertyMetadata(name: "a", keypath: \OnlyUnique.a, defaultValue: 1, metadata: nil)
+  ]
+  var otherProperties = [SwiftData.Schema.PropertyMetadata]()
+
+  if #available(macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2, *) {
+    otherProperties.append(
+      SwiftData.Schema.PropertyMetadata(name: "SwiftData.Schema.Unique", keypath: \SwiftData.Schema.encodingVersion, defaultValue: nil, metadata: SwiftData.Schema.Unique([\OnlyUnique.a])))
+  }
+  return storedProperties + otherProperties
+}
+
+init(backingData: any SwiftData.BackingData<OnlyUnique>) {
+  _a = _SwiftDataNoType()
+  self.persistentBackingData = backingData
+}
+
+@Transient private let _$observationRegistrar = Observation.ObservationRegistrar()
+
+internal nonisolated func access<_M>(
+    keyPath: KeyPath<OnlyUnique, _M>
+) {
+  _$observationRegistrar.access(self, keyPath: keyPath)
+}
+
+internal nonisolated func withMutation<_M, _MR>(
+  keyPath: KeyPath<OnlyUnique, _M>,
+  _ mutation: () throws -> _MR
+) rethrows -> _MR {
+  try _$observationRegistrar.withMutation(of: self, keyPath: keyPath, mutation)
+}
+
+struct _SwiftDataNoType {
+}
+------------------------------
+@__swiftmacro_1m10OnlyUniqueC1_5ModelfMr_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10OnlyUniqueC1a5ModelfMr0_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m10OnlyUniqueC1a18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _a: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m10OnlyUniqueC4init5ModelfMr1_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10OnlyUniqueC13_$backingData33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10OnlyUniqueC22_$observationRegistrar33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10OnlyUniqueC1a18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _a)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.a, to: initialValue)
+        _a = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.a)
+        return self.getValue(forKey: \.a)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.a) {
+            self.setValue(forKey: \.a, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m10OnlyUnique5ModelfMe_.swift
+------------------------------
+extension OnlyUnique: nonisolated SwiftData.PersistentModel {
+}
+
+extension OnlyUnique: nonisolated Observation.Observable {
+}
+
+@available(swift, deprecated: 5.9, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use OnlyUnique's persistentModelID instead")
+@available(*, unavailable, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use OnlyUnique's persistentModelID instead")
+extension OnlyUnique: Sendable {
+}
+------------------------------
+@__swiftmacro_1m0016Modelswift_eCJAcfMX122_4_33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLl6UniquefMf_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10OnlyUniqueC2_a33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9OnlyIndex5ModelfMm_.swift
+------------------------------
+@Transient
+private var _$backingData: any SwiftData.BackingData<OnlyIndex> = OnlyIndex.createBackingData()
+
+public var persistentBackingData: any SwiftData.BackingData<OnlyIndex> {
+    get {
+        return _$backingData
+    }
+    set {
+        _$backingData = newValue
+    }
+}
+
+class var schemaMetadata: [SwiftData.Schema.PropertyMetadata] {
+  let storedProperties = [
+    SwiftData.Schema.PropertyMetadata(name: "a", keypath: \OnlyIndex.a, defaultValue: 1, metadata: nil),
+    SwiftData.Schema.PropertyMetadata(name: "b", keypath: \OnlyIndex.b, defaultValue: 1, metadata: nil)
+  ]
+  var otherProperties = [SwiftData.Schema.PropertyMetadata]()
+  if #available(macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2, *) {
+    otherProperties.append(
+      SwiftData.Schema.PropertyMetadata(name: "SwiftData.Schema.Index", keypath: \SwiftData.Schema.encodingVersion, defaultValue: nil, metadata: SwiftData.Schema.Index<OnlyIndex>(.binary([\.a]), .rtree([\.b, \.a]))))
+  }
+
+  return storedProperties + otherProperties
+}
+
+init(backingData: any SwiftData.BackingData<OnlyIndex>) {
+  _a = _SwiftDataNoType()
+  _b = _SwiftDataNoType()
+  self.persistentBackingData = backingData
+}
+
+@Transient private let _$observationRegistrar = Observation.ObservationRegistrar()
+
+internal nonisolated func access<_M>(
+    keyPath: KeyPath<OnlyIndex, _M>
+) {
+  _$observationRegistrar.access(self, keyPath: keyPath)
+}
+
+internal nonisolated func withMutation<_M, _MR>(
+  keyPath: KeyPath<OnlyIndex, _M>,
+  _ mutation: () throws -> _MR
+) rethrows -> _MR {
+  try _$observationRegistrar.withMutation(of: self, keyPath: keyPath, mutation)
+}
+
+struct _SwiftDataNoType {
+}
+------------------------------
+@__swiftmacro_1m9OnlyIndexC1_5ModelfMr_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9OnlyIndexC1a5ModelfMr0_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m9OnlyIndexC1a18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _a: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m9OnlyIndexC1b5ModelfMr1_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m9OnlyIndexC1b18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _b: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m9OnlyIndexC4init5ModelfMr2_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9OnlyIndexC13_$backingData33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9OnlyIndexC22_$observationRegistrar33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9OnlyIndex5ModelfMe_.swift
+------------------------------
+extension OnlyIndex: nonisolated SwiftData.PersistentModel {
+}
+
+extension OnlyIndex: nonisolated Observation.Observable {
+}
+
+@available(swift, deprecated: 5.9, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use OnlyIndex's persistentModelID instead")
+@available(*, unavailable, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use OnlyIndex's persistentModelID instead")
+extension OnlyIndex: Sendable {
+}
+------------------------------
+@__swiftmacro_1m9OnlyIndexC1a18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _a)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.a, to: initialValue)
+        _a = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.a)
+        return self.getValue(forKey: \.a)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.a) {
+            self.setValue(forKey: \.a, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m9OnlyIndexC1b18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _b)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.b, to: initialValue)
+        _b = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.b)
+        return self.getValue(forKey: \.b)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.b) {
+            self.setValue(forKey: \.b, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m0016Modelswift_eCJAcfMX127_4_33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLl5IndexfMf_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9OnlyIndexC2_a33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9OnlyIndexC2_b33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m11EmptyUnique5ModelfMm_.swift
+------------------------------
+@Transient
+private var _$backingData: any SwiftData.BackingData<EmptyUnique> = EmptyUnique.createBackingData()
+
+public var persistentBackingData: any SwiftData.BackingData<EmptyUnique> {
+    get {
+        return _$backingData
+    }
+    set {
+        _$backingData = newValue
+    }
+}
+
+class var schemaMetadata: [SwiftData.Schema.PropertyMetadata] {
+  let storedProperties = [
+    SwiftData.Schema.PropertyMetadata(name: "a", keypath: \EmptyUnique.a, defaultValue: 1, metadata: nil)
+  ]
+  var otherProperties = [SwiftData.Schema.PropertyMetadata]()
+
+  if #available(macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2, *) {
+    otherProperties.append(
+      SwiftData.Schema.PropertyMetadata(name: "SwiftData.Schema.Unique", keypath: \SwiftData.Schema.encodingVersion, defaultValue: nil, metadata: SwiftData.Schema.Unique<EmptyUnique>([])))
+  }
+  return storedProperties + otherProperties
+}
+
+init(backingData: any SwiftData.BackingData<EmptyUnique>) {
+  _a = _SwiftDataNoType()
+  self.persistentBackingData = backingData
+}
+
+@Transient private let _$observationRegistrar = Observation.ObservationRegistrar()
+
+internal nonisolated func access<_M>(
+    keyPath: KeyPath<EmptyUnique, _M>
+) {
+  _$observationRegistrar.access(self, keyPath: keyPath)
+}
+
+internal nonisolated func withMutation<_M, _MR>(
+  keyPath: KeyPath<EmptyUnique, _M>,
+  _ mutation: () throws -> _MR
+) rethrows -> _MR {
+  try _$observationRegistrar.withMutation(of: self, keyPath: keyPath, mutation)
+}
+
+struct _SwiftDataNoType {
+}
+------------------------------
+@__swiftmacro_1m11EmptyUniqueC1_5ModelfMr_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m11EmptyUniqueC1a5ModelfMr0_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m11EmptyUniqueC1a18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _a: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m11EmptyUniqueC4init5ModelfMr1_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m11EmptyUniqueC13_$backingData33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m11EmptyUniqueC22_$observationRegistrar33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m11EmptyUnique5ModelfMe_.swift
+------------------------------
+extension EmptyUnique: nonisolated SwiftData.PersistentModel {
+}
+
+extension EmptyUnique: nonisolated Observation.Observable {
+}
+
+@available(swift, deprecated: 5.9, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use EmptyUnique's persistentModelID instead")
+@available(*, unavailable, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use EmptyUnique's persistentModelID instead")
+extension EmptyUnique: Sendable {
+}
+------------------------------
+@__swiftmacro_1m0016Modelswift_eCJAcfMX133_4_33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLl6UniquefMf_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m11EmptyUniqueC2_a33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m11EmptyUniqueC1a18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _a)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.a, to: initialValue)
+        _a = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.a)
+        return self.getValue(forKey: \.a)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.a) {
+            self.setValue(forKey: \.a, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m11PublicModel0B0fMm_.swift
+------------------------------
+@Transient
+private var _$backingData: any SwiftData.BackingData<PublicModel> = PublicModel.createBackingData()
+
+public var persistentBackingData: any SwiftData.BackingData<PublicModel> {
+    get {
+        return _$backingData
+    }
+    set {
+        _$backingData = newValue
+    }
+}
+
+public class var schemaMetadata: [SwiftData.Schema.PropertyMetadata] {
+  return [
+    SwiftData.Schema.PropertyMetadata(name: "a", keypath: \PublicModel.a, defaultValue: 1, metadata: nil),
+    SwiftData.Schema.PropertyMetadata(name: "b", keypath: \PublicModel.b, defaultValue: 1, metadata: nil)
+  ]
+}
+
+public init(backingData: any SwiftData.BackingData<PublicModel>) {
+  _a = _SwiftDataNoType()
+  _b = _SwiftDataNoType()
+  self.persistentBackingData = backingData
+}
+
+@Transient private let _$observationRegistrar = Observation.ObservationRegistrar()
+
+internal nonisolated func access<_M>(
+    keyPath: KeyPath<PublicModel, _M>
+) {
+  _$observationRegistrar.access(self, keyPath: keyPath)
+}
+
+internal nonisolated func withMutation<_M, _MR>(
+  keyPath: KeyPath<PublicModel, _M>,
+  _ mutation: () throws -> _MR
+) rethrows -> _MR {
+  try _$observationRegistrar.withMutation(of: self, keyPath: keyPath, mutation)
+}
+
+struct _SwiftDataNoType {
+}
+------------------------------
+@__swiftmacro_1m11PublicModelC1a0B0fMr_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m11PublicModelC1a18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _a: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m11PublicModelC1b33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL0B0fMr0_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m11PublicModelC1b33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _b: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m11PublicModelC4init0B0fMr1_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m11PublicModelC13_$backingData33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m11PublicModelC22_$observationRegistrar33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m11PublicModelC2_a33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m11PublicModelC2_b33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m11PublicModel0B0fMe_.swift
+------------------------------
+extension PublicModel: nonisolated SwiftData.PersistentModel {
+}
+
+extension PublicModel: nonisolated Observation.Observable {
+}
+
+@available(swift, deprecated: 5.9, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use PublicModel's persistentModelID instead")
+@available(*, unavailable, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use PublicModel's persistentModelID instead")
+extension PublicModel: Sendable {
+}
+------------------------------
+@__swiftmacro_1m11PublicModelC1a18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _a)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.a, to: initialValue)
+        _a = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.a)
+        return self.getValue(forKey: \.a)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.a) {
+            self.setValue(forKey: \.a, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m11PublicModelC1b33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _b)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.b, to: initialValue)
+        _b = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.b)
+        return self.getValue(forKey: \.b)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.b) {
+            self.setValue(forKey: \.b, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m12PackageModel0B0fMm_.swift
+------------------------------
+@Transient
+private var _$backingData: any SwiftData.BackingData<PackageModel> = PackageModel.createBackingData()
+
+public var persistentBackingData: any SwiftData.BackingData<PackageModel> {
+    get {
+        return _$backingData
+    }
+    set {
+        _$backingData = newValue
+    }
+}
+
+package class var schemaMetadata: [SwiftData.Schema.PropertyMetadata] {
+  return [
+    SwiftData.Schema.PropertyMetadata(name: "a", keypath: \PackageModel.a, defaultValue: 1, metadata: nil)
+  ]
+}
+
+required package init(backingData: any SwiftData.BackingData<PackageModel>) {
+  _a = _SwiftDataNoType()
+  self.persistentBackingData = backingData
+}
+
+@Transient private let _$observationRegistrar = Observation.ObservationRegistrar()
+
+internal nonisolated func access<_M>(
+    keyPath: KeyPath<PackageModel, _M>
+) {
+  _$observationRegistrar.access(self, keyPath: keyPath)
+}
+
+internal nonisolated func withMutation<_M, _MR>(
+  keyPath: KeyPath<PackageModel, _M>,
+  _ mutation: () throws -> _MR
+) rethrows -> _MR {
+  try _$observationRegistrar.withMutation(of: self, keyPath: keyPath, mutation)
+}
+
+struct _SwiftDataNoType {
+}
+------------------------------
+@__swiftmacro_1m12PackageModelC1a0B0fMr_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m12PackageModelC1a18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _a: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m12PackageModelC4init0B0fMr0_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m12PackageModelC13_$backingData33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m12PackageModelC22_$observationRegistrar33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m12PackageModelC2_a33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m12PackageModel0B0fMe_.swift
+------------------------------
+extension PackageModel: nonisolated SwiftData.PersistentModel {
+}
+
+extension PackageModel: nonisolated Observation.Observable {
+}
+
+@available(swift, deprecated: 5.9, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use PackageModel's persistentModelID instead")
+@available(*, unavailable, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use PackageModel's persistentModelID instead")
+extension PackageModel: Sendable {
+}
+------------------------------
+@__swiftmacro_1m12PackageModelC1a18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _a)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.a, to: initialValue)
+        _a = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.a)
+        return self.getValue(forKey: \.a)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.a) {
+            self.setValue(forKey: \.a, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m16FilePrivateModel33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL0C0fMm_.swift
+------------------------------
+@Transient
+private var _$backingData: any SwiftData.BackingData<FilePrivateModel> = FilePrivateModel.createBackingData()
+
+public var persistentBackingData: any SwiftData.BackingData<FilePrivateModel> {
+    get {
+        return _$backingData
+    }
+    set {
+        _$backingData = newValue
+    }
+}
+
+class var schemaMetadata: [SwiftData.Schema.PropertyMetadata] {
+  return [
+    SwiftData.Schema.PropertyMetadata(name: "a", keypath: \FilePrivateModel.a, defaultValue: 1, metadata: nil)
+  ]
+}
+
+required init(backingData: any SwiftData.BackingData<FilePrivateModel>) {
+  _a = _SwiftDataNoType()
+  self.persistentBackingData = backingData
+}
+
+@Transient private let _$observationRegistrar = Observation.ObservationRegistrar()
+
+internal nonisolated func access<_M>(
+    keyPath: KeyPath<FilePrivateModel, _M>
+) {
+  _$observationRegistrar.access(self, keyPath: keyPath)
+}
+
+internal nonisolated func withMutation<_M, _MR>(
+  keyPath: KeyPath<FilePrivateModel, _M>,
+  _ mutation: () throws -> _MR
+) rethrows -> _MR {
+  try _$observationRegistrar.withMutation(of: self, keyPath: keyPath, mutation)
+}
+
+struct _SwiftDataNoType {
+}
+------------------------------
+@__swiftmacro_1m16FilePrivateModel33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLLC1a0C0fMr_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m16FilePrivateModel33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLLC1a18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _a: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m16FilePrivateModel33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLLC4init0C0fMr0_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m16FilePrivateModel33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLLC13_$backingData9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m16FilePrivateModel33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLLC22_$observationRegistrar9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m16FilePrivateModel33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLLC2_a9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m16FilePrivateModel33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL0C0fMe_.swift
+------------------------------
+extension FilePrivateModel: nonisolated SwiftData.PersistentModel {
+}
+
+extension FilePrivateModel: nonisolated Observation.Observable {
+}
+
+@available(swift, deprecated: 5.9, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use FilePrivateModel's persistentModelID instead")
+@available(*, unavailable, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use FilePrivateModel's persistentModelID instead")
+extension FilePrivateModel: Sendable {
+}
+------------------------------
+@__swiftmacro_1m16FilePrivateModel33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLLC1a18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _a)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.a, to: initialValue)
+        _a = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.a)
+        return self.getValue(forKey: \.a)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.a) {
+            self.setValue(forKey: \.a, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m12PrivateModel33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL0B0fMm_.swift
+------------------------------
+@Transient
+private var _$backingData: any SwiftData.BackingData<PrivateModel> = PrivateModel.createBackingData()
+
+public var persistentBackingData: any SwiftData.BackingData<PrivateModel> {
+    get {
+        return _$backingData
+    }
+    set {
+        _$backingData = newValue
+    }
+}
+
+class var schemaMetadata: [SwiftData.Schema.PropertyMetadata] {
+  return [
+    SwiftData.Schema.PropertyMetadata(name: "a", keypath: \PrivateModel.a, defaultValue: 1, metadata: nil)
+  ]
+}
+
+required init(backingData: any SwiftData.BackingData<PrivateModel>) {
+  _a = _SwiftDataNoType()
+  self.persistentBackingData = backingData
+}
+
+@Transient private let _$observationRegistrar = Observation.ObservationRegistrar()
+
+internal nonisolated func access<_M>(
+    keyPath: KeyPath<PrivateModel, _M>
+) {
+  _$observationRegistrar.access(self, keyPath: keyPath)
+}
+
+internal nonisolated func withMutation<_M, _MR>(
+  keyPath: KeyPath<PrivateModel, _M>,
+  _ mutation: () throws -> _MR
+) rethrows -> _MR {
+  try _$observationRegistrar.withMutation(of: self, keyPath: keyPath, mutation)
+}
+
+struct _SwiftDataNoType {
+}
+------------------------------
+@__swiftmacro_1m12PrivateModel33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLLC1a0B0fMr_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m12PrivateModel33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLLC1a18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _a: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m12PrivateModel33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLLC4init0B0fMr0_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m12PrivateModel33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLLC13_$backingData9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m12PrivateModel33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLLC22_$observationRegistrar9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m12PrivateModel33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLLC2_a9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m12PrivateModel33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL0B0fMe_.swift
+------------------------------
+extension PrivateModel: nonisolated SwiftData.PersistentModel {
+}
+
+extension PrivateModel: nonisolated Observation.Observable {
+}
+
+@available(swift, deprecated: 5.9, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use PrivateModel's persistentModelID instead")
+@available(*, unavailable, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use PrivateModel's persistentModelID instead")
+extension PrivateModel: Sendable {
+}
+------------------------------
+@__swiftmacro_1m12PrivateModel33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLLC1a18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _a)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.a, to: initialValue)
+        _a = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.a)
+        return self.getValue(forKey: \.a)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.a) {
+            self.setValue(forKey: \.a, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m13InternalModel0B0fMm_.swift
+------------------------------
+@Transient
+private var _$backingData: any SwiftData.BackingData<InternalModel> = InternalModel.createBackingData()
+
+public var persistentBackingData: any SwiftData.BackingData<InternalModel> {
+    get {
+        return _$backingData
+    }
+    set {
+        _$backingData = newValue
+    }
+}
+
+class var schemaMetadata: [SwiftData.Schema.PropertyMetadata] {
+  return [
+    SwiftData.Schema.PropertyMetadata(name: "a", keypath: \InternalModel.a, defaultValue: 1, metadata: nil)
+  ]
+}
+
+required init(backingData: any SwiftData.BackingData<InternalModel>) {
+  _a = _SwiftDataNoType()
+  self.persistentBackingData = backingData
+}
+
+@Transient private let _$observationRegistrar = Observation.ObservationRegistrar()
+
+internal nonisolated func access<_M>(
+    keyPath: KeyPath<InternalModel, _M>
+) {
+  _$observationRegistrar.access(self, keyPath: keyPath)
+}
+
+internal nonisolated func withMutation<_M, _MR>(
+  keyPath: KeyPath<InternalModel, _M>,
+  _ mutation: () throws -> _MR
+) rethrows -> _MR {
+  try _$observationRegistrar.withMutation(of: self, keyPath: keyPath, mutation)
+}
+
+struct _SwiftDataNoType {
+}
+------------------------------
+@__swiftmacro_1m13InternalModelC1a0B0fMr_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m13InternalModelC1a18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _a: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m13InternalModelC4init0B0fMr0_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m13InternalModelC13_$backingData33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m13InternalModelC22_$observationRegistrar33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m13InternalModelC2_a33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m13InternalModel0B0fMe_.swift
+------------------------------
+extension InternalModel: nonisolated SwiftData.PersistentModel {
+}
+
+extension InternalModel: nonisolated Observation.Observable {
+}
+
+@available(swift, deprecated: 5.9, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use InternalModel's persistentModelID instead")
+@available(*, unavailable, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use InternalModel's persistentModelID instead")
+extension InternalModel: Sendable {
+}
+------------------------------
+@__swiftmacro_1m13InternalModelC1a18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _a)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.a, to: initialValue)
+        _a = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.a)
+        return self.getValue(forKey: \.a)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.a) {
+            self.setValue(forKey: \.a, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m16NonisolatedModel0B0fMm_.swift
+------------------------------
+@Transient
+private var _$backingData: any SwiftData.BackingData<NonisolatedModel> = NonisolatedModel.createBackingData()
+
+public var persistentBackingData: any SwiftData.BackingData<NonisolatedModel> {
+    get {
+        return _$backingData
+    }
+    set {
+        _$backingData = newValue
+    }
+}
+
+class var schemaMetadata: [SwiftData.Schema.PropertyMetadata] {
+  return [
+    SwiftData.Schema.PropertyMetadata(name: "a", keypath: \NonisolatedModel.a, defaultValue: 1, metadata: nil)
+  ]
+}
+
+init(backingData: any SwiftData.BackingData<NonisolatedModel>) {
+  _a = _SwiftDataNoType()
+  self.persistentBackingData = backingData
+}
+
+@Transient private let _$observationRegistrar = Observation.ObservationRegistrar()
+
+internal nonisolated func access<_M>(
+    keyPath: KeyPath<NonisolatedModel, _M>
+) {
+  _$observationRegistrar.access(self, keyPath: keyPath)
+}
+
+internal nonisolated func withMutation<_M, _MR>(
+  keyPath: KeyPath<NonisolatedModel, _M>,
+  _ mutation: () throws -> _MR
+) rethrows -> _MR {
+  try _$observationRegistrar.withMutation(of: self, keyPath: keyPath, mutation)
+}
+
+struct _SwiftDataNoType {
+}
+------------------------------
+@__swiftmacro_1m16NonisolatedModelC1a0B0fMr_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m16NonisolatedModelC1a18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _a: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m16NonisolatedModelC4init0B0fMr0_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m16NonisolatedModelC13_$backingData33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m16NonisolatedModelC22_$observationRegistrar33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m16NonisolatedModelC2_a33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m16NonisolatedModel0B0fMe_.swift
+------------------------------
+extension NonisolatedModel: nonisolated SwiftData.PersistentModel {
+}
+
+extension NonisolatedModel: nonisolated Observation.Observable {
+}
+
+@available(swift, deprecated: 5.9, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use NonisolatedModel's persistentModelID instead")
+@available(*, unavailable, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use NonisolatedModel's persistentModelID instead")
+extension NonisolatedModel: Sendable {
+}
+------------------------------
+@__swiftmacro_1m16NonisolatedModelC1a18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _a)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.a, to: initialValue)
+        _a = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.a)
+        return self.getValue(forKey: \.a)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.a) {
+            self.setValue(forKey: \.a, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m8LongName5ModelfMm_.swift
+------------------------------
+@Transient
+private var _$backingData: any SwiftData.BackingData<LongName> = LongName.createBackingData()
+
+public var persistentBackingData: any SwiftData.BackingData<LongName> {
+    get {
+        return _$backingData
+    }
+    set {
+        _$backingData = newValue
+    }
+}
+
+class var schemaMetadata: [SwiftData.Schema.PropertyMetadata] {
+  return [
+    SwiftData.Schema.PropertyMetadata(name: "a", keypath: \LongName.a, defaultValue: 1, metadata: nil)
+  ]
+}
+
+init(backingData: any SwiftData.BackingData<LongName>) {
+  _a = _SwiftDataNoType()
+  self.persistentBackingData = backingData
+}
+
+@Transient private let _$observationRegistrar = Observation.ObservationRegistrar()
+
+internal nonisolated func access<_M>(
+    keyPath: KeyPath<LongName, _M>
+) {
+  _$observationRegistrar.access(self, keyPath: keyPath)
+}
+
+internal nonisolated func withMutation<_M, _MR>(
+  keyPath: KeyPath<LongName, _M>,
+  _ mutation: () throws -> _MR
+) rethrows -> _MR {
+  try _$observationRegistrar.withMutation(of: self, keyPath: keyPath, mutation)
+}
+
+struct _SwiftDataNoType {
+}
+------------------------------
+@__swiftmacro_1m8LongNameC1a5ModelfMr_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m8LongNameC1a18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _a: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m8LongNameC1a9AttributefMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m8LongNameC4init5ModelfMr0_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m8LongNameC13_$backingData33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m8LongNameC22_$observationRegistrar33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m8LongNameC2_a33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m8LongName5ModelfMe_.swift
+------------------------------
+extension LongName: nonisolated SwiftData.PersistentModel {
+}
+
+extension LongName: nonisolated Observation.Observable {
+}
+
+@available(swift, deprecated: 5.9, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use LongName's persistentModelID instead")
+@available(*, unavailable, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use LongName's persistentModelID instead")
+extension LongName: Sendable {
+}
+------------------------------
+@__swiftmacro_1m8LongNameC1a18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _a)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.a, to: initialValue)
+        _a = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.a)
+        return self.getValue(forKey: \.a)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.a) {
+            self.setValue(forKey: \.a, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m9Available5ModelfMm_.swift
+------------------------------
+@Transient
+private var _$backingData: any SwiftData.BackingData<Available> = Available.createBackingData()
+
+public var persistentBackingData: any SwiftData.BackingData<Available> {
+    get {
+        return _$backingData
+    }
+    set {
+        _$backingData = newValue
+    }
+}
+
+class var schemaMetadata: [SwiftData.Schema.PropertyMetadata] {
+  return [
+    SwiftData.Schema.PropertyMetadata(name: "a", keypath: \Available.a, defaultValue: 1, metadata: nil)
+  ]
+}
+
+init(backingData: any SwiftData.BackingData<Available>) {
+  _a = _SwiftDataNoType()
+  self.persistentBackingData = backingData
+}
+
+@Transient private let _$observationRegistrar = Observation.ObservationRegistrar()
+
+internal nonisolated func access<_M>(
+    keyPath: KeyPath<Available, _M>
+) {
+  _$observationRegistrar.access(self, keyPath: keyPath)
+}
+
+internal nonisolated func withMutation<_M, _MR>(
+  keyPath: KeyPath<Available, _M>,
+  _ mutation: () throws -> _MR
+) rethrows -> _MR {
+  try _$observationRegistrar.withMutation(of: self, keyPath: keyPath, mutation)
+}
+
+struct _SwiftDataNoType {
+}
+------------------------------
+@__swiftmacro_1m9AvailableC1a5ModelfMr_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m9AvailableC1a18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _a: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m9AvailableC4init5ModelfMr0_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9AvailableC13_$backingData33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9AvailableC22_$observationRegistrar33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9AvailableC2_a33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9Available5ModelfMe_.swift
+------------------------------
+@available(iOS 18, *) @available(macOS 15, *)
+extension Available: nonisolated SwiftData.PersistentModel {
+}
+
+@available(iOS 18, *) @available(macOS 15, *)
+extension Available: nonisolated Observation.Observable {
+}
+
+@available(swift, deprecated: 5.9, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use Available's persistentModelID instead")
+@available(*, unavailable, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use Available's persistentModelID instead")
+extension Available: Sendable {
+}
+------------------------------
+@__swiftmacro_1m9AvailableC1a18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _a)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.a, to: initialValue)
+        _a = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.a)
+        return self.getValue(forKey: \.a)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.a) {
+            self.setValue(forKey: \.a, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m14AvailableAfter5ModelfMm_.swift
+------------------------------
+@Transient
+private var _$backingData: any SwiftData.BackingData<AvailableAfter> = AvailableAfter.createBackingData()
+
+public var persistentBackingData: any SwiftData.BackingData<AvailableAfter> {
+    get {
+        return _$backingData
+    }
+    set {
+        _$backingData = newValue
+    }
+}
+
+class var schemaMetadata: [SwiftData.Schema.PropertyMetadata] {
+  return [
+    SwiftData.Schema.PropertyMetadata(name: "a", keypath: \AvailableAfter.a, defaultValue: 1, metadata: nil)
+  ]
+}
+
+init(backingData: any SwiftData.BackingData<AvailableAfter>) {
+  _a = _SwiftDataNoType()
+  self.persistentBackingData = backingData
+}
+
+@Transient private let _$observationRegistrar = Observation.ObservationRegistrar()
+
+internal nonisolated func access<_M>(
+    keyPath: KeyPath<AvailableAfter, _M>
+) {
+  _$observationRegistrar.access(self, keyPath: keyPath)
+}
+
+internal nonisolated func withMutation<_M, _MR>(
+  keyPath: KeyPath<AvailableAfter, _M>,
+  _ mutation: () throws -> _MR
+) rethrows -> _MR {
+  try _$observationRegistrar.withMutation(of: self, keyPath: keyPath, mutation)
+}
+
+struct _SwiftDataNoType {
+}
+------------------------------
+@__swiftmacro_1m14AvailableAfterC1a5ModelfMr_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m14AvailableAfterC1a18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _a: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m14AvailableAfterC4init5ModelfMr0_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m14AvailableAfterC13_$backingData33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m14AvailableAfterC22_$observationRegistrar33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m14AvailableAfterC2_a33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m14AvailableAfter5ModelfMe_.swift
+------------------------------
+@available(iOS 18, *)
+extension AvailableAfter: nonisolated SwiftData.PersistentModel {
+}
+
+@available(iOS 18, *)
+extension AvailableAfter: nonisolated Observation.Observable {
+}
+
+@available(swift, deprecated: 5.9, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use AvailableAfter's persistentModelID instead")
+@available(*, unavailable, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use AvailableAfter's persistentModelID instead")
+extension AvailableAfter: Sendable {
+}
+------------------------------
+@__swiftmacro_1m14AvailableAfterC1a18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _a)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.a, to: initialValue)
+        _a = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.a)
+        return self.getValue(forKey: \.a)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.a) {
+            self.setValue(forKey: \.a, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m5OuterV5InnerV6Nested5ModelfMm_.swift
+------------------------------
+@Transient
+private var _$backingData: any SwiftData.BackingData<Nested> = Nested.createBackingData()
+
+public var persistentBackingData: any SwiftData.BackingData<Nested> {
+    get {
+        return _$backingData
+    }
+    set {
+        _$backingData = newValue
+    }
+}
+
+class var schemaMetadata: [SwiftData.Schema.PropertyMetadata] {
+  let storedProperties = [
+    SwiftData.Schema.PropertyMetadata(name: "a", keypath: \Nested.a, defaultValue: 1, metadata: nil)
+  ]
+  var otherProperties = [SwiftData.Schema.PropertyMetadata]()
+
+  if #available(macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2, *) {
+    otherProperties.append(
+      SwiftData.Schema.PropertyMetadata(name: "SwiftData.Schema.Unique", keypath: \SwiftData.Schema.encodingVersion, defaultValue: nil, metadata: SwiftData.Schema.Unique<Nested>([\.a])))
+  }
+  return storedProperties + otherProperties
+}
+
+init(backingData: any SwiftData.BackingData<Nested>) {
+  _a = _SwiftDataNoType()
+  self.persistentBackingData = backingData
+}
+
+@Transient private let _$observationRegistrar = Observation.ObservationRegistrar()
+
+internal nonisolated func access<_M>(
+    keyPath: KeyPath<Nested, _M>
+) {
+  _$observationRegistrar.access(self, keyPath: keyPath)
+}
+
+internal nonisolated func withMutation<_M, _MR>(
+  keyPath: KeyPath<Nested, _M>,
+  _ mutation: () throws -> _MR
+) rethrows -> _MR {
+  try _$observationRegistrar.withMutation(of: self, keyPath: keyPath, mutation)
+}
+
+struct _SwiftDataNoType {
+}
+------------------------------
+@__swiftmacro_1m5OuterV5InnerV6NestedC1_5ModelfMr_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5OuterV5InnerV6NestedC1a5ModelfMr0_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m5OuterV5InnerV6NestedC1a18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _a: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m5OuterV5InnerV6NestedC4init5ModelfMr1_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5OuterV5InnerV6NestedC13_$backingData33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5OuterV5InnerV6NestedC22_$observationRegistrar33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5OuterV5InnerV6Nested5ModelfMe_.swift
+------------------------------
+extension Outer.Inner.Nested: nonisolated SwiftData.PersistentModel {
+}
+
+extension Outer.Inner.Nested: nonisolated Observation.Observable {
+}
+
+@available(swift, deprecated: 5.9, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use Outer.Inner.Nested's persistentModelID instead")
+@available(*, unavailable, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use Outer.Inner.Nested's persistentModelID instead")
+extension Outer.Inner.Nested: Sendable {
+}
+------------------------------
+@__swiftmacro_1m5OuterV5InnerV6NestedC1a18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _a)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.a, to: initialValue)
+        _a = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.a)
+        return self.getValue(forKey: \.a)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.a) {
+            self.setValue(forKey: \.a, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m0016Modelswift_eCJAcfMX180_12_33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLl6UniquefMf_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5OuterV5InnerV6NestedC2_a33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5OuterV11InExtension5ModelfMm_.swift
+------------------------------
+@Transient
+private var _$backingData: any SwiftData.BackingData<InExtension> = InExtension.createBackingData()
+
+public var persistentBackingData: any SwiftData.BackingData<InExtension> {
+    get {
+        return _$backingData
+    }
+    set {
+        _$backingData = newValue
+    }
+}
+
+class var schemaMetadata: [SwiftData.Schema.PropertyMetadata] {
+  return [
+    SwiftData.Schema.PropertyMetadata(name: "a", keypath: \InExtension.a, defaultValue: 1, metadata: nil)
+  ]
+}
+
+init(backingData: any SwiftData.BackingData<InExtension>) {
+  _a = _SwiftDataNoType()
+  self.persistentBackingData = backingData
+}
+
+@Transient private let _$observationRegistrar = Observation.ObservationRegistrar()
+
+internal nonisolated func access<_M>(
+    keyPath: KeyPath<InExtension, _M>
+) {
+  _$observationRegistrar.access(self, keyPath: keyPath)
+}
+
+internal nonisolated func withMutation<_M, _MR>(
+  keyPath: KeyPath<InExtension, _M>,
+  _ mutation: () throws -> _MR
+) rethrows -> _MR {
+  try _$observationRegistrar.withMutation(of: self, keyPath: keyPath, mutation)
+}
+
+struct _SwiftDataNoType {
+}
+------------------------------
+@__swiftmacro_1m5OuterV11InExtensionC1a5ModelfMr_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m5OuterV11InExtensionC1a18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _a: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m5OuterV11InExtensionC4init5ModelfMr0_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5OuterV11InExtensionC13_$backingData33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5OuterV11InExtensionC22_$observationRegistrar33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5OuterV11InExtensionC2_a33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5OuterV11InExtension5ModelfMe_.swift
+------------------------------
+extension Outer.InExtension: nonisolated SwiftData.PersistentModel {
+}
+
+extension Outer.InExtension: nonisolated Observation.Observable {
+}
+
+@available(swift, deprecated: 5.9, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use Outer.InExtension's persistentModelID instead")
+@available(*, unavailable, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use Outer.InExtension's persistentModelID instead")
+extension Outer.InExtension: Sendable {
+}
+------------------------------
+@__swiftmacro_1m5OuterV11InExtensionC1a18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _a)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.a, to: initialValue)
+        _a = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.a)
+        return self.getValue(forKey: \.a)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.a) {
+            self.setValue(forKey: \.a, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m10Conforming5ModelfMm_.swift
+------------------------------
+@Transient
+private var _$backingData: any SwiftData.BackingData<Conforming> = Conforming.createBackingData()
+
+public var persistentBackingData: any SwiftData.BackingData<Conforming> {
+    get {
+        return _$backingData
+    }
+    set {
+        _$backingData = newValue
+    }
+}
+
+class var schemaMetadata: [SwiftData.Schema.PropertyMetadata] {
+  return [
+    SwiftData.Schema.PropertyMetadata(name: "a", keypath: \Conforming.a, defaultValue: 1, metadata: nil)
+  ]
+}
+
+init(backingData: any SwiftData.BackingData<Conforming>) {
+  _a = _SwiftDataNoType()
+  self.persistentBackingData = backingData
+}
+
+@Transient private let _$observationRegistrar = Observation.ObservationRegistrar()
+
+internal nonisolated func access<_M>(
+    keyPath: KeyPath<Conforming, _M>
+) {
+  _$observationRegistrar.access(self, keyPath: keyPath)
+}
+
+internal nonisolated func withMutation<_M, _MR>(
+  keyPath: KeyPath<Conforming, _M>,
+  _ mutation: () throws -> _MR
+) rethrows -> _MR {
+  try _$observationRegistrar.withMutation(of: self, keyPath: keyPath, mutation)
+}
+
+struct _SwiftDataNoType {
+}
+------------------------------
+@__swiftmacro_1m10ConformingC1a5ModelfMr_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m10ConformingC1a18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _a: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m10ConformingC4init5ModelfMr0_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10ConformingC4init5ModelfMr1_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10ConformingC4init5ModelfMr2_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10ConformingC13_$backingData33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10ConformingC22_$observationRegistrar33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10ConformingC2_a33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m10Conforming5ModelfMe_.swift
+------------------------------
+extension Conforming: nonisolated SwiftData.PersistentModel {
+}
+
+extension Conforming: nonisolated Observation.Observable {
+}
+
+@available(swift, deprecated: 5.9, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use Conforming's persistentModelID instead")
+@available(*, unavailable, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use Conforming's persistentModelID instead")
+extension Conforming: Sendable {
+}
+------------------------------
+@__swiftmacro_1m10ConformingC1a18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _a)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.a, to: initialValue)
+        _a = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.a)
+        return self.getValue(forKey: \.a)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.a) {
+            self.setValue(forKey: \.a, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m4Base5ModelfMm_.swift
+------------------------------
+@Transient
+private var _$backingData: any SwiftData.BackingData<Base> = Base.createBackingData()
+
+public var persistentBackingData: any SwiftData.BackingData<Base> {
+    get {
+        return _$backingData
+    }
+    set {
+        _$backingData = newValue
+    }
+}
+
+class var schemaMetadata: [SwiftData.Schema.PropertyMetadata] {
+  return [
+    SwiftData.Schema.PropertyMetadata(name: "a", keypath: \Base.a, defaultValue: 1, metadata: nil)
+  ]
+}
+
+required init(backingData: any SwiftData.BackingData<Base>) {
+  _a = _SwiftDataNoType()
+  self.persistentBackingData = backingData
+}
+
+@Transient private let _$observationRegistrar = Observation.ObservationRegistrar()
+
+internal nonisolated func access<_M>(
+    keyPath: KeyPath<Base, _M>
+) {
+  _$observationRegistrar.access(self, keyPath: keyPath)
+}
+
+internal nonisolated func withMutation<_M, _MR>(
+  keyPath: KeyPath<Base, _M>,
+  _ mutation: () throws -> _MR
+) rethrows -> _MR {
+  try _$observationRegistrar.withMutation(of: self, keyPath: keyPath, mutation)
+}
+
+struct _SwiftDataNoType {
+}
+------------------------------
+@__swiftmacro_1m4BaseC1a5ModelfMr_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m4BaseC1a18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _a: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m4BaseC4init5ModelfMr0_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m4BaseC13_$backingData33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m4BaseC22_$observationRegistrar33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m4BaseC2_a33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m4Base5ModelfMe_.swift
+------------------------------
+extension Base: nonisolated SwiftData.PersistentModel {
+}
+
+extension Base: nonisolated Observation.Observable {
+}
+
+@available(swift, deprecated: 5.9, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use Base's persistentModelID instead")
+@available(*, unavailable, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use Base's persistentModelID instead")
+extension Base: Sendable {
+}
+------------------------------
+@__swiftmacro_1m4BaseC1a18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _a)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.a, to: initialValue)
+        _a = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.a)
+        return self.getValue(forKey: \.a)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.a) {
+            self.setValue(forKey: \.a, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m8Subclass5ModelfMm_.swift
+------------------------------
+@Transient
+private var _$backingData: any SwiftData.BackingData<Subclass> = Subclass.createBackingData()
+
+override class var schemaMetadata: [SwiftData.Schema.PropertyMetadata] {
+  let storedProperties = [
+    SwiftData.Schema.PropertyMetadata(name: "b", keypath: \Subclass.b, defaultValue: 1, metadata: nil)
+  ]
+  var otherProperties = [SwiftData.Schema.PropertyMetadata]()
+  if #available(macOS 15, iOS 18, tvOS 18, watchOS 11, visionOS 2, *) {
+    otherProperties.append(
+      SwiftData.Schema.PropertyMetadata(name: "SwiftData.Schema.Index", keypath: \SwiftData.Schema.encodingVersion, defaultValue: nil, metadata: SwiftData.Schema.Index<Subclass>([\.b])))
+  }
+
+  return storedProperties + otherProperties
+}
+
+required init(backingData: any SwiftData.BackingData<Root>) {
+  _b = _SwiftDataNoType()
+  _$backingData = backingData._generateCurrentClassBackingData()
+  super.init(backingData: backingData._superClassBackingData(of: Subclass.self))
+}
+
+@Transient private let _$observationRegistrar = Observation.ObservationRegistrar()
+
+internal nonisolated func access<_M>(
+    keyPath: KeyPath<Subclass, _M>
+) {
+  _$observationRegistrar.access(self, keyPath: keyPath)
+}
+
+internal nonisolated func withMutation<_M, _MR>(
+  keyPath: KeyPath<Subclass, _M>,
+  _ mutation: () throws -> _MR
+) rethrows -> _MR {
+  try _$observationRegistrar.withMutation(of: self, keyPath: keyPath, mutation)
+}
+
+struct _SwiftDataNoType {
+}
+------------------------------
+@__swiftmacro_1m8SubclassC1_5ModelfMr_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m8SubclassC1b5ModelfMr0_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m8SubclassC1b18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _b: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m8SubclassC4init5ModelfMr1_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m8SubclassC13_$backingData33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m8SubclassC22_$observationRegistrar33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m8Subclass5ModelfMe_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m8SubclassC1b18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _b)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.b, to: initialValue)
+        _b = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.b)
+        return self.getValue(forKey: \.b)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.b) {
+            self.setValue(forKey: \.b, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m0016Modelswift_eCJAcfMX205_4_33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLl5IndexfMf_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m8SubclassC2_b33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m010SubclassOfA05ModelfMm_.swift
+------------------------------
+@Transient
+private var _$backingData: any SwiftData.BackingData<SubclassOfSubclass> = SubclassOfSubclass.createBackingData()
+
+override class var schemaMetadata: [SwiftData.Schema.PropertyMetadata] {
+  return [
+    SwiftData.Schema.PropertyMetadata(name: "c", keypath: \SubclassOfSubclass.c, defaultValue: 1, metadata: nil)
+  ]
+}
+
+required init(backingData: any SwiftData.BackingData<Root>) {
+  _c = _SwiftDataNoType()
+  _$backingData = backingData._generateCurrentClassBackingData()
+  super.init(backingData: backingData._superClassBackingData(of: SubclassOfSubclass.self))
+}
+
+@Transient private let _$observationRegistrar = Observation.ObservationRegistrar()
+
+internal nonisolated func access<_M>(
+    keyPath: KeyPath<SubclassOfSubclass, _M>
+) {
+  _$observationRegistrar.access(self, keyPath: keyPath)
+}
+
+internal nonisolated func withMutation<_M, _MR>(
+  keyPath: KeyPath<SubclassOfSubclass, _M>,
+  _ mutation: () throws -> _MR
+) rethrows -> _MR {
+  try _$observationRegistrar.withMutation(of: self, keyPath: keyPath, mutation)
+}
+
+struct _SwiftDataNoType {
+}
+------------------------------
+@__swiftmacro_1m010SubclassOfA0C1c5ModelfMr_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m010SubclassOfA0C1c18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _c: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m010SubclassOfA0C4init5ModelfMr0_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m010SubclassOfA0C13_$backingData33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m010SubclassOfA0C22_$observationRegistrar33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m010SubclassOfA0C2_c33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m010SubclassOfA0C1c18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _c)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.c, to: initialValue)
+        _c = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.c)
+        return self.getValue(forKey: \.c)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.c) {
+            self.setValue(forKey: \.c, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m010SubclassOfA05ModelfMe_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m15SubclassOfPlain5ModelfMm_.swift
+------------------------------
+@Transient
+private var _$backingData: any SwiftData.BackingData<SubclassOfPlain> = SubclassOfPlain.createBackingData()
+
+public var persistentBackingData: any SwiftData.BackingData<SubclassOfPlain> {
+    get {
+        return _$backingData
+    }
+    set {
+        _$backingData = newValue
+    }
+}
+
+class var schemaMetadata: [SwiftData.Schema.PropertyMetadata] {
+  return [
+    SwiftData.Schema.PropertyMetadata(name: "a", keypath: \SubclassOfPlain.a, defaultValue: 1, metadata: nil)
+  ]
+}
+
+init(backingData: any SwiftData.BackingData<SubclassOfPlain>) {
+  _a = _SwiftDataNoType()
+  self.persistentBackingData = backingData
+}
+
+@Transient private let _$observationRegistrar = Observation.ObservationRegistrar()
+
+internal nonisolated func access<_M>(
+    keyPath: KeyPath<SubclassOfPlain, _M>
+) {
+  _$observationRegistrar.access(self, keyPath: keyPath)
+}
+
+internal nonisolated func withMutation<_M, _MR>(
+  keyPath: KeyPath<SubclassOfPlain, _M>,
+  _ mutation: () throws -> _MR
+) rethrows -> _MR {
+  try _$observationRegistrar.withMutation(of: self, keyPath: keyPath, mutation)
+}
+
+struct _SwiftDataNoType {
+}
+------------------------------
+@__swiftmacro_1m15SubclassOfPlainC1a5ModelfMr_.swift
+------------------------------
+@_PersistedProperty
+------------------------------
+@__swiftmacro_1m15SubclassOfPlainC1a18_PersistedPropertyfMp_.swift
+------------------------------
+@Transient
+private var _a: _SwiftDataNoType = _SwiftDataNoType()
+------------------------------
+@__swiftmacro_1m15SubclassOfPlainC4init5ModelfMr0_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m15SubclassOfPlainC13_$backingData33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m15SubclassOfPlainC22_$observationRegistrar33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m15SubclassOfPlainC2_a33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL9TransientfMp_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m15SubclassOfPlainC1a18_PersistedPropertyfMa_.swift
+------------------------------
+{
+    @storageRestrictions(accesses: _$backingData, initializes: _a)
+    init(initialValue) {
+        _$backingData.setValue(forKey: \.a, to: initialValue)
+        _a = _SwiftDataNoType()
+    }
+    get {
+        _$observationRegistrar.access(self, keyPath: \.a)
+        return self.getValue(forKey: \.a)
+    }
+    set {
+        _$observationRegistrar.withMutation(of: self, keyPath: \.a) {
+            self.setValue(forKey: \.a, to: newValue)
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m15SubclassOfPlain5ModelfMe_.swift
+------------------------------
+extension SubclassOfPlain: nonisolated SwiftData.PersistentModel {
+}
+
+extension SubclassOfPlain: nonisolated Observation.Observable {
+}
+
+@available(swift, deprecated: 5.9, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use SubclassOfPlain's persistentModelID instead")
+@available(*, unavailable, message: "PersistentModels are not Sendable, consider utilizing a ModelActor or use SubclassOfPlain's persistentModelID instead")
+extension SubclassOfPlain: Sendable {
+}
+------------------------------
+@__swiftmacro_1m6Worker10ModelActorfMm_.swift
+------------------------------
+nonisolated let modelExecutor: any SwiftData.ModelExecutor
+
+nonisolated let modelContainer: SwiftData.ModelContainer
+
+init(modelContainer: SwiftData.ModelContainer) {
+    let modelContext = ModelContext(modelContainer)
+    self.modelExecutor = DefaultSerialModelExecutor(modelContext: modelContext)
+    self.modelContainer = modelContainer
+}
+------------------------------
+@__swiftmacro_1m6Worker10ModelActorfMe_.swift
+------------------------------
+extension Worker: SwiftData.ModelActor {
+}
+------------------------------
+@__swiftmacro_1m12PublicWorker10ModelActorfMm_.swift
+------------------------------
+public nonisolated let modelExecutor: any SwiftData.ModelExecutor
+
+public nonisolated let modelContainer: SwiftData.ModelContainer
+
+public init(modelContainer: SwiftData.ModelContainer) {
+    let modelContext = ModelContext(modelContainer)
+    self.modelExecutor = DefaultSerialModelExecutor(modelContext: modelContext)
+    self.modelContainer = modelContainer
+}
+------------------------------
+@__swiftmacro_1m12PublicWorker10ModelActorfMe_.swift
+------------------------------
+extension PublicWorker: SwiftData.ModelActor {
+}
+------------------------------
+@__swiftmacro_1m13PrivateWorker33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL10ModelActorfMm_.swift
+------------------------------
+nonisolated let modelExecutor: any SwiftData.ModelExecutor
+
+nonisolated let modelContainer: SwiftData.ModelContainer
+
+init(modelContainer: SwiftData.ModelContainer) {
+    let modelContext = ModelContext(modelContainer)
+    self.modelExecutor = DefaultSerialModelExecutor(modelContext: modelContext)
+    self.modelContainer = modelContainer
+}
+------------------------------
+@__swiftmacro_1m13PrivateWorker33_CC1A6CEBDF1ADBC0CF1B2C07A1C63F5BLL10ModelActorfMe_.swift
+------------------------------
+extension PrivateWorker: SwiftData.ModelActor {
+}
+------------------------------
+@__swiftmacro_1m15AvailableWorker10ModelActorfMm_.swift
+------------------------------
+nonisolated let modelExecutor: any SwiftData.ModelExecutor
+
+nonisolated let modelContainer: SwiftData.ModelContainer
+
+init(modelContainer: SwiftData.ModelContainer) {
+    let modelContext = ModelContext(modelContainer)
+    self.modelExecutor = DefaultSerialModelExecutor(modelContext: modelContext)
+    self.modelContainer = modelContainer
+}
+------------------------------
+@__swiftmacro_1m15AvailableWorker10ModelActorfMe_.swift
+------------------------------
+@available(iOS 18, *)
+extension AvailableWorker: SwiftData.ModelActor {
+}
+------------------------------
+@__swiftmacro_1m5OuterV12NestedWorker10ModelActorfMm_.swift
+------------------------------
+nonisolated let modelExecutor: any SwiftData.ModelExecutor
+
+nonisolated let modelContainer: SwiftData.ModelContainer
+
+init(modelContainer: SwiftData.ModelContainer) {
+    let modelContext = ModelContext(modelContainer)
+    self.modelExecutor = DefaultSerialModelExecutor(modelContext: modelContext)
+    self.modelContainer = modelContainer
+}
+------------------------------
+@__swiftmacro_1m5OuterV12NestedWorker10ModelActorfMe_.swift
+------------------------------
+extension Outer.NestedWorker: SwiftData.ModelActor {
+}
+------------------------------

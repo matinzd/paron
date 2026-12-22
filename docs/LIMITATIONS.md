@@ -107,11 +107,9 @@ An `Assets.car` compiled on a Mac has none of these limits ([`ASSETS.md`](ASSETS
 * **Swift must have the major and minor version of the SDK's compiler**, 6.4 for an Xcode 27
   SDK. Another version is refused ([`USAGE.md`](USAGE.md#the-swift-toolchain)).
 * **On Linux, some macros of Apple's frameworks are missing**, and a file that uses one stops the
-  build with the name of the macro: `@Model` and the others of SwiftData, `@Generable` and the
-  others of FoundationModels, the macros of AppIntents and TipKit, and `@Animatable`.
-  `@State`, `@Entry`, `#Preview`, `#Predicate` and `@Observable` work ([`SWIFT.md`](SWIFT.md)).
-* **On Linux, `#Predicate` refuses `localizedStandardContains`**, `localizedCompare` and
-  `caseInsensitiveCompare`.
+  build with the name of the macro: `@Generable` and the others of FoundationModels, and the
+  macros of AppIntents and TipKit. The ones of SwiftUI, SwiftData, Foundation and Observation
+  work ([`SWIFT.md`](SWIFT.md#the-macros)).
 * **On Linux, Swift cannot use C++ directly** (`SWIFT_OBJC_INTEROP_MODE = objcxx`): the toolchain
   has no `Cxx` module for iOS. Swift can use C++ through Objective-C.
 * **On Linux, a Swift app for iOS 15.0 to 15.3** needs a library that `xcp sdk prepare` copies

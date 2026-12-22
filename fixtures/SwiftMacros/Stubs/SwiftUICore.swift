@@ -96,3 +96,108 @@ public macro _SwiftUIEntryTypeCheck<T: AnyObject>(
 public macro _SwiftUIEntryTypeCheck<T: AnyObject>(
     _ type: T?.Type, macroName: String, propertyName: String
 ) -> Void = #externalMacro(module: "SwiftUIMacros", type: "EntryTypeCheckClassMacro")
+
+public struct Animation { public static let `default` = Animation() }
+
+public protocol VectorArithmetic: AdditiveArithmetic {}
+extension Double: VectorArithmetic {}
+extension CGFloat: VectorArithmetic {}
+public protocol Animatable {
+    associatedtype AnimatableData: VectorArithmetic
+    var animatableData: AnimatableData { get set }
+}
+public struct EmptyAnimatableData: VectorArithmetic {
+    public static var zero: EmptyAnimatableData { EmptyAnimatableData() }
+    public static func + (a: Self, b: Self) -> Self { a }
+    public static func - (a: Self, b: Self) -> Self { a }
+}
+public struct AnimatablePair<First: VectorArithmetic, Second: VectorArithmetic>: VectorArithmetic {
+    public var first: First
+    public var second: Second
+    public init(_ first: First, _ second: Second) { (self.first, self.second) = (first, second) }
+    public init(_ first: First.Type, _ second: Second.Type) { self.init(.zero, .zero) }
+    public static var zero: Self { Self(.zero, .zero) }
+    public static func + (a: Self, b: Self) -> Self { a }
+    public static func - (a: Self, b: Self) -> Self { a }
+}
+public struct AnimatableValues<each Value: VectorArithmetic>: VectorArithmetic {
+    public var value: (repeat each Value)
+    public init(_ value: repeat each Value) { self.value = (repeat each value) }
+    public init(_ type: repeat (each Value).Type) { value = (repeat (each Value).zero) }
+    public static var zero: Self { Self(repeat (each Value).zero) }
+    public static func + (a: Self, b: Self) -> Self { a }
+    public static func - (a: Self, b: Self) -> Self { a }
+    public static func == (a: Self, b: Self) -> Bool { true }
+}
+public struct Angle: Animatable {
+    public static let zero = Angle()
+    public var animatableData = 0.0
+}
+
+extension Animatable {
+    public static subscript<T: VectorArithmetic>(_animatableType _: KeyPath<Self, T>) -> T.Type {
+        T.self
+    }
+    @_disfavoredOverload
+    public static subscript<T: Animatable>(
+        _animatableType _: KeyPath<Self, T>
+    ) -> T.AnimatableData.Type { T.AnimatableData.self }
+    @_disfavoredOverload
+    public static subscript<T>(_animatableType _: KeyPath<Self, T>) -> T.Type { T.self }
+    public subscript<T: VectorArithmetic>(_animatableValue path: WritableKeyPath<Self, T>) -> T {
+        get { self[keyPath: path] }
+        set { self[keyPath: path] = newValue }
+    }
+    public subscript<T: VectorArithmetic>(
+        _animatableValue path: ReferenceWritableKeyPath<Self, T>
+    ) -> T {
+        get { self[keyPath: path] }
+        nonmutating set { self[keyPath: path] = newValue }
+    }
+    @_disfavoredOverload
+    public subscript<T: Animatable>(
+        _animatableValue path: WritableKeyPath<Self, T>
+    ) -> T.AnimatableData {
+        get { self[keyPath: path].animatableData }
+        set { self[keyPath: path].animatableData = newValue }
+    }
+    @_disfavoredOverload
+    public subscript<T>(_animatableValue path: WritableKeyPath<Self, T>) -> EmptyAnimatableData {
+        get { .zero }
+        nonmutating set {}
+    }
+}
+
+// The SDK picks one of the two by the version of iOS, which this machine does not have.
+#if BEFORE_IOS_26
+    public typealias AnimatableKind = AnimatablePair<EmptyAnimatableData, EmptyAnimatableData>
+    @freestanding(declaration)
+    public macro _SwiftUIAnimatableDataProperty(
+        animatableMacroContext: String, kind: AnimatableKind
+    ) = #externalMacro(module: "SwiftUIMacros", type: "AnimatablePairDataPropertyMacro")
+#else
+    public typealias AnimatableKind = AnimatableValues< >
+    @freestanding(declaration)
+    public macro _SwiftUIAnimatableDataProperty(
+        animatableMacroContext: String, kind: AnimatableKind
+    ) = #externalMacro(module: "SwiftUIMacros", type: "AnimatableValuesDataPropertyMacro")
+#endif
+public func _animatableMacroKind() -> AnimatableKind { .zero }
+
+@attached(extension, conformances: Animatable) @attached(member, names: named(animatableData))
+public macro Animatable() = #externalMacro(module: "SwiftUIMacros", type: "AnimatableValuesMacro")
+@attached(accessor, names: named(willSet))
+public macro AnimatableIgnored() =
+    #externalMacro(module: "SwiftUIMacros", type: "AnimatableIgnoredMacro")
+@attached(accessor)
+public macro _AnimatableData() =
+    #externalMacro(module: "SwiftUIMacros", type: "AnimatableValuesDataMacro")
+@attached(accessor)
+public macro _AnimatablePairData() =
+    #externalMacro(module: "SwiftUIMacros", type: "AnimatablePairDataMacro")
+@freestanding(expression)
+public macro _SwiftUIAnimatableProperty<T: VectorArithmetic>(_ type: T.Type) -> T.Type =
+    #externalMacro(module: "SwiftUIMacros", type: "AnimatablePropertyMacro")
+@freestanding(expression)
+public macro _SwiftUIAnimatableProperty<T>(_ type: T.Type) -> EmptyAnimatableData.Type =
+    #externalMacro(module: "SwiftUIMacros", type: "InvalidAnimatablePropertyMacro")

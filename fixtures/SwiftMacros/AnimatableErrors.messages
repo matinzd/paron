@@ -1,0 +1,18 @@
+3:1: error: '@Animatable' macro has no effect; it can only attach to types with animatable properties.
+4:1: error: '@Animatable' macro has no effect; it can only attach to types with animatable properties.
+5:1: error: '@Animatable' macro has no effect; it can only attach to types with animatable properties.
+6:1: error: '@Animatable' macro has no effect; it can only attach to types with animatable properties.
+7:1: error: '@Animatable' macro has no effect; it can only attach to types with animatable properties.
+8:1: error: '@Animatable' macro has no effect; it can only attach to types with animatable properties.
+9:1: error: '@Animatable' macro has no effect; it can only attach to types with animatable properties.
+10:1: error: '@Animatable' macro cannot attach to actors.
+11:1: error: '@Animatable' macro cannot attach to actors.
+12:1: warning: '@Animatable' macro has no effect on types with 'animatableData' property.
+19:1: warning: '@Animatable' macro has no effect on types with 'animatableData' property.
+24:18: error: Cannot automatically synthesize 'animatableData'.
+25:16: error: Cannot automatically synthesize 'animatableData'.
+26:20: error: Cannot automatically synthesize 'animatableData'.
+30:5: warning: '@AnimatableIgnored' macro has no effect outside of an '@Animatable' type.
+31:5: warning: '@AnimatableIgnored' macro has no effect outside of an '@Animatable' type.
+34:21: warning: '@AnimatableIgnored' macro has no effect outside of an '@Animatable' type.
+37:21: warning: '@AnimatableIgnored' macro has no effect outside of an '@Animatable' type.
