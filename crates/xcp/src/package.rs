@@ -563,11 +563,18 @@ fn check_uncompiled_resources(resources: &[crate::pbxproj::Resource]) -> io::Res
     ))
 }
 
+/// Files of Finder and of version control, which Xcode leaves out of a folder that it
+/// copies.
+const NOT_COPIED: &[&str] = &[".DS_Store", ".git", ".hg", ".svn", "CVS"];
+
 /// Copy a directory, keeping the symbolic links inside it as links.
 pub(crate) fn copy_tree(source: &Path, destination: &Path) -> io::Result<()> {
     fs::create_dir_all(destination)?;
     for entry in fs::read_dir(source)? {
         let entry = entry?;
+        if NOT_COPIED.iter().any(|name| entry.file_name() == *name) {
+            continue;
+        }
         let path = entry.path();
         let target = destination.join(entry.file_name());
         let kind = entry.file_type()?;
@@ -826,6 +833,29 @@ mod tests {
             fs::read_link(dir.join("copy/Versions/Current")).unwrap(),
             Path::new("A")
         );
+    }
+
+    #[test]
+    fn a_copied_directory_has_no_files_of_version_control() {
+        let dir = temp_dir("copy_git");
+        let source = dir.join("source");
+        for file in [
+            "a.txt",
+            ".DS_Store",
+            ".git/HEAD",
+            "sub/CVS/Root",
+            "sub/.hidden",
+        ] {
+            let path = source.join(file);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, "x").unwrap();
+        }
+        let copy = dir.join("copy");
+        copy_tree(&source, &copy).expect("copies");
+        assert!(copy.join("a.txt").is_file() && copy.join("sub/.hidden").is_file());
+        for left_out in [".DS_Store", ".git", "sub/CVS"] {
+            assert!(!copy.join(left_out).exists(), "{left_out}");
+        }
     }
 
     #[test]
