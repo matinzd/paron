@@ -1,9 +1,9 @@
 # xcp — build iOS apps on Linux
 
-`xcp` builds Xcode projects on a Linux host and produces iOS apps: it parses the
-project, resolves settings, cross-compiles with clang and Swift for
-`arm64-apple-ios`, links against **Apple's own SDK stubs** with `ld64.lld`, and
-packages the result. The app then runs on a device, using Apple's frameworks —
+`xcp` (Xcode Compatible Project) builds Xcode projects on a Linux host and produces
+iOS apps: it parses the project, resolves settings, cross-compiles with clang and
+Swift for `arm64-apple-ios`, links against **Apple's own SDK stubs** with `ld64.lld`,
+and packages the result. The app then runs on a device, using Apple's frameworks —
 nothing about the SDK is reimplemented, so anything an app imports is available.
 
 Nothing here wraps Xcode or Apple's binaries. The toolchain (clang, swiftc,
