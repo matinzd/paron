@@ -35,6 +35,12 @@ pub struct Target {
     pub dependencies: Vec<String>,
     /// Resources it declares; a build cannot compile those yet.
     pub has_resources: bool,
+    /// The files and folders to leave out, relative to `path`.
+    pub exclude: Vec<String>,
+    /// The only files and folders to compile, or none when it is all of them.
+    pub sources: Vec<String>,
+    /// Arguments of the declaration that a build does not apply.
+    pub not_applied: Vec<&'static str>,
 }
 
 /// One product in a manifest.
@@ -113,6 +119,12 @@ pub fn parse(text: &str) -> Result<Package, String> {
                 kind,
                 dependencies: dependencies(&declaration),
                 has_resources: declaration.contains("resources:"),
+                exclude: list(&declaration, "exclude"),
+                sources: list(&declaration, "sources"),
+                not_applied: ["swiftSettings", "linkerSettings", "plugins"]
+                    .into_iter()
+                    .filter(|key| declaration.contains(&format!("{key}:")))
+                    .collect(),
             });
         }
     }
@@ -332,7 +344,7 @@ pub fn target_command(
     sdk: Option<&Path>,
 ) -> Result<BuildCommand, String> {
     let directory = package_root.join(&target.path);
-    let sources = sources_in(&directory)?;
+    let sources = sources_of(target, &directory)?;
     if sources.is_empty() {
         return Err(format!(
             "the '{}' target has no sources in {}",
@@ -409,7 +421,23 @@ pub fn build_local_packages(
         let root = resolve_remote(&reference.url, &requirement, &destination)?;
         roots.push(root);
     }
-    if roots.is_empty() {
+    let packages = roots
+        .iter()
+        .map(|root| Package::load(root))
+        .collect::<Result<Vec<_>, _>>()?;
+    // A package that the project only has as a folder, for example, is not found.
+    for product in project.objects_of_type("XCSwiftPackageProductDependency") {
+        let name = product.string("productName").unwrap_or_default();
+        let is_found = packages.iter().any(|package| {
+            package.product_targets(&name).is_some() || package.target(&name).is_some()
+        });
+        if !is_found && !name.starts_with("plugin:") {
+            return Err(format!(
+                "no package of the project has the product '{name}'"
+            ));
+        }
+    }
+    if packages.is_empty() {
         return Ok(build);
     }
     let toolchain = crate::swift::adapt(toolchain, build_target)?;
@@ -418,8 +446,8 @@ pub fn build_local_packages(
         .split_first()
         .ok_or("no Swift compiler is named")?;
     let sdk = build_target.sdk_path.as_deref();
-    for root in roots {
-        let package = Package::load(&root)?;
+    for package in packages {
+        let root = &package.root;
         let out_dir = build_dir.join("packages").join(&package.name);
         std::fs::create_dir_all(&out_dir)
             .map_err(|error| format!("{}: {error}", out_dir.display()))?;
@@ -434,7 +462,13 @@ pub fn build_local_packages(
                     root.display()
                 ));
             }
-            let command = target_command(target, &root, &out_dir, &build_target.triple, sdk)?;
+            for key in &target.not_applied {
+                eprintln!(
+                    "xcp: warning: the {key} of the package target '{}' are not applied",
+                    target.name
+                );
+            }
+            let command = target_command(target, root, &out_dir, &build_target.triple, sdk)?;
             let output = std::process::Command::new(swiftc)
                 .args(swiftc_arguments)
                 .args(&command.arguments)
@@ -711,20 +745,42 @@ fn package_name_from_url(url: &str) -> String {
         .to_string()
 }
 
-/// The Swift sources of a target directory.
-fn sources_in(directory: &Path) -> Result<Vec<PathBuf>, String> {
-    let mut out = Vec::new();
-    let entries = std::fs::read_dir(directory)
-        .map_err(|error| format!("{}: {error}", directory.display()))?;
-    for entry in entries {
-        let entry = entry.map_err(|error| error.to_string())?;
-        let path = entry.path();
-        if path.extension().and_then(|extension| extension.to_str()) == Some("swift") {
-            out.push(path);
+/// The Swift files in the folder of a target and in the folders inside it. Any other file
+/// that `SwiftPM` would take gives a warning.
+fn sources_of(target: &Target, directory: &Path) -> Result<Vec<PathBuf>, String> {
+    let is_in = |paths: &[String], file: &Path| {
+        let mut paths = paths.iter();
+        paths.any(|path| file.starts_with(directory.join(path)))
+    };
+    let mut folders = vec![directory.to_path_buf()];
+    let mut sources = Vec::new();
+    while let Some(folder) = folders.pop() {
+        let read = |error: std::io::Error| format!("{}: {error}", folder.display());
+        for entry in std::fs::read_dir(&folder).map_err(read)? {
+            let path = entry.map_err(read)?.path();
+            let is_hidden = path
+                .file_name()
+                .is_some_and(|name| name.to_string_lossy().starts_with('.'));
+            if is_hidden || is_in(&target.exclude, &path) {
+                continue;
+            }
+            let extension = path.extension().and_then(|it| it.to_str()).unwrap_or("");
+            // A folder with an extension is one thing, such as an asset catalogue.
+            if path.is_dir() && extension.is_empty() {
+                folders.push(path);
+            } else if extension != "swift" {
+                eprintln!(
+                    "xcp: warning: {}: this file is left out (in package target '{}')",
+                    path.display(),
+                    target.name
+                );
+            } else if target.sources.is_empty() || is_in(&target.sources, &path) {
+                sources.push(path);
+            }
         }
     }
-    out.sort();
-    Ok(out)
+    sources.sort();
+    Ok(sources)
 }
 
 /// The order targets must be built in: a target comes after what it depends on.
@@ -848,6 +904,35 @@ let package = Package(
             !order.contains(&"GreetingTests".to_string()),
             "tests are not built"
         );
+    }
+
+    #[test]
+    fn a_package_target_has_the_files_of_its_folders() {
+        let dir = std::env::temp_dir().join("xcp_swiftpm_folders");
+        let _ = std::fs::remove_dir_all(&dir);
+        for name in ["A.swift", "Deep/B.swift", "Deep/Old/C.swift", "notes.md"] {
+            let path = dir.join(name);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, "").unwrap();
+        }
+        let sources = |arguments: &str| -> Vec<String> {
+            let text = format!(
+                "let package = Package(name: \"P\", targets: [.target(name: \"P\", {arguments})])"
+            );
+            let package = parse(&text).expect("parses");
+            let sources = sources_of(&package.targets[0], &dir).expect("reads");
+            let sources = sources.iter().map(|it| it.strip_prefix(&dir).unwrap());
+            sources.map(|it| it.display().to_string()).collect()
+        };
+        assert_eq!(
+            sources("path: \"\""),
+            ["A.swift", "Deep/B.swift", "Deep/Old/C.swift"]
+        );
+        assert_eq!(
+            sources("exclude: [\"Deep/Old\"]"),
+            ["A.swift", "Deep/B.swift"]
+        );
+        assert_eq!(sources("sources: [\"A.swift\"]"), ["A.swift"]);
     }
 
     #[test]
