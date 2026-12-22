@@ -43,6 +43,7 @@ warning for each thing it leaves out. A damaged `Contents.json` stops the build.
 * **Symbols, data sets and sprite atlases.**
 * **Dark and tinted app icons**, slicing and alignment insets, images for a size class, a
   display gamut or a language, and colours for a language.
+* **Images and colours for Mac Catalyst.**
 * **A colour that `actool` guesses at**: one with a component that is not a number, or
   without a colour space that `xcp` knows. `actool` gives the first white.
 * **Icon Composer files** (`.icon`) are copied into the app as they are, so the app has a

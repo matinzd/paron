@@ -199,10 +199,18 @@ impl Compiler<'_> {
             );
             return Ok(());
         }
+        let mut entries = self.entries(set, &contents);
+        entries.retain(|entry| {
+            let catalyst = text(entry.json, "subtype") == Some("mac-catalyst");
+            if catalyst {
+                let file = entry.file;
+                self.warn(set, &format!("{file} is for Mac Catalyst: left out"));
+            }
+            !catalyst
+        });
         // An entry for a case that a catalogue here cannot tell apart, such as a
         // compact height, only stands in for a general one that is missing.
-        let (special, general): (Vec<Entry>, Vec<Entry>) = self
-            .entries(set, &contents)
+        let (special, general): (Vec<Entry>, Vec<Entry>) = entries
             .into_iter()
             .partition(|entry| special_case(entry.json).is_some());
         let mut chosen: BTreeMap<Variant, Entry> = BTreeMap::new();
@@ -276,7 +284,7 @@ impl Compiler<'_> {
     ) {
         self.warn(
             set,
-            &format!("{why}: shipped as loose files, without any dark variant or rendering intent"),
+            &format!("{why}: shipped as loose files, without variants for an appearance or a rendering intent"),
         );
         for (variant, entry) in images {
             let extension = extension(&entry.path);
@@ -290,7 +298,13 @@ impl Compiler<'_> {
                 0 => "",
                 PHONE => "~iphone",
                 PAD => "~ipad",
-                _ => continue,
+                _ => {
+                    self.warn(
+                        set,
+                        &format!("{} cannot be a loose file: left out", entry.file),
+                    );
+                    continue;
+                }
             };
             if variant.appearance == Appearance::Any {
                 self.out.loose.insert(
@@ -305,9 +319,9 @@ impl Compiler<'_> {
     fn entries<'a>(&mut self, set: &Path, contents: &'a Json) -> Vec<Entry<'a>> {
         let mut entries = Vec::new();
         for json in list(contents, "images") {
-            let text = |key: &str| json.get(key).and_then(Json::as_str);
             // An empty well, or a file Xcode found no place for.
-            let Some(file) = text("filename").filter(|_| json.get("unassigned").is_none()) else {
+            let Some(file) = text(json, "filename").filter(|_| json.get("unassigned").is_none())
+            else {
                 continue;
             };
             let Some(idiom) = idiom(json) else {
@@ -323,7 +337,7 @@ impl Compiler<'_> {
                 path,
                 variant: Variant {
                     appearance: appearance(json).unwrap_or_default(),
-                    scale: match text("scale") {
+                    scale: match text(json, "scale") {
                         Some("2x") => 2,
                         Some("3x") => 3,
                         _ => 1,
@@ -364,6 +378,11 @@ impl Compiler<'_> {
 
         let contents = contents(set)?;
         let mut entries = self.entries(set, &contents);
+        // `actool` leaves an icon for another platform out too, and says nothing.
+        entries.retain(|entry| {
+            matches!(text(entry.json, "platform"), None | Some("ios"))
+                && text(entry.json, "subtype") != Some("mac-catalyst")
+        });
         entries.retain(|entry| {
             let special = special_case(entry.json).or_else(|| {
                 let mut appearances = list(entry.json, "appearances");
@@ -379,6 +398,10 @@ impl Compiler<'_> {
             special.is_none()
         });
         if entries.is_empty() {
+            // The one of a new project has no images yet.
+            if list(&contents, "images").any(|image| image.get("filename").is_some()) {
+                self.warn(set, "it has no image that can be used: the app has no icon");
+            }
             return Ok(());
         }
         let encoded = if self.options.loose {
@@ -433,8 +456,7 @@ impl Compiler<'_> {
                 let variant = Variant {
                     part: Part::Color,
                     appearance: appearance(json).unwrap_or_default(),
-                    display_p3: json.get("display-gamut").and_then(Json::as_str)
-                        == Some("display-P3"),
+                    display_p3: text(json, "display-gamut") == Some("display-P3"),
                     scale: 1,
                     idiom,
                     icon_index: 0,
@@ -557,15 +579,16 @@ fn extension(path: &Path) -> &str {
         .unwrap_or("png")
 }
 
+fn text<'a>(json: &'a Json, key: &str) -> Option<&'a str> {
+    json.get(key).and_then(Json::as_str)
+}
+
 /// The device an entry is for, or `None` for one of another platform, which `actool`
-/// leaves out too.
+/// leaves out without a message too. It does not look at the `platform` of an image or
+/// a colour for any device.
 fn idiom(json: &Json) -> Option<u16> {
-    let text = |key: &str| json.get(key).and_then(Json::as_str);
-    if text("subtype") == Some("mac-catalyst") {
-        return None;
-    }
-    match text("idiom") {
-        None | Some("universal") if matches!(text("platform"), None | Some("ios")) => Some(0),
+    match text(json, "idiom") {
+        None | Some("universal") => Some(0),
         Some("iphone") => Some(PHONE),
         Some("ipad") => Some(PAD),
         Some("car") => Some(4),
@@ -826,8 +849,9 @@ mod tests {
             r#"{"images":[
                  {"filename":"a.png","idiom":"universal","scale":"2x"},
                  {"filename":"b.png","idiom":"ipad","scale":"3x"},
+                 {"filename":"c.png","idiom":"car","scale":"3x"},
                  {"filename":"v.pdf","idiom":"universal"}]}"#,
-            &["a.png", "b.png", "v.pdf"],
+            &["a.png", "b.png", "c.png", "v.pdf"],
         );
         let compiled = compile_one(&catalog, Options::default());
         assert_eq!(compiled.car, None);
@@ -839,8 +863,9 @@ mod tests {
             warnings(&compiled),
             [
                 "Vector.imageset: v.pdf: only PNG and JPEG images are supported: shipped as \
-                 loose files, without any dark variant or rendering intent",
+                 loose files, without variants for an appearance or a rendering intent",
                 "Vector.imageset: the app finds v.pdf only as `Vector.pdf`",
+                "Vector.imageset: c.png cannot be a loose file: left out",
             ]
         );
     }
@@ -853,7 +878,8 @@ mod tests {
         let red = r#"{"colors":[
              {"idiom":"universal","color":{"color-space":"lab"}},
              {"idiom":"universal","locale":"de","color":{"reference":"systemRedColor"}},
-             {"idiom":"watch","color":{}}]}"#;
+             {"idiom":"ipad","subtype":"mac-catalyst","color":{"reference":"systemRedColor"}},
+             {"idiom":"universal","platform":"watchos","color":{}}]}"#;
         add(&catalog, "Red.colorset", red, &[]);
         let twice = r#"{"colors":[{"color":{"reference":"systemRedColor"}},
                                   {"color":{"reference":"systemBlueColor"}}]}"#;
@@ -867,6 +893,7 @@ mod tests {
                  {"filename":"w.png","idiom":"universal","scale":"2x","width-class":"regular"},
                  {"filename":"a.png","idiom":"universal","scale":"2x","resizing":{}},
                  {"filename":"b.png","idiom":"universal","scale":"2x"},
+                 {"filename":"w.png","idiom":"ipad","scale":"2x","subtype":"mac-catalyst"},
                  {"filename":"gone.png","idiom":"universal","scale":"3x"}]}"#,
             &["a.png", "b.png", "w.png"],
         );
@@ -879,11 +906,14 @@ mod tests {
                 "Star.symbolset: a `.symbolset` is not supported: left out",
                 "Twice.colorset: another colour set is called `Twice`: this one is left out",
                 "Wide.imageset: gone.png is missing",
+                "Wide.imageset: w.png is for Mac Catalyst: left out",
                 "Wide.imageset: b.png is for the same case as another image: left out",
                 "Wide.imageset: `width-class` is not supported: w.png is not used for it",
                 "Wide.imageset: `resizing` is not supported: the image has none",
                 "Red.colorset: a colour is left out: the colour space `lab` is not supported",
                 "Red.colorset: `locale` is not supported: its colour is left out",
+                "Red.colorset: `subtype` is not supported: its colour is left out",
+                "Red.colorset: a colour is left out: it has no colour space",
                 "Again/Twice.colorset: two colours are for the same case: one is left out",
             ]
         );
@@ -911,7 +941,8 @@ mod tests {
             look(&["high", "light"]),
             case(r#""display-gamut":"sRGB","idiom":"ipad","#),
             case(r#""display-gamut":"display-P3","idiom":"universal","#),
-            case(r#""subtype":"mac-catalyst","idiom":"ipad","#),
+            // Of another platform, which is left out without a word.
+            case(r#""idiom":"watch","#),
         ];
         let contents = format!(r#"{{"colors":[{}]}}"#, cases.join(","));
         add(&catalog, "Tint.colorset", &contents, &[]);
@@ -1012,6 +1043,38 @@ mod tests {
                 "AppIcon.appiconset: this is not the app's icon: left out",
                 "Beta.appiconset: a `tinted` icon is not supported: i.png is left out",
             ]
+        );
+    }
+
+    #[test]
+    fn an_icon_for_another_platform_is_left_out() {
+        let catalog = catalog("icon_platforms");
+        let image = |platform: &str| {
+            format!(
+                r#"{{"filename":"i.png","idiom":"universal","platform":"{platform}","size":"1024x1024"}}"#
+            )
+        };
+        let (ios, watch) = (image("ios"), image("watchos"));
+        let contents = format!(r#"{{"images":[{watch},{ios}]}}"#);
+        add(&catalog, "AppIcon.appiconset", &contents, &["i.png"]);
+        let compiled = compile_one(&catalog, Options::default());
+        assert_eq!(summary(&compiled), (vec!["AppIcon".to_string()], 4));
+        assert_eq!(compiled.warnings, Vec::<String>::new());
+
+        let contents = format!(r#"{{"images":[{watch}]}}"#);
+        add(&catalog, "AppIcon.appiconset", &contents, &["i.png"]);
+        let compiled = compile_one(&catalog, Options::default());
+        assert_eq!(compiled.car, None);
+        assert_eq!(
+            warnings(&compiled),
+            ["AppIcon.appiconset: it has no image that can be used: the app has no icon"]
+        );
+        // The set of a new project.
+        let empty = r#"{"images":[{"idiom":"universal","platform":"ios","size":"1024x1024"}]}"#;
+        add(&catalog, "AppIcon.appiconset", empty, &[]);
+        assert_eq!(
+            compile_one(&catalog, Options::default()),
+            Compiled::default()
         );
     }
 
