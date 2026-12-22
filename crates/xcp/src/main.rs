@@ -424,18 +424,27 @@ fn main() {
     });
     let config_name = config.unwrap_or_else(|| "Debug".to_string());
 
-    let resolved = project
-        .resolve_settings_in(&target_name, &config_name, &base_dir)
-        .unwrap_or_else(|e| {
-            eprintln!("error: {e}");
-            std::process::exit(1);
-        });
+    let resolve = |scope: &xcp::Scope| {
+        project
+            .resolve_settings_in(&target_name, &config_name, scope)
+            .unwrap_or_else(|e| {
+                eprintln!("error: {e}");
+                std::process::exit(1);
+            })
+    };
+    // What to build for can come from the settings, and they in turn depend on it.
+    let resolved = resolve(&xcp::Scope {
+        project_dir: base_dir.clone(),
+        ..xcp::Scope::default()
+    });
 
     // Compile commands run in the project's directory, so nothing they name may be
     // relative to this one.
     let absolute = |path: PathBuf| std::path::absolute(&path).unwrap_or(path);
     let build_target = make_build_target(&resolved, triple, sdk.map(absolute), objc_runtime);
     let out_build_dir = absolute(build_dir.unwrap_or_else(|| base_dir.join(".build")));
+    let products_dir = out_build_dir.join(&target_name);
+    let resolved = resolve(&xcp::Scope::new(&base_dir, &products_dir, &build_target));
     let toolchain = Toolchain {
         swiftc: swiftc_cmd
             .as_deref()
@@ -515,16 +524,13 @@ fn main() {
     println!("configuration: {}", resolved.configuration);
     println!("settings ({}):", resolved.settings.len());
     for (key, value) in &resolved.settings {
-        match value {
-            pbxproj::SettingValue::Str(s) => println!("  {key} = {s}"),
-            pbxproj::SettingValue::List(l) => println!("  {key} = [{}]", l.join(", ")),
-        }
+        println!("  {key} = {value}");
     }
 }
 
 /// Construct a `BuildTarget`, deriving the triple and SDK path when not given.
 fn make_build_target(
-    settings: &pbxproj::ResolvedSettings,
+    settings: &xcp::ResolvedSettings,
     triple: Option<String>,
     sdk: Option<PathBuf>,
     objc_runtime: xcp::command::ObjcRuntime,
@@ -552,21 +558,21 @@ fn host_arch() -> &'static str {
 }
 
 /// Derive an LLVM triple from the resolved settings (iOS or macOS).
-fn derive_triple(settings: &pbxproj::ResolvedSettings) -> Option<String> {
-    let sdkroot = setting_str(settings, "SDKROOT")?;
+fn derive_triple(settings: &xcp::ResolvedSettings) -> Option<String> {
+    let sdkroot = settings.non_empty("SDKROOT")?;
     let arch = host_arch();
     match sdkroot {
         "iphoneos" => {
             // A device runs arm64 whatever the build host is.
-            let v = setting_str(settings, "IPHONEOS_DEPLOYMENT_TARGET")?;
+            let v = settings.non_empty("IPHONEOS_DEPLOYMENT_TARGET")?;
             Some(format!("arm64-apple-ios{v}"))
         }
         "iphonesimulator" => {
-            let v = setting_str(settings, "IPHONEOS_DEPLOYMENT_TARGET")?;
+            let v = settings.non_empty("IPHONEOS_DEPLOYMENT_TARGET")?;
             Some(format!("{arch}-apple-ios{v}-simulator"))
         }
         "macosx" => {
-            let v = setting_str(settings, "MACOSX_DEPLOYMENT_TARGET")?;
+            let v = settings.non_empty("MACOSX_DEPLOYMENT_TARGET")?;
             Some(format!("{arch}-apple-macosx{v}"))
         }
         _ => None,
@@ -574,8 +580,8 @@ fn derive_triple(settings: &pbxproj::ResolvedSettings) -> Option<String> {
 }
 
 /// Resolve the SDK path for the settings' SDKROOT via `xcrun` (macOS only).
-fn resolve_sdk_from_settings(settings: &pbxproj::ResolvedSettings) -> Option<PathBuf> {
-    let sdkroot = setting_str(settings, "SDKROOT")?;
+fn resolve_sdk_from_settings(settings: &xcp::ResolvedSettings) -> Option<PathBuf> {
+    let sdkroot = settings.non_empty("SDKROOT")?;
     let flag = match sdkroot {
         "iphoneos" | "iphonesimulator" | "macosx" => sdkroot,
         _ => return None,
@@ -602,13 +608,6 @@ fn split_command(cmd: &str) -> Vec<String> {
         }
     }
     argv
-}
-
-fn setting_str<'a>(settings: &'a pbxproj::ResolvedSettings, key: &str) -> Option<&'a str> {
-    match settings.settings.get(key)? {
-        pbxproj::SettingValue::Str(s) => Some(s),
-        _ => None,
-    }
 }
 
 fn unique_isas(project: &pbxproj::PbxProject) -> Vec<&str> {

@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use crate::formats::plist::{Plist, PlistDict, PlistError};
+use crate::settings::{Assignments, ResolvedSettings, Scope};
 
 /// A parsed pbxproj document.
 #[derive(Debug, Clone)]
@@ -17,6 +18,8 @@ pub struct PbxProject {
     pub root_object_id: String,
     /// All objects, keyed by their 24-char hex ID.
     pub objects: BTreeMap<String, PbxObject>,
+    /// The name of the `.xcodeproj`, or empty for a document read on its own.
+    pub name: String,
 }
 
 /// A single object in the `objects` table.
@@ -196,6 +199,7 @@ impl PbxProject {
         Ok(Self {
             root_object_id,
             objects,
+            name: String::new(),
         })
     }
 
@@ -782,15 +786,15 @@ impl PbxProject {
         target_name: &str,
         config_name: &str,
     ) -> Result<ResolvedSettings, ResolveError> {
-        self.resolve_settings_in(target_name, config_name, Path::new("."))
+        self.resolve_settings_in(target_name, config_name, &Scope::default())
     }
 
-    /// Resolve settings with `base_dir` as the root for `.xcconfig` paths.
+    /// Resolve the settings for one build: `scope` says what it is for.
     pub fn resolve_settings_in(
         &self,
         target_name: &str,
         config_name: &str,
-        base_dir: &Path,
+        scope: &Scope,
     ) -> Result<ResolvedSettings, ResolveError> {
         let target = self
             .target(target_name)
@@ -829,102 +833,48 @@ impl PbxProject {
             .get(project_config_id)
             .ok_or_else(|| ResolveError::MissingObject(project_config_id.to_string()))?;
 
-        // A configuration may keep its settings in an `.xcconfig` file. Those are
-        // the base layer: the configuration's own settings override them, and the
-        // target's override the project's.
-        let all_paths = self.resolve_all_file_paths(base_dir);
-        let project_xcconfig = xcconfig_entries_of(project_config, &all_paths);
-        let target_xcconfig = xcconfig_entries_of(target_config, &all_paths);
-
-        let mut project_settings = collect_settings(project_config);
-        apply_xcconfig(&project_xcconfig, &mut project_settings);
-        let mut target_settings = collect_settings(target_config);
-        apply_xcconfig(&target_xcconfig, &mut target_settings);
-
-        let tname = target
+        let name = target
             .string("name")
             .unwrap_or_else(|| target_name.to_string());
-        let settings = resolve_in(&project_settings, &target_settings, &tname, Some(base_dir));
+        let product_type = target.string("productType").unwrap_or_default();
+        let mut assignments = Assignments::default();
+        for (key, value) in crate::settings::defaults(&product_type) {
+            assignments.push(key, value, config_name, scope);
+        }
+        // Each level is stronger than the one before: the project, then the
+        // target, and for both the `.xcconfig` file under the settings of its own.
+        let paths = self.resolve_all_file_paths(&scope.project_dir);
+        for configuration in [project_config, target_config] {
+            let file = configuration.string("baseConfigurationReference");
+            if let Some(path) = file.and_then(|id| paths.get(&id)) {
+                for (key, value) in crate::xcconfig::read(path).map_err(ResolveError::Xcconfig)? {
+                    assignments.push(&key, &value, config_name, scope);
+                }
+            }
+            for (key, value) in own_settings(configuration) {
+                assignments.push(key, &value, config_name, scope);
+            }
+        }
+        let developer_dir = developer_directory().unwrap_or_default();
+        for (key, value) in [
+            ("TARGET_NAME", name.as_str()),
+            ("PROJECT_NAME", &self.name),
+            ("CONFIGURATION", config_name),
+            ("PRODUCT_TYPE", &product_type),
+            ("DEVELOPER_DIR", &developer_dir),
+        ] {
+            assignments.push(key, value, config_name, scope);
+        }
+        for (key, value) in scope.facts() {
+            assignments.push(key, &value, config_name, scope);
+        }
+        let settings = assignments.resolve();
 
         Ok(ResolvedSettings {
             target: target_name.to_string(),
             configuration: config_name.to_string(),
             settings,
         })
-    }
-}
-
-/// The `.xcconfig` entries a configuration names, following its
-/// `baseConfigurationReference` and the file's own includes.
-fn xcconfig_entries_of(
-    config: &PbxObject,
-    paths: &BTreeMap<String, PathBuf>,
-) -> Vec<crate::xcconfig::Entry> {
-    let Some(reference_id) = config.string("baseConfigurationReference") else {
-        return Vec::new();
-    };
-    // The file reference's own `path` is relative to its group, so the resolved
-    // path is the one to read. A file that is named but unreadable, or that
-    // `#include`s something that is not there, is reported rather than treated as
-    // empty — silently losing signing or endpoint settings is the worse outcome.
-    match paths.get(&reference_id) {
-        Some(path) => match crate::xcconfig::try_read(path) {
-            Ok(entries) => entries,
-            Err(error) => {
-                eprintln!("xcp: {error}");
-                Vec::new()
-            }
-        },
-        None => Vec::new(),
-    }
-}
-
-/// Split a setting's text into list items, honouring quotes.
-fn split_list(value: &str) -> Vec<String> {
-    let mut items = Vec::new();
-    let mut current = String::new();
-    let mut quoted = false;
-    for ch in value.chars() {
-        match ch {
-            '"' => quoted = !quoted,
-            c if c.is_whitespace() && !quoted => {
-                if !current.is_empty() {
-                    items.push(std::mem::take(&mut current));
-                }
-            }
-            c => current.push(c),
-        }
-    }
-    if !current.is_empty() {
-        items.push(current);
-    }
-    items
-}
-
-/// Fold `.xcconfig` entries under a configuration's own settings.
-fn apply_xcconfig(entries: &[crate::xcconfig::Entry], settings: &mut BTreeMap<String, RawSetting>) {
-    if entries.is_empty() {
-        return;
-    }
-    // The file is the base layer, so its values only fill in what the
-    // configuration does not set — except where `$(inherited)` asks for both.
-    let mut flat: BTreeMap<String, String> = BTreeMap::new();
-    for (key, raw) in settings.iter() {
-        flat.insert(key.clone(), raw.items.join(" "));
-    }
-    crate::xcconfig::apply(entries, &mut flat);
-    for (key, value) in flat {
-        let existing = settings.get(&key);
-        let from_file = entries.iter().any(|(k, _)| k == &key);
-        if existing.is_none() || (from_file && existing.map(|r| r.is_list).unwrap_or(false)) {
-            settings.insert(
-                key,
-                RawSetting {
-                    items: split_list(&value),
-                    is_list: value.contains(' '),
-                },
-            );
-        }
     }
 }
 
@@ -946,21 +896,6 @@ fn developer_directory() -> Option<String> {
     if text.is_empty() { None } else { Some(text) }
 }
 
-/// A fully resolved set of build settings for one target/configuration.
-#[derive(Debug, Clone)]
-pub struct ResolvedSettings {
-    pub target: String,
-    pub configuration: String,
-    pub settings: BTreeMap<String, SettingValue>,
-}
-
-/// A resolved setting value: either a string or a list of strings.
-#[derive(Debug, Clone, PartialEq)]
-pub enum SettingValue {
-    Str(String),
-    List(Vec<String>),
-}
-
 #[derive(Debug)]
 pub enum ResolveError {
     UnknownTarget(String),
@@ -968,6 +903,8 @@ pub enum ResolveError {
     MissingField(&'static str),
     MissingObject(String),
     NoProjectObject,
+    /// An `.xcconfig` file that cannot be read, or that includes one that cannot.
+    Xcconfig(String),
 }
 
 impl std::fmt::Display for ResolveError {
@@ -978,26 +915,12 @@ impl std::fmt::Display for ResolveError {
             ResolveError::MissingField(field) => write!(f, "missing field '{field}'"),
             ResolveError::MissingObject(id) => write!(f, "missing object {id}"),
             ResolveError::NoProjectObject => write!(f, "no PBXProject root object"),
+            ResolveError::Xcconfig(problem) => f.write_str(problem),
         }
     }
 }
 
 impl std::error::Error for ResolveError {}
-
-/// A raw (unexpanded) setting value, preserving list-ness.
-#[derive(Debug, Clone)]
-struct RawSetting {
-    items: Vec<String>,
-    is_list: bool,
-}
-
-fn raw_to_setting(rs: &RawSetting) -> SettingValue {
-    if rs.is_list {
-        SettingValue::List(rs.items.clone())
-    } else {
-        SettingValue::Str(rs.items.first().cloned().unwrap_or_default())
-    }
-}
 
 /// Find a configuration ID by name within an `XCConfigurationList`.
 fn find_config<'a>(
@@ -1015,35 +938,17 @@ fn find_config<'a>(
     None
 }
 
-/// Collect a configuration's `buildSettings` into raw settings.
-fn collect_settings(config: &PbxObject) -> BTreeMap<String, RawSetting> {
-    let mut out = BTreeMap::new();
-    if let Some(Plist::Dict(settings)) = config.get("buildSettings") {
-        for (key, value) in settings.entries() {
-            match value {
-                Plist::Array(items) => {
-                    let list: Vec<String> = items.iter().map(plist_to_setting_string).collect();
-                    out.insert(
-                        key.clone(),
-                        RawSetting {
-                            items: list,
-                            is_list: true,
-                        },
-                    );
-                }
-                other => {
-                    out.insert(
-                        key.clone(),
-                        RawSetting {
-                            items: vec![plist_to_setting_string(other)],
-                            is_list: false,
-                        },
-                    );
-                }
-            }
-        }
-    }
-    out
+/// The `buildSettings` of a configuration. Xcode applies them in the order of their
+/// names, so that `A[sdk=iphoneos*]` comes after `A` and inherits from it.
+fn own_settings(config: &PbxObject) -> BTreeMap<&String, String> {
+    let Some(Plist::Dict(settings)) = config.get("buildSettings") else {
+        return BTreeMap::new();
+    };
+    settings
+        .entries()
+        .iter()
+        .map(|(key, value)| (key, plist_to_setting_string(value)))
+        .collect()
 }
 
 fn plist_to_setting_string(value: &Plist) -> String {
@@ -1059,272 +964,6 @@ fn plist_to_setting_string(value: &Plist) -> String {
     }
 }
 
-/// Merge project + target settings and expand variable references.
-#[cfg(test)]
-fn resolve(
-    project_settings: &BTreeMap<String, RawSetting>,
-    target_settings: &BTreeMap<String, RawSetting>,
-    target_name: &str,
-) -> BTreeMap<String, SettingValue> {
-    resolve_in(project_settings, target_settings, target_name, None)
-}
-
-/// The same, knowing where the project lives so `$(SRCROOT)` can be expanded.
-fn resolve_in(
-    project_settings: &BTreeMap<String, RawSetting>,
-    target_settings: &BTreeMap<String, RawSetting>,
-    target_name: &str,
-    base_dir: Option<&Path>,
-) -> BTreeMap<String, SettingValue> {
-    // The project's own values first, expanded with nothing to inherit: a
-    // `$(inherited)` at project level has no parent, and splicing the project's
-    // value into itself multiplies the list once per expansion pass — which is
-    // how a header search path became thirty copies of itself.
-    let mut inherited: BTreeMap<String, SettingValue> = project_settings
-        .iter()
-        .map(|(key, raw)| (key.clone(), raw_to_setting(raw)))
-        .collect();
-    for _ in 0..16 {
-        let mut changed = false;
-        let keys: Vec<String> = inherited.keys().cloned().collect();
-        for key in keys {
-            let Some(current) = inherited.get(&key).cloned() else {
-                continue;
-            };
-            let expanded = expand_setting(&key, &current, &inherited, &None);
-            if expanded != current {
-                inherited.insert(key, expanded);
-                changed = true;
-            }
-        }
-        if !changed {
-            break;
-        }
-    }
-
-    // Working map starts as the project settings, overlaid by target settings.
-    let mut map: BTreeMap<String, SettingValue> = inherited.clone();
-    for (k, rs) in target_settings {
-        map.insert(k.clone(), raw_to_setting(rs));
-    }
-
-    // Seed the settings xcodebuild provides that projects reference: the target
-    // name, and the developer directory (test bundles link XCTest from it).
-    map.insert(
-        "TARGET_NAME".to_string(),
-        SettingValue::Str(target_name.to_string()),
-    );
-    if let Some(developer_dir) = developer_directory() {
-        map.insert(
-            "DEVELOPER_DIR".to_string(),
-            SettingValue::Str(developer_dir),
-        );
-    }
-    // Paths in a project are written relative to these, so they have to resolve
-    // for anything that names a directory: header search paths, framework paths,
-    // a script's inputs.
-    if let Some(base_dir) = base_dir {
-        let root = base_dir.to_string_lossy().into_owned();
-        map.insert("SRCROOT".to_string(), SettingValue::Str(root.clone()));
-        map.insert("PROJECT_DIR".to_string(), SettingValue::Str(root.clone()));
-        map.insert("SOURCE_ROOT".to_string(), SettingValue::Str(root));
-    }
-
-    // Fixed-point expansion of $(VAR) and $(inherited).
-    for _ in 0..32 {
-        let mut changed = false;
-        let keys: Vec<String> = map.keys().cloned().collect();
-        for key in keys {
-            let current = map.get(&key).cloned();
-            let Some(current) = current else { continue };
-            let inherited_value = inherited.get(&key).cloned();
-            let expanded = expand_setting(&key, &current, &map, &inherited_value);
-            if expanded != current {
-                map.insert(key, expanded);
-                changed = true;
-            }
-        }
-        if !changed {
-            break;
-        }
-    }
-
-    map
-}
-
-/// The longest value a setting expands to. A reference that would pass it is
-/// dropped.
-const MAX_SETTING_LENGTH: usize = 1 << 20;
-
-/// Expand the value of setting `key`, resolving `$(VAR)` and `$(inherited)`.
-fn expand_setting(
-    key: &str,
-    value: &SettingValue,
-    map: &BTreeMap<String, SettingValue>,
-    inherited: &Option<SettingValue>,
-) -> SettingValue {
-    match value {
-        SettingValue::Str(s) => SettingValue::Str(expand_string(key, s, map, inherited)),
-        SettingValue::List(items) => {
-            let mut out = Vec::with_capacity(items.len());
-            for item in items {
-                // A literal `$(inherited)` element splices in the inherited
-                // list (or is dropped when nothing is inherited). We must not
-                // run it through expand_string first, or it collapses to "".
-                if item == "$(inherited)" {
-                    match inherited {
-                        Some(SettingValue::List(inh_list)) => {
-                            for s in inh_list {
-                                out.push(expand_string(key, s, map, inherited));
-                            }
-                        }
-                        Some(SettingValue::Str(v)) => {
-                            out.push(expand_string(key, v, map, inherited))
-                        }
-                        None => {} // nothing inherited -> drop the element
-                    }
-                    continue;
-                }
-                out.push(expand_string(key, item, map, inherited));
-            }
-            SettingValue::List(out)
-        }
-    }
-}
-
-fn expand_string(
-    key: &str,
-    s: &str,
-    map: &BTreeMap<String, SettingValue>,
-    inherited: &Option<SettingValue>,
-) -> String {
-    if !s.contains("$(") {
-        return s.to_string();
-    }
-    let mut out = String::with_capacity(s.len());
-    let mut chars = s.chars().peekable();
-    while let Some(c) = chars.next() {
-        if c == '$' && chars.peek() == Some(&'(') {
-            chars.next(); // consume '('
-            let mut var = String::new();
-            let mut closed = false;
-            for ch in chars.by_ref() {
-                if ch == ')' {
-                    closed = true;
-                    break;
-                }
-                var.push(ch);
-            }
-            if !closed {
-                out.push('$');
-                out.push('(');
-                out.push_str(&var);
-                continue;
-            }
-            // A setting that names itself means the value it inherits.
-            let inherits = var == "inherited" || var == key;
-            let value = if inherits {
-                inherited.as_ref()
-            } else {
-                map.get(&var)
-            };
-            let text = match value {
-                Some(SettingValue::Str(text)) => text.clone(),
-                Some(SettingValue::List(items)) => items.join(" "),
-                None if inherits => String::new(),
-                // Unknown variable: leave as-is (xcodebuild often leaves it).
-                None => format!("$({var})"),
-            };
-            // Settings that each name another twice double at every step, so a
-            // short project could ask for more memory than there is.
-            if out.len() + text.len() <= MAX_SETTING_LENGTH {
-                out.push_str(&text);
-            }
-        } else {
-            out.push(c);
-        }
-    }
-    out
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn expands_variables() {
-        let mut target = BTreeMap::new();
-        target.insert(
-            "PRODUCT_NAME".to_string(),
-            RawSetting {
-                items: vec!["$(TARGET_NAME)".to_string()],
-                is_list: false,
-            },
-        );
-        let result = resolve(&BTreeMap::new(), &target, "MyApp");
-        assert_eq!(
-            result.get("PRODUCT_NAME"),
-            Some(&SettingValue::Str("MyApp".into()))
-        );
-    }
-
-    #[test]
-    fn expands_inherited_in_list() {
-        let mut project = BTreeMap::new();
-        project.insert(
-            "LD_RUNPATH_SEARCH_PATHS".to_string(),
-            RawSetting {
-                items: vec!["@loader_path".to_string()],
-                is_list: true,
-            },
-        );
-        let mut target = BTreeMap::new();
-        target.insert(
-            "LD_RUNPATH_SEARCH_PATHS".to_string(),
-            RawSetting {
-                items: vec![
-                    "$(inherited)".to_string(),
-                    "@executable_path/Frameworks".to_string(),
-                ],
-                is_list: true,
-            },
-        );
-
-        let result = resolve(&project, &target, "MyApp");
-        assert_eq!(
-            result.get("LD_RUNPATH_SEARCH_PATHS"),
-            Some(&SettingValue::List(vec![
-                "@loader_path".to_string(),
-                "@executable_path/Frameworks".to_string(),
-            ]))
-        );
-    }
-
-    #[test]
-    fn target_overrides_project() {
-        let mut project = BTreeMap::new();
-        project.insert(
-            "PRODUCT_NAME".to_string(),
-            RawSetting {
-                items: vec!["ProjectName".to_string()],
-                is_list: false,
-            },
-        );
-        let mut target = BTreeMap::new();
-        target.insert(
-            "PRODUCT_NAME".to_string(),
-            RawSetting {
-                items: vec!["TargetName".to_string()],
-                is_list: false,
-            },
-        );
-        let result = resolve(&project, &target, "MyApp");
-        assert_eq!(
-            result.get("PRODUCT_NAME"),
-            Some(&SettingValue::Str("TargetName".into()))
-        );
-    }
-}
 #[cfg(test)]
 mod xcframework_tests {
     use super::*;
@@ -1457,6 +1096,13 @@ mod resolver_coverage {
         PbxProject::parse(text.as_bytes()).expect("parse the synthetic project")
     }
 
+    fn in_repo() -> Scope {
+        Scope {
+            project_dir: PathBuf::from("/repo"),
+            ..Scope::default()
+        }
+    }
+
     #[test]
     fn a_file_referenced_from_the_project_root_resolves_there() {
         // `sourceTree = SOURCE_ROOT` is how Xcode writes a file that is not
@@ -1587,12 +1233,9 @@ mod resolver_coverage {
     fn a_setting_that_names_itself_inherits() {
         let project = project(r#"OTHER_LDFLAGS = "$(OTHER_LDFLAGS) -lz $(OTHER_LDFLAGS)";"#);
         let settings = project
-            .resolve_settings_in("App", "Debug", Path::new("/repo"))
+            .resolve_settings_in("App", "Debug", &in_repo())
             .unwrap();
-        assert_eq!(
-            settings.settings["OTHER_LDFLAGS"],
-            SettingValue::Str(" -lz ".to_string())
-        );
+        assert_eq!(settings.text("OTHER_LDFLAGS"), " -lz ");
     }
 
     #[test]
@@ -1604,12 +1247,10 @@ mod resolver_coverage {
             write!(chain, "S{index} = \"$(S{previous})$(S{previous})\";").unwrap();
         }
         let settings = project(&chain)
-            .resolve_settings_in("App", "Debug", Path::new("/repo"))
+            .resolve_settings_in("App", "Debug", &in_repo())
             .unwrap();
         for (key, value) in &settings.settings {
-            if let SettingValue::Str(text) = value {
-                assert!(text.len() <= MAX_SETTING_LENGTH, "{key} is {}", text.len());
-            }
+            assert!(value.len() <= 1 << 20, "{key} is {}", value.len());
         }
     }
 
@@ -1617,41 +1258,90 @@ mod resolver_coverage {
     fn inherited_paths_are_joined_not_replaced() {
         let project = project("");
         let settings = project
-            .resolve_settings_in("App", "Debug", Path::new("/repo"))
+            .resolve_settings_in("App", "Debug", &in_repo())
             .expect("resolves");
-        let paths = match settings.settings.get("HEADER_SEARCH_PATHS") {
-            Some(SettingValue::List(items)) => items.clone(),
-            other => panic!("expected a list, got {other:?}"),
-        };
-        // The target's own entry first, then what it inherited from the project.
-        assert!(
-            paths.iter().any(|path| path.ends_with("/target")),
-            "{paths:?}"
-        );
-        assert!(
-            paths.iter().any(|path| path.ends_with("/project/include")),
-            "{paths:?}"
-        );
-        assert!(
-            paths.iter().any(|path| path == "/repo/target"),
-            "SRCROOT was not expanded: {paths:?}"
+        // What the target inherits from the project first, then its own entry.
+        assert_eq!(
+            settings.list("HEADER_SEARCH_PATHS"),
+            ["/project/include", "/repo/target"]
         );
     }
 
     #[test]
-    fn a_condition_named_setting_does_not_override_the_plain_one() {
-        // Xcode writes `SETTING[sdk=iphoneos*]`; a build that ignores the
-        // condition must not let it win, and must not fail on it either.
+    fn a_setting_with_a_condition_is_only_for_the_builds_it_names() {
         let project = project(
-            r#""OTHER_LDFLAGS" = "-lplain"; "OTHER_LDFLAGS[sdk=iphoneos*]" = "-licondition";"#,
+            r#""OTHER_LDFLAGS[sdk=iphoneos*]" = "$(inherited) -lphone"; "OTHER_LDFLAGS" = "-lplain";"#,
         );
+        let flags = |sdk: Option<&str>| {
+            let scope = Scope {
+                sdk: sdk.map(str::to_string),
+                ..in_repo()
+            };
+            let settings = project
+                .resolve_settings_in("App", "Debug", &scope)
+                .expect("resolves");
+            settings.text("OTHER_LDFLAGS").to_string()
+        };
+        assert_eq!(flags(None), "-lplain");
+        assert_eq!(flags(Some("iphonesimulator27.2")), "-lplain");
+        assert_eq!(flags(Some("iphoneos27.2")), "-lplain -lphone");
+    }
+
+    #[test]
+    fn a_target_wins_from_the_project_and_from_its_own_xcconfig() {
+        // The order that `xcodebuild -showBuildSettings` of Xcode 27.2 gives.
+        let dir = std::env::temp_dir().join("xcp_levels");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("P.xcconfig"), "V = $(inherited) pfile\nONLY = p\n").unwrap();
+        std::fs::write(dir.join("T.xcconfig"), "V = tfile $(inherited)\n").unwrap();
+        let text = r#"{ objects = {
+            A1 = {isa = PBXProject; mainGroup = G1; targets = (T1); buildConfigurationList = L1; };
+            G1 = {isa = PBXGroup; children = (F1, F2); sourceTree = "<group>"; };
+            F1 = {isa = PBXFileReference; path = P.xcconfig; sourceTree = "<group>"; };
+            F2 = {isa = PBXFileReference; path = T.xcconfig; sourceTree = "<group>"; };
+            L1 = {isa = XCConfigurationList; buildConfigurations = (C1); };
+            C1 = {isa = XCBuildConfiguration; name = Debug; baseConfigurationReference = F1;
+                  buildSettings = {V = ("$(inherited)", proj); }; };
+            T1 = {isa = PBXNativeTarget; name = App; buildConfigurationList = L2; };
+            L2 = {isa = XCConfigurationList; buildConfigurations = (C2); };
+            C2 = {isa = XCBuildConfiguration; name = Debug; baseConfigurationReference = F2;
+                  buildSettings = {V = "targ $(inherited)"; ONLY = "$(inherited)$(TARGET_NAME)"; }; };
+        }; rootObject = A1; }"#;
+        let project = PbxProject::parse(text.as_bytes()).expect("parses");
+        let scope = Scope {
+            project_dir: dir.clone(),
+            ..Scope::default()
+        };
         let settings = project
-            .resolve_settings_in("App", "Debug", Path::new("/repo"))
+            .resolve_settings_in("App", "Debug", &scope)
             .expect("resolves");
-        let flags = settings.settings.get("OTHER_LDFLAGS").cloned();
-        assert!(
-            matches!(&flags, Some(SettingValue::Str(text)) if text.contains("plain")),
-            "the unconditional value was lost: {flags:?}"
-        );
+        assert_eq!(settings.list("V"), ["targ", "tfile", "pfile", "proj"]);
+        assert_eq!(settings.text("ONLY"), "pApp");
+
+        // A build without the settings of a file is not the one asked for.
+        std::fs::remove_file(dir.join("T.xcconfig")).unwrap();
+        let error = project
+            .resolve_settings_in("App", "Debug", &scope)
+            .expect_err("a missing file is an error");
+        assert!(error.to_string().contains("T.xcconfig"), "{error}");
+    }
+
+    #[test]
+    fn the_names_of_a_product_follow_from_the_target() {
+        let settings = project("")
+            .resolve_settings_in("App", "Debug", &in_repo())
+            .expect("resolves");
+        for (name, value) in [
+            ("PRODUCT_NAME", "App"),
+            ("PRODUCT_MODULE_NAME", "App"),
+            ("EXECUTABLE_PATH", "App.app/App"),
+            ("FULL_PRODUCT_NAME", "App.app"),
+            ("UNLOCALIZED_RESOURCES_FOLDER_PATH", "App.app"),
+            ("CONFIGURATION", "Debug"),
+            ("SRCROOT", "/repo"),
+        ] {
+            assert_eq!(settings.text(name), value, "{name}");
+        }
     }
 }

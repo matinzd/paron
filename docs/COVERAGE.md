@@ -27,7 +27,7 @@ Not counted: 248 fields of Interface Builder's inspectors that match no setting 
 | Product types | 23 | 5 | 0 | 18 |
 | Options of `xcodebuild` | 117 | 12 | 105 | 0 |
 | Build settings that Xcode writes into a new project | 84 | 8 | 0 | 76 |
-| All build settings | 1320 | 30 | 0 | 1290 |
+| All build settings | 1320 | 62 | 0 | 1258 |
 
 What the columns mean:
 
@@ -501,21 +501,21 @@ The names are in `crates/inventory/apple.tsv`.
 | Specification | Settings | Known |
 | --- | ---: | ---: |
 | AIModel | 1 | 0 |
-| AppIntentsMetadata | 21 | 0 |
+| AppIntentsMetadata | 21 | 1 |
 | AppIntentsNLTraining | 3 | 0 |
 | AppShortcutStringsMetadata | 3 | 0 |
-| AssetCatalogCompiler | 45 | 2 |
+| AssetCatalogCompiler | 45 | 3 |
 | BuiltInCompilers | 5 | 0 |
 | Clang | 311 | 4 |
 | ClangStatCache | 1 | 0 |
 | ClangSymbolExtractor | 21 | 0 |
-| ClangVerifier | 13 | 0 |
+| ClangVerifier | 13 | 1 |
 | CodeSign | 5 | 0 |
 | CompileSkybox | 2 | 1 |
 | CopyPNGFile | 2 | 0 |
 | CopyPlistFile | 2 | 0 |
 | CopyStringsFile | 4 | 0 |
-| CoreBuildSystem | 385 | 17 |
+| CoreBuildSystem | 385 | 30 |
 | CoreData | 10 | 0 |
 | CoreML | 11 | 0 |
 | Cpp | 3 | 0 |
@@ -537,7 +537,7 @@ The names are in `crates/inventory/apple.tsv`.
 | MetalCompiler | 21 | 0 |
 | MetalLinker | 5 | 0 |
 | MiG | 3 | 0 |
-| NativeBuildSystem | 91 | 1 |
+| NativeBuildSystem | 91 | 17 |
 | ObjectLibraryAssembler | 1 | 0 |
 | PBXCp | 11 | 0 |
 | ReferenceObject | 1 | 0 |
@@ -550,4 +550,4 @@ The names are in `crates/inventory/apple.tsv`.
 | iOSDevice | 5 | 0 |
 | swift-stdlib-tool | 15 | 1 |
 
-* **Known** (30): `ASSETCATALOG_COMPILER_APPICON_NAME`, `ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME`, `CLANG_ENABLE_MODULES`, `CLANG_ENABLE_OBJC_ARC`, `OTHER_CFLAGS`, `SDKROOT`, `PLATFORM_NAME`, `ACTION`, `BUILT_PRODUCTS_DIR`, `CODE_SIGN_ENTITLEMENTS`, `CONFIGURATION`, `DEVELOPMENT_TEAM`, `FRAMEWORK_SEARCH_PATHS`, `HEADER_SEARCH_PATHS`, `HOME`, `INFOPLIST_FILE`, `OTHER_LDFLAGS`, `PRODUCT_MODULE_NAME`, `PRODUCT_NAME`, `PROJECT_DIR`, `SOURCE_ROOT`, `SRCROOT`, `TARGET_BUILD_DIR`, `TARGET_NAME`, `SWIFT_RESOURCE_DIR`, `TARGETED_DEVICE_FAMILY`, `OTHER_SWIFT_FLAGS`, `SWIFT_ACTIVE_COMPILATION_CONDITIONS`, `SWIFT_OPTIMIZATION_LEVEL`, `DEVELOPER_DIR`
+* **Known** (62): `ARCHS`, `ASSETCATALOG_COMPILER_APPICON_NAME`, `ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME`, `DEVELOPMENT_LANGUAGE`, `CLANG_ENABLE_MODULES`, `CLANG_ENABLE_OBJC_ARC`, `OTHER_CFLAGS`, `SDKROOT`, `TARGET_TEMP_DIR`, `PLATFORM_NAME`, `ACTION`, `BUILD_DIR`, `BUILD_ROOT`, `BUILT_PRODUCTS_DIR`, `CODE_SIGN_ENTITLEMENTS`, `CONFIGURATION`, `CONFIGURATION_BUILD_DIR`, `DERIVED_FILE_DIR`, `DERIVED_SOURCES_DIR`, `DEVELOPMENT_TEAM`, `EXECUTABLE_PREFIX`, `FRAMEWORK_SEARCH_PATHS`, `FULL_PRODUCT_NAME`, `HEADER_SEARCH_PATHS`, `HOME`, `INFOPLIST_FILE`, `MACH_O_TYPE`, `OBJROOT`, `OTHER_LDFLAGS`, `PRODUCT_MODULE_NAME`, `PRODUCT_NAME`, `PROJECT_DIR`, `PROJECT_NAME`, `SOURCE_ROOT`, `SRCROOT`, `SYMROOT`, `TARGET_BUILD_DIR`, `TARGET_NAME`, `TEMP_DIR`, `WRAPPER_EXTENSION`, `SWIFT_RESOURCE_DIR`, `CODESIGNING_FOLDER_PATH`, `CONTENTS_FOLDER_PATH`, `CURRENT_ARCH`, `CURRENT_VARIANT`, `DERIVED_FILES_DIR`, `EXECUTABLE_FOLDER_PATH`, `EXECUTABLE_NAME`, `EXECUTABLE_PATH`, `EXECUTABLE_SUFFIX`, `FRAMEWORKS_FOLDER_PATH`, `INFOPLIST_PATH`, `PLUGINS_FOLDER_PATH`, `PRODUCT_TYPE`, `TARGETED_DEVICE_FAMILY`, `UNLOCALIZED_RESOURCES_FOLDER_PATH`, `WRAPPER_NAME`, `WRAPPER_SUFFIX`, `OTHER_SWIFT_FLAGS`, `SWIFT_ACTIVE_COMPILATION_CONDITIONS`, `SWIFT_OPTIMIZATION_LEVEL`, `DEVELOPER_DIR`

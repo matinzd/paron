@@ -69,12 +69,18 @@ pub fn base_dir(document: &Path) -> PathBuf {
         .map_or_else(|| PathBuf::from("/"), Path::to_path_buf)
 }
 
+/// The name of the `.xcodeproj` that a document is in.
+pub fn project_name(document: &Path) -> String {
+    let folder = document.parent().and_then(Path::file_stem);
+    folder.map_or_else(String::new, |name| name.to_string_lossy().into_owned())
+}
+
 /// Read the project at `path`, in either format, and find its [`base_dir`].
 pub fn open(path: &Path) -> Result<(PbxProject, PathBuf), String> {
     let document = document(path);
     let bytes =
         std::fs::read(&document).map_err(|e| format!("cannot read {}: {e}", document.display()))?;
-    let project = if is_xcproj(&document) {
+    let mut project = if is_xcproj(&document) {
         std::str::from_utf8(&bytes)
             .map_err(|e| e.to_string())
             .and_then(parse)
@@ -82,6 +88,7 @@ pub fn open(path: &Path) -> Result<(PbxProject, PathBuf), String> {
         PbxProject::parse(&bytes).map_err(|e| e.to_string())
     }
     .map_err(|e| format!("cannot parse {}: {e}", document.display()))?;
+    project.name = project_name(&document);
     Ok((project, base_dir(&document)))
 }
 
@@ -284,13 +291,7 @@ mod tests {
     fn resolves_settings_and_sources_like_the_plist_front_end() {
         let project = parse(SAMPLE).expect("parses");
         let settings = project.resolve_settings("App", "Debug").expect("settings");
-        assert_eq!(
-            settings.settings.get("PRODUCT_NAME").and_then(|v| match v {
-                crate::pbxproj::SettingValue::Str(s) => Some(s.as_str()),
-                _ => None,
-            }),
-            Some("App")
-        );
+        assert_eq!(settings.text("PRODUCT_NAME"), "App");
         let sources = project.resolve_sources(Path::new("/tmp/project"), "App");
         assert_eq!(sources.len(), 1);
         assert!(sources[0].path.ends_with("Sources/main.m"));

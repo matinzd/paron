@@ -9,7 +9,8 @@ use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-use crate::pbxproj::{ResolvedSettings, SettingValue, SourceFile};
+use crate::pbxproj::SourceFile;
+use crate::settings::ResolvedSettings;
 
 /// How to invoke the toolchain. Each field is an argv prefix, so the first
 /// element is the program and any following elements are wrapper arguments
@@ -143,50 +144,33 @@ pub fn compile_arguments(
     target: &BuildTarget,
     toolchain: &Toolchain,
     obj_path: &Path,
-    base_dir: &Path,
 ) -> Option<Vec<String>> {
     let lang = language_of(&source.path);
     let argv: Vec<String> = match lang {
-        Lang::Swift => swift_arguments(source, settings, target, toolchain, obj_path, base_dir)?,
-        Lang::ObjC | Lang::C => clang_arguments(
-            source, settings, target, toolchain, obj_path, lang, base_dir,
-        )?,
+        Lang::Swift => swift_arguments(source, settings, target, toolchain, obj_path)?,
+        Lang::ObjC | Lang::C => {
+            clang_arguments(source, settings, target, toolchain, obj_path, lang)?
+        }
         Lang::None => return None,
     };
     Some(argv)
 }
 
-/// Expand `HEADER_SEARCH_PATHS` into `-I` arguments.
-///
-/// Values may be a single string or a list; `$(SRCROOT)` (and `${SRCROOT}`) is
-/// replaced with `base_dir`, the directory containing the project, so fixtures
-/// can point at in-repo headers without hardcoding absolute paths.
-fn header_search_args(settings: &ResolvedSettings, base_dir: &Path) -> Vec<String> {
+/// The search paths for headers and frameworks. A framework path also finds the
+/// headers in it: `XCTest/XCTest.h` is in the platform's developer frameworks, not
+/// in the SDK.
+fn header_search_args(settings: &ResolvedSettings) -> Vec<String> {
     let mut out = Vec::new();
-    // Header search paths are `-I`; framework search paths are `-F`, which is
-    // also how a compiler finds a framework's headers (`XCTest/XCTest.h` lives in
-    // the platform's developer frameworks, not in the SDK).
     for (setting, flag) in [
         ("HEADER_SEARCH_PATHS", "-I"),
         ("FRAMEWORK_SEARCH_PATHS", "-F"),
     ] {
-        let raw: Vec<String> = match settings.settings.get(setting) {
-            Some(SettingValue::Str(s)) => s.split_whitespace().map(|p| p.to_string()).collect(),
-            Some(SettingValue::List(v)) => v.clone(),
-            None => continue,
-        };
-        let root = base_dir.to_string_lossy().into_owned();
-        for entry in raw {
-            let entry = entry.trim();
-            if entry.is_empty() {
-                continue;
-            }
-            let path = entry
-                .replace("$(SRCROOT)", &root)
-                .replace("${SRCROOT}", &root);
-            out.push(flag.to_string());
-            out.push(path);
-        }
+        out.extend(
+            settings
+                .list(setting)
+                .iter()
+                .map(|path| format!("{flag}{path}")),
+        );
     }
     out
 }
@@ -197,7 +181,6 @@ fn swift_arguments(
     target: &BuildTarget,
     toolchain: &Toolchain,
     obj_path: &Path,
-    base_dir: &Path,
 ) -> Option<Vec<String>> {
     let mut argv = toolchain.swiftc.clone();
     argv.push("-target".to_string());
@@ -220,37 +203,31 @@ fn swift_arguments(
     // module after the file, so the class the plist asks for does not exist and
     // UIKit aborts in `UIApplicationMain`.
     argv.push("-module-name".to_string());
-    argv.push(module_name(settings));
+    argv.push(settings.text("PRODUCT_MODULE_NAME").to_string());
 
     // `main.swift` is the conventional script-mode entry point (top-level code
     // allowed). Other files are parsed as a library, which is what `@main`
     // types require.
-    argv.extend(header_search_args(settings, base_dir));
+    argv.extend(header_search_args(settings));
     let is_main_file = source.path.file_name().and_then(|n| n.to_str()) == Some("main.swift");
     if !is_main_file {
         argv.push("-parse-as-library".to_string());
     }
 
     // Optimization level.
-    if let Some(SettingValue::Str(level)) = settings.settings.get("SWIFT_OPTIMIZATION_LEVEL") {
-        if level == "-Onone" || level.starts_with("-O") {
-            argv.push(level.clone());
-        }
-    }
+    argv.extend(
+        settings
+            .non_empty("SWIFT_OPTIMIZATION_LEVEL")
+            .map(str::to_string),
+    );
 
     // Project-supplied Swift flags (e.g. -Xfrontend -enable-objc-interop).
-    argv.extend(flag_list(settings, "OTHER_SWIFT_FLAGS", base_dir));
+    argv.extend(settings.list("OTHER_SWIFT_FLAGS"));
 
     // Active compilation conditions become -D flags.
-    if let Some(conds) = settings.settings.get("SWIFT_ACTIVE_COMPILATION_CONDITIONS") {
-        let parts: Vec<String> = match conds {
-            SettingValue::Str(s) => s.split_whitespace().map(|p| p.to_string()).collect(),
-            SettingValue::List(l) => l.clone(),
-        };
-        for p in parts {
-            argv.push("-D".to_string());
-            argv.push(p);
-        }
+    for condition in settings.list("SWIFT_ACTIVE_COMPILATION_CONDITIONS") {
+        argv.push("-D".to_string());
+        argv.push(condition);
     }
 
     argv.push("-c".to_string());
@@ -260,22 +237,6 @@ fn swift_arguments(
     Some(argv)
 }
 
-/// `PRODUCT_MODULE_NAME`, or what Xcode would derive from `PRODUCT_NAME`.
-fn module_name(settings: &ResolvedSettings) -> String {
-    let string_of = |key: &str| match settings.settings.get(key) {
-        Some(SettingValue::Str(text)) => Some(text.clone()),
-        Some(SettingValue::List(items)) => items.first().cloned(),
-        None => None,
-    };
-    if let Some(name) = string_of("PRODUCT_MODULE_NAME") {
-        return name;
-    }
-    let product = string_of("PRODUCT_NAME")
-        .or_else(|| string_of("TARGET_NAME"))
-        .unwrap_or_else(|| "App".to_string());
-    crate::package::product_module_name(&product)
-}
-
 fn clang_arguments(
     source: &SourceFile,
     settings: &ResolvedSettings,
@@ -283,7 +244,6 @@ fn clang_arguments(
     toolchain: &Toolchain,
     obj_path: &Path,
     lang: Lang,
-    base_dir: &Path,
 ) -> Option<Vec<String>> {
     let mut argv = toolchain.clang.clone();
     argv.push("-target".to_string());
@@ -315,15 +275,15 @@ fn clang_arguments(
         ));
         argv.push("-fblocks".to_string());
     }
-    argv.extend(header_search_args(settings, base_dir));
-    if setting_eq(settings, "CLANG_ENABLE_OBJC_ARC", "YES") {
+    argv.extend(header_search_args(settings));
+    if settings.is_yes("CLANG_ENABLE_OBJC_ARC") {
         argv.push("-fobjc-arc".to_string());
     }
-    if setting_eq(settings, "CLANG_ENABLE_MODULES", "YES") {
+    if settings.is_yes("CLANG_ENABLE_MODULES") {
         argv.push("-fmodules".to_string());
     }
     // Project-supplied compiler flags.
-    argv.extend(flag_list(settings, "OTHER_CFLAGS", base_dir));
+    argv.extend(settings.list("OTHER_CFLAGS"));
     argv.push("-c".to_string());
     argv.push("-o".to_string());
     argv.push(obj_path.to_string_lossy().into_owned());
@@ -342,22 +302,17 @@ fn clang_arguments(
 /// `swiftc` (it pulls in the Swift runtime), while a pure C/Objective-C target
 /// links with `clang`. `extra` carries additional flags such as `-L` paths and
 /// `-l` libraries, appended after the objects.
-#[expect(
-    clippy::too_many_arguments,
-    reason = "a link line is assembled from the settings, the target and the objects"
-)]
 pub fn link_arguments(
     settings: &ResolvedSettings,
     target: &BuildTarget,
     toolchain: &Toolchain,
     objects: &[PathBuf],
     exe_path: &Path,
-    base_dir: &Path,
     use_clang: bool,
     extra: &[String],
 ) -> Vec<String> {
     link_arguments_for(
-        settings, target, toolchain, objects, exe_path, base_dir, use_clang, extra, false,
+        settings, target, toolchain, objects, exe_path, use_clang, extra, false,
     )
 }
 
@@ -374,7 +329,6 @@ pub fn link_arguments_for(
     toolchain: &Toolchain,
     objects: &[PathBuf],
     exe_path: &Path,
-    base_dir: &Path,
     use_clang: bool,
     extra: &[String],
     is_bundle: bool,
@@ -458,7 +412,7 @@ pub fn link_arguments_for(
         argv.push("dynamic_lookup".to_string());
     }
     // Framework search paths apply to the link as well as the compile.
-    argv.extend(header_search_args(settings, base_dir));
+    argv.extend(header_search_args(settings));
     argv.push("-o".to_string());
     argv.push(exe_path.to_string_lossy().into_owned());
     for obj in objects {
@@ -466,7 +420,7 @@ pub fn link_arguments_for(
     }
     // The project's own linker flags (xcodebuild's OTHER_LDFLAGS), then any
     // extra flags supplied on the command line.
-    argv.extend(linker_flags(settings, base_dir));
+    argv.extend(settings.list("OTHER_LDFLAGS"));
     argv.extend(extra.iter().cloned());
     // swiftc is the linker driver for targets with Swift sources, and it wants
     // `-Xlinker <arg>` rather than clang's `-Wl,<arg>`; projects write the
@@ -498,13 +452,10 @@ fn platform_name(triple: &str) -> &'static str {
 
 /// The deployment target: the project's `IPHONEOS_DEPLOYMENT_TARGET` when it has
 /// one, else the version in the triple.
-fn deployment_target(settings: &ResolvedSettings, triple: &str) -> String {
-    if let Some(SettingValue::Str(value)) = settings.settings.get("IPHONEOS_DEPLOYMENT_TARGET") {
-        if !value.trim().is_empty() {
-            return value.trim().to_string();
-        }
-    }
-    sdk_version(triple)
+pub(crate) fn deployment_target(settings: &ResolvedSettings, triple: &str) -> String {
+    settings
+        .non_empty("IPHONEOS_DEPLOYMENT_TARGET")
+        .map_or_else(|| sdk_version(triple), str::to_string)
 }
 
 /// The version in an iOS triple: `17.0` for both `arm64-apple-ios17.0` and
@@ -533,62 +484,6 @@ fn expand_wl(arg: &str) -> Vec<String> {
         out.push(part.to_string());
     }
     out
-}
-
-/// Expand a flag-list setting (a list, or a space-separated string), with
-/// `$(SRCROOT)` replaced by `base_dir`.
-///
-/// Used for `OTHER_SWIFT_FLAGS` and `OTHER_CFLAGS`, which projects use to pass
-/// flags the build-system model does not know about.
-fn flag_list(settings: &ResolvedSettings, key: &str, base_dir: &Path) -> Vec<String> {
-    let raw: Vec<String> = match settings.settings.get(key) {
-        Some(SettingValue::Str(s)) => s.split_whitespace().map(|p| p.to_string()).collect(),
-        Some(SettingValue::List(v)) => v.clone(),
-        None => return Vec::new(),
-    };
-    let root = base_dir.to_string_lossy().into_owned();
-    let mut out = Vec::new();
-    for flag in raw {
-        let flag = flag.trim();
-        if flag.is_empty() {
-            continue;
-        }
-        out.push(
-            flag.replace("$(SRCROOT)", &root)
-                .replace("${SRCROOT}", &root),
-        );
-    }
-    out
-}
-
-/// Expand `OTHER_LDFLAGS` into linker arguments, in order.
-///
-/// The setting is a list (or space-separated string) of flags, so library
-/// order is preserved — which matters when `-Wl,--whole-archive` has to wrap
-/// specific libraries. `$(SRCROOT)` expands to the project directory.
-fn linker_flags(settings: &ResolvedSettings, base_dir: &Path) -> Vec<String> {
-    let raw: Vec<String> = match settings.settings.get("OTHER_LDFLAGS") {
-        Some(SettingValue::Str(s)) => s.split_whitespace().map(|p| p.to_string()).collect(),
-        Some(SettingValue::List(v)) => v.clone(),
-        None => return Vec::new(),
-    };
-    let root = base_dir.to_string_lossy().into_owned();
-    let mut out = Vec::new();
-    for flag in raw {
-        let flag = flag.trim();
-        if flag.is_empty() {
-            continue;
-        }
-        out.push(
-            flag.replace("$(SRCROOT)", &root)
-                .replace("${SRCROOT}", &root),
-        );
-    }
-    out
-}
-
-fn setting_eq(settings: &ResolvedSettings, key: &str, expected: &str) -> bool {
-    matches!(settings.settings.get(key), Some(SettingValue::Str(s)) if s == expected)
 }
 
 /// Build a full `compile_commands.json` entry list for a target: the commands the
@@ -624,7 +519,7 @@ pub fn build_compile_db(
                 .unwrap_or("out")
         ));
         if let Some(mut arguments) =
-            compile_arguments(source, settings, target, toolchain, &obj_path, base_dir)
+            compile_arguments(source, settings, target, toolchain, &obj_path)
         {
             arguments.extend(
                 include_dirs
@@ -687,7 +582,6 @@ mod tests {
             &linux_target_with(ObjcRuntime::default()),
             &Toolchain::default(),
             Path::new("/b/main.o"),
-            Path::new("/proj"),
         )
         .expect("objc gets a compile command");
         assert!(
@@ -704,7 +598,6 @@ mod tests {
             &linux_target_with(ObjcRuntime::Gnustep),
             &Toolchain::default(),
             Path::new("/b/main.o"),
-            Path::new("/proj"),
         )
         .expect("objc gets a compile command");
         assert!(
@@ -721,7 +614,6 @@ mod tests {
             &apple_target(),
             &Toolchain::default(),
             Path::new("/b/main.o"),
-            Path::new("/proj"),
         )
         .expect("objc gets a compile command");
         assert!(
@@ -738,7 +630,6 @@ mod tests {
             &linux_target_with(ObjcRuntime::Apple),
             &Toolchain::default(),
             Path::new("/b/main.o"),
-            Path::new("/proj"),
         )
         .expect("c gets a compile command");
         assert!(!argv.iter().any(|a| a == "-fobjc-runtime=gnustep"));
@@ -756,7 +647,6 @@ mod tests {
             &toolchain,
             &objects,
             Path::new("/b/app"),
-            Path::new("/proj"),
             true,
             &["-lobjc".to_string(), "-Wl,--whole-archive".to_string()],
         );
@@ -773,7 +663,6 @@ mod tests {
             &toolchain,
             &objects,
             Path::new("/b/app"),
-            Path::new("/proj"),
             false,
             &[],
         );
@@ -793,7 +682,6 @@ mod tests {
             &toolchain,
             &objects,
             Path::new("/b/app"),
-            Path::new("/proj"),
             false,
             &extra,
         );
@@ -812,7 +700,6 @@ mod tests {
             &toolchain,
             &objects,
             Path::new("/b/app"),
-            Path::new("/proj"),
             true,
             &extra,
         );
@@ -837,7 +724,6 @@ mod tests {
             &Toolchain::default(),
             &[PathBuf::from("main.o")],
             Path::new("App"),
-            Path::new("/proj"),
             true,
             &[],
         );
@@ -853,14 +739,11 @@ mod tests {
         let mut s = settings();
         s.settings.insert(
             "OTHER_SWIFT_FLAGS".to_string(),
-            SettingValue::List(vec![
-                "-Xfrontend".to_string(),
-                "-enable-objc-interop".to_string(),
-            ]),
+            "-Xfrontend -enable-objc-interop".to_string(),
         );
         s.settings.insert(
             "OTHER_CFLAGS".to_string(),
-            SettingValue::Str("-fvisibility=hidden".to_string()),
+            "-fvisibility=hidden".to_string(),
         );
 
         let swift = compile_arguments(
@@ -869,7 +752,6 @@ mod tests {
             &linux_target_with(ObjcRuntime::Apple),
             &Toolchain::default(),
             Path::new("/b/App.o"),
-            Path::new("/proj"),
         )
         .expect("swift gets a compile command");
         assert!(swift.iter().any(|a| a == "-Xfrontend"), "got {swift:?}");
@@ -885,7 +767,6 @@ mod tests {
             &linux_target_with(ObjcRuntime::Apple),
             &Toolchain::default(),
             Path::new("/b/main.o"),
-            Path::new("/proj"),
         )
         .expect("c gets a compile command");
         assert!(c.iter().any(|a| a == "-fvisibility=hidden"), "got {c:?}");
@@ -893,14 +774,11 @@ mod tests {
     }
 
     #[test]
-    fn header_search_paths_expand_srcroot() {
+    fn header_search_paths_become_arguments() {
         let mut s = settings();
         s.settings.insert(
             "HEADER_SEARCH_PATHS".to_string(),
-            SettingValue::List(vec![
-                "$(SRCROOT)/include".to_string(),
-                "/abs/inc".to_string(),
-            ]),
+            "/proj/include \"/abs/with space\"".to_string(),
         );
         let argv = compile_arguments(
             &source("/p/main.m"),
@@ -908,12 +786,10 @@ mod tests {
             &linux_target_with(ObjcRuntime::Apple),
             &Toolchain::default(),
             Path::new("/b/main.o"),
-            Path::new("/proj"),
         )
         .expect("objc gets a compile command");
-        let joined = argv.join(" ");
-        assert!(joined.contains("-I /proj/include"), "got {joined}");
-        assert!(joined.contains("-I /abs/inc"), "got {joined}");
+        assert!(argv.contains(&"-I/proj/include".to_string()), "{argv:?}");
+        assert!(argv.contains(&"-I/abs/with space".to_string()), "{argv:?}");
     }
 }
 

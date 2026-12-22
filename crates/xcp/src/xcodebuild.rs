@@ -15,7 +15,8 @@ use std::path::{Path, PathBuf};
 use crate::command::{BuildTarget, ObjcRuntime};
 use crate::executor::Executor;
 use crate::ios::IosSdk;
-use crate::pbxproj::{PbxProject, SettingValue};
+use crate::pbxproj::PbxProject;
+use crate::settings::Scope;
 
 /// What the user asked `xcodebuild` to do.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -337,7 +338,7 @@ pub fn run(args: &[String]) -> i32 {
             };
         }
     };
-    let project = match crate::xcproj::is_xcproj(&project_path) {
+    let mut project = match crate::xcproj::is_xcproj(&project_path) {
         true => match std::str::from_utf8(&input)
             .map_err(|e| e.to_string())
             .and_then(crate::xcproj::parse)
@@ -360,6 +361,8 @@ pub fn run(args: &[String]) -> i32 {
         },
     };
 
+    project.name = crate::xcproj::project_name(&project_path);
+
     match invocation.action {
         // Handled above, before the project is read.
         Action::Version => 0,
@@ -371,10 +374,7 @@ pub fn run(args: &[String]) -> i32 {
                     targets.push(name);
                 }
             }
-            println!(
-                "Information about project \"{}\":",
-                project_name(&invocation.project)
-            );
+            println!("Information about project \"{}\":", project.name);
             println!("    Targets:");
             for t in &targets {
                 println!("        {t}");
@@ -402,9 +402,12 @@ pub fn run(args: &[String]) -> i32 {
                 }
             };
             let configuration = invocation.configuration.as_deref().unwrap_or("Debug");
-            let settings_dir = base_dir_for(&invocation.project);
-            let settings = match project.resolve_settings_in(&target, configuration, &settings_dir)
-            {
+            let scope = scope_of(&invocation, &target).unwrap_or_else(|_| Scope {
+                // Without the SDK, the settings that do not need it are still right.
+                project_dir: base_dir_for(&invocation.project),
+                ..Scope::default()
+            });
+            let settings = match project.resolve_settings_in(&target, configuration, &scope) {
                 Ok(settings) => settings,
                 Err(e) => {
                     eprintln!("xcodebuild: error: {e}");
@@ -414,12 +417,7 @@ pub fn run(args: &[String]) -> i32 {
             println!("Build settings for action build and target {target}:");
             println!("    Build Settings:");
             for (key, value) in &settings.settings {
-                match value {
-                    SettingValue::Str(s) => println!("        {key} = {s}"),
-                    SettingValue::List(items) => {
-                        println!("        {key} = {}", items.join(" "));
-                    }
-                }
+                println!("        {key} = {value}");
             }
             0
         }
@@ -479,15 +477,6 @@ pub fn project_dir(project_file: &Path) -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("."))
 }
 
-fn project_name(project_file: &Path) -> String {
-    project_file
-        .parent()
-        .and_then(|p| p.file_stem())
-        .and_then(|s| s.to_str())
-        .unwrap_or("project")
-        .to_string()
-}
-
 /// Build the invocation's target and hand back what was produced.
 ///
 /// `build` prints and `archive` packages, but they run the same steps.
@@ -499,118 +488,37 @@ fn perform_build(
     let target =
         resolve_target(project, invocation, Path::new(&invocation.project)).map_err(failed)?;
     let configuration = invocation.configuration.as_deref().unwrap_or("Debug");
-    // Compile commands run in the project's directory, so nothing they name may be
-    // relative to the one `xcp` was started in.
-    let absolute = |path: &Path| std::path::absolute(path).map_err(|e| failed(e.to_string()));
     let base_dir = absolute(&project_dir(&invocation.project))?;
     let build_dir = absolute(&build_dir_for(
         &invocation.project,
         invocation.derived_data.as_deref(),
     ))?;
-
-    // With `-sdk iphoneos` the build targets a device: the SDK is located on
-    // this machine (--sdk-root, $IPHONEOS_SDK, or an Xcode installation) and
-    // becomes the sysroot, so the app compiles against Apple's headers and links
-    // against its stubs. Without -sdk, the host triple is used.
+    let mut build_target = build_target_of(invocation)?;
+    let scope = Scope::new(&base_dir, &build_dir.join(&target), &build_target);
+    let settings = project
+        .resolve_settings_in(&target, configuration, &scope)
+        .map_err(|e| failed(format!("resolve settings: {e}")))?;
     // A project's deployment target decides what the binary claims to run on; the
     // SDK's own version is only a fallback. Xcode compiles `-target
     // arm64-apple-ios17.0` against the newest SDK, so a build here produces the
     // same triple whatever SDK happens to be installed.
-    let deployment_of = |fallback: &str| -> String {
-        project
-            .resolve_settings_in(&target, configuration, &base_dir)
-            .ok()
-            .and_then(|settings| {
-                let value = settings.settings.get("IPHONEOS_DEPLOYMENT_TARGET")?;
-                match value {
-                    crate::pbxproj::SettingValue::Str(text) => Some(text.clone()),
-                    crate::pbxproj::SettingValue::List(items) => items.first().cloned(),
-                }
-            })
-            .unwrap_or_else(|| fallback.to_string())
-    };
-
-    let build_target = match &invocation.sdk {
-        Some(sdk) if sdk.to_ascii_lowercase().starts_with("iphonesimulator") => {
-            let simulator = IosSdk::discover_simulator(invocation.sdk_root.as_deref());
-            match &simulator {
-                Some(found) => {
-                    let deployment = deployment_of(&found.version);
-                    BuildTarget {
-                        // The simulator is a separate platform to the linker, and
-                        // the triple says so.
-                        triple: format!("{}-apple-ios{}-simulator", host_arch(), deployment),
-                        sdk_path: Some(absolute(&found.root)?),
-                        objc_runtime: invocation.objc_runtime,
-                    }
-                }
-                None => {
-                    return Err(Failure(
-                        "no iOS Simulator SDK found. Pass --sdk-root, set \
-                         IPHONESIMULATOR_SDK, or install Xcode."
-                            .to_string(),
-                        EXIT_USAGE,
-                    ));
-                }
-            }
-        }
-        Some(sdk) if sdk.to_ascii_lowercase().starts_with("iphoneos") => {
-            let ios = IosSdk::discover(invocation.sdk_root.as_deref());
-            match &ios {
-                Some(found) => {
-                    let deployment = deployment_of(&found.version);
-                    BuildTarget {
-                        // A device is arm64 whatever runs the build: an Intel or
-                        // x86_64 host still produces an arm64 app.
-                        triple: format!("arm64-apple-ios{deployment}"),
-                        sdk_path: Some(absolute(&found.root)?),
-                        objc_runtime: invocation.objc_runtime,
-                    }
-                }
-                None => {
-                    return Err(Failure(
-                        "no iOS SDK found. Pass --sdk-root, set IPHONEOS_SDK, or \
-                         install Xcode."
-                            .to_string(),
-                        EXIT_USAGE,
-                    ));
-                }
-            }
-        }
-        Some(sdk) => BuildTarget {
-            triple: triple_for_sdk(sdk)
-                .ok_or_else(|| Failure(format!("SDK \"{sdk}\" cannot be located."), EXIT_USAGE))?,
-            sdk_path: None,
-            objc_runtime: invocation.objc_runtime,
-        },
-        None => BuildTarget {
-            triple: host_triple(),
-            sdk_path: None,
-            objc_runtime: invocation.objc_runtime,
-        },
-    };
+    if let (Some(_), Some(version)) = (
+        &build_target.sdk_path,
+        settings.non_empty("IPHONEOS_DEPLOYMENT_TARGET"),
+    ) {
+        build_target.triple = ios_triple(version, build_target.triple.contains("-simulator"));
+    }
 
     let mut executor = Executor::default();
     // The project may name its entitlements file; the team comes from the
     // command line or the project's settings.
-    let settings = project
-        .resolve_settings_in(&target, configuration, &base_dir)
-        .ok();
-    let entitlements_file =
-        settings
-            .as_ref()
-            .and_then(|s| match s.settings.get("CODE_SIGN_ENTITLEMENTS") {
-                Some(SettingValue::Str(path)) if !path.is_empty() => Some(base_dir.join(path)),
-                _ => None,
-            });
-    let team = invocation.team.clone().or_else(|| {
-        settings
-            .as_ref()
-            .and_then(|s| match s.settings.get("DEVELOPMENT_TEAM") {
-                Some(SettingValue::Str(team)) if !team.is_empty() => Some(team.clone()),
-                _ => None,
-            })
-    });
+    let entitlements_file = settings
+        .non_empty("CODE_SIGN_ENTITLEMENTS")
+        .map(|path| base_dir.join(path));
+    let team = invocation
+        .team
+        .clone()
+        .or_else(|| settings.non_empty("DEVELOPMENT_TEAM").map(str::to_string));
     executor.sign_options = crate::sign::SignOptions {
         identity: signing_identity(invocation, std::env::var("XCP_IDENTITY").ok()),
         profile: invocation.profile.clone(),
@@ -637,6 +545,76 @@ fn perform_build(
             false,
         )
         .map_err(|e| failed(e.to_string()))
+}
+
+/// A path that a command can use from another directory.
+///
+/// Compile commands run in the project's directory, so nothing they name may be
+/// relative to the one `xcp` was started in.
+fn absolute(path: &Path) -> Result<PathBuf, Failure> {
+    std::path::absolute(path).map_err(|e| Failure(e.to_string(), EXIT_FAILED))
+}
+
+/// What the settings of an invocation are for.
+fn scope_of(invocation: &Invocation, target: &str) -> Result<Scope, Failure> {
+    let build_dir = build_dir_for(&invocation.project, invocation.derived_data.as_deref());
+    Ok(Scope::new(
+        &absolute(&project_dir(&invocation.project))?,
+        &absolute(&build_dir)?.join(target),
+        &build_target_of(invocation)?,
+    ))
+}
+
+/// The triple of an iOS build. A device is arm64 whatever runs the build; the
+/// simulator is a separate platform to the linker, and the triple says so.
+fn ios_triple(version: &str, simulator: bool) -> String {
+    if simulator {
+        format!("{}-apple-ios{version}-simulator", host_arch())
+    } else {
+        format!("arm64-apple-ios{version}")
+    }
+}
+
+/// What an invocation builds for, with the version of the SDK as the deployment
+/// target.
+///
+/// With `-sdk iphoneos` the build targets a device: the SDK is located on
+/// this machine (--sdk-root, $IPHONEOS_SDK, or an Xcode installation) and
+/// becomes the sysroot, so the app compiles against Apple's headers and links
+/// against its stubs. Without -sdk, the host triple is used.
+fn build_target_of(invocation: &Invocation) -> Result<BuildTarget, Failure> {
+    let root = invocation.sdk_root.as_deref();
+    let name = invocation.sdk.as_deref().map(str::to_ascii_lowercase);
+    let found = match name.as_deref() {
+        Some(sdk) if sdk.starts_with("iphonesimulator") => {
+            Some(IosSdk::discover_simulator(root).ok_or(
+                "no iOS Simulator SDK found. Pass --sdk-root, set \
+                 IPHONESIMULATOR_SDK, or install Xcode.",
+            ))
+        }
+        Some(sdk) if sdk.starts_with("iphoneos") => Some(IosSdk::discover(root).ok_or(
+            "no iOS SDK found. Pass --sdk-root, set IPHONEOS_SDK, or \
+             install Xcode.",
+        )),
+        _ => None,
+    };
+    let found = found
+        .transpose()
+        .map_err(|message| Failure(message.to_string(), EXIT_USAGE))?;
+    let triple = match (&found, &invocation.sdk) {
+        (Some(sdk), _) => {
+            let simulator = name.is_some_and(|sdk| sdk.starts_with("iphonesimulator"));
+            ios_triple(&sdk.version, simulator)
+        }
+        (None, Some(sdk)) => triple_for_sdk(sdk)
+            .ok_or_else(|| Failure(format!("SDK \"{sdk}\" cannot be located."), EXIT_USAGE))?,
+        (None, None) => host_triple(),
+    };
+    Ok(BuildTarget {
+        triple,
+        sdk_path: found.map(|sdk| absolute(&sdk.root)).transpose()?,
+        objc_runtime: invocation.objc_runtime,
+    })
 }
 
 /// What to sign with: `--identity`, else `$XCP_IDENTITY` for a device build.

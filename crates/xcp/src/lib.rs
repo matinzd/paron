@@ -19,6 +19,7 @@ pub mod pbxproj;
 pub mod resources;
 pub mod scheme;
 pub mod sdk;
+pub mod settings;
 pub mod sign;
 pub mod swiftpm;
 #[cfg(test)]
@@ -32,4 +33,5 @@ pub mod xcstrings;
 
 pub use command::{BuildTarget, CompileEntry, Lang, Toolchain};
 pub use executor::{BuildError, BuildOutput, Executor};
-pub use pbxproj::{PbxProject, ResolveError, ResolvedSettings, SettingValue, SourceFile};
+pub use pbxproj::{PbxProject, ResolveError, SourceFile};
+pub use settings::{ResolvedSettings, Scope};

@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 use crate::assets::catalog::{self, AppIcon, Compiled};
 use crate::formats::plist::{Plist, PlistDict};
 use crate::formats::xmlplist::to_xml;
+use crate::settings::ResolvedSettings;
 
 /// A finished bundle.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,7 +38,7 @@ pub struct BundleSpec<'a> {
     /// Files and directories to place in the bundle.
     pub resources: &'a [crate::pbxproj::Resource],
     /// Build settings used to expand `$(VAR)` references in the plist.
-    pub settings: &'a [(String, String)],
+    pub settings: &'a ResolvedSettings,
     /// Directory to create `<name>.app` in (normally the products directory).
     pub destination: &'a Path,
     /// The platform the bundle is for: `iPhoneOS` or `iPhoneSimulator`.
@@ -71,11 +72,7 @@ pub fn assemble(spec: &BundleSpec<'_>) -> io::Result<AppBundle> {
     fs::copy(spec.executable, &executable)?;
     make_executable(&executable)?;
 
-    let module = spec
-        .settings
-        .iter()
-        .find(|(key, _)| key == "PRODUCT_MODULE_NAME")
-        .map(|(_, module)| module.as_str());
+    let module = spec.settings.non_empty("PRODUCT_MODULE_NAME");
     let (catalogs, others): (Vec<_>, Vec<_>) = spec.resources.iter().partition(|resource| {
         resource.source.extension().is_some_and(|e| e == "xcassets")
             && compiled_counterpart(&resource.source).is_none()
@@ -153,30 +150,6 @@ pub fn sign_bundle(
     let identifier = crate::sign::bundle_identifier(&bundle.info_plist)
         .unwrap_or_else(|| format!("com.example.{}", executable_name.to_lowercase()));
     crate::sign::sign_bundle(&bundle.path, executable_name, &identifier, options)
-}
-
-/// The module name a Swift build uses for a product, the way Xcode derives it:
-/// every character that is not alphanumeric or an underscore becomes one, and a
-/// leading digit is prefixed with an underscore.
-///
-/// `Info.plist` refers to it — `NSPrincipalClass` is
-/// `$(PRODUCT_MODULE_NAME).AppDelegate` — so it has to be resolvable, and Xcode
-/// computes it rather than storing it in the project.
-pub fn product_module_name(product_name: &str) -> String {
-    let mut module: String = product_name
-        .chars()
-        .map(|c| {
-            if c.is_ascii_alphanumeric() || c == '_' {
-                c
-            } else {
-                '_'
-            }
-        })
-        .collect();
-    if module.chars().next().is_some_and(|c| c.is_ascii_digit()) {
-        module.insert(0, '_');
-    }
-    module
 }
 
 /// Read the project's `Info.plist`, expand `$(VAR)` references, and make sure
@@ -293,16 +266,14 @@ fn compile_asset_catalogs(
     spec: &BundleSpec<'_>,
     app: &Path,
 ) -> io::Result<Compiled> {
-    let setting = |name: &str| {
-        let mut settings = spec.settings.iter();
-        settings
-            .find(|(key, _)| key == name)
-            .map(|(_, value)| value.as_str())
-    };
     let car = app.join("Assets.car");
     let options = catalog::Options {
-        app_icon: setting("ASSETCATALOG_COMPILER_APPICON_NAME"),
-        accent_color: setting("ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME"),
+        app_icon: spec
+            .settings
+            .non_empty("ASSETCATALOG_COMPILER_APPICON_NAME"),
+        accent_color: spec
+            .settings
+            .non_empty("ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME"),
         minimum_os: spec.minimum_os,
         // One that a Mac compiled is already in place, and an app reads only one.
         loose: car.exists(),
@@ -411,43 +382,11 @@ fn default_info(spec: &BundleSpec<'_>, assets: &Compiled) -> String {
     to_xml(&Plist::Dict(dict))
 }
 
-/// Replace every `$(NAME)` reference in string values with the setting of that
-/// name. Unknown references are left as they are, so a missing setting is
-/// visible in the bundle instead of silently becoming an empty string.
-fn expand_variables(plist: &mut Plist, settings: &[(String, String)]) {
+/// Replace the references to settings in the values of a plist, as Xcode does: in
+/// the names of its keys they stay.
+fn expand_variables(plist: &mut Plist, settings: &ResolvedSettings) {
     match plist {
-        Plist::String(text) => {
-            let mut out = String::with_capacity(text.len());
-            let mut rest = text.as_str();
-            while let Some(start) = rest.find("$(") {
-                out.push_str(&rest[..start]);
-                let after = &rest[start + 2..];
-                match after.find(')') {
-                    Some(end) => {
-                        let name = &after[..end];
-                        let value = settings
-                            .iter()
-                            .find(|(key, _)| key == name)
-                            .map(|(_, value)| value.clone());
-                        match value {
-                            Some(value) => out.push_str(&value),
-                            None => {
-                                out.push_str("$(");
-                                out.push_str(name);
-                                out.push(')');
-                            }
-                        }
-                        rest = &after[end + 1..];
-                    }
-                    None => {
-                        out.push_str(&rest[start..]);
-                        rest = "";
-                    }
-                }
-            }
-            out.push_str(rest);
-            *text = out;
-        }
+        Plist::String(text) => *text = settings.expand(text),
         Plist::Array(items) => {
             for item in items {
                 expand_variables(item, settings);
@@ -780,6 +719,16 @@ mod tests {
         dir
     }
 
+    fn with_settings(pairs: &[(&str, &str)]) -> ResolvedSettings {
+        let pairs = pairs
+            .iter()
+            .map(|(name, value)| (name.to_string(), value.to_string()));
+        ResolvedSettings {
+            settings: pairs.collect(),
+            ..ResolvedSettings::default()
+        }
+    }
+
     fn fake_executable(dir: &Path) -> PathBuf {
         let path = dir.join("binary");
         fs::write(&path, b"\xcf\xfa\xed\xfe fake mach-o").unwrap();
@@ -901,7 +850,7 @@ mod tests {
             executable: &exe,
             info_plist: Some(&info),
             resources: &[],
-            settings: &[],
+            settings: &ResolvedSettings::default(),
             destination: &products,
             platform: Some("iPhoneOS"),
             minimum_os: Some("17.0"),
@@ -997,7 +946,7 @@ mod tests {
             executable: &fake_executable(&dir),
             info_plist: Some(&source),
             resources: &[],
-            settings: &[],
+            settings: &ResolvedSettings::default(),
             destination: &dir,
             platform: Some("iPhoneOS"),
             minimum_os: Some("17.0"),
@@ -1037,7 +986,7 @@ mod tests {
                 source: storyboardc,
                 destination: None,
             }],
-            settings: &[],
+            settings: &ResolvedSettings::default(),
             destination: &products,
             platform: Some("iPhoneOS"),
             minimum_os: Some("17.0"),
@@ -1050,16 +999,6 @@ mod tests {
         let plist = fs::read_to_string(&bundle.info_plist).unwrap();
         assert!(plist.contains("UILaunchStoryboardName"), "got {plist}");
         assert!(!plist.contains("UILaunchScreen"));
-    }
-
-    #[test]
-    fn the_module_name_is_derived_from_the_product_name() {
-        // What a Swift app's Info.plist asks for: `$(PRODUCT_MODULE_NAME)`.
-        assert_eq!(product_module_name("HelloiOS"), "HelloiOS");
-        assert_eq!(product_module_name("My App"), "My_App");
-        assert_eq!(product_module_name("app-name"), "app_name");
-        assert_eq!(product_module_name("2Things"), "_2Things");
-        assert_eq!(product_module_name("Ünicode"), "_nicode");
     }
 
     #[test]
@@ -1081,16 +1020,13 @@ mod tests {
         let exe = fake_executable(&dir);
         let products = dir.join("products");
         fs::create_dir_all(&products).unwrap();
-        let module = (
-            "PRODUCT_MODULE_NAME".to_string(),
-            product_module_name("My App"),
-        );
+        let settings = with_settings(&[("PRODUCT_MODULE_NAME", "My_App")]);
         let bundle = assemble(&BundleSpec {
             name: "My App",
             executable: &exe,
             info_plist: Some(&info),
             resources: &[],
-            settings: std::slice::from_ref(&module),
+            settings: &settings,
             destination: &products,
             platform: Some("iPhoneOS"),
             minimum_os: Some("17.0"),
@@ -1128,7 +1064,7 @@ mod tests {
             executable: &fake_executable(dir),
             info_plist: Some(&plist),
             resources: &resources,
-            settings: &[],
+            settings: &ResolvedSettings::default(),
             destination: &dir.join("products"),
             platform: Some("iPhoneOS"),
             minimum_os: Some("17.0"),
@@ -1278,7 +1214,7 @@ mod tests {
             executable: &exe,
             info_plist: None,
             resources: &[],
-            settings: &[],
+            settings: &ResolvedSettings::default(),
             destination: &products,
             platform: None,
             minimum_os: None,
@@ -1311,7 +1247,7 @@ mod tests {
                 executable: &exe,
                 info_plist: None,
                 resources: &[],
-                settings: &[],
+                settings: &ResolvedSettings::default(),
                 destination: &dir,
                 platform: None,
                 minimum_os: None,
@@ -1353,15 +1289,12 @@ mod tests {
         )
         .unwrap();
 
-        let settings = vec![
-            (
-                "PRODUCT_BUNDLE_IDENTIFIER".to_string(),
-                "com.acme.app".to_string(),
-            ),
-            ("MARKETING_VERSION".to_string(), "2.1".to_string()),
-            ("CURRENT_PROJECT_VERSION".to_string(), "42".to_string()),
-            ("EXECUTABLE_NAME".to_string(), "Ignored".to_string()),
-        ];
+        let settings = with_settings(&[
+            ("PRODUCT_BUNDLE_IDENTIFIER", "com.acme.app"),
+            ("MARKETING_VERSION", "2.1"),
+            ("CURRENT_PROJECT_VERSION", "42"),
+            ("EXECUTABLE_NAME", "Ignored"),
+        ]);
         let bundle = assemble(&BundleSpec {
             name: "Acme",
             executable: &exe,
@@ -1389,13 +1322,13 @@ mod tests {
     }
 
     #[test]
-    fn unknown_settings_are_left_visible() {
+    fn a_setting_that_is_not_there_is_empty() {
         let dir = temp_dir("unknown");
         let exe = fake_executable(&dir);
         let plist_path = dir.join("Info.plist");
         fs::write(
             &plist_path,
-            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\">\n<dict>\n<key>CFBundleIdentifier</key>\n<string>$(NOT_SET)</string>\n</dict>\n</plist>\n",
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\">\n<dict>\n<key>CFBundleIdentifier</key>\n<string>com.$(NOT_SET)example</string>\n</dict>\n</plist>\n",
         )
         .unwrap();
         let bundle = assemble(&BundleSpec {
@@ -1403,7 +1336,7 @@ mod tests {
             executable: &exe,
             info_plist: Some(&plist_path),
             resources: &[],
-            settings: &[],
+            settings: &ResolvedSettings::default(),
             destination: &dir,
             platform: None,
             minimum_os: None,
@@ -1414,7 +1347,7 @@ mod tests {
         })
         .unwrap();
         let info = fs::read_to_string(&bundle.info_plist).unwrap();
-        assert!(info.contains("$(NOT_SET)"));
+        assert!(info.contains("<string>com.example</string>"), "{info}");
     }
 
     #[test]
@@ -1441,7 +1374,7 @@ mod tests {
                     destination: None,
                 },
             ],
-            settings: &[],
+            settings: &ResolvedSettings::default(),
             destination: &dir.join("out"),
             platform: None,
             minimum_os: None,
@@ -1465,7 +1398,7 @@ mod tests {
             executable: &exe,
             info_plist: None,
             resources: &[],
-            settings: &[],
+            settings: &ResolvedSettings::default(),
             destination: &dir,
             platform: Some("iPhoneSimulator"),
             minimum_os: Some("17.0"),
@@ -1497,7 +1430,7 @@ mod tests {
                 source: strings.clone(),
                 destination: Some("en.lproj/Localizable.strings".to_string()),
             }],
-            settings: &[],
+            settings: &ResolvedSettings::default(),
             destination: &dir.join("out"),
             platform: None,
             minimum_os: None,
@@ -1519,7 +1452,7 @@ mod tests {
             executable: &exe,
             info_plist: None,
             resources: &[],
-            settings: &[],
+            settings: &ResolvedSettings::default(),
             destination: &dir,
             platform: None,
             minimum_os: None,

@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 use xcp::command::{BuildTarget, Toolchain};
 use xcp::executor::Executor;
-use xcp::pbxproj::{PbxProject, SettingValue};
+use xcp::pbxproj::PbxProject;
 
 /// The fixture at `relative_path`, resolved from the repository root.
 ///
@@ -53,50 +53,27 @@ fn resolves_debug_settings() {
         .resolve_settings("HelloiOS", "Debug")
         .expect("resolve Debug settings");
 
-    let get = |key: &str| resolved.settings.get(key);
+    let get = |key: &str| resolved.text(key);
 
     // Target-level settings override the project level.
-    assert_eq!(
-        get("PRODUCT_NAME"),
-        Some(&SettingValue::Str("HelloiOS".into()))
-    );
-    assert_eq!(
-        get("PRODUCT_BUNDLE_IDENTIFIER"),
-        Some(&SettingValue::Str("com.example.helloios".into()))
-    );
-    assert_eq!(get("SDKROOT"), Some(&SettingValue::Str("iphoneos".into())));
-    assert_eq!(
-        get("TARGETED_DEVICE_FAMILY"),
-        Some(&SettingValue::Str("1".into()))
-    );
-    assert_eq!(
-        get("INFOPLIST_FILE"),
-        Some(&SettingValue::Str("Info.plist".into()))
-    );
+    assert_eq!(get("PRODUCT_NAME"), "HelloiOS");
+    assert_eq!(get("PRODUCT_BUNDLE_IDENTIFIER"), "com.example.helloios");
+    assert_eq!(get("SDKROOT"), "iphoneos");
+    assert_eq!(get("TARGETED_DEVICE_FAMILY"), "1");
+    assert_eq!(get("INFOPLIST_FILE"), "Info.plist");
 
     // Project-level settings are inherited by the target.
-    assert_eq!(get("SWIFT_VERSION"), Some(&SettingValue::Str("5.0".into())));
-    assert_eq!(
-        get("SWIFT_ACTIVE_COMPILATION_CONDITIONS"),
-        Some(&SettingValue::Str("DEBUG".into()))
-    );
-    assert_eq!(
-        get("SWIFT_OPTIMIZATION_LEVEL"),
-        Some(&SettingValue::Str("-Onone".into()))
-    );
+    assert_eq!(get("SWIFT_VERSION"), "5.0");
+    assert_eq!(get("SWIFT_ACTIVE_COMPILATION_CONDITIONS"), "DEBUG");
+    assert_eq!(get("SWIFT_OPTIMIZATION_LEVEL"), "-Onone");
 
     // Numeric tokens are preserved verbatim (17.0, not 17).
-    assert_eq!(
-        get("IPHONEOS_DEPLOYMENT_TARGET"),
-        Some(&SettingValue::Str("17.0".into()))
-    );
+    assert_eq!(get("IPHONEOS_DEPLOYMENT_TARGET"), "17.0");
 
-    // `$(inherited)` with no project-level value is dropped (no empty element).
+    // `$(inherited)` with no project-level value adds no item.
     assert_eq!(
-        get("LD_RUNPATH_SEARCH_PATHS"),
-        Some(&SettingValue::List(vec![
-            "@executable_path/Frameworks".to_string()
-        ]))
+        resolved.list("LD_RUNPATH_SEARCH_PATHS"),
+        ["@executable_path/Frameworks"]
     );
 }
 
@@ -106,24 +83,12 @@ fn resolves_release_settings() {
     let resolved = project
         .resolve_settings("HelloiOS", "Release")
         .expect("resolve Release settings");
-    let get = |key: &str| resolved.settings.get(key);
+    let get = |key: &str| resolved.text(key);
 
-    assert_eq!(
-        get("PRODUCT_NAME"),
-        Some(&SettingValue::Str("HelloiOS".into()))
-    );
-    assert_eq!(
-        get("SWIFT_OPTIMIZATION_LEVEL"),
-        Some(&SettingValue::Str("-O".into()))
-    );
-    assert_eq!(
-        get("SWIFT_COMPILATION_MODE"),
-        Some(&SettingValue::Str("wholemodule".into()))
-    );
-    assert_eq!(
-        get("DEBUG_INFORMATION_FORMAT"),
-        Some(&SettingValue::Str("dwarf-with-dsym".into()))
-    );
+    assert_eq!(get("PRODUCT_NAME"), "HelloiOS");
+    assert_eq!(get("SWIFT_OPTIMIZATION_LEVEL"), "-O");
+    assert_eq!(get("SWIFT_COMPILATION_MODE"), "wholemodule");
+    assert_eq!(get("DEBUG_INFORMATION_FORMAT"), "dwarf-with-dsym");
 }
 
 #[test]
@@ -264,10 +229,9 @@ fn executor_builds_and_runs_cli() {
     let resolved = project
         .resolve_settings("HelloCLI", "Debug")
         .expect("resolve settings");
-    let deployment = match resolved.settings.get("MACOSX_DEPLOYMENT_TARGET") {
-        Some(SettingValue::Str(s)) => s.as_str(),
-        _ => "14.0",
-    };
+    let deployment = resolved
+        .non_empty("MACOSX_DEPLOYMENT_TARGET")
+        .unwrap_or("14.0");
     let build_target = BuildTarget {
         triple: format!("{}-apple-macosx{}", host_arch(), deployment),
         sdk_path: Some(sdk),
@@ -432,7 +396,7 @@ fn an_asset_catalogue_is_packaged_compiled() {
         executable: &executable,
         info_plist: None,
         resources: &resources,
-        settings: &[],
+        settings: &xcp::ResolvedSettings::default(),
         destination: &products,
         platform: None,
         minimum_os: None,

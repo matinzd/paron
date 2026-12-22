@@ -5,9 +5,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::command::{BuildTarget, Lang, Toolchain, language_of};
-use crate::pbxproj::{PbxProject, ResolveError, SettingValue};
+use crate::pbxproj::{PbxProject, ResolveError};
+use crate::settings::{ResolvedSettings, Scope};
 
-/// Errors that can occur during a build.
 /// The files a script phase reads and writes, from its paths and its
 /// `.xcfilelist` files.
 ///
@@ -16,31 +16,9 @@ use crate::pbxproj::{PbxProject, ResolveError, SettingValue};
 pub fn script_paths(
     phase: &crate::pbxproj::ScriptPhase,
     project_dir: &Path,
-    products_dir: &Path,
-    target: &str,
-    configuration: &str,
+    settings: &ResolvedSettings,
 ) -> (Vec<PathBuf>, Vec<PathBuf>) {
-    let expand = |text: &str| -> PathBuf {
-        let text = text
-            .replace("$(SRCROOT)", &project_dir.to_string_lossy())
-            .replace("${SRCROOT}", &project_dir.to_string_lossy())
-            .replace("$(PROJECT_DIR)", &project_dir.to_string_lossy())
-            .replace("${PROJECT_DIR}", &project_dir.to_string_lossy())
-            .replace("$(BUILT_PRODUCTS_DIR)", &products_dir.to_string_lossy())
-            .replace("${BUILT_PRODUCTS_DIR}", &products_dir.to_string_lossy())
-            .replace("$(TARGET_BUILD_DIR)", &products_dir.to_string_lossy())
-            .replace("${TARGET_BUILD_DIR}", &products_dir.to_string_lossy())
-            .replace("$(TARGET_NAME)", target)
-            .replace("${TARGET_NAME}", target)
-            .replace("$(CONFIGURATION)", configuration)
-            .replace("${CONFIGURATION}", configuration);
-        let path = PathBuf::from(text);
-        if path.is_absolute() {
-            path
-        } else {
-            project_dir.join(path)
-        }
-    };
+    let expand = |text: &str| -> PathBuf { project_dir.join(settings.expand(text)) };
 
     let collect = |paths: &[String], lists: &[String]| -> Vec<PathBuf> {
         let mut out: Vec<PathBuf> = paths.iter().map(|path| expand(path)).collect();
@@ -106,6 +84,7 @@ fn is_ios_device(target: &BuildTarget) -> bool {
     target.triple.contains("-apple-ios") && !target.triple.ends_with("-simulator")
 }
 
+/// Errors that can occur during a build.
 #[derive(Debug)]
 pub enum BuildError {
     /// Settings resolution failed.
@@ -296,7 +275,8 @@ impl Executor {
         config_name: &str,
         build_target: &BuildTarget,
     ) -> Result<Option<PathBuf>, BuildError> {
-        let settings = project.resolve_settings_in(name, config_name, base_dir)?;
+        let scope = Scope::new(base_dir, &build_dir.join(name), build_target);
+        let settings = project.resolve_settings_in(name, config_name, &scope)?;
         let sources = project.resolve_sources(base_dir, name);
         if sources.is_empty() {
             return Ok(None); // nothing to compile: an aggregate or resource target
@@ -311,14 +291,7 @@ impl Executor {
         }
 
         // Archive the objects where the dependent target can find them.
-        let product = settings
-            .settings
-            .get("PRODUCT_NAME")
-            .and_then(|v| match v {
-                SettingValue::Str(s) => Some(s.as_str()),
-                _ => None,
-            })
-            .unwrap_or(name);
+        let product = settings.text("PRODUCT_NAME");
         let archive = target_dir.join(format!("lib{product}.a"));
         let status = Command::new("ar")
             .arg("rcs")
@@ -351,7 +324,8 @@ impl Executor {
         build_target: &BuildTarget,
         run: bool,
     ) -> Result<BuildOutput, BuildError> {
-        let settings = project.resolve_settings_in(target_name, config_name, base_dir)?;
+        let scope = Scope::new(base_dir, &build_dir.join(target_name), build_target);
+        let settings = project.resolve_settings_in(target_name, config_name, &scope)?;
 
         let sources = project.resolve_sources(base_dir, target_name);
         if sources.is_empty() {
@@ -363,15 +337,7 @@ impl Executor {
 
         // Script phases that come before the sources phase generate code; the
         // ones after it work on the bundle and run once it exists.
-        self.run_script_phases(
-            project,
-            base_dir,
-            &target_dir,
-            target_name,
-            config_name,
-            build_target,
-            true,
-        )?;
+        self.run_script_phases(project, base_dir, &settings, target_name, true)?;
 
         // Swift for a device needs a toolchain that matches the SDK's Swift
         // version: the interfaces Apple ships cannot be read by an older or
@@ -388,15 +354,7 @@ impl Executor {
             target_name,
         )?;
 
-        // The executable is named after PRODUCT_NAME (falling back to target).
-        let exe_name = settings
-            .settings
-            .get("PRODUCT_NAME")
-            .and_then(|v| match v {
-                SettingValue::Str(s) => Some(s.as_str()),
-                _ => None,
-            })
-            .unwrap_or(target_name);
+        let exe_name = settings.text("PRODUCT_NAME");
         let exe_path = target_dir.join(exe_name);
 
         // A target with Swift sources must link through swiftc (for the Swift
@@ -441,7 +399,6 @@ impl Executor {
             &self.toolchain,
             &objects,
             &exe_path,
-            base_dir,
             use_clang,
             &link_args,
             Self::is_test_bundle(project, target_name),
@@ -459,36 +416,12 @@ impl Executor {
         let app_bundle = if Self::is_application(project, target_name)
             || Self::is_test_bundle(project, target_name)
         {
-            let info_plist =
-                settings
-                    .settings
-                    .get("INFOPLIST_FILE")
-                    .and_then(|value| match value {
-                        SettingValue::Str(path) => Some(base_dir.join(path)),
-                        _ => None,
-                    });
+            let info_plist = settings
+                .non_empty("INFOPLIST_FILE")
+                .map(|path| base_dir.join(path));
             let resources = project.resolve_resources(base_dir, target_name);
             // Resource kinds that need a compiler of their own are reported by
             // the packager, which is where they are copied.
-            let mut settings_pairs = settings
-                .settings
-                .iter()
-                .filter_map(|(key, value)| match value {
-                    SettingValue::Str(text) => Some((key.clone(), text.clone())),
-                    _ => None,
-                })
-                .collect::<Vec<_>>();
-            // `$(PRODUCT_MODULE_NAME)` reaches `Info.plist` — Swift's
-            // `NSPrincipalClass` is written that way — and Xcode derives it from
-            // the product name rather than storing it.
-            if !settings_pairs
-                .iter()
-                .any(|(key, _)| key == "PRODUCT_MODULE_NAME")
-            {
-                let module = crate::package::product_module_name(exe_name);
-                settings_pairs.push(("PRODUCT_MODULE_NAME".to_string(), module));
-            }
-
             // The platform and deployment target, which the bundle's Info.plist
             // has to record for the system to launch it.
             let platform = if build_target.triple.contains("-simulator") {
@@ -496,45 +429,21 @@ impl Executor {
             } else {
                 "iPhoneOS"
             };
-            let minimum_os = settings
-                .settings
-                .get("IPHONEOS_DEPLOYMENT_TARGET")
-                .and_then(|value| match value {
-                    SettingValue::Str(text) => Some(text.clone()),
-                    _ => None,
-                })
-                .unwrap_or_else(|| {
-                    build_target
-                        .triple
-                        .split("-ios")
-                        .nth(1)
-                        .map(|rest| {
-                            rest.chars()
-                                .take_while(|c| c.is_ascii_digit() || *c == '.')
-                                .collect::<String>()
-                        })
-                        .unwrap_or_default()
-                });
-            let families: Vec<u32> = settings
-                .settings
-                .get("TARGETED_DEVICE_FAMILY")
-                .and_then(|value| match value {
-                    SettingValue::Str(text) => Some(text.clone()),
-                    _ => None,
-                })
-                .map(|text| {
-                    text.split(',')
-                        .filter_map(|part| part.trim().parse::<u32>().ok())
-                        .collect()
-                })
-                .unwrap_or_else(|| vec![1]);
+            let minimum_os = crate::command::deployment_target(&settings, &build_target.triple);
+            let families: Vec<u32> = match settings.non_empty("TARGETED_DEVICE_FAMILY") {
+                Some(text) => text
+                    .split(',')
+                    .filter_map(|part| part.trim().parse().ok())
+                    .collect(),
+                None => vec![1],
+            };
 
             let spec = crate::package::BundleSpec {
                 name: exe_name,
                 executable: &exe_path,
                 info_plist: info_plist.as_deref(),
                 resources: &resources,
-                settings: &settings_pairs,
+                settings: &settings,
                 destination: &target_dir,
                 platform: Some(platform),
                 minimum_os: Some(&minimum_os),
@@ -555,15 +464,7 @@ impl Executor {
                 crate::package::assemble(&spec).map_err(|e| BuildError::Package(e.to_string()))?;
             // Scripts that come after the sources phase work on the bundle, so
             // they run once it exists and before it is sealed.
-            self.run_script_phases(
-                project,
-                base_dir,
-                &target_dir,
-                target_name,
-                config_name,
-                build_target,
-                false,
-            )?;
+            self.run_script_phases(project, base_dir, &settings, target_name, false)?;
             crate::package::sign_bundle(&bundle, &self.sign_options)
                 .map_err(|e| BuildError::Package(format!("signing: {e}")))?;
             Some(bundle)
@@ -607,41 +508,23 @@ impl Executor {
             .unwrap_or(false)
     }
 
-    /// Run a target's shell script phases.
+    /// Run a target's shell script phases. A script has every build setting in its
+    /// environment, as in Xcode.
     ///
     /// A project's scripts are part of its build, so they run by default — the
     /// same trust model as Xcode. `XCP_SKIP_SCRIPTS=1` skips them, which is what
     /// a sandboxed or auditing build wants.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "a script phase is run with the target's build context"
-    )]
     fn run_script_phases(
         &self,
         project: &crate::pbxproj::PbxProject,
         base_dir: &Path,
-        target_dir: &Path,
+        settings: &ResolvedSettings,
         target_name: &str,
-        config_name: &str,
-        build_target: &BuildTarget,
         before_sources: bool,
     ) -> Result<(), BuildError> {
         if std::env::var_os("XCP_SKIP_SCRIPTS").is_some() {
             return Ok(());
         }
-        // A script runs from the project directory, so the paths it is given
-        // must be absolute: a relative BUILT_PRODUCTS_DIR would resolve against
-        // the project and write the output somewhere else entirely.
-        let absolute = |path: &Path| -> PathBuf {
-            path.canonicalize().unwrap_or_else(|_| {
-                std::env::current_dir()
-                    .map(|cwd| cwd.join(path))
-                    .unwrap_or_else(|_| path.to_path_buf())
-            })
-        };
-        let project_dir = absolute(base_dir);
-        let products_dir = absolute(target_dir);
-
         for phase in project.script_phase_details(target_name) {
             if phase.before_sources != before_sources {
                 continue;
@@ -650,13 +533,7 @@ impl Executor {
             let script = phase.script.clone();
             // A phase that declares its inputs and outputs is only run when
             // something it reads has changed — the same rule Xcode applies.
-            let (inputs, outputs) = script_paths(
-                &phase,
-                &project_dir,
-                &products_dir,
-                target_name,
-                config_name,
-            );
+            let (inputs, outputs) = script_paths(&phase, base_dir, settings);
             if script_is_up_to_date(&inputs, &outputs) {
                 eprintln!("xcp: skipping script phase '{name}' (up to date)");
                 continue;
@@ -665,22 +542,8 @@ impl Executor {
             let status = Command::new("/bin/sh")
                 .arg("-c")
                 .arg(&script)
-                .current_dir(&project_dir)
-                .env("ACTION", "build")
-                .env("CONFIGURATION", config_name)
-                .env("TARGET_NAME", target_name)
-                .env("SRCROOT", &project_dir)
-                .env("PROJECT_DIR", &project_dir)
-                .env("BUILT_PRODUCTS_DIR", &products_dir)
-                .env("TARGET_BUILD_DIR", &products_dir)
-                .env(
-                    "PLATFORM_NAME",
-                    if build_target.triple.contains("-simulator") {
-                        "iphonesimulator"
-                    } else {
-                        "iphoneos"
-                    },
-                )
+                .current_dir(base_dir)
+                .envs(&settings.settings)
                 .status()
                 .map_err(|e| BuildError::Script(format!("{name}: {e}")))?;
             if !status.success() {
@@ -742,7 +605,7 @@ impl Executor {
     fn compile(
         &self,
         project: &PbxProject,
-        settings: &crate::pbxproj::ResolvedSettings,
+        settings: &ResolvedSettings,
         target: &BuildTarget,
         base_dir: &Path,
         build_dir: &Path,
@@ -919,7 +782,18 @@ mod script_phase_tests {
         phase.input_file_lists = vec!["$(SRCROOT)/inputs.xcfilelist".to_string()];
         phase.output_paths = vec!["$(BUILT_PRODUCTS_DIR)/$(TARGET_NAME)/out.txt".to_string()];
 
-        let (inputs, outputs) = script_paths(&phase, &dir, &products, "App", "Debug");
+        let settings = ResolvedSettings {
+            settings: [
+                ("SRCROOT", dir.to_string_lossy()),
+                ("PROJECT_DIR", dir.to_string_lossy()),
+                ("BUILT_PRODUCTS_DIR", products.to_string_lossy()),
+                ("TARGET_NAME", "App".into()),
+            ]
+            .map(|(name, value)| (name.to_string(), value.into_owned()))
+            .into(),
+            ..ResolvedSettings::default()
+        };
+        let (inputs, outputs) = script_paths(&phase, &dir, &settings);
         assert_eq!(
             inputs,
             vec![
