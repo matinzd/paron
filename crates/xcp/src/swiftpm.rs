@@ -636,9 +636,28 @@ pub fn resolve_remote(
     Ok(destination.to_path_buf())
 }
 
+/// `git`, for a repository that the arguments name.
+///
+/// A hook and `git rebase --exec` tell their commands which repository they are
+/// for. That wins over `-C`, so `git` would write into the user's project.
+fn git_command() -> std::process::Command {
+    let mut command = std::process::Command::new("git");
+    for name in [
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+        "GIT_INDEX_FILE",
+        "GIT_COMMON_DIR",
+        "GIT_OBJECT_DIRECTORY",
+        "GIT_PREFIX",
+    ] {
+        command.env_remove(name);
+    }
+    command
+}
+
 /// Run `git` and return its stdout.
 fn git(arguments: &[&str]) -> Result<String, String> {
-    let output = std::process::Command::new("git")
+    let output = git_command()
         .args(arguments)
         .output()
         .map_err(|error| format!("git: {error}"))?;
@@ -896,10 +915,23 @@ let package = Package(
         assert!(error.contains("no branch"), "unhelpful: {error}");
     }
 
+    #[test]
+    fn git_does_not_use_the_repository_of_a_hook() {
+        let command = git_command();
+        let removed: Vec<_> = command
+            .get_envs()
+            .filter(|(_, value)| value.is_none())
+            .map(|(name, _)| name)
+            .collect();
+        for name in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"] {
+            assert!(removed.contains(&name.as_ref()), "{name} is kept");
+        }
+    }
+
     /// A repository with two tags, standing in for one this would fetch.
     fn make_repository(dir: &Path) -> String {
         std::fs::create_dir_all(dir.join("Sources/Greeting")).unwrap();
-        let status = std::process::Command::new("git")
+        let status = git_command()
             .args(["init", "--quiet", dir.to_str().unwrap()])
             .status()
             .unwrap();
@@ -931,7 +963,7 @@ let package = Package(
                 vec!["-C", dir.to_str().unwrap(), "commit", "-qm", tag],
                 vec!["-C", dir.to_str().unwrap(), "tag", tag],
             ] {
-                let status = std::process::Command::new("git")
+                let status = git_command()
                     .args(quiet)
                     .args(&arguments)
                     .env("GIT_AUTHOR_NAME", "xcp")
