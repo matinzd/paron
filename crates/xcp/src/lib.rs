@@ -11,6 +11,7 @@ pub mod cms;
 pub mod command;
 pub mod doctor;
 pub mod executor;
+pub mod filetype;
 pub mod formats;
 pub mod ib;
 pub mod ios;
@@ -31,7 +32,8 @@ pub mod xcodebuild;
 pub mod xcproj;
 pub mod xcstrings;
 
-pub use command::{BuildTarget, CompileEntry, Lang, Toolchain};
+pub use command::{BuildTarget, CompileEntry, Toolchain};
 pub use executor::{BuildError, BuildOutput, Executor};
+pub use filetype::Lang;
 pub use pbxproj::{PbxProject, ResolveError, SourceFile};
 pub use settings::{ResolvedSettings, Scope};

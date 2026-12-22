@@ -107,7 +107,7 @@ fn resolves_source_files() {
         "unexpected source path: {}",
         src.path.display()
     );
-    assert_eq!(src.file_type.as_deref(), Some("sourcecode.swift"));
+    assert_eq!(src.file_type, "sourcecode.swift");
     assert!(
         src.path.exists(),
         "resolved path does not exist on disk: {}",
@@ -283,6 +283,59 @@ fn executor_builds_and_runs_cli() {
     assert!(object.exists());
     let ran = std::fs::read_to_string(object.with_extension("cmd")).expect("what ran");
     assert_eq!(ran, arguments.join(" "));
+}
+
+/// The project names two folders and not the files in them. The program prints one
+/// number for each source, so one that is left out, or that takes the object of
+/// another one with its name, shows.
+#[test]
+fn every_source_of_a_synchronized_folder_is_built() {
+    let folder = fixture("HelloSources");
+    let (project, _) = xcp::xcproj::open(&folder.join("HelloSources.xcodeproj")).expect("opens");
+
+    let sources: Vec<String> = project
+        .resolve_sources(&folder, "HelloSources")
+        .iter()
+        .map(|source| {
+            let path = source.path.strip_prefix(&folder).expect("in the fixture");
+            path.to_string_lossy().into_owned()
+        })
+        .collect();
+    assert_eq!(
+        sources,
+        [
+            "Sources/Answer.S",
+            "Sources/Deep/Engine.cpp",
+            "Sources/Engine.c",
+            "Sources/Flagged.c",
+            "Sources/main.mm",
+            "Shared/Shared.c",
+        ]
+    );
+
+    let Some(sdk) = sdk_path("macosx") else {
+        eprintln!("skipping the build: xcrun not available (non-macOS)");
+        return;
+    };
+    let target = BuildTarget {
+        triple: format!("{}-apple-macosx14.0", host_arch()),
+        sdk_path: Some(sdk),
+        objc_runtime: xcp::command::ObjcRuntime::Apple,
+    };
+    let build_dir = std::env::temp_dir().join("xcp_test_sources_build");
+    let _ = std::fs::remove_dir_all(&build_dir);
+    let output = Executor::default()
+        .build(
+            &project,
+            &folder,
+            &build_dir,
+            "HelloSources",
+            "Debug",
+            &target,
+            true,
+        )
+        .expect("builds");
+    assert_eq!(output.run_stdout.as_deref(), Some("1 2 42 4 5"));
 }
 
 /// `xcp sdk` end to end: inventory a fixture SDK, diff it, and report drift.

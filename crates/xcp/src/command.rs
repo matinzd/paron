@@ -5,12 +5,14 @@
 //! argv *prefixes* (so we can run `["xcrun", "swiftc"]` or a plain `["swiftc"]`),
 //! which keeps the module platform-agnostic.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
+use crate::filetype::{self, Lang, Rule};
 use crate::pbxproj::SourceFile;
-use crate::settings::ResolvedSettings;
+use crate::settings::{ResolvedSettings, split_words};
 
 /// How to invoke the toolchain. Each field is an argv prefix, so the first
 /// element is the program and any following elements are wrapper arguments
@@ -74,52 +76,39 @@ impl ObjcRuntime {
     }
 }
 
-/// The programming language of a source file, derived from its extension.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Lang {
-    Swift,
-    ObjC,
-    C,
-    /// A header or unknown file: no compile command is emitted.
-    None,
-}
-
-/// Source kinds that need a compiler this tool does not have, and what compiling
-/// them would produce.
+/// The sources of a target that need a tool that `xcp` does not have, and that tool.
 ///
 /// These are not skipped silently: an unbuilt `.metal` is an app that cannot load
 /// its shaders, and an unbuilt data model is one that fails on its first fetch.
-pub fn uncompiled_source_kind(path: &Path) -> Option<&'static str> {
-    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
-    let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("");
-    match extension {
-        "metal" => Some("the Metal compiler, which produces default.metallib"),
-        "xcdatamodeld" | "xcdatamodel" => Some("`momc`, which produces a .momd"),
-        "mlmodel" | "mlpackage" => Some("`coremlc`, which produces a .mlmodelc"),
-        "intentdefinition" => Some("`ibtool`, which produces a .intentdefinitionc"),
-        _ if name.ends_with(".xcdatamodeld") => Some("`momc`, which produces a .momd"),
-        _ => None,
-    }
-}
-
-/// The sources a target lists that nothing here can compile.
-pub fn uncompiled_sources(sources: &[crate::pbxproj::SourceFile]) -> Vec<(String, &'static str)> {
+pub fn uncompiled_sources(sources: &[SourceFile]) -> Vec<(String, &'static str)> {
     sources
         .iter()
-        .filter_map(|source| {
-            uncompiled_source_kind(&source.path)
-                .map(|what| (source.path.display().to_string(), what))
+        .filter_map(|source| match filetype::rule(&source.file_type) {
+            Rule::Missing(tool) => Some((source.path.display().to_string(), tool)),
+            _ => None,
         })
         .collect()
 }
 
-pub fn language_of(path: &Path) -> Lang {
-    match path.extension().and_then(|s| s.to_str()) {
-        Some("swift") => Lang::Swift,
-        Some("m") | Some("mm") | Some("M") | Some("MM") => Lang::ObjC,
-        Some("c") => Lang::C,
-        _ => Lang::None,
-    }
+/// A warning for each file between the sources that no tool takes, also not in Xcode.
+/// `target` is the name of the target.
+pub fn sources_without_a_rule(sources: &[SourceFile], target: &str) -> Vec<String> {
+    sources
+        .iter()
+        .filter(|source| {
+            matches!(
+                filetype::rule(&source.file_type),
+                Rule::Copy | Rule::Link | Rule::Unknown
+            )
+        })
+        .map(|source| {
+            format!(
+                "no rule to process file '{}' of type '{}' (in target '{target}')",
+                source.path.display(),
+                source.file_type
+            )
+        })
+        .collect()
 }
 
 /// One entry of `compile_commands.json`.
@@ -145,15 +134,10 @@ pub fn compile_arguments(
     toolchain: &Toolchain,
     obj_path: &Path,
 ) -> Option<Vec<String>> {
-    let lang = language_of(&source.path);
-    let argv: Vec<String> = match lang {
-        Lang::Swift => swift_arguments(source, settings, target, toolchain, obj_path)?,
-        Lang::ObjC | Lang::C => {
-            clang_arguments(source, settings, target, toolchain, obj_path, lang)?
-        }
-        Lang::None => return None,
-    };
-    Some(argv)
+    match source.language()? {
+        Lang::Swift => swift_arguments(source, settings, target, toolchain, obj_path),
+        lang => clang_arguments(source, settings, target, toolchain, obj_path, lang),
+    }
 }
 
 /// The search paths for headers and frameworks. A framework path also finds the
@@ -249,10 +233,9 @@ fn clang_arguments(
     argv.push("-target".to_string());
     argv.push(target.triple.clone());
     if let Some(sdk) = &target.sdk_path {
+        argv.push("-isysroot".to_string());
+        argv.push(sdk.to_string_lossy().into_owned());
         if is_ios_triple(&target.triple) {
-            // Compile against Apple's SDK, as any iOS build does.
-            argv.push("-isysroot".to_string());
-            argv.push(sdk.to_string_lossy().into_owned());
             argv.push(format!(
                 "-F{}",
                 sdk.join("System/Library/Frameworks").to_string_lossy()
@@ -261,14 +244,11 @@ fn clang_arguments(
                 "-mios-version-min={}",
                 deployment_target(settings, &target.triple)
             ));
-        } else {
-            argv.push("-sdk".to_string());
-            argv.push(sdk.to_string_lossy().into_owned());
         }
     }
     // Host builds (no SDK) use the host's Objective-C runtime; blocks are part
     // of the language, so they are always enabled.
-    if lang == Lang::ObjC && target.sdk_path.is_none() {
+    if lang.is_objc() && target.sdk_path.is_none() {
         argv.push(format!(
             "-fobjc-runtime={}",
             target.objc_runtime.clang_flag()
@@ -276,14 +256,24 @@ fn clang_arguments(
         argv.push("-fblocks".to_string());
     }
     argv.extend(header_search_args(settings));
-    if settings.is_yes("CLANG_ENABLE_OBJC_ARC") {
+    if lang.is_objc() && settings.is_yes("CLANG_ENABLE_OBJC_ARC") {
         argv.push("-fobjc-arc".to_string());
     }
-    if settings.is_yes("CLANG_ENABLE_MODULES") {
+    if lang != Lang::Assembly && settings.is_yes("CLANG_ENABLE_MODULES") {
         argv.push("-fmodules".to_string());
+        // As Xcode does it: the headers of C++ itself stay headers.
+        if lang.is_cpp() {
+            argv.push("-fno-cxx-modules".to_string());
+        }
     }
-    // Project-supplied compiler flags.
-    argv.extend(settings.list("OTHER_CFLAGS"));
+    // Project-supplied compiler flags, then the ones for this file only.
+    argv.extend(settings.list(if lang.is_cpp() {
+        "OTHER_CPLUSPLUSFLAGS"
+    } else {
+        "OTHER_CFLAGS"
+    }));
+    argv.extend(split_words(&settings.expand(&source.flags)));
+    argv.extend(lang.clang_name().map(|name| format!("-x{name}")));
     argv.push("-c".to_string());
     argv.push("-o".to_string());
     argv.push(obj_path.to_string_lossy().into_owned());
@@ -291,16 +281,45 @@ fn clang_arguments(
     Some(argv)
 }
 
-/// Build the link command that combines object files into a final executable.
-///
-/// For Swift targets we use the Swift compiler as the link driver, which
-/// pulls in the Swift runtime libraries automatically. (A raw `ld`/`lld`
-/// link path for non-Swift targets is a future refinement.)
+/// The compiler that links a target.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Program {
+    Clang,
+    /// It also links the runtime libraries of Swift.
+    Swiftc,
+}
+
+/// How a target links, which follows from the languages of its sources.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Driver {
+    pub program: Program,
+    /// Whether the C++ standard library is linked.
+    pub has_cpp: bool,
+    /// Whether the Objective-C runtime is linked.
+    pub has_objc: bool,
+}
+
+impl Driver {
+    pub fn for_sources(sources: &[SourceFile]) -> Self {
+        let has = |test: fn(Lang) -> bool| {
+            let mut languages = sources.iter().filter_map(SourceFile::language);
+            languages.any(test)
+        };
+        Self {
+            program: if has(|lang| lang == Lang::Swift) {
+                Program::Swiftc
+            } else {
+                Program::Clang
+            },
+            has_cpp: has(Lang::is_cpp),
+            has_objc: has(Lang::is_objc),
+        }
+    }
+}
+
 /// Build the link arguments.
 ///
-/// `use_clang` selects the driver: a target containing Swift must link with
-/// `swiftc` (it pulls in the Swift runtime), while a pure C/Objective-C target
-/// links with `clang`. `extra` carries additional flags such as `-L` paths and
+/// `extra` carries additional flags such as `-L` paths and
 /// `-l` libraries, appended after the objects.
 pub fn link_arguments(
     settings: &ResolvedSettings,
@@ -308,11 +327,11 @@ pub fn link_arguments(
     toolchain: &Toolchain,
     objects: &[PathBuf],
     exe_path: &Path,
-    use_clang: bool,
+    driver: Driver,
     extra: &[String],
 ) -> Vec<String> {
     link_arguments_for(
-        settings, target, toolchain, objects, exe_path, use_clang, extra, false,
+        settings, target, toolchain, objects, exe_path, driver, extra, false,
     )
 }
 
@@ -329,10 +348,11 @@ pub fn link_arguments_for(
     toolchain: &Toolchain,
     objects: &[PathBuf],
     exe_path: &Path,
-    use_clang: bool,
+    driver: Driver,
     extra: &[String],
     is_bundle: bool,
 ) -> Vec<String> {
+    let use_clang = driver.program == Program::Clang;
     let mut argv = if use_clang {
         toolchain.clang.clone()
     } else {
@@ -400,7 +420,8 @@ pub fn link_arguments_for(
                 sdk_version(&target.triple),
             ));
         } else {
-            argv.push("-sdk".to_string());
+            let flag = if use_clang { "-isysroot" } else { "-sdk" };
+            argv.push(flag.to_string());
             argv.push(sdk.to_string_lossy().into_owned());
         }
     }
@@ -417,6 +438,13 @@ pub fn link_arguments_for(
     argv.push(exe_path.to_string_lossy().into_owned());
     for obj in objects {
         argv.push(obj.to_string_lossy().into_owned());
+    }
+    if driver.has_cpp {
+        argv.push("-lc++".to_string());
+    }
+    // `swiftc` does this without a flag.
+    if use_clang && driver.has_objc && target.sdk_path.is_some() {
+        argv.push("-fobjc-link-runtime".to_string());
     }
     // The project's own linker flags (xcodebuild's OTHER_LDFLAGS), then any
     // extra flags supplied on the command line.
@@ -486,6 +514,20 @@ fn expand_wl(arg: &str) -> Vec<String> {
     out
 }
 
+/// The name of the object of a source. Two sources with one name, in two folders or in
+/// two languages, need two objects. `taken` has the names so far, in small letters
+/// because a file system may see no difference.
+fn object_name(source: &Path, taken: &mut BTreeSet<String>) -> String {
+    let stem = source.file_stem().unwrap_or_default().to_string_lossy();
+    let mut name = stem.to_string();
+    let mut number = 2;
+    while !taken.insert(name.to_lowercase()) {
+        name = format!("{stem}-{number}");
+        number += 1;
+    }
+    name + ".o"
+}
+
 /// Build a full `compile_commands.json` entry list for a target: the commands the
 /// executor runs.
 ///
@@ -509,15 +551,9 @@ pub fn build_compile_db(
     let sources = project.resolve_sources(base_dir, target_name);
     let mut entries = Vec::with_capacity(sources.len());
     let target_dir = build_dir.join(target_name);
+    let mut names = BTreeSet::new();
     for source in &sources {
-        let obj_path = target_dir.join(format!(
-            "{}.o",
-            source
-                .path
-                .file_stem()
-                .and_then(|s| s.to_str())
-                .unwrap_or("out")
-        ));
+        let obj_path = target_dir.join(object_name(&source.path, &mut names));
         if let Some(mut arguments) =
             compile_arguments(source, settings, target, toolchain, &obj_path)
         {
@@ -541,6 +577,17 @@ mod tests {
     use super::*;
     use std::collections::BTreeMap;
 
+    const CLANG: Driver = Driver {
+        program: Program::Clang,
+        has_cpp: false,
+        has_objc: false,
+    };
+    const SWIFTC: Driver = Driver {
+        program: Program::Swiftc,
+        has_cpp: false,
+        has_objc: false,
+    };
+
     fn settings() -> ResolvedSettings {
         ResolvedSettings {
             target: "App".to_string(),
@@ -552,7 +599,8 @@ mod tests {
     fn source(path: &str) -> SourceFile {
         SourceFile {
             path: PathBuf::from(path),
-            file_type: None,
+            file_type: filetype::type_of(Path::new(path)).to_string(),
+            flags: String::new(),
         }
     }
 
@@ -647,7 +695,7 @@ mod tests {
             &toolchain,
             &objects,
             Path::new("/b/app"),
-            true,
+            CLANG,
             &["-lobjc".to_string(), "-Wl,--whole-archive".to_string()],
         );
         assert_eq!(clang_argv[0], "clang");
@@ -663,7 +711,7 @@ mod tests {
             &toolchain,
             &objects,
             Path::new("/b/app"),
-            false,
+            SWIFTC,
             &[],
         );
         assert_eq!(swift_argv[0], "swiftc");
@@ -682,7 +730,7 @@ mod tests {
             &toolchain,
             &objects,
             Path::new("/b/app"),
-            false,
+            SWIFTC,
             &extra,
         );
         assert!(
@@ -700,7 +748,7 @@ mod tests {
             &toolchain,
             &objects,
             Path::new("/b/app"),
-            true,
+            CLANG,
             &extra,
         );
         assert!(clang_argv.iter().any(|a| a == "-Wl,--whole-archive"));
@@ -724,7 +772,7 @@ mod tests {
             &Toolchain::default(),
             &[PathBuf::from("main.o")],
             Path::new("App"),
-            true,
+            CLANG,
             &[],
         );
         assert!(
@@ -773,6 +821,107 @@ mod tests {
         assert!(!c.iter().any(|a| a == "-enable-objc-interop"));
     }
 
+    fn arguments_for(source: &SourceFile, settings: &ResolvedSettings) -> Vec<String> {
+        let toolchain = Toolchain::default();
+        let object = Path::new("/b/out.o");
+        compile_arguments(source, settings, &apple_target(), &toolchain, object)
+            .expect("a compile command")
+    }
+
+    #[test]
+    fn each_language_is_named_to_the_compiler() {
+        for (path, name) in [
+            ("/p/a.c", "-xc"),
+            ("/p/a.m", "-xobjective-c"),
+            ("/p/a.cpp", "-xc++"),
+            ("/p/a.mm", "-xobjective-c++"),
+            ("/p/a.S", "-xassembler-with-cpp"),
+        ] {
+            let argv = arguments_for(&source(path), &settings());
+            assert!(argv.iter().any(|it| it == name), "{path}: {argv:?}");
+        }
+        // The type that the project records is stronger than the extension.
+        let mut recorded = source("/p/a.c");
+        recorded.file_type = "sourcecode.cpp.cpp".to_string();
+        let argv = arguments_for(&recorded, &settings());
+        assert!(argv.iter().any(|it| it == "-xc++"), "{argv:?}");
+    }
+
+    #[test]
+    fn a_file_has_flags_of_its_own_after_those_of_the_target() {
+        let mut settings = settings();
+        settings
+            .settings
+            .insert("OTHER_CFLAGS".to_string(), "-DN=1".to_string());
+        settings
+            .settings
+            .insert("NUMBER".to_string(), "2".to_string());
+        let mut file = source("/p/a.c");
+        file.flags = "-UN \"-DN=$(NUMBER) 3\"".to_string();
+        let argv = arguments_for(&file, &settings);
+        let at = |argument: &str| argv.iter().position(|it| it == argument);
+        assert!(at("-DN=1").is_some() && at("-DN=1") < at("-UN"), "{argv:?}");
+        assert!(at("-DN=2 3").is_some(), "{argv:?}");
+    }
+
+    #[test]
+    fn sources_with_one_name_have_two_objects() {
+        let mut taken = BTreeSet::new();
+        let mut name = |path: &str| object_name(Path::new(path), &mut taken);
+        assert_eq!(name("/p/Engine.c"), "Engine.o");
+        assert_eq!(name("/p/Deep/Engine.cpp"), "Engine-2.o");
+        assert_eq!(name("/p/engine.m"), "engine-3.o");
+        assert_eq!(name("/p/Engine-2.c"), "Engine-2-2.o");
+    }
+
+    #[test]
+    fn the_languages_of_a_target_decide_how_it_links() {
+        let driver = |paths: &[&str]| {
+            let sources: Vec<SourceFile> = paths.iter().map(|path| source(path)).collect();
+            Driver::for_sources(&sources)
+        };
+        assert_eq!(driver(&["a.c", "a.s"]), CLANG);
+        assert_eq!(driver(&["a.c", "a.swift"]), SWIFTC);
+        let mixed = driver(&["a.swift", "a.mm"]);
+        assert_eq!(mixed.program, Program::Swiftc);
+        assert!(mixed.has_cpp && mixed.has_objc);
+        let link = |driver| {
+            let toolchain = Toolchain::default();
+            let output = Path::new("App");
+            link_arguments(
+                &settings(),
+                &apple_target(),
+                &toolchain,
+                &[],
+                output,
+                driver,
+                &[],
+            )
+        };
+        assert!(link(mixed).contains(&"-lc++".to_string()));
+        assert!(!link(CLANG).contains(&"-lc++".to_string()));
+        assert!(link(driver(&["a.m"])).contains(&"-fobjc-link-runtime".to_string()));
+    }
+
+    #[test]
+    fn a_file_that_no_tool_takes_is_named() {
+        let sources = [
+            source("/p/a.c"),
+            source("/p/a.h"),
+            source("/p/Main.storyboard"),
+            source("/p/notes.txt"),
+            source("/p/Old.pas"),
+        ];
+        assert_eq!(
+            sources_without_a_rule(&sources, "App"),
+            [
+                "no rule to process file '/p/notes.txt' of type 'text' (in target 'App')",
+                "no rule to process file '/p/Old.pas' of type 'sourcecode.pascal' \
+                 (in target 'App')",
+            ]
+        );
+    }
+
     #[test]
     fn header_search_paths_become_arguments() {
         let mut s = settings();
@@ -800,22 +949,9 @@ mod uncompiled_tests {
     fn source(path: &str) -> crate::pbxproj::SourceFile {
         crate::pbxproj::SourceFile {
             path: PathBuf::from(path),
-            file_type: None,
+            file_type: filetype::type_of(Path::new(path)).to_string(),
+            flags: String::new(),
         }
-    }
-
-    #[test]
-    fn source_kinds_nothing_compiles_are_named() {
-        assert!(uncompiled_source_kind(Path::new("Shaders/Blur.metal")).is_some());
-        assert!(uncompiled_source_kind(Path::new("Model.xcdatamodeld")).is_some());
-        assert!(uncompiled_source_kind(Path::new("Classifier.mlmodel")).is_some());
-        assert!(uncompiled_source_kind(Path::new("Intents.intentdefinition")).is_some());
-        // What this tool does compile, and what it never compiled anyway, are not
-        // offenders: a header in the Sources phase is normal.
-        assert!(uncompiled_source_kind(Path::new("main.m")).is_none());
-        assert!(uncompiled_source_kind(Path::new("App.swift")).is_none());
-        assert!(uncompiled_source_kind(Path::new("Header.h")).is_none());
-        assert!(uncompiled_source_kind(Path::new("README.md")).is_none());
     }
 
     #[test]

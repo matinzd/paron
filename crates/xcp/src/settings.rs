@@ -36,6 +36,7 @@ const DEFAULTS: &[(&str, &str)] = &[
     ("PROJECT_FILE_PATH", "$(SRCROOT)/$(PROJECT_NAME).xcodeproj"),
     ("TARGETNAME", "$(TARGET_NAME)"),
     ("DEVELOPMENT_LANGUAGE", "en"),
+    ("OTHER_CPLUSPLUSFLAGS", "$(OTHER_CFLAGS)"),
 ];
 
 /// The same for a product that is a folder.

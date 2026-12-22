@@ -76,15 +76,15 @@ An `Assets.car` compiled on a Mac has none of these limits ([`ASSETS.md`](ASSETS
 
 ## Other files that need a compiler of Apple
 
-* **Metal shaders, Core Data models, Core ML models and intent definitions** stop the build,
-  which names the compiler they need. An app without its `default.metallib` or `.momd` would
-  fail when it runs. `XCP_IGNORE_UNCOMPILED_SOURCES` and `XCP_COPY_UNCOMPILED_RESOURCES`
-  override this.
+* **Metal shaders, Core Data models, Core ML models, intent definitions and texture atlases**
+  stop the build, which names the compiler they need. So do `lex`, `yacc`, `mig`, `iig`,
+  DTrace and OpenCL sources. An app without its `default.metallib` or `.momd` would fail when it
+  runs. `XCP_IGNORE_UNCOMPILED_SOURCES` and `XCP_COPY_UNCOMPILED_RESOURCES` override this.
+* **The scenes in a `.scnassets` folder** are copied and not converted: **no message**. Xcode
+  makes them load faster, and changes a `.dae` file into a form that iOS can read.
 
 ## Projects and toolchain
 
-* **C++ and assembly sources** (`.cpp`, `.cc`, `.cxx`, `.s`) are not compiled: **no message**.
-  The build succeeds without them.
 * **Most build settings have no effect**: **no message**. Examples are
   `GCC_PREPROCESSOR_DEFINITIONS`, `SWIFT_VERSION`, `SWIFT_DEFAULT_ACTOR_ISOLATION`,
   `SWIFT_OBJC_BRIDGING_HEADER`, `GCC_OPTIMIZATION_LEVEL` and `INFOPLIST_KEY_…`. The flags can go

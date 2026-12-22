@@ -4,7 +4,8 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use crate::command::{BuildTarget, Lang, Toolchain, language_of};
+use crate::command::{BuildTarget, Driver, Toolchain};
+use crate::filetype::Lang;
 use crate::pbxproj::{PbxProject, ResolveError};
 use crate::settings::{ResolvedSettings, Scope};
 
@@ -357,9 +358,6 @@ impl Executor {
         let exe_name = settings.text("PRODUCT_NAME");
         let exe_path = target_dir.join(exe_name);
 
-        // A target with Swift sources must link through swiftc (for the Swift
-        // runtime); a pure C/Objective-C target links through clang.
-        let use_clang = !sources.iter().any(|s| language_of(&s.path) == Lang::Swift);
         // What the target's frameworks phase asks for, then the project's own
         // linker flags, then anything from the command line.
         // Linking for a device needs an LLVM Mach-O linker; without one the
@@ -399,7 +397,7 @@ impl Executor {
             &self.toolchain,
             &objects,
             &exe_path,
-            use_clang,
+            Driver::for_sources(&sources),
             &link_args,
             Self::is_test_bundle(project, target_name),
         );
@@ -563,7 +561,7 @@ impl Executor {
         target: &BuildTarget,
         toolchain: &Toolchain,
     ) -> Result<(), BuildError> {
-        if !sources.iter().any(|s| language_of(&s.path) == Lang::Swift) {
+        if !sources.iter().any(|s| s.language() == Some(Lang::Swift)) {
             return Ok(());
         }
         let Some(sdk_path) = &target.sdk_path else {
@@ -611,10 +609,13 @@ impl Executor {
         build_dir: &Path,
         target_name: &str,
     ) -> Result<Vec<PathBuf>, BuildError> {
+        let sources = project.resolve_sources(base_dir, target_name);
+        for warning in crate::command::sources_without_a_rule(&sources, target_name) {
+            eprintln!("xcp: warning: {warning}");
+        }
         // A source nothing here can compile is a broken app rather than a
         // smaller build, so it stops the build unless it is explicitly ignored.
         if std::env::var_os("XCP_IGNORE_UNCOMPILED_SOURCES").is_none() {
-            let sources = project.resolve_sources(base_dir, target_name);
             let offenders = crate::command::uncompiled_sources(&sources);
             if !offenders.is_empty() {
                 return Err(BuildError::UncompiledSources(offenders));

@@ -6,11 +6,13 @@
 //! builds that directory from a build's outputs, so an app build ends with
 //! something that can be installed rather than a bare binary.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::assets::catalog::{self, AppIcon, Compiled};
+use crate::filetype::{self, Rule};
 use crate::formats::plist::{Plist, PlistDict};
 use crate::formats::xmlplist::to_xml;
 use crate::settings::ResolvedSettings;
@@ -77,7 +79,31 @@ pub fn assemble(spec: &BundleSpec<'_>) -> io::Result<AppBundle> {
         resource.source.extension().is_some_and(|e| e == "xcassets")
             && compiled_counterpart(&resource.source).is_none()
     });
+    let mut taken: BTreeMap<PathBuf, &Path> = BTreeMap::new();
     for resource in others {
+        let path = bundled_path(resource);
+        let source = resource.source.as_path();
+        if spec.info_plist == Some(source) || source.extension().is_some_and(|e| e == "swift") {
+            eprintln!(
+                "xcp: warning: {}: this file is listed as a resource, and is not copied",
+                source.display()
+            );
+            continue;
+        }
+        if let Some(other) = taken
+            .insert(path.clone(), source)
+            .filter(|it| *it != source)
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!(
+                    "multiple files produce '{}' in the bundle: {} and {}",
+                    path.display(),
+                    other.display(),
+                    source.display()
+                ),
+            ));
+        }
         copy_resource(resource, &app_path, module)?;
     }
     let catalogs: Vec<PathBuf> = catalogs
@@ -580,17 +606,11 @@ fn compile_string_catalogue(source: &Path, destination: &Path) -> io::Result<()>
     Ok(())
 }
 
-/// The resource kinds that need a compiler of their own, and what compiling
-/// them would produce.
+/// The tool that a resource needs and that `xcp` does not have, with what it produces.
 pub fn uncompiled_kind(name: &str) -> Option<&'static str> {
-    if name.ends_with(".xcdatamodeld") {
-        Some("a data model: `momc` compiles it into .momd")
-    } else if name.ends_with(".mlmodel") || name.ends_with(".mlpackage") {
-        Some("a Core ML model: `coremlc` compiles it into .mlmodelc")
-    } else if name.ends_with(".intentdefinition") {
-        Some("an intents file: `ibtool` compiles it into .intentdefinitionc")
-    } else {
-        None
+    match filetype::rule(filetype::type_of(Path::new(name))) {
+        Rule::Missing(tool) => Some(tool),
+        _ => None,
     }
 }
 
@@ -642,7 +662,7 @@ fn check_uncompiled_resources(resources: &[crate::pbxproj::Resource]) -> io::Res
             if compiled_counterpart(&resource.source).is_some() {
                 continue;
             }
-            offenders.push(format!("  {} — {}", resource.source.display(), what));
+            offenders.push(format!("  {} — needs {what}", resource.source.display()));
         }
     }
     if offenders.is_empty() || copy_anyway {
@@ -1049,6 +1069,15 @@ mod tests {
 
     /// Assemble an app from `resources` in `dir`, with `info` in its `Info.plist`.
     fn assemble_with(dir: &Path, resources: &[PathBuf], info: &str) -> (PathBuf, PlistDict) {
+        let bundle = try_to_assemble(dir, resources, info).unwrap();
+        let plist = fs::read(&bundle.info_plist).unwrap();
+        match crate::formats::plist::parse_any(&plist).unwrap() {
+            Plist::Dict(dict) => (bundle.path, dict),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    fn try_to_assemble(dir: &Path, resources: &[PathBuf], info: &str) -> io::Result<AppBundle> {
         let plist = dir.join("Info.plist");
         let text = format!("<plist version=\"1.0\"><dict>{info}</dict></plist>");
         fs::write(&plist, text).unwrap();
@@ -1059,7 +1088,7 @@ mod tests {
                 destination: None,
             })
             .collect();
-        let bundle = assemble(&BundleSpec {
+        assemble(&BundleSpec {
             name: "Icons",
             executable: &fake_executable(dir),
             info_plist: Some(&plist),
@@ -1073,12 +1102,34 @@ mod tests {
             bundle_extension: "app",
             package_type: "APPL",
         })
-        .unwrap();
-        let plist = fs::read(&bundle.info_plist).unwrap();
-        match crate::formats::plist::parse_any(&plist).unwrap() {
-            Plist::Dict(dict) => (bundle.path, dict),
-            other => panic!("{other:?}"),
+    }
+
+    #[test]
+    fn two_resources_with_one_place_are_refused() {
+        let dir = temp_dir("one-place");
+        let paths = ["a/note.txt", "b/note.txt"].map(|name| dir.join(name));
+        for path in &paths {
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, "").unwrap();
         }
+        let error = try_to_assemble(&dir, &paths, "").unwrap_err().to_string();
+        assert!(
+            error.starts_with("multiple files produce 'note.txt'"),
+            "{error}"
+        );
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn code_and_the_plist_itself_are_not_resources() {
+        let dir = temp_dir("not-resources");
+        let code = dir.join("App.swift");
+        fs::write(&code, "").unwrap();
+        let plist = dir.join("Info.plist");
+        let (bundle, info) = assemble_with(&dir, &[code, plist], "<key>A</key><string>B</string>");
+        assert!(!bundle.join("App.swift").exists());
+        assert_eq!(info.get("A").and_then(Plist::as_str_value), Some("B"));
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     /// A catalogue with an icon for the home screens of iPhone and iPad.

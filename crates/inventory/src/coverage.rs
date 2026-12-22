@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use xcp::command::{Lang, language_of, uncompiled_source_kind};
+use xcp::filetype::{Rule, rule, type_of};
 use xcp::ib::storyboard;
 
 use crate::feature;
@@ -283,17 +283,15 @@ fn files(record: &Record, code: &str) -> Vec<Row> {
         .into_iter()
         .map(|(extension, tools)| {
             let name = format!("probe.{extension}");
-            let path = Path::new(&name);
-            let is_refused = uncompiled_source_kind(path).is_some()
-                || xcp::package::uncompiled_kind(&name).is_some();
+            let rule = rule(type_of(Path::new(&name)));
             let is_named = [format!("\"{extension}\""), format!("\".{extension}\"")]
                 .iter()
                 .any(|literal| code.contains(literal));
             Row {
                 name: format!("`.{extension}` ({})", tools.join(", ")),
-                status: if is_refused {
+                status: if matches!(rule, Rule::Missing(_)) {
                     Status::Refused
-                } else if language_of(path) != Lang::None || is_named {
+                } else if matches!(rule, Rule::Compile(_)) || is_named {
                     Status::Named
                 } else {
                     Status::Unnamed

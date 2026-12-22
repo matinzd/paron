@@ -33,8 +33,8 @@ the stage table in [`FEATURES.md`](FEATURES.md).
   `SWIFT_VERSION`, `SWIFT_DEFAULT_ACTOR_ISOLATION` and `GCC_PREPROCESSOR_DEFINITIONS`, so an
   app can fail to compile or behave in another way. Do the settings that change the code
   first, and print a warning for one that `xcp` does not use.
-* **What is lost without a message.** C++ and assembly sources are left out of the build, and
-  six kinds of set in an asset catalogue are dropped. Each one must compile, print a warning or stop the build.
+* **What is lost without a message.** Six kinds of set in an asset catalogue are dropped. Each
+  one must compile, print a warning or stop the build.
   [`COVERAGE.md`](COVERAGE.md) lists them as **Lost** and **Not known**.
 * **The rest of Interface Builder.** Simple storyboards and xibs compile, with
   outlets, actions, constraints, segues, navigation, tab bar and table view controllers.

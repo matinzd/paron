@@ -23,11 +23,11 @@ Not counted: 248 fields of Interface Builder's inspectors that match no setting 
 
 | Area, by name | Apple has | Known | Refused | Not known |
 | --- | ---: | ---: | ---: | ---: |
-| Files that a compiler of Xcode reads | 49 | 16 | 6 | 27 |
+| Files that a compiler of Xcode reads | 49 | 28 | 20 | 1 |
 | Product types | 23 | 5 | 0 | 18 |
 | Options of `xcodebuild` | 117 | 12 | 105 | 0 |
 | Build settings that Xcode writes into a new project | 84 | 8 | 0 | 76 |
-| All build settings | 1320 | 62 | 0 | 1258 |
+| All build settings | 1320 | 63 | 0 | 1257 |
 
 What the columns mean:
 
@@ -475,9 +475,9 @@ has are on `view`, and those of a control are on one control.
 
 ## Files that a compiler of Xcode reads
 
-* **Not known** (27): `.C` (Clang, DefaultCompiler), `.aimodel` (AIModel), `.air` (MetalLinker), `.atlas` (GenerateTextureAtlas), `.c++` (Clang, DefaultCompiler), `.cc` (Clang, DefaultCompiler), `.cp` (Clang, DefaultCompiler), `.cpp` (Clang, DefaultCompiler), `.cxx` (Clang, DefaultCompiler), `.dae` (SceneKitTools), `.defs` (MiG), `.docc` (Documentation), `.imagecatalog` (AssetCatalogCompiler), `.mig` (MiG), `.mlkitmodel` (CoreML), `.nib~` (IBPostprocessor), `.referenceobject` (ReferenceObject), `.rkassets` (RealityAssets), `.s` (Clang, DefaultCompiler), `.scnassets` (SceneKitTools), `.scncache` (SceneKitTools), `.skybox` (CompileSkybox), `.stringsdict` (CopyStringsFile), `.tcc` (Clang, DefaultCompiler), `.xcappextensionpoints` (XCAppExtensionPoints), `.xcmappingmodel` (CoreData), `.xcstickers` (AssetCatalogCompiler)
-* **Refused** (6): `.intentdefinition` (Intents), `.metal` (MetalCompiler), `.mlmodel` (CoreML), `.mlpackage` (CoreML), `.xcdatamodel` (CoreData), `.xcdatamodeld` (CoreData)
-* **Known** (16): `.M` (Clang, DefaultCompiler), `.c` (Clang, DefaultCompiler), `.dict` (CopyPlistFile), `.icon` (AssetCatalogCompiler), `.m` (Clang, DefaultCompiler), `.mm` (Clang, DefaultCompiler), `.nib` (IBPostprocessor), `.plist` (CopyPlistFile), `.png` (CopyPNGFile), `.storyboard` (IBStoryboardCompiler), `.storyboardc` (IBStoryboardLinker, IBStoryboardPostprocessor), `.strings` (CopyStringsFile), `.swift` (Swift), `.xcassets` (AssetCatalogCompiler), `.xcstrings` (XCStrings), `.xib` (IBCompiler)
+* **Not known** (1): `.nib~` (IBPostprocessor)
+* **Refused** (20): `.aimodel` (AIModel), `.air` (MetalLinker), `.atlas` (GenerateTextureAtlas), `.dae` (SceneKitTools), `.defs` (MiG), `.imagecatalog` (AssetCatalogCompiler), `.intentdefinition` (Intents), `.metal` (MetalCompiler), `.mig` (MiG), `.mlkitmodel` (CoreML), `.mlmodel` (CoreML), `.mlpackage` (CoreML), `.referenceobject` (ReferenceObject), `.rkassets` (RealityAssets), `.skybox` (CompileSkybox), `.xcappextensionpoints` (XCAppExtensionPoints), `.xcdatamodel` (CoreData), `.xcdatamodeld` (CoreData), `.xcmappingmodel` (CoreData), `.xcstickers` (AssetCatalogCompiler)
+* **Known** (28): `.C` (Clang, DefaultCompiler), `.M` (Clang, DefaultCompiler), `.c` (Clang, DefaultCompiler), `.c++` (Clang, DefaultCompiler), `.cc` (Clang, DefaultCompiler), `.cp` (Clang, DefaultCompiler), `.cpp` (Clang, DefaultCompiler), `.cxx` (Clang, DefaultCompiler), `.dict` (CopyPlistFile), `.docc` (Documentation), `.icon` (AssetCatalogCompiler), `.m` (Clang, DefaultCompiler), `.mm` (Clang, DefaultCompiler), `.nib` (IBPostprocessor), `.plist` (CopyPlistFile), `.png` (CopyPNGFile), `.s` (Clang, DefaultCompiler), `.scnassets` (SceneKitTools), `.scncache` (SceneKitTools), `.storyboard` (IBStoryboardCompiler), `.storyboardc` (IBStoryboardLinker, IBStoryboardPostprocessor), `.strings` (CopyStringsFile), `.stringsdict` (CopyStringsFile), `.swift` (Swift), `.tcc` (Clang, DefaultCompiler), `.xcassets` (AssetCatalogCompiler), `.xcstrings` (XCStrings), `.xib` (IBCompiler)
 
 ## Product types
 
@@ -506,7 +506,7 @@ The names are in `crates/inventory/apple.tsv`.
 | AppShortcutStringsMetadata | 3 | 0 |
 | AssetCatalogCompiler | 45 | 3 |
 | BuiltInCompilers | 5 | 0 |
-| Clang | 311 | 4 |
+| Clang | 311 | 5 |
 | ClangStatCache | 1 | 0 |
 | ClangSymbolExtractor | 21 | 0 |
 | ClangVerifier | 13 | 1 |
@@ -550,4 +550,4 @@ The names are in `crates/inventory/apple.tsv`.
 | iOSDevice | 5 | 0 |
 | swift-stdlib-tool | 15 | 1 |
 
-* **Known** (62): `ARCHS`, `ASSETCATALOG_COMPILER_APPICON_NAME`, `ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME`, `DEVELOPMENT_LANGUAGE`, `CLANG_ENABLE_MODULES`, `CLANG_ENABLE_OBJC_ARC`, `OTHER_CFLAGS`, `SDKROOT`, `TARGET_TEMP_DIR`, `PLATFORM_NAME`, `ACTION`, `BUILD_DIR`, `BUILD_ROOT`, `BUILT_PRODUCTS_DIR`, `CODE_SIGN_ENTITLEMENTS`, `CONFIGURATION`, `CONFIGURATION_BUILD_DIR`, `DERIVED_FILE_DIR`, `DERIVED_SOURCES_DIR`, `DEVELOPMENT_TEAM`, `EXECUTABLE_PREFIX`, `FRAMEWORK_SEARCH_PATHS`, `FULL_PRODUCT_NAME`, `HEADER_SEARCH_PATHS`, `HOME`, `INFOPLIST_FILE`, `MACH_O_TYPE`, `OBJROOT`, `OTHER_LDFLAGS`, `PRODUCT_MODULE_NAME`, `PRODUCT_NAME`, `PROJECT_DIR`, `PROJECT_NAME`, `SOURCE_ROOT`, `SRCROOT`, `SYMROOT`, `TARGET_BUILD_DIR`, `TARGET_NAME`, `TEMP_DIR`, `WRAPPER_EXTENSION`, `SWIFT_RESOURCE_DIR`, `CODESIGNING_FOLDER_PATH`, `CONTENTS_FOLDER_PATH`, `CURRENT_ARCH`, `CURRENT_VARIANT`, `DERIVED_FILES_DIR`, `EXECUTABLE_FOLDER_PATH`, `EXECUTABLE_NAME`, `EXECUTABLE_PATH`, `EXECUTABLE_SUFFIX`, `FRAMEWORKS_FOLDER_PATH`, `INFOPLIST_PATH`, `PLUGINS_FOLDER_PATH`, `PRODUCT_TYPE`, `TARGETED_DEVICE_FAMILY`, `UNLOCALIZED_RESOURCES_FOLDER_PATH`, `WRAPPER_NAME`, `WRAPPER_SUFFIX`, `OTHER_SWIFT_FLAGS`, `SWIFT_ACTIVE_COMPILATION_CONDITIONS`, `SWIFT_OPTIMIZATION_LEVEL`, `DEVELOPER_DIR`
+* **Known** (63): `ARCHS`, `ASSETCATALOG_COMPILER_APPICON_NAME`, `ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME`, `DEVELOPMENT_LANGUAGE`, `CLANG_ENABLE_MODULES`, `CLANG_ENABLE_OBJC_ARC`, `OTHER_CFLAGS`, `OTHER_CPLUSPLUSFLAGS`, `SDKROOT`, `TARGET_TEMP_DIR`, `PLATFORM_NAME`, `ACTION`, `BUILD_DIR`, `BUILD_ROOT`, `BUILT_PRODUCTS_DIR`, `CODE_SIGN_ENTITLEMENTS`, `CONFIGURATION`, `CONFIGURATION_BUILD_DIR`, `DERIVED_FILE_DIR`, `DERIVED_SOURCES_DIR`, `DEVELOPMENT_TEAM`, `EXECUTABLE_PREFIX`, `FRAMEWORK_SEARCH_PATHS`, `FULL_PRODUCT_NAME`, `HEADER_SEARCH_PATHS`, `HOME`, `INFOPLIST_FILE`, `MACH_O_TYPE`, `OBJROOT`, `OTHER_LDFLAGS`, `PRODUCT_MODULE_NAME`, `PRODUCT_NAME`, `PROJECT_DIR`, `PROJECT_NAME`, `SOURCE_ROOT`, `SRCROOT`, `SYMROOT`, `TARGET_BUILD_DIR`, `TARGET_NAME`, `TEMP_DIR`, `WRAPPER_EXTENSION`, `SWIFT_RESOURCE_DIR`, `CODESIGNING_FOLDER_PATH`, `CONTENTS_FOLDER_PATH`, `CURRENT_ARCH`, `CURRENT_VARIANT`, `DERIVED_FILES_DIR`, `EXECUTABLE_FOLDER_PATH`, `EXECUTABLE_NAME`, `EXECUTABLE_PATH`, `EXECUTABLE_SUFFIX`, `FRAMEWORKS_FOLDER_PATH`, `INFOPLIST_PATH`, `PLUGINS_FOLDER_PATH`, `PRODUCT_TYPE`, `TARGETED_DEVICE_FAMILY`, `UNLOCALIZED_RESOURCES_FOLDER_PATH`, `WRAPPER_NAME`, `WRAPPER_SUFFIX`, `OTHER_SWIFT_FLAGS`, `SWIFT_ACTIVE_COMPILATION_CONDITIONS`, `SWIFT_OPTIMIZATION_LEVEL`, `DEVELOPER_DIR`
