@@ -141,13 +141,26 @@ struct Xcode {
     unknown: Mutex<BTreeSet<String>>,
 }
 
+/// `Xcode.app/Contents` of the installed Xcode.
+pub fn xcode() -> Result<PathBuf, String> {
+    let developer = output(Command::new("xcode-select").arg("-p"), LIMIT)?;
+    let contents = Path::new(developer.trim()).parent();
+    Ok(contents
+        .ok_or("xcode-select names no folder")?
+        .to_path_buf())
+}
+
+/// Where Xcode has the specification files of its build system.
+pub fn specifications_folder(contents: &Path) -> PathBuf {
+    contents.join(
+        "SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/\
+         Contents/PlugIns/XCBSpecifications.ideplugin/Contents/Resources",
+    )
+}
+
 /// Ask the installed Xcode for everything.
 pub fn record() -> Result<Record, String> {
-    let developer = output(Command::new("xcode-select").arg("-p"))?;
-    let contents = Path::new(developer.trim())
-        .parent()
-        .ok_or("xcode-select names no folder")?
-        .to_path_buf();
+    let contents = xcode()?;
     let scratch = std::env::temp_dir().join(format!("xcp-inventory-{}", std::process::id()));
     std::fs::create_dir_all(&scratch).map_err(|error| error.to_string())?;
     let xcode = Xcode {
@@ -163,7 +176,10 @@ pub fn record() -> Result<Record, String> {
 
 impl Xcode {
     fn record(&self) -> Result<Record, String> {
-        let sdk = output(Command::new("xcrun").args(["--sdk", "iphoneos", "--show-sdk-path"]))?;
+        let sdk = output(
+            Command::new("xcrun").args(["--sdk", "iphoneos", "--show-sdk-path"]),
+            LIMIT,
+        )?;
         let mut headers = Headers::read(Path::new(sdk.trim()), &FRAMEWORKS)?;
         for (class, name, kind) in RENAMED {
             let class = headers.classes.entry(class.to_string()).or_default();
@@ -178,9 +194,10 @@ impl Xcode {
         );
 
         let mut record = Record {
-            xcode: version(&output(Command::new("xcodebuild").arg("-version"))?),
+            xcode: version(&output(Command::new("xcodebuild").arg("-version"), LIMIT)?),
             options: options(&output(
                 Command::new("sh").args(["-c", "xcodebuild -help 2>&1"]),
+                LIMIT,
             )?),
             sets: self.sets()?,
             ..Record::default()
@@ -216,6 +233,7 @@ impl Xcode {
                 // Otherwise it hands the work to a process that every `ibtool` on
                 // the machine shares, and that a bad document can bring down.
                 .env("IBToolNeverDeque", "YES"),
+            LIMIT,
         )
         .and_then(|_| files(&compiled, ""));
         std::fs::remove_dir_all(&folder).map_err(text)?;
@@ -571,6 +589,7 @@ impl Xcode {
             Command::new("xcrun")
                 .args(["actool", "--print-contents"])
                 .arg(&catalog),
+            LIMIT,
         )?;
         let plist = plist::parse_any(printed.as_bytes()).map_err(|error| error.to_string())?;
         let mut folders = BTreeSet::new();
@@ -602,6 +621,7 @@ impl Xcode {
                     Command::new("plutil")
                         .args(["-convert", "xml1", "-o", "-"])
                         .arg(&path),
+                    LIMIT,
                 )?;
                 let plist = plist::parse_any(text.as_bytes())
                     .map_err(|error| format!("{}: {error}", path.display()))?;
@@ -613,10 +633,7 @@ impl Xcode {
 
     /// Read the product types, the compilers and the build settings.
     fn specifications(&self, record: &mut Record) -> Result<(), String> {
-        let folder = self.contents.join(
-            "SharedFrameworks/SwiftBuild.framework/Versions/A/PlugIns/SWBBuildService.bundle/\
-             Contents/PlugIns/XCBSpecifications.ideplugin/Contents/Resources",
-        );
+        let folder = specifications_folder(&self.contents);
         let mut extensions: BTreeMap<String, Vec<String>> = BTreeMap::new();
         let mut compilers = Vec::new();
         let mut settings = BTreeMap::new();
@@ -993,7 +1010,7 @@ fn inspected_properties(element: &xml::Element, names: &mut BTreeSet<String>) {
 
 /// Run a command and give what it prints. A command that fails, or takes too long,
 /// is an error; every process it started is stopped with it.
-fn output(command: &mut Command) -> Result<String, String> {
+pub fn output(command: &mut Command, limit: Duration) -> Result<String, String> {
     let name = format!("{command:?}");
     let scratch = std::env::temp_dir().join(format!(
         "xcp-inventory-out-{}-{:?}",
@@ -1014,14 +1031,14 @@ fn output(command: &mut Command) -> Result<String, String> {
         if let Some(status) = child.try_wait().map_err(text)? {
             break status;
         }
-        if start.elapsed() > LIMIT {
+        if start.elapsed() > limit {
             let group = format!("-{}", child.id());
             Command::new("kill")
                 .args(["-9", "--", &group])
                 .status()
                 .map_err(text)?;
             child.wait().map_err(text)?;
-            return Err(format!("{name}: took longer than {LIMIT:?}"));
+            return Err(format!("{name}: took longer than {limit:?}"));
         }
         std::thread::sleep(Duration::from_millis(20));
     };
@@ -1097,13 +1114,13 @@ fn stem(path: &Path) -> String {
     stem.to_string_lossy().into_owned()
 }
 
-fn read_plist(path: &Path) -> Result<Plist, String> {
+pub fn read_plist(path: &Path) -> Result<Plist, String> {
     let bytes = std::fs::read(path).map_err(|error| format!("{}: {error}", path.display()))?;
     plist::parse_any(&bytes).map_err(|error| format!("{}: {error}", path.display()))
 }
 
 /// The dictionaries of an array, or the dictionary itself.
-fn dictionaries(plist: &Plist) -> Vec<&PlistDict> {
+pub fn dictionaries(plist: &Plist) -> Vec<&PlistDict> {
     match plist {
         Plist::Dict(dict) => vec![dict],
         Plist::Array(items) => items.iter().flat_map(dictionaries).collect(),
@@ -1169,7 +1186,7 @@ fn childless(plist: &Plist, found: &mut BTreeSet<String>) {
 }
 
 /// `Xcode 27.2` and `Build version 27B52` as `27.2 (27B52)`.
-fn version(printed: &str) -> String {
+pub fn version(printed: &str) -> String {
     let words: Vec<&str> = printed.split_whitespace().collect();
     match words[..] {
         [_, version, .., build] => format!("{version} ({build})"),
@@ -1253,7 +1270,10 @@ mod tests {
 
     #[test]
     fn a_failed_command_is_an_error() {
-        assert_eq!(output(Command::new("echo").arg("a")).as_deref(), Ok("a\n"));
-        output(&mut Command::new("false")).unwrap_err();
+        assert_eq!(
+            output(Command::new("echo").arg("a"), LIMIT).as_deref(),
+            Ok("a\n")
+        );
+        output(&mut Command::new("false"), LIMIT).unwrap_err();
     }
 }

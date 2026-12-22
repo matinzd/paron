@@ -462,7 +462,7 @@ fn main() {
             std::process::exit(1);
         });
         let entries = xcp::command::build_compile_db(
-            &project,
+            &project.sources_to_build(&base_dir, &resolved),
             &base_dir,
             &out_build_dir,
             &target_name,

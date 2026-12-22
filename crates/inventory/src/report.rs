@@ -39,10 +39,15 @@ from the specification files of Xcode and from `xcodebuild -help`, and the code 
 searched for each:
 
 * **Known**: the code uses the name. It may still ignore a part of it.
-* **Refused**: the build stops and names it.
+* **Refused**: the build stops, or prints a warning, and names it.
+* **No effect**: it changes messages, indexes or checks, and nothing in an app.
 * **Not known**: no code uses the name, and there is **no message**. A build setting still
   works where a file names it, such as `$(PRODUCT_BUNDLE_IDENTIFIER)` in an `Info.plist`.
-  Many of the others do not matter to an app: warnings, and what Xcode sets for itself.
+  Many of the others do not matter to an app, such as what Xcode sets for itself.
+
+The arguments that a known build setting gives to a compiler or to the linker are those of
+`xcodebuild`: a test compares each value with the recording in
+`fixtures/BuildSettings/arguments.tsv`.
 ";
 
 /// Write the whole file.
@@ -123,16 +128,17 @@ fn overview(text: &mut String, coverage: &Coverage) {
         text,
         "\nNot counted: {unconfirmed} fields of Interface Builder's inspectors that match no \
          setting found here. They are in the lists as **Not tested**.\n\n\
-         | Area, by name | Apple has | Known | Refused | Not known |\n\
-         | --- | ---: | ---: | ---: | ---: |"
+         | Area, by name | Apple has | Known | Refused | No effect | Not known |\n\
+         | --- | ---: | ---: | ---: | ---: | ---: |"
     );
     let mut line = |title: &str, rows: &[&Row]| {
         let _ = writeln!(
             text,
-            "| {title} | {} | {} | {} | {} |",
+            "| {title} | {} | {} | {} | {} | {} |",
             rows.len(),
             count(rows, Status::Named),
             count(rows, Status::Refused),
+            count(rows, Status::Idle),
             count(rows, Status::Unnamed),
         );
     };
@@ -208,7 +214,7 @@ fn build_settings(text: &mut String, coverage: &Coverage) {
     }
     let rows = coverage.build_settings.values().flatten();
     let known: Vec<Row> = rows
-        .filter(|row| row.status == Status::Named)
+        .filter(|row| matches!(row.status, Status::Named | Status::Refused))
         .cloned()
         .collect();
     text.push('\n');
@@ -217,8 +223,8 @@ fn build_settings(text: &mut String, coverage: &Coverage) {
 
 /// The names, in one list for each status.
 fn by_status(text: &mut String, rows: &[Row]) {
-    use Status::{Differs, Lost, Named, Partly, Refused, Same, Unnamed};
-    for status in [Lost, Differs, Unnamed, Refused, Partly, Same, Named] {
+    use Status::{Differs, Idle, Lost, Named, Partly, Refused, Same, Unnamed};
+    for status in [Lost, Differs, Unnamed, Refused, Partly, Idle, Same, Named] {
         let names = rows.iter().filter(|row| row.status == status);
         list(text, title(status), names.map(|row| row.name.as_str()));
     }
@@ -251,6 +257,7 @@ fn title(status: Status) -> &'static str {
         Status::Refused => "Refused",
         Status::Differs => "Differs",
         Status::Lost => "Lost",
+        Status::Idle => "No effect",
         Status::Named => "Known",
         Status::Unnamed => "Not known",
     }

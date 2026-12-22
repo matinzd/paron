@@ -37,6 +37,19 @@ const DEFAULTS: &[(&str, &str)] = &[
     ("TARGETNAME", "$(TARGET_NAME)"),
     ("DEVELOPMENT_LANGUAGE", "en"),
     ("OTHER_CPLUSPLUSFLAGS", "$(OTHER_CFLAGS)"),
+    (
+        "TOOLCHAIN_DIR",
+        "$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain",
+    ),
+    ("DT_TOOLCHAIN_DIR", "$(TOOLCHAIN_DIR)"),
+    ("PLATFORM_DIR", "$(SDKROOT)/../../.."),
+    ("ALWAYS_SEARCH_USER_PATHS", "YES"),
+    ("CLANG_LINK_OBJC_RUNTIME", "YES"),
+    (
+        "EXCLUDED_RECURSIVE_SEARCH_PATH_SUBDIRECTORIES",
+        "*.nib *.lproj *.framework *.gch *.xcode* *.xcassets *.icon (*) .DS_Store CVS .svn \
+         .git .hg *.pbproj *.pbxproj",
+    ),
 ];
 
 /// The same for a product that is a folder.
@@ -81,7 +94,8 @@ pub fn defaults(product_type: &str) -> Vec<(&'static str, &'static str)> {
         "library.dynamic" => ("", "mh_dylib", ""),
         _ => ("", "mh_execute", ""),
     };
-    let mut all = DEFAULTS.to_vec();
+    let mut all: Vec<_> = crate::flags::defaults().collect();
+    all.extend(DEFAULTS);
     all.push(("MACH_O_TYPE", binary));
     if extension.is_empty() {
         all.push(("FULL_PRODUCT_NAME", "$(EXECUTABLE_NAME)"));
@@ -90,6 +104,15 @@ pub fn defaults(product_type: &str) -> Vec<(&'static str, &'static str)> {
         all.push(("WRAPPER_EXTENSION", extension));
         all.push(("PRODUCT_BUNDLE_PACKAGE_TYPE", package));
         all.extend(WRAPPER_DEFAULTS);
+    }
+    if matches!(binary, "mh_execute" | "mh_bundle" | "mh_dylib") {
+        all.push(("GCC_INLINES_ARE_PRIVATE_EXTERN", "YES"));
+    }
+    if matches!(kind, "application" | "tool") {
+        all.push(("GCC_SYMBOLS_PRIVATE_EXTERN", "YES"));
+    }
+    if kind == "bundle.unit-test" {
+        all.push(("LD_RUNPATH_SEARCH_PATHS", "@loader_path/Frameworks"));
     }
     if kind.starts_with("library.") {
         all.push(("EXECUTABLE_PREFIX", "lib"));
@@ -228,6 +251,17 @@ impl ResolvedSettings {
 
     pub fn is_yes(&self, name: &str) -> bool {
         self.text(name) == "YES"
+    }
+
+    /// Whether `EXCLUDED_SOURCE_FILE_NAMES` leaves a file out of the build. The names in
+    /// `INCLUDED_SOURCE_FILE_NAMES` are stronger.
+    pub fn leaves_out(&self, path: &Path) -> bool {
+        let path = path.to_string_lossy();
+        let has = |setting| {
+            let patterns = self.list(setting);
+            patterns.iter().any(|pattern| is_path_like(pattern, &path))
+        };
+        has("EXCLUDED_SOURCE_FILE_NAMES") && !has("INCLUDED_SOURCE_FILE_NAMES")
     }
 
     /// Replace the references to settings in a text.
@@ -453,7 +487,7 @@ fn standardized(path: &str) -> String {
     format!("{start}{}", parts.join("/"))
 }
 
-/// Whether a name fits a pattern with `*` and `?`.
+/// Whether a name fits a pattern with `*`, `?` and sets such as `[a-c]`.
 pub fn matches_pattern(pattern: &str, name: &str) -> bool {
     let mut characters = pattern.chars();
     match characters.next() {
@@ -463,6 +497,18 @@ pub fn matches_pattern(pattern: &str, name: &str) -> bool {
             let mut ends = name.char_indices().map(|(at, _)| at).chain([name.len()]);
             ends.any(|at| matches_pattern(rest, &name[at..]))
         }
+        Some('[') if characters.as_str().contains(']') => {
+            let (set, rest) = characters.as_str().split_once(']').unwrap_or_default();
+            let (set, is_wanted) = match set.strip_prefix(['!', '^']) {
+                Some(set) => (set, false),
+                None => (set, true),
+            };
+            let mut others = name.chars();
+            others
+                .next()
+                .is_some_and(|c| is_in_set(set, c) == is_wanted)
+                && matches_pattern(rest, others.as_str())
+        }
         Some(expected) => {
             let mut others = name.chars();
             others
@@ -471,6 +517,30 @@ pub fn matches_pattern(pattern: &str, name: &str) -> bool {
                 && matches_pattern(characters.as_str(), others.as_str())
         }
     }
+}
+
+/// Whether a set of a pattern, such as `a-cx`, has a character.
+fn is_in_set(set: &str, c: char) -> bool {
+    let set: Vec<char> = set.chars().collect();
+    let is_in_range = |it: &[char]| it[1] == '-' && it[0] <= c && c <= it[2];
+    set.contains(&c) || set.windows(3).any(is_in_range)
+}
+
+/// Whether the last parts of a path fit a pattern that has as many. One that starts
+/// at the root is for the whole path.
+fn is_path_like(pattern: &str, path: &str) -> bool {
+    let (patterns, parts) = (pattern.split('/'), path.split('/'));
+    let (wanted, count) = (patterns.clone().count(), parts.clone().count());
+    let is_long_enough = if pattern.starts_with('/') {
+        wanted == count
+    } else {
+        wanted <= count
+    };
+    is_long_enough
+        && patterns
+            .rev()
+            .zip(parts.rev())
+            .all(|(pattern, part)| matches_pattern(pattern, part))
 }
 
 /// Split a value into its items, with the quotes and backslashes of a shell.
@@ -612,5 +682,43 @@ mod tests {
         assert!(matches_pattern("a?c*e", "abcde"));
         assert!(!matches_pattern("iphoneos", "iphoneos27.2"));
         assert!(!matches_pattern("a?", "a"));
+    }
+
+    // What `xcodebuild` leaves out of a build with each pattern.
+    #[test]
+    fn a_pattern_leaves_out_the_files_whose_last_parts_fit() {
+        let files = ["main.c", "a.c", "sub/b.c", "sub/deep/c.c", "sub/deep/Dx.c"];
+        let left_out = |excluded: &str, included: &str| {
+            let settings = ResolvedSettings {
+                settings: resolve(&[
+                    ("EXCLUDED_SOURCE_FILE_NAMES", excluded),
+                    ("INCLUDED_SOURCE_FILE_NAMES", included),
+                ]),
+                ..ResolvedSettings::default()
+            };
+            let mut files = files.to_vec();
+            files.retain(|file| settings.leaves_out(&Path::new("/project").join(file)));
+            files.join(" ")
+        };
+        for (excluded, expected) in [
+            ("a.c", "a.c"),
+            ("dx.c", ""),
+            ("?.c", "a.c sub/b.c sub/deep/c.c"),
+            ("[ab].c", "a.c sub/b.c"),
+            ("[!a-b].c", "sub/deep/c.c"),
+            ("*b*", "sub/b.c"),
+            ("sub", ""),
+            ("sub/deep", ""),
+            ("sub/*", "sub/b.c"),
+            ("deep/*", "sub/deep/c.c sub/deep/Dx.c"),
+            ("*/deep/*", "sub/deep/c.c sub/deep/Dx.c"),
+            ("sub/*/c.c", "sub/deep/c.c"),
+            ("/deep/c.c", ""),
+            ("/project/sub/*", "sub/b.c"),
+        ] {
+            assert_eq!(left_out(excluded, ""), expected, "{excluded}");
+        }
+        assert_eq!(left_out("a.c b.c", "b.c"), "a.c");
+        assert_eq!(left_out("", "b.c"), "");
     }
 }

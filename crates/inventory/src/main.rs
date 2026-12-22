@@ -1,11 +1,13 @@
 //! `inventory`: what Apple's tools accept, and how much of it `xcp` covers.
 //!
-//! `record` asks the installed Xcode and writes `apple.tsv`; it needs a Mac.
+//! `record` asks the installed Xcode and writes `apple.tsv`, and `record-arguments`
+//! writes what `xcodebuild` passes for each build setting; both need a Mac.
 //! `report` compiles the same small files with `xcp` and writes
 //! `docs/COVERAGE.md`; it needs nothing of Apple's. `summary` prints only the tables
 //! of that file, for a CI run.
 
 mod apple;
+mod arguments;
 mod coverage;
 mod feature;
 mod headers;
@@ -24,9 +26,12 @@ fn main() -> ExitCode {
     let words: Vec<&str> = arguments.iter().map(String::as_str).collect();
     let result = match words[..] {
         ["record"] => apple::record().and_then(|record| write(&recorded(), &record.write())),
+        ["record-arguments"] => {
+            arguments::record().and_then(|text| write(&recorded_arguments(), &text))
+        }
         ["report"] => overview(report::render).and_then(|text| write(&report_path(), &text)),
         ["summary"] => overview(report::summary).map(|text| print!("{text}")),
-        _ => Err("usage: inventory record | report | summary".to_string()),
+        _ => Err("usage: inventory record | record-arguments | report | summary".to_string()),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -49,6 +54,10 @@ fn overview(render: impl Fn(&Record, &Coverage) -> String) -> Result<String, Str
 
 fn recorded() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("apple.tsv")
+}
+
+fn recorded_arguments() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/BuildSettings/arguments.tsv")
 }
 
 fn report_path() -> PathBuf {

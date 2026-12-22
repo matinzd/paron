@@ -85,12 +85,18 @@ An `Assets.car` compiled on a Mac has none of these limits ([`ASSETS.md`](ASSETS
 
 ## Projects and toolchain
 
-* **Most build settings have no effect**: **no message**. Examples are
-  `GCC_PREPROCESSOR_DEFINITIONS`, `SWIFT_VERSION`, `SWIFT_DEFAULT_ACTOR_ISOLATION`,
-  `SWIFT_OBJC_BRIDGING_HEADER`, `GCC_OPTIMIZATION_LEVEL` and `INFOPLIST_KEY_…`. The flags can go
-  into `OTHER_CFLAGS` and `OTHER_SWIFT_FLAGS`.
+* **Some build settings are not applied.** The settings of the compilers and of the linker give
+  the arguments that Xcode gives. A setting that changes the app and that `xcp` cannot apply
+  prints a warning with its name: the sanitizers, code coverage, profiles, link-time optimization
+  (`LLVM_LTO`, `SWIFT_LTO`), mergeable libraries, typed allocators and pointer authentication.
+  The settings of other tools have **no message**.
   [`COVERAGE.md`](COVERAGE.md#build-settings-that-xcode-writes-into-a-new-project) lists the
   settings of a new Xcode project.
+* **`INFOPLIST_KEY_…` and `GENERATE_INFOPLIST_FILE`** have no effect: **no message**.
+* **No `.dSYM` file**, and an archive keeps its symbols: **no message**.
+* **A header is found by its path.** Xcode also finds each header of the project by its name
+  alone. Here the folder must be in `HEADER_SEARCH_PATHS` or `USER_HEADER_SEARCH_PATHS`, or the
+  compiler stops.
 * **An XML property list with a `<![CDATA[…]]>` section**, for example an `Info.plist`, stops the
   build with `malformed XML plist`. Apple's tools read it. Write the text without the section,
   with `&lt;` and `&amp;`.

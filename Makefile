@@ -8,7 +8,7 @@
 #   make doc        build the documentation, warnings as errors
 #   make coverage   write docs/COVERAGE.md: what Apple has, and what xcp covers
 #   make coverage-record
-#                   ask the installed Xcode again what Apple has (a Mac, ten minutes)
+#                   ask the installed Xcode again what Apple has (a Mac, a quarter of an hour)
 #   make audit      known vulnerabilities in the dependency tree
 #   make ios-app    build the fixture app against Apple's SDK (needs IPHONEOS_SDK)
 #   make docker-test / docker-shell
@@ -48,10 +48,11 @@ doc:
 coverage:
 	cargo run -q --release -p inventory report
 
-# After an update of Xcode, or to try more features. It starts ibtool and actool
-# hundreds of times.
+# After an update of Xcode, or to try more features. It starts ibtool, actool and
+# xcodebuild hundreds of times.
 coverage-record:
 	cargo run -q --release -p inventory record
+	cargo run -q --release -p inventory record-arguments
 	$(MAKE) coverage
 
 audit:

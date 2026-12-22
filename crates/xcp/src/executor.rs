@@ -6,7 +6,7 @@ use std::process::Command;
 
 use crate::command::{BuildTarget, Driver, Toolchain};
 use crate::filetype::Lang;
-use crate::pbxproj::{PbxProject, ResolveError};
+use crate::pbxproj::{PbxProject, ResolveError, SourceFile};
 use crate::settings::{ResolvedSettings, Scope};
 
 /// The files a script phase reads and writes, from its paths and its
@@ -278,14 +278,14 @@ impl Executor {
     ) -> Result<Option<PathBuf>, BuildError> {
         let scope = Scope::new(base_dir, &build_dir.join(name), build_target);
         let settings = project.resolve_settings_in(name, config_name, &scope)?;
-        let sources = project.resolve_sources(base_dir, name);
+        let sources = project.sources_to_build(base_dir, &settings);
         if sources.is_empty() {
             return Ok(None); // nothing to compile: an aggregate or resource target
         }
         let target_dir = build_dir.join(name);
         std::fs::create_dir_all(&target_dir)?;
         Self::check_swift_toolchain(&sources, build_target, &self.toolchain)?;
-        let objects = self.compile(project, &settings, build_target, base_dir, build_dir, name)?;
+        let objects = self.compile(&sources, &settings, build_target, base_dir, build_dir, name)?;
 
         if !project.is_static_library(name) {
             return Ok(None);
@@ -328,7 +328,7 @@ impl Executor {
         let scope = Scope::new(base_dir, &build_dir.join(target_name), build_target);
         let settings = project.resolve_settings_in(target_name, config_name, &scope)?;
 
-        let sources = project.resolve_sources(base_dir, target_name);
+        let sources = project.sources_to_build(base_dir, &settings);
         if sources.is_empty() {
             return Err(BuildError::NoSources(target_name.to_string()));
         }
@@ -347,7 +347,7 @@ impl Executor {
         Self::check_swift_toolchain(&sources, build_target, &self.toolchain)?;
 
         let objects = self.compile(
-            project,
+            &sources,
             &settings,
             build_target,
             base_dir,
@@ -417,7 +417,8 @@ impl Executor {
             let info_plist = settings
                 .non_empty("INFOPLIST_FILE")
                 .map(|path| base_dir.join(path));
-            let resources = project.resolve_resources(base_dir, target_name);
+            let mut resources = project.resolve_resources(base_dir, target_name);
+            resources.retain(|resource| !settings.leaves_out(&resource.source));
             // Resource kinds that need a compiler of their own are reported by
             // the packager, which is where they are copied.
             // The platform and deployment target, which the bundle's Info.plist
@@ -557,7 +558,7 @@ impl Executor {
     /// Refuse to start a Swift-for-iOS build with a toolchain that cannot read
     /// the SDK's Swift modules: the alternative is a wall of module errors.
     fn check_swift_toolchain(
-        sources: &[crate::pbxproj::SourceFile],
+        sources: &[SourceFile],
         target: &BuildTarget,
         toolchain: &Toolchain,
     ) -> Result<(), BuildError> {
@@ -602,28 +603,33 @@ impl Executor {
     /// object paths in source order.
     fn compile(
         &self,
-        project: &PbxProject,
+        sources: &[SourceFile],
         settings: &ResolvedSettings,
         target: &BuildTarget,
         base_dir: &Path,
         build_dir: &Path,
         target_name: &str,
     ) -> Result<Vec<PathBuf>, BuildError> {
-        let sources = project.resolve_sources(base_dir, target_name);
-        for warning in crate::command::sources_without_a_rule(&sources, target_name) {
+        for warning in crate::command::sources_without_a_rule(sources, target_name) {
             eprintln!("xcp: warning: {warning}");
+        }
+        for (name, value) in crate::flags::not_applied(settings) {
+            eprintln!(
+                "xcp: warning: the build setting {name} = {value} of target '{target_name}' \
+                 is not applied"
+            );
         }
         // A source nothing here can compile is a broken app rather than a
         // smaller build, so it stops the build unless it is explicitly ignored.
         if std::env::var_os("XCP_IGNORE_UNCOMPILED_SOURCES").is_none() {
-            let offenders = crate::command::uncompiled_sources(&sources);
+            let offenders = crate::command::uncompiled_sources(sources);
             if !offenders.is_empty() {
                 return Err(BuildError::UncompiledSources(offenders));
             }
         }
 
         let database = crate::command::build_compile_db(
-            project,
+            sources,
             base_dir,
             build_dir,
             target_name,
@@ -676,6 +682,8 @@ impl Executor {
                         match output {
                             Ok(o) if o.status.success() => {
                                 record_command(Path::new(&entry.output), argv);
+                                // The warnings of the compiler.
+                                eprint!("{}", String::from_utf8_lossy(&o.stderr));
                                 Ok(())
                             }
                             Ok(o) => Err(String::from_utf8_lossy(&o.stderr).trim().to_string()),

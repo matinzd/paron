@@ -2,13 +2,14 @@
 //!
 //! For storyboards and asset catalogues `xcp` compiles the same small file, and the
 //! result decides. For projects there is no small file to compare, so the source
-//! code of `xcp` decides: a build setting that no code names has no effect.
+//! code of `xcp` decides: a build setting that nothing in it names is lost.
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
 use xcp::filetype::{Rule, rule, type_of};
 use xcp::ib::storyboard;
+use xcp::settings::matches_pattern;
 
 use crate::feature;
 use crate::probe::{self, Place, Scene};
@@ -27,6 +28,8 @@ pub enum Status {
     Differs,
     /// It compiles as if the feature were not there, without a message.
     Lost,
+    /// It changes nothing in an app.
+    Idle,
     /// The code uses the name. For a project there is no result to compare.
     Named,
     /// No code uses the name.
@@ -86,17 +89,58 @@ impl Coverage {
             new_project: record
                 .new_project
                 .iter()
-                .map(|name| named(name, code.contains(&format!("\"{name}\""))))
+                .map(|name| build_setting(name, &code))
                 .collect(),
             build_settings: record.build_settings.iter().fold(
                 BTreeMap::new(),
                 |mut areas: BTreeMap<String, Vec<Row>>, (area, name)| {
-                    let row = named(name, code.contains(&format!("\"{name}\"")));
+                    let row = build_setting(name, &code);
                     areas.entry(area.clone()).or_default().push(row);
                     areas
                 },
             ),
         })
+    }
+}
+
+/// Build settings that change messages, indexes, checks and what an editor shows, and
+/// nothing in an app.
+const IDLE: &[&str] = &[
+    "*_ANALYZER_*",
+    "*_INDEX_STORE_*",
+    "CLANG_COLOR_DIAGNOSTICS",
+    "CLANG_MACRO_BACKTRACE_LIMIT",
+    "CLANG_MODULES_PRUNE_*",
+    "CLANG_MODULES_VALIDATE_SYSTEM_HEADERS",
+    "CLANG_TIDY_*",
+    "COMPILER_INDEX_STORE_ENABLE",
+    "ENABLE_MODULE_VERIFIER",
+    "ENABLE_PREVIEWS",
+    "ENABLE_USER_SCRIPT_SANDBOXING",
+    "GCC_PRECOMPILE_PREFIX_HEADER",
+    "LINKER_DISPLAYS_MANGLED_NAMES",
+    "LOCALIZATION_PREFERS_STRING_CATALOGS",
+    "MODULE_VERIFIER_*",
+    // `xcp` always builds one architecture.
+    "ONLY_ACTIVE_ARCH",
+    "RUN_CLANG_STATIC_ANALYZER",
+    "SWIFT_EMIT_LOC_STRINGS",
+    "VALIDATE_PRODUCT",
+];
+
+fn build_setting(name: &str, code: &str) -> Row {
+    let status = if xcp::flags::is_not_applied(name) {
+        Status::Refused
+    } else if xcp::flags::is_applied(name) || code.contains(&format!("\"{name}\"")) {
+        Status::Named
+    } else if IDLE.iter().any(|it| matches_pattern(it, name)) {
+        Status::Idle
+    } else {
+        Status::Unnamed
+    };
+    Row {
+        name: name.to_string(),
+        status,
     }
 }
 

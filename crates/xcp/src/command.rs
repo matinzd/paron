@@ -11,8 +11,10 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 use crate::filetype::{self, Lang, Rule};
+use crate::flags::{self, Tool};
+use crate::ios::IosSdk;
 use crate::pbxproj::SourceFile;
-use crate::settings::{ResolvedSettings, split_words};
+use crate::settings::{ResolvedSettings, matches_pattern, split_words};
 
 /// How to invoke the toolchain. Each field is an argv prefix, so the first
 /// element is the program and any following elements are wrapper arguments
@@ -140,22 +142,66 @@ pub fn compile_arguments(
     }
 }
 
-/// The search paths for headers and frameworks. A framework path also finds the
-/// headers in it: `XCTest/XCTest.h` is in the platform's developer frameworks, not
-/// in the SDK.
+/// The folders that a setting with search paths names. One that ends in `/**` stands
+/// for itself and every folder in it.
+fn search_paths(settings: &ResolvedSettings, setting: &str) -> Vec<String> {
+    let mut all = Vec::new();
+    for path in settings.list(setting) {
+        let Some(root) = path.strip_suffix("/**") else {
+            all.push(path);
+            continue;
+        };
+        let excluded = settings.list("EXCLUDED_RECURSIVE_SEARCH_PATH_SUBDIRECTORIES");
+        // A relative path starts at the folder of the project.
+        let project = Path::new(settings.text("SRCROOT"));
+        push_folders(project, root, &excluded, &mut all);
+    }
+    all
+}
+
+/// Add a folder and every folder in it, except those with an excluded name.
+fn push_folders(project: &Path, folder: &str, excluded: &[String], all: &mut Vec<String>) {
+    all.push(folder.to_string());
+    let Ok(entries) = std::fs::read_dir(project.join(folder)) else {
+        return;
+    };
+    let mut names: Vec<String> = entries
+        .filter_map(Result::ok)
+        // Not through a symbolic link: it can lead back to a folder above.
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter(|name| !excluded.iter().any(|it| matches_pattern(it, name)))
+        .collect();
+    names.sort();
+    for name in names {
+        push_folders(project, &format!("{folder}/{name}"), excluded, all);
+    }
+}
+
+/// Where the compilers for the C languages look for headers and frameworks. A
+/// framework path also finds the headers in it: `XCTest/XCTest.h` is in the platform's
+/// developer frameworks, not in the SDK.
 fn header_search_args(settings: &ResolvedSettings) -> Vec<String> {
     let mut out = Vec::new();
-    for (setting, flag) in [
-        ("HEADER_SEARCH_PATHS", "-I"),
-        ("FRAMEWORK_SEARCH_PATHS", "-F"),
-    ] {
-        out.extend(
-            settings
-                .list(setting)
-                .iter()
-                .map(|path| format!("{flag}{path}")),
-        );
+    let mut add = |setting: &str, flag: &str| {
+        for path in search_paths(settings, setting) {
+            // The long options and their paths are separate arguments.
+            if flag.len() > 2 {
+                out.extend([flag.to_string(), path]);
+            } else {
+                out.push(format!("{flag}{path}"));
+            }
+        }
+    };
+    if settings.is_yes("ALWAYS_SEARCH_USER_PATHS") {
+        add("USER_HEADER_SEARCH_PATHS", "-I");
+    } else {
+        add("USER_HEADER_SEARCH_PATHS", "-iquote");
     }
+    add("HEADER_SEARCH_PATHS", "-I");
+    add("SYSTEM_HEADER_SEARCH_PATHS", "-isystem");
+    add("FRAMEWORK_SEARCH_PATHS", "-F");
+    add("SYSTEM_FRAMEWORK_SEARCH_PATHS", "-iframework");
     out
 }
 
@@ -192,27 +238,41 @@ fn swift_arguments(
     // `main.swift` is the conventional script-mode entry point (top-level code
     // allowed). Other files are parsed as a library, which is what `@main`
     // types require.
-    argv.extend(header_search_args(settings));
+    for (setting, flag) in [
+        ("SWIFT_INCLUDE_PATHS", "-I"),
+        ("SWIFT_SYSTEM_INCLUDE_PATHS", "-Isystem"),
+        ("FRAMEWORK_SEARCH_PATHS", "-F"),
+        ("SYSTEM_FRAMEWORK_SEARCH_PATHS", "-F"),
+    ] {
+        for path in search_paths(settings, setting) {
+            argv.extend([flag.to_string(), path]);
+        }
+    }
+    // The headers that Swift imports are found as in the C languages.
+    for argument in header_search_args(settings) {
+        argv.extend(["-Xcc".to_string(), argument]);
+    }
     let is_main_file = source.path.file_name().and_then(|n| n.to_str()) == Some("main.swift");
     if !is_main_file {
         argv.push("-parse-as-library".to_string());
     }
 
-    // Optimization level.
-    argv.extend(
-        settings
-            .non_empty("SWIFT_OPTIMIZATION_LEVEL")
-            .map(str::to_string),
-    );
-
-    // Project-supplied Swift flags (e.g. -Xfrontend -enable-objc-interop).
-    argv.extend(settings.list("OTHER_SWIFT_FLAGS"));
-
-    // Active compilation conditions become -D flags.
-    for condition in settings.list("SWIFT_ACTIVE_COMPILATION_CONDITIONS") {
-        argv.push("-D".to_string());
-        argv.push(condition);
+    argv.extend(flags::arguments(settings, Tool::Compiler(Lang::Swift)));
+    if let Some(version) = settings.non_empty("SWIFT_VERSION") {
+        // `swiftc` knows 5 and 4.2, and not 5.0.
+        let version = version.strip_suffix(".0").unwrap_or(version);
+        argv.extend(["-swift-version".to_string(), version.to_string()]);
     }
+    if let Some(header) = settings.non_empty("SWIFT_OBJC_BRIDGING_HEADER") {
+        let flag = if settings.is_yes("SWIFT_BRIDGING_HEADER_IS_INTERNAL") {
+            "-internal-import-bridging-header"
+        } else {
+            "-import-objc-header"
+        };
+        argv.extend([flag.to_string(), header.to_string()]);
+    }
+    // The project's own flags are last, so that they win.
+    argv.extend(settings.list("OTHER_SWIFT_FLAGS"));
 
     argv.push("-c".to_string());
     argv.push("-o".to_string());
@@ -255,17 +315,14 @@ fn clang_arguments(
         ));
         argv.push("-fblocks".to_string());
     }
-    argv.extend(header_search_args(settings));
-    if lang.is_objc() && settings.is_yes("CLANG_ENABLE_OBJC_ARC") {
-        argv.push("-fobjc-arc".to_string());
-    }
-    if lang != Lang::Assembly && settings.is_yes("CLANG_ENABLE_MODULES") {
-        argv.push("-fmodules".to_string());
-        // As Xcode does it: the headers of C++ itself stay headers.
-        if lang.is_cpp() {
-            argv.push("-fno-cxx-modules".to_string());
+    argv.extend(flags::arguments(settings, Tool::Compiler(lang)));
+    if let Some(header) = settings.non_empty("GCC_PREFIX_HEADER") {
+        if lang != Lang::Assembly {
+            argv.extend(["-include".to_string(), header.to_string()]);
         }
     }
+    argv.extend(header_search_args(settings));
+    argv.extend(settings.list("WARNING_CFLAGS"));
     // Project-supplied compiler flags, then the ones for this file only.
     argv.extend(settings.list(if lang.is_cpp() {
         "OTHER_CPLUSPLUSFLAGS"
@@ -379,7 +436,7 @@ pub fn link_arguments_for(
                 ));
             }
             let deployment = deployment_target(settings, &target.triple);
-            let sdk_version = sdk_version(&target.triple);
+            let sdk_version = sdk_version(target);
             for arg in [
                 "-platform_version",
                 platform_name(&target.triple),
@@ -417,7 +474,7 @@ pub fn link_arguments_for(
                 "-Wl,-platform_version,{},{},{}",
                 platform_name(&target.triple),
                 deployment_target(settings, &target.triple),
-                sdk_version(&target.triple),
+                sdk_version(target),
             ));
         } else {
             let flag = if use_clang { "-isysroot" } else { "-sdk" };
@@ -432,8 +489,26 @@ pub fn link_arguments_for(
         argv.push("-undefined".to_string());
         argv.push("dynamic_lookup".to_string());
     }
-    // Framework search paths apply to the link as well as the compile.
-    argv.extend(header_search_args(settings));
+    // The linker of another system does not know these.
+    if target.triple.contains("-apple-") {
+        let tool = if use_clang {
+            Tool::ClangLink
+        } else {
+            Tool::SwiftLink
+        };
+        argv.extend(flags::arguments(settings, tool));
+    }
+    for (setting, flag) in [
+        ("LIBRARY_SEARCH_PATHS", "-L"),
+        ("FRAMEWORK_SEARCH_PATHS", "-F"),
+    ] {
+        let paths = search_paths(settings, setting);
+        argv.extend(paths.iter().map(|path| format!("{flag}{path}")));
+    }
+    let flag = if use_clang { "-iframework" } else { "-Fsystem" };
+    for path in search_paths(settings, "SYSTEM_FRAMEWORK_SEARCH_PATHS") {
+        argv.extend([flag.to_string(), path]);
+    }
     argv.push("-o".to_string());
     argv.push(exe_path.to_string_lossy().into_owned());
     for obj in objects {
@@ -443,7 +518,11 @@ pub fn link_arguments_for(
         argv.push("-lc++".to_string());
     }
     // `swiftc` does this without a flag.
-    if use_clang && driver.has_objc && target.sdk_path.is_some() {
+    if use_clang
+        && driver.has_objc
+        && target.sdk_path.is_some()
+        && settings.text("CLANG_LINK_OBJC_RUNTIME") != "NO"
+    {
         argv.push("-fobjc-link-runtime".to_string());
     }
     // The project's own linker flags (xcodebuild's OTHER_LDFLAGS), then any
@@ -483,12 +562,19 @@ fn platform_name(triple: &str) -> &'static str {
 pub(crate) fn deployment_target(settings: &ResolvedSettings, triple: &str) -> String {
     settings
         .non_empty("IPHONEOS_DEPLOYMENT_TARGET")
-        .map_or_else(|| sdk_version(triple), str::to_string)
+        .map_or_else(|| version_of(triple), str::to_string)
+}
+
+/// The version of the SDK, which the system reads to know the behaviour that an app
+/// expects.
+fn sdk_version(target: &BuildTarget) -> String {
+    let sdk = target.sdk_path.as_deref().and_then(IosSdk::open);
+    sdk.map_or_else(|| version_of(&target.triple), |sdk| sdk.version)
 }
 
 /// The version in an iOS triple: `17.0` for both `arm64-apple-ios17.0` and
 /// `arm64-apple-ios17.0-simulator`.
-fn sdk_version(triple: &str) -> String {
+fn version_of(triple: &str) -> String {
     let Some(after) = triple.split("-ios").nth(1) else {
         return "17.0".to_string();
     };
@@ -536,10 +622,10 @@ fn object_name(source: &Path, taken: &mut BTreeSet<String>) -> String {
 /// directory for commands); `build_dir` is where object files are written.
 #[expect(
     clippy::too_many_arguments,
-    reason = "an entry is assembled from the project, its settings and the toolchain"
+    reason = "an entry is assembled from the sources, the settings and the toolchain"
 )]
 pub fn build_compile_db(
-    project: &crate::pbxproj::PbxProject,
+    sources: &[SourceFile],
     base_dir: &Path,
     build_dir: &Path,
     target_name: &str,
@@ -548,11 +634,10 @@ pub fn build_compile_db(
     toolchain: &Toolchain,
     include_dirs: &[PathBuf],
 ) -> Vec<CompileEntry> {
-    let sources = project.resolve_sources(base_dir, target_name);
     let mut entries = Vec::with_capacity(sources.len());
     let target_dir = build_dir.join(target_name);
     let mut names = BTreeSet::new();
-    for source in &sources {
+    for source in sources {
         let obj_path = target_dir.join(object_name(&source.path, &mut names));
         if let Some(mut arguments) =
             compile_arguments(source, settings, target, toolchain, &obj_path)

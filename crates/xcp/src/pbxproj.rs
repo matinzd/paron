@@ -882,6 +882,17 @@ impl PbxProject {
         sources
     }
 
+    /// The sources of a target that its settings do not leave out.
+    pub fn sources_to_build(
+        &self,
+        base_dir: &Path,
+        settings: &ResolvedSettings,
+    ) -> Vec<SourceFile> {
+        let mut sources = self.resolve_sources(base_dir, &settings.target);
+        sources.retain(|source| !settings.leaves_out(&source.path));
+        sources
+    }
+
     /// Resolve the build settings for target `target_name` under configuration
     /// `config_name`, merging project- and target-level settings and expanding
     /// `$(VAR)` / `$(inherited)` references.

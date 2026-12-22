@@ -173,7 +173,7 @@ fn compile_db_produces_working_swiftc_command() {
     };
 
     let entries = xcp::command::build_compile_db(
-        &project,
+        &project.sources_to_build(base_dir, &resolved),
         base_dir,
         &build_dir,
         "HelloiOS",
@@ -313,29 +313,63 @@ fn every_source_of_a_synchronized_folder_is_built() {
         ]
     );
 
+    if let Some(printed) = run_on_the_mac("HelloSources", "Debug") {
+        assert_eq!(printed, "1 2 42 4 5");
+    }
+}
+
+/// The program prints what its build settings change. The expected text is that of the
+/// program that `xcodebuild` makes.
+#[test]
+fn build_settings_change_the_program() {
+    if let Some(printed) = run_on_the_mac("HelloSettings", "Debug") {
+        assert_eq!(
+            printed,
+            "name debug, sum 6\n\
+             headers 7 8 9\n\
+             languages 201710 202002, rtti 0\n\
+             char 255, small 0, asserts 1, other 1"
+        );
+    }
+    if let Some(printed) = run_on_the_mac("HelloSettings", "Release") {
+        assert_eq!(
+            printed,
+            "name release, sum 6\n\
+             headers 7 8 9\n\
+             languages 201710 202002, rtti 0\n\
+             char 255, small 1, asserts 0, other 1"
+        );
+    }
+}
+
+/// Build the command line program of a fixture and return what it prints, or nothing
+/// where there is no SDK for it.
+fn run_on_the_mac(name: &str, configuration: &str) -> Option<String> {
     let Some(sdk) = sdk_path("macosx") else {
         eprintln!("skipping the build: xcrun not available (non-macOS)");
-        return;
+        return None;
     };
+    let folder = fixture(name);
+    let (project, _) = xcp::xcproj::open(&folder.join(format!("{name}.xcodeproj"))).expect("opens");
     let target = BuildTarget {
         triple: format!("{}-apple-macosx14.0", host_arch()),
         sdk_path: Some(sdk),
         objc_runtime: xcp::command::ObjcRuntime::Apple,
     };
-    let build_dir = std::env::temp_dir().join("xcp_test_sources_build");
+    let build_dir = std::env::temp_dir().join(format!("xcp_test_{name}_{configuration}"));
     let _ = std::fs::remove_dir_all(&build_dir);
     let output = Executor::default()
         .build(
             &project,
             &folder,
             &build_dir,
-            "HelloSources",
-            "Debug",
+            name,
+            configuration,
             &target,
             true,
         )
         .expect("builds");
-    assert_eq!(output.run_stdout.as_deref(), Some("1 2 42 4 5"));
+    output.run_stdout
 }
 
 /// `xcp sdk` end to end: inventory a fixture SDK, diff it, and report drift.

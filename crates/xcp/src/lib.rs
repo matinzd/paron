@@ -12,6 +12,7 @@ pub mod command;
 pub mod doctor;
 pub mod executor;
 pub mod filetype;
+pub mod flags;
 pub mod formats;
 pub mod ib;
 pub mod ios;
