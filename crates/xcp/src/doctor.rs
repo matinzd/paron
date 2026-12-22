@@ -71,6 +71,14 @@ pub fn run() -> Vec<Check> {
         ));
     } else {
         match crate::ios::find_macho_linker() {
+            Some(directory) if crate::ios::is_of_swift(&directory) => checks.push(Check::fail(
+                "ld64.lld",
+                format!(
+                    "{} is a part of a Swift toolchain and does not link for iOS; install lld \
+                     (Ubuntu: `apt install lld-21`)",
+                    directory.join("ld64.lld").display()
+                ),
+            )),
             Some(directory) => checks.push(Check::pass(
                 "ld64.lld",
                 format!("{}", directory.join("ld64.lld").display()),

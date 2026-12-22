@@ -1,0 +1,60 @@
+@__swiftmacro_1m0020Predicateswift_odAJdfMX4_8_9PredicatefMf_.swift
+------------------------------
+Foundation.Predicate<P>({
+    PredicateExpressions.Foundation::build_Conjunction(
+        lhs: PredicateExpressions.Foundation::build_Comparison(
+            lhs: PredicateExpressions.Foundation::build_KeyPath(
+                root: PredicateExpressions.Foundation::build_Arg($0),
+                keyPath: \.a
+            ),
+            rhs: PredicateExpressions.Foundation::build_Arg(x),
+            op: .greaterThan
+        ),
+        rhs: PredicateExpressions.Foundation::build_contains(
+            PredicateExpressions.Foundation::build_KeyPath(
+                root: PredicateExpressions.Foundation::build_Arg($0),
+                keyPath: \.c
+            )
+        ) {
+            PredicateExpressions.Foundation::build_Equal(
+                lhs: PredicateExpressions.Foundation::build_Arg($0),
+                rhs: PredicateExpressions.Foundation::build_Arg(1)
+            )
+        }
+    )
+})
+------------------------------
+@__swiftmacro_1m0020Predicateswift_odAJdfMX5_8_9PredicatefMf0_.swift
+------------------------------
+Foundation.Predicate<P>({ p in
+    PredicateExpressions.Foundation::build_NilCoalesce(
+        lhs: PredicateExpressions.Foundation::build_flatMap(
+            PredicateExpressions.Foundation::build_KeyPath(
+                root: PredicateExpressions.Foundation::build_Arg(p),
+                keyPath: \.b
+            )
+        ) { b in
+            PredicateExpressions.Foundation::build_contains(
+                PredicateExpressions.Foundation::build_Arg(b),
+                PredicateExpressions.Foundation::build_Arg("q")
+            )
+        },
+        rhs: PredicateExpressions.Foundation::build_Arg(
+            false
+        )
+    )
+})
+------------------------------
+@__swiftmacro_1m0020Predicateswift_odAJdfMX6_8_10ExpressionfMf_.swift
+------------------------------
+Foundation.Expression<P, Int>({
+    PredicateExpressions.Foundation::build_Arithmetic(
+        lhs: PredicateExpressions.Foundation::build_KeyPath(
+            root: PredicateExpressions.Foundation::build_Arg($0),
+            keyPath: \.a
+        ),
+        rhs: PredicateExpressions.Foundation::build_Arg(1),
+        op: .add
+    )
+})
+------------------------------

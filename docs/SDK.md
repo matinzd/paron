@@ -24,7 +24,9 @@ removed, so it can gate a build.
 `prepare` exists because current SDKs list architectures that linkers reject
 (`arm64e.x1-ios`); it rewrites those *target lists* only, leaving the symbol
 lists a link consumes exactly as Apple shipped them
-([ADR 2](adr/0002-build-with-apples-sdk.md)).
+([ADR 2](adr/0002-build-with-apples-sdk.md)). From an SDK inside Xcode it also copies
+`libswiftCompatibility*.a`, which Xcode has next to its compiler: a Swift app for iOS 15.0 to
+15.3 links one of them.
 
 ## What an inventory records
 

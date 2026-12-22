@@ -1,0 +1,1199 @@
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e015EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_e01.self]
+    }
+    set {
+        self[__Key_e01.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_e01.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e015EntryfMp_.swift
+------------------------------
+private struct __Key_e01: SwiftUICore.EnvironmentKey {
+    @SwiftUICore.__EntryDefaultValue
+    static var defaultValue: Theme = Theme()
+    #sourceLocation(file: "m/Entry.swift", line: 5)
+    private static let _typeCheck: Void = #_SwiftUIEntryTypeCheck(Value.self, macroName: "Entry", propertyName: "e01")
+    #sourceLocation()
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE9__Key_e0133_A3ACFA4335736B88EA5FEEDFEFBD5AD8LLV12defaultValue014__EntryDefaultN0fMa_.swift
+------------------------------
+{
+    get {
+        Theme()
+    }
+}
+------------------------------
+@__swiftmacro_1m0072___swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e015EntryfMp_swift_oyIJzAFafMX4_42_33_A3ACFA4335736B88EA5FEEDFEFBD5AD8Ll22_SwiftUIEntryTypeCheckfMf_.swift
+------------------------------
+()
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e025EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_e02.self]
+    }
+    set {
+        self[__Key_e02.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_e02.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e025EntryfMp_.swift
+------------------------------
+private struct __Key_e02: SwiftUICore.EnvironmentKey {
+    @SwiftUICore.__EntryDefaultValue
+    static var defaultValue = K()
+    #sourceLocation(file: "m/Entry.swift", line: 6)
+    private static let _typeCheck: Void = #_SwiftUIEntryTypeCheck(Value.self, macroName: "Entry", propertyName: "e02")
+    #sourceLocation()
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE9__Key_e0233_A3ACFA4335736B88EA5FEEDFEFBD5AD8LLV12defaultValue014__EntryDefaultN0fMa_.swift
+------------------------------
+{
+    get {
+        K()
+    }
+}
+------------------------------
+@__swiftmacro_1m0072___swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e025EntryfMp_swift_oyIJzAFafMX4_42_33_A3ACFA4335736B88EA5FEEDFEFBD5AD8Ll22_SwiftUIEntryTypeCheckfMf_.swift
+------------------------------
+()
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e035EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_e03.self]
+    }
+    set {
+        self[__Key_e03.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_e03.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e035EntryfMp_.swift
+------------------------------
+private struct __Key_e03: SwiftUICore.EnvironmentKey {
+    @SwiftUICore.__EntryDefaultValue
+    static var defaultValue: K = K()
+    #sourceLocation(file: "m/Entry.swift", line: 7)
+    private static let _typeCheck: Void = #_SwiftUIEntryTypeCheck(Value.self, macroName: "Entry", propertyName: "e03")
+    #sourceLocation()
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE9__Key_e0333_A3ACFA4335736B88EA5FEEDFEFBD5AD8LLV12defaultValue014__EntryDefaultN0fMa_.swift
+------------------------------
+{
+    get {
+        K()
+    }
+}
+------------------------------
+@__swiftmacro_1m0072___swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e035EntryfMp_swift_oyIJzAFafMX4_42_33_A3ACFA4335736B88EA5FEEDFEFBD5AD8Ll22_SwiftUIEntryTypeCheckfMf_.swift
+------------------------------
+()
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e045EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_e04.self]
+    }
+    set {
+        self[__Key_e04.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_e04.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e045EntryfMp_.swift
+------------------------------
+private struct __Key_e04: SwiftUICore.EnvironmentKey {
+    @SwiftUICore.__EntryDefaultValue
+    static var defaultValue = K.s
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE9__Key_e0433_A3ACFA4335736B88EA5FEEDFEFBD5AD8LLV12defaultValue014__EntryDefaultN0fMa_.swift
+------------------------------
+{
+    get {
+        K.s
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e055EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_e05.self]
+    }
+    set {
+        self[__Key_e05.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_e05.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e055EntryfMp_.swift
+------------------------------
+private struct __Key_e05: SwiftUICore.EnvironmentKey {
+    @SwiftUICore.__EntryDefaultValue
+    static var defaultValue: K = .init()
+    #sourceLocation(file: "m/Entry.swift", line: 9)
+    private static let _typeCheck: Void = #_SwiftUIEntryTypeCheck(Value.self, macroName: "Entry", propertyName: "e05")
+    #sourceLocation()
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE9__Key_e0533_A3ACFA4335736B88EA5FEEDFEFBD5AD8LLV12defaultValue014__EntryDefaultN0fMa_.swift
+------------------------------
+{
+    get {
+        .init()
+    }
+}
+------------------------------
+@__swiftmacro_1m0072___swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e055EntryfMp_swift_oyIJzAFafMX4_42_33_A3ACFA4335736B88EA5FEEDFEFBD5AD8Ll22_SwiftUIEntryTypeCheckfMf_.swift
+------------------------------
+()
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e065EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_e06.self]
+    }
+    set {
+        self[__Key_e06.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_e06.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e065EntryfMp_.swift
+------------------------------
+private struct __Key_e06: SwiftUICore.EnvironmentKey {
+    @SwiftUICore.__EntryDefaultValue
+    static var defaultValue: K? = K()
+    #sourceLocation(file: "m/Entry.swift", line: 10)
+    private static let _typeCheck: Void = #_SwiftUIEntryTypeCheck(Value.self, macroName: "Entry", propertyName: "e06")
+    #sourceLocation()
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE9__Key_e0633_A3ACFA4335736B88EA5FEEDFEFBD5AD8LLV12defaultValue014__EntryDefaultN0fMa_.swift
+------------------------------
+{
+    get {
+        K()
+    }
+}
+------------------------------
+@__swiftmacro_1m0072___swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e065EntryfMp_swift_oyIJzAFafMX4_42_33_A3ACFA4335736B88EA5FEEDFEFBD5AD8Ll22_SwiftUIEntryTypeCheckfMf_.swift
+------------------------------
+()
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e075EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_e07.self]
+    }
+    set {
+        self[__Key_e07.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_e07.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e075EntryfMp_.swift
+------------------------------
+private struct __Key_e07: SwiftUICore.EnvironmentKey {
+    @SwiftUICore.__EntryDefaultValue
+    static var defaultValue: Theme = .d
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE9__Key_e0733_A3ACFA4335736B88EA5FEEDFEFBD5AD8LLV12defaultValue014__EntryDefaultN0fMa_.swift
+------------------------------
+{
+    get {
+        .d
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e085EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_e08.self]
+    }
+    set {
+        self[__Key_e08.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_e08.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e085EntryfMp_.swift
+------------------------------
+private struct __Key_e08: SwiftUICore.EnvironmentKey {
+    @SwiftUICore.__EntryDefaultValue
+    static var defaultValue = "a"
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE9__Key_e0833_A3ACFA4335736B88EA5FEEDFEFBD5AD8LLV12defaultValue014__EntryDefaultN0fMa_.swift
+------------------------------
+{
+    get {
+        "a"
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e095EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_e09.self]
+    }
+    set {
+        self[__Key_e09.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_e09.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e095EntryfMp_.swift
+------------------------------
+private struct __Key_e09: SwiftUICore.EnvironmentKey {
+    @SwiftUICore.__EntryDefaultValue
+    static var defaultValue = [1, 2]
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE9__Key_e0933_A3ACFA4335736B88EA5FEEDFEFBD5AD8LLV12defaultValue014__EntryDefaultN0fMa_.swift
+------------------------------
+{
+    get {
+        [1, 2]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e105EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_e10.self]
+    }
+    set {
+        self[__Key_e10.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_e10.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e105EntryfMp_.swift
+------------------------------
+private struct __Key_e10: SwiftUICore.EnvironmentKey {
+    @SwiftUICore.__EntryDefaultValue
+    static var defaultValue = true
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE9__Key_e1033_A3ACFA4335736B88EA5FEEDFEFBD5AD8LLV12defaultValue014__EntryDefaultN0fMa_.swift
+------------------------------
+{
+    get {
+        true
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e115EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_e11.self]
+    }
+    set {
+        self[__Key_e11.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_e11.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e115EntryfMp_.swift
+------------------------------
+private struct __Key_e11: SwiftUICore.EnvironmentKey {
+    @SwiftUICore.__EntryDefaultValue
+    static var defaultValue = -1
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE9__Key_e1133_A3ACFA4335736B88EA5FEEDFEFBD5AD8LLV12defaultValue014__EntryDefaultN0fMa_.swift
+------------------------------
+{
+    get {
+        -1
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e125EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_e12.self]
+    }
+    set {
+        self[__Key_e12.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_e12.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e125EntryfMp_.swift
+------------------------------
+private struct __Key_e12: SwiftUICore.EnvironmentKey {
+    @SwiftUICore.__EntryDefaultValue
+    static var defaultValue = Theme.d
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE9__Key_e1233_A3ACFA4335736B88EA5FEEDFEFBD5AD8LLV12defaultValue014__EntryDefaultN0fMa_.swift
+------------------------------
+{
+    get {
+        Theme.d
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e135EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_e13.self]
+    }
+    set {
+        self[__Key_e13.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_e13.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e135EntryfMp_.swift
+------------------------------
+private struct __Key_e13: SwiftUICore.EnvironmentKey {
+    @SwiftUICore.__EntryDefaultValue
+    static var defaultValue = { 1 }()
+    #sourceLocation(file: "m/Entry.swift", line: 17)
+    private static let _typeCheck: Void = #_SwiftUIEntryTypeCheck(Value.self, macroName: "Entry", propertyName: "e13")
+    #sourceLocation()
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE9__Key_e1333_A3ACFA4335736B88EA5FEEDFEFBD5AD8LLV12defaultValue014__EntryDefaultN0fMa_.swift
+------------------------------
+{
+    get {
+        {
+            1
+        }()
+    }
+}
+------------------------------
+@__swiftmacro_1m0072___swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e135EntryfMp_swift_oyIJzAFafMX4_42_33_A3ACFA4335736B88EA5FEEDFEFBD5AD8Ll22_SwiftUIEntryTypeCheckfMf_.swift
+------------------------------
+()
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e155EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_e15.self]
+    }
+    set {
+        self[__Key_e15.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_e15.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e155EntryfMp_.swift
+------------------------------
+private struct __Key_e15: SwiftUICore.EnvironmentKey {
+    @SwiftUICore.__EntryDefaultValue
+    static var defaultValue = 1 + 2
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE9__Key_e1533_A3ACFA4335736B88EA5FEEDFEFBD5AD8LLV12defaultValue014__EntryDefaultN0fMa_.swift
+------------------------------
+{
+    get {
+        1 + 2
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e165EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_e16.self]
+    }
+    set {
+        self[__Key_e16.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_e16.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e165EntryfMp_.swift
+------------------------------
+private struct __Key_e16: SwiftUICore.EnvironmentKey {
+    @SwiftUICore.__EntryDefaultValue
+    static var defaultValue = 1.5
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE9__Key_e1633_A3ACFA4335736B88EA5FEEDFEFBD5AD8LLV12defaultValue014__EntryDefaultN0fMa_.swift
+------------------------------
+{
+    get {
+        1.5
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e175EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_e17.self]
+    }
+    set {
+        self[__Key_e17.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_e17.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e175EntryfMp_.swift
+------------------------------
+private struct __Key_e17: SwiftUICore.EnvironmentKey {
+    @SwiftUICore.__EntryDefaultValue
+    static var defaultValue = [K()]
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE9__Key_e1733_A3ACFA4335736B88EA5FEEDFEFBD5AD8LLV12defaultValue014__EntryDefaultN0fMa_.swift
+------------------------------
+{
+    get {
+        [K()]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e185EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_e18.self]
+    }
+    set {
+        self[__Key_e18.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_e18.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e185EntryfMp_.swift
+------------------------------
+private struct __Key_e18: SwiftUICore.EnvironmentKey {
+    @SwiftUICore.__EntryDefaultValue
+    static var defaultValue = { 1 }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE9__Key_e1833_A3ACFA4335736B88EA5FEEDFEFBD5AD8LLV12defaultValue014__EntryDefaultN0fMa_.swift
+------------------------------
+{
+    get {
+        {
+            1
+        }
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e195EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_e19.self]
+    }
+    set {
+        self[__Key_e19.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_e19.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e195EntryfMp_.swift
+------------------------------
+private struct __Key_e19: SwiftUICore.EnvironmentKey {
+    @SwiftUICore.__EntryDefaultValue
+    static var defaultValue = K() as K?
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE9__Key_e1933_A3ACFA4335736B88EA5FEEDFEFBD5AD8LLV12defaultValue014__EntryDefaultN0fMa_.swift
+------------------------------
+{
+    get {
+        K() as K?
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e205EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_e20.self]
+    }
+    set {
+        self[__Key_e20.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_e20.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e205EntryfMp_.swift
+------------------------------
+private struct __Key_e20: SwiftUICore.EnvironmentKey {
+    @SwiftUICore.__EntryDefaultValue
+    static var defaultValue: any Equatable = 1
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE9__Key_e2033_A3ACFA4335736B88EA5FEEDFEFBD5AD8LLV12defaultValue014__EntryDefaultN0fMa_.swift
+------------------------------
+{
+    get {
+        1
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e215EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_e21.self]
+    }
+    set {
+        self[__Key_e21.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_e21.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e215EntryfMp_.swift
+------------------------------
+private struct __Key_e21: SwiftUICore.EnvironmentKey {
+    @SwiftUICore.__EntryDefaultValue
+    static var defaultValue: @Sendable (Int) -> Void = { _ in }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE9__Key_e2133_A3ACFA4335736B88EA5FEEDFEFBD5AD8LLV12defaultValue014__EntryDefaultN0fMa_.swift
+------------------------------
+{
+    get {
+        { _ in
+        }
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e225EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_e22.self]
+    }
+    set {
+        self[__Key_e22.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_e22.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e225EntryfMp_.swift
+------------------------------
+private struct __Key_e22: SwiftUICore.EnvironmentKey {
+    @SwiftUICore.__EntryDefaultValue
+    static var defaultValue: ((Int) -> Void)? = nil
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE9__Key_e2233_A3ACFA4335736B88EA5FEEDFEFBD5AD8LLV12defaultValue014__EntryDefaultN0fMa_.swift
+------------------------------
+{
+    get {
+        nil
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e235EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_e23.self]
+    }
+    set {
+        self[__Key_e23.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_e23.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e235EntryfMp_.swift
+------------------------------
+private struct __Key_e23: SwiftUICore.EnvironmentKey {
+    @SwiftUICore.__EntryDefaultValue
+    static var defaultValue: (() -> Void)? = nil
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE9__Key_e2333_A3ACFA4335736B88EA5FEEDFEFBD5AD8LLV12defaultValue014__EntryDefaultN0fMa_.swift
+------------------------------
+{
+    get {
+        nil
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e245EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_e24.self]
+    }
+    set {
+        self[__Key_e24.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_e24.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e245EntryfMp_.swift
+------------------------------
+private struct __Key_e24: SwiftUICore.EnvironmentKey {
+    @SwiftUICore.__EntryDefaultValue
+    static var defaultValue: K = K.s
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE9__Key_e2433_A3ACFA4335736B88EA5FEEDFEFBD5AD8LLV12defaultValue014__EntryDefaultN0fMa_.swift
+------------------------------
+{
+    get {
+        K.s
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e255EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_e25.self]
+    }
+    set {
+        self[__Key_e25.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_e25.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e255EntryfMp_.swift
+------------------------------
+private struct __Key_e25: SwiftUICore.EnvironmentKey {
+    @SwiftUICore.__EntryDefaultValue
+    static var defaultValue = ["a": 1]
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE9__Key_e2533_A3ACFA4335736B88EA5FEEDFEFBD5AD8LLV12defaultValue014__EntryDefaultN0fMa_.swift
+------------------------------
+{
+    get {
+        ["a": 1]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e265EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_e26.self]
+    }
+    set {
+        self[__Key_e26.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_e26.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e265EntryfMp_.swift
+------------------------------
+private struct __Key_e26: SwiftUICore.EnvironmentKey {
+    @SwiftUICore.__EntryDefaultValue
+    static var defaultValue = (1, 2)
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE9__Key_e2633_A3ACFA4335736B88EA5FEEDFEFBD5AD8LLV12defaultValue014__EntryDefaultN0fMa_.swift
+------------------------------
+{
+    get {
+        (1, 2)
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e275EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_e27.self]
+    }
+    set {
+        self[__Key_e27.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_e27.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3e275EntryfMp_.swift
+------------------------------
+private struct __Key_e27: SwiftUICore.EnvironmentKey {
+    @SwiftUICore.__EntryDefaultValue
+    static var defaultValue = "a\(1)"
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE9__Key_e2733_A3ACFA4335736B88EA5FEEDFEFBD5AD8LLV12defaultValue014__EntryDefaultN0fMa_.swift
+------------------------------
+{
+    get {
+        "a\(1)"
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI13FocusedValuesV1mE2f15EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_f1.self]
+    }
+    set {
+        self[__Key_f1.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_f1.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI13FocusedValuesV1mE2f15EntryfMp_.swift
+------------------------------
+private struct __Key_f1: SwiftUI.FocusedValueKey {
+    typealias Value = K
+}
+------------------------------
+@__swiftmacro_7SwiftUI13FocusedValuesV1mE2f25EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_f2.self]
+    }
+    set {
+        self[__Key_f2.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_f2.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI13FocusedValuesV1mE2f25EntryfMp_.swift
+------------------------------
+private struct __Key_f2: SwiftUI.FocusedValueKey {
+    typealias Value = (() -> Void)
+}
+------------------------------
+@__swiftmacro_7SwiftUI11TransactionV1mE2t15EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_t1.self]
+    }
+    set {
+        self[__Key_t1.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_t1.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI11TransactionV1mE2t15EntryfMp_.swift
+------------------------------
+private struct __Key_t1: SwiftUICore.TransactionKey {
+    @SwiftUICore.__EntryDefaultValue
+    static var defaultValue = K()
+    #sourceLocation(file: "m/Entry.swift", line: 33)
+    private static let _typeCheck: Void = #_SwiftUIEntryTypeCheck(Value.self, macroName: "Entry", propertyName: "t1")
+    #sourceLocation()
+}
+------------------------------
+@__swiftmacro_7SwiftUI11TransactionV1mE8__Key_t133_A3ACFA4335736B88EA5FEEDFEFBD5AD8LLV12defaultValue014__EntryDefaultM0fMa_.swift
+------------------------------
+{
+    get {
+        K()
+    }
+}
+------------------------------
+@__swiftmacro_1m0065___swiftmacro_7SwiftUI11TransactionV1mE2t15EntryfMp_swift_ogDIwmCafMX4_42_33_A3ACFA4335736B88EA5FEEDFEFBD5AD8Ll22_SwiftUIEntryTypeCheckfMf_.swift
+------------------------------
+()
+------------------------------
+@__swiftmacro_7SwiftUI15ContainerValuesV1mE2c15EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_c1.self]
+    }
+    set {
+        self[__Key_c1.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_c1.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI15ContainerValuesV1mE2c15EntryfMp_.swift
+------------------------------
+private struct __Key_c1: SwiftUICore.ContainerValueKey {
+    @SwiftUICore.__EntryDefaultValue
+    static var defaultValue = K()
+    #sourceLocation(file: "m/Entry.swift", line: 34)
+    private static let _typeCheck: Void = #_SwiftUIEntryTypeCheck(Value.self, macroName: "Entry", propertyName: "c1")
+    #sourceLocation()
+}
+------------------------------
+@__swiftmacro_7SwiftUI15ContainerValuesV1mE8__Key_c133_A3ACFA4335736B88EA5FEEDFEFBD5AD8LLV12defaultValue014__EntryDefaultN0fMa_.swift
+------------------------------
+{
+    get {
+        K()
+    }
+}
+------------------------------
+@__swiftmacro_1m0069___swiftmacro_7SwiftUI15ContainerValuesV1mE2c15EntryfMp_swift_yqDGykEafMX4_42_33_A3ACFA4335736B88EA5FEEDFEFBD5AD8Ll22_SwiftUIEntryTypeCheckfMf_.swift
+------------------------------
+()
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE5theme5EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_theme.self]
+    }
+    set {
+        self[__Key_theme.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_theme.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE5theme5EntryfMp_.swift
+------------------------------
+private struct __Key_theme: SwiftUICore.EnvironmentKey {
+    @SwiftUICore.__EntryDefaultValue
+    static var defaultValue = Theme()
+    #sourceLocation(file: "m/Entry.swift", line: 36)
+    private static let _typeCheck: Void = #_SwiftUIEntryTypeCheck(Value.self, macroName: "Entry", propertyName: "theme")
+    #sourceLocation()
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE11__Key_theme33_A3ACFA4335736B88EA5FEEDFEFBD5AD8LLV12defaultValue014__EntryDefaultN0fMa_.swift
+------------------------------
+{
+    get {
+        Theme()
+    }
+}
+------------------------------
+@__swiftmacro_1m0075___swiftmacro_7SwiftUI17EnvironmentValuesV1mE5theme5EntryfMp_swift_tDIIAazGafMX4_42_33_A3ACFA4335736B88EA5FEEDFEFBD5AD8Ll22_SwiftUIEntryTypeCheckfMf_.swift
+------------------------------
+()
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE7closure5EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_closure.self]
+    }
+    set {
+        self[__Key_closure.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_closure.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE7closure5EntryfMp_.swift
+------------------------------
+private struct __Key_closure: SwiftUICore.EnvironmentKey {
+    @SwiftUICore.__EntryDefaultValue
+    static var defaultValue: () -> Void = {}
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE13__Key_closure33_A3ACFA4335736B88EA5FEEDFEFBD5AD8LLV12defaultValue014__EntryDefaultN0fMa_.swift
+------------------------------
+{
+    get {
+        {
+        }
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3opt5EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_opt.self]
+    }
+    set {
+        self[__Key_opt.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_opt.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE3opt5EntryfMp_.swift
+------------------------------
+private struct __Key_opt: SwiftUICore.EnvironmentKey {
+    @SwiftUICore.__EntryDefaultValue
+    static var defaultValue: Int? = nil
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE9__Key_opt33_A3ACFA4335736B88EA5FEEDFEFBD5AD8LLV12defaultValue014__EntryDefaultN0fMa_.swift
+------------------------------
+{
+    get {
+        nil
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE6hidden33_A3ACFA4335736B88EA5FEEDFEFBD5AD8LL5EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_hidden.self]
+    }
+    set {
+        self[__Key_hidden.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_hidden.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE6hidden33_A3ACFA4335736B88EA5FEEDFEFBD5AD8LL5EntryfMp_.swift
+------------------------------
+private struct __Key_hidden: SwiftUICore.EnvironmentKey {
+    @SwiftUICore.__EntryDefaultValue
+    static var defaultValue: Int = 2
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE12__Key_hidden33_A3ACFA4335736B88EA5FEEDFEFBD5AD8LLV12defaultValue014__EntryDefaultN0fMa_.swift
+------------------------------
+{
+    get {
+        2
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE5class5EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[`__Key_class`.self]
+    }
+    set {
+        self[`__Key_class`.self] = newValue
+    }
+    _modify {
+        yield &self[`__Key_class`.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE5class5EntryfMp_.swift
+------------------------------
+private struct `__Key_class`: SwiftUICore.EnvironmentKey {
+    @SwiftUICore.__EntryDefaultValue
+    static var defaultValue: Int = 2
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE11__Key_class33_A3ACFA4335736B88EA5FEEDFEFBD5AD8LLV12defaultValue014__EntryDefaultN0fMa_.swift
+------------------------------
+{
+    get {
+        2
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE5multi5EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_multi.self]
+    }
+    set {
+        self[__Key_multi.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_multi.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE5multi5EntryfMp_.swift
+------------------------------
+private struct __Key_multi: SwiftUICore.EnvironmentKey {
+    @SwiftUICore.__EntryDefaultValue
+    static var defaultValue: [Int] = [
+        1,
+        2,
+    ]
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE11__Key_multi33_A3ACFA4335736B88EA5FEEDFEFBD5AD8LLV12defaultValue014__EntryDefaultN0fMa_.swift
+------------------------------
+{
+    get {
+        [
+                1,
+                2,
+            ]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI13FocusedValuesV1mE1a5EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_a.self]
+    }
+    set {
+        self[__Key_a.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_a.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI13FocusedValuesV1mE1a5EntryfMp_.swift
+------------------------------
+private struct __Key_a: SwiftUI.FocusedValueKey {
+    typealias Value = Binding<Int>
+}
+------------------------------
+@__swiftmacro_7SwiftUI13FocusedValuesV1mE1c5EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_c.self]
+    }
+    set {
+        self[__Key_c.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_c.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI13FocusedValuesV1mE1c5EntryfMp_.swift
+------------------------------
+private struct __Key_c: SwiftUI.FocusedValueKey {
+    typealias Value = Int
+}
+------------------------------
+@__swiftmacro_7SwiftUI15ContainerValuesV1mE4kind5EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_kind.self]
+    }
+    set {
+        self[__Key_kind.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_kind.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI15ContainerValuesV1mE4kind5EntryfMp_.swift
+------------------------------
+private struct __Key_kind: SwiftUICore.ContainerValueKey {
+    @SwiftUICore.__EntryDefaultValue
+    static var defaultValue: Int? = nil
+}
+------------------------------
+@__swiftmacro_7SwiftUI15ContainerValuesV1mE10__Key_kind33_A3ACFA4335736B88EA5FEEDFEFBD5AD8LLV12defaultValue014__EntryDefaultN0fMa_.swift
+------------------------------
+{
+    get {
+        nil
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE1q5EntryfMa_.swift
+------------------------------
+{
+    get {
+        self[__Key_q.self]
+    }
+    set {
+        self[__Key_q.self] = newValue
+    }
+    _modify {
+        yield &self[__Key_q.self]
+    }
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE1q5EntryfMp_.swift
+------------------------------
+private struct __Key_q: SwiftUICore.EnvironmentKey {
+    @SwiftUICore.__EntryDefaultValue
+    static var defaultValue: Int = 1
+}
+------------------------------
+@__swiftmacro_7SwiftUI17EnvironmentValuesV1mE7__Key_q33_A3ACFA4335736B88EA5FEEDFEFBD5AD8LLV12defaultValue014__EntryDefaultM0fMa_.swift
+------------------------------
+{
+    get {
+        1
+    }
+}
+------------------------------

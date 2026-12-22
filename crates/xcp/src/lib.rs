@@ -24,6 +24,7 @@ pub mod scheme;
 pub mod sdk;
 pub mod settings;
 pub mod sign;
+pub mod swift;
 pub mod swiftpm;
 #[cfg(test)]
 mod test_fixtures;

@@ -44,12 +44,14 @@ the stage table in [`FEATURES.md`](FEATURES.md).
   Other views and other controllers are refused, and so are menus and attributed text
   ([`LIMITATIONS.md`](LIMITATIONS.md#storyboards-and-xibs)). [`COVERAGE.md`](COVERAGE.md)
   counts what is left.
-* **Swift for iOS on Linux.** The version is not the cause: Swift 6.4.4 for Linux compiles
-  files that use UIKit and SwiftUI against the 27.2 SDK. It needs `-I <resources>/shims`, or it
-  does not find `SwiftShims`. It also needs a `-resource-dir` without the Linux headers that
-  hide those of the SDK: `os`, `dispatch`, `Block`, `CoreFoundation`, `_FoundationCShims` and
-  `_foundation_unicode`. The test also had `-Xfrontend -enable-objc-interop`. Not tried yet: to
-  link such a file and to run it. No CI job builds a Swift app for iOS.
+* **The rest of Apple's macros on Linux.** SwiftData, FoundationModels, AppIntents, TipKit and
+  `@Animatable` stop the build ([`SWIFT.md`](SWIFT.md#the-macros)). SwiftData is the one that
+  most apps need. `#Predicate` with `localizedStandardContains` belongs to it: the Linux
+  toolchain refuses it, and Apple's expansion shows what to make.
+* **Build a Swift app against Apple's SDK in CI.** The licence does not let the repository have
+  the SDK, so the tests on Linux use small modules in its place. A build of
+  `fixtures/HelloSwiftUI` and `fixtures/HelloiOS` in the container, and a run in the simulator,
+  are still done by hand.
 * **Find a matching Swift toolchain automatically.** Today its `swiftc` has to be on
   `PATH`.
 * **Metal, Core Data and Core ML compilers.** Such files stop the build today, with
@@ -76,6 +78,10 @@ What it took:
   fails on `stdbool.h`;
 * `swiftc` drives the link for Swift targets, so it needs `-sdk`, `-use-ld` and
   `-Xlinker -platform_version` rather than clang's `-isysroot`/`-B`/`-Wl,`.
+
+On Linux the toolchain also misses headers, macros and a function of the compiler;
+[`SWIFT.md`](SWIFT.md) says what `xcp` adds. A UIKit app and a SwiftUI app that were built in the
+container run in the iOS 27.2 simulator.
 
 ### 2. A real signature
 

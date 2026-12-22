@@ -62,8 +62,8 @@ Xcode installation, and fails with a clear error when there is none. Without
 It does *not* have to be Apple's build: an open-source 6.4.2
 (`Apple Swift version 6.4.2 (swift-6.4.2-RELEASE)`, installed with `swiftly`)
 compiles, links and runs an app against the 27.2 SDK, verified on a Mac and in the
-simulator. **On Linux, Swift files for iOS do not compile yet**
-([`PLAN.md`](PLAN.md#next)).
+simulator. On Linux, 6.4.4 from swift.org does the same, and `xcp` adds what that toolchain
+does not have for iOS, such as the macros of SwiftUI ([`SWIFT.md`](SWIFT.md)).
 A different major or minor version is refused before anything compiles. On a Mac,
 Xcode's own compiler is a match:
 
@@ -72,7 +72,7 @@ PATH=$(dirname "$(xcrun -f swiftc)"):$PATH make ios-swift-app
 ```
 
 `SWIFT_RESOURCE_DIR` is only an override; a compiler finds the SDK's modules and
-its own `SwiftShims` through `-sdk`.
+`SwiftShims` through `-sdk`.
 
 ## Project formats
 

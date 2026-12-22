@@ -169,7 +169,40 @@ pub fn prepare_stubs(source: &Path, destination: &Path) -> io::Result<usize> {
     fs::create_dir_all(destination)?;
     let mut rewritten = 0;
     copy_and_rewrite(source, destination, &mut rewritten)?;
+    copy_compatibility_libraries(source, destination)?;
     Ok(rewritten)
+}
+
+/// Put the libraries that Swift links into an app for an older iOS in the prepared SDK.
+///
+/// Xcode has them next to its compiler and not in the SDK, so a Linux machine that gets only
+/// the SDK would not have them. An SDK outside Xcode is prepared without them.
+fn copy_compatibility_libraries(source: &Path, destination: &Path) -> io::Result<()> {
+    let source = fs::canonicalize(source)?;
+    // `<developer>/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk`
+    let mut parents = source.ancestors().skip(3);
+    let (platform, developer) = (parents.next(), parents.nth(1));
+    let platform = platform.and_then(Path::file_stem).unwrap_or_default();
+    let libraries = developer
+        .unwrap_or(&source)
+        .join("Toolchains/XcodeDefault.xctoolchain/usr/lib/swift")
+        .join(platform.to_ascii_lowercase());
+    if platform.is_empty() || !libraries.is_dir() {
+        return Ok(());
+    }
+    let destination = destination.join("usr/lib/swift");
+    fs::create_dir_all(&destination)?;
+    for entry in fs::read_dir(libraries)? {
+        let entry = entry?;
+        let name = entry.file_name();
+        let text = name.to_string_lossy();
+        if text.starts_with("libswiftCompatibility") && text.ends_with(".a") {
+            let copy = destination.join(&name);
+            let _ = fs::remove_file(&copy);
+            fs::copy(entry.path(), copy)?;
+        }
+    }
+    Ok(())
 }
 
 fn copy_and_rewrite(source: &Path, destination: &Path, rewritten: &mut usize) -> io::Result<()> {
@@ -441,6 +474,9 @@ pub fn interface_swift_tag(text: &str) -> Option<String> {
 /// a userspace LLVM unpacked somewhere is as good as one from the package
 /// manager, and the VM this was tested on has no root. Without any of these the
 /// compiler would pick the host `ld`, which cannot link Mach-O at all.
+///
+/// The `ld64.lld` of a Swift toolchain comes last. It is often the first one on `PATH`, and
+/// it refuses to link for iOS ("this version of lld does not support linking for platform").
 pub fn find_macho_linker() -> Option<PathBuf> {
     find_macho_linker_in(
         std::env::var_os("XCP_LD64_LLD").map(PathBuf::from),
@@ -466,27 +502,27 @@ pub fn find_macho_linker_in(
     if cfg!(target_os = "macos") {
         return None;
     }
-    if let Some(path) = path_var {
-        for dir in std::env::split_paths(&path) {
-            if dir.join("ld64.lld").exists() {
-                return Some(dir);
-            }
-        }
-    }
-    let candidates = [
+    let usual = [
         "/usr/lib/llvm-21/bin",
         "/usr/lib/llvm-20/bin",
         "/usr/lib/llvm-19/bin",
         "/usr/lib/llvm-18/bin",
         "/usr/bin",
     ];
-    for dir in candidates {
-        let dir = PathBuf::from(dir);
-        if dir.join("ld64.lld").exists() {
-            return Some(dir);
-        }
-    }
-    None
+    let mut found: Vec<PathBuf> = std::env::split_paths(&path_var.unwrap_or_default())
+        .chain(usual.map(PathBuf::from))
+        .filter(|dir| dir.join("ld64.lld").exists())
+        .collect();
+    let best = found.iter().position(|dir| !is_of_swift(dir)).unwrap_or(0);
+    (!found.is_empty()).then(|| found.swap_remove(best))
+}
+
+/// Whether the `ld64.lld` in `dir` is a part of a Swift toolchain.
+pub(crate) fn is_of_swift(dir: &Path) -> bool {
+    std::process::Command::new(dir.join("ld64.lld"))
+        .arg("--version")
+        .output()
+        .is_ok_and(|output| String::from_utf8_lossy(&output.stdout).contains("swiftlang"))
 }
 
 /// The first `"key": "value"` string in a flat JSON object. `SDKSettings.json`
@@ -715,6 +751,24 @@ mod tests {
         // The rest of the file is untouched.
         assert!(stub.starts_with("--- !tapi-tbd\ntbd-version: 4\n"));
     }
+
+    #[test]
+    fn preparing_an_sdk_in_xcode_adds_the_libraries_for_an_older_ios() {
+        let developer = temp_dir("compatibility");
+        let root = fake_sdk(&developer.join("Platforms/iPhoneOS.platform/Developer/SDKs"));
+        let swift = developer.join("Toolchains/XcodeDefault.xctoolchain/usr/lib/swift");
+        for (platform, text) in [("iphoneos", "device"), ("iphonesimulator", "simulator")] {
+            fs::create_dir_all(swift.join(platform)).unwrap();
+            fs::write(swift.join(platform).join("libswiftCompatibility56.a"), text).unwrap();
+        }
+        fs::write(swift.join("iphoneos/libswiftCore.a"), "other").unwrap();
+
+        let out = developer.join("prepared");
+        prepare_stubs(&root, &out).unwrap();
+        let copied = out.join("usr/lib/swift/libswiftCompatibility56.a");
+        assert_eq!(fs::read_to_string(copied).unwrap(), "device");
+        assert!(!out.join("usr/lib/swift/libswiftCore.a").exists());
+    }
 }
 
 #[cfg(test)]
@@ -737,6 +791,28 @@ mod linker_tests {
             return;
         }
         assert_eq!(find_macho_linker_in(None, Some(path)), Some(dir));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_linker_of_a_swift_toolchain_is_not_the_first_choice() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = std::env::temp_dir().join("xcp_linker_swift");
+        let _ = std::fs::remove_dir_all(&root);
+        let linker = |name: &str, version: &str| {
+            let (dir, file) = (root.join(name), root.join(name).join("ld64.lld"));
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(&file, format!("#!/bin/sh\necho '{version}'\n")).unwrap();
+            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
+            dir
+        };
+        let swift = linker(
+            "swift",
+            "LLD 21.0.0 (https://github.com/swiftlang/llvm-project.git b665)",
+        );
+        let llvm = linker("llvm", "Ubuntu LLD 21.1.8");
+        let path = std::env::join_paths([&swift, &llvm]).unwrap();
+        assert_eq!(find_macho_linker_in(None, Some(path)), Some(llvm));
     }
 
     #[test]

@@ -1,0 +1,357 @@
+@__swiftmacro_1m0018Previewswift_jHJJcfMX4_0_33_87E71DDAB7059D4F7D5C8F8745CCE144Ll7PreviewfMf_.swift
+------------------------------
+@available(iOS 17.0, macOS 14.0, tvOS 17.0, visionOS 1.0, watchOS 10.0, *)
+nonisolated struct $s1m0018Previewswift_jHJJcfMX4_0_33_87E71DDAB7059D4F7D5C8F8745CCE144Ll7PreviewfMf_15PreviewRegistryfMu_: DeveloperToolsSupport.PreviewRegistry {
+    static var fileID: String {
+        "m/Preview.swift"
+    }
+    static var line: Int {
+        5
+    }
+    static var column: Int {
+        1
+    }
+
+    @MainActor static func makePreview() throws -> DeveloperToolsSupport.Preview {
+        DeveloperToolsSupport.Preview {
+            struct __P_Previewable_Transform_Wrapper: SwiftUI.View {
+                @State var a = 1
+
+                var body: some SwiftUI.View {
+                    V(a: $a)
+                }
+            }
+            return __P_Previewable_Transform_Wrapper()
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m0018Previewswift_jHJJcfMX8_0_33_87E71DDAB7059D4F7D5C8F8745CCE144Ll7PreviewfMf0_.swift
+------------------------------
+@available(iOS 17.0, macOS 14.0, tvOS 17.0, visionOS 1.0, watchOS 10.0, *)
+nonisolated struct $s1m0018Previewswift_jHJJcfMX8_0_33_87E71DDAB7059D4F7D5C8F8745CCE144Ll7PreviewfMf0_15PreviewRegistryfMu_: DeveloperToolsSupport.PreviewRegistry {
+    static var fileID: String {
+        "m/Preview.swift"
+    }
+    static var line: Int {
+        9
+    }
+    static var column: Int {
+        1
+    }
+
+    @MainActor static func makePreview() throws -> DeveloperToolsSupport.Preview {
+        DeveloperToolsSupport.Preview {
+            struct __P_Previewable_Transform_Wrapper: SwiftUI.View {
+                @State var a = 1
+
+                var body: some SwiftUI.View {
+                    let b = 2
+                    return V(a: $a).padding(CGFloat(b))
+                }
+            }
+            return __P_Previewable_Transform_Wrapper()
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m0018Previewswift_jHJJcfMX13_0_33_87E71DDAB7059D4F7D5C8F8745CCE144Ll7PreviewfMf1_.swift
+------------------------------
+@available(iOS 17.0, macOS 14.0, tvOS 17.0, visionOS 1.0, watchOS 10.0, *)
+nonisolated struct $s1m0018Previewswift_jHJJcfMX13_0_33_87E71DDAB7059D4F7D5C8F8745CCE144Ll7PreviewfMf1_15PreviewRegistryfMu_: DeveloperToolsSupport.PreviewRegistry {
+    static var fileID: String {
+        "m/Preview.swift"
+    }
+    static var line: Int {
+        14
+    }
+    static var column: Int {
+        1
+    }
+
+    @MainActor static func makePreview() throws -> DeveloperToolsSupport.Preview {
+        DeveloperToolsSupport.Preview("Two") {
+            func __b_buildView(@SwiftUI.ViewBuilder body: () -> any SwiftUI.View) -> any SwiftUI.View {
+                body()
+            }
+            return __b_buildView {
+                Text("a")
+                Text("b")
+            }
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m0018Previewswift_jHJJcfMX17_0_33_87E71DDAB7059D4F7D5C8F8745CCE144Ll7PreviewfMf2_.swift
+------------------------------
+@available(iOS 17.0, macOS 14.0, tvOS 17.0, visionOS 1.0, watchOS 10.0, *)
+nonisolated struct $s1m0018Previewswift_jHJJcfMX17_0_33_87E71DDAB7059D4F7D5C8F8745CCE144Ll7PreviewfMf2_15PreviewRegistryfMu_: DeveloperToolsSupport.PreviewRegistry {
+    static var fileID: String {
+        "m/Preview.swift"
+    }
+    static var line: Int {
+        18
+    }
+    static var column: Int {
+        1
+    }
+
+    @MainActor static func makePreview() throws -> DeveloperToolsSupport.Preview {
+        DeveloperToolsSupport.Preview("Args", arguments: [1, 2]) { n in
+            Text("\(n)")
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m0018Previewswift_jHJJcfMX18_0_33_87E71DDAB7059D4F7D5C8F8745CCE144Ll7PreviewfMf3_.swift
+------------------------------
+@available(iOS 17.0, macOS 14.0, tvOS 17.0, visionOS 1.0, watchOS 10.0, *)
+nonisolated struct $s1m0018Previewswift_jHJJcfMX18_0_33_87E71DDAB7059D4F7D5C8F8745CCE144Ll7PreviewfMf3_15PreviewRegistryfMu_: DeveloperToolsSupport.PreviewRegistry {
+    static var fileID: String {
+        "m/Preview.swift"
+    }
+    static var line: Int {
+        19
+    }
+    static var column: Int {
+        1
+    }
+
+    @MainActor static func makePreview() throws -> DeveloperToolsSupport.Preview {
+        DeveloperToolsSupport.Preview(traits: .sizeThatFitsLayout, .landscapeLeft, body: {
+            func __b_buildView(@SwiftUI.ViewBuilder body: () -> any SwiftUI.View) -> any SwiftUI.View {
+                body()
+            }
+            return __b_buildView {
+                            Text("x")
+                        }
+        })
+    }
+}
+------------------------------
+@__swiftmacro_1m0018Previewswift_jHJJcfMX19_0_33_87E71DDAB7059D4F7D5C8F8745CCE144Ll7PreviewfMf4_.swift
+------------------------------
+@available(iOS 17.0, macOS 14.0, tvOS 17.0, visionOS 1.0, watchOS 10.0, *)
+nonisolated struct $s1m0018Previewswift_jHJJcfMX19_0_33_87E71DDAB7059D4F7D5C8F8745CCE144Ll7PreviewfMf4_15PreviewRegistryfMu_: DeveloperToolsSupport.PreviewRegistry {
+    static var fileID: String {
+        "m/Preview.swift"
+    }
+    static var line: Int {
+        20
+    }
+    static var column: Int {
+        1
+    }
+
+    @MainActor static func makePreview() throws -> DeveloperToolsSupport.Preview {
+        DeveloperToolsSupport.Preview("Uikit", traits: .portrait) {
+            @resultBuilder struct __B_Builder<Content> {
+                static func buildBlock(_ content: Content) -> Content {
+                    content
+                }
+            }
+            func __b_buildContent<Content>(@__B_Builder<Content> build: () -> Content) -> Content {
+                build()
+            }
+            return __b_buildContent {
+                let c = UIViewController()
+                c.view.backgroundColor = .red
+                return c
+            }
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m0018Previewswift_jHJJcfMX25_0_33_87E71DDAB7059D4F7D5C8F8745CCE144Ll7PreviewfMf5_.swift
+------------------------------
+@available(iOS 17.0, macOS 14.0, tvOS 17.0, visionOS 1.0, watchOS 10.0, *)
+nonisolated struct $s1m0018Previewswift_jHJJcfMX25_0_33_87E71DDAB7059D4F7D5C8F8745CCE144Ll7PreviewfMf5_15PreviewRegistryfMu_: DeveloperToolsSupport.PreviewRegistry {
+    static var fileID: String {
+        "m/Preview.swift"
+    }
+    static var line: Int {
+        26
+    }
+    static var column: Int {
+        1
+    }
+
+    @MainActor static func makePreview() throws -> DeveloperToolsSupport.Preview {
+        if #available(iOS 18.0, *) {
+            DeveloperToolsSupport.Preview {
+                func __b_buildView(@SwiftUI.ViewBuilder body: () -> any SwiftUI.View) -> any SwiftUI.View {
+                    body()
+                }
+                return __b_buildView {
+                    Text("avail")
+                }
+            }
+        } else {
+            throw DeveloperToolsSupport.PreviewUnavailable()
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m0018Previewswift_jHJJcfMX26_0_33_87E71DDAB7059D4F7D5C8F8745CCE144Ll7PreviewfMf6_.swift
+------------------------------
+@available(iOS 17.0, macOS 14.0, tvOS 17.0, visionOS 1.0, watchOS 10.0, *)
+nonisolated struct $s1m0018Previewswift_jHJJcfMX26_0_33_87E71DDAB7059D4F7D5C8F8745CCE144Ll7PreviewfMf6_15PreviewRegistryfMu_: DeveloperToolsSupport.PreviewRegistry {
+    static var fileID: String {
+        "m/Preview.swift"
+    }
+    static var line: Int {
+        27
+    }
+    static var column: Int {
+        1
+    }
+
+    @MainActor static func makePreview() throws -> DeveloperToolsSupport.Preview {
+        DeveloperToolsSupport.Preview {
+            @resultBuilder struct __B_Builder<Content> {
+                static func buildBlock(_ content: Content) -> Content {
+                    content
+                }
+            }
+            func __b_buildContent<Content>(@__B_Builder<Content> build: () -> Content) -> Content {
+                build()
+            }
+            return __b_buildContent {
+                UIView()
+            }
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m0018Previewswift_jHJJcfMX27_0_33_87E71DDAB7059D4F7D5C8F8745CCE144Ll7PreviewfMf7_.swift
+------------------------------
+@available(iOS 17.0, macOS 14.0, tvOS 17.0, visionOS 1.0, watchOS 10.0, *)
+nonisolated struct $s1m0018Previewswift_jHJJcfMX27_0_33_87E71DDAB7059D4F7D5C8F8745CCE144Ll7PreviewfMf7_15PreviewRegistryfMu_: DeveloperToolsSupport.PreviewRegistry {
+    static var fileID: String {
+        "m/Preview.swift"
+    }
+    static var line: Int {
+        28
+    }
+    static var column: Int {
+        1
+    }
+
+    @MainActor static func makePreview() throws -> DeveloperToolsSupport.Preview {
+        DeveloperToolsSupport.Preview {
+            @resultBuilder struct __B_Builder<Content> {
+                static func buildBlock(_ content: Content) -> Content {
+                    content
+                }
+            }
+            func __b_buildContent<Content>(@__B_Builder<Content> build: () -> Content) -> Content {
+                build()
+            }
+            return __b_buildContent {
+                let v = UIView();
+                return v
+            }
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m0018Previewswift_jHJJcfMX28_0_33_87E71DDAB7059D4F7D5C8F8745CCE144Ll7PreviewfMf8_.swift
+------------------------------
+@available(iOS 17.0, macOS 14.0, tvOS 17.0, visionOS 1.0, watchOS 10.0, *)
+nonisolated struct $s1m0018Previewswift_jHJJcfMX28_0_33_87E71DDAB7059D4F7D5C8F8745CCE144Ll7PreviewfMf8_15PreviewRegistryfMu_: DeveloperToolsSupport.PreviewRegistry {
+    static var fileID: String {
+        "m/Preview.swift"
+    }
+    static var line: Int {
+        29
+    }
+    static var column: Int {
+        1
+    }
+
+    @MainActor static func makePreview() throws -> DeveloperToolsSupport.Preview {
+        DeveloperToolsSupport.Preview("empty") {
+            func __b_buildView(@SwiftUI.ViewBuilder body: () -> any SwiftUI.View) -> any SwiftUI.View {
+                body()
+            }
+            return __b_buildView {
+            }
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m0018Previewswift_jHJJcfMX30_0_33_87E71DDAB7059D4F7D5C8F8745CCE144Ll7PreviewfMf9_.swift
+------------------------------
+@available(iOS 17.0, macOS 14.0, tvOS 17.0, visionOS 1.0, watchOS 10.0, *)
+nonisolated struct $s1m0018Previewswift_jHJJcfMX30_0_33_87E71DDAB7059D4F7D5C8F8745CCE144Ll7PreviewfMf9_15PreviewRegistryfMu_: DeveloperToolsSupport.PreviewRegistry {
+    static var fileID: String {
+        "m/Preview.swift"
+    }
+    static var line: Int {
+        31
+    }
+    static var column: Int {
+        1
+    }
+
+    @MainActor static func makePreview() throws -> DeveloperToolsSupport.Preview {
+        if #available(iOS 18.0, macOS 15.0, *) {
+            DeveloperToolsSupport.Preview("several") {
+                func __b_buildView(@SwiftUI.ViewBuilder body: () -> any SwiftUI.View) -> any SwiftUI.View {
+                    body()
+                }
+                return __b_buildView {
+                    Text("avail")
+                }
+            }
+        } else {
+            throw DeveloperToolsSupport.PreviewUnavailable()
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m0018Previewswift_jHJJcfMX32_0_33_87E71DDAB7059D4F7D5C8F8745CCE144Ll7PreviewfMf10_.swift
+------------------------------
+@available(iOS 17.0, macOS 14.0, tvOS 17.0, visionOS 1.0, watchOS 10.0, *)
+nonisolated struct $s1m0018Previewswift_jHJJcfMX32_0_33_87E71DDAB7059D4F7D5C8F8745CCE144Ll7PreviewfMf10_15PreviewRegistryfMu_: DeveloperToolsSupport.PreviewRegistry {
+    static var fileID: String {
+        "m/Preview.swift"
+    }
+    static var line: Int {
+        33
+    }
+    static var column: Int {
+        1
+    }
+
+    @MainActor static func makePreview() throws -> DeveloperToolsSupport.Preview {
+        DeveloperToolsSupport.Preview("older") {
+            func __b_buildView(@SwiftUI.ViewBuilder body: () -> any SwiftUI.View) -> any SwiftUI.View {
+                body()
+            }
+            return __b_buildView {
+                Text("avail")
+            }
+        }
+    }
+}
+------------------------------
+@__swiftmacro_1m0018Previewswift_jHJJcfMX34_0_33_87E71DDAB7059D4F7D5C8F8745CCE144Ll7PreviewfMf11_.swift
+------------------------------
+@available(iOS 17.0, macOS 14.0, tvOS 17.0, visionOS 1.0, watchOS 10.0, *)
+nonisolated struct $s1m0018Previewswift_jHJJcfMX34_0_33_87E71DDAB7059D4F7D5C8F8745CCE144Ll7PreviewfMf11_15PreviewRegistryfMu_: DeveloperToolsSupport.PreviewRegistry {
+    static var fileID: String {
+        "m/Preview.swift"
+    }
+    static var line: Int {
+        35
+    }
+    static var column: Int {
+        1
+    }
+
+    @MainActor static func makePreview() throws -> DeveloperToolsSupport.Preview {
+        DeveloperToolsSupport.Preview("call", body: make)
+    }
+}
+------------------------------

@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use crate::command::{BuildTarget, CompileEntry, Driver, Toolchain};
+use crate::command::{BuildTarget, CompileEntry, Driver, Program, Toolchain};
 use crate::filetype::Lang;
 use crate::pbxproj::{PbxProject, ResolveError, SourceFile};
 use crate::settings::{ResolvedSettings, Scope};
@@ -200,14 +200,12 @@ impl Executor {
         let mut executor = self.clone();
         // A local package is part of the project: its targets become modules to
         // import and libraries to link.
-        let swiftc = std::path::Path::new(&self.toolchain.swiftc[0]);
         let packages = crate::swiftpm::build_local_packages(
             project,
             base_dir,
             build_dir,
-            &build_target.triple,
-            build_target.sdk_path.as_deref(),
-            swiftc,
+            build_target,
+            &self.toolchain,
         )
         .map_err(BuildError::SwiftToolchain)?;
         executor
@@ -286,8 +284,9 @@ impl Executor {
         }
         let target_dir = build_dir.join(name);
         std::fs::create_dir_all(&target_dir)?;
-        Self::check_swift_toolchain(&sources, build_target, &self.toolchain)?;
-        let objects = self.compile(&sources, &settings, build_target, base_dir, build_dir, name)?;
+        let executor = self.for_swift(&sources, build_target)?;
+        let objects =
+            executor.compile(&sources, &settings, build_target, base_dir, build_dir, name)?;
 
         if !project.is_static_library(name) {
             return Ok(None);
@@ -296,17 +295,7 @@ impl Executor {
         // Archive the objects where the dependent target can find them.
         let product = settings.text("PRODUCT_NAME");
         let archive = target_dir.join(format!("lib{product}.a"));
-        let status = Command::new("ar")
-            .arg("rcs")
-            .arg(&archive)
-            .args(&objects)
-            .status()
-            .map_err(|e| BuildError::Link(format!("ar: {e}")))?;
-        if !status.success() {
-            return Err(BuildError::Link(
-                "archiving a static library failed".to_string(),
-            ));
-        }
+        crate::command::archive(&archive, &objects).map_err(BuildError::Link)?;
         Ok(Some(archive))
     }
 
@@ -346,9 +335,9 @@ impl Executor {
         // version: the interfaces Apple ships cannot be read by an older or
         // unrelated compiler, and the failure is otherwise a wall of module
         // errors.
-        Self::check_swift_toolchain(&sources, build_target, &self.toolchain)?;
+        let executor = self.for_swift(&sources, build_target)?;
 
-        let objects = self.compile(
+        let objects = executor.compile(
             &sources,
             &settings,
             build_target,
@@ -392,13 +381,20 @@ impl Executor {
             .map(|(platform, arch, simulator)| (platform.as_str(), arch.as_str(), *simulator));
         let mut link_args = project.resolve_frameworks_for(base_dir, target_name, slice);
         link_args.extend(self.extra_link_args.iter().cloned());
+        let runtime = crate::swift::runtime_library(&self.toolchain, build_target, &target_dir)
+            .map_err(BuildError::Link)?;
+        link_args.extend(runtime.map(|library| library.display().to_string()));
+        let driver = Driver::for_sources(&sources);
+        if driver.program == Program::Swiftc {
+            crate::swift::check_compatibility(build_target).map_err(BuildError::Link)?;
+        }
         let link_argv = crate::command::link_arguments_for(
             &settings,
             build_target,
-            &self.toolchain,
+            &executor.toolchain,
             &objects,
             &exe_path,
-            Driver::for_sources(&sources),
+            driver,
             &link_args,
             Self::is_test_bundle(project, target_name),
         );
@@ -524,16 +520,23 @@ impl Executor {
         Ok(())
     }
 
+    /// This executor with a Swift compiler that can build `sources` for `target`.
+    fn for_swift(&self, sources: &[SourceFile], target: &BuildTarget) -> Result<Self, BuildError> {
+        let mut executor = self.clone();
+        if sources.iter().any(|s| s.language() == Some(Lang::Swift)) {
+            Self::check_swift_toolchain(target, &self.toolchain)?;
+            executor.toolchain =
+                crate::swift::adapt(&self.toolchain, target).map_err(BuildError::SwiftToolchain)?;
+        }
+        Ok(executor)
+    }
+
     /// Refuse to start a Swift-for-iOS build with a toolchain that cannot read
     /// the SDK's Swift modules: the alternative is a wall of module errors.
     fn check_swift_toolchain(
-        sources: &[SourceFile],
         target: &BuildTarget,
         toolchain: &Toolchain,
     ) -> Result<(), BuildError> {
-        if !sources.iter().any(|s| s.language() == Some(Lang::Swift)) {
-            return Ok(());
-        }
         let Some(sdk_path) = &target.sdk_path else {
             return Ok(());
         };

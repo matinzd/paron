@@ -491,12 +491,17 @@ pub fn link_arguments_for(
                 "-F{}",
                 sdk.join("System/Library/Frameworks").to_string_lossy()
             ));
+            argv.extend(sub_frameworks(sdk));
             argv.push(format!("-L{}", sdk.join("usr/lib").to_string_lossy()));
             if let Some(linker) = crate::ios::find_macho_linker() {
                 argv.push(format!(
                     "-use-ld={}",
                     linker.join("ld64.lld").to_string_lossy()
                 ));
+                // Or clang takes the linker for one that knows only options from before
+                // `-platform_version`, and lld warns about them.
+                argv.push("-Xclang-linker".to_string());
+                argv.push("-mlinker-version=520".to_string());
             }
             let deployment = deployment_target(settings, &target.triple);
             let sdk_version = sdk_version(target);
@@ -521,6 +526,7 @@ pub fn link_arguments_for(
                 "-F{}",
                 sdk.join("System/Library/Frameworks").to_string_lossy()
             ));
+            argv.extend(sub_frameworks(sdk));
             argv.push(format!("-L{}", sdk.join("usr/lib").to_string_lossy()));
             // Only when a Mach-O linker has to be pointed at: on macOS the
             // compiler's own linker is the right one.
@@ -601,6 +607,28 @@ pub fn link_arguments_for(
     argv
 }
 
+/// Put `objects` in the static library `library`.
+pub(crate) fn archive(library: &Path, objects: &[PathBuf]) -> Result<(), String> {
+    let output = std::process::Command::new("ar")
+        .arg("rcs")
+        .arg(library)
+        .args(objects)
+        .output()
+        .map_err(|error| format!("ar: {error}"))?;
+    if output.status.success() {
+        return Ok(());
+    }
+    let messages = String::from_utf8_lossy(&output.stderr);
+    Err(format!("ar: {}: {}", library.display(), messages.trim()))
+}
+
+/// Where the SDK has the parts of UIKit and others that an app links without naming them.
+/// Apple's linker looks there on its own.
+fn sub_frameworks(sdk: &Path) -> Option<String> {
+    let folder = sdk.join("System/Library/SubFrameworks");
+    folder.is_dir().then(|| format!("-F{}", folder.display()))
+}
+
 /// Whether `triple` names an iOS target (`arm64-apple-ios17.0`).
 pub(crate) fn is_ios_triple(triple: &str) -> bool {
     triple.contains("-apple-ios")
@@ -637,7 +665,7 @@ fn sdk_version(target: &BuildTarget) -> String {
 
 /// The version in an iOS triple: `17.0` for both `arm64-apple-ios17.0` and
 /// `arm64-apple-ios17.0-simulator`.
-fn version_of(triple: &str) -> String {
+pub(crate) fn version_of(triple: &str) -> String {
     let Some(after) = triple.split("-ios").nth(1) else {
         return "17.0".to_string();
     };
@@ -966,6 +994,36 @@ mod tests {
                 .any(|a| a.contains("-platform_version,ios-simulator,17.0,17.0"))
         );
         assert!(argv.iter().any(|a| a.contains("iPhoneSimulator.sdk")));
+    }
+
+    #[test]
+    fn the_parts_of_the_frameworks_are_found_when_the_sdk_has_them() {
+        let sdk = std::env::temp_dir().join("xcp_command_sub_frameworks.sdk");
+        let _ = std::fs::remove_dir_all(&sdk);
+        let target = BuildTarget {
+            triple: "arm64-apple-ios17.0".to_string(),
+            sdk_path: Some(sdk.clone()),
+            objc_runtime: ObjcRuntime::default(),
+        };
+        let folder = sdk.join("System/Library/SubFrameworks");
+        let flag = format!("-F{}", folder.display());
+        let has_flag = |driver: Driver| {
+            link_arguments_for(
+                &settings(),
+                &target,
+                &Toolchain::default(),
+                &[],
+                Path::new("App"),
+                driver,
+                &[],
+                false,
+            )
+            .contains(&flag)
+        };
+        assert!(!has_flag(SWIFTC));
+        std::fs::create_dir_all(&folder).unwrap();
+        assert!(has_flag(SWIFTC));
+        assert!(has_flag(CLANG));
     }
 
     #[test]

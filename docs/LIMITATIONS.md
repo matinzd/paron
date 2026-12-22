@@ -106,9 +106,16 @@ An `Assets.car` compiled on a Mac has none of these limits ([`ASSETS.md`](ASSETS
 * **The SDK must be supplied**, from an Xcode installation. `xcp` never ships it.
 * **Swift must have the major and minor version of the SDK's compiler**, 6.4 for an Xcode 27
   SDK. Another version is refused ([`USAGE.md`](USAGE.md#the-swift-toolchain)).
-* **Swift files for iOS do not compile with the compiler of the Linux container** (Swift 6.4.4,
-  open source): it stops with `no such module 'SwiftShims'`. Apps in C, Objective-C and C++
-  build there. On a Mac, Xcode's compiler and the open-source 6.4.2 work.
+* **On Linux, some macros of Apple's frameworks are missing**, and a file that uses one stops the
+  build with the name of the macro: `@Model` and the others of SwiftData, `@Generable` and the
+  others of FoundationModels, the macros of AppIntents and TipKit, and `@Animatable`.
+  `@State`, `@Entry`, `#Preview`, `#Predicate` and `@Observable` work ([`SWIFT.md`](SWIFT.md)).
+* **On Linux, `#Predicate` refuses `localizedStandardContains`**, `localizedCompare` and
+  `caseInsensitiveCompare`.
+* **On Linux, Swift cannot use C++ directly** (`SWIFT_OBJC_INTEROP_MODE = objcxx`): the toolchain
+  has no `Cxx` module for iOS. Swift can use C++ through Objective-C.
+* **On Linux, a Swift app for iOS 15.0 to 15.3** needs a library that `xcp sdk prepare` copies
+  from Xcode. Without it, the build stops and says so.
 * **A Swift package that depends on other packages or declares resources** is refused.
 * **iOS only.** watchOS and tvOS are not supported.
 * **No install command.** Use `devicectl` on a Mac or `ideviceinstaller` on Linux

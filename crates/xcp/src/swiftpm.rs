@@ -13,6 +13,8 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::command::{BuildTarget, Toolchain};
+
 /// What a target is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TargetKind {
@@ -311,10 +313,17 @@ pub struct BuildCommand {
     pub arguments: Vec<String>,
 }
 
-/// The command that builds one target into a static library and a module.
+/// Where [`target_command`] writes the code of the target `name`.
+fn object_path(out_dir: &Path, name: &str) -> PathBuf {
+    out_dir.join(format!("{name}.o"))
+}
+
+/// The command that builds one target into an object file and a module.
 ///
 /// A package target is consumed in two ways: its module is what `import` finds,
-/// and its library is what the link step needs. One invocation produces both.
+/// and its code is what the link step needs. One invocation produces both. The
+/// compiler does not make the static library itself, because for iOS it calls
+/// `libtool` for that, which Linux does not have.
 pub fn target_command(
     target: &Target,
     package_root: &Path,
@@ -345,11 +354,11 @@ pub fn target_command(
             .join(format!("{}.swiftmodule", target.name))
             .to_string_lossy()
             .into_owned(),
-        "-emit-library".to_string(),
-        "-static".to_string(),
+        "-parse-as-library".to_string(),
+        "-wmo".to_string(),
+        "-emit-object".to_string(),
         "-o".to_string(),
-        out_dir
-            .join(format!("lib{}.a", target.name))
+        object_path(out_dir, &target.name)
             .to_string_lossy()
             .into_owned(),
     ]);
@@ -383,9 +392,8 @@ pub fn build_local_packages(
     project: &crate::pbxproj::PbxProject,
     base_dir: &Path,
     build_dir: &Path,
-    triple: &str,
-    sdk: Option<&Path>,
-    swiftc: &Path,
+    build_target: &BuildTarget,
+    toolchain: &Toolchain,
 ) -> Result<PackageBuild, String> {
     let mut build = PackageBuild {
         module_dirs: Vec::new(),
@@ -401,6 +409,15 @@ pub fn build_local_packages(
         let root = resolve_remote(&reference.url, &requirement, &destination)?;
         roots.push(root);
     }
+    if roots.is_empty() {
+        return Ok(build);
+    }
+    let toolchain = crate::swift::adapt(toolchain, build_target)?;
+    let (swiftc, swiftc_arguments) = toolchain
+        .swiftc
+        .split_first()
+        .ok_or("no Swift compiler is named")?;
+    let sdk = build_target.sdk_path.as_deref();
     for root in roots {
         let package = Package::load(&root)?;
         let out_dir = build_dir.join("packages").join(&package.name);
@@ -417,11 +434,12 @@ pub fn build_local_packages(
                     root.display()
                 ));
             }
-            let command = target_command(target, &root, &out_dir, triple, sdk)?;
+            let command = target_command(target, &root, &out_dir, &build_target.triple, sdk)?;
             let output = std::process::Command::new(swiftc)
+                .args(swiftc_arguments)
                 .args(&command.arguments)
                 .output()
-                .map_err(|error| format!("{}: {error}", swiftc.display()))?;
+                .map_err(|error| format!("{swiftc}: {error}"))?;
             if !output.status.success() {
                 return Err(format!(
                     "building '{}' failed:\n{}",
@@ -429,9 +447,9 @@ pub fn build_local_packages(
                     String::from_utf8_lossy(&output.stderr)
                 ));
             }
-            build
-                .libraries
-                .push(out_dir.join(format!("lib{}.a", target.name)));
+            let library = out_dir.join(format!("lib{}.a", target.name));
+            crate::command::archive(&library, &[object_path(&out_dir, &target.name)])?;
+            build.libraries.push(library);
         }
         build.module_dirs.push(out_dir);
     }
@@ -833,7 +851,7 @@ let package = Package(
     }
 
     #[test]
-    fn a_target_command_emits_a_module_and_a_static_library() {
+    fn a_target_command_emits_a_module_and_an_object() {
         let dir = std::env::temp_dir().join("xcp_swiftpm_command");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("Sources/Greeting")).unwrap();
@@ -858,8 +876,8 @@ let package = Package(
             "-module-name",
             "Greeting",
             "-emit-module-path",
-            "-emit-library",
-            "-static",
+            "-parse-as-library",
+            "-emit-object",
         ] {
             assert!(
                 command
@@ -881,7 +899,7 @@ let package = Package(
             command
                 .arguments
                 .iter()
-                .any(|argument| argument.ends_with("libGreeting.a"))
+                .any(|argument| argument.ends_with("Greeting.o"))
         );
     }
 

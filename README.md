@@ -54,6 +54,7 @@ xcp xcodebuild -project MyApp.xcodeproj -target MyApp -sdk iphoneos \
 | See what does not work | [`LIMITATIONS.md`](docs/LIMITATIONS.md) |
 | Build, test, archive, and run in the simulator | [`USAGE.md`](docs/USAGE.md) |
 | Sign, install and run on a device | [`DEVICE.md`](docs/DEVICE.md) |
+| Build Swift apps on Linux | [`SWIFT.md`](docs/SWIFT.md) |
 | Use asset catalogues and storyboards | [`ASSETS.md`](docs/ASSETS.md) |
 | List or compare what an SDK has | [`SDK.md`](docs/SDK.md) |
 | Learn how it is built | [`DESIGN.md`](docs/DESIGN.md), and the [decisions](docs/adr/README.md) |
