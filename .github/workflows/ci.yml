@@ -38,6 +38,15 @@ jobs:
       - name: Build
         run: make all
 
+      # Before the tests, so a run with an outdated docs/COVERAGE.md shows it too.
+      - name: Coverage summary
+        run: |
+          {
+            cargo run -q -p inventory summary
+            echo
+            echo "Every feature by name: [docs/COVERAGE.md]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/COVERAGE.md)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Documentation
         run: make doc
 

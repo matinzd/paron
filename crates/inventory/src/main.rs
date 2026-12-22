@@ -2,7 +2,8 @@
 //!
 //! `record` asks the installed Xcode and writes `apple.tsv`; it needs a Mac.
 //! `report` compiles the same small files with `xcp` and writes
-//! `docs/COVERAGE.md`; it needs nothing of Apple's.
+//! `docs/COVERAGE.md`; it needs nothing of Apple's. `summary` prints only the tables
+//! of that file, for a CI run.
 
 mod apple;
 mod coverage;
@@ -15,13 +16,17 @@ mod report;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use coverage::Coverage;
+use record::Record;
+
 fn main() -> ExitCode {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
     let words: Vec<&str> = arguments.iter().map(String::as_str).collect();
     let result = match words[..] {
         ["record"] => apple::record().and_then(|record| write(&recorded(), &record.write())),
-        ["report"] => overview().and_then(|text| write(&report_path(), &text)),
-        _ => Err("usage: inventory record | report".to_string()),
+        ["report"] => overview(report::render).and_then(|text| write(&report_path(), &text)),
+        ["summary"] => overview(report::summary).map(|text| print!("{text}")),
+        _ => Err("usage: inventory record | report | summary".to_string()),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -32,14 +37,14 @@ fn main() -> ExitCode {
     }
 }
 
-/// The text of `docs/COVERAGE.md`, from what was recorded and what `xcp` does now.
-fn overview() -> Result<String, String> {
+/// A text about what was recorded and what `xcp` does now.
+fn overview(render: impl Fn(&Record, &Coverage) -> String) -> Result<String, String> {
     let path = recorded();
     let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let record = record::Record::read(&text)?;
+    let record = Record::read(&text)?;
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../xcp/src");
-    let coverage = coverage::Coverage::of(&record, &source)?;
-    Ok(report::render(&record, &coverage))
+    let coverage = Coverage::of(&record, &source)?;
+    Ok(render(&record, &coverage))
 }
 
 fn recorded() -> PathBuf {
@@ -64,7 +69,7 @@ mod tests {
     fn the_overview_is_up_to_date() {
         let written = std::fs::read_to_string(report_path()).expect("read docs/COVERAGE.md");
         assert!(
-            written == overview().expect("an overview"),
+            written == overview(report::render).expect("an overview"),
             "docs/COVERAGE.md is out of date: run `make coverage`"
         );
     }

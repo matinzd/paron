@@ -70,6 +70,17 @@ pub fn render(record: &Record, coverage: &Coverage) -> String {
     text
 }
 
+/// The two tables alone, for the summary of a CI run.
+pub fn summary(record: &Record, coverage: &Coverage) -> String {
+    let mut text = format!(
+        "## Coverage\n\nWhat `xcp` handles of what Xcode {} accepts. What is **Lost** or \
+         **Not known** gives no message.\n\n",
+        record.xcode
+    );
+    overview(&mut text, coverage);
+    text
+}
+
 fn overview(text: &mut String, coverage: &Coverage) {
     text.push_str(
         "| Area | Apple has | Same | Partly | Refused | Differs | Lost |\n\
@@ -111,7 +122,7 @@ fn overview(text: &mut String, coverage: &Coverage) {
     let _ = writeln!(
         text,
         "\nNot counted: {unconfirmed} fields of Interface Builder's inspectors that match no \
-         setting found here. They are listed below as not tested.\n\n\
+         setting found here. They are in the lists as **Not tested**.\n\n\
          | Area, by name | Apple has | Known | Refused | Not known |\n\
          | --- | ---: | ---: | ---: | ---: |"
     );
@@ -247,7 +258,38 @@ fn title(status: Status) -> &'static str {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
     use super::*;
+
+    #[test]
+    fn the_summary_has_the_tables_and_no_lists() {
+        let record = Record {
+            xcode: "27.2".to_string(),
+            ..Record::default()
+        };
+        let set = Row {
+            name: "dataset".to_string(),
+            status: Status::Refused,
+        };
+        let coverage = Coverage {
+            elements: Vec::new(),
+            features: Vec::new(),
+            sets: vec![set],
+            options: Vec::new(),
+            products: Vec::new(),
+            files: Vec::new(),
+            build_settings: BTreeMap::new(),
+            new_project: Vec::new(),
+        };
+        let text = summary(&record, &coverage);
+        assert!(text.contains("Xcode 27.2"), "{text}");
+        assert!(
+            text.contains("| Kinds of set in an asset catalogue | 1 | 0 | 0 | 1 | 0 | 0 |"),
+            "{text}"
+        );
+        assert!(!text.contains("dataset"), "{text}");
+    }
 
     #[test]
     fn names_are_listed_from_the_worst_to_the_best() {

@@ -19,7 +19,7 @@ Measured against Xcode 27.2 (27B52).
 | Other features | 17 | 10 | 0 | 6 | 1 | 0 |
 | Kinds of set in an asset catalogue | 22 | 3 | 0 | 13 | 0 | 6 |
 
-Not counted: 248 fields of Interface Builder's inspectors that match no setting found here. They are listed below as not tested.
+Not counted: 248 fields of Interface Builder's inspectors that match no setting found here. They are in the lists as **Not tested**.
 
 | Area, by name | Apple has | Known | Refused | Not known |
 | --- | ---: | ---: | ---: | ---: |
