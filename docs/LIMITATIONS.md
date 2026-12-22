@@ -46,7 +46,7 @@ warning for each thing it leaves out. A damaged `Contents.json` stops the build.
 * **A colour that `actool` guesses at**: one with a component that is not a number, or
   without a colour space that `xcp` knows. `actool` gives the first white.
 * **Icon Composer files** (`.icon`) are copied into the app as they are, so the app has a
-  blank icon: **no message**.
+  blank icon.
 * **PDF, SVG and HEIC images, and a PNG that is not sRGB** ship as loose files. The app
   finds such a PNG by its name. It does not find the others without their extension.
 * **The file is larger than `actool`'s**, which predicts pixels before it compresses them.

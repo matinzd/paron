@@ -109,6 +109,12 @@ pub fn assemble(spec: &BundleSpec<'_>) -> io::Result<AppBundle> {
         }
     }
     check_uncompiled_resources(spec.resources)?;
+    for source in icon_composer_files(spec.resources) {
+        eprintln!(
+            "xcp: warning: {}: an Icon Composer file does not compile: the app has no icon from it",
+            source.display()
+        );
+    }
     if !app_path.join("Assets.car").exists() {
         for warning in catalogue_colour_warnings(spec.resources)? {
             eprintln!("xcp: warning: {warning}");
@@ -561,6 +567,16 @@ fn compile_storyboard(source: &Path, target: &Path, module: Option<&str>) -> io:
         fs::write(target.join(&file.name), &file.bytes)?;
     }
     Ok(())
+}
+
+/// The `.icon` folders of Icon Composer, from which `actool` makes an app icon.
+fn icon_composer_files(resources: &[crate::pbxproj::Resource]) -> Vec<&Path> {
+    let sources = resources.iter().map(|resource| resource.source.as_path());
+    sources
+        .filter(|source| {
+            source.extension().is_some_and(|e| e == "icon") && source.join("icon.json").is_file()
+        })
+        .collect()
 }
 
 /// A warning for each interface file that uses colours of an asset catalogue, for an app
@@ -1190,6 +1206,21 @@ mod tests {
             primary_icon(&info, "CFBundleIcons~ipad"),
             expected(&["AppIcon60x60", "AppIcon76x76"])
         );
+    }
+
+    #[test]
+    fn an_icon_composer_file_is_found() {
+        let dir = temp_dir("icon_composer");
+        let icon = dir.join("App.icon");
+        fs::create_dir_all(&icon).unwrap();
+        let resource = |source: &Path| crate::pbxproj::Resource {
+            source: source.to_path_buf(),
+            destination: None,
+        };
+        let resources = [resource(&icon), resource(&dir.join("other.icon"))];
+        assert!(icon_composer_files(&resources).is_empty());
+        fs::write(icon.join("icon.json"), "{}").unwrap();
+        assert_eq!(icon_composer_files(&resources), [icon]);
     }
 
     #[test]
