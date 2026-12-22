@@ -89,6 +89,9 @@ An `Assets.car` compiled on a Mac has none of these limits ([`ASSETS.md`](ASSETS
   into `OTHER_CFLAGS` and `OTHER_SWIFT_FLAGS`.
   [`COVERAGE.md`](COVERAGE.md#build-settings-that-xcode-writes-into-a-new-project) lists the
   settings of a new Xcode project.
+* **An XML property list with a `<![CDATA[…]]>` section**, for example an `Info.plist`, stops the
+  build with `malformed XML plist`. Apple's tools read it. Write the text without the section,
+  with `&lt;` and `&amp;`.
 * **The SDK must be supplied**, from an Xcode installation. `xcp` never ships it.
 * **Swift must have the major and minor version of the SDK's compiler**, 6.4 for an Xcode 27
   SDK. Another version is refused ([`USAGE.md`](USAGE.md#the-swift-toolchain)).
