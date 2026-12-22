@@ -206,9 +206,6 @@ fn header_search_args(settings: &ResolvedSettings) -> Vec<String> {
     out
 }
 
-/// What marks the type that a Swift program starts with.
-const MAIN_ATTRIBUTES: [&str; 3] = ["@main", "@UIApplicationMain", "@NSApplicationMain"];
-
 /// Build the arguments that compile the Swift files of a target. They are one module,
 /// in which each file sees the others, so one command compiles them all.
 ///
@@ -259,15 +256,12 @@ pub fn swift_module_arguments(
     for argument in header_search_args(settings) {
         argv.extend(["-Xcc".to_string(), argument]);
     }
-    // Between several files, the compiler knows that only `main.swift` has code that is
-    // not in a function. It takes a file that is alone for such a file.
-    if let [source] = sources {
-        let is_program = settings.text("MACH_O_TYPE") == "mh_execute";
-        let has_main = std::fs::read_to_string(&source.path)
-            .is_ok_and(|text| MAIN_ATTRIBUTES.iter().any(|it| text.contains(it)));
-        if !source.path.ends_with("main.swift") && (has_main || !is_program) {
-            argv.push("-parse-as-library".to_string());
-        }
+    // Only `main.swift` has code that is not in a function. The compiler knows that between
+    // several files, and takes a file that is alone for such a file.
+    if let [source] = sources
+        && !source.path.ends_with("main.swift")
+    {
+        argv.push("-parse-as-library".to_string());
     }
 
     argv.extend(flags::arguments(settings, Tool::Compiler(Lang::Swift)));
@@ -1104,30 +1098,18 @@ mod tests {
     }
 
     #[test]
-    fn a_file_that_is_alone_is_a_library_when_it_marks_its_main_type() {
-        let folder = std::env::temp_dir().join("xcp_lone_swift_file");
-        std::fs::create_dir_all(&folder).expect("makes a folder");
-        for (name, text, is_library) in [
-            ("App.swift", "@main struct App {}", true),
-            ("Script.swift", "UIApplicationMain(0, nil, nil, nil)", false),
-            ("main.swift", "// not @main\nprint(1)", false),
-        ] {
-            let path = folder.join(name);
-            std::fs::write(&path, text).expect("writes");
-            let mut settings = settings();
-            settings
-                .settings
-                .insert("MACH_O_TYPE".to_string(), "mh_execute".to_string());
+    fn a_file_that_is_alone_is_a_library_unless_it_is_the_main_one() {
+        for (path, is_library) in [("/p/App.swift", true), ("/p/main.swift", false)] {
             let argv = swift_module_arguments(
-                &[&source(&path.to_string_lossy())],
-                &settings,
+                &[&source(path)],
+                &settings(),
                 &apple_target(),
                 &Toolchain::default(),
                 Path::new("/b/map.json"),
                 Path::new("/b"),
             );
             let has_flag = argv.iter().any(|it| it == "-parse-as-library");
-            assert_eq!(has_flag, is_library, "{name}");
+            assert_eq!(has_flag, is_library, "{path}");
         }
     }
 
