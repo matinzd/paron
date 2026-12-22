@@ -28,6 +28,11 @@ const DEFAULTS: &[(&str, &str)] = &[
     ("variant", "normal"),
     ("PRODUCT_NAME", "$(TARGET_NAME)"),
     ("PRODUCT_MODULE_NAME", "$(PRODUCT_NAME:c99extidentifier)"),
+    ("SWIFT_MODULE_NAME", "$(PRODUCT_MODULE_NAME)"),
+    (
+        "SWIFT_OBJC_INTERFACE_HEADER_NAME",
+        "$(SWIFT_MODULE_NAME)-Swift.h",
+    ),
     (
         "EXECUTABLE_NAME",
         "$(EXECUTABLE_PREFIX)$(PRODUCT_NAME)$(EXECUTABLE_SUFFIX)",

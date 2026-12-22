@@ -470,7 +470,11 @@ fn main() {
             &build_target,
             &toolchain,
             &[],
-        );
+        )
+        .unwrap_or_else(|e| {
+            eprintln!("error: write the compile database: {e}");
+            std::process::exit(1);
+        });
         let json = serde_json::to_string_pretty(&entries).unwrap_or_else(|e| {
             eprintln!("error: serialize compile db: {e}");
             std::process::exit(1);

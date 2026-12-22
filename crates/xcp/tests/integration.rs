@@ -5,7 +5,7 @@
 
 use std::path::{Path, PathBuf};
 use xcp::command::{BuildTarget, Toolchain};
-use xcp::executor::Executor;
+use xcp::executor::{BuildError, BuildOutput, Executor};
 use xcp::pbxproj::PbxProject;
 
 /// The fixture at `relative_path`, resolved from the repository root.
@@ -181,7 +181,8 @@ fn compile_db_produces_working_swiftc_command() {
         &target,
         &toolchain,
         &[],
-    );
+    )
+    .expect("entries");
 
     assert_eq!(entries.len(), 1, "expected one compile entry");
     let entry = &entries[0];
@@ -342,34 +343,138 @@ fn build_settings_change_the_program() {
     }
 }
 
+/// Swift files that use each other, a Swift module of another target, and Swift and
+/// Objective-C that call each other.
+#[test]
+fn swift_files_are_one_module_that_objective_c_can_use() {
+    for configuration in ["Debug", "Release"] {
+        if let Some(printed) = run_on_the_mac("HelloModules", configuration) {
+            let mode = configuration.to_lowercase();
+            assert_eq!(
+                printed,
+                format!("Hello, modules\n{mode} 42 5 Hello.Answerer")
+            );
+        }
+    }
+}
+
+/// A second build compiles what changed, and what reads a header that changed.
+#[test]
+fn a_changed_file_is_compiled_again() {
+    let Some(target) = mac_target() else {
+        return;
+    };
+    let folder = std::env::temp_dir().join("xcp_test_changes");
+    let _ = std::fs::remove_dir_all(&folder);
+    copy_folder(&fixture("HelloModules"), &folder);
+    let build = || build_and_run(&folder, "HelloModules", "Debug", &folder.join("b"), &target);
+    let replace = |file: &str, from: &str, to: &str| {
+        // A file system can keep times in whole seconds.
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        let path = folder.join(file);
+        let text = std::fs::read_to_string(&path).expect("reads");
+        assert!(text.contains(from), "{file}");
+        std::fs::write(&path, text.replace(from, to)).expect("writes");
+    };
+    let object = |name: &str| {
+        let path = folder.join("b/HelloModules").join(name);
+        let object = std::fs::metadata(path).expect("an object");
+        object.modified().expect("a time")
+    };
+
+    assert_eq!(build(), "Hello, modules\ndebug 42 5 Hello.Answerer");
+    let objects = [object("main.o"), object("Asker.o")];
+    build();
+    assert_eq!(objects, [object("main.o"), object("Asker.o")]);
+
+    replace("Sources/Bridging.h", "5", "6");
+    assert_eq!(build(), "Hello, modules\ndebug 42 6 Hello.Answerer");
+    replace("Sources/Answerer.swift", "42", "43");
+    assert_eq!(build(), "Hello, modules\ndebug 43 6 Hello.Answerer");
+    // The generated header changes, and the Objective-C file no longer compiles.
+    replace("Sources/Answerer.swift", "answer()", "reply()");
+    let error = try_build(&folder, "HelloModules", "Debug", &folder.join("b"), &target);
+    let error = error.expect_err("the method is gone").to_string();
+    assert!(error.contains("answer"), "{error}");
+}
+
+fn copy_folder(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).expect("makes a folder");
+    for entry in std::fs::read_dir(from).expect("reads") {
+        let entry = entry.expect("an entry");
+        let to = to.join(entry.file_name());
+        if entry.path().is_dir() {
+            copy_folder(&entry.path(), &to);
+        } else {
+            std::fs::copy(entry.path(), to).expect("copies");
+        }
+    }
+}
+
 /// Build the command line program of a fixture and return what it prints, or nothing
 /// where there is no SDK for it.
 fn run_on_the_mac(name: &str, configuration: &str) -> Option<String> {
+    let target = mac_target()?;
+    let build_dir = std::env::temp_dir().join(format!("xcp_test_{name}_{configuration}"));
+    let _ = std::fs::remove_dir_all(&build_dir);
+    Some(build_and_run(
+        &fixture(name),
+        name,
+        configuration,
+        &build_dir,
+        &target,
+    ))
+}
+
+fn mac_target() -> Option<BuildTarget> {
     let Some(sdk) = sdk_path("macosx") else {
         eprintln!("skipping the build: xcrun not available (non-macOS)");
         return None;
     };
-    let folder = fixture(name);
-    let (project, _) = xcp::xcproj::open(&folder.join(format!("{name}.xcodeproj"))).expect("opens");
-    let target = BuildTarget {
+    Some(BuildTarget {
         triple: format!("{}-apple-macosx14.0", host_arch()),
         sdk_path: Some(sdk),
         objc_runtime: xcp::command::ObjcRuntime::Apple,
+    })
+}
+
+fn build_and_run(
+    folder: &Path,
+    name: &str,
+    configuration: &str,
+    build_dir: &Path,
+    target: &BuildTarget,
+) -> String {
+    let output = try_build(folder, name, configuration, build_dir, target);
+    output.expect("builds").run_stdout.expect("runs")
+}
+
+fn try_build(
+    folder: &Path,
+    name: &str,
+    configuration: &str,
+    build_dir: &Path,
+    target: &BuildTarget,
+) -> Result<BuildOutput, BuildError> {
+    let project = folder.join(format!("{name}.xcodeproj"));
+    let (project, _) = xcp::xcproj::open(&project).expect("opens");
+    let executor = Executor {
+        toolchain: xcp::command::Toolchain {
+            // The compiler that can read the SDK, which may not be the first on PATH.
+            swiftc: vec!["xcrun".to_string(), "swiftc".to_string()],
+            clang: vec!["clang".to_string()],
+        },
+        ..Executor::default()
     };
-    let build_dir = std::env::temp_dir().join(format!("xcp_test_{name}_{configuration}"));
-    let _ = std::fs::remove_dir_all(&build_dir);
-    let output = Executor::default()
-        .build(
-            &project,
-            &folder,
-            &build_dir,
-            name,
-            configuration,
-            &target,
-            true,
-        )
-        .expect("builds");
-    output.run_stdout
+    executor.build_with_dependencies(
+        &project,
+        folder,
+        build_dir,
+        name,
+        configuration,
+        target,
+        true,
+    )
 }
 
 /// `xcp sdk` end to end: inventory a fixture SDK, diff it, and report drift.

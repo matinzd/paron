@@ -42,6 +42,12 @@ the stage table in [`FEATURES.md`](FEATURES.md).
   Other views and other controllers are refused, and so are menus and attributed text
   ([`LIMITATIONS.md`](LIMITATIONS.md#storyboards-and-xibs)). [`COVERAGE.md`](COVERAGE.md)
   counts what is left.
+* **Swift for iOS on Linux.** The version is not the cause: Swift 6.4.4 for Linux compiles
+  files that use UIKit and SwiftUI against the 27.2 SDK. It needs `-I <resources>/shims`, or it
+  does not find `SwiftShims`. It also needs a `-resource-dir` without the Linux headers that
+  hide those of the SDK: `os`, `dispatch`, `Block`, `CoreFoundation`, `_FoundationCShims` and
+  `_foundation_unicode`. The test also had `-Xfrontend -enable-objc-interop`. Not tried yet: to
+  link such a file and to run it. No CI job builds a Swift app for iOS.
 * **Find a matching Swift toolchain automatically.** Today its `swiftc` has to be on
   `PATH`.
 * **Synthesise the scene manifest** when a project's `Info.plist` has none: iOS 26
@@ -153,6 +159,10 @@ ignore:
   group tree, `#include` is expanded in place, and `$(inherited)` extends the
   value from further up. The file is the base layer; the configuration's own
   settings still win.
+* **One Swift module for each target.** One `swiftc` command compiles all the files, by file or
+  as a whole module as `SWIFT_COMPILATION_MODE` says. It runs before the other compilers,
+  because it writes the header with which Objective-C uses the Swift classes. The dependents of
+  a target find its module. `fixtures/HelloModules` has all of these.
 * **The settings of the compilers and the linker.** `crates/xcp/src/flags.tsv` has the default
   value and the arguments of each. `make coverage-record` records what `xcodebuild` passes for
   every value of every setting, and a test compares the two. `fixtures/HelloSettings` prints

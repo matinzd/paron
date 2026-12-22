@@ -126,7 +126,8 @@ pub struct CompileEntry {
     pub output: String,
 }
 
-/// Build the compile arguments for a single source file.
+/// Build the compile arguments for a single source file in a language other than Swift,
+/// whose files are compiled together ([`swift_module_arguments`]).
 ///
 /// `obj_path` is where the emitted object file should be written.
 pub fn compile_arguments(
@@ -137,7 +138,7 @@ pub fn compile_arguments(
     obj_path: &Path,
 ) -> Option<Vec<String>> {
     match source.language()? {
-        Lang::Swift => swift_arguments(source, settings, target, toolchain, obj_path),
+        Lang::Swift => None,
         lang => clang_arguments(source, settings, target, toolchain, obj_path, lang),
     }
 }
@@ -205,13 +206,22 @@ fn header_search_args(settings: &ResolvedSettings) -> Vec<String> {
     out
 }
 
-fn swift_arguments(
-    source: &SourceFile,
+/// What marks the type that a Swift program starts with.
+const MAIN_ATTRIBUTES: [&str; 3] = ["@main", "@UIApplicationMain", "@NSApplicationMain"];
+
+/// Build the arguments that compile the Swift files of a target. They are one module,
+/// in which each file sees the others, so one command compiles them all.
+///
+/// `file_map` says where the object of each file goes, and
+/// `products` is the folder for the module itself.
+pub fn swift_module_arguments(
+    sources: &[&SourceFile],
     settings: &ResolvedSettings,
     target: &BuildTarget,
     toolchain: &Toolchain,
-    obj_path: &Path,
-) -> Option<Vec<String>> {
+    file_map: &Path,
+    products: &Path,
+) -> Vec<String> {
     let mut argv = toolchain.swiftc.clone();
     argv.push("-target".to_string());
     argv.push(target.triple.clone());
@@ -232,12 +242,9 @@ fn swift_arguments(
     // `$(PRODUCT_MODULE_NAME).AppDelegate`. Left to itself the compiler names the
     // module after the file, so the class the plist asks for does not exist and
     // UIKit aborts in `UIApplicationMain`.
-    argv.push("-module-name".to_string());
-    argv.push(settings.text("PRODUCT_MODULE_NAME").to_string());
+    let module = settings.text("PRODUCT_MODULE_NAME");
+    argv.extend(["-module-name".to_string(), module.to_string()]);
 
-    // `main.swift` is the conventional script-mode entry point (top-level code
-    // allowed). Other files are parsed as a library, which is what `@main`
-    // types require.
     for (setting, flag) in [
         ("SWIFT_INCLUDE_PATHS", "-I"),
         ("SWIFT_SYSTEM_INCLUDE_PATHS", "-Isystem"),
@@ -252,9 +259,15 @@ fn swift_arguments(
     for argument in header_search_args(settings) {
         argv.extend(["-Xcc".to_string(), argument]);
     }
-    let is_main_file = source.path.file_name().and_then(|n| n.to_str()) == Some("main.swift");
-    if !is_main_file {
-        argv.push("-parse-as-library".to_string());
+    // Between several files, the compiler knows that only `main.swift` has code that is
+    // not in a function. It takes a file that is alone for such a file.
+    if let [source] = sources {
+        let is_program = settings.text("MACH_O_TYPE") == "mh_execute";
+        let has_main = std::fs::read_to_string(&source.path)
+            .is_ok_and(|text| MAIN_ATTRIBUTES.iter().any(|it| text.contains(it)));
+        if !source.path.ends_with("main.swift") && (has_main || !is_program) {
+            argv.push("-parse-as-library".to_string());
+        }
     }
 
     argv.extend(flags::arguments(settings, Tool::Compiler(Lang::Swift)));
@@ -274,11 +287,54 @@ fn swift_arguments(
     // The project's own flags are last, so that they win.
     argv.extend(settings.list("OTHER_SWIFT_FLAGS"));
 
+    let jobs = std::thread::available_parallelism().map_or(1, usize::from);
+    let is_whole_module = |it: &String| it == "-whole-module-optimization" || it == "-wmo";
+    if argv.iter().any(is_whole_module) {
+        // With more than one thread, each file has its own object.
+        argv.extend(["-num-threads".to_string(), jobs.max(2).to_string()]);
+    } else {
+        argv.extend(["-enable-batch-mode", "-incremental"].map(String::from));
+        argv.push(format!("-j{jobs}"));
+    }
+    let text = |path: &Path| path.to_string_lossy().into_owned();
     argv.push("-c".to_string());
-    argv.push("-o".to_string());
-    argv.push(obj_path.to_string_lossy().into_owned());
-    argv.push(source.path.to_string_lossy().into_owned());
-    Some(argv)
+    argv.push("-emit-dependencies".to_string());
+    argv.extend(["-output-file-map".to_string(), text(file_map)]);
+    argv.push("-emit-module".to_string());
+    argv.push("-emit-module-path".to_string());
+    argv.push(text(&products.join(format!("{module}.swiftmodule"))));
+    // What the Objective-C files of the target import to use the Swift classes.
+    if let Some(folder) = settings.non_empty("DERIVED_FILE_DIR") {
+        if target.triple.contains("-apple-") {
+            let header = Path::new(folder).join(settings.text("SWIFT_OBJC_INTERFACE_HEADER_NAME"));
+            argv.push("-emit-objc-header".to_string());
+            argv.extend(["-emit-objc-header-path".to_string(), text(&header)]);
+        }
+    }
+    argv.extend(sources.iter().map(|source| text(&source.path)));
+    argv
+}
+
+/// The file that tells `swiftc` where to put what it makes of each source.
+fn output_file_map(objects: &[(&SourceFile, PathBuf)], target_dir: &Path) -> serde_json::Value {
+    let path = |path: PathBuf| path.to_string_lossy().into_owned();
+    let mut map = serde_json::Map::new();
+    let state = target_dir.join("module.swiftdeps");
+    map.insert(
+        String::new(),
+        serde_json::json!({ "swift-dependencies": path(state) }),
+    );
+    for (source, object) in objects {
+        map.insert(
+            path(source.path.clone()),
+            serde_json::json!({
+                "object": path(object.clone()),
+                "dependencies": path(object.with_extension("d")),
+                "swift-dependencies": path(object.with_extension("swiftdeps")),
+            }),
+        );
+    }
+    map.into()
 }
 
 fn clang_arguments(
@@ -322,6 +378,10 @@ fn clang_arguments(
         }
     }
     argv.extend(header_search_args(settings));
+    // Where `swiftc` and the scripts of the project write headers.
+    if let Some(folder) = settings.non_empty("DERIVED_FILE_DIR") {
+        argv.push(format!("-I{folder}"));
+    }
     argv.extend(settings.list("WARNING_CFLAGS"));
     // Project-supplied compiler flags, then the ones for this file only.
     argv.extend(settings.list(if lang.is_cpp() {
@@ -331,6 +391,9 @@ fn clang_arguments(
     }));
     argv.extend(split_words(&settings.expand(&source.flags)));
     argv.extend(lang.clang_name().map(|name| format!("-x{name}")));
+    // The headers that the file reads, for the next build.
+    argv.extend(["-MMD".to_string(), "-MF".to_string()]);
+    argv.push(obj_path.with_extension("d").to_string_lossy().into_owned());
     argv.push("-c".to_string());
     argv.push("-o".to_string());
     argv.push(obj_path.to_string_lossy().into_owned());
@@ -615,7 +678,8 @@ fn object_name(source: &Path, taken: &mut BTreeSet<String>) -> String {
 }
 
 /// Build a full `compile_commands.json` entry list for a target: the commands the
-/// executor runs.
+/// executor runs. The Swift files share one command, which reads a file that this
+/// function writes.
 ///
 /// `include_dirs` are the modules of the Swift packages the build made first.
 /// `base_dir` is the directory containing the `.xcodeproj` (the working
@@ -633,30 +697,67 @@ pub fn build_compile_db(
     target: &BuildTarget,
     toolchain: &Toolchain,
     include_dirs: &[PathBuf],
-) -> Vec<CompileEntry> {
-    let mut entries = Vec::with_capacity(sources.len());
+) -> std::io::Result<Vec<CompileEntry>> {
     let target_dir = build_dir.join(target_name);
     let mut names = BTreeSet::new();
-    for source in sources {
-        let obj_path = target_dir.join(object_name(&source.path, &mut names));
-        if let Some(mut arguments) =
-            compile_arguments(source, settings, target, toolchain, &obj_path)
-        {
-            arguments.extend(
-                include_dirs
-                    .iter()
-                    .map(|dir| format!("-I{}", dir.display())),
-            );
-            entries.push(CompileEntry {
-                directory: base_dir.to_string_lossy().into_owned(),
-                file: source.path.to_string_lossy().into_owned(),
-                arguments,
-                output: obj_path.to_string_lossy().into_owned(),
-            });
+    let objects: Vec<(&SourceFile, PathBuf)> = sources
+        .iter()
+        .map(|source| {
+            (
+                source,
+                target_dir.join(object_name(&source.path, &mut names)),
+            )
+        })
+        .collect();
+    let is_swift = |source: &SourceFile| source.language() == Some(Lang::Swift);
+    let mut swift = objects.clone();
+    swift.retain(|(source, _)| is_swift(source));
+    let mut module = Vec::new();
+    if !swift.is_empty() {
+        let file_map = target_dir.join("output-file-map.json");
+        std::fs::create_dir_all(&target_dir)?;
+        // A file that did not change keeps its time, or the module is always out of date.
+        let map = output_file_map(&swift, &target_dir).to_string();
+        if std::fs::read_to_string(&file_map).ok().as_ref() != Some(&map) {
+            std::fs::write(&file_map, map)?;
         }
+        let sources: Vec<&SourceFile> = swift.iter().map(|(source, _)| *source).collect();
+        module = swift_module_arguments(
+            &sources,
+            settings,
+            target,
+            toolchain,
+            &file_map,
+            &target_dir,
+        );
     }
-    entries
+
+    let mut entries = Vec::with_capacity(sources.len());
+    // `swiftc` does not make the folder for the header that it writes.
+    if let Some(folder) = settings.non_empty("DERIVED_FILE_DIR") {
+        std::fs::create_dir_all(folder)?;
+    }
+    for (source, object) in &objects {
+        let arguments = if is_swift(source) {
+            Some(module.clone())
+        } else {
+            compile_arguments(source, settings, target, toolchain, object)
+        };
+        let Some(mut arguments) = arguments else {
+            continue;
+        };
+        let folders = include_dirs.iter();
+        arguments.extend(folders.map(|dir| format!("-I{}", dir.display())));
+        entries.push(CompileEntry {
+            directory: base_dir.to_string_lossy().into_owned(),
+            file: source.path.to_string_lossy().into_owned(),
+            arguments,
+            output: object.to_string_lossy().into_owned(),
+        });
+    }
+    Ok(entries)
 }
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -879,14 +980,14 @@ mod tests {
             "-fvisibility=hidden".to_string(),
         );
 
-        let swift = compile_arguments(
-            &source("/p/App.swift"),
+        let swift = swift_module_arguments(
+            &[&source("/p/App.swift")],
             &s,
             &linux_target_with(ObjcRuntime::Apple),
             &Toolchain::default(),
-            Path::new("/b/App.o"),
-        )
-        .expect("swift gets a compile command");
+            Path::new("/b/map.json"),
+            Path::new("/b"),
+        );
         assert!(swift.iter().any(|a| a == "-Xfrontend"), "got {swift:?}");
         assert!(
             swift.iter().any(|a| a == "-enable-objc-interop"),
@@ -911,6 +1012,65 @@ mod tests {
         let object = Path::new("/b/out.o");
         compile_arguments(source, settings, &apple_target(), &toolchain, object)
             .expect("a compile command")
+    }
+
+    #[test]
+    fn a_module_compiles_file_by_file_or_as_a_whole() {
+        let compile = |mode: &str| {
+            let mut settings = settings();
+            settings
+                .settings
+                .insert("SWIFT_COMPILATION_MODE".to_string(), mode.to_string());
+            swift_module_arguments(
+                &[&source("/p/A.swift"), &source("/p/B.swift")],
+                &settings,
+                &apple_target(),
+                &Toolchain::default(),
+                Path::new("/b/map.json"),
+                Path::new("/b"),
+            )
+        };
+        let has = |argv: &[String], flag: &str| argv.iter().any(|it| it == flag);
+        let single = compile("singlefile");
+        assert!(has(&single, "-incremental"), "{single:?}");
+        assert!(!has(&single, "-whole-module-optimization"), "{single:?}");
+        let whole = compile("wholemodule");
+        assert!(has(&whole, "-whole-module-optimization"), "{whole:?}");
+        // Without threads the module has one object, and the others are missing.
+        assert!(has(&whole, "-num-threads"), "{whole:?}");
+        assert!(!has(&whole, "-incremental"), "{whole:?}");
+        for argv in [single, whole] {
+            assert!(argv.ends_with(&["/p/A.swift".to_string(), "/p/B.swift".to_string()]));
+            assert!(!has(&argv, "-parse-as-library"), "{argv:?}");
+        }
+    }
+
+    #[test]
+    fn a_file_that_is_alone_is_a_library_when_it_marks_its_main_type() {
+        let folder = std::env::temp_dir().join("xcp_lone_swift_file");
+        std::fs::create_dir_all(&folder).expect("makes a folder");
+        for (name, text, is_library) in [
+            ("App.swift", "@main struct App {}", true),
+            ("Script.swift", "UIApplicationMain(0, nil, nil, nil)", false),
+            ("main.swift", "// not @main\nprint(1)", false),
+        ] {
+            let path = folder.join(name);
+            std::fs::write(&path, text).expect("writes");
+            let mut settings = settings();
+            settings
+                .settings
+                .insert("MACH_O_TYPE".to_string(), "mh_execute".to_string());
+            let argv = swift_module_arguments(
+                &[&source(&path.to_string_lossy())],
+                &settings,
+                &apple_target(),
+                &Toolchain::default(),
+                Path::new("/b/map.json"),
+                Path::new("/b"),
+            );
+            let has_flag = argv.iter().any(|it| it == "-parse-as-library");
+            assert_eq!(has_flag, is_library, "{name}");
+        }
     }
 
     #[test]

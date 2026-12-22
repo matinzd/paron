@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use crate::command::{BuildTarget, Driver, Toolchain};
+use crate::command::{BuildTarget, CompileEntry, Driver, Toolchain};
 use crate::filetype::Lang;
 use crate::pbxproj::{PbxProject, ResolveError, SourceFile};
 use crate::settings::{ResolvedSettings, Scope};
@@ -197,30 +197,6 @@ impl Executor {
         build_target: &BuildTarget,
         run: bool,
     ) -> Result<BuildOutput, BuildError> {
-        let order = project.build_order(target_name);
-        let mut libraries: Vec<PathBuf> = Vec::new();
-        let mut library_dirs: Vec<PathBuf> = Vec::new();
-
-        for name in &order {
-            if name == target_name {
-                continue;
-            }
-            let archive = self.build_library(
-                project,
-                base_dir,
-                build_dir,
-                name,
-                config_name,
-                build_target,
-            )?;
-            if let Some(path) = archive {
-                if let Some(dir) = path.parent() {
-                    library_dirs.push(dir.to_path_buf());
-                }
-                libraries.push(path);
-            }
-        }
-
         let mut executor = self.clone();
         // A local package is part of the project: its targets become modules to
         // import and libraries to link.
@@ -237,6 +213,32 @@ impl Executor {
         executor
             .extra_include_dirs
             .extend(packages.module_dirs.iter().cloned());
+        let order = project.build_order(target_name);
+        let mut libraries: Vec<PathBuf> = Vec::new();
+        let mut library_dirs: Vec<PathBuf> = Vec::new();
+
+        for name in &order {
+            if name == target_name {
+                continue;
+            }
+            let archive = executor.build_library(
+                project,
+                base_dir,
+                build_dir,
+                name,
+                config_name,
+                build_target,
+            )?;
+            if let Some(path) = archive {
+                if let Some(dir) = path.parent() {
+                    library_dirs.push(dir.to_path_buf());
+                }
+                libraries.push(path);
+            }
+            // Where `import` finds the module of the target.
+            executor.extra_include_dirs.push(build_dir.join(name));
+        }
+
         for library in &packages.libraries {
             executor.extra_link_args.push(library.display().to_string());
         }
@@ -637,7 +639,7 @@ impl Executor {
             target,
             &self.toolchain,
             &self.extra_include_dirs,
-        );
+        )?;
         if database.is_empty() {
             return Err(BuildError::NoSources("no compilable sources".to_string()));
         }
@@ -658,55 +660,85 @@ impl Executor {
             .iter()
             .map(|entry| PathBuf::from(&entry.output))
             .collect();
-        let jobs: Vec<_> = database
-            .iter()
-            .filter(|entry| !is_up_to_date(Path::new(&entry.output), &entry.arguments))
-            .collect();
-        let reused = database.len() - jobs.len();
+        // The Swift files of a target share one command.
+        let mut jobs: Vec<(&CompileEntry, Vec<&Path>)> = Vec::new();
+        for entry in &database {
+            let output = Path::new(&entry.output);
+            match jobs
+                .iter_mut()
+                .find(|(it, _)| it.arguments == entry.arguments)
+            {
+                Some((_, outputs)) => outputs.push(output),
+                None => jobs.push((entry, vec![output])),
+            }
+        }
+        // It also writes the header that the Objective-C files import, so it is first.
+        let is_swift = |entry: &CompileEntry| entry.file.ends_with(".swift");
+        let (swift, others): (Vec<_>, Vec<_>) =
+            jobs.into_iter().partition(|(entry, _)| is_swift(entry));
+        let mut reused = 0;
+        for mut jobs in [swift, others] {
+            jobs.retain(|(entry, outputs)| {
+                let is_done = outputs
+                    .iter()
+                    .all(|output| is_up_to_date(output, &entry.arguments, base_dir));
+                reused += if is_done { outputs.len() } else { 0 };
+                !is_done
+            });
+            Self::run_compilers(&jobs)?;
+        }
         if reused > 0 {
             eprintln!("xcp: {reused} object(s) up to date");
         }
-
-        let mut errors = Vec::new();
-
-        std::thread::scope(|s| {
-            let handles: Vec<_> = jobs
-                .iter()
-                .map(|entry| {
-                    s.spawn(|| {
-                        let argv = &entry.arguments;
-                        let output = Command::new(&argv[0])
-                            .args(&argv[1..])
-                            .current_dir(&entry.directory)
-                            .output();
-                        match output {
-                            Ok(o) if o.status.success() => {
-                                record_command(Path::new(&entry.output), argv);
-                                // The warnings of the compiler.
-                                eprint!("{}", String::from_utf8_lossy(&o.stderr));
-                                Ok(())
-                            }
-                            Ok(o) => Err(String::from_utf8_lossy(&o.stderr).trim().to_string()),
-                            Err(e) => Err(e.to_string()),
-                        }
-                    })
-                })
-                .collect();
-
-            for h in handles {
-                match h.join() {
-                    Ok(Ok(())) => {}
-                    Ok(Err(msg)) => errors.push(msg),
-                    Err(_) => errors.push("compile thread panicked".to_string()),
-                }
-            }
-        });
-
-        if !errors.is_empty() {
-            return Err(BuildError::Compile(errors));
-        }
         // Objects in source order, whether they were compiled now or reused.
         Ok(all_objects)
+    }
+
+    /// Run compilers, as many at a time as there are processors.
+    fn run_compilers(jobs: &[(&CompileEntry, Vec<&Path>)]) -> Result<(), BuildError> {
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        let errors = std::sync::Mutex::new(Vec::new());
+        let work = || {
+            while let Some((entry, outputs)) =
+                jobs.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed))
+            {
+                let argv = &entry.arguments;
+                let output = Command::new(&argv[0])
+                    .args(&argv[1..])
+                    .current_dir(&entry.directory)
+                    .output();
+                let error = match output {
+                    Ok(output) => {
+                        let messages = String::from_utf8_lossy(&output.stderr);
+                        if output.status.success() {
+                            for output in outputs {
+                                record_command(output, argv);
+                            }
+                            // The warnings of the compiler.
+                            eprint!("{messages}");
+                            continue;
+                        }
+                        messages.trim().to_string()
+                    }
+                    Err(error) => format!("{}: {error}", argv[0]),
+                };
+                if let Ok(mut errors) = errors.lock() {
+                    errors.push(error);
+                }
+            }
+        };
+        let processors = std::thread::available_parallelism().map_or(1, usize::from);
+        std::thread::scope(|scope| {
+            for _ in 0..processors.min(jobs.len()) {
+                scope.spawn(work);
+            }
+        });
+        let errors = errors.into_inner().unwrap_or_default();
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(BuildError::Compile(errors))
+        }
     }
 }
 
@@ -715,34 +747,48 @@ fn command_record(obj_path: &Path) -> PathBuf {
     obj_path.with_extension("cmd")
 }
 
-/// Whether `obj_path` can be reused: it exists, its recorded command matches,
-/// and it is newer than every input the command names.
-fn is_up_to_date(obj_path: &Path, argv: &[String]) -> bool {
+/// Whether `obj_path` can be reused: it exists, its recorded command matches, and
+/// that command ran after the last change of every file it read. `folder` is where the
+/// command runs.
+fn is_up_to_date(obj_path: &Path, argv: &[String], folder: &Path) -> bool {
     let record = command_record(obj_path);
     let Ok(previous) = std::fs::read_to_string(&record) else {
         return false;
     };
-    if previous.trim() != argv.join(" ") {
+    if previous.trim() != argv.join(" ") || !obj_path.is_file() {
         return false;
     }
-    let Ok(object_time) = std::fs::metadata(obj_path).and_then(|m| m.modified()) else {
+    let changed = |path: &Path| std::fs::metadata(path).and_then(|it| it.modified()).ok();
+    // The time of the record and not of the object: `swiftc` keeps the object of a file
+    // that did not change.
+    let Some(built) = changed(&record) else {
         return false;
     };
-    // Inputs: every argument that names an existing file. Headers are not
-    // tracked — a header change rebuilds only when the command changes, which is
-    // the honest limit of this scheme.
-    for argument in argv {
-        let path = Path::new(argument);
-        if !path.is_file() {
+    // The files that the command names, and those that the compiler found from there.
+    // One of these that is gone needs a new build; an argument can be any text.
+    let is_older = |path: &Path| changed(path).is_none_or(|time| time <= built);
+    let dependencies = std::fs::read_to_string(obj_path.with_extension("d")).unwrap_or_default();
+    let mut inputs = argv.iter().map(|it| folder.join(it));
+    inputs.all(|path| !path.is_file() || is_older(&path))
+        && dependencies_of(&dependencies)
+            .iter()
+            .map(|it| folder.join(it))
+            .all(|path| path.exists() && is_older(&path))
+}
+
+/// The files that a compiler lists as `object: file file`, where a backslash is before
+/// a space in a name and before the end of a line that goes on.
+fn dependencies_of(text: &str) -> Vec<String> {
+    let mut all = Vec::new();
+    for rule in text.replace("\\\n", " ").lines() {
+        let Some((_, files)) = rule.split_once(" : ").or_else(|| rule.split_once(": ")) else {
             continue;
-        }
-        if let Ok(input_time) = std::fs::metadata(path).and_then(|m| m.modified()) {
-            if input_time > object_time {
-                return false;
-            }
-        }
+        };
+        let files = files.replace("\\ ", "\0");
+        let files = files.split_whitespace();
+        all.extend(files.map(|file| file.replace('\0', " ").replace("$$", "$")));
     }
-    true
+    all
 }
 
 /// Record how an object was produced, for the next build.
@@ -772,6 +818,21 @@ mod script_phase_tests {
             input_file_lists: Vec::new(),
             output_file_lists: Vec::new(),
         }
+    }
+
+    #[test]
+    fn the_files_that_a_compiler_read_are_listed() {
+        // As clang writes them, and as swiftc does.
+        let clang = "/b/a.o: /p/a.c \\\n  /p/with\\ space.h /p/$$.h\n";
+        assert_eq!(
+            dependencies_of(clang),
+            ["/p/a.c", "/p/with space.h", "/p/$.h"]
+        );
+        let swiftc = "/b/A.o : /p/A.swift /p/B.swift\n/b/A.d : /p/C.h\n";
+        assert_eq!(
+            dependencies_of(swiftc),
+            ["/p/A.swift", "/p/B.swift", "/p/C.h"]
+        );
     }
 
     #[test]
