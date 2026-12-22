@@ -37,6 +37,7 @@ crates/
       ib/             storyboards, xibs and nibs
       assets/         asset catalogues and `Assets.car`
     tests/            integration tests against the public API
+  inventory/          a development tool: what Apple's tools accept, and what `xcp` covers
 fixtures/             Xcode projects and compiled artefacts the tests read
 ```
 

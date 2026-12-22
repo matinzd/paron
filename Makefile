@@ -6,6 +6,9 @@
 #   make fmt        format the sources
 #   make lint       clippy over every target, warnings as errors
 #   make doc        build the documentation, warnings as errors
+#   make coverage   write docs/COVERAGE.md: what Apple has, and what xcp covers
+#   make coverage-record
+#                   ask the installed Xcode again what Apple has (a Mac, ten minutes)
 #   make audit      known vulnerabilities in the dependency tree
 #   make ios-app    build the fixture app against Apple's SDK (needs IPHONEOS_SDK)
 #   make docker-test / docker-shell
@@ -15,7 +18,7 @@
 
 MAKEFLAGS += --no-print-directory
 
-.PHONY: all xcp test check fmt fmt-check lint doc audit ios-app ios-assets-app \
+.PHONY: all xcp test check fmt fmt-check lint doc coverage coverage-record audit ios-app ios-assets-app \
 	ios-swift-app run-hello-deps docker-test docker-shell clean
 
 all: xcp
@@ -41,6 +44,15 @@ lint:
 
 doc:
 	RUSTDOCFLAGS="-D warnings" cargo doc-check
+
+coverage:
+	cargo run -q --release -p inventory report
+
+# After an update of Xcode, or to try more features. It starts ibtool and actool
+# hundreds of times.
+coverage-record:
+	cargo run -q --release -p inventory record
+	$(MAKE) coverage
 
 audit:
 	cargo audit

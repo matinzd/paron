@@ -1,0 +1,2680 @@
+xcode	27.2 (27B52)
+element	arscnView	ARSCNView	view	0defd166861940a0		<rect key="frame" x="20" y="100" width="200" height="40"/>
+element	avPlayerViewController	AVPlayerViewController	controller	de5c5962bb272ccd		
+element	glkView	GLKView	view	ab916aede25ed5f9		<rect key="frame" x="20" y="100" width="200" height="40"/>
+element	glkViewController	GLKViewController	controller	8aaceb1495000d74		<glkView key="view" contentMode="scaleToFill" id="IN-{n}"><rect key="frame" x="20" y="100" width="200" height="40"/></glkView>
+element	lookAroundViewController	MKLookAroundViewController	controller	72108485cb5a629f		
+element	mapView	MKMapView	view	3c3decf3be33a0b0		<rect key="frame" x="20" y="100" width="200" height="40"/>
+element	mtkView	MTKView	view	3989e0c4b12cd18f		<rect key="frame" x="20" y="100" width="200" height="40"/>
+element	sceneKitView	SCNView	view	3d244f9e7e2d21c1		<rect key="frame" x="20" y="100" width="200" height="40"/>
+element	activityIndicatorView	UIActivityIndicatorView	view	b1ab7ff1576992f1		<rect key="frame" x="20" y="100" width="200" height="40"/>
+element	button	UIButton	view	7f2b9699d30a422b		<rect key="frame" x="20" y="100" width="200" height="40"/>
+element	collectionReusableView	UICollectionReusableView	view	d26ad55724d0e059		<rect key="frame" x="20" y="100" width="200" height="40"/>
+element	collectionView	UICollectionView	view	6bcbd9b04d97e159		<rect key="frame" x="20" y="100" width="200" height="40"/><collectionViewFlowLayout key="collectionViewLayout" id="LA-{n}"><size key="itemSize" width="50" height="50"/></collectionViewFlowLayout>
+element	collectionViewCell	UICollectionViewCell	view	8b17cca6a70e90ee		<rect key="frame" x="20" y="100" width="200" height="40"/><view key="contentView" contentMode="center" id="IN-{n}"><rect key="frame" x="20" y="100" width="200" height="40"/></view>
+element	collectionViewController	UICollectionViewController	controller	3a783ef035b037fd		<collectionView key="view" contentMode="scaleToFill" id="IN-{n}"><rect key="frame" x="20" y="100" width="200" height="40"/><collectionViewFlowLayout key="collectionViewLayout" id="LA-{n}"><size key="itemSize" width="50" height="50"/></collectionViewFlowLayout></collectionView>
+element	colorWell	UIColorWell	view	ca8cadc6108f056e		<rect key="frame" x="20" y="100" width="200" height="40"/>
+element	control	UIControl	view	58d9a811ab8024da		<rect key="frame" x="20" y="100" width="200" height="40"/>
+element	datePicker	UIDatePicker	view	f9df9db440d830eb		<rect key="frame" x="20" y="100" width="200" height="40"/>
+element	gestureRecognizer	UIGestureRecognizer	object	70e5c0416df173c6		
+element	imagePickerController	UIImagePickerController	controller	b406220550be5fcf		
+element	imageView	UIImageView	view	8591fc3073b9dc5b		<rect key="frame" x="20" y="100" width="200" height="40"/>
+element	label	UILabel	view	36400cee3f351411	text="Label"	<rect key="frame" x="20" y="100" width="200" height="40"/>
+element	pongPressGestureRecognizer	UILongPressGestureRecognizer	object	98036a4a35d4e769		
+element	navigationBar	UINavigationBar	view	764cdd24db8e8309		<rect key="frame" x="20" y="100" width="200" height="40"/>
+element	navigationController	UINavigationController	controller	989295a8b50e25c5		<navigationBar key="navigationBar" contentMode="scaleToFill" id="IN-{n}"><rect key="frame" x="0.0" y="100" width="393" height="54"/></navigationBar><connections><segue destination="VC2-{n}" kind="relationship" relationship="rootViewController" id="RE-{n}"/></connections>
+element	pageControl	UIPageControl	view	a1e3242b4ed781fb		<rect key="frame" x="20" y="100" width="200" height="40"/>
+element	pageViewController	UIPageViewController	controller	e75d4a938fd07e10		
+element	panGestureRecognizer	UIPanGestureRecognizer	object	ad06c7b02bf87d9a		
+element	pasteControl	UIPasteControl	view	963bc09c419f5201		<rect key="frame" x="20" y="100" width="200" height="40"/>
+element	pickerView	UIPickerView	view	13bb955162d52589		<rect key="frame" x="20" y="100" width="200" height="40"/>
+element	pinchGestureRecognizer	UIPinchGestureRecognizer	object	268fa809cc889206		
+element	progressView	UIProgressView	view	24daecfc15125714		<rect key="frame" x="20" y="100" width="200" height="40"/>
+element	refreshControl	UIRefreshControl	view	f7dd41d10c20e54b		<rect key="frame" x="20" y="100" width="200" height="40"/>
+element	rotationGestureRecognizer	UIRotationGestureRecognizer	object	c869ea0e602969e4		
+element	screenEdgePanGestureRecognizer	UIScreenEdgePanGestureRecognizer	object	007ab1af901c178d		
+element	scrollView	UIScrollView	view	5be38c8a7cff4e16		<rect key="frame" x="20" y="100" width="200" height="40"/>
+element	searchBar	UISearchBar	view	9a04cbe77f68d535		<rect key="frame" x="20" y="100" width="200" height="40"/>
+element	segmentedControl	UISegmentedControl	view	7d1637fc8e8e3040		<rect key="frame" x="20" y="100" width="200" height="40"/><segments><segment title="First"/><segment title="Second"/></segments>
+element	slider	UISlider	view	ccd3dc8ebda0250e		<rect key="frame" x="20" y="100" width="200" height="40"/>
+element	splitViewController	UISplitViewController	controller	624044131a8ec932		
+element	stackView	UIStackView	view	5ec9b46327cadb57		<rect key="frame" x="20" y="100" width="200" height="40"/>
+element	stepper	UIStepper	view	4cab2e41025f4117		<rect key="frame" x="20" y="100" width="200" height="40"/>
+element	swipeGestureRecognizer	UISwipeGestureRecognizer	object	2dc6f97bde8d52dc		
+element	switch	UISwitch	view	31e2234b53ba0d35		<rect key="frame" x="20" y="100" width="200" height="40"/>
+element	tabBar	UITabBar	view	5a485b227d1066b9		<rect key="frame" x="20" y="100" width="200" height="40"/>
+element	tabBarController	UITabBarController	controller	e08f7e72aa1ec9d2		<tabBar key="tabBar" contentMode="scaleToFill" id="IN-{n}"><rect key="frame" x="0.0" y="100" width="393" height="54"/></tabBar><connections><segue destination="VC2-{n}" kind="relationship" relationship="viewControllers" id="RE-{n}"/></connections>
+element	tableView	UITableView	view	e4fe7712db419962		<rect key="frame" x="20" y="100" width="200" height="40"/>
+element	tableViewCell	UITableViewCell	view	4e826bc9ef2dc546		<rect key="frame" x="20" y="100" width="200" height="40"/><tableViewCellContentView key="contentView" contentMode="center" tableViewCell="tableViewCell-{n}" id="IN-{n}"><rect key="frame" x="20" y="100" width="200" height="40"/></tableViewCellContentView>
+element	tableViewController	UITableViewController	controller	4d43998c7d810797		<tableView key="view" contentMode="scaleToFill" id="IN-{n}"><rect key="frame" x="20" y="100" width="200" height="40"/></tableView>
+element	tapGestureRecognizer	UITapGestureRecognizer	object	2e44ae2746beeef2		
+element	textField	UITextField	view	ac53229437db015a		<rect key="frame" x="20" y="100" width="200" height="40"/>
+element	textView	UITextView	view	94214b6cd43833e4		<rect key="frame" x="20" y="100" width="200" height="40"/>
+element	toolbar	UIToolbar	view	e40dfa13b8f7394e		<rect key="frame" x="20" y="100" width="200" height="40"/>
+element	view	UIView	view	0043ab234a69063c		<rect key="frame" x="20" y="100" width="200" height="40"/>
+element	viewController	UIViewController	controller	b190e2b5b39cd34f		<view key="view" contentMode="scaleToFill" id="IN-{n}"><rect key="frame" x="20" y="100" width="200" height="40"/></view>
+element	visualEffectView	UIVisualEffectView	view	08ff43254827c627		<rect key="frame" x="20" y="100" width="200" height="40"/><view key="contentView" contentMode="center" id="IN-{n}"><rect key="frame" x="20" y="100" width="200" height="40"/></view>
+element	webView	UIWebView	view	31d02f32979262ea		<rect key="frame" x="20" y="100" width="200" height="40"/>
+element	window	UIWindow	view	d02f79606d28dc87		<rect key="frame" x="20" y="100" width="200" height="40"/>
+element	wkWebView	WKWebView	view	1e9f38e4f065a303		<rect key="frame" x="20" y="100" width="200" height="40"/><wkWebViewConfiguration key="configuration"><audiovisualMediaTypes key="mediaTypesRequiringUserActionForPlayback" none="YES"/><wkPreferences key="preferences"/></wkWebViewConfiguration>
+element	arView	ARView	view	2b7e621b81e2ce9d		<rect key="frame" x="20" y="100" width="200" height="40"/>
+element	containerView	IBContainerView	view	0043ab234a69063c		<rect key="frame" x="20" y="100" width="200" height="40"/>
+element	hostingController	UIHostingController	controller	40a18e8a0f1e654d		
+element	viewControllerPlaceholder	IBViewControllerPlaceholder	controller	f23052200a7e1b97	storyboardName="Other"	
+element	barButtonItem	UIBarButtonItem	in toolbar items	519d1c44f6813976		
+element	tabBarItem	UITabBarItem	in tabBar items	f73d5e90e55e9a61		
+element	menu	UIMenu	key barButtonItem menu	5e75bf02e1d40daa		
+element	buttonConfiguration	UIButtonConfiguration	key button configuration	543a1cf8ebcbeb63	style="plain"	
+element	navigationBarAppearance	UINavigationBarAppearance	key navigationBar standardAppearance	827b60e341328956		
+element	tabBarAppearance	UITabBarAppearance	key tabBar standardAppearance	43c15e29ce8122c7		
+element	toolbarAppearance	UIToolbarAppearance	key toolbar standardAppearance	81e77581e162d9c1		
+element	barButtonItemAppearance	UIBarButtonItemAppearance	key navigationBarAppearance buttonAppearance	fd1fff8b981270ad		
+element	tabBarItemAppearance	UITabBarItemAppearance	key tabBarAppearance stackedLayoutAppearance	6448d334918a5b15		
+setting	activityIndicatorView	color	96b20d7bedb774fd	<color key="color" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	activityIndicatorView	hidesWhenStopped	dfe4369da9bc799c	hidesWhenStopped="YES"
+setting	activityIndicatorView	style	f8bd18d453fe4f1d	style="gray"
+setting	activityIndicatorView	style	024a18287bd38ee4	style="large"
+setting	activityIndicatorView	style	940276bfa8204bb0	style="medium"
+setting	activityIndicatorView	style	50def63491c23505	style="white"
+setting	avPlayerViewController	showsPlaybackControls	cc3685a1839e9010	showsPlaybackControls="NO"
+setting	barButtonItem	changesSelectionAsPrimaryAction	cde55eab39565c31	changesSelectionAsPrimaryAction="YES"
+setting	barButtonItem	customView	60de70a1b5ead6b1	<view key="customView" id="K-{n}"><rect key="frame" x="20" y="100" width="200" height="40"/></view>
+setting	barButtonItem	enabled	ecd14b588eb646cb	enabled="NO"
+setting	barButtonItem	hidden	ff34f7817de491e3	hidden="YES"
+setting	barButtonItem	image	f8d1fe96eaa89dff	<imageReference key="image" image="star" catalog="system"/>
+setting	barButtonItem	image	c0cb8faefdb4a38c	image="star"
+setting	barButtonItem	imageInsets	8e995c23a7386c29	<inset key="imageInsets" minX="1" minY="2" maxX="3" maxY="4"/>
+setting	barButtonItem	largeContentSizeImage	81900b7bd09f18b6	<imageReference key="largeContentSizeImage" image="star" catalog="system"/>
+setting	barButtonItem	largeContentSizeImage	3194fb0227b1619d	largeContentSizeImage="star"
+setting	barButtonItem	largeContentSizeImageInsets	f231451a58f2eab0	<inset key="largeContentSizeImageInsets" minX="1" minY="2" maxX="3" maxY="4"/>
+setting	barButtonItem	menu	5e75bf02e1d40daa	<menu key="menu" id="K-{n}"></menu>
+setting	barButtonItem	style	7cb0f6068be76b79	style="done"
+setting	barButtonItem	style	d396d21ca579dd39	style="plain"
+setting	barButtonItem	systemItem	089ca006cc5610a0	systemItem="action"
+setting	barButtonItem	systemItem	98e3a9742d68f853	systemItem="add"
+setting	barButtonItem	systemItem	d4e5fd39b779eddf	systemItem="bookmarks"
+setting	barButtonItem	systemItem	b02189c147b6453b	systemItem="camera"
+setting	barButtonItem	systemItem	eac9e1466405f048	systemItem="cancel"
+setting	barButtonItem	systemItem	6fca8e579448fdda	systemItem="compose"
+setting	barButtonItem	systemItem	1858c204575e408d	systemItem="edit"
+setting	barButtonItem	systemItem	df8b6d94109ab777	systemItem="fastForward"
+setting	barButtonItem	systemItem	634147b59cb3e734	systemItem="fixedSpace"
+setting	barButtonItem	systemItem	9e07abd2e5b74b79	systemItem="flexibleSpace"
+setting	barButtonItem	systemItem	a2465775ca29e350	systemItem="organize"
+setting	barButtonItem	systemItem	1522587e85c4942e	systemItem="pageCurl"
+setting	barButtonItem	systemItem	38c0b03ac98fb9b8	systemItem="pause"
+setting	barButtonItem	systemItem	d9fbf5014a498d21	systemItem="play"
+setting	barButtonItem	systemItem	8b5a9d87801f674d	systemItem="redo"
+setting	barButtonItem	systemItem	ad826185dc3f3515	systemItem="refresh"
+setting	barButtonItem	systemItem	34d49e72567cb9ef	systemItem="reply"
+setting	barButtonItem	systemItem	85ef520f8734c427	systemItem="rewind"
+setting	barButtonItem	systemItem	d93bfb714716226e	systemItem="save"
+setting	barButtonItem	systemItem	e7174bdd9f166e76	systemItem="search"
+setting	barButtonItem	systemItem	7aea31c66242c59c	systemItem="stop"
+setting	barButtonItem	systemItem	488587ff3fb0d282	systemItem="trash"
+setting	barButtonItem	systemItem	5ef50cf4e5508908	systemItem="undo"
+setting	barButtonItem	tag	643db3b079feda42	tag="3"
+setting	barButtonItem	tintColor	441cebb0287f1b13	<color key="tintColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	barButtonItem	title	42f8c739fe9655e7	<string key="title">Text</string>
+setting	barButtonItem	title	42f8c739fe9655e7	title="Text"
+setting	barButtonItem	width	9e807127b2faf3b2	width="0.5"
+setting	barButtonItem	width	0974ace2fb97b79c	width="3"
+setting	button	adjustsImageWhenDisabled	4f3a6dcb935a1628	adjustsImageWhenDisabled="NO"
+setting	button	adjustsImageWhenHighlighted	c2589c1c0415d81b	adjustsImageWhenHighlighted="NO"
+setting	button	changesSelectionAsPrimaryAction	1f7efc0aed921788	changesSelectionAsPrimaryAction="YES"
+setting	button	configuration	64c37152602283ac	<buttonConfiguration key="configuration" id="K-{n}"></buttonConfiguration>
+setting	button	contentEdgeInsets	c445b5f940bbdca3	<inset key="contentEdgeInsets" minX="1" minY="2" maxX="3" maxY="4"/>
+setting	button	font	dcf88e299932783d	<fontDescription key="fontDescription" type="system" pointSize="33"/>
+setting	button	imageEdgeInsets	a76a96fff3dc2627	<inset key="imageEdgeInsets" minX="1" minY="2" maxX="3" maxY="4"/>
+setting	button	lineBreakMode	029c35d2d099374b	lineBreakMode="characterWrap"
+setting	button	lineBreakMode	029c35d2d099374b	lineBreakMode="characterWrap"
+setting	button	lineBreakMode	42b325c3b3945f96	lineBreakMode="clip"
+setting	button	lineBreakMode	42b325c3b3945f96	lineBreakMode="clip"
+setting	button	lineBreakMode	bbd8f6db5b89b7ad	lineBreakMode="headTruncation"
+setting	button	lineBreakMode	bbd8f6db5b89b7ad	lineBreakMode="headTruncation"
+setting	button	lineBreakMode	549c4e6503117890	lineBreakMode="tailTruncation"
+setting	button	lineBreakMode	549c4e6503117890	lineBreakMode="tailTruncation"
+setting	button	lineBreakMode	67deb9829cae7104	lineBreakMode="wordWrap"
+setting	button	lineBreakMode	67deb9829cae7104	lineBreakMode="wordWrap"
+setting	button	menu	be40c359413b1e4a	<menu key="menu" id="K-{n}"></menu>
+setting	button	preferredBehavioralStyle	9816a15154cfdad8	preferredBehavioralStyle="mac"
+setting	button	preferredBehavioralStyle	145a9ab3e80fd5e1	preferredBehavioralStyle="pad"
+setting	button	reversesTitleShadowWhenHighlighted	9de45f4eb2869465	reversesTitleShadowWhenHighlighted="YES"
+setting	button	role	76f13a223032c2d8	role="cancel"
+setting	button	role	f1d449e535a4ba87	role="destructive"
+setting	button	role	f3353384c372bde1	role="primary"
+setting	button	showsTouchWhenHighlighted	62f88921e74c3cfb	showsTouchWhenHighlighted="YES"
+setting	button	tintColor	ceee243254f94854	<color key="tintColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	button	titleEdgeInsets	bbe94b188267b334	<inset key="titleEdgeInsets" minX="1" minY="2" maxX="3" maxY="4"/>
+setting	button	titleShadowOffset	5bc9004485428b40	<size key="titleShadowOffset" width="7" height="9"/>
+setting	buttonConfiguration	baseBackgroundColor	b4260c4c41b553d0	<color key="baseBackgroundColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	buttonConfiguration	baseForegroundColor	05d20da5c34a8d27	<color key="baseForegroundColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	buttonConfiguration	buttonSize	093c1ba308fa0233	buttonSize="large"
+setting	buttonConfiguration	buttonSize	67629a1c90fe25ea	buttonSize="mini"
+setting	buttonConfiguration	buttonSize	cf3305c332f5b051	buttonSize="small"
+setting	buttonConfiguration	contentInsets	fb33597b8aba6348	<directionalEdgeInsets key="contentInsets" top="1" leading="2" bottom="3" trailing="4"/>
+setting	buttonConfiguration	cornerStyle	ba9f9f6b2bc95af2	cornerStyle="capsule"
+setting	buttonConfiguration	cornerStyle	da712f3a7927d3c0	cornerStyle="fixed"
+setting	buttonConfiguration	cornerStyle	386064a76a61aba5	cornerStyle="large"
+setting	buttonConfiguration	cornerStyle	d393a4e189e76bdc	cornerStyle="medium"
+setting	buttonConfiguration	cornerStyle	b403a6a77114ccdf	cornerStyle="small"
+setting	buttonConfiguration	image	4c49e1975b674cd1	<imageReference key="image" image="star" catalog="system"/>
+setting	buttonConfiguration	image	2a4735e449aa9b1d	image="star"
+setting	buttonConfiguration	imagePadding	025035283edafe24	imagePadding="0.5"
+setting	buttonConfiguration	imagePadding	18bad09c4e5fe70a	imagePadding="3"
+setting	buttonConfiguration	macIdiomStyle	543c77a522b31aba	macIdiomStyle="bordered"
+setting	buttonConfiguration	macIdiomStyle	d5ebf18740566edd	macIdiomStyle="borderless"
+setting	buttonConfiguration	macIdiomStyle	f24d11742d973d64	macIdiomStyle="borderlessTinted"
+setting	buttonConfiguration	showsActivityIndicator	25930117529a5b74	showsActivityIndicator="YES"
+setting	buttonConfiguration	subtitle	3859d72d85becf6f	<string key="subtitle">Text</string>
+setting	buttonConfiguration	subtitle	3859d72d85becf6f	subtitle="Text"
+setting	buttonConfiguration	title	ea3a51211b74bd1d	<string key="title">Text</string>
+setting	buttonConfiguration	title	ea3a51211b74bd1d	title="Text"
+setting	buttonConfiguration	titleAlignment	a6ff82c2c0a86df1	titleAlignment="center"
+setting	buttonConfiguration	titleAlignment	e4f42cd787e02dc6	titleAlignment="leading"
+setting	buttonConfiguration	titleAlignment	8ede13dd3a955634	titleAlignment="trailing"
+setting	buttonConfiguration	titlePadding	c075b8c9ab78833b	titlePadding="0.5"
+setting	buttonConfiguration	titlePadding	86942bd67edc60ad	titlePadding="3"
+setting	collectionReusableView	reuseIdentifier	7bd925a05494dfdd	<string key="reuseIdentifier">Text</string>
+setting	collectionReusableView	reuseIdentifier	7bd925a05494dfdd	reuseIdentifier="Text"
+setting	collectionView	backgroundView	d589987efe374624	<view key="backgroundView" id="K-{n}"><rect key="frame" x="20" y="100" width="200" height="40"/></view>
+setting	collectionView	prefetchingEnabled	984f5e707533b530	prefetchingEnabled="NO"
+setting	collectionViewController	clearsSelectionOnViewWillAppear	8471d8873e9a0315	clearsSelectionOnViewWillAppear="NO"
+setting	colorWell	selectedColor	000a5b85041d847f	<color key="selectedColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	colorWell	supportsAlpha	b15354f924751a57	supportsAlpha="NO"
+setting	colorWell	title	1abc0e4259bfe8fb	<string key="title">Text</string>
+setting	colorWell	title	1abc0e4259bfe8fb	title="Text"
+setting	control	contentHorizontalAlignment	6ed5c25df48aa4ac	contentHorizontalAlignment="fill"
+setting	control	contentHorizontalAlignment	68508eb411adb879	contentHorizontalAlignment="leading"
+setting	control	contentHorizontalAlignment	fbcd61955f5d2e0a	contentHorizontalAlignment="left"
+setting	control	contentHorizontalAlignment	134018b985b81f07	contentHorizontalAlignment="right"
+setting	control	contentHorizontalAlignment	1d6c8cb0a9746eee	contentHorizontalAlignment="trailing"
+setting	control	contentVerticalAlignment	4dde1f6e7bed92bc	contentVerticalAlignment="bottom"
+setting	control	contentVerticalAlignment	049ce413c57ec792	contentVerticalAlignment="fill"
+setting	control	contentVerticalAlignment	e37dc7934cd3cb92	contentVerticalAlignment="top"
+setting	control	enabled	691aecdec8c51436	enabled="NO"
+setting	control	highlighted	42fecc5ee7fa592b	highlighted="YES"
+setting	control	selected	cd3b3e8541945fe5	selected="YES"
+setting	control	showsMenuAsPrimaryAction	f89a9d87d5d7a1fc	showsMenuAsPrimaryAction="YES"
+setting	control	toolTip	94e6e2d4a22ec302	<string key="toolTip">Text</string>
+setting	control	toolTip	94e6e2d4a22ec302	toolTip="Text"
+setting	datePicker	datePickerMode	df4a0d49ebf9e945	datePickerMode="countDownTimer"
+setting	datePicker	datePickerMode	392053a6bffc4f54	datePickerMode="date"
+setting	datePicker	datePickerMode	32daaa45ba47c8db	datePickerMode="time"
+setting	datePicker	maximumDate	0c3bc90eb0fb88b8	<date key="maximumDate" timeIntervalSinceReferenceDate="86400"/>
+setting	datePicker	minimumDate	e0631308afcb8aa6	<date key="minimumDate" timeIntervalSinceReferenceDate="86400"/>
+setting	datePicker	minuteInterval	8c2809a8debdbcce	minuteInterval="3"
+setting	gestureRecognizer	cancelsTouchesInView	8a8de514aa1e62e2	cancelsTouchesInView="NO"
+setting	gestureRecognizer	delaysTouchesBegan	34dccde8cdc4af4f	delaysTouchesBegan="YES"
+setting	gestureRecognizer	delaysTouchesEnded	6dd8867ed93c629e	delaysTouchesEnded="NO"
+setting	gestureRecognizer	enabled	7fbdf14443a7cbdf	enabled="NO"
+setting	glkView	drawableDepthFormat	70a074cd577333b4	drawableDepthFormat="16"
+setting	glkView	drawableDepthFormat	f1a87e23cac54a83	drawableDepthFormat="24"
+setting	glkView	drawableMultisample	8bc98c29a9994c80	drawableMultisample="4X"
+setting	glkView	drawableStencilFormat	26c45321c761b5ec	drawableStencilFormat="8"
+setting	glkView	enableSetNeedsDisplay	00d241fdc9f60f9e	enableSetNeedsDisplay="NO"
+setting	glkViewController	pauseOnWillResignActive	bd6e592edd33d931	pauseOnWillResignActive="NO"
+setting	glkViewController	preferredFramesPerSecond	290df86d9364b22a	preferredFramesPerSecond="3"
+setting	glkViewController	resumeOnDidBecomeActive	f14890c2330f5e05	resumeOnDidBecomeActive="NO"
+setting	imagePickerController	allowsImageEditing	c27d08ec52e54912	allowsImageEditing="YES"
+setting	imageView	adjustsImageWhenAncestorFocused	44a1c259053afdb2	adjustsImageWhenAncestorFocused="YES"
+setting	imageView	highlighted	add746c4ea679f8c	highlighted="YES"
+setting	imageView	highlightedImage	266494b418b69153	<imageReference key="highlightedImage" image="star" catalog="system"/>
+setting	imageView	highlightedImage	225b71e58d2cab66	highlightedImage="star"
+setting	imageView	image	8574e2174ac8b02c	<imageReference key="image" image="star" catalog="system"/>
+setting	imageView	image	ab0981aa7c7a0cf9	image="star"
+setting	imageView	tintColor	877e3bd37b33465e	<color key="tintColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	imageView	userInteractionEnabled	7a40cd48663db964	userInteractionEnabled="NO"
+setting	label	adjustsFontForContentSizeCategory	5e734abde484baaf	adjustsFontForContentSizeCategory="YES"
+setting	label	adjustsFontForContentSizeCategory	5e734abde484baaf	adjustsFontForContentSizeCategory="YES"
+setting	label	adjustsFontSizeToFit	03dbe3c8d3894d59	adjustsFontSizeToFit="NO"
+setting	label	adjustsLetterSpacingToFitWidth	032380cdc1d5dce6	adjustsLetterSpacingToFitWidth="YES"
+setting	label	baselineAdjustment	5ee6ecccf1a937ff	baselineAdjustment="alignBaselines"
+setting	label	baselineAdjustment	f7e2304fbb04b9d8	baselineAdjustment="none"
+setting	label	enabled	bf10f9c205ae1c71	enabled="NO"
+setting	label	enablesMarqueeWhenAncestorFocused	af54d9779d330311	enablesMarqueeWhenAncestorFocused="YES"
+setting	label	font	e8609dd0aa0c677f	<fontDescription key="fontDescription" type="system" pointSize="33"/>
+setting	label	lineBreakMode	71c0df59f73e6a0b	lineBreakMode="characterWrap"
+setting	label	lineBreakMode	71c0df59f73e6a0b	lineBreakMode="characterWrap"
+setting	label	lineBreakMode	edf54bcc413f0fe8	lineBreakMode="clip"
+setting	label	lineBreakMode	edf54bcc413f0fe8	lineBreakMode="clip"
+setting	label	lineBreakMode	48f1fe6fb891a181	lineBreakMode="headTruncation"
+setting	label	lineBreakMode	48f1fe6fb891a181	lineBreakMode="headTruncation"
+setting	label	lineBreakMode	802c94894d6d33bf	lineBreakMode="middleTruncation"
+setting	label	lineBreakMode	802c94894d6d33bf	lineBreakMode="middleTruncation"
+setting	label	lineBreakMode	d0606253d3878eca	lineBreakMode="wordWrap"
+setting	label	lineBreakMode	d0606253d3878eca	lineBreakMode="wordWrap"
+setting	label	lineBreakStrategy	72968e2eff8e2f02	<lineBreakStrategy key="lineBreakStrategy" hangulWordPriority="YES"/>
+setting	label	lineBreakStrategy	b985cac9c8d7f6d9	<lineBreakStrategy key="lineBreakStrategy" pushOut="YES"/>
+setting	label	minimumFontSize	c9fb8e7087d91d36	minimumFontSize="0.5"
+setting	label	minimumFontSize	67f2da57424b3612	minimumFontSize="3"
+setting	label	minimumScaleFactor	191e0a9cc74a24ae	minimumScaleFactor="0.5"
+setting	label	minimumScaleFactor	1b217685a4423963	minimumScaleFactor="3"
+setting	label	numberOfLines	ad94fa162c457a64	numberOfLines="3"
+setting	label	preferredMaxLayoutWidth	34ee5a9c4ecc1d62	preferredMaxLayoutWidth="0.5"
+setting	label	preferredMaxLayoutWidth	d3297af35ae2abc8	preferredMaxLayoutWidth="3"
+setting	label	shadowColor	ff89770b679c5332	<color key="shadowColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	label	shadowOffset	02f56c9b9805af01	<size key="shadowOffset" width="7" height="9"/>
+setting	label	showsExpansionTextWhenTruncated	f1c5b9c9cc53ae0d	showsExpansionTextWhenTruncated="YES"
+setting	label	text	dced1ece56e03062	<string key="text">Text</string>
+setting	label	text	dced1ece56e03062	text="Text"
+setting	label	textAlignment	cce65f5d5ae95776	textAlignment="center"
+setting	label	textAlignment	520abf6e10e41454	textAlignment="justified"
+setting	label	textAlignment	cf1fe672d774d365	textAlignment="natural"
+setting	label	textAlignment	d9fc38ea559fbf5f	textAlignment="right"
+setting	label	textColor	39f2fe9960dab3ac	<color key="textColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	label	userInteractionEnabled	35776704faa2cee4	userInteractionEnabled="NO"
+setting	lookAroundViewController	navigationEnabled	6ec93b2fa2340a90	navigationEnabled="YES"
+setting	lookAroundViewController	showsRoadLabels	6b2cf383a73c3026	showsRoadLabels="YES"
+setting	mapView	mapType	64be2a60635fbede	mapType="hybrid"
+setting	mapView	mapType	4a40be4b1d87d6df	mapType="hybridFlyover"
+setting	mapView	mapType	3af188ab683c14e2	mapType="mutedStandard"
+setting	mapView	mapType	2287c04cfe1b58a5	mapType="satellite"
+setting	mapView	mapType	a9b819e1b638c084	mapType="satelliteFlyover"
+setting	mapView	pitchButtonVisibility	8effee6497aa2001	pitchButtonVisibility="adaptive"
+setting	mapView	pitchButtonVisibility	1922cef4866c08e3	pitchButtonVisibility="visible"
+setting	mapView	pitchEnabled	80ec0d7947a88b31	pitchEnabled="NO"
+setting	mapView	rotateEnabled	6b051b5ce210f89d	rotateEnabled="NO"
+setting	mapView	scrollEnabled	ea0e0d053dea89f1	scrollEnabled="NO"
+setting	mapView	showsCompass	7d6c01b93b542293	showsCompass="NO"
+setting	mapView	showsPointsOfInterest	d829a21c6e4a0351	showsPointsOfInterest="NO"
+setting	mapView	showsScale	a19662577d89bdef	showsScale="YES"
+setting	mapView	showsTraffic	0ab3f9c4dce08702	showsTraffic="YES"
+setting	mapView	showsUserLocation	10ee883dd442b44f	showsUserLocation="YES"
+setting	mapView	showsUserTrackingButton	7221fad4ebc52d21	showsUserTrackingButton="YES"
+setting	mapView	zoomEnabled	52983adc9afc4829	zoomEnabled="NO"
+setting	mtkView	autoResizeDrawable	95898538c7ef5690	autoResizeDrawable="NO"
+setting	mtkView	clearDepth	5e9fddeff7bfa9af	clearDepth="0.5"
+setting	mtkView	clearDepth	afa4310bb65c1ce1	clearDepth="3"
+setting	mtkView	enableSetNeedsDisplay	efb4de64e6545afe	enableSetNeedsDisplay="YES"
+setting	mtkView	paused	a756e86f606a9c0c	paused="YES"
+setting	mtkView	preferredFramesPerSecond	12d8825fc7f492e6	preferredFramesPerSecond="3"
+setting	mtkView	sampleCount	4c9a98e5f9fb2bdd	sampleCount="3"
+setting	navigationBar	backIndicatorImage	35fdddaff56799c7	<imageReference key="backIndicatorImage" image="star" catalog="system"/>
+setting	navigationBar	backIndicatorImage	2b343142516237f5	backIndicatorImage="star"
+setting	navigationBar	backIndicatorTransitionMaskImage	074a41bfa72a99f3	<imageReference key="backIndicatorTransitionMaskImage" image="star" catalog="system"/>
+setting	navigationBar	backIndicatorTransitionMaskImage	7a8267d561d0a731	backIndicatorTransitionMaskImage="star"
+setting	navigationBar	barStyle	2f006040420dff55	barStyle="black"
+setting	navigationBar	barStyle	2f006040420dff55	barStyle="blackOpaque"
+setting	navigationBar	barStyle	bfccb34087b2d598	barStyle="blackTranslucent"
+setting	navigationBar	barTintColor	c4ffe4c4f24477df	<color key="barTintColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	navigationBar	compactAppearance	08729cd68cb1cdd4	<navigationBarAppearance key="compactAppearance" id="K-{n}"></navigationBarAppearance>
+setting	navigationBar	compactScrollEdgeAppearance	b2c5812eee2703e0	<navigationBarAppearance key="compactScrollEdgeAppearance" id="K-{n}"></navigationBarAppearance>
+setting	navigationBar	scrollEdgeAppearance	54ff95c489a291c5	<navigationBarAppearance key="scrollEdgeAppearance" id="K-{n}"></navigationBarAppearance>
+setting	navigationBar	shadowImage	03afcadff5ca683d	<imageReference key="shadowImage" image="star" catalog="system"/>
+setting	navigationBar	shadowImage	411b861b15feacb7	shadowImage="star"
+setting	navigationBar	standardAppearance	827b60e341328956	<navigationBarAppearance key="standardAppearance" id="K-{n}"></navigationBarAppearance>
+setting	navigationBar	tintColor	adc4d9ce9b0e03e2	<color key="tintColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	navigationBar	translucent	b8e5ea770c756e2f	translucent="NO"
+setting	navigationBarAppearance	backButtonAppearance	ade545a3083e0d01	<barButtonItemAppearance key="backButtonAppearance" id="K-{n}"></barButtonItemAppearance>
+setting	navigationBarAppearance	buttonAppearance	fd1fff8b981270ad	<barButtonItemAppearance key="buttonAppearance" id="K-{n}"></barButtonItemAppearance>
+setting	navigationBarAppearance	doneButtonAppearance	7f9e849f6028e8a1	<barButtonItemAppearance key="doneButtonAppearance" id="K-{n}"></barButtonItemAppearance>
+setting	navigationBarAppearance	titlePositionAdjustment	99197b99944db7f4	<offsetWrapper key="titlePositionAdjustment" horizontal="7" vertical="9"/>
+setting	navigationController	hidesBarsOnSwipe	01bfe961f6712e3f	hidesBarsOnSwipe="YES"
+setting	navigationController	hidesBarsWhenKeyboardAppears	c9e9e3e5097743f8	hidesBarsWhenKeyboardAppears="YES"
+setting	navigationController	hidesBarsWhenVerticallyCompact	547efe6e49dbdc6c	hidesBarsWhenVerticallyCompact="YES"
+setting	navigationController	navigationBarHidden	181a0f8f878a0ab0	navigationBarHidden="YES"
+setting	navigationController	toolbarHidden	6ff39c6ca53cca7d	toolbarHidden="NO"
+setting	pageControl	currentPageIndicatorTintColor	f08f02b1842abbbb	<color key="currentPageIndicatorTintColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	pageControl	defersCurrentPageDisplay	9a84a75f66c4fb28	defersCurrentPageDisplay="YES"
+setting	pageControl	hidesForSinglePage	1e9c580d27436305	hidesForSinglePage="YES"
+setting	pageControl	numberOfPages	f564a31fce85437b	numberOfPages="3"
+setting	pageControl	pageIndicatorTintColor	c7544628650f2150	<color key="pageIndicatorTintColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	pageViewController	doubleSided	0ebb3972a82805d8	doubleSided="YES"
+setting	pageViewController	navigationOrientation	cb824dae94637c85	navigationOrientation="vertical"
+setting	pageViewController	spineLocation	9e1d8f5a1269d503	spineLocation="max"
+setting	pageViewController	spineLocation	0e9148631c5ff555	spineLocation="min"
+setting	pageViewController	spineLocation	d8658f3ab49f3cfa	spineLocation="none"
+setting	pageViewController	transitionStyle	6f43b95cb5df1323	transitionStyle="scroll"
+setting	panGestureRecognizer	maximumNumberOfTouches	5811b66e11410fd7	maximumNumberOfTouches="3"
+setting	panGestureRecognizer	minimumNumberOfTouches	cb625059c1d5a2c1	minimumNumberOfTouches="3"
+setting	pongPressGestureRecognizer	allowableMovement	1db1d1d1d0889cf1	allowableMovement="0.5"
+setting	pongPressGestureRecognizer	allowableMovement	a7650036d359b397	allowableMovement="3"
+setting	pongPressGestureRecognizer	minimumPressDuration	cf3577d88c42c1f4	minimumPressDuration="3"
+setting	pongPressGestureRecognizer	numberOfTapsRequired	4339e435b8a50af2	numberOfTapsRequired="3"
+setting	pongPressGestureRecognizer	numberOfTouchesRequired	b6e7f7cfc774d154	numberOfTouchesRequired="3"
+setting	progressView	progress	d94754214aa3ee69	progress="0.5"
+setting	progressView	progress	7eae7c3e9fe99151	progress="3"
+setting	progressView	progressImage	bb7ffa8ffab68b62	<imageReference key="progressImage" image="star" catalog="system"/>
+setting	progressView	progressImage	e8742d40c9d32a98	progressImage="star"
+setting	progressView	progressTintColor	b38dc569651d2ca7	<color key="progressTintColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	progressView	progressViewStyle	ef279dfac73d10b0	progressViewStyle="bar"
+setting	progressView	trackImage	701ca4c395acf810	<imageReference key="trackImage" image="star" catalog="system"/>
+setting	progressView	trackImage	377d9570393a60c2	trackImage="star"
+setting	progressView	trackTintColor	93c8ab0ca9aa279d	<color key="trackTintColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	refreshControl	tintColor	d436060141f718e8	<color key="tintColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	sceneKitView	allowsCameraControl	7cdbe675dfb46088	allowsCameraControl="YES"
+setting	scrollView	alwaysBounceHorizontal	fe8ae1bdd2841d9d	alwaysBounceHorizontal="YES"
+setting	scrollView	alwaysBounceVertical	4587a1ed99bc1aab	alwaysBounceVertical="YES"
+setting	scrollView	bounces	6ff00b88da7a3544	bounces="NO"
+setting	scrollView	bouncesZoom	c15423adae657c96	bouncesZoom="NO"
+setting	scrollView	canCancelContentTouches	c535aeab1784f785	canCancelContentTouches="NO"
+setting	scrollView	contentInsetAdjustmentBehavior	0e9650b04c87aeb3	contentInsetAdjustmentBehavior="always"
+setting	scrollView	contentInsetAdjustmentBehavior	5eb4c38590854be8	contentInsetAdjustmentBehavior="never"
+setting	scrollView	contentInsetAdjustmentBehavior	1f4da369ea640761	contentInsetAdjustmentBehavior="scrollableAxes"
+setting	scrollView	delaysContentTouches	8ea264ff357bab9b	delaysContentTouches="NO"
+setting	scrollView	directionalLockEnabled	9a6d4d19a421b136	directionalLockEnabled="YES"
+setting	scrollView	indicatorStyle	617e8cd1cda19cbe	indicatorStyle="black"
+setting	scrollView	indicatorStyle	7606358b2756925b	indicatorStyle="white"
+setting	scrollView	keyboardDismissMode	8d702404ab885dcb	keyboardDismissMode="interactive"
+setting	scrollView	keyboardDismissMode	f171ed071296040e	keyboardDismissMode="onDrag"
+setting	scrollView	maximumZoomScale	024a1cca69fedecf	maximumZoomScale="0.5"
+setting	scrollView	maximumZoomScale	2137ea5c78309e39	maximumZoomScale="3"
+setting	scrollView	minimumZoomScale	d780555f4d63cc45	minimumZoomScale="0.5"
+setting	scrollView	minimumZoomScale	456cb129f1ca31b3	minimumZoomScale="3"
+setting	scrollView	pagingEnabled	a69e8c43835ce873	pagingEnabled="YES"
+setting	scrollView	scrollEnabled	12cf4b7f98c8bad1	scrollEnabled="NO"
+setting	scrollView	scrollIndicatorInsets	515ba55a3a885610	<inset key="scrollIndicatorInsets" minX="1" minY="2" maxX="3" maxY="4"/>
+setting	scrollView	showsHorizontalScrollIndicator	49139b03ada6d113	showsHorizontalScrollIndicator="NO"
+setting	scrollView	showsVerticalScrollIndicator	ee295b475029ffc1	showsVerticalScrollIndicator="NO"
+setting	searchBar	backgroundImage	5f4e3747cde02a89	<imageReference key="backgroundImage" image="star" catalog="system"/>
+setting	searchBar	backgroundImage	9f9e0455beacf4f3	backgroundImage="star"
+setting	searchBar	barStyle	3d894a5ef67fc7a1	barStyle="black"
+setting	searchBar	barStyle	3d894a5ef67fc7a1	barStyle="blackOpaque"
+setting	searchBar	barStyle	38f22f3c06f28bec	barStyle="blackTranslucent"
+setting	searchBar	barTintColor	698306ff9e9aa8b1	<color key="barTintColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	searchBar	enabled	5070f742e456287c	enabled="NO"
+setting	searchBar	placeholder	c67e3219dc0006b7	<string key="placeholder">Text</string>
+setting	searchBar	placeholder	c67e3219dc0006b7	placeholder="Text"
+setting	searchBar	prompt	c3af2e3e9e7640ea	<string key="prompt">Text</string>
+setting	searchBar	prompt	c3af2e3e9e7640ea	prompt="Text"
+setting	searchBar	scopeBarBackgroundImage	d2b1d383cc90154e	<imageReference key="scopeBarBackgroundImage" image="star" catalog="system"/>
+setting	searchBar	scopeBarBackgroundImage	89550f41a8d862d4	scopeBarBackgroundImage="star"
+setting	searchBar	searchBarStyle	e8261eb4e14d4290	searchBarStyle="minimal"
+setting	searchBar	searchBarStyle	4c184cdd514caffd	searchBarStyle="prominent"
+setting	searchBar	searchFieldBackgroundPositionAdjustment	01f636aef11523d7	<offsetWrapper key="searchFieldBackgroundPositionAdjustment" horizontal="7" vertical="9"/>
+setting	searchBar	searchTextPositionAdjustment	e9c172957438a084	<offsetWrapper key="searchTextPositionAdjustment" horizontal="7" vertical="9"/>
+setting	searchBar	showsBookmarkButton	815d863a60e92861	showsBookmarkButton="YES"
+setting	searchBar	showsCancelButton	f8d6aa5f17033567	showsCancelButton="YES"
+setting	searchBar	showsScopeBar	a5dfba96b4b442ee	showsScopeBar="YES"
+setting	searchBar	showsSearchResultsButton	5c345ae54d171298	showsSearchResultsButton="YES"
+setting	searchBar	text	9bd2e968af4ca196	<string key="text">Text</string>
+setting	searchBar	text	9bd2e968af4ca196	text="Text"
+setting	searchBar	tintColor	5365843a22f7faa6	<color key="tintColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	searchBar	translucent	0f328308dfa64c4b	translucent="NO"
+setting	segmentedControl	apportionsSegmentWidthsByContent	c738b3264f76d738	apportionsSegmentWidthsByContent="YES"
+setting	segmentedControl	momentary	e192a1294f43fafc	momentary="YES"
+setting	segmentedControl	selectedSegmentTintColor	cc611d548f0308a7	<color key="selectedSegmentTintColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	slider	continuous	a394527f73bb7894	continuous="NO"
+setting	slider	maxValue	df6af1312426fcbf	maxValue="0.5"
+setting	slider	maxValue	2f604812782702a1	maxValue="3"
+setting	slider	maximumTrackTintColor	0316b97e2637f07d	<color key="maximumTrackTintColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	slider	maximumValueImage	88e7acda5a580c7d	<imageReference key="maximumValueImage" image="star" catalog="system"/>
+setting	slider	maximumValueImage	0aa9d1c4c5f1eef7	maximumValueImage="star"
+setting	slider	minValue	a61847ab7699d7f1	minValue="0.5"
+setting	slider	minValue	236a83edee8bf37f	minValue="3"
+setting	slider	minimumTrackTintColor	a225688c3be0086f	<color key="minimumTrackTintColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	slider	minimumValueImage	991a2ddd82281167	<imageReference key="minimumValueImage" image="star" catalog="system"/>
+setting	slider	minimumValueImage	4d2338bece0c0195	minimumValueImage="star"
+setting	slider	preferredBehavioralStyle	0f974569c1474c04	preferredBehavioralStyle="mac"
+setting	slider	preferredBehavioralStyle	e533ee232393e951	preferredBehavioralStyle="pad"
+setting	slider	thumbTintColor	9953daed4dfefacb	<color key="thumbTintColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	slider	value	8a46264bdaa4425b	value="0.5"
+setting	slider	value	8972673ad96fd6c5	value="3"
+setting	splitViewController	maximumPrimaryColumnWidth	bc3a0a5f122be467	maximumPrimaryColumnWidth="0.5"
+setting	splitViewController	maximumPrimaryColumnWidth	a507edd319906e09	maximumPrimaryColumnWidth="3"
+setting	splitViewController	maximumSupplementaryColumnWidth	90ce8b77b0d42a32	maximumSupplementaryColumnWidth="0.5"
+setting	splitViewController	maximumSupplementaryColumnWidth	311b017819bb4188	maximumSupplementaryColumnWidth="3"
+setting	splitViewController	minimumPrimaryColumnWidth	96e9b29bcae3ec0d	minimumPrimaryColumnWidth="0.5"
+setting	splitViewController	minimumPrimaryColumnWidth	d3e18d1187b6aee3	minimumPrimaryColumnWidth="3"
+setting	splitViewController	minimumSupplementaryColumnWidth	6615fe889541c24c	minimumSupplementaryColumnWidth="0.5"
+setting	splitViewController	minimumSupplementaryColumnWidth	c35533629abaa5de	minimumSupplementaryColumnWidth="3"
+setting	splitViewController	preferredDisplayMode	41a9d409c6b1f78f	preferredDisplayMode="secondaryOnly"
+setting	splitViewController	preferredPrimaryColumnWidthFraction	6ac96d4d524d630c	preferredPrimaryColumnWidthFraction="0.5"
+setting	splitViewController	preferredPrimaryColumnWidthFraction	7e03052802f0729e	preferredPrimaryColumnWidthFraction="3"
+setting	splitViewController	preferredSupplementaryColumnWidthFraction	10ed8ceafc4205cd	preferredSupplementaryColumnWidthFraction="0.5"
+setting	splitViewController	preferredSupplementaryColumnWidthFraction	3b7e261422c803a3	preferredSupplementaryColumnWidthFraction="3"
+setting	splitViewController	presentsWithGesture	f53b306e128c1ec3	presentsWithGesture="NO"
+setting	splitViewController	primaryBackgroundStyle	3e93aac9894fd36e	primaryBackgroundStyle="sidebar"
+setting	splitViewController	primaryEdge	12030253e7e893f9	primaryEdge="trailing"
+setting	stackView	alignment	a8c7d22f26b74ab3	alignment="bottom"
+setting	stackView	alignment	1471f3a774aa7442	alignment="center"
+setting	stackView	alignment	27a89785a8b52bd5	alignment="firstBaseline"
+setting	stackView	alignment	395cd6e34f620b38	alignment="lastBaseline"
+setting	stackView	alignment	9ed733ea8a66a68c	alignment="leading"
+setting	stackView	alignment	9ed733ea8a66a68c	alignment="top"
+setting	stackView	alignment	a8c7d22f26b74ab3	alignment="trailing"
+setting	stackView	axis	ff6c732e0e3f080a	axis="vertical"
+setting	stackView	baselineRelativeArrangement	bd59403a597d7cd4	baselineRelativeArrangement="YES"
+setting	stackView	distribution	fce5380eaaaf7793	distribution="equalCentering"
+setting	stackView	distribution	329bc99d20bb934e	distribution="equalSpacing"
+setting	stackView	distribution	fbfc7f2901aa49a4	distribution="fillEqually"
+setting	stackView	distribution	aff7ca72a365adf9	distribution="fillProportionally"
+setting	stackView	spacing	97f43b30d1b4f82a	spacing="0.5"
+setting	stackView	spacing	d3d7a5d853ab7724	spacing="3"
+setting	stepper	autorepeat	901903c7fd8dace2	autorepeat="NO"
+setting	stepper	continuous	5a03e782e53d8009	continuous="NO"
+setting	stepper	maximumValue	84761706d69bbc08	maximumValue="0.5"
+setting	stepper	maximumValue	a63689036f7f838a	maximumValue="3"
+setting	stepper	minimumValue	5586afc7629c0c3c	minimumValue="0.5"
+setting	stepper	minimumValue	737d98616eef452e	minimumValue="3"
+setting	stepper	stepValue	5dc8b795d6c50452	stepValue="0.5"
+setting	stepper	stepValue	99c343bb3b5e6480	stepValue="3"
+setting	stepper	value	7cde0229c77f45b2	value="0.5"
+setting	stepper	value	9fe02b18300c0308	value="3"
+setting	stepper	wraps	dda46b8cf9131276	wraps="YES"
+setting	swipeGestureRecognizer	numberOfTouchesRequired	011774f191f6d9b7	numberOfTouchesRequired="3"
+setting	switch	on	3b028d091bfec2e4	on="YES"
+setting	switch	onTintColor	d04acc552b3a7ecf	<color key="onTintColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	switch	preferredStyle	56217a2f2f9adebe	preferredStyle="checkbox"
+setting	switch	preferredStyle	fc0b40d816ce274b	preferredStyle="sliding"
+setting	switch	thumbTintColor	d67aa8a13f94e108	<color key="thumbTintColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	switch	title	9714f1de8521c478	<string key="title">Text</string>
+setting	switch	title	9714f1de8521c478	title="Text"
+setting	tabBar	backgroundImage	962e5fa5c50cd14b	<imageReference key="backgroundImage" image="star" catalog="system"/>
+setting	tabBar	backgroundImage	92a18e5da69485c9	backgroundImage="star"
+setting	tabBar	barStyle	4fed049602e553dd	barStyle="black"
+setting	tabBar	barStyle	4fed049602e553dd	barStyle="blackOpaque"
+setting	tabBar	barStyle	abd9fee3d2bdb8f0	barStyle="blackTranslucent"
+setting	tabBar	barTintColor	18e06763c6f3599f	<color key="barTintColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	tabBar	itemPositioning	1446eeba082de05e	itemPositioning="centered"
+setting	tabBar	itemPositioning	2e25646a2115db91	itemPositioning="fill"
+setting	tabBar	itemSpacing	7fe66de27c12a1d1	itemSpacing="0.5"
+setting	tabBar	itemSpacing	5f424040241b00af	itemSpacing="3"
+setting	tabBar	itemWidth	f0f8f1513c1b3ed0	itemWidth="0.5"
+setting	tabBar	itemWidth	89d054e98e81520e	itemWidth="3"
+setting	tabBar	scrollEdgeAppearance	0be3b56f8d08995b	<tabBarAppearance key="scrollEdgeAppearance" id="K-{n}"></tabBarAppearance>
+setting	tabBar	selectedImageTintColor	b32f8ea5493ce658	<color key="selectedImageTintColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	tabBar	selectionIndicatorImage	9206918723a8ebf0	<imageReference key="selectionIndicatorImage" image="star" catalog="system"/>
+setting	tabBar	selectionIndicatorImage	5df5ff360cda61a2	selectionIndicatorImage="star"
+setting	tabBar	standardAppearance	43c15e29ce8122c7	<tabBarAppearance key="standardAppearance" id="K-{n}"></tabBarAppearance>
+setting	tabBar	translucent	205410cd2f0da5ec	translucent="NO"
+setting	tabBarAppearance	compactInlineLayoutAppearance	b56bd95539823457	<tabBarItemAppearance key="compactInlineLayoutAppearance" id="K-{n}"></tabBarItemAppearance>
+setting	tabBarAppearance	inlineLayoutAppearance	bbfc92884ca05c2b	<tabBarItemAppearance key="inlineLayoutAppearance" id="K-{n}"></tabBarItemAppearance>
+setting	tabBarAppearance	stackedLayoutAppearance	6448d334918a5b15	<tabBarItemAppearance key="stackedLayoutAppearance" id="K-{n}"></tabBarItemAppearance>
+setting	tabBarItem	badgeColor	177a6d4e546db776	<color key="badgeColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	tabBarItem	badgeValue	68245c9e21bd2e58	<string key="badgeValue">Text</string>
+setting	tabBarItem	badgeValue	68245c9e21bd2e58	badgeValue="Text"
+setting	tabBarItem	selectedImage	90c88d7a4ee9d5cd	<imageReference key="selectedImage" image="star" catalog="system"/>
+setting	tabBarItem	selectedImage	9ec11fd97a655e1a	selectedImage="star"
+setting	tabBarItem	systemItem	9f77ebcf036b56d7	systemItem="bookmarks"
+setting	tabBarItem	systemItem	77ed97e15994620d	systemItem="contacts"
+setting	tabBarItem	systemItem	6d4eaa9d0343cee9	systemItem="downloads"
+setting	tabBarItem	systemItem	286682435068c5f1	systemItem="favorites"
+setting	tabBarItem	systemItem	089df288cac4aba6	systemItem="featured"
+setting	tabBarItem	systemItem	62abcfa465d88612	systemItem="history"
+setting	tabBarItem	systemItem	21fd6ccfee8476eb	systemItem="mostRecent"
+setting	tabBarItem	systemItem	b4b20d7b0e449316	systemItem="mostViewed"
+setting	tabBarItem	systemItem	760c730678deaf70	systemItem="recents"
+setting	tabBarItem	systemItem	c9ec2132ab07dc6c	systemItem="search"
+setting	tabBarItem	systemItem	ac1ab9fb426689fb	systemItem="topRated"
+setting	tabBarItem	titlePositionAdjustment	76152ce06cf4c9f3	<offsetWrapper key="titlePositionAdjustment" horizontal="7" vertical="9"/>
+setting	tableView	allowsMultipleSelection	683c2909060c4fa8	allowsMultipleSelection="YES"
+setting	tableView	allowsMultipleSelectionDuringEditing	37e168f0a1530adb	allowsMultipleSelectionDuringEditing="YES"
+setting	tableView	allowsSelection	126a5ceae00d0451	allowsSelection="NO"
+setting	tableView	allowsSelectionDuringEditing	f41dd655b43a29c7	allowsSelectionDuringEditing="YES"
+setting	tableView	estimatedRowHeight	5ea21e5dd92b36e0	estimatedRowHeight="0.5"
+setting	tableView	estimatedRowHeight	3a0deef1bd9ded1d	estimatedRowHeight="3"
+setting	tableView	estimatedSectionFooterHeight	2866faa44956c318	estimatedSectionFooterHeight="0.5"
+setting	tableView	estimatedSectionFooterHeight	e6afa7b9c7dc073d	estimatedSectionFooterHeight="3"
+setting	tableView	estimatedSectionHeaderHeight	f4422e40d9b72804	estimatedSectionHeaderHeight="0.5"
+setting	tableView	estimatedSectionHeaderHeight	5696974a78d66a8f	estimatedSectionHeaderHeight="3"
+setting	tableView	rowHeight	e34f5849d5803513	rowHeight="0.5"
+setting	tableView	rowHeight	04591bbf3a275d4d	rowHeight="3"
+setting	tableView	sectionFooterHeight	9659bf8f64f0c953	sectionFooterHeight="0.5"
+setting	tableView	sectionFooterHeight	88a27dd93efad63d	sectionFooterHeight="3"
+setting	tableView	sectionHeaderHeight	f270711417df55dd	sectionHeaderHeight="0.5"
+setting	tableView	sectionHeaderHeight	7b0c3620413ba1b7	sectionHeaderHeight="3"
+setting	tableView	sectionIndexBackgroundColor	e38f14f488ccffc9	<color key="sectionIndexBackgroundColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	tableView	sectionIndexColor	21598cfb90146839	<color key="sectionIndexColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	tableView	sectionIndexMinimumDisplayRowCount	efef0e62753f818a	sectionIndexMinimumDisplayRowCount="3"
+setting	tableView	sectionIndexTrackingBackgroundColor	584d11748cdd0c54	<color key="sectionIndexTrackingBackgroundColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	tableView	separatorColor	9fe68d9038605f8d	<color key="separatorColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	tableView	separatorInset	5a3c913da684a4e4	<inset key="separatorInset" minX="1" minY="2" maxX="3" maxY="4"/>
+setting	tableView	separatorStyle	8cf38438825d2477	separatorStyle="none"
+setting	tableView	separatorStyle	339686c59c421c80	separatorStyle="singleLineEtched"
+setting	tableView	style	8f12229d07616243	style="grouped"
+setting	tableView	style	e0dd050dd9e041d4	style="insetGrouped"
+setting	tableView	tableFooterView	e482b36c4e719503	<view key="tableFooterView" id="K-{n}"><rect key="frame" x="20" y="100" width="200" height="40"/></view>
+setting	tableView	tableHeaderView	89e4c4038eccd1de	<view key="tableHeaderView" id="K-{n}"><rect key="frame" x="20" y="100" width="200" height="40"/></view>
+setting	tableViewCell	accessoryType	76a2a925c0fd5e5c	accessoryType="checkmark"
+setting	tableViewCell	accessoryType	67e1b328956aa2e9	accessoryType="detailButton"
+setting	tableViewCell	accessoryType	8916a828e0d2818b	accessoryType="detailDisclosureButton"
+setting	tableViewCell	accessoryType	50f18f221c77b5c6	accessoryType="disclosureIndicator"
+setting	tableViewCell	editingAccessoryType	99d9cd48ae2e0598	editingAccessoryType="checkmark"
+setting	tableViewCell	editingAccessoryType	d4f02a337adff44d	editingAccessoryType="detailButton"
+setting	tableViewCell	editingAccessoryType	1f48b985224b5a77	editingAccessoryType="detailDisclosureButton"
+setting	tableViewCell	editingAccessoryType	d84284eac6b2dda2	editingAccessoryType="disclosureIndicator"
+setting	tableViewCell	focusStyle	2f38e7857b987511	focusStyle="custom"
+setting	tableViewCell	indentationLevel	4a988052f1cb59ad	indentationLevel="3"
+setting	tableViewCell	indentationWidth	ed57b55fede7688a	indentationWidth="0.5"
+setting	tableViewCell	indentationWidth	8258ab3d1027f954	indentationWidth="3"
+setting	tableViewCell	reuseIdentifier	5247471b89dd37f0	<string key="reuseIdentifier">Text</string>
+setting	tableViewCell	reuseIdentifier	5247471b89dd37f0	reuseIdentifier="Text"
+setting	tableViewCell	selectionStyle	7331d3a1efc3d885	selectionStyle="default"
+setting	tableViewCell	selectionStyle	86a784d0b388910b	selectionStyle="gray"
+setting	tableViewCell	selectionStyle	d8d55eadb46c121d	selectionStyle="none"
+setting	tableViewCell	separatorInset	938f1cc6c86b2304	<inset key="separatorInset" minX="1" minY="2" maxX="3" maxY="4"/>
+setting	tableViewCell	showsReorderControl	176498c74dd59092	showsReorderControl="YES"
+setting	tableViewController	clearsSelectionOnViewWillAppear	ccfee75b58a35fcf	clearsSelectionOnViewWillAppear="NO"
+setting	tableViewController	refreshControl	3b1a16c530d5e131	<refreshControl key="refreshControl" id="K-{n}"><rect key="frame" x="20" y="100" width="200" height="40"/></refreshControl>
+setting	tapGestureRecognizer	buttonMaskRequired	f6614a51beba8a65	<eventButtonMask key="buttonMaskRequired" secondary="YES"/>
+setting	tapGestureRecognizer	numberOfTapsRequired	16f2b50100592ab2	numberOfTapsRequired="3"
+setting	tapGestureRecognizer	numberOfTouchesRequired	ceba7dd569d65b13	numberOfTouchesRequired="3"
+setting	textField	adjustsFontSizeToFit	d1dc30935697ae58	adjustsFontSizeToFit="NO"
+setting	textField	allowsEditingTextAttributes	a623eb2ed1557b5e	allowsEditingTextAttributes="YES"
+setting	textField	autocapitalizationType	8cdc80f46fdfe573	<textInputTraits key="textInputTraits" autocapitalizationType="allCharacters"/>
+setting	textField	autocapitalizationType	b4a946013f27c596	<textInputTraits key="textInputTraits" autocapitalizationType="sentences"/>
+setting	textField	autocapitalizationType	a97c2c9a52334215	<textInputTraits key="textInputTraits" autocapitalizationType="words"/>
+setting	textField	autocorrectionType	63d8afdac8c84f1d	<textInputTraits key="textInputTraits" autocorrectionType="no"/>
+setting	textField	autocorrectionType	3fd8d4ca963c213e	<textInputTraits key="textInputTraits" autocorrectionType="yes"/>
+setting	textField	background	3ea5be16f9b8f9ab	<imageReference key="background" image="star" catalog="system"/>
+setting	textField	background	46f6befdb70b7b58	background="star"
+setting	textField	borderStyle	a7aa8911bccf0d1e	borderStyle="bezel"
+setting	textField	borderStyle	2c82bad714f11b7d	borderStyle="line"
+setting	textField	borderStyle	03e477c03004b08e	borderStyle="roundedRect"
+setting	textField	clearButtonMode	d9cd187c69794dac	clearButtonMode="always"
+setting	textField	clearButtonMode	fa84dcacc6143377	clearButtonMode="unlessEditing"
+setting	textField	clearButtonMode	c7281343ecea6436	clearButtonMode="whileEditing"
+setting	textField	clearsOnBeginEditing	dd798becb0893b70	clearsOnBeginEditing="YES"
+setting	textField	disabledBackground	e679acacdd558698	<imageReference key="disabledBackground" image="star" catalog="system"/>
+setting	textField	disabledBackground	e1ea4bb34934e1ab	disabledBackground="star"
+setting	textField	enablesReturnKeyAutomatically	b6526b93a12ef20a	<textInputTraits key="textInputTraits" enablesReturnKeyAutomatically="YES"/>
+setting	textField	font	b67f90b4007ee07f	<fontDescription key="fontDescription" type="system" pointSize="33"/>
+setting	textField	keyboardAppearance	0af23a86a4e12f7d	<textInputTraits key="textInputTraits" keyboardAppearance="alert"/>
+setting	textField	keyboardAppearance	0af23a86a4e12f7d	<textInputTraits key="textInputTraits" keyboardAppearance="dark"/>
+setting	textField	keyboardAppearance	194b16cf152e069e	<textInputTraits key="textInputTraits" keyboardAppearance="light"/>
+setting	textField	keyboardType	3fe061e3011ca58f	<textInputTraits key="textInputTraits" keyboardType="alphabet"/>
+setting	textField	keyboardType	d564d92baa0865fa	<textInputTraits key="textInputTraits" keyboardType="decimalPad"/>
+setting	textField	keyboardType	df4813c7949d6ecd	<textInputTraits key="textInputTraits" keyboardType="emailAddress"/>
+setting	textField	keyboardType	595ebc8476684a20	<textInputTraits key="textInputTraits" keyboardType="namePhonePad"/>
+setting	textField	keyboardType	2f63c696249bb46e	<textInputTraits key="textInputTraits" keyboardType="numberPad"/>
+setting	textField	keyboardType	7619215dc22327c4	<textInputTraits key="textInputTraits" keyboardType="numbersAndPunctuation"/>
+setting	textField	keyboardType	2995bbf9998c3bab	<textInputTraits key="textInputTraits" keyboardType="phonePad"/>
+setting	textField	keyboardType	5b2cc432bdc55bb7	<textInputTraits key="textInputTraits" keyboardType="twitter"/>
+setting	textField	keyboardType	1c0670a590001f19	<textInputTraits key="textInputTraits" keyboardType="webSearch"/>
+setting	textField	minimumFontSize	f2cd8bdd019667a2	minimumFontSize="0.5"
+setting	textField	minimumFontSize	85154313510092c8	minimumFontSize="3"
+setting	textField	placeholder	28b7caac3f8bbb3f	<string key="placeholder">Text</string>
+setting	textField	placeholder	28b7caac3f8bbb3f	placeholder="Text"
+setting	textField	returnKeyType	e36319536f42b106	<textInputTraits key="textInputTraits" returnKeyType="continue"/>
+setting	textField	returnKeyType	b893dc9802511785	<textInputTraits key="textInputTraits" returnKeyType="done"/>
+setting	textField	returnKeyType	3f9ce2e7ce3c17e3	<textInputTraits key="textInputTraits" returnKeyType="emergencyCall"/>
+setting	textField	returnKeyType	cfd63d387ec9bf1d	<textInputTraits key="textInputTraits" returnKeyType="go"/>
+setting	textField	returnKeyType	abd662284c3d913e	<textInputTraits key="textInputTraits" returnKeyType="google"/>
+setting	textField	returnKeyType	cbe62eb9d4f35bfb	<textInputTraits key="textInputTraits" returnKeyType="join"/>
+setting	textField	returnKeyType	0bba7792a720d8d4	<textInputTraits key="textInputTraits" returnKeyType="next"/>
+setting	textField	returnKeyType	42e8a3723fa834e1	<textInputTraits key="textInputTraits" returnKeyType="route"/>
+setting	textField	returnKeyType	98f2d6f6b09a10a2	<textInputTraits key="textInputTraits" returnKeyType="search"/>
+setting	textField	returnKeyType	849a03e6f20b5cdf	<textInputTraits key="textInputTraits" returnKeyType="send"/>
+setting	textField	returnKeyType	1e98b8afbeecf518	<textInputTraits key="textInputTraits" returnKeyType="yahoo"/>
+setting	textField	secureTextEntry	f4ea06a95a22a3f2	<textInputTraits key="textInputTraits" secureTextEntry="YES"/>
+setting	textField	smartDashesType	77450f1e6db3e186	<textInputTraits key="textInputTraits" smartDashesType="no"/>
+setting	textField	smartDashesType	14938ae8ef105cc5	<textInputTraits key="textInputTraits" smartDashesType="yes"/>
+setting	textField	smartInsertDeleteType	58fa0b26891b2918	<textInputTraits key="textInputTraits" smartInsertDeleteType="no"/>
+setting	textField	smartInsertDeleteType	457ba59259e31f23	<textInputTraits key="textInputTraits" smartInsertDeleteType="yes"/>
+setting	textField	smartQuotesType	95e303bab8cfd5b1	<textInputTraits key="textInputTraits" smartQuotesType="no"/>
+setting	textField	smartQuotesType	c3242c401429a372	<textInputTraits key="textInputTraits" smartQuotesType="yes"/>
+setting	textField	spellCheckingType	12d9cb555fb17084	<textInputTraits key="textInputTraits" spellCheckingType="no"/>
+setting	textField	spellCheckingType	6db8a91dfed1074f	<textInputTraits key="textInputTraits" spellCheckingType="yes"/>
+setting	textField	text	c30d615c523d06c7	<string key="text">Text</string>
+setting	textField	text	c30d615c523d06c7	text="Text"
+setting	textField	textAlignment	627ad17ca0d4c7cf	textAlignment="center"
+setting	textField	textAlignment	2d742b3f1d884ddd	textAlignment="justified"
+setting	textField	textAlignment	276aa0c77e98cbc6	textAlignment="natural"
+setting	textField	textAlignment	137e46cae39666e8	textAlignment="right"
+setting	textField	textColor	d10b84b4418cd2ed	<color key="textColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	textView	adjustsFontForContentSizeCategory	d931cbb9a878e8de	adjustsFontForContentSizeCategory="YES"
+setting	textView	allowsEditingTextAttributes	10f13c410c21e255	allowsEditingTextAttributes="YES"
+setting	textView	dataDetectorTypes	3ef7c399637dc146	<dataDetectorType key="dataDetectorTypes" address="YES"/>
+setting	textView	dataDetectorTypes	9bf5ca87e1c792da	<dataDetectorType key="dataDetectorTypes" calendarEvent="YES"/>
+setting	textView	dataDetectorTypes	9fce4efc189e1ead	<dataDetectorType key="dataDetectorTypes" flightNumber="YES"/>
+setting	textView	dataDetectorTypes	b0ef641979c43e40	<dataDetectorType key="dataDetectorTypes" link="YES"/>
+setting	textView	dataDetectorTypes	19329cb05df93b22	<dataDetectorType key="dataDetectorTypes" lookupSuggestion="YES"/>
+setting	textView	dataDetectorTypes	d683b04b2e47a4d9	<dataDetectorType key="dataDetectorTypes" phoneNumber="YES"/>
+setting	textView	dataDetectorTypes	db008e47dbd9472b	<dataDetectorType key="dataDetectorTypes" shipmentTrackingNumber="YES"/>
+setting	textView	editable	3dc40c4e40dc29a1	editable="NO"
+setting	textView	findInteractionEnabled	607202570116c228	findInteractionEnabled="YES"
+setting	textView	font	c518eb225df9843a	<fontDescription key="fontDescription" type="system" pointSize="33"/>
+setting	textView	selectable	4df418d14832d49d	selectable="NO"
+setting	textView	text	adb88b32244c3c73	<string key="text">Text</string>
+setting	textView	text	adb88b32244c3c73	text="Text"
+setting	textView	textAlignment	667e8e70cdc7606b	textAlignment="center"
+setting	textView	textAlignment	bdfe29f08bbc31cd	textAlignment="justified"
+setting	textView	textAlignment	3c2cc83c0df17af0	textAlignment="natural"
+setting	textView	textAlignment	a83a5565a3594476	textAlignment="right"
+setting	textView	textColor	907edf868d0b4062	<color key="textColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	toolbar	barStyle	07d2d76f4c280872	barStyle="black"
+setting	toolbar	barStyle	07d2d76f4c280872	barStyle="blackOpaque"
+setting	toolbar	barStyle	4ebc5fbcb26a1349	barStyle="blackTranslucent"
+setting	toolbar	barTintColor	d53cd2a115b80fde	<color key="barTintColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	toolbar	compactAppearance	15da158a726d851c	<toolbarAppearance key="compactAppearance" id="K-{n}"></toolbarAppearance>
+setting	toolbar	compactScrollEdgeAppearance	a36fd901bfc26cf4	<toolbarAppearance key="compactScrollEdgeAppearance" id="K-{n}"></toolbarAppearance>
+setting	toolbar	scrollEdgeAppearance	3a609628535f4aab	<toolbarAppearance key="scrollEdgeAppearance" id="K-{n}"></toolbarAppearance>
+setting	toolbar	standardAppearance	81e77581e162d9c1	<toolbarAppearance key="standardAppearance" id="K-{n}"></toolbarAppearance>
+setting	toolbar	tintColor	30b209226ff22d47	<color key="tintColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	toolbar	translucent	d7195df55abbd49f	translucent="NO"
+setting	toolbarAppearance	buttonAppearance	11745616a5336752	<barButtonItemAppearance key="buttonAppearance" id="K-{n}"></barButtonItemAppearance>
+setting	toolbarAppearance	doneButtonAppearance	4851a32485659aa2	<barButtonItemAppearance key="doneButtonAppearance" id="K-{n}"></barButtonItemAppearance>
+setting	view	alpha	1b6fb6432a2b33c8	alpha="0.5"
+setting	view	autoresizesSubviews	2f09a13b6088e047	autoresizesSubviews="NO"
+setting	view	backgroundColor	31bf1d5d1ccd9d1e	<color key="backgroundColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	view	clearsContextBeforeDrawing	d94e2e390d0b08eb	clearsContextBeforeDrawing="NO"
+setting	view	clipsSubviews	7deb5391a0ad7a01	clipsSubviews="YES"
+setting	view	contentMode	a1e1a3d83f9fda9d	contentMode="bottom"
+setting	view	contentMode	caf27da9bd338eaf	contentMode="bottomLeft"
+setting	view	contentMode	e564c2f4225b7d8c	contentMode="bottomRight"
+setting	view	contentMode	e20d94afa2eed1eb	contentMode="center"
+setting	view	contentMode	6efdb3521f5bb058	contentMode="left"
+setting	view	contentMode	1204de5c0bfa5cd4	contentMode="redraw"
+setting	view	contentMode	e8cc9bb83d2d78df	contentMode="right"
+setting	view	contentMode	67e206fcd766d6e9	contentMode="scaleAspectFill"
+setting	view	contentMode	64e56499f32685c2	contentMode="scaleAspectFit"
+setting	view	contentMode	f61ab0c5fc3ff826	contentMode="top"
+setting	view	contentMode	c571fe1a2a63f93a	contentMode="topRight"
+setting	view	directionalLayoutMargins	2ac62288068adc40	<directionalEdgeInsets key="directionalLayoutMargins" top="1" leading="2" bottom="3" trailing="4"/>
+setting	view	hidden	f32800bb6e0b7a0a	hidden="YES"
+setting	view	horizontalCompressionResistancePriority	49701072a8974fee	horizontalCompressionResistancePriority="3"
+setting	view	horizontalHuggingPriority	6d4148285f2dca2f	horizontalHuggingPriority="3"
+setting	view	insetsLayoutMarginsFromSafeArea	04528d8f452239d5	insetsLayoutMarginsFromSafeArea="NO"
+setting	view	layoutMargins	28b872b9b4619ba6	<edgeInsets key="layoutMargins" top="1" left="2" bottom="3" right="4"/>
+setting	view	layoutMarginsFollowReadableWidth	bb2c248c033f7b09	layoutMarginsFollowReadableWidth="YES"
+setting	view	multipleTouchEnabled	9eb75cd1af7bfc36	multipleTouchEnabled="YES"
+setting	view	opaque	405a70628cacfdb7	opaque="NO"
+setting	view	preservesSuperviewLayoutMargins	abbba68dbe09abc7	preservesSuperviewLayoutMargins="YES"
+setting	view	restorationIdentifier	a06ebfd670475114	<string key="restorationIdentifier">Text</string>
+setting	view	restorationIdentifier	a06ebfd670475114	restorationIdentifier="Text"
+setting	view	semanticContentAttribute	300ce8958e0558e3	semanticContentAttribute="forceLeftToRight"
+setting	view	semanticContentAttribute	4ed25d432cfcfed8	semanticContentAttribute="forceRightToLeft"
+setting	view	semanticContentAttribute	d89e99ba4a03fd5d	semanticContentAttribute="playback"
+setting	view	semanticContentAttribute	7f58a59867b575f2	semanticContentAttribute="spatial"
+setting	view	tag	a64eaf1f436d90b0	tag="3"
+setting	view	tintColor	a09fb7eb5f4fa097	<color key="tintColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+setting	view	userInteractionEnabled	83ea8b6b6c31466f	userInteractionEnabled="NO"
+setting	view	verticalCompressionResistancePriority	98eee5f41a5e9510	verticalCompressionResistancePriority="3"
+setting	view	verticalHuggingPriority	fc01d990f9b9fc6b	verticalHuggingPriority="3"
+setting	viewController	automaticallyAdjustsScrollViewInsets	c57c7b907feafd68	automaticallyAdjustsScrollViewInsets="NO"
+setting	viewController	definesPresentationContext	92be1e821be58550	definesPresentationContext="YES"
+setting	viewController	extendedLayoutIncludesOpaqueBars	e893a0e6c75ad521	extendedLayoutIncludesOpaqueBars="YES"
+setting	viewController	hidesBottomBarWhenPushed	4d8dfb026599deaf	hidesBottomBarWhenPushed="YES"
+setting	viewController	interactionActivityTrackingBaseName	32170a1ed03eedf4	<string key="interactionActivityTrackingBaseName">Text</string>
+setting	viewController	interactionActivityTrackingBaseName	32170a1ed03eedf4	interactionActivityTrackingBaseName="Text"
+setting	viewController	modalPresentationStyle	f3bab4cfed9b1acc	modalPresentationStyle="blurOverFullScreen"
+setting	viewController	modalPresentationStyle	1f569ab7619da8a5	modalPresentationStyle="currentContext"
+setting	viewController	modalPresentationStyle	270761dbe68121b0	modalPresentationStyle="custom"
+setting	viewController	modalPresentationStyle	3f34b7328cbc5be6	modalPresentationStyle="formSheet"
+setting	viewController	modalPresentationStyle	60930dc9bfd15d64	modalPresentationStyle="fullScreen"
+setting	viewController	modalPresentationStyle	4774dab7842e8172	modalPresentationStyle="overCurrentContext"
+setting	viewController	modalPresentationStyle	42e90cebed2fa4ff	modalPresentationStyle="overFullScreen"
+setting	viewController	modalPresentationStyle	385e81786afcc353	modalPresentationStyle="pageSheet"
+setting	viewController	modalPresentationStyle	2bc58a5c2e341161	modalPresentationStyle="popover"
+setting	viewController	modalTransitionStyle	cb233db8e814d023	modalTransitionStyle="crossDissolve"
+setting	viewController	modalTransitionStyle	40e14117ec5b0976	modalTransitionStyle="flipHorizontal"
+setting	viewController	modalTransitionStyle	d17ebe22678eeab4	modalTransitionStyle="partialCurl"
+setting	viewController	providesPresentationContextTransitionStyle	a2445e0afbd44230	providesPresentationContextTransitionStyle="YES"
+setting	viewController	restorationIdentifier	14f1e64349ba9822	<string key="restorationIdentifier">Text</string>
+setting	viewController	restorationIdentifier	14f1e64349ba9822	restorationIdentifier="Text"
+setting	viewController	tabBarItem	6e546711d987b875	<tabBarItem key="tabBarItem" id="K-{n}"></tabBarItem>
+setting	viewController	title	5e1f01c476d1d3d1	<string key="title">Text</string>
+setting	viewController	title	5e1f01c476d1d3d1	title="Text"
+setting	viewController	wantsFullScreenLayout	92174227a5dd1d09	wantsFullScreenLayout="YES"
+setting	webView	dataDetectorTypes	a74ee61de45c68d9	<dataDetectorType key="dataDetectorTypes" address="YES"/>
+setting	webView	dataDetectorTypes	fc8ef91a2fa6760d	<dataDetectorType key="dataDetectorTypes" calendarEvent="YES"/>
+setting	webView	dataDetectorTypes	1acba11fa6c19e32	<dataDetectorType key="dataDetectorTypes" flightNumber="YES"/>
+setting	webView	dataDetectorTypes	f93564a5a054cde7	<dataDetectorType key="dataDetectorTypes" link="YES"/>
+setting	webView	dataDetectorTypes	08ee47c0376caff5	<dataDetectorType key="dataDetectorTypes" lookupSuggestion="YES"/>
+setting	webView	dataDetectorTypes	cc8e459c4508290c	<dataDetectorType key="dataDetectorTypes" shipmentTrackingNumber="YES"/>
+setting	webView	scalesPageToFit	324ce5bda789cfb8	scalesPageToFit="YES"
+setting	wkWebView	allowsBackForwardNavigationGestures	314d3e479fc81b5c	allowsBackForwardNavigationGestures="YES"
+setting	wkWebView	allowsLinkPreview	992c505569a57550	allowsLinkPreview="NO"
+setting	wkWebView	customUserAgent	3eb7c60f019af594	<string key="customUserAgent">Text</string>
+setting	wkWebView	customUserAgent	3eb7c60f019af594	customUserAgent="Text"
+setting	wkWebView	findInteractionEnabled	f36ae375bb9a39ec	findInteractionEnabled="YES"
+unconfirmed	activityIndicatorView	animating
+unconfirmed	arView	enableRayTracedShadows
+unconfirmed	barButtonItem	springLoaded
+unconfirmed	button	adjustsImageSizeForAccessibilityContentSizeCategory
+unconfirmed	button	buttonConfigurationButtonSize
+unconfirmed	button	buttonType
+unconfirmed	button	disabledAttributedTitle
+unconfirmed	button	disabledBackgroundImage
+unconfirmed	button	disabledImage
+unconfirmed	button	disabledTitle
+unconfirmed	button	disabledTitleColor
+unconfirmed	button	disabledTitleShadowColor
+unconfirmed	button	focusedAttributedTitle
+unconfirmed	button	focusedBackgroundImage
+unconfirmed	button	focusedImage
+unconfirmed	button	focusedTitle
+unconfirmed	button	focusedTitleColor
+unconfirmed	button	focusedTitleShadowColor
+unconfirmed	button	fontDescription
+unconfirmed	button	normalAttributedTitle
+unconfirmed	button	normalBackgroundImage
+unconfirmed	button	normalImage
+unconfirmed	button	normalTitle
+unconfirmed	button	normalTitleColor
+unconfirmed	button	normalTitleShadowColor
+unconfirmed	button	pointerInteractionEnabled
+unconfirmed	button	springLoaded
+unconfirmed	buttonConfiguration	attributedSubtitle
+unconfirmed	buttonConfiguration	attributedTitle
+unconfirmed	buttonConfiguration	imagePlacement
+unconfirmed	buttonConfiguration	titleFontDescription
+unconfirmed	collectionReusableView	referenceSize
+unconfirmed	collectionView	cornerRadius
+unconfirmed	collectionView	customClassName
+unconfirmed	collectionView	estimatedItemSize
+unconfirmed	collectionView	footerReferenceSize
+unconfirmed	collectionView	hasSectionFooterView
+unconfirmed	collectionView	hasSectionHeaderView
+unconfirmed	collectionView	headerReferenceSize
+unconfirmed	collectionView	interitemSpacing
+unconfirmed	collectionView	itemSize
+unconfirmed	collectionView	maskAmount
+unconfirmed	collectionView	maskInset
+unconfirmed	collectionView	minimumInteritemSpacing
+unconfirmed	collectionView	minimumLineSpacing
+unconfirmed	collectionView	numberOfCells
+unconfirmed	collectionView	parallaxFactor
+unconfirmed	collectionView	scrollDirection
+unconfirmed	collectionView	sectionInsetMaxX
+unconfirmed	collectionView	sectionInsetMaxY
+unconfirmed	collectionView	sectionInsetMinX
+unconfirmed	collectionView	sectionInsetMinY
+unconfirmed	collectionView	sectionInsetReference
+unconfirmed	collectionView	springLoaded
+unconfirmed	collectionViewCell	customSize
+unconfirmed	collectionViewCell	usesContentView
+unconfirmed	control	ibToolTip
+unconfirmed	datePicker	countDownDurationHours
+unconfirmed	datePicker	countDownDurationMinutes
+unconfirmed	datePicker	date
+unconfirmed	datePicker	hasMaximumDate
+unconfirmed	datePicker	hasMinimumDate
+unconfirmed	datePicker	locale
+unconfirmed	datePicker	preferredDatePickerStyle
+unconfirmed	gestureRecognizer	allowedPressTypes
+unconfirmed	gestureRecognizer	requiresExclusiveTouchType
+unconfirmed	glkView	drawableColorFormat
+unconfirmed	imagePickerController	sourceType
+unconfirmed	imageView	adjustsImageSizeForAccessibilityContentSizeCategory
+unconfirmed	label	attributedText
+unconfirmed	label	fontDescription
+unconfirmed	label	highlighted
+unconfirmed	label	highlightedColor
+unconfirmed	label	sizingRule
+unconfirmed	lookAroundViewController	pointOfInterestFilterExcludedCategories
+unconfirmed	lookAroundViewController	pointOfInterestFilterIncludedCategories
+unconfirmed	mapView	hybridMapConfigurationShowsTraffic
+unconfirmed	mapView	preferredConfigurationElevationStyle
+unconfirmed	mapView	preferredConfigurationPointOfInterestFilterExcludedCategories
+unconfirmed	mapView	preferredConfigurationPointOfInterestFilterIncludedCategories
+unconfirmed	mapView	standardMapConfigurationEmphasisStyle
+unconfirmed	mapView	standardMapConfigurationShowsTraffic
+unconfirmed	menu	identifier
+unconfirmed	menu	isDesignatedMenu
+unconfirmed	menu	options
+unconfirmed	menu	systemMenuChildDeletions
+unconfirmed	menu	title
+unconfirmed	mtkView	clearColor
+unconfirmed	mtkView	clearStencil
+unconfirmed	mtkView	colorPixelFormat
+unconfirmed	mtkView	depthStencilPixelFormat
+unconfirmed	navigationBar	hasCustomCompactAppearance
+unconfirmed	navigationBar	hasCustomCompactScrollEdgeAppearance
+unconfirmed	navigationBar	hasCustomScrollEdgeAppearance
+unconfirmed	navigationBar	hasCustomStandardAppearance
+unconfirmed	navigationBar	ibPrefersLargeTitles
+unconfirmed	navigationBar	largeTitleFontDescription
+unconfirmed	navigationBar	largeTitleTextColor
+unconfirmed	navigationBar	largeTitleTextShadowColor
+unconfirmed	navigationBar	largeTitleTextShadowHorizontalOffset
+unconfirmed	navigationBar	largeTitleTextShadowVerticalOffset
+unconfirmed	navigationBar	titleFontDescription
+unconfirmed	navigationBar	titleTextColor
+unconfirmed	navigationBar	titleTextShadowColor
+unconfirmed	navigationBar	titleTextShadowHorizontalOffset
+unconfirmed	navigationBar	titleTextShadowVerticalOffset
+unconfirmed	navigationBarAppearance	largeTitleFontDescription
+unconfirmed	navigationBarAppearance	largeTitleTextColor
+unconfirmed	navigationBarAppearance	largeTitleTextShadowColor
+unconfirmed	navigationBarAppearance	largeTitleTextShadowHorizontalOffset
+unconfirmed	navigationBarAppearance	largeTitleTextShadowVerticalOffset
+unconfirmed	navigationBarAppearance	titleFontDescription
+unconfirmed	navigationBarAppearance	titlePositionHorizontalAdjustment
+unconfirmed	navigationBarAppearance	titlePositionVerticalAdjustment
+unconfirmed	navigationBarAppearance	titleTextColor
+unconfirmed	navigationBarAppearance	titleTextShadowColor
+unconfirmed	navigationBarAppearance	titleTextShadowHorizontalOffset
+unconfirmed	navigationBarAppearance	titleTextShadowVerticalOffset
+unconfirmed	navigationController	hidesBarsOnTap
+unconfirmed	pageControl	currentPage
+unconfirmed	pageViewController	pageSpacing
+unconfirmed	panGestureRecognizer	allowedScrollTypesMask
+unconfirmed	pasteControl	configurationBaseBackgroundColor
+unconfirmed	pasteControl	configurationBaseForegroundColor
+unconfirmed	pasteControl	configurationCornerRadius
+unconfirmed	pasteControl	configurationCornerStyle
+unconfirmed	pasteControl	configurationDisplayMode
+unconfirmed	pasteControl	target
+unconfirmed	pinchGestureRecognizer	scale
+unconfirmed	refreshControl	attributedTitle
+unconfirmed	rotationGestureRecognizer	rotationInDegrees
+unconfirmed	sceneKitView	autoenablesDefaultLighting
+unconfirmed	sceneKitView	ibPreferredRenderingAPI
+unconfirmed	sceneKitView	ibSceneName
+unconfirmed	sceneKitView	ibWantsMultisampling
+unconfirmed	sceneKitView	jitteringEnabled
+unconfirmed	sceneKitView	loops
+unconfirmed	sceneKitView	playing
+unconfirmed	screenEdgePanGestureRecognizer	edges
+unconfirmed	scrollView	contentInsetMaxX
+unconfirmed	scrollView	contentInsetMaxY
+unconfirmed	scrollView	contentInsetMinX
+unconfirmed	scrollView	contentInsetMinY
+unconfirmed	scrollView	useScrollViewLayoutGuides
+unconfirmed	searchBar	scopeButtonTitles
+unconfirmed	searchBar	searchFieldBackgroundPositionHorizontalAdjustment
+unconfirmed	searchBar	searchFieldBackgroundPositionVerticalAdjustment
+unconfirmed	searchBar	searchTextPositionHorizontalAdjustment
+unconfirmed	searchBar	searchTextPositionVerticalAdjustment
+unconfirmed	segmentedControl	contentXOffsetsForInspectedSegment
+unconfirmed	segmentedControl	contentYOffsetsForInspectedSegment
+unconfirmed	segmentedControl	imageForInspectedSegment
+unconfirmed	segmentedControl	isEnabledForInspectedSegment
+unconfirmed	segmentedControl	isSelectedForInspectedSegment
+unconfirmed	segmentedControl	numberOfSegments
+unconfirmed	segmentedControl	segmentControlStyle
+unconfirmed	segmentedControl	springLoaded
+unconfirmed	segmentedControl	titleForInspectedSegment
+unconfirmed	segmentedControl	widthForInspectedSegment
+unconfirmed	slider	maximumValue
+unconfirmed	slider	minimumValue
+unconfirmed	splitViewController	preferredSplitBehavior
+unconfirmed	splitViewController	style
+unconfirmed	splitViewController	usesCompactViewController
+unconfirmed	swipeGestureRecognizer	direction
+unconfirmed	tabBar	hasCustomScrollEdgeAppearance
+unconfirmed	tabBar	hasCustomStandardAppearance
+unconfirmed	tabBar	shadowImage
+unconfirmed	tabBarAppearance	selectionIndicatorImage
+unconfirmed	tabBarAppearance	selectionIndicatorTintColor
+unconfirmed	tabBarAppearance	stackedItemPositioning
+unconfirmed	tabBarAppearance	stackedItemSpacing
+unconfirmed	tabBarAppearance	stackedItemWidth
+unconfirmed	tabBarItem	springLoaded
+unconfirmed	tabBarItem	titlePositionHorizontalAdjustment
+unconfirmed	tabBarItem	titlePositionVerticalAdjustment
+unconfirmed	tableView	editingSelectionType
+unconfirmed	tableView	ibInsetsContentViewsToSafeArea
+unconfirmed	tableView	numberOfPrototypes
+unconfirmed	tableView	numberOfSections
+unconfirmed	tableView	selectionType
+unconfirmed	tableView	springLoaded
+unconfirmed	tableViewCell	image
+unconfirmed	tableViewCell	rowHeight
+unconfirmed	tableViewCell	shouldIndentWhileEditing
+unconfirmed	tableViewController	attributedTitle
+unconfirmed	textField	adjustsFontForContentSizeCategory
+unconfirmed	textField	attributedText
+unconfirmed	textField	fontDescription
+unconfirmed	textField	sizingRule
+unconfirmed	textView	attributedText
+unconfirmed	textView	fontDescription
+unconfirmed	toolbar	hasCustomCompactAppearance
+unconfirmed	toolbar	hasCustomCompactScrollEdgeAppearance
+unconfirmed	toolbar	hasCustomScrollEdgeAppearance
+unconfirmed	toolbar	hasCustomStandardAppearance
+unconfirmed	view	contentStretch_origin_x
+unconfirmed	view	contentStretch_origin_y
+unconfirmed	view	contentStretch_size_height
+unconfirmed	view	contentStretch_size_width
+unconfirmed	view	explicitDirectionalLayoutMargins
+unconfirmed	view	explicitLayoutMargins
+unconfirmed	view	explicitTintColor
+unconfirmed	view	frame
+unconfirmed	view	horizontalContentCompressionResistancePriority
+unconfirmed	view	horizontalContentHuggingPriority
+unconfirmed	view	installed
+unconfirmed	view	opaqueForDevice
+unconfirmed	view	useKeyboardLayoutGuide
+unconfirmed	view	useSafeAreaLayoutGuide
+unconfirmed	view	verticalContentCompressionResistancePriority
+unconfirmed	view	verticalContentHuggingPriority
+unconfirmed	view	viewLayoutMode
+unconfirmed	viewController	autoresizesArchivedViewToFullSize
+unconfirmed	viewController	contentSizeForViewInPopover
+unconfirmed	viewController	explicitStoryboardIdentifier
+unconfirmed	viewController	extendsLayoutUnderBottomBars
+unconfirmed	viewController	extendsLayoutUnderTopBars
+unconfirmed	viewController	freeformSize
+unconfirmed	viewController	isDesignatedEntryPoint
+unconfirmed	viewController	keyCommands
+unconfirmed	viewController	nibName
+unconfirmed	viewController	useStoryboardIdentifierAsRestorationIdentifier
+unconfirmed	visualEffectView	blurEffectStyle
+unconfirmed	visualEffectView	vibrancy
+unconfirmed	visualEffectView	vibrancyEffectStyle
+unconfirmed	webView	allowsInlineMediaPlayback
+unconfirmed	webView	gapBetweenPages
+unconfirmed	webView	keyboardDisplayRequiresUserAction
+unconfirmed	webView	mediaPlaybackAllowsAirPlay
+unconfirmed	webView	mediaPlaybackRequiresUserAction
+unconfirmed	webView	pageLength
+unconfirmed	webView	paginationBreakingMode
+unconfirmed	webView	paginationMode
+unconfirmed	webView	suppressesIncrementalRendering
+unconfirmed	window	resizesToFullScreen
+unconfirmed	window	visibleAtLaunch
+unconfirmed	wkWebView	allowsAirPlayForMediaPlayback
+unconfirmed	wkWebView	allowsInlineMediaPlayback
+unconfirmed	wkWebView	allowsPictureInPictureMediaPlayback
+unconfirmed	wkWebView	applicationNameForUserAgent
+unconfirmed	wkWebView	dataDetectorTypes
+unconfirmed	wkWebView	javaScriptCanOpenWindowsAutomatically
+unconfirmed	wkWebView	javaScriptEnabled
+unconfirmed	wkWebView	mediaTypesRequiringUserActionForPlayback
+unconfirmed	wkWebView	minimumFontSize
+unconfirmed	wkWebView	selectionGranularity
+unconfirmed	wkWebView	supportIncrementalRendering
+feature	segue	show	8053a3259cf5b3ee
+feature	segue	showDetail	49bdcb575220b64d
+feature	segue	presentation	e19cbf992c745f9b
+feature	segue	popoverPresentation	e3aa37e179052476
+feature	segue	embed	3c56f573f37fc7b7
+feature	segue	push	2d17df5ba7693041
+feature	segue	modal	c742b62084ba0c7a
+feature	segue	custom	c8d51d138d47f716
+feature	segue	unwind	c0d7a5aa0a8e07e1
+feature	layout	left	410e73efe99b1a92
+feature	layout	right	e4e9bebf132c2914
+feature	layout	top	299458cdae98187a
+feature	layout	bottom	355a4d8422c26600
+feature	layout	leading	61723093e54ef6a2
+feature	layout	trailing	d8e27cad417320fc
+feature	layout	width	d0b5d816c20d0daa
+feature	layout	height	2082f674b2126f40
+feature	layout	centerX	b7577441a7257db2
+feature	layout	centerY	1f383f507e0719d2
+feature	layout	baseline	16b8af82d2fb1c8c
+feature	layout	firstBaseline	9dabd1849f15ea1a
+feature	layout	leftMargin	0a11987c5bdc6696
+feature	layout	rightMargin	a9e450fea9c86668
+feature	layout	topMargin	552e49b5b2ba929e
+feature	layout	bottomMargin	6afff1ea536e7194
+feature	layout	leadingMargin	be9f1f12f37e3706
+feature	layout	trailingMargin	fa6123c9e03a9850
+feature	layout	centerXWithinMargins	aa2acddb349004c2
+feature	layout	centerYWithinMargins	2082663bcd8bc154
+feature	event	touchDown	6e4abb90752b62ce
+feature	event	touchDownRepeat	92af07f2c2abf37d
+feature	event	touchDragInside	f4396d3a4c267887
+feature	event	touchDragOutside	c939d81048acd43b
+feature	event	touchDragEnter	598740f26694f404
+feature	event	touchDragExit	3e80ca7203d242a2
+feature	event	touchUpInside	7ed848362b73cdfb
+feature	event	touchUpOutside	cc8f41f997ed5bfb
+feature	event	touchCancel	14a69fdee0bf034b
+feature	event	valueChanged	b94fdd6421e080cd
+feature	event	primaryActionTriggered	301d97931ab73ac4
+feature	event	editingDidBegin	979a420be1c9bf53
+feature	event	editingChanged	ee3299276f514de4
+feature	event	editingDidEnd	fc50f81452a4463f
+feature	event	editingDidEndOnExit	1d0f27ce375de7e7
+feature	runtime	boolean	6d0a04c11e27fd4a
+feature	runtime	number	4382de99d8e1e694
+feature	runtime	string	2c09cabc94afd31d
+feature	runtime	point	f89de8c86fd0539d
+feature	runtime	size	39b69658880e5f01
+feature	runtime	rect	ca8085e7d2459a2c
+feature	runtime	range	073f42999a2d9a9e
+feature	runtime	color	8f9ca03063d4574f
+feature	runtime	image	326c87cacad6cfca
+feature	runtime	nil	c35b8866d5857fa2
+feature	button	system	255c4b7d4c18342d
+feature	button	detailDisclosure	9b2af69d18688fda
+feature	button	infoLight	84af03259ae6dd89
+feature	button	infoDark	601026278f5158a8
+feature	button	contactAdd	f2bbe5d20d71b61f
+feature	button	close	c4700b40e963037e
+feature	button	normal	c10ccb7931ff13c1
+feature	button	highlighted	500c297dcf0415ca
+feature	button	disabled	29e335d653972a35
+feature	button	selected	bfb7a7e26872f0cf
+feature	button	focused	586a91175d410d5b
+feature	other	accessibility label	0f5d6448de00b3c5
+feature	other	attributed text	e0f124123f2fc14f
+feature	other	custom font	cfad2341afc00227
+feature	other	font of a text style	f5a89ae02eb33348
+feature	other	font weight	899b8b932fb27fcf
+feature	other	font for a size class	5f506dc31461371d
+feature	other	system colour	8e2db90257433585
+feature	other	menu of a button	d3a5a1f49ca92a2c
+feature	other	constraint to the safe area	777236e7f2e67c04
+feature	other	constraint to the keyboard	12d8f7cf80abc638
+feature	other	constraint with a multiplier and a priority	25cceccd96958c44
+feature	other	constraint that is an inequality	6557ab552ff4a4a1
+feature	other	outlet	cd2ec81576a47cec
+feature	other	outlet collection	8779fb81a31592b0
+feature	other	custom class of a view	a25766a90439d555
+feature	other	static table cells	2d33dba2cc824eaa
+feature	other	table cell to reuse	1bc471354b59bd5a
+set	appiconset
+set	arresourcegroup
+set	brandassets
+set	colorset
+set	cubetextureset
+set	dataset
+set	glyphset
+set	iconbadgeset
+set	iconset
+set	iconstack
+set	iconstackgroup
+set	imageset
+set	imagestack
+set	launchimage
+set	modelset
+set	sidebariconset
+set	solidimagestack
+set	spriteatlas
+set	stickerpack
+set	stickersiconset
+set	symbolset
+set	textureset
+option	-allowProvisioningDeviceRegistration
+option	-allowProvisioningUpdates
+option	-alltargets
+option	-arch
+option	-architecture
+option	-archivePath
+option	-authenticationKeyID
+option	-authenticationKeyIssuerID
+option	-authenticationKeyPath
+option	-checkFirstLaunchStatus
+option	-clonedSourcePackagesDirPath
+option	-codesizeProfileOutputDir
+option	-collect-test-diagnostics
+option	-configuration
+option	-convert-project
+option	-create-xcframework
+option	-default-test-execution-time-allowance
+option	-defaultLanguage
+option	-defaultPackageRegistryURL
+option	-deleteComponent
+option	-derivedDataPath
+option	-destination
+option	-destination-timeout
+option	-disableAutomaticPackageResolution
+option	-disablePackageRepositoryCache
+option	-downloadAllPlatforms
+option	-downloadComponent
+option	-downloadPlatform
+option	-enableAddressSanitizer
+option	-enableCodeCoverage
+option	-enableCodesizeProfile
+option	-enablePerformanceTestsDiagnostics
+option	-enableThreadSanitizer
+option	-enableUndefinedBehaviorSanitizer
+option	-enumerate-tests
+option	-exportArchive
+option	-exportLanguage
+option	-exportLocalizations
+option	-exportNotarizedApp
+option	-exportOptionsPlist
+option	-exportPath
+option	-find-executable
+option	-find-library
+option	-help
+option	-hideShellScriptEnvironment
+option	-importComponent
+option	-importLocalizations
+option	-importPath
+option	-importPlatform
+option	-jobs
+option	-json
+option	-license
+option	-list
+option	-localizationPath
+option	-maximum-concurrent-test-device-destinations
+option	-maximum-concurrent-test-simulator-destinations
+option	-maximum-parallel-testing-workers
+option	-maximum-test-execution-time-allowance
+option	-modelCode
+option	-only-test-configuration
+option	-only-testing
+option	-onlyUsePackageVersionsFromResolvedFile
+option	-osVersion
+option	-packageAuthorizationProvider
+option	-packageCachePath
+option	-packageDependencySCMToRegistryTransformation
+option	-packageFingerprintPolicy
+option	-packageSigningEntityPolicy
+option	-parallel-testing-enabled
+option	-parallel-testing-worker-count
+option	-parallelizeTargets
+option	-platform
+option	-prepareDeviceSupport
+option	-project
+option	-quiet
+option	-resolvePackageDependencies
+option	-resultBundlePath
+option	-resultBundleVersion
+option	-resultStreamPath
+option	-retry-tests-on-failure
+option	-run-tests-until-failure
+option	-runFirstLaunch
+option	-scheme
+option	-scmProvider
+option	-sdk
+option	-showBuildSettings
+option	-showBuildSettingsForIndex
+option	-showBuildTimingSummary
+option	-showComponent
+option	-showTestPlans
+option	-showdestinations
+option	-showsdks
+option	-skip-test-configuration
+option	-skip-testing
+option	-skipMacroValidation
+option	-skipPackagePluginValidation
+option	-skipPackageSignatureValidation
+option	-skipPackageUpdates
+option	-skipUnavailableActions
+option	-target
+option	-test-enumeration-format
+option	-test-enumeration-output-path
+option	-test-enumeration-style
+option	-test-iterations
+option	-test-repetition-relaunch-enabled
+option	-test-timeouts-enabled
+option	-testLanguage
+option	-testPlan
+option	-testProductsPath
+option	-testRegion
+option	-toolchain
+option	-usage
+option	-verbose
+option	-version
+option	-workspace
+option	-xcconfig
+option	-xctestrun
+product	com.apple.product-type.app-extension
+product	com.apple.product-type.app-extension.messages
+product	com.apple.product-type.app-extension.messages-sticker-pack
+product	com.apple.product-type.application
+product	com.apple.product-type.application.messages
+product	com.apple.product-type.application.on-demand-install-capable
+product	com.apple.product-type.bundle
+product	com.apple.product-type.bundle.external-test
+product	com.apple.product-type.bundle.ui-testing
+product	com.apple.product-type.bundle.unit-test
+product	com.apple.product-type.extensionkit-extension
+product	com.apple.product-type.framework
+product	com.apple.product-type.framework.static
+product	com.apple.product-type.in-app-purchase-content
+product	com.apple.product-type.library.dynamic
+product	com.apple.product-type.library.static
+product	com.apple.product-type.metal-library
+product	com.apple.product-type.objfile
+product	com.apple.product-type.pluginkit-plugin
+product	com.apple.product-type.tool
+product	org.swift.product-type.common.object
+product	org.swift.product-type.library.object
+product	org.swift.product-type.library.static
+file	AIModel	aimodel
+file	AssetCatalogCompiler	icon
+file	AssetCatalogCompiler	imagecatalog
+file	AssetCatalogCompiler	xcassets
+file	AssetCatalogCompiler	xcstickers
+file	Clang	C
+file	Clang	M
+file	Clang	c
+file	Clang	c++
+file	Clang	cc
+file	Clang	cp
+file	Clang	cpp
+file	Clang	cxx
+file	Clang	m
+file	Clang	mm
+file	Clang	s
+file	Clang	tcc
+file	CompileSkybox	skybox
+file	CopyPNGFile	png
+file	CopyPlistFile	dict
+file	CopyPlistFile	plist
+file	CopyStringsFile	strings
+file	CopyStringsFile	stringsdict
+file	CoreData	xcdatamodel
+file	CoreData	xcdatamodeld
+file	CoreData	xcmappingmodel
+file	CoreML	mlkitmodel
+file	CoreML	mlmodel
+file	CoreML	mlpackage
+file	DefaultCompiler	C
+file	DefaultCompiler	M
+file	DefaultCompiler	c
+file	DefaultCompiler	c++
+file	DefaultCompiler	cc
+file	DefaultCompiler	cp
+file	DefaultCompiler	cpp
+file	DefaultCompiler	cxx
+file	DefaultCompiler	m
+file	DefaultCompiler	mm
+file	DefaultCompiler	s
+file	DefaultCompiler	tcc
+file	Documentation	docc
+file	GenerateTextureAtlas	atlas
+file	IBCompiler	xib
+file	IBPostprocessor	nib
+file	IBPostprocessor	nib~
+file	IBStoryboardCompiler	storyboard
+file	IBStoryboardLinker	storyboardc
+file	IBStoryboardPostprocessor	storyboardc
+file	Intents	intentdefinition
+file	MetalCompiler	metal
+file	MetalLinker	air
+file	MiG	defs
+file	MiG	mig
+file	RealityAssets	rkassets
+file	ReferenceObject	referenceobject
+file	SceneKitTools	dae
+file	SceneKitTools	scnassets
+file	SceneKitTools	scncache
+file	Swift	swift
+file	XCAppExtensionPoints	xcappextensionpoints
+file	XCStrings	xcstrings
+build-setting	AIModel	EFFECTIVE_TOOLCHAINS_DIRS
+build-setting	AppIntentsMetadata	ARCHS
+build-setting	AppIntentsMetadata	ENABLE_APPINTENTS_DEPLOYMENT_AWARE_PROCESSING
+build-setting	AppIntentsMetadata	LM_AUX_CONST_METADATA_LIST_PATH
+build-setting	AppIntentsMetadata	LM_AUX_INTENTS_METADATA_FILES_LIST_PATH
+build-setting	AppIntentsMetadata	LM_AUX_INTENTS_STATIC_METADATA_FILES_LIST_PATH
+build-setting	AppIntentsMetadata	LM_BINARY_PATH
+build-setting	AppIntentsMetadata	LM_BUNDLE_IDENTIFIER
+build-setting	AppIntentsMetadata	LM_COMPILE_TIME_EXTRACTION
+build-setting	AppIntentsMetadata	LM_DEPENDENCY_FILES
+build-setting	AppIntentsMetadata	LM_ENABLE_APP_NAME_OVERRIDE
+build-setting	AppIntentsMetadata	LM_ENABLE_LINK_GENERATION
+build-setting	AppIntentsMetadata	LM_FILTER_WARNINGS
+build-setting	AppIntentsMetadata	LM_FORCE_LINK_GENERATION
+build-setting	AppIntentsMetadata	LM_FORCE_METADATA_OUTPUT
+build-setting	AppIntentsMetadata	LM_INTENTS_METADATA_FILES_LIST_PATH
+build-setting	AppIntentsMetadata	LM_INTENTS_STATIC_METADATA_FILES_LIST_PATH
+build-setting	AppIntentsMetadata	LM_NO_APP_SHORTCUT_LOCALIZATION
+build-setting	AppIntentsMetadata	LM_OUTPUT_DIR
+build-setting	AppIntentsMetadata	LM_SOURCE_FILE_LIST_PATH
+build-setting	AppIntentsMetadata	LM_STRINGSDATA_FILES
+build-setting	AppIntentsMetadata	LM_SWIFT_CONST_VALS_LIST_PATH
+build-setting	AppIntentsNLTraining	APP_INTENTS_DEPLOYMENT_POSTPROCESSING
+build-setting	AppIntentsNLTraining	APP_INTENTS_METADATA_PATH
+build-setting	AppIntentsNLTraining	LM_STRINGS_FILE_PATH_LIST
+build-setting	AppShortcutStringsMetadata	APP_INTENTS_DEPLOYMENT_TARGET
+build-setting	AppShortcutStringsMetadata	APP_INTENTS_PLATFORM_FAMILY
+build-setting	AppShortcutStringsMetadata	LM_ENABLE_STRING_VALIDATION
+build-setting	AssetCatalogCompiler	ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES
+build-setting	AssetCatalogCompiler	ASSETCATALOG_COMPILER_APPICON_NAME
+build-setting	AssetCatalogCompiler	ASSETCATALOG_COMPILER_BUNDLE_IDENTIFIER
+build-setting	AssetCatalogCompiler	ASSETCATALOG_COMPILER_COMPRESS_PNGS
+build-setting	AssetCatalogCompiler	ASSETCATALOG_COMPILER_DEPENDENCY_INFO_FILE
+build-setting	AssetCatalogCompiler	ASSETCATALOG_COMPILER_ENABLE_ON_DEMAND_RESOURCES
+build-setting	AssetCatalogCompiler	ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS
+build-setting	AssetCatalogCompiler	ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOL_BACKWARDS_DEPLOYMENT_SUPPORT
+build-setting	AssetCatalogCompiler	ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOL_ERRORS
+build-setting	AssetCatalogCompiler	ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOL_FRAMEWORKS
+build-setting	AssetCatalogCompiler	ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOL_INDEX_PATH
+build-setting	AssetCatalogCompiler	ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOL_WARNINGS
+build-setting	AssetCatalogCompiler	ASSETCATALOG_COMPILER_GENERATE_OBJC_ASSET_SYMBOLS_PATH
+build-setting	AssetCatalogCompiler	ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOLS_PATH
+build-setting	AssetCatalogCompiler	ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS
+build-setting	AssetCatalogCompiler	ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME
+build-setting	AssetCatalogCompiler	ASSETCATALOG_COMPILER_INCLUDED_LANGUAGES
+build-setting	AssetCatalogCompiler	ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS
+build-setting	AssetCatalogCompiler	ASSETCATALOG_COMPILER_INCLUDE_INFOPLIST_LOCALIZATIONS
+build-setting	AssetCatalogCompiler	ASSETCATALOG_COMPILER_INCLUDE_STICKER_CONTENT
+build-setting	AssetCatalogCompiler	ASSETCATALOG_COMPILER_INFOPLIST_CONTENT_FILE
+build-setting	AssetCatalogCompiler	ASSETCATALOG_COMPILER_INPUTS
+build-setting	AssetCatalogCompiler	ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME
+build-setting	AssetCatalogCompiler	ASSETCATALOG_COMPILER_OPTIMIZATION
+build-setting	AssetCatalogCompiler	ASSETCATALOG_COMPILER_OUTPUT_DIR
+build-setting	AssetCatalogCompiler	ASSETCATALOG_COMPILER_SKIP_APP_STORE_DEPLOYMENT
+build-setting	AssetCatalogCompiler	ASSETCATALOG_COMPILER_STANDALONE_ICON_BEHAVIOR
+build-setting	AssetCatalogCompiler	ASSETCATALOG_COMPILER_STICKER_PACK_IDENTIFIER_PREFIX
+build-setting	AssetCatalogCompiler	ASSETCATALOG_COMPILER_STICKER_PACK_STRINGS
+build-setting	AssetCatalogCompiler	ASSETCATALOG_COMPILER_TARGET_STICKERS_ICON_ROLE
+build-setting	AssetCatalogCompiler	ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME
+build-setting	AssetCatalogCompiler	ASSETCATALOG_EXEC
+build-setting	AssetCatalogCompiler	ASSETCATALOG_FILTER_FOR_DEVICE_MODEL
+build-setting	AssetCatalogCompiler	ASSETCATALOG_FILTER_FOR_DEVICE_OS_VERSION
+build-setting	AssetCatalogCompiler	ASSETCATALOG_FILTER_FOR_THINNING_DEVICE_CONFIGURATION
+build-setting	AssetCatalogCompiler	ASSETCATALOG_LIGHTWEIGHT_ASSET_RUNTIME_MODE
+build-setting	AssetCatalogCompiler	ASSETCATALOG_NOTICES
+build-setting	AssetCatalogCompiler	ASSETCATALOG_OTHER_FLAGS
+build-setting	AssetCatalogCompiler	ASSETCATALOG_OUTPUT_FORMAT
+build-setting	AssetCatalogCompiler	ASSETCATALOG_WARNINGS
+build-setting	AssetCatalogCompiler	DEVELOPMENT_LANGUAGE
+build-setting	AssetCatalogCompiler	ENABLE_INCREMENTAL_DISTILL
+build-setting	AssetCatalogCompiler	ENABLE_ONLY_ACTIVE_RESOURCES
+build-setting	AssetCatalogCompiler	RESOURCES_TARGETED_DEVICE_FAMILY
+build-setting	AssetCatalogCompiler	RESOURCES_UI_FRAMEWORK_FAMILY
+build-setting	BuiltInCompilers	DSYMUTIL_DSYM_SEARCH_PATHS
+build-setting	BuiltInCompilers	DSYMUTIL_EMBED_RESOURCES
+build-setting	BuiltInCompilers	DSYMUTIL_QUIET_OPERATION
+build-setting	BuiltInCompilers	DSYMUTIL_VARIANT_SUFFIX
+build-setting	BuiltInCompilers	DSYMUTIL_VERBOSE
+build-setting	Clang	ARC_LINKER_ARG_LINKER_DRIVER
+build-setting	Clang	CLANG_ADDRESS_SANITIZER
+build-setting	Clang	CLANG_ADDRESS_SANITIZER_ALLOW_ERROR_RECOVERY
+build-setting	Clang	CLANG_ADDRESS_SANITIZER_CONTAINER_OVERFLOW
+build-setting	Clang	CLANG_ADDRESS_SANITIZER_USE_AFTER_SCOPE
+build-setting	Clang	CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES
+build-setting	Clang	CLANG_ANALYZER_DEADCODE_DEADSTORES
+build-setting	Clang	CLANG_ANALYZER_DEFINES
+build-setting	Clang	CLANG_ANALYZER_DIVIDE_BY_ZERO
+build-setting	Clang	CLANG_ANALYZER_EXEC
+build-setting	Clang	CLANG_ANALYZER_GCD
+build-setting	Clang	CLANG_ANALYZER_GCD_PERFORMANCE
+build-setting	Clang	CLANG_ANALYZER_LIBKERN_RETAIN_COUNT
+build-setting	Clang	CLANG_ANALYZER_LOCALIZABILITY_EMPTY_CONTEXT
+build-setting	Clang	CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED
+build-setting	Clang	CLANG_ANALYZER_MALLOC
+build-setting	Clang	CLANG_ANALYZER_MEMORY_MANAGEMENT
+build-setting	Clang	CLANG_ANALYZER_MIG_CONVENTIONS
+build-setting	Clang	CLANG_ANALYZER_NONNULL
+build-setting	Clang	CLANG_ANALYZER_NULL_DEREFERENCE
+build-setting	Clang	CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION
+build-setting	Clang	CLANG_ANALYZER_OBJC_ATSYNC
+build-setting	Clang	CLANG_ANALYZER_OBJC_COLLECTIONS
+build-setting	Clang	CLANG_ANALYZER_OBJC_DEALLOC
+build-setting	Clang	CLANG_ANALYZER_OBJC_GENERICS
+build-setting	Clang	CLANG_ANALYZER_OBJC_INCOMP_METHOD_TYPES
+build-setting	Clang	CLANG_ANALYZER_OBJC_NSCFERROR
+build-setting	Clang	CLANG_ANALYZER_OBJC_RETAIN_COUNT
+build-setting	Clang	CLANG_ANALYZER_OBJC_SELF_INIT
+build-setting	Clang	CLANG_ANALYZER_OBJC_UNUSED_IVARS
+build-setting	Clang	CLANG_ANALYZER_OSOBJECT_C_STYLE_CAST
+build-setting	Clang	CLANG_ANALYZER_OTHER_CHECKERS
+build-setting	Clang	CLANG_ANALYZER_OTHER_FLAGS
+build-setting	Clang	CLANG_ANALYZER_OUTPUT
+build-setting	Clang	CLANG_ANALYZER_OUTPUT_DIR
+build-setting	Clang	CLANG_ANALYZER_REPORT_MAIN_SOURCE_FILE
+build-setting	Clang	CLANG_ANALYZER_SECURITY_BUFFER_OVERFLOW_EXPERIMENTAL
+build-setting	Clang	CLANG_ANALYZER_SECURITY_FLOATLOOPCOUNTER
+build-setting	Clang	CLANG_ANALYZER_SECURITY_INSECUREAPI_GETPW_GETS
+build-setting	Clang	CLANG_ANALYZER_SECURITY_INSECUREAPI_MKSTEMP
+build-setting	Clang	CLANG_ANALYZER_SECURITY_INSECUREAPI_RAND
+build-setting	Clang	CLANG_ANALYZER_SECURITY_INSECUREAPI_STRCPY
+build-setting	Clang	CLANG_ANALYZER_SECURITY_INSECUREAPI_UNCHECKEDRETURN
+build-setting	Clang	CLANG_ANALYZER_SECURITY_INSECUREAPI_VFORK
+build-setting	Clang	CLANG_ANALYZER_SECURITY_KEYCHAIN_API
+build-setting	Clang	CLANG_ANALYZER_USE_AFTER_MOVE
+build-setting	Clang	CLANG_BOUNDS_SAFETY_BRINGUP_MISSING_CHECKS
+build-setting	Clang	CLANG_BOUNDS_SAFETY_BRINGUP_MISSING_CHECKS_OPT_OUTS
+build-setting	Clang	CLANG_BOUNDS_SAFETY_SOFT_TRAPS
+build-setting	Clang	CLANG_CLANG_COVERAGE_MAPPING_LINKER_ARGS
+build-setting	Clang	CLANG_COHORT_ARCHS
+build-setting	Clang	CLANG_COLOR_DIAGNOSTICS
+build-setting	Clang	CLANG_COVERAGE_MAPPING
+build-setting	Clang	CLANG_COVERAGE_MAPPING_LINKER_ARGS
+build-setting	Clang	CLANG_CXX_LANGUAGE_STANDARD
+build-setting	Clang	CLANG_CXX_LIBRARY
+build-setting	Clang	CLANG_CXX_STANDARD_LIBRARY_HARDENING
+build-setting	Clang	CLANG_DEBUG_INFORMATION_LEVEL
+build-setting	Clang	CLANG_DEBUG_MODULES
+build-setting	Clang	CLANG_DISABLE_CXX_MODULES
+build-setting	Clang	CLANG_ENABLE_APP_EXTENSION
+build-setting	Clang	CLANG_ENABLE_BOUNDS_ATTRIBUTES
+build-setting	Clang	CLANG_ENABLE_BOUNDS_SAFETY
+build-setting	Clang	CLANG_ENABLE_CODE_COVERAGE
+build-setting	Clang	CLANG_ENABLE_COMPILE_CACHE
+build-setting	Clang	CLANG_ENABLE_CPLUSPLUS_TYPED_ALLOCATOR_SUPPORT
+build-setting	Clang	CLANG_ENABLE_CPP_STATIC_DESTRUCTORS
+build-setting	Clang	CLANG_ENABLE_C_TYPED_ALLOCATOR_SUPPORT
+build-setting	Clang	CLANG_ENABLE_MODULES
+build-setting	Clang	CLANG_ENABLE_MODULE_DEBUGGING
+build-setting	Clang	CLANG_ENABLE_MODULE_IMPLEMENTATION_OF
+build-setting	Clang	CLANG_ENABLE_OBJC_ARC
+build-setting	Clang	CLANG_ENABLE_OBJC_ARC_EXCEPTIONS
+build-setting	Clang	CLANG_ENABLE_OBJC_WEAK
+build-setting	Clang	CLANG_ENABLE_PREFIX_MAPPING
+build-setting	Clang	CLANG_ENABLE_PROJECT_PREFIX_MAPPING
+build-setting	Clang	CLANG_ENABLE_SECURITY_COMPILER_WARNINGS
+build-setting	Clang	CLANG_ENABLE_STACK_ZERO_INIT
+build-setting	Clang	CLANG_INDEX_STORE_COMPRESS
+build-setting	Clang	CLANG_INDEX_STORE_ENABLE
+build-setting	Clang	CLANG_INDEX_STORE_IGNORE_MACROS
+build-setting	Clang	CLANG_INDEX_STORE_ONLY_PROJECT_FILES
+build-setting	Clang	CLANG_INDEX_STORE_PATH
+build-setting	Clang	CLANG_INSTRUMENT_FOR_OPTIMIZATION_PROFILING
+build-setting	Clang	CLANG_LIBFUZZER
+build-setting	Clang	CLANG_LINK_OBJC_RUNTIME
+build-setting	Clang	CLANG_MACRO_BACKTRACE_LIMIT
+build-setting	Clang	CLANG_MEMORY_TAGGING_ADDRESS_SANITIZER
+build-setting	Clang	CLANG_MODULES_AUTOLINK
+build-setting	Clang	CLANG_MODULES_BUILD_SESSION_FILE
+build-setting	Clang	CLANG_MODULES_DISABLE_PRIVATE_WARNING
+build-setting	Clang	CLANG_MODULES_IGNORE_MACROS
+build-setting	Clang	CLANG_MODULES_PRUNE_AFTER
+build-setting	Clang	CLANG_MODULES_PRUNE_INTERVAL
+build-setting	Clang	CLANG_MODULES_VALIDATE_SYSTEM_HEADERS
+build-setting	Clang	CLANG_MODULE_CACHE_PATH
+build-setting	Clang	CLANG_MODULE_LSV
+build-setting	Clang	CLANG_OMIT_FRAME_POINTERS
+build-setting	Clang	CLANG_OPTIMIZATION_PROFILE_FILE
+build-setting	Clang	CLANG_OTHER_PREFIX_MAPPINGS
+build-setting	Clang	CLANG_RETAIN_COMMENTS_FROM_SYSTEM_HEADERS
+build-setting	Clang	CLANG_SANITIZER_COVERAGE
+build-setting	Clang	CLANG_SCUDO_SANITIZER
+build-setting	Clang	CLANG_STATIC_ANALYZER_MODE
+build-setting	Clang	CLANG_STATIC_ANALYZER_MODE_ON_ANALYZE_ACTION
+build-setting	Clang	CLANG_TARGET_TRIPLE_ARCHS
+build-setting	Clang	CLANG_TARGET_TRIPLE_VARIANTS
+build-setting	Clang	CLANG_THREAD_SANITIZER
+build-setting	Clang	CLANG_TIDY_BUGPRONE_ASSERT_SIDE_EFFECT
+build-setting	Clang	CLANG_TIDY_BUGPRONE_INFINITE_LOOP
+build-setting	Clang	CLANG_TIDY_BUGPRONE_MOVE_FORWARDING_REFERENCE
+build-setting	Clang	CLANG_TIDY_BUGPRONE_REDUNDANT_BRANCH_CONDITION
+build-setting	Clang	CLANG_TIDY_MISC_REDUNDANT_EXPRESSION
+build-setting	Clang	CLANG_TOOLCHAIN_FLAGS
+build-setting	Clang	CLANG_TRIVIAL_AUTO_VAR_INIT
+build-setting	Clang	CLANG_UNDEFINED_BEHAVIOR_SANITIZER
+build-setting	Clang	CLANG_UNDEFINED_BEHAVIOR_SANITIZER_INTEGER
+build-setting	Clang	CLANG_UNDEFINED_BEHAVIOR_SANITIZER_NULLABILITY
+build-setting	Clang	CLANG_UNDEFINED_BEHAVIOR_SANITIZER_TRAP_ON_SECURITY_ISSUES
+build-setting	Clang	CLANG_UNDEFINED_BEHAVIOR_SANITIZER_TRAP_ON_SECURITY_ISSUES_OPT
+build-setting	Clang	CLANG_USE_OPTIMIZATION_PROFILE
+build-setting	Clang	CLANG_USE_RESPONSE_FILE
+build-setting	Clang	CLANG_WARN_ASSIGN_ENUM
+build-setting	Clang	CLANG_WARN_ATOMIC_IMPLICIT_SEQ_CST
+build-setting	Clang	CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING
+build-setting	Clang	CLANG_WARN_BOOL_CONVERSION
+build-setting	Clang	CLANG_WARN_COMMA
+build-setting	Clang	CLANG_WARN_COMPLETION_HANDLER_MISUSE
+build-setting	Clang	CLANG_WARN_CONSTANT_CONVERSION
+build-setting	Clang	CLANG_WARN_CXX0X_EXTENSIONS
+build-setting	Clang	CLANG_WARN_DELETE_NON_VIRTUAL_DTOR
+build-setting	Clang	CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS
+build-setting	Clang	CLANG_WARN_DIRECT_OBJC_ISA_USAGE
+build-setting	Clang	CLANG_WARN_DOCUMENTATION_COMMENTS
+build-setting	Clang	CLANG_WARN_EMPTY_BODY
+build-setting	Clang	CLANG_WARN_ENUM_CONVERSION
+build-setting	Clang	CLANG_WARN_FLOAT_CONVERSION
+build-setting	Clang	CLANG_WARN_FRAMEWORK_INCLUDE_PRIVATE_FROM_PUBLIC
+build-setting	Clang	CLANG_WARN_IMPLICIT_FALLTHROUGH
+build-setting	Clang	CLANG_WARN_IMPLICIT_SIGN_CONVERSION
+build-setting	Clang	CLANG_WARN_INFINITE_RECURSION
+build-setting	Clang	CLANG_WARN_INT_CONVERSION
+build-setting	Clang	CLANG_WARN_MISSING_NOESCAPE
+build-setting	Clang	CLANG_WARN_NON_LITERAL_NULL_CONVERSION
+build-setting	Clang	CLANG_WARN_NULLABLE_TO_NONNULL_CONVERSION
+build-setting	Clang	CLANG_WARN_OBJC_EXPLICIT_OWNERSHIP_TYPE
+build-setting	Clang	CLANG_WARN_OBJC_IMPLICIT_ATOMIC_PROPERTIES
+build-setting	Clang	CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF
+build-setting	Clang	CLANG_WARN_OBJC_INTERFACE_IVARS
+build-setting	Clang	CLANG_WARN_OBJC_LITERAL_CONVERSION
+build-setting	Clang	CLANG_WARN_OBJC_MISSING_PROPERTY_SYNTHESIS
+build-setting	Clang	CLANG_WARN_OBJC_REPEATED_USE_OF_WEAK
+build-setting	Clang	CLANG_WARN_OBJC_ROOT_CLASS
+build-setting	Clang	CLANG_WARN_PRAGMA_PACK
+build-setting	Clang	CLANG_WARN_PRIVATE_MODULE
+build-setting	Clang	CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER
+build-setting	Clang	CLANG_WARN_RANGE_LOOP_ANALYSIS
+build-setting	Clang	CLANG_WARN_SEMICOLON_BEFORE_METHOD_BODY
+build-setting	Clang	CLANG_WARN_STRICT_PROTOTYPES
+build-setting	Clang	CLANG_WARN_SUSPICIOUS_IMPLICIT_CONVERSION
+build-setting	Clang	CLANG_WARN_SUSPICIOUS_MOVE
+build-setting	Clang	CLANG_WARN_UNGUARDED_AVAILABILITY
+build-setting	Clang	CLANG_WARN_UNREACHABLE_CODE
+build-setting	Clang	CLANG_WARN_UNSAFE_BUFFER_USAGE
+build-setting	Clang	CLANG_WARN_VEXING_PARSE
+build-setting	Clang	CLANG_WARN_XNU_TYPED_ALLOCATORS
+build-setting	Clang	CLANG_WARN__ARC_BRIDGE_CAST_NONARC
+build-setting	Clang	CLANG_WARN__DUPLICATE_METHOD_MATCH
+build-setting	Clang	CLANG_WARN__EXIT_TIME_DESTRUCTORS
+build-setting	Clang	CLANG_X86_VECTOR_INSTRUCTIONS
+build-setting	Clang	CPP_HEADERMAP_FILE
+build-setting	Clang	CPP_HEADERMAP_FILE_FOR_ALL_NON_FRAMEWORK_TARGET_HEADERS
+build-setting	Clang	CPP_HEADERMAP_FILE_FOR_ALL_TARGET_HEADERS
+build-setting	Clang	CPP_HEADERMAP_FILE_FOR_GENERATED_FILES
+build-setting	Clang	CPP_HEADERMAP_FILE_FOR_OWN_TARGET_HEADERS
+build-setting	Clang	CPP_HEADERMAP_FILE_FOR_PROJECT_FILES
+build-setting	Clang	CPP_HEADERMAP_PRODUCT_HEADERS_VFS_FILE
+build-setting	Clang	CPP_HEADER_SYMLINKS_DIR
+build-setting	Clang	DEFAULT_SSE_LEVEL_3_NO
+build-setting	Clang	DEFAULT_SSE_LEVEL_3_SUPPLEMENTAL_NO
+build-setting	Clang	DEFAULT_SSE_LEVEL_3_SUPPLEMENTAL_YES
+build-setting	Clang	DEFAULT_SSE_LEVEL_3_YES
+build-setting	Clang	DEFAULT_SSE_LEVEL_4_1_NO
+build-setting	Clang	DEFAULT_SSE_LEVEL_4_1_YES
+build-setting	Clang	DEFAULT_SSE_LEVEL_4_2_NO
+build-setting	Clang	DEFAULT_SSE_LEVEL_4_2_YES
+build-setting	Clang	ENABLE_APPLE_KEXT_CODE_GENERATION
+build-setting	Clang	ENABLE_NS_ASSERTIONS
+build-setting	Clang	ENABLE_STRICT_OBJC_MSGSEND
+build-setting	Clang	ENABLE_SYSTEM_SANITIZERS
+build-setting	Clang	GCC_CHAR_IS_UNSIGNED_CHAR
+build-setting	Clang	GCC_CW_ASM_SYNTAX
+build-setting	Clang	GCC_C_LANGUAGE_STANDARD
+build-setting	Clang	GCC_DEBUG_INFORMATION_FORMAT
+build-setting	Clang	GCC_DEBUG_INFORMATION_VERSION
+build-setting	Clang	GCC_DYNAMIC_NO_PIC
+build-setting	Clang	GCC_ENABLE_ASM_KEYWORD
+build-setting	Clang	GCC_ENABLE_BUILTIN_FUNCTIONS
+build-setting	Clang	GCC_ENABLE_CPP_EXCEPTIONS
+build-setting	Clang	GCC_ENABLE_CPP_RTTI
+build-setting	Clang	GCC_ENABLE_EXCEPTIONS
+build-setting	Clang	GCC_ENABLE_FLOATING_POINT_LIBRARY_CALLS
+build-setting	Clang	GCC_ENABLE_KERNEL_DEVELOPMENT
+build-setting	Clang	GCC_ENABLE_OBJC_EXCEPTIONS
+build-setting	Clang	GCC_ENABLE_PASCAL_STRINGS
+build-setting	Clang	GCC_ENABLE_SSE3_EXTENSIONS
+build-setting	Clang	GCC_ENABLE_SSE41_EXTENSIONS
+build-setting	Clang	GCC_ENABLE_SSE42_EXTENSIONS
+build-setting	Clang	GCC_ENABLE_SUPPLEMENTAL_SSE3_INSTRUCTIONS
+build-setting	Clang	GCC_ENABLE_TRIGRAPHS
+build-setting	Clang	GCC_FAST_MATH
+build-setting	Clang	GCC_GENERATE_DEBUGGING_SYMBOLS
+build-setting	Clang	GCC_GENERATE_TEST_COVERAGE_FILES
+build-setting	Clang	GCC_INCREASE_PRECOMPILED_HEADER_SHARING
+build-setting	Clang	GCC_INLINES_ARE_PRIVATE_EXTERN
+build-setting	Clang	GCC_INPUT_FILETYPE
+build-setting	Clang	GCC_INSTRUMENT_PROGRAM_FLOW_ARCS
+build-setting	Clang	GCC_LINK_WITH_DYNAMIC_LIBRARIES
+build-setting	Clang	GCC_NO_COMMON_BLOCKS
+build-setting	Clang	GCC_OBJC_ABI_VERSION
+build-setting	Clang	GCC_OBJC_LEGACY_DISPATCH
+build-setting	Clang	GCC_OPERATION
+build-setting	Clang	GCC_OPTIMIZATION_LEVEL
+build-setting	Clang	GCC_PFE_FILE_C_DIALECTS
+build-setting	Clang	GCC_PRECOMPILE_PREFIX_HEADER
+build-setting	Clang	GCC_PREFIX_HEADER
+build-setting	Clang	GCC_PREPROCESSOR_DEFINITIONS
+build-setting	Clang	GCC_PREPROCESSOR_DEFINITIONS_NOT_USED_IN_PRECOMPS
+build-setting	Clang	GCC_PRODUCT_TYPE_PREPROCESSOR_DEFINITIONS
+build-setting	Clang	GCC_REUSE_STRINGS
+build-setting	Clang	GCC_SHORT_ENUMS
+build-setting	Clang	GCC_STRICT_ALIASING
+build-setting	Clang	GCC_SYMBOLS_PRIVATE_EXTERN
+build-setting	Clang	GCC_THREADSAFE_STATICS
+build-setting	Clang	GCC_TREAT_IMPLICIT_FUNCTION_DECLARATIONS_AS_ERRORS
+build-setting	Clang	GCC_TREAT_INCOMPATIBLE_POINTER_TYPE_WARNINGS_AS_ERRORS
+build-setting	Clang	GCC_TREAT_WARNINGS_AS_ERRORS
+build-setting	Clang	GCC_UNROLL_LOOPS
+build-setting	Clang	GCC_USE_GCC3_PFE_SUPPORT
+build-setting	Clang	GCC_USE_STANDARD_INCLUDE_SEARCHING
+build-setting	Clang	GCC_WARN_64_TO_32_BIT_CONVERSION
+build-setting	Clang	GCC_WARN_ABOUT_DEPRECATED_FUNCTIONS
+build-setting	Clang	GCC_WARN_ABOUT_INVALID_OFFSETOF_MACRO
+build-setting	Clang	GCC_WARN_ABOUT_MISSING_FIELD_INITIALIZERS
+build-setting	Clang	GCC_WARN_ABOUT_MISSING_NEWLINE
+build-setting	Clang	GCC_WARN_ABOUT_MISSING_PROTOTYPES
+build-setting	Clang	GCC_WARN_ABOUT_POINTER_SIGNEDNESS
+build-setting	Clang	GCC_WARN_ABOUT_RETURN_TYPE
+build-setting	Clang	GCC_WARN_ALLOW_INCOMPLETE_PROTOCOL
+build-setting	Clang	GCC_WARN_CHECK_SWITCH_STATEMENTS
+build-setting	Clang	GCC_WARN_FOUR_CHARACTER_CONSTANTS
+build-setting	Clang	GCC_WARN_HIDDEN_VIRTUAL_FUNCTIONS
+build-setting	Clang	GCC_WARN_INHIBIT_ALL_WARNINGS
+build-setting	Clang	GCC_WARN_INITIALIZER_NOT_FULLY_BRACKETED
+build-setting	Clang	GCC_WARN_MISSING_PARENTHESES
+build-setting	Clang	GCC_WARN_MULTIPLE_DEFINITION_TYPES_FOR_SELECTOR
+build-setting	Clang	GCC_WARN_NON_VIRTUAL_DESTRUCTOR
+build-setting	Clang	GCC_WARN_PEDANTIC
+build-setting	Clang	GCC_WARN_SHADOW
+build-setting	Clang	GCC_WARN_SIGN_COMPARE
+build-setting	Clang	GCC_WARN_STRICT_SELECTOR_MATCH
+build-setting	Clang	GCC_WARN_TYPECHECK_CALLS_TO_PRINTF
+build-setting	Clang	GCC_WARN_UNDECLARED_SELECTOR
+build-setting	Clang	GCC_WARN_UNINITIALIZED_AUTOS
+build-setting	Clang	GCC_WARN_UNKNOWN_PRAGMAS
+build-setting	Clang	GCC_WARN_UNUSED_FUNCTION
+build-setting	Clang	GCC_WARN_UNUSED_LABEL
+build-setting	Clang	GCC_WARN_UNUSED_PARAMETER
+build-setting	Clang	GCC_WARN_UNUSED_VALUE
+build-setting	Clang	GCC_WARN_UNUSED_VARIABLE
+build-setting	Clang	HEADERMAP_FILE_FORMAT
+build-setting	Clang	LLVM_IMPLICIT_AGGRESSIVE_OPTIMIZATIONS
+build-setting	Clang	LLVM_LTO
+build-setting	Clang	LLVM_OPTIMIZATION_LEVEL_VAL_0
+build-setting	Clang	LLVM_OPTIMIZATION_LEVEL_VAL_1
+build-setting	Clang	LLVM_OPTIMIZATION_LEVEL_VAL_2
+build-setting	Clang	LLVM_OPTIMIZATION_LEVEL_VAL_3
+build-setting	Clang	OTHER_CFLAGS
+build-setting	Clang	OTHER_CPLUSPLUSFLAGS
+build-setting	Clang	RUN_CLANG_STATIC_ANALYZER
+build-setting	Clang	SDKROOT
+build-setting	Clang	SWIFTC_CLANG_COVERAGE_MAPPING_LINKER_ARGS
+build-setting	Clang	USE_HEADERMAP
+build-setting	Clang	USE_HEADER_SYMLINKS
+build-setting	Clang	WARNING_CFLAGS
+build-setting	Clang	_CLANG_ENABLE_TYPED_ALLOCATOR_SUPPORT_DEFAULT
+build-setting	Clang	_CLANG_ENABLE_TYPED_ALLOCATOR_SUPPORT_DEFAULT_ENHANCED_SECURITY_NO
+build-setting	Clang	_CLANG_ENABLE_TYPED_ALLOCATOR_SUPPORT_DEFAULT_ENHANCED_SECURITY_YES
+build-setting	Clang	_CLANG_TRIVIAL_AUTO_VAR_INIT_DEFAULT
+build-setting	Clang	_CLANG_TRIVIAL_AUTO_VAR_INIT_DEFAULT_ENABLE_ZERO_INIT_NO
+build-setting	Clang	_CLANG_TRIVIAL_AUTO_VAR_INIT_DEFAULT_ENABLE_ZERO_INIT_YES
+build-setting	Clang	_UNSAFE_BUFFER_USAGE_DEFAULT
+build-setting	Clang	_UNSAFE_BUFFER_USAGE_DEFAULT_ENABLE_SAFE_BUFFERS_NO
+build-setting	Clang	_UNSAFE_BUFFER_USAGE_DEFAULT_ENABLE_SAFE_BUFFERS_YES
+build-setting	Clang	__CLANG_ANALYZER_DIVIDE_BY_ZERO_NO_SILENCE_STRING
+build-setting	Clang	__CLANG_ANALYZER_DIVIDE_BY_ZERO_YES_SILENCE_STRING
+build-setting	Clang	__CLANG_ANALYZER_NULL_DEREFERENCE_NO_SILENCE_STRING
+build-setting	Clang	__CLANG_ANALYZER_NULL_DEREFERENCE_YES_SILENCE_STRING
+build-setting	Clang	__CLANG_ANALYZER_SILENCE_CHECKERS
+build-setting	Clang	__CLANG_ANALYZER_SILENCE_CHECKERS_LIST
+build-setting	Clang	__ENHANCED_SECURITY_OR_BOUNDS_SAFE_BUFFERS
+build-setting	Clang	__ENHANCED_SECURITY_OR_BOUNDS_SAFE_BUFFERS_NO_NO
+build-setting	Clang	__ENHANCED_SECURITY_OR_BOUNDS_SAFE_BUFFERS_NO_YES
+build-setting	Clang	__ENHANCED_SECURITY_OR_BOUNDS_SAFE_BUFFERS_YES_NO
+build-setting	Clang	__ENHANCED_SECURITY_OR_BOUNDS_SAFE_BUFFERS_YES_YES
+build-setting	Clang	__LIBRARY_HARDENING_DEFAULT_VALUE
+build-setting	Clang	__LIBRARY_HARDENING_DEFAULT_VALUE_OPT_LEVEL_0_ENHANCED_SECURITY_OR_BOUNDS_SAFE_BUFFERS_NO
+build-setting	Clang	__LIBRARY_HARDENING_DEFAULT_VALUE_OPT_LEVEL_0_ENHANCED_SECURITY_OR_BOUNDS_SAFE_BUFFERS_YES
+build-setting	Clang	__LIBRARY_HARDENING_DEFAULT_VALUE_OPT_LEVEL_1_ENHANCED_SECURITY_OR_BOUNDS_SAFE_BUFFERS_YES
+build-setting	Clang	__LIBRARY_HARDENING_DEFAULT_VALUE_OPT_LEVEL_2_ENHANCED_SECURITY_OR_BOUNDS_SAFE_BUFFERS_YES
+build-setting	Clang	__LIBRARY_HARDENING_DEFAULT_VALUE_OPT_LEVEL_3_ENHANCED_SECURITY_OR_BOUNDS_SAFE_BUFFERS_YES
+build-setting	ClangStatCache	SDK_STAT_CACHE_VERBOSE_LOGGING
+build-setting	ClangSymbolExtractor	DOCC_EXTRACT_PROJECT_HEADERS_DOCUMENTATION
+build-setting	ClangSymbolExtractor	DOCC_EXTRACT_SPI_DOCUMENTATION
+build-setting	ClangSymbolExtractor	SDKDB_TO_SYMGRAPH_EXEC
+build-setting	ClangSymbolExtractor	SYMBOL_GRAPH_EXTRACTOR_EXEC
+build-setting	ClangSymbolExtractor	SYMBOL_GRAPH_EXTRACTOR_MODULE_CACHE_PATH
+build-setting	ClangSymbolExtractor	SYMBOL_GRAPH_EXTRACTOR_MODULE_NAME
+build-setting	ClangSymbolExtractor	SYMBOL_GRAPH_EXTRACTOR_OUTPUT_DIR
+build-setting	ClangSymbolExtractor	SYMBOL_GRAPH_EXTRACTOR_SDK
+build-setting	ClangSymbolExtractor	SYMBOL_GRAPH_EXTRACTOR_SEARCH_PATHS
+build-setting	ClangSymbolExtractor	SYMBOL_GRAPH_EXTRACTOR_SWIFT_VERSION
+build-setting	ClangSymbolExtractor	SYMBOL_GRAPH_EXTRACTOR_TARGET_TRIPLE
+build-setting	ClangSymbolExtractor	TAPI_EXEC
+build-setting	ClangSymbolExtractor	TAPI_EXTRACT_API_ENABLE_MODULES
+build-setting	ClangSymbolExtractor	TAPI_EXTRACT_API_ENABLE_OBJC_ARC
+build-setting	ClangSymbolExtractor	TAPI_EXTRACT_API_MODULE_CACHE_PATH
+build-setting	ClangSymbolExtractor	TAPI_EXTRACT_API_OUTPUT_DIR
+build-setting	ClangSymbolExtractor	TAPI_EXTRACT_API_SDKDB_OUTPUT_PATH
+build-setting	ClangSymbolExtractor	TAPI_EXTRACT_API_SEARCH_PATHS
+build-setting	ClangSymbolExtractor	TAPI_EXTRACT_API_SYSTEM_ROOT
+build-setting	ClangSymbolExtractor	TAPI_EXTRACT_API_TARGET_TRIPLE
+build-setting	ClangSymbolExtractor	TAPI_PREPROCESSOR_DEFINITIONS
+build-setting	ClangVerifier	CLANG_MODULES_ENABLE_VERIFIER_TOOL
+build-setting	ClangVerifier	CLANG_MODULES_VERIFIER_VERBOSE_OUTPUT
+build-setting	ClangVerifier	ENABLE_MODULE_VERIFIER
+build-setting	ClangVerifier	MODULES_VERIFIER_EXEC
+build-setting	ClangVerifier	MODULE_VERIFIER_LSV
+build-setting	ClangVerifier	MODULE_VERIFIER_SUPPORTED_LANGUAGES
+build-setting	ClangVerifier	MODULE_VERIFIER_SUPPORTED_LANGUAGE_STANDARDS
+build-setting	ClangVerifier	MODULE_VERIFIER_TARGET_TRIPLE_ARCHS
+build-setting	ClangVerifier	MODULE_VERIFIER_TARGET_TRIPLE_VARIANTS
+build-setting	ClangVerifier	MODULE_VERIFIER_VERBOSE
+build-setting	ClangVerifier	OTHER_CLANG_MODULES_VERIFIER_FLAGS
+build-setting	ClangVerifier	OTHER_MODULE_VERIFIER_FLAGS
+build-setting	ClangVerifier	TARGET_TEMP_DIR
+build-setting	CodeSign	CODE_SIGN_IDENTITY
+build-setting	CodeSign	CODE_SIGN_KEYCHAIN
+build-setting	CodeSign	OTHER_CODE_SIGN_FLAGS
+build-setting	CodeSign	PROVISIONING_PROFILE
+build-setting	CodeSign	PROVISIONING_PROFILE_DESTINATION_PATH
+build-setting	CompileSkybox	PLATFORM_NAME
+build-setting	CompileSkybox	REALITYASSET_DEPLOYMENT_TARGET
+build-setting	CopyPNGFile	COMPRESS_PNG_FILES
+build-setting	CopyPNGFile	STRIP_PNG_TEXT
+build-setting	CopyPlistFile	PLIST_FILE_OUTPUT_FORMAT
+build-setting	CopyPlistFile	VALIDATE_PLIST_FILES_WHILE_COPYING
+build-setting	CopyStringsFile	STRINGS_FILE_INPUT_ENCODING
+build-setting	CopyStringsFile	STRINGS_FILE_OUTPUT_ENCODING
+build-setting	CopyStringsFile	STRINGS_FILE_OUTPUT_FILENAME
+build-setting	CopyStringsFile	VALIDATE_STRINGS_FILES_WHILE_COPYING
+build-setting	CoreBuildSystem	ACTION
+build-setting	CoreBuildSystem	ADDITIONAL_SDKS
+build-setting	CoreBuildSystem	ALLOW_BUILD_REQUEST_OVERRIDES
+build-setting	CoreBuildSystem	ALLOW_TARGET_PLATFORM_SPECIALIZATION
+build-setting	CoreBuildSystem	ALTERNATE_GROUP
+build-setting	CoreBuildSystem	ALTERNATE_MODE
+build-setting	CoreBuildSystem	ALTERNATE_OWNER
+build-setting	CoreBuildSystem	ALTERNATE_PERMISSIONS_FILES
+build-setting	CoreBuildSystem	ALTERNATIVE_DISTRIBUTION_WEB
+build-setting	CoreBuildSystem	ALWAYS_SEARCH_USER_PATHS
+build-setting	CoreBuildSystem	APPLICATION_EXTENSION_API_ONLY
+build-setting	CoreBuildSystem	APPLY_RULES_IN_COPY_FILES
+build-setting	CoreBuildSystem	APPLY_RULES_IN_COPY_HEADERS
+build-setting	CoreBuildSystem	APP_SHORTCUTS_ENABLE_FLEXIBLE_MATCHING
+build-setting	CoreBuildSystem	ARCHS_BASE
+build-setting	CoreBuildSystem	ARCHS_STANDARD_32_64_BIT
+build-setting	CoreBuildSystem	ARCHS_STANDARD_32_BIT
+build-setting	CoreBuildSystem	ARCHS_STANDARD_64_BIT
+build-setting	CoreBuildSystem	ARCHS_STANDARD_INCLUDING_64_BIT
+build-setting	CoreBuildSystem	ASSET_PACK_MANIFEST_URL_PREFIX
+build-setting	CoreBuildSystem	AUTOMATICALLY_MERGE_DEPENDENCIES
+build-setting	CoreBuildSystem	AUTOMATION_APPLE_EVENTS
+build-setting	CoreBuildSystem	BUILD_ACTIVE_RESOURCES_ONLY
+build-setting	CoreBuildSystem	BUILD_COMPONENTS
+build-setting	CoreBuildSystem	BUILD_DIR
+build-setting	CoreBuildSystem	BUILD_LIBRARY_FOR_DISTRIBUTION
+build-setting	CoreBuildSystem	BUILD_ONLY_KNOWN_LOCALIZATIONS
+build-setting	CoreBuildSystem	BUILD_ROOT
+build-setting	CoreBuildSystem	BUILD_STYLE
+build-setting	CoreBuildSystem	BUILD_VARIANTS
+build-setting	CoreBuildSystem	BUILT_PRODUCTS_DIR
+build-setting	CoreBuildSystem	BUNDLE_CONTENTS_FOLDER_PATH
+build-setting	CoreBuildSystem	BUNDLE_EXECUTABLE_FOLDER_PATH
+build-setting	CoreBuildSystem	BUNDLE_EXTENSIONS_FOLDER_PATH
+build-setting	CoreBuildSystem	BUNDLE_FORMAT
+build-setting	CoreBuildSystem	BUNDLE_FRAMEWORKS_FOLDER_PATH
+build-setting	CoreBuildSystem	BUNDLE_LOADER
+build-setting	CoreBuildSystem	BUNDLE_PLUGINS_FOLDER_PATH
+build-setting	CoreBuildSystem	BUNDLE_PRIVATE_HEADERS_FOLDER_PATH
+build-setting	CoreBuildSystem	BUNDLE_PUBLIC_HEADERS_FOLDER_PATH
+build-setting	CoreBuildSystem	CC
+build-setting	CoreBuildSystem	CLANG_ENABLE_EXPLICIT_MODULES
+build-setting	CoreBuildSystem	CLASS_FILE_DIR
+build-setting	CoreBuildSystem	CLONE_HEADERS
+build-setting	CoreBuildSystem	CODE_SIGNING_ALLOWED
+build-setting	CoreBuildSystem	CODE_SIGN_ENTITLEMENTS
+build-setting	CoreBuildSystem	CODE_SIGN_INJECT_BASE_ENTITLEMENTS
+build-setting	CoreBuildSystem	CODE_SIGN_LOCAL_EXECUTION_IDENTITY
+build-setting	CoreBuildSystem	CODE_SIGN_STYLE
+build-setting	CoreBuildSystem	COHORT_ARCHS
+build-setting	CoreBuildSystem	COHORT_BASE_ARCH
+build-setting	CoreBuildSystem	COLOR_DIAGNOSTICS
+build-setting	CoreBuildSystem	COMPILATION_CACHE_ENABLE_CACHING
+build-setting	CoreBuildSystem	COMPILATION_CACHE_ENABLE_DIAGNOSTIC_REMARKS
+build-setting	CoreBuildSystem	COMPILER_INDEX_STORE_ENABLE
+build-setting	CoreBuildSystem	CONFIGURATION
+build-setting	CoreBuildSystem	CONFIGURATION_BUILD_DIR
+build-setting	CoreBuildSystem	CONFIGURATION_TEMP_DIR
+build-setting	CoreBuildSystem	COPYING_PRESERVES_HFS_DATA
+build-setting	CoreBuildSystem	COPY_HEADERS_RUN_UNIFDEF
+build-setting	CoreBuildSystem	COPY_HEADERS_UNIFDEF_FLAGS
+build-setting	CoreBuildSystem	COPY_PHASE_STRIP
+build-setting	CoreBuildSystem	CREATE_INFOPLIST_SECTION_IN_BINARY
+build-setting	CoreBuildSystem	CURRENT_PROJECT_VERSION
+build-setting	CoreBuildSystem	CURRENT_VERSION
+build-setting	CoreBuildSystem	C_COMPILER_LAUNCHER
+build-setting	CoreBuildSystem	DEAD_CODE_STRIPPING
+build-setting	CoreBuildSystem	DEBUGGING_SYMBOLS
+build-setting	CoreBuildSystem	DEBUG_INFORMATION_FORMAT
+build-setting	CoreBuildSystem	DEBUG_INFORMATION_VERSION
+build-setting	CoreBuildSystem	DEFAULT_COMPILER
+build-setting	CoreBuildSystem	DEFAULT_DEXT_INSTALL_PATH
+build-setting	CoreBuildSystem	DEFAULT_KEXT_INSTALL_PATH
+build-setting	CoreBuildSystem	DEFINES_MODULE
+build-setting	CoreBuildSystem	DEPLOYMENT_LOCATION
+build-setting	CoreBuildSystem	DEPLOYMENT_POSTPROCESSING
+build-setting	CoreBuildSystem	DEPLOYMENT_TARGET_SETTING_NAME
+build-setting	CoreBuildSystem	DERIVED_FILE_DIR
+build-setting	CoreBuildSystem	DERIVED_SOURCES_DIR
+build-setting	CoreBuildSystem	DEVELOPMENT_ASSET_PATHS
+build-setting	CoreBuildSystem	DEVELOPMENT_TEAM
+build-setting	CoreBuildSystem	DONT_GENERATE_INFOPLIST_FILE
+build-setting	CoreBuildSystem	DSTROOT
+build-setting	CoreBuildSystem	DWARF_DSYM_FILE_NAME
+build-setting	CoreBuildSystem	DWARF_DSYM_FILE_SHOULD_ACCOMPANY_PRODUCT
+build-setting	CoreBuildSystem	DWARF_DSYM_FOLDER_PATH
+build-setting	CoreBuildSystem	DYLIB_COMPATIBILITY_VERSION
+build-setting	CoreBuildSystem	DYLIB_CURRENT_VERSION
+build-setting	CoreBuildSystem	DYLIB_INSTALL_NAME_BASE
+build-setting	CoreBuildSystem	EAGER_COMPILATION_ALLOW_SCRIPTS
+build-setting	CoreBuildSystem	EAGER_LINKING
+build-setting	CoreBuildSystem	EMBED_ASSET_PACKS_IN_PRODUCT_BUNDLE
+build-setting	CoreBuildSystem	ENABLE_APP_SANDBOX
+build-setting	CoreBuildSystem	ENABLE_CODE_COVERAGE
+build-setting	CoreBuildSystem	ENABLE_COHORT_ARCHS
+build-setting	CoreBuildSystem	ENABLE_CPLUSPLUS_BOUNDS_SAFE_BUFFERS
+build-setting	CoreBuildSystem	ENABLE_C_BOUNDS_SAFETY
+build-setting	CoreBuildSystem	ENABLE_DEBUG_DYLIB
+build-setting	CoreBuildSystem	ENABLE_DEFAULT_HEADER_SEARCH_PATHS
+build-setting	CoreBuildSystem	ENABLE_DEFAULT_SEARCH_PATHS
+build-setting	CoreBuildSystem	ENABLE_ENHANCED_SECURITY
+build-setting	CoreBuildSystem	ENABLE_FILE_ACCESS_DOWNLOADS_FOLDER
+build-setting	CoreBuildSystem	ENABLE_FILE_ACCESS_MOVIES_FOLDER
+build-setting	CoreBuildSystem	ENABLE_FILE_ACCESS_MUSIC_FOLDER
+build-setting	CoreBuildSystem	ENABLE_FILE_ACCESS_PICTURE_FOLDER
+build-setting	CoreBuildSystem	ENABLE_HARDENED_RUNTIME
+build-setting	CoreBuildSystem	ENABLE_HARDWARE_CHECKED_POINTER_ARITHMETIC_SLICE
+build-setting	CoreBuildSystem	ENABLE_HEADER_DEPENDENCIES
+build-setting	CoreBuildSystem	ENABLE_INCOMING_NETWORK_CONNECTIONS
+build-setting	CoreBuildSystem	ENABLE_ON_DEMAND_RESOURCES
+build-setting	CoreBuildSystem	ENABLE_OUTGOING_NETWORK_CONNECTIONS
+build-setting	CoreBuildSystem	ENABLE_POINTER_AUTHENTICATION
+build-setting	CoreBuildSystem	ENABLE_PREVIEWS
+build-setting	CoreBuildSystem	ENABLE_RESOURCE_ACCESS_AUDIO_INPUT
+build-setting	CoreBuildSystem	ENABLE_RESOURCE_ACCESS_BLUETOOTH
+build-setting	CoreBuildSystem	ENABLE_RESOURCE_ACCESS_CALENDARS
+build-setting	CoreBuildSystem	ENABLE_RESOURCE_ACCESS_CAMERA
+build-setting	CoreBuildSystem	ENABLE_RESOURCE_ACCESS_CONTACTS
+build-setting	CoreBuildSystem	ENABLE_RESOURCE_ACCESS_LOCATION
+build-setting	CoreBuildSystem	ENABLE_RESOURCE_ACCESS_PHOTO_LIBRARY
+build-setting	CoreBuildSystem	ENABLE_RESOURCE_ACCESS_PRINTING
+build-setting	CoreBuildSystem	ENABLE_RESOURCE_ACCESS_USB
+build-setting	CoreBuildSystem	ENABLE_SDK_IMPORTS
+build-setting	CoreBuildSystem	ENABLE_SECURITY_COMPILER_WARNINGS
+build-setting	CoreBuildSystem	ENABLE_TESTABILITY
+build-setting	CoreBuildSystem	ENABLE_TESTING_SEARCH_PATHS
+build-setting	CoreBuildSystem	ENABLE_USER_SCRIPT_SANDBOXING
+build-setting	CoreBuildSystem	ENABLE_USER_SELECTED_FILES
+build-setting	CoreBuildSystem	ENFORCE_VALID_ARCHS
+build-setting	CoreBuildSystem	ENTITLEMENTS_DESTINATION
+build-setting	CoreBuildSystem	EXCLUDED_ARCHS
+build-setting	CoreBuildSystem	EXCLUDED_EXPLICIT_TARGET_DEPENDENCIES
+build-setting	CoreBuildSystem	EXCLUDED_INSTALLSRC_SUBDIRECTORY_PATTERNS
+build-setting	CoreBuildSystem	EXCLUDED_RECURSIVE_SEARCH_PATH_SUBDIRECTORIES
+build-setting	CoreBuildSystem	EXCLUDED_SOURCE_FILE_NAMES
+build-setting	CoreBuildSystem	EXECUTABLE_EXTENSION
+build-setting	CoreBuildSystem	EXECUTABLE_PREFIX
+build-setting	CoreBuildSystem	EXPORTED_SYMBOLS_FILE
+build-setting	CoreBuildSystem	FILE_LIST
+build-setting	CoreBuildSystem	FRAMEWORK_SEARCH_PATHS
+build-setting	CoreBuildSystem	FRAMEWORK_VERSION
+build-setting	CoreBuildSystem	FULL_PRODUCT_NAME
+build-setting	CoreBuildSystem	FUSE_BUILD_PHASES
+build-setting	CoreBuildSystem	FUSE_BUILD_SCRIPT_PHASES
+build-setting	CoreBuildSystem	GCC3_VERSION
+build-setting	CoreBuildSystem	GCC_VERSION
+build-setting	CoreBuildSystem	GENERATED_MODULEMAP_DIR
+build-setting	CoreBuildSystem	GENERATE_INFOPLIST_FILE
+build-setting	CoreBuildSystem	GENERATE_INTERMEDIATE_TEXT_BASED_STUBS
+build-setting	CoreBuildSystem	GENERATE_PKGINFO_FILE
+build-setting	CoreBuildSystem	GENERATE_PRELINK_OBJECT_FILE
+build-setting	CoreBuildSystem	GENERATE_PROFILING_CODE
+build-setting	CoreBuildSystem	GENERATE_TEXT_BASED_STUBS
+build-setting	CoreBuildSystem	HEADERMAP_INCLUDES_FLAT_ENTRIES_FOR_TARGET_BEING_BUILT
+build-setting	CoreBuildSystem	HEADERMAP_INCLUDES_FRAMEWORK_ENTRIES_FOR_ALL_PRODUCT_TYPES
+build-setting	CoreBuildSystem	HEADERMAP_INCLUDES_FRAMEWORK_ENTRIES_FOR_TARGETS_NOT_BEING_BUILT
+build-setting	CoreBuildSystem	HEADERMAP_INCLUDES_NONPUBLIC_NONPRIVATE_HEADERS
+build-setting	CoreBuildSystem	HEADERMAP_INCLUDES_PROJECT_HEADERS
+build-setting	CoreBuildSystem	HEADERMAP_USES_FRAMEWORK_PREFIX_ENTRIES
+build-setting	CoreBuildSystem	HEADERMAP_USES_VFS
+build-setting	CoreBuildSystem	HEADER_SEARCH_PATHS
+build-setting	CoreBuildSystem	HOME
+build-setting	CoreBuildSystem	HOST_ARCH
+build-setting	CoreBuildSystem	IMPLICIT_DEPENDENCY_DOMAIN
+build-setting	CoreBuildSystem	INCLUDED_EXPLICIT_TARGET_DEPENDENCIES
+build-setting	CoreBuildSystem	INCLUDED_RECURSIVE_SEARCH_PATH_SUBDIRECTORIES
+build-setting	CoreBuildSystem	INCLUDED_SOURCE_FILE_NAMES
+build-setting	CoreBuildSystem	INDEX_ENABLE_OPTIMIZATION_LEVEL_OVERRIDE
+build-setting	CoreBuildSystem	INDEX_STORE_COMPRESS
+build-setting	CoreBuildSystem	INDEX_STORE_ONLY_PROJECT_FILES
+build-setting	CoreBuildSystem	INFOPLIST_ENABLE_CFBUNDLEICONS_MERGE
+build-setting	CoreBuildSystem	INFOPLIST_EXPAND_BUILD_SETTINGS
+build-setting	CoreBuildSystem	INFOPLIST_FILE
+build-setting	CoreBuildSystem	INFOPLIST_OTHER_PREPROCESSOR_FLAGS
+build-setting	CoreBuildSystem	INFOPLIST_OUTPUT_FORMAT
+build-setting	CoreBuildSystem	INFOPLIST_PREFIX_HEADER
+build-setting	CoreBuildSystem	INFOPLIST_PREPROCESS
+build-setting	CoreBuildSystem	INFOPLIST_PREPROCESSOR_DEFINITIONS
+build-setting	CoreBuildSystem	INIT_ROUTINE
+build-setting	CoreBuildSystem	INLINE_PRIVATE_FRAMEWORKS
+build-setting	CoreBuildSystem	INSTALLAPI_IGNORE_SKIP_INSTALL
+build-setting	CoreBuildSystem	INSTALLHDRS_COPY_PHASE
+build-setting	CoreBuildSystem	INSTALLHDRS_SCRIPT_PHASE
+build-setting	CoreBuildSystem	INSTALL_DIR
+build-setting	CoreBuildSystem	INSTALL_GROUP
+build-setting	CoreBuildSystem	INSTALL_MODE_FLAG
+build-setting	CoreBuildSystem	INSTALL_OWNER
+build-setting	CoreBuildSystem	INSTALL_PATH
+build-setting	CoreBuildSystem	INSTALL_ROOT
+build-setting	CoreBuildSystem	JAVA_APP_STUB
+build-setting	CoreBuildSystem	JAVA_ARCHIVE_CLASSES
+build-setting	CoreBuildSystem	JAVA_ARCHIVE_TYPE
+build-setting	CoreBuildSystem	JAVA_COMPILER
+build-setting	CoreBuildSystem	JAVA_FRAMEWORK_JARS
+build-setting	CoreBuildSystem	JAVA_FRAMEWORK_RESOURCES_DIRS
+build-setting	CoreBuildSystem	JAVA_JAR_FLAGS
+build-setting	CoreBuildSystem	JAVA_SOURCE_SUBDIR
+build-setting	CoreBuildSystem	JAVA_USE_DEPENDENCIES
+build-setting	CoreBuildSystem	JAVA_ZIP_FLAGS
+build-setting	CoreBuildSystem	KEEP_PRIVATE_EXTERNS
+build-setting	CoreBuildSystem	KEXT_CFLAGS
+build-setting	CoreBuildSystem	KEXT_CPLUSPLUSFLAGS
+build-setting	CoreBuildSystem	LAUNCH_CONSTRAINT_PARENT
+build-setting	CoreBuildSystem	LAUNCH_CONSTRAINT_RESPONSIBLE
+build-setting	CoreBuildSystem	LAUNCH_CONSTRAINT_SELF
+build-setting	CoreBuildSystem	LD_CLIENT_NAME
+build-setting	CoreBuildSystem	LD_DEPENDENCY_INFO_FILE
+build-setting	CoreBuildSystem	LD_DYLIB_ALLOWABLE_CLIENTS
+build-setting	CoreBuildSystem	LD_DYLIB_INSTALL_NAME
+build-setting	CoreBuildSystem	LD_ENVIRONMENT
+build-setting	CoreBuildSystem	LD_EXPORT_SYMBOLS
+build-setting	CoreBuildSystem	LD_GENERATE_MAP_FILE
+build-setting	CoreBuildSystem	LD_MAP_FILE_PATH
+build-setting	CoreBuildSystem	LD_NO_PIE
+build-setting	CoreBuildSystem	LD_QUOTE_LINKER_ARGUMENTS_FOR_COMPILER_DRIVER
+build-setting	CoreBuildSystem	LD_RUNPATH_SEARCH_PATHS
+build-setting	CoreBuildSystem	LD_SHARED_CACHE_ELIGIBLE
+build-setting	CoreBuildSystem	LD_WARN_DUPLICATE_LIBRARIES
+build-setting	CoreBuildSystem	LD_WARN_UNUSED_DYLIBS
+build-setting	CoreBuildSystem	LIBRARY_DEXT_INSTALL_PATH
+build-setting	CoreBuildSystem	LIBRARY_FLAG_NOSPACE
+build-setting	CoreBuildSystem	LIBRARY_FLAG_PREFIX
+build-setting	CoreBuildSystem	LIBRARY_KEXT_INSTALL_PATH
+build-setting	CoreBuildSystem	LIBRARY_LOAD_CONSTRAINT
+build-setting	CoreBuildSystem	LIBRARY_SEARCH_PATHS
+build-setting	CoreBuildSystem	LINKER_DISPLAYS_MANGLED_NAMES
+build-setting	CoreBuildSystem	LINK_WITH_STANDARD_LIBRARIES
+build-setting	CoreBuildSystem	LLVM_TARGET_TRIPLE_OS_VERSION
+build-setting	CoreBuildSystem	LLVM_TARGET_TRIPLE_SUFFIX
+build-setting	CoreBuildSystem	LLVM_TARGET_TRIPLE_VENDOR
+build-setting	CoreBuildSystem	LOCALIZABLE_CONTENT_DIR
+build-setting	CoreBuildSystem	LOCALIZATION_EXPORT_SUPPORTED
+build-setting	CoreBuildSystem	LOCALIZATION_PREFERS_STRING_CATALOGS
+build-setting	CoreBuildSystem	LOCALIZED_STRING_CODE_COMMENTS
+build-setting	CoreBuildSystem	LOCALIZED_STRING_MACRO_NAMES
+build-setting	CoreBuildSystem	LOCALIZED_STRING_SWIFTUI_SUPPORT
+build-setting	CoreBuildSystem	LOCROOT
+build-setting	CoreBuildSystem	LOCSYMROOT
+build-setting	CoreBuildSystem	LOGNAME
+build-setting	CoreBuildSystem	MACH_O_TYPE
+build-setting	CoreBuildSystem	MAC_OS_X_VERSION_MAX_ALLOWED
+build-setting	CoreBuildSystem	MAC_OS_X_VERSION_MIN_REQUIRED
+build-setting	CoreBuildSystem	MAKE_MERGEABLE
+build-setting	CoreBuildSystem	MARKETING_VERSION
+build-setting	CoreBuildSystem	MARKETPLACES
+build-setting	CoreBuildSystem	MERGEABLE_LIBRARY
+build-setting	CoreBuildSystem	MERGED_BINARY_TYPE
+build-setting	CoreBuildSystem	MERGE_LINKED_LIBRARIES
+build-setting	CoreBuildSystem	METAL_LIBRARY_FILE_BASE
+build-setting	CoreBuildSystem	METAL_LIBRARY_OUTPUT_DIR
+build-setting	CoreBuildSystem	MODULEMAP_FILE
+build-setting	CoreBuildSystem	MODULEMAP_PRIVATE_FILE
+build-setting	CoreBuildSystem	MODULE_CACHE_DIR
+build-setting	CoreBuildSystem	MODULE_NAME
+build-setting	CoreBuildSystem	MODULE_START
+build-setting	CoreBuildSystem	MODULE_STOP
+build-setting	CoreBuildSystem	MODULE_VERSION
+build-setting	CoreBuildSystem	NATIVE_ARCH
+build-setting	CoreBuildSystem	NATIVE_ARCH_32_BIT
+build-setting	CoreBuildSystem	NATIVE_ARCH_64_BIT
+build-setting	CoreBuildSystem	NATIVE_ARCH_ACTUAL
+build-setting	CoreBuildSystem	OBJECT_FILE_DIR
+build-setting	CoreBuildSystem	OBJROOT
+build-setting	CoreBuildSystem	ONLY_ACTIVE_ARCH
+build-setting	CoreBuildSystem	ON_DEMAND_RESOURCES_INITIAL_INSTALL_TAGS
+build-setting	CoreBuildSystem	ON_DEMAND_RESOURCES_PREFETCH_ORDER
+build-setting	CoreBuildSystem	ORDER_FILE
+build-setting	CoreBuildSystem	OTHER_LDFLAGS
+build-setting	CoreBuildSystem	OTHER_LIBTOOLFLAGS
+build-setting	CoreBuildSystem	OTHER_TAPI_FLAGS
+build-setting	CoreBuildSystem	PATH_PREFIXES_EXCLUDED_FROM_HEADER_DEPENDENCIES
+build-setting	CoreBuildSystem	PER_ARCH_MODULE_FILE_DIR
+build-setting	CoreBuildSystem	PRECOMPS_INCLUDE_HEADERS_FROM_BUILT_PRODUCTS_DIR
+build-setting	CoreBuildSystem	PRECOMP_DESTINATION_DIR
+build-setting	CoreBuildSystem	PRELINK_DEPENDENCY_INFO_FILE
+build-setting	CoreBuildSystem	PRELINK_FLAGS
+build-setting	CoreBuildSystem	PRELINK_LIBS
+build-setting	CoreBuildSystem	PRIVATE_HEADERS_FOLDER_PATH
+build-setting	CoreBuildSystem	PRODUCT_BUNDLE_IDENTIFIER
+build-setting	CoreBuildSystem	PRODUCT_MODULE_NAME
+build-setting	CoreBuildSystem	PRODUCT_NAME
+build-setting	CoreBuildSystem	PROFILING_CODE
+build-setting	CoreBuildSystem	PROJECT_DERIVED_FILE_DIR
+build-setting	CoreBuildSystem	PROJECT_DIR
+build-setting	CoreBuildSystem	PROJECT_NAME
+build-setting	CoreBuildSystem	PROJECT_TEMP_DIR
+build-setting	CoreBuildSystem	PROJECT_TEMP_ROOT
+build-setting	CoreBuildSystem	PROVISIONING_PROFILE_SPECIFIER
+build-setting	CoreBuildSystem	PUBLIC_HEADERS_FOLDER_PATH
+build-setting	CoreBuildSystem	PWD
+build-setting	CoreBuildSystem	REEXPORTED_FRAMEWORK_INSTALL_NAMES
+build-setting	CoreBuildSystem	REEXPORTED_FRAMEWORK_NAMES
+build-setting	CoreBuildSystem	REEXPORTED_LIBRARY_INSTALL_NAMES
+build-setting	CoreBuildSystem	REEXPORTED_LIBRARY_NAMES
+build-setting	CoreBuildSystem	REEXPORTED_LIBRARY_PATHS
+build-setting	CoreBuildSystem	REMOVE_CVS_FROM_RESOURCES
+build-setting	CoreBuildSystem	REMOVE_GIT_FROM_RESOURCES
+build-setting	CoreBuildSystem	REMOVE_HEADERS_FROM_EMBEDDED_BUNDLES
+build-setting	CoreBuildSystem	REMOVE_HG_FROM_RESOURCES
+build-setting	CoreBuildSystem	REMOVE_SVN_FROM_RESOURCES
+build-setting	CoreBuildSystem	RESCHEDULE_INDEPENDENT_HEADERS_PHASES
+build-setting	CoreBuildSystem	REZ_EXECUTABLE
+build-setting	CoreBuildSystem	REZ_SEARCH_PATHS
+build-setting	CoreBuildSystem	RUNTIME_EXCEPTION_ALLOW_DYLD_ENVIRONMENT_VARIABLES
+build-setting	CoreBuildSystem	RUNTIME_EXCEPTION_ALLOW_JIT
+build-setting	CoreBuildSystem	RUNTIME_EXCEPTION_ALLOW_UNSIGNED_EXECUTABLE_MEMORY
+build-setting	CoreBuildSystem	RUNTIME_EXCEPTION_DEBUGGING_TOOL
+build-setting	CoreBuildSystem	RUNTIME_EXCEPTION_DISABLE_EXECUTABLE_PAGE_PROTECTION
+build-setting	CoreBuildSystem	RUNTIME_EXCEPTION_DISABLE_LIBRARY_VALIDATION
+build-setting	CoreBuildSystem	SCAN_ALL_SOURCE_FILES_FOR_INCLUDES
+build-setting	CoreBuildSystem	SDK_STAT_CACHE_ENABLE
+build-setting	CoreBuildSystem	SECTORDER_FLAGS
+build-setting	CoreBuildSystem	SEPARATE_STRIP
+build-setting	CoreBuildSystem	SEPARATE_SYMBOL_EDIT
+build-setting	CoreBuildSystem	SHARED_DERIVED_FILE_DIR
+build-setting	CoreBuildSystem	SHARED_PRECOMPS_DIR
+build-setting	CoreBuildSystem	SHELL
+build-setting	CoreBuildSystem	SKIP_INSTALL
+build-setting	CoreBuildSystem	SKIP_MERGEABLE_LIBRARY_BUNDLE_HOOK
+build-setting	CoreBuildSystem	SOURCE_ROOT
+build-setting	CoreBuildSystem	SRCROOT
+build-setting	CoreBuildSystem	STRINGSDATA_DIR
+build-setting	CoreBuildSystem	STRINGSDATA_ROOT
+build-setting	CoreBuildSystem	STRINGS_FILE_INFOPLIST_RENAME
+build-setting	CoreBuildSystem	STRING_CATALOG_GENERATE_SYMBOLS
+build-setting	CoreBuildSystem	STRIPFLAGS
+build-setting	CoreBuildSystem	STRIP_BITCODE_FROM_COPIED_FILES
+build-setting	CoreBuildSystem	STRIP_INSTALLED_PRODUCT
+build-setting	CoreBuildSystem	STRIP_STYLE
+build-setting	CoreBuildSystem	STRIP_SWIFT_SYMBOLS
+build-setting	CoreBuildSystem	SUPPORTED_PLATFORMS
+build-setting	CoreBuildSystem	SUPPORTS_TEXT_BASED_API
+build-setting	CoreBuildSystem	SUPPRESS_WARNINGS
+build-setting	CoreBuildSystem	SWIFTC_PASS_SDKROOT
+build-setting	CoreBuildSystem	SWIFTC_PASS_SYSROOT
+build-setting	CoreBuildSystem	SWIFT_EMIT_LOC_STRINGS
+build-setting	CoreBuildSystem	SWIFT_PLATFORM_TARGET_PREFIX
+build-setting	CoreBuildSystem	SYMROOT
+build-setting	CoreBuildSystem	SYSTEM_DEXT_INSTALL_PATH
+build-setting	CoreBuildSystem	SYSTEM_FRAMEWORK_SEARCH_PATHS
+build-setting	CoreBuildSystem	SYSTEM_HEADER_SEARCH_PATHS
+build-setting	CoreBuildSystem	SYSTEM_KEXT_INSTALL_PATH
+build-setting	CoreBuildSystem	TAPI_DEMANGLE
+build-setting	CoreBuildSystem	TAPI_ENABLE_PROJECT_HEADERS
+build-setting	CoreBuildSystem	TAPI_EXCLUDE_PRIVATE_HEADERS
+build-setting	CoreBuildSystem	TAPI_EXCLUDE_PROJECT_HEADERS
+build-setting	CoreBuildSystem	TAPI_EXCLUDE_PUBLIC_HEADERS
+build-setting	CoreBuildSystem	TAPI_EXTRA_PRIVATE_HEADERS
+build-setting	CoreBuildSystem	TAPI_EXTRA_PROJECT_HEADERS
+build-setting	CoreBuildSystem	TAPI_EXTRA_PUBLIC_HEADERS
+build-setting	CoreBuildSystem	TAPI_LANGUAGE
+build-setting	CoreBuildSystem	TAPI_LANGUAGE_STANDARD
+build-setting	CoreBuildSystem	TAPI_VERIFY_MODE
+build-setting	CoreBuildSystem	TARGET_BUILD_DIR
+build-setting	CoreBuildSystem	TARGET_BUILD_SUBPATH
+build-setting	CoreBuildSystem	TARGET_NAME
+build-setting	CoreBuildSystem	TEMP_DIR
+build-setting	CoreBuildSystem	TEMP_FILES_DIR
+build-setting	CoreBuildSystem	TEMP_FILE_DIR
+build-setting	CoreBuildSystem	TEMP_ROOT
+build-setting	CoreBuildSystem	TEMP_SANDBOX_DIR
+build-setting	CoreBuildSystem	TEST_HOST
+build-setting	CoreBuildSystem	TOOLCHAINS
+build-setting	CoreBuildSystem	TREAT_MISSING_BASELINES_AS_TEST_FAILURES
+build-setting	CoreBuildSystem	TREAT_MISSING_SCRIPT_PHASE_OUTPUTS_AS_ERRORS
+build-setting	CoreBuildSystem	UNEXPORTED_SYMBOLS_FILE
+build-setting	CoreBuildSystem	UNINSTALLED_PRODUCTS_DIR
+build-setting	CoreBuildSystem	USER
+build-setting	CoreBuildSystem	USER_HEADER_SEARCH_PATHS
+build-setting	CoreBuildSystem	VALID_ARCHS
+build-setting	CoreBuildSystem	VERSIONING_SYSTEM
+build-setting	CoreBuildSystem	VERSIONS_FOLDER_PATH
+build-setting	CoreBuildSystem	VERSION_INFO_BUILDER
+build-setting	CoreBuildSystem	VERSION_INFO_EXPORT_DECL
+build-setting	CoreBuildSystem	VERSION_INFO_FILE
+build-setting	CoreBuildSystem	VERSION_INFO_PREFIX
+build-setting	CoreBuildSystem	VERSION_INFO_SUFFIX
+build-setting	CoreBuildSystem	WRAPPER_EXTENSION
+build-setting	CoreBuildSystem	WRAP_ASSET_PACKS_IN_SEPARATE_DIRECTORIES
+build-setting	CoreBuildSystem	XCODE_DEVELOPER_DIR_PATH
+build-setting	CoreBuildSystem	_DISCOVER_COMMAND_LINE_LINKER_INPUTS
+build-setting	CoreBuildSystem	_DISCOVER_COMMAND_LINE_LINKER_INPUTS_INCLUDE_WL
+build-setting	CoreBuildSystem	_LD_MULTIARCH
+build-setting	CoreBuildSystem	__DIAGNOSE_DEPRECATED_ARCHS
+build-setting	CoreBuildSystem	__DIAGNOSE_INVALID_DEPLOYMENT_TARGET_AS_ERROR
+build-setting	CoreData	DEPLOYMENT_TARGET
+build-setting	CoreData	MAPC_MODULE
+build-setting	CoreData	MAPC_NO_WARNINGS
+build-setting	CoreData	MOMC_MODULE
+build-setting	CoreData	MOMC_NO_DELETE_RULE_WARNINGS
+build-setting	CoreData	MOMC_NO_INVERSE_RELATIONSHIP_WARNINGS
+build-setting	CoreData	MOMC_NO_MAX_PROPERTY_COUNT_WARNINGS
+build-setting	CoreData	MOMC_NO_WARNINGS
+build-setting	CoreData	MOMC_OUTPUT_SUFFIX
+build-setting	CoreData	MOMC_SUPPRESS_INVERSE_TRANSIENT_ERROR
+build-setting	CoreML	COREML_CODEGEN_LANGUAGE
+build-setting	CoreML	COREML_CODEGEN_SWIFT_GLOBAL_MODULE
+build-setting	CoreML	COREML_CODEGEN_SWIFT_VERSION
+build-setting	CoreML	COREML_COMPILER_CONTAINER
+build-setting	CoreML	COREML_COMPILER_INFOPLIST_CONTENT_FILE
+build-setting	CoreML	COREML_DEPLOYMENT_TARGET
+build-setting	CoreML	COREML_DEPLOYMENT_TARGET__NO
+build-setting	CoreML	COREML_DEPLOYMENT_TARGET__YES
+build-setting	CoreML	COREML_PLATFORM_NAME
+build-setting	CoreML	COREML_PLATFORM_NAME__NO
+build-setting	CoreML	COREML_PLATFORM_NAME__YES
+build-setting	Cpp	CPP_OTHER_PREPROCESSOR_FLAGS
+build-setting	Cpp	CPP_PREPROCESSOR_DEFINITIONS
+build-setting	Cpp	__CPP_PREFIX_HEADER
+build-setting	DarwinLibtool	ARCHIVER_SUPPORTS_SEARCH_PATHS
+build-setting	DarwinLibtool	LIBTOOL_NO_WARNING_FOR_NO_SYMBOLS
+build-setting	Documentation	DOCC_ANALYZE_DIAGNOSTICS
+build-setting	Documentation	DOCC_ARCHIVE_PATH
+build-setting	Documentation	DOCC_CATALOG_DISPLAY_NAME
+build-setting	Documentation	DOCC_CATALOG_IDENTIFIER
+build-setting	Documentation	DOCC_DIAGNOSTICS_FILE
+build-setting	Documentation	DOCC_EMIT_FIXITS
+build-setting	Documentation	DOCC_ENABLE_CXX_SUPPORT
+build-setting	Documentation	DOCC_EXEC
+build-setting	Documentation	DOCC_EXTRACT_EXTENSION_SYMBOLS
+build-setting	Documentation	DOCC_EXTRACT_OBJC_INFO_FOR_SWIFT_SYMBOLS
+build-setting	Documentation	DOCC_EXTRACT_SWIFT_INFO_FOR_OBJC_SYMBOLS
+build-setting	Documentation	DOCC_HOSTING_BASE_PATH
+build-setting	Documentation	DOCC_IDE_CONSOLE_OUTPUT
+build-setting	Documentation	DOCC_MINIMUM_ACCESS_LEVEL
+build-setting	Documentation	DOCC_OUTPUT_DIGEST_INFORMATION
+build-setting	Documentation	DOCC_OUTPUT_DIR
+build-setting	Documentation	DOCC_OUTPUT_NAVIGATOR_INDEX
+build-setting	Documentation	DOCC_PRETTY_PRINT
+build-setting	Documentation	DOCC_SKIP_INHERITED_DOCS
+build-setting	Documentation	DOCC_SKIP_SYNTHESIZED_MEMBERS
+build-setting	Documentation	DOCC_TEMPLATE_PATH
+build-setting	Documentation	DOCC_TRANSFORM_FOR_STATIC_HOSTING
+build-setting	Documentation	OTHER_DOCC_FLAGS
+build-setting	Documentation	RUN_DOCUMENTATION_COMPILER
+build-setting	Documentation	SYMBOL_GRAPH_EXTRACTOR_OUTPUT_BASE
+build-setting	Embedded-Device	EMBEDDED_PROFILE_NAME
+build-setting	Embedded-Simulator	LD_ENTITLEMENTS_SECTION
+build-setting	Embedded-Simulator	LD_ENTITLEMENTS_SECTION_DER
+build-setting	GenerateAppPlaygroundAssetCatalog	APP_PLAYGROUND_ASSET_CATALOG_GENERATOR
+build-setting	GenerateAppPlaygroundAssetCatalog	APP_PLAYGROUND_GENERATED_ASSET_CATALOG_APPICON_NAME
+build-setting	GenerateAppPlaygroundAssetCatalog	APP_PLAYGROUND_GENERATED_ASSET_CATALOG_FILE
+build-setting	GenerateAppPlaygroundAssetCatalog	APP_PLAYGROUND_GENERATED_ASSET_CATALOG_GLOBAL_ACCENT_COLOR_NAME
+build-setting	GenerateAppPlaygroundAssetCatalog	APP_PLAYGROUND_GENERATED_ASSET_CATALOG_PLACEHOLDER_APPICON
+build-setting	GenerateAppPlaygroundAssetCatalog	APP_PLAYGROUND_GENERATED_ASSET_CATALOG_PRESET_ACCENT_COLOR
+build-setting	GenerateAppPlaygroundAssetCatalog	APP_PLAYGROUND_GENERATE_ASSET_CATALOG
+build-setting	GenerateTextureAtlas	TEXTURE_ATLAS_ENABLE_WARNINGS
+build-setting	GenerateTextureAtlas	TEXTURE_ATLAS_FORMAT
+build-setting	GenerateTextureAtlas	TEXTURE_ATLAS_MAXIMUM_SIZE
+build-setting	IBCompiler	IBC_COCOATOUCH_COMPILER_MODE
+build-setting	IBCompiler	IBC_COMPILATION_MODE_FOR_IOS
+build-setting	IBCompiler	IBC_COMPILER_AUTO_ACTIVATE_CUSTOM_FONTS
+build-setting	IBCompiler	IBC_COMPILER_USE_NIBKEYEDARCHIVER_FOR_MACOS
+build-setting	IBCompiler	IBC_ERRORS
+build-setting	IBCompiler	IBC_EXEC
+build-setting	IBCompiler	IBC_FLATTEN_NIBS
+build-setting	IBCompiler	IBC_MODULE
+build-setting	IBCompiler	IBC_NOTICES
+build-setting	IBCompiler	IBC_OTHER_FLAGS
+build-setting	IBCompiler	IBC_OVERRIDING_PLUGINS_AND_FRAMEWORKS_DIR
+build-setting	IBCompiler	IBC_PLUGINS
+build-setting	IBCompiler	IBC_PLUGIN_SEARCH_PATHS
+build-setting	IBCompiler	IBC_REGIONS_AND_STRINGS_FILES
+build-setting	IBCompiler	IBC_WARNINGS
+build-setting	IBCompiler	RESOURCES_PLATFORM_NAME
+build-setting	IBCompiler	XIB_COMPILER_INFOPLIST_CONTENT_FILE
+build-setting	IBPostprocessor	IBC_STRIP_NIBS
+build-setting	IBStoryboardCompiler	IBSC_COCOATOUCH_COMPILER_MODE
+build-setting	IBStoryboardCompiler	IBSC_COMPILATION_MODE_FOR_IOS
+build-setting	IBStoryboardCompiler	IBSC_COMPILER_AUTO_ACTIVATE_CUSTOM_FONTS
+build-setting	IBStoryboardCompiler	IBSC_COMPILER_USE_NIBKEYEDARCHIVER_FOR_MACOS
+build-setting	IBStoryboardCompiler	IBSC_ERRORS
+build-setting	IBStoryboardCompiler	IBSC_FLATTEN_NIBS
+build-setting	IBStoryboardCompiler	IBSC_MODULE
+build-setting	IBStoryboardCompiler	IBSC_NOTICES
+build-setting	IBStoryboardCompiler	IBSC_OTHER_FLAGS
+build-setting	IBStoryboardCompiler	IBSC_REGIONS_AND_STRINGS_FILES
+build-setting	IBStoryboardCompiler	IBSC_WARNINGS
+build-setting	IBStoryboardCompiler	STORYBOARD_COMPILER_INFOPLIST_CONTENT_FILE
+build-setting	IBStoryboardPostprocessor	IBSC_STRIP_NIBS
+build-setting	InfoPlistUtility	CODE_SIGN_RESOURCE_RULES_IN_BUNDLE
+build-setting	Intents	INTENTS_CODEGEN_LANGUAGE
+build-setting	Ld	ALL_OTHER_LDFLAGS
+build-setting	Ld	ALTERNATE_LINKER
+build-setting	Ld	ALTERNATE_LINKER_PATH
+build-setting	Ld	CLANG_ALTERNATE_LINKER
+build-setting	Ld	CLANG_ALTERNATE_LINKER_PATH
+build-setting	Ld	CLANG_LD_DYLIB_INSTALL_NAME
+build-setting	Ld	CLANG_LD_EXPORT_GLOBAL_SYMBOLS
+build-setting	Ld	CLANG_LD_SCUDO_SANITIZER
+build-setting	Ld	CLANG_LD_SUPPRESS_WARNINGS
+build-setting	Ld	CLANG_LD_THREAD_SANITIZER
+build-setting	Ld	CLANG_LINK_WITH_STANDARD_LIBRARIES
+build-setting	Ld	CLANG_MACH_O_TYPE
+build-setting	Ld	CLANG_RESOURCE_DIR_CLANG
+build-setting	Ld	CLANG_RESOURCE_DIR_SWIFTC
+build-setting	Ld	CLANG_SYSROOT_LINKER_INPUT
+build-setting	Ld	CLANG_SYSTEM_FRAMEWORK_SEARCH_PATHS
+build-setting	Ld	CLANG__INPUT_FILE_LIST_PATH__
+build-setting	Ld	LD_ADDITIONAL_DEPLOYMENT_TARGET_FLAGS
+build-setting	Ld	LD_ADDRESS_SANITIZER
+build-setting	Ld	LD_ADD_MERGEABLE_DEBUG_HOOK
+build-setting	Ld	LD_COHORT_ARCHS
+build-setting	Ld	LD_DEBUG_VARIANT
+build-setting	Ld	LD_DETERMINISTIC_MODE
+build-setting	Ld	LD_DONT_RUN_DEDUPLICATION
+build-setting	Ld	LD_ENTRY_POINT
+build-setting	Ld	LD_EXPORT_GLOBAL_SYMBOLS
+build-setting	Ld	LD_FINAL_OUTPUT_FILE
+build-setting	Ld	LD_FUZZER
+build-setting	Ld	LD_LTO_OBJECT_FILE
+build-setting	Ld	LD_MAKE_MERGEABLE
+build-setting	Ld	LD_OBJC_ABI_VERSION
+build-setting	Ld	LD_OBJC_RUNTIME_ARGS
+build-setting	Ld	LD_OPTIMIZATION_LEVEL
+build-setting	Ld	LD_SCUDO_SANITIZER
+build-setting	Ld	LD_SDK_IMPORTS_FILE
+build-setting	Ld	LD_SKIP_MERGEABLE_LIBRARY_BUNDLE_HOOK
+build-setting	Ld	LD_SUPPRESS_WARNINGS
+build-setting	Ld	LD_TARGET_TRIPLE_ARCHS
+build-setting	Ld	LD_TARGET_TRIPLE_VARIANTS
+build-setting	Ld	LD_THREAD_SANITIZER
+build-setting	Ld	LD_WHOLE_ARCHIVE_PREFIX_FLAGS
+build-setting	Ld	LD_WHOLE_ARCHIVE_SUFFIX_FLAGS
+build-setting	Ld	LINKER_DRIVER
+build-setting	Ld	LINKER_FILE_LIST_FORMAT
+build-setting	Ld	LINKER_RESPONSE_FILE_FORMAT
+build-setting	Ld	OTHER_LDRFLAGS
+build-setting	Ld	PRODUCT_TYPE_FRAMEWORK_SEARCH_PATHS
+build-setting	Ld	PRODUCT_TYPE_LIBRARY_SEARCH_PATHS
+build-setting	Ld	SWIFTC_ALTERNATE_LINKER
+build-setting	Ld	SWIFTC_ALTERNATE_LINKER_PATH
+build-setting	Ld	SWIFTC_LD_DYLIB_INSTALL_NAME
+build-setting	Ld	SWIFTC_LD_EXPORT_GLOBAL_SYMBOLS
+build-setting	Ld	SWIFTC_LD_SCUDO_SANITIZER
+build-setting	Ld	SWIFTC_LD_SUPPRESS_WARNINGS
+build-setting	Ld	SWIFTC_LD_THREAD_SANITIZER
+build-setting	Ld	SWIFTC_LINK_WITH_STANDARD_LIBRARIES
+build-setting	Ld	SWIFTC_MACH_O_TYPE
+build-setting	Ld	SWIFTC_SDKROOT_LINKER_INPUT
+build-setting	Ld	SWIFTC_SYSROOT_LINKER_INPUT
+build-setting	Ld	SWIFTC_SYSTEM_FRAMEWORK_SEARCH_PATHS
+build-setting	Ld	SWIFTC__INPUT_FILE_LIST_PATH__
+build-setting	Ld	SWIFT_RESOURCE_DIR
+build-setting	Ld	__CREATE_INFOPLIST_SECTION_IN_BINARY
+build-setting	Ld	__INPUT_FILE_LIST_PATH__
+build-setting	Lex	LEXFLAGS
+build-setting	Lex	LEX_CASE_INSENSITIVE_SCANNER
+build-setting	Lex	LEX_INSERT_LINE_DIRECTIVES
+build-setting	Lex	LEX_SUPPRESS_DEFAULT_RULE
+build-setting	Lex	LEX_SUPPRESS_WARNINGS
+build-setting	Libtool	ALL_OTHER_LIBTOOLFLAGS
+build-setting	Libtool	LIBTOOL
+build-setting	Libtool	LIBTOOL_ARCH
+build-setting	Libtool	LIBTOOL_COHORT_ARCHS
+build-setting	Libtool	LIBTOOL_DEPENDENCY_INFO_FILE
+build-setting	Libtool	LIBTOOL_DEPLOYMENT_TARGET
+build-setting	Libtool	LIBTOOL_DETERMINISTIC_MODE
+build-setting	Libtool	LIBTOOL_FILE_LIST_FORMAT
+build-setting	Libtool	LIBTOOL_USE_RESPONSE_FILE
+build-setting	MetalCompiler	CLANG_DIAGNOSTICS_FILE
+build-setting	MetalCompiler	METAL_INDEX_STORE_ONLY_PROJECT_FILES
+build-setting	MetalCompiler	MTLCOMPILER_DEPENDENCY_INFO_FILE
+build-setting	MetalCompiler	MTLCOMPILER_OUTPUT_FILE
+build-setting	MetalCompiler	MTL_COMPILER_FLAGS
+build-setting	MetalCompiler	MTL_ENABLE_DEBUG_INFO
+build-setting	MetalCompiler	MTL_ENABLE_INDEX_STORE
+build-setting	MetalCompiler	MTL_ENABLE_MODULES
+build-setting	MetalCompiler	MTL_FAST_MATH
+build-setting	MetalCompiler	MTL_FRAMEWORK_SEARCH_PATH_BUILT_PRODUCTS_DIR
+build-setting	MetalCompiler	MTL_HEADER_SEARCH_PATHS
+build-setting	MetalCompiler	MTL_HEADER_SEARCH_PATH_BUILT_PRODUCTS_DIR
+build-setting	MetalCompiler	MTL_IGNORE_WARNINGS
+build-setting	MetalCompiler	MTL_INDEX_STORE_PATH
+build-setting	MetalCompiler	MTL_LANGUAGE_REVISION
+build-setting	MetalCompiler	MTL_MATH_FP32_FUNCTIONS
+build-setting	MetalCompiler	MTL_MATH_MODE
+build-setting	MetalCompiler	MTL_OPTIMIZATION_LEVEL
+build-setting	MetalCompiler	MTL_PREPROCESSOR_DEFINITIONS
+build-setting	MetalCompiler	MTL_TARGET_TRIPLE
+build-setting	MetalCompiler	MTL_TREAT_WARNINGS_AS_ERRORS
+build-setting	MetalLinker	MTLLINKER_ALTERNATE_LINKER
+build-setting	MetalLinker	MTLLINKER_FLAGS
+build-setting	MetalLinker	MTLLINKER_INCLUDE_SOURCE
+build-setting	MetalLinker	MTLLINKER_OUTPUT_FILE
+build-setting	MetalLinker	MTLLINKER_TARGET_TRIPLE
+build-setting	MiG	MIG_DEPLOYMENT_TARGET
+build-setting	MiG	MIG_EXEC
+build-setting	MiG	OTHER_MIGFLAGS
+build-setting	NativeBuildSystem	ALWAYS_USE_SEPARATE_HEADERMAPS
+build-setting	NativeBuildSystem	CCHROOT
+build-setting	NativeBuildSystem	CHMOD
+build-setting	NativeBuildSystem	CHOWN
+build-setting	NativeBuildSystem	CLEAN_PRECOMPS
+build-setting	NativeBuildSystem	CODESIGNING_FOLDER_PATH
+build-setting	NativeBuildSystem	COMBINE_HIDPI_IMAGES
+build-setting	NativeBuildSystem	COMPOSITE_SDK_DIRS
+build-setting	NativeBuildSystem	CONTENTS_FOLDER_PATH
+build-setting	NativeBuildSystem	CP
+build-setting	NativeBuildSystem	CURRENT_ARCH
+build-setting	NativeBuildSystem	CURRENT_VARIANT
+build-setting	NativeBuildSystem	DERIVED_FILES_DIR
+build-setting	NativeBuildSystem	DERIVED_PATHS
+build-setting	NativeBuildSystem	DIFF
+build-setting	NativeBuildSystem	DOCUMENTATION_FOLDER_PATH
+build-setting	NativeBuildSystem	EXECUTABLES_FOLDER_PATH
+build-setting	NativeBuildSystem	EXECUTABLE_FOLDER_PATH
+build-setting	NativeBuildSystem	EXECUTABLE_NAME
+build-setting	NativeBuildSystem	EXECUTABLE_PATH
+build-setting	NativeBuildSystem	EXECUTABLE_SUFFIX
+build-setting	NativeBuildSystem	EXECUTABLE_VARIANT_SUFFIX
+build-setting	NativeBuildSystem	FIXED_FILES_DIR
+build-setting	NativeBuildSystem	FRAMEWORKS_FOLDER_PATH
+build-setting	NativeBuildSystem	GCC_VERSION_IDENTIFIER
+build-setting	NativeBuildSystem	GLOBAL_CFLAGS
+build-setting	NativeBuildSystem	ICONV
+build-setting	NativeBuildSystem	INFOPLIST_PATH
+build-setting	NativeBuildSystem	INFOSTRINGS_PATH
+build-setting	NativeBuildSystem	JAVAC_DEFAULT_FLAGS
+build-setting	NativeBuildSystem	JAVA_FOLDER_PATH
+build-setting	NativeBuildSystem	JIKES_DEFAULT_FLAGS
+build-setting	NativeBuildSystem	LD_FLAGS
+build-setting	NativeBuildSystem	LEX
+build-setting	NativeBuildSystem	LINKER_LIBRARY_FLAGS
+build-setting	NativeBuildSystem	LOCALIZED_RESOURCES_FOLDER_PATH
+build-setting	NativeBuildSystem	MACOS_CREATOR
+build-setting	NativeBuildSystem	MACOS_CREATOR_ARG
+build-setting	NativeBuildSystem	MACOS_TYPE
+build-setting	NativeBuildSystem	MACOS_TYPE_ARG
+build-setting	NativeBuildSystem	MODULES_FOLDER_PATH
+build-setting	NativeBuildSystem	NO_COMMON
+build-setting	NativeBuildSystem	OPTIMIZATION_CFLAGS
+build-setting	NativeBuildSystem	OSAC
+build-setting	NativeBuildSystem	OTHER_OSAFLAGS
+build-setting	NativeBuildSystem	OTHER_PRECOMP_CFLAGS
+build-setting	NativeBuildSystem	OTHER_RESMERGERFLAGS
+build-setting	NativeBuildSystem	OTHER_REZFLAGS
+build-setting	NativeBuildSystem	PACKAGE_TYPE
+build-setting	NativeBuildSystem	PASCAL_STRINGS
+build-setting	NativeBuildSystem	PBDEVELOPMENTPLIST_PATH
+build-setting	NativeBuildSystem	PFE_FILE_C_DIALECTS
+build-setting	NativeBuildSystem	PKGINFO_PATH
+build-setting	NativeBuildSystem	PLUGINS_FOLDER_PATH
+build-setting	NativeBuildSystem	PRECOMPILE_PREFIX_HEADER
+build-setting	NativeBuildSystem	PREFIX_CFLAG_BASE
+build-setting	NativeBuildSystem	PREFIX_FLAGS
+build-setting	NativeBuildSystem	PREFIX_HEADER
+build-setting	NativeBuildSystem	PREFIX_REFERENCE
+build-setting	NativeBuildSystem	PROCESSED_INFOPLIST_PATH
+build-setting	NativeBuildSystem	PRODUCT_TYPE
+build-setting	NativeBuildSystem	RECURSIVE_SEARCH_PATHS_FOLLOW_SYMLINKS
+build-setting	NativeBuildSystem	REMOVE_STATIC_EXECUTABLES_FROM_EMBEDDED_BUNDLES
+build-setting	NativeBuildSystem	RESOURCE_RULES_PLIST_PATH
+build-setting	NativeBuildSystem	RETAIN_RAW_BINARIES
+build-setting	NativeBuildSystem	REZ_COLLECTOR_DIR
+build-setting	NativeBuildSystem	REZ_OBJECTS_DIR
+build-setting	NativeBuildSystem	SCRIPTS_FOLDER_PATH
+build-setting	NativeBuildSystem	SED
+build-setting	NativeBuildSystem	SET_DIR_MODE_OWNER_GROUP
+build-setting	NativeBuildSystem	SET_FILE_MODE_OWNER_GROUP
+build-setting	NativeBuildSystem	SHALLOW_BUNDLE
+build-setting	NativeBuildSystem	SHARED_FRAMEWORKS_FOLDER_PATH
+build-setting	NativeBuildSystem	SHARED_SUPPORT_FOLDER_PATH
+build-setting	NativeBuildSystem	SYMBOL_HEADER
+build-setting	NativeBuildSystem	TARGETED_DEVICE_FAMILY
+build-setting	NativeBuildSystem	UNLOCALIZED_RESOURCES_FOLDER_PATH
+build-setting	NativeBuildSystem	UNSTRIPPED_PRODUCT
+build-setting	NativeBuildSystem	USE_DYNAMIC_NO_PIC
+build-setting	NativeBuildSystem	USE_GCC3_PFE_SUPPORT
+build-setting	NativeBuildSystem	VALIDATE_PRODUCT
+build-setting	NativeBuildSystem	VERBOSE_PBXCP
+build-setting	NativeBuildSystem	VERSIONING_STUB
+build-setting	NativeBuildSystem	VERSIONPLIST_PATH
+build-setting	NativeBuildSystem	VERSION_INFO_STRING
+build-setting	NativeBuildSystem	WRAPPER_NAME
+build-setting	NativeBuildSystem	WRAPPER_PREFIX
+build-setting	NativeBuildSystem	WRAPPER_SUFFIX
+build-setting	NativeBuildSystem	XPCSERVICES_FOLDER_PATH
+build-setting	NativeBuildSystem	YACC
+build-setting	NativeBuildSystem	YACCFLAGS
+build-setting	ObjectLibraryAssembler	OBJECT_FILE_ASSEMBLER_LINKER_RESPONSE_FILE_FORMAT
+build-setting	PBXCp	PBXCP_BITCODE_STRIP_MODE
+build-setting	PBXCp	PBXCP_BITCODE_STRIP_TOOL
+build-setting	PBXCp	PBXCP_EXCLUDE_SUBPATHS
+build-setting	PBXCp	PBXCP_IGNORE_MISSING_INPUTS
+build-setting	PBXCp	PBXCP_INCLUDE_ONLY_SUBPATHS
+build-setting	PBXCp	PBXCP_STRIP_BITCODE
+build-setting	PBXCp	PBXCP_STRIP_SUBPATHS
+build-setting	PBXCp	PBXCP_STRIP_TOOL
+build-setting	PBXCp	PBXCP_STRIP_UNSIGNED_BINARIES
+build-setting	PBXCp	REMOVE_HEADER_DIRECTORIES
+build-setting	PBXCp	STRIP_DETERMINISTIC_MODE
+build-setting	ReferenceObject	REFERENCEOBJECT_STRIP_USDZ
+build-setting	SceneKitTools	SCENEKIT_DEPLOYMENT_TARGET
+build-setting	Swift	CLANG_RESOURCE_DIR
+build-setting	Swift	CODESIZE_PROFILE_OUTPUT_DIR
+build-setting	Swift	ENABLE_CODESIZE_PROFILE
+build-setting	Swift	ENABLE_SWIFT_6_UPCOMING_FEATURES_IN_SWIFT_VERSION_6_0
+build-setting	Swift	OTHER_SWIFT_ABI_CHECKER_FLAGS
+build-setting	Swift	OTHER_SWIFT_FLAGS
+build-setting	Swift	SWIFTC_DISABLE_SANDBOX
+build-setting	Swift	SWIFT_ACTIVE_COMPILATION_CONDITIONS
+build-setting	Swift	SWIFT_ADDITIONAL_LINKER_ARGS_OUTPUT_PATH
+build-setting	Swift	SWIFT_ADDRESS_SANITIZER
+build-setting	Swift	SWIFT_ADDRESS_SANITIZER_ALLOW_ERROR_RECOVERY
+build-setting	Swift	SWIFT_ALLOW_INSTALL_OBJC_HEADER
+build-setting	Swift	SWIFT_API_DIGESTER_MODE
+build-setting	Swift	SWIFT_APPROACHABLE_CONCURRENCY
+build-setting	Swift	SWIFT_AUTOLINK_EXTRACT_OUTPUT_PATH
+build-setting	Swift	SWIFT_BRIDGING_HEADER_IS_INTERNAL
+build-setting	Swift	SWIFT_CLANG_CXX_LANGUAGE_STANDARD
+build-setting	Swift	SWIFT_CLANG_CXX_STANDARD_LIBRARY_HARDENING
+build-setting	Swift	SWIFT_COHORT_ARCHS
+build-setting	Swift	SWIFT_COMPILATION_MODE
+build-setting	Swift	SWIFT_CROSS_MODULE_OPTIMIZATION
+build-setting	Swift	SWIFT_DEBUG_INFORMATION_FORMAT
+build-setting	Swift	SWIFT_DEBUG_INFORMATION_VERSION
+build-setting	Swift	SWIFT_DEFAULT_ACTOR_ISOLATION
+build-setting	Swift	SWIFT_DEPLOYMENT_TARGET
+build-setting	Swift	SWIFT_DISABLE_SAFETY_CHECKS
+build-setting	Swift	SWIFT_EAGER_MODULE_EMISSION_IN_WMO
+build-setting	Swift	SWIFT_EMIT_CONST_VALUE_PROTOCOLS
+build-setting	Swift	SWIFT_EMIT_IR_FILES
+build-setting	Swift	SWIFT_EMIT_MODULE_INTERFACE
+build-setting	Swift	SWIFT_EMIT_OPT_RECORDS
+build-setting	Swift	SWIFT_EMIT_SIL_FILES
+build-setting	Swift	SWIFT_ENABLE_APP_EXTENSION
+build-setting	Swift	SWIFT_ENABLE_BARE_SLASH_REGEX
+build-setting	Swift	SWIFT_ENABLE_BATCH_MODE
+build-setting	Swift	SWIFT_ENABLE_COMPILE_CACHE
+build-setting	Swift	SWIFT_ENABLE_EMBEDDED
+build-setting	Swift	SWIFT_ENABLE_EMIT_CONST_VALUES
+build-setting	Swift	SWIFT_ENABLE_EXPLICIT_MODULES
+build-setting	Swift	SWIFT_ENABLE_INCREMENTAL_COMPILATION
+build-setting	Swift	SWIFT_ENABLE_IPI_LIBRARY_LEVEL
+build-setting	Swift	SWIFT_ENABLE_LAYOUT_STRING_VALUE_WITNESSES
+build-setting	Swift	SWIFT_ENABLE_LIBRARY_EVOLUTION
+build-setting	Swift	SWIFT_ENABLE_OPAQUE_TYPE_ERASURE
+build-setting	Swift	SWIFT_ENABLE_PREFIX_MAPPING
+build-setting	Swift	SWIFT_ENABLE_PROJECT_PREFIX_MAPPING
+build-setting	Swift	SWIFT_ENABLE_TESTABILITY
+build-setting	Swift	SWIFT_ENFORCE_EXCLUSIVE_ACCESS
+build-setting	Swift	SWIFT_EXEC
+build-setting	Swift	SWIFT_EXPERIMENTAL_FEATURE_DEBUG_DESCRIPTION_MACRO
+build-setting	Swift	SWIFT_GENERATE_ADDITIONAL_LINKER_ARGS
+build-setting	Swift	SWIFT_INCLUDE_PATHS
+build-setting	Swift	SWIFT_INDEX_STORE_COMPRESS
+build-setting	Swift	SWIFT_INDEX_STORE_ENABLE
+build-setting	Swift	SWIFT_INDEX_STORE_ONLY_PROJECT_FILES
+build-setting	Swift	SWIFT_INDEX_STORE_PATH
+build-setting	Swift	SWIFT_INSTALL_MODULE
+build-setting	Swift	SWIFT_INSTALL_MODULE_ABI_DESCRIPTOR
+build-setting	Swift	SWIFT_INSTALL_OBJC_HEADER
+build-setting	Swift	SWIFT_IR_OUTPUT_DIR
+build-setting	Swift	SWIFT_LIBFUZZER
+build-setting	Swift	SWIFT_LIBRARIES_ONLY
+build-setting	Swift	SWIFT_LIBRARY_PATH
+build-setting	Swift	SWIFT_LINK_OBJC_RUNTIME
+build-setting	Swift	SWIFT_LTO
+build-setting	Swift	SWIFT_MEMORY_TAGGING_ADDRESS_SANITIZER
+build-setting	Swift	SWIFT_MODULES_AUTOLINK
+build-setting	Swift	SWIFT_MODULE_ALIASES
+build-setting	Swift	SWIFT_MODULE_NAME
+build-setting	Swift	SWIFT_OBJC_BRIDGING_HEADER
+build-setting	Swift	SWIFT_OBJC_INTERFACE_HEADER_NAME
+build-setting	Swift	SWIFT_OBJC_INTEROP_MODE
+build-setting	Swift	SWIFT_OMIT_FRAME_POINTERS
+build-setting	Swift	SWIFT_OPTIMIZATION_LEVEL
+build-setting	Swift	SWIFT_OPT_RECORD_OUTPUT_DIR
+build-setting	Swift	SWIFT_OTHER_PREFIX_MAPPINGS
+build-setting	Swift	SWIFT_OVERLOAD_PREBUILT_MODULE_CACHE_PATH
+build-setting	Swift	SWIFT_PACKAGE_NAME
+build-setting	Swift	SWIFT_PRECOMPILE_BRIDGING_HEADER
+build-setting	Swift	SWIFT_REFLECTION_METADATA_LEVEL
+build-setting	Swift	SWIFT_RESPONSE_FILE_PATH
+build-setting	Swift	SWIFT_SCUDO_SANITIZER
+build-setting	Swift	SWIFT_SERIALIZE_DEBUGGING_OPTIONS
+build-setting	Swift	SWIFT_SIL_OUTPUT_DIR
+build-setting	Swift	SWIFT_SKIP_AUTOLINKING_ALL_FRAMEWORKS
+build-setting	Swift	SWIFT_SKIP_AUTOLINKING_FRAMEWORKS
+build-setting	Swift	SWIFT_SKIP_AUTOLINKING_LIBRARIES
+build-setting	Swift	SWIFT_SKIP_INSTALLED_HEADER_INTERFACE_VERIFICATION
+build-setting	Swift	SWIFT_STDLIB
+build-setting	Swift	SWIFT_STRICT_CONCURRENCY
+build-setting	Swift	SWIFT_STRICT_CONCURRENCY_DEFAULT
+build-setting	Swift	SWIFT_STRICT_CONCURRENCY_IN_SWIFT_VERSION_6_0
+build-setting	Swift	SWIFT_STRICT_MEMORY_SAFETY
+build-setting	Swift	SWIFT_SUPPRESS_WARNINGS
+build-setting	Swift	SWIFT_SYSTEM_INCLUDE_PATHS
+build-setting	Swift	SWIFT_TARGET_TRIPLE
+build-setting	Swift	SWIFT_TARGET_TRIPLE_VARIANTS
+build-setting	Swift	SWIFT_THREAD_SANITIZER
+build-setting	Swift	SWIFT_TOOLCHAIN_FLAGS
+build-setting	Swift	SWIFT_TREAT_WARNINGS_AS_ERRORS
+build-setting	Swift	SWIFT_UPCOMING_FEATURE_6_0
+build-setting	Swift	SWIFT_UPCOMING_FEATURE_CONCISE_MAGIC_FILE
+build-setting	Swift	SWIFT_UPCOMING_FEATURE_DEPRECATE_APPLICATION_MAIN
+build-setting	Swift	SWIFT_UPCOMING_FEATURE_DISABLE_OUTWARD_ACTOR_ISOLATION
+build-setting	Swift	SWIFT_UPCOMING_FEATURE_DYNAMIC_ACTOR_ISOLATION
+build-setting	Swift	SWIFT_UPCOMING_FEATURE_EXISTENTIAL_ANY
+build-setting	Swift	SWIFT_UPCOMING_FEATURE_FORWARD_TRAILING_CLOSURES
+build-setting	Swift	SWIFT_UPCOMING_FEATURE_GLOBAL_ACTOR_ISOLATED_TYPES_USABILITY
+build-setting	Swift	SWIFT_UPCOMING_FEATURE_GLOBAL_CONCURRENCY
+build-setting	Swift	SWIFT_UPCOMING_FEATURE_IMPLICIT_OPEN_EXISTENTIALS
+build-setting	Swift	SWIFT_UPCOMING_FEATURE_IMPORT_OBJC_FORWARD_DECLS
+build-setting	Swift	SWIFT_UPCOMING_FEATURE_INFER_ISOLATED_CONFORMANCES
+build-setting	Swift	SWIFT_UPCOMING_FEATURE_INFER_SENDABLE_FROM_CAPTURES
+build-setting	Swift	SWIFT_UPCOMING_FEATURE_INTERNAL_IMPORTS_BY_DEFAULT
+build-setting	Swift	SWIFT_UPCOMING_FEATURE_ISOLATED_DEFAULT_VALUES
+build-setting	Swift	SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY
+build-setting	Swift	SWIFT_UPCOMING_FEATURE_NONFROZEN_ENUM_EXHAUSTIVITY
+build-setting	Swift	SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT
+build-setting	Swift	SWIFT_UPCOMING_FEATURE_REGION_BASED_ISOLATION
+build-setting	Swift	SWIFT_USE_PARALLEL_WHOLE_MODULE_OPTIMIZATION
+build-setting	Swift	SWIFT_USE_PARALLEL_WMO_TARGETS
+build-setting	Swift	SWIFT_VALIDATE_CLANG_MODULES_ONCE_PER_BUILD_SESSION
+build-setting	Swift	SWIFT_VERSION
+build-setting	Swift	SWIFT_WARNINGS_AS_ERRORS_GROUPS
+build-setting	Swift	SWIFT_WARNINGS_AS_WARNINGS_GROUPS
+build-setting	Swift	SWIFT_WHOLE_MODULE_OPTIMIZATION
+build-setting	Swift	SYSROOT
+build-setting	Swift	_PREFIXED_SWIFT_VERSION
+build-setting	Swift	__SWIFT_ENFORCE_EXCLUSIVE_ACCESS_DEBUG_ENFORCEMENT_DEBUG
+build-setting	Swift	__SWIFT_ENFORCE_EXCLUSIVE_ACCESS_DEBUG_ENFORCEMENT_RELEASE
+build-setting	SwiftBuildSettings	ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES
+build-setting	SwiftBuildSettings	EMBEDDED_CONTENT_CONTAINS_SWIFT
+build-setting	SwiftBuildSettings	SWIFT_COLOR_DIAGNOSTICS
+build-setting	TAPI	TAPI_APPLICATION_EXTENSION_API_ONLY
+build-setting	TAPI	TAPI_DYLIB_ALLOWABLE_CLIENTS
+build-setting	TAPI	TAPI_DYLIB_COMPATIBILITY_VERSION
+build-setting	TAPI	TAPI_DYLIB_CURRENT_VERSION
+build-setting	TAPI	TAPI_DYLIB_INSTALL_NAME
+build-setting	TAPI	TAPI_EMIT_PROFILING_SYMBOLS
+build-setting	TAPI	TAPI_ENABLE_MODULES
+build-setting	TAPI	TAPI_ENABLE_VERIFICATION_MODE
+build-setting	TAPI	TAPI_FRAMEWORK_SEARCH_PATHS
+build-setting	TAPI	TAPI_HEADER_SEARCH_PATHS
+build-setting	TAPI	TAPI_INPUTS
+build-setting	TAPI	TAPI_LIBRARY_SEARCH_PATHS
+build-setting	TAPI	TAPI_MODULES_VALIDATE_SYSTEM_HEADERS
+build-setting	TAPI	TAPI_MODULE_CACHE_PATH
+build-setting	TAPI	TAPI_PRODUCT_TYPE
+build-setting	TAPI	TAPI_READ_DSYM
+build-setting	TAPI	TAPI_REEXPORTED_FRAMEWORK_INSTALL_NAMES
+build-setting	TAPI	TAPI_REEXPORTED_FRAMEWORK_NAMES
+build-setting	TAPI	TAPI_REEXPORTED_LIBRARY_INSTALL_NAMES
+build-setting	TAPI	TAPI_REEXPORTED_LIBRARY_NAMES
+build-setting	TAPI	TAPI_REEXPORTED_LIBRARY_PATHS
+build-setting	TAPI	TAPI_RUNPATH_SEARCH_PATHS
+build-setting	TAPI	TAPI_SHARED_CACHE_ELIGIBLE
+build-setting	TAPI	TAPI_SYSTEM_FRAMEWORK_SEARCH_PATHS
+build-setting	TAPI	TAPI_SYSTEM_HEADER_SEARCH_PATHS
+build-setting	TAPI	TAPI_TARGET_TRIPLE_ARCHS
+build-setting	TAPI	TAPI_TARGET_TRIPLE_VARIANTS
+build-setting	TAPI	TAPI_USE_SRCROOT
+build-setting	TAPI	TAPI_VERIFY_AGAINST
+build-setting	XCStrings	XCSTRINGS_FORCE_BUILD_ALL_STRINGS
+build-setting	XCStrings	XCSTRINGS_LANGUAGES_TO_COMPILE
+build-setting	Yacc	YACC_GENERATED_FILE_STEM
+build-setting	Yacc	YACC_GENERATE_DEBUGGING_DIRECTIVES
+build-setting	Yacc	YACC_INSERT_LINE_DIRECTIVES
+build-setting	iOSDevice	DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER
+build-setting	iOSDevice	IS_MACCATALYST
+build-setting	iOSDevice	SUPPORTS_MACCATALYST
+build-setting	iOSDevice	SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD
+build-setting	iOSDevice	SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD
+build-setting	swift-stdlib-tool	DEVELOPER_DIR
+build-setting	swift-stdlib-tool	OTHER_SWIFT_STDLIB_TOOL_FLAGS
+build-setting	swift-stdlib-tool	PRODUCT_TYPE_SWIFT_STDLIB_TOOL_FLAGS
+build-setting	swift-stdlib-tool	SWIFT_STDLIB_TOOL_ACTION
+build-setting	swift-stdlib-tool	SWIFT_STDLIB_TOOL_CODE_SIGN_IDENTITY
+build-setting	swift-stdlib-tool	SWIFT_STDLIB_TOOL_DESTINATION_DIR
+build-setting	swift-stdlib-tool	SWIFT_STDLIB_TOOL_EXECUTABLE_TO_SCAN
+build-setting	swift-stdlib-tool	SWIFT_STDLIB_TOOL_FOLDERS_TO_SCAN
+build-setting	swift-stdlib-tool	SWIFT_STDLIB_TOOL_KEYCHAIN
+build-setting	swift-stdlib-tool	SWIFT_STDLIB_TOOL_OTHER_CODE_SIGN_FLAGS
+build-setting	swift-stdlib-tool	SWIFT_STDLIB_TOOL_SOURCE_LIBRARIES
+build-setting	swift-stdlib-tool	SWIFT_STDLIB_TOOL_STRIP_BITCODE
+build-setting	swift-stdlib-tool	SWIFT_STDLIB_TOOL_TOOLCHAINS
+build-setting	swift-stdlib-tool	SWIFT_STDLIB_TOOL_UNSIGNED_DESTINATION_DIR
+build-setting	swift-stdlib-tool	SWIFT_STDLIB_TOOL_VERBOSITY
+new-project	ALWAYS_SEARCH_USER_PATHS
+new-project	ASSETCATALOG_COMPILER_APPICON_NAME
+new-project	ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS
+new-project	ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME
+new-project	BUILD_LIBRARY_FOR_DISTRIBUTION
+new-project	CLANG_ANALYZER_NONNULL
+new-project	CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION
+new-project	CLANG_CXX_LANGUAGE_STANDARD
+new-project	CLANG_ENABLE_MODULES
+new-project	CLANG_ENABLE_OBJC_ARC
+new-project	CLANG_ENABLE_OBJC_WEAK
+new-project	CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING
+new-project	CLANG_WARN_BOOL_CONVERSION
+new-project	CLANG_WARN_COMMA
+new-project	CLANG_WARN_CONSTANT_CONVERSION
+new-project	CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS
+new-project	CLANG_WARN_DIRECT_OBJC_ISA_USAGE
+new-project	CLANG_WARN_DOCUMENTATION_COMMENTS
+new-project	CLANG_WARN_EMPTY_BODY
+new-project	CLANG_WARN_ENUM_CONVERSION
+new-project	CLANG_WARN_INFINITE_RECURSION
+new-project	CLANG_WARN_INT_CONVERSION
+new-project	CLANG_WARN_NON_LITERAL_NULL_CONVERSION
+new-project	CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF
+new-project	CLANG_WARN_OBJC_LITERAL_CONVERSION
+new-project	CLANG_WARN_OBJC_ROOT_CLASS
+new-project	CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER
+new-project	CLANG_WARN_RANGE_LOOP_ANALYSIS
+new-project	CLANG_WARN_STRICT_PROTOTYPES
+new-project	CLANG_WARN_SUSPICIOUS_MOVE
+new-project	CLANG_WARN_UNGUARDED_AVAILABILITY
+new-project	CLANG_WARN_UNREACHABLE_CODE
+new-project	CLANG_WARN__DUPLICATE_METHOD_MATCH
+new-project	COPY_PHASE_STRIP
+new-project	CURRENT_PROJECT_VERSION
+new-project	DEBUG_INFORMATION_FORMAT
+new-project	DEFINES_MODULE
+new-project	DYLIB_COMPATIBILITY_VERSION
+new-project	DYLIB_CURRENT_VERSION
+new-project	DYLIB_INSTALL_NAME_BASE
+new-project	ENABLE_MODULE_VERIFIER
+new-project	ENABLE_NS_ASSERTIONS
+new-project	ENABLE_PREVIEWS
+new-project	ENABLE_STRICT_OBJC_MSGSEND
+new-project	ENABLE_TESTABILITY
+new-project	ENABLE_USER_SCRIPT_SANDBOXING
+new-project	GCC_C_LANGUAGE_STANDARD
+new-project	GCC_DYNAMIC_NO_PIC
+new-project	GCC_NO_COMMON_BLOCKS
+new-project	GCC_OPTIMIZATION_LEVEL
+new-project	GCC_PREPROCESSOR_DEFINITIONS
+new-project	GCC_WARN_64_TO_32_BIT_CONVERSION
+new-project	GCC_WARN_ABOUT_RETURN_TYPE
+new-project	GCC_WARN_UNDECLARED_SELECTOR
+new-project	GCC_WARN_UNINITIALIZED_AUTOS
+new-project	GCC_WARN_UNUSED_FUNCTION
+new-project	GCC_WARN_UNUSED_VARIABLE
+new-project	GENERATE_INFOPLIST_FILE
+new-project	INFOPLIST_FILE
+new-project	INSTALL_PATH
+new-project	LOCALIZATION_PREFERS_STRING_CATALOGS
+new-project	MARKETING_VERSION
+new-project	MODULE_VERIFIER_SUPPORTED_LANGUAGES
+new-project	MODULE_VERIFIER_SUPPORTED_LANGUAGE_STANDARDS
+new-project	MTL_ENABLE_DEBUG_INFO
+new-project	MTL_FAST_MATH
+new-project	ONLY_ACTIVE_ARCH
+new-project	PRODUCT_BUNDLE_IDENTIFIER
+new-project	PRODUCT_NAME
+new-project	RUN_CLANG_STATIC_ANALYZER
+new-project	SKIP_INSTALL
+new-project	STRING_CATALOG_GENERATE_SYMBOLS
+new-project	SWIFT_ACTIVE_COMPILATION_CONDITIONS
+new-project	SWIFT_APPROACHABLE_CONCURRENCY
+new-project	SWIFT_COMPILATION_MODE
+new-project	SWIFT_DEFAULT_ACTOR_ISOLATION
+new-project	SWIFT_EMIT_LOC_STRINGS
+new-project	SWIFT_INSTALL_MODULE
+new-project	SWIFT_INSTALL_OBJC_HEADER
+new-project	SWIFT_OPTIMIZATION_LEVEL
+new-project	SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY
+new-project	SWIFT_VERSION
+new-project	VERSIONING_SYSTEM
+new-project	VERSION_INFO_PREFIX

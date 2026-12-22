@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/xcp"]
+members = ["crates/inventory", "crates/xcp"]
 # A virtual workspace has no package edition to infer the resolver from, so it
 # is stated here rather than left to the (2024) member edition.
 resolver = "3"

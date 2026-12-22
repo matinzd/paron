@@ -2,7 +2,8 @@
 
 What `xcp` cannot do yet. When something is not supported, the build stops and names it. It
 prints a warning when the app still works without it. The exceptions are marked **no
-message**. What is planned is in [`PLAN.md`](PLAN.md).
+message**. What is planned is in [`PLAN.md`](PLAN.md), and
+[`COVERAGE.md`](COVERAGE.md) lists every feature by name.
 
 ## Storyboards and xibs
 
@@ -21,6 +22,14 @@ source is used in its place ([`ASSETS.md`](ASSETS.md)).
 * **Controllers other than a view controller and a navigation controller**, a navigation
   controller inside another, the bar's style, bars that hide themselves, bar button items,
   tab bar items and gesture recognizers.
+
+These compile, but not as with Xcode:
+
+* **Eight rare settings** are lost: **no message**. Examples are the `lineBreakStrategy` of a
+  label and the `restorationIdentifier` of a view.
+  [`COVERAGE.md`](COVERAGE.md#settings-of-each-element) lists them as **Lost**.
+* **A custom font** gets other options in its font descriptor than `ibtool` writes: **no
+  message**.
 
 ### Colours
 
@@ -47,6 +56,8 @@ warning for each thing it leaves out. A damaged `Contents.json` stops the build.
 * **Dark and tinted app icons**, slicing and alignment insets, images for a size class, a
   display gamut or a language, and colours for a language.
 * **Images and colours for Mac Catalyst.**
+* **Six rare kinds of set** (`.glyphset`, `.iconbadgeset`, `.iconstack`, `.iconstackgroup`,
+  `.modelset` and `.sidebariconset`) are taken for plain folders: **no message**.
 * **A colour that `actool` guesses at**: one with a component that is not a number, or
   without a colour space that `xcp` knows. `actool` gives the first white.
 * **Icon Composer files** (`.icon`) are copied into the app as they are, so the app has a
@@ -70,6 +81,14 @@ An `Assets.car` compiled on a Mac has none of these limits ([`ASSETS.md`](ASSETS
 
 ## Projects and toolchain
 
+* **C++ and assembly sources** (`.cpp`, `.cc`, `.cxx`, `.s`) are not compiled: **no message**.
+  The build succeeds without them.
+* **Most build settings have no effect**: **no message**. Examples are
+  `GCC_PREPROCESSOR_DEFINITIONS`, `SWIFT_VERSION`, `SWIFT_DEFAULT_ACTOR_ISOLATION`,
+  `SWIFT_OBJC_BRIDGING_HEADER`, `GCC_OPTIMIZATION_LEVEL` and `INFOPLIST_KEY_…`. The flags can go
+  into `OTHER_CFLAGS` and `OTHER_SWIFT_FLAGS`.
+  [`COVERAGE.md`](COVERAGE.md#build-settings-that-xcode-writes-into-a-new-project) lists the
+  settings of a new Xcode project.
 * **The SDK must be supplied**, from an Xcode installation. `xcp` never ships it.
 * **Swift must have the major and minor version of the SDK's compiler**, 6.4 for an Xcode 27
   SDK. Another version is refused ([`USAGE.md`](USAGE.md#the-swift-toolchain)).

@@ -50,6 +50,7 @@ xcp xcodebuild -project MyApp.xcodeproj -target MyApp -sdk iphoneos \
 | To do this | Read |
 | --- | --- |
 | See what works | [`FEATURES.md`](docs/FEATURES.md) |
+| See how much of Apple's tools is covered | [`COVERAGE.md`](docs/COVERAGE.md) |
 | See what does not work | [`LIMITATIONS.md`](docs/LIMITATIONS.md) |
 | Build, test, archive, and run in the simulator | [`USAGE.md`](docs/USAGE.md) |
 | Sign, install and run on a device | [`DEVICE.md`](docs/DEVICE.md) |

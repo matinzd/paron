@@ -430,7 +430,7 @@ impl<'a> Parser<'a> {
 
 /// Read a property list in whichever format it was written: binary, XML, or the
 /// old-style text one.
-pub(crate) fn parse_any(bytes: &[u8]) -> Result<Plist, String> {
+pub fn parse_any(bytes: &[u8]) -> Result<Plist, String> {
     if crate::formats::bplist::is_binary(bytes) {
         return crate::formats::bplist::parse(bytes).map_err(|e| e.to_string());
     }

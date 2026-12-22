@@ -1,6 +1,7 @@
 # What works
 
-What does not is in [`LIMITATIONS.md`](LIMITATIONS.md).
+What does not is in [`LIMITATIONS.md`](LIMITATIONS.md). How many of the features of Apple's
+tools are covered, counted by a script, is in [`COVERAGE.md`](COVERAGE.md).
 
 | Stage | Status |
 |---|---|
