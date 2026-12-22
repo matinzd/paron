@@ -125,6 +125,16 @@ impl Compiler<'_> {
                     .to_string()
             };
             let (stem, extension) = (text(path.file_stem()), text(path.extension()));
+            let properties = contents(&path)?.get("properties").cloned();
+            let property = |name| properties.as_ref().and_then(|all| all.get(name));
+            if property("on-demand-resource-tags").is_some_and(|tags| *tags != Json::Array(vec![]))
+            {
+                self.warn(
+                    &path,
+                    "on-demand resources are not supported: it is in the app itself, without \
+                     its tags",
+                );
+            }
             match extension.as_str() {
                 "imageset" => self.image_set(&path, format!("{prefix}{stem}"))?,
                 "appiconset" => self.icon_sets.push(path),
@@ -179,10 +189,7 @@ impl Compiler<'_> {
                     );
                 }
                 _ => {
-                    let namespace = contents(&path)?
-                        .get("properties")
-                        .and_then(|properties| properties.get("provides-namespace"))
-                        == Some(&Json::Bool(true));
+                    let namespace = property("provides-namespace") == Some(&Json::Bool(true));
                     let name = text(path.file_name());
                     let prefix = if namespace {
                         format!("{prefix}{name}/")
@@ -911,6 +918,10 @@ mod tests {
         add(&catalog, "Twice.colorset", twice, &[]);
         add(&catalog, "Again/Twice.colorset", twice, &[]);
         add(&catalog, "Star.symbolset", "{}", &[]);
+        let tagged = r#"{"properties":{"on-demand-resource-tags":["level"]}}"#;
+        add(&catalog, "Tagged", tagged, &[]);
+        let untagged = r#"{"properties":{"on-demand-resource-tags":[]}}"#;
+        add(&catalog, "Untagged", untagged, &[]);
         add(
             &catalog,
             "Wide.imageset",
@@ -929,6 +940,8 @@ mod tests {
             warnings(&compiled),
             [
                 "Star.symbolset: a `.symbolset` is not supported: left out",
+                "Tagged: on-demand resources are not supported: it is in the app itself, without \
+                 its tags",
                 "Twice.colorset: another colour set is called `Twice`: this one is left out",
                 "Wide.imageset: gone.png is missing",
                 "Wide.imageset: w.png is for Mac Catalyst: left out",

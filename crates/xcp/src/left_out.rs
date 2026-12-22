@@ -188,9 +188,10 @@ impl Check<'_> {
         }
     }
 
-    /// What Xcode makes of an app after it is linked, or for an archive.
+    /// What Xcode makes of a product after it is linked, or for an archive.
     fn product_settings(&mut self, settings: &ResolvedSettings) {
-        if settings.text("MACH_O_TYPE") != "mh_execute" {
+        let kind = settings.text("MACH_O_TYPE");
+        if !matches!(kind, "mh_execute" | "mh_bundle") {
             return;
         }
         if settings.text("DEBUG_INFORMATION_FORMAT") == "dwarf-with-dsym"
@@ -198,7 +199,7 @@ impl Check<'_> {
         {
             self.warn("no .dSYM file is made");
         }
-        if settings.text("ACTION") != "install" {
+        if settings.text("ACTION") != "install" || kind != "mh_execute" {
             return;
         }
         if settings.text("STRIP_INSTALLED_PRODUCT") != "NO" {
@@ -499,6 +500,10 @@ mod tests {
             warnings(&["no .dSYM file is made (in target 'App')"])
         );
         assert_eq!(warnings_with(&symbols[..1]), LeftOut::default());
+        let bundle = [symbols[0], symbols[1], ("MACH_O_TYPE", "mh_bundle")];
+        assert_eq!(warnings_with(&bundle), warnings_with(&symbols));
+        let library = [symbols[0], symbols[1], ("MACH_O_TYPE", "staticlib")];
+        assert_eq!(warnings_with(&library), LeftOut::default());
         assert_eq!(
             warnings_with(&[
                 ("SKIP_INSTALL", "YES"),

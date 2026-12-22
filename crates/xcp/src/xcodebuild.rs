@@ -695,6 +695,8 @@ fn archive(project: &PbxProject, invocation: &Invocation) -> i32 {
         version: plist_value(&bundle.info_plist, "CFBundleVersion"),
         // The certificate's name: the option itself carries the password.
         signing_identity: signing_identity(invocation, std::env::var("XCP_IDENTITY").ok())
+            // `CODE_SIGNING_ALLOWED = NO` leaves the app without a signature.
+            .filter(|_| bundle.path.join("_CodeSignature").exists())
             .and_then(|identity| crate::sign::identity_subjects(&identity))
             .map(|(name, _)| name),
         name: bundle

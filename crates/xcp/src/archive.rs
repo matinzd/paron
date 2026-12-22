@@ -55,7 +55,8 @@ pub fn write_archive(
     // dSYMs is part of the shape even when the build produced none: tooling
     // looks for it rather than for its absence.
     fs::create_dir_all(archive_path.join("dSYMs"))?;
-    crate::package::copy_tree(app, &products.join(app_name))?;
+    // The signature is of every file, so nothing is left out.
+    crate::package::copy_tree(app, &products.join(app_name), &[])?;
 
     let info = archive_info(app_name, properties);
     fs::write(archive_path.join("Info.plist"), info)?;
@@ -340,6 +341,8 @@ mod tests {
     fn an_archive_holds_the_app_and_says_what_it_is() {
         let dir = temp_dir("layout");
         let app = fake_app(&dir);
+        // The signature has it, so the copy needs it too.
+        fs::write(app.join("CVS"), "x").unwrap();
         let archive = dir.join("Sample.xcarchive");
         write_archive(
             &app,
@@ -360,6 +363,7 @@ mod tests {
             "the executable is missing"
         );
         assert!(archived.join("_CodeSignature/CodeResources").is_file());
+        assert!(archived.join("CVS").is_file());
         assert!(archive.join("dSYMs").is_dir());
 
         let info = fs::read_to_string(archive.join("Info.plist")).unwrap();

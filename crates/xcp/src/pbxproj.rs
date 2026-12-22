@@ -735,6 +735,7 @@ impl PbxProject {
                     .flat_map(|set| set.strings("membershipExceptions").unwrap_or_default());
                 files.extend(names.map(|name| (root.join(name), folder.clone())));
             }
+            files.retain(|(path, _)| !settings.leaves_out(path));
             for (path, destination) in files {
                 // An `.xcframework` is not embeddable as it stands: take the slice this
                 // build can use. `left_out` reports one that has none.
@@ -1526,7 +1527,7 @@ mod resolver_coverage {
                     .into(),
                 ..ResolvedSettings::default()
             };
-            let copies = project.resolve_copy_files_for(Path::new("/p"), &settings, None);
+            let mut copies = project.resolve_copy_files_for(Path::new("/p"), &settings, None);
             let folder = Path::new(folder);
             assert_eq!(
                 copies,
@@ -1541,6 +1542,16 @@ mod resolver_coverage {
                     },
                 ],
                 "{number} {path}"
+            );
+
+            let mut settings = settings;
+            let excluded = ("EXCLUDED_SOURCE_FILE_NAMES", "a.*");
+            let all = &mut settings.settings;
+            all.insert(excluded.0.to_string(), excluded.1.to_string());
+            copies.remove(0);
+            assert_eq!(
+                project.resolve_copy_files_for(Path::new("/p"), &settings, None),
+                copies
             );
         }
     }

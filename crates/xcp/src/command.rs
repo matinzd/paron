@@ -122,7 +122,13 @@ pub fn uses_app_intents(sources: &[SourceFile]) -> bool {
     swift.any(|source| {
         std::fs::read_to_string(&source.path).is_ok_and(|text| {
             let mut lines = text.lines();
-            lines.any(|line| !line.starts_with("//") && line.trim().ends_with("import AppIntents"))
+            lines.any(|line| {
+                let code = line.split("//").next().unwrap_or_default();
+                let words = code.split([' ', '\t', ';', '.']);
+                let mut words = words.filter(|word| !word.is_empty());
+                // `import struct AppIntents.IntentParameter` is one too.
+                words.any(|word| word == "import") && words.any(|word| word == "AppIntents")
+            })
         })
     })
 }
@@ -286,9 +292,7 @@ pub fn swift_module_arguments(
     }
     // Only `main.swift` has code that is not in a function. The compiler knows that between
     // several files, and takes a file that is alone for such a file.
-    if let [source] = sources
-        && !source.path.ends_with("main.swift")
-    {
+    if matches!(sources, [source] if !source.path.ends_with("main.swift")) {
         argv.push("-parse-as-library".to_string());
     }
 
@@ -395,7 +399,9 @@ fn clang_arguments(
     }
     argv.extend(flags::arguments(settings, Tool::Compiler(lang)));
     if let Some(header) = settings.non_empty("GCC_PREFIX_HEADER") {
-        if lang != Lang::Assembly {
+        // The header can be for Objective-C only, and Xcode does not give it to that file.
+        let is_generated = crate::version_info::is_source(&source.path, settings);
+        if lang != Lang::Assembly && !is_generated {
             argv.extend(["-include".to_string(), header.to_string()]);
         }
     }
@@ -1227,8 +1233,14 @@ mod tests {
         };
         assert!(uses("A.swift", "import SwiftUI\nimport AppIntents\n"));
         assert!(uses("B.swift", "public import AppIntents"));
-        assert!(!uses("C.swift", "import SwiftUI\nstruct AppIntents {}"));
-        assert!(!uses("D.swift", "// import AppIntents"));
+        assert!(uses(
+            "C.swift",
+            "import AppIntents; import UIKit // for Siri"
+        ));
+        assert!(uses("D.swift", "import struct AppIntents.IntentParameter"));
+        assert!(!uses("E.swift", "import SwiftUI\nstruct AppIntents {}"));
+        assert!(!uses("F.swift", "    // import AppIntents"));
+        assert!(!uses("G.swift", "import AppIntentsHelper"));
     }
 
     #[test]
@@ -1293,6 +1305,31 @@ mod tests {
                 "Headers/link/deep",
             ]
         );
+    }
+
+    #[test]
+    fn the_file_with_the_version_has_no_prefix_header() {
+        let mut settings = settings();
+        for (name, value) in [
+            ("GCC_PREFIX_HEADER", "Prefix.pch"),
+            ("PRODUCT_NAME", "App"),
+            ("VERSIONING_SYSTEM", "apple-generic"),
+        ] {
+            let settings = &mut settings.settings;
+            settings.insert(name.to_string(), value.to_string());
+        }
+        let has_header = |path| {
+            let argv = compile_arguments(
+                &source(path),
+                &settings,
+                &apple_target(),
+                &Toolchain::default(),
+                Path::new("/b/file.o"),
+            );
+            argv.expect("compiles").contains(&"Prefix.pch".to_string())
+        };
+        assert!(has_header("/p/main.c"));
+        assert!(!has_header("/b/DerivedSources/App_vers.c"));
     }
 }
 
