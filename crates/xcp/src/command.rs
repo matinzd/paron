@@ -169,28 +169,42 @@ fn search_paths(settings: &ResolvedSettings, setting: &str) -> Vec<String> {
         let excluded = settings.list("EXCLUDED_RECURSIVE_SEARCH_PATH_SUBDIRECTORIES");
         // A relative path starts at the folder of the project.
         let project = Path::new(settings.text("SRCROOT"));
-        push_folders(project, root, &excluded, &mut all);
+        all.extend(folders_in(project, root, &excluded));
     }
     all
 }
 
-/// Add a folder and every folder in it, except those with an excluded name.
-fn push_folders(project: &Path, folder: &str, excluded: &[String], all: &mut Vec<String>) {
-    all.push(folder.to_string());
-    let Ok(entries) = std::fs::read_dir(project.join(folder)) else {
-        return;
-    };
-    let mut names: Vec<String> = entries
-        .filter_map(Result::ok)
-        // Not through a symbolic link: it can lead back to a folder above.
-        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
-        .filter_map(|entry| entry.file_name().into_string().ok())
-        .filter(|name| !excluded.iter().any(|it| matches_pattern(it, name)))
-        .collect();
-    names.sort();
-    for name in names {
-        push_folders(project, &format!("{folder}/{name}"), excluded, all);
+/// A folder and every folder in it, except those with an excluded name. As in Xcode, the
+/// ones nearer to the first folder come first, and a symbolic link to a folder is one too.
+fn folders_in(project: &Path, root: &str, excluded: &[String]) -> Vec<String> {
+    let real = |folder: &str| project.join(folder).canonicalize().unwrap_or_default();
+    // Each folder with the ones it is in.
+    let mut all = vec![(root.to_string(), vec![real(root)])];
+    let mut next = 0;
+    while let Some((folder, above)) = all.get(next).cloned() {
+        next += 1;
+        let Ok(entries) = std::fs::read_dir(project.join(&folder)) else {
+            continue;
+        };
+        let mut names: Vec<String> = entries
+            .filter_map(Result::ok)
+            .filter(|entry| entry.path().is_dir())
+            .filter_map(|entry| entry.file_name().into_string().ok())
+            .filter(|name| !excluded.iter().any(|it| matches_pattern(it, name)))
+            .collect();
+        names.sort();
+        for name in names {
+            let inner = format!("{folder}/{name}");
+            let real = real(&inner);
+            // A link to a folder above has nothing new, and has no end.
+            if !above.contains(&real) {
+                let mut above = above.clone();
+                above.push(real);
+                all.push((inner, above));
+            }
+        }
     }
+    all.into_iter().map(|(folder, _)| folder).collect()
 }
 
 /// Where the compilers for the C languages look for headers and frameworks. A
@@ -1253,6 +1267,32 @@ mod tests {
         .expect("objc gets a compile command");
         assert!(argv.contains(&"-I/proj/include".to_string()), "{argv:?}");
         assert!(argv.contains(&"-I/abs/with space".to_string()), "{argv:?}");
+    }
+
+    /// The order is that of Xcode 27.2, which follows the link `up` until the system stops it.
+    #[cfg(unix)]
+    #[test]
+    fn a_search_path_has_the_folders_behind_symbolic_links() {
+        let project = std::env::temp_dir().join("xcp_search_links");
+        let _ = std::fs::remove_dir_all(&project);
+        for folder in ["Headers/a", "Headers/z", "Other/deep"] {
+            std::fs::create_dir_all(project.join(folder)).expect("makes a folder");
+        }
+        for (target, link) in [("..", "a/up"), ("../Other", "link"), ("z", "same")] {
+            let link = project.join("Headers").join(link);
+            std::os::unix::fs::symlink(target, link).expect("makes a link");
+        }
+        assert_eq!(
+            folders_in(&project, "Headers", &[]),
+            [
+                "Headers",
+                "Headers/a",
+                "Headers/link",
+                "Headers/same",
+                "Headers/z",
+                "Headers/link/deep",
+            ]
+        );
     }
 }
 
