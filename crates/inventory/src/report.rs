@@ -40,10 +40,10 @@ searched for each:
 
 * **Known**: the code uses the name. It may still ignore a part of it.
 * **Refused**: the build stops, or prints a warning, and names it.
-* **No effect**: it changes messages, indexes or checks, and nothing in an app.
-* **Not known**: no code uses the name, and there is **no message**. A build setting still
-  works where a file names it, such as `$(PRODUCT_BUNDLE_IDENTIFIER)` in an `Info.plist`.
-  Many of the others do not matter to an app, such as what Xcode sets for itself.
+* **No effect**: it changes nothing in an app that `xcp` can build.
+  [`idle.txt`](../crates/inventory/idle.txt) says why.
+* **Not known**: no code uses the name, and there is **no message**. A test fails when a build
+  setting gets here.
 
 The arguments that a known build setting gives to a compiler or to the linker are those of
 `xcodebuild`: a test compares each value with the recording in

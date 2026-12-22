@@ -106,30 +106,13 @@ impl Coverage {
     }
 }
 
-/// Build settings that change messages, indexes, checks and what an editor shows, and
-/// nothing in an app.
-const IDLE: &[&str] = &[
-    "*_ANALYZER_*",
-    "*_INDEX_STORE_*",
-    "CLANG_COLOR_DIAGNOSTICS",
-    "CLANG_MACRO_BACKTRACE_LIMIT",
-    "CLANG_MODULES_PRUNE_*",
-    "CLANG_MODULES_VALIDATE_SYSTEM_HEADERS",
-    "CLANG_TIDY_*",
-    "COMPILER_INDEX_STORE_ENABLE",
-    "ENABLE_MODULE_VERIFIER",
-    "ENABLE_PREVIEWS",
-    "ENABLE_USER_SCRIPT_SANDBOXING",
-    "GCC_PRECOMPILE_PREFIX_HEADER",
-    "LINKER_DISPLAYS_MANGLED_NAMES",
-    "LOCALIZATION_PREFERS_STRING_CATALOGS",
-    "MODULE_VERIFIER_*",
-    // `xcp` always builds one architecture.
-    "ONLY_ACTIVE_ARCH",
-    "RUN_CLANG_STATIC_ANALYZER",
-    "SWIFT_EMIT_LOC_STRINGS",
-    "VALIDATE_PRODUCT",
-];
+/// Build settings that change nothing in an app, and why.
+const IDLE: &str = include_str!("../idle.txt");
+
+fn is_idle(name: &str) -> bool {
+    let mut patterns = IDLE.lines().filter(|line| !line.starts_with('#'));
+    patterns.any(|pattern| matches_pattern(pattern, name))
+}
 
 fn build_setting(name: &str, code: &str) -> Row {
     let status = if xcp::flags::is_not_applied(name) {
@@ -137,9 +120,10 @@ fn build_setting(name: &str, code: &str) -> Row {
     } else if xcp::flags::is_applied(name)
         || xcp::infoplist::is_applied(name)
         || code.contains(&format!("\"{name}\""))
+        || code.contains(&format!("$({name})"))
     {
         Status::Named
-    } else if IDLE.iter().any(|it| matches_pattern(it, name)) {
+    } else if is_idle(name) {
         Status::Idle
     } else {
         Status::Unnamed
@@ -371,6 +355,26 @@ mod tests {
         assert_eq!(together(&[Refused, Refused]), Refused);
         assert_eq!(together(&[Same, Refused, Differs]), Differs);
         assert_eq!(together(&[Same, Lost]), Lost);
+    }
+
+    /// A setting that `xcp` neither applies nor reports must be in `idle.txt`, which says
+    /// why it changes nothing.
+    #[test]
+    fn no_build_setting_is_ignored_without_a_reason() {
+        let record = Record::read(include_str!("../apple.tsv")).unwrap();
+        let code = code(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../xcp/src")).unwrap();
+        let names = || record.build_settings.iter().map(|(_, name)| name);
+        let ignored: Vec<_> = names()
+            .chain(&record.new_project)
+            .filter(|name| build_setting(name, &code).status == Status::Unnamed)
+            .collect();
+        assert_eq!(ignored, Vec::<&String>::new());
+        let patterns = IDLE.lines().filter(|line| !line.starts_with('#'));
+        let unused: Vec<_> = patterns
+            .filter(|pattern| !pattern.is_empty())
+            .filter(|pattern| !names().any(|name| matches_pattern(pattern, name)))
+            .collect();
+        assert_eq!(unused, Vec::<&str>::new());
     }
 
     #[test]

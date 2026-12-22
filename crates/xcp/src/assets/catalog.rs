@@ -428,7 +428,14 @@ impl Compiler<'_> {
                 if self.assets.insert(name.clone(), asset).is_some() {
                     self.warn(set, "the image set of the same name is left out");
                 }
-                self.home_screen_files(name, &entries)
+                let icon = self.home_screen_files(name, &entries);
+                if icon.files.is_empty() && icon.pad_files.is_empty() {
+                    self.warn(
+                        set,
+                        "no smaller files are made of it: only Assets.car has it",
+                    );
+                }
+                icon
             }
             Err(error) => {
                 self.warn(set, &format!("{error}: shipped as loose files"));
@@ -1060,6 +1067,7 @@ mod tests {
             [
                 "AppIcon.appiconset: this is not the app's icon: left out",
                 "Beta.appiconset: a `tinted` icon is not supported: i.png is left out",
+                "Beta.appiconset: no smaller files are made of it: only Assets.car has it",
             ]
         );
     }
@@ -1077,7 +1085,10 @@ mod tests {
         add(&catalog, "AppIcon.appiconset", &contents, &["i.png"]);
         let compiled = compile_one(&catalog, Options::default());
         assert_eq!(summary(&compiled), (vec!["AppIcon".to_string()], 4));
-        assert_eq!(compiled.warnings, Vec::<String>::new());
+        assert_eq!(
+            warnings(&compiled),
+            ["AppIcon.appiconset: no smaller files are made of it: only Assets.car has it"]
+        );
 
         let contents = format!(r#"{{"images":[{watch}]}}"#);
         add(&catalog, "AppIcon.appiconset", &contents, &["i.png"]);

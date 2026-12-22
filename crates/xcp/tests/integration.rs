@@ -330,7 +330,8 @@ fn build_settings_change_the_program() {
             "name debug, sum 6\n\
              headers 7 8 9\n\
              languages 201710 202002, rtti 0\n\
-             char 255, small 0, asserts 1, other 1"
+             char 255, small 0, asserts 1, other 1\n\
+             version 1.2 @(#)PROGRAM:HelloSettings  PROJECT:HelloSettings-1.2.3"
         );
     }
     if let Some(printed) = run_on_the_mac("HelloSettings", "Release") {
@@ -339,7 +340,8 @@ fn build_settings_change_the_program() {
             "name release, sum 6\n\
              headers 7 8 9\n\
              languages 201710 202002, rtti 0\n\
-             char 255, small 1, asserts 0, other 1"
+             char 255, small 1, asserts 0, other 1\n\
+             version 1.2 @(#)PROGRAM:HelloSettings  PROJECT:HelloSettings-1.2.3"
         );
     }
 }
@@ -368,7 +370,7 @@ fn a_bundle_has_the_names_of_the_settings() {
     };
     for (name, app, files) in [
         ("Template", "Template.app", ["Template", "PkgInfo"]),
-        // It has `GENERATE_PKGINFO_FILE = NO`.
+        // It has `GENERATE_PKGINFO_FILE = NO` and `CODE_SIGNING_ALLOWED = NO`.
         ("FileAndSettings", "Wrapped.app", ["Program", "Info.plist"]),
     ] {
         let output = executor
@@ -379,7 +381,9 @@ fn a_bundle_has_the_names_of_the_settings() {
         let bundle = output.app_bundle.expect("a bundle").path;
         assert!(bundle.ends_with(app), "{}", bundle.display());
         assert!(files.iter().all(|file| bundle.join(file).is_file()));
-        assert_eq!(bundle.join("PkgInfo").exists(), name == "Template");
+        for file in ["PkgInfo", "_CodeSignature"] {
+            assert_eq!(bundle.join(file).exists(), name == "Template", "{file}");
+        }
     }
 }
 
