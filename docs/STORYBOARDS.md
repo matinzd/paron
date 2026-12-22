@@ -375,11 +375,60 @@ sometimes in base64 (`base64-UTF8="YES"`).
 in the order the objects are listed in. The key for the object is `UIAccessibileObject`,
 spelled that way. `ibtool` leaves out the value and the language.
 
-`ibtool` also ignores `tintAdjustmentMode`, `largeContentTitle`, a font's `design`, an
+A `tintColor` that is the system colour `tintColor` is the default, and `ibtool` leaves it
+out. It also ignores `tintAdjustmentMode`, `largeContentTitle`, a font's `design`, an
 image reference's `renderingMode`, and the `application` state of a button.
 
 In the simulator, `Settings.storyboard` compiled by `xcp` and by `ibtool` gives the same
 properties for every view, and the same picture of the screen.
+
+## Button styles
+
+A `<buttonConfiguration>` with the style `plain`, `gray`, `tinted` or `filled` becomes a
+`UIButtonConfiguration`. The button then has no `UIButtonStatefulContent` and no `UIFont`.
+`Buttons.storyboard` in the tests has one button for each setting.
+
+| Setting | Values |
+| --- | --- |
+| `style` | `plain` 0, `gray` 1, `tinted` 2, `filled` 3 |
+| `cornerStyle` | `fixed` −1, `dynamic` 0, `small` 1, `medium` 2, `large` 3, `capsule` 4 |
+| `buttonSize` | `medium` 0, `small` 1, `mini` 2, `large` 3 |
+| `macIdiomStyle` | `automatic` 0, `bordered` 1, `borderless` 2, `borderlessTinted` 3 |
+| `imagePlacement` | `top` 1, `leading` 2, `bottom` 4, `trailing` 8, `all` 15 |
+| `titleAlignment` | `automatic` 0, `leading` 1, `center` 2, `trailing` 3 |
+
+* The title and the subtitle are an `NSAttributedString`, with an `NSFont` if the document
+  gives one. An empty text has no attributes.
+* `UIButtonConfigurationContentInset` is a string, `{top, leading, bottom, trailing}`, and is
+  there only when the document gives the insets.
+* `UIBackgroundConfiguration` is what is behind the button. A `hasCustomized-` key for each
+  setting says whether the document gives it. The two of the stroke's colour and width are
+  always true.
+
+`ibtool` also writes the corners and the colour that UIKit works out. UIKit works them out
+again when it draws the button.
+
+* **Corner radius**: 14 for a mini or small button. A medium one has 17 and a large one 25
+  with `dynamic` corners, and 0.35 times that with other corners.
+* **Colour**: the button's own tint with an alpha of 0.18, whatever the style. Without a tint,
+  the base background colour. Without either, clear for `plain`, `(120, 120, 128)` with an alpha
+  of 0.16 for `gray`, and `(0, 136, 255)` with an alpha of 0.18 for `tinted` and 1 for `filled`.
+  A tint that equals the base colour, and is not a system colour, keeps its alpha.
+  This colour is an object of its own, even when an equal one exists.
+
+`ibtool` ignores a menu inside the configuration, `size`, `indicator`, `titleLineBreakMode`,
+`subtitleLineBreakMode`, `automaticallyUpdateForSelection`, `contentInsetsReference`, the insets
+of the background and its `topLeft` content mode. `xcp` refuses the menu and ignores the others
+too.
+
+**One difference.** When only the base colours of buttons use a colour of an asset
+catalogue, `ibtool` does not find its components and writes a placeholder, a grey purple.
+`xcp` writes the components that the document gives. An app sees the placeholder only when its
+catalogue does not have the colour.
+
+16,000 buttons with random settings compile to the same objects as with `ibtool`. In the
+simulator, 229 buttons have the same properties and the same picture, in light and dark mode,
+and when normal, highlighted and selected.
 
 ## Colours
 

@@ -9,8 +9,9 @@ message**. What is planned is in [`PLAN.md`](PLAN.md).
 These stop the build. A `.storyboardc` or `.nib` compiled on a Mac and placed beside the
 source is used in its place ([`ASSETS.md`](ASSETS.md)).
 
-* **Button configurations** (the filled, tinted, gray and plain styles), **menus** and
-  **attributed text**.
+* **Menus** and **attributed text**, also in the title of a button.
+* **A button style other than plain, gray, tinted and filled.** `ibtool` of Xcode 27.2
+  does not know another one either: it drops the style without a message.
 * **Popover segues, and a segue from anything but a button, a text field or a container
   view.**
 * **Size class variations, the keyboard layout guide and `lastBaseline`.**

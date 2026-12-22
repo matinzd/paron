@@ -31,8 +31,8 @@ the stage table in [`FEATURES.md`](FEATURES.md).
   on `xcp` for a store build.
 * **The rest of Interface Builder.** Simple storyboards and xibs compile, with
   outlets, actions, constraints, segues and navigation controllers. Other views and
-  other controllers are refused, and so are button configurations, menus and attributed
-  text ([`STORYBOARDS.md`](STORYBOARDS.md)).
+  other controllers are refused, and so are menus and attributed text
+  ([`LIMITATIONS.md`](LIMITATIONS.md#storyboards-and-xibs)).
 * **Find a matching Swift toolchain automatically.** Today its `swiftc` has to be on
   `PATH`.
 * **Synthesise the scene manifest** when a project's `Info.plist` has none: iOS 26

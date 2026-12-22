@@ -348,7 +348,7 @@ fn reachable(context: Context<'_>) -> Result<Reachable<'_>, String> {
 /// stops instead.
 fn refuse_uncompiled(element: &Element) -> Result<(), String> {
     let refused = match element.name.as_str() {
-        "variation" | "layoutGuides" | "buttonConfiguration" | "menu" => Some(element),
+        "variation" | "layoutGuides" | "menu" => Some(element),
         // The others are comments on an object.
         "attributedString" if element.attribute("key") != Some("userComments") => Some(element),
         "objects" => element.children.iter().find(|object| {
@@ -406,6 +406,8 @@ fn catalogue_plist(scenes: &[&Scene]) -> String {
 struct Node {
     class: String,
     attributes: Vec<(&'static str, Value)>,
+    /// Whether a value that is equal is this object. One that UIKit works out is not.
+    is_shared: bool,
 }
 
 /// Collects the objects of one nib.
@@ -454,24 +456,38 @@ impl<'a> Graph<'a> {
     /// Strings, fonts, colours and images are values: two that are equal are one object,
     /// which every place that uses it refers to. So is an array with nothing in it.
     fn add(&mut self, class: &str, attributes: Vec<(&'static str, Value)>) -> usize {
-        const SHARED: [&str; 7] = [
+        const SHARED: [&str; 8] = [
             "UIImageNibPlaceholder",
             "NSString",
             "NSNumber",
             "NSDictionary",
+            // The attributes of a bold font.
+            "NSMutableDictionary",
             "UIColor",
             "UIFont",
             "UIFontDescriptor",
         ];
         if SHARED.contains(&class) || (class == "NSArray" && attributes.len() == 1) {
-            let equal = |node: &Node| node.class == class && node.attributes == attributes;
+            let equal = |node: &Node| {
+                node.is_shared && node.class == class && node.attributes == attributes
+            };
             if let Some(index) = self.objects.iter().position(equal) {
                 return index;
             }
         }
+        self.push(class, attributes, true)
+    }
+
+    fn push(
+        &mut self,
+        class: &str,
+        attributes: Vec<(&'static str, Value)>,
+        is_shared: bool,
+    ) -> usize {
         self.objects.push(Node {
             class: class.to_string(),
             attributes,
+            is_shared,
         });
         self.objects.len() - 1
     }
@@ -1558,7 +1574,7 @@ fn build_view(
     if is("clearsContextBeforeDrawing", "NO") {
         attributes.push(("UIClearsContextBeforeDrawing", Value::Flag));
     }
-    let content_mode = content_mode(element);
+    let content_mode = content_mode(element.attribute("contentMode"));
     if content_mode != 0 {
         attributes.push(("UIContentMode", Value::Small(content_mode)));
     }
@@ -1959,11 +1975,11 @@ fn label_attributes(
     if is("showsExpansionTextWhenTruncated") {
         attributes.push(("UIShowsExpansionTextWhenTruncated", Value::Empty));
     }
-    let font = font_object(graph, element, 17.0)?;
+    let font = font_object(graph, element.child("fontDescription"), 17.0)?;
     attributes.push(("UIFont", at(font)));
     let colour = match colour_of(graph, element, "textColor")? {
         Some(colour) => colour,
-        None => system_colour(graph, "labelColor")?,
+        None => label_colour(graph),
     };
     attributes.push(("UITextColor", at(colour)));
     if !is_nil(element, "highlightedColor") {
@@ -1990,7 +2006,7 @@ fn label_attributes(
     if element.attribute("adjustsFontSizeToFit") != Some("NO") {
         attributes.push(("UIAdjustsFontSizeToFit", Value::Empty));
         // The document gives either; the label wants both.
-        let size = font_size(element, 17.0)?;
+        let size = font_size(element.child("fontDescription"), 17.0)?;
         let scale = number_attribute(element, "minimumScaleFactor")?.filter(|scale| *scale > 0.0);
         let minimum = number_attribute(element, "minimumFontSize")?.filter(|size| *size > 0.0);
         minimum_scale = scale.or(minimum.map(|minimum| minimum / size));
@@ -2105,7 +2121,9 @@ fn button_attributes(
     };
     // The others draw a symbol of their own, and have no text.
     let has_title = matches!(kind, 0 | 1 | 6);
-    if has_title && kind != 6 {
+    // With a configuration, the titles and the font of the button itself are not used.
+    let configuration = keyed(element, "buttonConfiguration", "configuration");
+    if has_title && kind != 6 && configuration.is_none() {
         let content = button_content(graph, element)?;
         attributes.push(("UIButtonStatefulContent", at(content)));
     }
@@ -2148,8 +2166,8 @@ fn button_attributes(
             Value::Empty,
         ));
     }
-    if has_title {
-        let font = font_object(graph, element, 17.0)?;
+    if has_title && configuration.is_none() {
+        let font = font_object(graph, element.child("fontDescription"), 17.0)?;
         attributes.push(("UIFont", at(font)));
     }
     let role = choice(
@@ -2180,8 +2198,263 @@ fn button_attributes(
     if is("changesSelectionAsPrimaryAction") {
         attributes.push(("UIButtonChangesSelectionAsPrimaryAction", Value::Empty));
     }
-    attributes.push(("UIButtonConfiguration", Value::Nil));
+    let configuration = match configuration {
+        Some(configuration) => at(button_configuration(graph, element, configuration)?),
+        None => Value::Nil,
+    };
+    attributes.push(("UIButtonConfiguration", configuration));
     Ok(())
+}
+
+/// The look of a button in one of the four styles: plain, gray, tinted and filled.
+fn button_configuration(
+    graph: &mut Graph,
+    button: &Element,
+    element: &Element,
+) -> Result<usize, String> {
+    if element.attribute("style").is_none() {
+        return Err("a <buttonConfiguration> without a style is not supported".to_string());
+    }
+    let pick = |name, choices: &[&str]| {
+        choice(element, name, choices).map(|value| value.unwrap_or(Value::Small(0)))
+    };
+    let style = pick("style", &["plain", "gray", "tinted", "filled"])?;
+    let corners = match element.attribute("cornerStyle") {
+        Some("fixed") => number(-1),
+        _ => pick(
+            "cornerStyle",
+            &["dynamic", "small", "medium", "large", "capsule"],
+        )?,
+    };
+    let size = pick("buttonSize", &["medium", "small", "mini", "large"])?;
+    // What UIKit gives a button with these settings. It works them out again when it
+    // draws the button, because the document does not set them.
+    let radius = match (&size, &corners) {
+        (Value::Small(1 | 2), _) => 14.0,
+        (Value::Small(3), Value::Small(0)) => 25.0,
+        (Value::Small(3), _) => 25.0 * 0.35,
+        (_, Value::Small(0)) => 17.0,
+        _ => 17.0 * 0.35,
+    };
+    let base = read_colour(graph, element, "baseBackgroundColor")?;
+    let tint = read_colour(graph, button, "tintColor")?;
+    // The tint is behind the button whatever the style, and wins over the base colour. Two
+    // that are equal are one object, which stays as it is unless the system names it.
+    let is_base = tint == base && !matches!(tint, Some((ColourName::System(_), _)));
+    let colour = match (tint.filter(|_| !is_base), base, &style) {
+        (Some((_, tint)), ..) => Colour {
+            alpha: 0.18,
+            ..tint
+        },
+        (None, Some((_, base)), _) => base,
+        (None, None, style) => {
+            let (rgb, alpha) = match style {
+                Value::Small(1) => ([120.0, 120.0, 128.0], 0.16),
+                Value::Small(2) => ([0.0, 136.0, 255.0], 0.18),
+                _ => ([0.0, 136.0, 255.0], 1.0),
+            };
+            Colour {
+                components: Components::Rgb(rgb.map(|part| part / 255.0)),
+                alpha,
+            }
+        }
+    };
+    let colour = if style == Value::Small(0) && base.is_none() && tint.is_none() {
+        clear(graph)
+    } else {
+        graph.push("UIColor", colour_attributes(Vec::new(), &colour), false)
+    };
+    let background = button_background(graph, element, radius, colour)?;
+
+    let mut colour = |name| colour_of(graph, element, name).map(|it| it.map_or(Value::Nil, at));
+    let base_background = colour("baseBackgroundColor")?;
+    let base_foreground = colour("baseForegroundColor")?;
+    let image = image_of(graph, element, "image")?;
+    let symbol = symbol_configuration(graph, element, "preferredSymbolConfigurationForImage")?;
+    let title = configured_text(graph, element, "title", "titleFontDescription")?;
+    let subtitle = configured_text(graph, element, "subtitle", "subtitleFontDescription")?;
+    let placement = match element.attribute("imagePlacement") {
+        None | Some("leading") => 2,
+        Some("top") => 1,
+        Some("bottom") => 4,
+        Some("trailing") => 8,
+        Some("all") => 15,
+        Some(other) => return Err(format!("imagePlacement=\"{other}\" is not supported yet")),
+    };
+    let padding = |name, default| {
+        number_attribute(element, name)
+            .map(|padding| Value::Number(padding.unwrap_or(default) as f32))
+    };
+    let mut attributes = vec![
+        ("UIButtonConfigurationButtonStyle", style),
+        ("UIButtonConfigurationBackground", at(background)),
+        ("UIButtonConfigurationCornerStyle", corners),
+        ("UIButtonConfigurationButtonSize", size),
+        (
+            "UIButtonConfigurationMacIdiomStyle",
+            pick(
+                "macIdiomStyle",
+                &["automatic", "bordered", "borderless", "borderlessTinted"],
+            )?,
+        ),
+        ("UIButtonConfigurationBaseBackgroundColor", base_background),
+        ("UIButtonConfigurationBaseForegroundColor", base_foreground),
+        ("UIButtonConfigurationImage", image.map_or(Value::Nil, at)),
+        (
+            "UIButtonConfigurationPreferredSymbolConfigurationForImage",
+            symbol.map_or(Value::Nil, at),
+        ),
+        ("UIButtonConfigurationSymbolContentTransition", Value::Nil),
+        (
+            "UIButtonConfigurationShowsActivityIndicator",
+            truth(element.attribute("showsActivityIndicator") == Some("YES")),
+        ),
+        ("UIButtonConfigurationTitle", at(title)),
+        ("UIButtonConfigurationSubtitle", at(subtitle)),
+    ];
+    if let Some(insets) = keyed(element, "directionalEdgeInsets", "contentInsets") {
+        let mut edges = Vec::new();
+        for edge in ["top", "leading", "bottom", "trailing"] {
+            edges.push(all_digits(number_attribute(insets, edge)?.unwrap_or(0.0)));
+        }
+        let insets = graph.string(&format!("{{{}}}", edges.join(", ")));
+        attributes.push(("UIButtonConfigurationContentInset", at(insets)));
+    }
+    attributes.extend([
+        (
+            "UIButtonConfigurationImagePlacement",
+            Value::Small(placement),
+        ),
+        (
+            "UIButtonConfigurationImagePadding",
+            padding("imagePadding", 0.0)?,
+        ),
+        (
+            "UIButtonConfigurationTitlePadding",
+            padding("titlePadding", 1.0)?,
+        ),
+        (
+            "UIButtonConfigurationTitleAlignment",
+            pick(
+                "titleAlignment",
+                &["automatic", "leading", "center", "trailing"],
+            )?,
+        ),
+    ]);
+    Ok(graph.add("UIButtonConfiguration", attributes))
+}
+
+/// What is behind a button with a configuration: `colour` and corners of `radius`, unless
+/// the document sets its own. The nib says for each setting whether the document did.
+fn button_background(
+    graph: &mut Graph,
+    configuration: &Element,
+    radius: f64,
+    colour: usize,
+) -> Result<usize, String> {
+    let element = keyed(configuration, "backgroundConfiguration", "background");
+    let numbers = |name| match element {
+        Some(element) => number_attribute(element, name),
+        None => Ok(None),
+    };
+    let (own_colour, stroke, image) = match element {
+        Some(element) => (
+            colour_of(graph, element, "backgroundColor")?,
+            colour_of(graph, element, "strokeColor")?,
+            image_of(graph, element, "image")?,
+        ),
+        None => (None, None, None),
+    };
+    let own_radius = numbers("cornerRadius")?;
+    let outset = numbers("strokeOutset")?;
+    // `ibtool` does not take `topLeft`.
+    let mode = element
+        .filter(|element| {
+            !matches!(
+                element.attribute("imageContentMode"),
+                None | Some("topLeft")
+            )
+        })
+        .map(|element| content_mode(element.attribute("imageContentMode")));
+    let stroke = stroke.unwrap_or_else(|| clear(graph));
+    let insets = at(graph.string("{0, 0, 0, 0}"));
+    let zero = || Value::Small(0);
+    Ok(graph.add(
+        "UIBackgroundConfiguration",
+        vec![
+            ("customView", Value::Nil),
+            ("hasCustomized-customView", Value::Flag),
+            ("cornerRadius", Value::Double(own_radius.unwrap_or(radius))),
+            ("hasCustomized-cornerRadius", truth(own_radius.is_some())),
+            ("maskedCorners", Value::Small(15)),
+            ("hasCustomized-maskedCorners", Value::Flag),
+            ("backgroundColor", at(own_colour.unwrap_or(colour))),
+            ("hasCustomized-backgroundColor", truth(own_colour.is_some())),
+            ("backgroundColorTransformerIdentifier", zero()),
+            (
+                "hasCustomized-backgroundColorTransformerIdentifier",
+                Value::Flag,
+            ),
+            ("visualEffect", Value::Nil),
+            ("hasCustomized-visualEffect", Value::Flag),
+            ("visualEffectGroupName", Value::Nil),
+            ("hasCustomized-visualEffectGroupName", Value::Flag),
+            ("visualEffectblurClippingMode", zero()),
+            ("image", image.map_or(Value::Nil, at)),
+            ("hasCustomized-image", truth(image.is_some())),
+            ("imageContentMode", Value::Small(mode.unwrap_or(0))),
+            ("hasCustomized-imageContentMode", truth(mode.is_some())),
+            ("backgroundInsets", insets),
+            ("hasCustomized-backgroundInsets", Value::Flag),
+            ("edgesAddingLayoutMarginsToBackgroundInsets", zero()),
+            (
+                "hasCustomized-edgesAddingLayoutMarginsToBackgroundInsets",
+                Value::Flag,
+            ),
+            ("strokeColor", at(stroke)),
+            ("hasCustomized-strokeColor", Value::Empty),
+            ("strokeColorTransformerIdentifier", zero()),
+            (
+                "hasCustomized-strokeColorTransformerIdentifier",
+                Value::Flag,
+            ),
+            (
+                "strokeWidth",
+                Value::Double(numbers("strokeWidth")?.unwrap_or(1.0)),
+            ),
+            ("hasCustomized-strokeWidth", Value::Empty),
+            ("strokeOutset", Value::Double(outset.unwrap_or(0.0))),
+            ("hasCustomized-strokeOutset", truth(outset.is_some())),
+            ("strokeLocation", zero()),
+            ("defaultStyle", zero()),
+            ("defaultStyle_v2", zero()),
+        ],
+    ))
+}
+
+/// The title or subtitle of a button configuration, with its font.
+fn configured_text(
+    graph: &mut Graph,
+    element: &Element,
+    key: &str,
+    font_key: &str,
+) -> Result<usize, String> {
+    let text = text_of(element, key)?.unwrap_or_default();
+    let mut attributes = vec![("NSString", at(graph.string(&text)))];
+    if !text.is_empty() {
+        let mut entries = Vec::new();
+        if let Some(description) = keyed(element, "fontDescription", font_key) {
+            entries.push(graph.string("NSFont"));
+            entries.push(font_object(graph, Some(description), 17.0)?);
+        }
+        let entries = graph.collection("NSDictionary", &entries);
+        attributes.push(("NSAttributes", at(entries)));
+    }
+    Ok(graph.add("NSAttributedString", attributes))
+}
+
+fn truth(value: bool) -> Value {
+    if value { Value::Empty } else { Value::Flag }
 }
 
 /// What a button shows in each state: the state's number, then its content. There
@@ -2205,7 +2478,7 @@ fn button_content(graph: &mut Graph, element: &Element) -> Result<usize, String>
             }
             let image = image_of(graph, state, "image")?;
             content.extend(image.map(|image| ("UIImage", at(image))));
-            let symbol = symbol_configuration(graph, state)?;
+            let symbol = symbol_configuration(graph, state, "preferredSymbolConfiguration")?;
             content.extend(symbol.map(|symbol| ("UIImageSymbolConfiguration", at(symbol))));
             let background = image_of(graph, state, "backgroundImage")?;
             content.extend(background.map(|image| ("UIBackgroundImage", at(image))));
@@ -2229,7 +2502,7 @@ fn button_content(graph: &mut Graph, element: &Element) -> Result<usize, String>
             entries.push(graph.add("UIButtonContent", content));
         }
     }
-    Ok(graph.collection("NSMutableDictionary", &entries))
+    Ok(graph.push("NSMutableDictionary", inlined(&entries), false))
 }
 
 /// An inset, which the document gives as the edges of a rectangle: top, left,
@@ -2481,7 +2754,7 @@ fn text_field_attributes(
         attributes.push(("UIAdjustsFontForContentSizeCategory", Value::Empty));
     }
 
-    let font = font_object(graph, element, 12.0)?;
+    let font = font_object(graph, element.child("fontDescription"), 12.0)?;
     attributes.push(("UIFont", at(font)));
     if let Some(placeholder) = text_of(element, "placeholder")? {
         attributes.push(("UIPlaceholder", at(graph.string(&placeholder))));
@@ -2492,7 +2765,7 @@ fn text_field_attributes(
     }
     let colour = match colour_of(graph, element, "textColor")? {
         Some(colour) => colour,
-        None => system_colour(graph, "labelColor")?,
+        None => label_colour(graph),
     };
     attributes.push(("UITextColor", at(colour)));
     let background = image_of(graph, element, "background")?;
@@ -2662,7 +2935,7 @@ fn image_view_attributes(
             Value::Empty,
         ));
     }
-    let symbol = symbol_configuration(graph, element)?;
+    let symbol = symbol_configuration(graph, element, "preferredSymbolConfiguration")?;
     attributes.extend(symbol.map(|symbol| ("UIPreferredSymbolConfiguration", at(symbol))));
     Ok(())
 }
@@ -2724,30 +2997,17 @@ fn symbol_scale(element: &Element, name: &str) -> Result<Option<Value>, String> 
 }
 
 /// The size and weight an element asks for its symbols in.
-fn symbol_configuration(graph: &mut Graph, element: &Element) -> Result<Option<usize>, String> {
-    let Some(symbol) = keyed(
-        element,
-        "preferredSymbolConfiguration",
-        "preferredSymbolConfiguration",
-    ) else {
+fn symbol_configuration(
+    graph: &mut Graph,
+    element: &Element,
+    key: &str,
+) -> Result<Option<usize>, String> {
+    let Some(symbol) = keyed(element, "preferredSymbolConfiguration", key) else {
         return Ok(None);
     };
     let mut attributes = Vec::new();
-    if let Some(font) = symbol.child("fontDescription") {
-        let style = font
-            .attribute("style")
-            .ok_or("a symbol the size of a font that is not a text style is not supported yet")?;
-        let (style, ..) = text_style(style)?;
-        // The weight is the style's own, which is regular.
-        attributes.push(("UISymbolWeight", Value::Small(4)));
-        attributes.push(("UITextStyle", at(graph.string(style))));
-        return Ok(Some(graph.add("UIImageSymbolConfiguration", attributes)));
-    }
     let scale = symbol_scale(symbol, "scale")?;
     attributes.extend(scale.map(|scale| ("UISymbolScale", scale)));
-    if let Some(size) = number_attribute(symbol, "pointSize")? {
-        attributes.push(("UIPointSize", Value::Number(size as f32)));
-    }
     let weight = choice(
         symbol,
         "weight",
@@ -2764,13 +3024,30 @@ fn symbol_configuration(graph: &mut Graph, element: &Element) -> Result<Option<u
             "black",
         ],
     )?;
+    if let Some(font) = symbol.child("fontDescription") {
+        let style = font
+            .attribute("style")
+            .ok_or("a symbol the size of a font that is not a text style is not supported yet")?;
+        let (style, ..) = text_style(style)?;
+        let own_weight = match style {
+            "UICTFontTextStyleHeadline" => 6,
+            _ => 4,
+        };
+        let weight = weight.unwrap_or(Value::Small(own_weight));
+        attributes.push(("UISymbolWeight", weight));
+        attributes.push(("UITextStyle", at(graph.string(style))));
+        return Ok(Some(graph.add("UIImageSymbolConfiguration", attributes)));
+    }
+    if let Some(size) = number_attribute(symbol, "pointSize")? {
+        attributes.push(("UIPointSize", Value::Number(size as f32)));
+    }
     attributes.extend(weight.map(|weight| ("UISymbolWeight", weight)));
     Ok(Some(graph.add("UIImageSymbolConfiguration", attributes)))
 }
 
 /// `contentMode="left"` and friends, as UIRuntime's numbers.
-fn content_mode(element: &Element) -> u8 {
-    match element.attribute("contentMode") {
+fn content_mode(mode: Option<&str>) -> u8 {
+    match mode {
         Some("scaleAspectFit") => 1,
         Some("scaleAspectFill") => 2,
         Some("redraw") => 3,
@@ -2811,8 +3088,8 @@ fn text_style(name: &str) -> Result<(&'static str, f64, f64), String> {
 }
 
 /// The size of the font an element asks for, or `default` if it asks for none.
-fn font_size(element: &Element, default: f64) -> Result<f64, String> {
-    let Some(description) = element.child("fontDescription") else {
+fn font_size(description: Option<&Element>, default: f64) -> Result<f64, String> {
+    let Some(description) = description else {
         return Ok(default);
     };
     if let Some(style) = description.attribute("style") {
@@ -2823,10 +3100,13 @@ fn font_size(element: &Element, default: f64) -> Result<f64, String> {
 
 /// The font an element asks for: one of the program's by name, a text style, or
 /// the system font in some weight.
-fn font_object(graph: &mut Graph, element: &Element, default: f64) -> Result<usize, String> {
-    let description = element.child("fontDescription");
+fn font_object(
+    graph: &mut Graph,
+    description: Option<&Element>,
+    default: f64,
+) -> Result<usize, String> {
     let asked = |name: &str| description.and_then(|description| description.attribute(name));
-    let size = font_size(element, default)?;
+    let size = font_size(description, default)?;
 
     if let Some(style) = asked("style") {
         let (style, _, smallest) = text_style(style)?;
@@ -2958,31 +3238,69 @@ fn is_nil(element: &Element, key: &str) -> bool {
         .any(|nil| nil.attribute("key") == Some(key))
 }
 
+/// What names a colour, beside its components.
+#[derive(Clone, Copy, PartialEq)]
+enum ColourName<'a> {
+    None,
+    System(&'a str),
+    /// One of an asset catalogue. The program looks it up by its name, and takes the
+    /// components when the catalogue does not have it.
+    Catalogue(&'a str),
+}
+
 /// The colour an element gives a property, if it gives one.
 fn colour_of(graph: &mut Graph, element: &Element, key: &str) -> Result<Option<usize>, String> {
-    let Some(colour) = element
-        .children_named("color")
-        .find(|colour| colour.attribute("key") == Some(key))
-    else {
+    let colour = read_colour(graph, element, key)?;
+    Ok(colour.map(|(name, colour)| {
+        let names = match name {
+            ColourName::None => Vec::new(),
+            ColourName::System(name) => vec![("UISystemColorName", at(graph.string(name)))],
+            ColourName::Catalogue(name) => vec![
+                ("UIDynamicCatalogName", at(graph.string(name))),
+                ("UIDynamicCatalogUseNibBundle", Value::Empty),
+            ],
+        };
+        colour_object(graph, names, &colour)
+    }))
+}
+
+fn read_colour<'a>(
+    graph: &Graph,
+    element: &'a Element,
+    key: &str,
+) -> Result<Option<(ColourName<'a>, Colour)>, String> {
+    let Some(element) = keyed(element, "color", key) else {
         return Ok(None);
     };
     let system = ["systemColor", "cocoaTouchSystemColor"]
         .iter()
-        .find_map(|attribute| colour.attribute(attribute));
+        .find_map(|attribute| element.attribute(attribute));
+    if key == "tintColor" && system == Some("tintColor") {
+        // A tint of "the tint" is no tint: a view takes the one of the view around it.
+        return Ok(None);
+    }
     if let Some(name) = system {
-        return system_colour(graph, name).map(Some);
+        let colour = colour::system(name)
+            .ok_or_else(|| format!("the system colour {name} is not one this version knows"))?;
+        return Ok(Some((ColourName::System(name), colour)));
     }
-    if let (Some(name), None) = (colour.attribute("name"), colour.attribute("colorSpace")) {
-        return named_colour(graph, name).map(Some);
+    if let (Some(name), None) = (element.attribute("name"), element.attribute("colorSpace")) {
+        let described = graph.context.resources.and_then(|resources| {
+            resources
+                .children_named("namedColor")
+                .find(|colour| colour.attribute("name") == Some(name))
+                .and_then(|colour| colour.child("color"))
+        });
+        let described =
+            described.ok_or_else(|| format!("the document's resources lack the colour {name}"))?;
+        return Ok(Some((
+            ColourName::Catalogue(name),
+            colour::read(described, true)?,
+        )));
     }
-    let mut colour = colour::read(colour, false)?;
-    let name = plain_name(&mut colour);
-    let name = name.map(|name| ("UISystemColorName", at(graph.string(name))));
-    Ok(Some(colour_object(
-        graph,
-        name.into_iter().collect(),
-        &colour,
-    )))
+    let mut colour = colour::read(element, false)?;
+    let name = plain_name(&mut colour).map_or(ColourName::None, ColourName::System);
+    Ok(Some((name, colour)))
 }
 
 /// The name of white, black and clear, which `ibtool` gives a grey that is within the
@@ -3006,48 +3324,36 @@ fn plain_name(colour: &mut Colour) -> Option<&'static str> {
 
 /// The colour of a text that has none of its own.
 fn black(graph: &mut Graph) -> usize {
+    named_grey(graph, "blackColor", 1.0)
+}
+
+fn clear(graph: &mut Graph) -> usize {
+    named_grey(graph, "clearColor", 0.0)
+}
+
+fn named_grey(graph: &mut Graph, name: &str, alpha: f64) -> usize {
     let colour = Colour {
         components: Components::Grey(0.0),
-        alpha: 1.0,
+        alpha,
     };
-    let name = ("UISystemColorName", at(graph.string("blackColor")));
+    let name = ("UISystemColorName", at(graph.string(name)));
     colour_object(graph, vec![name], &colour)
 }
 
-/// A colour the system knows by name. The name is what it resolves; the components
-/// are for anything that only reads those.
-fn system_colour(graph: &mut Graph, name: &str) -> Result<usize, String> {
-    let colour = colour::system(name)
-        .ok_or_else(|| format!("the system colour {name} is not one this version knows"))?;
-    let name = ("UISystemColorName", at(graph.string(name)));
-    Ok(colour_object(graph, vec![name], &colour))
-}
-
-/// A colour of an asset catalogue. The program looks it up by its name, and takes the
-/// components, which the document's resources give, when the catalogue does not have it.
-fn named_colour(graph: &mut Graph, name: &str) -> Result<usize, String> {
-    let described = graph.context.resources.and_then(|resources| {
-        resources
-            .children_named("namedColor")
-            .find(|colour| colour.attribute("name") == Some(name))
-            .and_then(|colour| colour.child("color"))
-    });
-    let described =
-        described.ok_or_else(|| format!("the document's resources lack the colour {name}"))?;
-    let colour = colour::read(described, true)?;
-    let names = vec![
-        ("UIDynamicCatalogName", at(graph.string(name))),
-        ("UIDynamicCatalogUseNibBundle", Value::Empty),
-    ];
-    Ok(colour_object(graph, names, &colour))
+/// The colour of a label that has none of its own.
+fn label_colour(graph: &mut Graph) -> usize {
+    named_grey(graph, "labelColor", 1.0)
 }
 
 /// A colour with the attributes that name it.
-fn colour_object(
-    graph: &mut Graph,
+fn colour_object(graph: &mut Graph, names: Vec<(&'static str, Value)>, colour: &Colour) -> usize {
+    graph.add("UIColor", colour_attributes(names, colour))
+}
+
+fn colour_attributes(
     mut attributes: Vec<(&'static str, Value)>,
     colour: &Colour,
-) -> usize {
+) -> Vec<(&'static str, Value)> {
     let (parts, text, space): (Vec<_>, _, _) = match colour.components {
         Components::Grey(white) => (vec![("UIWhite", "UIWhite-Double", white)], "NSWhite", 4),
         Components::Rgb([red, green, blue]) => (
@@ -3076,7 +3382,7 @@ fn colour_object(
     }
     attributes.push((text, Value::Bytes(digits.join(" ").into_bytes())));
     attributes.push(("NSColorSpace", Value::Small(space)));
-    graph.add("UIColor", attributes)
+    attributes
 }
 
 /// Whether two numbers are the same one. A margin of error would be wrong here:
@@ -3084,6 +3390,22 @@ fn colour_object(
 #[expect(clippy::float_cmp, reason = "the values must be exactly equal")]
 pub(super) fn same(a: f64, b: f64) -> bool {
     a == b
+}
+
+/// A number as text with seventeen significant digits, as `%.17g` writes it.
+fn all_digits(value: f64) -> String {
+    let scientific = format!("{value:.16e}");
+    let (digits, exponent) = scientific.split_once('e').expect("an exponent");
+    let exponent: i32 = exponent.parse().expect("a number");
+    let trim = |text: &str| match text.contains('.') {
+        true => text.trim_end_matches('0').trim_end_matches('.').to_string(),
+        false => text.to_string(),
+    };
+    if (-4..17).contains(&exponent) {
+        return trim(&format!("{value:.*}", (16 - exponent) as usize));
+    }
+    let sign = if exponent < 0 { '-' } else { '+' };
+    format!("{}e{sign}{:02}", trim(digits), exponent.abs())
 }
 
 /// A number as text with three significant digits, as `%.3g` writes it.
@@ -3273,10 +3595,7 @@ mod tests {
                     }
                 }
             }
-            graph.objects.push(Node {
-                class: class.to_string(),
-                attributes,
-            });
+            graph.push(class, attributes, false);
         }
 
         let nib = graph.nib();
@@ -3424,6 +3743,12 @@ mod tests {
             let colour = format!("<color key=\"backgroundColor\" {attributes}/>");
             inside("view", &colour)
         };
+        let configuration = |attributes: &str, children: &str| {
+            let configuration = format!(
+                "<buttonConfiguration key=\"configuration\" {attributes}>{children}</buttonConfiguration>"
+            );
+            inside("button", &configuration)
+        };
         for (error, name) in [
             (
                 refusal("<variation key=\"default\"/>", "", ""),
@@ -3439,7 +3764,19 @@ mod tests {
             (from("label"), "<label>"),
             (
                 inside("button", "<buttonConfiguration key=\"configuration\"/>"),
-                "<buttonConfiguration>",
+                "<buttonConfiguration> without a style",
+            ),
+            (configuration("style=\"glass\"", ""), "style=\"glass\""),
+            (
+                configuration("style=\"filled\" imagePlacement=\"middle\"", ""),
+                "imagePlacement=\"middle\"",
+            ),
+            (
+                configuration(
+                    "style=\"filled\"",
+                    "<attributedString key=\"attributedTitle\"/>",
+                ),
+                "<attributedString>",
             ),
             (inside("button", "<menu key=\"menu\"/>"), "<menu>"),
             (
@@ -3549,6 +3886,14 @@ mod tests {
         // the values a conversion gives, to the last bit.
         let compiled = compile(&source("Colours.storyboard"), "Colours", None).expect("compiles");
         assert_same_catalogue(&compiled, "Colours.storyboardc");
+    }
+
+    #[test]
+    fn button_configurations_are_the_ones_ibtool_writes() {
+        // Each style, corner, size and placement, and the settings that decide the
+        // colour behind the button.
+        let compiled = compile(&source("Buttons.storyboard"), "Buttons", None).expect("compiles");
+        assert_same_catalogue(&compiled, "Buttons.storyboardc");
     }
 
     #[test]
