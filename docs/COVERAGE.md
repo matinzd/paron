@@ -9,8 +9,8 @@ Measured against Xcode 27.2 (27B52).
 
 | Area | Apple has | Same | Partly | Refused | Differs | Lost |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Storyboard elements | 71 | 9 | 0 | 62 | 0 | 0 |
-| Settings of those elements | 380 | 103 | 2 | 267 | 0 | 8 |
+| Storyboard elements | 71 | 10 | 0 | 61 | 0 | 0 |
+| Settings of those elements | 380 | 104 | 2 | 266 | 0 | 8 |
 | Segues | 9 | 8 | 0 | 1 | 0 | 0 |
 | Layout attributes of a constraint | 20 | 20 | 0 | 0 | 0 | 0 |
 | Control events of an action | 15 | 15 | 0 | 0 | 0 | 0 |
@@ -118,7 +118,7 @@ has are on `view`, and those of a control are on one control.
 | `switch` | Refused | 0 of 5 |
 | `tabBar` | Refused | 0 of 11 |
 | `tabBarAppearance` | Refused | 0 of 3 |
-| `tabBarController` | Refused | none of its own |
+| `tabBarController` | Same | none of its own |
 | `tabBarItem` | Refused | 0 of 5 |
 | `tabBarItemAppearance` | Refused | none of its own |
 | `tableView` | Refused | 0 of 20 |
@@ -130,7 +130,7 @@ has are on `view`, and those of a control are on one control.
 | `toolbar` | Refused | 0 of 8 |
 | `toolbarAppearance` | Refused | 0 of 2 |
 | `view` | Same | 21 of 23 |
-| `viewController` | Same | 7 of 12 |
+| `viewController` | Same | 8 of 12 |
 | `viewControllerPlaceholder` | Refused | none of its own |
 | `visualEffectView` | Refused | none of its own |
 | `webView` | Refused | 0 of 2 |
@@ -420,9 +420,8 @@ has are on `view`, and those of a control are on one control.
 **`viewController`** (controller)
 
 * **Lost** (2): `interactionActivityTrackingBaseName`, `wantsFullScreenLayout`
-* **Refused** (1): `tabBarItem`
 * **Partly** (2): `restorationIdentifier`, `title`
-* **Same** (7): `automaticallyAdjustsScrollViewInsets`, `definesPresentationContext`, `extendedLayoutIncludesOpaqueBars`, `hidesBottomBarWhenPushed`, `modalPresentationStyle`, `modalTransitionStyle`, `providesPresentationContextTransitionStyle`
+* **Same** (8): `automaticallyAdjustsScrollViewInsets`, `definesPresentationContext`, `extendedLayoutIncludesOpaqueBars`, `hidesBottomBarWhenPushed`, `modalPresentationStyle`, `modalTransitionStyle`, `providesPresentationContextTransitionStyle`, `tabBarItem`
 * **Not tested** (10): `autoresizesArchivedViewToFullSize`, `contentSizeForViewInPopover`, `explicitStoryboardIdentifier`, `extendsLayoutUnderBottomBars`, `extendsLayoutUnderTopBars`, `freeformSize`, `isDesignatedEntryPoint`, `keyCommands`, `nibName`, `useStoryboardIdentifierAsRestorationIdentifier`
 
 **`visualEffectView`** (view)

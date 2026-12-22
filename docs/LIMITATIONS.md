@@ -19,9 +19,10 @@ source is used in its place ([`ASSETS.md`](ASSETS.md)).
 * **Any view but a plain view, a label, a button, a text field, an image view and a container
   view.** For example a switch, a slider, a stack view, a scroll view, a table view or a date
   picker.
-* **Controllers other than a view controller and a navigation controller**, a navigation
-  controller inside another, the bar's style, bars that hide themselves, bar button items,
-  tab bar items and gesture recognizers.
+* **Controllers other than a view controller, a navigation controller and a tab bar
+  controller**, a navigation controller inside another, a controller that two others hold,
+  the style of a navigation bar, bars that hide themselves, the appearance settings of a tab
+  bar or its items, bar button items and gesture recognizers.
 
 These compile, but not as with Xcode:
 

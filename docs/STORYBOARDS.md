@@ -281,6 +281,29 @@ document, only its top does. The root's view still has a nib of its own, but the
 is not in `Info.plist` unless something else leads to it. The nib has a second
 `UIStoryboardPlaceholder` proxy, so that each controller gets the storyboard.
 
+### Tab bar controllers
+
+A tab bar controller's nib holds its tabs, and the ones those hold, in the same way. A tab
+can be a navigation controller or another tab bar controller. There is one more
+`UIStoryboardPlaceholder` for each controller held. `Tabs.storyboard` in the tests has all
+of these.
+
+* The tabs are in `UIChildViewControllers`, `UICustomizableViewControllers` and
+  `UIViewControllers`.
+* The bar is 0 wide and 54 high, whatever the document says. Its `UIItems` are the items of
+  the tabs.
+* A tab without a `<tabBarItem>` gets an item with `UISpringLoaded` and the controller's
+  title. It gets none if the document has no `<tabBar>`.
+* `UISystemItem` is the number of `UITabBarItem.SystemItem`. `titlePositionAdjustment` is a
+  string, `{horizontal, vertical}`.
+* `ibtool` ignores the bar's `tintColor`, `unselectedItemTintColor` and `shadowImage`.
+
+The segues' `viewController` outlets are sorted by the class of the template, then by the
+class of the controller. The `storyboard` outlets have the controllers that hold others
+before the ones with a view. With such controllers three deep, `ibtool` gives them in an
+order that changes from run to run, which has no effect on the app. `xcp` always gives the
+same one.
+
 ## Outlets and actions of a scene
 
 The connections of a scene are in the view's nib, but the controller is not. So the
@@ -364,7 +387,8 @@ of its descriptor are `0x80008404`.
 **Images** are a `UIImageNibPlaceholder`: the name, and the same name again as
 `UISystemSymbolResourceName` when the element says `catalog="system"`. The loader finds the
 image by that name and takes the size from it. `ibtool` writes a size of 1 by 1, and 0 by 0
-for a symbol.
+for a symbol. Equal images are one object. A `symbolScale` counts only for a symbol of the
+system.
 
 **Buttons.** `UIButtonStatefulContent` maps the number of a state (normal 0, highlighted 1,
 disabled 2, selected 4, focused 8) to a `UIButtonContent`. The normal state is always there

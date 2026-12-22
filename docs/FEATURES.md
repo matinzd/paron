@@ -14,7 +14,7 @@ tools are covered, counted by a script, is in [`COVERAGE.md`](COVERAGE.md).
 | Copy-files phases | done — frameworks and plug-ins are embedded where the loader looks |
 | Asset catalogs | image sets, colour sets and the app icon compile into an `Assets.car`, with a warning for what is left out; an `Assets.car` compiled on a Mac is shipped when one sits beside the catalogue |
 | String catalogs | done — `.xcstrings` compiles to one `.strings` (or `.stringsdict`) per language |
-| Interface files | storyboards compile into a `.storyboardc` and xibs into a `.nib` during packaging (view and navigation controllers, view, labels, buttons and their plain, gray, tinted and filled styles, text fields, image views, outlets, actions, Auto Layout constraints, several scenes, segues, fonts, images, accessibility settings, runtime attributes). Anything else is refused by name |
+| Interface files | storyboards compile into a `.storyboardc` and xibs into a `.nib` during packaging (view, navigation and tab bar controllers, view, labels, buttons and their plain, gray, tinted and filled styles, text fields, image views, outlets, actions, Auto Layout constraints, several scenes, segues, fonts, images, accessibility settings, runtime attributes). Anything else is refused by name |
 | Metal, Core Data, Core ML | **not implemented** — such sources and resources stop the build, naming the compiler they need (`XCP_IGNORE_UNCOMPILED_SOURCES`, `XCP_COPY_UNCOMPILED_RESOURCES` override) |
 | Shell script phases | done — run in phase order with the environment a script expects; declared inputs and outputs (including `.xcfilelist`) let an up-to-date phase be skipped |
 | Incremental builds | done — objects are reused when the source and the command are unchanged |
