@@ -409,9 +409,9 @@ A nib holds a colour in extended sRGB (`NSColorSpace` 2) or in grey with a gamma
 * **Named colours**, the ones of an asset catalogue, have `UIDynamicCatalogName` and the
   components the document's resources give. `ibtool` converts these in one step, without
   Display P3, and does not round them to ten digits. The program looks the name up in its
-  `Assets.car` and takes the components when it is not there. `xcp` puts no named colours in
-  an app, so there the colour is the one for light mode, in dark mode too. The build
-  prints a warning, either for the storyboard or for the colour set it leaves out.
+  `Assets.car` and takes the components when it is not there. They are the ones for light
+  mode, so an app without the colour set has them in dark mode too. The build prints a
+  warning when an app without an `Assets.car` uses one.
 
 ## What is not compiled
 

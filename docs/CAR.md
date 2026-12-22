@@ -194,14 +194,18 @@ variables; a rewrite zero-fills it, and the result loads.
 `fixtures/AssetsSample/Assets.car`.
 
 `KEYFORMAT` lists the attributes that make up a rendition's key, by number: `7`
-appearance (`1` is dark), `13` language, `12` scale, `15` device (`0` any, `1` iPhone,
+appearance, `13` language, `12` scale, `15` device (`0` any, `1` iPhone,
 `2` iPad, `4` CarPlay, `6` the App Store), `16` screen size, `9` icon size (only when
-there is an icon), `17` identifier, `1` element (`85`) and `2` part (`181` an image,
-`220` an icon, `218` the sizes of an icon).
+there is an icon), `24` gamut (`1` Display P3, only when there is such a rendition), `17`
+identifier, `1` element (`85`) and `2` part (`181` an image, `217` a colour, `220` an
+icon, `218` the sizes of an icon).
 
 * `RENDITIONS`: from a key, one 16-bit value for each attribute, to an `ISTC` chunk.
 * `FACETKEYS`: from a name to its element, part and identifier.
-* `APPEARANCEKEYS`: from `UIAppearanceAny` and `UIAppearanceDark` to their numbers.
+* `APPEARANCEKEYS`: from the names of the appearances to their numbers. `UIAppearanceAny`
+  is 0 and always there. The others are there when a rendition has them:
+  `UIAppearanceDark` 1, `UIAppearanceHighContrastAny` 2, `UIAppearanceHighContrastDark`
+  3, `UIAppearanceLight` 4, `UIAppearanceHighContrastLight` 5.
 * `BITMAPKEYS`: from an identifier to a mask, for each attribute, of the values it has
   among the renditions. The keys are in the entries themselves, not in blocks.
 
@@ -221,7 +225,8 @@ known. It does not have to be: the system finds the identifier in `FACETKEYS` an
 for it in `RENDITIONS`, and never computes it. This was checked in the simulator with
 the fixture. Changed to another value in both tables, the copy of the keys included, the
 image loads; changed in only one, `imageNamed:` returns nil. So `car_writer` numbers the
-assets from 1, and two names never share an identifier.
+assets from 1, and two names never share an identifier. An image set and a colour set of
+the same name are one name with one identifier, and its part in `FACETKEYS` is `181`.
 
 ### App icons
 
@@ -233,6 +238,35 @@ the width, height and number of each size. An icon for any device, such as a sin
 
 `actool` also leaves two loose files for the home screen, `AppIcon60x60@2x.png` and
 `AppIcon76x76@2x~ipad.png`. The iOS 27.2 simulator shows the icon without them.
+
+### Colours
+
+A colour is a rendition of part `217`, scale 1, with layout `1009`. Its chunk has the
+name of the set, no size, scale or format, and the attributes `1004` (two zeros) and
+`1006` (1). The payload is `RLOC`, 1, the colour space, the number of components, and each
+as a 64-bit float. The last one is the alpha.
+
+| Colour space | Number |
+|---|---|
+| sRGB | 1 |
+| Gray Gamma 2.2 | 2 |
+| Display P3 | 3 |
+| Extended Range sRGB | 4 |
+| Extended Range Linear sRGB | 5 |
+| Extended Gray | 6 |
+
+`actool` converts nothing: it stores the components of the set, and the system converts
+them. A number with a point is read in single precision. `0x80` is 128 of 255, or of the
+most that as many digits can say, and `128` is 128 of 255 too. A component that is
+missing is 0, also the alpha.
+
+A system colour has `0x100` added to the colour space, and after the components a second
+`RLOC`, 1, the length of its name, and the name, such as `systemBlueColor`. The system
+looks the name up and does not read the components. This was checked with other ones in
+their place. So `xcp` writes the ones `actool` has for a name it does not know.
+
+`actool --accent-color` also puts the name of the set in the app's `Info.plist`, as
+`NSAccentColorName`. Without a colour in the set, or without the set, there is no key.
 
 `fixtures/AssetsSample/Assets.car` is a real three-file catalogue — one 4×4 PNG —
 kept precisely so the reader and the writer can be tested against what `actool`

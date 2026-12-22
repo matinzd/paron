@@ -1,16 +1,17 @@
 //! Compiling asset catalogues, `.xcassets`, into an `Assets.car`.
 //!
-//! Image sets and the app icon compile. An image this cannot encode ships as a
-//! loose file instead, because `imageNamed:` also looks for a file of the requested
+//! Image sets, colour sets and the app icon compile. An image this cannot encode ships
+//! as a loose file instead, because `imageNamed:` also looks for a file of the requested
 //! name in the bundle: `Photo.imageset` with a 2x image becomes `Photo@2x.png`.
-//! Content that cannot reach the app either way, such as a colour set, is named in a
+//! Content that cannot reach the app either way, such as a symbol, is named in a
 //! warning.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, btree_map};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::assets::car_writer::{self, Asset, Kind, Variant};
+use crate::assets::car_writer::{self, Appearance, Asset, Part, Variant};
+use crate::assets::color;
 use crate::assets::rendition::{self, Intent};
 use crate::formats::json::{self, Json};
 use crate::formats::{jpeg, png};
@@ -20,6 +21,8 @@ use crate::formats::{jpeg, png};
 pub struct Options<'a> {
     /// `ASSETCATALOG_COMPILER_APPICON_NAME`.
     pub app_icon: Option<&'a str>,
+    /// `ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME`.
+    pub accent_color: Option<&'a str>,
     /// The deployment target.
     pub minimum_os: Option<&'a str>,
     /// Write no `Assets.car`, because the app already has one: ship loose files.
@@ -34,6 +37,8 @@ pub struct Compiled {
     /// Files to copy: the path in the bundle, and the file.
     pub loose: BTreeMap<String, PathBuf>,
     pub icon: Option<AppIcon>,
+    /// The colour set that gives the app's tint, when it has a colour.
+    pub accent_color: Option<String>,
     /// What did not make it, each one line.
     pub warnings: Vec<String>,
 }
@@ -53,8 +58,9 @@ pub struct AppIcon {
 pub fn compile(catalogs: &[PathBuf], options: Options<'_>) -> Result<Compiled, String> {
     let mut compiler = Compiler {
         options,
-        images: BTreeMap::new(),
+        assets: BTreeMap::new(),
         names: BTreeSet::new(),
+        color_sets: BTreeMap::new(),
         icon_sets: Vec::new(),
         out: Compiled::default(),
     };
@@ -62,8 +68,9 @@ pub fn compile(catalogs: &[PathBuf], options: Options<'_>) -> Result<Compiled, S
         compiler.folder(catalog, "")?;
     }
     compiler.app_icon()?;
-    if !compiler.images.is_empty() {
-        let assets: Vec<Asset> = compiler.images.into_values().collect();
+    compiler.color_sets()?;
+    if !compiler.assets.is_empty() {
+        let assets: Vec<Asset> = compiler.assets.into_values().collect();
         let minimum_os = options.minimum_os.unwrap_or_default();
         compiler.out.car = Some(car_writer::write(&assets, minimum_os)?);
     }
@@ -73,9 +80,11 @@ pub fn compile(catalogs: &[PathBuf], options: Options<'_>) -> Result<Compiled, S
 struct Compiler<'a> {
     options: Options<'a>,
     /// What goes into the catalogue, by name.
-    images: BTreeMap<String, Asset>,
+    assets: BTreeMap<String, Asset>,
     /// The image sets seen so far, compiled or loose.
     names: BTreeSet<String>,
+    /// The colour sets, by name.
+    color_sets: BTreeMap<String, PathBuf>,
     icon_sets: Vec<PathBuf>,
     out: Compiled,
 }
@@ -120,10 +129,18 @@ impl Compiler<'_> {
                 "imageset" => self.image_set(&path, format!("{prefix}{stem}"))?,
                 "appiconset" => self.icon_sets.push(path),
                 "colorset" => {
-                    // A new project has one with no colour in it.
-                    let contents = contents(&path)?;
-                    if list(&contents, "colors").any(|color| color.get("color").is_some()) {
-                        self.warn(&path, "colour sets are not supported: left out");
+                    let name = format!("{prefix}{stem}");
+                    match self.color_sets.entry(name) {
+                        btree_map::Entry::Vacant(place) => {
+                            place.insert(path);
+                        }
+                        btree_map::Entry::Occupied(other) => {
+                            let name = other.key();
+                            let message = format!(
+                                "another colour set is called `{name}`: this one is left out"
+                            );
+                            self.warn(&path, &message);
+                        }
                     }
                 }
                 "symbolset"
@@ -244,15 +261,7 @@ impl Compiler<'_> {
             }
         }
         if !renditions.is_empty() {
-            let kind = Kind::Image;
-            self.images.insert(
-                name.clone(),
-                Asset {
-                    name,
-                    kind,
-                    renditions,
-                },
-            );
+            self.assets.insert(name.clone(), Asset { name, renditions });
         }
         Ok(())
     }
@@ -283,7 +292,7 @@ impl Compiler<'_> {
                 PAD => "~ipad",
                 _ => continue,
             };
-            if !variant.dark {
+            if variant.appearance == Appearance::Any {
                 self.out.loose.insert(
                     format!("{name}{}{device}.{extension}", suffix(variant.scale)),
                     entry.path.clone(),
@@ -301,14 +310,8 @@ impl Compiler<'_> {
             let Some(file) = text("filename").filter(|_| json.get("unassigned").is_none()) else {
                 continue;
             };
-            let idiom = match text("idiom") {
-                None | Some("universal") if matches!(text("platform"), None | Some("ios")) => 0,
-                Some("iphone") => PHONE,
-                Some("ipad") => PAD,
-                Some("car") => 4,
-                Some("ios-marketing") => MARKETING,
-                // Another platform's, which `actool` leaves out too.
-                _ => continue,
+            let Some(idiom) = idiom(json) else {
+                continue;
             };
             let path = set.join(file);
             if !path.is_file() {
@@ -319,14 +322,14 @@ impl Compiler<'_> {
                 file,
                 path,
                 variant: Variant {
-                    dark: appearance(json) == Some("dark"),
+                    appearance: appearance(json).unwrap_or_default(),
                     scale: match text("scale") {
                         Some("2x") => 2,
                         Some("3x") => 3,
                         _ => 1,
                     },
                     idiom,
-                    icon_index: 0,
+                    ..Variant::default()
                 },
                 json,
             });
@@ -362,7 +365,10 @@ impl Compiler<'_> {
         let contents = contents(set)?;
         let mut entries = self.entries(set, &contents);
         entries.retain(|entry| {
-            let special = special_case(entry.json).or_else(|| appearance(entry.json));
+            let special = special_case(entry.json).or_else(|| {
+                let mut appearances = list(entry.json, "appearances");
+                appearances.next()?.get("value").and_then(Json::as_str)
+            });
             if let Some(case) = special {
                 let file = entry.file;
                 self.warn(
@@ -388,10 +394,9 @@ impl Compiler<'_> {
                 let name = name(set);
                 let asset = Asset {
                     name: name.clone(),
-                    kind: Kind::Icon,
                     renditions,
                 };
-                if self.images.insert(name.clone(), asset).is_some() {
+                if self.assets.insert(name.clone(), asset).is_some() {
                     self.warn(set, "the image set of the same name is left out");
                 }
                 self.home_screen_files(name, &entries)
@@ -402,6 +407,67 @@ impl Compiler<'_> {
             }
         };
         self.out.icon = Some(icon);
+        Ok(())
+    }
+
+    /// Compile the colour sets, after the images: a set of the same name as an image set
+    /// becomes a part of that asset.
+    fn color_sets(&mut self) -> Result<(), String> {
+        let sets = std::mem::take(&mut self.color_sets);
+        let accent = self.options.accent_color.filter(|name| !name.is_empty());
+        for (name, set) in sets {
+            let contents = contents(&set)?;
+            let mut colors: BTreeMap<Variant, Vec<u8>> = BTreeMap::new();
+            for json in list(&contents, "colors") {
+                // A new project has an accent colour with no colour in it.
+                let (Some(color), Some(idiom)) = (json.get("color"), idiom(json)) else {
+                    continue;
+                };
+                if let Some(case) = special_case(json).filter(|key| *key != "display-gamut") {
+                    self.warn(
+                        &set,
+                        &format!("`{case}` is not supported: its colour is left out"),
+                    );
+                    continue;
+                }
+                let variant = Variant {
+                    part: Part::Color,
+                    appearance: appearance(json).unwrap_or_default(),
+                    display_p3: json.get("display-gamut").and_then(Json::as_str)
+                        == Some("display-P3"),
+                    scale: 1,
+                    idiom,
+                    icon_index: 0,
+                };
+                match color::read(color) {
+                    _ if colors.contains_key(&variant) => {
+                        self.warn(&set, "two colours are for the same case: one is left out");
+                    }
+                    Ok(color) => {
+                        colors.insert(variant, rendition::color(&name, &color));
+                    }
+                    Err(error) => self.warn(&set, &format!("a colour is left out: {error}")),
+                }
+            }
+            if colors.is_empty() {
+                continue;
+            }
+            if self.options.loose {
+                self.warn(
+                    &set,
+                    "the app has an Assets.car that was compiled elsewhere: left out",
+                );
+                continue;
+            }
+            if accent == Some(name.as_str()) {
+                self.out.accent_color = Some(name.clone());
+            }
+            let asset = self.assets.entry(name.clone()).or_insert(Asset {
+                name,
+                renditions: Vec::new(),
+            });
+            asset.renditions.extend(colors);
+        }
         Ok(())
     }
 
@@ -491,19 +557,45 @@ fn extension(path: &Path) -> &str {
         .unwrap_or("png")
 }
 
-/// The one appearance an image is for, when it is for one.
-fn appearance(json: &Json) -> Option<&str> {
-    let mut appearances = list(json, "appearances");
-    let value = appearances.next()?.get("value").and_then(Json::as_str);
-    if appearances.next().is_some() {
-        return Some("appearances");
+/// The device an entry is for, or `None` for one of another platform, which `actool`
+/// leaves out too.
+fn idiom(json: &Json) -> Option<u16> {
+    let text = |key: &str| json.get(key).and_then(Json::as_str);
+    if text("subtype") == Some("mac-catalyst") {
+        return None;
     }
-    value
+    match text("idiom") {
+        None | Some("universal") if matches!(text("platform"), None | Some("ios")) => Some(0),
+        Some("iphone") => Some(PHONE),
+        Some("ipad") => Some(PAD),
+        Some("car") => Some(4),
+        Some("ios-marketing") => Some(MARKETING),
+        _ => None,
+    }
 }
 
-/// What an image depends on beyond the device, the scale and dark mode.
+/// The appearance an entry is for, or the one there is no number for.
+fn appearance(json: &Json) -> Result<Appearance, &str> {
+    let (mut style, mut high) = (Appearance::Any, false);
+    for appearance in list(json, "appearances") {
+        match appearance.get("value").and_then(Json::as_str) {
+            Some("dark") => style = Appearance::Dark,
+            Some("light") => style = Appearance::Light,
+            Some("high") => high = true,
+            other => return Err(other.unwrap_or("appearances")),
+        }
+    }
+    Ok(match style {
+        _ if !high => style,
+        Appearance::Dark => Appearance::HighContrastDark,
+        Appearance::Light => Appearance::HighContrastLight,
+        _ => Appearance::HighContrast,
+    })
+}
+
+/// What an entry depends on beyond the device, the scale and the appearance.
 fn special_case(json: &Json) -> Option<&str> {
-    if let Some(value) = appearance(json).filter(|value| *value != "dark") {
+    if let Err(value) = appearance(json) {
         return Some(value);
     }
     let Json::Object(fields) = json else {
@@ -511,9 +603,8 @@ fn special_case(json: &Json) -> Option<&str> {
     };
     fields.iter().find_map(|(key, value)| match key.as_str() {
         "filename" | "idiom" | "scale" | "size" | "platform" | "appearances" | "resizing"
-        | "alignment-insets" | "compression-type" | "color-space" | "folder" | "expected-size" => {
-            None
-        }
+        | "alignment-insets" | "compression-type" | "color-space" | "folder" | "expected-size"
+        | "color" => None,
         "display-gamut" if value.as_str() == Some("sRGB") => None,
         _ => Some(key.as_str()),
     })
@@ -609,6 +700,7 @@ fn encode_icon(name: &str, entries: &[Entry<'_>]) -> Result<(Renditions, Vec<Str
         };
         for &idiom in idioms {
             let variant = Variant {
+                part: Part::Icon,
                 idiom,
                 icon_index: index,
                 ..entry.variant
@@ -621,6 +713,7 @@ fn encode_icon(name: &str, entries: &[Entry<'_>]) -> Result<(Renditions, Vec<Str
     let lists = lists.into_iter().map(|(idiom, list)| {
         let sizes: Vec<[u32; 3]> = list.into_iter().map(|[i, w, h]| [w, h, i]).collect();
         let variant = Variant {
+            part: Part::IconSizes,
             scale: 1,
             idiom,
             ..Variant::default()
@@ -757,8 +850,15 @@ mod tests {
         let catalog = catalog("left_out");
         let none = r#"{"colors":[{"idiom":"universal"}]}"#;
         add(&catalog, "AccentColor.colorset", none, &[]);
-        let red = r#"{"colors":[{"idiom":"universal","color":{}}]}"#;
+        let red = r#"{"colors":[
+             {"idiom":"universal","color":{"color-space":"lab"}},
+             {"idiom":"universal","locale":"de","color":{"reference":"systemRedColor"}},
+             {"idiom":"watch","color":{}}]}"#;
         add(&catalog, "Red.colorset", red, &[]);
+        let twice = r#"{"colors":[{"color":{"reference":"systemRedColor"}},
+                                  {"color":{"reference":"systemBlueColor"}}]}"#;
+        add(&catalog, "Twice.colorset", twice, &[]);
+        add(&catalog, "Again/Twice.colorset", twice, &[]);
         add(&catalog, "Star.symbolset", "{}", &[]);
         add(
             &catalog,
@@ -771,18 +871,91 @@ mod tests {
             &["a.png", "b.png", "w.png"],
         );
         let compiled = compile_one(&catalog, Options::default());
-        assert_eq!(summary(&compiled), (vec!["Wide".to_string()], 1));
+        let names = ["Twice", "Wide"].map(str::to_string);
+        assert_eq!(summary(&compiled), (names.to_vec(), 2));
         assert_eq!(
             warnings(&compiled),
             [
-                "Red.colorset: colour sets are not supported: left out",
                 "Star.symbolset: a `.symbolset` is not supported: left out",
+                "Twice.colorset: another colour set is called `Twice`: this one is left out",
                 "Wide.imageset: gone.png is missing",
                 "Wide.imageset: b.png is for the same case as another image: left out",
                 "Wide.imageset: `width-class` is not supported: w.png is not used for it",
                 "Wide.imageset: `resizing` is not supported: the image has none",
+                "Red.colorset: a colour is left out: the colour space `lab` is not supported",
+                "Red.colorset: `locale` is not supported: its colour is left out",
+                "Again/Twice.colorset: two colours are for the same case: one is left out",
             ]
         );
+    }
+
+    /// Two colours, for each combination of what a colour can depend on.
+    #[test]
+    fn a_colour_set_compiles_by_appearance_gamut_and_device() {
+        let catalog = catalog("colors");
+        let color = r#""color":{"color-space":"srgb","components":{"red":"0x33","alpha":"1.0"}}"#;
+        let case = |fields: &str| format!("{{{fields}{color}}}");
+        let look = |values: &[&str]| {
+            let values = values
+                .iter()
+                .map(|value| format!(r#"{{"value":"{value}"}}"#));
+            let values: Vec<String> = values.collect();
+            case(&format!(r#""appearances":[{}],"#, values.join(",")))
+        };
+        let cases = [
+            case(""),
+            look(&["dark"]),
+            look(&["high"]),
+            look(&["dark", "high"]),
+            look(&["light"]),
+            look(&["high", "light"]),
+            case(r#""display-gamut":"sRGB","idiom":"ipad","#),
+            case(r#""display-gamut":"display-P3","idiom":"universal","#),
+            case(r#""subtype":"mac-catalyst","idiom":"ipad","#),
+        ];
+        let contents = format!(r#"{{"colors":[{}]}}"#, cases.join(","));
+        add(&catalog, "Tint.colorset", &contents, &[]);
+        let image = r#"{"images":[{"filename":"a.png","idiom":"universal"}]}"#;
+        add(&catalog, "Tint.imageset", image, &["a.png"]);
+
+        let options = Options {
+            accent_color: Some("Tint"),
+            ..Options::default()
+        };
+        let compiled = compile_one(&catalog, options);
+        assert_eq!(compiled.warnings, Vec::<String>::new());
+        assert_eq!(compiled.accent_color.as_deref(), Some("Tint"));
+        // The image and eight colours, under one name.
+        assert_eq!(summary(&compiled), (vec!["Tint".to_string()], 9));
+
+        let data = compiled.car.as_deref().unwrap();
+        let car = Car::parse(data).unwrap();
+        let looks = car.tree_of(data, "APPEARANCEKEYS").unwrap();
+        assert_eq!(looks.paths, 6);
+        // Appearance, language, scale, device, screen, gamut, asset, element, part.
+        for key in [
+            [0, 0, 1, 0, 0, 0, 1, 85, 181],
+            [0, 0, 1, 0, 0, 0, 1, 85, 217],
+            [3, 0, 1, 0, 0, 0, 1, 85, 217],
+            [5, 0, 1, 0, 0, 0, 1, 85, 217],
+            [0, 0, 1, 2, 0, 0, 1, 85, 217],
+            [0, 0, 1, 0, 0, 1, 1, 85, 217],
+        ] {
+            let key: Vec<u8> = key.into_iter().flat_map(u16::to_le_bytes).collect();
+            assert!(data.windows(18).any(|bytes| bytes == key), "{key:?}");
+        }
+    }
+
+    #[test]
+    fn a_colour_set_without_a_colour_gives_no_catalogue() {
+        let catalog = catalog("no_color");
+        let none = r#"{"colors":[{"idiom":"universal"}]}"#;
+        add(&catalog, "AccentColor.colorset", none, &[]);
+        let options = Options {
+            accent_color: Some("AccentColor"),
+            ..Options::default()
+        };
+        assert_eq!(compile_one(&catalog, options), Compiled::default());
     }
 
     #[test]
@@ -877,13 +1050,17 @@ mod tests {
              {"filename":"i.png","idiom":"iphone","scale":"3x","size":"60x60"},
              {"filename":"i.png","idiom":"ipad","scale":"2x","size":"76x76"}]}"#;
         add(&catalog, "AppIcon.appiconset", icon, &["i.png"]);
+        let color = r#"{"colors":[{"color":{"reference":"systemRedColor"}}]}"#;
+        add(&catalog, "AccentColor.colorset", color, &[]);
         let options = Options {
+            accent_color: Some("AccentColor"),
             loose: true,
             ..Options::default()
         };
         let compiled = compile_one(&catalog, options);
         assert_eq!(compiled.car, None);
-        assert_eq!(compiled.warnings.len(), 2);
+        assert_eq!(compiled.warnings.len(), 3);
+        assert_eq!(compiled.accent_color, None);
         assert_eq!(
             loose(&compiled),
             [

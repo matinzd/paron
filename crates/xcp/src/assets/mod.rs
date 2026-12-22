@@ -5,5 +5,6 @@
 pub mod car;
 pub mod car_writer;
 pub mod catalog;
+mod color;
 mod lzvn;
 pub mod rendition;

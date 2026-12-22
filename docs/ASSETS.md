@@ -3,8 +3,8 @@
 `actool` compiles `.xcassets` into `Assets.car`, and `ibtool` compiles a
 `.storyboard` into a `.storyboardc` and a `.xib` into a `.nib`. `xcp` compiles
 simple storyboards itself ([`STORYBOARDS.md`](STORYBOARDS.md) records the
-format and what is refused), and the images and app icon of a catalogue. There are three
-ways to build an app that needs these compilers:
+format and what is refused), and the images, colours and app icon of a catalogue. There
+are three ways to build an app that needs these compilers:
 
 **1. Compile once on a Mac, commit the artefact.** The compiled form is a static
 file the app reads; regenerate it when the sources change.
@@ -25,10 +25,14 @@ source, so the project does not even have to change.
 command, so a project can fetch the artefacts from a Mac over `ssh` — or a macOS
 CI job can compile them and hand them to the Linux build.
 
-**3. Let `xcp` compile it.** Image sets and the app icon compile into an `Assets.car`:
+**3. Let `xcp` compile it.** Image sets, colour sets and the app icon compile into an
+`Assets.car`:
 
-* PNG and JPEG images, by scale and by device (iPhone, iPad, CarPlay), with dark
-  variants and rendering intents, in folders with or without a namespace.
+* PNG and JPEG images, by scale and by device (iPhone, iPad, CarPlay), with rendering
+  intents and with variants for light, dark and high contrast, in folders with or without
+  a namespace.
+* Colours, with the same variants and with one for Display P3, and system colours. The
+  accent colour of the target becomes the app's tint.
 * The app icon, from one 1024×1024 image or one image for each size. `Info.plist` gets
   the `CFBundleIcons` entries that `actool` would give.
 
@@ -36,7 +40,8 @@ An image that does not compile ships as a loose file under the name `imageNamed:
 for example `Sample@2x.png`, and the build prints a warning. The app finds a PNG that way.
 
 The result was compared with `actool`'s in the iOS 27.2 simulator: the same images load
-for each scale, device and appearance, and the icon shows on the home screen.
+for each scale, device and appearance, a colour has the same components, and the icon
+shows on the home screen.
 [`CAR.md`](CAR.md) records the format.
 
 A launch storyboard does not need a compiler: when

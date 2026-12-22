@@ -1,9 +1,10 @@
-//! The renditions of `Assets.car`: one image, at one scale, for one device.
+//! The renditions of `Assets.car`: one image or colour, at one scale, for one device.
 //!
 //! A rendition is an `ISTC` chunk: a 184-byte prologue that says what it is, an
 //! attribute table, and a payload. Everything in it is little-endian.
 //! `docs/CAR.md` records how each part was decoded from `actool`'s output.
 
+use crate::assets::color::Color;
 use crate::assets::lzvn;
 
 /// How a control may recolour an image, `template-rendering-intent` in a
@@ -86,15 +87,45 @@ pub fn jpeg(
 /// The list of the sizes an app icon comes in: width, height, and the index the
 /// renditions of that size are filed under.
 pub fn icon_sizes(name: &str, sizes: &[[u32; 3]]) -> Vec<u8> {
-    let mut table = Vec::new();
-    record(&mut table, OPACITY.0, &[0, 0]);
-    record(&mut table, 1006, &[1]);
     let mut payload = b"SISM".to_vec();
     payload.extend_from_slice(&1u32.to_le_bytes());
     payload.extend_from_slice(&(sizes.len() as u32).to_le_bytes());
     for number in sizes.as_flattened() {
         payload.extend_from_slice(&number.to_le_bytes());
     }
+    without_pixels(1010, name, &payload)
+}
+
+/// A colour of the colour set `name`.
+pub fn color(name: &str, color: &Color) -> Vec<u8> {
+    /// Says that the name of a system colour follows.
+    const SYSTEM: u32 = 0x100;
+    let mut payload = b"RLOC".to_vec();
+    let system = if color.system.is_some() { SYSTEM } else { 0 };
+    for number in [
+        1,
+        color.space as u32 | system,
+        color.components.len() as u32,
+    ] {
+        payload.extend_from_slice(&number.to_le_bytes());
+    }
+    for component in &color.components {
+        payload.extend_from_slice(&component.to_le_bytes());
+    }
+    if let Some(system) = &color.system {
+        payload.extend_from_slice(b"RLOC");
+        payload.extend_from_slice(&1u32.to_le_bytes());
+        payload.extend_from_slice(&(system.len() as u32).to_le_bytes());
+        payload.extend_from_slice(system.as_bytes());
+    }
+    without_pixels(1009, name, &payload)
+}
+
+/// A chunk that is not an image.
+fn without_pixels(layout: u32, name: &str, payload: &[u8]) -> Vec<u8> {
+    let mut table = Vec::new();
+    record(&mut table, OPACITY.0, &[0, 0]);
+    record(&mut table, 1006, &[1]);
     chunk(
         &Prologue {
             flags: 0,
@@ -103,11 +134,11 @@ pub fn icon_sizes(name: &str, sizes: &[[u32; 3]]) -> Vec<u8> {
             scale: 0,
             format: [0; 4],
             color_space: 0,
-            layout: 1010,
+            layout,
             name,
         },
         &table,
-        &payload,
+        payload,
     )
 }
 
@@ -250,6 +281,7 @@ fn compressed_payload(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::assets::color::Space;
 
     const RED: [u8; 4] = [0, 0, 0xff, 0xff];
 
@@ -273,6 +305,38 @@ mod tests {
                 compiled(&format!("{size}x{size}.istc"))
             );
         }
+    }
+
+    #[test]
+    fn a_colour_is_the_one_the_compiler_wrote() {
+        // The chunks of a grey and of a system colour, from the table on. `actool` has
+        // components for the system colour, which the system does not read.
+        let table: Vec<u8> = [1004, 8, 0, 0, 1006, 4, 1]
+            .into_iter()
+            .flat_map(u32::to_le_bytes)
+            .collect();
+        let grey = Color {
+            space: Space::ExtendedGray,
+            components: vec![0.5, 1.0],
+            system: None,
+        };
+        let chunk = color("Grey", &grey);
+        assert_eq!(word(&chunk, 36), 1009);
+        assert_eq!(&chunk[40..45], b"Grey\0");
+        assert_eq!(chunk[184..212], table);
+        assert_eq!(
+            chunk[212..],
+            *b"RLOC\x01\0\0\0\x06\0\0\0\x02\0\0\0\0\0\0\0\0\0\xe0?\0\0\0\0\0\0\xf0?"
+        );
+
+        let system = Color {
+            space: Space::Srgb,
+            components: vec![0.0; 4],
+            system: Some("tintColor".to_string()),
+        };
+        let chunk = color("Tint", &system);
+        assert_eq!(chunk[212..228], *b"RLOC\x01\0\0\0\x01\x01\0\0\x04\0\0\0");
+        assert_eq!(chunk[260..], *b"RLOC\x01\0\0\0\x09\0\0\0tintColor");
     }
 
     #[test]

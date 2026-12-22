@@ -11,29 +11,56 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Asset {
     pub name: String,
-    pub kind: Kind,
+    /// The first one says what the asset is. An image set and a colour set of the same
+    /// name are one asset, the image first.
     pub renditions: Vec<(Variant, Vec<u8>)>,
 }
 
-/// What an asset is, as the number its renditions are filed under.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Kind {
+/// What a rendition is, as the number it is filed under.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Part {
+    #[default]
     Image = 181,
+    Color = 217,
+    /// The sizes an icon has, beside its images.
+    IconSizes = 218,
     Icon = 220,
 }
 
-/// The number the size list of an icon is filed under, beside its images.
-const ICON_SIZES: u16 = 218;
+/// The look of the system that a rendition is for, as the format numbers it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Appearance {
+    #[default]
+    Any = 0,
+    Dark = 1,
+    HighContrast = 2,
+    HighContrastDark = 3,
+    Light = 4,
+    HighContrastLight = 5,
+}
+
+impl Appearance {
+    const ALL: [(Self, &str); 6] = [
+        (Self::Any, "UIAppearanceAny"),
+        (Self::Dark, "UIAppearanceDark"),
+        (Self::HighContrast, "UIAppearanceHighContrastAny"),
+        (Self::HighContrastDark, "UIAppearanceHighContrastDark"),
+        (Self::Light, "UIAppearanceLight"),
+        (Self::HighContrastLight, "UIAppearanceHighContrastLight"),
+    ];
+}
 
 /// Which case a rendition is for.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Variant {
-    pub dark: bool,
+    pub part: Part,
+    pub appearance: Appearance,
+    /// Only for a screen that shows Display P3.
+    pub display_p3: bool,
     pub scale: u16,
     /// 0 for any device, then iPhone, iPad, and on as `actool` numbers them.
     pub idiom: u16,
-    /// Which of an icon's sizes this is, from 1, or 0 for its list of sizes.
-    /// Always 0 in an image.
+    /// Which of an icon's sizes this is, from 1. 0 in anything else.
     pub icon_index: u16,
 }
 
@@ -43,11 +70,12 @@ const SCALE: u32 = 12;
 const IDIOM: u32 = 15;
 const SUBTYPE: u32 = 16;
 const ICON_INDEX: u32 = 9;
+const GAMUT: u32 = 24;
 const IDENTIFIER: u32 = 17;
 const ELEMENT: u32 = 1;
 const PART: u32 = 2;
 
-/// The element every image and icon has.
+/// The element of everything here.
 const IMAGE_ELEMENT: u16 = 85;
 
 /// The version of the format, as the tool that defines it numbers itself.
@@ -68,15 +96,18 @@ pub fn write(assets: &[Asset], minimum_os: &str) -> Result<Vec<u8>, String> {
     let mut assets: Vec<&Asset> = assets.iter().collect();
     assets.sort_by(|a, b| a.name.cmp(&b.name));
     let numbered = || (1u16..).zip(&assets);
-    let any = |test: fn(&Variant) -> bool| {
-        let mut variants = assets.iter().flat_map(|asset| &asset.renditions);
-        variants.any(|(variant, _)| test(variant))
-    };
+    let variants: Vec<Variant> = assets
+        .iter()
+        .flat_map(|asset| asset.renditions.iter().map(|(variant, _)| *variant))
+        .collect();
 
     // The attributes a key is made of, in the order it lists them.
     let mut format = vec![APPEARANCE, LOCALIZATION, SCALE, IDIOM, SUBTYPE];
-    if any(|variant| variant.icon_index > 0) {
+    if variants.iter().any(|variant| variant.icon_index > 0) {
         format.push(ICON_INDEX);
+    }
+    if variants.iter().any(|variant| variant.display_p3) {
+        format.push(GAMUT);
     }
     format.extend([IDENTIFIER, ELEMENT, PART]);
 
@@ -86,7 +117,7 @@ pub fn write(assets: &[Asset], minimum_os: &str) -> Result<Vec<u8>, String> {
             asset.renditions.iter().map(move |(variant, chunk)| Entry {
                 key: format
                     .iter()
-                    .flat_map(|&id| attribute(id, asset, *variant, identifier).to_le_bytes())
+                    .flat_map(|&id| attribute(id, *variant, identifier).to_le_bytes())
                     .collect(),
                 value: chunk.clone(),
             })
@@ -101,21 +132,27 @@ pub fn write(assets: &[Asset], minimum_os: &str) -> Result<Vec<u8>, String> {
             ELEMENT as u16,
             IMAGE_ELEMENT,
             PART as u16,
-            asset.kind as u16,
+            asset
+                .renditions
+                .first()
+                .map_or(0, |(first, _)| first.part as u16),
             IDENTIFIER as u16,
             identifier,
         ]),
     });
-    let mut appearances = vec![Entry {
-        key: b"UIAppearanceAny".to_vec(),
-        value: shorts(&[0]),
-    }];
-    if any(|variant| variant.dark) {
-        appearances.push(Entry {
-            key: b"UIAppearanceDark".to_vec(),
-            value: shorts(&[1]),
-        });
-    }
+    let appearances = Appearance::ALL
+        .into_iter()
+        .filter(|(appearance, _)| {
+            let used = variants
+                .iter()
+                .any(|variant| variant.appearance == *appearance);
+            used || *appearance == Appearance::Any
+        })
+        .map(|(appearance, name)| Entry {
+            key: name.as_bytes().to_vec(),
+            value: shorts(&[appearance as u16]),
+        })
+        .collect();
     // For each asset, a mask of the values each attribute takes among its
     // renditions, or all ones for an attribute that is not chosen by the device.
     let masks = numbered().map(|(identifier, asset)| {
@@ -123,7 +160,7 @@ pub fn write(assets: &[Asset], minimum_os: &str) -> Result<Vec<u8>, String> {
         words.extend(format.iter().map(|&id| match id {
             APPEARANCE | IDENTIFIER | ELEMENT | PART => u32::MAX,
             _ => asset.renditions.iter().fold(0, |mask, (variant, _)| {
-                mask | 1 << attribute(id, asset, *variant, identifier)
+                mask | 1 << attribute(id, *variant, identifier)
             }),
         }));
         Entry {
@@ -150,16 +187,16 @@ pub fn write(assets: &[Asset], minimum_os: &str) -> Result<Vec<u8>, String> {
     Ok(store.to_bytes())
 }
 
-fn attribute(id: u32, asset: &Asset, variant: Variant, identifier: u16) -> u16 {
+fn attribute(id: u32, variant: Variant, identifier: u16) -> u16 {
     match id {
-        APPEARANCE => u16::from(variant.dark),
+        APPEARANCE => variant.appearance as u16,
         SCALE => variant.scale,
         IDIOM => variant.idiom,
         ICON_INDEX => variant.icon_index,
         IDENTIFIER => identifier,
         ELEMENT => IMAGE_ELEMENT,
-        PART if asset.kind == Kind::Icon && variant.icon_index == 0 => ICON_SIZES,
-        PART => asset.kind as u16,
+        PART => variant.part as u16,
+        GAMUT => variant.display_p3.into(),
         // Language and screen size, which nothing here depends on.
         _ => 0,
     }
@@ -407,7 +444,6 @@ mod tests {
         let blue = [255, 0, 0, 255];
         Asset {
             name: name.to_string(),
-            kind: Kind::Image,
             renditions: vec![(
                 variant,
                 bitmap(4, 4, &[blue; 16], Intent::Automatic, 1, "sample.png"),
@@ -416,7 +452,9 @@ mod tests {
     }
 
     const ONCE: Variant = Variant {
-        dark: false,
+        part: Part::Image,
+        appearance: Appearance::Any,
+        display_p3: false,
         scale: 1,
         idiom: 0,
         icon_index: 0,
@@ -501,7 +539,13 @@ mod tests {
     #[test]
     fn a_name_leads_to_its_renditions() {
         let assets = [
-            image("Moon", Variant { dark: true, ..ONCE }),
+            image(
+                "Moon",
+                Variant {
+                    appearance: Appearance::Dark,
+                    ..ONCE
+                },
+            ),
             image("Sun", Variant { idiom: 2, ..ONCE }),
         ];
         let data = write(&assets, "17.0").expect("writes");
@@ -535,7 +579,6 @@ mod tests {
         let assets: Vec<Asset> = (0..5000)
             .map(|number| Asset {
                 name: format!("Image {number}"),
-                kind: Kind::Image,
                 renditions: vec![(ONCE, vec![0; 4])],
             })
             .collect();
@@ -550,7 +593,6 @@ mod tests {
     fn a_catalogue_that_cannot_number_its_assets_is_refused() {
         let empty = Asset {
             name: String::new(),
-            kind: Kind::Image,
             renditions: Vec::new(),
         };
         write(&vec![empty; 65536], "17.0").unwrap_err();

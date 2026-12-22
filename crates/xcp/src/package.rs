@@ -10,7 +10,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::assets::catalog::{self, AppIcon};
+use crate::assets::catalog::{self, AppIcon, Compiled};
 use crate::formats::plist::{Plist, PlistDict};
 use crate::formats::xmlplist::to_xml;
 
@@ -87,8 +87,7 @@ pub fn assemble(spec: &BundleSpec<'_>) -> io::Result<AppBundle> {
         .into_iter()
         .map(|resource| resource.source.clone())
         .collect();
-    let icon = compile_asset_catalogs(&catalogs, spec, &app_path)?;
-    let icon = icon.as_ref();
+    let assets = compile_asset_catalogs(&catalogs, spec, &app_path)?;
 
     // Copy-files phases: frameworks and plug-ins go into their own directory
     // inside the bundle, where the loader looks for them.
@@ -118,8 +117,8 @@ pub fn assemble(spec: &BundleSpec<'_>) -> io::Result<AppBundle> {
 
     let storyboards = shipped_storyboards(spec.resources);
     let info = match spec.info_plist {
-        Some(path) if path.exists() => processed_info(path, spec, icon, &storyboards)?,
-        _ => default_info(spec, icon),
+        Some(path) if path.exists() => processed_info(path, spec, &assets, &storyboards)?,
+        _ => default_info(spec, &assets),
     };
     let info_plist = app_path.join("Info.plist");
     fs::write(&info_plist, info)?;
@@ -179,7 +178,7 @@ pub fn product_module_name(product_name: &str) -> String {
 fn processed_info(
     path: &Path,
     spec: &BundleSpec<'_>,
-    icon: Option<&AppIcon>,
+    assets: &Compiled,
     storyboards: &[String],
 ) -> io::Result<String> {
     let mut plist = crate::formats::plist::parse_any(&fs::read(path)?).map_err(|e| {
@@ -233,9 +232,7 @@ fn processed_info(
         );
     }
 
-    if let Some(icon) = icon {
-        set_icon(&mut dict, icon);
-    }
+    set_assets(&mut dict, assets);
     set_launch_screen(&mut dict, storyboards);
     Ok(to_xml(&Plist::Dict(dict)))
 }
@@ -284,19 +281,22 @@ fn set_launch_screen(dict: &mut PlistDict, storyboards: &[String]) {
     }
 }
 
-/// Compile the asset catalogues of a target into `app`, and give its icon.
+/// Compile the asset catalogues of a target into `app`.
 fn compile_asset_catalogs(
     catalogs: &[PathBuf],
     spec: &BundleSpec<'_>,
     app: &Path,
-) -> io::Result<Option<AppIcon>> {
+) -> io::Result<Compiled> {
+    let setting = |name: &str| {
+        let mut settings = spec.settings.iter();
+        settings
+            .find(|(key, _)| key == name)
+            .map(|(_, value)| value.as_str())
+    };
     let car = app.join("Assets.car");
     let options = catalog::Options {
-        app_icon: spec
-            .settings
-            .iter()
-            .find(|(key, _)| key == "ASSETCATALOG_COMPILER_APPICON_NAME")
-            .map(|(_, name)| name.as_str()),
+        app_icon: setting("ASSETCATALOG_COMPILER_APPICON_NAME"),
+        accent_color: setting("ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME"),
         minimum_os: spec.minimum_os,
         // One that a Mac compiled is already in place, and an app reads only one.
         loose: car.exists(),
@@ -306,7 +306,7 @@ fn compile_asset_catalogs(
     for warning in &compiled.warnings {
         eprintln!("xcp: warning: {warning}");
     }
-    if let Some(bytes) = compiled.car {
+    if let Some(bytes) = &compiled.car {
         fs::write(car, bytes)?;
     }
     for (name, source) in &compiled.loose {
@@ -316,11 +316,21 @@ fn compile_asset_catalogs(
         }
         fs::copy(source, target)?;
     }
-    Ok(compiled.icon)
+    Ok(compiled)
 }
 
-/// Name the app's icon, unless the plist already does.
-///
+/// Name the app's icon and its accent colour, unless the plist already does.
+fn set_assets(dict: &mut PlistDict, assets: &Compiled) {
+    if let Some(icon) = &assets.icon {
+        set_icon(dict, icon);
+    }
+    if let Some(color) = &assets.accent_color {
+        if dict.get("NSAccentColorName").is_none() {
+            set_string(dict, "NSAccentColorName", color);
+        }
+    }
+}
+
 /// `CFBundleIconName` is the icon in `Assets.car`. `CFBundleIconFiles` are loose
 /// files by the start of their names: `AppIcon60x60` finds `AppIcon60x60@2x.png`.
 fn set_icon(dict: &mut PlistDict, icon: &AppIcon) {
@@ -350,7 +360,7 @@ fn set_icon(dict: &mut PlistDict, icon: &AppIcon) {
 }
 
 /// The smallest plist a device will launch: used when a target has none.
-fn default_info(spec: &BundleSpec<'_>, icon: Option<&AppIcon>) -> String {
+fn default_info(spec: &BundleSpec<'_>, assets: &Compiled) -> String {
     let identifier = format!("com.example.{}", spec.name.to_lowercase());
     let mut dict = PlistDict::from_entries(vec![
         (
@@ -371,9 +381,7 @@ fn default_info(spec: &BundleSpec<'_>, icon: Option<&AppIcon>) -> String {
             Plist::String("6.0".to_string()),
         ),
     ]);
-    if let Some(icon) = icon {
-        set_icon(&mut dict, icon);
-    }
+    set_assets(&mut dict, assets);
     if let Some(platform) = spec.platform {
         dict.insert(
             "CFBundleSupportedPlatforms",
@@ -1182,6 +1190,21 @@ mod tests {
             primary_icon(&info, "CFBundleIcons~ipad"),
             expected(&["AppIcon60x60", "AppIcon76x76"])
         );
+    }
+
+    #[test]
+    fn the_accent_colour_is_in_the_plist() {
+        let assets = Compiled {
+            accent_color: Some("AccentColor".to_string()),
+            ..Compiled::default()
+        };
+        let mut dict = PlistDict::from_entries(Vec::new());
+        set_assets(&mut dict, &assets);
+        let name = |name: &str| Some(Plist::String(name.to_string()));
+        assert_eq!(dict.get("NSAccentColorName").cloned(), name("AccentColor"));
+        set_string(&mut dict, "NSAccentColorName", "Mine");
+        set_assets(&mut dict, &assets);
+        assert_eq!(dict.get("NSAccentColorName").cloned(), name("Mine"));
     }
 
     #[test]
