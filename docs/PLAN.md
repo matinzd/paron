@@ -30,16 +30,20 @@ the stage table in [`FEATURES.md`](FEATURES.md).
   which a single 1024×1024 icon does not give here. Until this is tested, do not rely
   on `xcp` for a store build.
 * **Build settings that are not applied.** The build warns about sanitizers, coverage, profiles
-  and link-time optimization. The first three need a library of the compiler in the app.
+  and link-time optimization. The first three need a library of the compiler in the app. It also
+  warns about the settings of other tools that change an app
+  ([`COVERAGE.md`](COVERAGE.md#all-build-settings), **Refused**).
 * **Frameworks and app extensions of the project.** A framework stops the build and an extension
   gives a warning. Building them comes next, then resource bundles, aggregate targets and build
   rules ([`LIMITATIONS.md`](LIMITATIONS.md#parts-of-a-project)).
 * **Header maps.** Xcode finds each header of a project by its name alone. `xcp` needs its
   folder in a search path.
 * **`.dSYM` files, and an archive without symbols.** The container has no `dsymutil`.
-* **What is lost without a message.** The settings of other tools than the compilers and the
-  linker. [`COVERAGE.md`](COVERAGE.md) lists them as **Not known**, and
-  [`LIMITATIONS.md`](LIMITATIONS.md) marks what else has **no message**.
+* **The files of an app as Xcode writes them.** Binary property lists and `.strings` files,
+  compressed PNG files, and embedded frameworks without headers and symbols.
+* **Code for the names of resources**, such as `Image(.photo)`, for asset and string catalogues.
+  New projects have it on, so their code uses it.
+* **The description of App Intents**, `Metadata.appintents`, which the system reads.
 * **The rest of Interface Builder.** Simple storyboards and xibs compile, with
   outlets, actions, constraints, segues, navigation, tab bar and table view controllers.
   Other views and other controllers are refused

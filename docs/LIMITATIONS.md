@@ -78,7 +78,7 @@ warning for each thing it leaves out. A damaged `Contents.json` stops the build.
 * **PDF and SVG images, and a PNG that is not sRGB** ship as loose files. The app finds such
   a PNG by its name. It does not find the others without their extension.
 * **The file is larger than `actool`'s**, which predicts pixels before it compresses them.
-* **A single 1024×1024 icon is not resized into loose files**: **no message**. The home
+* **A single 1024×1024 icon is not resized into loose files**, with a warning. The home
   screen takes it from `Assets.car`.
 * **Not tested: a real device and an App Store upload.** The iOS 27.2 simulator is where the
   file was checked.
@@ -122,12 +122,25 @@ link. Another product type is refused by name. The build names what it leaves ou
   the arguments that Xcode gives. A setting that changes the app and that `xcp` cannot apply
   prints a warning with its name: the sanitizers, code coverage, profiles, link-time optimization
   (`LLVM_LTO`, `SWIFT_LTO`), mergeable libraries, typed allocators and pointer authentication.
-  The settings of other tools have **no message**.
-  [`COVERAGE.md`](COVERAGE.md#build-settings-that-xcode-writes-into-a-new-project) lists the
-  settings of a new Xcode project.
+  The settings of the other tools do the same: more options for `actool` and `ibtool`, the
+  format of property lists and `.strings` files, which files are copied, more options for
+  `codesign`, and another compiler. [`COVERAGE.md`](COVERAGE.md#all-build-settings) lists them as
+  **Refused**. The other settings change nothing in an app, and
+  [`idle.txt`](../crates/inventory/idle.txt) says why.
+* **Property lists and `.strings` files are copied as text.** Xcode makes them binary, and
+  compresses a PNG that is not in a catalogue. iOS reads both forms.
+* **The names of resources in code**, such as `Image(.photo)` and `Text(.welcome)`, need code that
+  Xcode writes for a catalogue. `xcp` does not write it, so the compiler stops at such a name.
+* **App Intents have no `Metadata.appintents`**, with a warning: Siri, Shortcuts and Spotlight do
+  not find the intents of the app.
+* **On-demand resources** are in the app itself, without their tags, with a warning.
+* **An embedded framework keeps its headers and its symbols.** Xcode takes them out of the app.
 * **The `Info.plist` has no version of Xcode**: `DTXcode`, `DTXcodeBuild` and
   `BuildMachineOSBuild` are left out, because Linux has none. The App Store may ask for them.
-* **No `.dSYM` file**, and an archive keeps its symbols: **no message**.
+* **No `.dSYM` file**, and an archive keeps its symbols. Each has a warning. `SKIP_INSTALL` and
+  `INSTALL_PATH` of an app do not change its archive, with a warning.
+* **An app for a device has an ad-hoc signature** when no identity is given, with a warning. Xcode
+  stops such a build.
 * **A header is found by its path.** Xcode also finds each header of the project by its name
   alone. Here the folder must be in `HEADER_SEARCH_PATHS` or `USER_HEADER_SEARCH_PATHS`, or the
   compiler stops.

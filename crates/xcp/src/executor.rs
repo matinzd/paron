@@ -361,11 +361,13 @@ impl Executor {
         let target_dir = build_dir.join(name);
         std::fs::create_dir_all(&target_dir)?;
         self.run_script_phases(project, base_dir, &settings, name, true)?;
-        let sources = project.sources_to_build(base_dir, &settings);
+        let mut sources = project.sources_to_build(base_dir, &settings);
         if sources.is_empty() {
             return Ok(None); // nothing to compile: a library of headers
         }
         let executor = self.for_swift(&sources, build_target)?;
+        let generated = target_dir.join("DerivedSources");
+        sources.extend(crate::version_info::source(&settings, &generated)?);
         let objects =
             executor.compile(&sources, &settings, build_target, base_dir, build_dir, name)?;
 
@@ -405,7 +407,7 @@ impl Executor {
         let scope = self.scope(base_dir, &build_dir.join(target_name), build_target);
         let settings = project.resolve_settings_in(target_name, config_name, &scope)?;
 
-        let sources = project.sources_to_build(base_dir, &settings);
+        let mut sources = project.sources_to_build(base_dir, &settings);
         if sources.is_empty() {
             return Err(BuildError::NoSources(target_name.to_string()));
         }
@@ -423,6 +425,8 @@ impl Executor {
         // errors.
         let executor = self.for_swift(&sources, build_target)?;
 
+        let generated = target_dir.join("DerivedSources");
+        sources.extend(crate::version_info::source(&settings, &generated)?);
         let objects = executor.compile(
             &sources,
             &settings,
@@ -502,8 +506,16 @@ impl Executor {
             // Scripts that come after the sources phase work on the bundle, so
             // they run once it exists and before it is sealed.
             self.run_script_phases(project, base_dir, &settings, target_name, false)?;
-            crate::package::sign_bundle(&bundle, &self.sign_options)
-                .map_err(|e| BuildError::Package(format!("signing: {e}")))?;
+            if settings.text("CODE_SIGNING_ALLOWED") != "NO" {
+                if is_ios_device(build_target) && self.sign_options.identity.is_none() {
+                    eprintln!(
+                        "xcp: warning: no identity to sign '{target_name}' with: a device does \
+                         not start the app. Give one with --identity"
+                    );
+                }
+                crate::package::sign_bundle(&bundle, &self.sign_options)
+                    .map_err(|e| BuildError::Package(format!("signing: {e}")))?;
+            }
             Some(bundle)
         } else {
             crate::package::copy_files(&copies, &target_dir)
@@ -657,6 +669,12 @@ impl Executor {
     ) -> Result<Vec<PathBuf>, BuildError> {
         for warning in crate::command::sources_without_a_rule(sources, target_name) {
             eprintln!("xcp: warning: {warning}");
+        }
+        if crate::command::uses_app_intents(sources) {
+            eprintln!(
+                "xcp: warning: '{target_name}' has no description of its App Intents: the \
+                 system does not find them"
+            );
         }
         for (name, value) in crate::flags::not_applied(settings) {
             eprintln!(

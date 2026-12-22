@@ -114,6 +114,7 @@
 		5D00000000000000000000A2 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CURRENT_PROJECT_VERSION = 1.2.3;
 				EXCLUDED_SOURCE_FILE_NAMES = "*_other.c Unused/*";
 				GCC_CHAR_IS_UNSIGNED_CHAR = YES;
 				GCC_ENABLE_CPP_RTTI = NO;
@@ -126,6 +127,7 @@
 				INCLUDED_SOURCE_FILE_NAMES = this_other.c;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				USER_HEADER_SEARCH_PATHS = User;
+				VERSIONING_SYSTEM = "apple-generic";
 			};
 			name = Debug;
 		};
@@ -151,6 +153,7 @@
 		5D00000000000000000000A4 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CURRENT_PROJECT_VERSION = 1.2.3;
 				EXCLUDED_SOURCE_FILE_NAMES = "*_other.c Unused/*";
 				GCC_CHAR_IS_UNSIGNED_CHAR = YES;
 				GCC_ENABLE_CPP_RTTI = NO;
@@ -163,6 +166,7 @@
 				INCLUDED_SOURCE_FILE_NAMES = this_other.c;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				USER_HEADER_SEARCH_PATHS = User;
+				VERSIONING_SYSTEM = "apple-generic";
 			};
 			name = Release;
 		};

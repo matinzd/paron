@@ -43,6 +43,7 @@ pub fn of_target(
     check.phases(base_dir, settings, slice);
     check.build_rules(base_dir);
     check.dependencies();
+    check.product_settings(settings);
     check.out
 }
 
@@ -163,6 +164,15 @@ impl Check<'_> {
                     continue;
                 }
             }
+            let mut tagged = files.clone();
+            tagged.retain(|(file, _)| !settings_of(file, "ASSET_TAGS").is_empty());
+            if !tagged.is_empty() {
+                let names = names_of(&tagged);
+                self.warn(&format!(
+                    "on-demand resources are not supported: {names} is in the app itself, \
+                     without its tags"
+                ));
+            }
             for (_, reference) in files {
                 if let Some(made_by) = project.target_making(reference) {
                     self.product(made_by, Use::Contains);
@@ -175,6 +185,33 @@ impl Check<'_> {
                     self.file(phase, path, slice);
                 }
             }
+        }
+    }
+
+    /// What Xcode makes of an app after it is linked, or for an archive.
+    fn product_settings(&mut self, settings: &ResolvedSettings) {
+        if settings.text("MACH_O_TYPE") != "mh_execute" {
+            return;
+        }
+        if settings.text("DEBUG_INFORMATION_FORMAT") == "dwarf-with-dsym"
+            && settings.is_yes("GCC_GENERATE_DEBUGGING_SYMBOLS")
+        {
+            self.warn("no .dSYM file is made");
+        }
+        if settings.text("ACTION") != "install" {
+            return;
+        }
+        if settings.text("STRIP_INSTALLED_PRODUCT") != "NO" {
+            self.warn("the program in the archive keeps its symbols");
+        }
+        if settings.is_yes("SKIP_INSTALL") {
+            self.warn("SKIP_INSTALL = YES is not applied: the archive has the app");
+        }
+        let place = settings.text("INSTALL_PATH");
+        if !matches!(place, "" | "/Applications") {
+            self.warn(&format!(
+                "INSTALL_PATH = {place} is not applied: the archive has the app in Applications"
+            ));
         }
     }
 
@@ -305,13 +342,20 @@ impl Check<'_> {
     }
 }
 
-fn is_public_header(file: &PbxObject) -> bool {
+/// What the project says about a file in one phase, such as its `ATTRIBUTES`.
+fn settings_of(file: &PbxObject, name: &str) -> Vec<String> {
     let Some(Plist::Dict(settings)) = file.get("settings") else {
-        return false;
+        return Vec::new();
     };
-    let attributes = settings.get("ATTRIBUTES").map(pbxproj::strings_of);
-    let mut attributes = attributes.unwrap_or_default().into_iter();
-    attributes.any(|it| it == "Public" || it == "Private")
+    let values = settings.get(name).map(pbxproj::strings_of);
+    values.unwrap_or_default()
+}
+
+fn is_public_header(file: &PbxObject) -> bool {
+    let attributes = settings_of(file, "ATTRIBUTES");
+    attributes
+        .iter()
+        .any(|it| it == "Public" || it == "Private")
 }
 
 fn name_of(reference: &PbxObject) -> String {
@@ -431,6 +475,75 @@ mod tests {
                 warnings(&[&format!("the {name} 'Part' is left out (in target 'App')")])
             );
         }
+    }
+
+    #[test]
+    fn what_xcode_makes_after_the_link_is_named() {
+        let project = project("", "");
+        let warnings_with = |all: &[(&str, &str)]| {
+            let program = [("MACH_O_TYPE", "mh_execute")];
+            let all = program.iter().chain(all);
+            let settings = ResolvedSettings {
+                target: "App".to_string(),
+                settings: all.map(|(k, v)| (k.to_string(), v.to_string())).collect(),
+                ..Default::default()
+            };
+            of_target(&project, Path::new("/p"), &settings, None)
+        };
+        let symbols = [
+            ("DEBUG_INFORMATION_FORMAT", "dwarf-with-dsym"),
+            ("GCC_GENERATE_DEBUGGING_SYMBOLS", "YES"),
+        ];
+        assert_eq!(
+            warnings_with(&symbols),
+            warnings(&["no .dSYM file is made (in target 'App')"])
+        );
+        assert_eq!(warnings_with(&symbols[..1]), LeftOut::default());
+        assert_eq!(
+            warnings_with(&[
+                ("SKIP_INSTALL", "YES"),
+                ("INSTALL_PATH", "/Other"),
+                ("STRIP_INSTALLED_PRODUCT", "YES"),
+            ]),
+            LeftOut::default()
+        );
+        assert_eq!(
+            warnings_with(&[
+                ("ACTION", "install"),
+                ("SKIP_INSTALL", "YES"),
+                ("INSTALL_PATH", "/Other"),
+            ]),
+            warnings(&[
+                "the program in the archive keeps its symbols (in target 'App')",
+                "SKIP_INSTALL = YES is not applied: the archive has the app (in target 'App')",
+                "INSTALL_PATH = /Other is not applied: the archive has the app in Applications \
+                 (in target 'App')",
+            ])
+        );
+        assert_eq!(
+            warnings_with(&[
+                ("ACTION", "install"),
+                ("INSTALL_PATH", "/Applications"),
+                ("STRIP_INSTALLED_PRODUCT", "NO"),
+            ]),
+            LeftOut::default()
+        );
+    }
+
+    #[test]
+    fn an_on_demand_resource_is_named() {
+        let found = left_out(
+            "buildPhases = (R1);",
+            "R1 = {isa = PBXResourcesBuildPhase; files = (B4, B3); };
+             B4 = {isa = PBXBuildFile; fileRef = F1; settings = {ASSET_TAGS = (level); }; };",
+        );
+        assert_eq!(
+            found,
+            warnings(&[
+                "on-demand resources are not supported: a.foo is in the app itself, without its \
+                 tags (in target 'App')"
+            ])
+        );
     }
 
     #[test]

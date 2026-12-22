@@ -276,14 +276,28 @@ impl ResolvedSettings {
     }
 
     /// Whether `EXCLUDED_SOURCE_FILE_NAMES` leaves a file out of the build. The names in
-    /// `INCLUDED_SOURCE_FILE_NAMES` are stronger.
+    /// `INCLUDED_SOURCE_FILE_NAMES` are stronger. An archive has no files that are only for
+    /// previews.
     pub fn leaves_out(&self, path: &Path) -> bool {
+        if self.text("ACTION") == "install" && self.is_development_asset(path) {
+            return true;
+        }
         let path = path.to_string_lossy();
         let has = |setting| {
             let patterns = self.list(setting);
             patterns.iter().any(|pattern| is_path_like(pattern, &path))
         };
         has("EXCLUDED_SOURCE_FILE_NAMES") && !has("INCLUDED_SOURCE_FILE_NAMES")
+    }
+
+    /// Whether `DEVELOPMENT_ASSET_PATHS` names the file or a folder it is in. Xcode does
+    /// not look at a folder that the setting names and that is a resource itself.
+    fn is_development_asset(&self, path: &Path) -> bool {
+        let assets = self.list("DEVELOPMENT_ASSET_PATHS");
+        assets.iter().any(|asset| {
+            let asset = Path::new(self.text("SRCROOT")).join(asset);
+            path.starts_with(&asset) && (path != asset || asset.is_file())
+        })
     }
 
     /// Replace the references to settings in a text.
@@ -715,6 +729,35 @@ mod tests {
         assert!(matches_pattern("a?c*e", "abcde"));
         assert!(!matches_pattern("iphoneos", "iphoneos27.2"));
         assert!(!matches_pattern("a?", "a"));
+    }
+
+    // What `xcodebuild` leaves out of an archive with each value.
+    #[test]
+    fn an_archive_has_no_files_for_previews() {
+        let folder = std::env::temp_dir().join("xcp_development_assets");
+        std::fs::create_dir_all(folder.join("My Previews/Folder")).expect("makes a folder");
+        std::fs::write(folder.join("My Previews/a.txt"), "x").expect("writes");
+        let left_out = |action: &str, assets: &str| {
+            let settings = ResolvedSettings {
+                settings: resolve(&[
+                    ("ACTION", action),
+                    ("SRCROOT", &folder.to_string_lossy()),
+                    ("DEVELOPMENT_ASSET_PATHS", assets),
+                ]),
+                ..ResolvedSettings::default()
+            };
+            let mut files = vec!["My Previews/a.txt", "My Previews/Folder", "main.m"];
+            files.retain(|file| settings.leaves_out(&folder.join(file)));
+            files.join(", ")
+        };
+        let both = "My Previews/a.txt, My Previews/Folder";
+        assert_eq!(left_out("install", "\"My Previews\""), both);
+        assert_eq!(left_out("build", "\"My Previews\""), "");
+        assert_eq!(
+            left_out("install", "My\\ Previews/a.txt \"My Previews/Folder\""),
+            "My Previews/a.txt"
+        );
+        assert_eq!(left_out("install", ""), "");
     }
 
     // What `xcodebuild` leaves out of a build with each pattern.

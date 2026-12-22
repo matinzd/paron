@@ -30,6 +30,7 @@ pub mod swiftpm;
 #[cfg(test)]
 mod test_fixtures;
 pub mod test_runner;
+pub mod version_info;
 pub mod xcconfig;
 pub mod xcframework;
 pub mod xcodebuild;

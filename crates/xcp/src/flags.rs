@@ -10,7 +10,8 @@ use crate::settings::{ResolvedSettings, matches_pattern};
 const TABLE: &str = include_str!("flags.tsv");
 
 /// Settings that change an app, and that `xcp` does not apply. The build says so when
-/// one is on.
+/// one is on. After `=` are the values that need no message, where those are others than
+/// off: what Xcode does without the setting, and what `xcp` does.
 const NOT_APPLIED: &[&str] = &[
     // These need a library of the compiler in the app.
     "CLANG_ADDRESS_SANITIZER",
@@ -51,6 +52,120 @@ const NOT_APPLIED: &[&str] = &[
     "CREATE_INFOPLIST_SECTION_IN_BINARY",
     "GCC_INPUT_FILETYPE",
     "INFOPLIST_PREPROCESS",
+    "ASSETCATALOG_COMPILER_INCLUDED_LANGUAGES",
+    "ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME",
+    "ASSETCATALOG_COMPILER_OPTIMIZATION=time",
+    "ASSETCATALOG_COMPILER_STANDALONE_ICON_BEHAVIOR=default",
+    "ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME",
+    "ASSETCATALOG_FILTER_FOR_DEVICE_MODEL",
+    "ASSETCATALOG_FILTER_FOR_DEVICE_OS_VERSION",
+    "ASSETCATALOG_FILTER_FOR_THINNING_DEVICE_CONFIGURATION",
+    "ASSETCATALOG_LIGHTWEIGHT_ASSET_RUNTIME_MODE=default|enabled",
+    "ASSETCATALOG_OTHER_FLAGS",
+    "BUILD_ONLY_KNOWN_LOCALIZATIONS",
+    "ENABLE_SDK_IMPORTS",
+    "IBC_COCOATOUCH_COMPILER_MODE",
+    "IBC_COMPILER_AUTO_ACTIVATE_CUSTOM_FONTS=YES",
+    "IBC_FLATTEN_NIBS=YES",
+    "IBC_MODULE=$(PRODUCT_MODULE_NAME)",
+    "IBC_OTHER_FLAGS",
+    "IBC_REGIONS_AND_STRINGS_FILES",
+    "IBSC_COCOATOUCH_COMPILER_MODE",
+    "IBSC_COMPILER_AUTO_ACTIVATE_CUSTOM_FONTS=YES",
+    "IBSC_FLATTEN_NIBS=YES",
+    "IBSC_MODULE=$(PRODUCT_MODULE_NAME)",
+    "IBSC_OTHER_FLAGS",
+    "IBSC_REGIONS_AND_STRINGS_FILES",
+    "INFOPLIST_EXPAND_BUILD_SETTINGS=YES",
+    "INFOPLIST_OUTPUT_FORMAT=XML|binary|same-as-input",
+    "PLIST_FILE_OUTPUT_FORMAT=binary|Binary|same-as-input|SameAsInput",
+    "RESOURCES_PLATFORM_NAME",
+    "RESOURCES_TARGETED_DEVICE_FAMILY",
+    "RESOURCES_UI_FRAMEWORK_FAMILY",
+    "STRINGS_FILE_INPUT_ENCODING=utf-8|UTF-8",
+    "STRINGS_FILE_OUTPUT_ENCODING=binary|utf-8|UTF-8",
+    "STRINGS_FILE_OUTPUT_FILENAME",
+    "XCSTRINGS_LANGUAGES_TO_COMPILE",
+    // How files are copied, and where the product goes.
+    "ALTERNATE_GROUP",
+    "ALTERNATE_MODE",
+    "ALTERNATE_OWNER",
+    "ALTERNATE_PERMISSIONS_FILES",
+    "APPLY_RULES_IN_COPY_FILES",
+    "COPY_PHASE_STRIP",
+    "DEPLOYMENT_LOCATION",
+    "EXECUTABLE_EXTENSION=a",
+    "EXECUTABLE_VARIANT_SUFFIX",
+    "INSTALL_GROUP",
+    "INSTALL_MODE_FLAG=u+w,go-w,a+rX",
+    "INSTALL_OWNER",
+    "PBXCP_EXCLUDE_SUBPATHS",
+    "PBXCP_INCLUDE_ONLY_SUBPATHS",
+    "PBXCP_STRIP_SUBPATHS",
+    "PBXCP_STRIP_UNSIGNED_BINARIES",
+    "PKGINFO_PATH",
+    "REMOVE_CVS_FROM_RESOURCES=YES",
+    "REMOVE_GIT_FROM_RESOURCES=YES",
+    "REMOVE_HEADER_DIRECTORIES",
+    "REMOVE_HG_FROM_RESOURCES=YES",
+    "REMOVE_SVN_FROM_RESOURCES=YES",
+    "WRAPPER_PREFIX",
+    // The signature.
+    "CODE_SIGN_INJECT_BASE_ENTITLEMENTS=YES",
+    "CODE_SIGN_RESOURCE_RULES_IN_BUNDLE",
+    "ENTITLEMENTS_DESTINATION",
+    "LAUNCH_CONSTRAINT_PARENT",
+    "LAUNCH_CONSTRAINT_RESPONSIBLE",
+    "LAUNCH_CONSTRAINT_SELF",
+    "LIBRARY_LOAD_CONSTRAINT",
+    "OTHER_CODE_SIGN_FLAGS",
+    // Which targets, architectures and tools a build uses.
+    "ADDITIONAL_SDKS",
+    "BUILD_VARIANTS=normal",
+    "CC",
+    "C_COMPILER_LAUNCHER",
+    "EXCLUDED_ARCHS",
+    "EXCLUDED_EXPLICIT_TARGET_DEPENDENCIES",
+    "INCLUDED_EXPLICIT_TARGET_DEPENDENCIES",
+    "LIBTOOL",
+    "SWIFT_EXEC",
+    "TOOLCHAINS=com.apple.dt.toolchain.XcodeDefault",
+    // More arguments for the compilers and the linker.
+    "ALL_OTHER_LDFLAGS",
+    "ALL_OTHER_LIBTOOLFLAGS",
+    "ALTERNATE_LINKER_PATH",
+    "AUTOMATICALLY_MERGE_DEPENDENCIES",
+    "BUNDLE_LOADER=$(TEST_HOST)",
+    "CLANG_MODULE_LSV",
+    "CLANG_SYSTEM_FRAMEWORK_SEARCH_PATHS",
+    "CLANG_TOOLCHAIN_FLAGS",
+    "ENABLE_DEFAULT_HEADER_SEARCH_PATHS=YES",
+    "ENABLE_DEFAULT_SEARCH_PATHS=YES",
+    "GENERATE_PRELINK_OBJECT_FILE",
+    "GLOBAL_CFLAGS",
+    "INCLUDED_RECURSIVE_SEARCH_PATH_SUBDIRECTORIES",
+    "LD_ADDITIONAL_DEPLOYMENT_TARGET_FLAGS",
+    "LD_FLAGS",
+    "LD_GENERATE_MAP_FILE",
+    "LD_OBJC_RUNTIME_ARGS",
+    "LD_SHARED_CACHE_ELIGIBLE=Automatic",
+    "LINKER_DRIVER=clang|swiftc|auto",
+    "MAKE_MERGEABLE",
+    "MERGE_LINKED_LIBRARIES",
+    "OPTIMIZATION_CFLAGS",
+    "OTHER_SWIFT_STDLIB_TOOL_FLAGS",
+    "PREFIX_HEADER",
+    "PRELINK_FLAGS",
+    "PRELINK_LIBS",
+    "PRODUCT_TYPE_FRAMEWORK_SEARCH_PATHS",
+    "PRODUCT_TYPE_LIBRARY_SEARCH_PATHS",
+    "PRODUCT_TYPE_SWIFT_STDLIB_TOOL_FLAGS",
+    "RECURSIVE_SEARCH_PATHS_FOLLOW_SYMLINKS=YES",
+    "SECTORDER_FLAGS",
+    "SWIFT_LIBRARY_PATH",
+    "SWIFT_TOOLCHAIN_FLAGS",
+    // More products.
+    "RUN_DOCUMENTATION_COMPILER",
 ];
 
 /// What gets the arguments.
@@ -130,28 +245,47 @@ pub fn arguments(settings: &ResolvedSettings, tool: Tool) -> Vec<String> {
     all
 }
 
-/// Whether the setting gives an argument to a tool.
+/// Whether the setting gives an argument to a tool, on its own or as the default value of
+/// another one.
 pub fn is_applied(name: &str) -> bool {
-    rows().any(|row| row.setting == name)
+    let reference = format!("$({name})");
+    rows().any(|row| row.setting == name || row.default.contains(&reference))
 }
 
 /// Whether the build warns that it does not apply the setting.
 pub fn is_not_applied(name: &str) -> bool {
-    NOT_APPLIED.contains(&name)
+    not_applied_rows().any(|(row, _)| row == name)
 }
 
 /// The settings that are on and that the build does not apply.
 pub fn not_applied(settings: &ResolvedSettings) -> Vec<(&'static str, &str)> {
-    let names = NOT_APPLIED.iter();
-    names
-        .map(|name| (*name, settings.text(name)))
-        .filter(|(_, value)| {
-            !matches!(
+    not_applied_rows()
+        .filter_map(|(name, quiet)| Some((name, settings.non_empty(name)?, quiet)))
+        // A list can have an empty text only.
+        .filter(|(name, ..)| settings.list(name).iter().any(|it| !it.is_empty()))
+        .filter(|(name, value, quiet)| match quiet {
+            Some(quiet) => !settings.expand(quiet).split('|').any(|it| it == *value),
+            // Only one architecture is built.
+            None if *name == "EXCLUDED_ARCHS" => {
+                let excluded = settings.list(name);
+                excluded.iter().any(|it| it == settings.text("ARCHS"))
+            }
+            None => !matches!(
                 value.to_ascii_lowercase().as_str(),
-                "" | "no" | "none" | "default" | "compiler-default" | "automatic"
-            )
+                "no" | "none" | "default" | "compiler-default" | "automatic"
+            ),
         })
+        .map(|(name, value, _)| (name, value))
         .collect()
+}
+
+/// The names of [`NOT_APPLIED`], and the values that need no message.
+fn not_applied_rows() -> impl Iterator<Item = (&'static str, Option<&'static str>)> {
+    let rows = NOT_APPLIED.iter();
+    rows.map(|row| match row.split_once('=') {
+        Some((name, quiet)) => (name, Some(quiet)),
+        None => (*row, None),
+    })
 }
 
 fn fill<'a>(template: &'a str, value: &'a str) -> impl Iterator<Item = String> + 'a {
@@ -398,5 +532,64 @@ mod tests {
                 "ENABLE_POINTER_AUTHENTICATION",
             ]
         );
+    }
+
+    #[test]
+    fn a_setting_with_another_value_than_xcp_applies_is_named() {
+        let is_named = |setting, value| {
+            let settings = resolve("Release", setting, value);
+            not_applied(&settings).contains(&(setting, value))
+        };
+        for (setting, value) in [
+            ("INFOPLIST_EXPAND_BUILD_SETTINGS", "NO"),
+            ("REMOVE_GIT_FROM_RESOURCES", "NO"),
+            ("BUILD_VARIANTS", "normal debug"),
+            ("IBC_MODULE", "Other"),
+            ("PBXCP_EXCLUDE_SUBPATHS", "a.txt"),
+            ("STRINGS_FILE_OUTPUT_ENCODING", "UTF-16"),
+        ] {
+            assert!(is_named(setting, value), "{setting} = {value}");
+        }
+        for (setting, value) in [
+            ("INFOPLIST_EXPAND_BUILD_SETTINGS", "YES"),
+            ("BUILD_VARIANTS", "normal"),
+            ("COPY_PHASE_STRIP", "NO"),
+            ("SECTORDER_FLAGS", "\"\""),
+            ("STRINGS_FILE_OUTPUT_ENCODING", "binary"),
+        ] {
+            assert!(!is_named(setting, value), "{setting} = {value}");
+        }
+    }
+
+    #[test]
+    fn a_setting_can_be_quiet_for_the_value_of_another_one() {
+        let named = |module: &str, archs: &str| {
+            let all = [
+                ("PRODUCT_MODULE_NAME", "App"),
+                ("ARCHS", "arm64"),
+                ("IBC_MODULE", module),
+                ("EXCLUDED_ARCHS", archs),
+            ];
+            let settings = ResolvedSettings {
+                settings: all.map(|(k, v)| (k.to_string(), v.to_string())).into(),
+                ..ResolvedSettings::default()
+            };
+            let names = not_applied(&settings).into_iter();
+            names.map(|(name, _)| name).collect::<Vec<_>>()
+        };
+        assert_eq!(named("App", "i386 x86_64"), Vec::<&str>::new());
+        assert_eq!(
+            named("Other", "x86_64 arm64"),
+            ["IBC_MODULE", "EXCLUDED_ARCHS"]
+        );
+    }
+
+    #[test]
+    fn a_setting_is_in_one_row_of_the_ones_not_applied() {
+        let mut names: Vec<_> = not_applied_rows().map(|(name, _)| name).collect();
+        let count = names.len();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), count);
     }
 }

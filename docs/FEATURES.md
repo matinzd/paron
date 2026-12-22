@@ -6,7 +6,7 @@ tools are covered, counted by a script, is in [`COVERAGE.md`](COVERAGE.md).
 | Stage | Status |
 |---|---|
 | Project parsing, settings, sources | done — `.pbxproj` and `.xcproj`, `$(VAR)`/`$(inherited)`, conditions such as `[sdk=iphoneos*]`, `.xcconfig` files, folders that Xcode keeps in step with the disk, `compile_commands.json` |
-| Build settings | done for the compilers and the linker: the arguments are those of Xcode 27.2, compared with a recording. A setting that changes the app and is not applied gives a warning |
+| Build settings | done for the compilers and the linker: the arguments are those of Xcode 27.2, compared with a recording. A setting of any tool that changes the app and is not applied gives a warning |
 | Languages | Swift, C, Objective-C, C++, Objective-C++ and assembly, with the flags of a single file. The Swift files of a target are one module, and Swift and Objective-C can use each other (`-Swift.h` and the bridging header). A file that no tool takes gives the warning that Xcode gives |
 | `xcodebuild`-compatible front end | done — `-project`, `-target`, `-scheme` (reads `.xcscheme`), `-configuration`, `-sdk`, `-derivedDataPath`, `-list`, `-showBuildSettings`, `build`, `clean`, `archive` |
 | Target dependencies | static libraries: they build first with their scripts, and are archived and linked. A framework that the app links or contains stops the build, and an app extension gives a warning ([`LIMITATIONS.md`](LIMITATIONS.md#parts-of-a-project)) |

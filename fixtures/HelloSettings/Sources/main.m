@@ -7,6 +7,9 @@
 extern long language_version(void);
 extern int has_rtti(void);
 extern int number_of_other(void);
+// Xcode writes these for `VERSIONING_SYSTEM`.
+extern const unsigned char HelloSettingsVersionString[];
+extern const double HelloSettingsVersionNumber;
 
 static int asserts(void) {
     @try {
@@ -28,5 +31,6 @@ int main(void) {
     printf("languages %ld %ld, rtti %d\n", __STDC_VERSION__, language_version(), has_rtti());
     printf("char %d, small %d, asserts %d, other %d\n", (char)-1, is_small, asserts(),
            number_of_other());
+    printf("version %g %s", HelloSettingsVersionNumber, (const char *)HelloSettingsVersionString);
     return 0;
 }

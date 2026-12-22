@@ -113,6 +113,20 @@ pub fn sources_without_a_rule(sources: &[SourceFile], target: &str) -> Vec<Strin
         .collect()
 }
 
+/// Whether a Swift file imports `AppIntents`. Xcode then writes a description of the
+/// intents into the app, which the system reads.
+pub fn uses_app_intents(sources: &[SourceFile]) -> bool {
+    let mut swift = sources
+        .iter()
+        .filter(|source| source.language() == Some(Lang::Swift));
+    swift.any(|source| {
+        std::fs::read_to_string(&source.path).is_ok_and(|text| {
+            let mut lines = text.lines();
+            lines.any(|line| !line.starts_with("//") && line.trim().ends_with("import AppIntents"))
+        })
+    })
+}
+
 /// One entry of `compile_commands.json`.
 #[derive(Debug, Clone, Serialize)]
 pub struct CompileEntry {
@@ -1186,6 +1200,21 @@ mod tests {
         assert!(link(mixed).contains(&"-lc++".to_string()));
         assert!(!link(CLANG).contains(&"-lc++".to_string()));
         assert!(link(driver(&["a.m"])).contains(&"-fobjc-link-runtime".to_string()));
+    }
+
+    #[test]
+    fn a_target_uses_app_intents_when_a_swift_file_imports_them() {
+        let folder = std::env::temp_dir().join("xcp_app_intents");
+        std::fs::create_dir_all(&folder).expect("makes a folder");
+        let uses = |name: &str, text: &str| {
+            let path = folder.join(name);
+            std::fs::write(&path, text).expect("writes");
+            uses_app_intents(&[source(&path.to_string_lossy())])
+        };
+        assert!(uses("A.swift", "import SwiftUI\nimport AppIntents\n"));
+        assert!(uses("B.swift", "public import AppIntents"));
+        assert!(!uses("C.swift", "import SwiftUI\nstruct AppIntents {}"));
+        assert!(!uses("D.swift", "// import AppIntents"));
     }
 
     #[test]
