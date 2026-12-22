@@ -13,14 +13,16 @@ source is used in its place ([`ASSETS.md`](ASSETS.md)).
 * **Menus** and **attributed text**, also in the title of a button.
 * **A button style other than plain, gray, tinted and filled.** `ibtool` of Xcode 27.2
   does not know another one either: it drops the style without a message.
-* **Popover segues, and a segue from anything but a button, a text field or a container
-  view.**
+* **Popover segues, and a segue from anything but a button, a text field, a table view cell or
+  a container view.**
 * **Size class variations, the keyboard layout guide and `lastBaseline`.**
-* **Any view but a plain view, a label, a button, a text field, an image view and a container
-  view.** For example a switch, a slider, a stack view, a scroll view, a table view or a date
-  picker.
-* **Controllers other than a view controller, a navigation controller and a tab bar
-  controller**, a navigation controller inside another, a controller that two others hold,
+* **Any view but a plain view, a label, a button, a text field, an image view, a table view and
+  a container view.** For example a switch, a slider, a stack view, a scroll view, a collection
+  view or a date picker.
+* **In a table view:** a refresh control, and a cell's background view or selected background
+  view. `ibtool` drops the refresh control without a message.
+* **Controllers other than a view controller, a table view controller, a navigation controller
+  and a tab bar controller**, a navigation controller inside another, a controller that two others hold,
   the style of a navigation bar, bars that hide themselves, the appearance settings of a tab
   bar or its items, bar button items and gesture recognizers.
 

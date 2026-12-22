@@ -9,14 +9,14 @@ Measured against Xcode 27.2 (27B52).
 
 | Area | Apple has | Same | Partly | Refused | Differs | Lost |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Storyboard elements | 71 | 10 | 0 | 61 | 0 | 0 |
-| Settings of those elements | 380 | 104 | 2 | 266 | 0 | 8 |
+| Storyboard elements | 71 | 13 | 0 | 58 | 0 | 0 |
+| Settings of those elements | 380 | 130 | 3 | 236 | 3 | 8 |
 | Segues | 9 | 8 | 0 | 1 | 0 | 0 |
 | Layout attributes of a constraint | 20 | 20 | 0 | 0 | 0 | 0 |
 | Control events of an action | 15 | 15 | 0 | 0 | 0 | 0 |
 | Runtime attribute types | 10 | 10 | 0 | 0 | 0 | 0 |
 | Types and states of a button | 11 | 11 | 0 | 0 | 0 | 0 |
-| Other features | 17 | 10 | 0 | 6 | 1 | 0 |
+| Other features | 17 | 11 | 0 | 4 | 2 | 0 |
 | Kinds of set in an asset catalogue | 22 | 3 | 0 | 13 | 0 | 6 |
 
 Not counted: 248 fields of Interface Builder's inspectors that match no setting found here. They are in the lists as **Not tested**.
@@ -121,9 +121,9 @@ has are on `view`, and those of a control are on one control.
 | `tabBarController` | Same | none of its own |
 | `tabBarItem` | Refused | 0 of 5 |
 | `tabBarItemAppearance` | Refused | none of its own |
-| `tableView` | Refused | 0 of 20 |
-| `tableViewCell` | Refused | 0 of 9 |
-| `tableViewController` | Refused | 0 of 2 |
+| `tableView` | Same | 17 of 20 |
+| `tableViewCell` | Same | 8 of 9 |
+| `tableViewController` | Same | 1 of 2 |
 | `tapGestureRecognizer` | Refused | 0 of 3 |
 | `textField` | Same | 23 of 24 |
 | `textView` | Refused | 0 of 10 |
@@ -374,17 +374,20 @@ has are on `view`, and those of a control are on one control.
 
 **`tableView`** (view)
 
-* **Refused** (20): `allowsMultipleSelection`, `allowsMultipleSelectionDuringEditing`, `allowsSelection`, `allowsSelectionDuringEditing`, `estimatedRowHeight`, `estimatedSectionFooterHeight`, `estimatedSectionHeaderHeight`, `rowHeight`, `sectionFooterHeight`, `sectionHeaderHeight`, `sectionIndexBackgroundColor`, `sectionIndexColor`, `sectionIndexMinimumDisplayRowCount`, `sectionIndexTrackingBackgroundColor`, `separatorColor`, `separatorInset`, `separatorStyle`, `style`, `tableFooterView`, `tableHeaderView`
+* **Differs** (3): `estimatedRowHeight`, `estimatedSectionFooterHeight`, `estimatedSectionHeaderHeight`
+* **Same** (17): `allowsMultipleSelection`, `allowsMultipleSelectionDuringEditing`, `allowsSelection`, `allowsSelectionDuringEditing`, `rowHeight`, `sectionFooterHeight`, `sectionHeaderHeight`, `sectionIndexBackgroundColor`, `sectionIndexColor`, `sectionIndexMinimumDisplayRowCount`, `sectionIndexTrackingBackgroundColor`, `separatorColor`, `separatorInset`, `separatorStyle`, `style`, `tableFooterView`, `tableHeaderView`
 * **Not tested** (6): `editingSelectionType`, `ibInsetsContentViewsToSafeArea`, `numberOfPrototypes`, `numberOfSections`, `selectionType`, `springLoaded`
 
 **`tableViewCell`** (view)
 
-* **Refused** (9): `accessoryType`, `editingAccessoryType`, `focusStyle`, `indentationLevel`, `indentationWidth`, `reuseIdentifier`, `selectionStyle`, `separatorInset`, `showsReorderControl`
+* **Partly** (1): `reuseIdentifier`
+* **Same** (8): `accessoryType`, `editingAccessoryType`, `focusStyle`, `indentationLevel`, `indentationWidth`, `selectionStyle`, `separatorInset`, `showsReorderControl`
 * **Not tested** (3): `image`, `rowHeight`, `shouldIndentWhileEditing`
 
 **`tableViewController`** (controller)
 
-* **Refused** (2): `clearsSelectionOnViewWillAppear`, `refreshControl`
+* **Refused** (1): `refreshControl`
+* **Same** (1): `clearsSelectionOnViewWillAppear`
 * **Not tested** (1): `attributedTitle`
 
 **`tapGestureRecognizer`** (object)
@@ -465,9 +468,9 @@ has are on `view`, and those of a control are on one control.
 
 ## Other features
 
-* **Differs** (1): custom font
-* **Refused** (6): attributed text, font for a size class, menu of a button, constraint to the keyboard, static table cells, table cell to reuse
-* **Same** (10): accessibility label, font of a text style, font weight, system colour, constraint to the safe area, constraint with a multiplier and a priority, constraint that is an inequality, `outlet`, outlet collection, custom class of a view
+* **Differs** (2): custom font, table cell to reuse
+* **Refused** (4): attributed text, font for a size class, menu of a button, constraint to the keyboard
+* **Same** (11): accessibility label, font of a text style, font weight, system colour, constraint to the safe area, constraint with a multiplier and a priority, constraint that is an inequality, `outlet`, outlet collection, custom class of a view, static table cells
 
 ## Kinds of set in an asset catalogue
 

@@ -256,9 +256,8 @@ of the view that holds it:
   written only when a constraint uses it, and `UIViewLayoutGuides` lists it only when
   that constraint belongs to the same view.
 * `UIViewDoesNotTranslateAutoresizingMaskIntoConstraints` is written when the
-  document says so **and** a constraint names the view (a placeholder counts), or when
-  the view holds a constraint that relates only itself. So a view that says so but has
-  no constraints keeps its frame.
+  document says so **and** a constraint names the view (a placeholder counts). So a view
+  that says so but has no constraints keeps its frame.
 
 In the simulator, `Constraints.storyboard` compiled by `xcp` and by `ibtool` gives the
 same frames for every view, on a screen wider than the one it was drawn for.
@@ -304,6 +303,39 @@ before the ones with a view. With such controllers three deep, `ibtool` gives th
 order that changes from run to run, which has no effect on the app. `xcp` always gives the
 same one.
 
+## Table views
+
+A table can be the view of a controller. Its nib then has no empty layout guide for the
+scene's view. `Tables.storyboard` in the tests has what is below.
+
+* `UITableViewStyle` is 0, 1 or 2 for plain, grouped and inset grouped. A grouped table has a
+  single line as separator, whatever the document says.
+* A table without a background colour gets `systemGroupedBackgroundColor`, unless it is
+  plain. For a plain table, `systemBackgroundColor` becomes `tableBackgroundColor`.
+* The place of the header and the footer does not come from the document. The header is as
+  wide as the table. The footer comes after it and, in a grouped table, after one section
+  footer. Without a header a grouped table starts with 35 points.
+
+**Prototype cells.** Each is a whole nib, as the `archiveData` of a `UINib`.
+`UITableViewCellPrototypeNibs` has them by reuse identifier.
+`UITableViewCellPrototypeNibExternalObjects` has, by the same identifiers, what each refers
+to outside itself: its own `UpstreamPlaceholder-1` and up, and the table nib's proxy for
+each. Every cell has an entry there, also an empty one. The nib of a cell holds the cell's
+connections, and the segue from the cell itself is its `selectionSegueTemplate` or
+`accessoryActionSegueTemplate` outlet.
+
+**Static cells.** The table's nib also has a `UITableViewDataSource`, which the outlet
+`staticDataSource` gives to the controller. It has a `UITableViewSection` for each section,
+and that has a `UITableViewRow` for each cell with the cell's height.
+
+**Cells.** A cell holds a `UITableViewCellContentView` (its fallback class is `UIView`) and a
+`_UITableViewCellSeparatorView`. The labels of a cell style have the class
+`UITableViewLabel`.
+
+`ibtool` ignores some settings of the document: for a table the content inset and the
+vertical scroll indicator, and for a cell the accessory while editing and the indentation
+while editing.
+
 ## Outlets and actions of a scene
 
 The connections of a scene are in the view's nib, but the controller is not. So the
@@ -311,16 +343,22 @@ view's nib has a proxy named `UpstreamPlaceholder-1` after its first responder, 
 controller's `UIExternalObjectsTableForViewLoading` dictionary maps that name to the
 controller. The connections refer to the proxy. They are listed in this order:
 
-1. `UIRuntimeOutletCollectionConnection`, by property: the objects are one
+1. In the nib of a table view controller with static cells, `staticDataSource`.
+2. `UIRuntimeOutletCollectionConnection`, by property: the objects are one
    `NSMutableArray`, and `runtimeCollectionClassName` is `NSArray` unless the document
    says otherwise.
-2. `UIRuntimeOutletConnection`, by property. The one that sets `view` is among them.
-3. `UIRuntimeEventConnection`, by event and then by selector. `UIEventMask` is the
+3. `UIRuntimeOutletConnection`, by property. The one that sets `view` is among them.
+4. `UIRuntimeEventConnection`, by event and then by selector. `UIEventMask` is the
    `UIControl.Event` bit.
 
-Connections that are equal in all of that go by the view they start from: the views one
-view holds, together and in the document's order, and then what each of those holds, the
-last of them first. Accessibility settings are in that order too. The segues that views
+Connections that are equal in all of that go by the class of the object they start from,
+and then of the one they lead to: constraints, what is outside the nib, and then views by
+the name of their stock class. A container view counts as `UIContainerView`.
+
+The rest go by the view they start from: the views one view holds, together and in the
+document's order, and then what each of those holds, the last of them first. Inside a cell,
+the views one view holds are in the opposite order. Accessibility settings are in that order
+too. In a xib, both are in the document's order. The segues that views
 trigger (`UpstreamPlaceholder-2` and up) go level by level instead, and the dictionary
 is sorted by name as text, so `UpstreamPlaceholder-10` comes before
 `UpstreamPlaceholder-2`. `Order.storyboard` in the tests has all of these.

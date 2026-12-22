@@ -2,7 +2,8 @@
 
 use super::{
     Graph, Scope, at, choice, colour_of, frame_of, id_of, image_of, inlined, inset, item_of, keyed,
-    name_class, number, number_attribute, runtime_attributes, text_of, view_attributes,
+    name_class, number, number_attribute, refuse_others, runtime_attributes, text_of,
+    view_attributes,
 };
 use crate::formats::xml::Element;
 use crate::ib::nib::Value;
@@ -25,20 +26,6 @@ fn class_of<'a>(element: &Element, stock: &'a str) -> &'a str {
     }
 }
 
-fn refuse_others(element: &Element, known: &[&str]) -> Result<(), String> {
-    let refused = element
-        .children
-        .iter()
-        .find(|child| !known.contains(&child.name.as_str()));
-    match refused {
-        Some(refused) => Err(format!(
-            "a <{}> of a <{}> is not supported yet",
-            refused.name, element.name
-        )),
-        None => Ok(()),
-    }
-}
-
 /// Fill in the bar, which shows the items of the tabs.
 pub(super) fn fill(
     graph: &mut Graph,
@@ -55,7 +42,7 @@ pub(super) fn fill(
         "imageReference",
         "userDefinedRuntimeAttributes",
     ];
-    refuse_others(element, &known)?;
+    refuse_others(element, &known, &[])?;
     graph.ids.insert(id_of(element)?.to_string(), bar);
     runtime_attributes(graph, element, bar)?;
 
@@ -156,7 +143,7 @@ pub(super) fn item(
         "string",
         "userDefinedRuntimeAttributes",
     ];
-    refuse_others(element, &known)?;
+    refuse_others(element, &known, &[])?;
 
     let mut attributes = Vec::new();
     let image = |graph: &mut Graph, key, name| -> Result<_, String> {

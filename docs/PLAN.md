@@ -38,7 +38,7 @@ the stage table in [`FEATURES.md`](FEATURES.md).
   dropped. Each one must compile, print a warning or stop the build.
   [`COVERAGE.md`](COVERAGE.md) lists them as **Lost** and **Not known**.
 * **The rest of Interface Builder.** Simple storyboards and xibs compile, with
-  outlets, actions, constraints, segues, navigation and tab bar controllers. Other views and
+  outlets, actions, constraints, segues, navigation, tab bar and table view controllers. Other views and
   other controllers are refused, and so are menus and attributed text
   ([`LIMITATIONS.md`](LIMITATIONS.md#storyboards-and-xibs)). [`COVERAGE.md`](COVERAGE.md)
   counts what is left.

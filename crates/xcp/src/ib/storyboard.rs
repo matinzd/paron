@@ -7,7 +7,7 @@
 //! encoding each attribute uses).
 //!
 //! The subset is what a simple screen needs: a view controller with a view, and
-//! views inside it — labels, buttons, text fields, image views — laid out with
+//! views inside it — labels, buttons, text fields, image views, tables — laid out with
 //! frames or Auto Layout constraints, the outlets and actions that connect them,
 //! and the segues between scenes, inside a navigation or tab bar controller or not.
 //! Anything else is refused rather than compiled wrong.
@@ -20,6 +20,7 @@ use crate::ib::colour::{self, Colour, Components};
 use crate::ib::nib::{Attribute, ClassEntry, Nib, Object, Value};
 
 mod tab_bar;
+mod table;
 
 /// One compiled file: a name inside the `.storyboardc` and its bytes.
 #[derive(Debug, Clone, PartialEq)]
@@ -49,6 +50,11 @@ struct Context<'a> {
 }
 
 impl<'a> Context<'a> {
+    /// Whether the document is a xib, which has no scenes.
+    fn is_xib(&self) -> bool {
+        self.scenes.is_empty()
+    }
+
     /// The scene a segue leads to.
     fn destination(&self, segue: &Element) -> Result<&'a Scene<'a>, String> {
         let id = segue.attribute("destination").unwrap_or_default();
@@ -117,12 +123,12 @@ fn compile_xib(document: &Element, context: Context) -> Result<Nib, String> {
 
     let mut graph = Graph::new(context);
     let proxies = proxies(&mut graph, &placeholders);
-    let tree = view_tree(&mut graph, root, false)?;
+    let tree = view_tree(&mut graph, root, None)?;
 
     let connections = connections(&mut graph, objects, None)?;
 
     let mut top_level = proxies;
-    top_level.push(tree);
+    top_level.extend(tree);
     Ok(graph.finish(&top_level, &connections))
 }
 
@@ -253,7 +259,9 @@ impl<'a> Scene<'a> {
 
 /// The view a controller loads.
 fn view_of(controller: &Element) -> Option<&Element> {
-    controller.child("view")
+    controller
+        .child("view")
+        .or_else(|| controller.child("tableView"))
 }
 
 fn upstream_name(position: usize) -> String {
@@ -376,6 +384,7 @@ fn refuse_uncompiled(element: &Element) -> Result<(), String> {
                 "viewController",
                 "navigationController",
                 "tabBarController",
+                "tableViewController",
             ]
             .contains(&object.name.as_str())
         }),
@@ -384,6 +393,29 @@ fn refuse_uncompiled(element: &Element) -> Result<(), String> {
     match refused {
         Some(refused) => Err(format!("<{}> is not supported yet", refused.name)),
         None => element.children.iter().try_for_each(refuse_uncompiled),
+    }
+}
+
+/// Refuse what an element has that is not of these kinds and not under these keys.
+/// [`refuse_uncompiled`] leaves only comments of the attributed strings.
+fn refuse_others(element: &Element, known: &[&str], keys: &[&str]) -> Result<(), String> {
+    let refused = element.children.iter().find(|child| {
+        let key = child.attribute("key").unwrap_or_default();
+        child.name != "attributedString"
+            && !known.contains(&child.name.as_str())
+            && !keys.contains(&key)
+    });
+    match refused {
+        Some(refused) => {
+            let key = refused.attribute("key").map(|key| format!(" for {key}"));
+            Err(format!(
+                "a <{}>{} of a <{}> is not supported yet",
+                refused.name,
+                key.unwrap_or_default(),
+                element.name
+            ))
+        }
+        None => Ok(()),
     }
 }
 
@@ -523,6 +555,20 @@ impl<'a> Graph<'a> {
         self.add(class, inlined(entries))
     }
 
+    /// What a nib refers to outside itself, as a dictionary has it: each name, and the
+    /// object. As text, `UpstreamPlaceholder-10` comes before `UpstreamPlaceholder-2`.
+    fn upstream(&mut self, ids: &[&str]) -> Vec<usize> {
+        let names = (0..ids.len()).map(upstream_name);
+        let mut named: Vec<(String, &str)> = names.zip(ids.iter().copied()).collect();
+        named.sort();
+        let mut entries = Vec::new();
+        for (name, id) in named {
+            entries.push(self.string(&name));
+            entries.push(self.ids[id]);
+        }
+        entries
+    }
+
     /// The objects the nib lists: the ones at the top, what each of those holds, and
     /// so on down.
     fn listed(&self, top_level: &[usize]) -> Vec<usize> {
@@ -632,25 +678,25 @@ impl<'a> Graph<'a> {
             }
         }
 
-        // A colour and a font name the class to use where theirs is missing.
-        let mut entries: Vec<ClassEntry> = Vec::new();
-        for class in classes.clone() {
-            let fallback = match class.as_str() {
-                "UIColor" => Some("NSColor"),
-                "UIFont" => Some("NSFont"),
-                _ => None,
-            };
-            entries.push(ClassEntry {
-                extra: fallback.map(|name| intern(&mut classes, name).to_le_bytes()),
-                name: class,
-            });
+        // A colour, a font and a cell's content name the class to use where theirs is
+        // missing.
+        let mut fallbacks: BTreeMap<&str, [u8; 4]> = BTreeMap::new();
+        for (class, fallback) in [
+            ("UIColor", "NSColor"),
+            ("UIFont", "NSFont"),
+            ("UITableViewCellContentView", "UIView"),
+        ] {
+            if classes.iter().any(|name| name == class) {
+                fallbacks.insert(class, intern(&mut classes, fallback).to_le_bytes());
+            }
         }
-        let fallbacks = classes.split_off(entries.len());
-        entries.extend(
-            fallbacks
-                .into_iter()
-                .map(|name| ClassEntry { name, extra: None }),
-        );
+        let entries = classes
+            .into_iter()
+            .map(|name| ClassEntry {
+                extra: fallbacks.get(name.as_str()).copied(),
+                name,
+            })
+            .collect();
 
         Nib {
             objects,
@@ -766,49 +812,137 @@ fn declared_connections(element: &Element) -> impl Iterator<Item = &Element> {
 }
 
 /// Every connection an element and what it holds declare, each with the element
-/// that declares it.
+/// that declares it. The header and the footer of a table come first.
 fn connections_in(element: &Element) -> Vec<(&Element, &Element)> {
     let mut found: Vec<(&Element, &Element)> = declared_connections(element)
         .map(|connection| (element, connection))
         .collect();
-    for child in &element.children {
+    let mut children: Vec<&Element> = element.children.iter().collect();
+    children.sort_by_key(|child| match child.attribute("key") {
+        Some("tableHeaderView") => 0,
+        Some("tableFooterView") => 1,
+        _ => 2,
+    });
+    for child in children {
         found.extend(connections_in(child));
     }
     found
 }
 
-/// The views an element holds, and the objects at the top of a xib.
-fn held_views(element: &Element) -> Vec<&Element> {
+/// The views an element holds, the sections of a table, and the objects at the top of a
+/// xib. `ibtool` has the cells of a section, and everything inside a cell, from the last to
+/// the first.
+fn held_views(element: &Element, is_in_cell: bool) -> Vec<&Element> {
     match element.name.as_str() {
         "objects" => element.children.iter().collect(),
+        "tableView" => table::bars(element)
+            .chain(table::sections(element))
+            .collect(),
+        "tableViewSection" => table::cells(element).iter().rev().collect(),
+        "tableViewCell" => element
+            .child("tableViewCellContentView")
+            .into_iter()
+            .collect(),
         name if name.ends_with("Controller") => view_of(element).into_iter().collect(),
+        _ if is_in_cell => subviews(element).iter().rev().collect(),
         _ => subviews(element).iter().collect(),
     }
 }
 
-/// An element and the views inside it, each after every view that is less deep.
+/// An element and the views inside it, each after every view that is less deep. The cells a
+/// program asks a table for come after all the others.
 fn by_depth(root: &Element) -> Vec<&Element> {
-    let mut order = vec![root];
-    let mut next = 0;
-    while let Some(element) = order.get(next) {
-        order.extend(held_views(element));
-        next += 1;
+    fn levels(root: &Element) -> Vec<&Element> {
+        let mut order = vec![(root, false)];
+        let mut next = 0;
+        while let Some((element, is_in_cell)) = order.get(next).copied() {
+            let is_in_cell = is_in_cell || element.name == "tableViewCell";
+            let held = held_views(element, is_in_cell);
+            order.extend(held.into_iter().map(|view| (view, is_in_cell)));
+            next += 1;
+        }
+        order.into_iter().map(|(element, _)| element).collect()
     }
+    let mut order = levels(root);
+    let tables = order.iter().filter(|element| element.name == "tableView");
+    let apart: Vec<&Element> = tables
+        .flat_map(|table| table::prototypes(table))
+        .flat_map(levels)
+        .collect();
+    order.extend(apart);
+    order
+}
+
+/// An element and the views inside it, in the order `ibtool` takes connections that are
+/// otherwise equal, and accessibility settings. For a xib it is the document's.
+fn settings_order<'e>(graph: &Graph, root: &'e Element) -> Vec<&'e Element> {
+    if graph.context.is_xib() {
+        in_document(root)
+    } else {
+        from_the_last(root)
+    }
+}
+
+/// An element and the views inside it, each before what it holds.
+fn in_document(root: &Element) -> Vec<&Element> {
+    let mut order = vec![root];
+    order.extend(held_views(root, false).into_iter().flat_map(in_document));
     order
 }
 
 /// An element and the views inside it: what one holds together, and then what each of
-/// those holds, the last of them first. `ibtool` takes connections that are otherwise
-/// equal in this order, and accessibility settings.
+/// those holds, the last of them first.
 fn from_the_last(root: &Element) -> Vec<&Element> {
     let mut order = vec![root];
-    let mut pending = vec![root];
-    while let Some(element) = pending.pop() {
-        let held = held_views(element);
-        order.extend(&held);
-        pending.extend(held);
+    let mut pending = vec![(root, false)];
+    while let Some((element, is_in_cell)) = pending.pop() {
+        let is_in_cell = is_in_cell || element.name == "tableViewCell";
+        let held = if element.name == "tableView" {
+            order.extend(table::bars(element));
+            let sections = table::sections(element).iter().rev();
+            sections.chain(table::bars(element)).collect()
+        } else {
+            let held = held_views(element, is_in_cell);
+            order.extend(&held);
+            held
+        };
+        pending.extend(held.into_iter().map(|view| (view, is_in_cell)));
     }
     order
+}
+
+/// The rank of what a nib only refers to.
+const OUTSIDE: usize = 1;
+
+/// Where the class of an object comes among the ones a nib connects. `ibtool` sorts by the
+/// names of its own classes, which an object with a class of the app keeps.
+fn class_rank(element: &Element) -> usize {
+    [
+        "constraint",
+        "", // This is `OUTSIDE`.
+        "button",
+        "containerView",
+        "imageView",
+        "label",
+        "tableView",
+        "tableViewCell",
+        "tableViewCellContentView",
+        "textField",
+        "view",
+        "viewLayoutGuide",
+    ]
+    .iter()
+    .position(|name| *name == element.name)
+    .unwrap_or(OUTSIDE)
+}
+
+/// The rank of each object that an element became, and that what it holds did.
+fn class_ranks(graph: &Graph, element: &Element, ranks: &mut BTreeMap<usize, usize>) {
+    let object = element.attribute("id").and_then(|id| graph.ids.get(id));
+    ranks.extend(object.map(|object| (*object, class_rank(element))));
+    for child in &element.children {
+        class_ranks(graph, child, ranks);
+    }
 }
 
 /// An outlet collection being gathered: one element of the document for each
@@ -822,7 +956,8 @@ struct Collection<'a> {
 }
 
 /// The connections declared inside an element, in the order `ibtool` lists them:
-/// collections, then outlets, each by name, then the actions by event and name.
+/// collections, then outlets, each by name, then the actions by event and name. Those that
+/// are the same go by the class of the source and then of the destination.
 /// `view` is the owner a scene's view is given to, and the view.
 fn connections(
     graph: &mut Graph,
@@ -834,10 +969,16 @@ fn connections(
     outlets.extend(view.map(|(owner, view)| ("view", owner, view)));
     let mut actions: Vec<(i64, &str, usize, usize)> = Vec::new();
 
-    let sources = from_the_last(element);
+    let sources = settings_order(graph, element);
+    // The nib of a cell that a program asks for has the cell's own connections.
+    let mut known = sources.clone();
+    for table in sources.iter().filter(|source| source.name == "tableView") {
+        let apart = table::prototypes(table).iter().flat_map(connections_in);
+        known.extend(apart.map(|(source, _)| source));
+    }
     let missed = connections_in(element)
         .into_iter()
-        .find(|(source, _)| !sources.iter().any(|known| std::ptr::eq(*known, *source)));
+        .find(|(source, _)| !known.iter().any(|known| std::ptr::eq(*known, *source)));
     if let Some((source, _)) = missed {
         return Err(format!(
             "the connections of a <{}> are not supported yet",
@@ -852,7 +993,7 @@ fn connections(
         if kind == "segue" {
             // The controller performs its own. What a view triggers is the
             // template, which the controller's nib holds.
-            if std::ptr::eq(source, element) {
+            if source.name.ends_with("Controller") {
                 continue;
             }
             let (Some(&view), Some(&template)) = (
@@ -863,6 +1004,15 @@ fn connections(
             };
             if source.name == "containerView" {
                 outlets.push(("containerView", template, view));
+            } else if source.name == "tableViewCell" {
+                let property = table::segue_property(connection)?;
+                if outlets
+                    .iter()
+                    .any(|(name, from, _)| *name == property && *from == view)
+                {
+                    return Err("a second <segue> from one cell is not supported".to_string());
+                }
+                outlets.push((property, view, template));
             } else if actions
                 .iter()
                 .any(|(_, selector, from, _)| *selector == "perform:" && *from == view)
@@ -917,9 +1067,12 @@ fn connections(
         }
     }
 
-    collections.sort_by_key(|collection| collection.property);
-    outlets.sort_by_key(|(property, ..)| *property);
-    actions.sort_by_key(|(event, selector, ..)| (*event, *selector));
+    let mut ranks = BTreeMap::new();
+    class_ranks(graph, element, &mut ranks);
+    let rank = |object: &usize| ranks.get(object).copied().unwrap_or(OUTSIDE);
+    collections.sort_by_key(|collection| (collection.property, rank(&collection.source)));
+    outlets.sort_by_key(|(property, from, to)| (*property, rank(from), rank(to)));
+    actions.sort_by_key(|(event, selector, from, to)| (*event, *selector, rank(from), rank(to)));
 
     let mut connections = Vec::new();
     for collection in collections {
@@ -1182,18 +1335,7 @@ fn add_controller<'a>(
     attributes.extend(navigation_item.map(|item| ("UINavigationItem", at(item))));
     let upstream = scene.upstream()?;
     if let Some(name) = scene.view_nib_name()? {
-        // As text, `UpstreamPlaceholder-10` comes before `UpstreamPlaceholder-2`.
-        let mut named: Vec<(String, &str)> = upstream
-            .into_iter()
-            .enumerate()
-            .map(|(position, id)| (upstream_name(position), id))
-            .collect();
-        named.sort();
-        let mut external = Vec::new();
-        for (name, id) in named {
-            external.push(graph.string(&name));
-            external.push(graph.ids[id]);
-        }
+        let external = graph.upstream(&upstream);
         // An empty one is shared with the other controllers, but with no other object.
         let table = match (external.is_empty(), added.no_externals) {
             (true, Some(table)) => table,
@@ -1236,6 +1378,9 @@ fn add_controller<'a>(
         attributes.push(("UIStoryboardSegueTemplates", at(templates)));
     }
     presentation(element, &mut attributes)?;
+    if element.attribute("clearsSelectionOnViewWillAppear") == Some("NO") {
+        attributes.push(("UIClearsSelectionOnViewWillAppear", Value::Flag));
+    }
     if let Some(bar) = navigation_bar {
         let controllers = graph.collection("NSMutableArray", &held);
         attributes.push(("UIViewControllers", at(controllers)));
@@ -1441,9 +1586,10 @@ fn segue_template(graph: &mut Graph, segue: &Element) -> Result<usize, String> {
 /// Refuse what a controller's element holds and this does not compile. What only
 /// the canvas uses is left out: a simulated bar, or a size to draw at.
 fn refuse_controller_contents(controller: &Element) -> Result<(), String> {
-    const KNOWN: [&str; 9] = [
+    const KNOWN: [&str; 10] = [
         "userDefinedRuntimeAttributes",
         "view",
+        "tableView",
         "navigationItem",
         "navigationBar",
         "tabBar",
@@ -1616,10 +1762,15 @@ fn view_nib(scene: &Scene, view: &Element, context: Context) -> Result<Nib, Stri
     let mut top_level = proxies(&mut graph, &placeholders);
     let owner = top_level[0];
 
-    let tree = view_tree(&mut graph, view, true)?;
-    top_level.push(tree);
-    let connections = connections(&mut graph, scene.controller, Some((owner, tree)))?;
-    Ok(graph.finish(&top_level, &connections))
+    let tree = view_tree(&mut graph, view, Some(scene))?;
+    top_level.extend(&tree);
+    let mut connected = Vec::new();
+    if let [_, source] = tree[..] {
+        connected.push(outlet(&mut graph, "staticDataSource", owner, source));
+    }
+    let view = Some((owner, tree[0]));
+    connected.extend(connections(&mut graph, scene.controller, view)?);
+    Ok(graph.finish(&top_level, &connected))
 }
 
 // ---- Views ----
@@ -1629,25 +1780,43 @@ fn view_nib(scene: &Scene, view: &Element, context: Context) -> Result<Nib, Stri
 struct Scope<'a> {
     /// Every item a constraint relates. A view that none does keeps its frame.
     constrained: BTreeSet<&'a str>,
+    /// The labels that UIKit fills in, in a cell of one of its styles.
+    cell_labels: BTreeSet<&'a str>,
     /// The empty identifier the placeholder guides share.
     unnamed: usize,
+    /// The scene whose controller loads the view.
+    scene: Option<&'a Scene<'a>>,
 }
 
-/// Build a view and what it holds; `in_scene` when a controller loads it.
-fn view_tree(graph: &mut Graph, root: &Element, in_scene: bool) -> Result<usize, String> {
+/// Build a view and what it holds, for the controller of a scene if one loads it. The rows
+/// of a table are a second object at the top of the nib.
+fn view_tree(
+    graph: &mut Graph,
+    root: &Element,
+    scene: Option<&Scene>,
+) -> Result<Vec<usize>, String> {
     // Reserved before any is filled in, because a constraint can name a view that
     // comes after it.
-    let mut constrained = BTreeSet::new();
-    declare(graph, root, &mut constrained)?;
-    let scope = Scope {
-        constrained,
+    let mut scope = Scope {
         unnamed: graph.string(""),
+        scene,
+        ..Scope::default()
     };
-    build_view(graph, &scope, root, in_scene)?;
-    for element in from_the_last(root) {
-        accessibility(graph, element, graph.ids[id_of(element)?])?;
+    declare(graph, root, &mut scope)?;
+    build_view(graph, &scope, root, frame_of(root), scene.is_some())?;
+    let mut tree = vec![graph.ids[id_of(root)?]];
+    if !table::sections(root).is_empty() {
+        if scene.is_none_or(|scene| scene.controller.name != "tableViewController") {
+            return Err("a table view with static cells needs a table view controller".to_string());
+        }
+        tree.push(table::data_source(graph, &scope, root)?);
     }
-    Ok(graph.ids[id_of(root)?])
+    for element in settings_order(graph, root) {
+        if element.name != "tableViewSection" {
+            accessibility(graph, element, graph.ids[id_of(element)?])?;
+        }
+    }
+    Ok(tree)
 }
 
 fn id_of(element: &Element) -> Result<&str, String> {
@@ -1687,15 +1856,15 @@ fn safe_area(element: &Element) -> Option<&Element> {
 fn declare<'a>(
     graph: &mut Graph,
     element: &'a Element,
-    constrained: &mut BTreeSet<&'a str>,
+    scope: &mut Scope<'a>,
 ) -> Result<(), String> {
+    let id = id_of(element)?;
     let class = match element.attribute("customClass") {
         // The loader makes the class it names out of the stock one's attributes.
         Some(_) => "UIClassSwapper",
-        None => class_for_element(&element.name)?,
+        None => class_of_view(scope, element)?,
     };
     let view = graph.reserve(class);
-    let id = id_of(element)?;
     graph.ids.insert(id.to_string(), view);
     if let Some(guide) = safe_area(element) {
         let object = graph.reserve("UILayoutGuide");
@@ -1708,12 +1877,45 @@ fn declare<'a>(
     // A constraint removed at build time still says its views do not use their
     // frames: the program replaces it with one of its own.
     for constraint in declared_constraints(element) {
-        constrained.insert(constraint.attribute("firstItem").unwrap_or(id));
-        constrained.extend(constraint.attribute("secondItem"));
+        let first = constraint.attribute("firstItem").unwrap_or(id);
+        scope.constrained.insert(first);
+        scope.constrained.extend(constraint.attribute("secondItem"));
     }
-    subviews(element)
-        .iter()
-        .try_for_each(|child| declare(graph, child, constrained))
+    if element.name == "tableViewCell" {
+        let labels = table::LABELS.iter();
+        let labels = labels.filter_map(|name| element.attribute(name));
+        scope.cell_labels.extend(labels);
+    }
+    let cells = table::sections(element).iter().flat_map(table::cells);
+    parts(element)
+        .into_iter()
+        .chain(cells)
+        .try_for_each(|child| declare(graph, child, scope))
+}
+
+/// The views the document has inside a view, in the order the view has them.
+fn parts(element: &Element) -> Vec<&Element> {
+    match element.name.as_str() {
+        "tableView" => table::bars(element).rev().collect(),
+        "tableViewCell" => element
+            .child("tableViewCellContentView")
+            .into_iter()
+            .collect(),
+        _ => subviews(element).iter().collect(),
+    }
+}
+
+/// The stock class of a view.
+fn class_of_view(scope: &Scope, element: &Element) -> Result<&'static str, String> {
+    let class = class_for_element(&element.name)?;
+    let is_in_cell = element
+        .attribute("id")
+        .is_some_and(|id| scope.cell_labels.contains(id));
+    Ok(if class == "UILabel" && is_in_cell {
+        "UITableViewLabel"
+    } else {
+        class
+    })
 }
 
 /// Fill in one view and everything inside it.
@@ -1721,22 +1923,28 @@ fn build_view(
     graph: &mut Graph,
     scope: &Scope,
     element: &Element,
+    frame: Frame,
     is_scene_view: bool,
 ) -> Result<(), String> {
     let object = graph.ids[id_of(element)?];
-    let stock_class = class_for_element(&element.name)?;
-    let children = subviews(element)
+    let stock_class = class_of_view(scope, element)?;
+    let parts = parts(element);
+    let mut children = parts
         .iter()
         .map(|child| id_of(child).map(|id| graph.ids[id]))
         .collect::<Result<Vec<_>, _>>()?;
-    let (mut attributes, held) =
-        view_attributes(graph, scope, element, frame_of(element), object, &children)?;
+    if element.name == "tableViewCell" {
+        children.push(table::separator(graph, element, frame)?);
+    }
+    let (mut attributes, held) = view_attributes(graph, scope, element, frame, object, &children)?;
     runtime_attributes(graph, element, object)?;
-    match stock_class {
-        "UILabel" => label_attributes(graph, element, &mut attributes)?,
-        "UIButton" => button_attributes(graph, element, &mut attributes)?,
-        "UITextField" => text_field_attributes(graph, element, &mut attributes)?,
-        "UIImageView" => image_view_attributes(graph, element, &mut attributes)?,
+    match element.name.as_str() {
+        "label" => label_attributes(graph, element, &mut attributes)?,
+        "button" => button_attributes(graph, element, &mut attributes)?,
+        "textField" => text_field_attributes(graph, element, &mut attributes)?,
+        "imageView" => image_view_attributes(graph, element, &mut attributes)?,
+        "tableView" => table::attributes(graph, scope, element, &mut attributes)?,
+        "tableViewCell" => table::cell_attributes(graph, element, frame, &mut attributes)?,
         _ => {}
     }
     name_class(graph, element, stock_class, &mut attributes);
@@ -1745,7 +1953,8 @@ fn build_view(
     // `ibtool` lists an empty guide for a scene's view, and for every other view
     // that declares a safe area, whether or not a constraint uses it.
     let mut contents = Vec::new();
-    if is_scene_view || safe_area(element).is_some() {
+    let is_plain_root = is_scene_view && element.name != "tableView";
+    if is_plain_root || safe_area(element).is_some() {
         let placeholder = graph.add(
             "UILayoutGuide",
             vec![
@@ -1759,11 +1968,20 @@ fn build_view(
         contents.push(placeholder);
     }
     contents.extend(held);
-    contents.extend(children);
+    match element.name.as_str() {
+        "tableViewCell" => contents.extend(table::cell_contents(graph, element)?),
+        // Its cell has them.
+        "tableViewCellContentView" => {}
+        _ => contents.extend(children),
+    }
     graph.contents.insert(object, contents);
-    subviews(element)
-        .iter()
-        .try_for_each(|child| build_view(graph, scope, child, false))
+    parts.into_iter().try_for_each(|child| {
+        let frame = match element.name.as_str() {
+            "tableView" => table::bar_frame(graph.context, element, child)?,
+            _ => frame_of(child),
+        };
+        build_view(graph, scope, child, frame, false)
+    })
 }
 
 /// What every kind of view carries, and the constraints this one holds.
@@ -1788,9 +2006,11 @@ fn view_attributes(
         let array = graph.collection("NSMutableArray", children);
         attributes.push(("UISubviews", at(array)));
     }
-    if let Some(colour) = colour_of(graph, element, "backgroundColor")? {
-        attributes.push(("UIBackgroundColor", at(colour)));
-    }
+    let background = match colour_of(graph, element, "backgroundColor")? {
+        None if element.name == "tableView" => table::background(graph, element),
+        background => background,
+    };
+    attributes.extend(background.map(|colour| ("UIBackgroundColor", at(colour))));
     attributes.push(("UIDeepDrawRect", Value::Empty));
     let is_symbol = element.child("preferredSymbolConfiguration").is_some()
         && ["image", "highlightedImage"].iter().any(|key| {
@@ -1839,17 +2059,9 @@ fn view_attributes(
 
     // Auto Layout: whether the frame still counts, the constraints this view
     // holds, and its safe area when one of those uses it.
-    let sizes_itself = constraints(element).any(|constraint| {
-        constraint
-            .attribute("firstItem")
-            .is_none_or(|item| item == id)
-            && constraint
-                .attribute("secondItem")
-                .is_none_or(|item| item == id)
-    });
     let is_placed =
         is("translatesAutoresizingMaskIntoConstraints", "NO") && scope.constrained.contains(id);
-    if is_placed || sizes_itself {
+    if is_placed {
         attributes.push((
             "UIViewDoesNotTranslateAutoresizingMaskIntoConstraints",
             Value::Empty,
@@ -2155,6 +2367,9 @@ fn class_for_element(name: &str) -> Result<&'static str, String> {
         "button" => "UIButton",
         "textField" => "UITextField",
         "imageView" => "UIImageView",
+        "tableView" => "UITableView",
+        "tableViewCell" => "UITableViewCell",
+        "tableViewCellContentView" => "UITableViewCellContentView",
         other => return Err(format!("<{other}> is not supported yet")),
     })
 }
@@ -2484,7 +2699,7 @@ fn button_configuration(
     } else {
         graph.push("UIColor", colour_attributes(Vec::new(), &colour), false)
     };
-    let background = button_background(graph, element, radius, colour)?;
+    let background = button_background(graph, Some(element), radius, colour)?;
 
     let mut colour = |name| colour_of(graph, element, name).map(|it| it.map_or(Value::Nil, at));
     let base_background = colour("baseBackgroundColor")?;
@@ -2568,11 +2783,13 @@ fn button_configuration(
 /// the document sets its own. The nib says for each setting whether the document did.
 fn button_background(
     graph: &mut Graph,
-    configuration: &Element,
+    configuration: Option<&Element>,
     radius: f64,
     colour: usize,
 ) -> Result<usize, String> {
-    let element = keyed(configuration, "backgroundConfiguration", "background");
+    let is_button = configuration.is_some();
+    let element =
+        configuration.and_then(|element| keyed(element, "backgroundConfiguration", "background"));
     let numbers = |name| match element {
         Some(element) => number_attribute(element, name),
         None => Ok(None),
@@ -2632,7 +2849,7 @@ fn button_background(
                 Value::Flag,
             ),
             ("strokeColor", at(stroke)),
-            ("hasCustomized-strokeColor", Value::Empty),
+            ("hasCustomized-strokeColor", truth(is_button)),
             ("strokeColorTransformerIdentifier", zero()),
             (
                 "hasCustomized-strokeColorTransformerIdentifier",
@@ -2640,14 +2857,18 @@ fn button_background(
             ),
             (
                 "strokeWidth",
-                Value::Double(numbers("strokeWidth")?.unwrap_or(1.0)),
+                Value::Double(numbers("strokeWidth")?.unwrap_or(is_button.into())),
             ),
-            ("hasCustomized-strokeWidth", Value::Empty),
+            ("hasCustomized-strokeWidth", truth(is_button)),
             ("strokeOutset", Value::Double(outset.unwrap_or(0.0))),
             ("hasCustomized-strokeOutset", truth(outset.is_some())),
             ("strokeLocation", zero()),
-            ("defaultStyle", zero()),
-            ("defaultStyle_v2", zero()),
+            // The style of a cell in a plain table.
+            ("defaultStyle", Value::Small((!is_button).into())),
+            (
+                "defaultStyle_v2",
+                Value::Small(if is_button { 0 } else { 11 }),
+            ),
         ],
     ))
 }
@@ -3573,10 +3794,11 @@ fn clear(graph: &mut Graph) -> usize {
 }
 
 fn named_grey(graph: &mut Graph, name: &str, alpha: f64) -> usize {
-    let colour = Colour {
-        components: Components::Grey(0.0),
-        alpha,
-    };
+    named_colour(graph, name, Components::Grey(0.0), alpha)
+}
+
+fn named_colour(graph: &mut Graph, name: &str, components: Components, alpha: f64) -> usize {
+    let colour = Colour { components, alpha };
     let name = ("UISystemColorName", at(graph.string(name)));
     colour_object(graph, vec![name], &colour)
 }
@@ -3807,7 +4029,15 @@ mod tests {
                 .iter()
                 .map(|attribute| {
                     let key = nib.keys[attribute.key as usize].clone();
-                    (&*key.leak(), attribute.value.clone())
+                    let value = match &attribute.value {
+                        // The nib of a prototype cell.
+                        Value::Bytes(bytes) if bytes.starts_with(b"NIBArchive") => {
+                            let nib = Nib::parse(bytes).expect("the nib inside parses");
+                            Value::Bytes(contents(&nib).join("\n").into_bytes())
+                        }
+                        value => value.clone(),
+                    };
+                    (&*key.leak(), value)
                 })
                 .collect();
             if class.ends_with("Array") {
@@ -3830,13 +4060,13 @@ mod tests {
             graph.push(class, attributes, false);
         }
 
-        // Only constraints that moved change the numbers.
+        // Only constraints that moved change the numbers, and nibs inside are now text.
         let sorted = graph.nib();
-        let has_constraints = sorted
+        let is_rewritten = sorted
             .classes
             .iter()
-            .any(|it| it.name == "NSLayoutConstraint");
-        let nib = if has_constraints { &sorted } else { nib };
+            .any(|it| ["NSLayoutConstraint", "NSData"].contains(&it.name.as_str()));
+        let nib = if is_rewritten { &sorted } else { nib };
         nib.objects
             .iter()
             .enumerate()
@@ -3974,8 +4204,26 @@ mod tests {
             refusal(&format!("<subviews>{view}</subviews>"), "", "")
         };
         let inside = |view: &str, child: &str| {
-            let view = format!("<{view} id=\"T-1\">{child}</{view}>");
+            let name = view.split(' ').next().unwrap_or(view);
+            let view = format!("<{view} id=\"T-1\">{child}</{name}>");
             refusal(&format!("<subviews>{view}</subviews>"), "", "")
+        };
+        const CONTAINER: &str = "<containerView id=\"E-1\"><connections><segue id=\"S-1\" \
+                                 kind=\"embed\" destination=\"V-1\"/></connections></containerView>";
+        let prototypes = |cells: &[(&str, &str)]| {
+            let cells: String = cells
+                .iter()
+                .enumerate()
+                .map(|(index, (identifier, child))| {
+                    format!(
+                        "<tableViewCell id=\"C-{index}\" reuseIdentifier=\"{identifier}\">\
+                         {child}<tableViewCellContentView key=\"contentView\" \
+                         id=\"CV-{index}\"/></tableViewCell>"
+                    )
+                })
+                .collect();
+            let table = "tableView dataMode=\"prototypes\"";
+            inside(table, &format!("<prototypes>{cells}</prototypes>"))
         };
         let colour = |attributes: &str| {
             let colour = format!("<color key=\"backgroundColor\" {attributes}/>");
@@ -4034,7 +4282,27 @@ mod tests {
             (inside("slider", ""), "<slider>"),
             (inside("stackView", ""), "<stackView>"),
             (inside("scrollView", ""), "<scrollView>"),
-            (inside("tableView", ""), "<tableView>"),
+            (
+                inside("tableView", "<refreshControl key=\"refreshControl\"/>"),
+                "<refreshControl>",
+            ),
+            (prototypes(&[("", "")]), "no reuse identifier"),
+            (prototypes(&[("twice", ""), ("twice", "")]), "'twice'"),
+            (
+                prototypes(&[("cell", CONTAINER)]),
+                "<containerView> in a cell",
+            ),
+            (
+                prototypes(&[("cell", "<view key=\"backgroundView\"/>")]),
+                "backgroundView",
+            ),
+            (
+                inside(
+                    "tableView dataMode=\"static\"",
+                    "<sections><tableViewSection id=\"X-1\"/></sections>",
+                ),
+                "<sections>",
+            ),
             (
                 inside("activityIndicatorView", ""),
                 "<activityIndicatorView>",
@@ -4179,6 +4447,17 @@ mod tests {
         // controller, with items of each sort and without one, and segues.
         let compiled = compile(&source("Tabs.storyboard"), "Tabs", None).expect("compiles");
         assert_same_catalogue(&compiled, "Tabs.storyboardc");
+    }
+
+    #[test]
+    fn table_views_are_the_ones_ibtool_writes() {
+        // Prototype cells with outlets, actions and segues, sections of static cells of
+        // each style, headers and footers, and a table that is not the controller's view.
+        let compiled = compile(&source("Tables.storyboard"), "Tables", None).expect("compiles");
+        assert_same_catalogue(&compiled, "Tables.storyboardc");
+        // A xib has its connections in another order.
+        let cell = compile(&source("Cell.xib"), "Cell", None).expect("compiles");
+        assert_same_as_ibtool(&cell, "Cell.nib", "Cell.nib");
     }
 
     #[test]
