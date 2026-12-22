@@ -19,6 +19,8 @@ pub struct Scheme {
     /// Targets the build action lists, in order, with the configuration each
     /// entry asks for.
     pub build_entries: Vec<BuildEntry>,
+    /// Whether scripts run before or after the build.
+    pub has_build_scripts: bool,
     /// The configuration the run action uses, if it says.
     pub launch_configuration: Option<String>,
 }
@@ -126,6 +128,10 @@ pub fn parse(text: &str, name: &str) -> Result<Scheme, String> {
             scheme.launch_configuration = Some(value);
         }
     }
+
+    let build_action = text.split_once("<BuildAction").map_or("", |(_, rest)| rest);
+    let build_action = build_action.split("</BuildAction>").next().unwrap_or("");
+    scheme.has_build_scripts = build_action.contains("<ExecutionAction");
 
     // Build action entries.
     let mut rest: &str = text;
@@ -280,6 +286,20 @@ mod tests {
         assert!(scheme.build_entries[0].build_for_running);
         assert_eq!(scheme.build_entries[1].target, "Helper");
         assert!(!scheme.build_entries[1].build_for_running);
+    }
+
+    #[test]
+    fn scripts_around_the_build_are_seen() {
+        let of = |action: &str, script: &str| {
+            let text = format!(
+                "<Scheme><BuildAction>{action}</BuildAction>\
+                 <LaunchAction buildConfiguration=\"Debug\">{script}</LaunchAction></Scheme>"
+            );
+            parse(&text, "All").expect("parses").has_build_scripts
+        };
+        let script = "<PreActions><ExecutionAction></ExecutionAction></PreActions>";
+        assert!(of(script, ""));
+        assert!(!of("", script));
     }
 
     #[test]

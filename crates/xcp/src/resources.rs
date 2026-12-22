@@ -88,6 +88,11 @@ pub fn run_cli(project: &PbxProject, base_dir: &Path, target: &str) -> i32 {
     if entries.is_empty() {
         println!("{target} has no resources");
     }
+    let settings = crate::settings::ResolvedSettings {
+        target: target.to_string(),
+        ..Default::default()
+    };
+    let left_out = crate::left_out::of_target(project, base_dir, &settings, None);
     for entry in &entries {
         let note = match entry.uncompiled {
             Some(what) => format!("  [needs {what}]"),
@@ -101,6 +106,10 @@ pub fn run_cli(project: &PbxProject, base_dir: &Path, target: &str) -> i32 {
     let sources = crate::command::uncompiled_sources(&project.resolve_sources(base_dir, target));
     for (source, what) in &sources {
         println!("  {:<32} {source}  [needs {what}]", "(from the sources)");
+    }
+
+    for message in left_out.errors.iter().chain(&left_out.warnings) {
+        println!("\n{message}");
     }
 
     let need_compilers = sources.len()

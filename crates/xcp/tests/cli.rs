@@ -353,3 +353,98 @@ fn a_fixture_s_localised_strings_are_where_its_project_says() {
     assert!(text.contains("en.lproj/Localizable.strings"), "got {text}");
     assert!(!text.contains("not on disk"), "got {text}");
 }
+
+/// Write a project whose target `App` contains the product of `Part`, a target of this
+/// kind, and give the folder of the project.
+fn project_with_a_part(name: &str, kind: &str) -> String {
+    let dir = std::env::temp_dir().join(format!("xcp_cli_part_{name}"));
+    let _ = std::fs::remove_dir_all(&dir);
+    let project = dir.join("App.xcodeproj");
+    let schemes = project.join("xcshareddata/xcschemes");
+    std::fs::create_dir_all(&schemes).unwrap();
+    std::fs::write(dir.join("main.c"), "int main(void) { return 0; }\n").unwrap();
+    std::fs::write(
+        project.join("project.pbxproj"),
+        format!(
+            r#"{{ objects = {{
+            A1 = {{isa = PBXProject; mainGroup = G1; targets = (T1, T2); buildConfigurationList = L1; }};
+            G1 = {{isa = PBXGroup; children = (F1); sourceTree = "<group>"; }};
+            F1 = {{isa = PBXFileReference; path = main.c; sourceTree = "<group>"; }};
+            B1 = {{isa = PBXBuildFile; fileRef = F1; }};
+            F2 = {{isa = PBXFileReference; path = Part.x; sourceTree = BUILT_PRODUCTS_DIR; }};
+            B2 = {{isa = PBXBuildFile; fileRef = F2; }};
+            S1 = {{isa = PBXSourcesBuildPhase; files = (B1); }};
+            E1 = {{isa = PBXCopyFilesBuildPhase; dstSubfolderSpec = 13; files = (B2); }};
+            L1 = {{isa = XCConfigurationList; buildConfigurations = (C1); }};
+            C1 = {{isa = XCBuildConfiguration; name = Debug; buildSettings = {{ PRODUCT_NAME = "$(TARGET_NAME)"; }}; }};
+            D1 = {{isa = PBXTargetDependency; target = T2; }};
+            T1 = {{isa = PBXNativeTarget; name = App; buildPhases = (S1, E1); dependencies = (D1);
+                  buildConfigurationList = L1; productType = "com.apple.product-type.application"; }};
+            T2 = {{isa = PBXNativeTarget; name = Part; buildPhases = (S1); productReference = F2;
+                  buildConfigurationList = L1; productType = "com.apple.product-type.{kind}"; }};
+        }}; rootObject = A1; }}"#
+        ),
+    )
+    .unwrap();
+    let entry = |target: &str| {
+        format!(
+            "<BuildActionEntry buildForRunning=\"YES\"><BuildableReference BlueprintName=\"{target}\"/></BuildActionEntry>"
+        )
+    };
+    let scheme = format!(
+        "<Scheme><BuildAction>{}{}</BuildAction></Scheme>",
+        entry("App"),
+        entry("Part")
+    );
+    std::fs::write(schemes.join("All.xcscheme"), scheme).unwrap();
+    project.to_string_lossy().into_owned()
+}
+
+/// Build with a compiler that does not exist, so only what comes before it is printed.
+fn build_without_a_compiler(project: &str) -> String {
+    let arguments = ["--build", "--triple", "arm64-apple-ios17.0"];
+    let compilers = ["--clang", "/nonexistent/clang", "--target", "App"];
+    let (code, _, error) = xcp(&[&[project], &arguments[..], &compilers[..]].concat());
+    assert_eq!(code, Some(1), "{error}");
+    error
+}
+
+#[test]
+fn a_framework_of_the_project_stops_the_build_by_name() {
+    let error = build_without_a_compiler(&project_with_a_part("framework", "framework"));
+    assert!(
+        error.contains("the framework 'Part' cannot be built yet (in target 'App')"),
+        "got {error}"
+    );
+    assert!(!error.contains("compil"), "it did not stop first: {error}");
+}
+
+#[test]
+fn an_app_extension_of_the_project_gives_a_warning() {
+    let project = project_with_a_part("extension", "app-extension");
+    let error = build_without_a_compiler(&project);
+    assert!(
+        error.contains("xcp: warning: the app extension 'Part' is left out (in target 'App')"),
+        "got {error}"
+    );
+    assert!(error.contains("compil"), "the app was not built: {error}");
+    let (_, text, _) = xcp(&["resources", "--project", &project, "--target", "App"]);
+    assert!(text.contains("the app extension 'Part'"), "got {text}");
+}
+
+#[test]
+fn a_scheme_with_more_targets_says_what_it_does_not_build() {
+    let project = project_with_a_part("scheme", "app-extension");
+    let (_, _, error) = xcp(&[
+        "xcodebuild",
+        "-project",
+        &project,
+        "-scheme",
+        "All",
+        "build",
+    ]);
+    assert!(
+        error.contains("only 'App' is built: 'Part' is left out (in scheme 'All')"),
+        "got {error}"
+    );
+}

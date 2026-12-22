@@ -24,6 +24,7 @@ const MAX_LENGTH: usize = 1 << 20;
 /// matters here.
 const DEFAULTS: &[(&str, &str)] = &[
     ("ACTION", "build"),
+    ("DEPLOYMENT_POSTPROCESSING", "NO"),
     ("CURRENT_VARIANT", "normal"),
     ("variant", "normal"),
     ("PRODUCT_NAME", "$(TARGET_NAME)"),
@@ -79,6 +80,10 @@ const WRAPPER_DEFAULTS: &[(&str, &str)] = &[
         "$(CONTENTS_FOLDER_PATH)/Frameworks",
     ),
     ("PLUGINS_FOLDER_PATH", "$(CONTENTS_FOLDER_PATH)/PlugIns"),
+    (
+        "EXTENSIONS_FOLDER_PATH",
+        "$(CONTENTS_FOLDER_PATH)/Extensions",
+    ),
     (
         "CODESIGNING_FOLDER_PATH",
         "$(TARGET_BUILD_DIR)/$(WRAPPER_NAME)",
@@ -144,6 +149,8 @@ pub struct Scope {
     pub sdk_path: Option<PathBuf>,
     /// The architecture, such as `arm64`.
     pub arch: Option<String>,
+    /// Whether the build is for an archive.
+    pub is_install: bool,
 }
 
 impl Default for Scope {
@@ -154,6 +161,7 @@ impl Default for Scope {
             sdk: None,
             sdk_path: None,
             arch: None,
+            is_install: false,
         }
     }
 }
@@ -177,6 +185,7 @@ impl Scope {
             sdk,
             sdk_path: target.sdk_path.clone(),
             arch,
+            is_install: false,
         }
     }
 
@@ -229,6 +238,10 @@ impl Scope {
         }
         if let Some(arch) = &self.arch {
             set(&["ARCHS", "CURRENT_ARCH", "arch"], arch.clone());
+        }
+        if self.is_install {
+            set(&["ACTION"], "install".to_string());
+            set(&["DEPLOYMENT_POSTPROCESSING"], "YES".to_string());
         }
         facts
     }
@@ -537,7 +550,7 @@ fn is_in_set(set: &str, c: char) -> bool {
 
 /// Whether the last parts of a path fit a pattern that has as many. One that starts
 /// at the root is for the whole path.
-fn is_path_like(pattern: &str, path: &str) -> bool {
+pub(crate) fn is_path_like(pattern: &str, path: &str) -> bool {
     let (patterns, parts) = (pattern.split('/'), path.split('/'));
     let (wanted, count) = (patterns.clone().count(), parts.clone().count());
     let is_long_enough = if pattern.starts_with('/') {
@@ -591,6 +604,17 @@ mod tests {
             assignments.push(key, value, "Debug", &scope);
         }
         assignments.resolve()
+    }
+
+    #[test]
+    fn a_build_for_an_archive_is_an_install() {
+        let scope = Scope {
+            is_install: true,
+            ..Scope::default()
+        };
+        let facts = scope.facts();
+        assert!(facts.contains(&("ACTION", "install".to_string())));
+        assert!(facts.contains(&("DEPLOYMENT_POSTPROCESSING", "YES".to_string())));
     }
 
     #[test]

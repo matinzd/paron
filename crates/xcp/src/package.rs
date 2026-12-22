@@ -101,25 +101,7 @@ pub fn assemble(spec: &BundleSpec<'_>) -> io::Result<AppBundle> {
         .collect();
     let assets = compile_asset_catalogs(&catalogs, spec, &app_path)?;
 
-    // Copy-files phases: frameworks and plug-ins go into their own directory
-    // inside the bundle, where the loader looks for them.
-    for copy in spec.copy_files {
-        let target = if copy.destination.is_empty() {
-            app_path.join(copy.source.file_name().unwrap_or_default())
-        } else {
-            app_path
-                .join(&copy.destination)
-                .join(copy.source.file_name().unwrap_or_default())
-        };
-        if let Some(parent) = target.parent() {
-            fs::create_dir_all(parent)?;
-        }
-        if copy.source.is_dir() {
-            copy_tree(&copy.source, &target)?;
-        } else {
-            fs::copy(&copy.source, &target)?;
-        }
-    }
+    copy_files(spec.copy_files, &app_path)?;
     check_uncompiled_resources(spec.resources)?;
     for source in icon_composer_files(spec.resources) {
         eprintln!(
@@ -149,6 +131,25 @@ pub fn assemble(spec: &BundleSpec<'_>) -> io::Result<AppBundle> {
         executable,
         info_plist,
     })
+}
+
+/// Do what the copy-files phases of a target ask. `root` is its bundle, or the folder of
+/// a product that is not one.
+pub fn copy_files(copies: &[crate::pbxproj::CopyFile], root: &Path) -> io::Result<()> {
+    for copy in copies {
+        let folder = root.join(&copy.destination);
+        let target = folder.join(copy.source.file_name().unwrap_or_default());
+        fs::create_dir_all(&folder)?;
+        let copied = if copy.source.is_dir() {
+            copy_tree(&copy.source, &target)
+        } else {
+            fs::copy(&copy.source, &target).map(|_| ())
+        };
+        copied.map_err(|error| {
+            io::Error::new(error.kind(), format!("{}: {error}", copy.source.display()))
+        })?;
+    }
+    Ok(())
 }
 
 /// Seal a bundle the way a device expects: `_CodeSignature/CodeResources`, then
@@ -203,6 +204,12 @@ fn set_launch_screen(dict: &mut PlistDict, storyboards: &[String]) {
         };
         if storyboards.iter().any(|stem| stem == &name) {
             continue;
+        }
+        if !name.is_empty() {
+            eprintln!(
+                "xcp: warning: the launch screen '{name}' is not used: the app starts with an \
+                 empty one"
+            );
         }
         dict.entries_mut().retain(|(k, _)| k != key);
         if dict.get("UILaunchScreen").is_none() {
@@ -354,6 +361,13 @@ fn copy_resource(
     let target = destination.join(bundled_path(resource));
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent)?;
+    }
+    if source.extension().is_some_and(|e| e == "scnassets") {
+        eprintln!(
+            "xcp: warning: {}: the scenes in it are copied as they are: iOS cannot read a \
+             `.dae` file",
+            source.display()
+        );
     }
     if source.is_dir() {
         copy_tree(source, &target)?;

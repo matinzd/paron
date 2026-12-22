@@ -252,6 +252,7 @@ fn executor_builds_and_runs_cli() {
         toolchain,
         extra_link_args: Vec::new(),
         extra_include_dirs: Vec::new(),
+        is_install: false,
     };
 
     let output = executor
@@ -671,4 +672,76 @@ fn a_script_phase_declares_what_it_reads_and_writes() {
         phase.output_paths,
         vec!["$(BUILT_PRODUCTS_DIR)/Generated.stamp"]
     );
+}
+
+/// What the scripts and the copy-files phases of a program and of the library that it
+/// links do. Xcode does the same with this project.
+#[test]
+fn a_library_runs_its_scripts_and_copies_its_headers() {
+    let Some(target) = mac_target() else {
+        return;
+    };
+    let folder = std::env::temp_dir().join("xcp_test_phases");
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(folder.join("App.xcodeproj")).expect("makes a folder");
+    let write = |name: &str, text: &str| std::fs::write(folder.join(name), text).expect("writes");
+    write(
+        "main.c",
+        "int answer(void);\nint main(void) { return answer() - 42; }\n",
+    );
+    write("Part.h", "int answer(void);\n");
+    write(
+        "App.xcodeproj/project.pbxproj",
+        r#"{ objects = {
+            A1 = {isa = PBXProject; mainGroup = G1; targets = (T1, T2); buildConfigurationList = L1; };
+            G1 = {isa = PBXGroup; children = (F1, F2, F3); sourceTree = "<group>"; };
+            F1 = {isa = PBXFileReference; path = main.c; sourceTree = "<group>"; };
+            F2 = {isa = PBXFileReference; path = made.c; sourceTree = "<group>"; };
+            F3 = {isa = PBXFileReference; path = Part.h; sourceTree = "<group>"; };
+            B1 = {isa = PBXBuildFile; fileRef = F1; };
+            B2 = {isa = PBXBuildFile; fileRef = F2; };
+            B3 = {isa = PBXBuildFile; fileRef = F3; };
+            S1 = {isa = PBXSourcesBuildPhase; files = (B1); };
+            S2 = {isa = PBXSourcesBuildPhase; files = (B2); };
+            R1 = {isa = PBXShellScriptBuildPhase; shellPath = "/bin/sh -e";
+                  shellScript = "false\ntouch not-stopped"; };
+            R2 = {isa = PBXShellScriptBuildPhase; shellPath = "/usr/bin/awk -f";
+                  shellScript = "BEGIN { print \"int answer(void) { return 42; }\" > \"made.c\" }"; };
+            R3 = {isa = PBXShellScriptBuildPhase; shellPath = /bin/sh;
+                  shellScript = "touch after"; };
+            R4 = {isa = PBXShellScriptBuildPhase; shellPath = /bin/sh; shellScript = "touch installed";
+                  runOnlyForDeploymentPostprocessing = 1; };
+            H2 = {isa = PBXCopyFilesBuildPhase; dstSubfolderSpec = 16; dstPath = installed; files = (B3);
+                  runOnlyForDeploymentPostprocessing = 1; };
+            H1 = {isa = PBXCopyFilesBuildPhase; dstSubfolderSpec = 16; dstPath = include; files = (B3); };
+            L1 = {isa = XCConfigurationList; buildConfigurations = (C1); };
+            C1 = {isa = XCBuildConfiguration; name = Debug; buildSettings = { PRODUCT_NAME = "$(TARGET_NAME)"; }; };
+            D1 = {isa = PBXTargetDependency; target = T2; };
+            T1 = {isa = PBXNativeTarget; name = App; buildPhases = (S1, H1, H2, R3, R4); dependencies = (D1);
+                  buildConfigurationList = L1; productType = "com.apple.product-type.tool"; };
+            T2 = {isa = PBXNativeTarget; name = Part; buildPhases = (R2, S2, H1);
+                  buildConfigurationList = L1; productType = "com.apple.product-type.library.static"; };
+        }; rootObject = A1; }"#,
+    );
+    let build = folder.join("b");
+    try_build(&folder, "App", "Debug", &build, &target).expect("builds and runs");
+    for file in ["after", "b/App/include/Part.h", "b/Part/include/Part.h"] {
+        assert!(folder.join(file).is_file(), "{file}");
+    }
+    let installed = ["installed", "b/App/installed/Part.h"].map(|file| folder.join(file));
+    assert!(installed.iter().all(|file| !file.exists()));
+
+    // Phases for install builds only also run when the project asks for it.
+    let path = folder.join("App.xcodeproj/project.pbxproj");
+    let text = std::fs::read_to_string(&path).expect("reads");
+    let setting = "buildSettings = { DEPLOYMENT_POSTPROCESSING = YES;";
+    std::fs::write(&path, text.replace("buildSettings = {", setting)).expect("writes");
+    try_build(&folder, "App", "Debug", &build, &target).expect("builds and runs");
+    assert!(installed.iter().all(|file| file.is_file()));
+
+    // The arguments of the shell count: `-e` stops at the first command that fails.
+    std::fs::write(&path, text.replace("(R2, S2, H1)", "(R1, S2, H1)")).expect("writes");
+    let error = try_build(&folder, "App", "Debug", &build, &target).expect_err("stops");
+    assert!(matches!(error, BuildError::Script(_)), "{error}");
+    assert!(!folder.join("not-stopped").exists());
 }

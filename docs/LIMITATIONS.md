@@ -58,8 +58,8 @@ warning for each thing it leaves out. A damaged `Contents.json` stops the build.
 * **Dark and tinted app icons**, slicing and alignment insets, images for a size class, a
   display gamut or a language, and colours for a language.
 * **Images and colours for Mac Catalyst.**
-* **Six rare kinds of set** (`.glyphset`, `.iconbadgeset`, `.iconstack`, `.iconstackgroup`,
-  `.modelset` and `.sidebariconset`) are taken for plain folders: **no message**.
+* **Six rare kinds of set**: `.glyphset`, `.iconbadgeset`, `.iconstack`, `.iconstackgroup`,
+  `.modelset` and `.sidebariconset`.
 * **A colour that `actool` guesses at**: one with a component that is not a number, or
   without a colour space that `xcp` knows. `actool` gives the first white.
 * **Icon Composer files** (`.icon`) are copied into the app as they are, so the app has a
@@ -80,8 +80,30 @@ An `Assets.car` compiled on a Mac has none of these limits ([`ASSETS.md`](ASSETS
   stop the build, which names the compiler they need. So do `lex`, `yacc`, `mig`, `iig`,
   DTrace and OpenCL sources. An app without its `default.metallib` or `.momd` would fail when it
   runs. `XCP_IGNORE_UNCOMPILED_SOURCES` and `XCP_COPY_UNCOMPILED_RESOURCES` override this.
-* **The scenes in a `.scnassets` folder** are copied and not converted: **no message**. Xcode
+* **The scenes in a `.scnassets` folder** are copied and not converted, with a warning. Xcode
   makes them load faster, and changes a `.dae` file into a form that iOS can read.
+* **A string catalogue with substitutions** (`%#@files@`) stops the build.
+* **A launch screen storyboard** is not used, with a warning: the app starts with an empty launch
+  screen. One that is compiled on a Mac is used ([`ASSETS.md`](ASSETS.md)).
+
+## Parts of a project
+
+`xcp` builds an app, a command line tool, a unit test bundle, and the static libraries that they
+link. Another product type is refused by name. The build names what it leaves out of a project:
+
+| Part of the project | What happens |
+| --- | --- |
+| A framework, a dynamic library or a resource bundle of the project | stops the build when the app links or contains it, because the app needs it. A warning when the app only depends on it: the app of Xcode does not have it either |
+| An app extension, a watch app, an app clip or a tool | a warning, and the app does not have it |
+| The app that a test bundle runs in | a warning: it is compiled for its module, and the tests run without it |
+| An aggregate target or an external build system | stops the build, because it can make code or resources |
+| A product of another `.xcodeproj` | stops the build when the target links or copies it. A warning when it only depends on it |
+| A build rule of the project | stops the build when the target has a file for it |
+| An `.xcframework` without a framework for the platform, or with a static library | stops the build |
+| Public headers of a Headers phase, and phases for Mac such as Rez and AppleScript | a warning |
+| A plug-in of a Swift package, and the `swiftSettings` and `linkerSettings` of a package | a warning |
+| A file in a Swift package that is not a Swift file | a warning |
+| The other targets of a scheme, and its scripts before and after the build | a warning |
 
 ## Projects and toolchain
 
@@ -94,8 +116,6 @@ An `Assets.car` compiled on a Mac has none of these limits ([`ASSETS.md`](ASSETS
   settings of a new Xcode project.
 * **The `Info.plist` has no version of Xcode**: `DTXcode`, `DTXcodeBuild` and
   `BuildMachineOSBuild` are left out, because Linux has none. The App Store may ask for them.
-* **Frameworks and app extensions that the project builds** are not linked and not embedded: **no
-  message**. Static libraries are linked.
 * **No `.dSYM` file**, and an archive keeps its symbols: **no message**.
 * **A header is found by its path.** Xcode also finds each header of the project by its name
   alone. Here the folder must be in `HEADER_SEARCH_PATHS` or `USER_HEADER_SEARCH_PATHS`, or the

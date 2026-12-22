@@ -31,14 +31,15 @@ the stage table in [`FEATURES.md`](FEATURES.md).
   on `xcp` for a store build.
 * **Build settings that are not applied.** The build warns about sanitizers, coverage, profiles
   and link-time optimization. The first three need a library of the compiler in the app.
-* **Frameworks and app extensions of the project.** A target that depends on one builds without
-  it and without a message. At least say so.
+* **Frameworks and app extensions of the project.** A framework stops the build and an extension
+  gives a warning. Building them comes next, then resource bundles, aggregate targets and build
+  rules ([`LIMITATIONS.md`](LIMITATIONS.md#parts-of-a-project)).
 * **Header maps.** Xcode finds each header of a project by its name alone. `xcp` needs its
   folder in a search path.
 * **`.dSYM` files, and an archive without symbols.** The container has no `dsymutil`.
-* **What is lost without a message.** Six kinds of set in an asset catalogue are dropped. Each
-  one must compile, print a warning or stop the build.
-  [`COVERAGE.md`](COVERAGE.md) lists them as **Lost** and **Not known**.
+* **What is lost without a message.** The settings of other tools than the compilers and the
+  linker. [`COVERAGE.md`](COVERAGE.md) lists them as **Not known**, and
+  [`LIMITATIONS.md`](LIMITATIONS.md) marks what else has **no message**.
 * **The rest of Interface Builder.** Simple storyboards and xibs compile, with
   outlets, actions, constraints, segues, navigation, tab bar and table view controllers.
   Other views and other controllers are refused, and so are menus and attributed text
@@ -205,9 +206,9 @@ said so:
 
 ### 8. Copy-files and shell script phases
 
-* **`PBXCopyFilesBuildPhase`** puts frameworks and plug-ins where the loader looks
-  (`Frameworks/`, `PlugIns/`, or a `dstPath`), and they are sealed into the
-  signature with everything else.
+* **`PBXCopyFilesBuildPhase`** puts files in the folder that Xcode puts them in, measured for
+  each `dstSubfolderSpec`, with `dstPath` inside it. They are sealed into the signature with
+  everything else.
 * **`PBXShellScriptBuildPhase`** runs in phase order: scripts before the sources
   phase generate code, scripts after it work on the bundle and run once it exists
   — before signing, so their output is sealed. They get `ACTION`,

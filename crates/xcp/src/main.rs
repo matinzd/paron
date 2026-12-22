@@ -497,9 +497,10 @@ fn main() {
             toolchain: toolchain.clone(),
             extra_link_args: link_args.clone(),
             extra_include_dirs: Vec::new(),
+            is_install: false,
         };
         let output = executor
-            .build(
+            .build_with_dependencies(
                 &project,
                 &base_dir,
                 &out_build_dir,

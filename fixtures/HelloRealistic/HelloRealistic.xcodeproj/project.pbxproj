@@ -17,7 +17,7 @@
 		DD0000000000000000000054 /* Embed Payload */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
-			dstPath = Frameworks;
+			dstPath = "";
 			dstSubfolderSpec = 10;
 			files = (
 				DD0000000000000000000051 /* payload.txt in CopyFiles */,

@@ -79,10 +79,13 @@ impl Coverage {
             products: record
                 .products
                 .iter()
-                .map(|name| {
-                    // The code looks at the end of the identifier.
-                    let kind = name.rsplit_once("product-type").map_or("", |(_, it)| it);
-                    named(name, code.contains(&format!("\"{kind}\"")))
+                .map(|name| Row {
+                    name: name.clone(),
+                    status: if xcp::left_out::is_built(name) {
+                        Status::Named
+                    } else {
+                        Status::Refused
+                    },
                 })
                 .collect(),
             files: files(record, &code),
@@ -144,17 +147,6 @@ fn build_setting(name: &str, code: &str) -> Row {
     Row {
         name: name.to_string(),
         status,
-    }
-}
-
-fn named(name: &str, is_named: bool) -> Row {
-    Row {
-        name: name.to_string(),
-        status: if is_named {
-            Status::Named
-        } else {
-            Status::Unnamed
-        },
     }
 }
 

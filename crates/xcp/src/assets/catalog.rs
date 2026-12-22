@@ -166,7 +166,13 @@ impl Compiler<'_> {
                 | "gcleaderboardset"
                 | "iconset"
                 | "solidimagestack"
-                | "solidimagestacklayer" => {
+                | "solidimagestacklayer"
+                | "glyphset"
+                | "iconbadgeset"
+                | "iconstack"
+                | "iconstackgroup"
+                | "modelset"
+                | "sidebariconset" => {
                     self.warn(
                         &path,
                         &format!("a `.{extension}` is not supported: left out"),

@@ -54,6 +54,11 @@ pub fn compile(text: &str, table: &str) -> Result<Vec<CompiledStrings>, String> 
             continue;
         };
         for (language, localization) in localizations {
+            if localization.get("substitutions").is_some() {
+                return Err(format!(
+                    "the '{key}' entry in {language} has substitutions, which this cannot compile"
+                ));
+            }
             if let Some(unit) = string_unit(localization) {
                 plain
                     .entry(language.clone())
@@ -201,6 +206,15 @@ mod tests {
       },
       "version" : "1.0"
     }"#;
+
+    #[test]
+    fn substitutions_are_refused() {
+        let text = r#"{ "strings": { "%lld files": { "localizations": { "en": {
+            "stringUnit": { "value": "%#@files@" },
+            "substitutions": { "files": {} } } } } } }"#;
+        let error = compile(text, "Localizable").expect_err("cannot compile");
+        assert!(error.contains("substitutions"), "{error}");
+    }
 
     #[test]
     fn a_catalogue_compiles_to_one_strings_file_per_language() {

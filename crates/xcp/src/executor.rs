@@ -18,16 +18,22 @@ pub fn script_paths(
     phase: &crate::pbxproj::ScriptPhase,
     project_dir: &Path,
     settings: &ResolvedSettings,
-) -> (Vec<PathBuf>, Vec<PathBuf>) {
+) -> std::io::Result<(Vec<PathBuf>, Vec<PathBuf>)> {
     let expand = |text: &str| -> PathBuf { project_dir.join(settings.expand(text)) };
 
-    let collect = |paths: &[String], lists: &[String]| -> Vec<PathBuf> {
+    let collect = |paths: &[String], lists: &[String]| -> std::io::Result<Vec<PathBuf>> {
         let mut out: Vec<PathBuf> = paths.iter().map(|path| expand(path)).collect();
         for list in lists {
             let list_path = expand(list);
-            let Ok(contents) = std::fs::read_to_string(&list_path) else {
-                continue;
-            };
+            let contents = std::fs::read_to_string(&list_path).map_err(|error| {
+                std::io::Error::new(
+                    error.kind(),
+                    format!(
+                        "unable to load contents of file list '{}': {error}",
+                        list_path.display()
+                    ),
+                )
+            })?;
             for line in contents.lines() {
                 let line = line.trim();
                 if line.is_empty() || line.starts_with('#') {
@@ -36,13 +42,13 @@ pub fn script_paths(
                 out.push(expand(line));
             }
         }
-        out
+        Ok(out)
     };
 
-    (
-        collect(&phase.input_paths, &phase.input_file_lists),
-        collect(&phase.output_paths, &phase.output_file_lists),
-    )
+    Ok((
+        collect(&phase.input_paths, &phase.input_file_lists)?,
+        collect(&phase.output_paths, &phase.output_file_lists)?,
+    ))
 }
 
 /// Whether a phase can be skipped: it declared outputs, they all exist, and none
@@ -80,6 +86,21 @@ pub fn script_is_up_to_date(inputs: &[PathBuf], outputs: &[PathBuf]) -> bool {
     true
 }
 
+/// What to take from an `.xcframework`: the platform, the architecture, and whether it is
+/// for the simulator.
+fn framework_slice(target: &BuildTarget) -> Option<(&str, &str, bool)> {
+    let arch = match target.triple.split('-').next()? {
+        "aarch64" => "arm64",
+        arch => arch,
+    };
+    let platform = if target.triple.contains("-apple-macos") {
+        "macos"
+    } else {
+        "ios"
+    };
+    Some((platform, arch, target.triple.contains("-simulator")))
+}
+
 /// An iOS device target, as opposed to the simulator or the host.
 fn is_ios_device(target: &BuildTarget) -> bool {
     target.triple.contains("-apple-ios") && !target.triple.ends_with("-simulator")
@@ -94,6 +115,8 @@ pub enum BuildError {
     NoSources(String),
     /// Sources that need a compiler this tool does not have.
     UncompiledSources(Vec<(String, &'static str)>),
+    /// Parts of the project that cannot be built yet, and that the product needs.
+    NotSupported(Vec<String>),
     /// One or more compile commands failed.
     Compile(Vec<String>),
     /// The link step failed.
@@ -123,6 +146,13 @@ impl std::fmt::Display for BuildError {
                 write!(
                     f,
                     "\n\nset XCP_IGNORE_UNCOMPILED_SOURCES=1 to build without them"
+                )
+            }
+            BuildError::NotSupported(parts) => {
+                write!(
+                    f,
+                    "xcp cannot build this project yet:\n  {}",
+                    parts.join("\n  ")
                 )
             }
             BuildError::Compile(errors) => {
@@ -175,14 +205,17 @@ pub struct Executor {
     /// Extra `-I` directories for compilation: where a local package's modules
     /// were built.
     pub extra_include_dirs: Vec<PathBuf>,
+    /// Whether the build is for an archive. Phases that are for install builds only run
+    /// then.
+    pub is_install: bool,
 }
 
 impl Executor {
     /// Build `target_name` **and everything it depends on**, dependencies first.
     ///
     /// A static-library dependency is compiled and archived, and its archive is
-    /// handed to the dependent target's link line; an application dependency is
-    /// built for its side effects (resources, bundles) but not linked.
+    /// handed to the dependent target's link line. What else the project has and a
+    /// build leaves out is reported first ([`crate::left_out`]).
     #[expect(
         clippy::too_many_arguments,
         reason = "a build needs its project, directories, target and configuration"
@@ -197,6 +230,15 @@ impl Executor {
         build_target: &BuildTarget,
         run: bool,
     ) -> Result<BuildOutput, BuildError> {
+        let order = project.build_order(target_name);
+        self.report_left_out(
+            project,
+            base_dir,
+            build_dir,
+            &order,
+            config_name,
+            build_target,
+        )?;
         let mut executor = self.clone();
         // A local package is part of the project: its targets become modules to
         // import and libraries to link.
@@ -211,7 +253,6 @@ impl Executor {
         executor
             .extra_include_dirs
             .extend(packages.module_dirs.iter().cloned());
-        let order = project.build_order(target_name);
         let mut libraries: Vec<PathBuf> = Vec::new();
         let mut library_dirs: Vec<PathBuf> = Vec::new();
 
@@ -265,8 +306,47 @@ impl Executor {
         )
     }
 
-    /// Build `name` as a static library and return its archive, or build it for
-    /// its side effects and return nothing.
+    fn scope(&self, base_dir: &Path, products_dir: &Path, target: &BuildTarget) -> Scope {
+        Scope {
+            is_install: self.is_install,
+            ..Scope::new(base_dir, products_dir, target)
+        }
+    }
+
+    /// Print a warning for each part of the targets in `order` that is left out, or stop
+    /// when the product needs one.
+    fn report_left_out(
+        &self,
+        project: &PbxProject,
+        base_dir: &Path,
+        build_dir: &Path,
+        order: &[String],
+        config_name: &str,
+        build_target: &BuildTarget,
+    ) -> Result<(), BuildError> {
+        // The last one is what the build makes.
+        let refusal = order.last();
+        let refusal = refusal.and_then(|name| crate::left_out::refusal(project, name));
+        let mut errors = Vec::from_iter(refusal);
+        let slice = framework_slice(build_target);
+        for name in order {
+            let scope = self.scope(base_dir, &build_dir.join(name), build_target);
+            let settings = project.resolve_settings_in(name, config_name, &scope)?;
+            let left_out = crate::left_out::of_target(project, base_dir, &settings, slice);
+            for warning in left_out.warnings {
+                eprintln!("xcp: warning: {warning}");
+            }
+            errors.extend(left_out.errors);
+        }
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(BuildError::NotSupported(errors))
+        }
+    }
+
+    /// Build `name` as a static library and return its archive. Another target is only
+    /// compiled, for its module, and gives nothing.
     pub fn build_library(
         &self,
         project: &crate::pbxproj::PbxProject,
@@ -276,14 +356,15 @@ impl Executor {
         config_name: &str,
         build_target: &BuildTarget,
     ) -> Result<Option<PathBuf>, BuildError> {
-        let scope = Scope::new(base_dir, &build_dir.join(name), build_target);
+        let scope = self.scope(base_dir, &build_dir.join(name), build_target);
         let settings = project.resolve_settings_in(name, config_name, &scope)?;
-        let sources = project.sources_to_build(base_dir, &settings);
-        if sources.is_empty() {
-            return Ok(None); // nothing to compile: an aggregate or resource target
-        }
         let target_dir = build_dir.join(name);
         std::fs::create_dir_all(&target_dir)?;
+        self.run_script_phases(project, base_dir, &settings, name, true)?;
+        let sources = project.sources_to_build(base_dir, &settings);
+        if sources.is_empty() {
+            return Ok(None); // nothing to compile: a library of headers
+        }
         let executor = self.for_swift(&sources, build_target)?;
         let objects =
             executor.compile(&sources, &settings, build_target, base_dir, build_dir, name)?;
@@ -296,6 +377,11 @@ impl Executor {
         let product = settings.text("PRODUCT_NAME");
         let archive = target_dir.join(format!("lib{product}.a"));
         crate::command::archive(&archive, &objects).map_err(BuildError::Link)?;
+        let slice = framework_slice(build_target);
+        let copies = project.resolve_copy_files_for(base_dir, &settings, slice);
+        crate::package::copy_files(&copies, &target_dir)
+            .map_err(|e| BuildError::Package(e.to_string()))?;
+        self.run_script_phases(project, base_dir, &settings, name, false)?;
         Ok(Some(archive))
     }
 
@@ -316,7 +402,7 @@ impl Executor {
         build_target: &BuildTarget,
         run: bool,
     ) -> Result<BuildOutput, BuildError> {
-        let scope = Scope::new(base_dir, &build_dir.join(target_name), build_target);
+        let scope = self.scope(base_dir, &build_dir.join(target_name), build_target);
         let settings = project.resolve_settings_in(target_name, config_name, &scope)?;
 
         let sources = project.sources_to_build(base_dir, &settings);
@@ -364,21 +450,7 @@ impl Executor {
             ));
         }
 
-        // An `.xcframework` needs its slice chosen for what is being built.
-        let platform_arch = build_target.triple.split('-').next().map(|arch| {
-            (
-                "ios".to_string(),
-                if arch == "aarch64" {
-                    "arm64".to_string()
-                } else {
-                    arch.to_string()
-                },
-                build_target.triple.contains("-simulator"),
-            )
-        });
-        let slice = platform_arch
-            .as_ref()
-            .map(|(platform, arch, simulator)| (platform.as_str(), arch.as_str(), *simulator));
+        let slice = framework_slice(build_target);
         let mut link_args = project.resolve_frameworks_for(base_dir, target_name, slice);
         link_args.extend(self.extra_link_args.iter().cloned());
         let runtime = crate::swift::runtime_library(&self.toolchain, build_target, &target_dir)
@@ -408,6 +480,7 @@ impl Executor {
 
         // An application product is more than its executable: assemble the
         // bundle a device expects.
+        let copies = project.resolve_copy_files_for(base_dir, &settings, slice);
         let app_bundle = if Self::is_application(project, target_name)
             || Self::is_test_bundle(project, target_name)
         {
@@ -422,7 +495,7 @@ impl Executor {
                 settings: &settings,
                 destination: &target_dir,
                 minimum_os: Some(&minimum_os),
-                copy_files: &project.resolve_copy_files_for(base_dir, target_name, slice),
+                copy_files: &copies,
             };
             let bundle =
                 crate::package::assemble(&spec).map_err(|e| BuildError::Package(e.to_string()))?;
@@ -433,6 +506,9 @@ impl Executor {
                 .map_err(|e| BuildError::Package(format!("signing: {e}")))?;
             Some(bundle)
         } else {
+            crate::package::copy_files(&copies, &target_dir)
+                .map_err(|e| BuildError::Package(e.to_string()))?;
+            self.run_script_phases(project, base_dir, &settings, target_name, false)?;
             None
         };
 
@@ -455,21 +531,13 @@ impl Executor {
 
     /// Whether `target_name` produces a test bundle.
     fn is_test_bundle(project: &crate::pbxproj::PbxProject, target_name: &str) -> bool {
-        project
-            .target(target_name)
-            .and_then(|t| t.string("productType"))
-            .map(|product_type| product_type.ends_with(".bundle.unit-test"))
-            .unwrap_or(false)
+        project.has_product_type(target_name, ".bundle.unit-test")
     }
 
     /// Whether `target_name` produces an application (a bundle) rather than a
     /// plain executable.
     fn is_application(project: &crate::pbxproj::PbxProject, target_name: &str) -> bool {
-        project
-            .target(target_name)
-            .and_then(|t| t.string("productType"))
-            .map(|product_type| product_type.ends_with(".application"))
-            .unwrap_or(false)
+        project.has_product_type(target_name, ".application")
     }
 
     /// Run a target's shell script phases. A script has every build setting in its
@@ -490,26 +558,31 @@ impl Executor {
             return Ok(());
         }
         for phase in project.script_phase_details(target_name) {
-            if phase.before_sources != before_sources {
+            let is_skipped = phase.is_for_install && !settings.is_yes("DEPLOYMENT_POSTPROCESSING");
+            if phase.before_sources != before_sources || is_skipped {
                 continue;
             }
             let name = phase.name.clone();
-            let script = phase.script.clone();
             // A phase that declares its inputs and outputs is only run when
             // something it reads has changed — the same rule Xcode applies.
-            let (inputs, outputs) = script_paths(&phase, base_dir, settings);
+            let (inputs, outputs) = script_paths(&phase, base_dir, settings)
+                .map_err(|e| BuildError::Script(format!("'{name}': {e}")))?;
             if script_is_up_to_date(&inputs, &outputs) {
                 eprintln!("xcp: skipping script phase '{name}' (up to date)");
                 continue;
             }
             eprintln!("xcp: running script phase '{name}'");
-            let status = Command::new("/bin/sh")
-                .arg("-c")
-                .arg(&script)
+            // In a file, as in Xcode: `-c` is not for a script in every shell.
+            let file = Path::new(settings.text("BUILT_PRODUCTS_DIR")).join("script-phase");
+            std::fs::write(&file, &phase.script)?;
+            let mut shell = phase.shell.split_whitespace();
+            let status = Command::new(shell.next().unwrap_or("/bin/sh"))
+                .args(shell)
+                .arg(&file)
                 .current_dir(base_dir)
                 .envs(&settings.settings)
                 .status()
-                .map_err(|e| BuildError::Script(format!("{name}: {e}")))?;
+                .map_err(|e| BuildError::Script(format!("'{name}': {}: {e}", phase.shell)))?;
             if !status.success() {
                 return Err(BuildError::Script(format!(
                     "'{name}' exited with {:?}",
@@ -781,6 +854,8 @@ mod script_phase_tests {
     fn phase() -> ScriptPhase {
         ScriptPhase {
             name: "Generate".to_string(),
+            shell: "/bin/sh".to_string(),
+            is_for_install: false,
             script: "true".to_string(),
             before_sources: true,
             input_paths: Vec::new(),
@@ -788,6 +863,15 @@ mod script_phase_tests {
             input_file_lists: Vec::new(),
             output_file_lists: Vec::new(),
         }
+    }
+
+    #[test]
+    fn a_file_list_that_is_not_there_stops_the_build() {
+        let mut phase = phase();
+        phase.input_file_lists = vec!["no.xcfilelist".to_string()];
+        let error = script_paths(&phase, Path::new("/p"), &ResolvedSettings::default())
+            .expect_err("the list is missing");
+        assert!(error.to_string().contains("'/p/no.xcfilelist'"), "{error}");
     }
 
     #[test]
@@ -833,7 +917,7 @@ mod script_phase_tests {
             .into(),
             ..ResolvedSettings::default()
         };
-        let (inputs, outputs) = script_paths(&phase, &dir, &settings);
+        let (inputs, outputs) = script_paths(&phase, &dir, &settings).expect("reads the lists");
         assert_eq!(
             inputs,
             vec![

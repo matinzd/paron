@@ -93,7 +93,15 @@ pub fn select(bundle: &Path, platform: &str, arch: &str, simulator: bool) -> Res
         .get("LibraryIdentifier")
         .and_then(|value| value.as_str_value())
         .ok_or_else(|| format!("{}: a slice has no LibraryIdentifier", bundle.display()))?;
-    let framework = bundle.join(identifier).join(format!("{name}.framework"));
+    let library = library.get("LibraryPath").and_then(Plist::as_str_value);
+    let library = library.map_or_else(|| format!("{name}.framework"), str::to_string);
+    let Some(name) = library.strip_suffix(".framework").map(str::to_string) else {
+        return Err(format!(
+            "{} holds {library}, and only a framework can be linked yet",
+            bundle.display()
+        ));
+    };
+    let framework = bundle.join(identifier).join(&library);
     if !framework.is_dir() {
         return Err(format!("{} is missing", framework.display()));
     }
@@ -144,6 +152,21 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn a_bundle_with_a_library_is_refused_by_name() {
+        let dir = std::env::temp_dir().join("xcp_xcframework_library");
+        let _ = std::fs::remove_dir_all(&dir);
+        let bundle = make_bundle(&dir, &[("ios-arm64", "ios", "", vec!["arm64"])]);
+        let plist = bundle.join("Info.plist");
+        let text = std::fs::read_to_string(&plist).unwrap().replace(
+            "<key>SupportedPlatform</key>",
+            "<key>LibraryPath</key><string>libKit.a</string><key>SupportedPlatform</key>",
+        );
+        std::fs::write(&plist, text).unwrap();
+        let error = select(&bundle, "ios", "arm64", false).expect_err("holds a library");
+        assert!(error.contains("libKit.a"), "{error}");
     }
 
     #[test]

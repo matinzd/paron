@@ -487,6 +487,13 @@ fn perform_build(
     let failed = |message: String| Failure(message, EXIT_FAILED);
     let target =
         resolve_target(project, invocation, Path::new(&invocation.project)).map_err(failed)?;
+    if invocation.target.is_none() {
+        let scheme = invocation.scheme.as_deref();
+        let scheme = scheme.and_then(|it| crate::scheme::load(&invocation.project, it));
+        for warning in scheme.map_or_else(Vec::new, |it| left_out_of(&it, project, &target)) {
+            eprintln!("xcp: warning: {warning}");
+        }
+    }
     let configuration = invocation.configuration.as_deref().unwrap_or("Debug");
     let base_dir = absolute(&project_dir(&invocation.project))?;
     let build_dir = absolute(&build_dir_for(
@@ -509,7 +516,10 @@ fn perform_build(
         build_target.triple = ios_triple(version, build_target.triple.contains("-simulator"));
     }
 
-    let mut executor = Executor::default();
+    let mut executor = Executor {
+        is_install: invocation.action == Action::Archive,
+        ..Executor::default()
+    };
     // The project may name its entitlements file; the team comes from the
     // command line or the project's settings.
     let entitlements_file = settings
@@ -545,6 +555,28 @@ fn perform_build(
             false,
         )
         .map_err(|e| failed(e.to_string()))
+}
+
+/// What a scheme asks for and a build of `target` does not do, each one line.
+fn left_out_of(scheme: &crate::scheme::Scheme, project: &PbxProject, target: &str) -> Vec<String> {
+    let name = &scheme.name;
+    let built = project.build_order(target);
+    let entries = scheme.build_entries.iter();
+    let mut warnings: Vec<String> = entries
+        .filter(|entry| entry.build_for_running && !built.contains(&entry.target))
+        .map(|entry| {
+            format!(
+                "only '{target}' is built: '{}' is left out (in scheme '{name}')",
+                entry.target
+            )
+        })
+        .collect();
+    if scheme.has_build_scripts {
+        warnings.push(format!(
+            "the scripts before and after the build do not run (in scheme '{name}')"
+        ));
+    }
+    warnings
 }
 
 /// A path that a command can use from another directory.

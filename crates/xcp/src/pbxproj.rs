@@ -107,6 +107,10 @@ pub struct RemotePackage {
 pub struct ScriptPhase {
     pub name: String,
     pub script: String,
+    /// What runs the script, with its arguments: `/bin/sh`.
+    pub shell: String,
+    /// Whether it is for install builds only, such as an archive.
+    pub is_for_install: bool,
     /// Whether it runs before the sources phase rather than after it.
     pub before_sources: bool,
     pub input_paths: Vec<String>,
@@ -116,14 +120,14 @@ pub struct ScriptPhase {
     pub output_file_lists: Vec<String>,
 }
 
-/// A file a copy-files phase places inside the bundle.
+/// A file that a copy-files phase places.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CopyFile {
     /// The file on disk.
     pub source: PathBuf,
-    /// The bundle subdirectory it belongs in (`Frameworks`, `PlugIns`, or empty
-    /// for the bundle root).
-    pub destination: String,
+    /// The folder it belongs in, relative to the bundle (`Frameworks`, `PlugIns`, or
+    /// empty for its root) or absolute.
+    pub destination: PathBuf,
 }
 
 /// A source file belonging to a target, with its resolved absolute path.
@@ -156,6 +160,8 @@ struct SynchronizedFile {
     destination: Option<String>,
     file_type: String,
     flags: String,
+    /// Whether the app starts when this library is not there.
+    is_weak: bool,
 }
 
 /// What a walk of the group tree has found so far.
@@ -242,27 +248,84 @@ impl PbxProject {
         self.objects.values().filter(|o| o.isa == isa).collect()
     }
 
-    /// The files of a target's build phases of one kind, each with its build file:
-    /// the object that holds what the target wants for this file only. A file that is
-    /// for other platforms than iOS is left out.
-    fn phase_files(&self, target_name: &str, phase_isa: &str) -> Vec<(&PbxObject, &PbxObject)> {
+    /// The build phases of a target.
+    pub(crate) fn phases(&self, target_name: &str) -> Vec<&PbxObject> {
         let phases = self
             .target(target_name)
             .map_or_else(Vec::new, |target| target.ids("buildPhases"));
         phases
             .into_iter()
             .filter_map(|id| self.objects.get(id))
-            .filter(|phase| phase.isa == phase_isa)
-            .flat_map(|phase| phase.ids("files"))
+            .collect()
+    }
+
+    /// The files of a build phase, each with its build file: the object that holds what
+    /// the target wants for this file only. A file that is for other platforms than iOS
+    /// is left out.
+    pub(crate) fn files_of(&self, phase: &PbxObject) -> Vec<(&PbxObject, &PbxObject)> {
+        phase
+            .ids("files")
+            .into_iter()
             .filter_map(|id| self.objects.get(id))
-            .filter(|file| {
-                let mut platforms = file.strings("platformFilters").unwrap_or_default();
-                platforms.extend(file.string("platformFilter"));
-                is_for_ios(&platforms)
-            })
+            .filter(|file| is_object_for_ios(file))
             .filter_map(|file| {
                 let reference = self.objects.get(&file.string("fileRef")?)?;
                 Some((file, reference))
+            })
+            .collect()
+    }
+
+    /// The files of a target's build phases of one kind, without the products that
+    /// [`crate::left_out`] reports.
+    fn phase_files(&self, target_name: &str, phase_isa: &str) -> Vec<(&PbxObject, &PbxObject)> {
+        self.phases(target_name)
+            .into_iter()
+            .filter(|phase| phase.isa == phase_isa)
+            .flat_map(|phase| self.files_of(phase))
+            .filter(|(_, reference)| !self.is_unbuilt_product(reference))
+            .collect()
+    }
+
+    /// The target of this project that makes the file `reference`.
+    pub(crate) fn target_making(&self, reference: &PbxObject) -> Option<&PbxObject> {
+        self.targets()
+            .into_iter()
+            .find(|target| target.string("productReference").as_ref() == Some(&reference.id))
+    }
+
+    /// Whether a target of this project makes the file, and a build of another target
+    /// does not make it first.
+    fn is_unbuilt_product(&self, reference: &PbxObject) -> bool {
+        self.target_making(reference)
+            .and_then(|target| target.string("name"))
+            .is_some_and(|name| !self.is_static_library(&name))
+    }
+
+    /// The files of a variant group, one for each language: the reference, its path, and
+    /// where it goes, such as `en.lproj/Main.strings`.
+    fn variants<'a>(
+        &'a self,
+        group: &PbxObject,
+        all_paths: &'a BTreeMap<String, PathBuf>,
+    ) -> Vec<(&'a PbxObject, &'a Path, String)> {
+        let group_name = group.string("name").unwrap_or_default();
+        group
+            .ids("children")
+            .into_iter()
+            .filter_map(|id| Some((self.objects.get(id)?, all_paths.get(id)?)))
+            .map(|(child, path)| {
+                let language = child.string("name").unwrap_or_default();
+                // The base may be a storyboard and its translations `.strings`, so the
+                // name is the file's own.
+                let name = path
+                    .file_name()
+                    .map_or(group_name.as_str().into(), |name| name.to_string_lossy());
+                let destination = if language.is_empty() {
+                    group_name.clone()
+                } else {
+                    format!("{language}.lproj/{name}")
+                };
+                (child, path.as_path(), destination)
             })
             .collect()
     }
@@ -290,37 +353,17 @@ impl PbxProject {
                     || filetype::rule(&Self::type_of(reference, path)) == Rule::Process
             };
             for (_, reference) in self.phase_files(target_name, phase) {
-                // A localised resource is a variant group: one file per
-                // language, each belonging in `<language>.lproj/`.
                 if reference.isa == "PBXVariantGroup" {
-                    let file_name = reference.string("name").unwrap_or_default();
-                    for child_id in reference.ids("children") {
-                        let Some(child) = self.objects.get(child_id) else {
-                            continue;
-                        };
-                        let Some(path) = all_paths.get(child_id) else {
-                            continue;
-                        };
-                        if !is_wanted(child, path) {
-                            continue;
-                        }
-                        let language = child.string("name").unwrap_or_default();
-                        let destination = if language.is_empty() {
-                            file_name.clone()
-                        } else {
-                            // The base may be a storyboard and its
-                            // translations `.strings`, so the name is the
-                            // file's own.
-                            let name = path
-                                .file_name()
-                                .map_or(file_name.as_str().into(), |name| name.to_string_lossy());
-                            format!("{language}.lproj/{name}")
-                        };
-                        resources.push(Resource {
-                            source: path.clone(),
-                            destination: Some(destination),
-                        });
-                    }
+                    let variants = self.variants(reference, &all_paths);
+                    resources.extend(
+                        variants
+                            .into_iter()
+                            .filter(|(child, path, _)| is_wanted(child, path))
+                            .map(|(_, path, destination)| Resource {
+                                source: path.to_path_buf(),
+                                destination: Some(destination),
+                            }),
+                    );
                 } else if let Some(path) = all_paths.get(&reference.id) {
                     if is_wanted(reference, path) {
                         resources.push(Resource {
@@ -417,6 +460,8 @@ impl PbxProject {
                 let flags = of_file(&sets, "additionalCompilerFlagsByRelativePath", &relative)
                     .and_then(text)
                     .unwrap_or_default();
+                let is_weak = of_file(&sets, "attributesByRelativePath", &relative)
+                    .is_some_and(|value| strings_of(&value).iter().any(|it| it == "Weak"));
                 let language = Path::new(&relative)
                     .parent()
                     .filter(|parent| parent.extension().is_some_and(|it| it == "lproj"))
@@ -430,6 +475,7 @@ impl PbxProject {
                     destination,
                     file_type,
                     flags,
+                    is_weak,
                 });
             }
         }
@@ -476,7 +522,7 @@ impl PbxProject {
                 if let Some(folder) = file.path.parent() {
                     arguments.push(format!("-F{}", folder.display()));
                 }
-                arguments.extend(link_file(&file.path, Some(&file.path), false, slice));
+                arguments.extend(link_file(&file.path, Some(&file.path), file.is_weak, slice));
             }
         }
         arguments
@@ -496,10 +542,7 @@ impl PbxProject {
             let Some(path) = object.string("relativePath") else {
                 continue;
             };
-            let dir = base_dir.join(path);
-            if dir.join("Package.swift").is_file() {
-                out.push(dir);
-            }
+            out.push(base_dir.join(path));
         }
         out.sort();
         out.dedup();
@@ -587,6 +630,11 @@ impl PbxProject {
                     .filter(|n| !n.is_empty())
                     .unwrap_or_else(|| "Run Script".to_string()),
                 script,
+                shell: phase
+                    .string("shellPath")
+                    .filter(|shell| !shell.trim().is_empty())
+                    .unwrap_or_else(|| "/bin/sh".to_string()),
+                is_for_install: is_for_install(phase),
                 before_sources: match sources_at {
                     Some(sources) => index < sources,
                     None => true,
@@ -638,86 +686,70 @@ impl PbxProject {
         scripts
     }
 
-    /// Files a target's copy-files phases place inside the bundle, with the
-    /// subdirectory each belongs in (`Frameworks`, `PlugIns`, …).
+    /// The files that a target's copy-files phases place, with the folder that each
+    /// belongs in, relative to the bundle or absolute.
     ///
-    /// `dstSubfolderSpec` numbers the destination: 1 is the bundle root, 6 and 7
-    /// are plug-ins, 10 is `Frameworks`. `dstPath` overrides it with a path.
-    pub fn resolve_copy_files(&self, base_dir: &Path, target_name: &str) -> Vec<CopyFile> {
-        self.resolve_copy_files_for(base_dir, target_name, None)
-    }
-
-    /// The same, choosing an `.xcframework`'s slice for the platform being built.
+    /// `slice` is for [`PbxProject::resolve_frameworks_for`].
     pub fn resolve_copy_files_for(
         &self,
         base_dir: &Path,
-        target_name: &str,
+        settings: &ResolvedSettings,
         slice: Option<(&str, &str, bool)>,
     ) -> Vec<CopyFile> {
-        let Some(target) = self.target(target_name) else {
-            return Vec::new();
-        };
         let all_paths = self.resolve_all_file_paths(base_dir);
         let mut copies = Vec::new();
-
-        for phase_id in target.strings("buildPhases").unwrap_or_default() {
-            let Some(phase) = self.objects.get(&phase_id) else {
-                continue;
-            };
-            if phase.isa != "PBXCopyFilesBuildPhase" {
+        for phase in self.phases(&settings.target) {
+            if phase.isa != "PBXCopyFilesBuildPhase" || is_skipped(phase, settings) {
                 continue;
             }
-            let destination = phase
-                .string("dstPath")
-                .filter(|path| !path.is_empty())
-                .or_else(|| match phase.string("dstSubfolderSpec").as_deref() {
-                    Some("10") => Some("Frameworks".to_string()),
-                    Some("6") | Some("7") => Some("PlugIns".to_string()),
-                    Some("1") => Some(String::new()),
-                    _ => None,
-                });
-            let Some(destination) = destination else {
-                continue;
+            let Some(folder) = copy_destination(phase, settings) else {
+                continue; // reported by `left_out`
             };
-
-            let listed = phase
-                .ids("files")
-                .into_iter()
-                .filter_map(|id| self.objects.get(id)?.string("fileRef"))
-                .filter_map(|id| all_paths.get(&id).cloned());
+            let mut files: Vec<(PathBuf, PathBuf)> = Vec::new();
+            for (_, reference) in self.files_of(phase) {
+                if self.is_unbuilt_product(reference) {
+                    continue;
+                }
+                if reference.isa == "PBXVariantGroup" {
+                    let variants = self.variants(reference, &all_paths).into_iter();
+                    files.extend(variants.map(|(_, path, destination)| {
+                        let language = Path::new(&destination).parent();
+                        (
+                            path.to_path_buf(),
+                            folder.join(language.unwrap_or(Path::new(""))),
+                        )
+                    }));
+                } else if let Some(path) = all_paths.get(&reference.id) {
+                    files.push((path.clone(), folder.clone()));
+                }
+            }
             // The files that a synchronized folder has for this phase.
-            let synchronized = self
-                .objects_of_type("PBXFileSystemSynchronizedRootGroup")
-                .into_iter()
-                .filter_map(|group| Some((all_paths.get(&group.id)?, group.ids("exceptions"))))
-                .flat_map(|(folder, sets)| sets.into_iter().map(move |set| (folder, set)))
-                .filter_map(|(folder, set)| Some((folder, self.objects.get(set)?)))
-                .filter(|(_, set)| set.string("buildPhase").as_ref() == Some(&phase_id))
-                .flat_map(|(folder, set)| {
-                    let paths = set.strings("membershipExceptions").unwrap_or_default();
-                    paths.into_iter().map(|path| folder.join(path))
-                });
-            for path in listed.chain(synchronized) {
-                // An `.xcframework` is not embeddable as it stands: take the
-                // slice this build can use.
-                let path = if path.extension().and_then(|e| e.to_str()) == Some("xcframework") {
-                    match slice {
-                        Some((platform, arch, simulator))
-                            if crate::xcframework::select(&path, platform, arch, simulator)
-                                .is_ok() =>
-                        {
-                            crate::xcframework::select(&path, platform, arch, simulator)
-                                .map(|slice| slice.framework)
-                                .unwrap_or_else(|_| path.clone())
-                        }
-                        _ => continue,
-                    }
+            for group in self.objects_of_type("PBXFileSystemSynchronizedRootGroup") {
+                let Some(root) = all_paths.get(&group.id) else {
+                    continue;
+                };
+                let sets = group.ids("exceptions").into_iter();
+                let names = sets
+                    .filter_map(|id| self.objects.get(id))
+                    .filter(|set| set.string("buildPhase").as_ref() == Some(&phase.id))
+                    .flat_map(|set| set.strings("membershipExceptions").unwrap_or_default());
+                files.extend(names.map(|name| (root.join(name), folder.clone())));
+            }
+            for (path, destination) in files {
+                // An `.xcframework` is not embeddable as it stands: take the slice this
+                // build can use. `left_out` reports one that has none.
+                let source = if path.extension().is_some_and(|it| it == "xcframework") {
+                    let selected = slice.and_then(|(platform, arch, simulator)| {
+                        crate::xcframework::select(&path, platform, arch, simulator).ok()
+                    });
+                    let Some(selected) = selected else { continue };
+                    selected.framework
                 } else {
                     path
                 };
                 copies.push(CopyFile {
-                    source: path,
-                    destination: destination.clone(),
+                    source,
+                    destination,
                 });
             }
         }
@@ -735,33 +767,37 @@ impl PbxProject {
             .find(|t| t.string("name").as_deref() == Some(name))
     }
 
-    /// The targets `name` depends on, in the order the project lists them.
-    ///
-    /// A target's `dependencies` hold `PBXTargetDependency` objects, each naming
-    /// the target it waits for.
-    pub fn target_dependencies(&self, name: &str) -> Vec<String> {
-        let Some(target) = self.target(name) else {
-            return Vec::new();
-        };
-        let mut names = Vec::new();
-        for dependency_id in target.strings("dependencies").unwrap_or_default() {
-            let Some(dependency) = self.objects.get(&dependency_id) else {
-                continue;
-            };
-            let Some(target_id) = dependency.string("target") else {
-                continue;
-            };
-            if let Some(dependency_target) = self.objects.get(&target_id) {
-                if let Some(dependency_name) = dependency_target.string("name") {
-                    names.push(dependency_name);
-                }
-            }
-        }
-        names
+    /// The dependencies of a target that count for iOS, as `PBXTargetDependency`
+    /// objects.
+    pub(crate) fn dependencies(&self, name: &str) -> Vec<&PbxObject> {
+        let ids = self
+            .target(name)
+            .map_or_else(Vec::new, |target| target.ids("dependencies"));
+        ids.into_iter()
+            .filter_map(|id| self.objects.get(id))
+            .filter(|dependency| is_object_for_ios(dependency))
+            .collect()
     }
 
-    /// Every target that has to be built before `name`, dependencies first, with
-    /// `name` last. A dependency cycle is broken at the point it is found rather
+    /// The targets `name` depends on, in the order the project lists them.
+    pub fn target_dependencies(&self, name: &str) -> Vec<String> {
+        self.dependencies(name)
+            .into_iter()
+            .filter_map(|dependency| self.objects.get(&dependency.string("target")?))
+            .filter_map(|target| target.string("name"))
+            .collect()
+    }
+
+    /// Whether a build of `name` also compiles its dependency `dependency`: a static
+    /// library to link, or the app whose module the tests import.
+    pub fn builds_dependency(&self, name: &str, dependency: &str) -> bool {
+        self.is_static_library(dependency)
+            || (self.has_product_type(name, ".bundle.unit-test")
+                && self.has_product_type(dependency, ".application"))
+    }
+
+    /// Every target that is built before `name`, dependencies first, with `name` last.
+    /// [`crate::left_out`] reports the dependencies that are not built. A dependency cycle is broken at the point it is found rather
     /// than recursing forever.
     pub fn build_order(&self, name: &str) -> Vec<String> {
         let mut order = Vec::new();
@@ -775,7 +811,9 @@ impl PbxProject {
             return;
         }
         visiting.push(name.to_string());
-        for dependency in self.target_dependencies(name) {
+        let mut dependencies = self.target_dependencies(name);
+        dependencies.retain(|dependency| self.builds_dependency(name, dependency));
+        for dependency in dependencies {
             self.visit(&dependency, order, visiting);
         }
         visiting.pop();
@@ -786,15 +824,19 @@ impl PbxProject {
 
     /// Whether a target produces a static library, which dependents link.
     pub fn is_static_library(&self, name: &str) -> bool {
+        self.has_product_type(name, ".library.static")
+    }
+
+    /// Whether the product type of a target ends with `kind`, such as `.application`.
+    pub(crate) fn has_product_type(&self, name: &str, kind: &str) -> bool {
         self.target(name)
-            .and_then(|t| t.string("productType"))
-            .map(|product_type| product_type.ends_with(".library.static"))
-            .unwrap_or(false)
+            .and_then(|target| target.string("productType"))
+            .is_some_and(|product_type| product_type.ends_with(kind))
     }
 
     /// Resolve every file reference in the project's group tree to an absolute
     /// path, starting from the project's `mainGroup`.
-    fn resolve_all_file_paths(&self, base_dir: &Path) -> BTreeMap<String, PathBuf> {
+    pub(crate) fn resolve_all_file_paths(&self, base_dir: &Path) -> BTreeMap<String, PathBuf> {
         let mut paths = GroupPaths {
             base_dir,
             files: BTreeMap::new(),
@@ -1078,13 +1120,59 @@ fn own_settings(config: &PbxObject) -> BTreeMap<&String, String> {
         .collect()
 }
 
+/// Whether the platform filters of an object let it be part of an iOS build.
+fn is_object_for_ios(object: &PbxObject) -> bool {
+    let mut platforms = object.strings("platformFilters").unwrap_or_default();
+    platforms.extend(object.string("platformFilter"));
+    is_for_ios(&platforms)
+}
+
+fn is_for_install(phase: &PbxObject) -> bool {
+    phase
+        .string("runOnlyForDeploymentPostprocessing")
+        .as_deref()
+        == Some("1")
+}
+
+/// Whether a copy-files phase does nothing in this build, because it is for install
+/// builds only.
+pub(crate) fn is_skipped(phase: &PbxObject, settings: &ResolvedSettings) -> bool {
+    is_for_install(phase) && !settings.is_yes("DEPLOYMENT_POSTPROCESSING")
+}
+
+/// The folder that a copy-files phase fills, relative to the bundle or absolute. The
+/// numbers are those of Xcode, and the folders the ones that it makes in an iOS app.
+pub(crate) fn copy_destination(phase: &PbxObject, settings: &ResolvedSettings) -> Option<PathBuf> {
+    let path = settings.expand(&phase.string("dstPath").unwrap_or_default());
+    let folder = match phase.string("dstSubfolderSpec").as_deref() {
+        Some("0") if path.is_empty() => return None,
+        Some("0") => settings.text("SRCROOT"),
+        Some("10") => "Frameworks",
+        Some("11") => "SharedFrameworks",
+        Some("12") => "SharedSupport",
+        Some("13") => "PlugIns",
+        Some("15") => "Java",
+        Some("16") => settings.text("BUILT_PRODUCTS_DIR"),
+        // The bundle, its program and its resources are all in the same folder.
+        _ => "",
+    };
+    // `$(EXTENSIONS_FOLDER_PATH)` can start with a slash that means nothing.
+    let is_absolute = phase.string("dstSubfolderSpec").as_deref() == Some("0");
+    let path = if is_absolute {
+        &path
+    } else {
+        path.trim_start_matches('/')
+    };
+    Some(Path::new(folder).join(path))
+}
+
 /// Whether a file with these platform filters is part of an iOS build.
 fn is_for_ios(platforms: &[String]) -> bool {
     platforms.is_empty() || platforms.iter().any(|platform| platform == "ios")
 }
 
 /// The strings of a value that is a list or one string.
-fn strings_of(value: &Plist) -> Vec<String> {
+pub(crate) fn strings_of(value: &Plist) -> Vec<String> {
     match value {
         Plist::Array(items) => items
             .iter()
@@ -1163,6 +1251,7 @@ fn link_file(
             arguments
         }
         Some("framework") => framework(&name),
+        Some("o") => vec![resolved.unwrap_or(path).to_string_lossy().into_owned()],
         Some("tbd" | "a" | "dylib") => {
             // A path we can resolve is passed as is; an SDK-relative one
             // is left to the linker's search paths.
@@ -1251,6 +1340,13 @@ mod xcframework_tests {
         PbxProject::parse(text.as_bytes()).expect("parse the synthetic project")
     }
 
+    fn settings() -> ResolvedSettings {
+        ResolvedSettings {
+            target: "App".to_string(),
+            ..ResolvedSettings::default()
+        }
+    }
+
     pub(super) fn temp_dir(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("xcp_xcfw_project_{name}"));
         let _ = std::fs::remove_dir_all(&dir);
@@ -1272,9 +1368,10 @@ mod xcframework_tests {
         assert!(arguments.contains(&"-framework".to_string()));
         assert!(arguments.contains(&"Kit".to_string()));
 
-        let copies = project.resolve_copy_files_for(&dir, "App", Some(("ios", "arm64", false)));
+        let copies =
+            project.resolve_copy_files_for(&dir, &settings(), Some(("ios", "arm64", false)));
         assert_eq!(copies.len(), 1);
-        assert_eq!(copies[0].destination, "Frameworks");
+        assert_eq!(copies[0].destination, Path::new("Frameworks"));
         assert!(
             copies[0].source.ends_with("ios-arm64/Kit.framework"),
             "embedded {}",
@@ -1286,7 +1383,8 @@ mod xcframework_tests {
     fn a_simulator_build_takes_the_simulator_slice() {
         let dir = temp_dir("simulator");
         let project = project_with_a_bundle(&dir);
-        let copies = project.resolve_copy_files_for(&dir, "App", Some(("ios", "x86_64", true)));
+        let copies =
+            project.resolve_copy_files_for(&dir, &settings(), Some(("ios", "x86_64", true)));
         assert!(
             copies[0]
                 .source
@@ -1380,6 +1478,71 @@ mod resolver_coverage {
             }}; rootObject = A1; }}"
         );
         PbxProject::parse(text.as_bytes()).expect("parses")
+    }
+
+    #[test]
+    fn a_copy_files_phase_fills_the_folder_that_xcode_fills() {
+        // Measured with Xcode 27.2: the number, the path, and where the file is.
+        for (number, path, folder) in [
+            (1, "", ""),
+            (1, "Sub", "Sub"),
+            (6, "", ""),
+            (7, "Sub", "Sub"),
+            (10, "Sub", "Frameworks/Sub"),
+            (11, "", "SharedFrameworks"),
+            (12, "", "SharedSupport"),
+            (13, "", "PlugIns"),
+            (15, "", "Java"),
+            (16, "", "/b"),
+            (16, "$(CONTENTS_FOLDER_PATH)/Watch", "/b/App.app/Watch"),
+            (0, "/abs", "/abs"),
+        ] {
+            let project = app(
+                "buildPhases = (C1);",
+                &format!(
+                    "G1 = {{isa = PBXGroup; children = (F1, F2, V1); sourceTree = \"<group>\"; }};
+                     F1 = {{isa = PBXFileReference; path = a.txt; sourceTree = \"<group>\"; }};
+                     F2 = {{isa = PBXFileReference; path = b.txt; sourceTree = \"<group>\"; }};
+                     V1 = {{isa = PBXVariantGroup; name = c.strings; children = (L1);
+                           sourceTree = \"<group>\"; }};
+                     L1 = {{isa = PBXFileReference; name = nl; path = nl.lproj/c.strings;
+                           sourceTree = \"<group>\"; }};
+                     B1 = {{isa = PBXBuildFile; fileRef = F1; }};
+                     B2 = {{isa = PBXBuildFile; fileRef = F2; platformFilter = maccatalyst; }};
+                     B3 = {{isa = PBXBuildFile; fileRef = V1; }};
+                     C1 = {{isa = PBXCopyFilesBuildPhase; dstSubfolderSpec = {number};
+                           dstPath = \"{path}\"; files = (B1, B2, B3); }};"
+                ),
+            );
+            let settings = [
+                ("BUILT_PRODUCTS_DIR", "/b"),
+                ("CONTENTS_FOLDER_PATH", "App.app"),
+                ("SRCROOT", "/p"),
+            ];
+            let settings = ResolvedSettings {
+                target: "App".to_string(),
+                settings: settings
+                    .map(|(name, value)| (name.to_string(), value.to_string()))
+                    .into(),
+                ..ResolvedSettings::default()
+            };
+            let copies = project.resolve_copy_files_for(Path::new("/p"), &settings, None);
+            let folder = Path::new(folder);
+            assert_eq!(
+                copies,
+                [
+                    CopyFile {
+                        source: "/p/a.txt".into(),
+                        destination: folder.to_path_buf(),
+                    },
+                    CopyFile {
+                        source: "/p/nl.lproj/c.strings".into(),
+                        destination: folder.join("nl.lproj"),
+                    },
+                ],
+                "{number} {path}"
+            );
+        }
     }
 
     #[test]

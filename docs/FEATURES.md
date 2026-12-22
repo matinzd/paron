@@ -9,16 +9,16 @@ tools are covered, counted by a script, is in [`COVERAGE.md`](COVERAGE.md).
 | Build settings | done for the compilers and the linker: the arguments are those of Xcode 27.2, compared with a recording. A setting that changes the app and is not applied gives a warning |
 | Languages | Swift, C, Objective-C, C++, Objective-C++ and assembly, with the flags of a single file. The Swift files of a target are one module, and Swift and Objective-C can use each other (`-Swift.h` and the bridging header). A file that no tool takes gives the warning that Xcode gives |
 | `xcodebuild`-compatible front end | done — `-project`, `-target`, `-scheme` (reads `.xcscheme`), `-configuration`, `-sdk`, `-derivedDataPath`, `-list`, `-showBuildSettings`, `build`, `clean`, `archive` |
-| Target dependencies | done — dependencies build first, static libraries are archived and linked |
+| Target dependencies | static libraries: they build first with their scripts, and are archived and linked. A framework that the app links or contains stops the build, and an app extension gives a warning ([`LIMITATIONS.md`](LIMITATIONS.md#parts-of-a-project)) |
 | Swift packages | done for plain Swift packages — local ones and remote ones (cloned with `git` at the version the project asks for) are built (module plus static library) and linked; a package that depends on other packages or declares resources is refused |
 | `.xcconfig` files | done — `baseConfigurationReference` chains, `#include`, `$(inherited)` |
 | Frameworks phase | done — `PBXFrameworksBuildPhase` becomes `-framework`/`-l` arguments; an `.xcframework` contributes the slice for the platform being built |
-| Copy-files phases | done — frameworks and plug-ins are embedded where the loader looks |
+| Copy-files phases | done — each destination is the folder that Xcode uses, also for `$(…)` in its path and for localised files |
 | Asset catalogs | image sets, colour sets and the app icon compile into an `Assets.car`, with a warning for what is left out; an `Assets.car` compiled on a Mac is shipped when one sits beside the catalogue |
 | String catalogs | done — `.xcstrings` compiles to one `.strings` (or `.stringsdict`) per language |
 | Interface files | storyboards compile into a `.storyboardc` and xibs into a `.nib` during packaging (view, table view, navigation and tab bar controllers, view, table views with prototype and static cells, labels, buttons and their plain, gray, tinted and filled styles, text fields, image views, outlets, actions, Auto Layout constraints, several scenes, segues, fonts, images, accessibility settings, runtime attributes). Anything else is refused by name |
 | Metal, Core Data, Core ML | **not implemented** — such sources and resources stop the build, naming the compiler they need (`XCP_IGNORE_UNCOMPILED_SOURCES`, `XCP_COPY_UNCOMPILED_RESOURCES` override) |
-| Shell script phases | done — run in phase order with the environment a script expects; declared inputs and outputs (including `.xcfilelist`) let an up-to-date phase be skipped |
+| Shell script phases | done — run in phase order with the shell of the phase and the environment a script expects; declared inputs and outputs (including `.xcfilelist`) let an up-to-date phase be skipped. A phase for install builds only runs for `archive` |
 | Incremental builds | done — objects are reused when the source and the command are unchanged |
 | `xcp doctor` | done — says whether this machine can build, whether `swiftc` matches the SDK, and what to install |
 | Cross-compilation to iOS | done — iOS triples, sysroot, `ld64.lld`, SDK stub preparation, Swift toolchain selection. On Linux, `xcp` adds the macros of SwiftUI and SwiftData and what else a Swift toolchain does not have for iOS ([`SWIFT.md`](SWIFT.md)) |
