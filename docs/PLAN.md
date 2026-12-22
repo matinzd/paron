@@ -7,11 +7,11 @@ the stage table in [`FEATURES.md`](FEATURES.md).
 
 ## Next
 
-* **PDF, SVG and HEIC images in a catalogue.** `actool` compiles all three into
-  `Assets.car`: it draws a PDF or an SVG at each scale, and keeps the vector too when
-  "Preserve Vector Data" is on. `xcp` cannot draw or decode them, so it ships the files
-  loose with a warning, and `imageNamed:` does not find them by name. This is the next
-  step. PDF and SVG come first, because many apps use them for icons.
+* **PDF and SVG images in a catalogue.** Many apps use them for icons. `actool` draws a
+  PDF or an SVG at each scale, and stores the vector too. iOS does not draw the vector
+  alone: `imageNamed:` raises an exception without the bitmaps. `xcp` cannot draw, so it
+  ships the files loose with a warning, and `imageNamed:` does not find them by name.
+  This is the next step, and it needs a drawing library.
 * **A flat icon from an Icon Composer file.** Draw the layers of a `.icon` over its
   background and compile the result as a 1024×1024 app icon. It comes after PDF and SVG,
   because a layer is often an SVG.

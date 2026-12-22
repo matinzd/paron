@@ -12,9 +12,9 @@ use std::path::{Path, PathBuf};
 
 use crate::assets::car_writer::{self, Appearance, Asset, Part, Variant};
 use crate::assets::color;
-use crate::assets::rendition::{self, Intent};
+use crate::assets::rendition::{self, ImageFile, ImageKind, Intent};
 use crate::formats::json::{self, Json};
-use crate::formats::{jpeg, png};
+use crate::formats::{heif, jpeg, png};
 
 /// What a target asks of its catalogues.
 #[derive(Debug, Clone, Copy, Default)]
@@ -636,20 +636,32 @@ fn special_case(json: &Json) -> Option<&str> {
 fn encode_image(entry: &Entry<'_>, intent: Intent) -> Result<Vec<u8>, String> {
     let scale = entry.variant.scale.into();
     let bytes = fs::read(&entry.path).map_err(|error| error.to_string())?;
-    if bytes.starts_with(jpeg::SIGNATURE) {
+    let file = if bytes.starts_with(jpeg::SIGNATURE) {
         let jpeg = jpeg::inspect(&bytes)?;
         if !matches!(jpeg.components, 1 | 3) {
             return Err("a JPEG in print colours is not supported".to_string());
         }
-        return Ok(rendition::jpeg(
-            jpeg.width,
-            jpeg.height,
-            jpeg.orientation,
-            &bytes,
-            intent,
-            scale,
-            entry.file,
-        ));
+        Some(ImageFile {
+            kind: ImageKind::Jpeg,
+            width: jpeg.width,
+            height: jpeg.height,
+            orientation: jpeg.orientation,
+            bytes: &bytes,
+        })
+    } else if heif::is_heif(&bytes) {
+        let heic = heif::inspect(&bytes)?;
+        Some(ImageFile {
+            kind: ImageKind::Heic,
+            width: heic.width,
+            height: heic.height,
+            orientation: heic.orientation,
+            bytes: &bytes,
+        })
+    } else {
+        None
+    };
+    if let Some(file) = file {
+        return Ok(rendition::image_file(&file, intent, scale, entry.file));
     }
     let image = decode(&bytes)?;
     if !image.srgb {
@@ -660,7 +672,7 @@ fn encode_image(entry: &Entry<'_>, intent: Intent) -> Result<Vec<u8>, String> {
 
 fn decode(bytes: &[u8]) -> Result<png::Png, String> {
     if !bytes.starts_with(png::SIGNATURE) {
-        return Err("only PNG and JPEG images are supported".to_string());
+        return Err("only PNG, JPEG and HEIC images are supported".to_string());
     }
     png::decode(bytes)
 }
@@ -862,7 +874,7 @@ mod tests {
         assert_eq!(
             warnings(&compiled),
             [
-                "Vector.imageset: v.pdf: only PNG and JPEG images are supported: shipped as \
+                "Vector.imageset: v.pdf: only PNG, JPEG and HEIC images are supported: shipped as \
                  loose files, without variants for an appearance or a rendering intent",
                 "Vector.imageset: the app finds v.pdf only as `Vector.pdf`",
                 "Vector.imageset: c.png cannot be a loose file: left out",

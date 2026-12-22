@@ -28,9 +28,9 @@ CI job can compile them and hand them to the Linux build.
 **3. Let `xcp` compile it.** Image sets, colour sets and the app icon compile into an
 `Assets.car`:
 
-* PNG and JPEG images, by scale and by device (iPhone, iPad, CarPlay), with rendering
-  intents and with variants for light, dark and high contrast, in folders with or without
-  a namespace.
+* PNG, JPEG and HEIC images, by scale and by device (iPhone, iPad, CarPlay), with
+  rendering intents and with variants for light, dark and high contrast, in folders with
+  or without a namespace.
 * Colours, with the same variants and with one for Display P3, and system colours. The
   accent colour of the target becomes the app's tint.
 * The app icon, from one 1024×1024 image or one image for each size. `Info.plist` gets

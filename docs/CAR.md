@@ -118,7 +118,7 @@ prologue included. For a 4×4 image `actool` emits:
 | `0x0c` | `4` | width |
 | `0x10` | `4` | height |
 | `0x14` | `100` | scale, in hundredths: `200` for 2x |
-| `0x18` | `BGRA` | pixel order; `GEPJ` for a JPEG file |
+| `0x18` | `BGRA` | pixel order; `GEPJ` for a JPEG file, `FIEH` for a HEIC file |
 | `0x1c` | `1` | colour space: `1` sRGB, `0` when the payload says |
 | `0x20` | `0` | — |
 | `0x24` | `12` | layout: `12` an image, `1003` a part of an atlas, `1004` an atlas, `1009` a colour, `1010` the sizes of an icon |
@@ -179,6 +179,13 @@ hardly compressed. Blocks of 1 MB were right, so the limit is 512 KB.
 
 A JPEG file is kept as it is: `DWAR`, `0`, its length, and the file. The prologue has no
 width and height, the table has no stride, and record `1006` is the EXIF orientation.
+
+A HEIC file is the same, with the format `FIEH`. Its size is the one after a crop
+(`clap`) and before a turn (`irot`) and a mirror (`imir`), which give the orientation. The
+EXIF data of the file does not count. `actool` writes the file again with other brands at
+its start, and adds a bitmap of the image: the file has the number 2 in attribute `25` of
+its key and the bitmap has 0. Here the file is alone, without that attribute, and
+unchanged. The iOS 27.2 simulator draws the same pixels.
 
 ## Rewriting an archive
 

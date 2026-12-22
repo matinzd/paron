@@ -446,7 +446,7 @@ fn an_asset_catalogue_is_packaged_compiled() {
     let data = std::fs::read(bundle.path.join("Assets.car")).expect("the compiled catalogue");
     let car = xcp::assets::car::Car::parse(&data).expect("parses");
     let names = car.tree_of(&data, "FACETKEYS").expect("the names");
-    assert_eq!(names.paths, 2, "an image set and the app icon");
+    assert_eq!(names.paths, 3, "two image sets and the app icon");
     assert!(data.windows(6).any(|window| window == b"Sample"));
     assert!(
         !bundle.path.join("Assets.xcassets").exists(),

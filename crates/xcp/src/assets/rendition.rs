@@ -51,30 +51,41 @@ pub fn bitmap(
     )
 }
 
-/// Wrap a JPEG file, which the system decodes itself. `orientation` is the EXIF
-/// one, 1 for an image stored the way up it is shown.
-pub fn jpeg(
-    width: u32,
-    height: u32,
-    orientation: u32,
-    file: &[u8],
-    intent: Intent,
-    scale: u32,
-    source: &str,
-) -> Vec<u8> {
-    let mut table = size_records(width, height);
-    record(&mut table, 1006, &[orientation]);
+/// An image file that the system decodes itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ImageFile<'a> {
+    pub kind: ImageKind,
+    pub width: u32,
+    pub height: u32,
+    /// The EXIF one, 1 for an image stored the way up it is shown.
+    pub orientation: u32,
+    pub bytes: &'a [u8],
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ImageKind {
+    Jpeg,
+    Heic,
+}
+
+/// Wrap an image file as it is.
+pub fn image_file(file: &ImageFile<'_>, intent: Intent, scale: u32, source: &str) -> Vec<u8> {
+    let mut table = size_records(file.width, file.height);
+    record(&mut table, 1006, &[file.orientation]);
     let mut payload = b"DWAR".to_vec();
     payload.extend_from_slice(&0u32.to_le_bytes());
-    payload.extend_from_slice(&(file.len() as u32).to_le_bytes());
-    payload.extend_from_slice(file);
+    payload.extend_from_slice(&(file.bytes.len() as u32).to_le_bytes());
+    payload.extend_from_slice(file.bytes);
     chunk(
         &Prologue {
             flags: intent as u32,
             width: 0,
             height: 0,
             scale: scale * 100,
-            format: *b"GEPJ",
+            format: match file.kind {
+                ImageKind::Jpeg => *b"GEPJ",
+                ImageKind::Heic => *b"FIEH",
+            },
             color_space: 0,
             layout: 12,
             name: source,

@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use xcp::assets::car::Car;
 use xcp::formats::json::{self, Json};
 use xcp::formats::plist::{Plist, PlistDict};
-use xcp::formats::{bplist, jpeg, plist, png, xmlplist};
+use xcp::formats::{bplist, heif, jpeg, plist, png, xmlplist};
 use xcp::ib::nib::Nib;
 
 /// Deep enough to overflow a test thread's stack in a reader that recurses
@@ -587,6 +587,15 @@ fn jpeg_survives_damage() {
     assert_eq!((read.width, read.height, read.orientation), (3, 2, 6));
     damaged(whole, |bytes| {
         let _ = jpeg::inspect(bytes);
+    });
+}
+
+#[test]
+fn heic_survives_damage() {
+    let whole = fixture("HelloAssets/Resources/Assets.xcassets/Turned.imageset/turned.heic");
+    heif::inspect(&whole).expect("the whole file is read");
+    damaged(&whole, |bytes| {
+        let _ = heif::inspect(bytes);
     });
 }
 
