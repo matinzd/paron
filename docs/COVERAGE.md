@@ -10,7 +10,7 @@ Measured against Xcode 27.2 (27B52).
 | Area | Apple has | Same | Partly | Refused | Differs | Lost |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Storyboard elements | 71 | 13 | 0 | 58 | 0 | 0 |
-| Settings of those elements | 380 | 130 | 3 | 236 | 3 | 8 |
+| Settings of those elements | 380 | 134 | 4 | 237 | 3 | 2 |
 | Segues | 9 | 8 | 0 | 1 | 0 | 0 |
 | Layout attributes of a constraint | 20 | 20 | 0 | 0 | 0 | 0 |
 | Control events of an action | 15 | 15 | 0 | 0 | 0 | 0 |
@@ -86,8 +86,8 @@ has are on `view`, and those of a control are on one control.
 | `glkViewController` | Refused | 0 of 3 |
 | `hostingController` | Refused | none of its own |
 | `imagePickerController` | Refused | 0 of 1 |
-| `imageView` | Same | 5 of 6 |
-| `label` | Same | 18 of 20 |
+| `imageView` | Same | 6 of 6 |
+| `label` | Same | 19 of 20 |
 | `lookAroundViewController` | Refused | 0 of 2 |
 | `mapView` | Refused | 0 of 12 |
 | `menu` | Refused | none of its own |
@@ -129,8 +129,8 @@ has are on `view`, and those of a control are on one control.
 | `textView` | Refused | 0 of 10 |
 | `toolbar` | Refused | 0 of 8 |
 | `toolbarAppearance` | Refused | 0 of 2 |
-| `view` | Same | 21 of 23 |
-| `viewController` | Same | 8 of 12 |
+| `view` | Same | 22 of 23 |
+| `viewController` | Same | 9 of 12 |
 | `viewControllerPlaceholder` | Refused | none of its own |
 | `visualEffectView` | Refused | none of its own |
 | `webView` | Refused | 0 of 2 |
@@ -221,14 +221,13 @@ has are on `view`, and those of a control are on one control.
 
 **`imageView`** (view)
 
-* **Lost** (1): `adjustsImageWhenAncestorFocused`
-* **Same** (5): `highlighted`, `highlightedImage`, `image`, `tintColor`, `userInteractionEnabled`
+* **Same** (6): `adjustsImageWhenAncestorFocused`, `highlighted`, `highlightedImage`, `image`, `tintColor`, `userInteractionEnabled`
 * **Not tested** (1): `adjustsImageSizeForAccessibilityContentSizeCategory`
 
 **`label`** (view)
 
-* **Lost** (2): `enablesMarqueeWhenAncestorFocused`, `lineBreakStrategy`
-* **Same** (18): `adjustsFontForContentSizeCategory`, `adjustsFontSizeToFit`, `adjustsLetterSpacingToFitWidth`, `baselineAdjustment`, `enabled`, `font`, `lineBreakMode`, `minimumFontSize`, `minimumScaleFactor`, `numberOfLines`, `preferredMaxLayoutWidth`, `shadowColor`, `shadowOffset`, `showsExpansionTextWhenTruncated`, `text`, `textAlignment`, `textColor`, `userInteractionEnabled`
+* **Lost** (1): `lineBreakStrategy`
+* **Same** (19): `adjustsFontForContentSizeCategory`, `adjustsFontSizeToFit`, `adjustsLetterSpacingToFitWidth`, `baselineAdjustment`, `enabled`, `enablesMarqueeWhenAncestorFocused`, `font`, `lineBreakMode`, `minimumFontSize`, `minimumScaleFactor`, `numberOfLines`, `preferredMaxLayoutWidth`, `shadowColor`, `shadowOffset`, `showsExpansionTextWhenTruncated`, `text`, `textAlignment`, `textColor`, `userInteractionEnabled`
 * **Not tested** (5): `attributedText`, `fontDescription`, `highlighted`, `highlightedColor`, `sizingRule`
 
 **`lookAroundViewController`** (controller)
@@ -396,7 +395,7 @@ has are on `view`, and those of a control are on one control.
 
 **`textField`** (view)
 
-* **Lost** (1): `allowsEditingTextAttributes`
+* **Refused** (1): `allowsEditingTextAttributes`
 * **Same** (23): `adjustsFontSizeToFit`, `autocapitalizationType`, `autocorrectionType`, `background`, `borderStyle`, `clearButtonMode`, `clearsOnBeginEditing`, `disabledBackground`, `enablesReturnKeyAutomatically`, `font`, `keyboardAppearance`, `keyboardType`, `minimumFontSize`, `placeholder`, `returnKeyType`, `secureTextEntry`, `smartDashesType`, `smartInsertDeleteType`, `smartQuotesType`, `spellCheckingType`, `text`, `textAlignment`, `textColor`
 * **Not tested** (4): `adjustsFontForContentSizeCategory`, `attributedText`, `fontDescription`, `sizingRule`
 
@@ -416,15 +415,14 @@ has are on `view`, and those of a control are on one control.
 
 **`view`** (view)
 
-* **Lost** (2): `layoutMarginsFollowReadableWidth`, `restorationIdentifier`
-* **Same** (21): `alpha`, `autoresizesSubviews`, `backgroundColor`, `clearsContextBeforeDrawing`, `clipsSubviews`, `contentMode`, `directionalLayoutMargins`, `hidden`, `horizontalCompressionResistancePriority`, `horizontalHuggingPriority`, `insetsLayoutMarginsFromSafeArea`, `layoutMargins`, `multipleTouchEnabled`, `opaque`, `preservesSuperviewLayoutMargins`, `semanticContentAttribute`, `tag`, `tintColor`, `userInteractionEnabled`, `verticalCompressionResistancePriority`, `verticalHuggingPriority`
+* **Lost** (1): `restorationIdentifier`
+* **Same** (22): `alpha`, `autoresizesSubviews`, `backgroundColor`, `clearsContextBeforeDrawing`, `clipsSubviews`, `contentMode`, `directionalLayoutMargins`, `hidden`, `horizontalCompressionResistancePriority`, `horizontalHuggingPriority`, `insetsLayoutMarginsFromSafeArea`, `layoutMargins`, `layoutMarginsFollowReadableWidth`, `multipleTouchEnabled`, `opaque`, `preservesSuperviewLayoutMargins`, `semanticContentAttribute`, `tag`, `tintColor`, `userInteractionEnabled`, `verticalCompressionResistancePriority`, `verticalHuggingPriority`
 * **Not tested** (17): `contentStretch_origin_x`, `contentStretch_origin_y`, `contentStretch_size_height`, `contentStretch_size_width`, `explicitDirectionalLayoutMargins`, `explicitLayoutMargins`, `explicitTintColor`, `frame`, `horizontalContentCompressionResistancePriority`, `horizontalContentHuggingPriority`, `installed`, `opaqueForDevice`, `useKeyboardLayoutGuide`, `useSafeAreaLayoutGuide`, `verticalContentCompressionResistancePriority`, `verticalContentHuggingPriority`, `viewLayoutMode`
 
 **`viewController`** (controller)
 
-* **Lost** (2): `interactionActivityTrackingBaseName`, `wantsFullScreenLayout`
-* **Partly** (2): `restorationIdentifier`, `title`
-* **Same** (8): `automaticallyAdjustsScrollViewInsets`, `definesPresentationContext`, `extendedLayoutIncludesOpaqueBars`, `hidesBottomBarWhenPushed`, `modalPresentationStyle`, `modalTransitionStyle`, `providesPresentationContextTransitionStyle`, `tabBarItem`
+* **Partly** (3): `interactionActivityTrackingBaseName`, `restorationIdentifier`, `title`
+* **Same** (9): `automaticallyAdjustsScrollViewInsets`, `definesPresentationContext`, `extendedLayoutIncludesOpaqueBars`, `hidesBottomBarWhenPushed`, `modalPresentationStyle`, `modalTransitionStyle`, `providesPresentationContextTransitionStyle`, `tabBarItem`, `wantsFullScreenLayout`
 * **Not tested** (10): `autoresizesArchivedViewToFullSize`, `contentSizeForViewInPopover`, `explicitStoryboardIdentifier`, `extendsLayoutUnderBottomBars`, `extendsLayoutUnderTopBars`, `freeformSize`, `isDesignatedEntryPoint`, `keyCommands`, `nibName`, `useStoryboardIdentifierAsRestorationIdentifier`
 
 **`visualEffectView`** (view)

@@ -114,11 +114,15 @@ fn compile_xib(document: &Element, context: Context) -> Result<Nib, String> {
         return Err("a xib declares no placeholders".to_string());
     }
 
-    let root = objects
-        .children
-        .iter()
-        .find(|child| child.name != "placeholder")
-        .ok_or("a xib declares no view")?;
+    let is_object = |child: &&Element| child.name != "placeholder";
+    let mut roots = objects.children.iter().filter(is_object);
+    let root = roots.next().ok_or("a xib declares no view")?;
+    if let Some(second) = roots.next() {
+        return Err(format!(
+            "a xib with a second object at its top, a <{}>, is not supported yet",
+            second.name
+        ));
+    }
     refuse_uncompiled(root)?;
 
     let mut graph = Graph::new(context);
@@ -1377,7 +1381,7 @@ fn add_controller<'a>(
         let templates = graph.collection("NSArray", &templates);
         attributes.push(("UIStoryboardSegueTemplates", at(templates)));
     }
-    presentation(element, &mut attributes)?;
+    presentation(graph, element, &mut attributes)?;
     if element.attribute("clearsSelectionOnViewWillAppear") == Some("NO") {
         attributes.push(("UIClearsSelectionOnViewWillAppear", Value::Flag));
     }
@@ -1626,8 +1630,18 @@ fn identifiers(graph: &mut Graph, element: &Element, attributes: &mut Attributes
 }
 
 /// How a controller is presented and laid out.
-fn presentation(element: &Element, attributes: &mut Attributes) -> Result<(), String> {
+fn presentation(
+    graph: &mut Graph,
+    element: &Element,
+    attributes: &mut Attributes,
+) -> Result<(), String> {
     let is = |name: &str| element.attribute(name) == Some("YES");
+    if element.attribute("autoresizesArchivedViewToFullSize") == Some("NO") {
+        attributes.push(("UIAutoresizesArchivedViewToFullSize", Value::Flag));
+    }
+    if is("wantsFullScreenLayout") {
+        attributes.push(("UIWantsFullScreenLayout", Value::Empty));
+    }
     if is("definesPresentationContext") {
         attributes.push(("UIDefinesPresentationContext", Value::Empty));
     }
@@ -1650,6 +1664,10 @@ fn presentation(element: &Element, attributes: &mut Attributes) -> Result<(), St
     }
     if element.attribute("automaticallyAdjustsScrollViewInsets") == Some("NO") {
         attributes.push(("UIKeyAutomaticallyAdjustsScrollViewInsets", Value::Small(0)));
+    }
+    if let Some(name) = element.attribute("interactionActivityTrackingBaseName") {
+        let name = at(graph.string(name));
+        attributes.push(("UIViewControllerInteractionActivityTrackingBaseName", name));
     }
     Ok(())
 }
@@ -2404,9 +2422,9 @@ fn label_attributes(
     attributes: &mut Attributes,
 ) -> Result<(), String> {
     let is = |name: &str| element.attribute(name) == Some("YES");
-    if let Some(text) = text_of(element, "text")? {
-        attributes.push(("UIText", at(graph.string(&text))));
-    }
+    let text = text_of(element, "text")?;
+    let text = text.map_or(Value::Nil, |text| at(graph.string(&text)));
+    attributes.push(("UIText", text));
     if is("adjustsFontForContentSizeCategory") {
         attributes.push(("UIAdjustsFontForContentSizeCategory", Value::Empty));
     }
@@ -2467,6 +2485,9 @@ fn label_attributes(
     if element.attribute("enabled") == Some("NO") {
         attributes.push(("UIEnabled", Value::Flag));
     }
+    if is("enablesMarqueeWhenAncestorFocused") {
+        attributes.push(("UIEnablesMarqueeWhenAncestorFocused", Value::Empty));
+    }
     if let Some(scale) = minimum_scale {
         attributes.push(("UIMinimumScaleFactor", Value::Number(scale as f32)));
     }
@@ -2486,6 +2507,9 @@ fn label_attributes(
             Value::Empty
         },
     ));
+    if element.attribute("sizingRule") == Some("oversize") {
+        attributes.push(("UILetterformAwareSizingRule", Value::Small(1)));
+    }
     Ok(())
 }
 
@@ -3007,6 +3031,9 @@ fn margins(element: &Element, attributes: &mut Attributes) -> Result<(), String>
         let margins = rect(edge("top")?, edge(left)?, edge("bottom")?, edge(right)?);
         attributes.push(("UIViewLayoutMargins", margins));
     }
+    if element.attribute("layoutMarginsFollowReadableWidth") == Some("YES") {
+        attributes.push(("UIViewLayoutMarginsFollowReadableWidth", Value::Empty));
+    }
     if element.attribute("preservesSuperviewLayoutMargins") == Some("YES") {
         attributes.push(("UIViewPreservesSuperviewMargins", Value::Empty));
         // One bit for each edge.
@@ -3191,6 +3218,10 @@ fn text_field_attributes(
 ) -> Result<(), String> {
     let is = |name: &str| element.attribute(name) == Some("YES");
     control_attributes(element, attributes)?;
+    if is("allowsEditingTextAttributes") {
+        // `ibtool` leaves out the text, the font and the colour of such a field.
+        return Err("allowsEditingTextAttributes is not supported yet".to_string());
+    }
     if is("adjustsFontForContentSizeCategory") {
         attributes.push(("UIAdjustsFontForContentSizeCategory", Value::Empty));
     }
@@ -3378,6 +3409,9 @@ fn image_view_attributes(
     }
     let symbol = symbol_configuration(graph, element, "preferredSymbolConfiguration")?;
     attributes.extend(symbol.map(|symbol| ("UIPreferredSymbolConfiguration", at(symbol))));
+    if element.attribute("adjustsImageWhenAncestorFocused") == Some("YES") {
+        attributes.push(("UIAdjustsImageWhenAncestorFocused", Value::Empty));
+    }
     Ok(())
 }
 
@@ -4170,6 +4204,16 @@ mod tests {
     }
 
     #[test]
+    fn a_xib_with_two_objects_at_its_top_is_refused() {
+        let text = "<document><objects>\
+                    <placeholder placeholderIdentifier=\"IBFilesOwner\" id=\"-1\"/>\
+                    <view id=\"V-1\"/><label id=\"L-1\"/></objects></document>";
+        let document = xml::parse(text).expect("parses");
+        let error = compile(&document, "Two", None).expect_err("the label would be lost");
+        assert!(error.contains("a <label>"), "unhelpful error: {error}");
+    }
+
+    #[test]
     fn a_storyboard_using_something_unsupported_is_refused() {
         let text = "<document initialViewController=\"V-1\"><scenes><scene><objects>\
                     <viewController id=\"V-1\"><view id=\"WV-1\"><subviews>\
@@ -4277,6 +4321,10 @@ mod tests {
                 "<attributedString>",
             ),
             (inside("button", "<menu key=\"menu\"/>"), "<menu>"),
+            (
+                inside("textField allowsEditingTextAttributes=\"YES\"", ""),
+                "allowsEditingTextAttributes",
+            ),
             // Their own settings are not compiled, so the view would lose them.
             (inside("switch", ""), "<switch>"),
             (inside("slider", ""), "<slider>"),

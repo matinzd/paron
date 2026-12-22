@@ -19,6 +19,8 @@ source is used in its place ([`ASSETS.md`](ASSETS.md)).
 * **Any view but a plain view, a label, a button, a text field, an image view, a table view and
   a container view.** For example a switch, a slider, a stack view, a scroll view, a collection
   view or a date picker.
+* **A xib with more than one object at its top**, and a text field with
+  `allowsEditingTextAttributes`.
 * **In a table view:** a refresh control, and a cell's background view or selected background
   view. `ibtool` drops the refresh control without a message.
 * **Controllers other than a view controller, a table view controller, a navigation controller
