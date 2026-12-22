@@ -24,15 +24,12 @@ source is used in its place ([`ASSETS.md`](ASSETS.md)).
 * **In a table view:** a refresh control, and a cell's background view or selected background
   view. `ibtool` drops the refresh control without a message.
 * **Controllers other than a view controller, a table view controller, a navigation controller
-  and a tab bar controller**, a navigation controller inside another, a controller that two others hold,
-  the style of a navigation bar, bars that hide themselves, the appearance settings of a tab
-  bar or its items, bar button items and gesture recognizers.
+  and a tab bar controller**, a navigation controller inside another, a controller that two
+  others hold, the style of a navigation bar, bars that hide themselves, the appearance
+  settings of a tab bar or its items, bar button items and gesture recognizers.
 
-These compile, but not as with Xcode:
+This compiles, but not as with Xcode:
 
-* **Eight rare settings** are lost: **no message**. Examples are the `lineBreakStrategy` of a
-  label and the `restorationIdentifier` of a view.
-  [`COVERAGE.md`](COVERAGE.md#settings-of-each-element) lists them as **Lost**.
 * **A custom font** gets other options in its font descriptor than `ibtool` writes: **no
   message**.
 

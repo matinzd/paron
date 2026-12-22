@@ -210,6 +210,7 @@
                                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMaxY="YES"/>
                                 <fontDescription key="fontDescription" type="system" pointSize="17"/>
                                 <nil key="textColor"/>
+                                <lineBreakStrategy key="lineBreakStrategy" hangulWordPriority="YES"/>
                             </label>
                             <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" adjustsImageWhenAncestorFocused="YES" id="IMA-41">
                                 <rect key="frame" x="20" y="780" width="60" height="20"/>
@@ -218,6 +219,7 @@
                             <view contentMode="scaleToFill" layoutMarginsFollowReadableWidth="YES" preservesSuperviewLayoutMargins="YES" id="VIE-42">
                                 <rect key="frame" x="20" y="800" width="60" height="20"/>
                                 <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMaxY="YES"/>
+                                <string key="restorationIdentifier">fields</string>
                             </view>
                         </subviews>
                         <viewLayoutGuide key="safeArea" id="SET-VC-S"/>

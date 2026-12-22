@@ -196,6 +196,13 @@ pub(super) fn attributes(
         ),
     ] {
         let height = number_attribute(element, name)?.unwrap_or(normal);
+        // UIKit takes no estimate of a point or less.
+        let is_estimate = name.starts_with("estimated");
+        let height = if is_estimate && height > 0.0 && height <= 1.0 {
+            2.0
+        } else {
+            height
+        };
         attributes.push((key, Value::Number(height as f32)));
     }
     attributes.push(("UIFillerRowHeight", Value::Double(0.0)));

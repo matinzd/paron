@@ -2140,8 +2140,8 @@ fn view_attributes(
     }
 
     margins(element, &mut attributes)?;
-    if let Some(identifier) = element.attribute("restorationIdentifier") {
-        attributes.push(("UIRestorationIdentifier", at(graph.string(identifier))));
+    if let Some(identifier) = text_of(element, "restorationIdentifier")? {
+        attributes.push(("UIRestorationIdentifier", at(graph.string(&identifier))));
     }
     let semantic = choice(
         element,
@@ -2480,6 +2480,12 @@ fn label_attributes(
     };
     if line_break != 4 {
         attributes.push(("UILineBreakMode", Value::Small(line_break)));
+    }
+    let strategy = keyed(element, "lineBreakStrategy", "lineBreakStrategy");
+    if let Some(strategy) = strategy.filter(|it| it.attribute("standard") != Some("YES")) {
+        let bit = |name, bit| u8::from(strategy.attribute(name) == Some("YES")) * bit;
+        let bits = bit("pushOut", 1) | bit("hangulWordPriority", 2);
+        attributes.push(("UILineBreakStrategy", Value::Small(bits)));
     }
     attributes.push(("UITextAlignment", Value::Small(text_alignment(element))));
     if element.attribute("enabled") == Some("NO") {

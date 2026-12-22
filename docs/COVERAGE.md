@@ -10,7 +10,7 @@ Measured against Xcode 27.2 (27B52).
 | Area | Apple has | Same | Partly | Refused | Differs | Lost |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Storyboard elements | 71 | 13 | 0 | 58 | 0 | 0 |
-| Settings of those elements | 380 | 134 | 4 | 237 | 3 | 2 |
+| Settings of those elements | 380 | 139 | 4 | 237 | 0 | 0 |
 | Segues | 9 | 8 | 0 | 1 | 0 | 0 |
 | Layout attributes of a constraint | 20 | 20 | 0 | 0 | 0 | 0 |
 | Control events of an action | 15 | 15 | 0 | 0 | 0 | 0 |
@@ -87,7 +87,7 @@ has are on `view`, and those of a control are on one control.
 | `hostingController` | Refused | none of its own |
 | `imagePickerController` | Refused | 0 of 1 |
 | `imageView` | Same | 6 of 6 |
-| `label` | Same | 19 of 20 |
+| `label` | Same | 20 of 20 |
 | `lookAroundViewController` | Refused | 0 of 2 |
 | `mapView` | Refused | 0 of 12 |
 | `menu` | Refused | none of its own |
@@ -121,7 +121,7 @@ has are on `view`, and those of a control are on one control.
 | `tabBarController` | Same | none of its own |
 | `tabBarItem` | Refused | 0 of 5 |
 | `tabBarItemAppearance` | Refused | none of its own |
-| `tableView` | Same | 17 of 20 |
+| `tableView` | Same | 20 of 20 |
 | `tableViewCell` | Same | 8 of 9 |
 | `tableViewController` | Same | 1 of 2 |
 | `tapGestureRecognizer` | Refused | 0 of 3 |
@@ -129,7 +129,7 @@ has are on `view`, and those of a control are on one control.
 | `textView` | Refused | 0 of 10 |
 | `toolbar` | Refused | 0 of 8 |
 | `toolbarAppearance` | Refused | 0 of 2 |
-| `view` | Same | 22 of 23 |
+| `view` | Same | 23 of 23 |
 | `viewController` | Same | 9 of 12 |
 | `viewControllerPlaceholder` | Refused | none of its own |
 | `visualEffectView` | Refused | none of its own |
@@ -226,8 +226,7 @@ has are on `view`, and those of a control are on one control.
 
 **`label`** (view)
 
-* **Lost** (1): `lineBreakStrategy`
-* **Same** (19): `adjustsFontForContentSizeCategory`, `adjustsFontSizeToFit`, `adjustsLetterSpacingToFitWidth`, `baselineAdjustment`, `enabled`, `enablesMarqueeWhenAncestorFocused`, `font`, `lineBreakMode`, `minimumFontSize`, `minimumScaleFactor`, `numberOfLines`, `preferredMaxLayoutWidth`, `shadowColor`, `shadowOffset`, `showsExpansionTextWhenTruncated`, `text`, `textAlignment`, `textColor`, `userInteractionEnabled`
+* **Same** (20): `adjustsFontForContentSizeCategory`, `adjustsFontSizeToFit`, `adjustsLetterSpacingToFitWidth`, `baselineAdjustment`, `enabled`, `enablesMarqueeWhenAncestorFocused`, `font`, `lineBreakMode`, `lineBreakStrategy`, `minimumFontSize`, `minimumScaleFactor`, `numberOfLines`, `preferredMaxLayoutWidth`, `shadowColor`, `shadowOffset`, `showsExpansionTextWhenTruncated`, `text`, `textAlignment`, `textColor`, `userInteractionEnabled`
 * **Not tested** (5): `attributedText`, `fontDescription`, `highlighted`, `highlightedColor`, `sizingRule`
 
 **`lookAroundViewController`** (controller)
@@ -373,8 +372,7 @@ has are on `view`, and those of a control are on one control.
 
 **`tableView`** (view)
 
-* **Differs** (3): `estimatedRowHeight`, `estimatedSectionFooterHeight`, `estimatedSectionHeaderHeight`
-* **Same** (17): `allowsMultipleSelection`, `allowsMultipleSelectionDuringEditing`, `allowsSelection`, `allowsSelectionDuringEditing`, `rowHeight`, `sectionFooterHeight`, `sectionHeaderHeight`, `sectionIndexBackgroundColor`, `sectionIndexColor`, `sectionIndexMinimumDisplayRowCount`, `sectionIndexTrackingBackgroundColor`, `separatorColor`, `separatorInset`, `separatorStyle`, `style`, `tableFooterView`, `tableHeaderView`
+* **Same** (20): `allowsMultipleSelection`, `allowsMultipleSelectionDuringEditing`, `allowsSelection`, `allowsSelectionDuringEditing`, `estimatedRowHeight`, `estimatedSectionFooterHeight`, `estimatedSectionHeaderHeight`, `rowHeight`, `sectionFooterHeight`, `sectionHeaderHeight`, `sectionIndexBackgroundColor`, `sectionIndexColor`, `sectionIndexMinimumDisplayRowCount`, `sectionIndexTrackingBackgroundColor`, `separatorColor`, `separatorInset`, `separatorStyle`, `style`, `tableFooterView`, `tableHeaderView`
 * **Not tested** (6): `editingSelectionType`, `ibInsetsContentViewsToSafeArea`, `numberOfPrototypes`, `numberOfSections`, `selectionType`, `springLoaded`
 
 **`tableViewCell`** (view)
@@ -415,8 +413,7 @@ has are on `view`, and those of a control are on one control.
 
 **`view`** (view)
 
-* **Lost** (1): `restorationIdentifier`
-* **Same** (22): `alpha`, `autoresizesSubviews`, `backgroundColor`, `clearsContextBeforeDrawing`, `clipsSubviews`, `contentMode`, `directionalLayoutMargins`, `hidden`, `horizontalCompressionResistancePriority`, `horizontalHuggingPriority`, `insetsLayoutMarginsFromSafeArea`, `layoutMargins`, `layoutMarginsFollowReadableWidth`, `multipleTouchEnabled`, `opaque`, `preservesSuperviewLayoutMargins`, `semanticContentAttribute`, `tag`, `tintColor`, `userInteractionEnabled`, `verticalCompressionResistancePriority`, `verticalHuggingPriority`
+* **Same** (23): `alpha`, `autoresizesSubviews`, `backgroundColor`, `clearsContextBeforeDrawing`, `clipsSubviews`, `contentMode`, `directionalLayoutMargins`, `hidden`, `horizontalCompressionResistancePriority`, `horizontalHuggingPriority`, `insetsLayoutMarginsFromSafeArea`, `layoutMargins`, `layoutMarginsFollowReadableWidth`, `multipleTouchEnabled`, `opaque`, `preservesSuperviewLayoutMargins`, `restorationIdentifier`, `semanticContentAttribute`, `tag`, `tintColor`, `userInteractionEnabled`, `verticalCompressionResistancePriority`, `verticalHuggingPriority`
 * **Not tested** (17): `contentStretch_origin_x`, `contentStretch_origin_y`, `contentStretch_size_height`, `contentStretch_size_width`, `explicitDirectionalLayoutMargins`, `explicitLayoutMargins`, `explicitTintColor`, `frame`, `horizontalContentCompressionResistancePriority`, `horizontalContentHuggingPriority`, `installed`, `opaqueForDevice`, `useKeyboardLayoutGuide`, `useSafeAreaLayoutGuide`, `verticalContentCompressionResistancePriority`, `verticalContentHuggingPriority`, `viewLayoutMode`
 
 **`viewController`** (controller)

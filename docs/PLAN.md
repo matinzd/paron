@@ -34,12 +34,11 @@ the stage table in [`FEATURES.md`](FEATURES.md).
   app can fail to compile or behave in another way. Do the settings that change the code
   first, and print a warning for one that `xcp` does not use.
 * **What is lost without a message.** C++ and assembly sources are left out of the build, and
-  eight rare settings of a storyboard and six kinds of set in an asset catalogue are
-  dropped. Each one must compile, print a warning or stop the build.
+  six kinds of set in an asset catalogue are dropped. Each one must compile, print a warning or stop the build.
   [`COVERAGE.md`](COVERAGE.md) lists them as **Lost** and **Not known**.
 * **The rest of Interface Builder.** Simple storyboards and xibs compile, with
-  outlets, actions, constraints, segues, navigation, tab bar and table view controllers. Other views and
-  other controllers are refused, and so are menus and attributed text
+  outlets, actions, constraints, segues, navigation, tab bar and table view controllers.
+  Other views and other controllers are refused, and so are menus and attributed text
   ([`LIMITATIONS.md`](LIMITATIONS.md#storyboards-and-xibs)). [`COVERAGE.md`](COVERAGE.md)
   counts what is left.
 * **Find a matching Swift toolchain automatically.** Today its `swiftc` has to be on
