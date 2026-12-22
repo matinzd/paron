@@ -42,7 +42,7 @@ impl PbxObject {
     /// Return the value of `key` as an owned string, coerced from any scalar.
     pub fn string(&self, key: &str) -> Option<String> {
         match self.fields.get(key)? {
-            Plist::String(s) => Some(s.clone()),
+            Plist::String(s) | Plist::Scalar(_, s) => Some(s.clone()),
             Plist::Bool(b) => Some(if *b { "YES" } else { "NO" }.to_string()),
             _ => None,
         }
@@ -956,6 +956,9 @@ impl PbxProject {
         for (key, value) in crate::settings::defaults(&product_type) {
             assignments.push(key, value, config_name, scope);
         }
+        if let Some(language) = project.string("developmentRegion") {
+            assignments.push("DEVELOPMENT_LANGUAGE", &language, config_name, scope);
+        }
         // Each level is stronger than the one before: the project, then the
         // target, and for both the `.xcconfig` file under the settings of its own.
         let paths = self.resolve_all_file_paths(&scope.project_dir);
@@ -1189,7 +1192,7 @@ fn link_file(
 
 fn plist_to_setting_string(value: &Plist) -> String {
     match value {
-        Plist::String(s) => s.clone(),
+        Plist::String(s) | Plist::Scalar(_, s) => s.clone(),
         Plist::Bool(b) => if *b { "YES" } else { "NO" }.to_string(),
         Plist::Array(items) => items
             .iter()

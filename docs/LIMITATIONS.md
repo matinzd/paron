@@ -92,7 +92,10 @@ An `Assets.car` compiled on a Mac has none of these limits ([`ASSETS.md`](ASSETS
   The settings of other tools have **no message**.
   [`COVERAGE.md`](COVERAGE.md#build-settings-that-xcode-writes-into-a-new-project) lists the
   settings of a new Xcode project.
-* **`INFOPLIST_KEY_…` and `GENERATE_INFOPLIST_FILE`** have no effect: **no message**.
+* **The `Info.plist` has no version of Xcode**: `DTXcode`, `DTXcodeBuild` and
+  `BuildMachineOSBuild` are left out, because Linux has none. The App Store may ask for them.
+* **Frameworks and app extensions that the project builds** are not linked and not embedded: **no
+  message**. Static libraries are linked.
 * **No `.dSYM` file**, and an archive keeps its symbols: **no message**.
 * **A header is found by its path.** Xcode also finds each header of the project by its name
   alone. Here the folder must be in `HEADER_SEARCH_PATHS` or `USER_HEADER_SEARCH_PATHS`, or the

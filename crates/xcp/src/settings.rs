@@ -41,6 +41,7 @@ const DEFAULTS: &[(&str, &str)] = &[
     ("PROJECT_FILE_PATH", "$(SRCROOT)/$(PROJECT_NAME).xcodeproj"),
     ("TARGETNAME", "$(TARGET_NAME)"),
     ("DEVELOPMENT_LANGUAGE", "en"),
+    ("TARGETED_DEVICE_FAMILY", "1"),
     ("OTHER_CPLUSPLUSFLAGS", "$(OTHER_CFLAGS)"),
     (
         "TOOLCHAIN_DIR",
@@ -115,6 +116,9 @@ pub fn defaults(product_type: &str) -> Vec<(&'static str, &'static str)> {
     }
     if matches!(kind, "application" | "tool") {
         all.push(("GCC_SYMBOLS_PRIVATE_EXTERN", "YES"));
+    }
+    if kind == "application" {
+        all.push(("GENERATE_PKGINFO_FILE", "YES"));
     }
     if kind == "bundle.unit-test" {
         all.push(("LD_RUNPATH_SEARCH_PATHS", "@loader_path/Frameworks"));

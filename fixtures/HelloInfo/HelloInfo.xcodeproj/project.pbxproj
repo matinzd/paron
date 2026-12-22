@@ -1,0 +1,385 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		5F0000000000000000000B00 /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = 5F0000000000000000000F00 /* main.m */; };
+		5F0000000000000000000B01 /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = 5F0000000000000000000F00 /* main.m */; };
+		5F0000000000000000000B02 /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = 5F0000000000000000000F00 /* main.m */; };
+		5F0000000000000000000B03 /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = 5F0000000000000000000F00 /* main.m */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		5F0000000000000000000F00 /* main.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = main.m; sourceTree = "<group>"; };
+		5F0000000000000000000F01 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		5F0000000000000000000F02 /* Template.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Template.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5F0000000000000000000F03 /* EveryKey.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = EveryKey.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5F0000000000000000000F04 /* FileOnly.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FileOnly.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5F0000000000000000000F05 /* FileAndSettings.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FileAndSettings.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		5F0000000000000000000C00 = {
+			isa = PBXGroup;
+			children = (
+				5F0000000000000000000F00 /* main.m */,
+				5F0000000000000000000F01 /* Info.plist */,
+				5F0000000000000000000C01 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		5F0000000000000000000C01 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				5F0000000000000000000F02 /* Template.app */,
+				5F0000000000000000000F03 /* EveryKey.app */,
+				5F0000000000000000000F04 /* FileOnly.app */,
+				5F0000000000000000000F05 /* FileAndSettings.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		5F0000000000000000000D00 /* Template */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5F0000000000000000000E01 /* Build configuration list for PBXNativeTarget "Template" */;
+			buildPhases = (
+				5F0000000000000000000A00 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Template;
+			productName = Template;
+			productReference = 5F0000000000000000000F02 /* Template.app */;
+			productType = "com.apple.product-type.application";
+		};
+		5F0000000000000000000D01 /* EveryKey */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5F0000000000000000000E02 /* Build configuration list for PBXNativeTarget "EveryKey" */;
+			buildPhases = (
+				5F0000000000000000000A01 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = EveryKey;
+			productName = EveryKey;
+			productReference = 5F0000000000000000000F03 /* EveryKey.app */;
+			productType = "com.apple.product-type.application";
+		};
+		5F0000000000000000000D02 /* FileOnly */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5F0000000000000000000E03 /* Build configuration list for PBXNativeTarget "FileOnly" */;
+			buildPhases = (
+				5F0000000000000000000A02 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = FileOnly;
+			productName = FileOnly;
+			productReference = 5F0000000000000000000F04 /* FileOnly.app */;
+			productType = "com.apple.product-type.application";
+		};
+		5F0000000000000000000D03 /* FileAndSettings */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5F0000000000000000000E04 /* Build configuration list for PBXNativeTarget "FileAndSettings" */;
+			buildPhases = (
+				5F0000000000000000000A03 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = FileAndSettings;
+			productName = FileAndSettings;
+			productReference = 5F0000000000000000000F05 /* FileAndSettings.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		5F0000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 2720;
+			};
+			buildConfigurationList = 5F0000000000000000000E00 /* Build configuration list for PBXProject "HelloInfo" */;
+			developmentRegion = nl;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				nl,
+				Base,
+			);
+			mainGroup = 5F0000000000000000000C00;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 5F0000000000000000000C01 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				5F0000000000000000000D00 /* Template */,
+				5F0000000000000000000D01 /* EveryKey */,
+				5F0000000000000000000D02 /* FileOnly */,
+				5F0000000000000000000D03 /* FileAndSettings */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		5F0000000000000000000A00 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5F0000000000000000000B00 /* main.m in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5F0000000000000000000A01 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5F0000000000000000000B01 /* main.m in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5F0000000000000000000A02 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5F0000000000000000000B02 /* main.m in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5F0000000000000000000A03 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5F0000000000000000000B03 /* main.m in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		5F0000000000000000000800 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+			};
+			name = Release;
+		};
+		5F0000000000000000000801 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = 7;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft";
+				MARKETING_VERSION = 2.1;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.example.$(TARGET_NAME:lower)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		5F0000000000000000000802 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "CFBundleDisplayName of $(TARGET_NAME)";
+				INFOPLIST_KEY_CLKComplicationPrincipalClass = "CLKComplicationPrincipalClass of $(TARGET_NAME)";
+				INFOPLIST_KEY_GCSupportsControllerUserInteraction = YES;
+				INFOPLIST_KEY_GCSupportsGameMode = YES;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = YES;
+				INFOPLIST_KEY_ITSEncryptionExportComplianceCode = "ITSEncryptionExportComplianceCode of $(TARGET_NAME)";
+				INFOPLIST_KEY_LSApplicationCategoryType = Value;
+				INFOPLIST_KEY_LSBackgroundOnly = YES;
+				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_LSUIElement = YES;
+				INFOPLIST_KEY_MetalCaptureEnabled = YES;
+				INFOPLIST_KEY_NFCReaderUsageDescription = "NFCReaderUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSAccessoryTrackingUsageDescription = "NSAccessoryTrackingUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSAppDataUsageDescription = "NSAppDataUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSAppleEventsUsageDescription = "NSAppleEventsUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSAppleMusicUsageDescription = "NSAppleMusicUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "NSBluetoothAlwaysUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSBluetoothPeripheralUsageDescription = "NSBluetoothPeripheralUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSBluetoothWhileInUseUsageDescription = "NSBluetoothWhileInUseUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "NSCalendarsFullAccessUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSCalendarsUsageDescription = "NSCalendarsUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSCalendarsWriteOnlyAccessUsageDescription = "NSCalendarsWriteOnlyAccessUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSCameraUsageDescription = "NSCameraUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSContactsUsageDescription = "NSContactsUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSCriticalMessagingUsageDescription = "NSCriticalMessagingUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSDesktopFolderUsageDescription = "NSDesktopFolderUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSDocumentsFolderUsageDescription = "NSDocumentsFolderUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSDownloadsFolderUsageDescription = "NSDownloadsFolderUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "NSFaceIDUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSFallDetectionUsageDescription = "NSFallDetectionUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSFileProviderDomainUsageDescription = "NSFileProviderDomainUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSFileProviderPresenceUsageDescription = "NSFileProviderPresenceUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSFinancialDataUsageDescription = "NSFinancialDataUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSFocusStatusUsageDescription = "NSFocusStatusUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSGKFriendListUsageDescription = "NSGKFriendListUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSHandsTrackingUsageDescription = "NSHandsTrackingUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSHealthClinicalHealthRecordsShareUsageDescription = "NSHealthClinicalHealthRecordsShareUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "NSHealthShareUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "NSHealthUpdateUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSHomeKitUsageDescription = "NSHomeKitUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "NSHumanReadableCopyright of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSIdentityUsageDescription = "NSIdentityUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "NSLocalNetworkUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "NSLocationAlwaysAndWhenInUseUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSLocationAlwaysUsageDescription = "NSLocationAlwaysUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSLocationTemporaryUsageDescriptionDictionary = "NSLocationTemporaryUsageDescriptionDictionary of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSLocationUsageDescription = "NSLocationUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "NSLocationWhenInUseUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSMainCameraUsageDescription = "NSMainCameraUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSMainNibFile = "NSMainNibFile of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSMainStoryboardFile = "NSMainStoryboardFile of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "NSMicrophoneUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSMotionUsageDescription = "NSMotionUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSNearbyInteractionAllowOnceUsageDescription = "NSNearbyInteractionAllowOnceUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSNearbyInteractionUsageDescription = "NSNearbyInteractionUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSNetworkVolumesUsageDescription = "NSNetworkVolumesUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "NSPhotoLibraryAddUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "NSPhotoLibraryUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSPrincipalClass = "NSPrincipalClass of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSRemindersFullAccessUsageDescription = "NSRemindersFullAccessUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSRemindersUsageDescription = "NSRemindersUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSRemovableVolumesUsageDescription = "NSRemovableVolumesUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSSensorKitPrivacyPolicyURL = "NSSensorKitPrivacyPolicyURL of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSSensorKitUsageDescription = "NSSensorKitUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSSiriUsageDescription = "NSSiriUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "NSSpeechRecognitionUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSStickerSharingLevel = Value;
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
+				INFOPLIST_KEY_NSSupportsLiveActivitiesFrequentUpdates = YES;
+				INFOPLIST_KEY_NSSystemAdministrationUsageDescription = "NSSystemAdministrationUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSSystemExtensionUsageDescription = "NSSystemExtensionUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSUserTrackingUsageDescription = "NSUserTrackingUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSVideoSubscriberAccountUsageDescription = "NSVideoSubscriberAccountUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSViewGestureRecognizerIsExclusive = YES;
+				INFOPLIST_KEY_NSVoIPUsageDescription = "NSVoIPUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NSWorldSensingUsageDescription = "NSWorldSensingUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_NotAKeyOfXcode = ignored;
+				INFOPLIST_KEY_OSBundleUsageDescription = "OSBundleUsageDescription of $(TARGET_NAME)";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UILaunchStoryboardName = "UILaunchStoryboardName of $(TARGET_NAME)";
+				INFOPLIST_KEY_UIMainStoryboardFile = "UIMainStoryboardFile of $(TARGET_NAME)";
+				INFOPLIST_KEY_UIRequiredDeviceCapabilities = "one two";
+				INFOPLIST_KEY_UIRequiresFullScreen = NO;
+				INFOPLIST_KEY_UIStatusBarHidden = YES;
+				INFOPLIST_KEY_UIStatusBarStyle = Dark;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "one two";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "one two";
+				INFOPLIST_KEY_UISupportsDocumentBrowser = YES;
+				INFOPLIST_KEY_UIUserInterfaceStyle = Dark;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = "WKCompanionAppBundleIdentifier of $(TARGET_NAME)";
+				INFOPLIST_KEY_WKExtensionDelegateClassName = "WKExtensionDelegateClassName of $(TARGET_NAME)";
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = YES;
+				INFOPLIST_KEY_WKSupportsLiveActivityLaunchAttributeTypes = "one two";
+				INFOPLIST_KEY_WKWatchOnly = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.example.$(TARGET_NAME:lower)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		5F0000000000000000000803 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = 7;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Not used";
+				MARKETING_VERSION = 2.1;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.example.$(TARGET_NAME:lower)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		5F0000000000000000000804 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = 7;
+				EXECUTABLE_NAME = Program;
+				GENERATE_INFOPLIST_FILE = YES;
+				GENERATE_PKGINFO_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "From the settings";
+				INFOPLIST_KEY_NSCameraUsageDescription = "";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIRequiredDeviceCapabilities = nfc;
+				MARKETING_VERSION = 2.1;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.example.$(TARGET_NAME:lower)";
+				PRODUCT_NAME = "Both of Them";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				WRAPPER_NAME = Wrapped.app;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		5F0000000000000000000E00 /* Build configuration list for PBXProject "HelloInfo" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5F0000000000000000000800 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5F0000000000000000000E01 /* Build configuration list for PBXNativeTarget "Template" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5F0000000000000000000801 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5F0000000000000000000E02 /* Build configuration list for PBXNativeTarget "EveryKey" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5F0000000000000000000802 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5F0000000000000000000E03 /* Build configuration list for PBXNativeTarget "FileOnly" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5F0000000000000000000803 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5F0000000000000000000E04 /* Build configuration list for PBXNativeTarget "FileAndSettings" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5F0000000000000000000804 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 5F0000000000000000000001 /* Project object */;
+}

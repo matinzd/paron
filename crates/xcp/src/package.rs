@@ -31,38 +31,23 @@ pub struct AppBundle {
 /// Everything needed to assemble a bundle.
 #[derive(Debug)]
 pub struct BundleSpec<'a> {
-    /// `PRODUCT_NAME`: the bundle and executable name.
-    pub name: &'a str,
     /// The linked executable.
     pub executable: &'a Path,
-    /// The project's `Info.plist`, if it has one.
-    pub info_plist: Option<&'a Path>,
     /// Files and directories to place in the bundle.
     pub resources: &'a [crate::pbxproj::Resource],
-    /// Build settings used to expand `$(VAR)` references in the plist.
+    /// The build settings, with the name of the bundle and what its `Info.plist` has.
     pub settings: &'a ResolvedSettings,
-    /// Directory to create `<name>.app` in (normally the products directory).
+    /// Directory to create the bundle in (normally the products directory).
     pub destination: &'a Path,
-    /// The platform the bundle is for: `iPhoneOS` or `iPhoneSimulator`.
-    pub platform: Option<&'a str>,
     /// The deployment target, which becomes `MinimumOSVersion`.
     pub minimum_os: Option<&'a str>,
-    /// `UIDeviceFamily` values (1 = iPhone, 2 = iPad).
-    pub device_families: &'a [u32],
     /// Files a copy-files phase embeds (frameworks, plug-ins).
     pub copy_files: &'a [crate::pbxproj::CopyFile],
-    /// The bundle's extension: `app` for an application, `xctest` for a test
-    /// bundle.
-    pub bundle_extension: &'a str,
-    /// `CFBundlePackageType`: `APPL` or `BNDL`.
-    pub package_type: &'a str,
 }
 
-/// Assemble `<destination>/<name>.app` and return what was written.
+/// Assemble the bundle and return what was written.
 pub fn assemble(spec: &BundleSpec<'_>) -> io::Result<AppBundle> {
-    let app_path = spec
-        .destination
-        .join(format!("{}.{}", spec.name, spec.bundle_extension));
+    let app_path = spec.destination.join(spec.settings.text("WRAPPER_NAME"));
     // Start clean: a stale bundle from an earlier build would otherwise keep
     // resources this build no longer produces.
     if app_path.exists() {
@@ -70,10 +55,12 @@ pub fn assemble(spec: &BundleSpec<'_>) -> io::Result<AppBundle> {
     }
     fs::create_dir_all(&app_path)?;
 
-    let executable = app_path.join(spec.name);
+    let executable = app_path.join(spec.settings.text("EXECUTABLE_NAME"));
     fs::copy(spec.executable, &executable)?;
     make_executable(&executable)?;
 
+    let info_source = spec.settings.non_empty("INFOPLIST_FILE");
+    let info_source = info_source.map(|it| Path::new(spec.settings.text("SRCROOT")).join(it));
     let module = spec.settings.non_empty("PRODUCT_MODULE_NAME");
     let (catalogs, others): (Vec<_>, Vec<_>) = spec.resources.iter().partition(|resource| {
         resource.source.extension().is_some_and(|e| e == "xcassets")
@@ -83,7 +70,9 @@ pub fn assemble(spec: &BundleSpec<'_>) -> io::Result<AppBundle> {
     for resource in others {
         let path = bundled_path(resource);
         let source = resource.source.as_path();
-        if spec.info_plist == Some(source) || source.extension().is_some_and(|e| e == "swift") {
+        if info_source.as_deref() == Some(source)
+            || source.extension().is_some_and(|e| e == "swift")
+        {
             eprintln!(
                 "xcp: warning: {}: this file is listed as a resource, and is not copied",
                 source.display()
@@ -145,12 +134,15 @@ pub fn assemble(spec: &BundleSpec<'_>) -> io::Result<AppBundle> {
     }
 
     let storyboards = shipped_storyboards(spec.resources);
-    let info = match spec.info_plist {
-        Some(path) if path.exists() => processed_info(path, spec, &assets, &storyboards)?,
-        _ => default_info(spec, &assets),
-    };
+    let mut info = crate::infoplist::contents(spec.settings, spec.minimum_os)?;
+    set_assets(&mut info, &assets);
+    set_launch_screen(&mut info, &storyboards);
+    if spec.settings.is_yes("GENERATE_PKGINFO_FILE") {
+        let text = crate::infoplist::package_info(&info);
+        fs::write(app_path.join("PkgInfo"), text)?;
+    }
     let info_plist = app_path.join("Info.plist");
-    fs::write(&info_plist, info)?;
+    fs::write(&info_plist, to_xml(&Plist::Dict(info)))?;
 
     Ok(AppBundle {
         path: app_path,
@@ -176,70 +168,6 @@ pub fn sign_bundle(
     let identifier = crate::sign::bundle_identifier(&bundle.info_plist)
         .unwrap_or_else(|| format!("com.example.{}", executable_name.to_lowercase()));
     crate::sign::sign_bundle(&bundle.path, executable_name, &identifier, options)
-}
-
-/// Read the project's `Info.plist`, expand `$(VAR)` references, and make sure
-/// the keys the device requires are present.
-fn processed_info(
-    path: &Path,
-    spec: &BundleSpec<'_>,
-    assets: &Compiled,
-    storyboards: &[String],
-) -> io::Result<String> {
-    let mut plist = crate::formats::plist::parse_any(&fs::read(path)?).map_err(|e| {
-        io::Error::new(
-            io::ErrorKind::InvalidData,
-            format!("{}: {e}", path.display()),
-        )
-    })?;
-
-    expand_variables(&mut plist, spec.settings);
-
-    let Plist::Dict(mut dict) = plist else {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            format!("{path:?}: Info.plist is not a dictionary"),
-        ));
-    };
-
-    // The device reads the executable name from the plist, so it must match what
-    // was just written rather than whatever the project claimed.
-    set_string(&mut dict, "CFBundleExecutable", spec.name);
-    set_string(&mut dict, "CFBundleName", spec.name);
-    set_string(&mut dict, "CFBundlePackageType", spec.package_type);
-    if dict.get("CFBundleIdentifier").is_none() {
-        let identifier = format!("com.example.{}", spec.name.to_lowercase());
-        set_string(&mut dict, "CFBundleIdentifier", &identifier);
-    }
-
-    // Keys the system reads to decide whether it can run the bundle at all. A
-    // bundle without them installs and then refuses to launch.
-    if let Some(platform) = spec.platform {
-        if dict.get("CFBundleSupportedPlatforms").is_none() {
-            dict.insert(
-                "CFBundleSupportedPlatforms",
-                Plist::Array(vec![Plist::String(platform.to_string())]),
-            );
-        }
-    }
-    if let Some(minimum) = spec.minimum_os {
-        set_string(&mut dict, "MinimumOSVersion", minimum);
-    }
-    if !spec.device_families.is_empty() && dict.get("UIDeviceFamily").is_none() {
-        dict.insert(
-            "UIDeviceFamily",
-            Plist::Array(
-                spec.device_families
-                    .iter()
-                    .map(|family| Plist::String(family.to_string()))
-                    .collect(),
-            ),
-        );
-    }
-
-    set_assets(&mut dict, assets);
-    set_launch_screen(&mut dict, storyboards);
-    Ok(to_xml(&Plist::Dict(dict)))
 }
 
 /// The compiled storyboards a build actually ships, by stem.
@@ -359,71 +287,6 @@ fn set_icon(dict: &mut PlistDict, icon: &AppIcon) {
             icons.insert("CFBundlePrimaryIcon", Plist::Dict(primary));
             dict.insert(key, Plist::Dict(icons));
         }
-    }
-}
-
-/// The smallest plist a device will launch: used when a target has none.
-fn default_info(spec: &BundleSpec<'_>, assets: &Compiled) -> String {
-    let identifier = format!("com.example.{}", spec.name.to_lowercase());
-    let mut dict = PlistDict::from_entries(vec![
-        (
-            "CFBundleExecutable".to_string(),
-            Plist::String(spec.name.to_string()),
-        ),
-        ("CFBundleIdentifier".to_string(), Plist::String(identifier)),
-        (
-            "CFBundleName".to_string(),
-            Plist::String(spec.name.to_string()),
-        ),
-        (
-            "CFBundlePackageType".to_string(),
-            Plist::String(spec.package_type.to_string()),
-        ),
-        (
-            "CFBundleInfoDictionaryVersion".to_string(),
-            Plist::String("6.0".to_string()),
-        ),
-    ]);
-    set_assets(&mut dict, assets);
-    if let Some(platform) = spec.platform {
-        dict.insert(
-            "CFBundleSupportedPlatforms",
-            Plist::Array(vec![Plist::String(platform.to_string())]),
-        );
-    }
-    if let Some(minimum) = spec.minimum_os {
-        set_string(&mut dict, "MinimumOSVersion", minimum);
-    }
-    if !spec.device_families.is_empty() {
-        dict.insert(
-            "UIDeviceFamily",
-            Plist::Array(
-                spec.device_families
-                    .iter()
-                    .map(|family| Plist::String(family.to_string()))
-                    .collect(),
-            ),
-        );
-    }
-    to_xml(&Plist::Dict(dict))
-}
-
-/// Replace the references to settings in the values of a plist, as Xcode does: in
-/// the names of its keys they stay.
-fn expand_variables(plist: &mut Plist, settings: &ResolvedSettings) {
-    match plist {
-        Plist::String(text) => *text = settings.expand(text),
-        Plist::Array(items) => {
-            for item in items {
-                expand_variables(item, settings);
-            }
-        }
-        Plist::Dict(dict) => {
-            for (_, value) in dict.entries_mut() {
-                expand_variables(value, settings);
-            }
-        }
-        Plist::Bool(_) => {}
     }
 }
 
@@ -749,6 +612,27 @@ mod tests {
         }
     }
 
+    /// The settings of an app. Its `Info.plist` is a file, or is made from the settings.
+    fn app(name: &str, info: Option<&Path>, more: &[(&str, &str)]) -> ResolvedSettings {
+        let info = info.map(|path| path.to_string_lossy().into_owned());
+        let wrapper = format!("{name}.app");
+        let mut settings = with_settings(&[
+            ("PRODUCT_NAME", name),
+            ("EXECUTABLE_NAME", name),
+            ("WRAPPER_NAME", &wrapper),
+            ("PRODUCT_BUNDLE_PACKAGE_TYPE", "APPL"),
+            ("PLATFORM_NAME", "iphoneos"),
+            ("TARGETED_DEVICE_FAMILY", "1"),
+            ("INFOPLIST_FILE", info.as_deref().unwrap_or_default()),
+            (
+                "GENERATE_INFOPLIST_FILE",
+                if info.is_some() { "NO" } else { "YES" },
+            ),
+        ]);
+        settings.settings.extend(with_settings(more).settings);
+        settings
+    }
+
     fn fake_executable(dir: &Path) -> PathBuf {
         let path = dir.join("binary");
         fs::write(&path, b"\xcf\xfa\xed\xfe fake mach-o").unwrap();
@@ -866,18 +750,12 @@ mod tests {
         let products = dir.join("products");
         fs::create_dir_all(&products).unwrap();
         let bundle = assemble(&BundleSpec {
-            name: "Launching",
             executable: &exe,
-            info_plist: Some(&info),
             resources: &[],
-            settings: &ResolvedSettings::default(),
+            settings: &app("Launching", Some(&info), &[]),
             destination: &products,
-            platform: Some("iPhoneOS"),
             minimum_os: Some("17.0"),
-            device_families: &[1],
             copy_files: &[],
-            bundle_extension: "app",
-            package_type: "APPL",
         })
         .unwrap();
         let plist = fs::read_to_string(&bundle.info_plist).unwrap();
@@ -962,18 +840,12 @@ mod tests {
         let dir = temp_dir("binary_info");
         let source = crate::test_fixtures::fixture("Plists/sample-binary.plist");
         let bundle = assemble(&BundleSpec {
-            name: "Binary",
             executable: &fake_executable(&dir),
-            info_plist: Some(&source),
             resources: &[],
-            settings: &ResolvedSettings::default(),
+            settings: &app("Binary", Some(&source), &[]),
             destination: &dir,
-            platform: Some("iPhoneOS"),
             minimum_os: Some("17.0"),
-            device_families: &[1],
             copy_files: &[],
-            bundle_extension: "app",
-            package_type: "APPL",
         })
         .expect("assembles");
         let plist = fs::read_to_string(&bundle.info_plist).unwrap();
@@ -999,21 +871,15 @@ mod tests {
         let products = dir.join("products");
         fs::create_dir_all(&products).unwrap();
         let bundle = assemble(&BundleSpec {
-            name: "Kept",
             executable: &exe,
-            info_plist: Some(&info),
             resources: &[crate::pbxproj::Resource {
                 source: storyboardc,
                 destination: None,
             }],
-            settings: &ResolvedSettings::default(),
+            settings: &app("Kept", Some(&info), &[]),
             destination: &products,
-            platform: Some("iPhoneOS"),
             minimum_os: Some("17.0"),
-            device_families: &[1],
             copy_files: &[],
-            bundle_extension: "app",
-            package_type: "APPL",
         })
         .unwrap();
         let plist = fs::read_to_string(&bundle.info_plist).unwrap();
@@ -1040,20 +906,13 @@ mod tests {
         let exe = fake_executable(&dir);
         let products = dir.join("products");
         fs::create_dir_all(&products).unwrap();
-        let settings = with_settings(&[("PRODUCT_MODULE_NAME", "My_App")]);
         let bundle = assemble(&BundleSpec {
-            name: "My App",
             executable: &exe,
-            info_plist: Some(&info),
             resources: &[],
-            settings: &settings,
+            settings: &app("My App", Some(&info), &[("PRODUCT_MODULE_NAME", "My_App")]),
             destination: &products,
-            platform: Some("iPhoneOS"),
             minimum_os: Some("17.0"),
-            device_families: &[1],
             copy_files: &[],
-            bundle_extension: "app",
-            package_type: "APPL",
         })
         .unwrap();
         let plist = fs::read_to_string(&bundle.info_plist).unwrap();
@@ -1089,18 +948,12 @@ mod tests {
             })
             .collect();
         assemble(&BundleSpec {
-            name: "Icons",
             executable: &fake_executable(dir),
-            info_plist: Some(&plist),
             resources: &resources,
-            settings: &ResolvedSettings::default(),
+            settings: &app("Icons", Some(&plist), &[]),
             destination: &dir.join("products"),
-            platform: Some("iPhoneOS"),
             minimum_os: Some("17.0"),
-            device_families: &[1],
             copy_files: &[],
-            bundle_extension: "app",
-            package_type: "APPL",
         })
     }
 
@@ -1261,18 +1114,16 @@ mod tests {
         let exe = fake_executable(&dir);
         let products = dir.join("products");
         let bundle = assemble(&BundleSpec {
-            name: "Hello",
             executable: &exe,
-            info_plist: None,
             resources: &[],
-            settings: &ResolvedSettings::default(),
+            settings: &app(
+                "Hello",
+                None,
+                &[("PRODUCT_BUNDLE_IDENTIFIER", "com.example.hello")],
+            ),
             destination: &products,
-            platform: None,
             minimum_os: None,
-            device_families: &[],
             copy_files: &[],
-            bundle_extension: "app",
-            package_type: "APPL",
         })
         .unwrap();
 
@@ -1294,18 +1145,12 @@ mod tests {
             let dir = temp_dir("perms");
             let exe = fake_executable(&dir);
             let bundle = assemble(&BundleSpec {
-                name: "App",
                 executable: &exe,
-                info_plist: None,
                 resources: &[],
-                settings: &ResolvedSettings::default(),
+                settings: &app("App", None, &[]),
                 destination: &dir,
-                platform: None,
                 minimum_os: None,
-                device_families: &[],
                 copy_files: &[],
-                bundle_extension: "app",
-                package_type: "APPL",
             })
             .unwrap();
             let mode = fs::metadata(&bundle.executable)
@@ -1340,25 +1185,18 @@ mod tests {
         )
         .unwrap();
 
-        let settings = with_settings(&[
+        let settings = [
             ("PRODUCT_BUNDLE_IDENTIFIER", "com.acme.app"),
             ("MARKETING_VERSION", "2.1"),
             ("CURRENT_PROJECT_VERSION", "42"),
-            ("EXECUTABLE_NAME", "Ignored"),
-        ]);
+        ];
         let bundle = assemble(&BundleSpec {
-            name: "Acme",
             executable: &exe,
-            info_plist: Some(&plist_path),
             resources: &[],
-            settings: &settings,
+            settings: &app("Acme", Some(&plist_path), &settings),
             destination: &dir,
-            platform: None,
             minimum_os: None,
-            device_families: &[],
             copy_files: &[],
-            bundle_extension: "app",
-            package_type: "APPL",
         })
         .unwrap();
 
@@ -1383,18 +1221,12 @@ mod tests {
         )
         .unwrap();
         let bundle = assemble(&BundleSpec {
-            name: "App",
             executable: &exe,
-            info_plist: Some(&plist_path),
             resources: &[],
-            settings: &ResolvedSettings::default(),
+            settings: &app("App", Some(&plist_path), &[]),
             destination: &dir,
-            platform: None,
             minimum_os: None,
-            device_families: &[],
             copy_files: &[],
-            bundle_extension: "app",
-            package_type: "APPL",
         })
         .unwrap();
         let info = fs::read_to_string(&bundle.info_plist).unwrap();
@@ -1412,9 +1244,7 @@ mod tests {
         fs::write(assets.join("nested/blob.bin"), b"data").unwrap();
 
         let bundle = assemble(&BundleSpec {
-            name: "App",
             executable: &exe,
-            info_plist: None,
             resources: &[
                 crate::pbxproj::Resource {
                     source: file.clone(),
@@ -1425,14 +1255,10 @@ mod tests {
                     destination: None,
                 },
             ],
-            settings: &ResolvedSettings::default(),
+            settings: &app("App", None, &[]),
             destination: &dir.join("out"),
-            platform: None,
             minimum_os: None,
-            device_families: &[],
             copy_files: &[],
-            bundle_extension: "app",
-            package_type: "APPL",
         })
         .unwrap();
 
@@ -1445,18 +1271,12 @@ mod tests {
         let dir = temp_dir("platform");
         let exe = fake_executable(&dir);
         let bundle = assemble(&BundleSpec {
-            name: "App",
             executable: &exe,
-            info_plist: None,
             resources: &[],
-            settings: &ResolvedSettings::default(),
+            settings: &app("App", None, &[("PLATFORM_NAME", "iphonesimulator")]),
             destination: &dir,
-            platform: Some("iPhoneSimulator"),
             minimum_os: Some("17.0"),
-            device_families: &[1],
             copy_files: &[],
-            bundle_extension: "app",
-            package_type: "APPL",
         })
         .unwrap();
         let info = fs::read_to_string(&bundle.info_plist).unwrap();
@@ -1474,21 +1294,15 @@ mod tests {
         let strings = dir.join("Localizable.strings");
         fs::write(&strings, b"\"a\" = \"b\";").unwrap();
         let bundle = assemble(&BundleSpec {
-            name: "App",
             executable: &exe,
-            info_plist: None,
             resources: &[crate::pbxproj::Resource {
                 source: strings.clone(),
                 destination: Some("en.lproj/Localizable.strings".to_string()),
             }],
-            settings: &ResolvedSettings::default(),
+            settings: &app("App", None, &[]),
             destination: &dir.join("out"),
-            platform: None,
             minimum_os: None,
-            device_families: &[],
             copy_files: &[],
-            bundle_extension: "app",
-            package_type: "APPL",
         })
         .unwrap();
         assert!(bundle.path.join("en.lproj/Localizable.strings").exists());
@@ -1499,18 +1313,12 @@ mod tests {
         let dir = temp_dir("rebuild");
         let exe = fake_executable(&dir);
         let spec = BundleSpec {
-            name: "App",
             executable: &exe,
-            info_plist: None,
             resources: &[],
-            settings: &ResolvedSettings::default(),
+            settings: &app("App", None, &[]),
             destination: &dir,
-            platform: None,
             minimum_os: None,
-            device_families: &[],
             copy_files: &[],
-            bundle_extension: "app",
-            package_type: "APPL",
         };
         let first = assemble(&spec).unwrap();
         fs::write(first.path.join("stale.txt"), b"old").unwrap();

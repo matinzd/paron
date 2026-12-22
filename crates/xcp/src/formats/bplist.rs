@@ -6,7 +6,7 @@
 
 use std::cell::Cell;
 
-use crate::formats::plist::{MAX_DEPTH, Plist};
+use crate::formats::plist::{MAX_DEPTH, Plist, Scalar};
 
 const HEADER: &[u8] = b"bplist00";
 const TRAILER_LEN: usize = 32;
@@ -163,11 +163,14 @@ impl<'a> Reader<'a> {
                     ]),
                     // An unsigned integer too large for the row above.
                     16 if read_uint(&raw[..8]) == 0 => {
-                        return Ok(Plist::String(read_uint(&raw[8..]).to_string()));
+                        return Ok(Plist::Scalar(
+                            Scalar::Integer,
+                            read_uint(&raw[8..]).to_string(),
+                        ));
                     }
                     _ => return Err(BPlistError::Unsupported(marker)),
                 };
-                Ok(Plist::String(value.to_string()))
+                Ok(Plist::Scalar(Scalar::Integer, value.to_string()))
             }
             0x2 => {
                 let size = 1usize << info;
@@ -181,7 +184,7 @@ impl<'a> Reader<'a> {
                     8 => f64::from_bits(read_uint(raw)),
                     _ => return Err(BPlistError::Unsupported(marker)),
                 };
-                Ok(Plist::String(value.to_string()))
+                Ok(Plist::Scalar(Scalar::Real, value.to_string()))
             }
             0x3 => {
                 let raw = self
@@ -190,7 +193,7 @@ impl<'a> Reader<'a> {
                     .ok_or(BPlistError::Truncated)?;
                 date_text(f64::from_bits(read_uint(raw)))
                     .filter(|_| info == 0x3)
-                    .map(Plist::String)
+                    .map(|text| Plist::Scalar(Scalar::Date, text))
                     .ok_or(BPlistError::Unsupported(marker))
             }
             0x4 => {
@@ -210,7 +213,7 @@ impl<'a> Reader<'a> {
                     text.push_str(&format!("{byte:02x}"));
                 }
                 text.push('>');
-                Ok(Plist::String(text))
+                Ok(Plist::Scalar(Scalar::Data, text))
             }
             0x5 | 0x6 => {
                 // ASCII or UTF-16 string.

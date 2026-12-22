@@ -702,10 +702,7 @@ fn plist_value(info_plist: &Path, key: &str) -> Option<String> {
     let crate::formats::plist::Plist::Dict(dict) = plist else {
         return None;
     };
-    match dict.get(key)? {
-        crate::formats::plist::Plist::String(value) => Some(value.clone()),
-        _ => None,
-    }
+    dict.get(key)?.as_str_value().map(str::to_string)
 }
 
 /// `build`: run the build and report it.

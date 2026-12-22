@@ -61,7 +61,9 @@ Xcode installation, and fails with a clear error when there is none. Without
 **Swift needs a toolchain of the SDK's own version** — 6.4.2 for an Xcode 27 SDK.
 It does *not* have to be Apple's build: an open-source 6.4.2
 (`Apple Swift version 6.4.2 (swift-6.4.2-RELEASE)`, installed with `swiftly`)
-compiles, links and runs an app against the 27.2 SDK, verified in the simulator.
+compiles, links and runs an app against the 27.2 SDK, verified on a Mac and in the
+simulator. **On Linux, Swift files for iOS do not compile yet**
+([`PLAN.md`](PLAN.md#next)).
 A different major or minor version is refused before anything compiles. On a Mac,
 Xcode's own compiler is a match:
 

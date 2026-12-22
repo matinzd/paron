@@ -160,7 +160,7 @@ pub fn to_json(project: &PbxProject) -> String {
 
 fn json_value(value: &Plist) -> String {
     match value {
-        Plist::String(text) => quote(text),
+        Plist::String(text) | Plist::Scalar(_, text) => quote(text),
         Plist::Bool(flag) => flag.to_string(),
         Plist::Array(items) => {
             let parts: Vec<String> = items.iter().map(json_value).collect();

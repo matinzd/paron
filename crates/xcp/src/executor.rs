@@ -357,8 +357,7 @@ impl Executor {
             target_name,
         )?;
 
-        let exe_name = settings.text("PRODUCT_NAME");
-        let exe_path = target_dir.join(exe_name);
+        let exe_path = target_dir.join(settings.text("EXECUTABLE_NAME"));
 
         // What the target's frameworks phase asks for, then the project's own
         // linker flags, then anything from the command line.
@@ -416,50 +415,18 @@ impl Executor {
         let app_bundle = if Self::is_application(project, target_name)
             || Self::is_test_bundle(project, target_name)
         {
-            let info_plist = settings
-                .non_empty("INFOPLIST_FILE")
-                .map(|path| base_dir.join(path));
             let mut resources = project.resolve_resources(base_dir, target_name);
             resources.retain(|resource| !settings.leaves_out(&resource.source));
             // Resource kinds that need a compiler of their own are reported by
             // the packager, which is where they are copied.
-            // The platform and deployment target, which the bundle's Info.plist
-            // has to record for the system to launch it.
-            let platform = if build_target.triple.contains("-simulator") {
-                "iPhoneSimulator"
-            } else {
-                "iPhoneOS"
-            };
             let minimum_os = crate::command::deployment_target(&settings, &build_target.triple);
-            let families: Vec<u32> = match settings.non_empty("TARGETED_DEVICE_FAMILY") {
-                Some(text) => text
-                    .split(',')
-                    .filter_map(|part| part.trim().parse().ok())
-                    .collect(),
-                None => vec![1],
-            };
-
             let spec = crate::package::BundleSpec {
-                name: exe_name,
                 executable: &exe_path,
-                info_plist: info_plist.as_deref(),
                 resources: &resources,
                 settings: &settings,
                 destination: &target_dir,
-                platform: Some(platform),
                 minimum_os: Some(&minimum_os),
-                device_families: &families,
                 copy_files: &project.resolve_copy_files_for(base_dir, target_name, slice),
-                bundle_extension: if Self::is_test_bundle(project, target_name) {
-                    "xctest"
-                } else {
-                    "app"
-                },
-                package_type: if Self::is_test_bundle(project, target_name) {
-                    "BNDL"
-                } else {
-                    "APPL"
-                },
             };
             let bundle =
                 crate::package::assemble(&spec).map_err(|e| BuildError::Package(e.to_string()))?;

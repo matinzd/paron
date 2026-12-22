@@ -131,7 +131,10 @@ const IDLE: &[&str] = &[
 fn build_setting(name: &str, code: &str) -> Row {
     let status = if xcp::flags::is_not_applied(name) {
         Status::Refused
-    } else if xcp::flags::is_applied(name) || code.contains(&format!("\"{name}\"")) {
+    } else if xcp::flags::is_applied(name)
+        || xcp::infoplist::is_applied(name)
+        || code.contains(&format!("\"{name}\""))
+    {
         Status::Named
     } else if IDLE.iter().any(|it| matches_pattern(it, name)) {
         Status::Idle

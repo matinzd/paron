@@ -23,7 +23,7 @@ tools are covered, counted by a script, is in [`COVERAGE.md`](COVERAGE.md).
 | `xcp doctor` | done — says whether this machine can build, whether `swiftc` matches the SDK, and what to install |
 | Cross-compilation to iOS | done — iOS triples, sysroot, `ld64.lld`, SDK stub preparation, Swift toolchain selection |
 | Linking against the SDK | done — links against Apple's `Foundation.tbd`/`UIKit.tbd` |
-| Packaging `.app` | done — bundle layout, `Info.plist` variable expansion, resources |
+| Packaging `.app` | done — bundle layout, `Info.plist` from a file, from build settings or from both, `PkgInfo`, resources |
 | Archiving | done — `xcodebuild archive` writes an `.xcarchive` and, with `--ipa`, a `Payload/` zip |
 | Signing (ad-hoc) | done — the bundle seals and passes `codesign --verify --strict` |
 | Signing (identity) | done — real Apple Development signature, verified by `codesign` |

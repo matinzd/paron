@@ -343,6 +343,45 @@ fn build_settings_change_the_program() {
     }
 }
 
+/// The names of an app and of its program that a project chooses.
+#[test]
+fn a_bundle_has_the_names_of_the_settings() {
+    let Some(sdk) = sdk_path("iphonesimulator") else {
+        return;
+    };
+    let target = BuildTarget {
+        triple: "arm64-apple-ios17.0-simulator".to_string(),
+        sdk_path: Some(sdk),
+        objc_runtime: xcp::command::ObjcRuntime::Apple,
+    };
+    let folder = fixture("HelloInfo");
+    let (project, _) = xcp::xcproj::open(&folder.join("HelloInfo.xcodeproj")).expect("opens");
+    let build_dir = std::env::temp_dir().join("xcp_test_names");
+    let _ = std::fs::remove_dir_all(&build_dir);
+    let executor = Executor {
+        toolchain: xcp::command::Toolchain {
+            clang: vec!["xcrun".to_string(), "clang".to_string()],
+            ..Default::default()
+        },
+        ..Executor::default()
+    };
+    for (name, app, files) in [
+        ("Template", "Template.app", ["Template", "PkgInfo"]),
+        // It has `GENERATE_PKGINFO_FILE = NO`.
+        ("FileAndSettings", "Wrapped.app", ["Program", "Info.plist"]),
+    ] {
+        let output = executor
+            .build(
+                &project, &folder, &build_dir, name, "Release", &target, false,
+            )
+            .expect("builds");
+        let bundle = output.app_bundle.expect("a bundle").path;
+        assert!(bundle.ends_with(app), "{}", bundle.display());
+        assert!(files.iter().all(|file| bundle.join(file).is_file()));
+        assert_eq!(bundle.join("PkgInfo").exists(), name == "Template");
+    }
+}
+
 /// Swift files that use each other, a Swift module of another target, and Swift and
 /// Objective-C that call each other.
 #[test]
@@ -583,19 +622,19 @@ fn an_asset_catalogue_is_packaged_compiled() {
     std::fs::create_dir_all(&products).unwrap();
     let executable = products.join("HelloAssets");
     std::fs::write(&executable, b"\xcf\xfa\xed\xfe fake mach-o").unwrap();
+    let scope = xcp::settings::Scope {
+        project_dir: fixture.clone(),
+        ..Default::default()
+    };
+    let settings = project.resolve_settings_in("HelloAssets", "Debug", &scope);
+    let settings = settings.expect("resolves");
     let bundle = xcp::package::assemble(&xcp::package::BundleSpec {
-        name: "HelloAssets",
         executable: &executable,
-        info_plist: None,
         resources: &resources,
-        settings: &xcp::ResolvedSettings::default(),
+        settings: &settings,
         destination: &products,
-        platform: None,
         minimum_os: None,
-        device_families: &[1],
         copy_files: &[],
-        bundle_extension: "app",
-        package_type: "APPL",
     })
     .expect("assembles");
 

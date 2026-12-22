@@ -12,7 +12,7 @@ use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use crate::formats::plist::{Plist, PlistDict};
+use crate::formats::plist::{Plist, PlistDict, Scalar};
 
 /// What an archive's `Info.plist` says about the app inside it.
 #[derive(Debug, Clone, Default)]
@@ -92,7 +92,10 @@ fn archive_info(app_name: &std::ffi::OsStr, properties: &ArchiveProperties) -> S
     }
 
     let dict = PlistDict::from_entries(vec![
-        ("ArchiveVersion".to_string(), Plist::String("2".to_string())),
+        (
+            "ArchiveVersion".to_string(),
+            Plist::Scalar(Scalar::Integer, "2".to_string()),
+        ),
         (
             "Name".to_string(),
             Plist::String(

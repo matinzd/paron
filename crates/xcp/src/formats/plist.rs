@@ -11,6 +11,18 @@ pub enum Plist {
     Array(Vec<Plist>),
     String(String),
     Bool(bool),
+    /// A value of another type, as the text that an XML property list has for it. Data
+    /// is hex between angle brackets, as in the old format.
+    Scalar(Scalar, String),
+}
+
+/// The types that only the XML and the binary format have.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Scalar {
+    Integer,
+    Real,
+    Date,
+    Data,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -89,10 +101,10 @@ pub enum PlistError {
 pub(crate) const MAX_DEPTH: usize = 128;
 
 impl Plist {
-    /// Return the value as a string slice if it is a bare/quoted string.
+    /// The text of a string, a number, a date or data.
     pub fn as_str_value(&self) -> Option<&str> {
         match self {
-            Plist::String(s) => Some(s),
+            Plist::String(s) | Plist::Scalar(_, s) => Some(s),
             _ => None,
         }
     }

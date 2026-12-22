@@ -429,7 +429,7 @@ const RULES_V2: &str = r#"
     </dict>
 "#;
 
-fn base64(data: &[u8]) -> String {
+pub(crate) fn base64(data: &[u8]) -> String {
     const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
     for chunk in data.chunks(3) {
@@ -1410,9 +1410,7 @@ fn profile_expiry(path: &Path) -> Option<i64> {
     let crate::formats::plist::Plist::Dict(dict) = parsed else {
         return None;
     };
-    let crate::formats::plist::Plist::String(text) = dict.get("ExpirationDate")? else {
-        return None;
-    };
+    let text = dict.get("ExpirationDate")?.as_str_value()?;
     // 2027-11-22T16:16:20Z
     let (date, time) = text.split_once('T')?;
     let mut date_parts = date.split('-');

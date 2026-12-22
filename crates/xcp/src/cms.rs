@@ -269,10 +269,21 @@ const TAG_CONTEXT_16: u8 = 0xb0;
 /// Apple's DER entitlements start with, and a system checks it.
 const TAG_APPLICATION_16: u8 = 0x70;
 
+/// The shortest two's complement form of a number.
+fn der_integer(text: &str) -> Vec<u8> {
+    let bytes = text.parse::<i64>().unwrap_or_default().to_be_bytes();
+    let is_extra =
+        |pair: &[u8]| (pair[0] == 0 && pair[1] < 0x80) || (pair[0] == 0xff && pair[1] >= 0x80);
+    let extra = bytes.windows(2).take_while(|pair| is_extra(pair)).count();
+    bytes[extra..].to_vec()
+}
+
 fn der_entitlement_value(value: &crate::formats::plist::Plist) -> Vec<u8> {
-    use crate::formats::plist::Plist;
+    use crate::formats::plist::{Plist, Scalar};
     match value {
         Plist::String(text) => tlv(TAG_UTF8_STRING, text.as_bytes()),
+        Plist::Scalar(Scalar::Integer, text) => tlv(TAG_INTEGER, &der_integer(text)),
+        Plist::Scalar(_, text) => tlv(TAG_UTF8_STRING, text.as_bytes()),
         Plist::Bool(flag) => tlv(TAG_BOOLEAN, &[if *flag { 0xff } else { 0x00 }]),
         Plist::Array(items) => {
             let encoded: Vec<Vec<u8>> = items.iter().map(der_entitlement_value).collect();
@@ -311,6 +322,20 @@ pub fn der_entitlements(entitlements_xml: &[u8]) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_number_is_as_short_as_possible_in_der() {
+        for (text, bytes) in [
+            ("0", &[0][..]),
+            ("127", &[0x7f]),
+            ("128", &[0, 0x80]),
+            ("256", &[1, 0]),
+            ("-1", &[0xff]),
+            ("-129", &[0xff, 0x7f]),
+        ] {
+            assert_eq!(der_integer(text), bytes, "{text}");
+        }
+    }
 
     #[test]
     fn der_lengths_encode_short_and_long_forms() {

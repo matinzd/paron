@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>$(TARGET_NAME)Key</key>
+	<string>the name of a key is not expanded</string>
+	<key>CFBundleDisplayName</key>
+	<string>From the file</string>
+	<key>CFBundleExecutable</key>
+	<string>FileOnly</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.example.fileonly</string>
+	<key>CFBundleName</key>
+	<string>Name in the file</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleSupportedPlatforms</key>
+	<array>
+		<string>iPhoneOS</string>
+	</array>
+	<key>DTCompiler</key>
+	<string>com.apple.compilers.llvm.clang.1_0</string>
+	<key>DTPlatformName</key>
+	<string>iphoneos</string>
+	<key>LSRequiresIPhoneOS</key>
+	<false/>
+	<key>MinimumOSVersion</key>
+	<string>17.0</string>
+	<key>References</key>
+	<array>
+		<string>|FileOnly|fileonly|FileOnly|$</string>
+		<string>2.1</string>
+	</array>
+	<key>Types</key>
+	<array>
+		<integer>3</integer>
+		<real>1.5</real>
+		<date>2026-01-02T03:04:05Z</date>
+		<data>
+		AQIDBA==
+		</data>
+	</array>
+	<key>UIDeviceFamily</key>
+	<array>
+		<integer>1</integer>
+	</array>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>Launch</string>
+	</dict>
+	<key>UIRequiredDeviceCapabilities</key>
+	<array>
+		<string>metal</string>
+		<string>arm64</string>
+	</array>
+</dict>
+</plist>

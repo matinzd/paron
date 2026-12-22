@@ -15,6 +15,7 @@ pub mod filetype;
 pub mod flags;
 pub mod formats;
 pub mod ib;
+pub mod infoplist;
 pub mod ios;
 pub mod package;
 pub mod pbxproj;

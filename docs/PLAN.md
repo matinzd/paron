@@ -31,6 +31,8 @@ the stage table in [`FEATURES.md`](FEATURES.md).
   on `xcp` for a store build.
 * **Build settings that are not applied.** The build warns about sanitizers, coverage, profiles
   and link-time optimization. The first three need a library of the compiler in the app.
+* **Frameworks and app extensions of the project.** A target that depends on one builds without
+  it and without a message. At least say so.
 * **Header maps.** Xcode finds each header of a project by its name alone. `xcp` needs its
   folder in a search path.
 * **`.dSYM` files, and an archive without symbols.** The container has no `dsymutil`.
@@ -50,9 +52,6 @@ the stage table in [`FEATURES.md`](FEATURES.md).
   link such a file and to run it. No CI job builds a Swift app for iOS.
 * **Find a matching Swift toolchain automatically.** Today its `swiftc` has to be on
   `PATH`.
-* **Synthesise the scene manifest** when a project's `Info.plist` has none: iOS 26
-  terminates such an app at launch, and a build tool is the right place to notice
-  and say so (or to add the entry, as Xcode's template does).
 * **Metal, Core Data and Core ML compilers.** Such files stop the build today, with
   the compiler they need named.
 * **Device families, watchOS and tvOS** — the platform abstraction is written to
@@ -159,6 +158,9 @@ ignore:
   group tree, `#include` is expanded in place, and `$(inherited)` extends the
   value from further up. The file is the base layer; the configuration's own
   settings still win.
+* **The `Info.plist` from build settings.** `GENERATE_INFOPLIST_FILE` and `INFOPLIST_KEY_…` give
+  what Xcode gives, alone or on top of a file, and numbers, dates and data keep their types.
+  `fixtures/HelloInfo` has four targets and the results of Xcode, and a test compares them.
 * **One Swift module for each target.** One `swiftc` command compiles all the files, by file or
   as a whole module as `SWIFT_COMPILATION_MODE` says. It runs before the other compilers,
   because it writes the header with which Objective-C uses the Swift classes. The dependents of

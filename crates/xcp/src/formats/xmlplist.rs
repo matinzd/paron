@@ -5,7 +5,7 @@
 //! supported: `<dict>`, `<array>`, `<string>`, `<integer>`, `<real>`,
 //! `<true/>` and `<false/>`, with comments and the doctype ignored.
 
-use crate::formats::plist::{MAX_DEPTH, Plist};
+use crate::formats::plist::{MAX_DEPTH, Plist, Scalar};
 use crate::formats::xml::escape;
 
 #[derive(Debug)]
@@ -186,21 +186,20 @@ impl<'a> Parser<'a> {
                 }
                 Ok(Plist::Bool(name == "true"))
             }
-            // Dates and binary data appear in provisioning profiles and in real
-            // property lists. They are carried as text: nothing xcp reads them
-            // for needs a richer type yet, and rejecting them fails a whole
-            // profile.
             "string" | "integer" | "real" | "date" | "data" => {
                 let text = if empty {
                     String::new()
                 } else {
                     self.text_until(name)?
                 };
-                match name {
-                    "string" => Ok(Plist::String(text)),
-                    "data" => data_as_hex(&text).map(Plist::String),
-                    _ => Ok(Plist::String(text.trim().to_string())),
-                }
+                let kind = match name {
+                    "string" => return Ok(Plist::String(text)),
+                    "data" => return Ok(Plist::Scalar(Scalar::Data, data_as_hex(&text)?)),
+                    "integer" => Scalar::Integer,
+                    "real" => Scalar::Real,
+                    _ => Scalar::Date,
+                };
+                Ok(Plist::Scalar(kind, text.trim().to_string()))
             }
             _ => Err(unsupported()),
         }
@@ -214,6 +213,20 @@ fn data_as_hex(text: &str) -> Result<String, XmlPlistError> {
         .ok_or_else(|| XmlPlistError::Malformed("<data> is not base64".into()))?;
     let hex: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
     Ok(format!("<{hex}>"))
+}
+
+/// The opposite of [`data_as_hex`].
+fn hex_as_base64(text: &str) -> String {
+    let digits: Vec<u8> = text
+        .chars()
+        .filter_map(|c| c.to_digit(16))
+        .map(|it| it as u8)
+        .collect();
+    let bytes: Vec<u8> = digits
+        .chunks(2)
+        .map(|pair| pair.iter().fold(0, |byte, digit| byte << 4 | digit))
+        .collect();
+    crate::sign::base64(&bytes)
 }
 
 /// Decode base64, ignoring whitespace. `None` when it holds anything else.
@@ -277,6 +290,15 @@ fn write_value(out: &mut String, plist: &Plist, depth: usize) {
             "{pad}<{}/>\n",
             if *value { "true" } else { "false" }
         )),
+        Plist::Scalar(kind, text) => {
+            let (name, text) = match kind {
+                Scalar::Integer => ("integer", escape(text)),
+                Scalar::Real => ("real", escape(text)),
+                Scalar::Date => ("date", escape(text)),
+                Scalar::Data => ("data", hex_as_base64(text)),
+            };
+            out.push_str(&format!("{pad}<{name}>{text}</{name}>\n"));
+        }
     }
 }
 
@@ -383,6 +405,23 @@ mod coverage {
                 binary.get(key),
                 "the readers disagree about '{key}'"
             );
+        }
+    }
+
+    #[test]
+    fn what_is_read_is_written_with_the_same_types() {
+        let text = "<plist><array><integer>42</integer><real>1.5</real>\
+            <date>2026-01-02T03:04:05Z</date><data> AQID\nBA== </data></array></plist>";
+        let plist = parse(text).expect("parses");
+        let written = to_xml(&plist);
+        assert_eq!(parse(&written).expect("parses again"), plist);
+        for element in [
+            "<integer>42</integer>",
+            "<real>1.5</real>",
+            "<date>2026-01-02T03:04:05Z</date>",
+            "<data>AQIDBA==</data>",
+        ] {
+            assert!(written.contains(element), "no {element} in {written}");
         }
     }
 
