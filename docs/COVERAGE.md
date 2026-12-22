@@ -10,13 +10,13 @@ Measured against Xcode 27.2 (27B52).
 | Area | Apple has | Same | Partly | Refused | Differs | Lost |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Storyboard elements | 71 | 13 | 0 | 58 | 0 | 0 |
-| Settings of those elements | 380 | 140 | 4 | 236 | 0 | 0 |
+| Settings of those elements | 380 | 141 | 4 | 235 | 0 | 0 |
 | Segues | 9 | 8 | 0 | 1 | 0 | 0 |
 | Layout attributes of a constraint | 20 | 20 | 0 | 0 | 0 | 0 |
 | Control events of an action | 15 | 15 | 0 | 0 | 0 | 0 |
 | Runtime attribute types | 10 | 10 | 0 | 0 | 0 | 0 |
 | Types and states of a button | 11 | 11 | 0 | 0 | 0 | 0 |
-| Other features | 17 | 13 | 0 | 3 | 1 | 0 |
+| Other features | 17 | 14 | 0 | 2 | 1 | 0 |
 | Kinds of set in an asset catalogue | 22 | 3 | 0 | 19 | 0 | 0 |
 
 Not counted: 248 fields of Interface Builder's inspectors that match no setting found here. They are in the lists as **Not tested**.
@@ -76,7 +76,7 @@ has are on `view`, and those of a control are on one control.
 | `avPlayerViewController` | Refused | 0 of 1 |
 | `barButtonItem` | Refused | 0 of 15 |
 | `barButtonItemAppearance` | Refused | none of its own |
-| `button` | Same | 14 of 16 |
+| `button` | Same | 15 of 16 |
 | `buttonConfiguration` | Same | 13 of 13 |
 | `collectionReusableView` | Refused | 0 of 1 |
 | `collectionView` | Refused | 0 of 2 |
@@ -164,8 +164,8 @@ has are on `view`, and those of a control are on one control.
 
 **`button`** (view)
 
-* **Refused** (2): `configuration`, `menu`
-* **Same** (14): `adjustsImageWhenDisabled`, `adjustsImageWhenHighlighted`, `changesSelectionAsPrimaryAction`, `contentEdgeInsets`, `font`, `imageEdgeInsets`, `lineBreakMode`, `preferredBehavioralStyle`, `reversesTitleShadowWhenHighlighted`, `role`, `showsTouchWhenHighlighted`, `tintColor`, `titleEdgeInsets`, `titleShadowOffset`
+* **Refused** (1): `configuration`
+* **Same** (15): `adjustsImageWhenDisabled`, `adjustsImageWhenHighlighted`, `changesSelectionAsPrimaryAction`, `contentEdgeInsets`, `font`, `imageEdgeInsets`, `lineBreakMode`, `menu`, `preferredBehavioralStyle`, `reversesTitleShadowWhenHighlighted`, `role`, `showsTouchWhenHighlighted`, `tintColor`, `titleEdgeInsets`, `titleShadowOffset`
 * **Not tested** (24): `adjustsImageSizeForAccessibilityContentSizeCategory`, `buttonConfigurationButtonSize`, `buttonType`, `disabledAttributedTitle`, `disabledBackgroundImage`, `disabledImage`, `disabledTitle`, `disabledTitleColor`, `disabledTitleShadowColor`, `focusedAttributedTitle`, `focusedBackgroundImage`, `focusedImage`, `focusedTitle`, `focusedTitleColor`, `focusedTitleShadowColor`, `fontDescription`, `normalAttributedTitle`, `normalBackgroundImage`, `normalImage`, `normalTitle`, `normalTitleColor`, `normalTitleShadowColor`, `pointerInteractionEnabled`, `springLoaded`
 
 **`buttonConfiguration`** (key button configuration)
@@ -468,8 +468,8 @@ has are on `view`, and those of a control are on one control.
 ## Other features
 
 * **Differs** (1): custom font
-* **Refused** (3): font for a size class, menu of a button, constraint to the keyboard
-* **Same** (13): accessibility label, attributed text, font of a text style, font weight, system colour, constraint to the safe area, constraint with a multiplier and a priority, constraint that is an inequality, `outlet`, outlet collection, custom class of a view, static table cells, table cell to reuse
+* **Refused** (2): font for a size class, constraint to the keyboard
+* **Same** (14): accessibility label, attributed text, font of a text style, font weight, system colour, menu of a button, constraint to the safe area, constraint with a multiplier and a priority, constraint that is an inequality, `outlet`, outlet collection, custom class of a view, static table cells, table cell to reuse
 
 ## Kinds of set in an asset catalogue
 

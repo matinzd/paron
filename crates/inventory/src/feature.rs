@@ -97,8 +97,9 @@ pub const OTHERS: [(&str, &str, &str, &str); 17] = [
         "menu of a button",
         "button",
         "",
-        "<menu key=\"menu\" id=\"M-{n}\"><children><command title=\"Item\" id=\"CO-{n}\"/>\
-         </children></menu>",
+        // With names, because `ibtool` makes up another one each time.
+        "<menu key=\"menu\" identifier=\"menu\" id=\"M-{n}\"><children><command title=\"Item\" \
+         propertyListString=\"item\" id=\"CO-{n}\"/></children></menu>",
     ),
     (
         "constraint to the safe area",

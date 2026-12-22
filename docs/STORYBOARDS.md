@@ -522,7 +522,7 @@ again when it draws the button.
 `ibtool` ignores a menu inside the configuration, `size`, `indicator`, `titleLineBreakMode`,
 `subtitleLineBreakMode`, `automaticallyUpdateForSelection`, `contentInsetsReference`, the insets
 of the background and its `topLeft` content mode. `xcp` refuses the menu and ignores the others
-too.
+too. The menu of a button is a child of the button itself.
 
 **One difference.** When only the base colours of buttons use a colour of an asset
 catalogue, `ibtool` does not find its components and writes a placeholder, a grey purple.
@@ -532,6 +532,38 @@ catalogue does not have the colour.
 16,000 buttons with random settings compile to the same objects as with `ibtool`. In the
 simulator, 229 buttons have the same properties and the same picture, in light and dark mode,
 and when normal, highlighted and selected.
+
+## Menus
+
+The `<menu key="menu">` of a button is its `UIButtonMenu`, a `UIMenu` that holds `UICommand`
+and `UIMenu` objects in the order of the document. The nib lists them among its objects, after
+the views, so an outlet can lead to one.
+
+| Object | Key | Where it comes from |
+| --- | --- | --- |
+| Both | `title` | `title`, or an empty text |
+| `UIMenu` | `identifier` | `identifier` |
+| `UIMenu` | `options` | `<menuOptions>`: `displayInline` 1, `destructive` 2, `singleSelection` 32 |
+| `UICommand` | `discoverabilityTitle` | the same name, and there only when the document has it |
+| `UICommand` | `action` | the selector of the last action |
+| `UICommand` | `propertyList` | `propertyListString` |
+| `UICommand` | `attributes` | `<menuElementAttributes>`: `disabled` 1, `destructive` 2, `hidden` 4 |
+| `UICommand` | `states` | `menuElementState`: `on` 1, `mixed` 2 |
+
+* **Names.** A menu without an identifier, and a command without a property list, need one that
+  is not used twice. `ibtool` makes up another one each time: `com.apple.ib.menu.dynamic.` or
+  `com.apple.command-tag.ib.` and ten random characters. `xcp` puts the id of the element
+  there, so the same document always gives the same nib.
+* **Where an action goes.** The nib of a storyboard has only the selector. UIKit looks in
+  the responder chain for an object that answers to it. In a xib, `action` is empty and the nib
+  has a `UIRuntimeEventConnection` without a `UIEventMask`. UIKit does not connect that one:
+  it prints "Action connections … are not supported".
+* **What `ibtool` refuses, and `xcp` too.** Two menus with one identifier inside the menu of a
+  button, two commands with the same property list and the same action of the first responder,
+  and a pop-up button whose menu has no command.
+
+720 files with random menus, also in table cells and xibs, compile to the same objects as with
+`ibtool`, apart from the random names.
 
 ## Colours
 

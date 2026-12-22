@@ -20,6 +20,7 @@ use crate::ib::colour::{self, Colour, Components};
 use crate::ib::nib::{Attribute, ClassEntry, Nib, Object, Value};
 use text::attributed_text;
 
+mod menu;
 mod tab_bar;
 mod table;
 mod text;
@@ -126,6 +127,7 @@ fn compile_xib(document: &Element, context: Context) -> Result<Nib, String> {
         ));
     }
     refuse_uncompiled(root)?;
+    menu::check(objects)?;
 
     let mut graph = Graph::new(context);
     let proxies = proxies(&mut graph, &placeholders);
@@ -310,6 +312,7 @@ fn compile_storyboard(document: &Element, context: Context) -> Result<CompiledSt
     for scene in &scenes {
         if loaded.contains(scene.id) {
             refuse_uncompiled(scene.element)?;
+            menu::check(scene.element)?;
         }
         if listed.contains(scene.id) {
             files.push(CompiledFile {
@@ -345,6 +348,7 @@ fn compile_storyboard(document: &Element, context: Context) -> Result<CompiledSt
 pub fn warnings(document: &Element) -> Vec<String> {
     let mut warnings = Vec::new();
     text::left_out(document, &mut warnings);
+    menu::left_out(document, &mut warnings);
     warnings
 }
 
@@ -388,7 +392,10 @@ fn reachable(context: Context<'_>) -> Result<Reachable<'_>, String> {
 /// stops instead.
 fn refuse_uncompiled(element: &Element) -> Result<(), String> {
     let refused = match element.name.as_str() {
-        "variation" | "layoutGuides" | "menu" => Some(element),
+        "variation" | "layoutGuides" => Some(element),
+        // `menu::object` checks what is inside.
+        "menu" if element.attribute("key") == Some("menu") => return Ok(()),
+        "menu" => Some(element),
         "objects" => element.children.iter().find(|object| {
             ![
                 "placeholder",
@@ -400,6 +407,7 @@ fn refuse_uncompiled(element: &Element) -> Result<(), String> {
             ]
             .contains(&object.name.as_str())
         }),
+        name if name != "button" && element.child("menu").is_some() => element.child("menu"),
         name => element.children_named("attributedString").find(|text| {
             !matches!(
                 (name, text.attribute("key")),
@@ -902,7 +910,9 @@ fn connections_in(element: &Element) -> Vec<(&Element, &Element)> {
     let mut found: Vec<(&Element, &Element)> = declared_connections(element)
         .map(|connection| (element, connection))
         .collect();
-    let mut children: Vec<&Element> = element.children.iter().collect();
+    // A command of a menu has its action itself.
+    let children = element.children.iter();
+    let mut children: Vec<&Element> = children.filter(|child| child.name != "menu").collect();
     children.sort_by_key(|child| match child.attribute("key") {
         Some("tableHeaderView") => 0,
         Some("tableFooterView") => 1,
@@ -1006,9 +1016,11 @@ fn class_rank(element: &Element) -> usize {
         "constraint",
         "", // This is `OUTSIDE`.
         "button",
+        "command",
         "containerView",
         "imageView",
         "label",
+        "menu",
         "tableView",
         "tableViewCell",
         "tableViewCellContentView",
@@ -1069,6 +1081,16 @@ fn connections(
             "the connections of a <{}> are not supported yet",
             source.name
         ));
+    }
+    if graph.context.is_xib() {
+        for (command, action) in sources.iter().flat_map(|source| menu::sent(source)) {
+            let destination = action.attribute("destination").unwrap_or_default();
+            let destination = *graph.ids.get(destination).ok_or_else(|| {
+                format!("the action of a <command> goes to {destination:?}, which is no object")
+            })?;
+            let selector = action.attribute("selector").unwrap_or_default();
+            actions.push((0, selector, graph.ids[id_of(command)?], destination));
+        }
     }
     let declared = sources.into_iter().flat_map(|source| {
         declared_connections(source).map(move |connection| (source, connection))
@@ -1183,15 +1205,16 @@ fn connections(
     }
     for (event, selector, source, destination) in actions {
         let selector = graph.string(selector);
-        connections.push(graph.add(
-            "UIRuntimeEventConnection",
-            vec![
-                ("UILabel", at(selector)),
-                ("UISource", at(source)),
-                ("UIDestination", at(destination)),
-                ("UIEventMask", number(event)),
-            ],
-        ));
+        let mut attributes = vec![
+            ("UILabel", at(selector)),
+            ("UISource", at(source)),
+            ("UIDestination", at(destination)),
+        ];
+        // The action of a command has none.
+        if event != 0 {
+            attributes.push(("UIEventMask", number(event)));
+        }
+        connections.push(graph.add("UIRuntimeEventConnection", attributes));
     }
     Ok(connections)
 }
@@ -2073,6 +2096,9 @@ fn build_view(
         "tableViewCellContentView" => {}
         _ => contents.extend(children),
     }
+    if let Some(menu) = menu::of(element) {
+        contents.push(graph.ids[id_of(menu)?]);
+    }
     graph.contents.insert(object, contents);
     parts.into_iter().try_for_each(|child| {
         let frame = match element.name.as_str() {
@@ -2778,6 +2804,9 @@ fn button_attributes(
     attributes.extend(style.map(|style| ("UIBehavioralStyle", style)));
     if is("springLoaded") {
         attributes.push(("UISpringLoaded", Value::Empty));
+    }
+    if let Some(menu) = menu::of(element) {
+        attributes.push(("UIButtonMenu", at(menu::object(graph, menu)?)));
     }
     if is("changesSelectionAsPrimaryAction") {
         attributes.push(("UIButtonChangesSelectionAsPrimaryAction", Value::Empty));
@@ -4477,6 +4506,11 @@ mod tests {
             let colour = format!("<color key=\"backgroundColor\" {attributes}/>");
             inside("view", &colour)
         };
+        let menu = |children: &str| {
+            let menu =
+                format!("<menu key=\"menu\" id=\"M\"><children>{children}</children></menu>");
+            inside("button", &menu)
+        };
         let configuration = |attributes: &str, children: &str| {
             let configuration = format!(
                 "<buttonConfiguration key=\"configuration\" {attributes}>{children}</buttonConfiguration>"
@@ -4521,7 +4555,53 @@ mod tests {
                 configuration("style=\"filled\"", "<attributedString key=\"other\"/>"),
                 "<attributedString>",
             ),
-            (inside("button", "<menu key=\"menu\"/>"), "<menu>"),
+            (inside("label", "<menu key=\"menu\" id=\"M\"/>"), "<menu>"),
+            (menu("<deferred/>"), "<deferred>"),
+            (
+                menu("<command id=\"K\" image=\"star\"/>"),
+                "image of a <command>",
+            ),
+            (
+                menu("<command id=\"K\" input=\"k\"/>"),
+                "input of a <command>",
+            ),
+            (
+                menu("<command id=\"K\"><alternates/></command>"),
+                "<alternates>",
+            ),
+            (
+                menu("<menu id=\"N\" isSystemItem=\"YES\"/>"),
+                "isSystemItem of a <menu>",
+            ),
+            (
+                menu(
+                    "<command id=\"K\"><connections><action selector=\"a:\" \
+                     destination=\"gone\"/></connections></command>",
+                ),
+                "\"gone\"",
+            ),
+            (
+                menu("<command id=\"K\"><connections><segue/></connections></command>"),
+                "cannot find",
+            ),
+            (
+                menu("<menu id=\"N\" identifier=\"twice\"/><menu id=\"O\" identifier=\"twice\"/>"),
+                "\"twice\"",
+            ),
+            (
+                menu(
+                    "<command id=\"K\" propertyListString=\"twice\"/>\
+                     <command id=\"L\" propertyListString=\"twice\"/>",
+                ),
+                "\"twice\"",
+            ),
+            (
+                inside(
+                    "button showsMenuAsPrimaryAction=\"YES\" changesSelectionAsPrimaryAction=\"YES\"",
+                    "<menu key=\"menu\" id=\"M\"/>",
+                ),
+                "pop-up button has no command",
+            ),
             // Their own settings are not compiled, so the view would lose them.
             (inside("switch", ""), "<switch>"),
             (inside("slider", ""), "<slider>"),
@@ -4694,6 +4774,50 @@ mod tests {
         let field = "<textField allowsEditingTextAttributes=\"YES\" text=\"A\"/>";
         let field = warnings(&xml::parse(field).expect("parses"));
         assert!(field[0].ends_with("so it loses its text"), "{field:?}");
+    }
+
+    #[test]
+    fn menus_are_the_ones_ibtool_writes() {
+        // Menus inside menus, their options, and commands with a state, attributes and an
+        // action. A xib has the actions as connections.
+        let compiled = compile(&source("Menus.storyboard"), "Menus", None).expect("compiles");
+        assert_same_catalogue(&compiled, "Menus.storyboardc");
+        let xib = compile(&source("Menu.xib"), "Menu", None).expect("compiles");
+        assert_same_as_ibtool(&xib, "Menu.nib", "Menu.nib");
+    }
+
+    #[test]
+    fn a_menu_without_an_identifier_gets_one_from_the_document() {
+        // `ibtool` makes up another one each time.
+        fn remove_names(element: &mut Element) {
+            element.attributes.remove("identifier");
+            element.attributes.remove("propertyListString");
+            element.children.iter_mut().for_each(remove_names);
+        }
+        let mut document = source("Menu.xib");
+        remove_names(&mut document);
+        let compiled = compile(&document, "Menu", None).expect("compiles");
+        let bytes = &compiled.files[0].bytes;
+        for name in [
+            "com.apple.ib.menu.dynamic.M-2",
+            "com.apple.command-tag.ib.copy",
+        ] {
+            let mut windows = bytes.windows(name.len());
+            assert!(windows.any(|text| text == name.as_bytes()), "{name}");
+        }
+    }
+
+    #[test]
+    fn an_action_of_a_command_that_is_lost_gives_a_warning() {
+        assert_eq!(warnings(&source("Menus.storyboard")), [""; 0]);
+        let xib = warnings(&source("Menu.xib"));
+        assert_eq!(xib.len(), 3);
+        assert!(xib[0].starts_with("the command \"Copy\" does nothing"));
+
+        let two = "<document><scenes/><command title=\"A\"><connections><action selector=\"a:\"/>\
+                   <action selector=\"b:\"/></connections></command></document>";
+        let two = warnings(&xml::parse(two).expect("parses"));
+        assert!(two[0].starts_with("the command \"A\" has more than one action"));
     }
 
     #[test]

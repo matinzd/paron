@@ -10,7 +10,8 @@ message**. What is planned is in [`PLAN.md`](PLAN.md), and
 These stop the build. A `.storyboardc` or `.nib` compiled on a Mac and placed beside the
 source is used in its place ([`ASSETS.md`](ASSETS.md)).
 
-* **Menus.**
+* **In the menu of a button:** the image or the shortcut of a command, which stop `ibtool` too,
+  alternates, system menus and a class of the app. The menu of anything but a button.
 * **A button style other than plain, gray, tinted and filled.** `ibtool` of Xcode 27.2
   does not know another one either: it drops the style without a message.
 * **Popover segues, and a segue from anything but a button, a text field, a table view cell or
@@ -30,6 +31,8 @@ source is used in its place ([`ASSETS.md`](ASSETS.md)).
 
 These give a warning. `ibtool` drops the same things without a message:
 
+* **In a menu:** every action of a command but the last. In a xib, all of them: UIKit does not
+  connect the actions of a command there, also in an app built with Xcode.
 * **In attributed text:** links, tab stops, lists, a writing direction, and every attribute that
   is not in [`STORYBOARDS.md`](STORYBOARDS.md#attributed-text). A label keeps only its first
   paragraph style.

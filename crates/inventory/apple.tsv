@@ -1040,7 +1040,7 @@ feature	other	font of a text style	f5a89ae02eb33348
 feature	other	font weight	899b8b932fb27fcf
 feature	other	font for a size class	5f506dc31461371d
 feature	other	system colour	8e2db90257433585
-feature	other	menu of a button	d3a5a1f49ca92a2c
+feature	other	menu of a button	09052d99a421e8b4
 feature	other	constraint to the safe area	777236e7f2e67c04
 feature	other	constraint to the keyboard	12d8f7cf80abc638
 feature	other	constraint with a multiplier and a priority	25cceccd96958c44
