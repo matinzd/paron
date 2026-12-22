@@ -294,8 +294,11 @@ impl ResolvedSettings {
     /// not look at a folder that the setting names and that is a resource itself.
     fn is_development_asset(&self, path: &Path) -> bool {
         let assets = self.list("DEVELOPMENT_ASSET_PATHS");
-        assets.iter().any(|asset| {
-            let asset = Path::new(self.text("SRCROOT")).join(asset);
+        let standard = |path: &Path| PathBuf::from(standardized(&path.to_string_lossy()));
+        let path = standard(path);
+        let mut assets = assets.iter().filter(|asset| !asset.is_empty());
+        assets.any(|asset| {
+            let asset = standard(&Path::new(self.text("SRCROOT")).join(asset));
             path.starts_with(&asset) && (path != asset || asset.is_file())
         })
     }
@@ -746,7 +749,12 @@ mod tests {
                 ]),
                 ..ResolvedSettings::default()
             };
-            let mut files = vec!["My Previews/a.txt", "My Previews/Folder", "main.m"];
+            let mut files = vec![
+                "My Previews/a.txt",
+                "My Previews/Folder",
+                "main.m",
+                "My Previews/../other.m",
+            ];
             files.retain(|file| settings.leaves_out(&folder.join(file)));
             files.join(", ")
         };
@@ -758,6 +766,8 @@ mod tests {
             "My Previews/a.txt"
         );
         assert_eq!(left_out("install", ""), "");
+        assert_eq!(left_out("install", "\"\""), "");
+        assert_eq!(left_out("install", "\"Sources/../My Previews\""), both);
     }
 
     // What `xcodebuild` leaves out of a build with each pattern.

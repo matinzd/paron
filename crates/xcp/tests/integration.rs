@@ -749,3 +749,41 @@ fn a_library_runs_its_scripts_and_copies_its_headers() {
     assert!(matches!(error, BuildError::Script(_)), "{error}");
     assert!(!folder.join("not-stopped").exists());
 }
+
+/// As with Xcode, the constants of the version are enough for a library.
+#[test]
+fn a_library_without_sources_has_its_version() {
+    let project = PbxProject::parse(
+        b"{ objects = {
+            P = {isa = PBXProject; mainGroup = G; targets = (T); buildConfigurationList = L; };
+            G = {isa = PBXGroup; children = (); sourceTree = \"<group>\"; };
+            L = {isa = XCConfigurationList; buildConfigurations = (C); };
+            C = {isa = XCBuildConfiguration; name = Debug; buildSettings = {
+                PRODUCT_NAME = Kit; VERSIONING_SYSTEM = \"apple-generic\"; }; };
+            T = {isa = PBXNativeTarget; name = Kit; buildConfigurationList = L; buildPhases = ();
+                productType = \"com.apple.product-type.library.static\"; };
+        }; rootObject = P; }",
+    )
+    .expect("parses");
+    let folder = std::env::temp_dir().join("xcp_test_version_library");
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).expect("makes a folder");
+    let target = BuildTarget {
+        triple: xcp::xcodebuild::host_triple(),
+        sdk_path: None,
+        objc_runtime: xcp::command::ObjcRuntime::Apple,
+    };
+    let library = Executor::default()
+        .build_library(
+            &project,
+            &folder,
+            &folder.join("b"),
+            "Kit",
+            "Debug",
+            &target,
+        )
+        .expect("builds")
+        .expect("a library");
+    assert!(library.is_file());
+    assert!(folder.join("b/Kit/DerivedSources/Kit_vers.c").is_file());
+}

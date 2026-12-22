@@ -141,7 +141,7 @@ pub fn copy_files(copies: &[crate::pbxproj::CopyFile], root: &Path) -> io::Resul
         let target = folder.join(copy.source.file_name().unwrap_or_default());
         fs::create_dir_all(&folder)?;
         let copied = if copy.source.is_dir() {
-            copy_tree(&copy.source, &target)
+            copy_tree(&copy.source, &target, NOT_COPIED)
         } else {
             fs::copy(&copy.source, &target).map(|_| ())
         };
@@ -370,7 +370,7 @@ fn copy_resource(
         );
     }
     if source.is_dir() {
-        copy_tree(source, &target)?;
+        copy_tree(source, &target, NOT_COPIED)?;
     } else {
         fs::copy(source, &target)?;
     }
@@ -567,19 +567,20 @@ fn check_uncompiled_resources(resources: &[crate::pbxproj::Resource]) -> io::Res
 /// copies.
 const NOT_COPIED: &[&str] = &[".DS_Store", ".git", ".hg", ".svn", "CVS"];
 
-/// Copy a directory, keeping the symbolic links inside it as links.
-pub(crate) fn copy_tree(source: &Path, destination: &Path) -> io::Result<()> {
+/// Copy a directory without the files of some names, keeping the symbolic links inside it
+/// as links.
+pub(crate) fn copy_tree(source: &Path, destination: &Path, left_out: &[&str]) -> io::Result<()> {
     fs::create_dir_all(destination)?;
     for entry in fs::read_dir(source)? {
         let entry = entry?;
-        if NOT_COPIED.iter().any(|name| entry.file_name() == *name) {
+        if left_out.iter().any(|name| entry.file_name() == *name) {
             continue;
         }
         let path = entry.path();
         let target = destination.join(entry.file_name());
         let kind = entry.file_type()?;
         if kind.is_dir() {
-            copy_tree(&path, &target)?;
+            copy_tree(&path, &target, left_out)?;
         } else if kind.is_symlink() {
             symlink(&fs::read_link(&path)?, &target)?;
         } else {
@@ -828,7 +829,7 @@ mod tests {
         let source = dir.join("source");
         fs::create_dir_all(source.join("Versions/A")).unwrap();
         symlink(Path::new("A"), &source.join("Versions/Current")).unwrap();
-        copy_tree(&source, &dir.join("copy")).expect("copies");
+        copy_tree(&source, &dir.join("copy"), &[]).expect("copies");
         assert_eq!(
             fs::read_link(dir.join("copy/Versions/Current")).unwrap(),
             Path::new("A")
@@ -850,8 +851,12 @@ mod tests {
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             fs::write(path, "x").unwrap();
         }
-        let copy = dir.join("copy");
-        copy_tree(&source, &copy).expect("copies");
+        let resource = crate::pbxproj::Resource {
+            source,
+            destination: None,
+        };
+        copy_resource(&resource, &dir.join("app"), None).expect("copies");
+        let copy = dir.join("app/source");
         assert!(copy.join("a.txt").is_file() && copy.join("sub/.hidden").is_file());
         for left_out in [".DS_Store", ".git", "sub/CVS"] {
             assert!(!copy.join(left_out).exists(), "{left_out}");

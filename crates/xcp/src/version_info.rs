@@ -11,17 +11,28 @@ pub fn source(settings: &ResolvedSettings, folder: &Path) -> io::Result<Option<S
     let Some(text) = text(settings) else {
         return Ok(None);
     };
-    let name = settings
-        .non_empty("VERSION_INFO_FILE")
-        .map_or_else(|| settings.expand("$(PRODUCT_NAME)_vers.c"), String::from);
-    let path = folder.join(name);
+    let path = folder.join(file_name(settings));
     std::fs::create_dir_all(folder)?;
-    std::fs::write(&path, text)?;
+    // A file with a new date compiles again.
+    if std::fs::read_to_string(&path).ok().as_ref() != Some(&text) {
+        std::fs::write(&path, text)?;
+    }
     Ok(Some(SourceFile {
         path,
         file_type: "sourcecode.c.c".to_string(),
         flags: String::new(),
     }))
+}
+
+/// Whether `path` is the file that [`source`] writes.
+pub fn is_source(path: &Path, settings: &ResolvedSettings) -> bool {
+    text(settings).is_some() && path.ends_with(file_name(settings))
+}
+
+fn file_name(settings: &ResolvedSettings) -> String {
+    settings
+        .non_empty("VERSION_INFO_FILE")
+        .map_or_else(|| settings.expand("$(PRODUCT_NAME)_vers.c"), String::from)
 }
 
 /// The same text as Xcode writes.
@@ -86,6 +97,31 @@ mod tests {
     #[test]
     fn a_target_without_a_versioning_system_has_no_constants() {
         assert_eq!(text(&settings(&[("CURRENT_PROJECT_VERSION", "3")])), None);
+    }
+
+    #[test]
+    fn the_file_is_only_written_when_it_changes() {
+        let folder = std::env::temp_dir().join("xcp_version_info");
+        let generic = ("VERSIONING_SYSTEM", "apple-generic");
+        let write = |version| {
+            let settings = settings(&[generic, ("CURRENT_PROJECT_VERSION", version)]);
+            source(&settings, &folder)
+                .expect("writes")
+                .expect("a file")
+                .path
+        };
+        let path = write("1");
+        let old = std::time::SystemTime::UNIX_EPOCH;
+        let file = std::fs::File::options().write(true).open(&path);
+        file.and_then(|file| file.set_modified(old))
+            .expect("sets the date");
+        let date = |path| {
+            std::fs::metadata(path)
+                .and_then(|it| it.modified())
+                .expect("a date")
+        };
+        assert_eq!(date(write("1")), old);
+        assert_ne!(date(write("2")), old);
     }
 
     /// The texts are from Xcode 27.2.
