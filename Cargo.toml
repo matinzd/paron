@@ -7,6 +7,7 @@ resolver = "3"
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
+license = "MIT"
 # Bumped deliberately: adopt a new minimum only when a feature needs it, and
 # keep it a few releases behind current stable. See docs/RUST.md.
 rust-version = "1.85"
