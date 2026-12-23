@@ -4,7 +4,6 @@
 //! that code imports them too. The Swift module follows when it exists.
 
 use std::collections::BTreeMap;
-use std::ffi::OsString;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -47,19 +46,14 @@ pub fn prepare(
 ) -> io::Result<Interface> {
     let products = Path::new(settings.text("BUILT_PRODUCTS_DIR"));
     let module = settings.text("PRODUCT_MODULE_NAME");
-    let swift_header = settings.text("SWIFT_OBJC_INTERFACE_HEADER_NAME");
     let gives_header = has_swift && settings.text("SWIFT_INSTALL_OBJC_HEADER") != "NO";
-    let swift_header = gives_header.then_some(swift_header);
+    let swift_header = settings.non_empty("SWIFT_OBJC_INTERFACE_HEADER_NAME");
+    let swift_header = swift_header.filter(|_| gives_header);
     let public = products.join(settings.text("PUBLIC_HEADERS_FOLDER_PATH"));
     let private = products.join(settings.text("PRIVATE_HEADERS_FOLDER_PATH"));
     let modules = products.join(settings.text("MODULES_FOLDER_PATH"));
 
     let mut interface = Interface::default();
-    if let Some(name) = swift_header {
-        // The one that `swiftc` writes, so that both paths to it are one file.
-        let source = Path::new(settings.text("DERIVED_FILE_DIR")).join(name);
-        interface.headers.push((public.join(name), source));
-    }
     for (folder, files) in [(&public, &headers.public), (&private, &headers.private)] {
         let named = files.iter().filter_map(|file| {
             let name = file.file_name()?;
@@ -67,8 +61,19 @@ pub fn prepare(
         });
         interface.headers.extend(named);
     }
+    for (path, source) in &interface.headers {
+        copy_if_changed(source, path)?;
+    }
+    if let Some(name) = swift_header {
+        // The one that `swiftc` writes, so that both paths to it are one file. It is not
+        // there yet.
+        let source = Path::new(settings.text("DERIVED_FILE_DIR")).join(name);
+        interface.headers.push((public.join(name), source));
+    }
+    remove_old_headers(&products.join("installed-headers.txt"), &interface.headers)?;
     for folder in [&public, &private] {
-        fill(folder, &interface.headers)?;
+        // This fails when the folder has something.
+        let _ = fs::remove_dir(folder);
     }
 
     // Xcode has the paths that the settings name, from the folder of the project.
@@ -78,6 +83,11 @@ pub fn prepare(
         path.map(|path| fs::read_to_string(&path).map_err(|error| in_file(&path, &error)))
             .transpose()
     };
+    let swift_module = modules.join(format!("{module}.swiftmodule"));
+    let gives_module = has_swift && settings.text("SWIFT_INSTALL_MODULE") != "NO";
+    if !gives_module && swift_module.is_dir() {
+        fs::remove_dir_all(&swift_module)?;
+    }
     let has_module = settings.is_yes("DEFINES_MODULE");
     let own_map = match read("MODULEMAP_FILE")? {
         _ if !has_module => None,
@@ -176,10 +186,10 @@ pub fn install_swift_module(settings: &ResolvedSettings, triple: &str) -> io::Re
             copy_if_changed(&source, &folder.join(place).join(name))?;
         }
     }
-    if settings.text("SWIFT_INSTALL_OBJC_HEADER") == "NO" {
+    let name = settings.non_empty("SWIFT_OBJC_INTERFACE_HEADER_NAME");
+    let Some(name) = name.filter(|_| settings.text("SWIFT_INSTALL_OBJC_HEADER") != "NO") else {
         return Ok(());
-    }
-    let name = settings.text("SWIFT_OBJC_INTERFACE_HEADER_NAME");
+    };
     let header = Path::new(settings.text("DERIVED_FILE_DIR")).join(name);
     let headers = products.join(settings.text("PUBLIC_HEADERS_FOLDER_PATH"));
     copy_if_changed(&header, &headers.join(name))
@@ -229,32 +239,19 @@ fn overlay_text(files: &[(PathBuf, PathBuf)]) -> String {
     serde_json::json!({"version": 0, "case-sensitive": "false", "roots": roots}).to_string()
 }
 
-/// Make `folder` have the headers that belong in it, and nothing else.
-fn fill(folder: &Path, headers: &[HeaderSource]) -> io::Result<()> {
-    let mut wanted: BTreeMap<OsString, &Path> = BTreeMap::new();
-    for (path, source) in headers {
-        if let Some(name) = path.file_name().filter(|_| path.parent() == Some(folder)) {
-            wanted.insert(name.to_owned(), source);
+/// Remove the headers that an earlier build put into a framework and that are not `headers`
+/// now. A script of the project can put others there, which stay.
+fn remove_old_headers(list: &Path, headers: &[HeaderSource]) -> io::Result<()> {
+    let old = fs::read_to_string(list).unwrap_or_default();
+    for old in old.lines().map(Path::new) {
+        if old.is_file() && !headers.iter().any(|(path, _)| path == old) {
+            fs::remove_file(old)?;
         }
     }
-    if folder.is_dir() {
-        for entry in fs::read_dir(folder)? {
-            let entry = entry?;
-            if !wanted.contains_key(&entry.file_name()) {
-                fs::remove_file(entry.path())?;
-            }
-        }
-        if wanted.is_empty() {
-            fs::remove_dir(folder)?;
-        }
-    }
-    for (name, source) in wanted {
-        // `swiftc` has not written its header before the first build.
-        if source.exists() || !name.to_string_lossy().ends_with("-Swift.h") {
-            copy_if_changed(source, &folder.join(name))?;
-        }
-    }
-    Ok(())
+    let paths = headers
+        .iter()
+        .map(|(path, _)| format!("{}\n", path.display()));
+    put(list, Some(&paths.collect::<String>()))
 }
 
 fn copy_if_changed(source: &Path, target: &Path) -> io::Result<()> {
@@ -395,6 +392,39 @@ mod tests {
     }
 
     #[test]
+    fn the_header_of_swift_can_have_another_name() {
+        let name = [("SWIFT_OBJC_INTERFACE_HEADER_NAME", "PartSwift.h")];
+        let part = Part::new("other_name", &["Part.h"], &name);
+        part.prepare(true);
+        let extension = EXTENSION.replace("Part-Swift.h", "PartSwift.h");
+        assert_eq!(part.map(), Some(format!("{UMBRELLA}{extension}")));
+        fs::write(part.dir.join("b/DerivedSources/PartSwift.h"), "x").expect("writes");
+        install_swift_module(&part.settings, "arm64-apple-ios27.2").expect("installs");
+        assert!(part.read("Part.framework/Headers/PartSwift.h").is_some());
+        // It is not a header of the framework any more.
+        part.prepare(false);
+        assert_eq!(part.read("Part.framework/Headers/PartSwift.h"), None);
+    }
+
+    /// As with Xcode, also when the framework has no header of its own.
+    #[test]
+    fn the_headers_of_a_script_stay() {
+        for public in [&["Part.h"][..], &[]] {
+            let part = Part::new("script", public, &[]);
+            let headers = part.dir.join("b/Part.framework/Headers");
+            fs::create_dir_all(headers.join("Sub")).expect("makes a folder");
+            for name in ["made.h", "Sub/made.h"] {
+                fs::write(headers.join(name), "x").expect("writes");
+            }
+            for _ in 0..2 {
+                part.prepare(false);
+                assert!(headers.join("made.h").is_file());
+                assert!(headers.join("Sub/made.h").is_file());
+            }
+        }
+    }
+
+    #[test]
     fn a_framework_can_keep_its_swift_to_itself() {
         let off = [("SWIFT_INSTALL_OBJC_HEADER", "NO")];
         let part = Part::new("kept", &["Part.h"], &off);
@@ -407,10 +437,19 @@ mod tests {
         assert_eq!(part.read("Part.framework/Headers/Part-Swift.h"), None);
         let module = "b/Part.framework/Modules/Part.swiftmodule";
         assert!(part.dir.join(module).exists());
+        // It is not a module of the framework any more.
+        part.prepare(false);
+        assert!(!part.dir.join(module).exists());
 
         let part = Part::new("kept_only_swift", &[], &off);
         part.prepare(true);
         assert_eq!(part.map(), None);
+
+        let no_name = [("SWIFT_OBJC_INTERFACE_HEADER_NAME", "")];
+        let part = Part::new("no_header", &["Part.h"], &no_name);
+        part.prepare(true);
+        assert_eq!(part.map().as_deref(), Some(UMBRELLA));
+        install_swift_module(&part.settings, "arm64-apple-ios27.2").expect("installs");
 
         let part = Part::new("kept_module", &[], &[("SWIFT_INSTALL_MODULE", "NO")]);
         fs::write(part.dir.join("b/Part.swiftmodule"), "x").expect("writes");

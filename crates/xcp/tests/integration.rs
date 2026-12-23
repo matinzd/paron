@@ -965,4 +965,105 @@ fn a_program_runs_with_the_libraries_of_its_project() {
         build_and_run(&folder, "App", "Debug", &build, &target),
         "42"
     );
+
+    // An archive is for an app only.
+    let text = |path: PathBuf| path.to_string_lossy().into_owned();
+    let archive = folder.join("Part.xcarchive");
+    let arguments = [
+        "-project".to_string(),
+        text(folder.join("App.xcodeproj")),
+        "-target".to_string(),
+        "Part".to_string(),
+        "-archivePath".to_string(),
+        text(archive.clone()),
+        "archive".to_string(),
+    ];
+    assert_ne!(xcp::xcodebuild::run(&arguments), 0);
+    assert!(folder.join(".build/Part/Part.framework/Part").exists());
+    assert!(!archive.exists());
+
+    // Two targets that make the same file.
+    let file = folder.join("App.xcodeproj/project.pbxproj");
+    let project = std::fs::read_to_string(&file).expect("reads");
+    let project = project.replace("$(TARGET_NAME)", "Same");
+    let project = project.replace("product-type.library.dynamic", "product-type.framework");
+    std::fs::write(&file, project).expect("writes");
+    let build = folder.join("same");
+    let error = try_build(&folder, "App", "Debug", &build, &target, false).expect_err("stops");
+    let message = "the targets 'Other' and 'Part' both make 'Same.framework'";
+    assert!(error.to_string().contains(message), "{error}");
+}
+
+/// A dynamic library has the package that a static library in it uses, as with Xcode.
+#[test]
+fn a_dynamic_library_has_the_packages_of_its_static_code() {
+    let Some(target) = mac_target() else {
+        return;
+    };
+    let folder = std::env::temp_dir().join("xcp_test_library_package");
+    let _ = std::fs::remove_dir_all(&folder);
+    for part in ["App.xcodeproj", "Kit/Sources/Kit"] {
+        std::fs::create_dir_all(folder.join(part)).expect("makes a folder");
+    }
+    let write = |name: &str, text: &str| std::fs::write(folder.join(name), text).expect("writes");
+    write(
+        "Kit/Package.swift",
+        "// swift-tools-version: 5.9\nimport PackageDescription\nlet package = Package(name: \"Kit\", \
+         products: [.library(name: \"Kit\", targets: [\"Kit\"])], targets: [.target(name: \"Kit\")])\n",
+    );
+    write(
+        "Kit/Sources/Kit/Kit.swift",
+        "public func kit() -> Int32 { 42 }\n",
+    );
+    write(
+        "base.swift",
+        "import Kit\n@_cdecl(\"base\") public func base() -> Int32 { kit() }\n",
+    );
+    write(
+        "part.swift",
+        "@_silgen_name(\"base\") func base() -> Int32\n@_cdecl(\"part\") public func part() -> Int32 { base() }\n",
+    );
+    write(
+        "main.c",
+        "#include <stdio.h>\nint part(void);\nint main(void) { printf(\"%d\\n\", part()); }\n",
+    );
+    write(
+        "App.xcodeproj/project.pbxproj",
+        r#"{ objects = {
+            A1 = {isa = PBXProject; mainGroup = G1; targets = (T1, T2, T3); buildConfigurationList = L1; packageReferences = (R1); };
+            R1 = {isa = XCLocalSwiftPackageReference; relativePath = Kit; };
+            D1 = {isa = XCSwiftPackageProductDependency; productName = Kit; };
+            G1 = {isa = PBXGroup; children = (F1, F2, F3); sourceTree = "<group>"; };
+            F1 = {isa = PBXFileReference; path = main.c; sourceTree = "<group>"; };
+            F2 = {isa = PBXFileReference; path = part.swift; sourceTree = "<group>"; };
+            F3 = {isa = PBXFileReference; path = base.swift; sourceTree = "<group>"; };
+            P2 = {isa = PBXFileReference; path = libPart.dylib; sourceTree = BUILT_PRODUCTS_DIR; };
+            P3 = {isa = PBXFileReference; path = libBase.a; sourceTree = BUILT_PRODUCTS_DIR; };
+            B1 = {isa = PBXBuildFile; fileRef = F1; };
+            B2 = {isa = PBXBuildFile; fileRef = F2; };
+            B3 = {isa = PBXBuildFile; fileRef = F3; };
+            B4 = {isa = PBXBuildFile; fileRef = P2; };
+            B5 = {isa = PBXBuildFile; fileRef = P3; };
+            B6 = {isa = PBXBuildFile; productRef = D1; };
+            S1 = {isa = PBXSourcesBuildPhase; files = (B1); };
+            S2 = {isa = PBXSourcesBuildPhase; files = (B2); };
+            S3 = {isa = PBXSourcesBuildPhase; files = (B3); };
+            K1 = {isa = PBXFrameworksBuildPhase; files = (B4); };
+            K2 = {isa = PBXFrameworksBuildPhase; files = (B5); };
+            K3 = {isa = PBXFrameworksBuildPhase; files = (B6); };
+            L1 = {isa = XCConfigurationList; buildConfigurations = (C1); };
+            C1 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {
+                  PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 5.0; }; };
+            T1 = {isa = PBXNativeTarget; name = App; buildPhases = (S1, K1);
+                  buildConfigurationList = L1; productType = "com.apple.product-type.tool"; };
+            T2 = {isa = PBXNativeTarget; name = Part; buildPhases = (S2, K2); productReference = P2;
+                  buildConfigurationList = L1; productType = "com.apple.product-type.library.dynamic"; };
+            T3 = {isa = PBXNativeTarget; name = Base; buildPhases = (S3, K3); productReference = P3;
+                  packageProductDependencies = (D1);
+                  buildConfigurationList = L1; productType = "com.apple.product-type.library.static"; };
+        }; rootObject = A1; }"#,
+    );
+    let build = folder.join("b");
+    let output = try_build(&folder, "App", "Debug", &build, &target, false);
+    output.expect("builds");
 }

@@ -332,8 +332,9 @@ pub fn swift_module_arguments(
     argv.push(text(&products.join(format!("{module}.swiftmodule"))));
     // What the Objective-C files of the target import to use the Swift classes.
     if let Some(folder) = settings.non_empty("DERIVED_FILE_DIR") {
-        if target.triple.contains("-apple-") {
-            let header = Path::new(folder).join(settings.text("SWIFT_OBJC_INTERFACE_HEADER_NAME"));
+        let name = settings.non_empty("SWIFT_OBJC_INTERFACE_HEADER_NAME");
+        if let Some(name) = name.filter(|_| target.triple.contains("-apple-")) {
+            let header = Path::new(folder).join(name);
             argv.push("-emit-objc-header".to_string());
             argv.extend(["-emit-objc-header-path".to_string(), text(&header)]);
         }

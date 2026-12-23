@@ -292,10 +292,15 @@ impl Executor {
             if project.is_library(name) && !project.is_static_library(name) {
                 let mut library = executor.clone();
                 library.extra_link_args.clear();
-                if project.uses_packages(name) {
+                let inside = executor.static_dependencies(project, name);
+                if [name]
+                    .into_iter()
+                    .chain(&inside)
+                    .any(|it| project.uses_packages(it))
+                {
                     library.extra_link_args.extend(packages.iter().cloned());
                 }
-                let statics = executor.static_libraries(project, name);
+                let statics = executor.static_libraries(project, &inside);
                 library.extra_link_args.extend(statics);
                 let output = library.build(
                     project,
@@ -332,7 +337,8 @@ impl Executor {
             }
         }
 
-        let statics = executor.static_libraries(project, target_name);
+        let inside = executor.static_dependencies(project, target_name);
+        let statics = executor.static_libraries(project, &inside);
         executor.extra_link_args.extend(packages);
         executor.extra_link_args.extend(statics);
         executor.build(
@@ -346,23 +352,42 @@ impl Executor {
         )
     }
 
-    /// The arguments that link the static libraries of `name`, with the ones that its
-    /// static libraries need. A dynamic library has the ones that it needs in itself.
-    fn static_libraries(&self, project: &PbxProject, name: &str) -> Vec<String> {
-        let mut seen = BTreeSet::new();
+    /// Stop when another target made a product with the same name. Xcode has one folder for
+    /// all of them, and here a link could take one and a copy the other.
+    fn check_product_name(&self, settings: &ResolvedSettings) -> Result<(), BuildError> {
+        let name = settings.text("FULL_PRODUCT_NAME");
+        let mut products = self.products.iter();
+        match products.find(|(_, it)| it.path.file_name().is_some_and(|it| it == name)) {
+            Some((other, _)) => Err(BuildError::Link(format!(
+                "the targets '{other}' and '{}' both make '{name}'",
+                settings.target
+            ))),
+            None => Ok(()),
+        }
+    }
+
+    /// The targets whose static code goes into `name`, also those that only one of them
+    /// needs. A dynamic library has the code that it needs in itself.
+    fn static_dependencies(&self, project: &PbxProject, name: &str) -> Vec<String> {
+        let mut found = Vec::new();
         let mut waiting = project.built_dependencies(name);
+        while let Some(name) = waiting.pop() {
+            let is_static = self.products.get(&name).is_none_or(|it| it.is_static);
+            if is_static && !found.contains(&name) {
+                waiting.extend(project.built_dependencies(&name));
+                found.push(name);
+            }
+        }
+        found
+    }
+
+    /// The arguments that link the static libraries of `targets`. The phase of a target
+    /// names its frameworks, and what they import names the others, as with Xcode.
+    fn static_libraries(&self, project: &PbxProject, targets: &[String]) -> Vec<String> {
         let mut folders = Vec::new();
         let mut libraries = Vec::new();
-        while let Some(name) = waiting.pop() {
-            let product = self.products.get(&name);
-            if product.is_some_and(|it| !it.is_static) || !seen.insert(name.clone()) {
-                continue;
-            }
-            waiting.extend(project.built_dependencies(&name));
-            let Some(path) = product
-                .map(|it| &it.path)
-                .filter(|_| project.is_static_library(&name))
-            else {
+        for name in targets.iter().filter(|it| project.is_static_library(it)) {
+            let Some(Product { path, .. }) = self.products.get(name) else {
                 continue;
             };
             folders.extend(path.parent().map(|it| format!("-L{}", it.display())));
@@ -438,6 +463,7 @@ impl Executor {
     ) -> Result<Option<PathBuf>, BuildError> {
         let scope = self.scope(base_dir, &build_dir.join(name), build_target);
         let settings = project.resolve_settings_in(name, config_name, &scope)?;
+        self.check_product_name(&settings)?;
         let target_dir = build_dir.join(name);
         std::fs::create_dir_all(&target_dir)?;
         self.run_script_phases(project, base_dir, &settings, name, true)?;
@@ -492,6 +518,7 @@ impl Executor {
     ) -> Result<BuildOutput, BuildError> {
         let scope = self.scope(base_dir, &build_dir.join(target_name), build_target);
         let settings = project.resolve_settings_in(target_name, config_name, &scope)?;
+        self.check_product_name(&settings)?;
 
         let target_dir = build_dir.join(target_name);
         let mut sources = project.sources_to_build(base_dir, &settings);
@@ -514,7 +541,7 @@ impl Executor {
         let package_error = |error: std::io::Error| BuildError::Package(error.to_string());
         let is_framework = framework::is_framework(&settings);
         let interface = if is_framework {
-            let headers = project.headers(base_dir, target_name);
+            let headers = project.headers(base_dir, &settings);
             let has_swift = sources.iter().any(|it| it.language() == Some(Lang::Swift));
             framework::prepare(&headers, &settings, has_swift).map_err(package_error)?
         } else {
@@ -620,11 +647,9 @@ impl Executor {
         let run_stdout = if run && !project.is_library(target_name) {
             // As Xcode does: a program without an app has no folder for its frameworks.
             let folders = self.products.values().filter_map(|it| it.path.parent());
-            let folders = std::env::join_paths(folders).map_err(std::io::Error::other)?;
             let output = Command::new(&exe_path)
                 .current_dir(&target_dir)
-                .env("DYLD_FRAMEWORK_PATH", &folders)
-                .env("DYLD_LIBRARY_PATH", &folders)
+                .envs(crate::test_runner::library_folders("", folders)?)
                 .output()
                 .map_err(|e| BuildError::Run(e.to_string()))?;
             Some(String::from_utf8_lossy(&output.stdout).trim().to_string())
@@ -713,7 +738,7 @@ impl Executor {
     ) -> Result<(), BuildError> {
         for copy in copies {
             let path = copy.target(root);
-            let Some(code) = crate::package::code_in(&path) else {
+            let Some(code) = crate::package::code_in(&path)? else {
                 continue;
             };
             let keeps_static = settings.text("REMOVE_STATIC_EXECUTABLES_FROM_EMBEDDED_BUNDLES");

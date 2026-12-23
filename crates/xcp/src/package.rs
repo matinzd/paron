@@ -200,8 +200,13 @@ pub fn sign_bundle(
 
 /// The file with the code of something that a target copies, when it is a framework or a
 /// dynamic library.
-pub fn code_in(copy: &Path) -> Option<PathBuf> {
-    match copy.extension()?.to_str()? {
+///
+/// # Errors
+///
+/// When the code of a framework is not in it: signing would change another file.
+pub fn code_in(copy: &Path) -> io::Result<Option<PathBuf>> {
+    let extension = copy.extension().and_then(|it| it.to_str());
+    Ok(match extension.unwrap_or_default() {
         "dylib" => Some(copy.to_path_buf()),
         "framework" => {
             let bytes = fs::read(copy.join("Info.plist")).ok();
@@ -216,10 +221,17 @@ pub fn code_in(copy: &Path) -> Option<PathBuf> {
                     },
                 );
             let code = copy.join(name.unwrap_or_else(|| copy.file_stem().into_iter().collect()));
-            code.is_file().then_some(code)
+            if !code.is_file() {
+                return Ok(None);
+            }
+            if !code.canonicalize()?.starts_with(copy.canonicalize()?) {
+                let message = format!("{}: its code is in another folder", copy.display());
+                return Err(io::Error::new(io::ErrorKind::InvalidData, message));
+            }
+            Some(code)
         }
         _ => None,
-    }
+    })
 }
 
 /// Sign a framework or a dynamic library, whose code is in the file `code`.
@@ -1490,23 +1502,32 @@ mod tests {
 
     #[test]
     fn the_code_of_a_copy_has_the_name_that_its_info_says() {
+        let code = |copy: &Path| code_in(copy).unwrap();
         let dir = temp_dir("code_in");
         let framework = dir.join("Kit.framework");
         fs::create_dir_all(&framework).unwrap();
-        assert_eq!(code_in(&framework), None);
+        assert_eq!(code(&framework), None);
         fs::write(framework.join("Kit"), "x").unwrap();
-        assert_eq!(code_in(&framework), Some(framework.join("Kit")));
+        assert_eq!(code(&framework), Some(framework.join("Kit")));
         fs::write(framework.join("Other"), "x").unwrap();
-        fs::write(
-            framework.join("Info.plist"),
-            "<?xml version=\"1.0\"?><plist version=\"1.0\"><dict>\
-             <key>CFBundleExecutable</key><string>Other</string></dict></plist>",
-        )
-        .unwrap();
-        assert_eq!(code_in(&framework), Some(framework.join("Other")));
-        assert_eq!(code_in(&dir.join("a.txt")), None);
+        let set_name = |name: &str| {
+            let text = format!(
+                "<?xml version=\"1.0\"?><plist version=\"1.0\"><dict>\
+                 <key>CFBundleExecutable</key><string>{name}</string></dict></plist>"
+            );
+            fs::write(framework.join("Info.plist"), text).unwrap();
+        };
+        set_name("Other");
+        assert_eq!(code(&framework), Some(framework.join("Other")));
+        assert_eq!(code(&dir.join("a.txt")), None);
         let library = dir.join("a.dylib");
-        assert_eq!(code_in(&library), Some(library));
+        assert_eq!(code(&library), Some(library.clone()));
+        // A file that is not in the framework: signing would change it.
+        fs::write(&library, "x").unwrap();
+        for name in [&*library.to_string_lossy(), "../a.dylib"] {
+            set_name(name);
+            code_in(&framework).unwrap_err();
+        }
     }
 
     #[test]

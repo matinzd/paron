@@ -142,6 +142,7 @@ it leaves out of a project:
   not have the folders with versions that Xcode makes there.
 * **The `Info.plist` has no version of Xcode**: `DTXcode`, `DTXcodeBuild` and
   `BuildMachineOSBuild` are left out, because Linux has none. The App Store may ask for them.
+* **An archive is for an app.** Xcode also makes one for a framework; `xcp` stops with an error.
 * **No `.dSYM` file**, and an archive keeps its symbols. Each has a warning. `SKIP_INSTALL` and
   `INSTALL_PATH` of an app do not change its archive, with a warning.
 * **An app for a device has an ad-hoc signature** when no identity is given, with a warning. Xcode

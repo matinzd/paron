@@ -680,7 +680,9 @@ fn archive(project: &PbxProject, invocation: &Invocation) -> i32 {
             return e.1;
         }
     };
-    let Some(bundle) = output.app_bundle else {
+    // A framework is a bundle too.
+    let is_app = |path: &Path| path.extension().is_some_and(|it| it == "app");
+    let Some(bundle) = output.app_bundle.filter(|it| is_app(&it.path)) else {
         eprintln!("xcodebuild: error: this target produces no app bundle to archive");
         eprintln!("** ARCHIVE FAILED **");
         return EXIT_FAILED;

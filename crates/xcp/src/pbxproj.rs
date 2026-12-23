@@ -567,7 +567,8 @@ impl PbxProject {
 
     /// The public and the private headers of a target, from its Headers phases and from
     /// its synchronized folders.
-    pub fn headers(&self, base_dir: &Path, target_name: &str) -> Headers {
+    pub fn headers(&self, base_dir: &Path, settings: &ResolvedSettings) -> Headers {
+        let target_name = settings.target.as_str();
         let all_paths = self.resolve_all_file_paths(base_dir);
         let mut headers = Headers::default();
         for (file, reference) in self.phase_files(target_name, "PBXHeadersBuildPhase") {
@@ -596,6 +597,9 @@ impl PbxProject {
                 headers.public.extend(named("publicHeaders"));
                 headers.private.extend(named("privateHeaders"));
             }
+        }
+        for files in [&mut headers.public, &mut headers.private] {
+            files.retain(|file| !settings.leaves_out(file));
         }
         headers
     }
@@ -2181,9 +2185,21 @@ mod products_of_the_project {
     #[test]
     fn the_headers_that_a_framework_gives_away_are_known() {
         let project = project();
-        let headers = project.headers(Path::new("/p"), "Part");
+        let headers = |excluded: &str| {
+            let settings = ResolvedSettings {
+                target: "Part".to_string(),
+                settings: [("EXCLUDED_SOURCE_FILE_NAMES", excluded)]
+                    .map(|(name, value)| (name.to_string(), value.to_string()))
+                    .into(),
+                ..ResolvedSettings::default()
+            };
+            project.headers(Path::new("/p"), &settings)
+        };
+        let some = headers("Part.h B.h");
+        assert_eq!(some.public, [Path::new("/p/Folder/Sub/A.h")]);
+        assert_eq!(some.private, [Path::new("/p/Hidden.h")]);
         assert_eq!(
-            headers,
+            headers(""),
             Headers {
                 public: vec!["/p/Part.h".into(), "/p/Folder/Sub/A.h".into()],
                 private: vec!["/p/Hidden.h".into(), "/p/Folder/B.h".into()],
