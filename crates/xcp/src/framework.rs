@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use crate::command::ExtraArguments;
 use crate::pbxproj::Headers;
-use crate::settings::ResolvedSettings;
+use crate::settings::{ResolvedSettings, on_disk};
 
 /// The folders of a framework that only a compiler reads.
 pub const FOR_COMPILERS: &[&str] = &["Headers", "PrivateHeaders", "Modules"];
@@ -57,7 +57,7 @@ pub fn prepare(
     for (folder, files) in [(&public, &headers.public), (&private, &headers.private)] {
         let named = files.iter().filter_map(|file| {
             let name = file.file_name()?;
-            Some((folder.join(name), file.clone()))
+            Some((folder.join(name), on_disk(file)))
         });
         interface.headers.extend(named);
     }
@@ -527,6 +527,18 @@ mod tests {
         part.prepare(false);
         assert!(!part.dir.join("b/Part.framework/Headers").exists());
         assert_eq!(part.map(), None);
+    }
+
+    #[test]
+    fn a_header_has_the_name_of_the_project() {
+        let mut part = Part::new("header_case", &["part.h"], &[]);
+        part.headers.public = vec![part.dir.join("Part.h")];
+        let interface = part.prepare(false);
+        assert_eq!(part.map().as_deref(), Some(UMBRELLA));
+        let folder = part.dir.join("b/Part.framework/Headers");
+        let mut copies = fs::read_dir(folder).expect("a folder");
+        assert_eq!(copies.next().unwrap().unwrap().file_name(), "Part.h");
+        assert!(interface.headers[0].1.is_file());
     }
 
     #[test]

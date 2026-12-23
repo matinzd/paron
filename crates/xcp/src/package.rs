@@ -74,9 +74,7 @@ pub fn assemble(spec: &BundleSpec<'_>) -> io::Result<AppBundle> {
     for resource in others {
         let path = bundled_path(resource);
         let source = resource.source.as_path();
-        if info_source.as_deref() == Some(source)
-            || source.extension().is_some_and(|e| e == "swift")
-        {
+        if info_source.as_deref() == Some(source) || kind_of(source) == "swift" {
             eprintln!(
                 "xcp: warning: {}: this file is listed as a resource, and is not copied",
                 source.display()
@@ -508,7 +506,7 @@ fn copy_resource(
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent)?;
     }
-    if source.extension().is_some_and(|e| e == "scnassets") {
+    if kind_of(source) == "scnassets" {
         eprintln!(
             "xcp: warning: {}: the scenes in it are copied as they are: iOS cannot read a \
              `.dae` file",
@@ -575,9 +573,7 @@ fn compile_storyboard(
 fn icon_composer_files(resources: &[crate::pbxproj::Resource]) -> Vec<&Path> {
     let sources = resources.iter().map(|resource| resource.source.as_path());
     sources
-        .filter(|source| {
-            source.extension().is_some_and(|e| e == "icon") && source.join("icon.json").is_file()
-        })
+        .filter(|source| kind_of(source) == "icon" && source.join("icon.json").is_file())
         .collect()
 }
 

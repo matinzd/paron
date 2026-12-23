@@ -161,7 +161,8 @@ impl CopyFile {
     }
 }
 
-/// The headers that a framework gives to the code that uses it.
+/// The headers that a framework gives to the code that uses it, with the paths that the
+/// project writes: their names are the ones in the framework.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Headers {
     pub public: Vec<PathBuf>,
@@ -655,9 +656,6 @@ impl PbxProject {
         }
         for files in [&mut headers.public, &mut headers.private] {
             files.retain(|file| !settings.leaves_out(file));
-            for file in files {
-                *file = on_disk(file);
-            }
         }
         headers
     }
