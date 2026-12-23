@@ -354,7 +354,7 @@ impl<'a> Writer<'a> {
         let there = paths.get(&file.id);
         let name = if there.is_some_and(|it| it.is_dir()) {
             "folder"
-        } else if there.is_some_and(|it| std::fs::read_to_string(it).is_ok()) {
+        } else if there.is_some_and(|it| it.is_file() && std::fs::read_to_string(it).is_ok()) {
             "text"
         } else {
             "file"
@@ -1062,6 +1062,20 @@ mod tests {
         assert!(list.to_string().contains("Named.app"), "{list}");
         let described = projects(&list).into_values().next().unwrap();
         assert_eq!(described["projectDirectory"], json!(below));
+    }
+
+    #[test]
+    fn a_device_is_not_opened_to_find_its_type() {
+        let file = r#""path" = "gone.weird"; "sourceTree" = "<group>""#;
+        let device = r#""path" = "/dev/null"; "sourceTree" = "<absolute>""#;
+        let list = read(&changed("xcp_pif_device", file, device)).unwrap();
+        let project = projects(&list).into_values().next().unwrap();
+        let text = project.to_string();
+        let described = text.split('{').find(|it| it.contains("/dev/null"));
+        assert!(
+            described.unwrap().contains(r#""fileType":"file""#),
+            "{text}"
+        );
     }
 
     #[test]
