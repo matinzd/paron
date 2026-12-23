@@ -68,3 +68,7 @@ xcp xcodebuild -project MyApp.xcodeproj -target MyApp -sdk iphoneos \
 | Change the code | [`RUST.md`](docs/RUST.md) |
 
 `make check` runs what CI runs: formatting, lints, documentation and tests.
+
+## Licence
+
+[MIT](LICENSE). The files in `.claude/skills/rust-skills` have [their own](.claude/skills/rust-skills/LICENSE).
