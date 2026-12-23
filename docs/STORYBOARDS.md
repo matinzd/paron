@@ -556,7 +556,8 @@ keeps its fractions. These views keep their frames:
 * without a `<device>`, the ones that constraints place.
 
 **A view without a frame**, or with one that is 0 everywhere, starts with 1000×1000 points at
-0, 0, also in a xib. The views inside it are resized for that. The rules above can then change
+0, 0, also in a xib. The views inside it are resized for that, but never with
+`autoresizesSubviews="NO"`. The rules above can then change
 its size: the view of a controller gets the size of the screen.
 
 For an app that also runs on a system before iOS 15, `ibtool` writes more: other nibs beside the

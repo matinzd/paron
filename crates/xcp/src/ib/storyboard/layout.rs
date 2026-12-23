@@ -583,19 +583,24 @@ mod tests {
         let phone = "<device id=\"retina6_12\"/>";
         let flag = "autoresizesSubviews=\"NO\"";
         let constrained = "translatesAutoresizingMaskIntoConstraints=\"NO\"";
-        for (device, root, view, expected) in [
-            (phone, "", "", 243.0),
-            ("", "", "", 450.0),
-            (phone, flag, "", 50.0),
-            ("", flag, "", 450.0),
-            (phone, "", constrained, 243.0),
-            ("", "", constrained, 50.0),
+        let sized = "<rect key=\"frame\" x=\"0\" y=\"0\" width=\"200\" height=\"100\"/>";
+        for (device, root, frame, view, expected) in [
+            (phone, "", sized, "", 243.0),
+            ("", "", sized, "", 450.0),
+            (phone, flag, sized, "", 50.0),
+            ("", flag, sized, "", 450.0),
+            (phone, "", sized, constrained, 243.0),
+            ("", "", sized, constrained, 50.0),
+            // Without a frame, the flag counts for the first size and not for the second.
+            (phone, "", "", "", 443.0),
+            ("", "", "", "", 650.0),
+            (phone, flag, "", "", 50.0),
+            ("", flag, "", "", 0.0),
         ] {
             let document = format!(
                 "<document useTraitCollections=\"YES\">{device}<dependencies><plugIn \
                  identifier=\"com.apple.InterfaceBuilder.IBCocoaTouchPlugin\" \
-                 version=\"22504\"/></dependencies><objects><view id=\"R-1\" {root}>\
-                 <rect key=\"frame\" x=\"0\" y=\"0\" width=\"200\" height=\"100\"/>\
+                 version=\"22504\"/></dependencies><objects><view id=\"R-1\" {root}>{frame}\
                  <subviews><view id=\"K-1\" {view}>\
                  <rect key=\"frame\" x=\"10\" y=\"10\" width=\"50\" height=\"20\"/>\
                  <autoresizingMask key=\"autoresizingMask\" widthSizable=\"YES\"/></view>\
