@@ -1345,7 +1345,7 @@ fn is_swift_package(folder: &Path) -> bool {
 
 /// The paths in a synchronized folder, relative to it: its files, the folders that a
 /// build takes as one thing, among them Swift packages, and the ones in `whole`, which
-/// the project wants copied as they are.
+/// the project wants copied as they are. As in Xcode, a link to a folder is one thing too.
 fn list_folder(folder: &Path, prefix: &str, whole: &[String], found: &mut Vec<String>) {
     let entries = std::fs::read_dir(folder).into_iter().flatten().flatten();
     let mut names: Vec<String> = entries
@@ -1357,7 +1357,7 @@ fn list_folder(folder: &Path, prefix: &str, whole: &[String], found: &mut Vec<St
     for name in names {
         let path = folder.join(&name);
         let relative = format!("{prefix}{name}");
-        let is_one = filetype::is_package(&path) || is_swift_package(&path);
+        let is_one = path.is_symlink() || filetype::is_package(&path) || is_swift_package(&path);
         if path.is_dir() && !is_one && !whole.contains(&relative) {
             list_folder(&path, &format!("{relative}/"), whole, found);
         } else {
@@ -1762,6 +1762,10 @@ mod resolver_coverage {
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(path, "").unwrap();
         }
+        // Xcode copies a folder behind a link, and does not compile what is in it.
+        for (original, link) in [("Deep", "Link"), ("../App", "Deep/Loop")] {
+            crate::package::symlink(Path::new(original), &dir.join("App").join(link)).unwrap();
+        }
         let project = app(
             "buildPhases = (); fileSystemSynchronizedGroups = (R1);",
             "G1 = {isa = PBXGroup; children = (R1); sourceTree = \"<group>\"; };
@@ -1802,7 +1806,15 @@ mod resolver_coverage {
             .collect();
         assert_eq!(
             resources,
-            ["en.lproj/In.strings", "Pack.bundle", "Whole", "notes.txt"].map(PathBuf::from)
+            [
+                "Loop",
+                "en.lproj/In.strings",
+                "Link",
+                "Pack.bundle",
+                "Whole",
+                "notes.txt"
+            ]
+            .map(PathBuf::from)
         );
         std::fs::remove_dir_all(&dir).unwrap();
     }

@@ -413,6 +413,10 @@ pub fn build_local_packages(
         module_dirs: Vec::new(),
         libraries: Vec::new(),
     };
+    let products = project.objects_of_type("XCSwiftPackageProductDependency");
+    if products.is_empty() {
+        return Ok(build);
+    }
     // A project may point at packages that live in it and at packages it fetches;
     // both are built the same way once they are on disk.
     let mut roots = project.local_packages(base_dir);
@@ -439,23 +443,32 @@ pub fn build_local_packages(
         }
     }
     let mut used = BTreeSet::new();
-    for product in project.objects_of_type("XCSwiftPackageProductDependency") {
+    for product in products {
         let name = product.string("productName").unwrap_or_default();
-        let has_it = |package: &Package| {
-            package.product_targets(&name).is_some() || package.target(&name).is_some()
-        };
-        match packages.iter().position(has_it) {
+        let mut all = packages.iter();
+        let found = all
+            .position(|package| package.product_targets(&name).is_some())
+            .or_else(|| {
+                let mut all = packages.iter();
+                all.position(|package| package.target(&name).is_some())
+            });
+        match found {
             Some(index) => {
                 used.insert(index);
             }
             None if name.starts_with("plugin:") => {}
             None => {
-                let named = unread.iter().find(|(root, _)| root.ends_with(&name));
-                let reason = named.or(unread.first());
-                let reason = reason.map_or_else(String::new, |(_, error)| format!(": {error}"));
-                return Err(format!(
-                    "no package of the project has the product '{name}'{reason}"
-                ));
+                let mut message = format!("no package of the project has the product '{name}'");
+                // The folder of a package mostly has the name of its product. Without one,
+                // it can be in each package that this cannot read.
+                let is_named = |root: &Path| root.ends_with(&name);
+                let has_named = unread.iter().any(|(root, _)| is_named(root));
+                for (root, error) in &unread {
+                    if is_named(root) || !has_named {
+                        message.push_str(&format!("\n  not read: {error}"));
+                    }
+                }
+                return Err(message);
             }
         }
     }

@@ -1080,7 +1080,7 @@ fn a_package_that_is_only_a_folder_of_the_project_is_built() {
     };
     let folder = std::env::temp_dir().join("xcp_test_folder_package");
     let _ = std::fs::remove_dir_all(&folder);
-    for part in ["App.xcodeproj", "Kit/Sources/Kit", "Unused"] {
+    for part in ["App.xcodeproj", "Kit/Sources/Kit", "Another", "Unused"] {
         std::fs::create_dir_all(folder.join(part)).expect("makes a folder");
     }
     let write = |name: &str, text: &str| std::fs::write(folder.join(name), text).expect("writes");
@@ -1097,6 +1097,11 @@ fn a_package_that_is_only_a_folder_of_the_project_is_built() {
         "Unused/Package.swift",
         "let package = Package(name: \"Unused\", dependencies: [.package(path: \"../Kit\")])\n",
     );
+    // This one has a target with the name of the product, and does not export it.
+    write(
+        "Another/Package.swift",
+        "let package = Package(name: \"Another\", products: [], targets: [.target(name: \"Kit\")])\n",
+    );
     write("main.swift", "import Kit\nprint(kit())\n");
     let project = |product: &str| {
         let text = r#"{ objects = {
@@ -1104,7 +1109,8 @@ fn a_package_that_is_only_a_folder_of_the_project_is_built() {
             R1 = {isa = XCRemoteSwiftPackageReference; repositoryURL = "file:///nonexistent/kit.git";
                   requirement = {kind = exactVersion; version = 1.0.0; }; };
             D1 = {isa = XCSwiftPackageProductDependency; productName = PRODUCT; };
-            G1 = {isa = PBXGroup; children = (F1, F2, F3); sourceTree = "<group>"; };
+            G1 = {isa = PBXGroup; children = (F1, F2, F3, F4); sourceTree = "<group>"; };
+            F4 = {isa = PBXFileReference; path = Another; sourceTree = "<group>"; };
             F1 = {isa = PBXFileReference; path = main.swift; sourceTree = "<group>"; };
             F2 = {isa = PBXFileReference; lastKnownFileType = wrapper; path = Kit; sourceTree = "<group>"; };
             F3 = {isa = PBXFileReference; lastKnownFileType = folder; path = Unused; sourceTree = "<group>"; };
@@ -1125,13 +1131,16 @@ fn a_package_that_is_only_a_folder_of_the_project_is_built() {
         try_build(&folder, "App", "Debug", &folder.join("b"), &target, false)
     };
     project("Kit").expect("builds");
-    // The reason is in the message when the package is there and cannot be read.
-    let error = project("Unused").expect_err("stops").to_string();
-    for part in [
-        "the product 'Unused'",
-        "Unused/Package.swift: ",
-        "depends on other",
-    ] {
-        assert!(error.contains(part), "no {part}: {error}");
+    // The message names the packages that cannot be read: the product may be in them.
+    for product in ["Unused", "Missing"] {
+        let error = project(product).expect_err("stops").to_string();
+        for part in [
+            product,
+            "not read: ",
+            "Unused/Package.swift: ",
+            "depends on other",
+        ] {
+            assert!(error.contains(part), "no {part}: {error}");
+        }
     }
 }
