@@ -1054,6 +1054,15 @@ impl PbxProject {
         if let Some(id) = self.project().and_then(|p| p.string("mainGroup")) {
             self.walk_group(&id, base_dir, &mut paths);
         }
+        // Xcode also finds a settings file that is in no group.
+        for configuration in self.objects_of_type("XCBuildConfiguration") {
+            let id = configuration.string("baseConfigurationReference");
+            if let Some(file) = id.and_then(|id| self.objects.get(&id)) {
+                let path = file.string("path").unwrap_or_default();
+                let path = paths.locate(file, base_dir, &path);
+                paths.files.entry(file.id.clone()).or_insert(path);
+            }
+        }
         paths.files
     }
 
@@ -1954,6 +1963,28 @@ mod resolver_coverage {
              C1 = {isa = XCBuildConfiguration; name = Debug; buildSettings = { };
                 baseConfigurationReferenceAnchor = R1;
                 baseConfigurationReferenceRelativePath = Debug.xcconfig; };",
+        );
+        let scope = Scope {
+            project_dir: dir.clone(),
+            ..Scope::default()
+        };
+        let settings = project.resolve_settings_in("App", "Debug", &scope);
+        assert_eq!(settings.expect("resolves").text("FROM_FILE"), "1");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_configuration_file_in_no_group_is_read() {
+        let dir = temp_dir("lost-xcconfig");
+        std::fs::write(dir.join("Lost.xcconfig"), "FROM_FILE = 1\n").unwrap();
+        let project = app(
+            "buildConfigurationList = L1;",
+            "G1 = {isa = PBXGroup; children = (); sourceTree = \"<group>\"; };
+             F1 = {isa = PBXFileReference; path = Lost.xcconfig; sourceTree = \"<group>\"; };
+             A1 = {isa = PBXProject; mainGroup = G1; targets = (T1); buildConfigurationList = L1; };
+             L1 = {isa = XCConfigurationList; buildConfigurations = (C1); };
+             C1 = {isa = XCBuildConfiguration; name = Debug; buildSettings = { };
+                baseConfigurationReference = F1; };",
         );
         let scope = Scope {
             project_dir: dir.clone(),
