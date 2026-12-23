@@ -7,6 +7,7 @@
 //! something that can be installed rather than a bare binary.
 
 use std::collections::BTreeMap;
+use std::ffi::OsStr;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -73,9 +74,7 @@ pub fn assemble(spec: &BundleSpec<'_>) -> io::Result<AppBundle> {
     for resource in others {
         let path = bundled_path(resource);
         let source = resource.source.as_path();
-        if info_source.as_deref() == Some(source)
-            || source.extension().is_some_and(|e| e == "swift")
-        {
+        if info_source.as_deref() == Some(source) || kind_of(source) == "swift" {
             eprintln!(
                 "xcp: warning: {}: this file is listed as a resource, and is not copied",
                 source.display()
@@ -97,7 +96,7 @@ pub fn assemble(spec: &BundleSpec<'_>) -> io::Result<AppBundle> {
             ));
         }
         let copied = copy_resource(resource, &app_path, module, spec.minimum_os);
-        let stem = source.file_stem().and_then(|stem| stem.to_str());
+        let stem = path.file_stem().and_then(|stem| stem.to_str());
         match copied {
             // The app starts without it: see `set_launch_screen`.
             Err(error)
@@ -225,8 +224,7 @@ pub fn sign_bundle(
 ///
 /// When the code of a framework is not in it: signing would change another file.
 pub fn code_in(copy: &Path) -> io::Result<Option<PathBuf>> {
-    let extension = copy.extension().and_then(|it| it.to_str());
-    Ok(match extension.unwrap_or_default() {
+    Ok(match kind_of(copy).as_str() {
         "dylib" => Some(copy.to_path_buf()),
         "framework" => {
             let bytes = fs::read(copy.join("Info.plist")).ok();
@@ -269,20 +267,12 @@ pub fn sign_code(copy: &Path, code: &Path, options: &crate::sign::SignOptions) -
 
 /// The compiled storyboards a build actually ships, by stem.
 fn shipped_storyboards(resources: &[crate::pbxproj::Resource]) -> Vec<String> {
-    let mut names = Vec::new();
-    for resource in resources {
-        let shipped =
-            compiled_counterpart(&resource.source).unwrap_or_else(|| resource.source.clone());
-        let name = shipped
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or("")
-            .to_string();
-        if let Some(stem) = name.strip_suffix(".storyboardc") {
-            names.push(stem.to_string());
-        }
-    }
-    names
+    let shipped = resources.iter().filter(|it| !is_compiled_here(it));
+    shipped
+        .map(bundled_path)
+        .filter(|path| kind_of(path) == "storyboardc")
+        .filter_map(|path| Some(path.file_stem()?.to_str()?.to_string()))
+        .collect()
 }
 
 /// Whether a key of an `Info.plist` names the launch screen, for all devices or for one
@@ -430,26 +420,29 @@ fn set_string(dict: &mut PlistDict, key: &str, value: &str) {
     dict.insert(key, Plist::String(value.to_string()));
 }
 
+/// The ending of a file name in small letters: the disk can have it in another case than
+/// the project, and the type of the file is the same.
+pub(crate) fn kind_of(path: &Path) -> String {
+    let extension = path.extension().unwrap_or_default();
+    extension.to_string_lossy().to_ascii_lowercase()
+}
+
 /// Where a resource lands in the bundle, relative to its root.
 ///
 /// An interface file ships under its compiled name, in the `.lproj` the source
 /// belongs to. The two kinds that become several files, `.xcassets` and
 /// `.xcstrings`, are not covered: they have no one path.
 pub(crate) fn bundled_path(resource: &crate::pbxproj::Resource) -> PathBuf {
-    let mut path = match &resource.destination {
+    let path = match &resource.destination {
         Some(relative) => PathBuf::from(relative),
         None => PathBuf::from(resource.source.file_name().unwrap_or_default()),
     };
-    if let Some(name) = compiled_counterpart(&resource.source)
-        .as_deref()
-        .and_then(Path::file_name)
-    {
-        path.set_file_name(name);
-        return path;
-    }
-    match path.extension().and_then(|extension| extension.to_str()) {
-        Some("storyboard") => path.with_extension("storyboardc"),
-        Some("xib") => path.with_extension("nib"),
+    match kind_of(&path).as_str() {
+        "storyboard" => path.with_extension("storyboardc"),
+        "xib" => path.with_extension("nib"),
+        "xcassets" if compiled_counterpart(&resource.source).is_some() => {
+            path.with_file_name("Assets.car")
+        }
         _ => path,
     }
 }
@@ -476,14 +469,12 @@ pub fn experimental(resources: &[crate::pbxproj::Resource]) -> Vec<&'static str>
 
 /// Whether a resource is an asset catalogue, without its compiled form beside it.
 fn is_catalogue_compiled_here(resource: &crate::pbxproj::Resource) -> bool {
-    let kind = resource.source.extension();
-    kind.is_some_and(|kind| kind == "xcassets") && compiled_counterpart(&resource.source).is_none()
+    kind_of(&resource.source) == "xcassets" && compiled_counterpart(&resource.source).is_none()
 }
 
 /// Whether a resource is a storyboard or a xib, without its compiled form beside it.
 fn is_compiled_here(resource: &crate::pbxproj::Resource) -> bool {
-    let kind = resource.source.extension();
-    kind.is_some_and(|kind| kind == "storyboard" || kind == "xib")
+    matches!(kind_of(&resource.source).as_str(), "storyboard" | "xib")
         && compiled_counterpart(&resource.source).is_none()
 }
 
@@ -507,20 +498,15 @@ fn copy_resource(
     }
     // A string catalogue compiles: one `.strings` per language, in that
     // language's `.lproj`.
-    if resource
-        .source
-        .extension()
-        .and_then(|extension| extension.to_str())
-        == Some("xcstrings")
-    {
-        compile_string_catalogue(&resource.source, destination)?;
+    if kind_of(&resource.source) == "xcstrings" {
+        compile_string_catalogue(resource, destination)?;
         return Ok(());
     }
     let target = destination.join(bundled_path(resource));
     if let Some(parent) = target.parent() {
         fs::create_dir_all(parent)?;
     }
-    if source.extension().is_some_and(|e| e == "scnassets") {
+    if kind_of(source) == "scnassets" {
         eprintln!(
             "xcp: warning: {}: the scenes in it are copied as they are: iOS cannot read a \
              `.dae` file",
@@ -587,9 +573,7 @@ fn compile_storyboard(
 fn icon_composer_files(resources: &[crate::pbxproj::Resource]) -> Vec<&Path> {
     let sources = resources.iter().map(|resource| resource.source.as_path());
     sources
-        .filter(|source| {
-            source.extension().is_some_and(|e| e == "icon") && source.join("icon.json").is_file()
-        })
+        .filter(|source| kind_of(source) == "icon" && source.join("icon.json").is_file())
         .collect()
 }
 
@@ -600,11 +584,7 @@ fn catalogue_colour_warnings(resources: &[crate::pbxproj::Resource]) -> io::Resu
     let mut warnings = Vec::new();
     for resource in resources {
         let source = &resource.source;
-        if !source.is_file()
-            || !source
-                .extension()
-                .is_some_and(|extension| extension == "storyboard" || extension == "xib")
-        {
+        if !source.is_file() || !matches!(kind_of(source).as_str(), "storyboard" | "xib") {
             continue;
         }
         // One that does not parse has stopped the build, or ships compiled.
@@ -632,24 +612,23 @@ fn catalogue_colour_warnings(resources: &[crate::pbxproj::Resource]) -> io::Resu
 /// Refuse a string catalogue whose table another file makes too: one would replace the
 /// other in the app. Xcode has the same error.
 fn check_string_catalogues(resources: &[crate::pbxproj::Resource]) -> io::Result<()> {
-    let sources = || resources.iter().map(|resource| resource.source.as_path());
-    let is = |path: &Path, kinds: &[&str]| {
-        let kind = path.extension().and_then(|kind| kind.to_str());
-        kind.is_some_and(|kind| kinds.contains(&kind))
+    let is = |resource: &crate::pbxproj::Resource, kinds: &[&str]| {
+        kinds.contains(&kind_of(&resource.source).as_str())
     };
-    for catalogue in sources().filter(|source| is(source, &["xcstrings"])) {
-        let mut others = sources().filter(|source| {
-            *source != catalogue
-                && source.file_stem() == catalogue.file_stem()
-                && is(source, &["strings", "stringsdict", "xcstrings"])
+    let table = |resource| bundled_path(resource).file_stem().map(OsStr::to_os_string);
+    for catalogue in resources.iter().filter(|it| is(it, &["xcstrings"])) {
+        let mut others = resources.iter().filter(|it| {
+            it.source != catalogue.source
+                && table(it) == table(catalogue)
+                && is(it, &["strings", "stringsdict", "xcstrings"])
         });
         if let Some(other) = others.next() {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 format!(
                     "{} cannot be in the bundle with another table of the same name: {}",
-                    catalogue.display(),
-                    other.display()
+                    catalogue.source.display(),
+                    other.source.display()
                 ),
             ));
         }
@@ -659,11 +638,16 @@ fn check_string_catalogues(resources: &[crate::pbxproj::Resource]) -> io::Result
 
 /// Compile a `.xcstrings` into the `.strings` files the system reads.
 ///
-/// The table is named after the file: `Localizable.xcstrings` becomes
+/// The table is named after the file in the project: `Localizable.xcstrings` becomes
 /// `Localizable.strings` in each language's `.lproj`.
-fn compile_string_catalogue(source: &Path, destination: &Path) -> io::Result<()> {
+fn compile_string_catalogue(
+    resource: &crate::pbxproj::Resource,
+    destination: &Path,
+) -> io::Result<()> {
+    let source = &resource.source;
     let text = fs::read_to_string(source)?;
-    let table = source
+    let table = bundled_path(resource);
+    let table = table
         .file_stem()
         .and_then(|stem| stem.to_str())
         .unwrap_or("Localizable");
@@ -695,25 +679,13 @@ pub fn uncompiled_kind(name: &str) -> Option<&'static str> {
 /// next to the source: `Assets.car` beside `Assets.xcassets`, `Main.storyboardc`
 /// beside `Main.storyboard`, `View.nib` beside `View.xib`.
 pub fn compiled_counterpart(source: &Path) -> Option<PathBuf> {
-    let parent = source.parent()?;
-    let name = source.file_name().and_then(|n| n.to_str()).unwrap_or("");
-    if name.ends_with(".xcassets") {
-        let candidate = parent.join("Assets.car");
-        if candidate.is_file() {
-            return Some(candidate);
-        }
-        return None;
-    }
-    if let Some(stem) = name.strip_suffix(".storyboard") {
-        let candidate = parent.join(format!("{stem}.storyboardc"));
-        return candidate.is_dir().then_some(candidate);
-    }
-    if let Some(stem) = name.strip_suffix(".xib") {
+    match kind_of(source).as_str() {
+        "xcassets" => Some(source.with_file_name("Assets.car")).filter(|it| it.is_file()),
+        "storyboard" => Some(source.with_extension("storyboardc")).filter(|it| it.is_dir()),
         // `ibtool` writes a file, or a directory when the nib has variants.
-        let candidate = parent.join(format!("{stem}.nib"));
-        return candidate.exists().then_some(candidate);
+        "xib" => Some(source.with_extension("nib")).filter(|it| it.exists()),
+        _ => None,
     }
-    None
 }
 
 /// Refuse to ship resources that need a compiler we do not have.
@@ -968,6 +940,44 @@ mod tests {
         }
         // The catalogue itself is not shipped: it is a source, not a resource.
         assert!(!bundle.join("Localizable.xcstrings").exists());
+    }
+
+    #[test]
+    fn a_compiled_file_has_the_name_of_the_project() {
+        // Xcode 27.2 makes `Greeting.strings` of the file `greeting.xcstrings` on the disk.
+        let dir = temp_dir("compiled-name");
+        let resource = |source: &str, name: &str| crate::pbxproj::Resource {
+            source: dir.join(source),
+            destination: Some(name.to_string()),
+        };
+        let text = r#"{"strings": {"Hi": {"localizations": {
+            "de": {"stringUnit": {"state": "translated", "value": "Hallo"}}}}}}"#;
+        fs::write(dir.join("greeting.xcstrings"), text).unwrap();
+        let catalogue = resource("greeting.xcstrings", "Greeting.xcstrings");
+        let bundle = dir.join("bundle");
+        copy_resource(&catalogue, &bundle, None, None).expect("compiles");
+        let tables: Vec<_> = fs::read_dir(bundle.join("de.lproj")).unwrap().collect();
+        assert_eq!(tables[0].as_ref().unwrap().file_name(), "Greeting.strings");
+        for folder in ["Main.storyboardc", "View.nib"] {
+            fs::create_dir_all(dir.join(folder)).unwrap();
+        }
+        for (source, name, place) in [
+            ("Main.storyboard", "main.storyboard", "main.storyboardc"),
+            ("Main.STORYBOARD", "main.storyboard", "main.storyboardc"),
+            ("View.xib", "View.XIB", "View.nib"),
+        ] {
+            let compiled = resource(source, name);
+            assert_eq!(bundled_path(&compiled), Path::new(place));
+            assert!(!is_compiled_here(&compiled));
+        }
+        let launch = resource("Main.storyboard", "main.storyboard");
+        assert_eq!(shipped_storyboards(&[launch]), ["main"]);
+        // The ending can be in another case too.
+        fs::write(dir.join("other.XCSTRINGS"), text).unwrap();
+        let catalogue = resource("other.XCSTRINGS", "Other.xcstrings");
+        copy_resource(&catalogue, &bundle, None, None).expect("compiles");
+        assert!(bundle.join("de.lproj/Other.strings").is_file());
+        assert!(!bundle.join("Other.xcstrings").exists());
     }
 
     #[test]
@@ -1731,6 +1741,7 @@ mod tests {
         let copy = |is_without_headers: bool| crate::pbxproj::CopyFile {
             source: framework.clone(),
             destination: "Frameworks".into(),
+            name: None,
             is_signed: true,
             is_without_headers,
         };
@@ -1766,6 +1777,8 @@ mod tests {
         set_name("Other");
         assert_eq!(code(&framework), Some(framework.join("Other")));
         assert_eq!(code(&dir.join("a.txt")), None);
+        let library = dir.join("b.DYLIB");
+        assert_eq!(code(&library), Some(library.clone()));
         let library = dir.join("a.dylib");
         assert_eq!(code(&library), Some(library.clone()));
         // A file that is not in the framework: signing would change it.

@@ -170,6 +170,8 @@ it leaves out of a project:
   `INSTALL_PATH` of an app do not change its archive, with a warning.
 * **An app for a device has an ad-hoc signature** when no identity is given, with a warning. Xcode
   stops such a build.
+* **On Linux, the case of the letters counts in code**: `#import "view.h"` does not find
+  `View.h`, and neither does a search path. The files that a project names are found in any case.
 * **A header is found by its path.** Xcode also finds each header of the project by its name
   alone. Here the folder must be in `HEADER_SEARCH_PATHS` or `USER_HEADER_SEARCH_PATHS`, or the
   compiler stops.

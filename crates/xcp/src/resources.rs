@@ -59,12 +59,12 @@ fn shipped_source(resource: &Resource) -> PathBuf {
 
 /// Where a resource lands, in the words a person would look for.
 fn destination(resource: &Resource) -> String {
-    let shipped = shipped_source(resource);
-    let stem = shipped.file_stem().unwrap_or_default().to_string_lossy();
-    match shipped.extension().and_then(|extension| extension.to_str()) {
-        Some("xcassets") => "Assets.car".to_string(),
-        Some("xcstrings") => format!("*.lproj/{stem}.strings"),
-        _ => crate::package::bundled_path(resource).display().to_string(),
+    let place = crate::package::bundled_path(resource);
+    let stem = place.file_stem().unwrap_or_default().to_string_lossy();
+    match crate::package::kind_of(&shipped_source(resource)).as_str() {
+        "xcassets" => "Assets.car".to_string(),
+        "xcstrings" => format!("*.lproj/{stem}.strings"),
+        _ => place.display().to_string(),
     }
 }
 
