@@ -11,8 +11,9 @@ const TABLE: &str = include_str!("flags.tsv");
 
 /// Settings that change an app, and that `xcp` does not apply. The build says so when
 /// one is on. After `=` are the values that need no message, where those are others than
-/// off: what Xcode does without the setting, and what `xcp` does. A setting that holds the
-/// name of a file has none, because a file can be called `Default`.
+/// off: what Xcode does without the setting, and what `xcp` does. A setting that holds a
+/// path, a name or a language has none, because a file can be called `Default` and
+/// Norwegian is `no`.
 const NOT_APPLIED: &[&str] = &[
     // These need a library of the compiler in the app.
     "CLANG_ADDRESS_SANITIZER",
@@ -53,7 +54,7 @@ const NOT_APPLIED: &[&str] = &[
     "CREATE_INFOPLIST_SECTION_IN_BINARY",
     "GCC_INPUT_FILETYPE",
     "INFOPLIST_PREPROCESS",
-    "ASSETCATALOG_COMPILER_INCLUDED_LANGUAGES",
+    "ASSETCATALOG_COMPILER_INCLUDED_LANGUAGES=",
     "ASSETCATALOG_COMPILER_LAUNCHIMAGE_NAME=",
     "ASSETCATALOG_COMPILER_OPTIMIZATION=time",
     "ASSETCATALOG_COMPILER_STANDALONE_ICON_BEHAVIOR=default",
@@ -86,7 +87,7 @@ const NOT_APPLIED: &[&str] = &[
     "STRINGS_FILE_INPUT_ENCODING=utf-8|UTF-8",
     "STRINGS_FILE_OUTPUT_ENCODING=binary|utf-8|UTF-8",
     "STRINGS_FILE_OUTPUT_FILENAME=",
-    "XCSTRINGS_LANGUAGES_TO_COMPILE",
+    "XCSTRINGS_LANGUAGES_TO_COMPILE=",
     // How files are copied, and where the product goes.
     "ALTERNATE_GROUP",
     "ALTERNATE_MODE",
@@ -113,38 +114,38 @@ const NOT_APPLIED: &[&str] = &[
     "WRAPPER_PREFIX=",
     // The signature.
     "CODE_SIGN_INJECT_BASE_ENTITLEMENTS=YES",
-    "CODE_SIGN_RESOURCE_RULES_IN_BUNDLE",
+    "CODE_SIGN_RESOURCE_RULES_IN_BUNDLE=",
     "ENTITLEMENTS_DESTINATION",
-    "LAUNCH_CONSTRAINT_PARENT",
-    "LAUNCH_CONSTRAINT_RESPONSIBLE",
-    "LAUNCH_CONSTRAINT_SELF",
-    "LIBRARY_LOAD_CONSTRAINT",
+    "LAUNCH_CONSTRAINT_PARENT=",
+    "LAUNCH_CONSTRAINT_RESPONSIBLE=",
+    "LAUNCH_CONSTRAINT_SELF=",
+    "LIBRARY_LOAD_CONSTRAINT=",
     "OTHER_CODE_SIGN_FLAGS",
     // Which targets, architectures and tools a build uses.
-    "ADDITIONAL_SDKS",
+    "ADDITIONAL_SDKS=",
     "BUILD_VARIANTS=normal",
-    "CC",
-    "C_COMPILER_LAUNCHER",
+    "CC=",
+    "C_COMPILER_LAUNCHER=",
     "EXCLUDED_ARCHS",
     "EXCLUDED_EXPLICIT_TARGET_DEPENDENCIES=",
     "INCLUDED_EXPLICIT_TARGET_DEPENDENCIES=",
-    "LIBTOOL",
-    "SWIFT_EXEC",
+    "LIBTOOL=",
+    "SWIFT_EXEC=",
     "TOOLCHAINS=com.apple.dt.toolchain.XcodeDefault",
     // More arguments for the compilers and the linker.
     "ALL_OTHER_LDFLAGS",
     "ALL_OTHER_LIBTOOLFLAGS",
-    "ALTERNATE_LINKER_PATH",
+    "ALTERNATE_LINKER_PATH=",
     "AUTOMATICALLY_MERGE_DEPENDENCIES",
     "BUNDLE_LOADER=$(TEST_HOST)",
     "CLANG_MODULE_LSV",
-    "CLANG_SYSTEM_FRAMEWORK_SEARCH_PATHS",
+    "CLANG_SYSTEM_FRAMEWORK_SEARCH_PATHS=",
     "CLANG_TOOLCHAIN_FLAGS",
     "ENABLE_DEFAULT_HEADER_SEARCH_PATHS=YES",
     "ENABLE_DEFAULT_SEARCH_PATHS=YES",
     "GENERATE_PRELINK_OBJECT_FILE",
     "GLOBAL_CFLAGS",
-    "INCLUDED_RECURSIVE_SEARCH_PATH_SUBDIRECTORIES",
+    "INCLUDED_RECURSIVE_SEARCH_PATH_SUBDIRECTORIES=",
     "LD_ADDITIONAL_DEPLOYMENT_TARGET_FLAGS",
     "LD_FLAGS",
     "LD_GENERATE_MAP_FILE",
@@ -158,12 +159,12 @@ const NOT_APPLIED: &[&str] = &[
     "OTHER_SWIFT_STDLIB_TOOL_FLAGS",
     "PREFIX_HEADER=",
     "PRELINK_FLAGS",
-    "PRELINK_LIBS",
-    "PRODUCT_TYPE_FRAMEWORK_SEARCH_PATHS",
-    "PRODUCT_TYPE_LIBRARY_SEARCH_PATHS",
+    "PRELINK_LIBS=",
+    "PRODUCT_TYPE_FRAMEWORK_SEARCH_PATHS=",
+    "PRODUCT_TYPE_LIBRARY_SEARCH_PATHS=",
     "PRODUCT_TYPE_SWIFT_STDLIB_TOOL_FLAGS",
     "SECTORDER_FLAGS",
-    "SWIFT_LIBRARY_PATH",
+    "SWIFT_LIBRARY_PATH=",
     "SWIFT_TOOLCHAIN_FLAGS",
     // Xcode makes each of these from another setting. A project can still set it.
     "ARC_LINKER_ARG_LINKER_DRIVER",
@@ -570,7 +571,10 @@ mod tests {
             ("IBC_MODULE", "Other"),
             ("PBXCP_EXCLUDE_SUBPATHS", "a.txt"),
             ("PBXCP_EXCLUDE_SUBPATHS", "Default"),
+            ("ALTERNATE_LINKER_PATH", "Default"),
             ("CLANG_RESOURCE_DIR", "Default"),
+            ("ASSETCATALOG_COMPILER_INCLUDED_LANGUAGES", "no"),
+            ("XCSTRINGS_LANGUAGES_TO_COMPILE", "no"),
             ("STRINGS_FILE_OUTPUT_ENCODING", "UTF-16"),
         ] {
             assert!(is_named(setting, value), "{setting} = {value}");
