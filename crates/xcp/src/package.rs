@@ -66,6 +66,7 @@ pub fn assemble(spec: &BundleSpec<'_>) -> io::Result<AppBundle> {
         resource.source.extension().is_some_and(|e| e == "xcassets")
             && compiled_counterpart(&resource.source).is_none()
     });
+    check_string_catalogues(spec.resources)?;
     let mut taken: BTreeMap<PathBuf, &Path> = BTreeMap::new();
     for resource in others {
         let path = bundled_path(resource);
@@ -537,6 +538,34 @@ fn catalogue_colour_warnings(resources: &[crate::pbxproj::Resource]) -> io::Resu
         }
     }
     Ok(warnings)
+}
+
+/// Refuse a string catalogue whose table another file makes too: one would replace the
+/// other in the app. Xcode has the same error.
+fn check_string_catalogues(resources: &[crate::pbxproj::Resource]) -> io::Result<()> {
+    let sources = || resources.iter().map(|resource| resource.source.as_path());
+    let is = |path: &Path, kinds: &[&str]| {
+        let kind = path.extension().and_then(|kind| kind.to_str());
+        kind.is_some_and(|kind| kinds.contains(&kind))
+    };
+    for catalogue in sources().filter(|source| is(source, &["xcstrings"])) {
+        let mut others = sources().filter(|source| {
+            *source != catalogue
+                && source.file_stem() == catalogue.file_stem()
+                && is(source, &["strings", "stringsdict", "xcstrings"])
+        });
+        if let Some(other) = others.next() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!(
+                    "{} cannot be in the bundle with another table of the same name: {}",
+                    catalogue.display(),
+                    other.display()
+                ),
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Compile a `.xcstrings` into the `.strings` files the system reads.
@@ -1111,6 +1140,29 @@ mod tests {
             minimum_os: Some("17.0"),
             copy_files: &[],
         })
+    }
+
+    #[test]
+    fn a_string_catalogue_beside_strings_of_its_name_is_refused() {
+        let dir = temp_dir("one-table");
+        let paths =
+            |names: &[&str]| -> Vec<PathBuf> { names.iter().map(|name| dir.join(name)).collect() };
+        for path in paths(&["mul.lproj", "nl.lproj"]) {
+            fs::create_dir_all(path).unwrap();
+        }
+        let unit = "{\"stringUnit\": {\"value\": \"Hallo\"}}";
+        let catalogue =
+            format!("{{\"strings\": {{\"A.text\": {{\"localizations\": {{\"nl\": {unit}}}}}}}}}");
+        fs::write(dir.join("mul.lproj/Main.xcstrings"), catalogue).unwrap();
+        for name in ["Main.strings", "Other.strings"] {
+            fs::write(dir.join("nl.lproj").join(name), "").unwrap();
+        }
+
+        let both = paths(&["nl.lproj/Main.strings", "mul.lproj/Main.xcstrings"]);
+        let error = try_to_assemble(&dir, &both, "").unwrap_err().to_string();
+        assert!(error.contains("another table of the same name"), "{error}");
+        let apart = paths(&["nl.lproj/Other.strings", "mul.lproj/Main.xcstrings"]);
+        try_to_assemble(&dir, &apart, "").expect("two tables");
     }
 
     #[test]
