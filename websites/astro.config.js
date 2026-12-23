@@ -4,7 +4,7 @@ import { plugins } from "./src/markdown.js";
 
 export default defineConfig({
   site: "https://paron.dev",
-  redirects: { "/docs": "/docs/install/" },
+  redirects: { "/docs": "/docs/what-is-paron/" },
   // Keeps the spaces between words and links.
   compressHTML: false,
   markdown: {
