@@ -190,7 +190,7 @@ impl Check<'_> {
                         name_of(reference)
                     ));
                 } else if let Some(path) = all_paths.get(&reference.id) {
-                    self.file(phase, &on_disk(path), slice);
+                    self.file(phase, path, slice);
                 }
             }
         }
@@ -244,7 +244,8 @@ impl Check<'_> {
         }
     }
 
-    /// A file that the target links or copies.
+    /// A file that the target links or copies, with the path that the project writes: its
+    /// ending says what the build does with it.
     fn file(&mut self, phase: &PbxObject, path: &Path, slice: Option<(&str, &str, bool)>) {
         let is_linked = phase.isa == "PBXFrameworksBuildPhase";
         let extension = path.extension().and_then(|it| it.to_str()).unwrap_or("");
@@ -252,7 +253,8 @@ impl Check<'_> {
             let Some((platform, arch, simulator)) = slice else {
                 return;
             };
-            if let Err(why) = crate::xcframework::select(path, platform, arch, simulator) {
+            if let Err(why) = crate::xcframework::select(&on_disk(path), platform, arch, simulator)
+            {
                 self.error(&why);
             }
         } else if is_linked && !matches!(extension, "framework" | "tbd" | "a" | "dylib" | "o") {

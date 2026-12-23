@@ -226,9 +226,7 @@ pub fn sign_bundle(
 ///
 /// When the code of a framework is not in it: signing would change another file.
 pub fn code_in(copy: &Path) -> io::Result<Option<PathBuf>> {
-    // The copy has the name of the project, which can be in any case.
-    let extension = copy.extension().unwrap_or_default().to_string_lossy();
-    Ok(match extension.to_ascii_lowercase().as_str() {
+    Ok(match kind_of(copy).as_str() {
         "dylib" => Some(copy.to_path_buf()),
         "framework" => {
             let bytes = fs::read(copy.join("Info.plist")).ok();
@@ -271,20 +269,12 @@ pub fn sign_code(copy: &Path, code: &Path, options: &crate::sign::SignOptions) -
 
 /// The compiled storyboards a build actually ships, by stem.
 fn shipped_storyboards(resources: &[crate::pbxproj::Resource]) -> Vec<String> {
-    let mut names = Vec::new();
-    for resource in resources {
-        let shipped =
-            compiled_counterpart(&resource.source).unwrap_or_else(|| resource.source.clone());
-        let name = shipped
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or("")
-            .to_string();
-        if let Some(stem) = name.strip_suffix(".storyboardc") {
-            names.push(stem.to_string());
-        }
-    }
-    names
+    let shipped = resources.iter().filter(|it| !is_compiled_here(it));
+    shipped
+        .map(bundled_path)
+        .filter(|path| kind_of(path) == "storyboardc")
+        .filter_map(|path| Some(path.file_stem()?.to_str()?.to_string()))
+        .collect()
 }
 
 /// Whether a key of an `Info.plist` names the launch screen, for all devices or for one
@@ -432,6 +422,13 @@ fn set_string(dict: &mut PlistDict, key: &str, value: &str) {
     dict.insert(key, Plist::String(value.to_string()));
 }
 
+/// The ending of a file name in small letters: the disk can have it in another case than
+/// the project, and the type of the file is the same.
+pub(crate) fn kind_of(path: &Path) -> String {
+    let extension = path.extension().unwrap_or_default();
+    extension.to_string_lossy().to_ascii_lowercase()
+}
+
 /// Where a resource lands in the bundle, relative to its root.
 ///
 /// An interface file ships under its compiled name, in the `.lproj` the source
@@ -442,10 +439,10 @@ pub(crate) fn bundled_path(resource: &crate::pbxproj::Resource) -> PathBuf {
         Some(relative) => PathBuf::from(relative),
         None => PathBuf::from(resource.source.file_name().unwrap_or_default()),
     };
-    match path.extension().and_then(|extension| extension.to_str()) {
-        Some("storyboard") => path.with_extension("storyboardc"),
-        Some("xib") => path.with_extension("nib"),
-        Some("xcassets") if compiled_counterpart(&resource.source).is_some() => {
+    match kind_of(&path).as_str() {
+        "storyboard" => path.with_extension("storyboardc"),
+        "xib" => path.with_extension("nib"),
+        "xcassets" if compiled_counterpart(&resource.source).is_some() => {
             path.with_file_name("Assets.car")
         }
         _ => path,
@@ -474,14 +471,12 @@ pub fn experimental(resources: &[crate::pbxproj::Resource]) -> Vec<&'static str>
 
 /// Whether a resource is an asset catalogue, without its compiled form beside it.
 fn is_catalogue_compiled_here(resource: &crate::pbxproj::Resource) -> bool {
-    let kind = resource.source.extension();
-    kind.is_some_and(|kind| kind == "xcassets") && compiled_counterpart(&resource.source).is_none()
+    kind_of(&resource.source) == "xcassets" && compiled_counterpart(&resource.source).is_none()
 }
 
 /// Whether a resource is a storyboard or a xib, without its compiled form beside it.
 fn is_compiled_here(resource: &crate::pbxproj::Resource) -> bool {
-    let kind = resource.source.extension();
-    kind.is_some_and(|kind| kind == "storyboard" || kind == "xib")
+    matches!(kind_of(&resource.source).as_str(), "storyboard" | "xib")
         && compiled_counterpart(&resource.source).is_none()
 }
 
@@ -505,12 +500,7 @@ fn copy_resource(
     }
     // A string catalogue compiles: one `.strings` per language, in that
     // language's `.lproj`.
-    if resource
-        .source
-        .extension()
-        .and_then(|extension| extension.to_str())
-        == Some("xcstrings")
-    {
+    if kind_of(&resource.source) == "xcstrings" {
         compile_string_catalogue(resource, destination)?;
         return Ok(());
     }
@@ -598,11 +588,7 @@ fn catalogue_colour_warnings(resources: &[crate::pbxproj::Resource]) -> io::Resu
     let mut warnings = Vec::new();
     for resource in resources {
         let source = &resource.source;
-        if !source.is_file()
-            || !source
-                .extension()
-                .is_some_and(|extension| extension == "storyboard" || extension == "xib")
-        {
+        if !source.is_file() || !matches!(kind_of(source).as_str(), "storyboard" | "xib") {
             continue;
         }
         // One that does not parse has stopped the build, or ships compiled.
@@ -631,8 +617,7 @@ fn catalogue_colour_warnings(resources: &[crate::pbxproj::Resource]) -> io::Resu
 /// other in the app. Xcode has the same error.
 fn check_string_catalogues(resources: &[crate::pbxproj::Resource]) -> io::Result<()> {
     let is = |resource: &crate::pbxproj::Resource, kinds: &[&str]| {
-        let kind = resource.source.extension().and_then(|kind| kind.to_str());
-        kind.is_some_and(|kind| kinds.contains(&kind))
+        kinds.contains(&kind_of(&resource.source).as_str())
     };
     let table = |resource| bundled_path(resource).file_stem().map(OsStr::to_os_string);
     for catalogue in resources.iter().filter(|it| is(it, &["xcstrings"])) {
@@ -698,25 +683,13 @@ pub fn uncompiled_kind(name: &str) -> Option<&'static str> {
 /// next to the source: `Assets.car` beside `Assets.xcassets`, `Main.storyboardc`
 /// beside `Main.storyboard`, `View.nib` beside `View.xib`.
 pub fn compiled_counterpart(source: &Path) -> Option<PathBuf> {
-    let parent = source.parent()?;
-    let name = source.file_name().and_then(|n| n.to_str()).unwrap_or("");
-    if name.ends_with(".xcassets") {
-        let candidate = parent.join("Assets.car");
-        if candidate.is_file() {
-            return Some(candidate);
-        }
-        return None;
-    }
-    if let Some(stem) = name.strip_suffix(".storyboard") {
-        let candidate = parent.join(format!("{stem}.storyboardc"));
-        return candidate.is_dir().then_some(candidate);
-    }
-    if let Some(stem) = name.strip_suffix(".xib") {
+    match kind_of(source).as_str() {
+        "xcassets" => Some(source.with_file_name("Assets.car")).filter(|it| it.is_file()),
+        "storyboard" => Some(source.with_extension("storyboardc")).filter(|it| it.is_dir()),
         // `ibtool` writes a file, or a directory when the nib has variants.
-        let candidate = parent.join(format!("{stem}.nib"));
-        return candidate.exists().then_some(candidate);
+        "xib" => Some(source.with_extension("nib")).filter(|it| it.exists()),
+        _ => None,
     }
-    None
 }
 
 /// Refuse to ship resources that need a compiler we do not have.
@@ -989,9 +962,26 @@ mod tests {
         copy_resource(&catalogue, &bundle, None, None).expect("compiles");
         let tables: Vec<_> = fs::read_dir(bundle.join("de.lproj")).unwrap().collect();
         assert_eq!(tables[0].as_ref().unwrap().file_name(), "Greeting.strings");
-        fs::create_dir_all(dir.join("Main.storyboardc")).unwrap();
-        let compiled = resource("Main.storyboard", "main.storyboard");
-        assert_eq!(bundled_path(&compiled), Path::new("main.storyboardc"));
+        for folder in ["Main.storyboardc", "View.nib"] {
+            fs::create_dir_all(dir.join(folder)).unwrap();
+        }
+        for (source, name, place) in [
+            ("Main.storyboard", "main.storyboard", "main.storyboardc"),
+            ("Main.STORYBOARD", "main.storyboard", "main.storyboardc"),
+            ("View.xib", "View.XIB", "View.nib"),
+        ] {
+            let compiled = resource(source, name);
+            assert_eq!(bundled_path(&compiled), Path::new(place));
+            assert!(!is_compiled_here(&compiled));
+        }
+        let launch = resource("Main.storyboard", "main.storyboard");
+        assert_eq!(shipped_storyboards(&[launch]), ["main"]);
+        // The ending can be in another case too.
+        fs::write(dir.join("other.XCSTRINGS"), text).unwrap();
+        let catalogue = resource("other.XCSTRINGS", "Other.xcstrings");
+        copy_resource(&catalogue, &bundle, None, None).expect("compiles");
+        assert!(bundle.join("de.lproj/Other.strings").is_file());
+        assert!(!bundle.join("Other.xcstrings").exists());
     }
 
     #[test]

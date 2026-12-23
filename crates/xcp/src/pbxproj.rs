@@ -1650,6 +1650,24 @@ mod xcframework_tests {
     }
 
     #[test]
+    fn a_bundle_with_its_ending_in_another_case_is_one_too() {
+        let dir = temp_dir("ending");
+        let project = project_with_a_bundle(&dir);
+        std::fs::rename(dir.join("Kit.xcframework"), dir.join("Kit.XCFRAMEWORK")).unwrap();
+        let slice = |platform| Some((platform, "arm64", false));
+        let products = ProductPaths::new();
+        let copies = project.resolve_copy_files_for(&dir, &settings(), slice("ios"), &products);
+        assert!(copies[0].source.ends_with("ios-arm64/Kit.framework"));
+        assert!(copies[0].source.is_dir());
+        // A platform that it has no slice for stops the build.
+        let errors = |platform| {
+            crate::left_out::of_target(&project, &dir, &settings(), slice(platform)).errors
+        };
+        assert!(errors("ios").is_empty());
+        assert!(!errors("tvos").is_empty());
+    }
+
+    #[test]
     fn a_simulator_build_takes_the_simulator_slice() {
         let dir = temp_dir("simulator");
         let project = project_with_a_bundle(&dir);
