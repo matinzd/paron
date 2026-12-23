@@ -469,6 +469,13 @@ pub fn build_local_packages(
                 );
             }
             let command = target_command(target, root, &out_dir, &build_target.triple, sdk)?;
+            if crate::command::uses_app_intents(command.arguments.iter().map(Path::new)) {
+                eprintln!(
+                    "xcp: warning: the package target '{}' has no description of its App \
+                     Intents: the system does not find them",
+                    target.name
+                );
+            }
             let output = std::process::Command::new(swiftc)
                 .args(swiftc_arguments)
                 .args(&command.arguments)

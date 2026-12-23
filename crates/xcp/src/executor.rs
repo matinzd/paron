@@ -362,8 +362,7 @@ impl Executor {
         std::fs::create_dir_all(&target_dir)?;
         self.run_script_phases(project, base_dir, &settings, name, true)?;
         let mut sources = project.sources_to_build(base_dir, &settings);
-        let generated = target_dir.join(crate::version_info::FOLDER);
-        sources.extend(crate::version_info::source(&settings, &generated)?);
+        sources.extend(crate::version_info::source(&settings)?);
         if sources.is_empty() {
             return Ok(None); // nothing to compile: a library of headers
         }
@@ -425,8 +424,7 @@ impl Executor {
         // errors.
         let executor = self.for_swift(&sources, build_target)?;
 
-        let generated = target_dir.join(crate::version_info::FOLDER);
-        sources.extend(crate::version_info::source(&settings, &generated)?);
+        sources.extend(crate::version_info::source(&settings)?);
         let objects = executor.compile(
             &sources,
             &settings,
@@ -670,7 +668,7 @@ impl Executor {
         for warning in crate::command::sources_without_a_rule(sources, target_name) {
             eprintln!("xcp: warning: {warning}");
         }
-        if crate::command::uses_app_intents(sources) {
+        if crate::command::uses_app_intents(sources.iter().map(|it| it.path.as_path())) {
             eprintln!(
                 "xcp: warning: '{target_name}' has no description of its App Intents: the \
                  system does not find them"

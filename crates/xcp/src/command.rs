@@ -115,12 +115,10 @@ pub fn sources_without_a_rule(sources: &[SourceFile], target: &str) -> Vec<Strin
 
 /// Whether a Swift file imports `AppIntents`. Xcode then writes a description of the
 /// intents into the app, which the system reads.
-pub fn uses_app_intents(sources: &[SourceFile]) -> bool {
-    let mut swift = sources
-        .iter()
-        .filter(|source| source.language() == Some(Lang::Swift));
-    swift.any(|source| {
-        std::fs::read_to_string(&source.path).is_ok_and(|text| {
+pub fn uses_app_intents<'a>(sources: impl IntoIterator<Item = &'a Path>) -> bool {
+    let swift = |path: &&Path| path.extension().is_some_and(|it| it == "swift");
+    sources.into_iter().filter(swift).any(|path| {
+        std::fs::read_to_string(path).is_ok_and(|text| {
             let mut lines = text.lines();
             lines.any(|line| {
                 let code = line.split("//").next().unwrap_or_default();
@@ -630,8 +628,12 @@ pub fn link_arguments_for(
     argv
 }
 
-/// Put `objects` in the static library `library`.
+/// Make the static library `library` of `objects`.
 pub(crate) fn archive(library: &Path, objects: &[PathBuf]) -> Result<(), String> {
+    // `ar` keeps what an old library has.
+    if library.exists() {
+        std::fs::remove_file(library).map_err(|error| format!("{}: {error}", library.display()))?;
+    }
     let output = std::process::Command::new("ar")
         .arg("rcs")
         .arg(library)
@@ -1224,7 +1226,7 @@ mod tests {
         let uses = |name: &str, text: &str| {
             let path = folder.join(name);
             std::fs::write(&path, text).expect("writes");
-            uses_app_intents(&[source(&path.to_string_lossy())])
+            uses_app_intents([path.as_path()])
         };
         assert!(uses("A.swift", "import SwiftUI\nimport AppIntents\n"));
         assert!(uses("B.swift", "public import AppIntents"));
@@ -1311,6 +1313,7 @@ mod tests {
             ("GCC_PREFIX_HEADER", "Prefix.pch"),
             ("PRODUCT_NAME", "App"),
             ("VERSIONING_SYSTEM", "apple-generic"),
+            ("DERIVED_FILE_DIR", "/b/DerivedSources"),
         ] {
             let settings = &mut settings.settings;
             settings.insert(name.to_string(), value.to_string());
@@ -1327,6 +1330,7 @@ mod tests {
         };
         assert!(has_header("/p/main.c"));
         assert!(has_header("/p/App_vers.c"));
+        assert!(has_header("/p/DerivedSources/App_vers.c"));
         assert!(!has_header("/b/DerivedSources/App_vers.c"));
     }
 }

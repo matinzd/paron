@@ -751,39 +751,59 @@ fn a_library_runs_its_scripts_and_copies_its_headers() {
 }
 
 /// As with Xcode, the constants of the version are enough for a library.
-#[test]
-fn a_library_without_sources_has_its_version() {
-    let project = PbxProject::parse(
-        b"{ objects = {
-            P = {isa = PBXProject; mainGroup = G; targets = (T); buildConfigurationList = L; };
-            G = {isa = PBXGroup; children = (); sourceTree = \"<group>\"; };
-            L = {isa = XCConfigurationList; buildConfigurations = (C); };
-            C = {isa = XCBuildConfiguration; name = Debug; buildSettings = {
-                PRODUCT_NAME = Kit; VERSIONING_SYSTEM = \"apple-generic\"; }; };
-            T = {isa = PBXNativeTarget; name = Kit; buildConfigurationList = L; buildPhases = ();
-                productType = \"com.apple.product-type.library.static\"; };
-        }; rootObject = P; }",
-    )
-    .expect("parses");
-    let folder = std::env::temp_dir().join("xcp_test_version_library");
-    let _ = std::fs::remove_dir_all(&folder);
-    std::fs::create_dir_all(&folder).expect("makes a folder");
+/// Build the library `Kit` in `folder`, with these build phases and versioning system.
+fn build_kit(folder: &Path, phases: &str, versioning: &str) -> PathBuf {
+    let project = format!(
+        "{{ objects = {{
+            P = {{isa = PBXProject; mainGroup = G; targets = (T); buildConfigurationList = L; }};
+            G = {{isa = PBXGroup; children = (F); sourceTree = \"<group>\"; }};
+            F = {{isa = PBXFileReference; path = kit.c; sourceTree = \"<group>\";
+                lastKnownFileType = sourcecode.c.c; }};
+            B = {{isa = PBXBuildFile; fileRef = F; }};
+            S = {{isa = PBXSourcesBuildPhase; files = (B); }};
+            L = {{isa = XCConfigurationList; buildConfigurations = (C); }};
+            C = {{isa = XCBuildConfiguration; name = Debug; buildSettings = {{
+                PRODUCT_NAME = Kit; VERSIONING_SYSTEM = \"{versioning}\"; }}; }};
+            T = {{isa = PBXNativeTarget; name = Kit; buildConfigurationList = L;
+                buildPhases = ({phases});
+                productType = \"com.apple.product-type.library.static\"; }};
+        }}; rootObject = P; }}"
+    );
+    let project = PbxProject::parse(project.as_bytes()).expect("parses");
     let target = BuildTarget {
         triple: xcp::xcodebuild::host_triple(),
         sdk_path: None,
         objc_runtime: xcp::command::ObjcRuntime::Apple,
     };
-    let library = Executor::default()
-        .build_library(
-            &project,
-            &folder,
-            &folder.join("b"),
-            "Kit",
-            "Debug",
-            &target,
-        )
+    let build = folder.join("b");
+    Executor::default()
+        .build_library(&project, folder, &build, "Kit", "Debug", &target)
         .expect("builds")
-        .expect("a library");
-    assert!(library.is_file());
+        .expect("a library")
+}
+
+#[test]
+fn a_library_without_sources_has_its_version() {
+    let folder = std::env::temp_dir().join("xcp_test_version_library");
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).expect("makes a folder");
+    assert!(build_kit(&folder, "", "apple-generic").is_file());
     assert!(folder.join("b/Kit/DerivedSources/Kit_vers.c").is_file());
+}
+
+#[test]
+fn a_library_has_only_the_objects_of_the_last_build() {
+    let folder = std::env::temp_dir().join("xcp_test_library_again");
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).expect("makes a folder");
+    std::fs::write(folder.join("kit.c"), "int kit(void) { return 1; }\n").expect("writes");
+    let objects = |versioning| {
+        let library = build_kit(&folder, "S", versioning);
+        let mut list = std::process::Command::new("ar");
+        let output = list.arg("t").arg(library).output().expect("lists");
+        let text = String::from_utf8(output.stdout).expect("a text");
+        text.lines().filter(|it| !it.starts_with("__.")).count()
+    };
+    assert_eq!(objects("apple-generic"), 2);
+    assert_eq!(objects(""), 1);
 }
