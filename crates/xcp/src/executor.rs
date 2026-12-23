@@ -1,6 +1,7 @@
 //! The build executor: resolves a target, compiles its sources in parallel,
 //! links them into an executable, and optionally runs it.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -665,6 +666,18 @@ impl Executor {
         build_dir: &Path,
         target_name: &str,
     ) -> Result<Vec<PathBuf>, BuildError> {
+        // As Xcode does. The file with the version can be in a folder of the project too.
+        let mut seen = BTreeSet::new();
+        let mut sources = sources.to_vec();
+        sources.retain(|source| {
+            let is_new = seen.insert(source.path.clone());
+            if !is_new {
+                let path = source.path.display();
+                eprintln!("xcp: warning: skipping the duplicate source {path} of '{target_name}'");
+            }
+            is_new
+        });
+        let sources = sources.as_slice();
         for warning in crate::command::sources_without_a_rule(sources, target_name) {
             eprintln!("xcp: warning: {warning}");
         }

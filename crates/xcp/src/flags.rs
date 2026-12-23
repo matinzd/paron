@@ -168,15 +168,15 @@ const NOT_APPLIED: &[&str] = &[
     // Xcode makes each of these from another setting. A project can still set it.
     "ARC_LINKER_ARG_LINKER_DRIVER",
     "CLANG_ALTERNATE_LINKER",
-    "CLANG_ALTERNATE_LINKER_PATH",
+    "CLANG_ALTERNATE_LINKER_PATH=",
     "CLANG_CLANG_COVERAGE_MAPPING_LINKER_ARGS",
     "CLANG_COVERAGE_MAPPING_LINKER_ARGS",
     "CLANG_LD_SCUDO_SANITIZER",
     "CLANG_LD_THREAD_SANITIZER",
     "CLANG_MACH_O_TYPE",
-    "CLANG_RESOURCE_DIR",
-    "CLANG_RESOURCE_DIR_CLANG",
-    "CLANG_SYSROOT_LINKER_INPUT",
+    "CLANG_RESOURCE_DIR=",
+    "CLANG_RESOURCE_DIR_CLANG=",
+    "CLANG_SYSROOT_LINKER_INPUT=",
     "LD_ADDRESS_SANITIZER",
     "LD_ADD_MERGEABLE_DEBUG_HOOK",
     "LD_FUZZER",
@@ -570,6 +570,7 @@ mod tests {
             ("IBC_MODULE", "Other"),
             ("PBXCP_EXCLUDE_SUBPATHS", "a.txt"),
             ("PBXCP_EXCLUDE_SUBPATHS", "Default"),
+            ("CLANG_RESOURCE_DIR", "Default"),
             ("STRINGS_FILE_OUTPUT_ENCODING", "UTF-16"),
         ] {
             assert!(is_named(setting, value), "{setting} = {value}");

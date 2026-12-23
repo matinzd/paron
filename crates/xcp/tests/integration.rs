@@ -792,18 +792,20 @@ fn a_library_without_sources_has_its_version() {
 }
 
 #[test]
-fn a_library_has_only_the_objects_of_the_last_build() {
+fn a_library_has_each_object_of_the_last_build_once() {
     let folder = std::env::temp_dir().join("xcp_test_library_again");
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).expect("makes a folder");
     std::fs::write(folder.join("kit.c"), "int kit(void) { return 1; }\n").expect("writes");
-    let objects = |versioning| {
-        let library = build_kit(&folder, "S", versioning);
+    let objects = |phases, versioning| {
+        let library = build_kit(&folder, phases, versioning);
         let mut list = std::process::Command::new("ar");
         let output = list.arg("t").arg(library).output().expect("lists");
         let text = String::from_utf8(output.stdout).expect("a text");
         text.lines().filter(|it| !it.starts_with("__.")).count()
     };
-    assert_eq!(objects("apple-generic"), 2);
-    assert_eq!(objects(""), 1);
+    assert_eq!(objects("S", "apple-generic"), 2);
+    assert_eq!(objects("S", ""), 1);
+    // The same source twice.
+    assert_eq!(objects("S, S", ""), 1);
 }
