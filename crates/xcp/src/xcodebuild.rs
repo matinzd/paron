@@ -672,6 +672,13 @@ fn signing_identity(
 /// `archive`: build, then package the app the way an `.xcarchive` and an `.ipa`
 /// are laid out.
 fn archive(project: &PbxProject, invocation: &Invocation) -> i32 {
+    // A framework is a bundle too, but the archive has a place for an app.
+    let target = resolve_target(project, invocation, Path::new(&invocation.project));
+    if target.is_ok_and(|it| !project.has_product_type(&it, ".application")) {
+        eprintln!("xcodebuild: error: this target produces no app bundle to archive");
+        eprintln!("** ARCHIVE FAILED **");
+        return EXIT_FAILED;
+    }
     let output = match perform_build(project, invocation) {
         Ok(output) => output,
         Err(e) => {
@@ -680,9 +687,7 @@ fn archive(project: &PbxProject, invocation: &Invocation) -> i32 {
             return e.1;
         }
     };
-    // A framework is a bundle too.
-    let is_app = |path: &Path| path.extension().is_some_and(|it| it == "app");
-    let Some(bundle) = output.app_bundle.filter(|it| is_app(&it.path)) else {
+    let Some(bundle) = output.app_bundle else {
         eprintln!("xcodebuild: error: this target produces no app bundle to archive");
         eprintln!("** ARCHIVE FAILED **");
         return EXIT_FAILED;

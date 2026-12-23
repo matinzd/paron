@@ -70,7 +70,7 @@ pub fn prepare(
         let source = Path::new(settings.text("DERIVED_FILE_DIR")).join(name);
         interface.headers.push((public.join(name), source));
     }
-    remove_old_headers(&products.join("installed-headers.txt"), &interface.headers)?;
+    remove_old_headers(products, &interface.headers)?;
     for folder in [&public, &private] {
         // This fails when the folder has something.
         let _ = fs::remove_dir(folder);
@@ -240,18 +240,21 @@ fn overlay_text(files: &[(PathBuf, PathBuf)]) -> String {
 }
 
 /// Remove the headers that an earlier build put into a framework and that are not `headers`
-/// now. A script of the project can put others there, which stay.
-fn remove_old_headers(list: &Path, headers: &[HeaderSource]) -> io::Result<()> {
-    let old = fs::read_to_string(list).unwrap_or_default();
-    for old in old.lines().map(Path::new) {
-        if old.is_file() && !headers.iter().any(|(path, _)| path == old) {
+/// now. A script of the project can put others there, which stay. The list of them has paths
+/// from `products`, because the folder of the build can move.
+fn remove_old_headers(products: &Path, headers: &[HeaderSource]) -> io::Result<()> {
+    let list = products.join("installed-headers.txt");
+    let old = fs::read_to_string(&list).unwrap_or_default();
+    for old in old.lines().map(|old| products.join(old)) {
+        if old.is_file() && !headers.iter().any(|(path, _)| *path == old) {
             fs::remove_file(old)?;
         }
     }
-    let paths = headers
-        .iter()
-        .map(|(path, _)| format!("{}\n", path.display()));
-    put(list, Some(&paths.collect::<String>()))
+    let paths = headers.iter().map(|(path, _)| {
+        let path = path.strip_prefix(products).unwrap_or(path);
+        format!("{}\n", path.display())
+    });
+    put(&list, Some(&paths.collect::<String>()))
 }
 
 fn copy_if_changed(source: &Path, target: &Path) -> io::Result<()> {
@@ -404,6 +407,22 @@ mod tests {
         // It is not a header of the framework any more.
         part.prepare(false);
         assert_eq!(part.read("Part.framework/Headers/PartSwift.h"), None);
+    }
+
+    #[test]
+    fn an_old_header_goes_away_after_the_build_folder_moved() {
+        let mut part = Part::new("moved", &["Part.h", "Old.h"], &[]);
+        part.prepare(false);
+        let moved = part.dir.join("moved");
+        fs::rename(part.dir.join("b"), &moved).expect("moves");
+        let products = moved.to_string_lossy().into_owned();
+        let settings = &mut part.settings.settings;
+        settings.insert("BUILT_PRODUCTS_DIR".to_string(), products);
+        part.headers.public.pop();
+        part.prepare(false);
+        let headers = moved.join("Part.framework/Headers");
+        assert!(headers.join("Part.h").is_file());
+        assert!(!headers.join("Old.h").exists());
     }
 
     /// As with Xcode, also when the framework has no header of its own.

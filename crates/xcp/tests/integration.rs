@@ -966,7 +966,11 @@ fn a_program_runs_with_the_libraries_of_its_project() {
         "42"
     );
 
-    // An archive is for an app only.
+    // An archive is for an app only, whatever the name of the product is.
+    let file = folder.join("App.xcodeproj/project.pbxproj");
+    let project = std::fs::read_to_string(&file).expect("reads");
+    let name = "WRAPPER_NAME = \"$(TARGET_NAME).app\"; GENERATE_INFOPLIST_FILE";
+    std::fs::write(&file, project.replace("GENERATE_INFOPLIST_FILE", name)).expect("writes");
     let text = |path: PathBuf| path.to_string_lossy().into_owned();
     let archive = folder.join("Part.xcarchive");
     let arguments = [
@@ -979,13 +983,12 @@ fn a_program_runs_with_the_libraries_of_its_project() {
         "archive".to_string(),
     ];
     assert_ne!(xcp::xcodebuild::run(&arguments), 0);
-    assert!(folder.join(".build/Part/Part.framework/Part").exists());
     assert!(!archive.exists());
 
     // Two targets that make the same file.
-    let file = folder.join("App.xcodeproj/project.pbxproj");
-    let project = std::fs::read_to_string(&file).expect("reads");
-    let project = project.replace("$(TARGET_NAME)", "Same");
+    let same = "FULL_PRODUCT_NAME = \"$(TARGET_NAME)\"; WRAPPER_NAME = Same.framework; \
+                GENERATE_INFOPLIST_FILE";
+    let project = project.replace("GENERATE_INFOPLIST_FILE", same);
     let project = project.replace("product-type.library.dynamic", "product-type.framework");
     std::fs::write(&file, project).expect("writes");
     let build = folder.join("same");

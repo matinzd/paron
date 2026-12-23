@@ -355,7 +355,10 @@ impl Executor {
     /// Stop when another target made a product with the same name. Xcode has one folder for
     /// all of them, and here a link could take one and a copy the other.
     fn check_product_name(&self, settings: &ResolvedSettings) -> Result<(), BuildError> {
-        let name = settings.text("FULL_PRODUCT_NAME");
+        let name = settings.text(match framework::is_framework(settings) {
+            true => "WRAPPER_NAME",
+            false => "EXECUTABLE_NAME",
+        });
         let mut products = self.products.iter();
         match products.find(|(_, it)| it.path.file_name().is_some_and(|it| it == name)) {
             Some((other, _)) => Err(BuildError::Link(format!(
