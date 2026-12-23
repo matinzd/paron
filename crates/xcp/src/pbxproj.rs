@@ -2195,6 +2195,8 @@ mod resolver_coverage {
             sources.len() == 1 && sources[0].path.is_file(),
             "{sources:?}"
         );
+        let name = sources[0].path.file_name().unwrap();
+        assert!(name.eq_ignore_ascii_case("main.c"), "{name:?}");
         let names = ["greeting.txt", "en.lproj/texts.strings"];
         let resources = project.resolve_resources(&dir, "App");
         assert!(

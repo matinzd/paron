@@ -364,8 +364,8 @@ impl ResolvedSettings {
         let path = standard(path);
         let mut assets = assets.iter().filter(|asset| !asset.is_empty());
         assets.any(|asset| {
-            let asset = on_disk(&standard(&Path::new(self.text("SRCROOT")).join(asset)));
-            path.starts_with(&asset) && (path != asset || asset.is_file())
+            let asset = standard(&Path::new(self.text("SRCROOT")).join(asset));
+            path.starts_with(&asset) && (path != asset || on_disk(&asset).is_file())
         })
     }
 
@@ -922,6 +922,30 @@ mod tests {
         assert_eq!(left_out("install", ""), "");
         assert_eq!(left_out("install", "\"\""), "");
         assert_eq!(left_out("install", "\"Sources/../My Previews\""), both);
+    }
+
+    // What `xcodebuild install` leaves out when the disk has `Previews` and the project
+    // names the folder `previews`.
+    #[test]
+    fn development_assets_are_compared_as_the_project_writes_them() {
+        let dir = std::env::temp_dir().join("xcp_development_assets_case");
+        std::fs::create_dir_all(dir.join("Previews")).unwrap();
+        std::fs::write(dir.join("Previews/a.txt"), "").unwrap();
+        let is_left_out = |assets: &str| {
+            let settings = ResolvedSettings {
+                settings: resolve(&[
+                    ("ACTION", "install"),
+                    ("SRCROOT", &dir.to_string_lossy()),
+                    ("DEVELOPMENT_ASSET_PATHS", assets),
+                ]),
+                written: BTreeMap::from([(dir.join("Previews"), dir.join("previews"))]),
+                ..ResolvedSettings::default()
+            };
+            settings.leaves_out(&dir.join("Previews/a.txt"))
+        };
+        assert!(is_left_out("previews"));
+        assert!(is_left_out("previews/a.txt"));
+        assert!(!is_left_out("Previews"));
     }
 
     // What `xcodebuild` leaves out of a build with each pattern.
