@@ -506,8 +506,8 @@ fn failure(target: &str, messages: &str) -> String {
         .any(|name| messages.contains(&format!("{name} has no member 'module'")));
     if needs_resources {
         return format!(
-            "the package target '{target}' uses its resources with 'Bundle.module', and the \
-             resources of a package cannot be built yet"
+            "building '{target}' failed: it seems to use its resources with 'Bundle.module', and \
+             the resources of a package cannot be built yet\n{messages}"
         );
     }
     format!("building '{target}' failed:\n{messages}")
@@ -877,7 +877,8 @@ let package = Package(
         for bundle in ["Bundle", "Bundle?"] {
             let line = format!("a.swift:1:2: error: type '{bundle}' has no member 'module'");
             let message = failure("Kit", &line);
-            assert!(message.contains("'Kit' uses its resources"), "{message}");
+            assert!(message.contains("the resources of a package"), "{message}");
+            assert!(message.ends_with(&line), "{message}");
         }
         for other in ["Host", "BundleStore"] {
             let line = format!("a.swift:1:2: error: type '{other}' has no member 'module'");
