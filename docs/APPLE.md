@@ -22,8 +22,8 @@ repository, a container image or a download.
 
 ## On a Mac
 
-`xcp` also runs on macOS, with the SDK of the Xcode that is installed there. The commands
-are the same.
+`xcp` also runs on macOS, with the SDK of the Xcode in `/Applications`. The commands are the
+same. For an Xcode in another place, set `IPHONEOS_SDK` and `IPHONESIMULATOR_SDK`.
 
 ## Names
 

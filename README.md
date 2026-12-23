@@ -2,14 +2,14 @@
 
 `xcp` builds Xcode projects into iOS apps, without Xcode's build system. It parses the
 project, resolves settings, cross-compiles with clang and Swift for `arm64-apple-ios`,
-links against **Apple's own SDK stubs** with `ld64.lld`, and packages the result. The
-app then runs on a device, using Apple's frameworks — nothing about the SDK is
-reimplemented, so anything an app imports is available.
+links against **Apple's own SDK stubs**, and packages the result. The app then runs on a
+device, using Apple's frameworks — nothing about the SDK is reimplemented, so anything an
+app imports is available.
 
-Nothing here wraps Xcode or Apple's binaries. The toolchain (clang, swiftc,
-`ld64.lld`) is open source and used as-is; the SDK comes from the user's own
-Xcode installation. The reasoning is recorded in
-[ADR 2](docs/adr/0002-build-with-apples-sdk.md).
+On Linux, nothing here wraps Xcode or Apple's binaries. The toolchain (clang, swiftc,
+`ld64.lld`) is open source and used as-is; the SDK comes from the user's own Xcode
+installation. On a Mac, the compiler links with its own linker, which is Apple's `ld`. The
+reasoning is recorded in [ADR 2](docs/adr/0002-build-with-apples-sdk.md).
 
 It builds apps from Xcode projects, with Swift, Objective-C, Swift packages, string
 catalogues, simple storyboards and images. It signs them with an Apple Development
@@ -22,8 +22,8 @@ and has not been authorized, sponsored, or otherwise approved by Apple Inc.
 
 ## Quick start
 
-Requires Rust, and for iOS builds clang, `ld64.lld` (in `lld-21`), and an iOS SDK
-from an Xcode installation. Signing with an identity also needs `openssl`, and
+Requires Rust, and for iOS builds an iOS SDK from an Xcode installation. A Mac with Xcode
+has the rest; Linux also needs clang, swiftc and `ld64.lld` (in `lld-21`). Signing with an identity also needs `openssl`, and
 remote Swift packages need `git`.
 
 ```sh
