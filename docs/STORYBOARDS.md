@@ -504,9 +504,10 @@ NSDev    = "Hello"        the text for a language that has no such entry
 ```
 
 UIKit looks the key up in the `.strings` file with the name of the document when it loads the nib.
-Only the folder decides: `ibtool` does the same for a document in `Base.lproj` without
-translations, and it writes an `NSString` for one in `en.lproj`, also when it has a `.strings` file
-in another language. An app does not show those translations, whichever tool built it.
+Only the folder decides: `Base.lproj` must be the folder of the document, or the folder it
+compiles into. `ibtool` does the same for a document there without translations, and it writes an
+`NSString` for one in `en.lproj`, also when it has a `.strings` file in another language. An app
+does not show those translations, whichever tool built it.
 
 | Element | Properties in the key |
 | --- | --- |
@@ -523,8 +524,9 @@ in another language. An app does not show those translations, whichever tool bui
 * A navigation item or a tab bar item that takes its title from the controller has the key of the
   controller.
 * The nib of a prototype cell has the same keys.
-* These are always an `NSString`: an empty text, attributed text, runtime attributes and
-  identifiers.
+* These are always an `NSString`: attributed text, runtime attributes and identifiers.
+* An empty text is an `NSString` too. The empty title of a navigation item and the empty text of a
+  text field are not in the nib at all.
 
 ## Button styles
 

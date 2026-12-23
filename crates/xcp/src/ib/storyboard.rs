@@ -5087,6 +5087,15 @@ mod tests {
             in_base,
             ["Go far", "Now"].map(|text| format!("the text {text:?} {lost}"))
         );
+
+        // A comment for the translator is not in the nib at all.
+        let comment = "<buttonConfiguration><attributedString key=\"userComments\">\
+                       <fragment content=\"A\"><attributes><font key=\"NSFont\"/></attributes>\
+                       </fragment></attributedString></buttonConfiguration>";
+        assert_eq!(
+            warnings(&xml::parse(comment).expect("parses"), true),
+            [""; 0]
+        );
     }
 
     #[test]

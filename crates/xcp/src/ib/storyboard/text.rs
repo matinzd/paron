@@ -450,7 +450,11 @@ pub(super) fn left_out(element: &Element, warnings: &mut Vec<String>) {
 /// is in `Base.lproj`. `ibtool` does the same, and says nothing.
 pub(super) fn lost_in_base(element: &Element, warnings: &mut Vec<String>) {
     if element.name == "buttonConfiguration" {
-        for text in element.children_named("attributedString") {
+        let titles = ["attributedTitle", "attributedSubtitle"];
+        for text in titles
+            .into_iter()
+            .filter_map(|key| keyed(element, "attributedString", key))
+        {
             let fragments = || text.children_named("fragment");
             let mut looks = fragments().filter_map(|fragment| fragment.child("attributes"));
             if looks.any(|look| !look.children.is_empty()) {
