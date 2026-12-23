@@ -482,10 +482,9 @@ pub fn build_local_packages(
                 .output()
                 .map_err(|error| format!("{swiftc}: {error}"))?;
             if !output.status.success() {
-                return Err(format!(
-                    "building '{}' failed:\n{}",
-                    target.name,
-                    String::from_utf8_lossy(&output.stderr)
+                return Err(failure(
+                    &target.name,
+                    &String::from_utf8_lossy(&output.stderr),
                 ));
             }
             let library = out_dir.join(format!("lib{}.a", target.name));
@@ -495,6 +494,23 @@ pub fn build_local_packages(
         build.module_dirs.push(out_dir);
     }
     Ok(build)
+}
+
+/// Why a package target does not compile, from what the compiler printed.
+///
+/// `SwiftPM` makes `Bundle.module` for a target with resources, also when the manifest does
+/// not name them, as for an asset catalogue. The compiler only says that it is not there.
+fn failure(target: &str, messages: &str) -> String {
+    let needs_resources = messages
+        .lines()
+        .any(|line| line.contains("'Bundle") && line.contains("has no member 'module'"));
+    if needs_resources {
+        return format!(
+            "the package target '{target}' uses its resources with 'Bundle.module', and the \
+             resources of a package cannot be built yet"
+        );
+    }
+    format!("building '{target}' failed:\n{messages}")
 }
 
 /// A version requirement, as SwiftPM expresses one.
@@ -855,6 +871,17 @@ let package = Package(
     ]
 )
 "#;
+
+    #[test]
+    fn a_target_that_needs_its_resources_says_so() {
+        for bundle in ["Bundle", "Bundle?"] {
+            let line = format!("a.swift:1:2: error: type '{bundle}' has no member 'module'");
+            let message = failure("Kit", &line);
+            assert!(message.contains("'Kit' uses its resources"), "{message}");
+        }
+        let other = "a.swift:1:2: error: type 'Host' has no member 'module'";
+        assert!(failure("Kit", other).ends_with(other));
+    }
 
     #[test]
     fn a_manifest_names_its_package_targets_and_products() {

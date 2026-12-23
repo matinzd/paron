@@ -177,6 +177,8 @@ it leaves out of a project:
   work ([`SWIFT.md`](SWIFT.md#the-macros)).
 * **On Linux, Swift cannot use C++ directly** (`SWIFT_OBJC_INTEROP_MODE = objcxx`): the toolchain
   has no `Cxx` module for iOS. Swift can use C++ through Objective-C.
+* **On Linux, a Swift app for an iOS before 12.2** stops the build. The compiler needs a file that
+  only Xcode has. Xcode 27.2 itself supports iOS 15.0 and later.
 * **On Linux, a Swift app for iOS 15.0 to 15.3** needs a library that `xcp sdk prepare` copies
   from Xcode. Without it, the build stops and says so.
 * **A Swift package that depends on other packages or declares resources** is refused.
