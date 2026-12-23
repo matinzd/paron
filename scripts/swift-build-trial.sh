@@ -66,6 +66,8 @@ table = {
     "STRIP": f"{out}/tools/strip",
     "LIBTOOL": f"{out}/tools/libtool",
     "DSYMUTIL": f"{out}/tools/dsymutil",
+    # The copy into an app calls /usr/bin/strip, which does not know the format.
+    "PBXCP_STRIP_UNSIGNED_BINARIES": "NO",
     # Nothing takes the place of these tools yet.
     "LM_SKIP_METADATA_EXTRACTION": "YES",
     "GENERATE_INTERMEDIATE_TEXT_BASED_STUBS": "NO",

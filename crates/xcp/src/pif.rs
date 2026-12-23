@@ -84,6 +84,11 @@ fn add_projects(
             add_projects(child, workspace_folder, &path, projects)?;
         } else if path.extension().is_some_and(|it| it == "xcodeproj") {
             projects.push(path);
+        } else if path.join("Package.swift").is_file() {
+            return Err(format!(
+                "{}: Swift packages are not supported",
+                path.display()
+            ));
         }
     }
     Ok(())
@@ -318,7 +323,8 @@ impl<'a> Writer<'a> {
         if parent == "variantGroup" {
             value["regionVariantName"] = json!(text(file, "name"));
         }
-        // The number is that of `NSStringEncoding`.
+        // The number is that of `NSStringEncoding`. Swift Build finds out the other encodings,
+        // or stops with an error.
         if file.string("fileEncoding").as_deref() == Some("4") {
             value["fileTextEncoding"] = json!("utf-8");
         }
@@ -901,6 +907,20 @@ mod tests {
         let project = fixture("SwiftBuild/TwoProjects/TwoProjects.xcodeproj");
         let error = read(&project).unwrap_err();
         assert!(error.contains("Words"), "{error}");
+    }
+
+    #[test]
+    fn a_package_in_a_workspace_is_an_error() {
+        let folder = std::env::temp_dir().join("xcp_pif_package");
+        let workspace = folder.join("App.xcworkspace");
+        for path in [&workspace, &folder.join("Kit")] {
+            std::fs::create_dir_all(path).unwrap();
+        }
+        std::fs::write(folder.join("Kit/Package.swift"), "").unwrap();
+        let list = r#"<Workspace version="1.0"><FileRef location="group:Kit"/></Workspace>"#;
+        std::fs::write(workspace.join("contents.xcworkspacedata"), list).unwrap();
+        let error = read(&workspace).unwrap_err();
+        assert!(error.contains("Swift packages"), "{error}");
     }
 
     #[test]

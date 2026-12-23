@@ -49,6 +49,13 @@ Reviews and formats that are not known yet decide the date more than the rest.
   does not have, such as `codesign`, `lipo` and `xcrun`. `pod install` still runs first, as with
   Xcode.
 * **React Native.** Its apps use CocoaPods, Node and the Hermes compiler. Not tried yet.
+* **Swift Build as the engine.** A [trial](SWIFT_BUILD.md) built our test apps and a workspace with
+  it on Linux. It would give workspaces, implicit dependencies and scripts. Before it could replace
+  the engine of `xcp` it needs the description of Swift packages, a stand-in for static frameworks that are copied into
+  an app, the names of assets for Swift, signing, and a way to ship it. No decision yet.
+* **An app icon that no setting names.** `actool` compiles an icon only when
+  `ASSETCATALOG_COMPILER_APPICON_NAME` names it. `xcp` takes the first one, so an app without the
+  setting gets an icon that Xcode's build does not have.
 * **PDF and SVG images in a catalogue.** Many apps use them for icons. `actool` draws a
   PDF or an SVG at each scale, and stores the vector too. iOS does not draw the vector
   alone: `imageNamed:` raises an exception without the bitmaps. `xcp` cannot draw, so it

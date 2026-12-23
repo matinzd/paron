@@ -19,8 +19,9 @@ It works. Swift Build `swift-6.4.4-RELEASE` compiles on Linux in about six minut
 | `SwiftBuild/TwoProjects` | A workspace: an app, and a framework from another project | Runs |
 | `HelloFrameworks` | Five targets, frameworks inside a framework | **Does not install**, see below |
 
-The apps have the same files as the ones of Xcode, and the same `Info.plist` except
-`BuildMachineOSBuild`. The nibs of `HelloStoryboard` have the same objects and values.
+The first four apps that run have the same files as the ones of Xcode, and the same `Info.plist` except
+`BuildMachineOSBuild`. There are two differences: `HelloAssets` has an icon, which Xcode leaves out because no
+setting names it, and Xcode builds a workspace with two more libraries, for its previews. The nibs of `HelloStoryboard` have the same objects and values.
 
 ## Workspaces and CocoaPods
 

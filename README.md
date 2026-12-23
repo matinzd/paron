@@ -59,6 +59,7 @@ xcp xcodebuild -project MyApp.xcodeproj -target MyApp -sdk iphoneos \
 | List or compare what an SDK has | [`SDK.md`](docs/SDK.md) |
 | Learn how it is built | [`DESIGN.md`](docs/DESIGN.md), and the [decisions](docs/adr/README.md) |
 | Learn the file formats | [`CAR.md`](docs/CAR.md), [`STORYBOARDS.md`](docs/STORYBOARDS.md) |
+| Read about the trial with Swift Build | [`SWIFT_BUILD.md`](docs/SWIFT_BUILD.md) |
 | See what is next | [`PLAN.md`](docs/PLAN.md) |
 | Change the code | [`RUST.md`](docs/RUST.md) |
 
