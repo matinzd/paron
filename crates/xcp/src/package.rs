@@ -285,14 +285,15 @@ fn shipped_storyboards(resources: &[crate::pbxproj::Resource]) -> Vec<String> {
     names
 }
 
-/// Whether a key of an `Info.plist` names the launch screen, for all devices or for one kind.
+/// Whether a key of an `Info.plist` names the launch screen, for all devices or for one
+/// platform or kind of device, as in `UILaunchStoryboardName-iphoneos~ipad`.
 fn is_launch_key(key: &str) -> bool {
-    let (key, _) = key.split_once('~').unwrap_or((key, ""));
+    let (key, _) = key.split_once(['-', '~']).unwrap_or((key, ""));
     key == "UILaunchStoryboardName" || key == "UILaunchStoryboardFile"
 }
 
 /// Whether an app shows the storyboard or xib `name` while it starts, and does not name it
-/// as its interface too.
+/// as its interface too, or in `UILaunchStoryboards`, which has a launch screen for each URL.
 fn is_only_launch_screen(info: &PlistDict, name: &str) -> bool {
     fn is_interface(name: &str, key: &str, value: &Plist) -> bool {
         match value {
@@ -303,8 +304,7 @@ fn is_only_launch_screen(info: &PlistDict, name: &str) -> bool {
             Plist::Array(items) => items.iter().any(|item| is_interface(name, key, item)),
             // `UIMainStoryboardFile`, `NSMainNibFile` or `UISceneStoryboardFile`.
             value => {
-                !is_launch_key(key)
-                    && (key.contains("StoryboardFile") || key.contains("NibFile"))
+                (key.contains("StoryboardFile") || key.contains("NibFile"))
                     && value.as_str_value() == Some(name)
             }
         }
@@ -313,7 +313,7 @@ fn is_only_launch_screen(info: &PlistDict, name: &str) -> bool {
     let is_launch =
         entries.any(|(key, value)| is_launch_key(key) && value.as_str_value() == Some(name));
     let mut entries = info.entries().iter();
-    is_launch && !entries.any(|(key, value)| is_interface(name, key, value))
+    is_launch && !entries.any(|(key, value)| !is_launch_key(key) && is_interface(name, key, value))
 }
 
 /// Point the launch at something that exists.
@@ -1175,7 +1175,8 @@ mod tests {
         fs::write(&launch, refused).unwrap();
         let resources = [launch.clone()];
         let named = "<key>UILaunchStoryboardName</key><string>LaunchScreen</string>\
-                     <key>UILaunchStoryboardName~ipad</key><string>LaunchScreen</string>";
+                     <key>UILaunchStoryboardName~ipad</key><string>LaunchScreen</string>\
+                     <key>UILaunchStoryboardName-iphoneos~ipad</key><string>LaunchScreen</string>";
 
         let (app, info) = assemble_with(&dir, &resources, named);
         assert!(!app.join("LaunchScreen.storyboardc").exists());
@@ -1187,7 +1188,15 @@ mod tests {
         let scene = "<key>UIApplicationSceneManifest</key><dict><key>Any</key><array><dict>\
                      <key>UISceneStoryboardFile</key><string>LaunchScreen</string>\
                      </dict></array></dict>";
-        for used in ["", &format!("{named}{main}"), &format!("{named}{scene}")] {
+        let for_url = "<key>UILaunchStoryboards</key><dict><key>Any</key><array><dict>\
+                       <key>UILaunchStoryboardFile</key><string>LaunchScreen</string>\
+                       </dict></array></dict>";
+        for other in [main, scene, for_url, ""] {
+            let used = if other.is_empty() {
+                ""
+            } else {
+                &format!("{named}{other}")
+            };
             let error = try_to_assemble(&dir, &resources, used).unwrap_err();
             assert!(
                 error.to_string().contains("is not supported yet"),
@@ -1195,8 +1204,10 @@ mod tests {
             );
         }
         // A damaged file stops Xcode too.
-        fs::write(&launch, "<document>").unwrap();
-        try_to_assemble(&dir, &resources, named).unwrap_err();
+        for damaged in ["<document>", "<document/><extra/>"] {
+            fs::write(&launch, damaged).unwrap();
+            try_to_assemble(&dir, &resources, named).unwrap_err();
+        }
     }
 
     #[test]
