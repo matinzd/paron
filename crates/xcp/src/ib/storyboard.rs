@@ -483,7 +483,9 @@ pub fn warnings(document: &Element, is_base: bool) -> Vec<String> {
     text::left_out(document, PlugIn::of(document), &mut warnings);
     menu::left_out(document, &mut warnings);
     for constraint in menu::descendants(document) {
-        let multiplier = constraint.attribute("multiplier");
+        let is_used =
+            constraint.name == "constraint" && constraint.attribute("placeholder") != Some("YES");
+        let multiplier = constraint.attribute("multiplier").filter(|_| is_used);
         if let Some(text) = multiplier.filter(|text| ratio(text).is_none()) {
             warnings.push(format!(
                 "the constraint {} multiplies by '{text}', which counts as 1",
@@ -2746,8 +2748,11 @@ fn ratio(text: &str) -> Option<f32> {
         let text = text.trim();
         let (whole, fraction) = text.split_once('.').unwrap_or((text, "0"));
         let is_digits = |it: &str| !it.is_empty() && it.bytes().all(|it| it.is_ascii_digit());
-        let value: f32 = text.parse().ok()?;
-        (is_digits(whole) && is_digits(fraction) && value > 0.0).then_some(value)
+        let is_zero = text.bytes().all(|it| matches!(it, b'0' | b'.'));
+        if !is_digits(whole) || !is_digits(fraction) || is_zero {
+            return None;
+        }
+        text.parse::<f32>().ok()
     };
     if let Some((width, height)) = text.split_once([':', '/']) {
         return Some(number(width)? / number(height)?);
@@ -4554,7 +4559,11 @@ mod tests {
         ] {
             assert_eq!(ratio(text), None, "{text}");
         }
-        let text = "<document><view><constraint id=\"a\" multiplier=\"-1\"/></view></document>";
+        // Also for a number that single precision cannot hold.
+        assert_eq!(ratio(&format!("1{}", "0".repeat(40))), Some(f32::INFINITY));
+        assert_eq!(ratio(&format!("0.{}1", "0".repeat(50))), Some(0.0));
+        let text = "<document><view><constraint id=\"a\" multiplier=\"-1\"/>\
+                    <constraint id=\"b\" multiplier=\"-1\" placeholder=\"YES\"/></view></document>";
         let document = xml::parse(text).expect("parses");
         let warning = "the constraint a multiplies by '-1', which counts as 1";
         assert_eq!(warnings(&document, false), [warning]);

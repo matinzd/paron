@@ -320,8 +320,15 @@ fn set_architecture(dict: &mut PlistDict) {
 fn add_capabilities(dict: &mut PlistDict, names: &[String]) {
     let mut items = match dict.get(CAPABILITIES) {
         Some(Plist::Array(items)) => items.clone(),
+        Some(Plist::Dict(flags)) => {
+            let mut flags = flags.clone();
+            for name in names {
+                flags.insert(name, Plist::Bool(true));
+            }
+            dict.insert(CAPABILITIES, Plist::Dict(flags));
+            return;
+        }
         None if !names.is_empty() => Vec::new(),
-        // The other form is a dictionary with a flag for each name.
         _ => return,
     };
     for name in names {
@@ -454,6 +461,9 @@ mod tests {
                 panic!("not a dictionary");
             };
             set_architecture(&mut dict);
+            if capabilities.starts_with("<dict>") {
+                add_capabilities(&mut dict, &["gps".to_string(), "metal".to_string()]);
+            }
             dict.get(CAPABILITIES).cloned().expect("has the key")
         };
         for (file, expected) in [
@@ -476,13 +486,15 @@ mod tests {
             let file = of_file(&format!("<array>{}</array>", items.collect::<String>()));
             assert_eq!(file, strings(names(expected)));
         }
-        let flags =
-            "<dict><key>armv7</key><true/><key>gps</key><false/><key>arm64</key><false/></dict>";
+        let flags = "<dict><key>armv7</key><true/><key>gps</key><false/><key>wifi</key><false/><key>arm64</key><false/></dict>";
         let Plist::Dict(flags) = of_file(flags) else {
             panic!("not a dictionary");
         };
-        assert_eq!(flags.get("gps"), Some(&Plist::Bool(false)));
-        assert_eq!(flags.get("arm64"), Some(&Plist::Bool(true)));
+        assert_eq!(flags.get("wifi"), Some(&Plist::Bool(false)));
+        // The build setting adds to them, and is stronger.
+        for name in ["arm64", "gps", "metal"] {
+            assert_eq!(flags.get(name), Some(&Plist::Bool(true)), "{name}");
+        }
         assert_eq!(flags.get("armv7"), None);
     }
 
