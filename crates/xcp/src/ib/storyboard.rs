@@ -482,6 +482,15 @@ pub fn warnings(document: &Element, is_base: bool) -> Vec<String> {
     }
     text::left_out(document, PlugIn::of(document), &mut warnings);
     menu::left_out(document, &mut warnings);
+    for constraint in menu::descendants(document) {
+        let multiplier = constraint.attribute("multiplier");
+        if let Some(text) = multiplier.filter(|text| ratio(text).is_none()) {
+            warnings.push(format!(
+                "the constraint {} multiplies by '{text}', which counts as 1",
+                constraint.attribute("id").unwrap_or_default()
+            ));
+        }
+    }
     warnings
 }
 
@@ -2677,8 +2686,8 @@ fn constraint(graph: &mut Graph, element: &Element, owner: usize) -> Result<usiz
         Some(other) => return Err(format!("the constraint {id} has the relation '{other}'")),
     }
     if let Some(text) = name("multiplier") {
-        let multiplier =
-            ratio(text).ok_or_else(|| format!("the constraint {id} multiplies by '{text}'"))?;
+        // `ibtool` takes 1 for what it cannot read: see `warnings`.
+        let multiplier = ratio(text).unwrap_or(1.0);
         if !same(multiplier.into(), 1.0) {
             attributes.push(("NSMultiplier", Value::Double(multiplier.into())));
         }
@@ -2730,15 +2739,22 @@ fn constraint(graph: &mut Graph, element: &Element, owner: usize) -> Result<usiz
     Ok(object)
 }
 
-/// A multiplier: a number, or a ratio such as `16:9`. `ibtool` keeps it to single
-/// precision.
+/// A multiplier: a number, a ratio such as `16:9` or `1/3`, or a percentage. `ibtool` keeps
+/// it to single precision, and reads only digits above zero: not `-1`, `.5` or `1e2`.
 fn ratio(text: &str) -> Option<f32> {
-    match text.split_once(':') {
-        Some((width, height)) => {
-            let (width, height): (f32, f32) = (width.parse().ok()?, height.parse().ok()?);
-            Some(width / height)
-        }
-        None => text.parse().ok(),
+    let number = |text: &str| {
+        let text = text.trim();
+        let (whole, fraction) = text.split_once('.').unwrap_or((text, "0"));
+        let is_digits = |it: &str| !it.is_empty() && it.bytes().all(|it| it.is_ascii_digit());
+        let value: f32 = text.parse().ok()?;
+        (is_digits(whole) && is_digits(fraction) && value > 0.0).then_some(value)
+    };
+    if let Some((width, height)) = text.split_once([':', '/']) {
+        return Some(number(width)? / number(height)?);
+    }
+    match text.trim().strip_suffix('%') {
+        Some(percentage) => Some(number(percentage)? / 100.0),
+        None => number(text),
     }
 }
 
@@ -4516,6 +4532,32 @@ mod tests {
 
     fn sample() -> Element {
         source("Main.storyboard")
+    }
+
+    #[test]
+    fn a_multiplier_is_read_as_ibtool_reads_it() {
+        // Measured with `ibtool` of Xcode 27.2.
+        for (text, expected) in [
+            ("0.25", 0.25),
+            ("16:9", 16.0 / 9.0),
+            ("1/3", 1.0 / 3.0),
+            (" 1 / 3", 1.0 / 3.0),
+            ("1:1.5", 1.0 / 1.5),
+            ("150%", 1.5),
+            ("50 %", 0.5),
+        ] {
+            assert_eq!(ratio(text), Some(expected), "{text}");
+        }
+        for text in [
+            "", "0", "-1", "+2", ".5", "1.", "1e2", "1,5", "abc", "2 x", "1/", "/3", "1/0", "0/3",
+            "1/3/2", "3/4:2", "1/3%", "0x10", "inf", "NaN",
+        ] {
+            assert_eq!(ratio(text), None, "{text}");
+        }
+        let text = "<document><view><constraint id=\"a\" multiplier=\"-1\"/></view></document>";
+        let document = xml::parse(text).expect("parses");
+        let warning = "the constraint a multiplies by '-1', which counts as 1";
+        assert_eq!(warnings(&document, false), [warning]);
     }
 
     #[test]

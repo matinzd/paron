@@ -94,7 +94,7 @@ fn named(element: &Element, key: &str) -> Result<Option<String>, String> {
     Ok(text_of(element, key)?.filter(|text| !text.is_empty()))
 }
 
-fn descendants(root: &Element) -> Vec<&Element> {
+pub(super) fn descendants(root: &Element) -> Vec<&Element> {
     let children = root.children.iter();
     children
         .flat_map(|child| [vec![child], descendants(child)].concat())

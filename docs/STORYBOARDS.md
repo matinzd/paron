@@ -245,7 +245,7 @@ of the view that holds it:
 | `NSFirstAttributeV2`, `NSSecondAttributeV2` | always | the `NSLayoutAttribute` number |
 | `NSFirstAttribute`, `NSSecondAttribute` | always | the same, with a margin attribute replaced by its plain one |
 | `NSRelation` | not equal | -1 or 1 |
-| `NSMultiplier` | not 1 | a double, rounded to single precision; `16:9` is a ratio |
+| `NSMultiplier` | not 1 | a double, rounded to single precision; `16:9` and `1/3` are ratios, `50%` is a half |
 | `NSSymbolicConstant` | `symbolic="YES"` | `NSSpace` |
 | `NSConstantV2` | not 0 | the constant |
 | `NSConstant` | not 0 | the constant, moved by 8 for each margin attribute |

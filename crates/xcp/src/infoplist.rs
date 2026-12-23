@@ -143,7 +143,7 @@ pub fn contents(settings: &ResolvedSettings, minimum_os: Option<&str>) -> io::Re
     };
     let platform = settings.text("PLATFORM_NAME");
     if platform == "iphoneos" {
-        add_capabilities(&mut dict, &["arm64".to_string()]);
+        set_architecture(&mut dict);
     }
     if is_generated {
         add_generated(&mut dict, settings);
@@ -287,10 +287,38 @@ fn strings(items: Vec<String>) -> Plist {
     Plist::Array(items.into_iter().map(Plist::String).collect())
 }
 
+/// What a device must have.
+const CAPABILITIES: &str = "UIRequiredDeviceCapabilities";
+
+/// Put the architecture of the build between the things that a device must have. An old
+/// project has `armv7` there, for an app that is not built for it any more.
+fn set_architecture(dict: &mut PlistDict) {
+    let is_other = |name: &str| ["armv7", "armv7s", "arm64e", "x86_64"].contains(&name);
+    let arm64 = Plist::String("arm64".to_string());
+    // Xcode leaves `armv6` and `i386` where they are.
+    let capabilities = match dict.get(CAPABILITIES).cloned() {
+        Some(Plist::Array(mut items)) => {
+            items.retain(|item| !item.as_str_value().is_some_and(is_other));
+            if !items.contains(&arm64) {
+                items.push(arm64);
+            }
+            Plist::Array(items)
+        }
+        // The other form has a flag for each name.
+        Some(Plist::Dict(mut flags)) => {
+            flags.entries_mut().retain(|(name, _)| !is_other(name));
+            flags.insert("arm64", Plist::Bool(true));
+            Plist::Dict(flags)
+        }
+        Some(other) => other,
+        None => Plist::Array(vec![arm64]),
+    };
+    dict.insert(CAPABILITIES, capabilities);
+}
+
 /// Add what a device must have to the list of the file.
 fn add_capabilities(dict: &mut PlistDict, names: &[String]) {
-    const KEY: &str = "UIRequiredDeviceCapabilities";
-    let mut items = match dict.get(KEY) {
+    let mut items = match dict.get(CAPABILITIES) {
         Some(Plist::Array(items)) => items.clone(),
         None if !names.is_empty() => Vec::new(),
         // The other form is a dictionary with a flag for each name.
@@ -302,7 +330,7 @@ fn add_capabilities(dict: &mut PlistDict, names: &[String]) {
             items.push(name);
         }
     }
-    dict.insert(KEY, Plist::Array(items));
+    dict.insert(CAPABILITIES, Plist::Array(items));
 }
 
 /// What the system reads to decide whether it can run the bundle, and what the bundle
@@ -413,6 +441,49 @@ mod tests {
                 assert_eq!(sorted(Plist::Dict(ours)), sorted(theirs), "{target} {sdk}");
             }
         }
+    }
+
+    #[test]
+    fn a_device_needs_the_architecture_of_the_build() {
+        // Measured with Xcode 27.2.
+        let of_file = |capabilities: &str| {
+            let text = format!(
+                "<plist version=\"1.0\"><dict><key>{CAPABILITIES}</key>{capabilities}</dict></plist>"
+            );
+            let Plist::Dict(mut dict) = parse_any(text.as_bytes()).expect("parses") else {
+                panic!("not a dictionary");
+            };
+            set_architecture(&mut dict);
+            dict.get(CAPABILITIES).cloned().expect("has the key")
+        };
+        for (file, expected) in [
+            ("armv7", "arm64"),
+            ("armv7 gyroscope", "gyroscope arm64"),
+            (
+                "armv6 armv7 armv7s arm64 arm64e x86_64 telephony",
+                "armv6 arm64 telephony",
+            ),
+            ("i386 arm64_32", "i386 arm64_32 arm64"),
+            ("", "arm64"),
+        ] {
+            let names = |text: &str| {
+                text.split_whitespace()
+                    .map(str::to_string)
+                    .collect::<Vec<_>>()
+            };
+            let items = names(file);
+            let items = items.iter().map(|name| format!("<string>{name}</string>"));
+            let file = of_file(&format!("<array>{}</array>", items.collect::<String>()));
+            assert_eq!(file, strings(names(expected)));
+        }
+        let flags =
+            "<dict><key>armv7</key><true/><key>gps</key><false/><key>arm64</key><false/></dict>";
+        let Plist::Dict(flags) = of_file(flags) else {
+            panic!("not a dictionary");
+        };
+        assert_eq!(flags.get("gps"), Some(&Plist::Bool(false)));
+        assert_eq!(flags.get("arm64"), Some(&Plist::Bool(true)));
+        assert_eq!(flags.get("armv7"), None);
     }
 
     #[test]
