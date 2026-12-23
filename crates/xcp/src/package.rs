@@ -63,10 +63,10 @@ pub fn assemble(spec: &BundleSpec<'_>) -> io::Result<AppBundle> {
     let info_source = spec.settings.non_empty("INFOPLIST_FILE");
     let info_source = info_source.map(|it| Path::new(spec.settings.text("SRCROOT")).join(it));
     let module = spec.settings.non_empty("PRODUCT_MODULE_NAME");
-    let (catalogs, others): (Vec<_>, Vec<_>) = spec.resources.iter().partition(|resource| {
-        resource.source.extension().is_some_and(|e| e == "xcassets")
-            && compiled_counterpart(&resource.source).is_none()
-    });
+    let (catalogs, others): (Vec<_>, Vec<_>) = spec
+        .resources
+        .iter()
+        .partition(|resource| is_catalogue_compiled_here(resource));
     check_string_catalogues(spec.resources)?;
     let mut taken: BTreeMap<PathBuf, &Path> = BTreeMap::new();
     for resource in others {
@@ -405,6 +405,32 @@ pub(crate) fn bundled_path(resource: &crate::pbxproj::Resource) -> PathBuf {
         Some("xib") => path.with_extension("nib"),
         _ => path,
     }
+}
+
+/// A line for each kind of resource that compiles here and is not fully supported yet.
+/// One that a Mac compiled does not count.
+pub fn experimental(resources: &[crate::pbxproj::Resource]) -> Vec<&'static str> {
+    let has_interface = resources.iter().any(is_compiled_here);
+    let has_catalogue = resources.iter().any(is_catalogue_compiled_here);
+    [
+        (
+            has_interface,
+            "support for storyboards and xibs is experimental",
+        ),
+        (
+            has_catalogue,
+            "support for asset catalogues is experimental",
+        ),
+    ]
+    .into_iter()
+    .filter_map(|(is_used, line)| is_used.then_some(line))
+    .collect()
+}
+
+/// Whether a resource is an asset catalogue, without its compiled form beside it.
+fn is_catalogue_compiled_here(resource: &crate::pbxproj::Resource) -> bool {
+    let kind = resource.source.extension();
+    kind.is_some_and(|kind| kind == "xcassets") && compiled_counterpart(&resource.source).is_none()
 }
 
 /// Whether a resource is a storyboard or a xib, without its compiled form beside it.

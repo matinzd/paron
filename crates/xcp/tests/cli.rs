@@ -448,3 +448,67 @@ fn a_scheme_with_more_targets_says_what_it_does_not_build() {
         "got {error}"
     );
 }
+
+/// A project whose app contains a framework, each with the same two resources: a storyboard
+/// and an asset catalogue.
+fn project_with_resources(name: &str) -> PathBuf {
+    let root = std::env::temp_dir().join(format!("xcp-cli-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let project = root.join("App.xcodeproj");
+    for folder in ["App.xcodeproj", "Assets.xcassets"] {
+        std::fs::create_dir_all(root.join(folder)).unwrap();
+    }
+    let storyboard = fixtures().join("StoryboardSample/Main.storyboard");
+    std::fs::copy(storyboard, root.join("Main.storyboard")).unwrap();
+    std::fs::write(root.join("Assets.xcassets/Contents.json"), "{}").unwrap();
+    std::fs::write(root.join("main.c"), "int main(void) { return 0; }\n").unwrap();
+    let kind = "com.apple.product-type";
+    std::fs::write(
+        project.join("project.pbxproj"),
+        format!(
+            r#"{{ objects = {{
+            A1 = {{isa = PBXProject; mainGroup = G1; targets = (T1, T2); buildConfigurationList = L1; }};
+            G1 = {{isa = PBXGroup; children = (F1, F3, F4); sourceTree = "<group>"; }};
+            F1 = {{isa = PBXFileReference; path = main.c; sourceTree = "<group>"; }};
+            F2 = {{isa = PBXFileReference; path = Part.framework; sourceTree = BUILT_PRODUCTS_DIR; }};
+            F3 = {{isa = PBXFileReference; path = Main.storyboard; sourceTree = "<group>"; }};
+            F4 = {{isa = PBXFileReference; path = Assets.xcassets; sourceTree = "<group>"; }};
+            B1 = {{isa = PBXBuildFile; fileRef = F1; }};
+            B2 = {{isa = PBXBuildFile; fileRef = F2; }};
+            B3 = {{isa = PBXBuildFile; fileRef = F3; }};
+            B4 = {{isa = PBXBuildFile; fileRef = F4; }};
+            S1 = {{isa = PBXSourcesBuildPhase; files = (B1); }};
+            R1 = {{isa = PBXResourcesBuildPhase; files = (B3, B4); }};
+            E1 = {{isa = PBXCopyFilesBuildPhase; dstPath = ""; dstSubfolderSpec = 10; files = (B2); }};
+            C1 = {{isa = XCBuildConfiguration; name = Debug; buildSettings = {{PRODUCT_NAME = "$(TARGET_NAME)"; }}; }};
+            L1 = {{isa = XCConfigurationList; buildConfigurations = (C1); }};
+            T1 = {{isa = PBXNativeTarget; name = App; buildPhases = (S1, R1, E1);
+                  buildConfigurationList = L1; productType = "{kind}.application"; }};
+            T2 = {{isa = PBXNativeTarget; name = Part; buildPhases = (S1, R1); productReference = F2;
+                  buildConfigurationList = L1; productType = "{kind}.framework"; }};
+        }}; rootObject = A1; }}"#
+        ),
+    )
+    .unwrap();
+    root
+}
+
+#[test]
+fn an_experimental_area_is_named_once_in_a_build() {
+    let root = project_with_resources("experimental");
+    let project = root.join("App.xcodeproj");
+    let project = project.to_str().unwrap();
+    let storyboards = "xcp: warning: support for storyboards and xibs is experimental\n";
+    let catalogues = "xcp: warning: support for asset catalogues is experimental\n";
+
+    let error = build_without_a_compiler(project);
+    assert_eq!(error.matches(storyboards).count(), 1, "got {error}");
+    assert_eq!(error.matches(catalogues).count(), 1, "got {error}");
+    assert!(error.contains("compil"), "it stopped the build: {error}");
+
+    // What a Mac compiled is not the work of xcp.
+    std::fs::create_dir(root.join("Main.storyboardc")).unwrap();
+    std::fs::write(root.join("Assets.car"), "").unwrap();
+    let error = build_without_a_compiler(project);
+    assert!(!error.contains("experimental"), "got {error}");
+}

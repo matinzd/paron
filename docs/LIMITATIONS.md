@@ -5,6 +5,10 @@ prints a warning when the app still works without it. The exceptions are marked 
 message**. What is planned is in [`PLAN.md`](PLAN.md), and
 [`COVERAGE.md`](COVERAGE.md) lists every feature by name.
 
+A project with a storyboard or a xib, or with an asset catalogue, also gets one line that says that
+support for it is experimental. The line stays until that area is complete. It does not stop the
+build, and does not show for files that were compiled on a Mac.
+
 ## Storyboards and xibs
 
 These stop the build. A `.storyboardc` or `.nib` compiled on a Mac and placed beside the

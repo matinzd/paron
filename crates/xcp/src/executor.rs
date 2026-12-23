@@ -437,6 +437,7 @@ impl Executor {
         let refusal = refusal.and_then(|name| crate::left_out::refusal(project, name));
         let mut errors = Vec::from_iter(refusal);
         let slice = framework_slice(build_target);
+        let mut resources = Vec::new();
         for name in order {
             let scope = self.scope(base_dir, &build_dir.join(name), build_target);
             let settings = project.resolve_settings_in(name, config_name, &scope)?;
@@ -445,12 +446,20 @@ impl Executor {
                 eprintln!("xcp: warning: {warning}");
             }
             errors.extend(left_out.errors);
+            // A static library has no bundle, so its resources go nowhere.
+            if !project.is_static_library(name) {
+                let mut own = project.resolve_resources(base_dir, name);
+                own.retain(|resource| !settings.leaves_out(&resource.source));
+                resources.extend(own);
+            }
         }
-        if errors.is_empty() {
-            Ok(())
-        } else {
-            Err(BuildError::NotSupported(errors))
+        if !errors.is_empty() {
+            return Err(BuildError::NotSupported(errors));
         }
+        for warning in crate::package::experimental(&resources) {
+            eprintln!("xcp: warning: {warning}");
+        }
+        Ok(())
     }
 
     /// Build `name` as a static library and return its archive. Another target is only
