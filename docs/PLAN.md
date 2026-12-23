@@ -5,13 +5,55 @@ What is left to do, then what is done and what each step taught.
 The pipeline builds, packages, signs and archives Objective-C and Swift apps; see
 the stage table in [`FEATURES.md`](FEATURES.md).
 
+## Order
+
+1. **Fix what breaks real apps.** Build open source apps on Linux and fix what stops them.
+2. **Workspaces and CocoaPods.** Many older apps and React Native apps need both.
+3. **Storyboards.** The old layout guides first, then gesture recognizers, size classes and the
+   other elements.
+4. **Asset catalogues.** PDF and SVG images, then icons in layers and the other kinds of set.
+5. **App Intents.** The macros on Linux, and the description that the system reads.
+6. **Ready to release.** App extensions, Core Data models, `.dSYM` files, and the checks below.
+
+Later: the licence, which only has to be there before the first release, a command that takes the
+arguments of `ibtool`, a check on iOS 16 in GitHub Actions, and Windows.
+
+### Ready for production
+
+`xcp` is ready for production when all of this is true:
+
+* **Real apps build.** Of a fixed list of 30 different open source projects that Xcode builds, at
+  least 27 build on Linux without a change to the project, start in the simulator and show the same
+  first screen as Xcode's build. The list has at least five apps with CocoaPods, a React Native
+  app, an app with a widget and an app with Core Data.
+* **A real iPhone runs them.** Three of these apps, built and signed on Linux, run on an iPhone
+  with the right icon and images.
+* **The App Store takes them.** An upload that was built on Linux is processed, and installs
+  through TestFlight.
+* **Nothing is lost without a message.** [`COVERAGE.md`](COVERAGE.md) has 0 under **Lost**, and no
+  open bug gives a wrong app without a warning.
+* **Others can use it.** There is a licence, a release to download and a guide to install it, and
+  CI passes.
+
+The estimate of 23 December 2026 is between 9 January and 18 March 2027, for 50 to 85 pull requests.
+Reviews and formats that are not known yet decide the date more than the rest.
+
 ## Next
 
+* **Workspaces.** `-workspace` is refused. `xcp` has to read the projects of an `.xcworkspace`, find
+  the scheme in one of them, and build a product of one project for another. An app that links a
+  library without a dependency on its target needs it too: Xcode finds the target by the name of
+  its product.
+* **CocoaPods.** It needs workspaces, the resource bundles of a project and aggregate targets. Its
+  scripts need the `SCRIPT_INPUT_FILE_…` and `SCRIPT_OUTPUT_FILE_…` variables, and commands that Linux
+  does not have, such as `codesign`, `lipo` and `xcrun`. `pod install` still runs first, as with
+  Xcode.
+* **React Native.** Its apps use CocoaPods, Node and the Hermes compiler. Not tried yet.
 * **PDF and SVG images in a catalogue.** Many apps use them for icons. `actool` draws a
   PDF or an SVG at each scale, and stores the vector too. iOS does not draw the vector
   alone: `imageNamed:` raises an exception without the bitmaps. `xcp` cannot draw, so it
   ships the files loose with a warning, and `imageNamed:` does not find them by name.
-  This is the next step, and it needs a drawing library.
+  It needs a drawing library.
 * **A flat icon from an Icon Composer file.** Draw the layers of a `.icon` over its
   background and compile the result as a 1024×1024 app icon. It comes after PDF and SVG,
   because a layer is often an SVG.
@@ -33,8 +75,7 @@ the stage table in [`FEATURES.md`](FEATURES.md).
   and link-time optimization. The first three need a library of the compiler in the app. It also
   warns about the settings of other tools that change an app
   ([`COVERAGE.md`](COVERAGE.md#all-build-settings), **Refused**).
-* **App extensions of the project.** They give a warning. Building them comes next, then resource
-  bundles, aggregate targets and build rules
+* **App extensions of the project.** They give a warning, and the app does not have them
   ([`LIMITATIONS.md`](LIMITATIONS.md#parts-of-a-project)).
 * **Frameworks for other projects.** `.swiftinterface`, `.abi.json` and `.tbd` files, more than one
   architecture, and mergeable libraries.
