@@ -210,6 +210,7 @@ const TYPES: &[(&str, &str, Rule)] = &[
     ("dylib", "compiled.mach-o.dylib", Rule::Link),
     ("tbd", "sourcecode.text-based-dylib-definition", Rule::Link),
     ("o", "compiled.mach-o.objfile", Rule::Copy),
+    ("txt", "text", Rule::Copy),
     ("json", "text.json", Rule::Copy),
     ("yaml yml", "text.yaml", Rule::Copy),
     ("js jscript javascript", "sourcecode.javascript", Rule::Copy),
@@ -244,6 +245,11 @@ const TYPES: &[(&str, &str, Rule)] = &[
 
 /// The type of a file that the project does not record a type for.
 pub fn type_of(path: &Path) -> &'static str {
+    known(path).unwrap_or("text")
+}
+
+/// The type that the name of a file says, when it says one.
+pub fn known(path: &Path) -> Option<&'static str> {
     let extension = path.extension().and_then(|it| it.to_str()).unwrap_or("");
     let find = |extension: &str| {
         TYPES
@@ -253,7 +259,7 @@ pub fn type_of(path: &Path) -> &'static str {
     // `.C` is C++ and `.c` is C, but `.CPP` is `.cpp`.
     find(extension)
         .or_else(|| find(&extension.to_lowercase()))
-        .map_or("text", |(_, name, _)| name)
+        .map(|(_, name, _)| *name)
 }
 
 /// What a build does with a file of this type.

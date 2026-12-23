@@ -324,24 +324,41 @@ impl<'a> Writer<'a> {
         let path = text(file, "path");
         let recorded = file
             .string("explicitFileType")
-            .or_else(|| file.string("lastKnownFileType"));
+            .or_else(|| file.string("lastKnownFileType"))
+            // CocoaPods writes this one, which Xcode does not know.
+            .filter(|it| it != "sourcecode.module");
         let mut value = json!({
             "guid": self.guid(&file.id),
             "type": "file",
             "path": path,
             "sourceTree": source_tree(file),
-            "fileType": recorded
-                .unwrap_or_else(|| "file".to_string()),
+            "fileType": recorded.unwrap_or_else(|| self.type_of(file, &path)),
         });
         if parent == "variantGroup" {
             value["regionVariantName"] = json!(text(file, "name"));
         }
-        // The number is that of `NSStringEncoding`. Swift Build finds out the other encodings,
-        // or stops with an error.
-        if file.string("fileEncoding").as_deref() == Some("4") {
-            value["fileTextEncoding"] = json!("utf-8");
+        // Without a name, Swift Build finds out the encoding, or stops with an error.
+        if let Some(name) = file.string("fileEncoding").as_deref().and_then(encoding) {
+            value["fileTextEncoding"] = json!(name);
         }
         value
+    }
+
+    /// The type of a file that the project gives none.
+    fn type_of(&self, file: &PbxObject, path: &str) -> String {
+        if let Some(name) = filetype::known(Path::new(path)) {
+            return name.to_string();
+        }
+        let paths = self.project().resolve_all_file_paths(&self.directory());
+        let there = paths.get(&file.id);
+        let name = if there.is_some_and(|it| it.is_dir()) {
+            "folder"
+        } else if there.is_some_and(|it| std::fs::read_to_string(it).is_ok()) {
+            "text"
+        } else {
+            "file"
+        };
+        name.to_string()
     }
 
     /// The files of a folder that the project names as a whole.
@@ -555,11 +572,8 @@ impl<'a> Writer<'a> {
                 files.extend(self.build_file(file)?);
             }
             let of_folders = folder_files.remove(kind).unwrap_or_default();
-            // Where Xcode has them when they are few. With more, it mixes them.
-            let at = match kind {
-                "sources" | "frameworks" => 0,
-                _ => files.len(),
-            };
+            // One of the places where Xcode has them. It is not always the same one.
+            let at = if kind == "sources" { 0 } else { files.len() };
             files.splice(at..at, of_folders);
             let mut value = json!({
                 "guid": self.guid(&phase.id),
@@ -821,6 +835,33 @@ fn add_script(value: &mut Value, phase: &PbxObject) {
     }
 }
 
+/// The name of a text encoding. A project has the number of `NSStringEncoding`.
+fn encoding(number: &str) -> Option<&'static str> {
+    Some(match number {
+        "1" => "us-ascii",
+        "2" => "x-nextstep",
+        "3" => "euc-jp",
+        "4" => "utf-8",
+        "5" => "iso-8859-1",
+        "8" => "cp932",
+        "9" => "iso-8859-2",
+        "10" => "utf-16",
+        "11" => "windows-1251",
+        "12" => "windows-1252",
+        "13" => "windows-1253",
+        "14" => "windows-1254",
+        "15" => "windows-1250",
+        "21" => "iso-2022-jp",
+        "30" => "macintosh",
+        "2415919360" => "utf-16be",
+        "2483028224" => "utf-16le",
+        "2348810496" => "utf-32",
+        "2550137088" => "utf-32be",
+        "2617245952" => "utf-32le",
+        _ => return None,
+    })
+}
+
 fn add_attributes(value: &mut Value, attributes: &[String]) -> Result<(), String> {
     for attribute in attributes {
         match attribute.as_str() {
@@ -890,6 +931,19 @@ mod tests {
         projects
     }
 
+    /// The build files of xcp in the order of Xcode, which mixes the files of a
+    /// synchronized folder with the other ones, and not always in the same way.
+    fn in_order_of(xcode: &Value, xcp: &Value, names: &Names) -> Value {
+        let mut files = xcp.as_array().unwrap().clone();
+        files.sort_by_key(|file| {
+            xcode.as_array().unwrap().iter().position(|it| {
+                let name = it["fileReference"].as_str().and_then(|it| names.get(it));
+                name.is_some_and(|it| file["fileReference"] == **it)
+            })
+        });
+        json!(files)
+    }
+
     fn compare(xcode: &Value, xcp: &Value, at: &str, names: &mut Names, found: &mut Vec<String>) {
         match (xcode, xcp) {
             (Value::Object(left), Value::Object(right)) => {
@@ -909,6 +963,8 @@ mod tests {
                         if *names.entry(left).or_insert_with(|| right.clone()) != right {
                             found.push(format!("{at}: names another object"));
                         }
+                    } else if key == "buildFiles" {
+                        compare(left, &in_order_of(left, right, names), &at, names, found);
                     } else {
                         compare(left, right, &at, names, found);
                     }
@@ -976,8 +1032,8 @@ mod tests {
 
     #[test]
     fn a_group_in_itself_is_an_error() {
-        let child = r#""children" = ("000000000000000000000015", );"#;
-        let itself = r#""children" = ("00000000000000000000000B", );"#;
+        let child = r#""children" = ("000000000000000000000015", "#;
+        let itself = r#""children" = ("00000000000000000000000B", "#;
         let error = read(&changed("xcp_pif_cycle", child, itself)).unwrap_err();
         assert!(error.contains("is in itself"), "{error}");
     }

@@ -619,10 +619,10 @@ const VIEW_PARTS: [&str; 13] = [
 ];
 
 /// Whether only the canvas of Interface Builder uses a part of an element: a simulated bar,
-/// or the size to draw a view at.
+/// the size to draw a view at, or the place of the view.
 fn is_for_canvas(part: &Element) -> bool {
     let key = part.attribute("key").unwrap_or_default();
-    part.name.starts_with("simulated") || key.starts_with("simulated")
+    part.name.starts_with("simulated") || key.starts_with("simulated") || key == "canvasLocation"
 }
 
 /// Refuse what an element has that is not of these kinds and not under these keys.
@@ -4848,6 +4848,23 @@ mod tests {
         // The oracle again: what ibtool wrote for the same xib.
         let compiled = compile(&xib(), "View", None).expect("compiles");
         assert_same_as_ibtool(&compiled, "View.nib", "View.nib");
+    }
+
+    #[test]
+    fn the_place_on_the_canvas_is_left_out_of_a_nib() {
+        let nib = |place: &str| {
+            let text = format!(
+                "<document><objects>\
+                 <placeholder placeholderIdentifier=\"IBFilesOwner\" id=\"-1\"/>\
+                 <tableViewCell id=\"C-1\"><tableViewCellContentView key=\"contentView\" \
+                 id=\"V-1\"/>{place}</tableViewCell></objects></document>"
+            );
+            let document = xml::parse(&text).expect("parses");
+            let compiled = compile(&document, "Cell", None).expect("compiles");
+            compiled.files[0].bytes.clone()
+        };
+        let place = "<point key=\"canvasLocation\" x=\"132\" y=\"154\"/>";
+        assert_eq!(nib(place), nib(""));
     }
 
     #[test]

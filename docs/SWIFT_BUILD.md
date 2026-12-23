@@ -38,9 +38,30 @@ This is where Swift Build helps most.
   dependencies the same app fails.
 * **Scripts.** Swift Build is the same code that runs them in Xcode, with the same variables. Only
   that one script was tried.
-* **Not solved.** The scripts of CocoaPods call `codesign`, `lipo`, `rsync` and `xcrun`, which the
-  container does not have. That is the same work with each engine. No project of CocoaPods was built
-  here.
+
+### An app with CocoaPods
+
+[SwiftHub](https://github.com/khoren93/SwiftHub) (commit `5f44f53`) is an app from the App Store
+with 91 targets for its pods. `pod install` ran on a Mac first.
+
+* **The description is right.** `xcp pif` describes the 94 targets as Xcode does. The only
+  differences are the type of the privacy files and a path for the results of tests.
+* **All the pods build**, and the three scripts that CocoaPods adds to the app run.
+* **The app builds with help.** It uses the Swift names of its texts and images, which `xcp` can't
+  write yet. For this trial they came from the build of Xcode.
+* **The app starts, and then stops at its first icon.** Its icons are PDF files, which `xcp` ships
+  as loose files, with a warning. With only `Assets.car` from the build of Xcode, the app runs and
+  its first screen looks the same.
+
+Apart from the PDF files, one image of a pod and two libraries that Xcode adds for its previews, the
+app has the same files as the one of Xcode. The first build took 3 min 48 s with 4 processors, up to
+the first missing name.
+
+So both gaps are in `xcp`, not in Swift Build. The engine of `xcp` has the same two.
+
+The container needed more for the scripts: `rsync`, `file` and `bsdextrautils`, and a `/bin/sh` that
+is `bash`, as on a Mac. SwiftLint and the code generator of Apollo are programs for the Mac in their
+pods. They were skipped, because the code that they make is in the repository.
 
 ## What does not work
 
@@ -52,8 +73,9 @@ This is where Swift Build helps most.
   `xcp` would have to write that description.
 * **App Intents.** The tool that describes them is missing, so the script turns that step off,
   without a warning.
-* **Names for the images and colours of a catalogue in Swift.** The script turns them off. An app
-  that uses `Image(.sample)` does not compile.
+* **Names for the images, colours and texts of a catalogue in Swift.** An app that uses
+  `Image(.sample)` does not compile. The script turns the names of images and colours off. For
+  texts, `xcstringstool` stops with an error.
 * **Signing.** The script turns it off. `xcp` would sign the app afterwards.
 * **Texts without a named encoding.** Swift Build finds the encoding only on a Mac, and stops on
   Linux. The change above takes UTF-8, or UTF-16 with a byte-order mark. The texts of a string
@@ -69,7 +91,7 @@ This is where Swift Build helps most.
 * Swift Build and its libraries have to be compiled and shipped with `xcp`: 737 MB before anything
   is left out.
 * The modules of the SDK are kept for each app. `xcp` shares them between apps.
-* The build needs `llvm-21` for `dsymutil`, `libtool` and `strip`.
+* The build needs `llvm-21` for `dsymutil`, `libtool`, `lipo` and `strip`.
 * The first build of an app is slow, because Swift Build compiles the modules of the SDK. Later ones
   are fast:
 
