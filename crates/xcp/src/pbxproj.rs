@@ -476,7 +476,10 @@ impl PbxProject {
                     continue;
                 }
                 let text = |value: Plist| value.as_str_value().map(str::to_string);
-                let file_type = if whole.contains(&relative) {
+                let is_linked_folder = path.is_symlink() && path.is_dir();
+                let is_whole =
+                    whole.contains(&relative) || (is_linked_folder && !filetype::is_package(&path));
+                let file_type = if is_whole {
                     "folder".to_string()
                 } else {
                     of_file(&[group], "explicitFileTypes", &relative)
@@ -633,10 +636,13 @@ impl PbxProject {
         }
         folders.retain(|folder| is_swift_package(folder));
         out.sort();
+        out.dedup();
         folders.sort();
+        // One that the project names as a package is stronger than a folder.
+        let name = |root: &PathBuf| root.file_name().map(OsStr::to_ascii_lowercase);
+        let mut names: BTreeSet<_> = out.iter().map(name).collect();
+        folders.retain(|root| names.insert(name(root)));
         out.extend(folders);
-        let mut names = BTreeSet::new();
-        out.retain(|root| names.insert(root.file_name().map(OsStr::to_ascii_lowercase)));
         out
     }
 
@@ -1763,7 +1769,7 @@ mod resolver_coverage {
             std::fs::write(path, "").unwrap();
         }
         // Xcode copies a folder behind a link, and does not compile what is in it.
-        for (original, link) in [("Deep", "Link"), ("../App", "Deep/Loop")] {
+        for (original, link) in [("Deep", "Link.c"), ("../App", "Deep/Loop")] {
             crate::package::symlink(Path::new(original), &dir.join("App").join(link)).unwrap();
         }
         let project = app(
@@ -1809,7 +1815,7 @@ mod resolver_coverage {
             [
                 "Loop",
                 "en.lproj/In.strings",
-                "Link",
+                "Link.c",
                 "Pack.bundle",
                 "Whole",
                 "notes.txt"
@@ -2012,7 +2018,8 @@ mod resolver_coverage {
         let dir = std::env::temp_dir().join("xcp_pbxproj_packages");
         let _ = std::fs::remove_dir_all(&dir);
         for package in
-            "Named Wrap Sub/Plain Group Folder Folder/One Folder/One/In Folder/Deep/Two".split(' ')
+            "Named Other/Named Wrap Sub/Plain Group Folder Folder/One Folder/One/In Folder/Deep/Two"
+                .split(' ')
         {
             std::fs::create_dir_all(dir.join(package)).unwrap();
             std::fs::write(dir.join(package).join("Package.swift"), "").unwrap();
@@ -2023,6 +2030,7 @@ mod resolver_coverage {
             A1 = {isa = PBXProject; mainGroup = G1; targets = (T1); };
             G1 = {isa = PBXGroup; children = (F1, F2, F3, G2, G3, Y1); sourceTree = "<group>"; };
             L1 = {isa = XCLocalSwiftPackageReference; relativePath = Named; };
+            L2 = {isa = XCLocalSwiftPackageReference; relativePath = Other/Named; };
             F1 = {isa = PBXFileReference; lastKnownFileType = wrapper; path = Named; sourceTree = "<group>"; };
             F2 = {isa = PBXFileReference; lastKnownFileType = wrapper; path = Wrap; sourceTree = "<group>"; };
             F3 = {isa = PBXFileReference; path = main.swift; sourceTree = "<group>"; };
@@ -2036,6 +2044,7 @@ mod resolver_coverage {
         .unwrap();
         let packages = [
             "Named",
+            "Other/Named",
             "Folder/Deep/Two",
             "Folder/One",
             "Sub/Plain",
