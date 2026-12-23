@@ -902,6 +902,7 @@ mod tests {
             target: "App".to_string(),
             configuration: "Debug".to_string(),
             settings: BTreeMap::new(),
+            ..Default::default()
         }
     }
 
@@ -1131,6 +1132,7 @@ mod tests {
             target: "App".to_string(),
             configuration: "Debug".to_string(),
             settings: BTreeMap::new(),
+            ..Default::default()
         };
         let target = BuildTarget {
             triple: "arm64-apple-ios17.0-simulator".to_string(),

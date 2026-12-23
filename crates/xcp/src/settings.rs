@@ -309,6 +309,9 @@ pub struct ResolvedSettings {
     pub target: String,
     pub configuration: String,
     pub settings: BTreeMap<String, String>,
+    /// The path that the project gives to a file, for each file and folder that the disk
+    /// has in another case.
+    pub written: BTreeMap<PathBuf, PathBuf>,
 }
 
 impl ResolvedSettings {
@@ -335,6 +338,13 @@ impl ResolvedSettings {
     /// `INCLUDED_SOURCE_FILE_NAMES` are stronger. An archive has no files that are only for
     /// previews.
     pub fn leaves_out(&self, path: &Path) -> bool {
+        // As in Xcode, the name in the project counts, not the one on the disk.
+        let written = path.ancestors().find_map(|folder| {
+            let written = self.written.get(folder)?;
+            let rest = path.strip_prefix(folder).ok()?;
+            Some(written.components().chain(rest.components()).collect())
+        });
+        let path = &written.unwrap_or_else(|| path.to_path_buf());
         if self.text("ACTION") == "install" && self.is_development_asset(path) {
             return true;
         }
@@ -583,7 +593,9 @@ pub(crate) fn on_disk(path: &Path) -> PathBuf {
             continue;
         }
         let wanted = part.as_os_str().to_string_lossy().to_lowercase();
-        let entries = std::fs::read_dir(&found).into_iter().flatten().flatten();
+        let is_here = found.as_os_str().is_empty();
+        let folder = if is_here { Path::new(".") } else { &found };
+        let entries = std::fs::read_dir(folder).into_iter().flatten().flatten();
         let names = entries.map(|entry| entry.file_name());
         // Of two names that differ only in case, always the same one.
         let name = names
