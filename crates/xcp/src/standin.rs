@@ -185,6 +185,11 @@ fn interface(call: &Call<'_>) -> Result<()> {
 
 /// Copy a compiled storyboard into the app, below its language when it has one.
 fn link(storyboard: &Path, app: &Path) -> Result<()> {
+    // Its name is the folder that is replaced.
+    if storyboard.extension().is_none_or(|it| it != "storyboardc") {
+        let message = format!("{} is not a compiled storyboard", storyboard.display());
+        return Err(refused(message));
+    }
     let mut target = app.to_path_buf();
     let language = storyboard
         .parent()
@@ -372,6 +377,7 @@ mod tests {
             &path("Base.lproj/Main.storyboardc"),
         ];
         assert_eq!(run("ibtool", &link), 0);
+        assert_eq!(run("ibtool", &["--link", &path("App.app"), ".."]), 1);
         let app = out.join("App.app/Base.lproj/Main.storyboardc");
         for name in [
             "Info.plist",
