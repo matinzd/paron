@@ -98,8 +98,8 @@ fn run_test_command(args: &[String]) -> i32 {
 
     // Find the bundle the build produced.
     let base_dir = xcp::xcproj::base_dir(&xcp::xcproj::document(&project_path));
-    let bundle = base_dir
-        .join(".build")
+    let build = base_dir.join(".build");
+    let bundle = build
         .join(&target_name)
         .join(format!("{target_name}.xctest"));
     if !bundle.exists() {
@@ -137,7 +137,18 @@ fn run_test_command(args: &[String]) -> i32 {
         return 1;
     };
 
-    match xcp::test_runner::run_bundle(&agent, &device, &bundle) {
+    let project = xcp::xcproj::open(&project_path).map(|(project, _)| project);
+    let folders = project.and_then(|project| {
+        xcp::test_runner::product_folders(&project, &build, &target_name).map_err(|e| e.to_string())
+    });
+    let folders = match folders {
+        Ok(folders) => folders,
+        Err(e) => {
+            eprintln!("xcp test: {e}");
+            return 1;
+        }
+    };
+    match xcp::test_runner::run_bundle(&agent, &device, &folders, &bundle) {
         Ok(summary) => {
             println!("{}", summary.output.trim_end());
             if summary.passed() {
