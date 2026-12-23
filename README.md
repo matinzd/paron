@@ -23,8 +23,8 @@ and has not been authorized, sponsored, or otherwise approved by Apple Inc.
 ## Quick start
 
 Requires Rust, and for iOS builds an iOS SDK from an Xcode installation. A Mac with Xcode
-has the rest; Linux also needs clang, swiftc and `ld64.lld` (in `lld-21`). Signing with an identity also needs `openssl`, and
-remote Swift packages need `git`.
+has the rest; Linux also needs clang, swiftc and `ld64.lld` (in `lld-21`). Signing with an
+identity also needs `openssl`, and remote Swift packages need `git`.
 
 ```sh
 xcp doctor      # is this machine ready? (toolchain, linker, SDK, signing)
