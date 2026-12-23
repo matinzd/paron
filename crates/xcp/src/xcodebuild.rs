@@ -433,12 +433,17 @@ pub fn run(args: &[String]) -> i32 {
                 }
             };
             let configuration = invocation.configuration.as_deref().unwrap_or("Debug");
+            let build_dir = build_dir_for(&invocation.project, invocation.derived_data.as_deref());
             let scope = scope_of(&invocation, &target).unwrap_or_else(|_| Scope {
                 // Without the SDK, the settings that do not need it are still right.
                 project_dir: base_dir_for(&invocation.project),
+                products_dir: absolute(&build_dir).ok().map(|it| it.join(&target)),
                 overrides: invocation.settings.clone(),
                 ..Scope::default()
             });
+            for warning in scope.ignored_overrides() {
+                eprintln!("xcp: warning: {warning}");
+            }
             let settings = match project.resolve_settings_in(&target, configuration, &scope) {
                 Ok(settings) => settings,
                 Err(e) => {
@@ -533,10 +538,7 @@ fn perform_build(
         invocation.derived_data.as_deref(),
     ))?;
     let mut build_target = build_target_of(invocation)?;
-    let scope = Scope {
-        overrides: invocation.settings.clone(),
-        ..Scope::new(&base_dir, &build_dir.join(&target), &build_target)
-    };
+    let scope = scope_of(invocation, &target)?;
     for warning in scope.ignored_overrides() {
         eprintln!("xcp: warning: {warning}");
     }
@@ -630,6 +632,7 @@ fn absolute(path: &Path) -> Result<PathBuf, Failure> {
 fn scope_of(invocation: &Invocation, target: &str) -> Result<Scope, Failure> {
     let build_dir = build_dir_for(&invocation.project, invocation.derived_data.as_deref());
     Ok(Scope {
+        is_install: invocation.action == Action::Archive,
         overrides: invocation.settings.clone(),
         ..Scope::new(
             &absolute(&project_dir(&invocation.project))?,

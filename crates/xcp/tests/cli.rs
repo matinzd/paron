@@ -215,8 +215,7 @@ Build settings for action build and target HelloIOSObjC:
 
 #[test]
 fn a_setting_of_the_command_line_is_for_each_target_of_the_build() {
-    let dir = std::env::temp_dir().join("xcp_cli_settings");
-    let _ = std::fs::remove_dir_all(&dir);
+    let dir = std::env::temp_dir().join(format!("xcp_cli_settings_{}", std::process::id()));
     let project = dir.join("App.xcodeproj");
     std::fs::create_dir_all(&project).unwrap();
     std::fs::write(dir.join("part.c"), "int part(void) { return ANSWER; }\n").unwrap();
@@ -263,6 +262,20 @@ fn a_setting_of_the_command_line_is_for_each_target_of_the_build() {
         error.contains("xcp: warning: the setting SYMROOT=/elsewhere is not applied"),
         "got {error}"
     );
+    // The same warning without a build, also when the SDK is not there.
+    let project = project.to_str().unwrap();
+    for sdk in [&[][..], &["-sdk", "iphoneos", "--sdk-root", "/nonexistent"]] {
+        let list = ["-target", "App", "-showBuildSettings", "SYMROOT=/elsewhere"];
+        let list = [&["xcodebuild", "-project", project][..], sdk, &list].concat();
+        let (_, text, error) = xcp(&list);
+        assert!(
+            error.contains("SYMROOT=/elsewhere is not applied"),
+            "{error}"
+        );
+        let listed = text.split("Build Settings:").last().unwrap_or_default();
+        assert!(!listed.contains("SYMROOT = /elsewhere"), "got {listed}");
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]

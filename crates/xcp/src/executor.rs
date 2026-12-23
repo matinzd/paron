@@ -268,6 +268,16 @@ impl Executor {
             build_target,
         )?;
         let mut executor = self.clone();
+        let packages = project.objects_of_type("XCSwiftPackageProductDependency");
+        for name in self.overrides.keys() {
+            let is_for_swift = name.starts_with("SWIFT_") || name == "OTHER_SWIFT_FLAGS";
+            if is_for_swift && !packages.is_empty() {
+                eprintln!(
+                    "xcp: warning: the setting {name} of the command line is not applied to \
+                     Swift packages"
+                );
+            }
+        }
         // A local package is part of the project: its targets become modules to
         // import and libraries to link.
         let packages = crate::swiftpm::build_local_packages(
@@ -281,15 +291,6 @@ impl Executor {
         executor
             .extra_include_dirs
             .extend(packages.module_dirs.iter().cloned());
-        for name in self.overrides.keys() {
-            let is_for_swift = name.starts_with("SWIFT_") || name == "OTHER_SWIFT_FLAGS";
-            if is_for_swift && !packages.libraries.is_empty() {
-                eprintln!(
-                    "xcp: warning: the setting {name} of the command line is not applied to \
-                     Swift packages"
-                );
-            }
-        }
         let packages: Vec<String> = packages
             .libraries
             .iter()
