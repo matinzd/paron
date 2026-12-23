@@ -1,0 +1,17 @@
+{
+  "name": "paron-website",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "test": "astro build && node check-links.js"
+  },
+  "dependencies": {
+    "@astrojs/markdown-satteri": "0.5.1",
+    "astro": "7.5.3"
+  }
+}

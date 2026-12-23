@@ -1,0 +1,55 @@
+---
+import "../styles/brand/tokens.css";
+import "../styles/brand/bundle.css";
+import "../styles/site.css";
+import Logo from "../images/logo.svg";
+import Pear from "../images/pear.svg";
+import { repository } from "../site";
+
+interface Props {
+  title: string;
+  description?: string;
+}
+const { title, description = "Build iOS apps from Xcode projects, on Linux and macOS." } = Astro.props;
+const here = Astro.url.pathname.replace(/\/?$/, "/");
+const own = ["/docs/coverage/", "/docs/limitations/"];
+---
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title}</title>
+<meta name="description" content={description}>
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#17241B" media="(prefers-color-scheme: dark)">
+<script is:inline>
+// The colours follow the theme of the system.
+{ const dark = matchMedia("(prefers-color-scheme: dark)");
+  const set = () => document.documentElement.dataset.theme = dark.matches ? "dark" : "light";
+  set(); dark.addEventListener("change", set); }
+</script>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+</head>
+<body class="pn">
+<a class="skip" href="#content">Skip to the content</a>
+<header class="pn-header">
+  <a class="home" href="/" aria-label="Paron, home"><Logo class="pn-logo" role="img" aria-label="paron" /></a>
+  <nav aria-label="Main">
+    <a href="/docs/install/" aria-current={here.startsWith("/docs/") && !own.includes(here) ? "true" : undefined}>Guide</a>
+    <a href="/docs/coverage/" aria-current={here === "/docs/coverage/" ? "page" : undefined}>Coverage</a>
+    <a href="/docs/limitations/" aria-current={here === "/docs/limitations/" ? "page" : undefined}>Limits</a>
+    <a href={repository}>GitHub</a>
+  </nav>
+</header>
+<slot />
+<footer class="foot">
+  <Pear class="pn-logo" aria-hidden="true" />
+  <p>Paron is an independent project and has not been authorized, sponsored, or otherwise approved by Apple Inc. Apple, iPhone, Mac, macOS and Xcode are trademarks of Apple Inc.</p>
+  <p><a href="/docs/apple/">Apple’s SDK and names</a> · Paron has the <a href={`${repository}/blob/master/LICENSE`}>MIT licence</a></p>
+</footer>
+<script>import "../copy-buttons.js";</script>
+</body>
+</html>

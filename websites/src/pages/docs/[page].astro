@@ -1,0 +1,43 @@
+---
+import { getCollection, render } from "astro:content";
+import { groups } from "../../content.config";
+import Layout from "../../layouts/Layout.astro";
+
+export async function getStaticPaths() {
+  const pages = (await getCollection("docs")).sort((a, b) => a.data.order - b.data.order);
+  return pages.map((page, i) => ({
+    params: { page: page.id },
+    props: { page, pages, previous: pages[i - 1], next: pages[i + 1] },
+  }));
+}
+const { page, pages, previous, next } = Astro.props;
+const { Content, headings } = await render(page);
+---
+<Layout title={`${page.data.title} - Paron`} description={page.data.description}>
+<div class="docs">
+  <details class="pages">
+    <summary>All pages</summary>
+    <nav class="pn-menu" aria-label="Documentation">
+      {groups.map((group) => <>
+        <h2>{group}</h2>
+        <ul>
+          {pages.filter((p) => p.data.group === group).map((p) =>
+            <li><a href={`/docs/${p.id}/`} aria-current={p.id === page.id ? "page" : undefined}>{p.data.title}</a></li>)}
+        </ul>
+      </>)}
+    </nav>
+  </details>
+  <main id="content" class="text">
+    <h1>{page.data.title}</h1>
+    <p class="lead">{page.data.description}</p>
+    {page.data.contents && <nav class="contents" aria-label="On this page">
+      <ul>{headings.filter((h) => h.depth === 2).map((h) => <li><a href={`#${h.slug}`}>{h.text}</a></li>)}</ul>
+    </nav>}
+    <Content />
+    <nav class="next" aria-label="Next and previous page">
+      {previous && <a href={`/docs/${previous.id}/`}><span>Previous</span>{previous.data.title}</a>}
+      {next && <a class="on" href={`/docs/${next.id}/`}><span>Next</span>{next.data.title}</a>}
+    </nav>
+  </main>
+</div>
+</Layout>

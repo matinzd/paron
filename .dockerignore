@@ -5,3 +5,5 @@
 docs/DESIGN.md.bak
 # Apple's SDK must not get into an image.
 **/.sdk-prepared
+# The packages of the website.
+**/node_modules

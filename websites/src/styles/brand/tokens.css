@@ -1,0 +1,77 @@
+/* Paron — generated from tokens.json */
+:root, [data-theme="light"] {
+  --forest: #24382A;
+  --pear: #D3DE62;
+  --pale: #E6EDB4;
+  --ground: #FFFFFF;
+  --surface: #F4F7E6;
+  --surface-strong: #E6EDB4;
+  --ink: #24382A;
+  --muted: #52645A;
+  --hairline: #DCE3C8;
+  --border: #6F8073;
+  --accent: #24382A;
+  --on-accent: #FFFFFF;
+  --accent-hover: #38553F;
+  --highlight: #D3DE62;
+  --on-highlight: #24382A;
+  --link: #3D6614;
+  --focus: #3D6614;
+  --warning: #7A4B00;
+  --danger: #97301A;
+  --terminal: #17241B;
+  --terminal-ink: #E6EDB4;
+  --terminal-muted: #9FB29F;
+  --terminal-ok: #D3DE62;
+  --terminal-warning: #F5BE6B;
+  --terminal-error: #FFA38C;
+}
+[data-theme="dark"] {
+  --forest: #24382A;
+  --pear: #D3DE62;
+  --pale: #E6EDB4;
+  --ground: #17241B;
+  --surface: #1F3025;
+  --surface-strong: #31493A;
+  --ink: #E6EDB4;
+  --muted: #B3C3AC;
+  --hairline: #3A5243;
+  --border: #8AA08F;
+  --accent: #D3DE62;
+  --on-accent: #24382A;
+  --accent-hover: #E0E98A;
+  --highlight: #D3DE62;
+  --on-highlight: #24382A;
+  --link: #D3DE62;
+  --focus: #D3DE62;
+  --warning: #F5BE6B;
+  --danger: #FFA38C;
+  --terminal: #101A13;
+  --terminal-ink: #E6EDB4;
+  --terminal-muted: #9FB29F;
+  --terminal-ok: #D3DE62;
+  --terminal-warning: #F5BE6B;
+  --terminal-error: #FFA38C;
+}
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --space-9: 96px;
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-round: 999px;
+  --stroke-hair: 1px;
+  --stroke-line: 2px;
+  --stroke-focus: 3px;
+  --font-display: "Quicksand", "Nunito", ui-rounded, system-ui, sans-serif;
+  --font-text: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-code: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@font-face { font-family: "Quicksand"; src: url("fonts/Quicksand-Variable.ttf") format("truetype"); font-weight: 300 700; font-display: swap; }

@@ -1,0 +1,120 @@
+/* The layout of the site. Colours, fonts and sizes come from brand/tokens.css. */
+
+/* The brand files name these families. Hosted here, so that no visitor contacts a font service. */
+@font-face { font-family: "Quicksand"; src: url("../fonts/quicksand-latin-wght-normal.woff2") format("woff2"); font-weight: 300 700; font-display: swap; unicode-range: U+0-FF, U+2000-206F; }
+@font-face { font-family: "Figtree"; src: url("../fonts/figtree-latin-wght-normal.woff2") format("woff2"); font-weight: 300 900; font-display: swap; }
+@font-face { font-family: "JetBrains Mono"; src: url("../fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2"); font-weight: 100 800; font-display: swap; }
+
+:root { color-scheme: light; --page: 1280px; --gutter: var(--space-6); -webkit-text-size-adjust: 100%; scroll-padding-top: var(--space-5); }
+:root[data-theme="dark"] { color-scheme: dark; }
+body { margin: 0; overflow-wrap: break-word; }
+.skip { position: absolute; left: var(--gutter); top: -100px; z-index: 1; padding: var(--space-3) var(--space-5); border-radius: var(--radius-round); background: var(--accent); color: var(--on-accent); font: 700 16px/24px var(--font-display); }
+.skip:focus { top: var(--space-3); }
+
+/* Header and footer */
+.pn-header { max-width: var(--page); margin: 0 auto; padding-inline: var(--gutter); }
+.home { color: inherit; border-radius: var(--radius-sm); }
+.foot { display: grid; grid-template-columns: auto 1fr; gap: var(--space-2) var(--space-5); align-items: start; width: min(100% - 2 * var(--gutter), var(--page) - 2 * var(--gutter)); margin: var(--space-8) auto 0; padding: var(--space-6) 0 var(--space-7); border-top: var(--stroke-line) solid var(--ink); font-size: 15px; line-height: 24px; color: var(--muted); }
+.foot .pn-logo { grid-row: span 2; height: 56px; color: var(--ink); }
+.foot p { margin: 0; max-width: 72ch; }
+
+/* Text */
+h1 { margin: 0; font: 600 40px/48px var(--font-display); letter-spacing: -.015em; text-wrap: balance; }
+h2 { margin: 0; font: 600 28px/36px var(--font-display); letter-spacing: -.01em; text-wrap: balance; }
+h3 { margin: 0; font: 700 20px/28px var(--font-display); }
+.lead { margin: var(--space-4) 0 0; font-size: 20px; line-height: 32px; max-width: 36em; }
+.row { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-6); }
+
+/* Start page */
+.start, .lost { width: min(100% - 2 * var(--gutter), var(--page) - 2 * var(--gutter)); margin: 0 auto; }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); gap: var(--space-7); align-items: center; padding: var(--space-6) 0 var(--space-8); }
+.hero h1 { font-size: 64px; line-height: 68px; letter-spacing: -.02em; }
+.hero .lead { margin-top: var(--space-5); }
+.art { display: grid; place-items: center; height: 440px; border-radius: var(--radius-lg); background: var(--pear); color: var(--forest); }
+.art .pn-logo { height: 300px; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: var(--space-5) var(--space-8); align-items: center; padding: var(--space-8) 0; border-top: var(--stroke-line) solid var(--ink); }
+.two p { margin: var(--space-4) 0 0; }
+.two .pn-note p { margin: 0; }
+.two .pn-command { max-width: 380px; margin-top: var(--space-5); }
+
+/* Documentation */
+.docs { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: var(--space-8); align-items: start; max-width: var(--page); margin: 0 auto; padding: var(--space-6) var(--gutter) 0; }
+.pages summary { font: 700 16px/24px var(--font-display); cursor: pointer; }
+.pn-menu h2 { margin: var(--space-5) 0 var(--space-1); padding: 0 var(--space-4); font: 500 14px/20px var(--font-text); letter-spacing: 0; color: var(--muted); }
+.pn-menu h2:first-child { margin-top: 0; }
+.text { max-width: 760px; }
+.text > :where(p, ul, ol) { max-width: 72ch; }
+.text > :where(p, ul, ol, pre, .commands, .pn-terminal, .pn-table, .pn-note, .pn-command) { margin: var(--space-4) 0 0; }
+.text > :where(pre, .commands, .pn-terminal, .pn-table, .pn-note, .pn-command) { margin-block: var(--space-5); }
+.text > h2 { margin-top: var(--space-7); }
+.text > h3 { margin-top: var(--space-6); }
+.text :where(ul, ol) { padding-left: 1.4em; }
+.text li { margin-top: var(--space-2); }
+.text li::marker { color: var(--muted); }
+.text code { overflow-wrap: anywhere; }
+.text > pre:not(.pn-terminal), .commands { border-radius: var(--radius-lg); background: var(--terminal); color: var(--terminal-ink); }
+.text > pre:not(.pn-terminal), .commands pre { padding: var(--space-5); font: 400 15px/24px var(--font-code); overflow-x: auto; tab-size: 4; }
+.pn pre code { padding: 0; background: none; font-size: inherit; overflow-wrap: normal; }
+.commands { display: flex; align-items: start; }
+.commands pre { flex: 1; min-width: 0; margin: 0; }
+.commands button { min-height: 44px; margin: 14px var(--space-2) 0 0; padding: 0 var(--space-4); border: 0; border-radius: var(--radius-round); background: none; color: var(--terminal-ink); font: 700 14px/20px var(--font-display); cursor: pointer; }
+.commands button:hover { text-decoration: underline; }
+.pn .commands pre:focus-visible { outline-color: var(--terminal-ok); outline-offset: -4px; border-radius: var(--radius-lg); }
+.pn .commands button:focus-visible { outline-color: var(--terminal-ok); outline-offset: -4px; }
+.pn-table td, .pn-table th { vertical-align: top; }
+.pn-table [style*="right"] { font-variant-numeric: tabular-nums; }
+.pn-table code { overflow-wrap: normal; }
+.pn-table td:first-child code { white-space: nowrap; }
+.anchor { margin-left: var(--space-2); color: var(--muted); text-decoration: none; opacity: 0; }
+.anchor::before { content: "#"; }
+:is(h2, h3):hover .anchor, .anchor:focus-visible { opacity: 1; }
+.contents ul { display: flex; flex-wrap: wrap; gap: 0 var(--space-5); margin: var(--space-5) 0 0; padding: 0; list-style: none; }
+.contents li { margin: 0; }
+.contents a { display: inline-block; padding: var(--space-2) 0; }
+dl.words { margin: var(--space-5) 0 0; }
+.words div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: var(--space-3); align-items: start; margin-top: var(--space-2); }
+.words dd { margin: 0; }
+.next { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); margin-top: var(--space-8); }
+.next a { display: block; padding: var(--space-4) var(--space-5); border: var(--stroke-line) solid var(--border); border-radius: var(--radius-lg); color: var(--ink); font: 700 18px/28px var(--font-display); text-decoration: none; }
+.next a:hover { background: var(--surface); }
+.next .on { grid-column: 2; text-align: right; }
+.next span { display: block; font: 400 14px/20px var(--font-text); color: var(--muted); }
+.lost { padding: var(--space-8) 0; }
+.lost .pn-button { margin-top: var(--space-6); }
+
+/* On a wide screen the list of pages is always open. An older browser keeps the button. */
+@media (min-width: 901px) {
+  @supports selector(::details-content) {
+    .pages summary { display: none; }
+    .pages::details-content { content-visibility: visible; block-size: auto; }
+  }
+}
+@media (max-width: 900px) {
+  :root { --gutter: var(--space-5); }
+  .docs { grid-template-columns: minmax(0, 1fr); gap: var(--space-6); padding-top: 0; }
+  .pages { border: var(--stroke-line) solid var(--border); border-radius: var(--radius-lg); }
+  .pages summary { padding: var(--space-3) var(--space-5); border-radius: var(--radius-lg); }
+  .pages .pn-menu { width: auto; padding: 0 var(--space-2) var(--space-3); }
+  .hero, .two { grid-template-columns: minmax(0, 1fr); }
+  .hero { padding-bottom: var(--space-7); }
+  .hero h1 { font-size: clamp(40px, 8vw, 64px); line-height: 1.08; }
+  .art { height: 240px; }
+  .art .pn-logo { height: 170px; }
+  .two { padding: var(--space-7) 0; }
+}
+@media (max-width: 600px) {
+  :root { --gutter: var(--space-4); }
+  h1 { font-size: 34px; line-height: 40px; }
+  .lead { font-size: 18px; line-height: 28px; }
+  .pn-header nav { margin: 0 calc(-1 * var(--space-3)); }
+  .pn-header nav a { padding: 0 var(--space-3); }
+  .pn-terminal, .text > pre:not(.pn-terminal), .commands pre { font-size: 13px; line-height: 20px; }
+  .commands pre { padding-right: 0; }
+  .commands button { margin-top: var(--space-3); }
+  .next { grid-template-columns: 1fr; }
+  .next .on { grid-column: 1; }
+}
+@media print {
+  .pn-header nav, .pages, .next, .commands button, .foot .pn-logo { display: none; }
+  .docs { display: block; }
+}
