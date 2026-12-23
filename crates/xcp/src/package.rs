@@ -467,13 +467,16 @@ fn compile_storyboard(source: &Path, target: &Path, module: Option<&str>) -> io:
         .file_stem()
         .and_then(|stem| stem.to_str())
         .unwrap_or("Main");
-    let compiled = crate::ib::storyboard::compile(&document, stem, module).map_err(|error| {
-        io::Error::new(
-            io::ErrorKind::InvalidData,
-            format!("{}: {error}", source.display()),
-        )
-    })?;
-    for warning in crate::ib::storyboard::warnings(&document) {
+    let is_base = crate::ib::storyboard::is_base(source, target);
+    let compiled = crate::ib::storyboard::compile_texts(&document, stem, module, is_base).map_err(
+        |error| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("{}: {error}", source.display()),
+            )
+        },
+    )?;
+    for warning in crate::ib::storyboard::warnings(&document, is_base) {
         eprintln!("xcp: warning: {}: {warning}", source.display());
     }
     // A storyboard compiles to a directory of nibs; a xib to one `.nib` file.
@@ -883,6 +886,8 @@ mod tests {
 
     #[test]
     fn a_localised_interface_file_compiles_into_its_language_directory() {
+        use crate::ib::nib::Nib;
+
         let bundle = temp_dir("localised_interface");
         for (source, language) in [
             ("Main.storyboard", "Base"),
@@ -907,6 +912,18 @@ mod tests {
             assert!(bundle.join(shipped).is_file(), "{shipped} is missing");
         }
         assert!(!bundle.join("Main.storyboardc").exists());
+
+        // Only the texts of the base language are looked up in the `.strings` files.
+        let can_be_translated = |nib: &str| {
+            let nib = Nib::parse(&fs::read(bundle.join(nib)).unwrap()).expect("parses");
+            nib.classes
+                .iter()
+                .any(|class| class.name == "NSLocalizableString")
+        };
+        let view = "Main.storyboardc/VC-1-view-V-1.nib";
+        assert!(can_be_translated(&format!("Base.lproj/{view}")));
+        assert!(can_be_translated("Base.lproj/View.nib"));
+        assert!(!can_be_translated(&format!("nl.lproj/{view}")));
     }
 
     #[cfg(unix)]

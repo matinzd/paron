@@ -53,7 +53,8 @@ pub fn run_cli(args: &[String]) -> i32 {
         .and_then(|stem| stem.to_str())
         .unwrap_or("Main")
         .to_string();
-    let compiled = match storyboard::compile(&document, &stem, module) {
+    let is_base = storyboard::is_base(&input, &output);
+    let compiled = match storyboard::compile_texts(&document, &stem, module, is_base) {
         Ok(compiled) => compiled,
         Err(e) => {
             eprintln!("storyboard: {}: {e}", input.display());
@@ -61,7 +62,7 @@ pub fn run_cli(args: &[String]) -> i32 {
         }
     };
 
-    for warning in storyboard::warnings(&document) {
+    for warning in storyboard::warnings(&document, is_base) {
         eprintln!("storyboard: warning: {}: {warning}", input.display());
     }
 

@@ -127,13 +127,16 @@ pub(super) fn item(
     is_tab: bool,
 ) -> Result<Option<usize>, String> {
     let Some(element) = controller.child("tabBarItem") else {
-        return Ok(is_tab.then(|| {
-            let mut attributes = vec![("UIEnabled", Value::Empty)];
-            let title = controller.attribute("title");
-            attributes.extend(title.map(|title| ("UITitle", at(graph.string(title)))));
-            attributes.push(("UISpringLoaded", Value::Empty));
-            graph.add("UITabBarItem", attributes)
-        }));
+        if !is_tab {
+            return Ok(None);
+        }
+        let mut attributes = vec![("UIEnabled", Value::Empty)];
+        if let Some(title) = controller.attribute("title") {
+            let title = graph.text(controller, "title", title)?;
+            attributes.push(("UITitle", at(title)));
+        }
+        attributes.push(("UISpringLoaded", Value::Empty));
+        return Ok(Some(graph.add("UITabBarItem", attributes)));
     };
     let known = [
         "color",
@@ -167,10 +170,13 @@ pub(super) fn item(
     let tag = number_attribute(element, "tag")?.filter(|tag| *tag != 0.0);
     attributes.extend(tag.map(|tag| ("UITag", number(tag as i64))));
     if let Some(title) = text_of(element, "title")? {
-        attributes.push(("UITitle", at(graph.string(&title))));
+        attributes.push(("UITitle", at(graph.text(element, "title", &title)?)));
     }
     if let Some(badge) = text_of(element, "badgeValue")? {
-        attributes.push(("UIBadgeValue", at(graph.string(&badge))));
+        attributes.push((
+            "UIBadgeValue",
+            at(graph.text(element, "badgeValue", &badge)?),
+        ));
     }
     let colour = colour_of(graph, element, "badgeColor")?;
     attributes.extend(colour.map(|colour| ("UIBadgeColor", at(colour))));

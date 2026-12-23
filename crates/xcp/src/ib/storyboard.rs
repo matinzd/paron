@@ -13,6 +13,7 @@
 //! Anything else is refused rather than compiled wrong.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
 
 use crate::formats::xml::{Element, escape};
 use crate::formats::xmlplist::decode_base64;
@@ -50,6 +51,8 @@ struct Context<'a> {
     module: Option<&'a str>,
     /// The scenes a segue can lead to.
     scenes: &'a [Scene<'a>],
+    /// Whether the texts can have translations: the document is in `Base.lproj`.
+    is_base: bool,
 }
 
 impl<'a> Context<'a> {
@@ -78,10 +81,31 @@ pub fn compile(
     name: &str,
     module: Option<&str>,
 ) -> Result<CompiledStoryboard, String> {
+    compile_texts(document, name, module, false)
+}
+
+/// Whether `ibtool` takes the texts of a document from the language of the user: the
+/// document, or what it compiles into, is in `Base.lproj`.
+pub fn is_base(source: &Path, target: &Path) -> bool {
+    [source, target].iter().any(|path| {
+        path.parent()
+            .is_some_and(|folder| folder.ends_with("Base.lproj"))
+    })
+}
+
+/// [`compile`], for a document that [`is_base`] or not. The program looks up each text
+/// of one that is, in the `.strings` file with the name of the document.
+pub fn compile_texts(
+    document: &Element,
+    name: &str,
+    module: Option<&str>,
+    is_base: bool,
+) -> Result<CompiledStoryboard, String> {
     let context = Context {
         resources: document.child("resources"),
         module,
         scenes: &[],
+        is_base,
     };
     if document.child("scenes").is_none() {
         let nib = compile_xib(document, context)?;
@@ -345,8 +369,11 @@ fn compile_storyboard(document: &Element, context: Context) -> Result<CompiledSt
 
 /// What a document says that its compiled form does not hold, one line for each object.
 /// The screen still works without it.
-pub fn warnings(document: &Element) -> Vec<String> {
+pub fn warnings(document: &Element, is_base: bool) -> Vec<String> {
     let mut warnings = Vec::new();
+    if is_base {
+        text::lost_in_base(document, &mut warnings);
+    }
     text::left_out(document, &mut warnings);
     menu::left_out(document, &mut warnings);
     warnings
@@ -549,9 +576,10 @@ impl<'a> Graph<'a> {
     /// Strings, fonts, colours and images are values: two that are equal are one object,
     /// which every place that uses it refers to. So is an array with nothing in it.
     fn add(&mut self, class: &str, attributes: Attributes) -> usize {
-        const SHARED: [&str; 8] = [
+        const SHARED: [&str; 9] = [
             "UIImageNibPlaceholder",
             "NSString",
+            "NSLocalizableString",
             "NSNumber",
             "NSDictionary",
             // The attributes of a bold font.
@@ -585,6 +613,27 @@ impl<'a> Graph<'a> {
             "NSString",
             vec![("NS.bytes", Value::Bytes(text.as_bytes().to_vec()))],
         )
+    }
+
+    /// A text that the user reads: the `property` of the element that `owner` is.
+    ///
+    /// In a document in `Base.lproj`, it also says which entry of the `.strings` file has
+    /// its translation, and the text for a language without one. `ibtool` never lets an
+    /// empty text be translated.
+    fn text(&mut self, owner: &Element, property: &str, text: &str) -> Result<usize, String> {
+        if !self.context.is_base || text.is_empty() {
+            return Ok(self.string(text));
+        }
+        let key = self.string(&format!("{}.{property}", id_of(owner)?));
+        let base = self.string(text);
+        Ok(self.add(
+            "NSLocalizableString",
+            vec![
+                ("NS.bytes", Value::Bytes(text.as_bytes().to_vec())),
+                ("NSKey", at(key)),
+                ("NSDev", at(base)),
+            ],
+        ))
     }
 
     /// A collection, as the nib expresses one: its entries one after another. A
@@ -1437,7 +1486,7 @@ fn add_controller<'a>(
 
     let mut attributes = Vec::new();
     if let Some(title) = element.attribute("title") {
-        attributes.push(("UITitle", at(graph.string(title))));
+        attributes.push(("UITitle", at(graph.text(element, "title", title)?)));
     }
     attributes.extend(tab_bar_item.map(|item| ("UITabBarItem", at(item))));
     attributes.extend(navigation_item.map(|item| ("UINavigationItem", at(item))));
@@ -1822,18 +1871,19 @@ fn navigation_item(
 ) -> Result<Option<usize>, String> {
     let bar = bar.map(|bar| ("UINavigationBar", at(bar)));
     let Some(element) = controller.child("navigationItem") else {
-        return Ok(bar.map(|bar| {
-            let mut attributes = navigation_title(graph, controller);
-            attributes.extend([("UILargeTitleDisplayMode", Value::Small(0)), bar]);
-            graph.add("UINavigationItem", attributes)
-        }));
+        let Some(bar) = bar else {
+            return Ok(None);
+        };
+        let mut attributes = navigation_title(graph, controller)?;
+        attributes.extend([("UILargeTitleDisplayMode", Value::Small(0)), bar]);
+        return Ok(Some(graph.add("UINavigationItem", attributes)));
     };
     if let Some(refused) = element.children.first() {
         return Err(format!("<{}> is not supported yet", refused.name));
     }
-    let mut attributes = navigation_title(graph, element);
+    let mut attributes = navigation_title(graph, element)?;
     if let Some(prompt) = element.attribute("prompt") {
-        attributes.push(("UIPrompt", at(graph.string(prompt))));
+        attributes.push(("UIPrompt", at(graph.text(element, "prompt", prompt)?)));
     }
     let groups = graph.collection("NSArray", &[]);
     attributes.push(("UICenterItemGroups", at(groups)));
@@ -1853,17 +1903,21 @@ fn navigation_item(
 }
 
 /// The title in a navigation bar: the one of the item, or of a controller without one.
-fn navigation_title(graph: &mut Graph, element: &Element) -> Attributes {
-    let Some(title) = element.attribute("title") else {
-        return Vec::new();
-    };
-    let title = graph.string(title);
+fn navigation_title(graph: &mut Graph, element: &Element) -> Result<Attributes, String> {
+    let title = element.attribute("title").unwrap_or_default();
+    if title.is_empty() {
+        return Ok(Vec::new());
+    }
+    let title = graph.text(element, "title", title)?;
     let no_attributes = graph.collection("NSDictionary", &[]);
     let styled = graph.add(
         "NSAttributedString",
         vec![("NSString", at(title)), ("NSAttributes", at(no_attributes))],
     );
-    vec![("UITitle", at(title)), ("UIAttributedTitle", at(styled))]
+    Ok(vec![
+        ("UITitle", at(title)),
+        ("UIAttributedTitle", at(styled)),
+    ])
 }
 
 /// A view's nib: the view tree, and the connections between it, its controller,
@@ -2535,11 +2589,14 @@ fn label_attributes(
         false => None,
     };
     let text = match &attributed {
-        Some(attributed) => Some(attributed.text()),
+        Some(attributed) => Some(graph.string(&attributed.text())),
         None if is_attributed => None,
-        None => text_of(element, "text")?,
+        None => match text_of(element, "text")? {
+            Some(text) => Some(graph.text(element, "text", &text)?),
+            None => None,
+        },
     };
-    let text = text.map_or(Value::Nil, |text| at(graph.string(&text)));
+    let text = text.map_or(Value::Nil, at);
     attributes.push(("UIText", text));
     if is("adjustsFontForContentSizeCategory") {
         attributes.push(("UIAdjustsFontForContentSizeCategory", Value::Empty));
@@ -2886,6 +2943,7 @@ fn button_configuration(
     let symbol = symbol_configuration(graph, element, "preferredSymbolConfigurationForImage")?;
     let title = configured_text(
         graph,
+        button,
         element,
         "title",
         "titleFontDescription",
@@ -2893,6 +2951,7 @@ fn button_configuration(
     )?;
     let subtitle = configured_text(
         graph,
+        button,
         element,
         "subtitle",
         "subtitleFontDescription",
@@ -3066,16 +3125,27 @@ fn button_background(
 /// The title or subtitle of a button configuration, with its font.
 fn configured_text(
     graph: &mut Graph,
+    button: &Element,
     element: &Element,
     key: &str,
     font_key: &str,
     attributed_key: &str,
 ) -> Result<usize, String> {
     if let Some(text) = attributed_text(graph, element, attributed_key)? {
-        return text.object(graph);
+        if !graph.context.is_base {
+            return text.object(graph);
+        }
+        // `ibtool` keeps only the characters, and does not let them be translated.
+        let string = graph.string(&text.text());
+        let no_look = graph.collection("NSDictionary", &[]);
+        return Ok(graph.add(
+            "NSAttributedString",
+            vec![("NSString", at(string)), ("NSAttributes", at(no_look))],
+        ));
     }
     let text = text_of(element, key)?.unwrap_or_default();
-    let mut attributes = vec![("NSString", at(graph.string(&text)))];
+    let string = graph.text(button, &format!("configuration.{key}"), &text)?;
+    let mut attributes = vec![("NSString", at(string))];
     if !text.is_empty() {
         let mut entries = Vec::new();
         if let Some(description) = keyed(element, "fontDescription", font_key) {
@@ -3109,7 +3179,8 @@ fn button_content(graph: &mut Graph, element: &Element) -> Result<usize, String>
         let mut content = Vec::new();
         if let Some(state) = state {
             if let Some(title) = text_of(state, "title")? {
-                content.push(("UITitle", at(graph.string(&title))));
+                let title = graph.text(element, &format!("{name}Title"), &title)?;
+                content.push(("UITitle", at(title)));
             }
             if let Some(title) = attributed_text(graph, state, "attributedTitle")? {
                 content.push(("UIAttributedTitle", at(title.object(graph)?)));
@@ -3362,7 +3433,12 @@ fn accessibility(graph: &mut Graph, element: &Element, object: usize) -> Result<
         ("label", "UIAccessibilityLabel"),
     ] {
         if let Some(text) = text_of(settings, name)? {
-            attributes.push((key, at(graph.string(&text))));
+            let text = match name {
+                "hint" => graph.text(element, "accessibilityHint", &text)?,
+                "label" => graph.text(element, "accessibilityLabel", &text)?,
+                _ => graph.string(&text),
+            };
+            attributes.push((key, at(text)));
         }
     }
     if let Some(traits) = settings.child("accessibilityTraits") {
@@ -3407,7 +3483,10 @@ fn text_field_attributes(
     };
     attributes.extend(font.map(|font| ("UIFont", at(font))));
     if let Some(placeholder) = text_of(element, "placeholder")? {
-        attributes.push(("UIPlaceholder", at(graph.string(&placeholder))));
+        attributes.push((
+            "UIPlaceholder",
+            at(graph.text(element, "placeholder", &placeholder)?),
+        ));
     }
     let alignment = match is_attributed {
         true => attributed.as_ref().and_then(|text| text.alignment()),
@@ -3424,8 +3503,8 @@ fn text_field_attributes(
         }
         (true, None) => None,
         (false, _) => {
-            if let Some(text) = text_of(element, "text")? {
-                attributes.push(("UIText", at(graph.string(&text))));
+            if let Some(text) = text_of(element, "text")?.filter(|text| !text.is_empty()) {
+                attributes.push(("UIText", at(graph.text(element, "text", &text)?)));
             }
             let colour = colour_of(graph, element, "textColor")?;
             Some(colour.unwrap_or_else(|| label_colour(graph)))
@@ -4280,6 +4359,7 @@ mod tests {
                 resources: None,
                 module: None,
                 scenes: &[],
+                is_base: false,
             },
             objects: Vec::new(),
             ids: BTreeMap::new(),
@@ -4741,14 +4821,14 @@ mod tests {
     #[test]
     fn what_attributed_text_loses_gives_a_warning() {
         assert_eq!(
-            warnings(&source("Text.storyboard")),
+            warnings(&source("Text.storyboard"), false),
             [
                 "the text \"One two\" loses what a compiled interface does not hold: NSLink",
                 "the text \"Buy now\" loses what a compiled interface does not hold: \
                  baseWritingDirection",
             ]
         );
-        assert_eq!(warnings(&source("Labels.storyboard")), [""; 0]);
+        assert_eq!(warnings(&source("Labels.storyboard"), false), [""; 0]);
 
         let text = |attributes: &str| {
             let fragment = format!("<fragment content=\"A\"><attributes>{attributes}</attributes>");
@@ -4765,14 +4845,15 @@ mod tests {
                 "<paragraphStyle key=\"NSParagraphStyle\" alignment=\"left\">{inside}</paragraphStyle>"
             )
         };
-        assert_eq!(warnings(&text(&style(""))), [""; 0]);
-        let tabs = warnings(&text(&style(
-            "<tabStops><textTab location=\"28\"/></tabStops>",
-        )));
+        assert_eq!(warnings(&text(&style("")), false), [""; 0]);
+        let tabs = warnings(
+            &text(&style("<tabStops><textTab location=\"28\"/></tabStops>")),
+            false,
+        );
         assert!(tabs[0].ends_with("every paragraph style after the first, tabStops"));
 
         let field = "<textField allowsEditingTextAttributes=\"YES\" text=\"A\"/>";
-        let field = warnings(&xml::parse(field).expect("parses"));
+        let field = warnings(&xml::parse(field).expect("parses"), false);
         assert!(field[0].ends_with("so it loses its text"), "{field:?}");
     }
 
@@ -4809,14 +4890,14 @@ mod tests {
 
     #[test]
     fn an_action_of_a_command_that_is_lost_gives_a_warning() {
-        assert_eq!(warnings(&source("Menus.storyboard")), [""; 0]);
-        let xib = warnings(&source("Menu.xib"));
+        assert_eq!(warnings(&source("Menus.storyboard"), false), [""; 0]);
+        let xib = warnings(&source("Menu.xib"), false);
         assert_eq!(xib.len(), 3);
         assert!(xib[0].starts_with("the command \"Copy\" does nothing"));
 
         let two = "<document><scenes/><command title=\"A\"><connections><action selector=\"a:\"/>\
                    <action selector=\"b:\"/></connections></command></document>";
-        let two = warnings(&xml::parse(two).expect("parses"));
+        let two = warnings(&xml::parse(two).expect("parses"), false);
         assert!(two[0].starts_with("the command \"A\" has more than one action"));
     }
 
@@ -4959,5 +5040,61 @@ mod tests {
         let compiled =
             compile(&source("Scenes.storyboard"), "Scenes", Some("SceneApp")).expect("compiles");
         assert_same_catalogue(&compiled, "Scenes.storyboardc");
+    }
+
+    #[test]
+    fn texts_in_base_lproj_can_be_translated_as_with_ibtool() {
+        // `Translations.storyboard` has the texts that `ibtool` does not let be translated,
+        // and the states of a button. The others have every other kind of text.
+        for name in [
+            "Buttons",
+            "Menus",
+            "Scenes",
+            "Settings",
+            "Tables",
+            "Tabs",
+            "Text",
+            "Translations",
+        ] {
+            let document = source(&format!("{name}.storyboard"));
+            let compiled =
+                compile_texts(&document, name, Some("SceneApp"), true).expect("compiles");
+            assert_same_catalogue(&compiled, &format!("Base.lproj/{name}.storyboardc"));
+        }
+        for name in ["Cell", "Menu"] {
+            let document = source(&format!("{name}.xib"));
+            let compiled =
+                compile_texts(&document, name, Some("SceneApp"), true).expect("compiles");
+            let nib = format!("{name}.nib");
+            assert_same_as_ibtool(&compiled, &nib, &format!("Base.lproj/{nib}"));
+        }
+    }
+
+    #[test]
+    fn empty_texts_are_the_ones_ibtool_writes() {
+        let compiled = compile(&source("Translations.storyboard"), "Translations", None);
+        assert_same_catalogue(&compiled.expect("compiles"), "Translations.storyboardc");
+    }
+
+    #[test]
+    fn the_look_that_base_lproj_takes_from_a_text_gives_a_warning() {
+        let document = source("Text.storyboard");
+        let mut in_base = warnings(&document, true);
+        in_base.retain(|warning| !warnings(&document, false).contains(warning));
+        let lost = "of a button configuration loses its fonts and colours, because the \
+                    document is in Base.lproj";
+        assert_eq!(
+            in_base,
+            ["Go far", "Now"].map(|text| format!("the text {text:?} {lost}"))
+        );
+    }
+
+    #[test]
+    fn a_document_is_translated_when_it_is_in_base_lproj() {
+        let is_base = |source: &str, target: &str| is_base(Path::new(source), Path::new(target));
+        assert!(is_base("App/Base.lproj/A.xib", "out/A.nib"));
+        assert!(is_base("A.xib", "App.app/Base.lproj/A.nib"));
+        assert!(!is_base("App/en.lproj/A.xib", "App.app/en.lproj/A.nib"));
+        assert!(!is_base("Base.lproj/Old/A.xib", "App.app/A.nib"));
     }
 }

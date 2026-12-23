@@ -485,6 +485,47 @@ font with `UIFontDescriptorOptions` 0. A text field then has no `UIFont`.
 Equal dictionaries are one object, and so are equal numbers: when 2 and 2.0 are both used, the
 nib has only the one it comes to first.
 
+In a document in `Base.lproj`, the `attributedTitle` and `attributedSubtitle` of a button
+configuration keep only their characters: `NSAttributes` is an empty dictionary. `ibtool` says
+nothing, and `xcp` gives a warning. The other attributed texts keep their look there.
+
+## Translations
+
+A document in `Base.lproj` can have its texts in other languages without a copy of the document:
+`nl.lproj/Main.strings` has the Dutch texts of `Base.lproj/Main.storyboard`. The string catalogue
+`Main.xcstrings` compiles into the same files.
+
+Each text of such a document is an `NSLocalizableString` in the nib, in place of an `NSString`:
+
+```
+NS.bytes = "Hello"        the text
+NSKey    = "L-1.text"     the entry in the .strings file: the id of the element, and the property
+NSDev    = "Hello"        the text for a language that has no such entry
+```
+
+UIKit looks the key up in the `.strings` file with the name of the document when it loads the nib.
+Only the folder decides: `ibtool` does the same for a document in `Base.lproj` without
+translations, and it writes an `NSString` for one in `en.lproj`, also when it has a `.strings` file
+in another language. An app does not show those translations, whichever tool built it.
+
+| Element | Properties in the key |
+| --- | --- |
+| A label | `text` |
+| A text field | `text`, `placeholder` |
+| A button | `normalTitle`, `highlightedTitle`, `disabledTitle`, `selectedTitle`, `focusedTitle`, `configuration.title`, `configuration.subtitle` |
+| A controller, a menu | `title` |
+| A navigation item | `title`, `prompt` |
+| A tab bar item | `title`, `badgeValue` |
+| A command of a menu | `title`, `discoverabilityTitle` |
+| A section of a table view | `headerTitle`, `footerTitle` |
+| Any element with accessibility settings | `accessibilityLabel`, `accessibilityHint` |
+
+* A navigation item or a tab bar item that takes its title from the controller has the key of the
+  controller.
+* The nib of a prototype cell has the same keys.
+* These are always an `NSString`: an empty text, attributed text, runtime attributes and
+  identifiers.
+
 ## Button styles
 
 A `<buttonConfiguration>` with the style `plain`, `gray`, `tinted` or `filled` becomes a

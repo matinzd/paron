@@ -111,7 +111,7 @@ pub(super) fn object(graph: &mut Graph, menu: &Element) -> Result<usize, String>
     refuse_others(menu, &["children", "menuOptions"], &["title", "identifier"])?;
     let id = id_of(menu)?;
     let title = text_of(menu, "title")?.unwrap_or_default();
-    let title = graph.string(&title);
+    let title = graph.text(menu, "title", &title)?;
     let identifier = text_of(menu, "identifier")?.filter(|identifier| !identifier.is_empty());
     let identifier = identifier.unwrap_or_else(|| format!("com.apple.ib.menu.dynamic.{id}"));
     let identifier = graph.string(&identifier);
@@ -181,12 +181,13 @@ fn command(graph: &mut Graph, command: &Element) -> Result<usize, String> {
     let id = id_of(command)?;
     let title = text_of(command, "title")?.unwrap_or_default();
     let mut attributes: Attributes = vec![
-        ("title", at(graph.string(&title))),
+        ("title", at(graph.text(command, "title", &title)?)),
         ("accessibilityIdentifier", Value::Nil),
         ("preferredDisplayMode", Value::Small(0)),
     ];
     if let Some(title) = text_of(command, "discoverabilityTitle")? {
-        attributes.push(("discoverabilityTitle", at(graph.string(&title))));
+        let title = graph.text(command, "discoverabilityTitle", &title)?;
+        attributes.push(("discoverabilityTitle", at(title)));
     }
     let mut selector = "";
     for action in actions(command) {

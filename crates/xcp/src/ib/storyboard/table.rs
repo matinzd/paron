@@ -463,8 +463,9 @@ pub(super) fn data_source(
             ("UITableSectionHeaderTitle", "headerTitle"),
             ("UITableSectionFooterTitle", "footerTitle"),
         ] {
-            let title = text_of(section, name)?;
-            attributes.extend(title.map(|title| (key, at(graph.string(&title)))));
+            if let Some(title) = text_of(section, name)? {
+                attributes.push((key, at(graph.text(section, name, &title)?)));
+            }
         }
         let mut rows = Vec::new();
         let mut contents = Vec::new();

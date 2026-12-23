@@ -446,6 +446,29 @@ pub(super) fn left_out(element: &Element, warnings: &mut Vec<String>) {
     }
 }
 
+/// The attributed texts of button configurations that lose their look because the document
+/// is in `Base.lproj`. `ibtool` does the same, and says nothing.
+pub(super) fn lost_in_base(element: &Element, warnings: &mut Vec<String>) {
+    if element.name == "buttonConfiguration" {
+        for text in element.children_named("attributedString") {
+            let fragments = || text.children_named("fragment");
+            let mut looks = fragments().filter_map(|fragment| fragment.child("attributes"));
+            if looks.any(|look| !look.children.is_empty()) {
+                let content =
+                    fragments().filter_map(|part| text_of(part, "content").ok().flatten());
+                warnings.push(format!(
+                    "the text {:?} of a button configuration loses its fonts and colours, \
+                     because the document is in Base.lproj",
+                    content.collect::<String>()
+                ));
+            }
+        }
+    }
+    for child in &element.children {
+        lost_in_base(child, warnings);
+    }
+}
+
 fn lost_attributes(element: &Element) -> Option<String> {
     let mut names = BTreeSet::new();
     let mut styles: Vec<&Element> = Vec::new();
