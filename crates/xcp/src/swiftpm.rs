@@ -882,7 +882,8 @@ let package = Package(
         }
         for other in ["Host", "BundleStore"] {
             let line = format!("a.swift:1:2: error: type '{other}' has no member 'module'");
-            assert!(failure("Kit", &line).ends_with(&line));
+            let expected = format!("building 'Kit' failed:\n{line}");
+            assert_eq!(failure("Kit", &line), expected);
         }
     }
 
