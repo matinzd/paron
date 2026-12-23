@@ -6,6 +6,9 @@ use std::path::Path;
 use crate::pbxproj::SourceFile;
 use crate::settings::ResolvedSettings;
 
+/// The folder of a target for the source files that a build makes.
+pub const FOLDER: &str = "DerivedSources";
+
 /// Write the source file with the constants into `folder`, when the target wants one.
 pub fn source(settings: &ResolvedSettings, folder: &Path) -> io::Result<Option<SourceFile>> {
     let Some(text) = text(settings) else {
@@ -26,7 +29,7 @@ pub fn source(settings: &ResolvedSettings, folder: &Path) -> io::Result<Option<S
 
 /// Whether `path` is the file that [`source`] writes.
 pub fn is_source(path: &Path, settings: &ResolvedSettings) -> bool {
-    text(settings).is_some() && path.ends_with(file_name(settings))
+    text(settings).is_some() && path.ends_with(Path::new(FOLDER).join(file_name(settings)))
 }
 
 fn file_name(settings: &ResolvedSettings) -> String {

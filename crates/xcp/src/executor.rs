@@ -362,7 +362,7 @@ impl Executor {
         std::fs::create_dir_all(&target_dir)?;
         self.run_script_phases(project, base_dir, &settings, name, true)?;
         let mut sources = project.sources_to_build(base_dir, &settings);
-        let generated = target_dir.join("DerivedSources");
+        let generated = target_dir.join(crate::version_info::FOLDER);
         sources.extend(crate::version_info::source(&settings, &generated)?);
         if sources.is_empty() {
             return Ok(None); // nothing to compile: a library of headers
@@ -425,7 +425,7 @@ impl Executor {
         // errors.
         let executor = self.for_swift(&sources, build_target)?;
 
-        let generated = target_dir.join("DerivedSources");
+        let generated = target_dir.join(crate::version_info::FOLDER);
         sources.extend(crate::version_info::source(&settings, &generated)?);
         let objects = executor.compile(
             &sources,
