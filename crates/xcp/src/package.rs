@@ -544,12 +544,12 @@ fn compile_storyboard(
     minimum_os: Option<&str>,
 ) -> io::Result<()> {
     let text = fs::read_to_string(source)?;
-    let document = crate::formats::xml::parse(&text).map_err(|error| {
-        io::Error::new(
-            io::ErrorKind::InvalidData,
-            format!("{}: {error}", source.display()),
-        )
-    })?;
+    let invalid = |error: String| {
+        let message = format!("{}: {error}", source.display());
+        io::Error::new(io::ErrorKind::InvalidData, message)
+    };
+    let document = crate::formats::xml::parse(&text).map_err(invalid)?;
+    storyboard::check_target(minimum_os).map_err(invalid)?;
     let stem = source
         .file_stem()
         .and_then(|stem| stem.to_str())
@@ -1203,8 +1203,12 @@ mod tests {
                 "got {error}"
             );
         }
+        // The build is wrong here, and not the storyboard.
+        let target = dir.join("LaunchScreen.storyboardc");
+        let error = compile_storyboard(&launch, &target, None, Some("17.x")).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData, "got {error}");
         // A damaged file stops Xcode too.
-        for damaged in ["<document>", "<document/><extra/>"] {
+        for damaged in ["<document>", "<document/><extra/>", "<document a=\"<\"/>"] {
             fs::write(&launch, damaged).unwrap();
             try_to_assemble(&dir, &resources, named).unwrap_err();
         }

@@ -193,6 +193,9 @@ impl Parser<'_> {
         if self.pos >= self.bytes.len() {
             return Err("unterminated attribute value".to_string());
         }
+        if self.text[start..self.pos].contains('<') {
+            return Err(format!("a '<' in the attribute value at {start}"));
+        }
         let value = decode_entities(&self.text[start..self.pos]);
         self.pos += 1;
         Ok(value)
