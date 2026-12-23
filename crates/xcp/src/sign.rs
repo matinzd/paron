@@ -309,19 +309,30 @@ pub fn write_code_resources(
         base64(&sha1(info_plist))
     ));
     for file in files {
+        let hash = format!("<data>{}</data>", base64(&file.hash1));
+        let value = if is_optional(&file.path) {
+            format!("<dict>\n      <key>hash</key>\n      {hash}\n{OPTIONAL}    </dict>")
+        } else {
+            hash
+        };
         text.push_str(&format!(
-            "    <key>{}</key>\n    <data>{}</data>\n",
-            escape(&file.path),
-            base64(&file.hash1)
+            "    <key>{}</key>\n    {value}\n",
+            escape(&file.path)
         ));
     }
     text.push_str("  </dict>\n");
 
     // v2: `files2` — SHA-256 digests, nested and weighted.
     text.push_str("  <key>files2</key>\n  <dict>\n");
-    for file in files {
+    // `RULES_V2` omits this one, and a verifier misses a file that is listed all the same.
+    for file in files.iter().filter(|file| file.path != "PkgInfo") {
+        let optional = if is_optional(&file.path) {
+            OPTIONAL
+        } else {
+            ""
+        };
         text.push_str(&format!(
-            "    <key>{}</key>\n    <dict>\n      <key>hash2</key>\n      <data>{}</data>\n    </dict>\n",
+            "    <key>{}</key>\n    <dict>\n      <key>hash2</key>\n      <data>{}</data>\n{optional}    </dict>\n",
             escape(&file.path),
             base64(&file.hash)
         ));
@@ -338,6 +349,14 @@ pub fn write_code_resources(
     fs::create_dir_all(&dir)?;
     fs::write(dir.join("CodeResources"), text.as_bytes())?;
     Ok(text.into_bytes())
+}
+
+const OPTIONAL: &str = "      <key>optional</key>\n      <true/>\n";
+
+/// Whether the rules let a file be missing: the files of a language, which can be removed
+/// from an app, but not those of the base language.
+fn is_optional(path: &str) -> bool {
+    path.contains(".lproj/") && !path.starts_with("Base.lproj/")
 }
 
 /// The original rule set: what a v1 verifier understands. Raw strings, so the
@@ -422,7 +441,7 @@ const RULES_V2: &str = r#"
       <key>weight</key>
       <real>20</real>
     </dict>
-    <key>^version.plist$</key>
+    <key>^version\.plist$</key>
     <dict>
       <key>weight</key>
       <real>20</real>
@@ -1913,6 +1932,12 @@ mod tests {
             b"hello from a bundle resource\n",
         )
         .unwrap();
+        fs::write(bundle.join("PkgInfo"), b"APPL????").unwrap();
+        for language in ["nl", "Base"] {
+            let folder = bundle.join(format!("{language}.lproj"));
+            fs::create_dir_all(&folder).unwrap();
+            fs::write(folder.join("a.strings"), b"x").unwrap();
+        }
 
         let files = sealed_files(&bundle, "App").unwrap();
         let plist = fs::read(bundle.join("Info.plist")).unwrap();
@@ -1929,6 +1954,13 @@ mod tests {
         // Info.plist appears only in the v1 seal; the v2 seal leaves it to the
         // code directory's special slot, which is why it is omitted from files2.
         assert_eq!(text.matches("<key>Info.plist</key>").count(), 1);
+        // The file PkgInfo too, and here the rules of the v2 seal say so.
+        assert_eq!(text.matches("<key>PkgInfo</key>").count(), 1);
+        // Only the language that is not the base can be removed: once in each seal.
+        assert_eq!(text.matches("<key>nl.lproj/a.strings</key>").count(), 2);
+        assert_eq!(text.matches("<key>Base.lproj/a.strings</key>").count(), 2);
+        let (seals, _) = text.split_once("<key>rules</key>").unwrap();
+        assert_eq!(seals.matches("<key>optional</key>").count(), 2);
         assert!(bundle.join("_CodeSignature/CodeResources").exists());
     }
 
@@ -1956,17 +1988,17 @@ mod tests {
 
     #[test]
     fn rule_keys_use_the_canonical_spellings() {
-        // Two of Apple's rules leave the dot unescaped (`locversion.plist`,
-        // `version.plist`). They match nothing in a normal bundle, but a rule
+        // Apple's rules leave the dot of `locversion.plist` unescaped, and the one of
+        // `version.plist` in the first table only. They match nothing in a normal bundle, but a rule
         // table that differs from the canonical one is treated as *custom*,
         // and `codesign` then rejects the envelope as obsolete — the difference
         // between "valid on disk" and a sealed bundle nothing will install.
         for rules in [RULES_V1, RULES_V2] {
             assert!(rules.contains(r"<key>^.*\.lproj/locversion.plist$</key>"));
             assert!(!rules.contains(r"locversion\.plist"));
-            assert!(rules.contains(r"<key>^version.plist$</key>"));
-            assert!(!rules.contains(r"^version\.plist$"));
         }
+        assert!(RULES_V1.contains(r"<key>^version.plist$</key>"));
+        assert!(RULES_V2.contains(r"<key>^version\.plist$</key>"));
     }
 
     #[test]
