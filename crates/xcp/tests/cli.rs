@@ -278,7 +278,7 @@ fn a_storyboard_with_an_unsupported_view_is_refused_by_name() {
     std::fs::write(
         &storyboard,
         r#"<document initialViewController="V-1"><scenes><scene><objects>
-             <viewController id="V-1"><view id="WV-1"><subviews><datePicker id="D-1"/></subviews></view></viewController>
+             <viewController id="V-1"><view key="view" id="WV-1"><subviews><datePicker id="D-1"/></subviews></view></viewController>
            </objects></scene></scenes></document>"#,
     )
     .unwrap();

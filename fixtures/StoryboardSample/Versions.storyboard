@@ -63,7 +63,10 @@
                                     <fragment content="Kept"/>
                                 </attributedString>
                             </textField>
-                            
+                            <switch contentMode="scaleToFill" id="VS-1">
+                                <rect key="frame" x="10.5" y="400" width="51" height="31"/>
+                                <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMaxY="YES"/>
+                            </switch>
                         </subviews>
                     </view>
                 </viewController>

@@ -11,8 +11,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::formats::xml::Element;
 
 use super::{
-    Context, Frame, PlugIn, Scene, autoresizing, connections_in, declared_connections, frame_of,
-    id_of, parts, related_by_constraints, table,
+    Context, Frame, PlugIn, Scene, autoresizing, connections_in, controls, declared_connections,
+    frame_of, id_of, parts, related_by_layout, table,
 };
 
 /// A width and a height.
@@ -43,7 +43,7 @@ impl<'a> Frames<'a> {
     ) -> Frames<'a> {
         let mut frames = Frames::default();
         frames.fill_empty(root);
-        let has_screen = ["tableView", "view"].contains(&root.name.as_str())
+        let has_screen = ["scrollView", "tableView", "view"].contains(&root.name.as_str())
             && context.plug_in >= PlugIn::SCREENS_IN_XIBS
             // The view has a size that was typed in, or that is its own.
             && !root.children.iter().any(|child| {
@@ -75,6 +75,9 @@ impl<'a> Frames<'a> {
         };
         for view in context.scenes.iter().filter_map(Scene::view) {
             layout.frames.fill_empty(view);
+            if context.plug_in < PlugIn::SIZED_SWITCHES {
+                layout.frames.size_switches(view);
+            }
         }
         // Without a screen, `ibtool` goes on from what it rounded.
         if layout.screen.is_none() {
@@ -90,7 +93,8 @@ impl<'a> Frames<'a> {
     pub(super) fn frame_of(&self, element: &Element) -> Frame {
         let id = element.attribute("id").unwrap_or_default();
         let placed = self.placed.get(id).copied();
-        placed.unwrap_or_else(|| frame_of(element))
+        let frame = placed.unwrap_or_else(|| frame_of(element));
+        controls::least_size(element, frame)
     }
 
     /// Where a view is before the size of the screen counts.
@@ -114,6 +118,19 @@ impl<'a> Frames<'a> {
             if resizes_parts(view) {
                 self.resize_parts(view, (0.0, 0.0), (width, height), None, &BTreeSet::new());
             }
+        }
+    }
+
+    /// Give each switch in an element the size it had in an old document.
+    fn size_switches(&mut self, element: &'a Element) {
+        if let (true, Ok(id)) = (element.name == "switch", id_of(element)) {
+            let filled = controls::old_switch_frame(self.filled_frame_of(element));
+            let placed = controls::old_switch_frame(self.frame_of(element));
+            self.filled.insert(id, filled);
+            self.placed.insert(id, placed);
+        }
+        for child in &element.children {
+            self.size_switches(child);
         }
     }
 
@@ -301,14 +318,14 @@ fn freeform_size(controller: &Element) -> Option<Size> {
     Some((side("width")?, side("height")?))
 }
 
-/// The views that constraints place, and not their frames.
+/// The views that constraints or a stack view place, and not their frames.
 fn placed(view: &Element) -> BTreeSet<&str> {
     fn visit<'a>(
         element: &'a Element,
         related: &mut BTreeSet<&'a str>,
         without_frame: &mut BTreeSet<&'a str>,
     ) {
-        related.extend(related_by_constraints(element));
+        related.extend(related_by_layout(element));
         if element.attribute("translatesAutoresizingMaskIntoConstraints") == Some("NO") {
             without_frame.extend(element.attribute("id"));
         }
@@ -538,6 +555,7 @@ mod tests {
         let screen = (10.0, 20.0, 393.0, 852.0);
 
         assert_eq!(frame(22504, "16.4", "view", phone, ""), screen);
+        assert_eq!(frame(22504, "16.4", "scrollView", phone, ""), screen);
         assert_eq!(frame(22504, "16.4", "imageView", phone, ""), own);
         assert_eq!(frame(22504, "17.0", "view", phone, ""), own);
         assert_eq!(frame(6170, "16.4", "view", phone, ""), own);

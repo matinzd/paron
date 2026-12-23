@@ -3,9 +3,9 @@
 use std::collections::BTreeMap;
 
 use super::{
-    Attributes, Context, Frame, Graph, Scene, Scope, at, build_view, button_background, choice,
-    colour_of, connections, connections_in, id_of, inlined, inset, keyed, named_colour,
-    number_attribute, point, proxies, rect, refuse_others, text_of, upstream_name, view_of,
+    Attributes, Context, Frame, Graph, Scene, Scope, VIEW_PARTS, at, build_view, button_background,
+    choice, colour_of, connections, connections_in, id_of, inlined, inset, keyed, named_colour,
+    number_attribute, point, proxies, rect, refuse_others, scroll, text_of, upstream_name, view_of,
     view_tree,
 };
 use crate::formats::xml::Element;
@@ -92,23 +92,7 @@ pub(super) fn attributes(
     element: &Element,
     attributes: &mut Attributes,
 ) -> Result<(), String> {
-    let known = [
-        "rect",
-        "autoresizingMask",
-        "color",
-        "connections",
-        "constraints",
-        "accessibility",
-        "directionalEdgeInsets",
-        "edgeInsets",
-        "inset",
-        "size",
-        "point",
-        "viewLayoutGuide",
-        "userDefinedRuntimeAttributes",
-        "sections",
-        "prototypes",
-    ];
+    let known = [&VIEW_PARTS[..], &["sections", "prototypes"]].concat();
     refuse_others(element, &known, &["tableHeaderView", "tableFooterView"])?;
     let is = |name: &str, value: &str| element.attribute(name) == Some(value);
     for (mode, is_empty) in [
@@ -146,7 +130,7 @@ pub(super) fn attributes(
         }
     }
 
-    scroll_attributes(element, attributes)?;
+    scroll::attributes(element, attributes)?;
 
     let style = match element.attribute("style") {
         None | Some("plain") => 0,
@@ -267,80 +251,6 @@ pub(super) fn attributes(
     if is("springLoaded", "YES") {
         attributes.push(("UISpringLoaded", Value::Empty));
     }
-    Ok(())
-}
-
-/// What a table view has because it scrolls.
-fn scroll_attributes(element: &Element, attributes: &mut Attributes) -> Result<(), String> {
-    let insets = inset(element, "scrollIndicatorInsets")?;
-    attributes.extend(insets.map(|insets| ("UIScrollIndicatorInsets", insets)));
-    attributes.push((
-        "UIScrollViewIndicatorInsetAdjustmentBehavior",
-        Value::Small(1),
-    ));
-    let style = choice(element, "indicatorStyle", &["default", "black", "white"])?;
-    attributes.extend(style.map(|style| ("UIIndicatorStyle", style)));
-    for (name, value, key, written) in [
-        ("bounces", "NO", "UIBounceEnabled", Value::Flag),
-        (
-            "showsHorizontalScrollIndicator",
-            "NO",
-            "UIShowsHorizontalScrollIndicator",
-            Value::Flag,
-        ),
-        ("scrollEnabled", "NO", "UIScrollDisabled", Value::Empty),
-        (
-            "delaysContentTouches",
-            "NO",
-            "UIDelaysContentTouches",
-            Value::Flag,
-        ),
-        (
-            "canCancelContentTouches",
-            "NO",
-            "UICanCancelContentTouches",
-            Value::Flag,
-        ),
-        ("pagingEnabled", "YES", "UIPagingEnabled", Value::Empty),
-    ] {
-        if element.attribute(name) == Some(value) {
-            attributes.push((key, written));
-        }
-    }
-    if element.attribute("bouncesZoom") != Some("NO") {
-        attributes.push(("UIBouncesZoom", Value::Empty));
-    }
-    for (name, key) in [
-        ("alwaysBounceVertical", "UIAlwaysBounceVertical"),
-        ("alwaysBounceHorizontal", "UIAlwaysBounceHorizontal"),
-        ("directionalLockEnabled", "UIDirectionalLockEnabled"),
-    ] {
-        if element.attribute(name) == Some("YES") {
-            attributes.push((key, Value::Empty));
-        }
-    }
-    for (name, key) in [
-        ("minimumZoomScale", "UIMinimumZoomScale"),
-        ("maximumZoomScale", "UIMaximumZoomScale"),
-    ] {
-        let scale = number_attribute(element, name)?;
-        attributes.extend(scale.map(|scale| (key, Value::Number(scale as f32))));
-    }
-    let dismissal = choice(
-        element,
-        "keyboardDismissMode",
-        &["none", "onDrag", "interactive"],
-    )?;
-    attributes.extend(dismissal.map(|mode| ("UIKeyboardDismissMode", mode)));
-    let adjustment = choice(
-        element,
-        "contentInsetAdjustmentBehavior",
-        &["automatic", "scrollableAxes", "never", "always"],
-    )?;
-    attributes.push((
-        "UIScrollViewContentInsetAdjustmentBehavior",
-        adjustment.unwrap_or(Value::Small(0)),
-    ));
     Ok(())
 }
 

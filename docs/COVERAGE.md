@@ -9,8 +9,8 @@ Measured against Xcode 27.2 (27B52).
 
 | Area | Apple has | Same | Partly | Refused | Differs | Lost |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Storyboard elements | 71 | 13 | 0 | 58 | 0 | 0 |
-| Settings of those elements | 380 | 141 | 4 | 235 | 0 | 0 |
+| Storyboard elements | 71 | 22 | 0 | 49 | 0 | 0 |
+| Settings of those elements | 380 | 206 | 4 | 170 | 0 | 0 |
 | Segues | 9 | 8 | 0 | 1 | 0 | 0 |
 | Layout attributes of a constraint | 20 | 20 | 0 | 0 | 0 | 0 |
 | Control events of an action | 15 | 15 | 0 | 0 | 0 | 0 |
@@ -70,7 +70,7 @@ has are on `view`, and those of a control are on one control.
 
 | Element | `xcp` | Settings that are the same |
 | --- | --- | ---: |
-| `activityIndicatorView` | Refused | 0 of 3 |
+| `activityIndicatorView` | Same | 3 of 3 |
 | `arView` | Refused | none of its own |
 | `arscnView` | Refused | none of its own |
 | `avPlayerViewController` | Refused | 0 of 1 |
@@ -84,7 +84,7 @@ has are on `view`, and those of a control are on one control.
 | `collectionViewController` | Refused | 0 of 1 |
 | `colorWell` | Refused | 0 of 3 |
 | `containerView` | Same | none of its own |
-| `control` | Refused | 0 of 7 |
+| `control` | Same | 7 of 7 |
 | `datePicker` | Refused | 0 of 4 |
 | `gestureRecognizer` | Refused | 0 of 4 |
 | `glkView` | Refused | 0 of 4 |
@@ -100,27 +100,27 @@ has are on `view`, and those of a control are on one control.
 | `navigationBar` | Refused | 0 of 11 |
 | `navigationBarAppearance` | Refused | 0 of 4 |
 | `navigationController` | Same | 2 of 5 |
-| `pageControl` | Refused | 0 of 5 |
+| `pageControl` | Same | 5 of 5 |
 | `pageViewController` | Refused | 0 of 4 |
 | `panGestureRecognizer` | Refused | 0 of 2 |
 | `pasteControl` | Refused | none of its own |
 | `pickerView` | Refused | none of its own |
 | `pinchGestureRecognizer` | Refused | none of its own |
 | `pongPressGestureRecognizer` | Refused | 0 of 4 |
-| `progressView` | Refused | 0 of 6 |
+| `progressView` | Same | 6 of 6 |
 | `refreshControl` | Refused | 0 of 1 |
 | `rotationGestureRecognizer` | Refused | none of its own |
 | `sceneKitView` | Refused | 0 of 1 |
 | `screenEdgePanGestureRecognizer` | Refused | none of its own |
-| `scrollView` | Refused | 0 of 17 |
+| `scrollView` | Same | 17 of 17 |
 | `searchBar` | Refused | 0 of 17 |
 | `segmentedControl` | Refused | 0 of 3 |
-| `slider` | Refused | 0 of 10 |
+| `slider` | Same | 10 of 10 |
 | `splitViewController` | Refused | 0 of 10 |
-| `stackView` | Refused | 0 of 5 |
-| `stepper` | Refused | 0 of 7 |
+| `stackView` | Same | 5 of 5 |
+| `stepper` | Same | 7 of 7 |
 | `swipeGestureRecognizer` | Refused | 0 of 1 |
-| `switch` | Refused | 0 of 5 |
+| `switch` | Same | 5 of 5 |
 | `tabBar` | Refused | 0 of 11 |
 | `tabBarAppearance` | Refused | 0 of 3 |
 | `tabBarController` | Same | none of its own |
@@ -146,7 +146,7 @@ has are on `view`, and those of a control are on one control.
 
 **`activityIndicatorView`** (view)
 
-* **Refused** (3): `color`, `hidesWhenStopped`, `style`
+* **Same** (3): `color`, `hidesWhenStopped`, `style`
 * **Not tested** (1): `animating`
 
 **`arView`** (view)
@@ -197,7 +197,7 @@ has are on `view`, and those of a control are on one control.
 
 **`control`** (view)
 
-* **Refused** (7): `contentHorizontalAlignment`, `contentVerticalAlignment`, `enabled`, `highlighted`, `selected`, `showsMenuAsPrimaryAction`, `toolTip`
+* **Same** (7): `contentHorizontalAlignment`, `contentVerticalAlignment`, `enabled`, `highlighted`, `selected`, `showsMenuAsPrimaryAction`, `toolTip`
 * **Not tested** (1): `ibToolTip`
 
 **`datePicker`** (view)
@@ -271,7 +271,7 @@ has are on `view`, and those of a control are on one control.
 
 **`pageControl`** (view)
 
-* **Refused** (5): `currentPageIndicatorTintColor`, `defersCurrentPageDisplay`, `hidesForSinglePage`, `numberOfPages`, `pageIndicatorTintColor`
+* **Same** (5): `currentPageIndicatorTintColor`, `defersCurrentPageDisplay`, `hidesForSinglePage`, `numberOfPages`, `pageIndicatorTintColor`
 * **Not tested** (1): `currentPage`
 
 **`pageViewController`** (controller)
@@ -298,7 +298,7 @@ has are on `view`, and those of a control are on one control.
 
 **`progressView`** (view)
 
-* **Refused** (6): `progress`, `progressImage`, `progressTintColor`, `progressViewStyle`, `trackImage`, `trackTintColor`
+* **Same** (6): `progress`, `progressImage`, `progressTintColor`, `progressViewStyle`, `trackImage`, `trackTintColor`
 
 **`refreshControl`** (view)
 
@@ -320,7 +320,7 @@ has are on `view`, and those of a control are on one control.
 
 **`scrollView`** (view)
 
-* **Refused** (17): `alwaysBounceHorizontal`, `alwaysBounceVertical`, `bounces`, `bouncesZoom`, `canCancelContentTouches`, `contentInsetAdjustmentBehavior`, `delaysContentTouches`, `directionalLockEnabled`, `indicatorStyle`, `keyboardDismissMode`, `maximumZoomScale`, `minimumZoomScale`, `pagingEnabled`, `scrollEnabled`, `scrollIndicatorInsets`, `showsHorizontalScrollIndicator`, `showsVerticalScrollIndicator`
+* **Same** (17): `alwaysBounceHorizontal`, `alwaysBounceVertical`, `bounces`, `bouncesZoom`, `canCancelContentTouches`, `contentInsetAdjustmentBehavior`, `delaysContentTouches`, `directionalLockEnabled`, `indicatorStyle`, `keyboardDismissMode`, `maximumZoomScale`, `minimumZoomScale`, `pagingEnabled`, `scrollEnabled`, `scrollIndicatorInsets`, `showsHorizontalScrollIndicator`, `showsVerticalScrollIndicator`
 * **Not tested** (5): `contentInsetMaxX`, `contentInsetMaxY`, `contentInsetMinX`, `contentInsetMinY`, `useScrollViewLayoutGuides`
 
 **`searchBar`** (view)
@@ -335,7 +335,7 @@ has are on `view`, and those of a control are on one control.
 
 **`slider`** (view)
 
-* **Refused** (10): `continuous`, `maxValue`, `maximumTrackTintColor`, `maximumValueImage`, `minValue`, `minimumTrackTintColor`, `minimumValueImage`, `preferredBehavioralStyle`, `thumbTintColor`, `value`
+* **Same** (10): `continuous`, `maxValue`, `maximumTrackTintColor`, `maximumValueImage`, `minValue`, `minimumTrackTintColor`, `minimumValueImage`, `preferredBehavioralStyle`, `thumbTintColor`, `value`
 * **Not tested** (2): `maximumValue`, `minimumValue`
 
 **`splitViewController`** (controller)
@@ -345,11 +345,11 @@ has are on `view`, and those of a control are on one control.
 
 **`stackView`** (view)
 
-* **Refused** (5): `alignment`, `axis`, `baselineRelativeArrangement`, `distribution`, `spacing`
+* **Same** (5): `alignment`, `axis`, `baselineRelativeArrangement`, `distribution`, `spacing`
 
 **`stepper`** (view)
 
-* **Refused** (7): `autorepeat`, `continuous`, `maximumValue`, `minimumValue`, `stepValue`, `value`, `wraps`
+* **Same** (7): `autorepeat`, `continuous`, `maximumValue`, `minimumValue`, `stepValue`, `value`, `wraps`
 
 **`swipeGestureRecognizer`** (object)
 
@@ -358,7 +358,7 @@ has are on `view`, and those of a control are on one control.
 
 **`switch`** (view)
 
-* **Refused** (5): `on`, `onTintColor`, `preferredStyle`, `thumbTintColor`, `title`
+* **Same** (5): `on`, `onTintColor`, `preferredStyle`, `thumbTintColor`, `title`
 
 **`tabBar`** (view)
 

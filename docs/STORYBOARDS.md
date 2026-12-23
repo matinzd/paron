@@ -465,11 +465,47 @@ as one that was written by hand, counts as the oldest.
 | Before version | What is different |
 |---|---|
 | 57 | the normal state of a button always has a title colour and a shadow colour, both black if the document has none |
+| 879 | in a storyboard, a switch is 79×27. Its right side and its middle stay where they are |
 | 1908 | a text field with `allowsEditingTextAttributes` has its attributed text also without `usesAttributedText` |
 | 3717 | a button without a font has 17 points. Later, a system button has 15 and the others 18 |
 | 6171 | the view of a xib [never gets the size of the screen](#where-the-views-are) |
 
 Xcode 5 and later write the versions after 3000.
+
+## Stack views, scroll views and controls
+
+`Stacks.storyboard`, `Scrolls.storyboard`, `Controls.storyboard` and `Controls.xib` in the tests
+set everything below.
+
+**A stack view** lists what it arranges twice: as its subviews, and again as
+`UIStackViewArrangedSubviews`. It places them without their frames, so with
+`translatesAutoresizingMaskIntoConstraints="NO"` they are written like views that constraints
+place. The standard spacing is the smallest positive `Float`, by which UIKit knows it. A stack
+view without margins of its own has margins of 0.
+
+**A scroll view** can declare two layout guides: `contentLayoutGuide` is a
+`_UIScrollViewLayoutGuide`, and `frameLayoutGuide` a `UILayoutGuide`. Each has constraints that
+pin it to the view, like the safe area. `ibtool` writes no content size, offset or inset.
+
+**A switch** has its frame a second time, as the runtime attribute `frame`, which the loader sets
+after everything else.
+
+**A progress view** is at least 4 points high. One with the style `bar` is then one point less
+high.
+
+**A page control** starts on a page that it has: the last one if the document says a later one.
+A stepper without a maximum goes to 0, because Xcode leaves out the 0 and not the stock 100.
+
+**Hidden activity indicators.** One that does not move is hidden if `hidesWhenStopped` is set,
+whatever its `hidden` says. One that moves is hidden only if the document says so.
+
+**The hugging priorities** of an activity indicator, a page control, a stepper, a switch and the
+buttons that draw a symbol are 750 when nothing is set. A progress view and a slider have 250
+and 750, and all other views 250. `ibtool` writes a priority that differs from these.
+
+**A segue** from a control is performed for `valueChanged`, and one from a button for
+`touchUpInside`. `ibtool` ends without a message for a segue from a view that is not a control,
+and for a `<control>` with views inside it. `xcp` refuses both.
 
 ## Where the views are
 
@@ -502,8 +538,8 @@ depends on the deployment target of the app:
 Before 17.0 the origin is 0, 0 with a `<device>` too. These are the only differences between
 the deployment targets that Xcode 27.2 supports, 15.0 to 27.2.
 
-**The view of a xib** keeps its frame, with one exception. Before 17.0, a plain view and a
-table view get the size of the screen, or the one in the table above without a
+**The view of a xib** keeps its frame, with one exception. Before 17.0, a plain view, a scroll
+view and a table view get the size of the screen, or the one in the table above without a
 `<device>`. Their origin stays. A view with a size of its own keeps that: its
 `simulatedDestinationMetrics` are `freeformSimulatedSizeMetrics` or `nil`.
 

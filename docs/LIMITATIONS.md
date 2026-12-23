@@ -14,16 +14,18 @@ source is used in its place ([`ASSETS.md`](ASSETS.md)).
   alternates, system menus and a class of the app. The menu of anything but a button.
 * **A button style other than plain, gray, tinted and filled.** `ibtool` of Xcode 27.2
   does not know another one either: it drops the style without a message.
-* **Popover segues, and a segue from anything but a button, a text field, a table view cell or
-  a container view.**
+* **Popover segues, and a segue from anything but a control, a table view cell or a container
+  view.**
 * **Size class variations, the keyboard layout guide and `lastBaseline`.**
-* **Any view but a plain view, a label, a button, a text field, an image view, a table view and
-  a container view.** For example a switch, a slider, a stack view, a scroll view, a collection
-  view or a date picker.
+* **Any view but a plain view, a label, an image view, a scroll view, a stack view, a table view,
+  a container view, a progress view, an activity indicator and these controls:** a button, a text
+  field, a switch, a slider, a stepper, a page control and a control of the app. For example a text
+  view, a segmented control, a collection view or a date picker.
+* **A view inside a control.** `ibtool` ends without a message.
 * **A xib with more than one object at its top.**
 * **In attributed text:** a font of macOS that iOS does not have, such as `titleBar`.
-* **In a table view:** a refresh control, and a cell's background view or selected background
-  view. `ibtool` drops the refresh control without a message.
+* **In a table view or a scroll view:** a refresh control. `ibtool` drops it without a message.
+* **In a table view:** a cell's background view or selected background view.
 * **Controllers other than a view controller, a table view controller, a navigation controller
   and a tab bar controller**, a navigation controller inside another, a controller that two
   others hold, the style of a navigation bar, bars that hide themselves, the appearance
@@ -41,7 +43,6 @@ These give a warning. `ibtool` drops the same things without a message:
   ([`STORYBOARDS.md`](STORYBOARDS.md#attributed-text)).
 * **A text field that takes attributed text and has none** loses its font, its colour and its
   plain text. In a document of Xcode 5 or later, it needs `usesAttributedText`.
-
 * **A deployment target before 15.0**, which Xcode 27.2 does not support either. Storyboards and
   xibs are compiled for iOS 15 and later, so on an older system a screen can look wrong or fail
   to load. `ibtool` writes more for such a target.

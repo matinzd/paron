@@ -7,9 +7,10 @@
 //! encoding each attribute uses).
 //!
 //! The subset is what a simple screen needs: a view controller with a view, and
-//! views inside it — labels, buttons, text fields, image views, tables — laid out with
-//! frames or Auto Layout constraints, the outlets and actions that connect them,
-//! and the segues between scenes, inside a navigation or tab bar controller or not.
+//! views inside it — labels, buttons and other controls, text fields, image views,
+//! stack views, scroll views, tables — laid out with frames or Auto Layout constraints,
+//! the outlets and actions that connect them, and the segues between scenes, inside a
+//! navigation or tab bar controller or not.
 //! Anything else is refused rather than compiled wrong.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -21,8 +22,11 @@ use crate::ib::colour::{self, Colour, Components};
 use crate::ib::nib::{Attribute, ClassEntry, Nib, Object, Value};
 use text::attributed_text;
 
+mod controls;
 mod layout;
 mod menu;
+mod scroll;
+mod stack;
 mod tab_bar;
 mod table;
 mod text;
@@ -73,6 +77,8 @@ struct PlugIn(u32);
 impl PlugIn {
     /// The first one whose buttons have no colours of their own.
     const PLAIN_BUTTONS: PlugIn = PlugIn(57);
+    /// The first one that keeps the size of a switch.
+    const SIZED_SWITCHES: PlugIn = PlugIn(879);
     /// The first one whose text fields need `usesAttributedText` for an attributed text.
     const PLAIN_FIELDS: PlugIn = PlugIn(1908);
     /// The first one with the button fonts of iOS 7.
@@ -364,8 +370,9 @@ impl<'a> Scene<'a> {
 /// The view a controller loads.
 fn view_of(controller: &Element) -> Option<&Element> {
     controller
-        .child("view")
-        .or_else(|| controller.child("tableView"))
+        .children
+        .iter()
+        .find(|child| child.attribute("key") == Some("view"))
 }
 
 fn upstream_name(position: usize) -> String {
@@ -583,6 +590,23 @@ fn refuse_uncompiled(element: &Element) -> Result<(), String> {
     }
 }
 
+/// The parts of a view that are compiled for all of them, or that `ibtool` leaves out.
+const VIEW_PARTS: [&str; 13] = [
+    "rect",
+    "autoresizingMask",
+    "color",
+    "connections",
+    "constraints",
+    "accessibility",
+    "directionalEdgeInsets",
+    "edgeInsets",
+    "inset",
+    "size",
+    "point",
+    "viewLayoutGuide",
+    "userDefinedRuntimeAttributes",
+];
+
 /// Whether only the canvas of Interface Builder uses a part of an element: a simulated bar,
 /// or the size to draw a view at.
 fn is_for_canvas(part: &Element) -> bool {
@@ -790,6 +814,20 @@ impl<'a> Graph<'a> {
             entries.push(self.ids[id]);
         }
         entries
+    }
+
+    /// Have the loader set a property of an object by its name.
+    fn runtime_attribute(&mut self, object: usize, path: &str, value: Value) {
+        let path = self.string(path);
+        let pair = self.add(
+            "UINibKeyValuePair",
+            vec![
+                ("UIObject", at(object)),
+                ("UIValue", value),
+                ("UIKeyPath", at(path)),
+            ],
+        );
+        self.runtime_attributes.push((object, pair));
     }
 
     /// The objects the nib lists: the ones at the top, what each of those holds, and
@@ -1200,12 +1238,21 @@ fn class_rank(element: &Element) -> usize {
     [
         "constraint",
         "", // This is `OUTSIDE`.
+        "activityIndicatorView",
         "button",
         "command",
         "containerView",
+        "control",
         "imageView",
         "label",
         "menu",
+        "pageControl",
+        "progressView",
+        "scrollView",
+        "slider",
+        "stackView",
+        "stepper",
+        "switch",
         "tableView",
         "tableViewCell",
         "tableViewCellContentView",
@@ -1409,6 +1456,9 @@ fn segue_trigger(control: &Element) -> Result<i64, String> {
     match control.name.as_str() {
         "button" => control_event("touchUpInside"),
         "textField" => control_event("editingDidEnd"),
+        "control" | "pageControl" | "slider" | "stepper" | "switch" => {
+            control_event("valueChanged")
+        }
         other => Err(format!("a <segue> from a <{other}> is not supported yet")),
     }
 }
@@ -1879,10 +1929,8 @@ fn segue_template(graph: &mut Graph, segue: &Element) -> Result<usize, String> {
 /// Refuse what a controller's element holds and this does not compile. What only
 /// the canvas uses is left out: a simulated bar, or a size to draw at.
 fn refuse_controller_contents(controller: &Element) -> Result<(), String> {
-    const KNOWN: [&str; 10] = [
+    const KNOWN: [&str; 8] = [
         "userDefinedRuntimeAttributes",
-        "view",
-        "tableView",
         "navigationItem",
         "navigationBar",
         "tabBar",
@@ -1893,6 +1941,7 @@ fn refuse_controller_contents(controller: &Element) -> Result<(), String> {
     ];
     let is_compiled = |child: &Element| {
         KNOWN.contains(&child.name.as_str())
+            || child.attribute("key") == Some("view")
             || is_for_canvas(child)
             || (child.name == "toolbarItems" && child.children.is_empty())
     };
@@ -2098,6 +2147,8 @@ struct Scope<'a> {
     unnamed: usize,
     /// The scene whose controller loads the view.
     scene: Option<&'a Scene<'a>>,
+    /// The view that all the others are in, by identifier.
+    root: Option<&'a str>,
 }
 
 /// Build a view and what it holds, for the controller of a scene if one loads it. The rows
@@ -2112,6 +2163,7 @@ fn view_tree(
     let mut scope = Scope {
         unnamed: graph.string(""),
         scene,
+        root: root.attribute("id"),
         ..Scope::default()
     };
     declare(graph, root, &mut scope)?;
@@ -2157,12 +2209,23 @@ fn declared_constraints(element: &Element) -> impl Iterator<Item = &Element> {
         .flat_map(|constraints| &constraints.children)
 }
 
-/// What the constraints an element holds relate, by identifier.
-fn related_by_constraints(element: &Element) -> impl Iterator<Item = &str> {
-    declared_constraints(element).flat_map(|constraint| {
+/// What the constraints an element holds relate, and what a stack view arranges, by
+/// identifier.
+fn related_by_layout(element: &Element) -> impl Iterator<Item = &str> {
+    let constrained = declared_constraints(element).flat_map(|constraint| {
         let first = constraint.attribute("firstItem");
         let first = first.or_else(|| element.attribute("id"));
         first.into_iter().chain(constraint.attribute("secondItem"))
+    });
+    constrained.chain(stack::arranged(element))
+}
+
+/// Whether a view has a constraint for its own width or height, which is a number.
+fn has_size(element: &Element) -> bool {
+    let id = element.attribute("id");
+    constraints(element).any(|constraint| {
+        let first = constraint.attribute("firstItem");
+        (first.is_none() || first == id) && constraint.attribute("secondItem").is_none()
     })
 }
 
@@ -2197,13 +2260,17 @@ fn declare<'a>(
         let object = graph.reserve("UILayoutGuide");
         graph.ids.insert(id_of(guide)?.to_string(), object);
     }
+    for guide in scroll::guides(element) {
+        let object = graph.reserve(guide.class);
+        graph.ids.insert(id_of(guide.element)?.to_string(), object);
+    }
     for constraint in constraints(element) {
         let object = graph.reserve("NSLayoutConstraint");
         graph.ids.insert(id_of(constraint)?.to_string(), object);
     }
     // A constraint removed at build time still says its views do not use their
     // frames: the program replaces it with one of its own.
-    scope.constrained.extend(related_by_constraints(element));
+    scope.constrained.extend(related_by_layout(element));
     if element.name == "tableViewCell" {
         let labels = table::LABELS.iter();
         let labels = labels.filter_map(|name| element.attribute(name));
@@ -2268,16 +2335,19 @@ fn build_view(
         "imageView" => image_view_attributes(graph, element, &mut attributes)?,
         "tableView" => table::attributes(graph, scope, element, &mut attributes)?,
         "tableViewCell" => table::cell_attributes(graph, element, frame, &mut attributes)?,
-        _ => {}
+        "scrollView" => scroll::attributes(element, &mut attributes)?,
+        "stackView" => stack::attributes(graph, element, &children, &mut attributes)?,
+        _ => controls::attributes(graph, element, &mut attributes)?,
     }
     name_class(graph, element, stock_class, &mut attributes);
     graph.fill(object, attributes);
 
-    // `ibtool` lists an empty guide for a scene's view, and for every other view
-    // that declares a safe area, whether or not a constraint uses it.
+    // `ibtool` lists an empty guide for a scene's view, and for each guide that any
+    // view declares, whether or not a constraint uses it.
     let mut contents = Vec::new();
-    let is_plain_root = is_scene_view && element.name != "tableView";
-    if is_plain_root || safe_area(element).is_some() {
+    let has_safe_area = safe_area(element).is_some()
+        || (is_scene_view && ["view", "scrollView", "stackView"].contains(&element.name.as_str()));
+    for _ in 0..usize::from(has_safe_area) + scroll::guides(element).count() {
         let placeholder = graph.add(
             "UILayoutGuide",
             vec![
@@ -2349,7 +2419,12 @@ fn view_attributes(
     if !is("opaque", "NO") && !is_symbol {
         attributes.push(("UIOpaque", Value::Empty));
     }
-    if is("hidden", "YES") {
+    let is_hidden = match element.name.as_str() {
+        // This one shows or hides itself when it stops, whatever the document says.
+        "activityIndicatorView" if !is("animating", "YES") => is("hidesWhenStopped", "YES"),
+        _ => is("hidden", "YES"),
+    };
+    if is_hidden {
         attributes.push(("UIHidden", Value::Empty));
     }
     if let Some(tag) = number_attribute(element, "tag")? {
@@ -2365,11 +2440,20 @@ fn view_attributes(
         attributes.push(("UIAutoresizeSubviews", Value::Empty));
     }
     // Auto Layout: whether the frame still counts. A view that constraints place has the
-    // mask that changes nothing.
-    let is_placed =
-        is("translatesAutoresizingMaskIntoConstraints", "NO") && scope.constrained.contains(id);
+    // mask that changes nothing. The view of a controller has the frame that the controller
+    // gives it, unless a constraint says how large it is. Nothing else in the nib places
+    // the view of a xib.
+    let is_root = scope.root == Some(id);
+    let is_placed = is("translatesAutoresizingMaskIntoConstraints", "NO")
+        && (scope.constrained.contains(id) || (is_root && scope.scene.is_none()));
+    let is_without_frame = if is_root && scope.scene.is_some() {
+        has_size(element)
+    } else {
+        is_placed
+    };
     // The mask is a bit field carried in the value itself, not an object.
-    let mask = if is_placed {
+    let keeps_mask = graph.context.is_xib() && !is_root && !layout::is_old(graph.context);
+    let mask = if is_placed && !keeps_mask {
         FIXED
     } else {
         autoresizing(element)
@@ -2396,7 +2480,7 @@ fn view_attributes(
     }
 
     // The constraints this view holds, and its safe area when one of those uses it.
-    if is_placed {
+    if is_without_frame {
         attributes.push((
             "UIViewDoesNotTranslateAutoresizingMaskIntoConstraints",
             Value::Empty,
@@ -2421,39 +2505,29 @@ fn view_attributes(
             attributes.push(("UIViewLayoutGuides", at(array)));
         }
     }
-    for (key, kind, normal) in [
-        ("UIViewContentHuggingPriority", "HuggingPriority", 250.0),
+    for guide in scroll::guides(element) {
+        scroll::fill_guide(graph, &guide, object)?;
+    }
+    for (key, kind, unset, stock) in [
+        (
+            "UIViewContentHuggingPriority",
+            "HuggingPriority",
+            250.0,
+            stock_hugging(element),
+        ),
         (
             "UIViewContentCompressionResistancePriority",
             "CompressionResistancePriority",
             750.0,
+            (750.0, 750.0),
         ),
     ] {
-        let horizontal = number_attribute(element, &format!("horizontal{kind}"))?;
-        let vertical = number_attribute(element, &format!("vertical{kind}"))?;
-        if horizontal.is_some() || vertical.is_some() {
-            let pair = format!(
-                "{{{}, {}}}",
-                horizontal.unwrap_or(normal),
-                vertical.unwrap_or(normal)
-            );
+        let horizontal = number_attribute(element, &format!("horizontal{kind}"))?.unwrap_or(unset);
+        let vertical = number_attribute(element, &format!("vertical{kind}"))?.unwrap_or(unset);
+        if (horizontal, vertical) != stock {
+            let pair = format!("{{{horizontal}, {vertical}}}");
             attributes.push((key, at(graph.string(&pair))));
         }
-    }
-
-    // The buttons that are only a symbol keep to its size.
-    let is_symbol_button = ["detailDisclosure", "infoLight", "infoDark", "contactAdd"]
-        .iter()
-        .any(|kind| is("buttonType", kind));
-    if (is_symbol_button || is_tab_bar)
-        && !attributes
-            .iter()
-            .any(|(key, _)| *key == "UIViewContentHuggingPriority")
-    {
-        attributes.push((
-            "UIViewContentHuggingPriority",
-            at(graph.string("{250, 250}")),
-        ));
     }
 
     margins(element, &mut attributes)?;
@@ -2477,6 +2551,23 @@ fn view_attributes(
     ));
     attributes.push(("UIViewLargeContentStoredProperties", Value::Nil));
     Ok((attributes, held))
+}
+
+/// How firmly a new object of the class keeps to the size of its content, across and
+/// down. `ibtool` writes only what differs from that.
+fn stock_hugging(element: &Element) -> (f64, f64) {
+    match element.name.as_str() {
+        "activityIndicatorView" | "pageControl" | "stepper" | "switch" | "tabBar" => (750.0, 750.0),
+        "progressView" | "slider" => (250.0, 750.0),
+        "button"
+            if ["detailDisclosure", "infoLight", "infoDark", "contactAdd"]
+                .iter()
+                .any(|kind| element.attribute("buttonType") == Some(*kind)) =>
+        {
+            (750.0, 750.0)
+        }
+        _ => (250.0, 250.0),
+    }
 }
 
 /// The class an element's `customClass` names, as the runtime knows it: a Swift
@@ -2651,6 +2742,30 @@ fn ratio(text: &str) -> Option<f32> {
     }
 }
 
+/// A constraint of the system, which makes an attribute of two objects equal.
+fn system_constraint(
+    graph: &mut Graph,
+    name: &str,
+    attribute: u8,
+    first: usize,
+    second: usize,
+) -> usize {
+    let identifier = graph.string(name);
+    graph.add(
+        "NSLayoutConstraint",
+        vec![
+            ("NSFirstItem", at(first)),
+            ("NSFirstAttributeV2", Value::Small(attribute)),
+            ("NSFirstAttribute", Value::Small(attribute)),
+            ("NSSecondItem", at(second)),
+            ("NSSecondAttributeV2", Value::Small(attribute)),
+            ("NSSecondAttribute", Value::Small(attribute)),
+            ("NSShouldBeArchived", Value::Flag),
+            ("NSLayoutIdentifier", at(identifier)),
+        ],
+    )
+}
+
 /// Fill in a view's safe area guide, with the constraints that pin it to the view
 /// until the system moves it.
 fn fill_safe_area(graph: &mut Graph, guide: usize, view: usize) {
@@ -2662,20 +2777,8 @@ fn fill_safe_area(graph: &mut Graph, guide: usize, view: usize) {
         ("right", 2, view, guide),
     ]
     .map(|(side, attribute, first, second)| {
-        let identifier = graph.string(&format!("{IDENTIFIER}-{side}"));
-        graph.add(
-            "NSLayoutConstraint",
-            vec![
-                ("NSFirstItem", at(first)),
-                ("NSFirstAttributeV2", Value::Small(attribute)),
-                ("NSFirstAttribute", Value::Small(attribute)),
-                ("NSSecondItem", at(second)),
-                ("NSSecondAttributeV2", Value::Small(attribute)),
-                ("NSSecondAttribute", Value::Small(attribute)),
-                ("NSShouldBeArchived", Value::Flag),
-                ("NSLayoutIdentifier", at(identifier)),
-            ],
-        )
+        let name = format!("{IDENTIFIER}-{side}");
+        system_constraint(graph, &name, attribute, first, second)
     });
     let system_constraints = graph.collection("NSArray", &sides);
     let identifier = graph.string(IDENTIFIER);
@@ -2705,6 +2808,15 @@ fn class_for_element(name: &str) -> Result<&'static str, String> {
         "tableView" => "UITableView",
         "tableViewCell" => "UITableViewCell",
         "tableViewCellContentView" => "UITableViewCellContentView",
+        "scrollView" => "UIScrollView",
+        "stackView" => "UIStackView",
+        "control" => "UIControl",
+        "switch" => "UISwitch",
+        "slider" => "UISlider",
+        "stepper" => "UIStepper",
+        "progressView" => "UIProgressView",
+        "pageControl" => "UIPageControl",
+        "activityIndicatorView" => "UIActivityIndicatorView",
         other => return Err(format!("<{other}> is not supported yet")),
     })
 }
@@ -2891,8 +3003,12 @@ fn text_alignment(element: &Element) -> u8 {
     }
 }
 
-/// What every control has: its state, and where its content sits.
-fn control_attributes(element: &Element, attributes: &mut Attributes) -> Result<(), String> {
+/// What every control has: its state, where its content sits, and what it shows.
+fn control_attributes(
+    graph: &mut Graph,
+    element: &Element,
+    attributes: &mut Attributes,
+) -> Result<(), String> {
     for (name, value, key) in [
         ("highlighted", "YES", "UIHighlighted"),
         ("selected", "YES", "UISelected"),
@@ -2917,6 +3033,16 @@ fn control_attributes(element: &Element, attributes: &mut Attributes) -> Result<
         &["center", "left", "right", "fill", "leading", "trailing"],
     )?;
     attributes.extend(horizontal.map(|alignment| ("UIContentHorizontalAlignment", alignment)));
+    let is = |name: &str| element.attribute(name) == Some("YES");
+    if element.name == "button" && is("pointerInteraction") {
+        attributes.push(("UIPointerInteractionEnabled", Value::Empty));
+    }
+    if is("showsMenuAsPrimaryAction") {
+        attributes.push(("UIContextMenuIsPrimary", Value::Empty));
+    }
+    if let Some(tip) = text_of(element, "toolTip")? {
+        attributes.push(("UIToolTip", at(graph.string(&tip))));
+    }
     Ok(())
 }
 
@@ -2926,13 +3052,7 @@ fn button_attributes(
     attributes: &mut Attributes,
 ) -> Result<(), String> {
     let is = |name: &str| element.attribute(name) == Some("YES");
-    control_attributes(element, attributes)?;
-    if is("pointerInteraction") {
-        attributes.push(("UIPointerInteractionEnabled", Value::Empty));
-    }
-    if is("showsMenuAsPrimaryAction") {
-        attributes.push(("UIContextMenuIsPrimary", Value::Empty));
-    }
+    control_attributes(graph, element, attributes)?;
 
     let kind = match element.attribute("buttonType") {
         Some("custom") | None => 0,
@@ -3441,6 +3561,8 @@ fn margins(element: &Element, attributes: &mut Attributes) -> Result<(), String>
         let margins = rect(edge("top")?, edge(left)?, edge("bottom")?, edge(right)?);
         attributes.push(("UIViewLayoutMargins", margins));
     }
+    let stock = stack::stock_margins(element);
+    attributes.extend(stock.map(|margins| ("UIViewLayoutMargins", margins)));
     if element.attribute("layoutMarginsFollowReadableWidth") == Some("YES") {
         attributes.push(("UIViewLayoutMarginsFollowReadableWidth", Value::Empty));
     }
@@ -3463,22 +3585,14 @@ fn runtime_attributes(graph: &mut Graph, element: &Element, object: usize) -> Re
     let declared = element
         .children_named("userDefinedRuntimeAttributes")
         .flat_map(|attributes| &attributes.children);
+    controls::size_attribute(graph, element, object);
     for attribute in declared {
         let path = attribute
             .attribute("keyPath")
             .ok_or("a user-defined runtime attribute has no key path")?;
         let value = runtime_value(graph, attribute)
             .map_err(|error| format!("the runtime attribute '{path}': {error}"))?;
-        let path = graph.string(path);
-        let pair = graph.add(
-            "UINibKeyValuePair",
-            vec![
-                ("UIObject", at(object)),
-                ("UIValue", value),
-                ("UIKeyPath", at(path)),
-            ],
-        );
-        graph.runtime_attributes.push((object, pair));
+        graph.runtime_attribute(object, path, value);
     }
     Ok(())
 }
@@ -3632,7 +3746,7 @@ fn text_field_attributes(
     attributes: &mut Attributes,
 ) -> Result<(), String> {
     let is = |name: &str| element.attribute(name) == Some("YES");
-    control_attributes(element, attributes)?;
+    control_attributes(graph, element, attributes)?;
     // The text of such a field has the font and the colour, and the field itself has none.
     let is_attributed = is("usesAttributedText") || is("allowsEditingTextAttributes");
     let attributed = match text::has_attributed(element, graph.context.plug_in) {
@@ -4698,7 +4812,7 @@ mod tests {
     #[test]
     fn a_storyboard_using_something_unsupported_is_refused() {
         let text = "<document initialViewController=\"V-1\"><scenes><scene><objects>\
-                    <viewController id=\"V-1\"><view id=\"WV-1\"><subviews>\
+                    <viewController id=\"V-1\"><view key=\"view\" id=\"WV-1\"><subviews>\
                     <datePicker id=\"D-1\"/></subviews></view></viewController>\
                     </objects></scene></scenes></document>";
         let document = xml::parse(text).expect("parses");
@@ -4852,10 +4966,22 @@ mod tests {
                 "pop-up button has no command",
             ),
             // Their own settings are not compiled, so the view would lose them.
-            (inside("switch", ""), "<switch>"),
-            (inside("slider", ""), "<slider>"),
-            (inside("stackView", ""), "<stackView>"),
-            (inside("scrollView", ""), "<scrollView>"),
+            (inside("segmentedControl", ""), "<segmentedControl>"),
+            (inside("textView", ""), "<textView>"),
+            // `ibtool` itself ends without a message for this one.
+            (
+                inside("control", "<subviews><view id=\"I-1\"/></subviews>"),
+                "<subviews>",
+            ),
+            (
+                inside("stackView", "<variation key=\"default\"/>"),
+                "<variation>",
+            ),
+            (inside("stackView axis=\"depth\"", ""), "axis=\"depth\""),
+            (
+                inside("scrollView", "<refreshControl key=\"refreshControl\"/>"),
+                "<refreshControl>",
+            ),
             (
                 inside("tableView", "<refreshControl key=\"refreshControl\"/>"),
                 "<refreshControl>",
@@ -4877,10 +5003,7 @@ mod tests {
                 ),
                 "<sections>",
             ),
-            (
-                inside("activityIndicatorView", ""),
-                "<activityIndicatorView>",
-            ),
+            (inside("activityIndicatorView style=\"huge\"", ""), "'huge'"),
             (
                 inside(
                     "label",
@@ -5131,6 +5254,43 @@ mod tests {
     }
 
     #[test]
+    fn stack_views_are_the_ones_ibtool_writes() {
+        // Every distribution and alignment, margins, one stack view in another, and stack
+        // views that are the view of their controller.
+        let compiled = compile(&source("Stacks.storyboard"), "Stacks", None).expect("compiles");
+        assert_same_catalogue(&compiled, "Stacks.storyboardc");
+    }
+
+    #[test]
+    fn controls_are_the_ones_ibtool_writes() {
+        // Switches, sliders, steppers, page controls, progress views, activity indicators
+        // and controls of the app, with each of their settings, actions and segues.
+        let compiled = compile(&source("Controls.storyboard"), "Controls", None).expect("compiles");
+        assert_same_catalogue(&compiled, "Controls.storyboardc");
+    }
+
+    #[test]
+    fn scroll_views_and_controls_are_the_ones_ibtool_writes_for_each_deployment_target() {
+        // A page that scrolls, with the guides of its content and its frame, each setting,
+        // and views that take another size than the document gives. The xib has a switch
+        // with and without a frame, which stays as large as the document says.
+        for (folder, targets) in [("iOS16/", ["15.0", "16.4"]), ("", ["17.0", "27.0"])] {
+            for target in targets {
+                let options = Options {
+                    minimum_os: Some(target),
+                    ..Options::default()
+                };
+                let scrolls = source("Scrolls.storyboard");
+                let compiled = compile_for(&scrolls, "Scrolls", options).expect("compiles");
+                assert_same_catalogue(&compiled, &format!("{folder}Scrolls.storyboardc"));
+                let controls = source("Controls.xib");
+                let compiled = compile_for(&controls, "Controls", options).expect("compiles");
+                assert_same_as_ibtool(&compiled, "Controls.nib", &format!("{folder}Controls.nib"));
+            }
+        }
+    }
+
+    #[test]
     fn a_controller_that_two_others_hold_is_refused() {
         let hold = |id: &str, tabs: &str| {
             let relationships: String = tabs
@@ -5236,8 +5396,8 @@ mod tests {
 
     #[test]
     fn a_document_is_compiled_for_the_xcode_that_wrote_it() {
-        // Buttons without a font or a colour, and attributed text fields, from Xcode 27 and
-        // from a document that names no version.
+        // Buttons without a font or a colour, attributed text fields and a switch, from
+        // Xcode 27 and from a document that names no version.
         let mut document = source("Versions.storyboard");
         let compiled = compile(&document, "Versions", None).expect("compiles");
         assert_same_catalogue(&compiled, "Versions.storyboardc");
@@ -5298,6 +5458,7 @@ mod tests {
         };
         for name in [
             "Buttons",
+            "Controls",
             "Menus",
             "Scenes",
             "Settings",
@@ -5310,7 +5471,7 @@ mod tests {
             let compiled = compile_for(&document, name, in_base).expect("compiles");
             assert_same_catalogue(&compiled, &format!("Base.lproj/{name}.storyboardc"));
         }
-        for name in ["Cell", "Menu"] {
+        for name in ["Cell", "Controls", "Menu"] {
             let document = source(&format!("{name}.xib"));
             let compiled = compile_for(&document, name, in_base).expect("compiles");
             let nib = format!("{name}.nib");
