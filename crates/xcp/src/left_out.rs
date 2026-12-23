@@ -7,7 +7,7 @@ use std::path::Path;
 
 use crate::filetype;
 use crate::pbxproj::{self, PbxObject, PbxProject, settings_of};
-use crate::settings::{ResolvedSettings, is_path_like};
+use crate::settings::{ResolvedSettings, is_path_like, on_disk};
 
 /// The messages about one build, each one line.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -190,7 +190,7 @@ impl Check<'_> {
                         name_of(reference)
                     ));
                 } else if let Some(path) = all_paths.get(&reference.id) {
-                    self.file(phase, path, slice);
+                    self.file(phase, &on_disk(path), slice);
                 }
             }
         }

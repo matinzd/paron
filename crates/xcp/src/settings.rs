@@ -309,9 +309,6 @@ pub struct ResolvedSettings {
     pub target: String,
     pub configuration: String,
     pub settings: BTreeMap<String, String>,
-    /// The path that the project gives to a file, for each file and folder that the disk
-    /// has in another case.
-    pub written: BTreeMap<PathBuf, PathBuf>,
 }
 
 impl ResolvedSettings {
@@ -337,14 +334,10 @@ impl ResolvedSettings {
     /// Whether `EXCLUDED_SOURCE_FILE_NAMES` leaves a file out of the build. The names in
     /// `INCLUDED_SOURCE_FILE_NAMES` are stronger. An archive has no files that are only for
     /// previews.
+    ///
+    /// `path` is the one that the project writes: as in Xcode, it counts, and not the one
+    /// on the disk.
     pub fn leaves_out(&self, path: &Path) -> bool {
-        // As in Xcode, the name in the project counts, not the one on the disk.
-        let written = path.ancestors().find_map(|folder| {
-            let written = self.written.get(folder)?;
-            let rest = path.strip_prefix(folder).ok()?;
-            Some(written.components().chain(rest.components()).collect())
-        });
-        let path = &written.unwrap_or_else(|| path.to_path_buf());
         if self.text("ACTION") == "install" && self.is_development_asset(path) {
             return true;
         }
@@ -938,10 +931,9 @@ mod tests {
                     ("SRCROOT", &dir.to_string_lossy()),
                     ("DEVELOPMENT_ASSET_PATHS", assets),
                 ]),
-                written: BTreeMap::from([(dir.join("Previews"), dir.join("previews"))]),
                 ..ResolvedSettings::default()
             };
-            settings.leaves_out(&dir.join("Previews/a.txt"))
+            settings.leaves_out(&dir.join("previews/a.txt"))
         };
         assert!(is_left_out("previews"));
         assert!(is_left_out("previews/a.txt"));

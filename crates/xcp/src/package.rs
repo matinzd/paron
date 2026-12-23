@@ -7,6 +7,7 @@
 //! something that can be installed rather than a bare binary.
 
 use std::collections::BTreeMap;
+use std::ffi::OsStr;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -97,7 +98,7 @@ pub fn assemble(spec: &BundleSpec<'_>) -> io::Result<AppBundle> {
             ));
         }
         let copied = copy_resource(resource, &app_path, module, spec.minimum_os);
-        let stem = source.file_stem().and_then(|stem| stem.to_str());
+        let stem = path.file_stem().and_then(|stem| stem.to_str());
         match copied {
             // The app starts without it: see `set_launch_screen`.
             Err(error)
@@ -225,8 +226,9 @@ pub fn sign_bundle(
 ///
 /// When the code of a framework is not in it: signing would change another file.
 pub fn code_in(copy: &Path) -> io::Result<Option<PathBuf>> {
-    let extension = copy.extension().and_then(|it| it.to_str());
-    Ok(match extension.unwrap_or_default() {
+    // The copy has the name of the project, which can be in any case.
+    let extension = copy.extension().unwrap_or_default().to_string_lossy();
+    Ok(match extension.to_ascii_lowercase().as_str() {
         "dylib" => Some(copy.to_path_buf()),
         "framework" => {
             let bytes = fs::read(copy.join("Info.plist")).ok();
@@ -436,20 +438,16 @@ fn set_string(dict: &mut PlistDict, key: &str, value: &str) {
 /// belongs to. The two kinds that become several files, `.xcassets` and
 /// `.xcstrings`, are not covered: they have no one path.
 pub(crate) fn bundled_path(resource: &crate::pbxproj::Resource) -> PathBuf {
-    let mut path = match &resource.destination {
+    let path = match &resource.destination {
         Some(relative) => PathBuf::from(relative),
         None => PathBuf::from(resource.source.file_name().unwrap_or_default()),
     };
-    if let Some(name) = compiled_counterpart(&resource.source)
-        .as_deref()
-        .and_then(Path::file_name)
-    {
-        path.set_file_name(name);
-        return path;
-    }
     match path.extension().and_then(|extension| extension.to_str()) {
         Some("storyboard") => path.with_extension("storyboardc"),
         Some("xib") => path.with_extension("nib"),
+        Some("xcassets") if compiled_counterpart(&resource.source).is_some() => {
+            path.with_file_name("Assets.car")
+        }
         _ => path,
     }
 }
@@ -513,7 +511,7 @@ fn copy_resource(
         .and_then(|extension| extension.to_str())
         == Some("xcstrings")
     {
-        compile_string_catalogue(&resource.source, destination)?;
+        compile_string_catalogue(resource, destination)?;
         return Ok(());
     }
     let target = destination.join(bundled_path(resource));
@@ -632,24 +630,24 @@ fn catalogue_colour_warnings(resources: &[crate::pbxproj::Resource]) -> io::Resu
 /// Refuse a string catalogue whose table another file makes too: one would replace the
 /// other in the app. Xcode has the same error.
 fn check_string_catalogues(resources: &[crate::pbxproj::Resource]) -> io::Result<()> {
-    let sources = || resources.iter().map(|resource| resource.source.as_path());
-    let is = |path: &Path, kinds: &[&str]| {
-        let kind = path.extension().and_then(|kind| kind.to_str());
+    let is = |resource: &crate::pbxproj::Resource, kinds: &[&str]| {
+        let kind = resource.source.extension().and_then(|kind| kind.to_str());
         kind.is_some_and(|kind| kinds.contains(&kind))
     };
-    for catalogue in sources().filter(|source| is(source, &["xcstrings"])) {
-        let mut others = sources().filter(|source| {
-            *source != catalogue
-                && source.file_stem() == catalogue.file_stem()
-                && is(source, &["strings", "stringsdict", "xcstrings"])
+    let table = |resource| bundled_path(resource).file_stem().map(OsStr::to_os_string);
+    for catalogue in resources.iter().filter(|it| is(it, &["xcstrings"])) {
+        let mut others = resources.iter().filter(|it| {
+            it.source != catalogue.source
+                && table(it) == table(catalogue)
+                && is(it, &["strings", "stringsdict", "xcstrings"])
         });
         if let Some(other) = others.next() {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
                 format!(
                     "{} cannot be in the bundle with another table of the same name: {}",
-                    catalogue.display(),
-                    other.display()
+                    catalogue.source.display(),
+                    other.source.display()
                 ),
             ));
         }
@@ -659,11 +657,16 @@ fn check_string_catalogues(resources: &[crate::pbxproj::Resource]) -> io::Result
 
 /// Compile a `.xcstrings` into the `.strings` files the system reads.
 ///
-/// The table is named after the file: `Localizable.xcstrings` becomes
+/// The table is named after the file in the project: `Localizable.xcstrings` becomes
 /// `Localizable.strings` in each language's `.lproj`.
-fn compile_string_catalogue(source: &Path, destination: &Path) -> io::Result<()> {
+fn compile_string_catalogue(
+    resource: &crate::pbxproj::Resource,
+    destination: &Path,
+) -> io::Result<()> {
+    let source = &resource.source;
     let text = fs::read_to_string(source)?;
-    let table = source
+    let table = bundled_path(resource);
+    let table = table
         .file_stem()
         .and_then(|stem| stem.to_str())
         .unwrap_or("Localizable");
@@ -968,6 +971,27 @@ mod tests {
         }
         // The catalogue itself is not shipped: it is a source, not a resource.
         assert!(!bundle.join("Localizable.xcstrings").exists());
+    }
+
+    #[test]
+    fn a_compiled_file_has_the_name_of_the_project() {
+        // Xcode 27.2 makes `Greeting.strings` of the file `greeting.xcstrings` on the disk.
+        let dir = temp_dir("compiled-name");
+        let resource = |source: &str, name: &str| crate::pbxproj::Resource {
+            source: dir.join(source),
+            destination: Some(name.to_string()),
+        };
+        let text = r#"{"strings": {"Hi": {"localizations": {
+            "de": {"stringUnit": {"state": "translated", "value": "Hallo"}}}}}}"#;
+        fs::write(dir.join("greeting.xcstrings"), text).unwrap();
+        let catalogue = resource("greeting.xcstrings", "Greeting.xcstrings");
+        let bundle = dir.join("bundle");
+        copy_resource(&catalogue, &bundle, None, None).expect("compiles");
+        let tables: Vec<_> = fs::read_dir(bundle.join("de.lproj")).unwrap().collect();
+        assert_eq!(tables[0].as_ref().unwrap().file_name(), "Greeting.strings");
+        fs::create_dir_all(dir.join("Main.storyboardc")).unwrap();
+        let compiled = resource("Main.storyboard", "main.storyboard");
+        assert_eq!(bundled_path(&compiled), Path::new("main.storyboardc"));
     }
 
     #[test]
@@ -1767,6 +1791,8 @@ mod tests {
         set_name("Other");
         assert_eq!(code(&framework), Some(framework.join("Other")));
         assert_eq!(code(&dir.join("a.txt")), None);
+        let library = dir.join("b.DYLIB");
+        assert_eq!(code(&library), Some(library.clone()));
         let library = dir.join("a.dylib");
         assert_eq!(code(&library), Some(library.clone()));
         // A file that is not in the framework: signing would change it.
