@@ -1,6 +1,6 @@
 # xcp: build iOS apps on Linux and macOS
 
-`xcp` builds Xcode projects into iOS apps, without Xcode's build system. It parses the
+`xcp` builds iOS apps from Xcode projects, without Xcode's build system. It parses the
 project, resolves settings, cross-compiles with clang and Swift for `arm64-apple-ios`,
 links against **Apple's own SDK stubs**, and packages the result. The app then runs on a
 device, using Apple's frameworks — nothing about the SDK is reimplemented, so anything an
