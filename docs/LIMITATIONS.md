@@ -110,8 +110,10 @@ An `Assets.car` compiled on a Mac has none of these limits ([`ASSETS.md`](ASSETS
 * **The scenes in a `.scnassets` folder** are copied and not converted, with a warning. Xcode
   makes them load faster, and changes a `.dae` file into a form that iOS can read.
 * **A string catalogue with substitutions** (`%#@files@`) stops the build.
-* **A launch screen storyboard** is not used, with a warning: the app starts with an empty launch
-  screen. One that is compiled on a Mac is used ([`ASSETS.md`](ASSETS.md)).
+* **A launch screen storyboard or xib** is not used, with a warning: the app starts with an empty
+  launch screen, and still fills the whole screen. One that is compiled on a Mac is used
+  ([`ASSETS.md`](ASSETS.md)). One that `xcp` cannot compile is left out, with a warning that says
+  why: code that loads it by name then fails.
 
 ## Parts of a project
 

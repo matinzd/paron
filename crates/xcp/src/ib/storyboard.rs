@@ -159,19 +159,23 @@ pub fn is_base(source: &Path, target: &Path) -> bool {
     })
 }
 
+/// Refuse a deployment target that names no version.
+pub fn check_target(minimum_os: Option<&str>) -> Result<(), String> {
+    match minimum_os {
+        Some(version) if version.split('.').any(|part| part.parse::<u32>().is_err()) => Err(
+            format!("the deployment target '{version}' is not a version"),
+        ),
+        _ => Ok(()),
+    }
+}
+
 /// Compile a document: a storyboard has scenes, a xib has its objects at the top.
 pub fn compile_for(
     document: &Element,
     name: &str,
     options: Options,
 ) -> Result<CompiledStoryboard, String> {
-    if let Some(version) = options.minimum_os
-        && version.split('.').any(|part| part.parse::<u32>().is_err())
-    {
-        return Err(format!(
-            "the deployment target '{version}' is not a version"
-        ));
-    }
+    check_target(options.minimum_os)?;
     let context = Context {
         resources: document.child("resources"),
         module: options.module,
