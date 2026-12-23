@@ -343,7 +343,8 @@ impl Compiler<'_> {
                 continue;
             };
             let path = set.join(file);
-            if !path.is_file() {
+            // `actool` finds only the files directly in the set.
+            if file.contains('/') || !path.is_file() {
                 self.warn(set, &format!("{file} is missing"));
                 continue;
             }
@@ -932,6 +933,7 @@ mod tests {
                  {"filename":"a.png","idiom":"universal","scale":"2x","resizing":{}},
                  {"filename":"b.png","idiom":"universal","scale":"2x"},
                  {"filename":"w.png","idiom":"ipad","scale":"2x","subtype":"mac-catalyst"},
+                 {"filename":"../Wide.imageset/a.png","idiom":"universal","scale":"3x"},
                  {"filename":"gone.png","idiom":"universal","scale":"3x"}]}"#,
             &["a.png", "b.png", "w.png"],
         );
@@ -945,6 +947,7 @@ mod tests {
                 "Tagged: on-demand resources are not supported: it is in the app itself, without \
                  its tags",
                 "Twice.colorset: another colour set is called `Twice`: this one is left out",
+                "Wide.imageset: ../Wide.imageset/a.png is missing",
                 "Wide.imageset: gone.png is missing",
                 "Wide.imageset: w.png is for Mac Catalyst: left out",
                 "Wide.imageset: b.png is for the same case as another image: left out",
