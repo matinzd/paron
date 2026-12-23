@@ -41,12 +41,12 @@ This is where Swift Build helps most.
 
 ### An app with CocoaPods
 
-[SwiftHub](https://github.com/khoren93/SwiftHub) (commit `5f44f53`) is an app from the App Store
-with 91 targets for its pods. `pod install` ran on a Mac first.
+[SwiftHub](https://github.com/khoren93/SwiftHub) (commit `5f44f53`) is an open source app
+with 60 pods, which have 91 targets. `pod install` ran on a Mac first.
 
 * **The description is right.** `xcp pif` describes the 94 targets as Xcode does. The only
   differences are the type of the privacy files and a path for the results of tests.
-* **All the pods build**, and the three scripts that CocoaPods adds to the app run.
+* **All the pods build**, and the two scripts that CocoaPods adds to this app run.
 * **The app builds with help.** It uses the Swift names of its texts and images, which `xcp` can't
   write yet. For this trial they came from the build of Xcode.
 * **The app starts, and then stops at its first icon.** Its icons are PDF files, which `xcp` ships
@@ -61,7 +61,7 @@ So both gaps are in `xcp`, not in Swift Build. The engine of `xcp` has the same 
 
 The container needed more for the scripts: `rsync`, `file` and `bsdextrautils`, and a `/bin/sh` that
 is `bash`, as on a Mac. SwiftLint and the code generator of Apollo are programs for the Mac in their
-pods. They were skipped, because the code that they make is in the repository.
+pods. They were skipped: the generated code is in the repository, and SwiftLint makes none.
 
 ## What does not work
 

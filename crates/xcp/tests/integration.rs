@@ -1070,3 +1070,77 @@ fn a_dynamic_library_has_the_packages_of_its_static_code() {
     let output = try_build(&folder, "App", "Debug", &build, &target, false);
     output.expect("builds");
 }
+
+/// A project of an older Xcode has its packages as folders. Xcode builds only the ones
+/// that a target uses, and takes such a folder instead of a remote package of its name.
+#[test]
+fn a_package_that_is_only_a_folder_of_the_project_is_built() {
+    let Some(target) = mac_target() else {
+        return;
+    };
+    let folder = std::env::temp_dir().join("xcp_test_folder_package");
+    let _ = std::fs::remove_dir_all(&folder);
+    for part in ["App.xcodeproj", "Kit/Sources/Kit", "Another", "Unused"] {
+        std::fs::create_dir_all(folder.join(part)).expect("makes a folder");
+    }
+    let write = |name: &str, text: &str| std::fs::write(folder.join(name), text).expect("writes");
+    write(
+        "Kit/Package.swift",
+        "// swift-tools-version: 5.9\nimport PackageDescription\nlet package = Package(name: \"Kit\", \
+         products: [.library(name: \"Kit\", targets: [\"Kit\"])], targets: [.target(name: \"Kit\")])\n",
+    );
+    write(
+        "Kit/Sources/Kit/Kit.swift",
+        "public func kit() -> Int { 42 }\n",
+    );
+    write(
+        "Unused/Package.swift",
+        "let package = Package(name: \"Unused\", dependencies: [.package(path: \"../Kit\")])\n",
+    );
+    // This one has a target with the name of the product, and does not export it.
+    write(
+        "Another/Package.swift",
+        "let package = Package(name: \"Another\", products: [], targets: [.target(name: \"Kit\")])\n",
+    );
+    write("main.swift", "import Kit\nprint(kit())\n");
+    let project = |product: &str| {
+        let text = r#"{ objects = {
+            A1 = {isa = PBXProject; mainGroup = G1; targets = (T1); buildConfigurationList = L1; packageReferences = (R1); };
+            R1 = {isa = XCRemoteSwiftPackageReference; repositoryURL = "file:///nonexistent/kit.git";
+                  requirement = {kind = exactVersion; version = 1.0.0; }; };
+            D1 = {isa = XCSwiftPackageProductDependency; productName = PRODUCT; };
+            G1 = {isa = PBXGroup; children = (F1, F2, F3, F4); sourceTree = "<group>"; };
+            F4 = {isa = PBXFileReference; path = Another; sourceTree = "<group>"; };
+            F1 = {isa = PBXFileReference; path = main.swift; sourceTree = "<group>"; };
+            F2 = {isa = PBXFileReference; lastKnownFileType = wrapper; path = Kit; sourceTree = "<group>"; };
+            F3 = {isa = PBXFileReference; lastKnownFileType = folder; path = Unused; sourceTree = "<group>"; };
+            B1 = {isa = PBXBuildFile; fileRef = F1; };
+            B2 = {isa = PBXBuildFile; productRef = D1; };
+            S1 = {isa = PBXSourcesBuildPhase; files = (B1); };
+            K1 = {isa = PBXFrameworksBuildPhase; files = (B2); };
+            L1 = {isa = XCConfigurationList; buildConfigurations = (C1); };
+            C1 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {
+                  PRODUCT_NAME = "$(TARGET_NAME)"; SWIFT_VERSION = 5.0; }; };
+            T1 = {isa = PBXNativeTarget; name = App; buildPhases = (S1, K1); packageProductDependencies = (D1);
+                  buildConfigurationList = L1; productType = "com.apple.product-type.tool"; };
+        }; rootObject = A1; }"#;
+        write(
+            "App.xcodeproj/project.pbxproj",
+            &text.replace("PRODUCT;", &format!("{product};")),
+        );
+        try_build(&folder, "App", "Debug", &folder.join("b"), &target, false)
+    };
+    project("Kit").expect("builds");
+    // The message names the packages that cannot be read: the product may be in them.
+    for product in ["Unused", "Missing"] {
+        let error = project(product).expect_err("stops").to_string();
+        for part in [
+            product,
+            "not read: ",
+            "Unused/Package.swift: ",
+            "depends on other",
+        ] {
+            assert!(error.contains(part), "no {part}: {error}");
+        }
+    }
+}

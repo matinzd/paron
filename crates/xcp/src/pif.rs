@@ -19,7 +19,8 @@ use crate::filetype::{self, Rule};
 use crate::formats::plist::Plist;
 use crate::formats::xml::Element;
 use crate::pbxproj::{
-    PbxObject, PbxProject, list_folder, plist_to_setting_string, settings_of, strings_of,
+    PbxObject, PbxProject, is_swift_package, list_folder, plist_to_setting_string, settings_of,
+    strings_of,
 };
 
 /// A project of the workspace.
@@ -396,10 +397,18 @@ impl<'a> Writer<'a> {
 
     fn synchronized_files(&self, group: &PbxObject) -> Vec<FolderFile> {
         let paths = self.project().resolve_all_file_paths(&self.directory());
-        let whole = group.strings("explicitFolders").unwrap_or_default();
+        let mut whole = group.strings("explicitFolders").unwrap_or_default();
         let mut found = Vec::new();
         if let Some(folder) = paths.get(&group.id) {
             list_folder(folder, "", &whole, &mut found);
+            // The targets that need a package name it.
+            found.retain(|it| !is_swift_package(&folder.join(it)));
+            // A link to a folder is copied as it is.
+            whole.extend(found.iter().filter_map(|it| {
+                let path = folder.join(it);
+                (path.is_symlink() && path.is_dir() && !filetype::is_package(&path))
+                    .then(|| it.clone())
+            }));
         }
         found
             .into_iter()
@@ -477,7 +486,7 @@ impl<'a> Writer<'a> {
             value["productTypeIdentifier"] = json!(text(target, "productType"));
             // Not the name in the project file: Swift Build chooses `-lName` or a path by it.
             let scope = Scope {
-                project_dir: self.members[self.index].base_dir.clone(),
+                project_dir: self.directory(),
                 ..Scope::default()
             };
             let settings = self
@@ -716,7 +725,7 @@ impl<'a> Writer<'a> {
                     let folder = file.parent().unwrap_or(folder);
                     let folder = folder.strip_prefix(&directory).unwrap_or(folder);
                     let path = Path::new("$(PROJECT_DIR)").join(folder);
-                    let path = (setting, path.to_string_lossy().into_owned());
+                    let path = (setting, escaped(&path.to_string_lossy()));
                     if !all.search_paths.contains(&path) {
                         all.search_paths.push(path);
                     }
@@ -860,6 +869,18 @@ fn encoding(number: &str) -> Option<&'static str> {
         "2617245952" => "utf-32le",
         _ => return None,
     })
+}
+
+/// A path in a list of paths, which has spaces between them.
+fn escaped(path: &str) -> String {
+    let mut text = String::new();
+    for character in path.chars() {
+        if character.is_whitespace() || matches!(character, '\'' | '"' | '\\') {
+            text.push('\\');
+        }
+        text.push(character);
+    }
+    text
 }
 
 fn add_attributes(value: &mut Value, attributes: &[String]) -> Result<(), String> {
@@ -1022,12 +1043,33 @@ mod tests {
         let path = r#""projectDirPath" = "Below""#;
         let project = changed("xcp_pif_directory", r#""projectDirPath" = """#, path);
         let below = project.parent().unwrap().join("Below");
+        // The name of the product comes from a file in there.
+        let file = project.join("project.pbxproj");
+        let text = std::fs::read_to_string(&file).unwrap();
+        let settings = r#""buildSettings" = {"PRODUCT_NAME" = "$(TARGET_NAME)"; };"#;
+        let base =
+            r#""buildSettings" = {}; "baseConfigurationReference" = "000000000000000000000014";"#;
+        assert!(text.contains(settings));
+        std::fs::write(&file, text.replace(settings, base)).unwrap();
         std::fs::create_dir_all(below.join("Folder")).unwrap();
         std::fs::write(below.join("Folder/only.m"), "").unwrap();
+        std::fs::write(below.join("x.txt"), "PRODUCT_NAME = Named").unwrap();
+        std::fs::create_dir_all(below.join("Folder/Package")).unwrap();
+        std::fs::write(below.join("Folder/Package/Package.swift"), "").unwrap();
         let list = read(&project).unwrap();
         assert!(list.to_string().contains("only.m"), "{list}");
+        assert!(!list.to_string().contains("Package"), "{list}");
+        assert!(list.to_string().contains("Named.app"), "{list}");
         let described = projects(&list).into_values().next().unwrap();
         assert_eq!(described["projectDirectory"], json!(below));
+    }
+
+    #[test]
+    fn a_path_is_escaped_as_xcode_escapes_it() {
+        assert_eq!(
+            escaped("$(PROJECT_DIR)/Folder/It's $x"),
+            r"$(PROJECT_DIR)/Folder/It\'s\ $x"
+        );
     }
 
     #[test]

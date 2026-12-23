@@ -47,6 +47,9 @@ pub fn parse(text: &str) -> Result<Element, String> {
     parser.skip_misc()?;
     let root = parser.element(0)?;
     parser.skip_misc()?;
+    if !parser.rest().is_empty() {
+        return Err("there is content after the root element".to_string());
+    }
     Ok(root)
 }
 
@@ -189,6 +192,9 @@ impl Parser<'_> {
         }
         if self.pos >= self.bytes.len() {
             return Err("unterminated attribute value".to_string());
+        }
+        if self.text[start..self.pos].contains('<') {
+            return Err(format!("a '<' in the attribute value at {start}"));
         }
         let value = decode_entities(&self.text[start..self.pos]);
         self.pos += 1;
@@ -335,6 +341,8 @@ mod tests {
         assert!(parse("<a><b></a>").is_err(), "mismatched close accepted");
         assert!(parse("<a").is_err(), "unterminated tag accepted");
         assert!(parse("<a b=x/>").is_err(), "unquoted attribute accepted");
+        assert!(parse("<a/><b/>").is_err(), "a second root accepted");
+        assert!(parse("<a/>\n<!-- end -->\n").is_ok(), "a comment refused");
     }
 
     #[test]

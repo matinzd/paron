@@ -13,7 +13,7 @@ set -euo pipefail
 container=$(realpath "$1") target=$2 sdk=$3
 shift 3
 : "${SWIFT_BUILD:?}" "${PLATFORMS:?}"
-if [ -n "${XCP_SKIP_SCRIPTS:-}" ]; then
+if [ -n "${XCP_SKIP_SCRIPTS+set}" ]; then
     echo "XCP_SKIP_SCRIPTS is set, but Swift Build runs the scripts of a project" >&2
     exit 1
 fi
@@ -102,9 +102,10 @@ parameters = {
     "overrides": {"commandLine": {"table": table}},
 }
 targets = (item["contents"] for item in objects if item["type"] == "target")
-guid = next((it["guid"] for it in targets if it["name"] == target), None)
-if guid is None:
-    sys.exit(f"there is no target {target}")
+guids = [it["guid"] for it in targets if it["name"] == target]
+if len(guids) != 1:
+    sys.exit(f"there are {len(guids)} targets with the name {target}")
+guid = guids[0]
 request = {
     "parameters": parameters,
     "configuredTargets": [{"guid": guid, "parameters": parameters}],
