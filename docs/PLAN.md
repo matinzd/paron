@@ -61,6 +61,8 @@ the stage table in [`FEATURES.md`](FEATURES.md).
   `PATH`.
 * **Metal, Core Data and Core ML compilers.** Such files stop the build today, with
   the compiler they need named.
+* **Windows.** Parked for later. First test `xcp` in WSL and write a guide, then look at Windows
+  itself. Nothing of this is tested yet.
 * **Device families, watchOS and tvOS** — the platform abstraction is written to
   allow it; nothing else is.
 
