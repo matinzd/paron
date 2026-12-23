@@ -510,5 +510,19 @@ fn an_experimental_area_is_named_once_in_a_build() {
     std::fs::create_dir(root.join("Main.storyboardc")).unwrap();
     std::fs::write(root.join("Assets.car"), "").unwrap();
     let error = build_without_a_compiler(project);
+    assert!(error.contains("compil"), "it stopped the build: {error}");
+    assert!(!error.contains("experimental"), "got {error}");
+
+    // A tool has no bundle, so nothing compiles its resources.
+    std::fs::remove_dir(root.join("Main.storyboardc")).unwrap();
+    std::fs::remove_file(root.join("Assets.car")).unwrap();
+    let document = root.join("App.xcodeproj/project.pbxproj");
+    let text = std::fs::read_to_string(&document).unwrap();
+    let tool = text
+        .replace("product-type.application", "product-type.tool")
+        .replace("product-type.framework", "product-type.library.dynamic");
+    std::fs::write(&document, tool).unwrap();
+    let error = build_without_a_compiler(project);
+    assert!(error.contains("compil"), "it stopped the build: {error}");
     assert!(!error.contains("experimental"), "got {error}");
 }

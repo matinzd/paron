@@ -446,8 +446,12 @@ impl Executor {
                 eprintln!("xcp: warning: {warning}");
             }
             errors.extend(left_out.errors);
-            // A static library has no bundle, so its resources go nowhere.
-            if !project.is_static_library(name) {
+            // Only a bundle has resources. The app of a test bundle is not packaged.
+            let is_product = order.last() == Some(name);
+            if project.is_framework(name)
+                || is_product
+                    && (Self::is_application(project, name) || Self::is_test_bundle(project, name))
+            {
                 let mut own = project.resolve_resources(base_dir, name);
                 own.retain(|resource| !settings.leaves_out(&resource.source));
                 resources.extend(own);
