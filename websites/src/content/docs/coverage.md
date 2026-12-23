@@ -47,4 +47,4 @@ For projects the script counts names. "Known" means that the code of Paron uses 
 
 "No effect" means that the setting changes nothing in an app that Paron can build. "Not known" means that no code uses the name, and that there is no message.
 
-The [full report](https://github.com/matinzd/xcp/blob/master/docs/COVERAGE.md) lists every feature by name.
+The [full report](https://github.com/matinzd/paron/blob/master/docs/COVERAGE.md) lists every feature by name.

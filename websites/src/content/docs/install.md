@@ -26,7 +26,7 @@ Swift must have the same major and minor version as the compiler of the SDK. Tha
 ## Build Paron
 
 ```sh
-git clone https://github.com/matinzd/xcp.git paron
+git clone https://github.com/matinzd/paron.git
 cd paron
 make
 export PATH="$PWD/target/release:$PATH"

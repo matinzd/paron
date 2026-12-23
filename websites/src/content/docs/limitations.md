@@ -8,7 +8,7 @@ contents: true
 
 When something is not supported, the build **stops** and names it. It prints a **warning** when the app still works without it. The few cases that give **no message** are marked.
 
-This page has the limits that most projects can meet. The [full list](https://github.com/matinzd/xcp/blob/master/docs/LIMITATIONS.md) is in the repository.
+This page has the limits that most projects can meet. The [full list](https://github.com/matinzd/paron/blob/master/docs/LIMITATIONS.md) is in the repository.
 
 ## Projects
 

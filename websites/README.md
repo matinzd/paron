@@ -38,7 +38,6 @@ The pages are plain Markdown, and GitHub shows them well too.
 
 The repository still calls the tool `xcp`. The pages already say `paron`. After the rename, check:
 
-* the address of the repository, in `src/site.ts` and in the pages;
 * the variables `PARON_IDENTITY`, `PARON_LD64_LLD`, `PARON_SKIP_SCRIPTS`,
   `PARON_IGNORE_UNCOMPILED_SOURCES` and `PARON_COPY_UNCOMPILED_RESOURCES`, which are `XCP_…` today;
 * the folder `~/.cache/paron/swift`;
