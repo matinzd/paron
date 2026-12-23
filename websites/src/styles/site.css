@@ -30,9 +30,8 @@ h3 { margin: 0; font: 700 20px/28px var(--font-display); }
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); gap: var(--space-7); align-items: center; padding: var(--space-6) 0 var(--space-8); }
 .hero h1 { font-size: 64px; line-height: 68px; letter-spacing: -.02em; }
 .hero .lead { margin-top: var(--space-5); }
-.art { display: grid; place-content: center; justify-items: center; gap: var(--space-5); height: 440px; margin: 0; border-radius: var(--radius-lg); background: var(--pear); color: var(--forest); }
-.art .pn-logo { height: 280px; }
-.art figcaption { font: 700 18px/28px var(--font-display); }
+.art { display: grid; place-items: center; height: 440px; border-radius: var(--radius-lg); background: var(--pear); color: var(--forest); }
+.art .pn-logo { height: 300px; }
 .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: var(--space-5) var(--space-8); align-items: center; padding: var(--space-8) 0; border-top: var(--stroke-line) solid var(--ink); }
 .two p { margin: var(--space-4) 0 0; }
 .two .pn-note p { margin: 0; }
@@ -99,8 +98,8 @@ dl.words { margin: var(--space-5) 0 0; }
   .hero, .two { grid-template-columns: minmax(0, 1fr); }
   .hero { padding-bottom: var(--space-7); }
   .hero h1 { font-size: clamp(40px, 8vw, 64px); line-height: 1.08; }
-  .art { gap: var(--space-4); height: 260px; }
-  .art .pn-logo { height: 160px; }
+  .art { height: 240px; }
+  .art .pn-logo { height: 170px; }
   .two { padding: var(--space-7) 0; }
 }
 @media (max-width: 600px) {
