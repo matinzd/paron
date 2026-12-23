@@ -1,6 +1,6 @@
 [package]
 name = "xcp"
-description = "An Xcode build system for Linux"
+description = "Builds Xcode projects into iOS apps on Linux and macOS"
 edition.workspace = true
 publish.workspace = true
 rust-version.workspace = true
