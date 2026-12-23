@@ -377,6 +377,59 @@ mod tests {
         assert_eq!(unused, Vec::<&str>::new());
     }
 
+    /// The recording has the arguments that Xcode gives for each setting. One that gives an
+    /// argument can only be in `idle.txt` when the argument changes no code.
+    #[test]
+    fn a_setting_that_gives_an_argument_is_not_idle() {
+        const CHANGES_NO_CODE: &[&str] = &[
+            // Which files the tools read, write and keep.
+            "CLANG_DEBUG_MODULES",
+            "CLANG_ENABLE_MODULE_DEBUGGING",
+            "CLANG_MODULES_*",
+            "CLANG_MODULE_CACHE_PATH",
+            "CLANG__INPUT_FILE_LIST_PATH__",
+            "CPP_HEADERMAP_*",
+            "LD_DEPENDENCY_INFO_FILE",
+            "LD_LTO_OBJECT_FILE",
+            "SWIFT_EMIT_*",
+            "SWIFT_ENABLE_*",
+            "SWIFT_OVERLOAD_PREBUILT_MODULE_CACHE_PATH",
+            "SWIFT_VALIDATE_CLANG_MODULES_ONCE_PER_BUILD_SESSION",
+            "USE_HEADER*",
+            // Messages, checks and reports.
+            "CLANG_COLOR_DIAGNOSTICS",
+            "CLANG_MACRO_BACKTRACE_LIMIT",
+            "CLANG_RETAIN_COMMENTS_FROM_SYSTEM_HEADERS",
+            "ENABLE_CODESIZE_PROFILE",
+            "LD_DETERMINISTIC_MODE",
+            "LD_WARN_UNUSED_DYLIBS",
+            "LINKER_DISPLAYS_MANGLED_NAMES",
+            "SWIFT_STRICT_CONCURRENCY_DEFAULT",
+            // Another architecture, or none for `arm64`.
+            "*_COHORT_ARCHS",
+            "*_TARGET_TRIPLE_ARCHS",
+            "*_TARGET_TRIPLE_VARIANTS",
+            "GCC_OBJC_ABI_VERSION",
+            "GCC_OBJC_LEGACY_DISPATCH",
+            "LD_OBJC_ABI_VERSION",
+            // Only for a file that is not an app, or only the order of two libraries.
+            "KEEP_PRIVATE_EXTERNS",
+            "SWIFT_LINK_OBJC_RUNTIME",
+        ];
+        let code = code(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../xcp/src")).unwrap();
+        let recording = include_str!("../../../fixtures/BuildSettings/arguments.tsv");
+        let mut wrong: Vec<_> = recording
+            .lines()
+            .map(|line| line.split('\t').collect::<Vec<_>>())
+            .filter(|row| row[0] == "setting" && row[4..].iter().any(|it| !it.is_empty()))
+            .map(|row| row[1])
+            .filter(|name| build_setting(name, &code).status == Status::Idle)
+            .filter(|name| !CHANGES_NO_CODE.iter().any(|it| matches_pattern(it, name)))
+            .collect();
+        wrong.dedup();
+        assert_eq!(wrong, Vec::<&str>::new());
+    }
+
     #[test]
     fn a_scene_that_compiles_is_not_yet_covered() {
         let label = |text: &str| Scene {

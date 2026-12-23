@@ -125,8 +125,9 @@ impl Compiler<'_> {
                     .to_string()
             };
             let (stem, extension) = (text(path.file_stem()), text(path.extension()));
-            let properties = contents(&path)?.get("properties").cloned();
-            let property = |name| properties.as_ref().and_then(|all| all.get(name));
+            // A set that is left out can have a damaged description.
+            let description = contents(&path);
+            let property = |name| description.as_ref().ok()?.get("properties")?.get(name);
             if property("on-demand-resource-tags").is_some_and(|tags| *tags != Json::Array(vec![]))
             {
                 self.warn(
@@ -190,6 +191,7 @@ impl Compiler<'_> {
                 }
                 _ => {
                     let namespace = property("provides-namespace") == Some(&Json::Bool(true));
+                    description?;
                     let name = text(path.file_name());
                     let prefix = if namespace {
                         format!("{prefix}{name}/")
@@ -917,7 +919,7 @@ mod tests {
                                   {"color":{"reference":"systemBlueColor"}}]}"#;
         add(&catalog, "Twice.colorset", twice, &[]);
         add(&catalog, "Again/Twice.colorset", twice, &[]);
-        add(&catalog, "Star.symbolset", "{}", &[]);
+        add(&catalog, "Star.symbolset", "{", &[]);
         let tagged = r#"{"properties":{"on-demand-resource-tags":["level"]}}"#;
         add(&catalog, "Tagged", tagged, &[]);
         let untagged = r#"{"properties":{"on-demand-resource-tags":[]}}"#;

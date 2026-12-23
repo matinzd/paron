@@ -1,21 +1,20 @@
 //! The version of a product as constants in its code, which `VERSIONING_SYSTEM` asks for.
 
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::pbxproj::SourceFile;
 use crate::settings::ResolvedSettings;
 
-/// The folder of a target for the source files that a build makes.
-pub const FOLDER: &str = "DerivedSources";
-
-/// Write the source file with the constants into `folder`, when the target wants one.
-pub fn source(settings: &ResolvedSettings, folder: &Path) -> io::Result<Option<SourceFile>> {
+/// Write the source file with the constants, when the target wants one.
+pub fn source(settings: &ResolvedSettings) -> io::Result<Option<SourceFile>> {
     let Some(text) = text(settings) else {
         return Ok(None);
     };
-    let path = folder.join(file_name(settings));
-    std::fs::create_dir_all(folder)?;
+    let path = path(settings);
+    if let Some(folder) = path.parent() {
+        std::fs::create_dir_all(folder)?;
+    }
     // A file with a new date compiles again.
     if std::fs::read_to_string(&path).ok().as_ref() != Some(&text) {
         std::fs::write(&path, text)?;
@@ -27,15 +26,16 @@ pub fn source(settings: &ResolvedSettings, folder: &Path) -> io::Result<Option<S
     }))
 }
 
-/// Whether `path` is the file that [`source`] writes.
-pub fn is_source(path: &Path, settings: &ResolvedSettings) -> bool {
-    text(settings).is_some() && path.ends_with(Path::new(FOLDER).join(file_name(settings)))
+/// Whether `file` is the one that [`source`] writes.
+pub fn is_source(file: &Path, settings: &ResolvedSettings) -> bool {
+    text(settings).is_some() && file == path(settings)
 }
 
-fn file_name(settings: &ResolvedSettings) -> String {
-    settings
+fn path(settings: &ResolvedSettings) -> PathBuf {
+    let name = settings
         .non_empty("VERSION_INFO_FILE")
-        .map_or_else(|| settings.expand("$(PRODUCT_NAME)_vers.c"), String::from)
+        .map_or_else(|| settings.expand("$(PRODUCT_NAME)_vers.c"), String::from);
+    Path::new(settings.text("DERIVED_FILE_DIR")).join(name)
 }
 
 /// The same text as Xcode writes.
@@ -62,10 +62,10 @@ fn text(settings: &ResolvedSettings) -> Option<String> {
         );
     let value = number_of(settings.text("CURRENT_PROJECT_VERSION"));
     let mut text = String::new();
-    if export.is_empty() {
+    if export != "static" {
         text = format!(
-            "{hidden} extern const unsigned char {string}[];\n\
-             {hidden} extern const double {number};\n\n"
+            "{hidden}{export} extern const unsigned char {string}[];\n\
+             {hidden}{export} extern const double {number};\n\n"
         );
     }
     text += &format!(
@@ -75,13 +75,16 @@ fn text(settings: &ResolvedSettings) -> Option<String> {
     Some(text)
 }
 
-/// The first two numbers of a version, as a number of C.
+/// The first two numbers of a version, as a number of C. The second is a whole number to
+/// Xcode, so that of `1.05` is `1.5`.
 fn number_of(version: &str) -> String {
     let mut parts = version.split('.').filter(|part| !part.is_empty());
     let major = parts.next().unwrap_or("0");
-    let minor = parts.next().unwrap_or_default();
-    let is_number = minor.bytes().all(|it| it.is_ascii_digit());
-    format!("{major}.{}", if is_number { minor } else { "" })
+    let minor = parts.next().and_then(|part| part.parse::<u64>().ok());
+    format!(
+        "{major}.{}",
+        minor.map_or_else(String::new, |it| it.to_string())
+    )
 }
 
 #[cfg(test)]
@@ -107,11 +110,9 @@ mod tests {
         let folder = std::env::temp_dir().join("xcp_version_info");
         let generic = ("VERSIONING_SYSTEM", "apple-generic");
         let write = |version| {
-            let settings = settings(&[generic, ("CURRENT_PROJECT_VERSION", version)]);
-            source(&settings, &folder)
-                .expect("writes")
-                .expect("a file")
-                .path
+            let folder = ("DERIVED_FILE_DIR", folder.to_str().expect("a text"));
+            let settings = settings(&[generic, folder, ("CURRENT_PROJECT_VERSION", version)]);
+            source(&settings).expect("writes").expect("a file").path
         };
         let path = write("1");
         let old = std::time::SystemTime::UNIX_EPOCH;
@@ -151,6 +152,13 @@ mod tests {
              \"@(#)PROGRAM:My-App  PROJECT:Project-\" \"\\n\";\n\
              static const double p_My_AppVersionNumber_s __attribute__ ((used)) = (double)0.;\n"
         );
+        let exported = settings(&[generic, ("VERSION_INFO_EXPORT_DECL", "EXPORT")]);
+        let exported = text(&exported).unwrap();
+        assert!(exported.starts_with(
+            "EXPORT extern const unsigned char My_AppVersionString[];\n\
+             EXPORT extern const double My_AppVersionNumber;\n\n\
+             EXPORT const unsigned char"
+        ));
         let hidden = settings(&[("VERSIONING_SYSTEM", "apple-generic-hidden")]);
         let hidden = text(&hidden).unwrap();
         for line in hidden.lines().filter(|line| !line.is_empty()) {
@@ -167,6 +175,11 @@ mod tests {
             ("1.10", "1.10"),
             ("12.345.6", "12.345"),
             ("1.2b3", "1."),
+            // No number of C: the build stops in Xcode too.
+            ("v2", "v2."),
+            ("1.05", "1.5"),
+            ("01.007.3", "01.7"),
+            ("1.99999999999999999999", "1."),
             (".5", "5."),
         ] {
             assert_eq!(number_of(version), number, "{version}");

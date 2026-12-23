@@ -191,6 +191,12 @@ impl Check<'_> {
     /// What Xcode makes of a product after it is linked, or for an archive.
     fn product_settings(&mut self, settings: &ResolvedSettings) {
         let kind = settings.text("MACH_O_TYPE");
+        if let Some(product) = settings.non_empty("PRODUCT_TYPE") {
+            let defaults = crate::settings::defaults(product);
+            if !defaults.contains(&("MACH_O_TYPE", kind)) {
+                self.warn(&format!("MACH_O_TYPE = {kind} is not applied"));
+            }
+        }
         if !matches!(kind, "mh_execute" | "mh_bundle") {
             return;
         }
@@ -502,6 +508,12 @@ mod tests {
         assert_eq!(warnings_with(&symbols[..1]), LeftOut::default());
         let bundle = [symbols[0], symbols[1], ("MACH_O_TYPE", "mh_bundle")];
         assert_eq!(warnings_with(&bundle), warnings_with(&symbols));
+        let app = ("PRODUCT_TYPE", "com.apple.product-type.application");
+        assert_eq!(warnings_with(&[app]), LeftOut::default());
+        assert_eq!(
+            warnings_with(&[app, ("MACH_O_TYPE", "mh_dylib")]),
+            warnings(&["MACH_O_TYPE = mh_dylib is not applied (in target 'App')"])
+        );
         let library = [symbols[0], symbols[1], ("MACH_O_TYPE", "staticlib")];
         assert_eq!(warnings_with(&library), LeftOut::default());
         assert_eq!(

@@ -233,23 +233,28 @@ s	SWIFT_ENFORCE_EXCLUSIVE_ACCESS	default		compile-time=-enforce-exclusivity=unch
 s	SWIFT_ENFORCE_EXCLUSIVE_ACCESS	default	SWIFT_OPTIMIZATION_LEVEL!=-Onone	full=-enforce-exclusivity=unchecked	debug-only=-enforce-exclusivity=unchecked
 s	SWIFT_ENFORCE_EXCLUSIVE_ACCESS	default	SWIFT_OPTIMIZATION_LEVEL=-Onone	full=-enforce-exclusivity=checked	debug-only=-enforce-exclusivity=checked
 s	SWIFT_ACTIVE_COMPILATION_CONDITIONS			each=-D%
-s	SWIFT_UPCOMING_FEATURE_CONCISE_MAGIC_FILE	NO	SWIFT_VERSION!=6*	YES=-enable-upcoming-feature ConciseMagicFile
-s	SWIFT_UPCOMING_FEATURE_FORWARD_TRAILING_CLOSURES	NO	SWIFT_VERSION!=6*	YES=-enable-upcoming-feature ForwardTrailingClosures
+-	SWIFT_UPCOMING_FEATURE_6_0	NO
+-	SETTING_DefaultValue_YES_YES	YES
+-	SETTING_DefaultValue_YES_NO	YES
+-	SETTING_DefaultValue_NO_YES	YES
+-	SETTING_DefaultValue_NO_NO	NO
+s	SWIFT_UPCOMING_FEATURE_CONCISE_MAGIC_FILE	$(SWIFT_UPCOMING_FEATURE_6_0)	SWIFT_VERSION!=6*	YES=-enable-upcoming-feature ConciseMagicFile
+s	SWIFT_UPCOMING_FEATURE_FORWARD_TRAILING_CLOSURES	$(SWIFT_UPCOMING_FEATURE_6_0)	SWIFT_VERSION!=6*	YES=-enable-upcoming-feature ForwardTrailingClosures
 s	SWIFT_STRICT_CONCURRENCY	minimal	SWIFT_VERSION!=6*	minimal=	targeted=-strict-concurrency=targeted	*=-enable-upcoming-feature StrictConcurrency
 s	SWIFT_DEFAULT_ACTOR_ISOLATION	nonisolated		MainActor=-default-isolation=MainActor
 s	SWIFT_STRICT_MEMORY_SAFETY	NO		MIGRATE=-strict-memory-safety:migrate	YES=-strict-memory-safety
 s	SWIFT_ENABLE_BARE_SLASH_REGEX	YES	SWIFT_VERSION!=6*	YES=-enable-bare-slash-regex
-s	SWIFT_UPCOMING_FEATURE_DEPRECATE_APPLICATION_MAIN	NO	SWIFT_VERSION!=6*	YES=-enable-upcoming-feature DeprecateApplicationMain
-s	SWIFT_UPCOMING_FEATURE_IMPORT_OBJC_FORWARD_DECLS	NO	SWIFT_VERSION!=6*	YES=-enable-upcoming-feature ImportObjcForwardDeclarations
-s	SWIFT_UPCOMING_FEATURE_DISABLE_OUTWARD_ACTOR_ISOLATION	$(SWIFT_APPROACHABLE_CONCURRENCY)	SWIFT_VERSION!=6*	YES=-enable-upcoming-feature DisableOutwardActorInference
-s	SWIFT_UPCOMING_FEATURE_ISOLATED_DEFAULT_VALUES	NO	SWIFT_VERSION!=6*	YES=-enable-upcoming-feature IsolatedDefaultValues
-s	SWIFT_UPCOMING_FEATURE_GLOBAL_CONCURRENCY	NO	SWIFT_VERSION!=6*	YES=-enable-upcoming-feature GlobalConcurrency
-s	SWIFT_UPCOMING_FEATURE_INFER_SENDABLE_FROM_CAPTURES	$(SWIFT_APPROACHABLE_CONCURRENCY)	SWIFT_VERSION!=6*	YES=-enable-upcoming-feature InferSendableFromCaptures
-s	SWIFT_UPCOMING_FEATURE_IMPLICIT_OPEN_EXISTENTIALS	NO	SWIFT_VERSION!=6*	YES=-enable-upcoming-feature ImplicitOpenExistentials
-s	SWIFT_UPCOMING_FEATURE_REGION_BASED_ISOLATION	NO	SWIFT_VERSION!=6*	YES=-enable-upcoming-feature RegionBasedIsolation
-s	SWIFT_UPCOMING_FEATURE_DYNAMIC_ACTOR_ISOLATION	NO	SWIFT_VERSION!=6*	YES=-enable-upcoming-feature DynamicActorIsolation
-s	SWIFT_UPCOMING_FEATURE_NONFROZEN_ENUM_EXHAUSTIVITY	NO	SWIFT_VERSION!=6*	YES=-enable-upcoming-feature NonfrozenEnumExhaustivity
-s	SWIFT_UPCOMING_FEATURE_GLOBAL_ACTOR_ISOLATED_TYPES_USABILITY	$(SWIFT_APPROACHABLE_CONCURRENCY)	SWIFT_VERSION!=6*	YES=-enable-upcoming-feature GlobalActorIsolatedTypesUsability
+s	SWIFT_UPCOMING_FEATURE_DEPRECATE_APPLICATION_MAIN	$(SWIFT_UPCOMING_FEATURE_6_0)	SWIFT_VERSION!=6*	YES=-enable-upcoming-feature DeprecateApplicationMain
+s	SWIFT_UPCOMING_FEATURE_IMPORT_OBJC_FORWARD_DECLS	$(SWIFT_UPCOMING_FEATURE_6_0)	SWIFT_VERSION!=6*	YES=-enable-upcoming-feature ImportObjcForwardDeclarations
+s	SWIFT_UPCOMING_FEATURE_DISABLE_OUTWARD_ACTOR_ISOLATION	$(SETTING_DefaultValue_$(SWIFT_UPCOMING_FEATURE_6_0)_$(SWIFT_APPROACHABLE_CONCURRENCY))	SWIFT_VERSION!=6*	YES=-enable-upcoming-feature DisableOutwardActorInference
+s	SWIFT_UPCOMING_FEATURE_ISOLATED_DEFAULT_VALUES	$(SWIFT_UPCOMING_FEATURE_6_0)	SWIFT_VERSION!=6*	YES=-enable-upcoming-feature IsolatedDefaultValues
+s	SWIFT_UPCOMING_FEATURE_GLOBAL_CONCURRENCY	$(SWIFT_UPCOMING_FEATURE_6_0)	SWIFT_VERSION!=6*	YES=-enable-upcoming-feature GlobalConcurrency
+s	SWIFT_UPCOMING_FEATURE_INFER_SENDABLE_FROM_CAPTURES	$(SETTING_DefaultValue_$(SWIFT_UPCOMING_FEATURE_6_0)_$(SWIFT_APPROACHABLE_CONCURRENCY))	SWIFT_VERSION!=6*	YES=-enable-upcoming-feature InferSendableFromCaptures
+s	SWIFT_UPCOMING_FEATURE_IMPLICIT_OPEN_EXISTENTIALS	$(SWIFT_UPCOMING_FEATURE_6_0)	SWIFT_VERSION!=6*	YES=-enable-upcoming-feature ImplicitOpenExistentials
+s	SWIFT_UPCOMING_FEATURE_REGION_BASED_ISOLATION	$(SWIFT_UPCOMING_FEATURE_6_0)	SWIFT_VERSION!=6*	YES=-enable-upcoming-feature RegionBasedIsolation
+s	SWIFT_UPCOMING_FEATURE_DYNAMIC_ACTOR_ISOLATION	$(SWIFT_UPCOMING_FEATURE_6_0)	SWIFT_VERSION!=6*	YES=-enable-upcoming-feature DynamicActorIsolation
+s	SWIFT_UPCOMING_FEATURE_NONFROZEN_ENUM_EXHAUSTIVITY	$(SWIFT_UPCOMING_FEATURE_6_0)	SWIFT_VERSION!=6*	YES=-enable-upcoming-feature NonfrozenEnumExhaustivity
+s	SWIFT_UPCOMING_FEATURE_GLOBAL_ACTOR_ISOLATED_TYPES_USABILITY	$(SETTING_DefaultValue_$(SWIFT_UPCOMING_FEATURE_6_0)_$(SWIFT_APPROACHABLE_CONCURRENCY))	SWIFT_VERSION!=6*	YES=-enable-upcoming-feature GlobalActorIsolatedTypesUsability
 s	SWIFT_UPCOMING_FEATURE_INTERNAL_IMPORTS_BY_DEFAULT	NO		YES=-enable-upcoming-feature InternalImportsByDefault
 s	SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY	NO		MIGRATE=-enable-upcoming-feature MemberImportVisibility:migrate	YES=-enable-upcoming-feature MemberImportVisibility
 s	SWIFT_UPCOMING_FEATURE_EXISTENTIAL_ANY	NO		MIGRATE=-enable-upcoming-feature ExistentialAny:migrate	YES=-enable-upcoming-feature ExistentialAny
