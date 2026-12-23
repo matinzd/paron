@@ -5120,16 +5120,17 @@ mod tests {
             ["Go far", "Now"].map(|text| format!("the text {text:?} {lost}"))
         );
 
-        // The nib has neither a comment for the translator, nor a part without text, nor a
-        // scene that nothing leads to.
-        let looks = "<attributes><font key=\"NSFont\"/><url key=\"NSLink\"/></attributes>";
-        let button = |key: &str, text: &str| {
+        // No nib has a link, a comment for the translator, a part without text, or a scene
+        // that nothing leads to.
+        let button_with = |look: &str, key: &str, text: &str| {
             format!(
                 "<buttonConfiguration><attributedString key=\"{key}\"><fragment content=\"{text}\">\
-                 {looks}</fragment><fragment content=\"B\"/></attributedString>\
+                 <attributes>{look}</attributes></fragment><fragment content=\"B\"/></attributedString>\
                  </buttonConfiguration>"
             )
         };
+        let looks = "<font key=\"NSFont\"/><url key=\"NSLink\"/>";
+        let button = |key: &str, text: &str| button_with(looks, key, text);
         let scene = |identifier: &str| {
             let button = button("attributedTitle", "A");
             format!(
@@ -5139,6 +5140,10 @@ mod tests {
         };
         let count = |text: &str| warnings(&xml::parse(text).expect("parses"), true).len();
         assert_eq!(count(&button("attributedTitle", "A")), 2);
+        let link = button_with("<url key=\"NSLink\"/>", "attributedTitle", "A");
+        assert_eq!(count(&link), 1);
+        let old_font = button_with("<font key=\"NSOriginalFont\"/>", "attributedTitle", "A");
+        assert_eq!(count(&old_font), 0);
         assert_eq!(count(&button("userComments", "A")), 0);
         assert_eq!(count(&button("attributedTitle", "")), 0);
         assert_eq!(count(&scene("storyboardIdentifier=\"c\"")), 2);

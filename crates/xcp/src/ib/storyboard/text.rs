@@ -456,7 +456,7 @@ pub(super) fn lost_in_base(element: &Element, warnings: &mut Vec<String>) {
             .filter_map(|key| keyed(element, "attributedString", key))
         {
             let mut looks = parts(text).filter_map(|part| part.child("attributes"));
-            if looks.any(|look| !look.children.is_empty()) {
+            if looks.any(|look| look.children.iter().any(is_in_a_nib)) {
                 let content = parts(text).filter_map(|part| text_of(part, "content").ok()?);
                 warnings.push(format!(
                     "the text {:?} of a button configuration loses its fonts and colours, \
@@ -469,6 +469,12 @@ pub(super) fn lost_in_base(element: &Element, warnings: &mut Vec<String>) {
     for child in &element.children {
         lost_in_base(child, warnings);
     }
+}
+
+/// Whether a nib holds an attribute of a text, outside `Base.lproj`.
+fn is_in_a_nib(attribute: &Element) -> bool {
+    let key = attribute.attribute("key").unwrap_or(&attribute.name);
+    [PARAGRAPH, "NSFont"].contains(&key) || COLOURS.contains(&key) || NUMBERS.contains(&key)
 }
 
 /// The fragments that are in the nib: the ones that have text.
@@ -484,10 +490,7 @@ fn lost_attributes(element: &Element) -> Option<String> {
         for attribute in &attributes.children {
             let key = attribute.attribute("key").unwrap_or(&attribute.name);
             // The font before the system replaced it says nothing about the look.
-            let is_known = [PARAGRAPH, "NSFont", "NSOriginalFont"].contains(&key)
-                || COLOURS.contains(&key)
-                || NUMBERS.contains(&key);
-            if !is_known {
+            if !is_in_a_nib(attribute) && key != "NSOriginalFont" {
                 names.insert(key);
             }
         }
