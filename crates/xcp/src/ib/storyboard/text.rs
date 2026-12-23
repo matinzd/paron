@@ -455,11 +455,9 @@ pub(super) fn lost_in_base(element: &Element, warnings: &mut Vec<String>) {
             .into_iter()
             .filter_map(|key| keyed(element, "attributedString", key))
         {
-            let fragments = || text.children_named("fragment");
-            let mut looks = fragments().filter_map(|fragment| fragment.child("attributes"));
+            let mut looks = parts(text).filter_map(|part| part.child("attributes"));
             if looks.any(|look| !look.children.is_empty()) {
-                let content =
-                    fragments().filter_map(|part| text_of(part, "content").ok().flatten());
+                let content = parts(text).filter_map(|part| text_of(part, "content").ok()?);
                 warnings.push(format!(
                     "the text {:?} of a button configuration loses its fonts and colours, \
                      because the document is in Base.lproj",
@@ -473,11 +471,16 @@ pub(super) fn lost_in_base(element: &Element, warnings: &mut Vec<String>) {
     }
 }
 
+/// The fragments that are in the nib: the ones that have text.
+fn parts(text: &Element) -> impl Iterator<Item = &Element> {
+    text.children_named("fragment")
+        .filter(|part| matches!(text_of(part, "content"), Ok(Some(text)) if !text.is_empty()))
+}
+
 fn lost_attributes(element: &Element) -> Option<String> {
     let mut names = BTreeSet::new();
     let mut styles: Vec<&Element> = Vec::new();
-    let fragments = || element.children_named("fragment");
-    for attributes in fragments().filter_map(|fragment| fragment.child("attributes")) {
+    for attributes in parts(element).filter_map(|part| part.child("attributes")) {
         for attribute in &attributes.children {
             let key = attribute.attribute("key").unwrap_or(&attribute.name);
             // The font before the system replaced it says nothing about the look.
@@ -509,8 +512,8 @@ fn lost_attributes(element: &Element) -> Option<String> {
     if names.is_empty() {
         return None;
     }
-    let text: String = fragments()
-        .filter_map(|fragment| text_of(fragment, "content").ok().flatten())
+    let text: String = parts(element)
+        .filter_map(|part| text_of(part, "content").ok()?)
         .collect();
     Some(format!(
         "the text \"{}\" loses what a compiled interface does not hold: {}",

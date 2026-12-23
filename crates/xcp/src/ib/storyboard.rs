@@ -308,6 +308,15 @@ fn stock_class(controller: &Element) -> String {
     format!("UI{name}")
 }
 
+fn scenes_of(document: &Element) -> Result<Vec<Scene<'_>>, String> {
+    let initial = document.attribute("initialViewController");
+    document
+        .children_named("scenes")
+        .flat_map(|scenes| scenes.children_named("scene"))
+        .map(|scene| Scene::new(scene, initial))
+        .collect()
+}
+
 /// Compile a storyboard document.
 fn compile_storyboard(document: &Element, context: Context) -> Result<CompiledStoryboard, String> {
     if document.name != "document" {
@@ -315,11 +324,7 @@ fn compile_storyboard(document: &Element, context: Context) -> Result<CompiledSt
     }
 
     let initial = document.attribute("initialViewController");
-    let scenes = document
-        .children_named("scenes")
-        .flat_map(|scenes| scenes.children_named("scene"))
-        .map(|scene| Scene::new(scene, initial))
-        .collect::<Result<Vec<_>, _>>()?;
+    let scenes = scenes_of(document)?;
     if scenes.is_empty() {
         return Err("the storyboard has no scenes".to_string());
     }
@@ -368,8 +373,9 @@ fn compile_storyboard(document: &Element, context: Context) -> Result<CompiledSt
 }
 
 /// What a document says that its compiled form does not hold, one line for each object.
-/// The screen still works without it.
+/// The screen still works without it. A scene that nothing leads to says nothing.
 pub fn warnings(document: &Element, is_base: bool) -> Vec<String> {
+    let document = &without_unused_scenes(document);
     let mut warnings = Vec::new();
     if is_base {
         text::lost_in_base(document, &mut warnings);
@@ -377,6 +383,32 @@ pub fn warnings(document: &Element, is_base: bool) -> Vec<String> {
     text::left_out(document, &mut warnings);
     menu::left_out(document, &mut warnings);
     warnings
+}
+
+/// The document as far as it compiles.
+fn without_unused_scenes(document: &Element) -> Element {
+    let mut used = document.clone();
+    let Ok(scenes) = scenes_of(document) else {
+        return used;
+    };
+    let context = Context {
+        resources: None,
+        module: None,
+        scenes: &scenes,
+        is_base: false,
+    };
+    let Ok(Reachable { loaded, .. }) = reachable(context) else {
+        return used;
+    };
+    let is_unused = |element: &Element| {
+        scenes
+            .iter()
+            .any(|scene| scene.element == element && !loaded.contains(scene.id))
+    };
+    for scenes in used.children.iter_mut().filter(|it| it.name == "scenes") {
+        scenes.children.retain(|scene| !is_unused(scene));
+    }
+    used
 }
 
 /// The scenes something leads to, by identifier. `ibtool` leaves the others out.
@@ -5088,14 +5120,29 @@ mod tests {
             ["Go far", "Now"].map(|text| format!("the text {text:?} {lost}"))
         );
 
-        // A comment for the translator is not in the nib at all.
-        let comment = "<buttonConfiguration><attributedString key=\"userComments\">\
-                       <fragment content=\"A\"><attributes><font key=\"NSFont\"/></attributes>\
-                       </fragment></attributedString></buttonConfiguration>";
-        assert_eq!(
-            warnings(&xml::parse(comment).expect("parses"), true),
-            [""; 0]
-        );
+        // The nib has neither a comment for the translator, nor a part without text, nor a
+        // scene that nothing leads to.
+        let looks = "<attributes><font key=\"NSFont\"/><url key=\"NSLink\"/></attributes>";
+        let button = |key: &str, text: &str| {
+            format!(
+                "<buttonConfiguration><attributedString key=\"{key}\"><fragment content=\"{text}\">\
+                 {looks}</fragment><fragment content=\"B\"/></attributedString>\
+                 </buttonConfiguration>"
+            )
+        };
+        let scene = |identifier: &str| {
+            let button = button("attributedTitle", "A");
+            format!(
+                "<document><scenes><scene><objects><viewController id=\"C\" {identifier}>{button}\
+                 </viewController></objects></scene></scenes></document>"
+            )
+        };
+        let count = |text: &str| warnings(&xml::parse(text).expect("parses"), true).len();
+        assert_eq!(count(&button("attributedTitle", "A")), 2);
+        assert_eq!(count(&button("userComments", "A")), 0);
+        assert_eq!(count(&button("attributedTitle", "")), 0);
+        assert_eq!(count(&scene("storyboardIdentifier=\"c\"")), 2);
+        assert_eq!(count(&scene("")), 0);
     }
 
     #[test]
