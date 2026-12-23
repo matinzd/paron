@@ -1,7 +1,10 @@
 name: CI
 
+# A push runs CI only on master. On other branches the pull request does it, so
+# that a commit doesn't run twice.
 on:
   push:
+    branches: [master]
   pull_request:
 
 # A new commit stops the older run of the same branch or pull request. The ref
