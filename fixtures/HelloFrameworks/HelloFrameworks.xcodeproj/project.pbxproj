@@ -1,0 +1,748 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		6F0000000000000000000C01 /* Greeting.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6F00000000000000000000F1 /* Greeting.framework */; };
+		6F0000000000000000000C02 /* Shapes.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6F00000000000000000000F2 /* Shapes.framework */; };
+		6F0000000000000000000C03 /* Numbers.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6F00000000000000000000F3 /* Numbers.framework */; };
+		6F0000000000000000000C04 /* libClock.dylib in Frameworks */ = {isa = PBXBuildFile; fileRef = 6F00000000000000000000F4 /* libClock.dylib */; };
+		6F0000000000000000000C05 /* Greeting.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 6F00000000000000000000F1 /* Greeting.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		6F0000000000000000000C06 /* Shapes.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 6F00000000000000000000F2 /* Shapes.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		6F0000000000000000000C07 /* Numbers.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 6F00000000000000000000F3 /* Numbers.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		6F0000000000000000000C08 /* libClock.dylib in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 6F00000000000000000000F4 /* libClock.dylib */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		6F0000000000000000000C09 /* Shapes.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6F00000000000000000000F2 /* Shapes.framework */; };
+		6F0000000000000000000C10 /* Shapes.h in Headers */ = {isa = PBXBuildFile; fileRef = 6F0000000000000000000050 /* Shapes.h */; settings = {ATTRIBUTES = (Public, ); }; };
+		6F0000000000000000000C11 /* Square.h in Headers */ = {isa = PBXBuildFile; fileRef = 6F0000000000000000000051 /* Square.h */; settings = {ATTRIBUTES = (Public, ); }; };
+		6F0000000000000000000C12 /* Square+Private.h in Headers */ = {isa = PBXBuildFile; fileRef = 6F0000000000000000000052 /* Square+Private.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		6F0000000000000000000C13 /* Square.m in Sources */ = {isa = PBXBuildFile; fileRef = 6F0000000000000000000053 /* Square.m */; };
+		6F0000000000000000000C14 /* clock.c in Sources */ = {isa = PBXBuildFile; fileRef = 6F0000000000000000000061 /* clock.c */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		6F0000000000000000000A01 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 6F0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 6F0000000000000000000071;
+			remoteInfo = Greeting;
+		};
+		6F0000000000000000000A02 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 6F0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 6F0000000000000000000072;
+			remoteInfo = Shapes;
+		};
+		6F0000000000000000000A03 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 6F0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 6F0000000000000000000073;
+			remoteInfo = Numbers;
+		};
+		6F0000000000000000000A04 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 6F0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 6F0000000000000000000074;
+			remoteInfo = Clock;
+		};
+		6F0000000000000000000A12 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 6F0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 6F0000000000000000000072;
+			remoteInfo = Shapes;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		6F0000000000000000000205 /* Embed Frameworks */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			files = (
+				6F0000000000000000000C05 /* Greeting.framework in Embed Frameworks */,
+				6F0000000000000000000C06 /* Shapes.framework in Embed Frameworks */,
+				6F0000000000000000000C07 /* Numbers.framework in Embed Frameworks */,
+				6F0000000000000000000C08 /* libClock.dylib in Embed Frameworks */,
+			);
+			name = "Embed Frameworks";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		6F0000000000000000000050 /* Shapes.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Shapes.h; sourceTree = "<group>"; };
+		6F0000000000000000000051 /* Square.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Square.h; sourceTree = "<group>"; };
+		6F0000000000000000000052 /* Square+Private.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Square+Private.h"; sourceTree = "<group>"; };
+		6F0000000000000000000053 /* Square.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = Square.m; sourceTree = "<group>"; };
+		6F0000000000000000000060 /* clock.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = clock.h; sourceTree = "<group>"; };
+		6F0000000000000000000061 /* clock.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = clock.c; sourceTree = "<group>"; };
+		6F0000000000000000000062 /* module.modulemap */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.module-map"; path = module.modulemap; sourceTree = "<group>"; };
+		6F00000000000000000000F0 /* HelloFrameworks.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HelloFrameworks.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		6F00000000000000000000F1 /* Greeting.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Greeting.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		6F00000000000000000000F2 /* Shapes.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Shapes.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		6F00000000000000000000F3 /* Numbers.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Numbers.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		6F00000000000000000000F4 /* libClock.dylib */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.dylib"; includeInIndex = 0; path = libClock.dylib; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		6F00000000000000000000E1 /* Exceptions for "Greeting" folder in "Greeting" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			publicHeaders = (
+				Greeting.h,
+				Polite.h,
+			);
+			target = 6F0000000000000000000071 /* Greeting */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		6F00000000000000000000D0 /* App */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = App;
+			sourceTree = "<group>";
+		};
+		6F00000000000000000000D1 /* Greeting */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				6F00000000000000000000E1 /* Exceptions for "Greeting" folder in "Greeting" target */,
+			);
+			path = Greeting;
+			sourceTree = "<group>";
+		};
+		6F00000000000000000000D3 /* Numbers */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Numbers;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		6F0000000000000000000202 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6F0000000000000000000C01 /* Greeting.framework in Frameworks */,
+				6F0000000000000000000C02 /* Shapes.framework in Frameworks */,
+				6F0000000000000000000C03 /* Numbers.framework in Frameworks */,
+				6F0000000000000000000C04 /* libClock.dylib in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6F0000000000000000000212 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6F0000000000000000000C09 /* Shapes.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6F0000000000000000000222 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6F0000000000000000000232 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6F0000000000000000000242 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		6F000000000000000000061A = {
+			isa = PBXGroup;
+			children = (
+				6F00000000000000000000D0 /* App */,
+				6F00000000000000000000D1 /* Greeting */,
+				6F000000000000000000061B /* Shapes */,
+				6F00000000000000000000D3 /* Numbers */,
+				6F000000000000000000061C /* Clock */,
+				6F000000000000000000061D /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		6F000000000000000000061B /* Shapes */ = {
+			isa = PBXGroup;
+			children = (
+				6F0000000000000000000050 /* Shapes.h */,
+				6F0000000000000000000051 /* Square.h */,
+				6F0000000000000000000052 /* Square+Private.h */,
+				6F0000000000000000000053 /* Square.m */,
+			);
+			path = Shapes;
+			sourceTree = "<group>";
+		};
+		6F000000000000000000061C /* Clock */ = {
+			isa = PBXGroup;
+			children = (
+				6F0000000000000000000060 /* clock.h */,
+				6F0000000000000000000061 /* clock.c */,
+				6F0000000000000000000062 /* module.modulemap */,
+			);
+			path = Clock;
+			sourceTree = "<group>";
+		};
+		6F000000000000000000061D /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				6F00000000000000000000F0 /* HelloFrameworks.app */,
+				6F00000000000000000000F1 /* Greeting.framework */,
+				6F00000000000000000000F2 /* Shapes.framework */,
+				6F00000000000000000000F3 /* Numbers.framework */,
+				6F00000000000000000000F4 /* libClock.dylib */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXHeadersBuildPhase section */
+		6F0000000000000000000214 /* Headers */ = {
+			isa = PBXHeadersBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6F0000000000000000000224 /* Headers */ = {
+			isa = PBXHeadersBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6F0000000000000000000C10 /* Shapes.h in Headers */,
+				6F0000000000000000000C11 /* Square.h in Headers */,
+				6F0000000000000000000C12 /* Square+Private.h in Headers */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6F0000000000000000000234 /* Headers */ = {
+			isa = PBXHeadersBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXHeadersBuildPhase section */
+
+/* Begin PBXNativeTarget section */
+		6F0000000000000000000070 /* HelloFrameworks */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6F0000000000000000000091 /* Build configuration list for PBXNativeTarget "HelloFrameworks" */;
+			buildPhases = (
+				6F0000000000000000000201 /* Sources */,
+				6F0000000000000000000202 /* Frameworks */,
+				6F0000000000000000000203 /* Resources */,
+				6F0000000000000000000205 /* Embed Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				6F0000000000000000000B01 /* PBXTargetDependency */,
+				6F0000000000000000000B02 /* PBXTargetDependency */,
+				6F0000000000000000000B03 /* PBXTargetDependency */,
+				6F0000000000000000000B04 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				6F00000000000000000000D0 /* App */,
+			);
+			name = HelloFrameworks;
+			productName = HelloFrameworks;
+			productReference = 6F00000000000000000000F0 /* HelloFrameworks.app */;
+			productType = "com.apple.product-type.application";
+		};
+		6F0000000000000000000071 /* Greeting */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6F0000000000000000000092 /* Build configuration list for PBXNativeTarget "Greeting" */;
+			buildPhases = (
+				6F0000000000000000000214 /* Headers */,
+				6F0000000000000000000211 /* Sources */,
+				6F0000000000000000000212 /* Frameworks */,
+				6F0000000000000000000213 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				6F0000000000000000000B12 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				6F00000000000000000000D1 /* Greeting */,
+			);
+			name = Greeting;
+			productName = Greeting;
+			productReference = 6F00000000000000000000F1 /* Greeting.framework */;
+			productType = "com.apple.product-type.framework";
+		};
+		6F0000000000000000000072 /* Shapes */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6F0000000000000000000093 /* Build configuration list for PBXNativeTarget "Shapes" */;
+			buildPhases = (
+				6F0000000000000000000224 /* Headers */,
+				6F0000000000000000000221 /* Sources */,
+				6F0000000000000000000222 /* Frameworks */,
+				6F0000000000000000000223 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Shapes;
+			productName = Shapes;
+			productReference = 6F00000000000000000000F2 /* Shapes.framework */;
+			productType = "com.apple.product-type.framework";
+		};
+		6F0000000000000000000073 /* Numbers */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6F0000000000000000000094 /* Build configuration list for PBXNativeTarget "Numbers" */;
+			buildPhases = (
+				6F0000000000000000000234 /* Headers */,
+				6F0000000000000000000231 /* Sources */,
+				6F0000000000000000000232 /* Frameworks */,
+				6F0000000000000000000233 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				6F00000000000000000000D3 /* Numbers */,
+			);
+			name = Numbers;
+			productName = Numbers;
+			productReference = 6F00000000000000000000F3 /* Numbers.framework */;
+			productType = "com.apple.product-type.framework";
+		};
+		6F0000000000000000000074 /* Clock */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6F0000000000000000000095 /* Build configuration list for PBXNativeTarget "Clock" */;
+			buildPhases = (
+				6F0000000000000000000241 /* Sources */,
+				6F0000000000000000000242 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Clock;
+			productName = Clock;
+			productReference = 6F00000000000000000000F4 /* libClock.dylib */;
+			productType = "com.apple.product-type.library.dynamic";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		6F0000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastUpgradeCheck = 2720;
+			};
+			buildConfigurationList = 6F0000000000000000000090 /* Build configuration list for PBXProject "HelloFrameworks" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 6F000000000000000000061A;
+			productRefGroup = 6F000000000000000000061D /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				6F0000000000000000000070 /* HelloFrameworks */,
+				6F0000000000000000000071 /* Greeting */,
+				6F0000000000000000000072 /* Shapes */,
+				6F0000000000000000000073 /* Numbers */,
+				6F0000000000000000000074 /* Clock */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		6F0000000000000000000203 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6F0000000000000000000213 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6F0000000000000000000223 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6F0000000000000000000233 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		6F0000000000000000000201 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6F0000000000000000000211 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6F0000000000000000000221 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6F0000000000000000000C13 /* Square.m in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6F0000000000000000000231 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6F0000000000000000000241 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6F0000000000000000000C14 /* clock.c in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		6F0000000000000000000B01 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 6F0000000000000000000071 /* Greeting */;
+			targetProxy = 6F0000000000000000000A01 /* PBXContainerItemProxy */;
+		};
+		6F0000000000000000000B02 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 6F0000000000000000000072 /* Shapes */;
+			targetProxy = 6F0000000000000000000A02 /* PBXContainerItemProxy */;
+		};
+		6F0000000000000000000B03 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 6F0000000000000000000073 /* Numbers */;
+			targetProxy = 6F0000000000000000000A03 /* PBXContainerItemProxy */;
+		};
+		6F0000000000000000000B04 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 6F0000000000000000000074 /* Clock */;
+			targetProxy = 6F0000000000000000000A04 /* PBXContainerItemProxy */;
+		};
+		6F0000000000000000000B12 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 6F0000000000000000000072 /* Shapes */;
+			targetProxy = 6F0000000000000000000A12 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		6F0000000000000000000080 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		6F0000000000000000000081 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		6F000000000000000000081A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.example.hello-frameworks";
+				SWIFT_INCLUDE_PATHS = "$(SRCROOT)/Clock";
+			};
+			name = Debug;
+		};
+		6F000000000000000000081B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "com.example.hello-frameworks";
+				SWIFT_INCLUDE_PATHS = "$(SRCROOT)/Clock";
+			};
+			name = Release;
+		};
+		6F000000000000000000082A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				DEFINES_MODULE = YES;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.greeting;
+				SKIP_INSTALL = YES;
+				VERSIONING_SYSTEM = "apple-generic";
+				VERSION_INFO_PREFIX = "";
+			};
+			name = Debug;
+		};
+		6F000000000000000000082B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				DEFINES_MODULE = YES;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.greeting;
+				SKIP_INSTALL = YES;
+				VERSIONING_SYSTEM = "apple-generic";
+				VERSION_INFO_PREFIX = "";
+			};
+			name = Release;
+		};
+		6F000000000000000000083A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				DEFINES_MODULE = YES;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.shapes;
+				SKIP_INSTALL = YES;
+				VERSIONING_SYSTEM = "apple-generic";
+				VERSION_INFO_PREFIX = "";
+			};
+			name = Debug;
+		};
+		6F000000000000000000083B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				DEFINES_MODULE = YES;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.shapes;
+				SKIP_INSTALL = YES;
+				VERSIONING_SYSTEM = "apple-generic";
+				VERSION_INFO_PREFIX = "";
+			};
+			name = Release;
+		};
+		6F000000000000000000084A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				DEFINES_MODULE = YES;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MACH_O_TYPE = staticlib;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.numbers;
+				SKIP_INSTALL = YES;
+				VERSIONING_SYSTEM = "apple-generic";
+				VERSION_INFO_PREFIX = "";
+			};
+			name = Debug;
+		};
+		6F000000000000000000084B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				DEFINES_MODULE = YES;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MACH_O_TYPE = staticlib;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.numbers;
+				SKIP_INSTALL = YES;
+				VERSIONING_SYSTEM = "apple-generic";
+				VERSION_INFO_PREFIX = "";
+			};
+			name = Release;
+		};
+		6F000000000000000000085A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		6F000000000000000000085B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		6F0000000000000000000090 /* Build configuration list for PBXProject "HelloFrameworks" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6F0000000000000000000080 /* Debug */,
+				6F0000000000000000000081 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		6F0000000000000000000091 /* Build configuration list for PBXNativeTarget "HelloFrameworks" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6F000000000000000000081A /* Debug */,
+				6F000000000000000000081B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		6F0000000000000000000092 /* Build configuration list for PBXNativeTarget "Greeting" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6F000000000000000000082A /* Debug */,
+				6F000000000000000000082B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		6F0000000000000000000093 /* Build configuration list for PBXNativeTarget "Shapes" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6F000000000000000000083A /* Debug */,
+				6F000000000000000000083B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		6F0000000000000000000094 /* Build configuration list for PBXNativeTarget "Numbers" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6F000000000000000000084A /* Debug */,
+				6F000000000000000000084B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		6F0000000000000000000095 /* Build configuration list for PBXNativeTarget "Clock" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6F000000000000000000085A /* Debug */,
+				6F000000000000000000085B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 6F0000000000000000000001 /* Project object */;
+}

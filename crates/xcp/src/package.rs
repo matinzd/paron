@@ -51,7 +51,7 @@ pub fn assemble(spec: &BundleSpec<'_>) -> io::Result<AppBundle> {
     // Start clean: a stale bundle from an earlier build would otherwise keep
     // resources this build no longer produces.
     if app_path.exists() {
-        fs::remove_dir_all(&app_path)?;
+        clear(&app_path, crate::framework::is_framework(spec.settings))?;
     }
     fs::create_dir_all(&app_path)?;
 
@@ -133,15 +133,42 @@ pub fn assemble(spec: &BundleSpec<'_>) -> io::Result<AppBundle> {
     })
 }
 
+/// Empty a bundle of an earlier build. The headers and the modules of a framework are new
+/// already: its code was compiled with them.
+fn clear(bundle: &Path, is_framework: bool) -> io::Result<()> {
+    let is_new = |name: &std::ffi::OsStr| {
+        let mut folders = crate::framework::FOR_COMPILERS.iter();
+        is_framework && folders.any(|folder| name == *folder)
+    };
+    for entry in fs::read_dir(bundle)? {
+        let entry = entry?;
+        if is_new(&entry.file_name()) {
+            continue;
+        }
+        if entry.file_type()?.is_dir() {
+            fs::remove_dir_all(entry.path())?;
+        } else {
+            fs::remove_file(entry.path())?;
+        }
+    }
+    Ok(())
+}
+
 /// Do what the copy-files phases of a target ask. `root` is its bundle, or the folder of
 /// a product that is not one.
 pub fn copy_files(copies: &[crate::pbxproj::CopyFile], root: &Path) -> io::Result<()> {
     for copy in copies {
-        let folder = root.join(&copy.destination);
-        let target = folder.join(copy.source.file_name().unwrap_or_default());
-        fs::create_dir_all(&folder)?;
+        let target = copy.target(root);
+        fs::create_dir_all(root.join(&copy.destination))?;
         let copied = if copy.source.is_dir() {
-            copy_tree(&copy.source, &target, NOT_COPIED)
+            let is_left_out = |name: &std::ffi::OsStr| {
+                let mut folders = crate::framework::FOR_COMPILERS.iter();
+                NOT_COPIED.iter().any(|it| name == *it)
+                    || copy.is_without_headers
+                        && (folders.any(|folder| name == *folder)
+                            || Path::new(name).extension().is_some_and(|it| it == "tbd"))
+            };
+            copy_tree_without(&copy.source, &target, &is_left_out)
         } else {
             fs::copy(&copy.source, &target).map(|_| ())
         };
@@ -169,6 +196,43 @@ pub fn sign_bundle(
     let identifier = crate::sign::bundle_identifier(&bundle.info_plist)
         .unwrap_or_else(|| format!("com.example.{}", executable_name.to_lowercase()));
     crate::sign::sign_bundle(&bundle.path, executable_name, &identifier, options)
+}
+
+/// The file with the code of something that a target copies, when it is a framework or a
+/// dynamic library.
+pub fn code_in(copy: &Path) -> Option<PathBuf> {
+    match copy.extension()?.to_str()? {
+        "dylib" => Some(copy.to_path_buf()),
+        "framework" => {
+            let bytes = fs::read(copy.join("Info.plist")).ok();
+            let name =
+                bytes.and_then(
+                    |bytes| match crate::formats::plist::parse_any(&bytes).ok()? {
+                        Plist::Dict(dict) => dict
+                            .get("CFBundleExecutable")?
+                            .as_str_value()
+                            .map(PathBuf::from),
+                        _ => None,
+                    },
+                );
+            let code = copy.join(name.unwrap_or_else(|| copy.file_stem().into_iter().collect()));
+            code.is_file().then_some(code)
+        }
+        _ => None,
+    }
+}
+
+/// Sign a framework or a dynamic library, whose code is in the file `code`.
+pub fn sign_code(copy: &Path, code: &Path, options: &crate::sign::SignOptions) -> io::Result<()> {
+    if copy == code {
+        crate::sign::sign_library(code, options)?;
+        return Ok(());
+    }
+    let name = code.file_name().unwrap_or_default().to_string_lossy();
+    let identifier = crate::sign::bundle_identifier(&copy.join("Info.plist"));
+    let identifier = identifier.unwrap_or_else(|| name.to_string());
+    crate::sign::sign_framework(copy, &name, &identifier, options)?;
+    Ok(())
 }
 
 /// The compiled storyboards a build actually ships, by stem.
@@ -570,17 +634,28 @@ const NOT_COPIED: &[&str] = &[".DS_Store", ".git", ".hg", ".svn", "CVS"];
 /// Copy a directory without the files of some names, keeping the symbolic links inside it
 /// as links.
 pub(crate) fn copy_tree(source: &Path, destination: &Path, left_out: &[&str]) -> io::Result<()> {
+    copy_tree_without(source, destination, &|name| {
+        left_out.iter().any(|it| name == *it)
+    })
+}
+
+/// [`copy_tree`] without the files and folders that `is_left_out` names.
+fn copy_tree_without(
+    source: &Path,
+    destination: &Path,
+    is_left_out: &dyn Fn(&std::ffi::OsStr) -> bool,
+) -> io::Result<()> {
     fs::create_dir_all(destination)?;
     for entry in fs::read_dir(source)? {
         let entry = entry?;
-        if left_out.iter().any(|name| entry.file_name() == *name) {
+        if is_left_out(&entry.file_name()) {
             continue;
         }
         let path = entry.path();
         let target = destination.join(entry.file_name());
         let kind = entry.file_type()?;
         if kind.is_dir() {
-            copy_tree(&path, &target, left_out)?;
+            copy_tree_without(&path, &target, is_left_out)?;
         } else if kind.is_symlink() {
             symlink(&fs::read_link(&path)?, &target)?;
         } else {
@@ -1377,5 +1452,78 @@ mod tests {
         let second = assemble(&spec).unwrap();
         assert_eq!(first.path, second.path);
         assert!(!second.path.join("stale.txt").exists());
+    }
+
+    #[test]
+    fn a_framework_is_embedded_without_what_a_compiler_reads() {
+        let dir = temp_dir("embed");
+        let framework = dir.join("Part.framework");
+        for folder in [
+            "Headers",
+            "PrivateHeaders",
+            "Modules/Part.swiftmodule",
+            "en.lproj",
+        ] {
+            fs::create_dir_all(framework.join(folder)).unwrap();
+            fs::write(framework.join(folder).join("file"), "x").unwrap();
+        }
+        for file in ["Part", "Part.tbd", "Info.plist"] {
+            fs::write(framework.join(file), "x").unwrap();
+        }
+        let copy = |is_without_headers: bool| crate::pbxproj::CopyFile {
+            source: framework.clone(),
+            destination: "Frameworks".into(),
+            is_signed: true,
+            is_without_headers,
+        };
+        let names = |root: &Path| {
+            let entries = fs::read_dir(root.join("Frameworks/Part.framework")).unwrap();
+            let mut names: Vec<_> = entries.map(|it| it.unwrap().file_name()).collect();
+            names.sort();
+            names
+        };
+        copy_files(&[copy(true)], &dir.join("a")).expect("copies");
+        assert_eq!(names(&dir.join("a")), ["Info.plist", "Part", "en.lproj"]);
+        copy_files(&[copy(false)], &dir.join("b")).expect("copies");
+        assert_eq!(names(&dir.join("b")).len(), 7);
+    }
+
+    #[test]
+    fn the_code_of_a_copy_has_the_name_that_its_info_says() {
+        let dir = temp_dir("code_in");
+        let framework = dir.join("Kit.framework");
+        fs::create_dir_all(&framework).unwrap();
+        assert_eq!(code_in(&framework), None);
+        fs::write(framework.join("Kit"), "x").unwrap();
+        assert_eq!(code_in(&framework), Some(framework.join("Kit")));
+        fs::write(framework.join("Other"), "x").unwrap();
+        fs::write(
+            framework.join("Info.plist"),
+            "<?xml version=\"1.0\"?><plist version=\"1.0\"><dict>\
+             <key>CFBundleExecutable</key><string>Other</string></dict></plist>",
+        )
+        .unwrap();
+        assert_eq!(code_in(&framework), Some(framework.join("Other")));
+        assert_eq!(code_in(&dir.join("a.txt")), None);
+        let library = dir.join("a.dylib");
+        assert_eq!(code_in(&library), Some(library));
+    }
+
+    #[test]
+    fn a_framework_that_is_built_again_keeps_its_new_headers() {
+        let dir = temp_dir("clear");
+        for folder in ["Headers", "Modules", "old.lproj"] {
+            fs::create_dir_all(dir.join(folder)).unwrap();
+        }
+        fs::write(dir.join("old.txt"), "x").unwrap();
+        clear(&dir, true).expect("clears");
+        let mut names: Vec<_> = fs::read_dir(&dir)
+            .unwrap()
+            .map(|it| it.unwrap().file_name())
+            .collect();
+        names.sort();
+        assert_eq!(names, ["Headers", "Modules"]);
+        clear(&dir, false).expect("clears");
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 0);
     }
 }

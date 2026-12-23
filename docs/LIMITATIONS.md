@@ -99,19 +99,20 @@ An `Assets.car` compiled on a Mac has none of these limits ([`ASSETS.md`](ASSETS
 
 ## Parts of a project
 
-`xcp` builds an app, a command line tool, a unit test bundle, and the static libraries that they
-link. Another product type is refused by name. The build names what it leaves out of a project:
+`xcp` builds an app, a command line tool, a unit test bundle, and the frameworks and the static
+and dynamic libraries that they use. Another product type is refused by name. The build names what
+it leaves out of a project:
 
 | Part of the project | What happens |
 | --- | --- |
-| A framework, a dynamic library or a resource bundle of the project | stops the build when the app links or contains it, because the app needs it. A warning when the app only depends on it: the app of Xcode does not have it either |
+| A resource bundle of the project | stops the build when the app links or contains it, because the app needs it. A warning when the app only depends on it: the app of Xcode does not have it either |
 | An app extension, a watch app, an app clip or a tool | a warning, and the app does not have it |
 | The app that a test bundle runs in | a warning: it is compiled for its module, and the tests run without it |
 | An aggregate target or an external build system | stops the build, because it can make code or resources |
 | A product of another `.xcodeproj` | stops the build when the target links or copies it. A warning when it only depends on it |
 | A build rule of the project | stops the build when the target has a file for it |
 | An `.xcframework` without a framework for the platform, or with a static library | stops the build |
-| Public headers of a Headers phase, and phases for Mac such as Rez and AppleScript | a warning |
+| Public headers of a library that is not a framework, and phases for Mac such as Rez and AppleScript | a warning |
 | A plug-in of a Swift package, and the `swiftSettings` and `linkerSettings` of a package | a warning |
 | A file in a Swift package that is not a Swift file | a warning |
 | The other targets of a scheme, and its scripts before and after the build | a warning |
@@ -134,7 +135,11 @@ link. Another product type is refused by name. The build names what it leaves ou
 * **App Intents have no `Metadata.appintents`**, with a warning: Siri, Shortcuts and Spotlight do
   not find the intents of the app.
 * **On-demand resources** are in the app itself, without their tags, with a warning.
-* **An embedded framework keeps its headers and its symbols.** Xcode takes them out of the app.
+* **An embedded framework keeps its symbols.** Xcode strips them from the app in an archive.
+* **A framework is for the app that contains it.** `xcp` builds it for one architecture, and
+  without the files that only other projects read: `.swiftinterface`, `.abi.json` and `.tbd`. A
+  framework with static code has no signature until an app contains it. A framework for macOS does
+  not have the folders with versions that Xcode makes there.
 * **The `Info.plist` has no version of Xcode**: `DTXcode`, `DTXcodeBuild` and
   `BuildMachineOSBuild` are left out, because Linux has none. The App Store may ask for them.
 * **No `.dSYM` file**, and an archive keeps its symbols. Each has a warning. `SKIP_INSTALL` and

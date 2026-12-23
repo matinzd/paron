@@ -78,6 +78,15 @@ impl ObjcRuntime {
     }
 }
 
+/// More arguments for the compilers of a target: where they find what the build made
+/// before it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ExtraArguments {
+    pub swift: Vec<String>,
+    /// For the languages of C.
+    pub clang: Vec<String>,
+}
+
 /// The sources of a target that need a tool that `xcp` does not have, and that tool.
 ///
 /// These are not skipped silently: an unbuilt `.metal` is an app that cannot load
@@ -491,13 +500,29 @@ pub fn link_arguments(
     extra: &[String],
 ) -> Vec<String> {
     link_arguments_for(
-        settings, target, toolchain, objects, exe_path, driver, extra, false,
+        settings,
+        target,
+        toolchain,
+        objects,
+        exe_path,
+        driver,
+        extra,
+        Linked::Program,
     )
 }
 
-/// Link, knowing whether the product is a bundle (a test bundle) rather than an
-/// executable: a bundle has no entry point, and the symbols its host provides are
-/// resolved when it is loaded.
+/// What a link makes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Linked {
+    Program,
+    /// A bundle has no entry point, and the symbols its host provides are resolved when it
+    /// is loaded.
+    TestBundle,
+    /// The code of a framework, or a `.dylib`.
+    DynamicLibrary,
+}
+
+/// Link, knowing what the product is.
 #[expect(
     clippy::too_many_arguments,
     reason = "a link line is assembled from the settings, the target and the objects"
@@ -510,7 +535,7 @@ pub fn link_arguments_for(
     exe_path: &Path,
     driver: Driver,
     extra: &[String],
-    is_bundle: bool,
+    product: Linked,
 ) -> Vec<String> {
     let use_clang = driver.program == Program::Clang;
     let mut argv = if use_clang {
@@ -591,12 +616,20 @@ pub fn link_arguments_for(
             argv.push(sdk.to_string_lossy().into_owned());
         }
     }
-    if is_bundle {
-        // A test bundle is loaded into a host process: no entry point, and the
-        // host's symbols are looked up at load time.
-        argv.push("-bundle".to_string());
-        argv.push("-undefined".to_string());
-        argv.push("dynamic_lookup".to_string());
+    match product {
+        Linked::Program => {}
+        Linked::TestBundle => {
+            argv.extend(["-bundle", "-undefined", "dynamic_lookup"].map(String::from));
+        }
+        Linked::DynamicLibrary => {
+            let flag = if use_clang {
+                "-dynamiclib"
+            } else {
+                "-emit-library"
+            };
+            argv.extend([flag, "-Xlinker", "-install_name", "-Xlinker"].map(String::from));
+            argv.push(install_name(settings).to_string());
+        }
     }
     // The linker of another system does not know these.
     if target.triple.contains("-apple-") {
@@ -645,6 +678,19 @@ pub fn link_arguments_for(
         argv = argv.iter().flat_map(|arg| expand_wl(arg)).collect();
     }
     argv
+}
+
+/// Where a program finds a dynamic library when it starts, such as
+/// `@rpath/Part.framework/Part`.
+fn install_name(settings: &ResolvedSettings) -> &str {
+    let name = settings.text("LD_DYLIB_INSTALL_NAME");
+    let has_no_folder = settings.text("DYLIB_INSTALL_NAME_BASE").is_empty();
+    // Only a library that is not in a framework is then found by its name alone.
+    if has_no_folder && settings.non_empty("WRAPPER_NAME").is_none() {
+        name.trim_start_matches('/')
+    } else {
+        name
+    }
 }
 
 /// Make the static library `library` of `objects`.
@@ -753,7 +799,7 @@ fn object_name(source: &Path, taken: &mut BTreeSet<String>) -> String {
 /// executor runs. The Swift files share one command, which reads a file that this
 /// function writes.
 ///
-/// `include_dirs` are the modules of the Swift packages the build made first.
+/// `extra` is for what the build made first, such as the modules of Swift packages.
 /// `base_dir` is the directory containing the `.xcodeproj` (the working
 /// directory for commands); `build_dir` is where object files are written.
 #[expect(
@@ -768,7 +814,7 @@ pub fn build_compile_db(
     settings: &ResolvedSettings,
     target: &BuildTarget,
     toolchain: &Toolchain,
-    include_dirs: &[PathBuf],
+    extra: &ExtraArguments,
 ) -> std::io::Result<Vec<CompileEntry>> {
     let target_dir = build_dir.join(target_name);
     let mut names = BTreeSet::new();
@@ -818,8 +864,12 @@ pub fn build_compile_db(
         let Some(mut arguments) = arguments else {
             continue;
         };
-        let folders = include_dirs.iter();
-        arguments.extend(folders.map(|dir| format!("-I{}", dir.display())));
+        let extra = if is_swift(source) {
+            &extra.swift
+        } else {
+            &extra.clang
+        };
+        arguments.extend(extra.iter().cloned());
         entries.push(CompileEntry {
             directory: base_dir.to_string_lossy().into_owned(),
             file: source.path.to_string_lossy().into_owned(),
@@ -939,6 +989,57 @@ mod tests {
         )
         .expect("c gets a compile command");
         assert!(!argv.iter().any(|a| a == "-fobjc-runtime=gnustep"));
+    }
+
+    #[test]
+    fn a_library_is_linked_with_the_name_that_programs_load() {
+        let link = |pairs: &[(&str, &str)], driver: Driver| {
+            let mut settings = settings();
+            for (name, value) in pairs {
+                settings
+                    .settings
+                    .insert(name.to_string(), value.to_string());
+            }
+            link_arguments_for(
+                &settings,
+                &apple_target(),
+                &Toolchain::default(),
+                &[],
+                Path::new("/b/Part"),
+                driver,
+                &[],
+                Linked::DynamicLibrary,
+            )
+        };
+        let has = |argv: &[String], expected: &[&str]| {
+            argv.windows(expected.len()).any(|part| part == expected)
+        };
+        let framework = [
+            ("MACH_O_TYPE", "mh_dylib"),
+            ("WRAPPER_NAME", "Part.framework"),
+            ("LD_DYLIB_INSTALL_NAME", "/Part.framework/Part"),
+            ("DYLIB_CURRENT_VERSION", "3"),
+            ("DYLIB_COMPATIBILITY_VERSION", "2"),
+        ];
+        for (driver, flag) in [(CLANG, "-dynamiclib"), (SWIFTC, "-emit-library")] {
+            let argv = link(&framework, driver);
+            for expected in [
+                &[flag][..],
+                &[
+                    "-Xlinker",
+                    "-install_name",
+                    "-Xlinker",
+                    "/Part.framework/Part",
+                ],
+                &["-Xlinker", "-current_version", "-Xlinker", "3"],
+                &["-Xlinker", "-compatibility_version", "-Xlinker", "2"],
+            ] {
+                assert!(has(&argv, expected), "{expected:?} in {argv:?}");
+            }
+        }
+        // Without a folder in its name, a library that is alone has only its name.
+        let argv = link(&[("LD_DYLIB_INSTALL_NAME", "/Part.dylib")], CLANG);
+        assert!(has(&argv, &["-install_name", "-Xlinker", "Part.dylib"]));
     }
 
     #[test]
@@ -1071,7 +1172,7 @@ mod tests {
                 Path::new("App"),
                 driver,
                 &[],
-                false,
+                Linked::Program,
             )
             .contains(&flag)
         };

@@ -410,10 +410,10 @@ fn build_without_a_compiler(project: &str) -> String {
 }
 
 #[test]
-fn a_framework_of_the_project_stops_the_build_by_name() {
-    let error = build_without_a_compiler(&project_with_a_part("framework", "framework"));
+fn a_bundle_of_the_project_stops_the_build_by_name() {
+    let error = build_without_a_compiler(&project_with_a_part("bundle", "bundle"));
     assert!(
-        error.contains("the framework 'Part' cannot be built yet (in target 'App')"),
+        error.contains("the bundle 'Part' cannot be built yet (in target 'App')"),
         "got {error}"
     );
     assert!(!error.contains("compil"), "it did not stop first: {error}");

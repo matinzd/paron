@@ -128,7 +128,29 @@ pub struct CopyFile {
     /// The folder it belongs in, relative to the bundle (`Frameworks`, `PlugIns`, or
     /// empty for its root) or absolute.
     pub destination: PathBuf,
+    /// Whether the copy gets a signature of its own (`CodeSignOnCopy`).
+    pub is_signed: bool,
+    /// Whether the copy is without what only a compiler reads (`RemoveHeadersOnCopy`).
+    pub is_without_headers: bool,
 }
+
+impl CopyFile {
+    /// Where the copy is, in the bundle or the folder `root`.
+    pub fn target(&self, root: &Path) -> PathBuf {
+        let folder = root.join(&self.destination);
+        folder.join(self.source.file_name().unwrap_or_default())
+    }
+}
+
+/// The headers that a framework gives to the code that uses it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Headers {
+    pub public: Vec<PathBuf>,
+    pub private: Vec<PathBuf>,
+}
+
+/// The product of each target that is built already, by the name of the target.
+pub type ProductPaths = BTreeMap<String, PathBuf>;
 
 /// A source file belonging to a target, with its resolved absolute path.
 #[derive(Debug, Clone)]
@@ -298,7 +320,7 @@ impl PbxProject {
     fn is_unbuilt_product(&self, reference: &PbxObject) -> bool {
         self.target_making(reference)
             .and_then(|target| target.string("name"))
-            .is_some_and(|name| !self.is_static_library(&name))
+            .is_some_and(|name| !self.is_library(&name))
     }
 
     /// The files of a variant group, one for each language: the reference, its path, and
@@ -490,7 +512,7 @@ impl PbxProject {
     /// through `OTHER_LDFLAGS` are the common case, so ignoring it means an app
     /// that does not link.
     pub fn resolve_frameworks(&self, base_dir: &Path, target_name: &str) -> Vec<String> {
-        self.resolve_frameworks_for(base_dir, target_name, None)
+        self.resolve_frameworks_for(base_dir, target_name, None, &ProductPaths::new())
     }
 
     /// The framework arguments, picking an `.xcframework`'s slice when one is
@@ -498,21 +520,27 @@ impl PbxProject {
     /// as it is.
     ///
     /// `slice` is the platform and architecture to build for — `("ios", "arm64")`
-    /// — plus whether this is a simulator build.
+    /// — plus whether this is a simulator build. A product of the project is taken from
+    /// `products`, without the static libraries: the build links those itself.
     pub fn resolve_frameworks_for(
         &self,
         base_dir: &Path,
         target_name: &str,
         slice: Option<(&str, &str, bool)>,
+        products: &ProductPaths,
     ) -> Vec<String> {
         let all_paths = self.resolve_all_file_paths(base_dir);
         let mut arguments = Vec::new();
         for (file, reference) in self.phase_files(target_name, "PBXFrameworksBuildPhase") {
-            let attributes = match file.get("settings") {
-                Some(Plist::Dict(settings)) => settings.get("ATTRIBUTES").map(strings_of),
-                _ => None,
-            };
-            let is_weak = attributes.is_some_and(|it| it.iter().any(|it| it == "Weak"));
+            let is_weak = settings_of(file, "ATTRIBUTES")
+                .iter()
+                .any(|it| it == "Weak");
+            if let Some(product) = self.product_of(reference, products) {
+                if product.extension().is_none_or(|it| it != "a") {
+                    arguments.extend(link_file(product, Some(product), is_weak, slice));
+                }
+                continue;
+            }
             let path = reference.string("path").unwrap_or_default();
             let resolved = all_paths.get(&reference.id).map(PathBuf::as_path);
             arguments.extend(link_file(Path::new(&path), resolved, is_weak, slice));
@@ -526,6 +554,50 @@ impl PbxProject {
             }
         }
         arguments
+    }
+
+    /// The product that `reference` names, when a target of the project has made it.
+    fn product_of<'a>(
+        &self,
+        reference: &PbxObject,
+        products: &'a ProductPaths,
+    ) -> Option<&'a PathBuf> {
+        products.get(&self.target_making(reference)?.string("name")?)
+    }
+
+    /// The public and the private headers of a target, from its Headers phases and from
+    /// its synchronized folders.
+    pub fn headers(&self, base_dir: &Path, target_name: &str) -> Headers {
+        let all_paths = self.resolve_all_file_paths(base_dir);
+        let mut headers = Headers::default();
+        for (file, reference) in self.phase_files(target_name, "PBXHeadersBuildPhase") {
+            let Some(path) = all_paths.get(&reference.id) else {
+                continue;
+            };
+            let attributes = settings_of(file, "ATTRIBUTES");
+            if attributes.iter().any(|it| it == "Public") {
+                headers.public.push(path.clone());
+            } else if attributes.iter().any(|it| it == "Private") {
+                headers.private.push(path.clone());
+            }
+        }
+        let target = self.target(target_name).map(|target| &target.id);
+        for group in self.objects_of_type("PBXFileSystemSynchronizedRootGroup") {
+            let Some(folder) = all_paths.get(&group.id) else {
+                continue;
+            };
+            let sets = group.ids("exceptions").into_iter();
+            let sets = sets.filter_map(|id| self.objects.get(id));
+            for set in sets.filter(|set| set.string("target").as_ref() == target) {
+                let named = |key: &str| {
+                    let names = set.strings(key).unwrap_or_default().into_iter();
+                    names.map(|name| folder.join(name)).collect::<Vec<_>>()
+                };
+                headers.public.extend(named("publicHeaders"));
+                headers.private.extend(named("privateHeaders"));
+            }
+        }
+        headers
     }
 
     /// The directories of the packages that live in the project.
@@ -689,12 +761,13 @@ impl PbxProject {
     /// The files that a target's copy-files phases place, with the folder that each
     /// belongs in, relative to the bundle or absolute.
     ///
-    /// `slice` is for [`PbxProject::resolve_frameworks_for`].
+    /// `slice` and `products` are for [`PbxProject::resolve_frameworks_for`].
     pub fn resolve_copy_files_for(
         &self,
         base_dir: &Path,
         settings: &ResolvedSettings,
         slice: Option<(&str, &str, bool)>,
+        products: &ProductPaths,
     ) -> Vec<CopyFile> {
         let all_paths = self.resolve_all_file_paths(base_dir);
         let mut copies = Vec::new();
@@ -705,22 +778,27 @@ impl PbxProject {
             let Some(folder) = copy_destination(phase, settings) else {
                 continue; // reported by `left_out`
             };
-            let mut files: Vec<(PathBuf, PathBuf)> = Vec::new();
-            for (_, reference) in self.files_of(phase) {
+            // The path, the folder that it goes to, and what the project says about it.
+            let mut files: Vec<(PathBuf, PathBuf, Vec<String>)> = Vec::new();
+            for (file, reference) in self.files_of(phase) {
                 if self.is_unbuilt_product(reference) {
                     continue;
                 }
-                if reference.isa == "PBXVariantGroup" {
+                let attributes = settings_of(file, "ATTRIBUTES");
+                if let Some(product) = self.product_of(reference, products) {
+                    files.push((product.clone(), folder.clone(), attributes));
+                } else if reference.isa == "PBXVariantGroup" {
                     let variants = self.variants(reference, &all_paths).into_iter();
                     files.extend(variants.map(|(_, path, destination)| {
                         let language = Path::new(&destination).parent();
                         (
                             path.to_path_buf(),
                             folder.join(language.unwrap_or(Path::new(""))),
+                            attributes.clone(),
                         )
                     }));
                 } else if let Some(path) = all_paths.get(&reference.id) {
-                    files.push((path.clone(), folder.clone()));
+                    files.push((path.clone(), folder.clone(), attributes));
                 }
             }
             // The files that a synchronized folder has for this phase.
@@ -729,14 +807,23 @@ impl PbxProject {
                     continue;
                 };
                 let sets = group.ids("exceptions").into_iter();
-                let names = sets
+                let sets = sets
                     .filter_map(|id| self.objects.get(id))
-                    .filter(|set| set.string("buildPhase").as_ref() == Some(&phase.id))
-                    .flat_map(|set| set.strings("membershipExceptions").unwrap_or_default());
-                files.extend(names.map(|name| (root.join(name), folder.clone())));
+                    .filter(|set| set.string("buildPhase").as_ref() == Some(&phase.id));
+                for set in sets {
+                    let attributes = |name: &str| match set.get("attributesByRelativePath") {
+                        Some(Plist::Dict(table)) => table.get(name).map(strings_of),
+                        _ => None,
+                    };
+                    let names = set.strings("membershipExceptions").unwrap_or_default();
+                    files.extend(names.iter().map(|name| {
+                        let attributes = attributes(name).unwrap_or_default();
+                        (root.join(name), folder.clone(), attributes)
+                    }));
+                }
             }
-            files.retain(|(path, _)| !settings.leaves_out(path));
-            for (path, destination) in files {
+            files.retain(|(path, ..)| !settings.leaves_out(path));
+            for (path, destination, attributes) in files {
                 // An `.xcframework` is not embeddable as it stands: take the slice this
                 // build can use. `left_out` reports one that has none.
                 let source = if path.extension().is_some_and(|it| it == "xcframework") {
@@ -748,9 +835,13 @@ impl PbxProject {
                 } else {
                     path
                 };
+                let has = |name: &str| attributes.iter().any(|it| it == name);
                 copies.push(CopyFile {
                     source,
                     destination,
+                    is_signed: has("CodeSignOnCopy"),
+                    is_without_headers: has("RemoveHeadersOnCopy")
+                        && settings.text("REMOVE_HEADERS_FROM_EMBEDDED_BUNDLES") != "NO",
                 });
             }
         }
@@ -789,10 +880,26 @@ impl PbxProject {
             .collect()
     }
 
-    /// Whether a build of `name` also compiles its dependency `dependency`: a static
-    /// library to link, or the app whose module the tests import.
+    /// The targets that a build of `name` makes first: the ones that the project lists,
+    /// and the ones whose product `name` links or copies. Xcode finds the latter too.
+    pub fn built_dependencies(&self, name: &str) -> Vec<String> {
+        let mut all = self.target_dependencies(name);
+        for phase in ["PBXFrameworksBuildPhase", "PBXCopyFilesBuildPhase"] {
+            let files = self.phase_files(name, phase).into_iter();
+            let targets = files.filter_map(|(_, reference)| self.target_making(reference));
+            all.extend(targets.filter_map(|target| target.string("name")));
+        }
+        let mut seen = BTreeSet::new();
+        all.retain(|dependency| {
+            self.builds_dependency(name, dependency) && seen.insert(dependency.clone())
+        });
+        all
+    }
+
+    /// Whether a build of `name` also makes its dependency `dependency`: a library or a
+    /// framework, or the app whose module the tests import.
     pub fn builds_dependency(&self, name: &str, dependency: &str) -> bool {
-        self.is_static_library(dependency)
+        self.is_library(dependency)
             || (self.has_product_type(name, ".bundle.unit-test")
                 && self.has_product_type(dependency, ".application"))
     }
@@ -812,9 +919,7 @@ impl PbxProject {
             return;
         }
         visiting.push(name.to_string());
-        let mut dependencies = self.target_dependencies(name);
-        dependencies.retain(|dependency| self.builds_dependency(name, dependency));
-        for dependency in dependencies {
+        for dependency in self.built_dependencies(name) {
             self.visit(&dependency, order, visiting);
         }
         visiting.pop();
@@ -826,6 +931,25 @@ impl PbxProject {
     /// Whether a target produces a static library, which dependents link.
     pub fn is_static_library(&self, name: &str) -> bool {
         self.has_product_type(name, ".library.static")
+    }
+
+    /// Whether a target produces a framework, whose code can be static too.
+    pub fn is_framework(&self, name: &str) -> bool {
+        self.has_product_type(name, ".framework")
+            || self.has_product_type(name, ".framework.static")
+    }
+
+    /// Whether a target produces code for other targets to link.
+    pub fn is_library(&self, name: &str) -> bool {
+        self.is_static_library(name)
+            || self.is_framework(name)
+            || self.has_product_type(name, ".library.dynamic")
+    }
+
+    /// Whether a target uses products of Swift packages.
+    pub(crate) fn uses_packages(&self, name: &str) -> bool {
+        self.target(name)
+            .is_some_and(|target| !target.ids("packageProductDependencies").is_empty())
     }
 
     /// Whether the product type of a target ends with `kind`, such as `.application`.
@@ -1172,6 +1296,14 @@ fn is_for_ios(platforms: &[String]) -> bool {
     platforms.is_empty() || platforms.iter().any(|platform| platform == "ios")
 }
 
+/// What the project says about a file in one phase, such as its `ATTRIBUTES`.
+pub(crate) fn settings_of(file: &PbxObject, name: &str) -> Vec<String> {
+    let Some(Plist::Dict(settings)) = file.get("settings") else {
+        return Vec::new();
+    };
+    settings.get(name).map(strings_of).unwrap_or_default()
+}
+
 /// The strings of a value that is a list or one string.
 pub(crate) fn strings_of(value: &Plist) -> Vec<String> {
     match value {
@@ -1360,7 +1492,12 @@ mod xcframework_tests {
         let dir = temp_dir("device");
         let project = project_with_a_bundle(&dir);
 
-        let arguments = project.resolve_frameworks_for(&dir, "App", Some(("ios", "arm64", false)));
+        let arguments = project.resolve_frameworks_for(
+            &dir,
+            "App",
+            Some(("ios", "arm64", false)),
+            &ProductPaths::new(),
+        );
         let slice_dir = dir.join("Kit.xcframework/ios-arm64");
         assert!(
             arguments.contains(&format!("-F{}", slice_dir.display())),
@@ -1369,8 +1506,12 @@ mod xcframework_tests {
         assert!(arguments.contains(&"-framework".to_string()));
         assert!(arguments.contains(&"Kit".to_string()));
 
-        let copies =
-            project.resolve_copy_files_for(&dir, &settings(), Some(("ios", "arm64", false)));
+        let copies = project.resolve_copy_files_for(
+            &dir,
+            &settings(),
+            Some(("ios", "arm64", false)),
+            &ProductPaths::new(),
+        );
         assert_eq!(copies.len(), 1);
         assert_eq!(copies[0].destination, Path::new("Frameworks"));
         assert!(
@@ -1384,8 +1525,12 @@ mod xcframework_tests {
     fn a_simulator_build_takes_the_simulator_slice() {
         let dir = temp_dir("simulator");
         let project = project_with_a_bundle(&dir);
-        let copies =
-            project.resolve_copy_files_for(&dir, &settings(), Some(("ios", "x86_64", true)));
+        let copies = project.resolve_copy_files_for(
+            &dir,
+            &settings(),
+            Some(("ios", "x86_64", true)),
+            &ProductPaths::new(),
+        );
         assert!(
             copies[0]
                 .source
@@ -1527,7 +1672,12 @@ mod resolver_coverage {
                     .into(),
                 ..ResolvedSettings::default()
             };
-            let mut copies = project.resolve_copy_files_for(Path::new("/p"), &settings, None);
+            let mut copies = project.resolve_copy_files_for(
+                Path::new("/p"),
+                &settings,
+                None,
+                &ProductPaths::new(),
+            );
             let folder = Path::new(folder);
             assert_eq!(
                 copies,
@@ -1535,10 +1685,14 @@ mod resolver_coverage {
                     CopyFile {
                         source: "/p/a.txt".into(),
                         destination: folder.to_path_buf(),
+                        is_signed: false,
+                        is_without_headers: false,
                     },
                     CopyFile {
                         source: "/p/nl.lproj/c.strings".into(),
                         destination: folder.join("nl.lproj"),
+                        is_signed: false,
+                        is_without_headers: false,
                     },
                 ],
                 "{number} {path}"
@@ -1550,7 +1704,12 @@ mod resolver_coverage {
             all.insert(excluded.0.to_string(), excluded.1.to_string());
             copies.remove(0);
             assert_eq!(
-                project.resolve_copy_files_for(Path::new("/p"), &settings, None),
+                project.resolve_copy_files_for(
+                    Path::new("/p"),
+                    &settings,
+                    None,
+                    &ProductPaths::new()
+                ),
                 copies
             );
         }
@@ -1899,5 +2058,136 @@ mod resolver_coverage {
         ] {
             assert_eq!(settings.text(name), value, "{name}");
         }
+    }
+}
+
+#[cfg(test)]
+mod products_of_the_project {
+    use super::*;
+
+    /// `App` uses the products of `Part` and `Base`, and does not say that it depends on
+    /// them. `Part` links `Base`.
+    fn project() -> PbxProject {
+        let text = r#"{ objects = {
+            A1 = {isa = PBXProject; mainGroup = G1; targets = (T1, T2, T3, T4); };
+            G1 = {isa = PBXGroup; children = (H1, H2, H3, S1, S2); sourceTree = "<group>"; };
+            H1 = {isa = PBXFileReference; path = Part.h; sourceTree = "<group>"; };
+            H2 = {isa = PBXFileReference; path = Hidden.h; sourceTree = "<group>"; };
+            H3 = {isa = PBXFileReference; path = Own.h; sourceTree = "<group>"; };
+            P2 = {isa = PBXFileReference; path = Part.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+            P3 = {isa = PBXFileReference; path = libBase.a; sourceTree = BUILT_PRODUCTS_DIR; };
+            P4 = {isa = PBXFileReference; path = libOther.dylib; sourceTree = BUILT_PRODUCTS_DIR; };
+            B1 = {isa = PBXBuildFile; fileRef = H1; settings = {ATTRIBUTES = (Public); }; };
+            B2 = {isa = PBXBuildFile; fileRef = H2; settings = {ATTRIBUTES = (Private); }; };
+            B3 = {isa = PBXBuildFile; fileRef = H3; };
+            L1 = {isa = PBXBuildFile; fileRef = P2; settings = {ATTRIBUTES = (Weak); }; };
+            L2 = {isa = PBXBuildFile; fileRef = P3; };
+            L3 = {isa = PBXBuildFile; fileRef = P4; };
+            E1 = {isa = PBXBuildFile; fileRef = P2;
+                  settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy); }; };
+            C1 = {isa = PBXHeadersBuildPhase; files = (B1, B2, B3); };
+            C2 = {isa = PBXFrameworksBuildPhase; files = (L1, L2, L3); };
+            C3 = {isa = PBXFrameworksBuildPhase; files = (L2); };
+            C4 = {isa = PBXCopyFilesBuildPhase; dstSubfolderSpec = 10; files = (E1, L3); };
+            S1 = {isa = PBXFileSystemSynchronizedRootGroup; path = Folder; sourceTree = "<group>";
+                  exceptions = (X1, X2); };
+            X1 = {isa = PBXFileSystemSynchronizedBuildFileExceptionSet; target = T2;
+                  publicHeaders = (Sub/A.h); privateHeaders = (B.h); };
+            X2 = {isa = PBXFileSystemSynchronizedBuildFileExceptionSet; target = T1;
+                  publicHeaders = (C.h); };
+            S2 = {isa = PBXFileSystemSynchronizedRootGroup; path = Ready; sourceTree = "<group>";
+                  exceptions = (X3); };
+            X3 = {isa = PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet;
+                  buildPhase = C4; membershipExceptions = (Kit.framework);
+                  attributesByRelativePath = {Kit.framework = (CodeSignOnCopy); }; };
+            T1 = {isa = PBXNativeTarget; name = App; buildPhases = (C2, C4);
+                  productType = "com.apple.product-type.application"; };
+            T2 = {isa = PBXNativeTarget; name = Part; buildPhases = (C1, C3); productReference = P2;
+                  productType = "com.apple.product-type.framework"; };
+            T3 = {isa = PBXNativeTarget; name = Base; productReference = P3;
+                  productType = "com.apple.product-type.library.static"; };
+            T4 = {isa = PBXNativeTarget; name = Other; productReference = P4;
+                  productType = "com.apple.product-type.library.dynamic"; };
+        }; rootObject = A1; }"#;
+        PbxProject::parse(text.as_bytes()).expect("parses")
+    }
+
+    fn products() -> ProductPaths {
+        // A dynamic library has another name than its reference says.
+        let paths = [
+            ("Part", "/b/Part/Part.framework"),
+            ("Base", "/b/Base/libBase.a"),
+            ("Other", "/b/Other/Other.dylib"),
+        ];
+        let paths = paths.map(|(name, path)| (name.to_string(), PathBuf::from(path)));
+        paths.into()
+    }
+
+    #[test]
+    fn a_product_in_a_phase_is_built_first() {
+        assert_eq!(
+            project().build_order("App"),
+            ["Base", "Part", "Other", "App"]
+        );
+    }
+
+    #[test]
+    fn the_products_are_linked_from_where_they_were_built() {
+        let arguments = project().resolve_frameworks_for(Path::new("/p"), "App", None, &products());
+        // The build itself links the static library, and says where the frameworks are.
+        assert_eq!(
+            arguments,
+            [
+                "-Xlinker",
+                "-weak_framework",
+                "-Xlinker",
+                "Part",
+                "/b/Other/Other.dylib"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_copy_knows_how_to_make_it() {
+        let settings = |remove: &str| ResolvedSettings {
+            target: "App".to_string(),
+            settings: [("REMOVE_HEADERS_FROM_EMBEDDED_BUNDLES", remove)]
+                .map(|(name, value)| (name.to_string(), value.to_string()))
+                .into(),
+            ..ResolvedSettings::default()
+        };
+        let copy = |source: &str, is_signed: bool, is_without_headers: bool| CopyFile {
+            source: source.into(),
+            destination: "Frameworks".into(),
+            is_signed,
+            is_without_headers,
+        };
+        let copies = |remove: &str| {
+            project().resolve_copy_files_for(Path::new("/p"), &settings(remove), None, &products())
+        };
+        assert_eq!(
+            copies("YES"),
+            [
+                copy("/b/Part/Part.framework", true, true),
+                copy("/b/Other/Other.dylib", false, false),
+                copy("/p/Ready/Kit.framework", true, false),
+            ]
+        );
+        assert!(!copies("NO")[0].is_without_headers);
+        let target = copies("YES")[0].target(Path::new("/b/App.app"));
+        assert_eq!(target, Path::new("/b/App.app/Frameworks/Part.framework"));
+    }
+
+    #[test]
+    fn the_headers_that_a_framework_gives_away_are_known() {
+        let project = project();
+        let headers = project.headers(Path::new("/p"), "Part");
+        assert_eq!(
+            headers,
+            Headers {
+                public: vec!["/p/Part.h".into(), "/p/Folder/Sub/A.h".into()],
+                private: vec!["/p/Hidden.h".into(), "/p/Folder/B.h".into()],
+            }
+        );
     }
 }

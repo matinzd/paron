@@ -469,7 +469,7 @@ fn main() {
             &resolved,
             &build_target,
             &toolchain,
-            &[],
+            &xcp::command::ExtraArguments::default(),
         )
         .unwrap_or_else(|e| {
             eprintln!("error: write the compile database: {e}");
@@ -496,8 +496,7 @@ fn main() {
             sign_options: xcp::sign::SignOptions::default(),
             toolchain: toolchain.clone(),
             extra_link_args: link_args.clone(),
-            extra_include_dirs: Vec::new(),
-            is_install: false,
+            ..xcp::executor::Executor::default()
         };
         let output = executor
             .build_with_dependencies(
@@ -515,7 +514,10 @@ fn main() {
             });
 
         match &output.app_bundle {
-            Some(bundle) => println!("app bundle: {}", bundle.path.display()),
+            Some(bundle) if bundle.path.extension().is_some_and(|it| it != "framework") => {
+                println!("app bundle: {}", bundle.path.display());
+            }
+            Some(bundle) => println!("built: {}", bundle.path.display()),
             None => println!("built: {}", output.exe_path.display()),
         }
         if let Some(stdout) = &output.run_stdout {

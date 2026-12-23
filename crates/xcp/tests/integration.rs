@@ -180,7 +180,7 @@ fn compile_db_produces_working_swiftc_command() {
         &resolved,
         &target,
         &toolchain,
-        &[],
+        &xcp::command::ExtraArguments::default(),
     )
     .expect("entries");
 
@@ -248,11 +248,8 @@ fn executor_builds_and_runs_cli() {
         clang: vec!["clang".to_string()],
     };
     let executor = Executor {
-        sign_options: xcp::sign::SignOptions::default(),
         toolchain,
-        extra_link_args: Vec::new(),
-        extra_include_dirs: Vec::new(),
-        is_install: false,
+        ..Executor::default()
     };
 
     let output = executor
@@ -437,7 +434,14 @@ fn a_changed_file_is_compiled_again() {
     assert_eq!(build(), "Hello, modules\ndebug 43 6 Hello.Answerer");
     // The generated header changes, and the Objective-C file no longer compiles.
     replace("Sources/Answerer.swift", "answer()", "reply()");
-    let error = try_build(&folder, "HelloModules", "Debug", &folder.join("b"), &target);
+    let error = try_build(
+        &folder,
+        "HelloModules",
+        "Debug",
+        &folder.join("b"),
+        &target,
+        true,
+    );
     let error = error.expect_err("the method is gone").to_string();
     assert!(error.contains("answer"), "{error}");
 }
@@ -482,6 +486,13 @@ fn mac_target() -> Option<BuildTarget> {
     })
 }
 
+/// The path of the Swift compiler of Xcode.
+fn apple_swiftc() -> String {
+    let mut xcrun = std::process::Command::new("xcrun");
+    let output = xcrun.args(["-f", "swiftc"]).output().expect("runs xcrun");
+    String::from_utf8_lossy(&output.stdout).trim().to_string()
+}
+
 fn build_and_run(
     folder: &Path,
     name: &str,
@@ -489,7 +500,7 @@ fn build_and_run(
     build_dir: &Path,
     target: &BuildTarget,
 ) -> String {
-    let output = try_build(folder, name, configuration, build_dir, target);
+    let output = try_build(folder, name, configuration, build_dir, target, true);
     output.expect("builds").run_stdout.expect("runs")
 }
 
@@ -499,13 +510,14 @@ fn try_build(
     configuration: &str,
     build_dir: &Path,
     target: &BuildTarget,
+    run: bool,
 ) -> Result<BuildOutput, BuildError> {
     let project = folder.join(format!("{name}.xcodeproj"));
     let (project, _) = xcp::xcproj::open(&project).expect("opens");
     let executor = Executor {
         toolchain: xcp::command::Toolchain {
             // The compiler that can read the SDK, which may not be the first on PATH.
-            swiftc: vec!["xcrun".to_string(), "swiftc".to_string()],
+            swiftc: vec![apple_swiftc()],
             clang: vec!["clang".to_string()],
         },
         ..Executor::default()
@@ -517,7 +529,7 @@ fn try_build(
         name,
         configuration,
         target,
-        true,
+        run,
     )
 }
 
@@ -728,7 +740,7 @@ fn a_library_runs_its_scripts_and_copies_its_headers() {
         }; rootObject = A1; }"#,
     );
     let build = folder.join("b");
-    try_build(&folder, "App", "Debug", &build, &target).expect("builds and runs");
+    try_build(&folder, "App", "Debug", &build, &target, true).expect("builds and runs");
     for file in ["after", "b/App/include/Part.h", "b/Part/include/Part.h"] {
         assert!(folder.join(file).is_file(), "{file}");
     }
@@ -740,12 +752,12 @@ fn a_library_runs_its_scripts_and_copies_its_headers() {
     let text = std::fs::read_to_string(&path).expect("reads");
     let setting = "buildSettings = { DEPLOYMENT_POSTPROCESSING = YES;";
     std::fs::write(&path, text.replace("buildSettings = {", setting)).expect("writes");
-    try_build(&folder, "App", "Debug", &build, &target).expect("builds and runs");
+    try_build(&folder, "App", "Debug", &build, &target, true).expect("builds and runs");
     assert!(installed.iter().all(|file| file.is_file()));
 
     // The arguments of the shell count: `-e` stops at the first command that fails.
     std::fs::write(&path, text.replace("(R2, S2, H1)", "(R1, S2, H1)")).expect("writes");
-    let error = try_build(&folder, "App", "Debug", &build, &target).expect_err("stops");
+    let error = try_build(&folder, "App", "Debug", &build, &target, true).expect_err("stops");
     assert!(matches!(error, BuildError::Script(_)), "{error}");
     assert!(!folder.join("not-stopped").exists());
 }
@@ -808,4 +820,149 @@ fn a_library_has_each_object_of_the_last_build_once() {
     assert_eq!(objects("S", ""), 1);
     // The same source twice.
     assert_eq!(objects("S, S", ""), 1);
+}
+
+/// Frameworks of a project, with Swift, Objective-C and both, one with static code, and a
+/// dynamic library: what the app has of them, and what a compiler finds.
+#[test]
+fn the_frameworks_of_a_project_are_in_its_app() {
+    let Some(sdk) = sdk_path("iphonesimulator") else {
+        eprintln!("skipping the build: xcrun not available (non-macOS)");
+        return;
+    };
+    let target = BuildTarget {
+        triple: "arm64-apple-ios17.0-simulator".to_string(),
+        sdk_path: Some(sdk),
+        objc_runtime: xcp::command::ObjcRuntime::Apple,
+    };
+    let folder = std::env::temp_dir().join("xcp_test_frameworks");
+    let _ = std::fs::remove_dir_all(&folder);
+    copy_folder(&fixture("HelloFrameworks"), &folder);
+    let build = folder.join("b");
+    let output = try_build(&folder, "HelloFrameworks", "Debug", &build, &target, false);
+    let app = output.expect("builds").app_bundle.expect("an app").path;
+
+    let mut embedded = files_in(&app.join("Frameworks"));
+    embedded.retain(|file| !file.ends_with("_CodeSignature/CodeResources"));
+    assert_eq!(
+        embedded,
+        [
+            "Clock.dylib",
+            "Greeting.framework/Greeting",
+            "Greeting.framework/Info.plist",
+            "Greeting.framework/en.lproj/Localizable.strings",
+            "Numbers.framework/Info.plist",
+            "Numbers.framework/Numbers",
+            "Numbers.framework/numbers.txt",
+            "Shapes.framework/Info.plist",
+            "Shapes.framework/Shapes",
+        ]
+    );
+    let has = |file: &str| build.join(file).is_file();
+    for file in [
+        "Greeting/Greeting.framework/Headers/Greeting-Swift.h",
+        "Greeting/Greeting.framework/Headers/Polite.h",
+        "Greeting/Greeting.framework/Modules/module.modulemap",
+        "Greeting/Greeting.framework/Modules/Greeting.swiftmodule/arm64-apple-ios-simulator.swiftmodule",
+        "Shapes/Shapes.framework/PrivateHeaders/Square+Private.h",
+    ] {
+        assert!(has(file), "{file}");
+    }
+    assert!(!has("Greeting/Greeting.framework/Headers/Words.h"));
+
+    // Apple's own tool accepts every signature.
+    let status = std::process::Command::new("codesign")
+        .args(["--verify", "--deep", "--strict"])
+        .arg(&app)
+        .status();
+    assert!(status.expect("runs codesign").success());
+}
+
+/// The paths of the files in a folder, from there.
+fn files_in(folder: &Path) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut folders = vec![folder.to_path_buf()];
+    while let Some(next) = folders.pop() {
+        for entry in std::fs::read_dir(next).expect("reads") {
+            let path = entry.expect("an entry").path();
+            if path.is_dir() {
+                folders.push(path);
+            } else {
+                let path = path.strip_prefix(folder).expect("is inside");
+                found.push(path.to_string_lossy().into_owned());
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
+/// A program that loads a framework, which has a static library in it and loads a dynamic
+/// library. Nothing says that one target depends on another.
+#[test]
+fn a_program_runs_with_the_libraries_of_its_project() {
+    let Some(target) = mac_target() else {
+        return;
+    };
+    let folder = std::env::temp_dir().join("xcp_test_libraries");
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(folder.join("App.xcodeproj")).expect("makes a folder");
+    let write = |name: &str, text: &str| std::fs::write(folder.join(name), text).expect("writes");
+    write(
+        "main.c",
+        "#include <stdio.h>\n#include <Part/Part.h>\nint main(void) { printf(\"%d\\n\", part()); }\n",
+    );
+    write("Part.h", "int part(void);\n");
+    write(
+        "part.c",
+        "#include <Part/Part.h>\nint base(void);\nint other(void);\nint part(void) { return base() + other(); }\n",
+    );
+    write("base.c", "int base(void) { return 40; }\n");
+    write("other.c", "int other(void) { return 2; }\n");
+    write(
+        "App.xcodeproj/project.pbxproj",
+        r#"{ objects = {
+            A1 = {isa = PBXProject; mainGroup = G1; targets = (T1, T2, T3, T4); buildConfigurationList = L1; };
+            G1 = {isa = PBXGroup; children = (F1, F2, F3, F4, F5); sourceTree = "<group>"; };
+            F1 = {isa = PBXFileReference; path = main.c; sourceTree = "<group>"; };
+            F2 = {isa = PBXFileReference; path = part.c; sourceTree = "<group>"; };
+            F3 = {isa = PBXFileReference; path = base.c; sourceTree = "<group>"; };
+            F4 = {isa = PBXFileReference; path = other.c; sourceTree = "<group>"; };
+            F5 = {isa = PBXFileReference; path = Part.h; sourceTree = "<group>"; };
+            P2 = {isa = PBXFileReference; path = Part.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+            P3 = {isa = PBXFileReference; path = libBase.a; sourceTree = BUILT_PRODUCTS_DIR; };
+            P4 = {isa = PBXFileReference; path = libOther.dylib; sourceTree = BUILT_PRODUCTS_DIR; };
+            B1 = {isa = PBXBuildFile; fileRef = F1; };
+            B2 = {isa = PBXBuildFile; fileRef = F2; };
+            B3 = {isa = PBXBuildFile; fileRef = F3; };
+            B4 = {isa = PBXBuildFile; fileRef = F4; };
+            B5 = {isa = PBXBuildFile; fileRef = F5; settings = {ATTRIBUTES = (Public); }; };
+            B6 = {isa = PBXBuildFile; fileRef = P2; };
+            B7 = {isa = PBXBuildFile; fileRef = P3; };
+            B8 = {isa = PBXBuildFile; fileRef = P4; };
+            S1 = {isa = PBXSourcesBuildPhase; files = (B1); };
+            S2 = {isa = PBXSourcesBuildPhase; files = (B2); };
+            S3 = {isa = PBXSourcesBuildPhase; files = (B3); };
+            S4 = {isa = PBXSourcesBuildPhase; files = (B4); };
+            H2 = {isa = PBXHeadersBuildPhase; files = (B5); };
+            K1 = {isa = PBXFrameworksBuildPhase; files = (B6); };
+            K2 = {isa = PBXFrameworksBuildPhase; files = (B7, B8); };
+            L1 = {isa = XCConfigurationList; buildConfigurations = (C1); };
+            C1 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {
+                  PRODUCT_NAME = "$(TARGET_NAME)"; GENERATE_INFOPLIST_FILE = YES; }; };
+            T1 = {isa = PBXNativeTarget; name = App; buildPhases = (S1, K1);
+                  buildConfigurationList = L1; productType = "com.apple.product-type.tool"; };
+            T2 = {isa = PBXNativeTarget; name = Part; buildPhases = (H2, S2, K2); productReference = P2;
+                  buildConfigurationList = L1; productType = "com.apple.product-type.framework"; };
+            T3 = {isa = PBXNativeTarget; name = Base; buildPhases = (S3); productReference = P3;
+                  buildConfigurationList = L1; productType = "com.apple.product-type.library.static"; };
+            T4 = {isa = PBXNativeTarget; name = Other; buildPhases = (S4); productReference = P4;
+                  buildConfigurationList = L1; productType = "com.apple.product-type.library.dynamic"; };
+        }; rootObject = A1; }"#,
+    );
+    let build = folder.join("b");
+    assert_eq!(
+        build_and_run(&folder, "App", "Debug", &build, &target),
+        "42"
+    );
 }

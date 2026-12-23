@@ -477,6 +477,7 @@ pub(crate) fn base64(data: &[u8]) -> String {
 // ---- Mach-O code signature ----
 
 const LC_CODE_SIGNATURE: u32 = 0x1d;
+const LC_UUID: u32 = 0x1b;
 const LC_SEGMENT_64: u32 = 0x19;
 const CSMAGIC_EMBEDDED_SIGNATURE: u32 = 0xfade_0cc0;
 const CSMAGIC_CODEDIRECTORY: u32 = 0xfade_0c02;
@@ -929,32 +930,51 @@ fn requirements_blob(identifier: &str, signer: Option<(&str, &str)>) -> Vec<u8> 
     set
 }
 
-/// Locate the code signature in a little-endian 64-bit Mach-O binary.
-pub fn find_signature(data: &[u8]) -> Option<SignatureLocation> {
+/// The offsets of the load commands in a little-endian 64-bit Mach-O binary, each with
+/// its number.
+fn load_commands(data: &[u8]) -> Vec<(u32, usize)> {
+    let mut all = Vec::new();
     if data.len() < 32 || le32(data, 0) != 0xfeed_facf {
-        return None;
+        return all;
     }
-    let ncmds = le32(data, 16) as usize;
     let mut offset = 32usize;
-    for _ in 0..ncmds {
+    for _ in 0..le32(data, 16) {
         if offset + 8 > data.len() {
-            return None;
+            break;
         }
-        let cmd = le32(data, offset);
         let size = le32(data, offset + 4) as usize;
-        if size < 8 {
-            return None;
+        if size < 8 || offset + size > data.len() {
+            break;
         }
-        if cmd == LC_CODE_SIGNATURE {
-            return Some(SignatureLocation {
-                command_offset: offset,
-                data_offset: le32(data, offset + 8) as usize,
-                data_size: le32(data, offset + 12) as usize,
-            });
-        }
+        all.push((le32(data, offset), offset));
         offset += size;
     }
-    None
+    all
+}
+
+/// Locate the code signature in a little-endian 64-bit Mach-O binary.
+pub fn find_signature(data: &[u8]) -> Option<SignatureLocation> {
+    let mut commands = load_commands(data).into_iter();
+    let (_, offset) = commands.find(|(command, _)| *command == LC_CODE_SIGNATURE)?;
+    Some(SignatureLocation {
+        command_offset: offset,
+        data_offset: le32(data, offset + 8) as usize,
+        data_size: le32(data, offset + 12) as usize,
+    })
+}
+
+const CPU_TYPE_ARM64: u32 = 0x0100_000c;
+
+/// The number that the linker gives to each binary that it makes. All the parts of a
+/// universal one are known by the number of the part for Apple's own processors.
+fn uuid(data: &[u8]) -> Option<[u8; 16]> {
+    let slices = slices(data).ok()?.unwrap_or_default();
+    let mut own = slices.iter();
+    let own = own.find(|it| be32(it.processor, 0) == CPU_TYPE_ARM64);
+    let data = own.or(slices.first()).map_or(data, |it| it.image);
+    let mut commands = load_commands(data).into_iter();
+    let (_, offset) = commands.find(|(command, _)| *command == LC_UUID)?;
+    data.get(offset + 8..offset + 24)?.try_into().ok()
 }
 
 /// Read the code directory's fixed fields out of a SuperBlob.
@@ -1010,7 +1030,8 @@ fn read_code_directory(blob: &[u8]) -> io::Result<CodeDirectoryHeader> {
     ))
 }
 
-/// Sign `binary`, sealing `info_plist` in slot -1 and `code_resources` in slot -3.
+/// Sign `binary`, sealing the `Info.plist` of its bundle in slot -1 and the
+/// `CodeResources` in slot -3.
 ///
 /// The linker-written directory supplies the page geometry, version and flags;
 /// the page hashes are recomputed over the *final* bytes and the special slots
@@ -1018,14 +1039,125 @@ fn read_code_directory(blob: &[u8]) -> io::Result<CodeDirectoryHeader> {
 pub fn sign_executable(
     binary: &Path,
     identifier: &str,
-    info_plist: &[u8],
-    code_resources: &[u8],
+    bundle: Option<Seal<'_>>,
     entitlements: Option<&[u8]>,
     identity: Option<&SigningIdentity>,
     certificate_chain: Option<&Path>,
 ) -> io::Result<SignResult> {
     let data = fs::read(binary)?;
-    let location = find_signature(&data).ok_or_else(|| {
+    let sign = |image: &[u8]| {
+        sign_image(
+            image,
+            identifier,
+            bundle,
+            entitlements,
+            identity,
+            certificate_chain,
+        )
+    };
+    let Some(slices) = slices(&data)? else {
+        let (signed, result) = sign(&data)?;
+        fs::write(binary, signed)?;
+        return Ok(result);
+    };
+    let mut signed = Vec::with_capacity(slices.len());
+    let mut last = None;
+    for slice in slices {
+        let (image, result) = sign(slice.image)?;
+        signed.push((slice, image));
+        last = Some(result);
+    }
+    fs::write(binary, universal(&signed))?;
+    last.ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "no code in the file"))
+}
+
+/// The files of a bundle that the signature of its executable covers.
+#[derive(Debug, Clone, Copy)]
+pub struct Seal<'a> {
+    pub info_plist: &'a [u8],
+    pub code_resources: &'a [u8],
+}
+
+/// The code for one architecture in a universal binary.
+#[derive(Debug, Clone, Copy)]
+struct FatSlice<'a> {
+    /// The type and the subtype of the processor, as the file has them.
+    processor: &'a [u8],
+    /// The slice starts at a multiple of two to this power.
+    alignment: u32,
+    image: &'a [u8],
+}
+
+const FAT_MAGIC: u32 = 0xcafe_babe;
+
+/// The slices of a universal binary, or nothing for another file.
+fn slices(data: &[u8]) -> io::Result<Option<Vec<FatSlice<'_>>>> {
+    if data.len() < 8 || be32(data, 0) != FAT_MAGIC {
+        return Ok(None);
+    }
+    let entries = data[8..].chunks_exact(20).take(be32(data, 4) as usize);
+    let slices = entries.map(|entry| {
+        let start = be32(entry, 8) as usize;
+        let image = data.get(start..start + be32(entry, 12) as usize);
+        Some(FatSlice {
+            processor: &entry[..8],
+            alignment: be32(entry, 16).min(20),
+            image: image?,
+        })
+    });
+    let slices: Option<Vec<_>> = slices.collect();
+    let slices = slices.filter(|it| !it.is_empty() && it.len() == be32(data, 4) as usize);
+    let damaged = || io::Error::new(io::ErrorKind::InvalidData, "a damaged universal binary");
+    slices.ok_or_else(damaged).map(Some)
+}
+
+/// Put slices together again, each with its new image.
+fn universal(slices: &[(FatSlice<'_>, Vec<u8>)]) -> Vec<u8> {
+    let mut header = FAT_MAGIC.to_be_bytes().to_vec();
+    header.extend((slices.len() as u32).to_be_bytes());
+    let mut end = 8 + 20 * slices.len();
+    let mut body = vec![0; end];
+    for (slice, image) in slices {
+        let start = end.next_multiple_of(1 << slice.alignment);
+        header.extend(slice.processor);
+        for number in [start as u32, image.len() as u32, slice.alignment] {
+            header.extend(number.to_be_bytes());
+        }
+        body.resize(start, 0);
+        body.extend(image);
+        end = body.len();
+    }
+    body[..header.len()].copy_from_slice(&header);
+    body
+}
+
+/// Whether a file is code that the system loads and that [`sign_executable`] can sign.
+pub fn can_sign(binary: &Path) -> io::Result<bool> {
+    let data = fs::read(binary)?;
+    Ok(match slices(&data) {
+        Ok(Some(slices)) => slices.iter().all(|it| find_signature(it.image).is_some()),
+        Ok(None) => find_signature(&data).is_some(),
+        Err(_) => false,
+    })
+}
+
+/// Whether a file is a static library, also when it has several architectures.
+pub fn is_static_library(binary: &Path) -> io::Result<bool> {
+    let data = fs::read(binary)?;
+    let first = slices(&data)?.and_then(|slices| slices.first().map(|it| it.image));
+    Ok(first.unwrap_or(&data).starts_with(b"!<arch>\n"))
+}
+
+/// Sign the code for one architecture, and give the new file.
+fn sign_image(
+    data: &[u8],
+    identifier: &str,
+    bundle: Option<Seal<'_>>,
+    entitlements: Option<&[u8]>,
+    identity: Option<&SigningIdentity>,
+    certificate_chain: Option<&Path>,
+) -> io::Result<(Vec<u8>, SignResult)> {
+    let location = find_signature(data).ok_or_else(|| {
         io::Error::new(
             io::ErrorKind::InvalidData,
             "no LC_CODE_SIGNATURE: link with -adhoc_codesign",
@@ -1034,13 +1166,12 @@ pub fn sign_executable(
 
     let code_limit = location.data_offset;
     let blob = &data[location.data_offset..location.data_offset + location.data_size];
-    let header = read_code_directory(blob)?;
-    if header.hash_size as usize != 32 || header.hash_type != CS_HASHTYPE_SHA256 {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            "only SHA-256 code directories are supported",
-        ));
-    }
+    // The first one of a framework for an old system has SHA-1. The new one has SHA-256.
+    let header = CodeDirectoryHeader {
+        hash_size: 32,
+        hash_type: CS_HASHTYPE_SHA256,
+        ..read_code_directory(blob)?
+    };
 
     // With an identity the signature is a real one, not ad-hoc; flagging it
     // ad-hoc makes every consumer treat the CMS as decoration.
@@ -1105,9 +1236,10 @@ pub fn sign_executable(
         special_hashes.push(sha256(blob)); // -5
         special_hashes.push([0u8; 32]); //    -4 application: unused
     }
-    special_hashes.push(sha256(code_resources));
+    // Code that is not in a bundle has no resources, and an empty slot for `Info.plist`.
+    special_hashes.extend(bundle.map(|it| sha256(it.code_resources)));
     special_hashes.push(sha256(&requirements));
-    special_hashes.push(sha256(info_plist));
+    special_hashes.push(bundle.map_or([0; 32], |it| sha256(it.info_plist)));
     let n_special = special_hashes.len() as u32;
 
     let ident = identifier.as_bytes();
@@ -1237,14 +1369,13 @@ pub fn sign_executable(
     let new_size = superblob.len();
 
     output.extend_from_slice(&superblob);
-    fs::write(binary, &output)?;
-
-    Ok(SignResult {
+    let result = SignResult {
         identifier: identifier.to_string(),
         special_slots: n_special,
         code_slots,
         size: new_size,
-    })
+    };
+    Ok((output, result))
 }
 
 fn write_le32(data: &mut [u8], offset: usize, value: u32) {
@@ -1821,6 +1952,59 @@ pub fn sign_bundle(
         }
     }
 
+    seal_bundle(
+        bundle,
+        executable_name,
+        identifier,
+        entitlements.as_deref(),
+        options,
+    )
+}
+
+/// Sign a framework. It has no entitlements and no profile: those are for the app that
+/// loads it.
+pub fn sign_framework(
+    bundle: &Path,
+    executable_name: &str,
+    identifier: &str,
+    options: &SignOptions,
+) -> io::Result<SignResult> {
+    seal_bundle(bundle, executable_name, identifier, None, options)
+}
+
+/// Sign a dynamic library that is not in a framework.
+pub fn sign_library(library: &Path, options: &SignOptions) -> io::Result<SignResult> {
+    let name = library.file_stem().unwrap_or_default().to_string_lossy();
+    // `codesign` makes a name that is not one of a bundle different for each file, when
+    // there is no certificate to tell them apart.
+    let unique = match uuid(&fs::read(library)?) {
+        Some(uuid) if options.identity.is_none() && !name.contains('.') => {
+            let bytes = b"UUID".iter().chain(&uuid);
+            format!(
+                "-{}",
+                bytes.map(|it| format!("{it:02x}")).collect::<String>()
+            )
+        }
+        _ => String::new(),
+    };
+    sign_executable(
+        library,
+        &format!("{name}{unique}"),
+        None,
+        None,
+        options.identity.as_ref(),
+        options.certificate_chain.as_deref(),
+    )
+}
+
+/// Write the list of the files in a bundle, and sign its executable.
+fn seal_bundle(
+    bundle: &Path,
+    executable_name: &str,
+    identifier: &str,
+    entitlements: Option<&[u8]>,
+    options: &SignOptions,
+) -> io::Result<SignResult> {
     let files = sealed_files(bundle, executable_name)?;
     let info_plist = fs::read(bundle.join("Info.plist"))?;
     let code_resources = write_code_resources(bundle, &files, &info_plist)?;
@@ -1828,9 +2012,11 @@ pub fn sign_bundle(
     sign_executable(
         &executable,
         identifier,
-        &info_plist,
-        &code_resources,
-        entitlements.as_deref(),
+        Some(Seal {
+            info_plist: &info_plist,
+            code_resources: &code_resources,
+        }),
+        entitlements,
         options.identity.as_ref(),
         options.certificate_chain.as_deref(),
     )
@@ -1976,13 +2162,91 @@ mod tests {
         assert_eq!(bundle_identifier(&plist).as_deref(), Some("com.acme.app"));
     }
 
+    /// Code for a processor with this number: a header, a `LC_UUID`, and a
+    /// `LC_CODE_SIGNATURE` whose data is at the end.
+    fn code(processor: u32) -> Vec<u8> {
+        let segment = 72;
+        let commands = segment + 24 + 16;
+        let end = 32 + commands + 64;
+        let mut words = vec![0xfeed_facf, processor, 0, 6, 3, commands, 0, 0];
+        words.extend([0x19, segment]);
+        words.extend([u32::from_le_bytes(*b"__LI"), u32::from_le_bytes(*b"NKED")]);
+        words.extend([u32::from_le_bytes(*b"IT\0\0"), 0]);
+        words.extend([0, 0, 0, 0, 0, 0, end, 0, 0, 0, 0, 0]);
+        words.extend([LC_UUID, 24, processor, 2, 3, 4]);
+        words.extend([LC_CODE_SIGNATURE, 16, end, 20 + 48]);
+        let mut data: Vec<u8> = words.iter().flat_map(|it| it.to_le_bytes()).collect();
+        assert_eq!(data.len(), (32 + commands) as usize);
+        data.resize(end as usize, 0x90);
+        // A signature as a linker leaves it, with pages of 4096 bytes.
+        let signature = [CSMAGIC_EMBEDDED_SIGNATURE, 68, 1, 0, 20];
+        let directory = [CSMAGIC_CODEDIRECTORY, 48, 0x20100, CS_ADHOC];
+        let rest = [0, 0, 0, 0, end, 0x2002_000c, 0, 0];
+        let words = signature.iter().chain(&directory).chain(&rest);
+        data.extend(words.flat_map(|it| it.to_be_bytes()));
+        data
+    }
+
+    #[test]
+    fn each_part_of_a_universal_library_is_signed() {
+        let dir = temp_bundle("universal");
+        let library = dir.join("Kit.dylib");
+        // The type of the processor, and a subtype.
+        let slices = [0x0100_0007, CPU_TYPE_ARM64].map(|it| {
+            let processor = u64::from(it) << 32;
+            (processor.to_be_bytes(), code(it))
+        });
+        let parts: Vec<(FatSlice<'_>, Vec<u8>)> = slices
+            .iter()
+            .map(|(processor, image)| {
+                let slice = FatSlice {
+                    processor,
+                    alignment: 14,
+                    image,
+                };
+                (slice, image.clone())
+            })
+            .collect();
+        fs::write(&library, universal(&parts)).unwrap();
+        assert!(can_sign(&library).unwrap());
+        assert!(!is_static_library(&library).unwrap());
+
+        let result = sign_library(&library, &SignOptions::default()).unwrap();
+        // `UUID` and the number of the binary, as `codesign` does.
+        assert_eq!(
+            result.identifier,
+            "Kit-555549440c000001020000000300000004000000"
+        );
+        // The requirements, and nothing for an `Info.plist`.
+        assert_eq!(result.special_slots, 2);
+        let signed = fs::read(&library).unwrap();
+        let after = super::slices(&signed).unwrap().expect("two parts");
+        assert_eq!(after.len(), 2);
+        for slice in after {
+            let start = slice.image.as_ptr() as usize - signed.as_ptr() as usize;
+            assert_eq!(start % (1 << 14), 0);
+            let place = find_signature(slice.image).expect("a signature");
+            assert_eq!(be32(slice.image, place.data_offset), 0xfade_0cc0);
+        }
+    }
+
+    #[test]
+    fn a_static_library_is_known_by_its_first_bytes() {
+        let dir = temp_bundle("archive");
+        let library = dir.join("Part");
+        fs::write(&library, b"!<arch>\nrest of it").unwrap();
+        assert!(is_static_library(&library).unwrap());
+        assert!(!can_sign(&library).unwrap());
+        fs::write(&library, [0xca, 0xfe, 0xba, 0xbe, 0, 0, 0, 1]).unwrap();
+        assert!(!can_sign(&library).unwrap());
+    }
+
     #[test]
     fn signing_rejects_a_binary_with_no_signature_command() {
         let dir = temp_bundle("unsigned");
         let binary = dir.join("App");
         fs::write(&binary, vec![0u8; 64]).unwrap();
-        let error =
-            sign_executable(&binary, "com.acme.app", b"", b"", None, None, None).unwrap_err();
+        let error = sign_executable(&binary, "com.acme.app", None, None, None, None).unwrap_err();
         assert!(error.to_string().contains("no LC_CODE_SIGNATURE"));
     }
 

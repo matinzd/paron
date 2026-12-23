@@ -59,6 +59,30 @@ const DEFAULTS: &[(&str, &str)] = &[
     ),
 ];
 
+/// The same for a library that is loaded when the program starts.
+const DYNAMIC_DEFAULTS: &[(&str, &str)] = &[
+    ("LOCAL_LIBRARY_DIR", "/Library"),
+    ("DYLIB_INSTALL_NAME_BASE", "$(INSTALL_PATH)"),
+    (
+        "LD_DYLIB_INSTALL_NAME",
+        "$(DYLIB_INSTALL_NAME_BASE)/$(EXECUTABLE_PATH)",
+    ),
+];
+
+/// The same for a framework.
+const FRAMEWORK_DEFAULTS: &[(&str, &str)] = &[
+    ("INSTALL_PATH", "$(LOCAL_LIBRARY_DIR)/Frameworks"),
+    (
+        "PUBLIC_HEADERS_FOLDER_PATH",
+        "$(CONTENTS_FOLDER_PATH)/Headers",
+    ),
+    (
+        "PRIVATE_HEADERS_FOLDER_PATH",
+        "$(CONTENTS_FOLDER_PATH)/PrivateHeaders",
+    ),
+    ("MODULES_FOLDER_PATH", "$(CONTENTS_FOLDER_PATH)/Modules"),
+];
+
 /// The same for a product that is a folder.
 const WRAPPER_DEFAULTS: &[(&str, &str)] = &[
     ("WRAPPER_SUFFIX", ".$(WRAPPER_EXTENSION)"),
@@ -101,6 +125,7 @@ pub fn defaults(product_type: &str) -> Vec<(&'static str, &'static str)> {
         "bundle" => ("bundle", "mh_bundle", "BNDL"),
         "app-extension" | "extensionkit-extension" => ("appex", "mh_execute", "XPC!"),
         "framework" => ("framework", "mh_dylib", "FMWK"),
+        "framework.static" => ("framework", "staticlib", "FMWK"),
         "library.static" => ("", "staticlib", ""),
         "library.dynamic" => ("", "mh_dylib", ""),
         _ => ("", "mh_execute", ""),
@@ -128,10 +153,23 @@ pub fn defaults(product_type: &str) -> Vec<(&'static str, &'static str)> {
     if kind == "bundle.unit-test" {
         all.push(("LD_RUNPATH_SEARCH_PATHS", "@loader_path/Frameworks"));
     }
-    if kind.starts_with("library.") {
-        all.push(("EXECUTABLE_PREFIX", "lib"));
-        let is_static = kind == "library.static";
-        all.push(("EXECUTABLE_SUFFIX", if is_static { ".a" } else { ".dylib" }));
+    match kind {
+        "library.static" => {
+            all.push(("EXECUTABLE_PREFIX", "lib"));
+            all.push(("EXECUTABLE_SUFFIX", ".a"));
+        }
+        "library.dynamic" => {
+            all.extend(DYNAMIC_DEFAULTS);
+            all.push(("EXECUTABLE_SUFFIX", ".dylib"));
+            all.push(("INSTALL_PATH", "/usr/local/lib"));
+            all.push(("DYLIB_CURRENT_VERSION", "1"));
+            all.push(("DYLIB_COMPATIBILITY_VERSION", "1"));
+        }
+        "framework" | "framework.static" => {
+            all.extend(DYNAMIC_DEFAULTS);
+            all.extend(FRAMEWORK_DEFAULTS);
+        }
+        _ => {}
     }
     all
 }
@@ -707,6 +745,61 @@ mod tests {
         assert_eq!(settings["7"], "9\\ My.App-é_x");
         assert_eq!(settings["8"], "kk");
         assert_eq!(settings["9"], "C.TAR");
+    }
+
+    /// The values that a product of this type has when the project says nothing.
+    fn of_product(kind: &str, more: &[(&str, &str)]) -> BTreeMap<String, String> {
+        let mut all = vec![("TARGET_NAME", "Part"), ("PRODUCT_NAME", "Part")];
+        all.extend(defaults(&format!("com.apple.product-type.{kind}")));
+        all.extend(more);
+        resolve(&all)
+    }
+
+    #[test]
+    fn a_framework_has_its_folders_and_the_name_that_programs_load() {
+        let settings = of_product("framework", &[]);
+        for (name, value) in [
+            ("MACH_O_TYPE", "mh_dylib"),
+            ("PRODUCT_BUNDLE_PACKAGE_TYPE", "FMWK"),
+            ("EXECUTABLE_PATH", "Part.framework/Part"),
+            ("PUBLIC_HEADERS_FOLDER_PATH", "Part.framework/Headers"),
+            (
+                "PRIVATE_HEADERS_FOLDER_PATH",
+                "Part.framework/PrivateHeaders",
+            ),
+            ("MODULES_FOLDER_PATH", "Part.framework/Modules"),
+            ("INSTALL_PATH", "/Library/Frameworks"),
+            (
+                "LD_DYLIB_INSTALL_NAME",
+                "/Library/Frameworks/Part.framework/Part",
+            ),
+        ] {
+            assert_eq!(
+                settings.get(name).map(String::as_str),
+                Some(value),
+                "{name}"
+            );
+        }
+        let with_rpath = of_product("framework", &[("DYLIB_INSTALL_NAME_BASE", "@rpath")]);
+        let name = &with_rpath["LD_DYLIB_INSTALL_NAME"];
+        assert_eq!(name, "@rpath/Part.framework/Part");
+        assert_eq!(
+            of_product("framework.static", &[])["MACH_O_TYPE"],
+            "staticlib"
+        );
+    }
+
+    #[test]
+    fn only_a_static_library_has_a_prefix() {
+        let dynamic = of_product("library.dynamic", &[]);
+        assert_eq!(dynamic["EXECUTABLE_PATH"], "Part.dylib");
+        assert_eq!(
+            dynamic["LD_DYLIB_INSTALL_NAME"],
+            "/usr/local/lib/Part.dylib"
+        );
+        assert_eq!(dynamic["DYLIB_CURRENT_VERSION"], "1");
+        let library = of_product("library.static", &[]);
+        assert_eq!(library["EXECUTABLE_PATH"], "libPart.a");
     }
 
     #[test]

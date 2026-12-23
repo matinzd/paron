@@ -80,7 +80,7 @@ PATH=$(dirname "$(xcrun -f swiftc)"):$PATH make ios-swift-app
 (`project.xcproj` inside the `.xcodeproj`), which shares the same object model.
 `xcp project convert` writes a project in the new format. `-scheme` reads the
 scheme document (shared or personal), so a scheme's name need not match a
-target's; static libraries that a target depends on are built first and linked.
+target's; the libraries and frameworks that a target uses are built first.
 A part of the project that `xcp` cannot build stops the build or gives a warning
 ([`LIMITATIONS.md`](LIMITATIONS.md#parts-of-a-project)).
 

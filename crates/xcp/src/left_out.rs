@@ -6,8 +6,7 @@
 use std::path::Path;
 
 use crate::filetype;
-use crate::formats::plist::Plist;
-use crate::pbxproj::{self, PbxObject, PbxProject};
+use crate::pbxproj::{self, PbxObject, PbxProject, settings_of};
 use crate::settings::{ResolvedSettings, is_path_like};
 
 /// The messages about one build, each one line.
@@ -52,7 +51,15 @@ pub fn is_built(product_type: &str) -> bool {
     let kind = product_type.rsplit_once("product-type").map(|(_, it)| it);
     matches!(
         kind,
-        Some(".application" | ".tool" | ".bundle.unit-test" | ".library.static")
+        Some(
+            ".application"
+                | ".tool"
+                | ".bundle.unit-test"
+                | ".library.static"
+                | ".library.dynamic"
+                | ".framework"
+                | ".framework.static"
+        )
     )
 }
 
@@ -144,6 +151,7 @@ impl Check<'_> {
                         continue;
                     }
                 }
+                "PBXHeadersBuildPhase" if project.is_framework(self.target) => continue,
                 "PBXHeadersBuildPhase" => {
                     // Xcode copies only these, and leaves the others where they are.
                     let mut copied = files;
@@ -191,13 +199,21 @@ impl Check<'_> {
     /// What Xcode makes of a product after it is linked, or for an archive.
     fn product_settings(&mut self, settings: &ResolvedSettings) {
         let kind = settings.text("MACH_O_TYPE");
-        if let Some(product) = settings.non_empty("PRODUCT_TYPE") {
+        let is_library = self.project.is_library(self.target);
+        let is_static_library = self.project.is_static_library(self.target);
+        if is_library && !is_static_library {
+            // A framework can have static code. That of a library is another product.
+            let can_be_static = self.project.is_framework(self.target);
+            if kind != "mh_dylib" && !(kind == "staticlib" && can_be_static) {
+                self.error(&format!("MACH_O_TYPE = {kind} is not supported here"));
+            }
+        } else if let Some(product) = settings.non_empty("PRODUCT_TYPE") {
             let defaults = crate::settings::defaults(product);
             if !defaults.contains(&("MACH_O_TYPE", kind)) {
                 self.warn(&format!("MACH_O_TYPE = {kind} is not applied"));
             }
         }
-        if !matches!(kind, "mh_execute" | "mh_bundle") {
+        if !matches!(kind, "mh_execute" | "mh_bundle" | "mh_dylib") {
             return;
         }
         if settings.text("DEBUG_INFORMATION_FORMAT") == "dwarf-with-dsym"
@@ -205,11 +221,17 @@ impl Check<'_> {
         {
             self.warn("no .dSYM file is made");
         }
-        if settings.text("ACTION") != "install" || kind != "mh_execute" {
+        if settings.text("ACTION") != "install" || kind == "mh_bundle" {
             return;
         }
         if settings.text("STRIP_INSTALLED_PRODUCT") != "NO" {
             self.warn("the program in the archive keeps its symbols");
+        }
+        if is_library {
+            if !settings.is_yes("SKIP_INSTALL") {
+                self.warn("SKIP_INSTALL = NO is not applied: the archive has only the app");
+            }
+            return;
         }
         if settings.is_yes("SKIP_INSTALL") {
             self.warn("SKIP_INSTALL = YES is not applied: the archive has the app");
@@ -241,15 +263,13 @@ impl Check<'_> {
     /// A product of another target of the project.
     fn product(&mut self, made_by: &PbxObject, how: Use) {
         let name = made_by.string("name").unwrap_or_default();
-        if self.project.is_static_library(&name) {
+        if self.project.is_library(&name) {
             return;
         }
         let kind = kind_name(&made_by.string("productType").unwrap_or_default());
         // The app looks for the resources in a bundle. The app of Xcode does not have what
         // it only depends on.
-        let is_needed = how == Use::Contains
-            && matches!(kind.as_str(), "framework" | "dynamic library" | "bundle");
-        if is_needed {
+        if how == Use::Contains && kind == "bundle" {
             self.error(&format!("the {kind} '{name}' cannot be built yet"));
         } else if self.project.builds_dependency(self.target, &name) {
             self.warn(&format!(
@@ -349,15 +369,6 @@ impl Check<'_> {
     }
 }
 
-/// What the project says about a file in one phase, such as its `ATTRIBUTES`.
-fn settings_of(file: &PbxObject, name: &str) -> Vec<String> {
-    let Some(Plist::Dict(settings)) = file.get("settings") else {
-        return Vec::new();
-    };
-    let values = settings.get(name).map(pbxproj::strings_of);
-    values.unwrap_or_default()
-}
-
 fn is_public_header(file: &PbxObject) -> bool {
     let attributes = settings_of(file, "ATTRIBUTES");
     attributes
@@ -445,28 +456,14 @@ mod tests {
         let depends = "dependencies = (D1);";
         let has = "buildPhases = (C1); dependencies = (D1);";
         assert_eq!(
-            left_out(has, &part("framework")),
-            errors(&["the framework 'Part' cannot be built yet (in target 'App')"])
-        );
-        assert_eq!(
-            left_out(has, &part("library.dynamic")),
-            errors(&["the dynamic library 'Part' cannot be built yet (in target 'App')"])
-        );
-        assert_eq!(
             left_out(has, &part("bundle")),
             errors(&["the bundle 'Part' cannot be built yet (in target 'App')"])
         );
-        // The app of Xcode does not have these either.
-        for (kind, name) in [
-            ("framework", "framework"),
-            ("library.dynamic", "dynamic library"),
-            ("bundle", "bundle"),
-        ] {
-            assert_eq!(
-                left_out(depends, &part(kind)),
-                warnings(&[&format!("the {name} 'Part' is left out (in target 'App')")])
-            );
-        }
+        // The app of Xcode does not have it either.
+        assert_eq!(
+            left_out(depends, &part("bundle")),
+            warnings(&["the bundle 'Part' is left out (in target 'App')"])
+        );
     }
 
     #[test]
@@ -564,14 +561,22 @@ mod tests {
     }
 
     #[test]
-    fn a_static_library_is_not_left_out() {
+    fn a_library_is_not_left_out() {
         let fields = "buildPhases = (C1); dependencies = (D1);";
-        let library = part("library.static");
-        assert_eq!(left_out(fields, &library), LeftOut::default());
-        assert_eq!(
-            project(fields, &library).build_order("App"),
-            ["Part", "App"]
-        );
+        for kind in [
+            "library.static",
+            "library.dynamic",
+            "framework",
+            "framework.static",
+        ] {
+            let library = part(kind);
+            assert_eq!(left_out(fields, &library), LeftOut::default(), "{kind}");
+            assert_eq!(
+                project(fields, &library).build_order("App"),
+                ["Part", "App"],
+                "{kind}"
+            );
+        }
         // Nothing of an extension is linked into the app.
         let extension = part("app-extension");
         assert_eq!(project(fields, &extension).build_order("App"), ["App"]);
@@ -581,7 +586,7 @@ mod tests {
     fn a_dependency_for_another_platform_does_not_count() {
         let objects = format!(
             "{} D2 = {{isa = PBXTargetDependency; target = T2; platformFilter = maccatalyst; }};",
-            part("framework")
+            part("bundle")
         );
         assert_eq!(
             left_out("dependencies = (D2);", &objects),
@@ -691,9 +696,52 @@ mod tests {
     }
 
     #[test]
-    fn only_an_app_a_tool_and_tests_are_built_on_their_own() {
+    fn what_a_framework_cannot_be_is_an_error() {
+        let project_of = |kind| project("", &part(kind));
+        let project = project_of("framework");
+        let of_kind = |project: &PbxProject, settings: &[(&str, &str)]| {
+            let settings = settings.iter();
+            let settings = ResolvedSettings {
+                target: "Part".to_string(),
+                settings: settings
+                    .map(|(k, v)| (k.to_string(), v.to_string()))
+                    .collect(),
+                ..Default::default()
+            };
+            of_target(project, Path::new("/p"), &settings, None)
+        };
+        let of = |settings: &[(&str, &str)]| of_kind(&project, settings);
+        let is_static = [("MACH_O_TYPE", "staticlib")];
+        assert_eq!(of(&is_static), LeftOut::default());
+        assert_eq!(
+            of_kind(&project_of("library.dynamic"), &is_static),
+            errors(&["MACH_O_TYPE = staticlib is not supported here (in target 'Part')"])
+        );
+        assert_eq!(
+            of(&[("MACH_O_TYPE", "mh_object")]),
+            errors(&["MACH_O_TYPE = mh_object is not supported here (in target 'Part')"])
+        );
+        let archive = [("MACH_O_TYPE", "mh_dylib"), ("ACTION", "install")];
+        assert_eq!(
+            of(&archive),
+            warnings(&[
+                "the program in the archive keeps its symbols (in target 'Part')",
+                "SKIP_INSTALL = NO is not applied: the archive has only the app \
+                 (in target 'Part')",
+            ])
+        );
+    }
+
+    #[test]
+    fn only_some_products_are_built_on_their_own() {
         let refused = |kind: &str| refusal(&project("", &part(kind)), "Part");
-        for kind in ["application", "tool", "bundle.unit-test"] {
+        for kind in [
+            "application",
+            "tool",
+            "bundle.unit-test",
+            "framework",
+            "library.dynamic",
+        ] {
             assert_eq!(refused(kind), None);
         }
         assert_eq!(

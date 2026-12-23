@@ -212,6 +212,8 @@ w	SWIFTC_LD_EXPORT_GLOBAL_SYMBOLS	$(LD_EXPORT_GLOBAL_SYMBOLS)	ENABLE_TESTABILITY
 l	ENABLE_TESTABILITY	NO		YES=-rdynamic
 l	CLANG_LD_EXPORT_GLOBAL_SYMBOLS	$(LD_EXPORT_GLOBAL_SYMBOLS)	ENABLE_TESTABILITY!=YES	YES=-rdynamic
 lw	LD_DONT_RUN_DEDUPLICATION	YES	GCC_OPTIMIZATION_LEVEL=0	YES=-Xlinker -no_deduplicate
+lw	DYLIB_COMPATIBILITY_VERSION		MACH_O_TYPE=mh_dylib	*=-Xlinker -compatibility_version -Xlinker %
+lw	DYLIB_CURRENT_VERSION		MACH_O_TYPE=mh_dylib	*=-Xlinker -current_version -Xlinker %
 lw	LD_DYLIB_ALLOWABLE_CLIENTS			each=-Xlinker -allowable_client -Xlinker %
 lw	LD_ENVIRONMENT		MACH_O_TYPE=mh_execute	each=-Xlinker -dyld_env -Xlinker %
 lw	LD_CLIENT_NAME		MACH_O_TYPE=mh_execute|mh_bundle	*=-Xlinker -client_name -Xlinker %

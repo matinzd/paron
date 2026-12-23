@@ -1,13 +1,16 @@
 //! The build executor: resolves a target, compiles its sources in parallel,
 //! links them into an executable, and optionally runs it.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use crate::command::{BuildTarget, CompileEntry, Driver, Program, Toolchain};
+use crate::command::{
+    BuildTarget, CompileEntry, Driver, ExtraArguments, Linked, Program, Toolchain,
+};
 use crate::filetype::Lang;
-use crate::pbxproj::{PbxProject, ResolveError, SourceFile};
+use crate::framework::{self, HeaderSource, Interface};
+use crate::pbxproj::{CopyFile, PbxProject, ProductPaths, ResolveError, SourceFile};
 use crate::settings::{ResolvedSettings, Scope};
 
 /// The files a script phase reads and writes, from its paths and its
@@ -188,10 +191,30 @@ impl From<std::io::Error> for BuildError {
 pub struct BuildOutput {
     /// Path to the produced executable.
     pub exe_path: PathBuf,
-    /// The `.app` bundle, when the target is an application.
+    /// The bundle, when the target makes one: an app, a framework or a test bundle.
     pub app_bundle: Option<crate::package::AppBundle>,
+    /// What another target links or copies.
+    pub product: Product,
     /// The executable's stdout, if it was run (`--run`).
     pub run_stdout: Option<String>,
+}
+
+/// A library or a framework that the build made for another target.
+#[derive(Debug, Clone)]
+pub struct Product {
+    pub path: PathBuf,
+    /// Whether its code goes into what links it.
+    pub is_static: bool,
+    /// The headers in it.
+    pub headers: Vec<HeaderSource>,
+}
+
+impl Product {
+    /// The folder where a compiler finds this product by its name, for a framework.
+    fn framework_folder(&self) -> Option<&Path> {
+        let is_framework = self.path.extension().is_some_and(|it| it == "framework");
+        self.path.parent().filter(|_| is_framework)
+    }
 }
 
 /// Runs builds for a target.
@@ -209,14 +232,16 @@ pub struct Executor {
     /// Whether the build is for an archive. Phases that are for install builds only run
     /// then.
     pub is_install: bool,
+    /// What the build made already, by the name of the target.
+    pub products: BTreeMap<String, Product>,
 }
 
 impl Executor {
     /// Build `target_name` **and everything it depends on**, dependencies first.
     ///
-    /// A static-library dependency is compiled and archived, and its archive is
-    /// handed to the dependent target's link line. What else the project has and a
-    /// build leaves out is reported first ([`crate::left_out`]).
+    /// A static library goes into the targets that link it, and a framework or a dynamic
+    /// library is a product of its own. What else the project has and a build leaves out is
+    /// reported first ([`crate::left_out`]).
     #[expect(
         clippy::too_many_arguments,
         reason = "a build needs its project, directories, target and configuration"
@@ -254,48 +279,62 @@ impl Executor {
         executor
             .extra_include_dirs
             .extend(packages.module_dirs.iter().cloned());
-        let mut libraries: Vec<PathBuf> = Vec::new();
-        let mut library_dirs: Vec<PathBuf> = Vec::new();
+        let packages: Vec<String> = packages
+            .libraries
+            .iter()
+            .map(|library| library.display().to_string())
+            .collect();
 
         for name in &order {
             if name == target_name {
                 continue;
             }
-            let archive = executor.build_library(
-                project,
-                base_dir,
-                build_dir,
-                name,
-                config_name,
-                build_target,
-            )?;
-            if let Some(path) = archive {
-                if let Some(dir) = path.parent() {
-                    library_dirs.push(dir.to_path_buf());
+            if project.is_library(name) && !project.is_static_library(name) {
+                let mut library = executor.clone();
+                library.extra_link_args.clear();
+                if project.uses_packages(name) {
+                    library.extra_link_args.extend(packages.iter().cloned());
                 }
-                libraries.push(path);
+                let statics = executor.static_libraries(project, name);
+                library.extra_link_args.extend(statics);
+                let output = library.build(
+                    project,
+                    base_dir,
+                    build_dir,
+                    name,
+                    config_name,
+                    build_target,
+                    false,
+                )?;
+                executor.products.insert(name.clone(), output.product);
+            } else {
+                let archive = executor.build_library(
+                    project,
+                    base_dir,
+                    build_dir,
+                    name,
+                    config_name,
+                    build_target,
+                )?;
+                if let Some(path) = archive {
+                    let product = Product {
+                        path,
+                        is_static: true,
+                        headers: Vec::new(),
+                    };
+                    executor.products.insert(name.clone(), product);
+                }
             }
-            // Where `import` finds the module of the target.
-            executor.extra_include_dirs.push(build_dir.join(name));
+            // Where `import` finds the module of the target. The one of a framework is in
+            // the framework.
+            if !project.is_framework(name) {
+                executor.extra_include_dirs.push(build_dir.join(name));
+            }
         }
 
-        for library in &packages.libraries {
-            executor.extra_link_args.push(library.display().to_string());
-        }
-        for dir in &library_dirs {
-            executor
-                .extra_link_args
-                .push(format!("-L{}", dir.display()));
-        }
-        for library in &libraries {
-            // `libName.a` is what the linker wants as `-lName`.
-            if let Some(stem) = library.file_name().and_then(|n| n.to_str()) {
-                let stem = stem.strip_prefix("lib").unwrap_or(stem);
-                let stem = stem.strip_suffix(".a").unwrap_or(stem);
-                executor.extra_link_args.push(format!("-l{stem}"));
-            }
-        }
-
+        let statics = executor.static_libraries(project, target_name);
+        executor.extra_link_args.extend(packages);
+        executor.extra_link_args.extend(statics);
         executor.build(
             project,
             base_dir,
@@ -305,6 +344,46 @@ impl Executor {
             build_target,
             run,
         )
+    }
+
+    /// The arguments that link the static libraries of `name`, with the ones that its
+    /// static libraries need. A dynamic library has the ones that it needs in itself.
+    fn static_libraries(&self, project: &PbxProject, name: &str) -> Vec<String> {
+        let mut seen = BTreeSet::new();
+        let mut waiting = project.built_dependencies(name);
+        let mut folders = Vec::new();
+        let mut libraries = Vec::new();
+        while let Some(name) = waiting.pop() {
+            let product = self.products.get(&name);
+            if product.is_some_and(|it| !it.is_static) || !seen.insert(name.clone()) {
+                continue;
+            }
+            waiting.extend(project.built_dependencies(&name));
+            let Some(path) = product
+                .map(|it| &it.path)
+                .filter(|_| project.is_static_library(&name))
+            else {
+                continue;
+            };
+            folders.extend(path.parent().map(|it| format!("-L{}", it.display())));
+            // `libName.a` is what the linker wants as `-lName`.
+            let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+            libraries.push(format!("-l{}", stem.strip_prefix("lib").unwrap_or(&stem)));
+        }
+        folders.into_iter().chain(libraries).collect()
+    }
+
+    /// The paths of the products that are made already.
+    fn product_paths(&self) -> ProductPaths {
+        let products = self.products.iter();
+        products
+            .map(|(name, product)| (name.clone(), product.path.clone()))
+            .collect()
+    }
+
+    /// The folders with the frameworks that are made already.
+    fn framework_folders(&self) -> impl Iterator<Item = &Path> {
+        self.products.values().filter_map(Product::framework_folder)
     }
 
     fn scope(&self, base_dir: &Path, products_dir: &Path, target: &BuildTarget) -> Scope {
@@ -368,8 +447,14 @@ impl Executor {
             return Ok(None); // nothing to compile: a library of headers
         }
         let executor = self.for_swift(&sources, build_target)?;
-        let objects =
-            executor.compile(&sources, &settings, build_target, base_dir, build_dir, name)?;
+        let objects = executor.compile(
+            &sources,
+            &settings,
+            build_target,
+            base_dir,
+            build_dir,
+            &Interface::default(),
+        )?;
 
         if !project.is_static_library(name) {
             return Ok(None);
@@ -380,7 +465,8 @@ impl Executor {
         let archive = target_dir.join(format!("lib{product}.a"));
         crate::command::archive(&archive, &objects).map_err(BuildError::Link)?;
         let slice = framework_slice(build_target);
-        let copies = project.resolve_copy_files_for(base_dir, &settings, slice);
+        let products = self.product_paths();
+        let copies = project.resolve_copy_files_for(base_dir, &settings, slice, &products);
         crate::package::copy_files(&copies, &target_dir)
             .map_err(|e| BuildError::Package(e.to_string()))?;
         self.run_script_phases(project, base_dir, &settings, name, false)?;
@@ -407,12 +493,12 @@ impl Executor {
         let scope = self.scope(base_dir, &build_dir.join(target_name), build_target);
         let settings = project.resolve_settings_in(target_name, config_name, &scope)?;
 
+        let target_dir = build_dir.join(target_name);
         let mut sources = project.sources_to_build(base_dir, &settings);
+        sources.extend(crate::version_info::source(&settings)?);
         if sources.is_empty() {
             return Err(BuildError::NoSources(target_name.to_string()));
         }
-
-        let target_dir = build_dir.join(target_name);
         std::fs::create_dir_all(&target_dir)?;
 
         // Script phases that come before the sources phase generate code; the
@@ -425,68 +511,68 @@ impl Executor {
         // errors.
         let executor = self.for_swift(&sources, build_target)?;
 
-        sources.extend(crate::version_info::source(&settings)?);
+        let package_error = |error: std::io::Error| BuildError::Package(error.to_string());
+        let is_framework = framework::is_framework(&settings);
+        let interface = if is_framework {
+            let headers = project.headers(base_dir, target_name);
+            let has_swift = sources.iter().any(|it| it.language() == Some(Lang::Swift));
+            framework::prepare(&headers, &settings, has_swift).map_err(package_error)?
+        } else {
+            Interface::default()
+        };
         let objects = executor.compile(
             &sources,
             &settings,
             build_target,
             base_dir,
             build_dir,
-            target_name,
+            &interface,
         )?;
 
         let exe_path = target_dir.join(settings.text("EXECUTABLE_NAME"));
-
-        // What the target's frameworks phase asks for, then the project's own
-        // linker flags, then anything from the command line.
-        // Linking for a device needs an LLVM Mach-O linker; without one the
-        // compiler would fall back to the host `ld` and complain about Mach-O
-        // flags, which says nothing about the real problem.
-        if is_ios_device(build_target)
-            && !cfg!(target_os = "macos")
-            && crate::ios::find_macho_linker().is_none()
-        {
-            return Err(BuildError::Link(
-                "no Mach-O linker (ld64.lld) found: install lld, put it on PATH, or \
-                 set XCP_LD64_LLD to the directory that holds it"
-                    .to_string(),
-            ));
-        }
-
+        let is_static = is_framework && framework::is_static(&settings);
         let slice = framework_slice(build_target);
-        let mut link_args = project.resolve_frameworks_for(base_dir, target_name, slice);
-        link_args.extend(self.extra_link_args.iter().cloned());
-        let runtime = crate::swift::runtime_library(&self.toolchain, build_target, &target_dir)
-            .map_err(BuildError::Link)?;
-        link_args.extend(runtime.map(|library| library.display().to_string()));
-        let driver = Driver::for_sources(&sources);
-        if driver.program == Program::Swiftc {
-            crate::swift::check_compatibility(build_target).map_err(BuildError::Link)?;
-        }
-        let link_argv = crate::command::link_arguments_for(
-            &settings,
-            build_target,
-            &executor.toolchain,
-            &objects,
-            &exe_path,
-            driver,
-            &link_args,
-            Self::is_test_bundle(project, target_name),
-        );
-        let status = Command::new(&link_argv[0])
-            .args(&link_argv[1..])
-            .status()
-            .map_err(|e| BuildError::Link(e.to_string()))?;
-        if !status.success() {
-            return Err(BuildError::Link(format!("exit status {:?}", status.code())));
+        let products = self.product_paths();
+        if is_static {
+            crate::command::archive(&exe_path, &objects).map_err(BuildError::Link)?;
+        } else {
+            // What the target's frameworks phase asks for, then the project's own
+            // linker flags, then anything from the command line.
+            let mut link_args =
+                project.resolve_frameworks_for(base_dir, target_name, slice, &products);
+            let folders = self.framework_folders();
+            link_args.extend(folders.map(|it| format!("-F{}", it.display())));
+            link_args.extend(self.extra_link_args.iter().cloned());
+            let product = if Self::is_test_bundle(project, target_name) {
+                Linked::TestBundle
+            } else if project.is_library(target_name) {
+                Linked::DynamicLibrary
+            } else {
+                Linked::Program
+            };
+            let driver = Driver::for_sources(&sources);
+            let settings = &settings;
+            executor.link(
+                settings,
+                build_target,
+                &objects,
+                &exe_path,
+                driver,
+                link_args,
+                product,
+            )?;
         }
 
         // An application product is more than its executable: assemble the
         // bundle a device expects.
-        let copies = project.resolve_copy_files_for(base_dir, &settings, slice);
-        let app_bundle = if Self::is_application(project, target_name)
-            || Self::is_test_bundle(project, target_name)
-        {
+        let copies = project.resolve_copy_files_for(base_dir, &settings, slice, &products);
+        let is_signed = settings.text("CODE_SIGNING_ALLOWED") != "NO";
+        // Xcode signs more than this for a Mac, where only a test here builds a framework.
+        let signs_code = is_signed && crate::command::is_ios_triple(&build_target.triple);
+        let is_bundle = is_framework
+            || Self::is_application(project, target_name)
+            || Self::is_test_bundle(project, target_name);
+        let app_bundle = if is_bundle {
             let mut resources = project.resolve_resources(base_dir, target_name);
             resources.retain(|resource| !settings.leaves_out(&resource.source));
             // Resource kinds that need a compiler of their own are reported by
@@ -500,12 +586,17 @@ impl Executor {
                 minimum_os: Some(&minimum_os),
                 copy_files: &copies,
             };
-            let bundle =
-                crate::package::assemble(&spec).map_err(|e| BuildError::Package(e.to_string()))?;
+            let bundle = crate::package::assemble(&spec).map_err(package_error)?;
+            self.finish_copies(&copies, &bundle.path, &settings, build_target, signs_code)?;
             // Scripts that come after the sources phase work on the bundle, so
             // they run once it exists and before it is sealed.
             self.run_script_phases(project, base_dir, &settings, target_name, false)?;
-            if settings.text("CODE_SIGNING_ALLOWED") != "NO" {
+            if is_framework {
+                // The code of a static one is not loaded from here.
+                if signs_code && !is_static {
+                    self.sign_code(&bundle.path, &bundle.executable)?;
+                }
+            } else if is_signed {
                 if is_ios_device(build_target) && self.sign_options.identity.is_none() {
                     eprintln!(
                         "xcp: warning: no identity to sign '{target_name}' with: a device does \
@@ -517,15 +608,23 @@ impl Executor {
             }
             Some(bundle)
         } else {
-            crate::package::copy_files(&copies, &target_dir)
-                .map_err(|e| BuildError::Package(e.to_string()))?;
+            crate::package::copy_files(&copies, &target_dir).map_err(package_error)?;
+            self.finish_copies(&copies, &target_dir, &settings, build_target, signs_code)?;
             self.run_script_phases(project, base_dir, &settings, target_name, false)?;
+            if signs_code && project.is_library(target_name) {
+                self.sign_code(&exe_path, &exe_path)?;
+            }
             None
         };
 
-        let run_stdout = if run {
+        let run_stdout = if run && !project.is_library(target_name) {
+            // As Xcode does: a program without an app has no folder for its frameworks.
+            let folders = self.products.values().filter_map(|it| it.path.parent());
+            let folders = std::env::join_paths(folders).map_err(std::io::Error::other)?;
             let output = Command::new(&exe_path)
                 .current_dir(&target_dir)
+                .env("DYLD_FRAMEWORK_PATH", &folders)
+                .env("DYLD_LIBRARY_PATH", &folders)
                 .output()
                 .map_err(|e| BuildError::Run(e.to_string()))?;
             Some(String::from_utf8_lossy(&output.stdout).trim().to_string())
@@ -533,11 +632,159 @@ impl Executor {
             None
         };
 
+        let path = app_bundle.as_ref().map(|bundle| &bundle.path);
         Ok(BuildOutput {
+            product: Product {
+                path: path.unwrap_or(&exe_path).clone(),
+                is_static,
+                headers: interface.headers,
+            },
             exe_path,
             app_bundle,
             run_stdout,
         })
+    }
+
+    /// Link `objects` into `exe_path`.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "a link needs the settings, the target and the objects"
+    )]
+    fn link(
+        &self,
+        settings: &ResolvedSettings,
+        build_target: &BuildTarget,
+        objects: &[PathBuf],
+        exe_path: &Path,
+        driver: Driver,
+        mut link_args: Vec<String>,
+        product: Linked,
+    ) -> Result<(), BuildError> {
+        // Linking for a device needs an LLVM Mach-O linker; without one the
+        // compiler would fall back to the host `ld` and complain about Mach-O
+        // flags, which says nothing about the real problem.
+        if is_ios_device(build_target)
+            && !cfg!(target_os = "macos")
+            && crate::ios::find_macho_linker().is_none()
+        {
+            return Err(BuildError::Link(
+                "no Mach-O linker (ld64.lld) found: install lld, put it on PATH, or \
+                 set XCP_LD64_LLD to the directory that holds it"
+                    .to_string(),
+            ));
+        }
+        let folder = exe_path.parent().unwrap_or(exe_path);
+        let runtime = crate::swift::runtime_library(&self.toolchain, build_target, folder)
+            .map_err(BuildError::Link)?;
+        link_args.extend(runtime.map(|library| library.display().to_string()));
+        if driver.program == Program::Swiftc {
+            crate::swift::check_compatibility(build_target).map_err(BuildError::Link)?;
+        }
+        let link_argv = crate::command::link_arguments_for(
+            settings,
+            build_target,
+            &self.toolchain,
+            objects,
+            exe_path,
+            driver,
+            &link_args,
+            product,
+        );
+        let status = Command::new(&link_argv[0])
+            .args(&link_argv[1..])
+            .status()
+            .map_err(|e| BuildError::Link(e.to_string()))?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(BuildError::Link(format!("exit status {:?}", status.code())))
+        }
+    }
+
+    /// Do for the frameworks and dynamic libraries in `root` what Xcode does as it copies
+    /// them: take out code that is in the app already, and sign the rest.
+    fn finish_copies(
+        &self,
+        copies: &[CopyFile],
+        root: &Path,
+        settings: &ResolvedSettings,
+        build_target: &BuildTarget,
+        signs_code: bool,
+    ) -> Result<(), BuildError> {
+        for copy in copies {
+            let path = copy.target(root);
+            let Some(code) = crate::package::code_in(&path) else {
+                continue;
+            };
+            let keeps_static = settings.text("REMOVE_STATIC_EXECUTABLES_FROM_EMBEDDED_BUNDLES");
+            if keeps_static != "NO" && crate::sign::is_static_library(&code)? {
+                self.link_empty(&path, &code, settings, build_target)?;
+            }
+            if !copy.is_signed || !signs_code {
+                continue;
+            }
+            if crate::sign::can_sign(&code)? {
+                self.sign_code(&path, &code)?;
+            } else {
+                eprintln!(
+                    "xcp: warning: {} was linked without room for a signature, and is not \
+                     signed: a device does not start the app",
+                    copy.source.display()
+                );
+            }
+        }
+        Ok(())
+    }
+
+    /// Put a library without code in the place of the static one in an embedded framework:
+    /// the system wants a file there.
+    fn link_empty(
+        &self,
+        bundle: &Path,
+        code: &Path,
+        settings: &ResolvedSettings,
+        build_target: &BuildTarget,
+    ) -> Result<(), BuildError> {
+        let name = |path: &Path| {
+            let name = path.file_name().unwrap_or_default();
+            name.to_string_lossy().into_owned()
+        };
+        let mut empty = ResolvedSettings::default();
+        let install_name = format!("@rpath/{}/{}", name(bundle), name(code));
+        let deployment = settings.text("IPHONEOS_DEPLOYMENT_TARGET").to_string();
+        for (key, value) in [
+            ("LD_DYLIB_INSTALL_NAME", install_name),
+            ("DYLIB_INSTALL_NAME_BASE", "@rpath".to_string()),
+            ("IPHONEOS_DEPLOYMENT_TARGET", deployment),
+        ] {
+            empty.settings.insert(key.to_string(), value);
+        }
+        std::fs::remove_file(code)?;
+        let source = ["-x", "c", "/dev/null"].map(String::from).to_vec();
+        let argv = crate::command::link_arguments_for(
+            &empty,
+            build_target,
+            &self.toolchain,
+            &[],
+            code,
+            Driver::for_sources(&[]),
+            &source,
+            Linked::DynamicLibrary,
+        );
+        let output = Command::new(&argv[0])
+            .args(&argv[1..])
+            .output()
+            .map_err(|e| BuildError::Link(e.to_string()))?;
+        if output.status.success() {
+            return Ok(());
+        }
+        let messages = String::from_utf8_lossy(&output.stderr);
+        Err(BuildError::Link(messages.trim().to_string()))
+    }
+
+    fn sign_code(&self, product: &Path, code: &Path) -> Result<(), BuildError> {
+        crate::package::sign_code(product, code, &self.sign_options)
+            .map_err(|error| BuildError::Package(format!("signing {}: {error}", product.display())))
     }
 
     /// Whether `target_name` produces a test bundle.
@@ -655,8 +902,42 @@ impl Executor {
         Ok(())
     }
 
+    /// The arguments that make the products of the build before this target visible to its
+    /// compilers. `own` is what its framework has, if it is one.
+    fn extra_arguments(
+        &self,
+        target_dir: &Path,
+        own: &Interface,
+    ) -> Result<ExtraArguments, BuildError> {
+        let mut both = Vec::new();
+        for folder in &self.extra_include_dirs {
+            both.push(format!("-I{}", folder.display()));
+        }
+        for folder in self.framework_folders() {
+            both.push(format!("-F{}", folder.display()));
+        }
+        let mut headers = own.headers.clone();
+        let products = self.products.values();
+        headers.extend(products.flat_map(|product| product.headers.iter().cloned()));
+        let mut extra = ExtraArguments {
+            swift: both.clone(),
+            clang: both,
+        };
+        if !headers.is_empty() {
+            let overlay = target_dir.join("all-product-headers.yaml");
+            framework::write_header_overlay(&overlay, &headers)?;
+            for argument in ["-ivfsoverlay", &overlay.to_string_lossy()] {
+                extra.clang.push(argument.to_string());
+                extra.swift.extend(["-Xcc", argument].map(String::from));
+            }
+        }
+        extra.swift.extend(own.arguments.swift.iter().cloned());
+        extra.clang.extend(own.arguments.clang.iter().cloned());
+        Ok(extra)
+    }
+
     /// Write the target's compile database and run it, in parallel. Returns the
-    /// object paths in source order.
+    /// object paths in source order. `interface` is for a framework.
     fn compile(
         &self,
         sources: &[SourceFile],
@@ -664,8 +945,9 @@ impl Executor {
         target: &BuildTarget,
         base_dir: &Path,
         build_dir: &Path,
-        target_name: &str,
+        interface: &Interface,
     ) -> Result<Vec<PathBuf>, BuildError> {
+        let target_name = settings.target.as_str();
         // As Xcode does. The file with the version can be in a folder of the project too.
         let mut seen = BTreeSet::new();
         let mut sources = sources.to_vec();
@@ -710,7 +992,7 @@ impl Executor {
             settings,
             target,
             &self.toolchain,
-            &self.extra_include_dirs,
+            &self.extra_arguments(&build_dir.join(target_name), interface)?,
         )?;
         if database.is_empty() {
             return Err(BuildError::NoSources("no compilable sources".to_string()));
@@ -748,8 +1030,9 @@ impl Executor {
         let is_swift = |entry: &CompileEntry| entry.file.ends_with(".swift");
         let (swift, others): (Vec<_>, Vec<_>) =
             jobs.into_iter().partition(|(entry, _)| is_swift(entry));
+        let has_swift_module = !swift.is_empty() && framework::is_framework(settings);
         let mut reused = 0;
-        for mut jobs in [swift, others] {
+        for (mut jobs, makes_module) in [(swift, has_swift_module), (others, false)] {
             jobs.retain(|(entry, outputs)| {
                 let is_done = outputs
                     .iter()
@@ -758,6 +1041,9 @@ impl Executor {
                 !is_done
             });
             Self::run_compilers(&jobs)?;
+            if makes_module {
+                framework::install_swift_module(settings, &target.triple)?;
+            }
         }
         if reused > 0 {
             eprintln!("xcp: {reused} object(s) up to date");

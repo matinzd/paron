@@ -68,10 +68,36 @@ pub fn parse_summary(output: &str) -> Option<TestSummary> {
     })
 }
 
+/// The folders in `build` that have a framework or a dynamic library.
+fn products_with_code(build: &Path) -> std::io::Result<Vec<PathBuf>> {
+    let mut found = Vec::new();
+    for target in std::fs::read_dir(build)? {
+        let target = target?.path();
+        let Ok(files) = std::fs::read_dir(&target) else {
+            continue;
+        };
+        let mut files = files.filter_map(Result::ok);
+        let is_code = |path: PathBuf| {
+            path.extension()
+                .is_some_and(|it| it == "framework" || it == "dylib")
+        };
+        if files.any(|file| is_code(file.path())) {
+            found.push(target);
+        }
+    }
+    found.sort();
+    Ok(found)
+}
+
 /// Run `bundle` with the platform's agent in `device` (a simulator identifier or
-/// `booted`).
+/// `booted`). The tests find the frameworks of the project beside the folder of the bundle,
+/// where the build puts each of them.
 pub fn run_bundle(agent: &Path, device: &str, bundle: &Path) -> std::io::Result<TestSummary> {
+    let folders = products_with_code(bundle.ancestors().nth(2).unwrap_or(bundle))?;
+    let folders = std::env::join_paths(folders).map_err(std::io::Error::other)?;
     let output = Command::new("xcrun")
+        .env("SIMCTL_CHILD_DYLD_FRAMEWORK_PATH", &folders)
+        .env("SIMCTL_CHILD_DYLD_LIBRARY_PATH", &folders)
         .args([
             "simctl",
             "spawn",
@@ -119,5 +145,20 @@ mod tests {
     #[test]
     fn output_without_a_summary_is_not_a_result() {
         assert!(parse_summary("dyld: Library not loaded").is_none());
+    }
+
+    #[test]
+    fn the_frameworks_of_a_project_are_found_beside_the_tests() {
+        let build = std::env::temp_dir().join("xcp_test_runner_products");
+        let _ = std::fs::remove_dir_all(&build);
+        for folder in ["Part/Part.framework", "Tests/Tests.xctest", "Base"] {
+            std::fs::create_dir_all(build.join(folder)).expect("makes a folder");
+        }
+        std::fs::write(build.join("Base/Base.dylib"), "").expect("writes");
+        std::fs::write(build.join("a.json"), "").expect("writes");
+        assert_eq!(
+            products_with_code(&build).expect("reads"),
+            [build.join("Base"), build.join("Part")]
+        );
     }
 }

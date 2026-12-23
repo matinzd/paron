@@ -1,0 +1,4 @@
+module Clock {
+    header "clock.h"
+    export *
+}

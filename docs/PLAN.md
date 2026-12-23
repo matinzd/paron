@@ -33,14 +33,16 @@ the stage table in [`FEATURES.md`](FEATURES.md).
   and link-time optimization. The first three need a library of the compiler in the app. It also
   warns about the settings of other tools that change an app
   ([`COVERAGE.md`](COVERAGE.md#all-build-settings), **Refused**).
-* **Frameworks and app extensions of the project.** A framework stops the build and an extension
-  gives a warning. Building them comes next, then resource bundles, aggregate targets and build
-  rules ([`LIMITATIONS.md`](LIMITATIONS.md#parts-of-a-project)).
+* **App extensions of the project.** They give a warning. Building them comes next, then resource
+  bundles, aggregate targets and build rules
+  ([`LIMITATIONS.md`](LIMITATIONS.md#parts-of-a-project)).
+* **Frameworks for other projects.** `.swiftinterface`, `.abi.json` and `.tbd` files, more than one
+  architecture, and mergeable libraries.
 * **Header maps.** Xcode finds each header of a project by its name alone. `xcp` needs its
   folder in a search path.
 * **`.dSYM` files, and an archive without symbols.** The container has no `dsymutil`.
 * **The files of an app as Xcode writes them.** Binary property lists and `.strings` files,
-  compressed PNG files, and embedded frameworks without headers and symbols.
+  compressed PNG files, and embedded frameworks without symbols.
 * **Code for the names of resources**, such as `Image(.photo)`, for asset and string catalogues.
   New projects have it on, so their code uses it.
 * **The description of App Intents**, `Metadata.appintents`, which the system reads.
@@ -174,6 +176,12 @@ ignore:
   as a whole module as `SWIFT_COMPILATION_MODE` says. It runs before the other compilers,
   because it writes the header with which Objective-C uses the Swift classes. The dependents of
   a target find its module. `fixtures/HelloModules` has all of these.
+* **Frameworks and dynamic libraries of the project.** Each target that another one links or copies
+  is built first, also when the project does not list it as a dependency. A framework gets its
+  headers and the module map of Xcode before its code compiles, and its Swift module after. The app
+  has a signed copy without headers, and an empty library in the place of static code.
+  `fixtures/HelloFrameworks` has a framework in Swift and Objective-C, one in each of them alone,
+  and a dynamic library. The contents, names and signatures were compared with the build of Xcode.
 * **The settings of the compilers and the linker.** `crates/xcp/src/flags.tsv` has the default
   value and the arguments of each. `make coverage-record` records what `xcodebuild` passes for
   every value of every setting, and a test compares the two. `fixtures/HelloSettings` prints
