@@ -32,7 +32,12 @@ pub struct CompiledStrings {
 ///
 /// `table` is the catalogue's name without the extension — `Localizable` for
 /// `Localizable.xcstrings` — which is the name iOS looks the strings up by.
-pub fn compile(text: &str, table: &str) -> Result<Vec<CompiledStrings>, String> {
+/// `languages` are the ones to compile, or all when there are none.
+pub fn compile(
+    text: &str,
+    table: &str,
+    languages: &[&str],
+) -> Result<Vec<CompiledStrings>, String> {
     let catalogue = crate::formats::json::parse(text)?;
     let Some(Json::Object(strings)) = catalogue.get("strings") else {
         return Err("the catalogue has no strings".to_string());
@@ -54,6 +59,13 @@ pub fn compile(text: &str, table: &str) -> Result<Vec<CompiledStrings>, String> 
             continue;
         };
         for (language, localization) in localizations {
+            if !languages.is_empty() && !languages.contains(&language.as_str()) {
+                continue;
+            }
+            // It is the name of a folder.
+            if language.contains('/') {
+                return Err(format!("the '{key}' entry has the language {language}"));
+            }
             if localization.get("substitutions").is_some() {
                 return Err(format!(
                     "the '{key}' entry in {language} has substitutions, which this cannot compile"
@@ -128,9 +140,6 @@ pub fn compile(text: &str, table: &str) -> Result<Vec<CompiledStrings>, String> 
                  <plist version=\"1.0\">\n<dict>\n{dict}</dict>\n</plist>\n"
             ),
         });
-    }
-    if out.is_empty() {
-        return Err("the catalogue holds no localisations".to_string());
     }
     Ok(out)
 }
@@ -208,17 +217,36 @@ mod tests {
     }"#;
 
     #[test]
+    fn an_empty_catalogue_gives_no_files() {
+        let text = r#"{"sourceLanguage":"en","strings":{},"version":"1.0"}"#;
+        assert_eq!(compile(text, "Localizable", &[]), Ok(Vec::new()));
+    }
+
+    #[test]
+    fn only_the_languages_asked_for_are_compiled() {
+        let text = r#"{"strings":{"a":{"localizations":{
+            "de":{"stringUnit":{"state":"translated","value":"b"}},
+            "fr":{"substitutions":{}},
+            "../../up":{"stringUnit":{"state":"translated","value":"c"}}}}}}"#;
+        let compiled = compile(text, "Localizable", &["de"]).expect("compiles");
+        assert_eq!(compiled.len(), 1);
+        assert_eq!(compiled[0].path, "de.lproj/Localizable.strings");
+        let error = compile(text, "Localizable", &["../../up"]).expect_err("leaves the folder");
+        assert!(error.contains("../../up"), "{error}");
+    }
+
+    #[test]
     fn substitutions_are_refused() {
         let text = r#"{ "strings": { "%lld files": { "localizations": { "en": {
             "stringUnit": { "value": "%#@files@" },
             "substitutions": { "files": {} } } } } } }"#;
-        let error = compile(text, "Localizable").expect_err("cannot compile");
+        let error = compile(text, "Localizable", &[]).expect_err("cannot compile");
         assert!(error.contains("substitutions"), "{error}");
     }
 
     #[test]
     fn a_catalogue_compiles_to_one_strings_file_per_language() {
-        let compiled = compile(SAMPLE, "Localizable").expect("compiles");
+        let compiled = compile(SAMPLE, "Localizable", &[]).expect("compiles");
         assert_eq!(compiled.len(), 2);
         let english = compiled
             .iter()
@@ -260,7 +288,7 @@ mod tests {
             }
           }
         }"#;
-        let compiled = compile(text, "Localizable").expect("compiles");
+        let compiled = compile(text, "Localizable", &[]).expect("compiles");
         assert_eq!(compiled.len(), 1);
         let dict = &compiled[0];
         assert_eq!(dict.path, "en.lproj/Localizable.stringsdict");
@@ -271,7 +299,7 @@ mod tests {
 
     #[test]
     fn the_table_name_comes_from_the_catalogue() {
-        let compiled = compile(SAMPLE, "Errors").expect("compiles");
+        let compiled = compile(SAMPLE, "Errors", &[]).expect("compiles");
         assert!(
             compiled
                 .iter()
@@ -290,7 +318,8 @@ mod tests {
             }
           }
         }"#;
-        let error = compile(text, "Localizable").expect_err("device variations are not compiled");
+        let error =
+            compile(text, "Localizable", &[]).expect_err("device variations are not compiled");
         assert!(error.contains("Width"), "unhelpful error: {error}");
     }
 }

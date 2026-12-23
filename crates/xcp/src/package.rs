@@ -671,7 +671,7 @@ fn compile_string_catalogue(source: &Path, destination: &Path) -> io::Result<()>
         .file_stem()
         .and_then(|stem| stem.to_str())
         .unwrap_or("Localizable");
-    let compiled = crate::xcstrings::compile(&text, table).map_err(|error| {
+    let compiled = crate::xcstrings::compile(&text, table, &[]).map_err(|error| {
         io::Error::new(
             io::ErrorKind::InvalidData,
             format!("{}: {error}", source.display()),

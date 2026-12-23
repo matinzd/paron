@@ -103,7 +103,7 @@ impl<'a> Call<'a> {
                     .next()
                     .ok_or_else(|| refused(format!("{arg} has no value")))?;
                 call.values.entry(arg).or_default().push(value);
-            } else if arg.starts_with("--") {
+            } else if arg.starts_with('-') {
                 return Err(refused(format!("the option {arg} is not supported")));
             } else {
                 call.inputs.push(Path::new(arg));
@@ -224,14 +224,9 @@ fn strings(call: &Call<'_>) -> Result<()> {
     let languages: Vec<&str> = languages.into_iter().flatten().flatten().copied().collect();
     let text = fs::read_to_string(input)?;
     let table = input.file_stem().unwrap_or_default().to_string_lossy();
-    let compiled = crate::xcstrings::compile(&text, &table)
+    let compiled = crate::xcstrings::compile(&text, &table, &languages)
         .map_err(|error| Error::new(ErrorKind::InvalidData, error))?;
     for file in compiled {
-        let language = Path::new(&file.path).parent().and_then(Path::file_stem);
-        let is_asked_for = languages.iter().any(|it| language == Some(it.as_ref()));
-        if !languages.is_empty() && !is_asked_for {
-            continue;
-        }
         let target = Path::new(folder).join(&file.path);
         if call.has("--dry-run") {
             println!("{}", target.display());
@@ -341,6 +336,7 @@ mod tests {
     #[test]
     fn an_unknown_option_stops_the_build() {
         assert_eq!(run("actool", &["--include-all-app-icons"]), 1);
+        assert_eq!(run("actool", &["--version", "-unknown"]), 1);
         assert_eq!(run("ibtool", &["--compile"]), 1);
         assert_eq!(
             run("xcstringstool", &["generate-symbols", "a.xcstrings"]),
