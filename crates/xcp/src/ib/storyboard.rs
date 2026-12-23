@@ -56,8 +56,44 @@ struct Context<'a> {
     is_base: bool,
     /// The oldest system the app runs on. `None` is the newest one.
     minimum_os: Option<&'a str>,
+    /// The version of the Interface Builder plug-in that wrote the document.
+    plug_in: PlugIn,
     /// The views that are not where the document has them.
     frames: &'a layout::Frames<'a>,
+}
+
+/// The version of the Interface Builder plug-in that wrote a document.
+///
+/// `ibtool` compiles a document the way it was in the Xcode that wrote it, so an old one
+/// has other stock settings. One that names no version, such as a document that was
+/// written by hand, counts as the oldest.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+struct PlugIn(u32);
+
+impl PlugIn {
+    /// The first one whose buttons have no colours of their own.
+    const PLAIN_BUTTONS: PlugIn = PlugIn(57);
+    /// The first one whose text fields need `usesAttributedText` for an attributed text.
+    const PLAIN_FIELDS: PlugIn = PlugIn(1908);
+    /// The first one with the button fonts of iOS 7.
+    const BUTTON_FONTS: PlugIn = PlugIn(3717);
+    /// The first one whose xibs have a screen.
+    const SCREENS_IN_XIBS: PlugIn = PlugIn(6171);
+
+    fn of(document: &Element) -> PlugIn {
+        let versions = document
+            .children_named("dependencies")
+            .flat_map(|dependencies| dependencies.children_named("plugIn"))
+            .filter_map(|plug_in| {
+                plug_in
+                    .attribute("version")?
+                    .split('.')
+                    .next()?
+                    .parse()
+                    .ok()
+            });
+        versions.map(PlugIn).next().unwrap_or_default()
+    }
 }
 
 /// How a document is compiled, apart from what it says itself.
@@ -136,6 +172,7 @@ pub fn compile_for(
         scenes: &[],
         is_base: options.is_base,
         minimum_os: options.minimum_os,
+        plug_in: PlugIn::of(document),
         frames: &layout::Frames::default(),
     };
     if document.child("scenes").is_none() {
@@ -184,7 +221,7 @@ fn compile_xib(document: &Element, context: Context) -> Result<Nib, String> {
     refuse_uncompiled(root)?;
     menu::check(objects)?;
 
-    let frames = layout::Frames::of_xib(root);
+    let frames = layout::Frames::of_xib(document, root, context);
     let mut graph = Graph::new(Context {
         frames: &frames,
         ..context
@@ -436,7 +473,7 @@ pub fn warnings(document: &Element, is_base: bool) -> Vec<String> {
     if is_base {
         text::lost_in_base(document, &mut warnings);
     }
-    text::left_out(document, &mut warnings);
+    text::left_out(document, PlugIn::of(document), &mut warnings);
     menu::left_out(document, &mut warnings);
     warnings
 }
@@ -453,6 +490,7 @@ fn without_unused_scenes(document: &Element) -> Element {
         scenes: &scenes,
         is_base: false,
         minimum_os: None,
+        plug_in: PlugIn::default(),
         frames: &layout::Frames::default(),
     };
     let Ok(Reachable { loaded, .. }) = reachable(context) else {
@@ -545,6 +583,13 @@ fn refuse_uncompiled(element: &Element) -> Result<(), String> {
     }
 }
 
+/// Whether only the canvas of Interface Builder uses a part of an element: a simulated bar,
+/// or the size to draw a view at.
+fn is_for_canvas(part: &Element) -> bool {
+    let key = part.attribute("key").unwrap_or_default();
+    part.name.starts_with("simulated") || key.starts_with("simulated")
+}
+
 /// Refuse what an element has that is not of these kinds and not under these keys.
 /// [`refuse_uncompiled`] has checked the attributed strings.
 fn refuse_others(element: &Element, known: &[&str], keys: &[&str]) -> Result<(), String> {
@@ -553,6 +598,7 @@ fn refuse_others(element: &Element, known: &[&str], keys: &[&str]) -> Result<(),
         child.name != "attributedString"
             && !known.contains(&child.name.as_str())
             && !keys.contains(&key)
+            && !is_for_canvas(child)
     });
     match refused {
         Some(refused) => {
@@ -1847,7 +1893,7 @@ fn refuse_controller_contents(controller: &Element) -> Result<(), String> {
     ];
     let is_compiled = |child: &Element| {
         KNOWN.contains(&child.name.as_str())
-            || child.name.starts_with("simulated")
+            || is_for_canvas(child)
             || (child.name == "toolbarItems" && child.children.is_empty())
     };
     let refused = controller.children.iter().find(|child| !is_compiled(child));
@@ -2905,7 +2951,7 @@ fn button_attributes(
     let configuration = keyed(element, "buttonConfiguration", "configuration");
     if has_title && kind != 6 && configuration.is_none() {
         let content = button_content(graph, element)?;
-        attributes.push(("UIButtonStatefulContent", at(content)));
+        attributes.extend(content.map(|content| ("UIButtonStatefulContent", at(content))));
     }
     let line_break = choice(
         element,
@@ -2947,7 +2993,12 @@ fn button_attributes(
         ));
     }
     if has_title && configuration.is_none() {
-        let font = font_object(graph, element.child("fontDescription"), 17.0)?;
+        let size = match kind {
+            _ if graph.context.plug_in < PlugIn::BUTTON_FONTS => 17.0,
+            1 => 15.0,
+            _ => 18.0,
+        };
+        let font = font_object(graph, element.child("fontDescription"), size)?;
         attributes.push(("UIFont", at(font)));
     }
     let role = choice(
@@ -3275,9 +3326,9 @@ fn truth(value: bool) -> Value {
     if value { Value::Empty } else { Value::Flag }
 }
 
-/// What a button shows in each state: the state's number, then its content. There
-/// is always one for the normal state, which the others fall back on.
-fn button_content(graph: &mut Graph, element: &Element) -> Result<usize, String> {
+/// What a button shows in each state: the state's number, then its content. `None` if the
+/// document says nothing about any of them.
+fn button_content(graph: &mut Graph, element: &Element) -> Result<Option<usize>, String> {
     let mut entries = Vec::new();
     for (name, number) in [
         ("normal", 0),
@@ -3314,7 +3365,9 @@ fn button_content(graph: &mut Graph, element: &Element) -> Result<usize, String>
                 None => None,
             };
             let colour = match colour {
-                None if number == 0 => Some(black(graph)),
+                None if number == 0 && graph.context.plug_in < PlugIn::PLAIN_BUTTONS => {
+                    Some(black(graph))
+                }
                 colour => colour,
             };
             content.extend(colour.map(|colour| (key, at(colour))));
@@ -3324,7 +3377,7 @@ fn button_content(graph: &mut Graph, element: &Element) -> Result<usize, String>
             entries.push(graph.add("UIButtonContent", content));
         }
     }
-    Ok(graph.push("NSMutableDictionary", inlined(&entries), false))
+    Ok((!entries.is_empty()).then(|| graph.push("NSMutableDictionary", inlined(&entries), false)))
 }
 
 /// An inset, which the document gives as the edges of a rectangle: top, left,
@@ -3582,7 +3635,7 @@ fn text_field_attributes(
     control_attributes(element, attributes)?;
     // The text of such a field has the font and the colour, and the field itself has none.
     let is_attributed = is("usesAttributedText") || is("allowsEditingTextAttributes");
-    let attributed = match is_attributed {
+    let attributed = match text::has_attributed(element, graph.context.plug_in) {
         true => attributed_text(graph, element, "attributedText")?,
         false => None,
     };
@@ -4474,6 +4527,7 @@ mod tests {
                 scenes: &[],
                 is_base: false,
                 minimum_os: None,
+                plug_in: PlugIn::default(),
                 frames: &layout::Frames::default(),
             },
             objects: Vec::new(),
@@ -5178,6 +5232,26 @@ mod tests {
             let newest = compile(&document, name, None).expect("compiles");
             assert_same_catalogue(&newest, &format!("{name}.storyboardc"));
         }
+    }
+
+    #[test]
+    fn a_document_is_compiled_for_the_xcode_that_wrote_it() {
+        // Buttons without a font or a colour, and attributed text fields, from Xcode 27 and
+        // from a document that names no version.
+        let mut document = source("Versions.storyboard");
+        let compiled = compile(&document, "Versions", None).expect("compiles");
+        assert_same_catalogue(&compiled, "Versions.storyboardc");
+        assert_eq!(
+            warnings(&document, false),
+            ["a <textField> that takes attributed text has none, so it loses its attributedText"]
+        );
+
+        document
+            .children
+            .retain(|child| child.name != "dependencies");
+        let compiled = compile(&document, "Versions", None).expect("compiles");
+        assert_same_catalogue(&compiled, "Versions-old.storyboardc");
+        assert_eq!(warnings(&document, false), [""; 0]);
     }
 
     #[test]

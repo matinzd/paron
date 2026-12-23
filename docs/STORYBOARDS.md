@@ -420,7 +420,8 @@ of its descriptor are `0x80008404`.
   `NSSize` is its size at the smallest setting.
 * A font of the program is a descriptor with its name. `ibtool` writes more when the font
   is installed on the Mac that runs it. `xcp` always writes the short form.
-* An element that asks for no font gets 17 points, and a text field 12.
+* An element that asks for no font gets 17 points, and a text field 12. For a button, see
+  [the version of the document](#the-version-of-a-document).
 * A label wants a minimum font size and a minimum scale. The document gives one, and the
   other follows from the font's size. The scale wins if there are both.
 
@@ -431,9 +432,9 @@ for a symbol. Equal images are one object. A `symbolScale` counts only for a sym
 system.
 
 **Buttons.** `UIButtonStatefulContent` maps the number of a state (normal 0, highlighted 1,
-disabled 2, selected 4, focused 8) to a `UIButtonContent`. The normal state is always there
-and always has both colours. The others have only what the document sets. The info, contact
-and close buttons draw a symbol, so they have neither content nor a font.
+disabled 2, selected 4, focused 8) to a `UIButtonContent`, which has only what the document
+sets. A button that says nothing about any state has no such key. The info, contact and close
+buttons draw a symbol, so they have neither content nor a font.
 
 **Runtime attributes** are the `UINibKeyValuePairsKey` array of the root: a
 `UINibKeyValuePair` for each, with `UIObject`, `UIValue` and `UIKeyPath`. The ones of a
@@ -453,6 +454,22 @@ image reference's `renderingMode`, and the `application` state of a button.
 
 In the simulator, `Settings.storyboard` compiled by `xcp` and by `ibtool` gives the same
 properties for every view, and the same picture of the screen.
+
+## The version of a document
+
+Xcode writes the version of its Interface Builder plug-in into a document
+(`<plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="22504"/>`).
+`ibtool` compiles a document as the Xcode that wrote it did. A document without a version, such
+as one that was written by hand, counts as the oldest.
+
+| Before version | What is different |
+|---|---|
+| 57 | the normal state of a button always has a title colour and a shadow colour, both black if the document has none |
+| 1908 | a text field with `allowsEditingTextAttributes` has its attributed text also without `usesAttributedText` |
+| 3717 | a button without a font has 17 points. Later, a system button has 15 and the others 18 |
+| 6171 | the view of a xib [never gets the size of the screen](#where-the-views-are) |
+
+Xcode 5 and later write the versions after 3000.
 
 ## Where the views are
 
@@ -482,8 +499,13 @@ depends on the deployment target of the app:
 | before 17.0, with `useTraitCollections` | the typed size, or 600×600 | 0, 0 |
 | before 17.0, without it | the typed size, or 393×852 | 0, 0 |
 
-Before 17.0 the origin is 0, 0 with a `<device>` too. This is the only difference between
-the deployment targets that Xcode 27.2 supports, 15.0 to 27.2. A xib is the same for all.
+Before 17.0 the origin is 0, 0 with a `<device>` too. These are the only differences between
+the deployment targets that Xcode 27.2 supports, 15.0 to 27.2.
+
+**The view of a xib** keeps its frame, with one exception. Before 17.0, a plain view and a
+table view get the size of the screen, or the one in the table above without a
+`<device>`. Their origin stays. A view with a size of its own keeps that: its
+`simulatedDestinationMetrics` are `freeformSimulatedSizeMetrics` or `nil`.
 
 **The views inside** follow from the change of size, one level after the other. The two parts
 of a direction that can both change share the difference in proportion to their lengths. One

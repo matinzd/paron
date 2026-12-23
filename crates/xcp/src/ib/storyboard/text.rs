@@ -4,8 +4,8 @@
 use std::collections::BTreeSet;
 
 use super::{
-    Attributes, Graph, at, choice, colour_of, inlined, keyed, named_font, number, number_attribute,
-    system_font, text_of,
+    Attributes, Graph, PlugIn, at, choice, colour_of, inlined, keyed, named_font, number,
+    number_attribute, system_font, text_of,
 };
 use crate::formats::xml::Element;
 use crate::ib::nib::Value;
@@ -413,21 +413,29 @@ const PARAGRAPH_LOSES: [&str; 3] = [
     "tighteningFactorForTruncation",
 ];
 
+/// Whether the nib has the attributed text of a label or a text field.
+pub(super) fn has_attributed(element: &Element, plug_in: PlugIn) -> bool {
+    let is = |name: &str| element.attribute(name) == Some("YES");
+    let is_old_field = element.name == "textField" && plug_in < PlugIn::PLAIN_FIELDS;
+    is("usesAttributedText") || (is_old_field && is("allowsEditingTextAttributes"))
+}
+
 /// What the attributed text of a document says that its nib does not hold. `ibtool` leaves
 /// it out too, and says nothing.
-pub(super) fn left_out(element: &Element, warnings: &mut Vec<String>) {
+pub(super) fn left_out(element: &Element, plug_in: PlugIn, warnings: &mut Vec<String>) {
     let is = |name: &str| element.attribute(name) == Some("YES");
     let is_field = element.name == "textField";
     let is_attributed = is("usesAttributedText") || (is_field && is("allowsEditingTextAttributes"));
+    let text = keyed(element, "attributedString", "attributedText");
     if matches!(element.name.as_str(), "label" | "textField")
         && is_attributed
-        && keyed(element, "attributedString", "attributedText").is_none()
+        && text.is_none_or(|_| !has_attributed(element, plug_in))
     {
         let children = element.children.iter().map(|child| child.attribute("key"));
         let mut lost: Vec<&str> = children
             .flatten()
             .chain(element.attribute("text").map(|_| "text"))
-            .filter(|key| ["fontDescription", "text", "textColor"].contains(key))
+            .filter(|key| ["attributedText", "fontDescription", "text", "textColor"].contains(key))
             .collect();
         lost.sort();
         if !lost.is_empty() {
@@ -442,7 +450,7 @@ pub(super) fn left_out(element: &Element, warnings: &mut Vec<String>) {
         warnings.extend(lost_attributes(element));
     }
     for child in &element.children {
-        left_out(child, warnings);
+        left_out(child, plug_in, warnings);
     }
 }
 

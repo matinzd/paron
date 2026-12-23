@@ -40,7 +40,7 @@ These give a warning. `ibtool` drops the same things without a message:
   of the look of an attributed title or subtitle
   ([`STORYBOARDS.md`](STORYBOARDS.md#attributed-text)).
 * **A text field that takes attributed text and has none** loses its font, its colour and its
-  plain text.
+  plain text. In a document of Xcode 5 or later, it needs `usesAttributedText`.
 
 * **A deployment target before 15.0**, which Xcode 27.2 does not support either. Storyboards and
   xibs are compiled for iOS 15 and later, so on an older system a screen can look wrong or fail
