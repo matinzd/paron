@@ -551,6 +551,8 @@ struct CodeDirectoryHeader {
     exec_seg_base: u64,
     exec_seg_limit: u64,
     exec_seg_flags: u64,
+    /// The version of the hardened runtime.
+    runtime: u32,
 }
 
 fn be32(data: &[u8], offset: usize) -> u32 {
@@ -580,6 +582,7 @@ fn be64(data: &[u8], offset: usize) -> u64 {
 /// Bytes of a code directory header for a given version.
 fn header_size(version: u32) -> usize {
     match version {
+        v if v >= 0x20500 => 96,
         v if v >= 0x20400 => 88,
         v if v >= 0x20300 => 64,
         v if v >= 0x20200 => 52,
@@ -956,10 +959,16 @@ fn load_commands(data: &[u8]) -> Vec<(u32, usize)> {
 pub fn find_signature(data: &[u8]) -> Option<SignatureLocation> {
     let mut commands = load_commands(data).into_iter();
     let (_, offset) = commands.find(|(command, _)| *command == LC_CODE_SIGNATURE)?;
+    if le32(data, offset + 4) < 16 {
+        return None;
+    }
+    let data_offset = le32(data, offset + 8) as usize;
+    let data_size = le32(data, offset + 12) as usize;
+    data.get(data_offset..data_offset + data_size)?;
     Some(SignatureLocation {
         command_offset: offset,
-        data_offset: le32(data, offset + 8) as usize,
-        data_size: le32(data, offset + 12) as usize,
+        data_offset,
+        data_size,
     })
 }
 
@@ -1019,6 +1028,11 @@ fn read_code_directory(blob: &[u8]) -> io::Result<CodeDirectoryHeader> {
             },
             exec_seg_flags: if version >= 0x20400 {
                 be64(blob, offset + 80)
+            } else {
+                0
+            },
+            runtime: if version >= 0x20500 {
+                be32(blob, offset + 88)
             } else {
                 0
             },
@@ -1144,8 +1158,16 @@ pub fn can_sign(binary: &Path) -> io::Result<bool> {
 /// Whether a file is a static library, also when it has several architectures.
 pub fn is_static_library(binary: &Path) -> io::Result<bool> {
     let data = fs::read(binary)?;
-    let first = slices(&data)?.and_then(|slices| slices.first().map(|it| it.image));
-    Ok(first.unwrap_or(&data).starts_with(b"!<arch>\n"))
+    Ok(match slices(&data) {
+        Ok(Some(slices)) => is_archive(slices[0].image),
+        Ok(None) => is_archive(&data),
+        // Something else says what is wrong with it.
+        Err(_) => false,
+    })
+}
+
+fn is_archive(data: &[u8]) -> bool {
+    data.starts_with(b"!<arch>\n")
 }
 
 /// Sign the code for one architecture, and give the new file.
@@ -1193,6 +1215,10 @@ fn sign_image(
         .map(|(_, team)| team.clone())
         .unwrap_or_default();
     let requirements = requirements_blob(identifier, signer_names);
+    // Older versions have no place for the team, and newer ones have more than is written
+    // here.
+    let oldest = if team_id.is_empty() { 0 } else { 0x20200 };
+    let version = header.version.clamp(oldest, 0x20500);
 
     // Special slots sit immediately before the code hashes, nearest slot first:
     // -4 entitlements, -3 CodeResources, -2 requirements, -1 Info.plist.
@@ -1244,7 +1270,7 @@ fn sign_image(
 
     let ident = identifier.as_bytes();
     let team = team_id.as_bytes();
-    let ident_offset = header_size(header.version);
+    let ident_offset = header_size(version);
     // An ad-hoc signature has no team at all: the field is zero and no string is
     // written. A non-zero offset pointing at an empty string still reads as "this
     // code has a team", which a simulator rejects as a failed validation.
@@ -1279,7 +1305,7 @@ fn sign_image(
         cd = Vec::with_capacity(cd_length);
         cd.extend_from_slice(&CSMAGIC_CODEDIRECTORY.to_be_bytes());
         cd.extend_from_slice(&(cd_length as u32).to_be_bytes());
-        cd.extend_from_slice(&header.version.to_be_bytes());
+        cd.extend_from_slice(&version.to_be_bytes());
         cd.extend_from_slice(&flags.to_be_bytes());
         cd.extend_from_slice(&(hash_offset as u32).to_be_bytes());
         cd.extend_from_slice(&(ident_offset as u32).to_be_bytes());
@@ -1292,18 +1318,22 @@ fn sign_image(
         cd.push(header.page_shift);
         cd.extend_from_slice(&0u32.to_be_bytes()); // spare2
         cd.extend_from_slice(&0u32.to_be_bytes()); // scatterOffset
-        if header.version >= 0x20200 {
+        if version >= 0x20200 {
             // Team identifier: zero for an ad-hoc signature.
             cd.extend_from_slice(&(team_offset as u32).to_be_bytes());
         }
-        if header.version >= 0x20300 {
+        if version >= 0x20300 {
             cd.extend_from_slice(&0u32.to_be_bytes()); // spare3
             cd.extend_from_slice(&0u64.to_be_bytes()); // codeLimit64
         }
-        if header.version >= 0x20400 {
+        if version >= 0x20400 {
             cd.extend_from_slice(&header.exec_seg_base.to_be_bytes());
             cd.extend_from_slice(&header.exec_seg_limit.to_be_bytes());
             cd.extend_from_slice(&header.exec_seg_flags.to_be_bytes());
+        }
+        if version >= 0x20500 {
+            cd.extend_from_slice(&header.runtime.to_be_bytes());
+            cd.extend_from_slice(&0u32.to_be_bytes()); // preEncryptOffset
         }
         cd.extend_from_slice(ident);
         cd.push(0);
@@ -2165,6 +2195,13 @@ mod tests {
     /// Code for a processor with this number: a header, a `LC_UUID`, and a
     /// `LC_CODE_SIGNATURE` whose data is at the end.
     fn code(processor: u32) -> Vec<u8> {
+        code_with_directory(processor, 0x20100, &[])
+    }
+
+    /// The code with a code directory of this version, which has `more` after the fields
+    /// that all versions have.
+    fn code_with_directory(processor: u32, version: u32, more: &[u32]) -> Vec<u8> {
+        let directory_size = 48 + 4 * more.len() as u32;
         let segment = 72;
         let commands = segment + 24 + 16;
         let end = 32 + commands + 64;
@@ -2174,15 +2211,15 @@ mod tests {
         words.extend([u32::from_le_bytes(*b"IT\0\0"), 0]);
         words.extend([0, 0, 0, 0, 0, 0, end, 0, 0, 0, 0, 0]);
         words.extend([LC_UUID, 24, processor, 2, 3, 4]);
-        words.extend([LC_CODE_SIGNATURE, 16, end, 20 + 48]);
+        words.extend([LC_CODE_SIGNATURE, 16, end, 20 + directory_size]);
         let mut data: Vec<u8> = words.iter().flat_map(|it| it.to_le_bytes()).collect();
         assert_eq!(data.len(), (32 + commands) as usize);
         data.resize(end as usize, 0x90);
         // A signature as a linker leaves it, with pages of 4096 bytes.
-        let signature = [CSMAGIC_EMBEDDED_SIGNATURE, 68, 1, 0, 20];
-        let directory = [CSMAGIC_CODEDIRECTORY, 48, 0x20100, CS_ADHOC];
+        let signature = [CSMAGIC_EMBEDDED_SIGNATURE, 20 + directory_size, 1, 0, 20];
+        let directory = [CSMAGIC_CODEDIRECTORY, directory_size, version, CS_ADHOC];
         let rest = [0, 0, 0, 0, end, 0x2002_000c, 0, 0];
-        let words = signature.iter().chain(&directory).chain(&rest);
+        let words = signature.iter().chain(&directory).chain(&rest).chain(more);
         data.extend(words.flat_map(|it| it.to_be_bytes()));
         data
     }
@@ -2237,8 +2274,109 @@ mod tests {
         fs::write(&library, b"!<arch>\nrest of it").unwrap();
         assert!(is_static_library(&library).unwrap());
         assert!(!can_sign(&library).unwrap());
+        // A damaged universal binary is neither.
         fs::write(&library, [0xca, 0xfe, 0xba, 0xbe, 0, 0, 0, 1]).unwrap();
         assert!(!can_sign(&library).unwrap());
+        assert!(!is_static_library(&library).unwrap());
+    }
+
+    #[test]
+    fn a_signature_past_the_end_of_the_file_is_none() {
+        let library = temp_bundle("cut_off").join("Kit.dylib");
+        let mut data = code(CPU_TYPE_ARM64);
+        data.pop();
+        fs::write(&library, data).unwrap();
+        assert!(!can_sign(&library).unwrap());
+        sign_library(&library, &SignOptions::default()).unwrap_err();
+        // A command at the end of the file without the place of the signature.
+        let words = [
+            0xfeed_facf,
+            CPU_TYPE_ARM64,
+            0,
+            6,
+            1,
+            8,
+            0,
+            0,
+            LC_CODE_SIGNATURE,
+            8,
+        ];
+        let data: Vec<u8> = words.iter().flat_map(|it| it.to_le_bytes()).collect();
+        fs::write(&library, data).unwrap();
+        assert!(!can_sign(&library).unwrap());
+    }
+
+    #[test]
+    fn a_signature_keeps_the_version_of_the_hardened_runtime() {
+        let library = temp_bundle("runtime").join("Kit.dylib");
+        let mut more = [0; 12];
+        more[10] = 0x1b_0200;
+        // The version after the one with the runtime has more fields, which are left out.
+        for version in [0x20500, 0x20600] {
+            let data = code_with_directory(CPU_TYPE_ARM64, version, &more);
+            fs::write(&library, data).unwrap();
+            sign_library(&library, &SignOptions::default()).unwrap();
+            let signed = fs::read(&library).unwrap();
+            let place = find_signature(&signed).expect("a signature");
+            let blob = &signed[place.data_offset..];
+            let directory = &blob[be32(blob, 16) as usize..];
+            assert_eq!(be32(directory, 8), 0x20500);
+            assert_eq!(be32(directory, 88), 0x1b_0200);
+            assert_eq!(be32(directory, 20), 96);
+            assert!(directory[96..].starts_with(b"Kit-"));
+        }
+    }
+
+    /// The code directory of `code` is of a version that has no place for a team.
+    #[test]
+    fn an_old_signature_gets_a_place_for_the_team() {
+        let dir = temp_bundle("team");
+        let path = |name: &str| dir.join(name).to_string_lossy().into_owned();
+        let (key, certificate, p12) = (path("key.pem"), path("cert.pem"), path("id.p12"));
+        let request = [
+            "req",
+            "-x509",
+            "-newkey",
+            "rsa:2048",
+            "-nodes",
+            "-days",
+            "2",
+            "-subj",
+            "/CN=Test Signer/OU=ABCDE12345",
+            "-keyout",
+            &key,
+            "-out",
+            &certificate,
+        ];
+        openssl(&request, None).unwrap();
+        let export = [
+            "pkcs12",
+            "-export",
+            "-inkey",
+            &key,
+            "-in",
+            &certificate,
+            "-out",
+            &p12,
+            "-passout",
+            "pass:x",
+        ];
+        openssl(&export, None).unwrap();
+        let library = dir.join("Kit.dylib");
+        fs::write(&library, code(CPU_TYPE_ARM64)).unwrap();
+        let options = SignOptions {
+            identity: Some(SigningIdentity::parse(&format!("{p12}:x"))),
+            ..SignOptions::default()
+        };
+        sign_library(&library, &options).unwrap();
+
+        let signed = fs::read(&library).unwrap();
+        let place = find_signature(&signed).expect("a signature");
+        let blob = &signed[place.data_offset..];
+        let directory = &blob[be32(blob, 16) as usize..];
+        assert_eq!(be32(directory, 8), 0x20200);
+        let team = &directory[be32(directory, 48) as usize..];
+        assert!(team.starts_with(b"ABCDE12345\0"));
     }
 
     #[test]
