@@ -21,6 +21,7 @@ use crate::ib::colour::{self, Colour, Components};
 use crate::ib::nib::{Attribute, ClassEntry, Nib, Object, Value};
 use text::attributed_text;
 
+mod layout;
 mod menu;
 mod tab_bar;
 mod table;
@@ -53,12 +54,35 @@ struct Context<'a> {
     scenes: &'a [Scene<'a>],
     /// Whether the texts can have translations: the document is in `Base.lproj`.
     is_base: bool,
+    /// The oldest system the app runs on. `None` is the newest one.
+    minimum_os: Option<&'a str>,
+    /// The views that are not where the document has them.
+    frames: &'a layout::Frames<'a>,
+}
+
+/// How a document is compiled, apart from what it says itself.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Options<'a> {
+    /// The Swift module of the target the document belongs to. A custom class that
+    /// inherits its module from the target is looked up there; without one, it is looked
+    /// up in the module the document names.
+    pub module: Option<&'a str>,
+    /// Whether the document [`is_base`]. The program looks up each text of one that is,
+    /// in the `.strings` file with the name of the document.
+    pub is_base: bool,
+    /// The deployment target of the app, such as `16.4`. `None` is the newest system.
+    pub minimum_os: Option<&'a str>,
 }
 
 impl<'a> Context<'a> {
     /// Whether the document is a xib, which has no scenes.
     fn is_xib(&self) -> bool {
         self.scenes.is_empty()
+    }
+
+    /// Where a view is in the nib.
+    fn frame_of(&self, element: &Element) -> Frame {
+        self.frames.frame_of(element)
     }
 
     /// The scene a segue leads to.
@@ -71,17 +95,17 @@ impl<'a> Context<'a> {
     }
 }
 
-/// Compile a document: a storyboard has scenes, a xib has its objects at the top.
-///
-/// `module` is the Swift module of the target the document belongs to. A custom
-/// class that inherits its module from the target is looked up there; without one,
-/// it is looked up in the module the document names.
+/// [`compile_for`] the newest system, with the texts as they are.
 pub fn compile(
     document: &Element,
     name: &str,
     module: Option<&str>,
 ) -> Result<CompiledStoryboard, String> {
-    compile_texts(document, name, module, false)
+    let options = Options {
+        module,
+        ..Options::default()
+    };
+    compile_for(document, name, options)
 }
 
 /// Whether `ibtool` takes the texts of a document from the language of the user: the
@@ -93,19 +117,19 @@ pub fn is_base(source: &Path, target: &Path) -> bool {
     })
 }
 
-/// [`compile`], for a document that [`is_base`] or not. The program looks up each text
-/// of one that is, in the `.strings` file with the name of the document.
-pub fn compile_texts(
+/// Compile a document: a storyboard has scenes, a xib has its objects at the top.
+pub fn compile_for(
     document: &Element,
     name: &str,
-    module: Option<&str>,
-    is_base: bool,
+    options: Options,
 ) -> Result<CompiledStoryboard, String> {
     let context = Context {
         resources: document.child("resources"),
-        module,
+        module: options.module,
         scenes: &[],
-        is_base,
+        is_base: options.is_base,
+        minimum_os: options.minimum_os,
+        frames: &layout::Frames::default(),
     };
     if document.child("scenes").is_none() {
         let nib = compile_xib(document, context)?;
@@ -153,7 +177,11 @@ fn compile_xib(document: &Element, context: Context) -> Result<Nib, String> {
     refuse_uncompiled(root)?;
     menu::check(objects)?;
 
-    let mut graph = Graph::new(context);
+    let frames = layout::Frames::of_xib(root);
+    let mut graph = Graph::new(Context {
+        frames: &frames,
+        ..context
+    });
     let proxies = proxies(&mut graph, &placeholders);
     let tree = view_tree(&mut graph, root, None)?;
 
@@ -335,6 +363,11 @@ fn compile_storyboard(document: &Element, context: Context) -> Result<CompiledSt
         scenes: &scenes,
         ..context
     };
+    let frames = layout::Frames::of_storyboard(document, context);
+    let context = Context {
+        frames: &frames,
+        ..context
+    };
     let Reachable { listed, loaded } = reachable(context)?;
 
     let mut files = Vec::new();
@@ -372,6 +405,22 @@ fn compile_storyboard(document: &Element, context: Context) -> Result<CompiledSt
     Ok(CompiledStoryboard { files })
 }
 
+/// The oldest system that the nibs are for. For an older one, `ibtool` writes more: other
+/// nibs beside the first, and what a button without a configuration needs.
+const OLDEST_SYSTEM: u32 = 15;
+
+/// A warning if the app also runs on a system that is older than the nibs are for.
+pub fn target_warning(minimum_os: Option<&str>) -> Option<String> {
+    let version = layout::major_version(minimum_os)?;
+    (version < OLDEST_SYSTEM).then(|| {
+        format!(
+            "the deployment target is {}, but storyboards and xibs are compiled for iOS \
+             {OLDEST_SYSTEM} and later: on an older system, a screen can look wrong or fail to load",
+            minimum_os.unwrap_or_default()
+        )
+    })
+}
+
 /// What a document says that its compiled form does not hold, one line for each object.
 /// The screen still works without it. A scene that nothing leads to says nothing.
 pub fn warnings(document: &Element, is_base: bool) -> Vec<String> {
@@ -396,6 +445,8 @@ fn without_unused_scenes(document: &Element) -> Element {
         module: None,
         scenes: &scenes,
         is_base: false,
+        minimum_os: None,
+        frames: &layout::Frames::default(),
     };
     let Ok(Reachable { loaded, .. }) = reachable(context) else {
         return used;
@@ -2011,7 +2062,13 @@ fn view_tree(
         ..Scope::default()
     };
     declare(graph, root, &mut scope)?;
-    build_view(graph, &scope, root, frame_of(root), scene.is_some())?;
+    build_view(
+        graph,
+        &scope,
+        root,
+        graph.context.frame_of(root),
+        scene.is_some(),
+    )?;
     let mut tree = vec![graph.ids[id_of(root)?]];
     if !table::sections(root).is_empty() {
         if scene.is_none_or(|scene| scene.controller.name != "tableViewController") {
@@ -2045,6 +2102,15 @@ fn declared_constraints(element: &Element) -> impl Iterator<Item = &Element> {
     element
         .children_named("constraints")
         .flat_map(|constraints| &constraints.children)
+}
+
+/// What the constraints an element holds relate, by identifier.
+fn related_by_constraints(element: &Element) -> impl Iterator<Item = &str> {
+    declared_constraints(element).flat_map(|constraint| {
+        let first = constraint.attribute("firstItem");
+        let first = first.or_else(|| element.attribute("id"));
+        first.into_iter().chain(constraint.attribute("secondItem"))
+    })
 }
 
 /// The constraints an element holds, without the ones Interface Builder keeps
@@ -2084,11 +2150,7 @@ fn declare<'a>(
     }
     // A constraint removed at build time still says its views do not use their
     // frames: the program replaces it with one of its own.
-    for constraint in declared_constraints(element) {
-        let first = constraint.attribute("firstItem").unwrap_or(id);
-        scope.constrained.insert(first);
-        scope.constrained.extend(constraint.attribute("secondItem"));
-    }
+    scope.constrained.extend(related_by_constraints(element));
     if element.name == "tableViewCell" {
         let labels = table::LABELS.iter();
         let labels = labels.filter_map(|name| element.attribute(name));
@@ -2189,7 +2251,7 @@ fn build_view(
     parts.into_iter().try_for_each(|child| {
         let frame = match element.name.as_str() {
             "tableView" => table::bar_frame(graph.context, element, child)?,
-            _ => frame_of(child),
+            _ => graph.context.frame_of(child),
         };
         build_view(graph, scope, child, frame, false)
     })
@@ -2208,10 +2270,14 @@ fn view_attributes(
     let is = |name: &str, value: &str| element.attribute(name) == Some(value);
 
     // A view's bounds are its size; where it sits is its centre.
-    let mut attributes: Attributes = vec![
-        ("UIBounds", rect(0.0, 0.0, width, height)),
-        ("UICenter", point(x + width / 2.0, y + height / 2.0)),
-    ];
+    let mut attributes = Attributes::new();
+    if (width, height) != (0.0, 0.0) {
+        attributes.push(("UIBounds", rect(0.0, 0.0, width.abs(), height.abs())));
+    }
+    let centre = (x + width / 2.0, y + height / 2.0);
+    if centre != (0.0, 0.0) {
+        attributes.push(("UICenter", point(centre.0, centre.1)));
+    }
 
     if !children.is_empty() {
         let array = graph.collection("NSMutableArray", children);
@@ -2245,8 +2311,16 @@ fn view_attributes(
     if !is("autoresizesSubviews", "NO") {
         attributes.push(("UIAutoresizeSubviews", Value::Empty));
     }
+    // Auto Layout: whether the frame still counts. A view that constraints place has the
+    // mask that changes nothing.
+    let is_placed =
+        is("translatesAutoresizingMaskIntoConstraints", "NO") && scope.constrained.contains(id);
     // The mask is a bit field carried in the value itself, not an object.
-    let mask = autoresizing(element);
+    let mask = if is_placed {
+        FIXED
+    } else {
+        autoresizing(element)
+    };
     if mask != 0 {
         attributes.push(("UIAutoresizingMask", Value::Small(mask)));
     }
@@ -2268,10 +2342,7 @@ fn view_attributes(
         attributes.push(("UITintColor", at(colour)));
     }
 
-    // Auto Layout: whether the frame still counts, the constraints this view
-    // holds, and its safe area when one of those uses it.
-    let is_placed =
-        is("translatesAutoresizingMaskIntoConstraints", "NO") && scope.constrained.contains(id);
+    // The constraints this view holds, and its safe area when one of those uses it.
     if is_placed {
         attributes.push((
             "UIViewDoesNotTranslateAutoresizingMaskIntoConstraints",
@@ -2585,6 +2656,9 @@ fn class_for_element(name: &str) -> Result<&'static str, String> {
     })
 }
 
+/// The mask of a view that keeps its size and its distance to the top and the left.
+const FIXED: u8 = 4 | 32;
+
 /// A view's autoresizing mask. One that says nothing keeps its place from the top
 /// left, which is what Interface Builder draws.
 fn autoresizing(element: &Element) -> u8 {
@@ -2592,7 +2666,7 @@ fn autoresizing(element: &Element) -> u8 {
         return 2 | 8;
     }
     let Some(mask) = element.child("autoresizingMask") else {
-        return 4 | 32;
+        return FIXED;
     };
     // The bits of `UIView.AutoresizingMask`.
     [
@@ -4392,6 +4466,8 @@ mod tests {
                 module: None,
                 scenes: &[],
                 is_base: false,
+                minimum_os: None,
+                frames: &layout::Frames::default(),
             },
             objects: Vec::new(),
             ids: BTreeMap::new(),
@@ -5075,9 +5151,50 @@ mod tests {
     }
 
     #[test]
+    fn views_have_the_sizes_ibtool_gives_them_for_each_deployment_target() {
+        // The same scenes, without a screen and with half of an iPad. They have every
+        // autoresizing mask, views without a frame, the header and the footer of a table,
+        // and controllers with a size from themselves, a container and a navigation
+        // controller.
+        for name in ["Sizes", "SplitView"] {
+            let document = source(&format!("{name}.storyboard"));
+            for (folder, targets) in [("iOS16/", ["15.0", "16.4"]), ("", ["17.0", "27.0"])] {
+                for target in targets {
+                    let options = Options {
+                        minimum_os: Some(target),
+                        ..Options::default()
+                    };
+                    let compiled = compile_for(&document, name, options).expect("compiles");
+                    assert_same_catalogue(&compiled, &format!("{folder}{name}.storyboardc"));
+                }
+            }
+            let newest = compile(&document, name, None).expect("compiles");
+            assert_same_catalogue(&newest, &format!("{name}.storyboardc"));
+        }
+    }
+
+    #[test]
+    fn a_target_older_than_the_nibs_gives_a_warning() {
+        let warning = target_warning(Some("13.4")).expect("a warning");
+        assert_eq!(
+            warning,
+            "the deployment target is 13.4, but storyboards and xibs are compiled for iOS 15 \
+             and later: on an older system, a screen can look wrong or fail to load"
+        );
+        for target in [Some("15.0"), Some("27.0"), None] {
+            assert_eq!(target_warning(target), None);
+        }
+    }
+
+    #[test]
     fn texts_in_base_lproj_can_be_translated_as_with_ibtool() {
         // `Translations.storyboard` has the texts that `ibtool` does not let be translated,
         // and the states of a button. The others have every other kind of text.
+        let in_base = Options {
+            module: Some("SceneApp"),
+            is_base: true,
+            ..Options::default()
+        };
         for name in [
             "Buttons",
             "Menus",
@@ -5089,14 +5206,12 @@ mod tests {
             "Translations",
         ] {
             let document = source(&format!("{name}.storyboard"));
-            let compiled =
-                compile_texts(&document, name, Some("SceneApp"), true).expect("compiles");
+            let compiled = compile_for(&document, name, in_base).expect("compiles");
             assert_same_catalogue(&compiled, &format!("Base.lproj/{name}.storyboardc"));
         }
         for name in ["Cell", "Menu"] {
             let document = source(&format!("{name}.xib"));
-            let compiled =
-                compile_texts(&document, name, Some("SceneApp"), true).expect("compiles");
+            let compiled = compile_for(&document, name, in_base).expect("compiles");
             let nib = format!("{name}.nib");
             assert_same_as_ibtool(&compiled, &nib, &format!("Base.lproj/{nib}"));
         }

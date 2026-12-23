@@ -1,0 +1,492 @@
+//! Where the views of a storyboard are, and how large.
+//!
+//! `ibtool` does not use the frames of the document as they are. It gives the view of
+//! each controller the size of the screen that is selected in Interface Builder, and
+//! then resizes the views inside by their autoresizing masks. Without a known screen,
+//! the result depends on the deployment target of the app. `docs/STORYBOARDS.md` has
+//! the rules.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use crate::formats::xml::Element;
+
+use super::{
+    Context, Frame, Scene, autoresizing, connections_in, declared_connections, frame_of, id_of,
+    parts, related_by_constraints, table,
+};
+
+/// A width and a height.
+type Size = (f64, f64);
+
+/// The first system for which `ibtool` keeps the frame that the document has.
+const KEEPS_FRAMES: u32 = 17;
+
+/// What a view gets that has no frame, or an empty one at the origin.
+const NO_FRAME: Frame = (0.0, 0.0, 1000.0, 1000.0);
+
+/// Where the views are, by identifier. One that is missing is where the document has it.
+#[derive(Debug, Default)]
+pub(super) struct Frames<'a> {
+    /// What the nib has.
+    placed: BTreeMap<&'a str, Frame>,
+    /// The views without a frame and what is inside them, before the size of the screen
+    /// counts. With a screen, these are not rounded.
+    filled: BTreeMap<&'a str, Frame>,
+}
+
+impl<'a> Frames<'a> {
+    /// The frames that the views of a xib get.
+    pub(super) fn of_xib(root: &'a Element) -> Frames<'a> {
+        let mut frames = Frames::default();
+        frames.fill_empty(root);
+        frames
+    }
+
+    /// The frames that the views of a storyboard get.
+    pub(super) fn of_storyboard(document: &'a Element, context: Context<'a>) -> Frames<'a> {
+        let is_old = major_version(context.minimum_os).is_some_and(|it| it < KEEPS_FRAMES);
+        let mut layout = Layout {
+            scenes: context.scenes,
+            screen: screen(document),
+            without_screen: is_old.then_some(if has_traits(document) {
+                (600.0, 600.0)
+            } else {
+                PHONE
+            }),
+            is_old,
+            given: BTreeMap::new(),
+            visited: BTreeSet::new(),
+            frames: Frames::default(),
+        };
+        for view in context.scenes.iter().filter_map(Scene::view) {
+            layout.frames.fill_empty(view);
+        }
+        // Without a screen, `ibtool` goes on from what it rounded.
+        if layout.screen.is_none() {
+            layout.frames.filled = layout.frames.placed.clone();
+        }
+        for scene in context.scenes {
+            layout.lay_out(scene);
+        }
+        layout.frames
+    }
+
+    /// Where a view is in the nib.
+    pub(super) fn frame_of(&self, element: &Element) -> Frame {
+        let id = element.attribute("id").unwrap_or_default();
+        let placed = self.placed.get(id).copied();
+        placed.unwrap_or_else(|| frame_of(element))
+    }
+
+    /// Where a view is before the size of the screen counts.
+    fn filled_frame_of(&self, element: &Element) -> Frame {
+        let id = element.attribute("id").unwrap_or_default();
+        let filled = self.filled.get(id).copied();
+        filled.unwrap_or_else(|| frame_of(element))
+    }
+
+    /// Give [`NO_FRAME`] to the views that need it, in `view` and inside it.
+    fn fill_empty(&mut self, view: &'a Element) {
+        let rows = table::sections(view).iter().flat_map(table::cells);
+        let cells = rows.chain(table::prototypes(view));
+        for part in parts(view).into_iter().chain(cells) {
+            self.fill_empty(part);
+        }
+        if let (true, Ok(id)) = (frame_of(view) == (0.0, 0.0, 0.0, 0.0), id_of(view)) {
+            self.filled.insert(id, NO_FRAME);
+            self.placed.insert(id, NO_FRAME);
+            let (.., width, height) = NO_FRAME;
+            self.resize_parts(view, (0.0, 0.0), (width, height), None, &BTreeSet::new());
+        }
+    }
+
+    /// Resize the views inside `parent`, but not the ones in `fixed`, for its new size.
+    /// `origin` is where `parent` is on the screen, if it is on one.
+    fn resize_parts(
+        &mut self,
+        parent: &'a Element,
+        old: Size,
+        new: Size,
+        origin: Option<(f64, f64)>,
+        fixed: &BTreeSet<&str>,
+    ) {
+        let is_resizing = parent.attribute("autoresizesSubviews") != Some("NO");
+        if old == new || !is_resizing || parent.name == "tableViewCell" {
+            return;
+        }
+        for part in parts(parent) {
+            let Ok(id) = id_of(part) else { continue };
+            if fixed.contains(id) {
+                continue;
+            }
+            let (x, y, width, height) = self.filled_frame_of(part);
+            let mask = autoresizing(part);
+            let horizontal = resized(mask & 7, (x, width), old.0, new.0);
+            let vertical = resized(mask >> 3, (y, height), old.1, new.1);
+
+            let (left, bottom) = origin.unwrap_or_default();
+            let (new_x, new_width) = rounded(mask & 7, horizontal, left);
+            let (new_y, new_height) = rounded(mask >> 3, vertical, bottom);
+            self.placed
+                .insert(id, (new_x, new_y, new_width, new_height));
+            let size = if origin.is_some() {
+                (new_width, new_height)
+            } else {
+                let filled = (horizontal.0, vertical.0, horizontal.1, vertical.1);
+                self.filled.insert(id, filled);
+                (horizontal.1, vertical.1)
+            };
+            let origin = origin.map(|(x, y)| (x + new_x, y + new_y));
+            self.resize_parts(part, (width, height), size, origin, fixed);
+        }
+    }
+}
+
+/// The `16` in `16.4`.
+pub(super) fn major_version(version: Option<&str>) -> Option<u32> {
+    version?.split('.').next()?.parse().ok()
+}
+
+struct Layout<'a> {
+    scenes: &'a [Scene<'a>],
+    /// The size of the screen that is selected in the document, if `ibtool` knows it.
+    screen: Option<Size>,
+    /// The size of a view if there is no such screen. `None` is the one in the document.
+    without_screen: Option<Size>,
+    /// Whether the app runs on a system before [`KEEPS_FRAMES`].
+    is_old: bool,
+    /// What [`Layout::given_size`] found for each scene.
+    given: BTreeMap<&'a str, Option<Size>>,
+    /// The scenes that have their frames, or are getting them.
+    visited: BTreeSet<&'a str>,
+    frames: Frames<'a>,
+}
+
+impl<'a> Layout<'a> {
+    /// Find the frames of the views in a scene.
+    fn lay_out(&mut self, scene: &'a Scene<'a>) {
+        if !self.visited.insert(scene.id) {
+            return;
+        }
+        let Some(view) = scene.view() else { return };
+        let Ok(id) = id_of(view) else { return };
+        let (x, y, width, height) = self.frames.filled_frame_of(view);
+        let new = match (self.screen, self.without_screen) {
+            (Some(screen), _) => self.given_size(scene).unwrap_or(screen),
+            (None, Some(size)) => freeform_size(scene.controller).unwrap_or(size),
+            (None, None) => (width, height),
+        };
+        let (x, y) = if self.is_old { (0.0, 0.0) } else { (x, y) };
+        // With a screen, `ibtool` also resizes the views that have constraints.
+        let fixed = match self.screen {
+            Some(_) => BTreeSet::new(),
+            None => placed(view),
+        };
+        self.frames.placed.insert(id, (x, y, new.0, new.1));
+        // `ibtool` rounds to whole points of a screen that has its origin at the bottom.
+        let origin = Some((x, -y - new.1));
+        self.frames
+            .resize_parts(view, (width, height), new, origin, &fixed);
+    }
+
+    /// The size a controller has from itself, or from the controller or the view that
+    /// holds it. `None` is the whole screen.
+    fn given_size(&mut self, scene: &'a Scene<'a>) -> Option<Size> {
+        if let Some(size) = self.given.get(scene.id) {
+            return *size;
+        }
+        // Scenes in a damaged document can hold each other.
+        self.given.insert(scene.id, None);
+        let size = freeform_size(scene.controller)
+            .or_else(|| self.size_from_holder(scene))
+            .or_else(|| self.size_from_container(scene));
+        self.given.insert(scene.id, size);
+        size
+    }
+
+    /// The size of the navigation or tab bar controller that a controller starts in.
+    fn size_from_holder(&mut self, scene: &Scene) -> Option<Size> {
+        let holder = self.scenes.iter().find(|holder| {
+            declared_connections(holder.controller).any(|segue| {
+                segue.attribute("kind") == Some("relationship")
+                    && segue.attribute("destination") == Some(scene.id)
+            })
+        })?;
+        self.given_size(holder)
+    }
+
+    /// The size of the first container view that shows a controller.
+    fn size_from_container(&mut self, scene: &Scene) -> Option<Size> {
+        let (outside, container) = self.scenes.iter().find_map(|outside| {
+            connections_in(outside.controller)
+                .into_iter()
+                .find(|(_, segue)| {
+                    segue.attribute("kind") == Some("embed")
+                        && segue.attribute("destination") == Some(scene.id)
+                })
+                .map(|(container, _)| (outside, container))
+        })?;
+        self.lay_out(outside);
+        let (.., width, height) = self.frames.frame_of(container);
+        Some((width, height))
+    }
+}
+
+/// The size that was typed in for a controller.
+fn freeform_size(controller: &Element) -> Option<Size> {
+    let size = controller
+        .children_named("size")
+        .find(|size| size.attribute("key") == Some("freeformSize"))?;
+    let side = |name: &str| size.attribute(name)?.parse().ok();
+    Some((side("width")?, side("height")?))
+}
+
+/// The views that constraints place, and not their frames.
+fn placed(view: &Element) -> BTreeSet<&str> {
+    fn visit<'a>(
+        element: &'a Element,
+        related: &mut BTreeSet<&'a str>,
+        without_frame: &mut BTreeSet<&'a str>,
+    ) {
+        related.extend(related_by_constraints(element));
+        if element.attribute("translatesAutoresizingMaskIntoConstraints") == Some("NO") {
+            without_frame.extend(element.attribute("id"));
+        }
+        for child in &element.children {
+            visit(child, related, without_frame);
+        }
+    }
+    let (mut related, mut without_frame) = (BTreeSet::new(), BTreeSet::new());
+    visit(view, &mut related, &mut without_frame);
+    &related & &without_frame
+}
+
+/// Where a view starts and how long it is in one direction, after the length of its
+/// parent changes from `old` to `new`.
+///
+/// The bits of `mask` are the parts that can change: 1 is the space before the view, 2
+/// the view, and 4 the space after it.
+fn resized(mask: u8, (start, length): (f64, f64), old: f64, new: f64) -> (f64, f64) {
+    let grown = new - old;
+    let after = old - start - length;
+    // The fractions of a document do not always add up exactly.
+    let is_nothing = |sum: f64| sum.abs() < 1e-6;
+    // Two parts change in proportion to what they are.
+    let shared = |first: f64, second: f64| {
+        let total = first + second;
+        let part = |part: f64| {
+            if is_nothing(total) {
+                grown / 2.0
+            } else {
+                part * (total + grown) / total
+            }
+        };
+        (part(first).max(0.0), part(second).max(0.0))
+    };
+    match mask {
+        1 => (start + grown, length),
+        2 => (start, (length + grown).max(0.0)),
+        3 => shared(start, length),
+        // One point next to the full length counts as centred.
+        5 if start == 0.0 && is_nothing(after.abs() - 1.0) => {
+            (after.midpoint(grown).max(0.0), length)
+        }
+        5 if start == 0.0 && after != 0.0 => ((after + grown).max(0.0), length),
+        5 => (shared(start, after).0, length),
+        6 if length == 0.0 => (start, (after + grown).max(0.0)),
+        6 if is_nothing(length + after) => (start, 0.0),
+        6 => (start, shared(length, after).0),
+        7 if old == 0.0 => (grown / 3.0, grown / 3.0),
+        7 => (start * new / old, length * new / old),
+        _ => (start, length),
+    }
+}
+
+/// What [`resized`] gives, in whole points of the screen. `origin` is where the parent
+/// starts there. A view that no `mask` changes keeps its fractions.
+fn rounded(mask: u8, (start, length): (f64, f64), origin: f64) -> (f64, f64) {
+    if matches!(mask, 0 | 4) {
+        return (start, length);
+    }
+    // The largest whole number that is not more than the value, or than 1/256 above it.
+    let whole = |value: f64| (origin + value + 1.0 / 256.0).ceil() - 1.0 - origin;
+    let first = whole(start);
+    (first, whole(start + length) - first)
+}
+
+fn has_traits(document: &Element) -> bool {
+    document.attribute("useTraitCollections") == Some("YES")
+}
+
+/// The size of the screen that is selected in a document, if `ibtool` knows it.
+fn screen(document: &Element) -> Option<Size> {
+    let device = document.child("device")?;
+    let id = device.attribute("id")?;
+    let layout = device.attribute("layout").or_else(|| {
+        let adaptation = device.child("adaptation")?;
+        adaptation.attribute("id")
+    });
+    let is_landscape = device.attribute("orientation") == Some("landscape");
+
+    if let Some((_, width, height)) = PHONES.iter().find(|(name, ..)| *name == id) {
+        // These two are not in the simulator any more, and `ibtool` takes another one.
+        let is_replaced = ["retina3_5", "retina6_72"].contains(&id);
+        return Some(if is_landscape && !is_replaced {
+            (*height, *width)
+        } else {
+            (*width, *height)
+        });
+    }
+    let (_, width, height, narrow) = *PADS.iter().find(|(name, ..)| *name == id)?;
+    let (width, height) = if is_landscape {
+        (height, width)
+    } else {
+        (width, height)
+    };
+    // Two apps beside each other, with a bar between them.
+    const BAR: f64 = 10.0;
+    let width = match (layout, id, is_landscape) {
+        (Some("splitview1_2"), "ipad8_5", true) => 574.5,
+        (Some("splitview1_2"), "ipad8_5", false) => 375.5,
+        (Some("splitview1_3" | "splitview2_3"), "ipad8_5", false) => return None,
+        (Some("splitview1_2"), _, true) => (width - BAR) / 2.0,
+        (Some("splitview1_2"), _, false) => return None,
+        (Some("splitview1_3"), ..) => narrow,
+        (Some("splitview2_3"), ..) => width - BAR - narrow,
+        _ => width,
+    };
+    // Without trait collections, a document is for a phone.
+    Some(if has_traits(document) {
+        (width, height)
+    } else {
+        PHONE
+    })
+}
+
+/// The phone that `ibtool` takes if it cannot take the selected device.
+const PHONE: Size = (393.0, 852.0);
+
+/// The phones of Interface Builder in portrait: identifier, width and height.
+const PHONES: [(&str, f64, f64); 14] = [
+    ("retina3_5", 393.0, 852.0),
+    ("retina4_0", 320.0, 568.0),
+    ("retina4_7", 375.0, 667.0),
+    ("retina5_5", 414.0, 736.0),
+    ("retina5_9", 375.0, 812.0),
+    ("retina6_0", 390.0, 844.0),
+    ("retina6_1", 414.0, 896.0),
+    ("retina6_12", 393.0, 852.0),
+    ("retina6_3", 402.0, 874.0),
+    ("retina6_5", 414.0, 896.0),
+    ("retina6_54", 420.0, 912.0),
+    ("retina6_7", 430.0, 932.0),
+    ("retina6_72", 393.0, 852.0),
+    ("retina6_9", 440.0, 956.0),
+];
+
+/// The tablets in portrait: identifier, width, height, and the width of an app that has
+/// a third of the screen.
+const PADS: [(&str, f64, f64, f64); 7] = [
+    ("ipad7_9", 744.0, 1133.0, 320.0),
+    ("ipad8_5", 756.0, 1158.0, 375.0),
+    ("ipad9_7", 768.0, 1024.0, 320.0),
+    ("ipad10_2", 810.0, 1080.0, 320.0),
+    ("ipad10_9rounded", 820.0, 1180.0, 375.0),
+    ("ipad11_0rounded", 834.0, 1210.0, 375.0),
+    ("ipad12_9rounded", 1024.0, 1366.0, 375.0),
+];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::formats::xml;
+    use crate::ib::storyboard::compile;
+
+    #[test]
+    fn the_screen_is_the_one_ibtool_takes() {
+        let size = |traits: &str, device: &str| {
+            let document = format!("<document {traits}><device {device}/></document>");
+            screen(&xml::parse(&document).expect("parses"))
+        };
+        let with_traits = |device: &str| size("useTraitCollections=\"YES\"", device);
+        for (device, expected) in [
+            ("id=\"retina6_1\"", Some((414.0, 896.0))),
+            (
+                "id=\"retina6_1\" orientation=\"landscape\"",
+                Some((896.0, 414.0)),
+            ),
+            (
+                "id=\"retina6_72\" orientation=\"landscape\"",
+                Some((393.0, 852.0)),
+            ),
+            (
+                "id=\"ipad9_7\" orientation=\"landscape\"",
+                Some((1024.0, 768.0)),
+            ),
+            (
+                "id=\"ipad9_7\" layout=\"splitview1_3\"",
+                Some((320.0, 1024.0)),
+            ),
+            (
+                "id=\"ipad9_7\" layout=\"splitview2_3\"",
+                Some((438.0, 1024.0)),
+            ),
+            ("id=\"ipad9_7\" layout=\"splitview1_2\"", None),
+            (
+                "id=\"ipad8_5\" layout=\"splitview1_2\"",
+                Some((375.5, 1158.0)),
+            ),
+            ("id=\"ipad10_5\"", None),
+        ] {
+            assert_eq!(with_traits(device), expected, "{device}");
+        }
+        assert_eq!(size("", "id=\"retina4_7\""), Some((375.0, 667.0)));
+        assert_eq!(size("", "id=\"ipad9_7\""), Some(PHONE));
+        let old = "<document useTraitCollections=\"YES\"><device id=\"ipad7_9\" \
+                   orientation=\"landscape\"><adaptation id=\"splitview1_2\"/></device></document>";
+        let old = screen(&xml::parse(old).expect("parses"));
+        assert_eq!(old, Some((561.5, 744.0)));
+    }
+
+    #[test]
+    fn a_view_is_resized_by_its_mask_as_ibtool_does() {
+        // Mask, the view, and the view after its parent goes from 400 to 696.
+        for (mask, view, expected) in [
+            (0, (10.5, 20.25), (10.5, 20.25)),
+            (1, (10.0, 20.0), (306.0, 20.0)),
+            (2, (10.0, 20.0), (10.0, 316.0)),
+            (3, (10.0, 389.0), (17.0, 678.0)),
+            (5, (0.0, 1.0), (695.0, 1.0)),
+            (5, (0.0, 399.0), (148.0, 399.0)),
+            (5, (0.0, 400.0), (148.0, 400.0)),
+            (5, (50.0, 299.0), (196.0, 299.0)),
+            (6, (400.0, 0.0), (400.0, 296.0)),
+            (6, (1.0, 0.0), (1.0, 695.0)),
+            (6, (12.0, 388.0), (12.0, 684.0)),
+        ] {
+            let resized = rounded(mask, resized(mask, view, 400.0, 696.0), 0.0);
+            assert_eq!(resized, expected, "mask {mask} of {view:?}");
+        }
+    }
+
+    #[test]
+    fn scenes_that_hold_each_other_do_not_stop_the_compiler() {
+        let scene = |id: &str, other: &str| {
+            format!(
+                "<scene><objects><viewController storyboardIdentifier=\"{id}\" id=\"{id}\">\
+                 <view key=\"view\" id=\"{id}-V\"><subviews><containerView id=\"{id}-C\">\
+                 <connections><segue id=\"{id}-S\" kind=\"embed\" destination=\"{other}\"/>\
+                 </connections></containerView></subviews></view></viewController></objects></scene>"
+            )
+        };
+        let document = format!(
+            "<document useTraitCollections=\"YES\"><device id=\"retina6_1\"/><scenes>{}{}{}\
+             </scenes></document>",
+            scene("A", "B"),
+            scene("B", "A"),
+            scene("C", "C")
+        );
+        let document = xml::parse(&document).expect("parses");
+        compile(&document, "Main", None).expect("compiles");
+    }
+}

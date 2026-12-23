@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use super::{
     Attributes, Context, Frame, Graph, Scene, Scope, at, build_view, button_background, choice,
-    colour_of, connections, connections_in, frame_of, id_of, inlined, inset, keyed, named_colour,
+    colour_of, connections, connections_in, id_of, inlined, inset, keyed, named_colour,
     number_attribute, point, proxies, rect, refuse_others, text_of, upstream_name, view_of,
     view_tree,
 };
@@ -62,8 +62,8 @@ pub(super) fn bar_frame(
     table: &Element,
     element: &Element,
 ) -> Result<Frame, String> {
-    let (x, _, width, height) = frame_of(element);
-    let header = bar(table, "tableHeaderView").map_or(0.0, |header| frame_of(header).3);
+    let (x, _, width, height) = context.frame_of(element);
+    let header = bar(table, "tableHeaderView").map_or(0.0, |header| context.frame_of(header).3);
     // A grouped table starts with a gap if there is no header.
     let gap = if is_grouped(table) && header == 0.0 {
         35.0
@@ -71,7 +71,7 @@ pub(super) fn bar_frame(
         0.0
     };
     if element.attribute("key") == Some("tableHeaderView") {
-        let (.., table_width, _) = frame_of(table);
+        let (.., table_width, _) = context.frame_of(table);
         return Ok((0.0, gap, table_width, height));
     }
     let section_footer = match number_attribute(table, "sectionFooterHeight")? {
@@ -470,7 +470,13 @@ pub(super) fn data_source(
         let mut rows = Vec::new();
         let mut contents = Vec::new();
         for element in cells(section) {
-            build_view(graph, scope, element, frame_of(element), false)?;
+            build_view(
+                graph,
+                scope,
+                element,
+                graph.context.frame_of(element),
+                false,
+            )?;
             let cell = graph.ids[id_of(element)?];
             let height = number_attribute(element, "rowHeight")?.unwrap_or(-1.0);
             rows.push(graph.add(

@@ -42,10 +42,17 @@ These give a warning. `ibtool` drops the same things without a message:
 * **A text field that takes attributed text and has none** loses its font, its colour and its
   plain text.
 
-This compiles, but not as with Xcode:
+* **A deployment target before 15.0**, which Xcode 27.2 does not support either. Storyboards and
+  xibs are compiled for iOS 15 and later, so on an older system a screen can look wrong or fail
+  to load. `ibtool` writes more for such a target.
 
-* **A custom font** gets other options in its font descriptor than `ibtool` writes: **no
-  message**.
+This compiles, but not as with Xcode, with **no message**:
+
+* **A custom font** gets other options in its font descriptor than `ibtool` writes.
+* **A controller that more than one container view shows** gets the size of the first one in the
+  document. `ibtool` takes one of them, and not always the same.
+* **Autoresizing masks in rare cases:** a view that shrinks to nothing at 0, 0 is 1000×1000 with
+  `ibtool`, and in a view without a frame, a view with fractions can be a point larger or smaller.
 
 ### Colours
 

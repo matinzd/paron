@@ -15,6 +15,7 @@ use crate::assets::catalog::{self, AppIcon, Compiled};
 use crate::filetype::{self, Rule};
 use crate::formats::plist::{Plist, PlistDict};
 use crate::formats::xmlplist::to_xml;
+use crate::ib::storyboard;
 use crate::settings::ResolvedSettings;
 
 /// A finished bundle.
@@ -94,7 +95,11 @@ pub fn assemble(spec: &BundleSpec<'_>) -> io::Result<AppBundle> {
                 ),
             ));
         }
-        copy_resource(resource, &app_path, module)?;
+        copy_resource(resource, &app_path, module, spec.minimum_os)?;
+    }
+    let has_interface = spec.resources.iter().any(is_compiled_here);
+    if let Some(warning) = storyboard::target_warning(spec.minimum_os).filter(|_| has_interface) {
+        eprintln!("xcp: warning: {warning}");
     }
     let catalogs: Vec<PathBuf> = catalogs
         .into_iter()
@@ -402,10 +407,18 @@ pub(crate) fn bundled_path(resource: &crate::pbxproj::Resource) -> PathBuf {
     }
 }
 
+/// Whether a resource is a storyboard or a xib, without its compiled form beside it.
+fn is_compiled_here(resource: &crate::pbxproj::Resource) -> bool {
+    let kind = resource.source.extension();
+    kind.is_some_and(|kind| kind == "storyboard" || kind == "xib")
+        && compiled_counterpart(&resource.source).is_none()
+}
+
 fn copy_resource(
     resource: &crate::pbxproj::Resource,
     destination: &Path,
     module: Option<&str>,
+    minimum_os: Option<&str>,
 ) -> io::Result<()> {
     // Ship the compiled form when the build host produced one beside the source:
     // the source catalogue is not what an app reads.
@@ -414,14 +427,9 @@ fn copy_resource(
     // A storyboard compiles into a `.storyboardc` — an `Info.plist` and a nib per
     // scene — which is what the system loads. A compiled one beside the source
     // wins, since that is where a Mac-built artefact lands.
-    let storyboard = resource
-        .source
-        .file_name()
-        .and_then(|n| n.to_str())
-        .is_some_and(|name| name.ends_with(".storyboard") || name.ends_with(".xib"));
-    if storyboard && compiled_counterpart(&resource.source).is_none() {
+    if is_compiled_here(resource) {
         let target = destination.join(bundled_path(resource));
-        compile_storyboard(&resource.source, &target, module)?;
+        compile_storyboard(&resource.source, &target, module, minimum_os)?;
         return Ok(());
     }
     // A string catalogue compiles: one `.strings` per language, in that
@@ -455,8 +463,13 @@ fn copy_resource(
 }
 
 /// Compile a `.storyboard` or a `.xib` into `target`. `module` is the Swift module
-/// of the target the document belongs to.
-fn compile_storyboard(source: &Path, target: &Path, module: Option<&str>) -> io::Result<()> {
+/// of the target the document belongs to, and `minimum_os` its deployment target.
+fn compile_storyboard(
+    source: &Path,
+    target: &Path,
+    module: Option<&str>,
+    minimum_os: Option<&str>,
+) -> io::Result<()> {
     let text = fs::read_to_string(source)?;
     let document = crate::formats::xml::parse(&text).map_err(|error| {
         io::Error::new(
@@ -468,16 +481,19 @@ fn compile_storyboard(source: &Path, target: &Path, module: Option<&str>) -> io:
         .file_stem()
         .and_then(|stem| stem.to_str())
         .unwrap_or("Main");
-    let is_base = crate::ib::storyboard::is_base(source, target);
-    let compiled = crate::ib::storyboard::compile_texts(&document, stem, module, is_base).map_err(
-        |error| {
-            io::Error::new(
-                io::ErrorKind::InvalidData,
-                format!("{}: {error}", source.display()),
-            )
-        },
-    )?;
-    for warning in crate::ib::storyboard::warnings(&document, is_base) {
+    let is_base = storyboard::is_base(source, target);
+    let options = storyboard::Options {
+        module,
+        is_base,
+        minimum_os,
+    };
+    let compiled = storyboard::compile_for(&document, stem, options).map_err(|error| {
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("{}: {error}", source.display()),
+        )
+    })?;
+    for warning in storyboard::warnings(&document, is_base) {
         eprintln!("xcp: warning: {}: {warning}", source.display());
     }
     // A storyboard compiles to a directory of nibs; a xib to one `.nib` file.
@@ -794,6 +810,7 @@ mod tests {
             },
             &bundle,
             Some("SceneApp"),
+            None,
         )
         .expect("compiles");
         let nib = bundle.join("Scenes.storyboardc/UIViewController-HOM-01.nib");
@@ -828,6 +845,7 @@ mod tests {
             },
             &bundle,
             None,
+            None,
         )
         .expect("compiles");
 
@@ -861,6 +879,7 @@ mod tests {
                 destination: None,
             },
             &bundle,
+            None,
             None,
         )
         .expect("compiles");
@@ -930,6 +949,7 @@ mod tests {
                 },
                 &bundle,
                 None,
+                None,
             )
             .expect("compiles");
         }
@@ -988,7 +1008,7 @@ mod tests {
             source,
             destination: None,
         };
-        copy_resource(&resource, &dir.join("app"), None).expect("copies");
+        copy_resource(&resource, &dir.join("app"), None, None).expect("copies");
         let copy = dir.join("app/source");
         assert!(copy.join("a.txt").is_file() && copy.join("sub/.hidden").is_file());
         for left_out in [".DS_Store", ".git", "sub/CVS"] {
@@ -1012,12 +1032,47 @@ mod tests {
                 },
                 &out,
                 None,
+                None,
             )
             .unwrap();
         }
         assert!(out.join("Base.lproj/Main.storyboardc/Info.plist").is_file());
         assert!(out.join("Base.lproj/View.nib").is_file());
         assert!(!out.join("Base.lproj/Main.storyboard").exists());
+    }
+
+    #[test]
+    fn a_storyboard_is_compiled_for_the_deployment_target() {
+        let dir = temp_dir("storyboard_target");
+        let source = crate::test_fixtures::fixture("StoryboardSample/Sizes.storyboard");
+        let document = fs::read_to_string(&source).unwrap();
+        let document = crate::formats::xml::parse(&document).unwrap();
+        let mut nibs = Vec::new();
+        for target in ["16.0", "17.0"] {
+            let bundle = assemble(&BundleSpec {
+                executable: &fake_executable(&dir),
+                resources: &[crate::pbxproj::Resource {
+                    source: source.clone(),
+                    destination: None,
+                }],
+                settings: &app("Sizes", None, &[]),
+                destination: &dir.join(target),
+                minimum_os: Some(target),
+                copy_files: &[],
+            })
+            .expect("assembles");
+            let name = "Root-C-view-ROO-V.nib";
+            let options = storyboard::Options {
+                minimum_os: Some(target),
+                ..storyboard::Options::default()
+            };
+            let compiled = storyboard::compile_for(&document, "Sizes", options).unwrap();
+            let expected = compiled.files.into_iter().find(|file| file.name == name);
+            let nib = fs::read(bundle.path.join("Sizes.storyboardc").join(name)).unwrap();
+            assert_eq!(nib, expected.unwrap().bytes, "{target}");
+            nibs.push(nib);
+        }
+        assert_ne!(nibs[0], nibs[1]);
     }
 
     #[test]

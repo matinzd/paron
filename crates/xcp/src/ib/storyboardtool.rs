@@ -9,6 +9,7 @@ pub fn run_cli(args: &[String]) -> i32 {
     let mut input: Option<PathBuf> = None;
     let mut output: Option<PathBuf> = None;
     let mut module: Option<&str> = None;
+    let mut minimum_os: Option<&str> = None;
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
         match arg.as_str() {
@@ -16,10 +17,13 @@ pub fn run_cli(args: &[String]) -> i32 {
             "-in" | "--in" => input = iter.next().map(PathBuf::from),
             "-out" | "--out" => output = iter.next().map(PathBuf::from),
             "-module" | "--module" => module = iter.next().map(String::as_str),
+            "-minimum-deployment-target" | "--minimum-deployment-target" => {
+                minimum_os = iter.next().map(String::as_str);
+            }
             "-h" | "--help" => {
                 println!(
                     "xcp storyboard compile -in <File.storyboard> -out <File.storyboardc> \
-                     [-module <Swift module>]"
+                     [-module <Swift module>] [-minimum-deployment-target <version>]"
                 );
                 return 0;
             }
@@ -54,7 +58,12 @@ pub fn run_cli(args: &[String]) -> i32 {
         .unwrap_or("Main")
         .to_string();
     let is_base = storyboard::is_base(&input, &output);
-    let compiled = match storyboard::compile_texts(&document, &stem, module, is_base) {
+    let options = storyboard::Options {
+        module,
+        is_base,
+        minimum_os,
+    };
+    let compiled = match storyboard::compile_for(&document, &stem, options) {
         Ok(compiled) => compiled,
         Err(e) => {
             eprintln!("storyboard: {}: {e}", input.display());
@@ -62,6 +71,9 @@ pub fn run_cli(args: &[String]) -> i32 {
         }
     };
 
+    if let Some(warning) = storyboard::target_warning(minimum_os) {
+        eprintln!("storyboard: warning: {warning}");
+    }
     for warning in storyboard::warnings(&document, is_base) {
         eprintln!("storyboard: warning: {}: {warning}", input.display());
     }
@@ -123,5 +135,27 @@ mod tests {
                 "VC-1-view-V-1.nib"
             ]
         );
+    }
+
+    #[test]
+    fn the_command_takes_a_deployment_target() {
+        let source = crate::test_fixtures::fixture("StoryboardSample/Sizes.storyboard");
+        let folder = std::env::temp_dir().join("xcp_storyboard_targets");
+        let nib = |target: &str| {
+            let out = folder.join(format!("{target}.storyboardc"));
+            let code = run_cli(&[
+                "compile".into(),
+                "-in".into(),
+                source.display().to_string(),
+                "-out".into(),
+                out.display().to_string(),
+                "-minimum-deployment-target".into(),
+                target.into(),
+            ]);
+            assert_eq!(code, 0);
+            std::fs::read(out.join("Root-C-view-ROO-V.nib")).unwrap()
+        };
+        assert_eq!(nib("15.0"), nib("16.4"));
+        assert_ne!(nib("16.4"), nib("17.0"));
     }
 }

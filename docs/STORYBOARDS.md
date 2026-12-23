@@ -193,7 +193,8 @@ its view.
 
 ## Compiling one
 
-`xcp storyboard compile -in File.storyboard -out File.storyboardc` reads the XML
+`xcp storyboard compile -in File.storyboard -out File.storyboardc
+[-minimum-deployment-target 16.0]` reads the XML
 and writes a catalogue: an `Info.plist` naming the entry point, a controller nib
 per scene, and a view nib. The object graphs mirror what `ibtool` writes — the
 loader proxies, the class swapper naming the view nib, the two connection records
@@ -257,7 +258,8 @@ of the view that holds it:
   that constraint belongs to the same view.
 * `UIViewDoesNotTranslateAutoresizingMaskIntoConstraints` is written when the
   document says so **and** a constraint names the view (a placeholder counts). So a view
-  that says so but has no constraints keeps its frame.
+  that says so but has no constraints keeps its frame. A view with the key gets the
+  autoresizing mask 36, which changes nothing, whatever the document says.
 
 In the simulator, `Constraints.storyboard` compiled by `xcp` and by `ibtool` gives the
 same frames for every view, on a screen wider than the one it was drawn for.
@@ -451,6 +453,47 @@ image reference's `renderingMode`, and the `application` state of a button.
 
 In the simulator, `Settings.storyboard` compiled by `xcp` and by `ibtool` gives the same
 properties for every view, and the same picture of the screen.
+
+## Where the views are
+
+`ibtool` does not write the frames of a storyboard as they are. It gives the view of each
+controller a size, and then resizes the views inside by their autoresizing masks. The rules
+below are measured with `ibtool` of Xcode 27.2, and `layout.rs` has them.
+
+**The size of a controller's view** is the first of these that exists:
+
+1. The size that was typed in for the controller (`freeformSize`).
+2. The size of the navigation or tab bar controller that the controller starts in.
+3. The size of the container view that shows the controller.
+4. The screen of the `<device>` that is selected in Interface Builder, at every deployment
+   target. An iPad can have a split layout. A document without `useTraitCollections` is for a
+   phone: with an iPad, it gets 393×852.
+
+Without a `<device>`, or with one that `ibtool` does not know, such as `ipad10_5`, the size
+depends on the deployment target of the app:
+
+| Deployment target | Size of the view | Its origin |
+|---|---|---|
+| 17.0 and later | the frame in the document | the one in the document |
+| before 17.0, with `useTraitCollections` | the typed size, or 600×600 | 0, 0 |
+| before 17.0, without it | the typed size, or 393×852 | 0, 0 |
+
+Before 17.0 the origin is 0, 0 with a `<device>` too. This is the only difference between
+the deployment targets that Xcode 27.2 supports, 15.0 to 27.2. A xib is the same for all.
+
+**The views inside** follow from the change of size, one level after the other. The two parts
+of a direction that can both change share the difference in proportion to their lengths. The
+result is rounded down to whole points of the screen, but a view that its mask does not change
+keeps its fractions. These views keep their frames: the ones in a view with
+`autoresizesSubviews="NO"`, the cells of a table and what they hold, and, without a `<device>`,
+the ones that constraints place.
+
+**A view without a frame**, or with one that is 0 everywhere, gets 1000×1000 points at 0, 0,
+also in a xib. The views inside it are resized for that.
+
+For an app that also runs on a system before iOS 15, `ibtool` writes more: other nibs beside the
+first one (before 14.0), and a second description of a button with a configuration. `xcp` does
+not, and prints a warning.
 
 ## Attributed text
 
