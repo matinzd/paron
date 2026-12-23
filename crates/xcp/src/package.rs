@@ -340,7 +340,7 @@ fn compile_asset_catalogs(
 }
 
 /// Name the app's icon and its accent colour, unless the plist already does.
-fn set_assets(dict: &mut PlistDict, assets: &Compiled) {
+pub(crate) fn set_assets(dict: &mut PlistDict, assets: &Compiled) {
     if let Some(icon) = &assets.icon {
         set_icon(dict, icon);
     }
@@ -490,7 +490,7 @@ fn copy_resource(
 
 /// Compile a `.storyboard` or a `.xib` into `target`. `module` is the Swift module
 /// of the target the document belongs to, and `minimum_os` its deployment target.
-fn compile_storyboard(
+pub(crate) fn compile_storyboard(
     source: &Path,
     target: &Path,
     module: Option<&str>,

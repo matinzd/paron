@@ -1,0 +1,99 @@
+# Swift Build as the engine: a trial
+
+[Swift Build](https://github.com/swiftlang/swift-build) is the engine inside Xcode, and Apple has
+its source open. This page says what happened when it built our test apps on Linux. `xcp` still
+uses its own engine: nothing here changes a normal build.
+
+## The result
+
+It works. Swift Build `swift-6.4.4-RELEASE` compiles on Linux in about six minutes with
+3 processors. With [a small change](../docker/swift-build-text-encoding.patch) it builds these apps for the simulator, with `xcp` in the place of `ibtool`,
+`actool` and `xcstringstool`:
+
+| App | What it tries | In the simulator |
+| --- | --- | --- |
+| `HelloStoryboard` | A storyboard with an outlet, an image and an icon. Also built for a device | Runs |
+| `HelloSwiftUI` | SwiftUI and macros | Runs |
+| `HelloAssets` | Objective-C, a catalogue and translations | Runs |
+| `HelloRealistic` | Configuration files, a static library | Not tried |
+| `SwiftBuild/TwoProjects` | A workspace: an app, and a framework from another project | Runs |
+| `HelloFrameworks` | Five targets, frameworks inside a framework | **Does not install**, see below |
+
+The apps have the same files as the ones of Xcode, and the same `Info.plist` except
+`BuildMachineOSBuild`. The nibs of `HelloStoryboard` have the same objects and values.
+
+## Workspaces and CocoaPods
+
+This is where Swift Build helps most.
+
+* **Workspaces.** `xcp pif` reads the projects of an `.xcworkspace`, and Swift Build does the rest.
+  A product of one project goes into another without more work.
+* **Dependencies that no project names.** An app of CocoaPods links `Pods_App.framework` and does
+  not say which target makes it. Swift Build finds the target by its product, when it is asked for
+  implicit dependencies. A copy of `TwoProjects` without the named dependency, and with a script
+  that copies the framework into the app as the one of CocoaPods does, builds. Without implicit
+  dependencies the same app fails.
+* **Scripts.** Swift Build runs them with all variables that Xcode gives them, also the lists of
+  input and output files.
+* **Not solved.** The scripts of CocoaPods call `codesign`, `lipo`, `rsync` and `xcrun`, which Linux does not
+  have. That is the same work with each engine. No project of CocoaPods was built here.
+
+## What does not work
+
+* **A static framework that is copied into an app.** Xcode puts a small dynamic library in the
+  place of the static one. Swift Build reads programs only on a Mac, so on Linux the static library stays and
+  iOS refuses to install the app.
+* **Swift packages.** `xcp pif` stops with an error. Xcode describes packages to Swift Build too, so `xcp`
+  would have to write that description.
+* **App Intents.** The tool that describes them is missing, so the script turns that step off,
+  without a warning.
+* **Names for the images and colours of a catalogue in Swift.** The script turns them off. An
+  app that uses `Image(.sample)` does not compile.
+* **Signing.** The script turns it off. `xcp` would sign the app afterwards.
+* **Texts without a named encoding.** Swift Build finds the encoding only on a Mac, and stops on
+  Linux. The change above takes UTF-8, or UTF-16 with a byte-order mark. The texts of a string
+  catalogue need it, because the project can't name the encoding of a file that the build makes.
+* **iOS versions without the Swift libraries.** Swift Build can't find out which ones an app needs.
+* **Core Data models, Metal and the other files that need a compiler of Apple.** As with the
+  engine of `xcp`.
+
+## What it costs
+
+* Swift Build and its libraries have to be compiled and shipped, for each version of Swift.
+* The build needs `llvm-21` for `dsymutil`, `libtool` and `strip`.
+* The first build of an app is slow, because Swift Build compiles the modules of the SDK. Later ones are fast:
+
+| `HelloSwiftUI`, 3 processors | Swift Build | `xcp` |
+| --- | --- | --- |
+| First build, no modules yet | 35 s | 80 s, with the macros |
+| All again, with the modules | 1.6 s | 1.1 s |
+| One file changed | 1.5 s | not measured |
+| Nothing changed | 0.5 s | 0.4 s |
+
+## How it works
+
+* `xcp pif <project or workspace>` writes the description that Swift Build reads, and that Xcode
+  makes too: `xcodebuild -dumpPIF` shows it. The tests compare the two.
+* A copy of `xcp` that is called `ibtool`, `actool` or `xcstringstool` takes the arguments of that
+  tool. It stops at an argument that it does not know. A symbolic link does not work: Swift Build
+  follows it and then calls the program `xcp`.
+* [`scripts/swift-build-trial.sh`](../scripts/swift-build-trial.sh) puts the settings around it. The
+  comments there say why each one is needed.
+
+## Try it
+
+In the container of `make docker-shell`, with `llvm-21` and `python3` installed:
+
+```sh
+git clone --depth 1 --branch swift-6.4.4-RELEASE https://github.com/swiftlang/swift-build
+git -C swift-build apply "$PWD/docker/swift-build-text-encoding.patch"
+swift build --package-path swift-build -c release --product SWBBuildServiceBundle
+swift build --package-path swift-build -c release --product swbuild
+SWIFT_BUILD=$(swift build --package-path swift-build -c release --show-bin-path) \
+PLATFORMS=/path/to/Platforms \
+    scripts/swift-build-trial.sh fixtures/HelloStoryboard/HelloStoryboard.xcodeproj HelloStoryboard iphonesimulator
+```
+
+`PLATFORMS` has the `iPhoneSimulator.platform` and `iPhoneOS.platform` folders of an Xcode, each with
+its `Info.plist` and an SDK that `xcp sdk prepare` made. Build an app with Swift with `xcp` first:
+it makes the macros that the script needs.

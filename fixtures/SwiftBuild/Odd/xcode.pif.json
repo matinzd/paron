@@ -1,0 +1,483 @@
+[
+ {
+  "contents": {
+   "guid": "37b6bd7fe61d651735cec3d3b0356c66",
+   "name": "Odd",
+   "path": "$ROOT/Odd.xcodeproj/project.xcworkspace",
+   "projects": [
+    "PROJECT@v11_mod=de8a964eb555039ce4cde15632296fb0_hash=fcdac0dbe7ff112a14f69b4c7818b33dplugins=1OJSG6M1FOV3XYQCBH7Z29RZ0FPR9XDE1"
+   ]
+  },
+  "signature": "WORKSPACE@v11_hash=(null)_subobjects=bb4e17d9e30c9543abae3de70f8e6443",
+  "type": "workspace"
+ },
+ {
+  "contents": {
+   "appPreferencesBuildSettings": {},
+   "buildConfigurations": [
+    {
+     "buildSettings": {
+      "A[sdk=iphoneos*]": "1",
+      "L": "$(inherited) x y",
+      "SDKROOT": "iphoneos"
+     },
+     "guid": "fcdac0dbe7ff112a14f69b4c7818b33db94ed7385e22f2cad31e715f86518b7e",
+     "name": "Debug"
+    }
+   ],
+   "classPrefix": "",
+   "defaultConfigurationName": "Debug",
+   "developmentRegion": "en",
+   "groupTree": {
+    "children": [
+     {
+      "fileType": "text",
+      "guid": "fcdac0dbe7ff112a14f69b4c7818b33d3697e7aab6643dcec71068a9028e5135",
+      "path": "x.txt",
+      "sourceTree": "SOURCE_ROOT",
+      "type": "file"
+     },
+     {
+      "children": [
+       {
+        "fileTextEncoding": "utf-8",
+        "fileType": "sourcecode.c.objc",
+        "guid": "fcdac0dbe7ff112a14f69b4c7818b33ddf38d4208313bd75d79f6d67a84aae16",
+        "path": "y.m",
+        "sourceTree": "<group>",
+        "type": "file"
+       }
+      ],
+      "guid": "fcdac0dbe7ff112a14f69b4c7818b33dc8e784a8b716f641a5095bc6245d0adb",
+      "name": "Named only",
+      "path": "",
+      "sourceTree": "<group>",
+      "type": "group"
+     },
+     {
+      "children": [
+       {
+        "fileType": "file.storyboard",
+        "guid": "fcdac0dbe7ff112a14f69b4c7818b33dc92a026da3b42b0503d5bea823967be9",
+        "path": "Base.lproj/Main.storyboard",
+        "regionVariantName": "Base",
+        "sourceTree": "<group>",
+        "type": "file"
+       }
+      ],
+      "guid": "fcdac0dbe7ff112a14f69b4c7818b33d4ba58e5cfc48c48f768bd63af6825953",
+      "name": "Main.storyboard",
+      "path": "",
+      "sourceTree": "<group>",
+      "type": "variantGroup"
+     },
+     {
+      "children": [
+       {
+        "fileType": "wrapper.xcdatamodel",
+        "guid": "fcdac0dbe7ff112a14f69b4c7818b33de906225d2e707ed7447b293f14d7362e",
+        "path": "M.xcdatamodel",
+        "sourceTree": "<group>",
+        "type": "file"
+       }
+      ],
+      "fileType": "wrapper.xcdatamodeld",
+      "guid": "fcdac0dbe7ff112a14f69b4c7818b33db62dab8ba888f42d79f2218f1c4dd9a8",
+      "name": "M.xcdatamodeld",
+      "path": "M.xcdatamodeld",
+      "sourceTree": "<group>",
+      "type": "versionGroup"
+     },
+     {
+      "fileType": "wrapper.framework",
+      "guid": "fcdac0dbe7ff112a14f69b4c7818b33d71724b18abca21db72c005f24950cf09",
+      "path": "System/Library/Frameworks/MapKit.framework",
+      "sourceTree": "SDKROOT",
+      "type": "file"
+     },
+     {
+      "fileType": "archive.ar",
+      "guid": "fcdac0dbe7ff112a14f69b4c7818b33dbf28f2fd00baaa475a4af7445b7e5246",
+      "path": "libz.a",
+      "sourceTree": "BUILT_PRODUCTS_DIR",
+      "type": "file"
+     },
+     {
+      "fileType": "file",
+      "guid": "fcdac0dbe7ff112a14f69b4c7818b33d22a83effdc956ed1aaafbed662e24546",
+      "path": "/tmp/abs.unknownthing",
+      "sourceTree": "<absolute>",
+      "type": "file"
+     },
+     {
+      "children": [
+       {
+        "fileType": "sourcecode.c.objc",
+        "guid": "Xz14ziDGCWfwoYJ6WEzmEqw9aE9HVvBf5J69iFMEqBY=",
+        "path": "a.m",
+        "sourceTree": "<group>",
+        "type": "file"
+       },
+       {
+        "fileType": "sourcecode.c.objc",
+        "guid": "nhU0Od9PhFUGjh0DUhRwDDJmMdOiyaMRluEqEvoj2hE=",
+        "path": "b.m",
+        "sourceTree": "<group>",
+        "type": "file"
+       },
+       {
+        "fileType": "text",
+        "guid": "vUS/GrTes4Z+ZHON9mxxd7c/VCWwAZuI3kCVnyQ/39o=",
+        "path": "c.txt",
+        "sourceTree": "<group>",
+        "type": "file"
+       },
+       {
+        "children": [
+         {
+          "fileType": "text.plist.strings",
+          "guid": "6xVXp4UN6GGg06gfVgFLtb799e/SMIRWxH/FKOZ5JqQ=",
+          "path": "en.lproj/L.strings",
+          "regionVariantName": "en",
+          "sourceTree": "<group>",
+          "type": "file"
+         }
+        ],
+        "guid": "T8zjKOUBKTW2JSqxYf5g0NuG09IPRUsC7LeJjR4/pO4=",
+        "name": "L.strings",
+        "path": "",
+        "sourceTree": "<group>",
+        "type": "variantGroup"
+       }
+      ],
+      "guid": "fcdac0dbe7ff112a14f69b4c7818b33df20115ca8888329acfb6eac7771fd21b",
+      "name": "Folder",
+      "path": "Folder",
+      "sourceTree": "<group>",
+      "type": "group"
+     },
+     {
+      "guid": "fcdac0dbe7ff112a14f69b4c7818b33d9ee3bfafe4ad3a5857696d9f72ad9ea1",
+      "name": "Products",
+      "path": "",
+      "sourceTree": "<group>",
+      "type": "group"
+     }
+    ],
+    "guid": "fcdac0dbe7ff112a14f69b4c7818b33de5317d1aef993ab866c5eba67811b2e1",
+    "name": "Odd",
+    "path": "",
+    "sourceTree": "<group>",
+    "type": "group"
+   },
+   "guid": "fcdac0dbe7ff112a14f69b4c7818b33d",
+   "knownRegions": [
+    "en",
+    "Base"
+   ],
+   "path": "$ROOT/Odd.xcodeproj",
+   "projectDirectory": "$ROOT",
+   "targets": [
+    "TARGET@v11_hash=41a90943c2a275bd0ee1be5a2e953500",
+    "TARGET@v11_hash=7accfb11ff19475d8253e2e313585271",
+    "TARGET@v11_hash=7e5c40bb521eb89c385cd90cfeff8409"
+   ]
+  },
+  "signature": "PROJECT@v11_mod=de8a964eb555039ce4cde15632296fb0_hash=fcdac0dbe7ff112a14f69b4c7818b33dplugins=1OJSG6M1FOV3XYQCBH7Z29RZ0FPR9XDE1",
+  "type": "project"
+ },
+ {
+  "contents": {
+   "buildConfigurations": [
+    {
+     "buildSettings": {
+      "PRODUCT_NAME": "$(TARGET_NAME)"
+     },
+     "guid": "fcdac0dbe7ff112a14f69b4c7818b33d12e1041ee5b6d24a18c1d403292cc95d",
+     "name": "Debug"
+    }
+   ],
+   "buildPhases": [
+    {
+     "buildFiles": [
+      {
+       "additionalCompilerOptions": "-DA",
+       "fileReference": "Xz14ziDGCWfwoYJ6WEzmEqw9aE9HVvBf5J69iFMEqBY=",
+       "guid": "GGJphINJUFRjTHC5Vi9XeTvihaQB4CtJNJKmhCK6kyM="
+      },
+      {
+       "additionalCompilerOptions": "-DX=1 -Wall",
+       "fileReference": "fcdac0dbe7ff112a14f69b4c7818b33ddf38d4208313bd75d79f6d67a84aae16",
+       "guid": "fcdac0dbe7ff112a14f69b4c7818b33d3636ead67fcc2530b7e25af96d83574d",
+       "platformFilters": [
+        {
+         "platform": "ios"
+        }
+       ]
+      },
+      {
+       "fileReference": "fcdac0dbe7ff112a14f69b4c7818b33db62dab8ba888f42d79f2218f1c4dd9a8",
+       "guid": "fcdac0dbe7ff112a14f69b4c7818b33d9ff3ec5fb2c03f794e6789c7567e36de"
+      }
+     ],
+     "guid": "fcdac0dbe7ff112a14f69b4c7818b33daad75b9b0fea2872b71e7510e7aa0fcb",
+     "type": "com.apple.buildphase.sources"
+    },
+    {
+     "buildFiles": [
+      {
+       "fileReference": "fcdac0dbe7ff112a14f69b4c7818b33d4ba58e5cfc48c48f768bd63af6825953",
+       "guid": "fcdac0dbe7ff112a14f69b4c7818b33d53856304e803290b02ac4d5cb597245d"
+      },
+      {
+       "fileReference": "vUS/GrTes4Z+ZHON9mxxd7c/VCWwAZuI3kCVnyQ/39o=",
+       "guid": "igeEvvTAL+JxRka+8RcJgchCXBlh9x3R4SORXYQfZ3o="
+      },
+      {
+       "fileReference": "T8zjKOUBKTW2JSqxYf5g0NuG09IPRUsC7LeJjR4/pO4=",
+       "guid": "FaHqSJlH8PhEcg8gI/VaZhxkLEXTwMJP0N/iuG9Sil8="
+      }
+     ],
+     "guid": "fcdac0dbe7ff112a14f69b4c7818b33d79be0fab9c74524f126323250c06c79b",
+     "type": "com.apple.buildphase.resources"
+    },
+    {
+     "buildFiles": [
+      {
+       "fileReference": "fcdac0dbe7ff112a14f69b4c7818b33d71724b18abca21db72c005f24950cf09",
+       "guid": "fcdac0dbe7ff112a14f69b4c7818b33d0a3f5017d88de3dbfb315af145278630",
+       "shouldLinkWeakly": "true"
+      },
+      {
+       "fileReference": "fcdac0dbe7ff112a14f69b4c7818b33dbf28f2fd00baaa475a4af7445b7e5246",
+       "guid": "fcdac0dbe7ff112a14f69b4c7818b33d5a199c41c84f97df12775657ce6566a8"
+      }
+     ],
+     "guid": "fcdac0dbe7ff112a14f69b4c7818b33d2c3dcaf29f2e963a6a40a919565325e2",
+     "type": "com.apple.buildphase.frameworks"
+    },
+    {
+     "alwaysOutOfDate": "true",
+     "alwaysRunForInstallHdrs": "false",
+     "buildFiles": [],
+     "dependencyFileFormat": "makefile",
+     "dependencyFilePaths": [
+      "$(X)/d.d"
+     ],
+     "emitEnvironment": "false",
+     "guid": "fcdac0dbe7ff112a14f69b4c7818b33d68e9bd9dcff0e8fe42430198c34c9ca2",
+     "inputFileListPaths": [
+      "a.xcfilelist"
+     ],
+     "inputFilePaths": [],
+     "name": "Run Script",
+     "originalObjectID": "000000000000000000000049",
+     "outputFileListPaths": [],
+     "outputFilePaths": [],
+     "runOnlyForDeploymentPostprocessing": "true",
+     "sandboxingOverride": "basedOnBuildSetting",
+     "scriptContents": "echo \"a\"\n",
+     "shellPath": "/bin/sh",
+     "type": "com.apple.buildphase.shell-script"
+    },
+    {
+     "buildFiles": [
+      {
+       "codeSignOnCopy": "true",
+       "fileReference": "fcdac0dbe7ff112a14f69b4c7818b33d3697e7aab6643dcec71068a9028e5135",
+       "guid": "fcdac0dbe7ff112a14f69b4c7818b33d79d170d2c506f9d7d9dc51681d8e3098",
+       "platformFilters": [
+        {
+         "platform": "ios"
+        },
+        {
+         "environment": "maccatalyst",
+         "platform": "ios"
+        }
+       ]
+      }
+     ],
+     "destinationSubfolder": "",
+     "destinationSubpath": "/tmp/x",
+     "guid": "fcdac0dbe7ff112a14f69b4c7818b33dfb3e893ca2761440d3cac59258f0d181",
+     "runOnlyForDeploymentPostprocessing": "true",
+     "type": "com.apple.buildphase.copy-files"
+    },
+    {
+     "buildFiles": [],
+     "destinationSubfolder": "$(WRAPPER_NAME)",
+     "destinationSubpath": "",
+     "guid": "fcdac0dbe7ff112a14f69b4c7818b33d27070ee80831610caeae433661ff5052",
+     "type": "com.apple.buildphase.copy-files"
+    },
+    {
+     "buildFiles": [],
+     "destinationSubfolder": "$(EXECUTABLE_FOLDER_PATH)",
+     "destinationSubpath": "Sub",
+     "guid": "fcdac0dbe7ff112a14f69b4c7818b33d17cc0f020f96d0c4fbe02a9690ae1522",
+     "type": "com.apple.buildphase.copy-files"
+    },
+    {
+     "buildFiles": [],
+     "destinationSubfolder": "$(UNLOCALIZED_RESOURCES_FOLDER_PATH)",
+     "destinationSubpath": "",
+     "guid": "fcdac0dbe7ff112a14f69b4c7818b33d4284f475ccce63730fbfd4d4246b7ba1",
+     "type": "com.apple.buildphase.copy-files"
+    },
+    {
+     "buildFiles": [],
+     "destinationSubfolder": "$(FRAMEWORKS_FOLDER_PATH)",
+     "destinationSubpath": "",
+     "guid": "fcdac0dbe7ff112a14f69b4c7818b33d4e92195942c6d7d53f82c2b5495b84ab",
+     "type": "com.apple.buildphase.copy-files"
+    },
+    {
+     "buildFiles": [],
+     "destinationSubfolder": "$(SHARED_FRAMEWORKS_FOLDER_PATH)",
+     "destinationSubpath": "",
+     "guid": "fcdac0dbe7ff112a14f69b4c7818b33dbee9cef0a45e1199daf001cb00c1a0f2",
+     "type": "com.apple.buildphase.copy-files"
+    },
+    {
+     "buildFiles": [],
+     "destinationSubfolder": "$(SHARED_SUPPORT_FOLDER_PATH)",
+     "destinationSubpath": "",
+     "guid": "fcdac0dbe7ff112a14f69b4c7818b33d6366a5bdd47f2baedb81e9fc5d3afd4d",
+     "type": "com.apple.buildphase.copy-files"
+    },
+    {
+     "buildFiles": [],
+     "destinationSubfolder": "$(PLUGINS_FOLDER_PATH)",
+     "destinationSubpath": "",
+     "guid": "fcdac0dbe7ff112a14f69b4c7818b33db4721e81776f6dff89f9a45fb4c989df",
+     "type": "com.apple.buildphase.copy-files"
+    },
+    {
+     "buildFiles": [],
+     "destinationSubfolder": "$(JAVA_FOLDER_PATH)",
+     "destinationSubpath": "",
+     "guid": "fcdac0dbe7ff112a14f69b4c7818b33d4d393b50bea878539287f13326839438",
+     "type": "com.apple.buildphase.copy-files"
+    },
+    {
+     "buildFiles": [],
+     "destinationSubfolder": "<builtProductsDir>",
+     "destinationSubpath": "inc/$(PRODUCT_NAME)",
+     "guid": "fcdac0dbe7ff112a14f69b4c7818b33de2fa0cc5e725b39583a6c86cefd21d1a",
+     "type": "com.apple.buildphase.copy-files"
+    }
+   ],
+   "buildRules": [
+    {
+     "compilerSpecificationIdentifier": "com.apple.compilers.proxy.script",
+     "filePatterns": "*.foo",
+     "fileTypeIdentifier": "pattern.proxy",
+     "guid": "fcdac0dbe7ff112a14f69b4c7818b33d36e40abc0f9ef419bc5a50a2f5f0ac73",
+     "inputFileListPaths": [],
+     "inputFilePaths": [
+      "$(A)"
+     ],
+     "name": "r",
+     "outputFileListPaths": [],
+     "outputFilePaths": [
+      "$(DERIVED_FILE_DIR)/$(INPUT_FILE_BASE).c"
+     ],
+     "runOncePerArchitecture": "true",
+     "scriptContents": "echo hi"
+    },
+    {
+     "compilerSpecificationIdentifier": "com.apple.compilers.llvm.clang.1_0",
+     "fileTypeIdentifier": "sourcecode.c",
+     "guid": "fcdac0dbe7ff112a14f69b4c7818b33de9c40dfff6f21a54b85c91c1690f27cf",
+     "inputFileListPaths": [],
+     "inputFilePaths": [],
+     "name": "C source files using Apple Clang",
+     "outputFileListPaths": [],
+     "outputFilePaths": [],
+     "runOncePerArchitecture": "true"
+    }
+   ],
+   "dependencies": [
+    {
+     "guid": "fcdac0dbe7ff112a14f69b4c7818b33d9f04ddadbfbf7e02c5a18a4b027627c9",
+     "name": "Agg"
+    },
+    {
+     "guid": "fcdac0dbe7ff112a14f69b4c7818b33dfc8995d7d0daac86801b7b3d8f220757",
+     "name": "Leg",
+     "platformFilters": [
+      {
+       "platform": "ios"
+      }
+     ]
+    }
+   ],
+   "guid": "fcdac0dbe7ff112a14f69b4c7818b33dcb6173682b0e32fbb74c889aa5e1ae09",
+   "name": "Odd",
+   "predominantSourceCodeLanguage": "Xcode.SourceCodeLanguage.Objective-C",
+   "productReference": {
+    "guid": "fcdac0dbe7ff112a14f69b4c7818b33d3800654e0df37256b54eb3bb5aff5caa",
+    "name": "Odd.app",
+    "type": "product"
+   },
+   "productTypeIdentifier": "com.apple.product-type.application",
+   "provisioningSourceData": [
+    {
+     "bundleIdentifierFromInfoPlist": "",
+     "configurationName": "Debug",
+     "provisioningStyle": 0
+    }
+   ],
+   "type": "standard"
+  },
+  "signature": "TARGET@v11_hash=41a90943c2a275bd0ee1be5a2e953500",
+  "type": "target"
+ },
+ {
+  "contents": {
+   "buildConfigurations": [
+    {
+     "buildSettings": {},
+     "guid": "fcdac0dbe7ff112a14f69b4c7818b33dadbc7f73518b502b29a71a042f207b2d",
+     "name": "Debug"
+    }
+   ],
+   "buildPhases": [],
+   "buildRules": [],
+   "dependencies": [],
+   "guid": "fcdac0dbe7ff112a14f69b4c7818b33d9f04ddadbfbf7e02c5a18a4b027627c9",
+   "name": "Agg",
+   "provisioningSourceData": [
+    {
+     "bundleIdentifierFromInfoPlist": "",
+     "configurationName": "Debug",
+     "provisioningStyle": 0
+    }
+   ],
+   "type": "aggregate"
+  },
+  "signature": "TARGET@v11_hash=7accfb11ff19475d8253e2e313585271",
+  "type": "target"
+ },
+ {
+  "contents": {
+   "arguments": "$(ACTION)",
+   "buildConfigurations": [
+    {
+     "buildSettings": {},
+     "guid": "fcdac0dbe7ff112a14f69b4c7818b33dd5df6e077d228ee57b38e0d6b2c6c4ac",
+     "name": "Debug"
+    }
+   ],
+   "dependencies": [],
+   "guid": "fcdac0dbe7ff112a14f69b4c7818b33dfc8995d7d0daac86801b7b3d8f220757",
+   "name": "Leg",
+   "passBuildSettingsInEnvironment": "true",
+   "toolPath": "/usr/bin/make",
+   "type": "external",
+   "workingDirectory": "sub"
+  },
+  "signature": "TARGET@v11_hash=7e5c40bb521eb89c385cd90cfeff8409",
+  "type": "target"
+ }
+]

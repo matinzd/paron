@@ -1326,7 +1326,7 @@ pub(crate) fn strings_of(value: &Plist) -> Vec<String> {
 /// The paths in a synchronized folder, relative to it: its files, the folders that a
 /// build takes as one thing, and the ones in `whole`, which the project wants copied
 /// as they are.
-fn list_folder(folder: &Path, prefix: &str, whole: &[String], found: &mut Vec<String>) {
+pub(crate) fn list_folder(folder: &Path, prefix: &str, whole: &[String], found: &mut Vec<String>) {
     let entries = std::fs::read_dir(folder).into_iter().flatten().flatten();
     let mut names: Vec<String> = entries
         .filter_map(|entry| entry.file_name().into_string().ok())
@@ -1416,7 +1416,7 @@ fn link_file(
     }
 }
 
-fn plist_to_setting_string(value: &Plist) -> String {
+pub(crate) fn plist_to_setting_string(value: &Plist) -> String {
     match value {
         Plist::String(s) | Plist::Scalar(_, s) => s.clone(),
         Plist::Bool(b) => if *b { "YES" } else { "NO" }.to_string(),

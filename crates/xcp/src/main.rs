@@ -47,6 +47,24 @@ fn run_resources_command(args: &[String]) -> i32 {
     xcp::resources::run_cli(&project, &base_dir, &target)
 }
 
+/// `xcp pif <project or workspace>`.
+fn run_pif_command(args: &[String]) -> i32 {
+    let [path] = args else {
+        eprintln!("usage: xcp pif <.xcodeproj or .xcworkspace>");
+        return 2;
+    };
+    match xcp::pif::read(path.as_ref()) {
+        Ok(objects) => {
+            println!("{objects:#}");
+            0
+        }
+        Err(error) => {
+            eprintln!("xcp pif: {error}");
+            1
+        }
+    }
+}
+
 /// `xcp test --project <path> --target <name> [--device booted] [--sdk iphonesimulator]`.
 fn run_test_command(args: &[String]) -> i32 {
     let mut project: Option<PathBuf> = None;
@@ -284,6 +302,12 @@ fn help_text() -> String {
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
 
+    // A link with the name of one of Apple's tools makes xcp take its place.
+    let program = std::env::args().next().unwrap_or_default();
+    if let Some(tool) = xcp::standin::tool(&program) {
+        std::process::exit(xcp::standin::run_cli(tool, &args));
+    }
+
     // `xcp sdk ...` manages SDK/runtime inventories.
     if args.first().map(String::as_str) == Some("sdk") {
         std::process::exit(xcp::sdk::run_cli(&args[1..]));
@@ -318,6 +342,11 @@ fn main() {
     // newer `.xcproj` format.
     if args.first().map(String::as_str) == Some("project") {
         std::process::exit(run_project_command(&args[1..]));
+    }
+
+    // `xcp pif` writes a project as the input of Swift Build, for the trial of that engine.
+    if args.first().map(String::as_str) == Some("pif") {
+        std::process::exit(run_pif_command(&args[1..]));
     }
 
     // `xcp xcodebuild ...` speaks the familiar xcodebuild command line.

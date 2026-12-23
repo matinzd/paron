@@ -1,0 +1,18 @@
+diff --git a/Sources/SWBCore/ProjectModel/FileTextEncoding.swift b/Sources/SWBCore/ProjectModel/FileTextEncoding.swift
+index ee43d55..67f1104 100644
+--- a/Sources/SWBCore/ProjectModel/FileTextEncoding.swift
++++ b/Sources/SWBCore/ProjectModel/FileTextEncoding.swift
+@@ -82,6 +82,13 @@ public extension FileTextEncoding {
+             // Always detect ASCII as UTF-8, because we want to prefer Unicode encodings
+             return (convertedString, stringEncoding == .ascii ? FileTextEncoding.utf8 : discoveredEncoding)
+         }
++        #else
++        // Without the detection of Foundation: a byte-order mark, or UTF-8.
++        for encoding in [FileTextEncoding.utf16, .utf8] {
++            if let string = String(bytes, encoding: encoding) {
++                return (string, encoding)
++            }
++        }
+         #endif
+ 
+         return nil
