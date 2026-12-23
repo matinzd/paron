@@ -2,7 +2,8 @@ Let Swift Build find the encoding of a text on Linux, where it only knew how to 
 See docs/SWIFT_BUILD.md.
 
 This patch has lines of Swift Build, https://github.com/swiftlang/swift-build, from the file that it
-changes. The notice of that file:
+changes. These lines stay under its licence, which is in swift-build-LICENSE.txt. The notice of
+that file:
 
   This source file is part of the Swift open source project
 
