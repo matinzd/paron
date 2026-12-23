@@ -42,6 +42,7 @@ These give a warning. `ibtool` drops the same things without a message:
 * **In attributed text:** links, tab stops, lists, a writing direction, and every attribute that
   is not in [`STORYBOARDS.md`](STORYBOARDS.md#attributed-text). A label keeps only its first
   paragraph style.
+* **The multiplier of a constraint that is zero, negative or not a number.** It counts as 1.
 * **In a button configuration of a document in `Base.lproj`:** the fonts, the colours and the rest
   of the look of an attributed title or subtitle
   ([`STORYBOARDS.md`](STORYBOARDS.md#attributed-text)).
