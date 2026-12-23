@@ -232,6 +232,8 @@ pub struct Executor {
     /// Whether the build is for an archive. Phases that are for install builds only run
     /// then.
     pub is_install: bool,
+    /// The settings of the command line ([`Scope::overrides`]).
+    pub overrides: BTreeMap<String, String>,
     /// What the build made already, by the name of the target.
     pub products: BTreeMap<String, Product>,
 }
@@ -279,6 +281,15 @@ impl Executor {
         executor
             .extra_include_dirs
             .extend(packages.module_dirs.iter().cloned());
+        for name in self.overrides.keys() {
+            let is_for_swift = name.starts_with("SWIFT_") || name == "OTHER_SWIFT_FLAGS";
+            if is_for_swift && !packages.libraries.is_empty() {
+                eprintln!(
+                    "xcp: warning: the setting {name} of the command line is not applied to \
+                     Swift packages"
+                );
+            }
+        }
         let packages: Vec<String> = packages
             .libraries
             .iter()
@@ -417,6 +428,7 @@ impl Executor {
     fn scope(&self, base_dir: &Path, products_dir: &Path, target: &BuildTarget) -> Scope {
         Scope {
             is_install: self.is_install,
+            overrides: self.overrides.clone(),
             ..Scope::new(base_dir, products_dir, target)
         }
     }

@@ -7,9 +7,10 @@
 //!
 //! Supported: -project, -target, -scheme, -configuration, -sdk,
 //! -derivedDataPath, -archivePath, -showBuildSettings, -list, -version, -quiet,
-//! and the `build` / `clean` / `archive` actions. -destination is accepted and
-//! ignored.
+//! the `build` / `clean` / `archive` actions, and build settings such as
+//! `CODE_SIGNING_ALLOWED=NO`. -destination is accepted and ignored.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use crate::command::{BuildTarget, ObjcRuntime};
@@ -63,6 +64,9 @@ pub struct Invocation {
     pub archive_path: Option<PathBuf>,
     /// `--ipa`: also write an `.ipa` here.
     pub ipa_path: Option<PathBuf>,
+    /// `NAME=value`: settings that are stronger than those of the project. Each name is
+    /// here once. `SDKROOT` is in `sdk`.
+    pub settings: BTreeMap<String, String>,
     pub action: Action,
 }
 
@@ -109,6 +113,7 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
     let mut quiet = false;
     let mut archive_path: Option<PathBuf> = None;
     let mut ipa_path: Option<PathBuf> = None;
+    let mut settings = BTreeMap::new();
     let mut action: Option<Action> = None;
 
     let mut iter = args.iter();
@@ -154,13 +159,29 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
                 return Err(Failure(format!("unsupported option '{other}'"), EXIT_USAGE));
             }
             other => {
-                return Err(Failure(
-                    format!("unsupported action '{other}'"),
-                    EXIT_FAILED,
-                ));
+                let Some((name, value)) = other.split_once('=') else {
+                    return Err(Failure(
+                        format!("unsupported action '{other}'"),
+                        EXIT_FAILED,
+                    ));
+                };
+                // Xcode takes the condition as a part of the value, without a message.
+                if name.contains('[') {
+                    return Err(Failure(
+                        format!("a setting on the command line cannot have a condition: '{other}'"),
+                        EXIT_USAGE,
+                    ));
+                }
+                if !name.is_empty() {
+                    // The last one wins.
+                    settings.insert(name.to_string(), value.to_string());
+                }
             }
         }
     }
+
+    // As in Xcode, `-sdk` is stronger than `SDKROOT=`.
+    let sdk = sdk.or(settings.remove("SDKROOT"));
 
     // -version needs no project.
     if action == Some(Action::Version) {
@@ -180,6 +201,7 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
             quiet,
             archive_path: None,
             ipa_path: None,
+            settings,
             action: Action::Version,
         });
     }
@@ -201,6 +223,7 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
         quiet,
         archive_path,
         ipa_path,
+        settings,
         action: action.unwrap_or(Action::Build),
     })
 }
@@ -363,6 +386,14 @@ pub fn run(args: &[String]) -> i32 {
 
     project.name = crate::xcproj::project_name(&project_path);
 
+    if !invocation.settings.is_empty() && !invocation.quiet {
+        println!("Build settings from command line:");
+        for (name, value) in &invocation.settings {
+            println!("    {name} = {value}");
+        }
+        println!();
+    }
+
     match invocation.action {
         // Handled above, before the project is read.
         Action::Version => 0,
@@ -405,6 +436,7 @@ pub fn run(args: &[String]) -> i32 {
             let scope = scope_of(&invocation, &target).unwrap_or_else(|_| Scope {
                 // Without the SDK, the settings that do not need it are still right.
                 project_dir: base_dir_for(&invocation.project),
+                overrides: invocation.settings.clone(),
                 ..Scope::default()
             });
             let settings = match project.resolve_settings_in(&target, configuration, &scope) {
@@ -501,7 +533,13 @@ fn perform_build(
         invocation.derived_data.as_deref(),
     ))?;
     let mut build_target = build_target_of(invocation)?;
-    let scope = Scope::new(&base_dir, &build_dir.join(&target), &build_target);
+    let scope = Scope {
+        overrides: invocation.settings.clone(),
+        ..Scope::new(&base_dir, &build_dir.join(&target), &build_target)
+    };
+    for warning in scope.ignored_overrides() {
+        eprintln!("xcp: warning: {warning}");
+    }
     let settings = project
         .resolve_settings_in(&target, configuration, &scope)
         .map_err(|e| failed(format!("resolve settings: {e}")))?;
@@ -518,6 +556,7 @@ fn perform_build(
 
     let mut executor = Executor {
         is_install: invocation.action == Action::Archive,
+        overrides: invocation.settings.clone(),
         ..Executor::default()
     };
     // The project may name its entitlements file; the team comes from the
@@ -590,11 +629,14 @@ fn absolute(path: &Path) -> Result<PathBuf, Failure> {
 /// What the settings of an invocation are for.
 fn scope_of(invocation: &Invocation, target: &str) -> Result<Scope, Failure> {
     let build_dir = build_dir_for(&invocation.project, invocation.derived_data.as_deref());
-    Ok(Scope::new(
-        &absolute(&project_dir(&invocation.project))?,
-        &absolute(&build_dir)?.join(target),
-        &build_target_of(invocation)?,
-    ))
+    Ok(Scope {
+        overrides: invocation.settings.clone(),
+        ..Scope::new(
+            &absolute(&project_dir(&invocation.project))?,
+            &absolute(&build_dir)?.join(target),
+            &build_target_of(invocation)?,
+        )
+    })
 }
 
 /// The triple of an iOS build. A device is arm64 whatever runs the build; the
@@ -878,6 +920,7 @@ mod tests {
                 quiet: false,
                 archive_path: None,
                 ipa_path: None,
+                settings: BTreeMap::new(),
                 action: Action::Build,
             }
         );
@@ -920,6 +963,39 @@ mod tests {
 
         let defaulted = parse(&args(&["-project", "A.xcodeproj"])).expect("parse");
         assert_eq!(defaulted.action, Action::Build);
+    }
+
+    #[test]
+    fn a_setting_is_a_name_and_the_rest_of_the_argument() {
+        // Measured with Xcode 27.2: the last one wins, a value may be empty or contain
+        // `=`, and an argument without a name is dropped.
+        let line = ["A=1", "FLAGS=x=y", "EMPTY=", "=x", "build", "A=2"];
+        let line = [&["-project", "A.xcodeproj"], &line[..]].concat();
+        let parsed = parse(&args(&line)).expect("parse");
+        let expected = [("A", "2"), ("EMPTY", ""), ("FLAGS", "x=y")];
+        let expected = expected.map(|(name, value)| (name.to_string(), value.to_string()));
+        assert_eq!(parsed.settings, BTreeMap::from(expected));
+        assert_eq!(parsed.action, Action::Build);
+    }
+
+    #[test]
+    fn the_sdk_option_is_stronger_than_the_setting() {
+        let sdk = |extra: &[&str]| {
+            let line = [&["-project", "A.xcodeproj", "SDKROOT=iphoneos"], extra].concat();
+            let parsed = parse(&args(&line)).expect("parse");
+            assert!(parsed.settings.is_empty());
+            parsed.sdk
+        };
+        assert_eq!(sdk(&[]).as_deref(), Some("iphoneos"));
+        let option = sdk(&["-sdk", "iphonesimulator"]);
+        assert_eq!(option.as_deref(), Some("iphonesimulator"));
+    }
+
+    #[test]
+    fn a_setting_with_a_condition_is_refused() {
+        // Xcode makes `iphoneos*]=x` the value of `A`, without a message.
+        let error = parse(&args(&["-project", "A", "A[sdk=iphoneos*]=x"])).unwrap_err();
+        assert!(error.0.contains("A[sdk=iphoneos*]=x"), "got {error}");
     }
 
     #[test]

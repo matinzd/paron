@@ -181,6 +181,91 @@ fn failures_exit_with_xcodebuild_s_codes() {
 }
 
 #[test]
+fn a_setting_of_the_command_line_is_stronger_than_the_project_s() {
+    // Measured with Xcode 27.2 and the same arguments.
+    let project = fixtures().join("HelloIOSObjC/HelloIOSObjC.xcodeproj");
+    let (code, text, error) = xcp(&[
+        "xcodebuild",
+        "-project",
+        project.to_str().unwrap(),
+        "-showBuildSettings",
+        "PRODUCT_BUNDLE_IDENTIFIER=$(inherited).$(SUFFIX)",
+        "SUFFIX=dev",
+        "TARGET_NAME=Other",
+    ]);
+    assert_eq!(code, Some(0), "{error}");
+    let command_line = "Build settings from command line:
+    PRODUCT_BUNDLE_IDENTIFIER = $(inherited).$(SUFFIX)
+    SUFFIX = dev
+    TARGET_NAME = Other
+
+Build settings for action build and target HelloIOSObjC:
+";
+    assert!(text.starts_with(command_line), "got {text}");
+    for line in [
+        "PRODUCT_BUNDLE_IDENTIFIER = com.example.hello-ios-objc.dev",
+        "TARGET_NAME = Other",
+    ] {
+        assert!(
+            text.contains(&format!("        {line}\n")),
+            "no {line}: {text}"
+        );
+    }
+}
+
+#[test]
+fn a_setting_of_the_command_line_is_for_each_target_of_the_build() {
+    let dir = std::env::temp_dir().join("xcp_cli_settings");
+    let _ = std::fs::remove_dir_all(&dir);
+    let project = dir.join("App.xcodeproj");
+    std::fs::create_dir_all(&project).unwrap();
+    std::fs::write(dir.join("part.c"), "int part(void) { return ANSWER; }\n").unwrap();
+    std::fs::write(
+        dir.join("main.c"),
+        "int part(void);\nint main(void) { return part() - ANSWER; }\n",
+    )
+    .unwrap();
+    std::fs::write(
+        project.join("project.pbxproj"),
+        r#"{ objects = {
+        A1 = {isa = PBXProject; mainGroup = G1; targets = (T1, T2); buildConfigurationList = L1; };
+        G1 = {isa = PBXGroup; children = (F1, F2); sourceTree = "<group>"; };
+        F1 = {isa = PBXFileReference; path = main.c; sourceTree = "<group>"; };
+        F2 = {isa = PBXFileReference; path = part.c; sourceTree = "<group>"; };
+        P2 = {isa = PBXFileReference; path = libPart.a; sourceTree = BUILT_PRODUCTS_DIR; };
+        B1 = {isa = PBXBuildFile; fileRef = F1; };
+        B2 = {isa = PBXBuildFile; fileRef = F2; };
+        B3 = {isa = PBXBuildFile; fileRef = P2; };
+        S1 = {isa = PBXSourcesBuildPhase; files = (B1); };
+        S2 = {isa = PBXSourcesBuildPhase; files = (B2); };
+        K1 = {isa = PBXFrameworksBuildPhase; files = (B3); };
+        L1 = {isa = XCConfigurationList; buildConfigurations = (C1); };
+        C1 = {isa = XCBuildConfiguration; name = Debug; buildSettings = { PRODUCT_NAME = "$(TARGET_NAME)"; }; };
+        T1 = {isa = PBXNativeTarget; name = App; buildPhases = (S1, K1);
+              buildConfigurationList = L1; productType = "com.apple.product-type.tool"; };
+        T2 = {isa = PBXNativeTarget; name = Part; buildPhases = (S2); productReference = P2;
+              buildConfigurationList = L1; productType = "com.apple.product-type.library.static"; };
+    }; rootObject = A1; }"#,
+    )
+    .unwrap();
+    let (code, text, error) = xcp(&[
+        "xcodebuild",
+        "-project",
+        project.to_str().unwrap(),
+        "-target",
+        "App",
+        "build",
+        "GCC_PREPROCESSOR_DEFINITIONS=ANSWER=42",
+        "SYMROOT=/elsewhere",
+    ]);
+    assert_eq!(code, Some(0), "{text}{error}");
+    assert!(
+        error.contains("xcp: warning: the setting SYMROOT=/elsewhere is not applied"),
+        "got {error}"
+    );
+}
+
+#[test]
 fn listing_a_fixture_names_its_targets() {
     let project = fixtures().join("HelloiOS/HelloiOS.xcodeproj");
     let output = Command::new(binary())
