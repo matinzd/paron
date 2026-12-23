@@ -6,6 +6,7 @@
 //! targets, build configurations, and build phases.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 use crate::filetype::{self, Lang, Rule};
@@ -471,8 +472,14 @@ impl PbxProject {
                     continue;
                 }
                 let path = folder.join(&relative);
+                if is_swift_package(&path) {
+                    continue;
+                }
                 let text = |value: Plist| value.as_str_value().map(str::to_string);
-                let file_type = if whole.contains(&relative) {
+                let is_linked_folder = path.is_symlink() && path.is_dir();
+                let is_whole =
+                    whole.contains(&relative) || (is_linked_folder && !filetype::is_package(&path));
+                let file_type = if is_whole {
                     "folder".to_string()
                 } else {
                     of_file(&[group], "explicitFileTypes", &relative)
@@ -604,24 +611,38 @@ impl PbxProject {
         headers
     }
 
-    /// The directories of the packages that live in the project.
+    /// The directories of the packages that live in the project, one for each name.
     ///
-    /// A local package is referenced by `XCLocalSwiftPackageReference`, whose
-    /// `relativePath` is the package's directory — the one holding its
-    /// `Package.swift`.
+    /// An `XCLocalSwiftPackageReference` has the package's directory as its
+    /// `relativePath`. A project of an older Xcode has no such object: any folder in it
+    /// that holds a `Package.swift` is a package, whatever type its reference has. In a
+    /// synchronized folder, those are the folders at any depth, but not the folder itself.
     pub fn local_packages(&self, base_dir: &Path) -> Vec<PathBuf> {
-        let mut out = Vec::new();
-        for object in self.objects.values() {
-            if object.isa != "XCLocalSwiftPackageReference" {
-                continue;
+        let references = self.objects_of_type("XCLocalSwiftPackageReference");
+        let mut out: Vec<PathBuf> = references
+            .into_iter()
+            .filter_map(|reference| Some(base_dir.join(reference.string("relativePath")?)))
+            .collect();
+        let mut folders = Vec::new();
+        for (id, path) in self.resolve_all_file_paths(base_dir) {
+            let isa = self.objects.get(&id).map(|object| object.isa.as_str());
+            if isa == Some("PBXFileSystemSynchronizedRootGroup") {
+                let mut found = Vec::new();
+                list_folder(&path, "", &[], &mut found);
+                folders.extend(found.iter().map(|relative| path.join(relative)));
+            } else {
+                folders.push(path);
             }
-            let Some(path) = object.string("relativePath") else {
-                continue;
-            };
-            out.push(base_dir.join(path));
         }
+        folders.retain(|folder| is_swift_package(folder));
         out.sort();
         out.dedup();
+        folders.sort();
+        // One that the project names as a package is stronger than a folder.
+        let name = |root: &PathBuf| root.file_name().map(OsStr::to_ascii_lowercase);
+        let mut names: BTreeSet<_> = out.iter().map(name).collect();
+        folders.retain(|root| names.insert(name(root)));
+        out.extend(folders);
         out
     }
 
@@ -1326,9 +1347,14 @@ pub(crate) fn strings_of(value: &Plist) -> Vec<String> {
     }
 }
 
+/// Whether this is the folder of a Swift package.
+fn is_swift_package(folder: &Path) -> bool {
+    folder.join("Package.swift").is_file()
+}
+
 /// The paths in a synchronized folder, relative to it: its files, the folders that a
-/// build takes as one thing, and the ones in `whole`, which the project wants copied
-/// as they are.
+/// build takes as one thing, among them Swift packages, and the ones in `whole`, which
+/// the project wants copied as they are. As in Xcode, a link to a folder is one thing too.
 fn list_folder(folder: &Path, prefix: &str, whole: &[String], found: &mut Vec<String>) {
     let entries = std::fs::read_dir(folder).into_iter().flatten().flatten();
     let mut names: Vec<String> = entries
@@ -1340,7 +1366,8 @@ fn list_folder(folder: &Path, prefix: &str, whole: &[String], found: &mut Vec<St
     for name in names {
         let path = folder.join(&name);
         let relative = format!("{prefix}{name}");
-        if path.is_dir() && !filetype::is_package(&path) && !whole.contains(&relative) {
+        let is_one = path.is_symlink() || filetype::is_package(&path) || is_swift_package(&path);
+        if path.is_dir() && !is_one && !whole.contains(&relative) {
             list_folder(&path, &format!("{relative}/"), whole, found);
         } else {
             found.push(relative);
@@ -1744,6 +1771,10 @@ mod resolver_coverage {
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(path, "").unwrap();
         }
+        // Xcode copies a folder behind a link, and does not compile what is in it.
+        for (original, link) in [("Deep", "Link.c"), ("../App", "Deep/Loop")] {
+            crate::package::symlink(Path::new(original), &dir.join("App").join(link)).unwrap();
+        }
         let project = app(
             "buildPhases = (); fileSystemSynchronizedGroups = (R1);",
             "G1 = {isa = PBXGroup; children = (R1); sourceTree = \"<group>\"; };
@@ -1784,7 +1815,15 @@ mod resolver_coverage {
             .collect();
         assert_eq!(
             resources,
-            ["en.lproj/In.strings", "Pack.bundle", "Whole", "notes.txt"].map(PathBuf::from)
+            [
+                "Loop",
+                "en.lproj/In.strings",
+                "Link.c",
+                "Pack.bundle",
+                "Whole",
+                "notes.txt"
+            ]
+            .map(PathBuf::from)
         );
         std::fs::remove_dir_all(&dir).unwrap();
     }
@@ -1974,6 +2013,60 @@ mod resolver_coverage {
         for (key, value) in &settings.settings {
             assert!(value.len() <= 1 << 20, "{key} is {}", value.len());
         }
+    }
+
+    #[test]
+    fn a_folder_with_a_manifest_is_a_package() {
+        // Measured with Xcode 27.2: `xcodebuild -resolvePackageDependencies`.
+        let dir = std::env::temp_dir().join("xcp_pbxproj_packages");
+        let _ = std::fs::remove_dir_all(&dir);
+        for package in
+            "Named Other/Named Wrap Sub/Plain Group Folder Folder/One Folder/One/In Folder/Deep/Two"
+                .split(' ')
+        {
+            std::fs::create_dir_all(dir.join(package)).unwrap();
+            std::fs::write(dir.join(package).join("Package.swift"), "").unwrap();
+        }
+        std::fs::write(dir.join("Folder/Deep/loose.swift"), "").unwrap();
+        let project = PbxProject::parse(
+            br#"{ objects = {
+            A1 = {isa = PBXProject; mainGroup = G1; targets = (T1); };
+            G1 = {isa = PBXGroup; children = (F1, F2, F3, G2, G3, Y1); sourceTree = "<group>"; };
+            L1 = {isa = XCLocalSwiftPackageReference; relativePath = Named; };
+            L2 = {isa = XCLocalSwiftPackageReference; relativePath = Other/Named; };
+            F1 = {isa = PBXFileReference; lastKnownFileType = wrapper; path = Named; sourceTree = "<group>"; };
+            F2 = {isa = PBXFileReference; lastKnownFileType = wrapper; path = Wrap; sourceTree = "<group>"; };
+            F3 = {isa = PBXFileReference; path = main.swift; sourceTree = "<group>"; };
+            G2 = {isa = PBXGroup; children = (F4); path = Sub; sourceTree = "<group>"; };
+            F4 = {isa = PBXFileReference; path = Plain; sourceTree = "<group>"; };
+            G3 = {isa = PBXGroup; children = (); path = Group; sourceTree = "<group>"; };
+            Y1 = {isa = PBXFileSystemSynchronizedRootGroup; path = Folder; sourceTree = "<group>"; };
+            T1 = {isa = PBXNativeTarget; name = App; fileSystemSynchronizedGroups = (Y1); };
+        }; rootObject = A1; }"#,
+        )
+        .unwrap();
+        let packages = [
+            "Named",
+            "Other/Named",
+            "Folder/Deep/Two",
+            "Folder/One",
+            "Sub/Plain",
+            "Wrap",
+        ];
+        assert_eq!(
+            project.local_packages(&dir),
+            packages.map(|package| dir.join(package))
+        );
+        // The files of a package are not files of the target that has the folder.
+        let sources = project.resolve_sources(&dir, "App");
+        let sources: Vec<_> = sources.iter().map(|source| &source.path).collect();
+        assert_eq!(
+            sources,
+            [
+                &dir.join("Folder/Deep/loose.swift"),
+                &dir.join("Folder/Package.swift")
+            ]
+        );
     }
 
     #[test]

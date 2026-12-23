@@ -11,6 +11,7 @@
 //! *remote* one, cloned with `git` at the version the project asks for). Either
 //! way it has Swift sources and no package-level dependencies.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use crate::command::{BuildTarget, Toolchain};
@@ -65,9 +66,10 @@ impl Package {
     /// Read the manifest in `root`.
     pub fn load(root: &Path) -> Result<Package, String> {
         let manifest = root.join("Package.swift");
-        let text = std::fs::read_to_string(&manifest)
-            .map_err(|error| format!("{}: {error}", manifest.display()))?;
-        let mut package = parse(&text)?;
+        let in_manifest = |error: String| format!("{}: {error}", manifest.display());
+        let text =
+            std::fs::read_to_string(&manifest).map_err(|error| in_manifest(error.to_string()))?;
+        let mut package = parse(&text).map_err(in_manifest)?;
         package.root = root.to_path_buf();
         Ok(package)
     }
@@ -411,32 +413,66 @@ pub fn build_local_packages(
         module_dirs: Vec::new(),
         libraries: Vec::new(),
     };
+    let products = project.objects_of_type("XCSwiftPackageProductDependency");
+    if products.is_empty() {
+        return Ok(build);
+    }
     // A project may point at packages that live in it and at packages it fetches;
     // both are built the same way once they are on disk.
     let mut roots = project.local_packages(base_dir);
+    let local: Vec<_> = roots.iter().filter_map(|root| root.file_name()).collect();
+    let local: Vec<_> = local.iter().map(|name| name.to_ascii_lowercase()).collect();
     for reference in project.remote_packages() {
-        let requirement = Requirement::from_reference(&reference)?;
         let name = package_name_from_url(&reference.url);
+        // As in Xcode, a package in the project replaces the one with its name.
+        if local.iter().any(|it| *it == *name.to_ascii_lowercase()) {
+            continue;
+        }
+        let requirement = Requirement::from_reference(&reference)?;
         let destination = build_dir.join("packages").join(&name);
         let root = resolve_remote(&reference.url, &requirement, &destination)?;
         roots.push(root);
     }
-    let packages = roots
-        .iter()
-        .map(|root| Package::load(root))
-        .collect::<Result<Vec<_>, _>>()?;
-    // A package that the project only has as a folder, for example, is not found.
-    for product in project.objects_of_type("XCSwiftPackageProductDependency") {
-        let name = product.string("productName").unwrap_or_default();
-        let is_found = packages.iter().any(|package| {
-            package.product_targets(&name).is_some() || package.target(&name).is_some()
-        });
-        if !is_found && !name.starts_with("plugin:") {
-            return Err(format!(
-                "no package of the project has the product '{name}'"
-            ));
+    // A package that no target uses may be one that this cannot read or compile.
+    let mut packages = Vec::new();
+    let mut unread = Vec::new();
+    for root in &roots {
+        match Package::load(root) {
+            Ok(package) => packages.push(package),
+            Err(error) => unread.push((root, error)),
         }
     }
+    let mut used = BTreeSet::new();
+    for product in products {
+        let name = product.string("productName").unwrap_or_default();
+        let mut all = packages.iter();
+        let found = all
+            .position(|package| package.product_targets(&name).is_some())
+            .or_else(|| {
+                let mut all = packages.iter();
+                all.position(|package| package.target(&name).is_some())
+            });
+        match found {
+            Some(index) => {
+                used.insert(index);
+            }
+            None if name.starts_with("plugin:") => {}
+            None => {
+                let mut message = format!("no package of the project has the product '{name}'");
+                // The folder of a package mostly has the name of its product. Without one,
+                // it can be in each package that this cannot read.
+                let is_named = |root: &Path| root.ends_with(&name);
+                let has_named = unread.iter().any(|(root, _)| is_named(root));
+                for (root, error) in &unread {
+                    if is_named(root) || !has_named {
+                        message.push_str(&format!("\n  not read: {error}"));
+                    }
+                }
+                return Err(message);
+            }
+        }
+    }
+    let packages: Vec<_> = used.into_iter().map(|index| &packages[index]).collect();
     if packages.is_empty() {
         return Ok(build);
     }
@@ -451,7 +487,7 @@ pub fn build_local_packages(
         let out_dir = build_dir.join("packages").join(&package.name);
         std::fs::create_dir_all(&out_dir)
             .map_err(|error| format!("{}: {error}", out_dir.display()))?;
-        for name in build_order(&package)? {
+        for name in build_order(package)? {
             let Some(target) = package.target(&name) else {
                 continue;
             };

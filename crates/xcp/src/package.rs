@@ -799,12 +799,12 @@ fn copy_tree_without(
 }
 
 #[cfg(unix)]
-fn symlink(original: &Path, link: &Path) -> io::Result<()> {
+pub(crate) fn symlink(original: &Path, link: &Path) -> io::Result<()> {
     std::os::unix::fs::symlink(original, link)
 }
 
 #[cfg(not(unix))]
-fn symlink(_original: &Path, link: &Path) -> io::Result<()> {
+pub(crate) fn symlink(_original: &Path, link: &Path) -> io::Result<()> {
     Err(io::Error::new(
         io::ErrorKind::Unsupported,
         format!("cannot make the symbolic link {}", link.display()),
