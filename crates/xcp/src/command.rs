@@ -307,7 +307,6 @@ pub fn swift_module_arguments(
     argv.extend(settings.list("OTHER_SWIFT_FLAGS"));
 
     let jobs = std::thread::available_parallelism().map_or(1, usize::from);
-    let is_whole_module = |it: &String| it == "-whole-module-optimization" || it == "-wmo";
     if argv.iter().any(is_whole_module) {
         // With more than one thread, each file has its own object.
         argv.extend(["-num-threads".to_string(), jobs.max(2).to_string()]);
@@ -334,6 +333,22 @@ pub fn swift_module_arguments(
     argv
 }
 
+/// Where `swiftc` lists what it read, when it compiles a module as a whole.
+const MODULE_DEPENDENCIES: &str = "module.d";
+
+/// The file with what the compiler read to make `object` with the command `argv`.
+pub(crate) fn dependency_file(object: &Path, argv: &[String]) -> PathBuf {
+    if argv.iter().any(is_whole_module) {
+        object.with_file_name(MODULE_DEPENDENCIES)
+    } else {
+        object.with_extension("d")
+    }
+}
+
+fn is_whole_module(argument: &String) -> bool {
+    argument == "-whole-module-optimization" || argument == "-wmo"
+}
+
 /// The file that tells `swiftc` where to put what it makes of each source.
 fn output_file_map(objects: &[(&SourceFile, PathBuf)], target_dir: &Path) -> serde_json::Value {
     let path = |path: PathBuf| path.to_string_lossy().into_owned();
@@ -341,7 +356,11 @@ fn output_file_map(objects: &[(&SourceFile, PathBuf)], target_dir: &Path) -> ser
     let state = target_dir.join("module.swiftdeps");
     map.insert(
         String::new(),
-        serde_json::json!({ "swift-dependencies": path(state) }),
+        serde_json::json!({
+            "swift-dependencies": path(state),
+            // Of all the files together, when they are compiled as one.
+            "dependencies": path(target_dir.join(MODULE_DEPENDENCIES)),
+        }),
     );
     for (source, object) in objects {
         map.insert(
@@ -920,6 +939,17 @@ mod tests {
         )
         .expect("c gets a compile command");
         assert!(!argv.iter().any(|a| a == "-fobjc-runtime=gnustep"));
+    }
+
+    #[test]
+    fn files_compiled_as_one_have_one_list_of_what_was_read() {
+        let object = Path::new("/b/a.o");
+        let list = |argv: &[&str]| {
+            let argv: Vec<String> = argv.iter().map(|it| it.to_string()).collect();
+            dependency_file(object, &argv)
+        };
+        assert_eq!(list(&["-c"]), Path::new("/b/a.d"));
+        assert_eq!(list(&["-c", "-wmo"]), Path::new("/b/module.d"));
     }
 
     #[test]

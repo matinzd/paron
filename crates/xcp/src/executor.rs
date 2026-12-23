@@ -839,7 +839,8 @@ fn is_up_to_date(obj_path: &Path, argv: &[String], folder: &Path) -> bool {
     // The files that the command names, and those that the compiler found from there.
     // One of these that is gone needs a new build; an argument can be any text.
     let is_older = |path: &Path| changed(path).is_none_or(|time| time <= built);
-    let dependencies = std::fs::read_to_string(obj_path.with_extension("d")).unwrap_or_default();
+    let dependencies = crate::command::dependency_file(obj_path, argv);
+    let dependencies = std::fs::read_to_string(dependencies).unwrap_or_default();
     let mut inputs = argv.iter().map(|it| folder.join(it));
     inputs.all(|path| !path.is_file() || is_older(&path))
         && dependencies_of(&dependencies)
