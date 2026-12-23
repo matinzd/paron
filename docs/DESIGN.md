@@ -76,7 +76,8 @@ ships or redistributes it.
 `-target`, `-scheme`, `-configuration`, `-sdk`, `-derivedDataPath`, `-archivePath`,
 `-list`, `-showBuildSettings`, `-version`, `-quiet`, `build`, `clean`, `archive` —
 and prints `** BUILD SUCCEEDED **` / `** BUILD FAILED **`. `-destination` is accepted
-and ignored.
+and ignored. A build setting such as `CODE_SIGNING_ALLOWED=NO` is stronger than the
+project's, in each target of the build.
 
 It exits with `xcodebuild`'s own codes, measured against Xcode 27.2:
 

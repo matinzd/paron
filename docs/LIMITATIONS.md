@@ -110,8 +110,10 @@ An `Assets.car` compiled on a Mac has none of these limits ([`ASSETS.md`](ASSETS
 * **The scenes in a `.scnassets` folder** are copied and not converted, with a warning. Xcode
   makes them load faster, and changes a `.dae` file into a form that iOS can read.
 * **A string catalogue with substitutions** (`%#@files@`) stops the build.
-* **A launch screen storyboard** is not used, with a warning: the app starts with an empty launch
-  screen. One that is compiled on a Mac is used ([`ASSETS.md`](ASSETS.md)).
+* **A launch screen storyboard or xib** is not used, with a warning: the app starts with an empty
+  launch screen, and still fills the whole screen. One that is compiled on a Mac is used
+  ([`ASSETS.md`](ASSETS.md)). One that `xcp` cannot compile is left out, with a warning that says
+  why: code that loads it by name then fails.
 
 ## Parts of a project
 
@@ -144,6 +146,11 @@ it leaves out of a project:
   `codesign`, and another compiler. [`COVERAGE.md`](COVERAGE.md#all-build-settings) lists them as
   **Refused**. The other settings change nothing in an app, and
   [`idle.txt`](../crates/inventory/idle.txt) says why.
+* **Some build settings on the command line are not applied**, with a warning: those that say
+  where files go, such as `SYMROOT` and `CONFIGURATION_BUILD_DIR` (use `-derivedDataPath`), the
+  architecture, and in Swift packages the settings of the Swift compiler. One with a condition,
+  such as `NAME[sdk=iphoneos*]=value`, stops the build. Xcode takes the condition as a part of
+  the value.
 * **Property lists and `.strings` files are copied as text.** Xcode makes them binary, and
   compresses a PNG that is not in a catalogue. iOS reads both forms.
 * **The names of resources in code**, such as `Image(.photo)` and `Text(.welcome)`, need code that

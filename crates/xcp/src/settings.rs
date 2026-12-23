@@ -1,9 +1,10 @@
 //! Build settings: which assignment wins, and what a value refers to.
 //!
-//! A setting can be assigned at several levels: by Xcode itself, by the project and
-//! by the target, and for those two in an `.xcconfig` file as well. A name may carry
-//! conditions, such as `OTHER_LDFLAGS[sdk=iphoneos*]`. The last assignment whose
-//! conditions match wins, and `$(inherited)` in it is the value of the one before.
+//! A setting can be assigned at several levels: by Xcode itself, by the project, by the
+//! target and on the command line, and for the project and the target in an `.xcconfig`
+//! file as well. A name may carry conditions, such as `OTHER_LDFLAGS[sdk=iphoneos*]`. The
+//! last assignment whose conditions match wins, and `$(inherited)` in it is the value of
+//! the one before.
 //!
 //! Every value is text. A setting that holds a list is split as a shell splits a
 //! command when it is used ([`ResolvedSettings::list`]), and an array in a project is
@@ -189,6 +190,9 @@ pub struct Scope {
     pub arch: Option<String>,
     /// Whether the build is for an archive.
     pub is_install: bool,
+    /// The settings of the command line. They are stronger than those of the project, in
+    /// each of its targets.
+    pub overrides: BTreeMap<String, String>,
 }
 
 impl Default for Scope {
@@ -200,6 +204,7 @@ impl Default for Scope {
             sdk_path: None,
             arch: None,
             is_install: false,
+            overrides: BTreeMap::new(),
         }
     }
 }
@@ -224,7 +229,20 @@ impl Scope {
             sdk_path: target.sdk_path.clone(),
             arch,
             is_install: false,
+            overrides: BTreeMap::new(),
         }
+    }
+
+    /// A line for each setting of the command line that this build decides itself.
+    pub fn ignored_overrides(&self) -> Vec<String> {
+        let facts = self.facts();
+        let ignored = self.overrides.iter().filter_map(|(name, value)| {
+            let (_, fact) = facts.iter().rfind(|(fact, _)| fact == name)?;
+            (fact != value).then(|| {
+                format!("the setting {name}={value} is not applied: this build uses '{fact}'")
+            })
+        });
+        ignored.collect()
     }
 
     /// The assignments that a project cannot change, because this build has decided

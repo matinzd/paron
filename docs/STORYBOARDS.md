@@ -761,7 +761,8 @@ A `.storyboardc` compiled elsewhere and placed beside the `.storyboard` is shipp
 as it is, so a storyboard that `xcp` refuses can still be built that way.
 
 A launch storyboard is a separate case: the packaging step gives `Info.plist` the
-file-free `UILaunchScreen` dictionary unless a ready-made `.storyboardc` ships.
+file-free `UILaunchScreen` dictionary unless a ready-made `.storyboardc` ships. One that does not
+compile is left out with a warning, unless the app also names it as its interface.
 
 ## What is still unknown
 

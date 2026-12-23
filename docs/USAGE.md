@@ -13,6 +13,10 @@ xcp xcodebuild -project MyApp.xcodeproj -target MyApp -sdk iphoneos \
 xcp xcodebuild -project MyApp.xcodeproj -list
 xcp xcodebuild -project MyApp.xcodeproj -showBuildSettings
 
+# Change a build setting for one build, as with xcodebuild.
+xcp xcodebuild -project MyApp.xcodeproj -target MyApp -sdk iphoneos \
+    build CODE_SIGNING_ALLOWED=NO IPHONEOS_DEPLOYMENT_TARGET=17.0
+
 # Read an SDK, or compare two releases.
 xcp sdk inventory --sdk "$IPHONEOS_SDK" --frameworks UIKit,Foundation --out sdk.json
 xcp sdk diff old.json sdk.json

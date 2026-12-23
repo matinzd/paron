@@ -68,6 +68,7 @@ pub fn assemble(spec: &BundleSpec<'_>) -> io::Result<AppBundle> {
         .iter()
         .partition(|resource| is_catalogue_compiled_here(resource));
     check_string_catalogues(spec.resources)?;
+    let mut info = crate::infoplist::contents(spec.settings, spec.minimum_os)?;
     let mut taken: BTreeMap<PathBuf, &Path> = BTreeMap::new();
     for resource in others {
         let path = bundled_path(resource);
@@ -95,7 +96,21 @@ pub fn assemble(spec: &BundleSpec<'_>) -> io::Result<AppBundle> {
                 ),
             ));
         }
-        copy_resource(resource, &app_path, module, spec.minimum_os)?;
+        let copied = copy_resource(resource, &app_path, module, spec.minimum_os);
+        let stem = source.file_stem().and_then(|stem| stem.to_str());
+        match copied {
+            // The app starts without it: see `set_launch_screen`.
+            Err(error)
+                if error.kind() == io::ErrorKind::Unsupported
+                    && stem.is_some_and(|name| is_only_launch_screen(&info, name)) =>
+            {
+                eprintln!(
+                    "xcp: warning: {error}: the launch screen is left out, and code of the app \
+                     that loads it by name fails"
+                );
+            }
+            copied => copied?,
+        }
     }
     let has_interface = spec.resources.iter().any(is_compiled_here);
     if let Some(warning) = storyboard::target_warning(spec.minimum_os).filter(|_| has_interface) {
@@ -122,7 +137,6 @@ pub fn assemble(spec: &BundleSpec<'_>) -> io::Result<AppBundle> {
     }
 
     let storyboards = shipped_storyboards(spec.resources);
-    let mut info = crate::infoplist::contents(spec.settings, spec.minimum_os)?;
     set_assets(&mut info, &assets);
     set_launch_screen(&mut info, &storyboards);
     if spec.settings.is_yes("GENERATE_PKGINFO_FILE") {
@@ -271,6 +285,37 @@ fn shipped_storyboards(resources: &[crate::pbxproj::Resource]) -> Vec<String> {
     names
 }
 
+/// Whether a key of an `Info.plist` names the launch screen, for all devices or for one
+/// platform or kind of device, as in `UILaunchStoryboardName-iphoneos~ipad`.
+fn is_launch_key(key: &str) -> bool {
+    let (key, _) = key.split_once(['-', '~']).unwrap_or((key, ""));
+    key == "UILaunchStoryboardName" || key == "UILaunchStoryboardFile"
+}
+
+/// Whether an app shows the storyboard or xib `name` while it starts, and does not name it
+/// as its interface too, or in `UILaunchStoryboards`, which has a launch screen for each URL.
+fn is_only_launch_screen(info: &PlistDict, name: &str) -> bool {
+    fn is_interface(name: &str, key: &str, value: &Plist) -> bool {
+        match value {
+            Plist::Dict(dict) => {
+                let mut entries = dict.entries().iter();
+                entries.any(|(key, value)| is_interface(name, key, value))
+            }
+            Plist::Array(items) => items.iter().any(|item| is_interface(name, key, item)),
+            // `UIMainStoryboardFile`, `NSMainNibFile` or `UISceneStoryboardFile`.
+            value => {
+                (key.contains("StoryboardFile") || key.contains("NibFile"))
+                    && value.as_str_value() == Some(name)
+            }
+        }
+    }
+    let mut entries = info.entries().iter();
+    let is_launch =
+        entries.any(|(key, value)| is_launch_key(key) && value.as_str_value() == Some(name));
+    let mut entries = info.entries().iter();
+    is_launch && !entries.any(|(key, value)| !is_launch_key(key) && is_interface(name, key, value))
+}
+
 /// Point the launch at something that exists.
 ///
 /// `UILaunchStoryboardName` names a compiled storyboard, and a plist naming a
@@ -280,8 +325,10 @@ fn shipped_storyboards(resources: &[crate::pbxproj::Resource]) -> Vec<String> {
 /// compiled here is not relied on: the system draws it outside the app, and that
 /// has not been checked.
 fn set_launch_screen(dict: &mut PlistDict, storyboards: &[String]) {
-    for key in ["UILaunchStoryboardName", "UILaunchStoryboardFile"] {
-        let Some(Plist::String(name)) = dict.get(key).cloned() else {
+    let mut named = Vec::from_iter(dict.entries().iter().cloned());
+    named.retain(|(key, _)| is_launch_key(key));
+    for (key, value) in named {
+        let Plist::String(name) = value else {
             continue;
         };
         if storyboards.iter().any(|stem| stem == &name) {
@@ -293,7 +340,7 @@ fn set_launch_screen(dict: &mut PlistDict, storyboards: &[String]) {
                  empty one"
             );
         }
-        dict.entries_mut().retain(|(k, _)| k != key);
+        dict.entries_mut().retain(|(k, _)| *k != key);
         if dict.get("UILaunchScreen").is_none() {
             dict.insert(
                 "UILaunchScreen",
@@ -497,12 +544,12 @@ pub(crate) fn compile_storyboard(
     minimum_os: Option<&str>,
 ) -> io::Result<()> {
     let text = fs::read_to_string(source)?;
-    let document = crate::formats::xml::parse(&text).map_err(|error| {
-        io::Error::new(
-            io::ErrorKind::InvalidData,
-            format!("{}: {error}", source.display()),
-        )
-    })?;
+    let invalid = |error: String| {
+        let message = format!("{}: {error}", source.display());
+        io::Error::new(io::ErrorKind::InvalidData, message)
+    };
+    let document = crate::formats::xml::parse(&text).map_err(invalid)?;
+    storyboard::check_target(minimum_os).map_err(invalid)?;
     let stem = source
         .file_stem()
         .and_then(|stem| stem.to_str())
@@ -515,7 +562,7 @@ pub(crate) fn compile_storyboard(
     };
     let compiled = storyboard::compile_for(&document, stem, options).map_err(|error| {
         io::Error::new(
-            io::ErrorKind::InvalidData,
+            io::ErrorKind::Unsupported,
             format!("{}: {error}", source.display()),
         )
     })?;
@@ -756,12 +803,12 @@ fn copy_tree_without(
 }
 
 #[cfg(unix)]
-fn symlink(original: &Path, link: &Path) -> io::Result<()> {
+pub(crate) fn symlink(original: &Path, link: &Path) -> io::Result<()> {
     std::os::unix::fs::symlink(original, link)
 }
 
 #[cfg(not(unix))]
-fn symlink(_original: &Path, link: &Path) -> io::Result<()> {
+pub(crate) fn symlink(_original: &Path, link: &Path) -> io::Result<()> {
     Err(io::Error::new(
         io::ErrorKind::Unsupported,
         format!("cannot make the symbolic link {}", link.display()),
@@ -1120,6 +1167,55 @@ mod tests {
         .expect("assembles");
         let plist = fs::read_to_string(&bundle.info_plist).unwrap();
         assert!(plist.contains("a value"), "got {plist}");
+    }
+
+    #[test]
+    fn a_launch_screen_that_does_not_compile_is_left_out() {
+        let dir = temp_dir("launch-refused");
+        let launch = dir.join("LaunchScreen.storyboard");
+        let refused = "<document initialViewController=\"b\"><scenes><scene sceneID=\"a\">\
+                       <objects><viewController id=\"b\"><layoutGuides/></viewController>\
+                       </objects></scene></scenes></document>";
+        fs::write(&launch, refused).unwrap();
+        let resources = [launch.clone()];
+        let named = "<key>UILaunchStoryboardName</key><string>LaunchScreen</string>\
+                     <key>UILaunchStoryboardName~ipad</key><string>LaunchScreen</string>\
+                     <key>UILaunchStoryboardName-iphoneos~ipad</key><string>LaunchScreen</string>";
+
+        let (app, info) = assemble_with(&dir, &resources, named);
+        assert!(!app.join("LaunchScreen.storyboardc").exists());
+        assert!(!info.keys().iter().any(|key| is_launch_key(key)));
+        assert!(info.get("UILaunchScreen").is_some());
+
+        // The app needs one that it also starts with.
+        let main = "<key>UIMainStoryboardFile</key><string>LaunchScreen</string>";
+        let scene = "<key>UIApplicationSceneManifest</key><dict><key>Any</key><array><dict>\
+                     <key>UISceneStoryboardFile</key><string>LaunchScreen</string>\
+                     </dict></array></dict>";
+        let for_url = "<key>UILaunchStoryboards</key><dict><key>Any</key><array><dict>\
+                       <key>UILaunchStoryboardFile</key><string>LaunchScreen</string>\
+                       </dict></array></dict>";
+        for other in [main, scene, for_url, ""] {
+            let used = if other.is_empty() {
+                ""
+            } else {
+                &format!("{named}{other}")
+            };
+            let error = try_to_assemble(&dir, &resources, used).unwrap_err();
+            assert!(
+                error.to_string().contains("is not supported yet"),
+                "got {error}"
+            );
+        }
+        // The build is wrong here, and not the storyboard.
+        let target = dir.join("LaunchScreen.storyboardc");
+        let error = compile_storyboard(&launch, &target, None, Some("17.x")).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::InvalidData, "got {error}");
+        // A damaged file stops Xcode too.
+        for damaged in ["<document>", "<document/><extra/>", "<document a=\"<\"/>"] {
+            fs::write(&launch, damaged).unwrap();
+            try_to_assemble(&dir, &resources, named).unwrap_err();
+        }
     }
 
     #[test]
