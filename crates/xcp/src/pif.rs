@@ -1045,6 +1045,7 @@ mod tests {
     fn changed(name: &str, from: &str, to: &str) -> PathBuf {
         let project = std::env::temp_dir().join(name).join("Odd.xcodeproj");
         std::fs::create_dir_all(&project).unwrap();
+        std::fs::write(project.with_file_name("Lost.xcconfig"), "").unwrap();
         let text = fixture("SwiftBuild/Odd/Odd.xcodeproj/project.pbxproj");
         let text = std::fs::read_to_string(text).unwrap();
         assert!(text.contains(from));

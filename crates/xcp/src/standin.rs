@@ -165,6 +165,9 @@ fn interface(call: &Call<'_>) -> Result<()> {
     if let Some(warning) = storyboard::target_warning(minimum_os) {
         eprintln!("warning: {warning}");
     }
+    if call.inputs.is_empty() {
+        return Err(refused("there is nothing to compile".to_string()));
+    }
     for input in &call.inputs {
         let output = match (
             call.value("--compile"),
@@ -344,6 +347,7 @@ mod tests {
         assert_eq!(run("actool", &["--include-all-app-icons"]), 1);
         assert_eq!(run("actool", &["--version", "-unknown"]), 1);
         assert_eq!(run("ibtool", &["--compile"]), 1);
+        assert_eq!(run("ibtool", &["--compile", "out.nib"]), 1);
         assert_eq!(
             run("xcstringstool", &["generate-symbols", "a.xcstrings"]),
             1

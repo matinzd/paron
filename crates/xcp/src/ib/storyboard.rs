@@ -194,7 +194,12 @@ pub fn compile_for(
             }],
         });
     }
-    compile_storyboard(document, context)
+    let compiled = compile_storyboard(document, context)?;
+    // The identifier of a scene is a part of the name.
+    match compiled.files.iter().find(|file| file.name.contains('/')) {
+        Some(file) => Err(format!("a scene can't have the file {}", file.name)),
+        None => Ok(compiled),
+    }
 }
 
 /// Compile a xib into one nib.
@@ -4879,6 +4884,17 @@ mod tests {
         let document = xml::parse(text).expect("parses");
         let error = compile(&document, "Two", None).expect_err("the label would be lost");
         assert!(error.contains("a <label>"), "unhelpful error: {error}");
+    }
+
+    #[test]
+    fn a_scene_does_not_leave_the_folder_of_its_storyboard() {
+        let text = "<document initialViewController=\"V-1\"><scenes><scene><objects>\
+                    <viewController id=\"V-1\" storyboardIdentifier=\"../up\">\
+                    <view key=\"view\" id=\"WV-1\"/></viewController>\
+                    </objects></scene></scenes></document>";
+        let document = xml::parse(text).expect("parses");
+        let error = compile(&document, "Main", None).expect_err("it is outside");
+        assert!(error.contains("../up.nib"), "unhelpful error: {error}");
     }
 
     #[test]
