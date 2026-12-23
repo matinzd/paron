@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 
 use crate::filetype::{self, Lang, Rule};
 use crate::formats::plist::{Plist, PlistDict, PlistError};
-use crate::settings::{Assignments, ResolvedSettings, Scope};
+use crate::settings::{Assignments, ResolvedSettings, Scope, on_disk};
 
 /// A parsed pbxproj document.
 #[derive(Debug, Clone)]
@@ -91,6 +91,19 @@ pub struct Resource {
     pub destination: Option<String>,
 }
 
+impl Resource {
+    fn on_disk(self) -> Self {
+        let source = on_disk(&self.source);
+        let destination = self
+            .destination
+            .or_else(|| other_name(&self.source, &source));
+        Self {
+            source,
+            destination,
+        }
+    }
+}
+
 /// A package the project fetches, and how it is pinned.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RemotePackage {
@@ -129,6 +142,8 @@ pub struct CopyFile {
     /// The folder it belongs in, relative to the bundle (`Frameworks`, `PlugIns`, or
     /// empty for its root) or absolute.
     pub destination: PathBuf,
+    /// The name of the copy, when the project writes it in another case than the disk.
+    pub name: Option<String>,
     /// Whether the copy gets a signature of its own (`CodeSignOnCopy`).
     pub is_signed: bool,
     /// Whether the copy is without what only a compiler reads (`RemoveHeadersOnCopy`).
@@ -139,11 +154,15 @@ impl CopyFile {
     /// Where the copy is, in the bundle or the folder `root`.
     pub fn target(&self, root: &Path) -> PathBuf {
         let folder = root.join(&self.destination);
-        folder.join(self.source.file_name().unwrap_or_default())
+        match &self.name {
+            Some(name) => folder.join(name),
+            None => folder.join(self.source.file_name().unwrap_or_default()),
+        }
     }
 }
 
-/// The headers that a framework gives to the code that uses it.
+/// The headers that a framework gives to the code that uses it, with the paths that the
+/// project writes: their names are the ones in the framework.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Headers {
     pub public: Vec<PathBuf>,
@@ -166,6 +185,11 @@ pub struct SourceFile {
 }
 
 impl SourceFile {
+    fn on_disk(self) -> Self {
+        let path = on_disk(&self.path);
+        Self { path, ..self }
+    }
+
     /// The language to compile the file as, if a compiler here takes it.
     pub fn language(&self) -> Option<Lang> {
         match filetype::rule(&self.file_type) {
@@ -178,6 +202,7 @@ impl SourceFile {
 /// A file of a folder that Xcode keeps in step with the disk
 /// (`PBXFileSystemSynchronizedRootGroup`): the project names only the folder.
 struct SynchronizedFile {
+    /// Where it is, with the folder as the project writes it.
     path: PathBuf,
     /// Its place in the bundle, when that is not its file name.
     destination: Option<String>,
@@ -366,6 +391,23 @@ impl PbxProject {
     /// resolved to absolute paths, with the resources that are listed with the sources
     /// and those of synchronized folders. These go into the `.app` bundle.
     pub fn resolve_resources(&self, base_dir: &Path, target_name: &str) -> Vec<Resource> {
+        let resources = self.written_resources(base_dir, target_name).into_iter();
+        resources.map(Resource::on_disk).collect()
+    }
+
+    /// The resources of a target that its settings do not leave out.
+    pub fn resources_to_build(
+        &self,
+        base_dir: &Path,
+        settings: &ResolvedSettings,
+    ) -> Vec<Resource> {
+        let mut resources = self.written_resources(base_dir, &settings.target);
+        resources.retain(|resource| !settings.leaves_out(&resource.source));
+        resources.into_iter().map(Resource::on_disk).collect()
+    }
+
+    /// The resources of a target, with the paths that the project writes.
+    fn written_resources(&self, base_dir: &Path, target_name: &str) -> Vec<Resource> {
         let all_paths = self.resolve_all_file_paths(base_dir);
         let mut resources = Vec::new();
         for phase in ["PBXResourcesBuildPhase", "PBXSourcesBuildPhase"] {
@@ -431,9 +473,10 @@ impl PbxProject {
         let own = target.ids("fileSystemSynchronizedGroups");
         let mut files = Vec::new();
         for group in self.objects_of_type("PBXFileSystemSynchronizedRootGroup") {
-            let Some(folder) = all_paths.get(&group.id) else {
+            let Some(written) = all_paths.get(&group.id) else {
                 continue;
             };
+            let folder = on_disk(written);
             let sets: Vec<&PbxObject> = group
                 .ids("exceptions")
                 .into_iter()
@@ -460,7 +503,7 @@ impl PbxProject {
             };
             let whole = group.strings("explicitFolders").unwrap_or_default();
             let mut found = Vec::new();
-            list_folder(folder, "", &whole, &mut found);
+            list_folder(&folder, "", &whole, &mut found);
             for relative in found {
                 let is_exception = exceptions.contains(&relative)
                     || exceptions.contains(&format!("/Localized: {}", unlocalised(&relative)));
@@ -500,7 +543,7 @@ impl PbxProject {
                     format!("{}/{name}", language.to_string_lossy())
                 });
                 files.push(SynchronizedFile {
-                    path,
+                    path: written.join(&relative),
                     destination,
                     file_type,
                     flags,
@@ -549,15 +592,21 @@ impl PbxProject {
                 continue;
             }
             let path = reference.string("path").unwrap_or_default();
-            let resolved = all_paths.get(&reference.id).map(PathBuf::as_path);
-            arguments.extend(link_file(Path::new(&path), resolved, is_weak, slice));
+            let resolved = all_paths.get(&reference.id).map(|path| on_disk(path));
+            arguments.extend(link_file(
+                Path::new(&path),
+                resolved.as_deref(),
+                is_weak,
+                slice,
+            ));
         }
         for file in self.synchronized_files(&all_paths, target_name) {
             if filetype::rule(&file.file_type) == Rule::Link {
-                if let Some(folder) = file.path.parent() {
+                let path = on_disk(&file.path);
+                if let Some(folder) = path.parent() {
                     arguments.push(format!("-F{}", folder.display()));
                 }
-                arguments.extend(link_file(&file.path, Some(&file.path), file.is_weak, slice));
+                arguments.extend(link_file(&path, Some(&path), file.is_weak, slice));
             }
         }
         arguments
@@ -621,10 +670,13 @@ impl PbxProject {
         let references = self.objects_of_type("XCLocalSwiftPackageReference");
         let mut out: Vec<PathBuf> = references
             .into_iter()
-            .filter_map(|reference| Some(base_dir.join(reference.string("relativePath")?)))
+            .filter_map(|reference| {
+                Some(on_disk(&base_dir.join(reference.string("relativePath")?)))
+            })
             .collect();
         let mut folders = Vec::new();
         for (id, path) in self.resolve_all_file_paths(base_dir) {
+            let path = on_disk(&path);
             let isa = self.objects.get(&id).map(|object| object.isa.as_str());
             if isa == Some("PBXFileSystemSynchronizedRootGroup") {
                 let mut found = Vec::new();
@@ -803,8 +855,10 @@ impl PbxProject {
             let Some(folder) = copy_destination(phase, settings) else {
                 continue; // reported by `left_out`
             };
-            // The path, the folder that it goes to, and what the project says about it.
-            let mut files: Vec<(PathBuf, PathBuf, Vec<String>)> = Vec::new();
+            // The path as the project writes it, the folder that it goes to, and what the
+            // project says about it.
+            type File = (PathBuf, PathBuf, Vec<String>);
+            let mut files: Vec<File> = Vec::new();
             for (file, reference) in self.files_of(phase) {
                 if self.is_unbuilt_product(reference) {
                     continue;
@@ -849,21 +903,23 @@ impl PbxProject {
             }
             files.retain(|(path, ..)| !settings.leaves_out(path));
             for (path, destination, attributes) in files {
+                let mut source = on_disk(&path);
+                let mut name = other_name(&path, &source);
                 // An `.xcframework` is not embeddable as it stands: take the slice this
                 // build can use. `left_out` reports one that has none.
-                let source = if path.extension().is_some_and(|it| it == "xcframework") {
+                if path.extension().is_some_and(|it| it == "xcframework") {
                     let selected = slice.and_then(|(platform, arch, simulator)| {
-                        crate::xcframework::select(&path, platform, arch, simulator).ok()
+                        crate::xcframework::select(&source, platform, arch, simulator).ok()
                     });
                     let Some(selected) = selected else { continue };
-                    selected.framework
-                } else {
-                    path
-                };
+                    source = selected.framework;
+                    name = None;
+                }
                 let has = |name: &str| attributes.iter().any(|it| it == name);
                 copies.push(CopyFile {
                     source,
                     destination,
+                    name,
                     is_signed: has("CodeSignOnCopy"),
                     is_without_headers: has("RemoveHeadersOnCopy")
                         && settings.text("REMOVE_HEADERS_FROM_EMBEDDED_BUNDLES") != "NO",
@@ -986,6 +1042,9 @@ impl PbxProject {
 
     /// Resolve every file reference in the project's group tree to an absolute
     /// path, starting from the project's `mainGroup`.
+    ///
+    /// The paths are as the project writes them, because Xcode compares those with the
+    /// settings that leave files out. Use [`on_disk`] before you read a file.
     pub(crate) fn resolve_all_file_paths(&self, base_dir: &Path) -> BTreeMap<String, PathBuf> {
         let mut paths = GroupPaths {
             base_dir,
@@ -1034,6 +1093,12 @@ impl PbxProject {
     /// phase) to absolute paths. `base_dir` is the directory that contains the
     /// `.xcodeproj` bundle.
     pub fn resolve_sources(&self, base_dir: &Path, target_name: &str) -> Vec<SourceFile> {
+        let sources = self.written_sources(base_dir, target_name).into_iter();
+        sources.map(SourceFile::on_disk).collect()
+    }
+
+    /// The source files of a target, with the paths that the project writes.
+    fn written_sources(&self, base_dir: &Path, target_name: &str) -> Vec<SourceFile> {
         let all_paths = self.resolve_all_file_paths(base_dir);
         let mut sources = Vec::new();
         for (file, reference) in self.phase_files(target_name, "PBXSourcesBuildPhase") {
@@ -1080,9 +1145,9 @@ impl PbxProject {
         base_dir: &Path,
         settings: &ResolvedSettings,
     ) -> Vec<SourceFile> {
-        let mut sources = self.resolve_sources(base_dir, &settings.target);
+        let mut sources = self.written_sources(base_dir, &settings.target);
         sources.retain(|source| !settings.leaves_out(&source.path));
-        sources
+        sources.into_iter().map(SourceFile::on_disk).collect()
     }
 
     /// Resolve the build settings for target `target_name` under configuration
@@ -1160,10 +1225,10 @@ impl PbxProject {
             let anchor = configuration.string("baseConfigurationReferenceAnchor");
             let relative = configuration.string("baseConfigurationReferenceRelativePath");
             let file = reference
-                .and_then(|id| paths.get(&id).cloned())
+                .and_then(|id| Some(on_disk(paths.get(&id)?)))
                 .or_else(|| {
                     let folder = paths.get(&anchor?)?;
-                    Some(folder.join(relative?))
+                    Some(on_disk(folder).join(relative?))
                 });
             if let Some(path) = file {
                 for (key, value) in crate::xcconfig::read(&path).map_err(ResolveError::Xcconfig)? {
@@ -1190,7 +1255,17 @@ impl PbxProject {
         for (key, value) in scope.facts() {
             assignments.push(key, &value, config_name, scope);
         }
-        let settings = assignments.resolve();
+        let mut settings = assignments.resolve();
+        for name in FILES {
+            let Some(value) = settings.get_mut(name).filter(|value| !value.is_empty()) else {
+                continue;
+            };
+            let path = scope.project_dir.join(&*value);
+            let found = on_disk(&path);
+            if found != path {
+                *value = found.to_string_lossy().into_owned();
+            }
+        }
 
         Ok(ResolvedSettings {
             target: target_name.to_string(),
@@ -1198,6 +1273,23 @@ impl PbxProject {
             settings,
         })
     }
+}
+
+/// The settings that name one file of the project.
+const FILES: [&str; 6] = [
+    "CODE_SIGN_ENTITLEMENTS",
+    "GCC_PREFIX_HEADER",
+    "INFOPLIST_FILE",
+    "MODULEMAP_FILE",
+    "MODULEMAP_PRIVATE_FILE",
+    "SWIFT_OBJC_BRIDGING_HEADER",
+];
+
+/// The name that the project gives to a file, when the disk has it in another case. The
+/// copy in the app has the name of the project, as with Xcode.
+fn other_name(written: &Path, found: &Path) -> Option<String> {
+    let name = written.file_name()?;
+    (found.file_name() != Some(name)).then(|| name.to_string_lossy().into_owned())
 }
 
 /// The Xcode developer directory, from `$DEVELOPER_DIR` or `xcode-select`.
@@ -1556,6 +1648,24 @@ mod xcframework_tests {
     }
 
     #[test]
+    fn a_bundle_with_its_ending_in_another_case_is_one_too() {
+        let dir = temp_dir("ending");
+        let project = project_with_a_bundle(&dir);
+        std::fs::rename(dir.join("Kit.xcframework"), dir.join("Kit.XCFRAMEWORK")).unwrap();
+        let slice = |platform| Some((platform, "arm64", false));
+        let products = ProductPaths::new();
+        let copies = project.resolve_copy_files_for(&dir, &settings(), slice("ios"), &products);
+        assert!(copies[0].source.ends_with("ios-arm64/Kit.framework"));
+        assert!(copies[0].source.is_dir());
+        // A platform that it has no slice for stops the build.
+        let errors = |platform| {
+            crate::left_out::of_target(&project, &dir, &settings(), slice(platform)).errors
+        };
+        assert!(errors("ios").is_empty());
+        assert!(!errors("tvos").is_empty());
+    }
+
+    #[test]
     fn a_simulator_build_takes_the_simulator_slice() {
         let dir = temp_dir("simulator");
         let project = project_with_a_bundle(&dir);
@@ -1719,12 +1829,14 @@ mod resolver_coverage {
                     CopyFile {
                         source: "/p/a.txt".into(),
                         destination: folder.to_path_buf(),
+                        name: None,
                         is_signed: false,
                         is_without_headers: false,
                     },
                     CopyFile {
                         source: "/p/nl.lproj/c.strings".into(),
                         destination: folder.join("nl.lproj"),
+                        name: None,
                         is_signed: false,
                         is_without_headers: false,
                     },
@@ -2070,6 +2182,100 @@ mod resolver_coverage {
     }
 
     #[test]
+    fn a_file_in_another_case_is_found_and_keeps_the_name_of_the_project() {
+        // Measured with Xcode 27.2 on a disk that does not see the case.
+        let dir = std::env::temp_dir().join("xcp_pbxproj_case");
+        let _ = std::fs::remove_dir_all(&dir);
+        for folder in ["Src/en.lproj", "Config", "Folder"] {
+            std::fs::create_dir_all(dir.join(folder)).unwrap();
+        }
+        for (file, text) in [
+            ("Src/Main.c", ""),
+            ("Src/Unused.c", ""),
+            ("Src/Greeting.txt", ""),
+            ("Folder/Note.txt", ""),
+            ("Src/en.lproj/Texts.strings", ""),
+            ("Config/Info.plist", ""),
+            ("Config/App.xcconfig", "#include \"base.xcconfig\"\n"),
+            ("Config/Base.xcconfig", "LEVEL = base\n"),
+        ] {
+            std::fs::write(dir.join(file), text).unwrap();
+        }
+        let project = PbxProject::parse(
+            br#"{ objects = {
+            A1 = {isa = PBXProject; mainGroup = G1; targets = (T1, T2); buildConfigurationList = L1; };
+            G1 = {isa = PBXGroup; children = (G3, G2, F4, Y1); sourceTree = "<group>"; };
+            G2 = {isa = PBXGroup; children = (F1, F2, F5, V1); path = src; sourceTree = "<group>"; };
+            G3 = {isa = PBXGroup; children = (F6, F7); sourceTree = "<group>"; };
+            F6 = {isa = PBXFileReference; path = Src/Main.c; sourceTree = "<group>"; };
+            F7 = {isa = PBXFileReference; path = Folder/Note.txt; sourceTree = "<group>"; };
+            B6 = {isa = PBXBuildFile; fileRef = F6; };
+            B7 = {isa = PBXBuildFile; fileRef = F7; };
+            S2 = {isa = PBXSourcesBuildPhase; files = (B6); };
+            R2 = {isa = PBXResourcesBuildPhase; files = (B7); };
+            T2 = {isa = PBXNativeTarget; name = Exact; buildPhases = (S2, R2); buildConfigurationList = L1;
+                  productType = "com.apple.product-type.application"; };
+            F1 = {isa = PBXFileReference; path = main.c; sourceTree = "<group>"; };
+            F2 = {isa = PBXFileReference; name = greeting.txt; sourceTree = "<group>"; };
+            F5 = {isa = PBXFileReference; path = unused.c; sourceTree = "<group>"; };
+            Y1 = {isa = PBXFileSystemSynchronizedRootGroup; path = folder; exceptions = (E1); sourceTree = "<group>"; };
+            E1 = {isa = PBXFileSystemSynchronizedGroupBuildPhaseMembershipExceptionSet; buildPhase = C2;
+                  membershipExceptions = (note.txt); };
+            V1 = {isa = PBXVariantGroup; children = (F3); name = texts.strings; sourceTree = "<group>"; };
+            F3 = {isa = PBXFileReference; name = en; path = EN.lproj/texts.strings; sourceTree = "<group>"; };
+            F4 = {isa = PBXFileReference; path = config/app.xcconfig; sourceTree = "<group>"; };
+            B1 = {isa = PBXBuildFile; fileRef = F1; };
+            B2 = {isa = PBXBuildFile; fileRef = F2; };
+            B3 = {isa = PBXBuildFile; fileRef = V1; };
+            B5 = {isa = PBXBuildFile; fileRef = F5; };
+            S1 = {isa = PBXSourcesBuildPhase; files = (B1, B5); };
+            R1 = {isa = PBXResourcesBuildPhase; files = (B2, B3); };
+            C2 = {isa = PBXCopyFilesBuildPhase; dstSubfolderSpec = 7; files = (B2, B3); };
+            L1 = {isa = XCConfigurationList; buildConfigurations = (C1); };
+            C1 = {isa = XCBuildConfiguration; name = Debug; baseConfigurationReference = F4;
+                  buildSettings = { INFOPLIST_FILE = config/info.plist; EXCLUDED_SOURCE_FILE_NAMES = "src/unused.c Main.c Folder/Note.txt"; }; };
+            T1 = {isa = PBXNativeTarget; name = App; buildPhases = (S1, R1, C2); buildConfigurationList = L1;
+                  productType = "com.apple.product-type.application"; };
+        }; rootObject = A1; }"#,
+        )
+        .unwrap();
+        let scope = Scope {
+            project_dir: dir.clone(),
+            ..Scope::default()
+        };
+        let settings = project.resolve_settings_in("App", "Debug", &scope).unwrap();
+        assert_eq!(settings.text("LEVEL"), "base");
+        assert!(dir.join(settings.text("INFOPLIST_FILE")).is_file());
+        // The names in the project count for the filter: `Main.c` is no file there.
+        let sources = project.sources_to_build(&dir, &settings);
+        assert!(
+            sources.len() == 1 && sources[0].path.is_file(),
+            "{sources:?}"
+        );
+        let name = sources[0].path.file_name().unwrap();
+        assert!(name.eq_ignore_ascii_case("main.c"), "{name:?}");
+        // Another target names the same files as the disk has them.
+        let exact = project.resolve_settings_in("Exact", "Debug", &scope);
+        let exact = exact.unwrap();
+        assert!(project.sources_to_build(&dir, &exact).is_empty());
+        assert!(project.resources_to_build(&dir, &exact).is_empty());
+        let names = ["greeting.txt", "en.lproj/texts.strings"];
+        let resources = project.resolve_resources(&dir, "App");
+        assert!(
+            resources.iter().all(|it| it.source.is_file()),
+            "{resources:?}"
+        );
+        let bundled: Vec<_> = resources.iter().map(crate::package::bundled_path).collect();
+        assert_eq!(bundled, names.map(PathBuf::from));
+        let copies = project.resolve_copy_files_for(&dir, &settings, None, &ProductPaths::new());
+        assert!(copies.iter().all(|it| it.source.is_file()), "{copies:?}");
+        let copied: Vec<_> = copies.iter().map(|it| it.target(Path::new(""))).collect();
+        let folder = &copies[0].destination;
+        let names = [names[0], names[1], "note.txt"];
+        assert_eq!(copied, names.map(|name| folder.join(name)));
+    }
+
+    #[test]
     fn inherited_paths_are_joined_not_replaced() {
         let project = project("");
         let settings = project
@@ -2259,6 +2465,7 @@ mod products_of_the_project {
         let copy = |source: &str, is_signed: bool, is_without_headers: bool| CopyFile {
             source: source.into(),
             destination: "Frameworks".into(),
+            name: None,
             is_signed,
             is_without_headers,
         };

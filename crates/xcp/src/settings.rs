@@ -334,6 +334,9 @@ impl ResolvedSettings {
     /// Whether `EXCLUDED_SOURCE_FILE_NAMES` leaves a file out of the build. The names in
     /// `INCLUDED_SOURCE_FILE_NAMES` are stronger. An archive has no files that are only for
     /// previews.
+    ///
+    /// `path` is the one that the project writes: as in Xcode, it counts, and not the one
+    /// on the disk.
     pub fn leaves_out(&self, path: &Path) -> bool {
         if self.text("ACTION") == "install" && self.is_development_asset(path) {
             return true;
@@ -355,7 +358,7 @@ impl ResolvedSettings {
         let mut assets = assets.iter().filter(|asset| !asset.is_empty());
         assets.any(|asset| {
             let asset = standard(&Path::new(self.text("SRCROOT")).join(asset));
-            path.starts_with(&asset) && (path != asset || asset.is_file())
+            path.starts_with(&asset) && (path != asset || on_disk(&asset).is_file())
         })
     }
 
@@ -564,6 +567,39 @@ fn identifier(value: &str, other: char, is_allowed: impl Fn(char) -> bool) -> St
             }
         })
         .collect()
+}
+
+/// The path as the disk has it, when only the case of its letters is different.
+///
+/// The disk of a Mac does not see that difference, so a project can have it for years. On
+/// Linux, the file is then not there. A path that is right, or that is nowhere, is
+/// returned as it is.
+pub(crate) fn on_disk(path: &Path) -> PathBuf {
+    if path.exists() {
+        return path.to_path_buf();
+    }
+    let mut found = PathBuf::new();
+    for part in path.components() {
+        let next = found.join(part);
+        if next.exists() {
+            found = next;
+            continue;
+        }
+        let wanted = part.as_os_str().to_string_lossy().to_lowercase();
+        let is_here = found.as_os_str().is_empty();
+        let folder = if is_here { Path::new(".") } else { &found };
+        let entries = std::fs::read_dir(folder).into_iter().flatten().flatten();
+        let names = entries.map(|entry| entry.file_name());
+        // Of two names that differ only in case, always the same one.
+        let name = names
+            .filter(|name| name.to_string_lossy().to_lowercase() == wanted)
+            .min();
+        let Some(name) = name else {
+            return path.to_path_buf();
+        };
+        found.push(name);
+    }
+    found
 }
 
 /// A path without `.`, `..` and doubled slashes.
@@ -879,6 +915,29 @@ mod tests {
         assert_eq!(left_out("install", ""), "");
         assert_eq!(left_out("install", "\"\""), "");
         assert_eq!(left_out("install", "\"Sources/../My Previews\""), both);
+    }
+
+    // What `xcodebuild install` leaves out when the disk has `Previews` and the project
+    // names the folder `previews`.
+    #[test]
+    fn development_assets_are_compared_as_the_project_writes_them() {
+        let dir = std::env::temp_dir().join("xcp_development_assets_case");
+        std::fs::create_dir_all(dir.join("Previews")).unwrap();
+        std::fs::write(dir.join("Previews/a.txt"), "").unwrap();
+        let is_left_out = |assets: &str| {
+            let settings = ResolvedSettings {
+                settings: resolve(&[
+                    ("ACTION", "install"),
+                    ("SRCROOT", &dir.to_string_lossy()),
+                    ("DEVELOPMENT_ASSET_PATHS", assets),
+                ]),
+                ..ResolvedSettings::default()
+            };
+            settings.leaves_out(&dir.join("previews/a.txt"))
+        };
+        assert!(is_left_out("previews"));
+        assert!(is_left_out("previews/a.txt"));
+        assert!(!is_left_out("Previews"));
     }
 
     // What `xcodebuild` leaves out of a build with each pattern.
