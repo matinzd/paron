@@ -18,7 +18,11 @@ pub fn run_cli(args: &[String]) -> i32 {
             "-out" | "--out" => output = iter.next().map(PathBuf::from),
             "-module" | "--module" => module = iter.next().map(String::as_str),
             "-minimum-deployment-target" | "--minimum-deployment-target" => {
-                minimum_os = iter.next().map(String::as_str);
+                let Some(version) = iter.next() else {
+                    eprintln!("storyboard: give a version after {arg}");
+                    return 2;
+                };
+                minimum_os = Some(version);
             }
             "-h" | "--help" => {
                 println!(
@@ -157,5 +161,15 @@ mod tests {
         };
         assert_eq!(nib("15.0"), nib("16.4"));
         assert_ne!(nib("16.4"), nib("17.0"));
+
+        let without_version = [
+            "compile".into(),
+            "-in".into(),
+            source.display().to_string(),
+            "-out".into(),
+            folder.join("none.storyboardc").display().to_string(),
+            "-minimum-deployment-target".into(),
+        ];
+        assert_eq!(run_cli(&without_version), 2);
     }
 }

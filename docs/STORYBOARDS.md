@@ -460,14 +460,18 @@ properties for every view, and the same picture of the screen.
 controller a size, and then resizes the views inside by their autoresizing masks. The rules
 below are measured with `ibtool` of Xcode 27.2, and `layout.rs` has them.
 
-**The size of a controller's view** is the first of these that exists:
+**The size of a controller's view**, if `ibtool` knows the screen of the document, is the first
+of these that exists:
 
 1. The size that was typed in for the controller (`freeformSize`).
 2. The size of the navigation or tab bar controller that the controller starts in.
 3. The size of the container view that shows the controller.
-4. The screen of the `<device>` that is selected in Interface Builder, at every deployment
-   target. An iPad can have a split layout. A document without `useTraitCollections` is for a
-   phone: with an iPad, it gets 393×852.
+4. The screen: the `<device>` that is selected in Interface Builder. An iPad can have a split
+   layout. A document without `useTraitCollections` is for a phone: with an iPad, it gets
+   393×852.
+
+This is the same for every deployment target. A controller in the header of a table gets the
+size that the header has before it becomes as wide as the table.
 
 Without a `<device>`, or with one that `ibtool` does not know, such as `ipad10_5`, the size
 depends on the deployment target of the app:
@@ -482,14 +486,17 @@ Before 17.0 the origin is 0, 0 with a `<device>` too. This is the only differenc
 the deployment targets that Xcode 27.2 supports, 15.0 to 27.2. A xib is the same for all.
 
 **The views inside** follow from the change of size, one level after the other. The two parts
-of a direction that can both change share the difference in proportion to their lengths. The
+of a direction that can both change share the difference in proportion to their lengths. One
+case is special: the space on both sides of a view can change, there is none before it and one
+point after it. Then the view goes to the middle. The
 result is rounded down to whole points of the screen, but a view that its mask does not change
 keeps its fractions. These views keep their frames: the ones in a view with
 `autoresizesSubviews="NO"`, the cells of a table and what they hold, and, without a `<device>`,
 the ones that constraints place.
 
-**A view without a frame**, or with one that is 0 everywhere, gets 1000×1000 points at 0, 0,
-also in a xib. The views inside it are resized for that.
+**A view without a frame**, or with one that is 0 everywhere, starts with 1000×1000 points at
+0, 0, also in a xib. The views inside it are resized for that. The rules above can then change
+its size: the view of a controller gets the size of the screen.
 
 For an app that also runs on a system before iOS 15, `ibtool` writes more: other nibs beside the
 first one (before 14.0), and a second description of a button with a configuration. `xcp` does

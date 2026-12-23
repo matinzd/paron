@@ -123,6 +123,13 @@ pub fn compile_for(
     name: &str,
     options: Options,
 ) -> Result<CompiledStoryboard, String> {
+    if let Some(version) = options.minimum_os
+        && version.split('.').any(|part| part.parse::<u32>().is_err())
+    {
+        return Err(format!(
+            "the deployment target '{version}' is not a version"
+        ));
+    }
     let context = Context {
         resources: document.child("resources"),
         module: options.module,
@@ -5170,6 +5177,26 @@ mod tests {
             }
             let newest = compile(&document, name, None).expect("compiles");
             assert_same_catalogue(&newest, &format!("{name}.storyboardc"));
+        }
+    }
+
+    #[test]
+    fn a_target_that_is_not_a_version_is_refused() {
+        let document = source("Sizes.storyboard");
+        let compile_with = |target| {
+            let options = Options {
+                minimum_os: Some(target),
+                ..Options::default()
+            };
+            compile_for(&document, "Sizes", options)
+        };
+        for target in ["abc", "", " 16", "16.", "16.x", "-5"] {
+            let error = compile_with(target).expect_err("refused");
+            let expected = format!("the deployment target '{target}' is not a version");
+            assert_eq!(error, expected);
+        }
+        for target in ["16", "16.4", "16.4.1"] {
+            compile_with(target).expect("compiles");
         }
     }
 

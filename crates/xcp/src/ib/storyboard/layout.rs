@@ -46,7 +46,8 @@ impl<'a> Frames<'a> {
     pub(super) fn of_storyboard(document: &'a Element, context: Context<'a>) -> Frames<'a> {
         let is_old = major_version(context.minimum_os).is_some_and(|it| it < KEEPS_FRAMES);
         let mut layout = Layout {
-            scenes: context.scenes,
+            holders: holders(context.scenes),
+            containers: containers(context.scenes),
             screen: screen(document),
             without_screen: is_old.then_some(if has_traits(document) {
                 (600.0, 600.0)
@@ -148,7 +149,8 @@ pub(super) fn major_version(version: Option<&str>) -> Option<u32> {
 }
 
 struct Layout<'a> {
-    scenes: &'a [Scene<'a>],
+    holders: BTreeMap<&'a str, &'a Scene<'a>>,
+    containers: BTreeMap<&'a str, (&'a Scene<'a>, &'a Element)>,
     /// The size of the screen that is selected in the document, if `ibtool` knows it.
     screen: Option<Size>,
     /// The size of a view if there is no such screen. `None` is the one in the document.
@@ -206,30 +208,49 @@ impl<'a> Layout<'a> {
 
     /// The size of the navigation or tab bar controller that a controller starts in.
     fn size_from_holder(&mut self, scene: &Scene) -> Option<Size> {
-        let holder = self.scenes.iter().find(|holder| {
-            declared_connections(holder.controller).any(|segue| {
-                segue.attribute("kind") == Some("relationship")
-                    && segue.attribute("destination") == Some(scene.id)
-            })
-        })?;
+        let holder = *self.holders.get(scene.id)?;
         self.given_size(holder)
     }
 
     /// The size of the first container view that shows a controller.
     fn size_from_container(&mut self, scene: &Scene) -> Option<Size> {
-        let (outside, container) = self.scenes.iter().find_map(|outside| {
-            connections_in(outside.controller)
-                .into_iter()
-                .find(|(_, segue)| {
-                    segue.attribute("kind") == Some("embed")
-                        && segue.attribute("destination") == Some(scene.id)
-                })
-                .map(|(container, _)| (outside, container))
-        })?;
+        let (outside, container) = *self.containers.get(scene.id)?;
         self.lay_out(outside);
         let (.., width, height) = self.frames.frame_of(container);
         Some((width, height))
     }
+}
+
+/// The navigation or tab bar controller that each controller starts in, by the
+/// identifier of the controller inside.
+fn holders<'a>(scenes: &'a [Scene<'a>]) -> BTreeMap<&'a str, &'a Scene<'a>> {
+    let mut holders = BTreeMap::new();
+    for scene in scenes {
+        for segue in declared_connections(scene.controller) {
+            if segue.attribute("kind") == Some("relationship")
+                && let Some(inside) = segue.attribute("destination")
+            {
+                holders.entry(inside).or_insert(scene);
+            }
+        }
+    }
+    holders
+}
+
+/// The first container view that shows each controller, with the scene it is in, by the
+/// identifier of the controller inside.
+fn containers<'a>(scenes: &'a [Scene<'a>]) -> BTreeMap<&'a str, (&'a Scene<'a>, &'a Element)> {
+    let mut containers = BTreeMap::new();
+    for scene in scenes {
+        for (container, segue) in connections_in(scene.controller) {
+            if segue.attribute("kind") == Some("embed")
+                && let Some(inside) = segue.attribute("destination")
+            {
+                containers.entry(inside).or_insert((scene, container));
+            }
+        }
+    }
+    containers
 }
 
 /// The size that was typed in for a controller.
@@ -400,7 +421,7 @@ const PADS: [(&str, f64, f64, f64); 7] = [
 mod tests {
     use super::*;
     use crate::formats::xml;
-    use crate::ib::storyboard::compile;
+    use crate::ib::storyboard::{compile, scenes_of};
 
     #[test]
     fn the_screen_is_the_one_ibtool_takes() {
@@ -467,6 +488,34 @@ mod tests {
             let resized = rounded(mask, resized(mask, view, 400.0, 696.0), 0.0);
             assert_eq!(resized, expected, "mask {mask} of {view:?}");
         }
+    }
+
+    #[test]
+    fn a_controller_in_the_header_of_a_table_has_the_width_of_the_document() {
+        // `ibtool` makes the header as wide as the table, and still gives the controller
+        // inside it the width that the header has in the document.
+        let document = "<document useTraitCollections=\"YES\"><device id=\"retina6_1\"/><scenes>\
+             <scene><objects><tableViewController id=\"A\"><tableView key=\"view\" id=\"T\">\
+             <rect key=\"frame\" x=\"0\" y=\"0\" width=\"393\" height=\"852\"/>\
+             <containerView key=\"tableHeaderView\" id=\"H\">\
+             <rect key=\"frame\" x=\"0\" y=\"0\" width=\"393\" height=\"60\"/><connections>\
+             <segue id=\"E\" kind=\"embed\" destination=\"B\"/></connections></containerView>\
+             </tableView></tableViewController></objects></scene>\
+             <scene><objects><viewController id=\"B\"><view key=\"view\" id=\"V\"/>\
+             </viewController></objects></scene></scenes></document>";
+        let document = xml::parse(document).expect("parses");
+        let scenes = scenes_of(&document).expect("has scenes");
+        let context = Context {
+            resources: None,
+            module: None,
+            scenes: &scenes,
+            is_base: false,
+            minimum_os: None,
+            frames: &Frames::default(),
+        };
+        let frames = Frames::of_storyboard(&document, context);
+        assert_eq!(frames.placed["T"], (0.0, 0.0, 414.0, 896.0));
+        assert_eq!(frames.placed["V"], (0.0, 0.0, 393.0, 60.0));
     }
 
     #[test]
