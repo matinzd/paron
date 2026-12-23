@@ -5,10 +5,10 @@
    "name": "Odd",
    "path": "$ROOT/Odd.xcodeproj/project.xcworkspace",
    "projects": [
-    "PROJECT@v11_mod=de8a964eb555039ce4cde15632296fb0_hash=fcdac0dbe7ff112a14f69b4c7818b33dplugins=1OJSG6M1FOV3XYQCBH7Z29RZ0FPR9XDE1"
+    "PROJECT@v11_mod=43a810f43e56e4580a9193fce617841f_hash=fcdac0dbe7ff112a14f69b4c7818b33dplugins=1OJSG6M1FOV3XYQCBH7Z29RZ0FPR9XDE1"
    ]
   },
-  "signature": "WORKSPACE@v11_hash=(null)_subobjects=bb4e17d9e30c9543abae3de70f8e6443",
+  "signature": "WORKSPACE@v11_hash=(null)_subobjects=7d36d906cda03fd3dbff4b1f3346e969",
   "type": "workspace"
  },
  {
@@ -133,6 +133,13 @@
         "type": "file"
        },
        {
+        "fileType": "wrapper.framework",
+        "guid": "3VVXaWLXeP1duz8W4Ei2FAYWXdUHmhL672TKUX1Ysk0=",
+        "path": "kit.framework",
+        "sourceTree": "<group>",
+        "type": "file"
+       },
+       {
         "children": [
          {
           "fileType": "text.plist.strings",
@@ -178,12 +185,12 @@
    "path": "$ROOT/Odd.xcodeproj",
    "projectDirectory": "$ROOT",
    "targets": [
-    "TARGET@v11_hash=41a90943c2a275bd0ee1be5a2e953500",
+    "TARGET@v11_hash=84367fd91ecf0a48b7693e61b64a244f",
     "TARGET@v11_hash=7accfb11ff19475d8253e2e313585271",
     "TARGET@v11_hash=7e5c40bb521eb89c385cd90cfeff8409"
    ]
   },
-  "signature": "PROJECT@v11_mod=de8a964eb555039ce4cde15632296fb0_hash=fcdac0dbe7ff112a14f69b4c7818b33dplugins=1OJSG6M1FOV3XYQCBH7Z29RZ0FPR9XDE1",
+  "signature": "PROJECT@v11_mod=43a810f43e56e4580a9193fce617841f_hash=fcdac0dbe7ff112a14f69b4c7818b33dplugins=1OJSG6M1FOV3XYQCBH7Z29RZ0FPR9XDE1",
   "type": "project"
  },
  {
@@ -191,6 +198,7 @@
    "buildConfigurations": [
     {
      "buildSettings": {
+      "FRAMEWORK_SEARCH_PATHS": "$(inherited) $(PROJECT_DIR)/Folder",
       "PRODUCT_NAME": "$(TARGET_NAME)"
      },
      "guid": "fcdac0dbe7ff112a14f69b4c7818b33d12e1041ee5b6d24a18c1d403292cc95d",
@@ -243,6 +251,11 @@
     },
     {
      "buildFiles": [
+      {
+       "fileReference": "3VVXaWLXeP1duz8W4Ei2FAYWXdUHmhL672TKUX1Ysk0=",
+       "guid": "t9HuByPoVOCXeaty6Gpx9jKtEkfgXYzV3CpaX/1b43s=",
+       "shouldLinkWeakly": "true"
+      },
       {
        "fileReference": "fcdac0dbe7ff112a14f69b4c7818b33d71724b18abca21db72c005f24950cf09",
        "guid": "fcdac0dbe7ff112a14f69b4c7818b33d0a3f5017d88de3dbfb315af145278630",
@@ -430,7 +443,7 @@
    ],
    "type": "standard"
   },
-  "signature": "TARGET@v11_hash=41a90943c2a275bd0ee1be5a2e953500",
+  "signature": "TARGET@v11_hash=84367fd91ecf0a48b7693e61b64a244f",
   "type": "target"
  },
  {

@@ -13,6 +13,10 @@ set -euo pipefail
 container=$(realpath "$1") target=$2 sdk=$3
 shift 3
 : "${SWIFT_BUILD:?}" "${PLATFORMS:?}"
+if [ -n "${XCP_SKIP_SCRIPTS:-}" ]; then
+    echo "XCP_SKIP_SCRIPTS is set, but Swift Build runs the scripts of a project" >&2
+    exit 1
+fi
 root=$(cd "$(dirname "$0")/.." && pwd)
 xcp=$(realpath "${XCP:-$root/target/release/xcp}")
 out=$(realpath -m "${OUT:-$root/build/swift-build/$target}")
@@ -44,23 +48,25 @@ clang -target "$triple" -isysroot "$PLATFORMS/$platform.platform/Developer/SDKs/
 
 "$xcp" pif "$container" > "$out/project.pif"
 python3 - "$out" "$target" "$sdk" "${XCODE_VERSION:-}" "$@" <<'PY'
-import glob, json, os, sys
+import glob, json, os, shlex, sys
 
 out, target, sdk, xcode, *settings = sys.argv[1:]
 objects = json.load(open(f"{out}/project.pif"))
 
 # What xcp gives the Swift compiler on Linux: see docs/SWIFT.md.
 caches = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
-swift = max(glob.glob(f"{caches}/xcp/swift/*/resources"), key=os.path.getmtime, default=None)
+# A name with a dot is of one that is not finished.
+made = [it for it in glob.glob(f"{caches}/xcp/swift/*/resources") if "." not in it.split("/")[-2]]
+swift = max(made, key=os.path.getmtime, default=None)
 if swift is None:
     sys.exit("build an app with Swift with xcp first: it prepares the macros and the resources")
-macros = " ".join(f"-load-plugin-library {it}" for it in sorted(glob.glob(f"{swift}/../*.so")))
+macros = " ".join(f"-load-plugin-library {shlex.quote(it)}" for it in sorted(glob.glob(f"{swift}/../*.so")))
 table = {
     "ARCHS": "arm64",
     "ONLY_ACTIVE_ARCH": "YES",
     "CODE_SIGNING_ALLOWED": "NO",
     "ALTERNATE_LINKER": "/usr/bin/ld64.lld-21",
-    "OTHER_LDFLAGS": f"$(inherited) -mlinker-version=1000 {out}/availability-{sdk}.o",
+    "OTHER_LDFLAGS": f"$(inherited) -mlinker-version=1000 " + shlex.quote(f"{out}/availability-{sdk}.o"),
     "SWIFT_RESOURCE_DIR": swift,
     "OTHER_SWIFT_FLAGS": f"$(inherited) {macros} -Xfrontend -enable-cross-import-overlays",
     "STRIP": f"{out}/tools/strip",

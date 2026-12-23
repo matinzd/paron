@@ -529,6 +529,10 @@ pub(crate) fn compile_storyboard(
         }
         return fs::write(target, &compiled.files[0].bytes);
     }
+    // As `ibtool` does: a scene that is no longer there must not stay in the app.
+    if target.is_dir() {
+        fs::remove_dir_all(target)?;
+    }
     fs::create_dir_all(target)?;
     for file in &compiled.files {
         fs::write(target.join(&file.name), &file.bytes)?;

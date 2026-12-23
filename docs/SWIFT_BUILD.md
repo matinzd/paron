@@ -58,6 +58,8 @@ This is where Swift Build helps most.
 * **Texts without a named encoding.** Swift Build finds the encoding only on a Mac, and stops on
   Linux. The change above takes UTF-8, or UTF-16 with a byte-order mark. The texts of a string
   catalogue need it, because the project can't name the encoding of a file that the build makes.
+* **The order of the files in a synchronized folder.** Xcode sorts them as the Finder does, and
+  `xcp pif` by the bytes of their names.
 * **iOS versions without the Swift libraries.** Swift Build can't find out which ones an app needs.
 * **Core Data models, Metal and the other files that need a compiler of Apple.** As with the engine
   of `xcp`.

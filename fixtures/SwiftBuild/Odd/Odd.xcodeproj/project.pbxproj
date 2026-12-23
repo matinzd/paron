@@ -27,7 +27,7 @@
 00000000000000000000001C = {"isa" = "PBXFileReference"; "explicitFileType" = "wrapper.application"; "path" = "Odd.app"; "sourceTree" = "BUILT_PRODUCTS_DIR"; "includeInIndex" = "0"; };
 00000000000000000000001D = {"isa" = "PBXFileReference"; "path" = "/tmp/abs.unknownthing"; "sourceTree" = "<absolute>"; };
 00000000000000000000001E = {"isa" = "PBXFileSystemSynchronizedRootGroup"; "path" = "Folder"; "sourceTree" = "<group>"; "exceptions" = ("00000000000000000000001F", ); "explicitFileTypes" = {}; "explicitFolders" = (); };
-00000000000000000000001F = {"isa" = "PBXFileSystemSynchronizedBuildFileExceptionSet"; "membershipExceptions" = ("b.m", ); "target" = "000000000000000000000002"; "additionalCompilerFlagsByRelativePath" = {"a.m" = "-DA"; }; };
+00000000000000000000001F = {"isa" = "PBXFileSystemSynchronizedBuildFileExceptionSet"; "membershipExceptions" = ("b.m", ); "target" = "000000000000000000000002"; "additionalCompilerFlagsByRelativePath" = {"a.m" = "-DA"; }; "attributesByRelativePath" = {"kit.framework" = ("Weak", ); }; };
 00000000000000000000003C = {"isa" = "PBXBuildRule"; "compilerSpec" = "com.apple.compilers.proxy.script"; "filePatterns" = "*.foo"; "fileType" = "pattern.proxy"; "isEditable" = "1"; "inputFiles" = ("$(A)", ); "outputFiles" = ("$(DERIVED_FILE_DIR)/$(INPUT_FILE_BASE).c", ); "script" = "echo hi"; "name" = "r"; };
 00000000000000000000003D = {"isa" = "PBXBuildRule"; "compilerSpec" = "com.apple.compilers.llvm.clang.1_0"; "fileType" = "sourcecode.c"; "isEditable" = "1"; "outputFiles" = (); };
 000000000000000000000046 = {"isa" = "PBXSourcesBuildPhase"; "files" = ("000000000000000000000033", "000000000000000000000035", ); "buildActionMask" = "2147483647"; "runOnlyForDeploymentPostprocessing" = "0"; };

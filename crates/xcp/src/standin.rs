@@ -48,6 +48,7 @@ const VALUES: &[&str] = &[
     "--minimum-deployment-target",
     "--module",
     "--format",
+    "-l",
     "--language",
     "--output-directory",
     "--output-format",
@@ -218,16 +219,17 @@ fn strings(call: &Call<'_>) -> Result<()> {
     {
         return Err(refused(format!("the format {format} is not supported")));
     }
-    let languages = call.values.get("--language");
+    // Swift Build has the short name.
+    let languages = ["-l", "--language"].map(|name| call.values.get(name));
+    let languages: Vec<&str> = languages.into_iter().flatten().flatten().copied().collect();
     let text = fs::read_to_string(input)?;
     let table = input.file_stem().unwrap_or_default().to_string_lossy();
     let compiled = crate::xcstrings::compile(&text, &table)
         .map_err(|error| Error::new(ErrorKind::InvalidData, error))?;
     for file in compiled {
         let language = Path::new(&file.path).parent().and_then(Path::file_stem);
-        let is_asked_for =
-            |languages: &Vec<&str>| languages.iter().any(|it| language == Some(it.as_ref()));
-        if !languages.is_none_or(is_asked_for) {
+        let is_asked_for = languages.iter().any(|it| language == Some(it.as_ref()));
+        if !languages.is_empty() && !is_asked_for {
             continue;
         }
         let target = Path::new(folder).join(&file.path);
@@ -363,7 +365,11 @@ mod tests {
             "--compilation-directory",
             &path("Base.lproj"),
         ];
+        let old = out.join("Base.lproj/Main.storyboardc/old.nib");
+        fs::create_dir_all(old.parent().unwrap()).unwrap();
+        fs::write(&old, "").unwrap();
         assert_eq!(run("ibtool", &compile), 0);
+        assert!(!old.exists());
         let link = [
             "--link",
             &path("App.app"),
@@ -422,7 +428,7 @@ mod tests {
         let source = fixture("HelloAssets/Resources/Localizable.xcstrings");
         let call = [
             "compile",
-            "--language",
+            "-l",
             "de",
             "--output-directory",
             out.to_str().unwrap(),

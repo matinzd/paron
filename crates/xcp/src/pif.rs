@@ -161,6 +161,16 @@ impl<'a> Writer<'a> {
         guid(self.index, id)
     }
 
+    /// The folder that the paths of the project start from.
+    fn directory(&self) -> PathBuf {
+        let member = &self.members[self.index];
+        let root = self.project().objects.get(&self.project().root_object_id);
+        match root.map(|it| text(it, "projectDirPath")).as_deref() {
+            None | Some("") => member.base_dir.clone(),
+            Some(folder) => member.base_dir.join(folder),
+        }
+    }
+
     fn root(&self, targets: Vec<String>) -> Result<Value, String> {
         let member = &self.members[self.index];
         let root = self.object(&self.project().root_object_id)?;
@@ -172,7 +182,7 @@ impl<'a> Writer<'a> {
         }
         let (configurations, default) = self.configurations(root)?;
         let main = self.object(&text(root, "mainGroup"))?;
-        let mut tree = self.group(main)?;
+        let mut tree = self.group(main, &mut Vec::new())?;
         tree["name"] = json!(member.project.name);
         let recovered = self.recovered(main);
         if !recovered.is_empty() {
@@ -192,10 +202,7 @@ impl<'a> Writer<'a> {
         Ok(json!({
             "guid": self.guid(&root.id),
             "path": member.path,
-            "projectDirectory": match text(root, "projectDirPath").as_str() {
-                "" => member.base_dir.clone(),
-                folder => member.base_dir.join(folder),
-            },
+            "projectDirectory": self.directory(),
             "targets": targets,
             "groupTree": tree,
             "buildConfigurations": configurations,
@@ -268,7 +275,12 @@ impl<'a> Writer<'a> {
         Ok((all, default))
     }
 
-    fn group(&self, group: &PbxObject) -> Result<Value, String> {
+    /// A group with everything in it. `above` has the groups that it is in.
+    fn group(&self, group: &PbxObject, above: &mut Vec<String>) -> Result<Value, String> {
+        if above.contains(&group.id) {
+            return Err(format!("the group {} is in itself", group.id));
+        }
+        above.push(group.id.clone());
         let kind = match group.isa.as_str() {
             "PBXVariantGroup" => "variantGroup",
             "XCVersionGroup" => "versionGroup",
@@ -296,11 +308,12 @@ impl<'a> Writer<'a> {
                     "PBXReferenceProxy" => {}
                     "PBXFileReference" if self.maker(child).is_some() => {}
                     "PBXFileReference" => children.push(self.file(child, kind)),
-                    _ => children.push(self.group(child)?),
+                    _ => children.push(self.group(child, above)?),
                 }
             }
             children
         };
+        above.pop();
         if !children.is_empty() {
             value["children"] = json!(children);
         }
@@ -365,8 +378,7 @@ impl<'a> Writer<'a> {
     }
 
     fn synchronized_files(&self, group: &PbxObject) -> Vec<FolderFile> {
-        let base_dir = &self.members[self.index].base_dir;
-        let paths = self.project().resolve_all_file_paths(base_dir);
+        let paths = self.project().resolve_all_file_paths(&self.directory());
         let whole = group.strings("explicitFolders").unwrap_or_default();
         let mut found = Vec::new();
         if let Some(folder) = paths.get(&group.id) {
@@ -396,9 +408,7 @@ impl<'a> Writer<'a> {
         if portal == self.project().root_object_id {
             return Some(self.index);
         }
-        let paths = self
-            .project()
-            .resolve_all_file_paths(&self.members[self.index].base_dir);
+        let paths = self.project().resolve_all_file_paths(&self.directory());
         let path = std::fs::canonicalize(paths.get(&portal)?).ok()?;
         self.members
             .iter()
@@ -420,7 +430,15 @@ impl<'a> Writer<'a> {
         if !target.ids("packageProductDependencies").is_empty() {
             return Err(format!("{name}: Swift packages are not supported"));
         }
-        let (configurations, default) = self.configurations(target)?;
+        let (mut configurations, default) = self.configurations(target)?;
+        let folder_files = self.folder_files(target)?;
+        for configuration in &mut configurations {
+            for (name, folder) in &folder_files.search_paths {
+                let setting = &mut configuration["buildSettings"][name];
+                let before = setting.as_str().unwrap_or("$(inherited)");
+                *setting = json!(format!("{before} {folder}"));
+            }
+        }
         let mut value = json!({
             "guid": self.guid(&target.id),
             "name": name,
@@ -436,7 +454,7 @@ impl<'a> Writer<'a> {
             value["passBuildSettingsInEnvironment"] = flag(passes);
             return Ok(value);
         }
-        value["buildPhases"] = json!(self.phases(target)?);
+        value["buildPhases"] = json!(self.phases(target, folder_files.phases)?);
         value["buildRules"] = json!(self.rules(target)?);
         if kind == "standard" {
             value["productTypeIdentifier"] = json!(text(target, "productType"));
@@ -512,8 +530,11 @@ impl<'a> Writer<'a> {
         Ok(all)
     }
 
-    fn phases(&self, target: &PbxObject) -> Result<Vec<Value>, String> {
-        let mut folder_files = self.folder_files(target)?;
+    fn phases(
+        &self,
+        target: &PbxObject,
+        mut folder_files: BTreeMap<&'static str, Vec<Value>>,
+    ) -> Result<Vec<Value>, String> {
         let mut all = Vec::new();
         for phase in self.objects(target, "buildPhases")? {
             let kind = match phase.isa.as_str() {
@@ -534,8 +555,11 @@ impl<'a> Writer<'a> {
                 files.extend(self.build_file(file)?);
             }
             let of_folders = folder_files.remove(kind).unwrap_or_default();
-            // The order of Xcode.
-            let at = if kind == "sources" { 0 } else { files.len() };
+            // Where Xcode has them when they are few. With more, it mixes them.
+            let at = match kind {
+                "sources" | "frameworks" => 0,
+                _ => files.len(),
+            };
             files.splice(at..at, of_folders);
             let mut value = json!({
                 "guid": self.guid(&phase.id),
@@ -588,18 +612,7 @@ impl<'a> Writer<'a> {
         if !options.is_empty() {
             value["additionalCompilerOptions"] = json!(options);
         }
-        for attribute in settings_of(file, "ATTRIBUTES") {
-            match attribute.as_str() {
-                "CodeSignOnCopy" => value["codeSignOnCopy"] = flag(true),
-                "RemoveHeadersOnCopy" => value["removeHeadersOnCopy"] = flag(true),
-                "Weak" => value["shouldLinkWeakly"] = flag(true),
-                "Public" => value["headerVisibility"] = json!("public"),
-                "Private" => value["headerVisibility"] = json!("private"),
-                // What Xcode takes for granted.
-                "Required" | "Project" => {}
-                other => return Err(format!("the attribute {other} is not supported")),
-            }
-        }
+        add_attributes(&mut value, &settings_of(file, "ATTRIBUTES"))?;
         let tags = settings_of(file, "ASSET_TAGS");
         if !tags.is_empty() {
             value["assetTags"] = json!(tags);
@@ -609,12 +622,11 @@ impl<'a> Writer<'a> {
     }
 
     /// The files that a target has from folders, by the phase that they belong in.
-    fn folder_files(
-        &self,
-        target: &PbxObject,
-    ) -> Result<BTreeMap<&'static str, Vec<Value>>, String> {
+    fn folder_files(&self, target: &PbxObject) -> Result<FolderFiles, String> {
         let own = target.ids("fileSystemSynchronizedGroups");
-        let mut phases: BTreeMap<&'static str, Vec<Value>> = BTreeMap::new();
+        let mut all = FolderFiles::default();
+        let directory = self.directory();
+        let paths = self.project().resolve_all_file_paths(&directory);
         for group in self
             .project()
             .objects_of_type("PBXFileSystemSynchronizedRootGroup")
@@ -672,17 +684,43 @@ impl<'a> Writer<'a> {
                 if let Some(platforms) = of_file("platformFiltersByRelativePath") {
                     value["platformFilters"] = platform_filters(&platforms);
                 }
+                if let Some(attributes) = of_file("attributesByRelativePath") {
+                    add_attributes(&mut value, &attributes)?;
+                }
                 if lists("publicHeaders") {
                     value["headerVisibility"] = json!("public");
                 } else if lists("privateHeaders") {
                     value["headerVisibility"] = json!("private");
                 }
+                let setting = match file.file_type.as_str() {
+                    "wrapper.framework" => Some("FRAMEWORK_SEARCH_PATHS"),
+                    "archive.ar" | "compiled.mach-o.dylib" => Some("LIBRARY_SEARCH_PATHS"),
+                    _ => None,
+                };
+                if let (Some(setting), Some(folder)) = (setting, paths.get(&group.id)) {
+                    let file = folder.join(&file.path);
+                    let folder = file.parent().unwrap_or(folder);
+                    let folder = folder.strip_prefix(&directory).unwrap_or(folder);
+                    let path = Path::new("$(PROJECT_DIR)").join(folder);
+                    let path = (setting, path.to_string_lossy().into_owned());
+                    if !all.search_paths.contains(&path) {
+                        all.search_paths.push(path);
+                    }
+                }
                 seen.push(file.member);
-                phases.entry(phase).or_default().push(value);
+                all.phases.entry(phase).or_default().push(value);
             }
         }
-        Ok(phases)
+        Ok(all)
     }
+}
+
+/// What the synchronized folders give to a target.
+#[derive(Default)]
+struct FolderFiles {
+    phases: BTreeMap<&'static str, Vec<Value>>,
+    /// A setting, and the folder that Xcode adds to it.
+    search_paths: Vec<(&'static str, String)>,
 }
 
 /// A file of a synchronized folder.
@@ -781,6 +819,22 @@ fn add_script(value: &mut Value, phase: &PbxObject) {
         value["dependencyFileFormat"] = json!("makefile");
         value["dependencyFilePaths"] = json!([file]);
     }
+}
+
+fn add_attributes(value: &mut Value, attributes: &[String]) -> Result<(), String> {
+    for attribute in attributes {
+        match attribute.as_str() {
+            "CodeSignOnCopy" => value["codeSignOnCopy"] = flag(true),
+            "RemoveHeadersOnCopy" => value["removeHeadersOnCopy"] = flag(true),
+            "Weak" => value["shouldLinkWeakly"] = flag(true),
+            "Public" => value["headerVisibility"] = json!("public"),
+            "Private" => value["headerVisibility"] = json!("private"),
+            // What Xcode takes for granted.
+            "Required" | "Project" => {}
+            other => return Err(format!("the attribute {other} is not supported")),
+        }
+    }
+    Ok(())
 }
 
 fn add_platforms(value: &mut Value, object: &PbxObject) {
@@ -894,6 +948,38 @@ mod tests {
                 ".targets[0].buildRules[1].name: \"C source files using Apple Clang\" in Xcode, \"\" here"
             ]
         );
+    }
+
+    /// A copy of the project `Odd` with a change in its text.
+    fn changed(name: &str, from: &str, to: &str) -> PathBuf {
+        let project = std::env::temp_dir().join(name).join("Odd.xcodeproj");
+        std::fs::create_dir_all(&project).unwrap();
+        let text = fixture("SwiftBuild/Odd/Odd.xcodeproj/project.pbxproj");
+        let text = std::fs::read_to_string(text).unwrap();
+        assert!(text.contains(from));
+        std::fs::write(project.join("project.pbxproj"), text.replace(from, to)).unwrap();
+        project
+    }
+
+    #[test]
+    fn a_folder_is_read_below_the_directory_that_the_project_names() {
+        let path = r#""projectDirPath" = "Below""#;
+        let project = changed("xcp_pif_directory", r#""projectDirPath" = """#, path);
+        let below = project.parent().unwrap().join("Below");
+        std::fs::create_dir_all(below.join("Folder")).unwrap();
+        std::fs::write(below.join("Folder/only.m"), "").unwrap();
+        let list = read(&project).unwrap();
+        assert!(list.to_string().contains("only.m"), "{list}");
+        let described = projects(&list).into_values().next().unwrap();
+        assert_eq!(described["projectDirectory"], json!(below));
+    }
+
+    #[test]
+    fn a_group_in_itself_is_an_error() {
+        let child = r#""children" = ("000000000000000000000015", );"#;
+        let itself = r#""children" = ("00000000000000000000000B", );"#;
+        let error = read(&changed("xcp_pif_cycle", child, itself)).unwrap_err();
+        assert!(error.contains("is in itself"), "{error}");
     }
 
     #[test]
