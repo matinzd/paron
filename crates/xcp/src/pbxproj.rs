@@ -1163,6 +1163,9 @@ impl PbxProject {
         ] {
             assignments.push(key, value, config_name, scope);
         }
+        for (key, value) in &scope.overrides {
+            assignments.push(key, value, config_name, scope);
+        }
         for (key, value) in scope.facts() {
             assignments.push(key, &value, config_name, scope);
         }

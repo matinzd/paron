@@ -144,6 +144,11 @@ it leaves out of a project:
   `codesign`, and another compiler. [`COVERAGE.md`](COVERAGE.md#all-build-settings) lists them as
   **Refused**. The other settings change nothing in an app, and
   [`idle.txt`](../crates/inventory/idle.txt) says why.
+* **Some build settings on the command line are not applied**, with a warning: those that say
+  where files go, such as `SYMROOT` and `CONFIGURATION_BUILD_DIR` (use `-derivedDataPath`), the
+  architecture, and in Swift packages the settings of the Swift compiler. One with a condition,
+  such as `NAME[sdk=iphoneos*]=value`, stops the build. Xcode takes the condition as a part of
+  the value.
 * **Property lists and `.strings` files are copied as text.** Xcode makes them binary, and
   compresses a PNG that is not in a catalogue. iOS reads both forms.
 * **The names of resources in code**, such as `Image(.photo)` and `Text(.welcome)`, need code that
