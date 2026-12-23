@@ -225,6 +225,8 @@ impl<'a> Writer<'a> {
             let children = children.filter_map(|id| project.object(id));
             groups.extend(children.filter(|child| in_groups.insert(child.id.clone())));
         }
+        // They are next to the project, also when the main group has a folder.
+        let up = "../".repeat(Path::new(&text(main, "path")).components().count());
         let mut files = BTreeMap::new();
         let named = [
             ("PBXBuildFile", "fileRef"),
@@ -242,7 +244,11 @@ impl<'a> Writer<'a> {
                     && self.maker(it).is_none()
             };
             if let Some(reference) = reference.filter(is_lost) {
-                files.insert(&reference.id, self.file(reference, "group"));
+                let mut file = self.file(reference, "group");
+                if source_tree(reference) == "<group>" {
+                    file["path"] = json!(format!("{up}{}", text(reference, "path")));
+                }
+                files.insert(&reference.id, file);
             }
         }
         files.into_values().collect()
@@ -1099,6 +1105,16 @@ mod tests {
             escaped("$(PROJECT_DIR)/Folder/It's $x"),
             r"$(PROJECT_DIR)/Folder/It\'s\ $x"
         );
+    }
+
+    #[test]
+    fn a_lost_file_is_next_to_the_project() {
+        let main = r#"00000000000000000000000A = {"isa" = "PBXGroup"; "#;
+        let in_folder = format!(r#"{main}"path" = "Sources/App"; "#);
+        let list = read(&changed("xcp_pif_lost", main, &in_folder)).unwrap();
+        // Xcode writes the same.
+        let path = r#""path":"../../Lost.xcconfig""#;
+        assert!(list.to_string().contains(path), "{list}");
     }
 
     #[test]
