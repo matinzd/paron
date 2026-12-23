@@ -1,3 +1,17 @@
+Let Swift Build find the encoding of a text on Linux, where it only knew how to on a Mac.
+See docs/SWIFT_BUILD.md.
+
+This patch has lines of Swift Build, https://github.com/swiftlang/swift-build, from the file that it
+changes. The notice of that file:
+
+  This source file is part of the Swift open source project
+
+  Copyright (c) 2025 Apple Inc. and the Swift project authors
+  Licensed under Apache License v2.0 with Runtime Library Exception
+
+  See http://swift.org/LICENSE.txt for license information
+  See http://swift.org/CONTRIBUTORS.txt for the list of Swift project authors
+
 diff --git a/Sources/SWBCore/ProjectModel/FileTextEncoding.swift b/Sources/SWBCore/ProjectModel/FileTextEncoding.swift
 index ee43d55..67f1104 100644
 --- a/Sources/SWBCore/ProjectModel/FileTextEncoding.swift
