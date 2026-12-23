@@ -354,7 +354,7 @@ impl ResolvedSettings {
         let path = standard(path);
         let mut assets = assets.iter().filter(|asset| !asset.is_empty());
         assets.any(|asset| {
-            let asset = standard(&Path::new(self.text("SRCROOT")).join(asset));
+            let asset = on_disk(&standard(&Path::new(self.text("SRCROOT")).join(asset)));
             path.starts_with(&asset) && (path != asset || asset.is_file())
         })
     }
@@ -564,6 +564,37 @@ fn identifier(value: &str, other: char, is_allowed: impl Fn(char) -> bool) -> St
             }
         })
         .collect()
+}
+
+/// The path as the disk has it, when only the case of its letters is different.
+///
+/// The disk of a Mac does not see that difference, so a project can have it for years. On
+/// Linux, the file is then not there. A path that is right, or that is nowhere, is
+/// returned as it is.
+pub(crate) fn on_disk(path: &Path) -> PathBuf {
+    if path.exists() {
+        return path.to_path_buf();
+    }
+    let mut found = PathBuf::new();
+    for part in path.components() {
+        let next = found.join(part);
+        if next.exists() {
+            found = next;
+            continue;
+        }
+        let wanted = part.as_os_str().to_string_lossy().to_lowercase();
+        let entries = std::fs::read_dir(&found).into_iter().flatten().flatten();
+        let names = entries.map(|entry| entry.file_name());
+        // Of two names that differ only in case, always the same one.
+        let name = names
+            .filter(|name| name.to_string_lossy().to_lowercase() == wanted)
+            .min();
+        let Some(name) = name else {
+            return path.to_path_buf();
+        };
+        found.push(name);
+    }
+    found
 }
 
 /// A path without `.`, `..` and doubled slashes.

@@ -9,6 +9,8 @@
 
 use std::path::Path;
 
+use crate::settings::on_disk;
+
 /// One `KEY = value` pair from a file, in file order. The key may carry conditions,
 /// as in `KEY[sdk=iphoneos*]`.
 pub type Entry = (String, String);
@@ -47,7 +49,7 @@ fn read_into(path: &Path, entries: &mut Vec<Entry>, depth: usize) -> Result<(), 
                 None => (rest, false),
             };
             let name = rest.trim().trim_matches('"').trim();
-            let included = path.with_file_name(name);
+            let included = on_disk(&path.with_file_name(name));
             if included.is_file() {
                 read_into(&included, entries, depth + 1)?;
             } else if !optional {

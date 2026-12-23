@@ -1731,6 +1731,7 @@ mod tests {
         let copy = |is_without_headers: bool| crate::pbxproj::CopyFile {
             source: framework.clone(),
             destination: "Frameworks".into(),
+            name: None,
             is_signed: true,
             is_without_headers,
         };
