@@ -16,6 +16,7 @@
 000000000000000000000035 = {"isa" = "PBXBuildFile"; "fileRef" = "000000000000000000000018"; };
 000000000000000000000036 = {"isa" = "PBXBuildFile"; "fileRef" = "00000000000000000000001A"; "settings" = {"ATTRIBUTES" = ("Weak", ); }; };
 000000000000000000000037 = {"isa" = "PBXBuildFile"; "fileRef" = "00000000000000000000001B"; };
+000000000000000000000F00 = {"isa" = "PBXFileReference"; "lastKnownFileType" = "text.xcconfig"; "path" = "Lost.xcconfig"; "sourceTree" = "<group>"; };
 000000000000000000000014 = {"isa" = "PBXFileReference"; "lastKnownFileType" = "text"; "path" = "x.txt"; "sourceTree" = "SOURCE_ROOT"; };
 000000000000000000000015 = {"isa" = "PBXFileReference"; "explicitFileType" = "sourcecode.c.objc"; "fileEncoding" = "4"; "path" = "y.m"; "sourceTree" = "<group>"; "name" = "why.m"; };
 000000000000000000000016 = {"isa" = "PBXVariantGroup"; "children" = ("000000000000000000000017", ); "name" = "Main.storyboard"; "sourceTree" = "<group>"; };
@@ -36,7 +37,7 @@
 000000000000000000000049 = {"isa" = "PBXShellScriptBuildPhase"; "files" = (); "shellPath" = "/bin/sh"; "shellScript" = "echo \"a\"\n"; "runOnlyForDeploymentPostprocessing" = "1"; "alwaysOutOfDate" = "1"; "showEnvVarsInLog" = "0"; "inputPaths" = (); "outputPaths" = (); "inputFileListPaths" = ("a.xcfilelist", ); "dependencyFile" = "$(X)/d.d"; };
 0000000000000000000000C8 = {"isa" = "XCBuildConfiguration"; "buildSettings" = {"SDKROOT" = "iphoneos"; "A[sdk=iphoneos*]" = "1"; "L" = ("$(inherited)", "x y", ); }; "name" = "Debug"; };
 0000000000000000000000C9 = {"isa" = "XCConfigurationList"; "buildConfigurations" = ("0000000000000000000000C8", ); "defaultConfigurationName" = "Debug"; "defaultConfigurationIsVisible" = "0"; };
-0000000000000000000000CA = {"isa" = "XCBuildConfiguration"; "buildSettings" = {"PRODUCT_NAME" = "$(TARGET_NAME)"; }; "name" = "Debug"; };
+0000000000000000000000CA = {"isa" = "XCBuildConfiguration"; "buildSettings" = {"PRODUCT_NAME" = "$(TARGET_NAME)"; }; "baseConfigurationReference" = "000000000000000000000F00"; "name" = "Debug"; };
 0000000000000000000000CB = {"isa" = "XCConfigurationList"; "buildConfigurations" = ("0000000000000000000000CA", ); "defaultConfigurationName" = "Debug"; "defaultConfigurationIsVisible" = "0"; };
 0000000000000000000000CC = {"isa" = "XCBuildConfiguration"; "buildSettings" = {}; "name" = "Debug"; };
 0000000000000000000000CD = {"isa" = "XCConfigurationList"; "buildConfigurations" = ("0000000000000000000000CC", ); "defaultConfigurationName" = "Debug"; "defaultConfigurationIsVisible" = "0"; };

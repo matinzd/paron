@@ -5,10 +5,10 @@
    "name": "Odd",
    "path": "$ROOT/Odd.xcodeproj/project.xcworkspace",
    "projects": [
-    "PROJECT@v11_mod=43a810f43e56e4580a9193fce617841f_hash=fcdac0dbe7ff112a14f69b4c7818b33dplugins=1OJSG6M1FOV3XYQCBH7Z29RZ0FPR9XDE1"
+    "PROJECT@v11_mod=8db362c9a9eeb1020af586b326a9b550_hash=fcdac0dbe7ff112a14f69b4c7818b33dplugins=1OJSG6M1FOV3XYQCBH7Z29RZ0FPR9XDE1"
    ]
   },
-  "signature": "WORKSPACE@v11_hash=(null)_subobjects=7d36d906cda03fd3dbff4b1f3346e969",
+  "signature": "WORKSPACE@v11_hash=(null)_subobjects=7e21b667dd64180a5f3528165cae414b",
   "type": "workspace"
  },
  {
@@ -134,8 +134,15 @@
        },
        {
         "fileType": "wrapper.framework",
-        "guid": "3VVXaWLXeP1duz8W4Ei2FAYWXdUHmhL672TKUX1Ysk0=",
+        "guid": "9vSJjxzniiGtBPpG0hVqJvwDkseINUrIF4TAm/wbTBU=",
         "path": "kit.framework",
+        "sourceTree": "<group>",
+        "type": "file"
+       },
+       {
+        "fileType": "text.plist.strings",
+        "guid": "54V0b4QCrzJEuKWDA0+3UPp9btYk2yovQ4ryQ68UE5k=",
+        "path": "z.strings",
         "sourceTree": "<group>",
         "type": "file"
        },
@@ -143,15 +150,15 @@
         "children": [
          {
           "fileType": "text.plist.strings",
-          "guid": "6xVXp4UN6GGg06gfVgFLtb799e/SMIRWxH/FKOZ5JqQ=",
-          "path": "en.lproj/L.strings",
+          "guid": "3gsfLYI3Wc7VHjlqgFiVo5VT6QJoRc4qjjom5vYxohM=",
+          "path": "en.lproj/z.strings",
           "regionVariantName": "en",
           "sourceTree": "<group>",
           "type": "file"
          }
         ],
-        "guid": "T8zjKOUBKTW2JSqxYf5g0NuG09IPRUsC7LeJjR4/pO4=",
-        "name": "L.strings",
+        "guid": "XdxDoQbxY3RKIZI1+vBD2TgoHBlXJWvypF4bKEqz49M=",
+        "name": "z.strings",
         "path": "",
         "sourceTree": "<group>",
         "type": "variantGroup"
@@ -166,6 +173,22 @@
      {
       "guid": "fcdac0dbe7ff112a14f69b4c7818b33d9ee3bfafe4ad3a5857696d9f72ad9ea1",
       "name": "Products",
+      "path": "",
+      "sourceTree": "<group>",
+      "type": "group"
+     },
+     {
+      "children": [
+       {
+        "fileType": "text.xcconfig",
+        "guid": "fcdac0dbe7ff112a14f69b4c7818b33d2cfdb87a05df18af856e3d5faaa97673",
+        "path": "Lost.xcconfig",
+        "sourceTree": "<group>",
+        "type": "file"
+       }
+      ],
+      "guid": "fcdac0dbe7ff112a14f69b4c7818b33d9c36a50e8c4e261699677a67966491a0",
+      "name": "Recovered References",
       "path": "",
       "sourceTree": "<group>",
       "type": "group"
@@ -185,18 +208,19 @@
    "path": "$ROOT/Odd.xcodeproj",
    "projectDirectory": "$ROOT",
    "targets": [
-    "TARGET@v11_hash=84367fd91ecf0a48b7693e61b64a244f",
+    "TARGET@v11_hash=61723eb5eb38d4828ad30d60135fd2dd",
     "TARGET@v11_hash=7accfb11ff19475d8253e2e313585271",
     "TARGET@v11_hash=7e5c40bb521eb89c385cd90cfeff8409"
    ]
   },
-  "signature": "PROJECT@v11_mod=43a810f43e56e4580a9193fce617841f_hash=fcdac0dbe7ff112a14f69b4c7818b33dplugins=1OJSG6M1FOV3XYQCBH7Z29RZ0FPR9XDE1",
+  "signature": "PROJECT@v11_mod=8db362c9a9eeb1020af586b326a9b550_hash=fcdac0dbe7ff112a14f69b4c7818b33dplugins=1OJSG6M1FOV3XYQCBH7Z29RZ0FPR9XDE1",
   "type": "project"
  },
  {
   "contents": {
    "buildConfigurations": [
     {
+     "baseConfigurationFileReference": "fcdac0dbe7ff112a14f69b4c7818b33d2cfdb87a05df18af856e3d5faaa97673",
      "buildSettings": {
       "FRAMEWORK_SEARCH_PATHS": "$(inherited) $(PROJECT_DIR)/Folder",
       "PRODUCT_NAME": "$(TARGET_NAME)"
@@ -234,16 +258,20 @@
     {
      "buildFiles": [
       {
-       "fileReference": "fcdac0dbe7ff112a14f69b4c7818b33d4ba58e5cfc48c48f768bd63af6825953",
-       "guid": "fcdac0dbe7ff112a14f69b4c7818b33d53856304e803290b02ac4d5cb597245d"
-      },
-      {
        "fileReference": "vUS/GrTes4Z+ZHON9mxxd7c/VCWwAZuI3kCVnyQ/39o=",
        "guid": "igeEvvTAL+JxRka+8RcJgchCXBlh9x3R4SORXYQfZ3o="
       },
       {
-       "fileReference": "T8zjKOUBKTW2JSqxYf5g0NuG09IPRUsC7LeJjR4/pO4=",
-       "guid": "FaHqSJlH8PhEcg8gI/VaZhxkLEXTwMJP0N/iuG9Sil8="
+       "fileReference": "54V0b4QCrzJEuKWDA0+3UPp9btYk2yovQ4ryQ68UE5k=",
+       "guid": "JvQO74HKqhprbjfIzujYR/iS1tmsyC4JOGrMF9zFQXA="
+      },
+      {
+       "fileReference": "XdxDoQbxY3RKIZI1+vBD2TgoHBlXJWvypF4bKEqz49M=",
+       "guid": "bLquJ2PyshzvccI08RIIiaRGMav5qQmScVK2HgADAjM="
+      },
+      {
+       "fileReference": "fcdac0dbe7ff112a14f69b4c7818b33d4ba58e5cfc48c48f768bd63af6825953",
+       "guid": "fcdac0dbe7ff112a14f69b4c7818b33d53856304e803290b02ac4d5cb597245d"
       }
      ],
      "guid": "fcdac0dbe7ff112a14f69b4c7818b33d79be0fab9c74524f126323250c06c79b",
@@ -252,13 +280,13 @@
     {
      "buildFiles": [
       {
-       "fileReference": "3VVXaWLXeP1duz8W4Ei2FAYWXdUHmhL672TKUX1Ysk0=",
-       "guid": "t9HuByPoVOCXeaty6Gpx9jKtEkfgXYzV3CpaX/1b43s=",
+       "fileReference": "fcdac0dbe7ff112a14f69b4c7818b33d71724b18abca21db72c005f24950cf09",
+       "guid": "fcdac0dbe7ff112a14f69b4c7818b33d0a3f5017d88de3dbfb315af145278630",
        "shouldLinkWeakly": "true"
       },
       {
-       "fileReference": "fcdac0dbe7ff112a14f69b4c7818b33d71724b18abca21db72c005f24950cf09",
-       "guid": "fcdac0dbe7ff112a14f69b4c7818b33d0a3f5017d88de3dbfb315af145278630",
+       "fileReference": "9vSJjxzniiGtBPpG0hVqJvwDkseINUrIF4TAm/wbTBU=",
+       "guid": "JvWXQSKJFr7SLERJvU7Oxwg/clX5WHj03CDRy5WRFjg=",
        "shouldLinkWeakly": "true"
       },
       {
@@ -443,7 +471,7 @@
    ],
    "type": "standard"
   },
-  "signature": "TARGET@v11_hash=84367fd91ecf0a48b7693e61b64a244f",
+  "signature": "TARGET@v11_hash=61723eb5eb38d4828ad30d60135fd2dd",
   "type": "target"
  },
  {

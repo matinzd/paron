@@ -56,11 +56,11 @@ objects = json.load(open(f"{out}/project.pif"))
 # What xcp gives the Swift compiler on Linux: see docs/SWIFT.md.
 caches = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
 # A name with a dot is of one that is not finished.
-made = [it for it in glob.glob(f"{caches}/xcp/swift/*/resources") if "." not in it.split("/")[-2]]
+made = [it for it in glob.glob(f"{glob.escape(caches)}/xcp/swift/*/resources") if "." not in it.split("/")[-2]]
 swift = max(made, key=os.path.getmtime, default=None)
 if swift is None:
     sys.exit("build an app with Swift with xcp first: it prepares the macros and the resources")
-macros = " ".join(f"-load-plugin-library {shlex.quote(it)}" for it in sorted(glob.glob(f"{swift}/../*.so")))
+macros = " ".join(f"-load-plugin-library {shlex.quote(it)}" for it in sorted(glob.glob(f"{glob.escape(swift)}/../*.so")))
 table = {
     "ARCHS": "arm64",
     "ONLY_ACTIVE_ARCH": "YES",

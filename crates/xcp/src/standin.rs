@@ -190,6 +190,7 @@ fn link(storyboard: &Path, app: &Path) -> Result<()> {
         let message = format!("{} is not a compiled storyboard", storyboard.display());
         return Err(refused(message));
     }
+    let files = fs::read_dir(storyboard)?;
     let mut target = app.to_path_buf();
     let language = storyboard
         .parent()
@@ -200,7 +201,7 @@ fn link(storyboard: &Path, app: &Path) -> Result<()> {
         fs::remove_dir_all(&target)?;
     }
     fs::create_dir_all(&target)?;
-    for file in fs::read_dir(storyboard)? {
+    for file in files {
         let file = file?;
         fs::copy(file.path(), target.join(file.file_name()))?;
     }
@@ -378,6 +379,8 @@ mod tests {
         ];
         assert_eq!(run("ibtool", &link), 0);
         assert_eq!(run("ibtool", &["--link", &path("App.app"), ".."]), 1);
+        let gone = path("gone/Base.lproj/Main.storyboardc");
+        assert_eq!(run("ibtool", &["--link", &path("App.app"), &gone]), 1);
         let app = out.join("App.app/Base.lproj/Main.storyboardc");
         for name in [
             "Info.plist",
