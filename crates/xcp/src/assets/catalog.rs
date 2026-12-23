@@ -584,7 +584,10 @@ fn list<'a>(contents: &'a Json, key: &str) -> impl Iterator<Item = &'a Json> {
 }
 
 fn size(json: &Json) -> Option<&str> {
-    json.get("size").and_then(Json::as_str)
+    let size = json.get("size").and_then(Json::as_str)?;
+    // It becomes a part of the name of a file.
+    let mut sides = size.split('x').map(str::parse::<f32>);
+    sides.all(|side| side.is_ok()).then_some(size)
 }
 
 /// The scale as it is in the name of a loose file.
@@ -1123,6 +1126,17 @@ mod tests {
             compile_one(&catalog, Options::default()),
             Compiled::default()
         );
+    }
+
+    #[test]
+    fn a_size_that_is_no_number_names_no_file() {
+        let catalog = catalog("icon_wrong_size");
+        let wrong = r#"{"images":[
+             {"filename":"i.png","idiom":"iphone","scale":"2x","size":"bad/../../victim"}]}"#;
+        add(&catalog, "AppIcon.appiconset", wrong, &["i.png"]);
+        let compiled = compile_one(&catalog, Options::default());
+        assert!(compiled.loose.is_empty(), "{:?}", compiled.loose);
+        assert!(!warnings(&compiled).is_empty());
     }
 
     #[test]

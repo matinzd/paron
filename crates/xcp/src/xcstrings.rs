@@ -55,8 +55,14 @@ pub fn compile(
     let mut plurals: PluralEntries = BTreeMap::new();
 
     for (key, entry) in strings {
-        let Some(Json::Object(localizations)) = entry.get("localizations") else {
-            continue;
+        let wrong = |place: &str| format!("the '{key}' entry is damaged: {place} is no object");
+        let Json::Object(_) = entry else {
+            return Err(wrong("it"));
+        };
+        let localizations = match entry.get("localizations") {
+            None => continue,
+            Some(Json::Object(localizations)) => localizations,
+            Some(_) => return Err(wrong("`localizations`")),
         };
         for (language, localization) in localizations {
             if !languages.is_empty() && !languages.contains(&language.as_str()) {
@@ -220,6 +226,15 @@ mod tests {
     fn an_empty_catalogue_gives_no_files() {
         let text = r#"{"sourceLanguage":"en","strings":{},"version":"1.0"}"#;
         assert_eq!(compile(text, "Localizable", &[]), Ok(Vec::new()));
+    }
+
+    #[test]
+    fn a_damaged_entry_is_refused() {
+        for entry in ["[]", r#"{"localizations":[]}"#] {
+            let text = format!(r#"{{"strings":{{"Hello":{entry}}}}}"#);
+            let error = compile(&text, "Localizable", &[]).expect_err("damaged");
+            assert!(error.contains("'Hello' entry is damaged"), "{error}");
+        }
     }
 
     #[test]

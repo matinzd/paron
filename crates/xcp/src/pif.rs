@@ -215,7 +215,7 @@ impl<'a> Writer<'a> {
         }))
     }
 
-    /// The files that a phase names and no group has.
+    /// The files that a phase or a configuration names and no group has.
     fn recovered(&self, main: &PbxObject) -> Vec<Value> {
         let project = self.project();
         let mut groups = vec![main];
@@ -226,9 +226,16 @@ impl<'a> Writer<'a> {
             groups.extend(children.filter(|child| in_groups.insert(child.id.clone())));
         }
         let mut files = BTreeMap::new();
-        for file in project.objects_of_type("PBXBuildFile") {
-            let reference = file.string("fileRef");
-            let reference = reference.and_then(|id| project.object(&id));
+        let named = [
+            ("PBXBuildFile", "fileRef"),
+            ("XCBuildConfiguration", "baseConfigurationReference"),
+        ];
+        let named = named.into_iter().flat_map(|(isa, key)| {
+            let objects = project.objects_of_type(isa).into_iter();
+            objects.filter_map(move |it| it.string(key))
+        });
+        for id in named {
+            let reference = project.object(&id);
             let is_lost = |it: &&PbxObject| {
                 it.isa == "PBXFileReference"
                     && !in_groups.contains(&it.id)
@@ -386,7 +393,7 @@ impl<'a> Writer<'a> {
             children.push(json!({
                 "guid": self.guid(&format!("{}/{member}", group.id)),
                 "type": "variantGroup",
-                "name": member.rsplit('/').next(),
+                "name": member.trim_start_matches(LOCALIZED).rsplit('/').next(),
                 "path": "",
                 "sourceTree": "<group>",
                 "children": variants,
@@ -676,9 +683,8 @@ impl<'a> Writer<'a> {
             // A localised file is in the target once, with all its languages.
             let mut seen = Vec::new();
             for file in self.synchronized_files(group) {
-                let is_exception = exceptions
-                    .iter()
-                    .any(|it| *it == file.path || *it == format!("/Localized: {}", file.member));
+                let is_exception =
+                    exceptions.contains(&file.path) || exceptions.contains(&file.member);
                 let phase = match filetype::rule(&file.file_type) {
                     Rule::Compile(_) | Rule::Missing(_) | Rule::Unknown => "sources",
                     Rule::Process | Rule::Copy => "resources",
@@ -746,13 +752,16 @@ struct FolderFiles {
     search_paths: Vec<(&'static str, String)>,
 }
 
+/// How a project names all languages of a file together.
+const LOCALIZED: &str = "/Localized: ";
+
 /// A file of a synchronized folder.
 struct FolderFile {
     /// Relative to the folder.
     path: String,
     file_type: String,
     language: Option<String>,
-    /// What a target has: the path, without the language when there is one.
+    /// What a target has: the path, or the name for all languages of the file.
     member: String,
 }
 
@@ -771,9 +780,14 @@ impl FolderFile {
             .split('/')
             .find_map(|part| part.strip_suffix(".lproj"))
             .map(str::to_string);
-        let parts = path.split('/').filter(|part| !part.ends_with(".lproj"));
+        let member = if language.is_some() {
+            let parts = path.split('/').filter(|part| !part.ends_with(".lproj"));
+            format!("{LOCALIZED}{}", parts.collect::<Vec<_>>().join("/"))
+        } else {
+            path.clone()
+        };
         Self {
-            member: parts.collect::<Vec<_>>().join("/"),
+            member,
             file_type: file_type.to_string(),
             language,
             path,

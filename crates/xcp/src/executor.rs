@@ -465,9 +465,7 @@ impl Executor {
                 || is_product
                     && (Self::is_application(project, name) || Self::is_test_bundle(project, name))
             {
-                let mut own = project.resolve_resources(base_dir, name);
-                own.retain(|resource| !settings.leaves_out(&resource.source));
-                resources.extend(own);
+                resources.extend(project.resources_to_build(base_dir, &settings));
             }
         }
         if !errors.is_empty() {
@@ -629,8 +627,7 @@ impl Executor {
             || Self::is_application(project, target_name)
             || Self::is_test_bundle(project, target_name);
         let app_bundle = if is_bundle {
-            let mut resources = project.resolve_resources(base_dir, target_name);
-            resources.retain(|resource| !settings.leaves_out(&resource.source));
+            let resources = project.resources_to_build(base_dir, &settings);
             // Resource kinds that need a compiler of their own are reported by
             // the packager, which is where they are copied.
             let minimum_os = crate::command::deployment_target(&settings, &build_target.triple);

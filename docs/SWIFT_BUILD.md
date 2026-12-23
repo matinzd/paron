@@ -1,8 +1,8 @@
 # Swift Build as the engine: a trial
 
 [Swift Build](https://github.com/swiftlang/swift-build) is the engine inside Xcode, and Apple has
-its source open. This page says what happened when it built our test apps on Linux. `xcp` still uses
-its own engine: nothing here changes a normal build.
+its source open. This page says what happened when it built our test apps on Linux. Swift Build
+is going to replace the engine of `xcp`. Until then, nothing here changes a normal build.
 
 ## The result
 
