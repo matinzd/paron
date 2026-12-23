@@ -501,9 +501,9 @@ pub fn build_local_packages(
 /// `SwiftPM` makes `Bundle.module` for a target with resources, also when the manifest does
 /// not name them, as for an asset catalogue. The compiler only says that it is not there.
 fn failure(target: &str, messages: &str) -> String {
-    let needs_resources = messages
-        .lines()
-        .any(|line| line.contains("'Bundle") && line.contains("has no member 'module'"));
+    let needs_resources = ["'Bundle'", "'Bundle?'"]
+        .iter()
+        .any(|name| messages.contains(&format!("{name} has no member 'module'")));
     if needs_resources {
         return format!(
             "the package target '{target}' uses its resources with 'Bundle.module', and the \
@@ -879,8 +879,10 @@ let package = Package(
             let message = failure("Kit", &line);
             assert!(message.contains("'Kit' uses its resources"), "{message}");
         }
-        let other = "a.swift:1:2: error: type 'Host' has no member 'module'";
-        assert!(failure("Kit", other).ends_with(other));
+        for other in ["Host", "BundleStore"] {
+            let line = format!("a.swift:1:2: error: type '{other}' has no member 'module'");
+            assert!(failure("Kit", &line).ends_with(&line));
+        }
     }
 
     #[test]
