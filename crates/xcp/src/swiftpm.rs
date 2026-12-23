@@ -482,10 +482,9 @@ pub fn build_local_packages(
                 .output()
                 .map_err(|error| format!("{swiftc}: {error}"))?;
             if !output.status.success() {
-                return Err(format!(
-                    "building '{}' failed:\n{}",
-                    target.name,
-                    String::from_utf8_lossy(&output.stderr)
+                return Err(failure(
+                    &target.name,
+                    &String::from_utf8_lossy(&output.stderr),
                 ));
             }
             let library = out_dir.join(format!("lib{}.a", target.name));
@@ -495,6 +494,23 @@ pub fn build_local_packages(
         build.module_dirs.push(out_dir);
     }
     Ok(build)
+}
+
+/// Why a package target does not compile, from what the compiler printed.
+///
+/// `SwiftPM` makes `Bundle.module` for a target with resources, also when the manifest does
+/// not name them, as for an asset catalogue. The compiler only says that it is not there.
+fn failure(target: &str, messages: &str) -> String {
+    let needs_resources = ["'Bundle'", "'Bundle?'"]
+        .iter()
+        .any(|name| messages.contains(&format!("{name} has no member 'module'")));
+    if needs_resources {
+        return format!(
+            "building '{target}' failed: it seems to use its resources with 'Bundle.module', and \
+             the resources of a package cannot be built yet\n{messages}"
+        );
+    }
+    format!("building '{target}' failed:\n{messages}")
 }
 
 /// A version requirement, as SwiftPM expresses one.
@@ -855,6 +871,21 @@ let package = Package(
     ]
 )
 "#;
+
+    #[test]
+    fn a_target_that_needs_its_resources_says_so() {
+        for bundle in ["Bundle", "Bundle?"] {
+            let line = format!("a.swift:1:2: error: type '{bundle}' has no member 'module'");
+            let message = failure("Kit", &line);
+            assert!(message.contains("the resources of a package"), "{message}");
+            assert!(message.ends_with(&line), "{message}");
+        }
+        for other in ["Host", "BundleStore"] {
+            let line = format!("a.swift:1:2: error: type '{other}' has no member 'module'");
+            let expected = format!("building 'Kit' failed:\n{line}");
+            assert_eq!(failure("Kit", &line), expected);
+        }
+    }
 
     #[test]
     fn a_manifest_names_its_package_targets_and_products() {

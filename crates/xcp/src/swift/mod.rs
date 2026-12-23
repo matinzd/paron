@@ -45,11 +45,24 @@ fn is_needed(target: &BuildTarget) -> bool {
 }
 
 /// The toolchain with the arguments that make its Swift compiler work for iOS.
+///
+/// # Errors
+///
+/// Also for an iOS before 12.2, which has no Swift of its own. The compiler then reads a
+/// file of Xcode, and its message says only the path of that file.
 pub fn adapt(toolchain: &Toolchain, target: &BuildTarget) -> Result<Toolchain, String> {
     let mut toolchain = toolchain.clone();
     let is_adapted = toolchain.swiftc.iter().any(|it| it == "-resource-dir");
     if !is_needed(target) || is_adapted || std::env::var_os("SWIFT_RESOURCE_DIR").is_some() {
         return Ok(toolchain);
+    }
+    let version = version_of(&target.triple);
+    if is_before(&version, (12, 2)) {
+        return Err(format!(
+            "on Linux, Swift compiles for iOS 12.2 and later, and the deployment target is \
+             {version}. Xcode 27.2 supports iOS 15.0 and later: set IPHONEOS_DEPLOYMENT_TARGET \
+             = 15.0 in the project"
+        ));
     }
     let support = Support::find_or_make(&toolchain.swiftc, &cache_folder()?)?;
     toolchain.swiftc.extend(support.arguments());

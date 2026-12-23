@@ -324,6 +324,21 @@ exports:
     }
 
     #[test]
+    fn swift_for_an_old_ios_is_refused_with_the_reason() {
+        let sdk = temp_dir("old_ios");
+        let adapt = |triple: &str| {
+            let error = xcp::swift::adapt(&Toolchain::default(), &target(triple, &sdk));
+            error.err().unwrap_or_default()
+        };
+        let message = adapt("arm64-apple-ios12.1");
+        assert!(
+            message.contains("the deployment target is 12.1"),
+            "{message}"
+        );
+        assert!(!adapt("arm64-apple-ios12.2").contains("the deployment target"));
+    }
+
+    #[test]
     fn an_app_for_the_first_versions_of_ios_15_needs_a_library_of_xcode() {
         let sdk = temp_dir("compatibility");
         let check = |triple: &str| xcp::swift::check_compatibility(&target(triple, &sdk));
