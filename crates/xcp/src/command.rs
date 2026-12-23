@@ -183,15 +183,19 @@ fn search_paths(settings: &ResolvedSettings, setting: &str) -> Vec<String> {
 /// A folder and every folder in it, except those with an excluded name. As in Xcode, the
 /// ones nearer to the first folder come first, and a symbolic link to a folder is one too.
 fn folders_in(project: &Path, root: &str, excluded: &[String]) -> Vec<String> {
-    let real = |folder: &str| project.join(folder).canonicalize().unwrap_or_default();
-    // Each folder with the ones it is in.
-    let mut all = vec![(root.to_string(), vec![real(root)])];
+    let mut all = vec![root.to_string()];
+    // Links can lead to a folder in many ways, and back to a folder above.
+    let mut seen = BTreeSet::new();
     let mut next = 0;
-    while let Some((folder, above)) = all.get(next).cloned() {
+    while let Some(folder) = all.get(next).cloned() {
         next += 1;
-        let Ok(entries) = std::fs::read_dir(project.join(&folder)) else {
+        let path = project.join(&folder);
+        let Ok(entries) = std::fs::read_dir(&path) else {
             continue;
         };
+        if !seen.insert(path.canonicalize().unwrap_or(path)) {
+            continue;
+        }
         let mut names: Vec<String> = entries
             .filter_map(Result::ok)
             .filter(|entry| entry.path().is_dir())
@@ -199,18 +203,9 @@ fn folders_in(project: &Path, root: &str, excluded: &[String]) -> Vec<String> {
             .filter(|name| !excluded.iter().any(|it| matches_pattern(it, name)))
             .collect();
         names.sort();
-        for name in names {
-            let inner = format!("{folder}/{name}");
-            let real = real(&inner);
-            // A link to a folder above has nothing new, and has no end.
-            if !above.contains(&real) {
-                let mut above = above.clone();
-                above.push(real);
-                all.push((inner, above));
-            }
-        }
+        all.extend(names.iter().map(|name| format!("{folder}/{name}")));
     }
-    all.into_iter().map(|(folder, _)| folder).collect()
+    all
 }
 
 /// Where the compilers for the C languages look for headers and frameworks. A
@@ -1281,7 +1276,8 @@ mod tests {
         assert!(argv.contains(&"-I/abs/with space".to_string()), "{argv:?}");
     }
 
-    /// The order is that of Xcode 27.2, which follows the link `up` until the system stops it.
+    /// The order is that of Xcode 27.2, which goes on behind the link `up` until the system
+    /// stops it.
     #[cfg(unix)]
     #[test]
     fn a_search_path_has_the_folders_behind_symbolic_links() {
@@ -1302,6 +1298,7 @@ mod tests {
                 "Headers/link",
                 "Headers/same",
                 "Headers/z",
+                "Headers/a/up",
                 "Headers/link/deep",
             ]
         );
@@ -1329,6 +1326,7 @@ mod tests {
             argv.expect("compiles").contains(&"Prefix.pch".to_string())
         };
         assert!(has_header("/p/main.c"));
+        assert!(has_header("/p/App_vers.c"));
         assert!(!has_header("/b/DerivedSources/App_vers.c"));
     }
 }
