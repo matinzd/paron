@@ -367,12 +367,12 @@ impl<'a> Scene<'a> {
     }
 }
 
-/// The view a controller loads.
+/// The view a controller loads. One with `nil` has no nib for its view.
 fn view_of(controller: &Element) -> Option<&Element> {
     controller
         .children
         .iter()
-        .find(|child| child.attribute("key") == Some("view"))
+        .find(|child| child.attribute("key") == Some("view") && child.name != "nil")
 }
 
 fn upstream_name(position: usize) -> String {
@@ -5251,6 +5251,21 @@ mod tests {
         // A xib has its connections in another order.
         let cell = compile(&source("Cell.xib"), "Cell", None).expect("compiles");
         assert_same_as_ibtool(&cell, "Cell.nib", "Cell.nib");
+    }
+
+    #[test]
+    fn a_controller_with_nil_for_its_view_has_only_its_own_nib() {
+        let document = "<document initialViewController=\"V-1\"><scenes><scene><objects>\
+                        <viewController id=\"V-1\"><nil key=\"view\"/></viewController>\
+                        </objects></scene></scenes></document>";
+        let document = xml::parse(document).expect("parses");
+        let compiled = compile(&document, "Main", None).expect("compiles");
+        let names: Vec<&str> = compiled
+            .files
+            .iter()
+            .map(|file| file.name.as_str())
+            .collect();
+        assert_eq!(names, ["UIViewController-V-1.nib", "Info.plist"]);
     }
 
     #[test]

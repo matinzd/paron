@@ -548,9 +548,12 @@ of a direction that can both change share the difference in proportion to their 
 case is special: the space on both sides of a view can change, there is none before it and one
 point after it. Then the view goes to the middle. The
 result is rounded down to whole points of the screen, but a view that its mask does not change
-keeps its fractions. These views keep their frames: the ones in a view with
-`autoresizesSubviews="NO"`, the cells of a table and what they hold, and, without a `<device>`,
-the ones that constraints place.
+keeps its fractions. These views keep their frames:
+
+* the ones in a view with `autoresizesSubviews="NO"`. Without a `<device>`, this does not count
+  for the view of the controller or the xib;
+* the cells of a table and what they hold;
+* without a `<device>`, the ones that constraints place.
 
 **A view without a frame**, or with one that is 0 everywhere, starts with 1000×1000 points at
 0, 0, also in a xib. The views inside it are resized for that. The rules above can then change

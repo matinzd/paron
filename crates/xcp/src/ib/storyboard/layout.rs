@@ -37,7 +37,7 @@ pub(super) struct Frames<'a> {
 impl<'a> Frames<'a> {
     /// The frames that the views of a xib get.
     pub(super) fn of_xib(
-        document: &Element,
+        document: &'a Element,
         root: &'a Element,
         context: Context<'a>,
     ) -> Frames<'a> {
@@ -50,12 +50,11 @@ impl<'a> Frames<'a> {
                 child.attribute("key") == Some("simulatedDestinationMetrics")
                     && child.name != "simulatedScreenMetrics"
             });
-        if let (true, true, Ok(id)) = (is_old(context), has_screen, id_of(root)) {
-            let (x, y, width, height) = frames.filled_frame_of(root);
-            let new = screen(document).unwrap_or(any_screen(document));
-            frames.placed.insert(id, (x, y, new.0, new.1));
-            let origin = Some((x, -y - new.1));
-            frames.resize_parts(root, (width, height), new, origin, &BTreeSet::new());
+        if is_old(context) && has_screen {
+            let (x, y, ..) = frames.filled_frame_of(root);
+            let screen = screen(document);
+            let (width, height) = screen.unwrap_or(any_screen(document));
+            frames.resize_root(root, (x, y, width, height), screen.is_some());
         }
         frames
     }
@@ -118,6 +117,26 @@ impl<'a> Frames<'a> {
             if resizes_parts(view) {
                 self.resize_parts(view, (0.0, 0.0), (width, height), None, &BTreeSet::new());
             }
+        }
+    }
+
+    /// Give the view that all the others are in a new frame, and resize the others for it.
+    fn resize_root(&mut self, root: &'a Element, new: Frame, has_screen: bool) {
+        let Ok(id) = id_of(root) else { return };
+        let (.., old_width, old_height) = self.filled_frame_of(root);
+        self.placed.insert(id, new);
+        // With a screen, `ibtool` also resizes the views that have constraints. Without one,
+        // it does not ask the view whether it resizes the others.
+        let fixed = match has_screen {
+            true => BTreeSet::new(),
+            false => placed(root),
+        };
+        if !has_screen || resizes_parts(root) {
+            let (x, y, width, height) = new;
+            // `ibtool` rounds to whole points of a screen that has its origin at the bottom.
+            let origin = Some((x, -y - height));
+            let old = (old_width, old_height);
+            self.resize_parts(root, old, (width, height), origin, &fixed);
         }
     }
 
@@ -224,27 +243,15 @@ impl<'a> Layout<'a> {
             return;
         }
         let Some(view) = scene.view() else { return };
-        let Ok(id) = id_of(view) else { return };
         let (x, y, width, height) = self.frames.filled_frame_of(view);
-        let new = match (self.screen, self.without_screen) {
+        let (width, height) = match (self.screen, self.without_screen) {
             (Some(screen), _) => self.given_size(scene).unwrap_or(screen),
             (None, Some(size)) => freeform_size(scene.controller).unwrap_or(size),
             (None, None) => (width, height),
         };
         let (x, y) = if self.is_old { (0.0, 0.0) } else { (x, y) };
-        // With a screen, `ibtool` also resizes the views that have constraints.
-        let fixed = match self.screen {
-            Some(_) => BTreeSet::new(),
-            None => placed(view),
-        };
-        self.frames.placed.insert(id, (x, y, new.0, new.1));
-        // `ibtool` rounds to whole points of a screen that has its origin at the bottom.
-        let origin = Some((x, -y - new.1));
-        // Without a screen, `ibtool` does not ask the view of the controller.
-        if self.screen.is_none() || resizes_parts(view) {
-            self.frames
-                .resize_parts(view, (width, height), new, origin, &fixed);
-        }
+        let new = (x, y, width, height);
+        self.frames.resize_root(view, new, self.screen.is_some());
     }
 
     /// The size a controller has from itself, or from the controller or the view that
@@ -477,7 +484,7 @@ const PADS: [(&str, f64, f64, f64); 7] = [
 mod tests {
     use super::*;
     use crate::formats::xml;
-    use crate::ib::storyboard::{compile, scenes_of};
+    use crate::ib::storyboard::{compile, scenes_of, subviews};
 
     #[test]
     fn the_screen_is_the_one_ibtool_takes() {
@@ -568,6 +575,49 @@ mod tests {
         ] {
             let frame = frame(22504, "16.4", "view", phone, &metrics(kind));
             assert_eq!(frame, expected, "{kind}");
+        }
+    }
+
+    #[test]
+    fn the_views_in_a_xib_are_resized_as_ibtool_does() {
+        let phone = "<device id=\"retina6_12\"/>";
+        let flag = "autoresizesSubviews=\"NO\"";
+        let constrained = "translatesAutoresizingMaskIntoConstraints=\"NO\"";
+        for (device, root, view, expected) in [
+            (phone, "", "", 243.0),
+            ("", "", "", 450.0),
+            (phone, flag, "", 50.0),
+            ("", flag, "", 450.0),
+            (phone, "", constrained, 243.0),
+            ("", "", constrained, 50.0),
+        ] {
+            let document = format!(
+                "<document useTraitCollections=\"YES\">{device}<dependencies><plugIn \
+                 identifier=\"com.apple.InterfaceBuilder.IBCocoaTouchPlugin\" \
+                 version=\"22504\"/></dependencies><objects><view id=\"R-1\" {root}>\
+                 <rect key=\"frame\" x=\"0\" y=\"0\" width=\"200\" height=\"100\"/>\
+                 <subviews><view id=\"K-1\" {view}>\
+                 <rect key=\"frame\" x=\"10\" y=\"10\" width=\"50\" height=\"20\"/>\
+                 <autoresizingMask key=\"autoresizingMask\" widthSizable=\"YES\"/></view>\
+                 </subviews><constraints><constraint id=\"C-1\" firstItem=\"K-1\" \
+                 firstAttribute=\"leading\" secondItem=\"R-1\" \
+                 secondAttribute=\"leading\"/></constraints></view></objects></document>"
+            );
+            let document = xml::parse(&document).expect("parses");
+            let context = Context {
+                resources: None,
+                module: None,
+                scenes: &[],
+                is_base: false,
+                minimum_os: Some("16.4"),
+                plug_in: PlugIn::of(&document),
+                frames: &Frames::default(),
+            };
+            let objects = document.child("objects").expect("has objects");
+            let root = &objects.children[0];
+            let view = &subviews(root)[0];
+            let frame = Frames::of_xib(&document, root, context).frame_of(view);
+            assert_eq!(frame, (10.0, 10.0, expected, 20.0));
         }
     }
 
