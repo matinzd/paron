@@ -1,33 +1,33 @@
-# Using xcp
+# Using Paron
 
 ```sh
 # An iOS app, from a project file to a bundle.
 export IPHONEOS_SDK=/path/to/iPhoneOS.sdk
-xcp sdk prepare --sdk "$IPHONEOS_SDK" --out .sdk-prepared
-xcp xcodebuild -project MyApp.xcodeproj -target MyApp -sdk iphoneos \
+paron sdk prepare --sdk "$IPHONEOS_SDK" --out .sdk-prepared
+paron xcodebuild -project MyApp.xcodeproj -target MyApp -sdk iphoneos \
     --sdk-root .sdk-prepared build
 #   Built .../MyApp.app for MyApp (Debug)
 #   ** BUILD SUCCEEDED **
 
 # Inspect a project.
-xcp xcodebuild -project MyApp.xcodeproj -list
-xcp xcodebuild -project MyApp.xcodeproj -showBuildSettings
+paron xcodebuild -project MyApp.xcodeproj -list
+paron xcodebuild -project MyApp.xcodeproj -showBuildSettings
 
 # Change a build setting for one build, as with xcodebuild.
-xcp xcodebuild -project MyApp.xcodeproj -target MyApp -sdk iphoneos \
+paron xcodebuild -project MyApp.xcodeproj -target MyApp -sdk iphoneos \
     build CODE_SIGNING_ALLOWED=NO IPHONEOS_DEPLOYMENT_TARGET=17.0
 
 # Read an SDK, or compare two releases.
-xcp sdk inventory --sdk "$IPHONEOS_SDK" --frameworks UIKit,Foundation --out sdk.json
-xcp sdk diff old.json sdk.json
+paron sdk inventory --sdk "$IPHONEOS_SDK" --frameworks UIKit,Foundation --out sdk.json
+paron sdk diff old.json sdk.json
 ```
 
-Without `-sdk`, `xcp` builds for the host — useful for tools and for trying the
+Without `-sdk`, `paron` builds for the host — useful for tools and for trying the
 project model out on a Linux binary.
 
 ## Build an iOS app
 
-Point `xcp` at the SDK from your Xcode installation; the stubs are prepared for
+Point `paron` at the SDK from your Xcode installation; the stubs are prepared for
 the linker that is available, and the build ends with an installable bundle:
 
 ```sh
@@ -53,12 +53,12 @@ HelloIOSObjC.app/
 By hand, with the `xcodebuild`-compatible front end:
 
 ```sh
-xcp xcodebuild -project <project>.xcodeproj -target <Target> -sdk iphoneos build
+paron xcodebuild -project <project>.xcodeproj -target <Target> -sdk iphoneos build
 ```
 
 `-sdk iphoneos` looks for the SDK in `--sdk-root`, then `$IPHONEOS_SDK`, then an
 Xcode installation, and fails with a clear error when there is none. Without
-`-sdk`, `xcp` builds for the host, which is how the Linux fixtures run.
+`-sdk`, `paron` builds for the host, which is how the Linux fixtures run.
 
 ## The Swift toolchain
 
@@ -66,7 +66,7 @@ Xcode installation, and fails with a clear error when there is none. Without
 It does *not* have to be Apple's build: an open-source 6.4.2
 (`Apple Swift version 6.4.2 (swift-6.4.2-RELEASE)`, installed with `swiftly`)
 compiles, links and runs an app against the 27.2 SDK, verified on a Mac and in the
-simulator. On Linux, 6.4.4 from swift.org does the same, and `xcp` adds what that toolchain
+simulator. On Linux, 6.4.4 from swift.org does the same, and `paron` adds what that toolchain
 does not have for iOS, such as the macros of SwiftUI and SwiftData ([`SWIFT.md`](SWIFT.md)).
 A different major or minor version is refused before anything compiles. On a Mac,
 Xcode's own compiler is a match:
@@ -82,10 +82,10 @@ PATH=$(dirname "$(xcrun -f swiftc)"):$PATH make ios-swift-app
 
 **Both project formats** are read: `.pbxproj` and the newer `.xcproj` JSON
 (`project.xcproj` inside the `.xcodeproj`), which shares the same object model.
-`xcp project convert` writes a project in the new format. `-scheme` reads the
+`paron project convert` writes a project in the new format. `-scheme` reads the
 scheme document (shared or personal), so a scheme's name need not match a
 target's; the libraries and frameworks that a target uses are built first.
-A part of the project that `xcp` cannot build stops the build or gives a warning
+A part of the project that `paron` cannot build stops the build or gives a warning
 ([`LIMITATIONS.md`](LIMITATIONS.md#parts-of-a-project)).
 
 ## Running in the simulator
@@ -93,7 +93,7 @@ A part of the project that `xcp` cannot build stops the build or gives a warning
 The simulator is a separate platform to the linker, and the bundle has to say so:
 
 ```sh
-xcp xcodebuild -project MyApp.xcodeproj -target MyApp -sdk iphonesimulator build
+paron xcodebuild -project MyApp.xcodeproj -target MyApp -sdk iphonesimulator build
 xcrun simctl install booted MyApp.app
 xcrun simctl launch booted com.example.myapp
 ```
@@ -107,7 +107,7 @@ run anything — without them the app installs and then refuses to start.
 ## Running tests
 
 ```sh
-xcp test --project MyApp.xcodeproj --target MyAppTests
+paron test --project MyApp.xcodeproj --target MyAppTests
 #   Test Case '-[GreetingTests testAddition]' passed (0.001 seconds).
 #   3 test(s) executed, 1 failed.
 ```
@@ -126,7 +126,7 @@ and an `Info.plist` naming the app and its versions. `--ipa` also writes a
 `Payload/<App>.app` zip:
 
 ```sh
-xcp xcodebuild archive -project App/App.xcodeproj -target App -sdk iphoneos \
+paron xcodebuild archive -project App/App.xcodeproj -target App -sdk iphoneos \
     --sdk-root .sdk-prepared \
     -archivePath build/App.xcarchive --ipa build/App.ipa
 ```

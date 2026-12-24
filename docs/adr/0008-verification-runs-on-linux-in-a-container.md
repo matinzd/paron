@@ -12,7 +12,7 @@ remove.
 ## Decision
 
 * Every feature is verified inside a Linux container image
-  (`xcp-linux:latest`: Swift 6.4, rustup, make, `lld-21`), on arm64.
+  (`paron-linux:latest`: Swift 6.4, rustup, make, `lld-21`), on arm64.
 * Artefacts are inspected rather than eyeballed: the compile database, the
   Mach-O header and load commands, the bundle, the `Info.plist`, the signature.
 * Copy the tree into the container (`docker cp`) and run there; a bind mount has

@@ -1,7 +1,7 @@
 // A minimal iOS application, for building a real .app bundle.
 //
 // It uses UIKit the way any iOS app does: an app delegate, a window, a view
-// controller with a label. Nothing here is specific to xcp — it compiles against
+// controller with a label. Nothing here is specific to Paron — it compiles against
 // Apple's SDK and links against Apple's frameworks.
 
 #import <UIKit/UIKit.h>

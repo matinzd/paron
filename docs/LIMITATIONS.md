@@ -1,6 +1,6 @@
 # Known limitations
 
-What `xcp` cannot do yet. When something is not supported, the build stops and names it. It
+What `paron` cannot do yet. When something is not supported, the build stops and names it. It
 prints a warning when the app still works without it. The exceptions are marked **no
 message**. What is planned is in [`PLAN.md`](PLAN.md), and
 [`COVERAGE.md`](COVERAGE.md) lists every feature by name.
@@ -67,9 +67,9 @@ All other colours have exactly the values that `ibtool` writes
 
 | Colour | Why | When it happens |
 | --- | --- | --- |
-| CMYK | macOS converts it with a colour profile that `xcp` does not have | the colour was picked with the CMYK sliders |
-| A system colour of macOS (`colorSpace="catalog"`) | `xcp` builds for iOS | the element was copied from a Mac app |
-| A system colour that `xcp` does not know | the table is the one of Xcode 27.2 | a newer Xcode adds a colour. Add it to `system` in `crates/xcp/src/ib/colour.rs` |
+| CMYK | macOS converts it with a colour profile that `paron` does not have | the colour was picked with the CMYK sliders |
+| A system colour of macOS (`colorSpace="catalog"`) | `paron` builds for iOS | the element was copied from a Mac app |
+| A system colour that `paron` does not know | the table is the one of Xcode 27.2 | a newer Xcode adds a colour. Add it to `system` in `crates/paron/src/ib/colour.rs` |
 | A named colour that is not in the document's `<resources>` | its components are not known | the file was edited by hand |
 | An sRGB, Display P3 or Adobe RGB colour with an alpha over 1, or with a component over 1 when all are steps of 1/255 | `ibtool` packs these into bytes, and a number that is too large gives an unrelated colour | the file was edited by hand |
 
@@ -88,7 +88,7 @@ warning for each thing it leaves out. A damaged `Contents.json` stops the build.
 * **Six rare kinds of set**: `.glyphset`, `.iconbadgeset`, `.iconstack`, `.iconstackgroup`,
   `.modelset` and `.sidebariconset`.
 * **A colour that `actool` guesses at**: one with a component that is not a number, or
-  without a colour space that `xcp` knows. `actool` gives the first white.
+  without a colour space that `paron` knows. `actool` gives the first white.
 * **Icon Composer files** (`.icon`) are copied into the app as they are, so the app has a
   blank icon.
 * **PDF and SVG images, and a PNG that is not sRGB** ship as loose files. The app finds such
@@ -106,18 +106,18 @@ An `Assets.car` compiled on a Mac has none of these limits ([`ASSETS.md`](ASSETS
 * **Metal shaders, Core Data models, Core ML models, intent definitions and texture atlases**
   stop the build, which names the compiler they need. So do `lex`, `yacc`, `mig`, `iig`,
   DTrace and OpenCL sources. An app without its `default.metallib` or `.momd` would fail when it
-  runs. `XCP_IGNORE_UNCOMPILED_SOURCES` and `XCP_COPY_UNCOMPILED_RESOURCES` override this.
+  runs. `PARON_IGNORE_UNCOMPILED_SOURCES` and `PARON_COPY_UNCOMPILED_RESOURCES` override this.
 * **The scenes in a `.scnassets` folder** are copied and not converted, with a warning. Xcode
   makes them load faster, and changes a `.dae` file into a form that iOS can read.
 * **A string catalogue with substitutions** (`%#@files@`) stops the build.
 * **A launch screen storyboard or xib** is not used, with a warning: the app starts with an empty
   launch screen, and still fills the whole screen. One that is compiled on a Mac is used
-  ([`ASSETS.md`](ASSETS.md)). One that `xcp` cannot compile is left out, with a warning that says
+  ([`ASSETS.md`](ASSETS.md)). One that `paron` cannot compile is left out, with a warning that says
   why: code that loads it by name then fails.
 
 ## Parts of a project
 
-`xcp` builds an app, a command line tool, a unit test bundle, and the frameworks and the static
+`paron` builds an app, a command line tool, a unit test bundle, and the frameworks and the static
 and dynamic libraries that they use. Another product type is refused by name. The build names what
 it leaves out of a project:
 
@@ -138,7 +138,7 @@ it leaves out of a project:
 ## Projects and toolchain
 
 * **Some build settings are not applied.** The settings of the compilers and of the linker give
-  the arguments that Xcode gives. A setting that changes the app and that `xcp` cannot apply
+  the arguments that Xcode gives. A setting that changes the app and that `paron` cannot apply
   prints a warning with its name: the sanitizers, code coverage, profiles, link-time optimization
   (`LLVM_LTO`, `SWIFT_LTO`), mergeable libraries, typed allocators and pointer authentication.
   The settings of the other tools do the same: more options for `actool` and `ibtool`, the
@@ -154,18 +154,18 @@ it leaves out of a project:
 * **Property lists and `.strings` files are copied as text.** Xcode makes them binary, and
   compresses a PNG that is not in a catalogue. iOS reads both forms.
 * **The names of resources in code**, such as `Image(.photo)` and `Text(.welcome)`, need code that
-  Xcode writes for a catalogue. `xcp` does not write it, so the compiler stops at such a name.
+  Xcode writes for a catalogue. `paron` does not write it, so the compiler stops at such a name.
 * **App Intents have no `Metadata.appintents`**, with a warning: Siri, Shortcuts and Spotlight do
   not find the intents of the app.
 * **On-demand resources** are in the app itself, without their tags, with a warning.
 * **An embedded framework keeps its symbols.** Xcode strips them from the app in an archive.
-* **A framework is for the app that contains it.** `xcp` builds it for one architecture, and
+* **A framework is for the app that contains it.** `paron` builds it for one architecture, and
   without the files that only other projects read: `.swiftinterface`, `.abi.json` and `.tbd`. A
   framework with static code has no signature until an app contains it. A framework for macOS does
   not have the folders with versions that Xcode makes there.
 * **The `Info.plist` has no version of Xcode**: `DTXcode`, `DTXcodeBuild` and
   `BuildMachineOSBuild` are left out, because Linux has none. The App Store may ask for them.
-* **An archive is for an app.** Xcode also makes one for a framework; `xcp` stops with an error.
+* **An archive is for an app.** Xcode also makes one for a framework; `paron` stops with an error.
 * **No `.dSYM` file**, and an archive keeps its symbols. Each has a warning. `SKIP_INSTALL` and
   `INSTALL_PATH` of an app do not change its archive, with a warning.
 * **An app for a device has an ad-hoc signature** when no identity is given, with a warning. Xcode
@@ -178,7 +178,7 @@ it leaves out of a project:
 * **An XML property list with a `<![CDATA[…]]>` section**, for example an `Info.plist`, stops the
   build with `malformed XML plist`. Apple's tools read it. Write the text without the section,
   with `&lt;` and `&amp;`.
-* **The SDK must be supplied**, from an Xcode installation. `xcp` never ships it.
+* **The SDK must be supplied**, from an Xcode installation. `paron` never ships it.
 * **Swift must have the major and minor version of the SDK's compiler**, 6.4 for an Xcode 27
   SDK. Another version is refused ([`USAGE.md`](USAGE.md#the-swift-toolchain)).
 * **On Linux, some macros of Apple's frameworks are missing**, and a file that uses one stops the
@@ -189,7 +189,7 @@ it leaves out of a project:
   has no `Cxx` module for iOS. Swift can use C++ through Objective-C.
 * **On Linux, a Swift app for an iOS before 12.2** stops the build. The compiler needs a file that
   only Xcode has. Xcode 27.2 itself supports iOS 15.0 and later.
-* **On Linux, a Swift app for iOS 15.0 to 15.3** needs a library that `xcp sdk prepare` copies
+* **On Linux, a Swift app for iOS 15.0 to 15.3** needs a library that `paron sdk prepare` copies
   from Xcode. Without it, the build stops and says so.
 * **A Swift package that depends on other packages or declares resources** is refused.
 * **iOS only.** watchOS and tvOS are not supported.

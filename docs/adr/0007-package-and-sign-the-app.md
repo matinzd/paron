@@ -13,7 +13,7 @@ otherwise working build fails on the device.
 
 ## Decision
 
-Packaging and signing belong to `xcp`, in this order:
+Packaging and signing belong to `paron`, in this order:
 
 1. link to `<Name>`;
 2. assemble `<Name>.app/` — the executable, the processed `Info.plist`, resource
@@ -27,7 +27,7 @@ failed and leaves the intermediate it produced on disk.
 
 ## Implementation
 
-Packaging and ad-hoc signing are implemented in `xcp`:
+Packaging and ad-hoc signing are implemented in `paron`:
 
 * the bundle is `<Name>.app/<Name>` plus a processed `Info.plist` and the
   resources a Copy Bundle Resources phase names;
@@ -46,20 +46,20 @@ provisioning profile and seals its entitlements, and the code directory records
 the team identifier. `codesign` on the machine that owns the certificate reports
 `valid on disk` and prints the expected authorities.
 
-Getting there required assembling the CMS `SignedData` in `xcp` rather than
+Getting there required assembling the CMS `SignedData` in `paron` rather than
 delegating to `openssl cms`, and two rules that nothing documents: the chain may
 only contain certificates that issued the leaf, and the Apple-specific signed
 attributes must not be added.
 
 A device rejects an unsigned or ad-hoc bundle with `0xe8008018`, so installing
-needs a development identity and a profile: `xcp` takes a PKCS#12 and a
+needs a development identity and a profile: `paron` takes a PKCS#12 and a
 `.mobileprovision`, embeds the profile, seals with its entitlements, and
 `devicectl` installs the result.
 
 ## Consequences
 
 * A build of an app ends with something that can be installed, not a bare binary.
-* `Info.plist` handling and resource placement become `xcp`'s job, and are
+* `Info.plist` handling and resource placement become `paron`'s job, and are
   testable without a device: the bundle can be inspected.
 * Signing is where device-side trust is decided; ad-hoc signing first keeps the
   pipeline usable before an identity exists.

@@ -370,7 +370,7 @@ mod tests {
                 let used = scene(group, name, true).expect("a scene");
                 let unused = scene(group, name, false).expect("a scene");
                 assert_ne!(used, unused, "{group} {name}");
-                xcp::formats::xml::parse(&storyboard(&[used])).expect("parses");
+                paron::formats::xml::parse(&storyboard(&[used])).expect("parses");
             }
         }
         scene("menu", "a", true).unwrap_err();

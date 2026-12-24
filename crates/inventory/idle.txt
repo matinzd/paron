@@ -1,4 +1,4 @@
-# Build settings that change nothing in an app that `xcp` can build, with the reason.
+# Build settings that change nothing in an app that `paron` can build, with the reason.
 # A `*` takes any text.
 #
 # Most of them were measured: an app built by Xcode 27.2 with the setting has the same
@@ -87,7 +87,7 @@ SWIFT_USE_PARALLEL_WHOLE_MODULE_OPTIMIZATION
 SWIFT_USE_PARALLEL_WMO_TARGETS
 SWIFT_VALIDATE_CLANG_MODULES_ONCE_PER_BUILD_SESSION
 USE_GCC3_PFE_SUPPORT
-# Xcode finds headers by name with these. `xcp` finds them by path.
+# Xcode finds headers by name with these. `paron` finds them by path.
 CPP_HEADERMAP_*
 CPP_HEADER_SYMLINKS_DIR
 HEADERMAP_*
@@ -214,7 +214,7 @@ VERSION_INFO_BUILDER
 XPCSERVICES_FOLDER_PATH
 _PREFIXED_SWIFT_VERSION
 
-# `xcp` always builds one architecture, and always `arm64` for a device.
+# `paron` always builds one architecture, and always `arm64` for a device.
 *_COHORT_ARCHS
 *_TARGET_TRIPLE_ARCHS
 *_TARGET_TRIPLE_VARIANTS
@@ -334,7 +334,7 @@ STRIP_STYLE
 STRIP_SWIFT_SYMBOLS
 UNSTRIPPED_PRODUCT
 
-# The signature. `xcp` takes the identity and the profile as arguments, and says so when
+# The signature. `paron` takes the identity and the profile as arguments, and says so when
 # it has none for a device.
 CODE_SIGN_IDENTITY
 CODE_SIGN_KEYCHAIN
