@@ -443,10 +443,7 @@ impl<'a> Writer<'a> {
             }
             all.push(item);
         }
-        let default = list
-            .string("defaultConfigurationName")
-            .or_else(|| Some(all.first()?["name"].as_str()?.to_string()))
-            .unwrap_or_default();
+        let default = self.project().default_in(list).unwrap_or_default();
         Ok((all, default))
     }
 
@@ -1661,6 +1658,30 @@ mod tests {
         let warnings = read(&project, None).unwrap().warnings;
         assert_eq!(warnings.len(), 1, "{warnings:?}");
         assert!(warnings[0].starts_with("the plug-in 'Lint'"));
+    }
+
+    /// `xcodebuild -dumpPIF` of Xcode 27.2 writes the same name.
+    #[test]
+    fn a_project_without_a_default_configuration_is_released() {
+        let folder = std::env::temp_dir().join("paron_pif_no_default");
+        let _ = std::fs::remove_dir_all(&folder);
+        let project = folder.join("App.xcodeproj");
+        std::fs::create_dir_all(&project).unwrap();
+        std::fs::write(
+            project.join("project.pbxproj"),
+            r#"{ objects = {
+                P = { isa = PBXProject; buildConfigurationList = L; mainGroup = G; targets = (); };
+                G = { isa = PBXGroup; children = (); sourceTree = "<group>"; };
+                L = { isa = XCConfigurationList; buildConfigurations = (A, B); };
+                A = { isa = XCBuildConfiguration; name = Debug; buildSettings = {}; };
+                B = { isa = XCBuildConfiguration; name = Release; buildSettings = {}; };
+            }; rootObject = P; }"#,
+        )
+        .unwrap();
+        let description = read(&project, None).unwrap();
+        let project = projects(&description.objects).into_values().next().unwrap();
+        assert_eq!(project["defaultConfigurationName"], "Release");
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 
     #[test]

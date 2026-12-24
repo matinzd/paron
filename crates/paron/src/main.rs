@@ -125,6 +125,9 @@ fn run_test_command(args: &[String]) -> i32 {
         target_name.clone(),
         "-sdk".into(),
         sdk.clone(),
+        // As the test action of a scheme does.
+        "-configuration".into(),
+        "Debug".into(),
         "build".into(),
     ];
     if let Some(root) = &sdk_root {

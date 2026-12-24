@@ -28,15 +28,15 @@ The action is `build`, `clean` or `archive`. Without one, Paron builds. An optio
 | `-project <path>` | The project. Always needed |
 | `-target <name>` | The target. Not needed when the project has only one |
 | `-scheme <name>` | Builds the target of a scheme |
-| `-configuration <name>` | The configuration. Without it, Paron uses `Debug`, also when the scheme or the project names another one. **No message** |
+| `-configuration <name>` | The configuration. Without it, Paron takes the one of the scheme, or the default of the project |
 | `-sdk <name>` | `iphoneos` or `iphonesimulator`. Without it, the build is for this computer |
 | `-derivedDataPath <path>` | The folder for all results. The default is `.build` beside the project |
 | `-archivePath <path>` | The folder for the archive |
-| `-list` | Lists targets and configurations |
+| `-list` | Lists targets, configurations and schemes |
 | `-showBuildSettings` | Prints the build settings |
 | `-quiet` | Prints less |
 | `-version` | Prints the version of Paron |
-| `-destination <text>` | Has no effect, and gives **no message**. Use `-sdk` |
+| `-destination <text>` | The platform, together with `-scheme`: `generic/platform=iOS Simulator`. The other parts have no effect, with a warning |
 | `NAME=value` | Changes a build setting for this build |
 
 ### Options that only Paron has
@@ -62,6 +62,7 @@ They are the codes of `xcodebuild`.
 | 64 | An option is wrong or not supported |
 | 65 | The build failed |
 | 66 | No project |
+| 70 | Paron does not build for the platform of `-destination` |
 | 74 | The project cannot be read |
 
 ## Environment variables

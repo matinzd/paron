@@ -75,8 +75,10 @@ ships or redistributes it.
 `paron xcodebuild` accepts the flags build scripts already pass — `-project`,
 `-target`, `-scheme`, `-configuration`, `-sdk`, `-derivedDataPath`, `-archivePath`,
 `-list`, `-showBuildSettings`, `-version`, `-quiet`, `build`, `clean`, `archive` —
-and prints `** BUILD SUCCEEDED **` / `** BUILD FAILED **`. `-destination` is accepted
-and ignored. A build setting such as `CODE_SIGNING_ALLOWED=NO` is stronger than the
+and prints `** BUILD SUCCEEDED **` / `** BUILD FAILED **`. The platform of `-destination`
+chooses the SDK, as with Xcode only together with `-scheme`; a warning names the parts that `paron`
+does not use, such as the name of a simulator. Without `-configuration`, the scheme
+names the configuration of the action, or the project its default. A build setting such as `CODE_SIGNING_ALLOWED=NO` is stronger than the
 project's, in each target of the build.
 
 It exits with `xcodebuild`'s own codes, measured against Xcode 27.2:
@@ -87,6 +89,7 @@ It exits with `xcodebuild`'s own codes, measured against Xcode 27.2:
 | 64 | a bad option, an option with no value, or an SDK that is not there |
 | 65 | an unknown action, target or scheme, or a build that failed |
 | 66 | no project given, or one that does not exist |
+| 70 | a platform in `-destination` that `paron` does not build for |
 | 74 | a project that cannot be read or parsed |
 
 ## What is next

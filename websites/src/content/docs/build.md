@@ -35,7 +35,7 @@ paron xcodebuild -project MyApp.xcodeproj -target MyApp -showBuildSettings
 ## Choose what to build
 
 - **A scheme.** `-scheme MyApp` reads the scheme, shared or personal, and builds the first target that it runs. The other targets of the scheme give a warning.
-- **A configuration.** Paron uses `Debug` when you do not name one, also when the scheme or the project has another default. Use `-configuration Release` for a release build.
+- **A configuration.** Without `-configuration`, Paron takes the one that the scheme runs with. With `-target`, it takes the default of the project.
 - **A build setting.** Put it at the end, as with `xcodebuild`:
 
 ```sh
