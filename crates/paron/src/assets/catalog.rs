@@ -398,8 +398,11 @@ impl Compiler<'_> {
         entries
     }
 
-    /// Compile the set that is the app's icon.
+    /// Compile the set that is the app's icon. As with `actool`, there is none without its name.
     fn app_icon(&mut self) -> Result<(), String> {
+        let Some(wanted) = self.options.app_icon.filter(|wanted| !wanted.is_empty()) else {
+            return Ok(());
+        };
         let sets = std::mem::take(&mut self.icon_sets);
         let Some(first) = sets.first() else {
             return Ok(());
@@ -408,11 +411,8 @@ impl Compiler<'_> {
             let stem = set.file_stem().and_then(|stem| stem.to_str());
             stem.unwrap_or_default().to_string()
         };
-        let wanted = self.options.app_icon.filter(|wanted| !wanted.is_empty());
-        let named = sets
-            .iter()
-            .find(|set| wanted.is_some_and(|wanted| name(set) == wanted));
-        if let (Some(wanted), None) = (wanted, named) {
+        let named = sets.iter().find(|set| name(set) == wanted);
+        if named.is_none() {
             self.warn(
                 first,
                 &format!("no app icon is called `{wanted}`: this one is used"),
@@ -884,6 +884,15 @@ mod tests {
         }
     }
 
+    const ICON: Options<'_> = Options {
+        app_icon: Some("AppIcon"),
+        accent_color: None,
+        widget_background_color: None,
+        icon_files: IconFiles::HomeScreen,
+        minimum_os: None,
+        loose: false,
+    };
+
     fn compile_one(catalog: &Path, options: Options<'_>) -> Compiled {
         compile(&[catalog.to_path_buf()], options).expect("compiles")
     }
@@ -1182,6 +1191,22 @@ mod tests {
         );
     }
 
+    /// Measured with `actool`: the icon is not in the catalogue, and there is no message.
+    #[test]
+    fn an_icon_that_is_not_named_is_left_out() {
+        let catalog = catalog("icon_not_named");
+        let one = r#"{"images":[
+             {"filename":"i.png","idiom":"iphone","scale":"2x","size":"60x60"}]}"#;
+        add(&catalog, "AppIcon.appiconset", one, &["i.png"]);
+        for app_icon in [None, Some("")] {
+            let options = Options {
+                app_icon,
+                ..Options::default()
+            };
+            assert_eq!(compile_one(&catalog, options), Compiled::default());
+        }
+    }
+
     #[test]
     fn an_icon_for_another_platform_is_left_out() {
         let catalog = catalog("icon_platforms");
@@ -1193,7 +1218,7 @@ mod tests {
         let (ios, watch) = (image("ios"), image("watchos"));
         let contents = format!(r#"{{"images":[{watch},{ios}]}}"#);
         add(&catalog, "AppIcon.appiconset", &contents, &["i.png"]);
-        let compiled = compile_one(&catalog, Options::default());
+        let compiled = compile_one(&catalog, ICON);
         assert_eq!(summary(&compiled), (vec!["AppIcon".to_string()], 4));
         assert_eq!(
             warnings(&compiled),
@@ -1202,7 +1227,7 @@ mod tests {
 
         let contents = format!(r#"{{"images":[{watch}]}}"#);
         add(&catalog, "AppIcon.appiconset", &contents, &["i.png"]);
-        let compiled = compile_one(&catalog, Options::default());
+        let compiled = compile_one(&catalog, ICON);
         assert_eq!(compiled.car, None);
         assert_eq!(
             warnings(&compiled),
@@ -1211,10 +1236,7 @@ mod tests {
         // The set of a new project.
         let empty = r#"{"images":[{"idiom":"universal","platform":"ios","size":"1024x1024"}]}"#;
         add(&catalog, "AppIcon.appiconset", empty, &[]);
-        assert_eq!(
-            compile_one(&catalog, Options::default()),
-            Compiled::default()
-        );
+        assert_eq!(compile_one(&catalog, ICON), Compiled::default());
     }
 
     #[test]
@@ -1223,7 +1245,7 @@ mod tests {
         let wrong = r#"{"images":[
              {"filename":"i.png","idiom":"iphone","scale":"2x","size":"bad/../../victim"}]}"#;
         add(&catalog, "AppIcon.appiconset", wrong, &["i.png"]);
-        let compiled = compile_one(&catalog, Options::default());
+        let compiled = compile_one(&catalog, ICON);
         assert!(compiled.loose.is_empty(), "{:?}", compiled.loose);
         assert!(!warnings(&compiled).is_empty());
     }
@@ -1237,7 +1259,7 @@ mod tests {
              {"filename":"i.png","idiom":"iphone","scale":"2x","size":"20x20"},
              {"filename":"i.png","idiom":"ipad","scale":"2x","size":"83.5x83.5"}]}"#;
         add(&catalog, "AppIcon.appiconset", sizes, &["i.png"]);
-        let compiled = compile_one(&catalog, Options::default());
+        let compiled = compile_one(&catalog, ICON);
         let data = compiled.car.as_deref().unwrap();
         // Width, height, and the place of the size among 20, 60 and 83.5.
         let list = |numbers: &[u32]| -> Vec<u8> {
@@ -1268,7 +1290,7 @@ mod tests {
         let options = Options {
             accent_color: Some("AccentColor"),
             loose: true,
-            ..Options::default()
+            ..ICON
         };
         let compiled = compile_one(&catalog, options);
         assert_eq!(compiled.car, None);

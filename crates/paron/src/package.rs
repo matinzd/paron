@@ -1380,7 +1380,11 @@ mod tests {
         assemble(&BundleSpec {
             executable: &fake_executable(dir),
             resources: &resources,
-            settings: &app("Icons", Some(&plist), &[]),
+            settings: &app(
+                "Icons",
+                Some(&plist),
+                &[("ASSETCATALOG_COMPILER_APPICON_NAME", "AppIcon")],
+            ),
             destination: &dir.join("products"),
             minimum_os: Some("17.0"),
             copy_files: &[],

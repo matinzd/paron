@@ -59,7 +59,8 @@ request for each:
 7. **Signing, archives and tests** with the app that Swift Build makes.
 8. **Text views in storyboards.** One app builds today only because `paron` leaves out its
    extension, which has such a storyboard. Swift Build builds the extension.
-9. **Make it the default**, when all 47 targets and the tests of the repository pass with it.
+9. **Make it the default**, when all 47 targets and the tests of the repository pass with it. It
+   takes a `-workspace` then, which CocoaPods needs.
 10. **Remove the old engine**, about 9,000 lines.
 
 ## Next
@@ -73,9 +74,8 @@ request for each:
   does not have, such as `codesign`, `lipo` and `xcrun`. `pod install` still runs first, as with
   Xcode.
 * **React Native.** Its apps use CocoaPods, Node and the Hermes compiler. Not tried yet.
-* **An app icon that no setting names.** `actool` compiles an icon only when
-  `ASSETCATALOG_COMPILER_APPICON_NAME` names it. `paron` takes the first one, so an app without the
-  setting gets an icon that Xcode's build does not have.
+* **An app icon that is not there.** When `ASSETCATALOG_COMPILER_APPICON_NAME` names an icon that
+  no catalogue has, `actool` stops with an error. `paron` takes the first one, with a warning.
 * **PDF and SVG images in a catalogue.** Many apps use them for icons. `actool` draws a
   PDF or an SVG at each scale, and stores the vector too. iOS does not draw the vector
   alone: `imageNamed:` raises an exception without the bitmaps. `paron` cannot draw, so it
