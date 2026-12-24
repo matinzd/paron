@@ -1,0 +1,60 @@
+name: Simulators
+
+# Runs an app with compiled storyboards on older versions of iOS, which the newest macOS
+# and Xcode cannot install. Most of the time goes to Apple's download of a simulator, so
+# this runs only when the storyboard code or the check itself changes. For other versions:
+#
+#   gh workflow run simulators.yml -f ios='["16.4", "18.5"]'
+on:
+  pull_request:
+    paths:
+      - .github/workflows/simulators.yml
+      - crates/paron/src/ib/**
+      - fixtures/HelloStoryboards/**
+      - fixtures/StoryboardSample/**
+      - scripts/check-storyboards.sh
+  workflow_dispatch:
+    inputs:
+      ios:
+        description: The versions of iOS, as a JSON list
+        default: '["16.4", "18.5"]'
+        required: true
+
+permissions:
+  contents: read
+
+# A new commit stops the older run of the same pull request.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  storyboards:
+    name: storyboards (iOS ${{ matrix.ios }})
+    strategy:
+      fail-fast: false
+      matrix:
+        ios: ${{ fromJSON(inputs.ios || '["16.4", "18.5"]') }}
+    # A standard machine, which is free for a public repository. This image has iOS 18.5,
+    # 18.6 and 26. Others are downloaded: Apple offers iOS 15 and 16 only up to macOS 26
+    # and Xcode 26.
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      # Before the download, so that an error here is found early.
+      - name: Build paron
+        run: cargo build --release -p paron
+
+      - name: Install the simulator
+        env:
+          IOS: ${{ matrix.ios }}
+        run: |
+          xcrun simctl list runtimes | grep -F "iOS $IOS " \
+            || xcodebuild -downloadPlatform iOS -buildVersion "$IOS"
+
+      - name: Check the storyboards
+        env:
+          IOS: ${{ matrix.ios }}
+        run: scripts/check-storyboards.sh "$IOS"
