@@ -59,7 +59,9 @@ const VALUES: &[&str] = &[
     "--product-type",
     // Text or binary: the system reads both.
     "--serialization-format",
+    "--standalone-icon-behavior",
     "--target-device",
+    "--widget-background-color",
 ];
 
 /// The name of the tool that a program name stands for.
@@ -276,9 +278,19 @@ fn assets(call: &Call<'_>) -> Result<()> {
         .value("--compile")
         .map(Path::new)
         .ok_or_else(|| refused("there is no place for the output".to_string()))?;
+    let no_icon_files = match call.value("--standalone-icon-behavior") {
+        None | Some("default") => false,
+        Some("none") => true,
+        Some(other) => {
+            let message = format!("--standalone-icon-behavior {other} is not supported");
+            return Err(refused(message));
+        }
+    };
     let options = catalog::Options {
         app_icon: call.value("--app-icon"),
         accent_color: call.value("--accent-color"),
+        widget_background_color: call.value("--widget-background-color"),
+        no_icon_files,
         minimum_os: call.value("--minimum-deployment-target"),
         loose: false,
     };
@@ -472,6 +484,16 @@ mod tests {
         let icon = path("thinned/AppIcon60x60@2x.png");
         let expected = format!("\0actool-25408\0\x10{source}\0@{car}\0@{icon}\0");
         assert_eq!(list, expected);
+
+        // The icon only in `Assets.car`.
+        fs::remove_dir_all(path("thinned")).unwrap();
+        let behavior = |value| [&call[..], &["--standalone-icon-behavior", value]].concat();
+        assert_eq!(run("actool", &behavior("all")), 1);
+        assert_eq!(run("actool", &behavior("none")), 0);
+        let info = fs::read_to_string(path("info.plist")).unwrap();
+        assert!(!info.contains("AppIcon60x60") && info.contains("CFBundleIconName"));
+        let files = fs::read_dir(path("thinned")).unwrap();
+        assert_eq!(files.count(), 1);
     }
 
     #[test]

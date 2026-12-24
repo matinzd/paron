@@ -251,10 +251,8 @@ fn sets(record: &Record) -> Result<Vec<Row>, String> {
             std::fs::write(folder.join("Contents.json"), "{}").map_err(text)?;
         }
         let options = paron::assets::catalog::Options {
-            app_icon: None,
-            accent_color: None,
             minimum_os: Some("17.0"),
-            loose: false,
+            ..Default::default()
         };
         let compiled = paron::assets::catalog::compile(&[catalog], options);
         let status = match compiled {

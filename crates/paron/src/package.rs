@@ -354,6 +354,13 @@ fn compile_asset_catalogs(
         accent_color: spec
             .settings
             .non_empty("ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME"),
+        widget_background_color: spec
+            .settings
+            .non_empty("ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME"),
+        no_icon_files: spec
+            .settings
+            .non_empty("ASSETCATALOG_COMPILER_STANDALONE_ICON_BEHAVIOR")
+            == Some("none"),
         minimum_os: spec.minimum_os,
         // One that a Mac compiled is already in place, and an app reads only one.
         loose: car.exists(),
@@ -376,14 +383,20 @@ fn compile_asset_catalogs(
     Ok(compiled)
 }
 
-/// Name the app's icon and its accent colour, unless the plist already does.
+/// Name the app's icon and its colours, unless the plist already does.
 pub(crate) fn set_assets(dict: &mut PlistDict, assets: &Compiled) {
     if let Some(icon) = &assets.icon {
         set_icon(dict, icon);
     }
-    if let Some(color) = &assets.accent_color {
-        if dict.get("NSAccentColorName").is_none() {
-            set_string(dict, "NSAccentColorName", color);
+    for (key, color) in [
+        ("NSAccentColorName", &assets.accent_color),
+        (
+            "NSWidgetBackgroundColorName",
+            &assets.widget_background_color,
+        ),
+    ] {
+        if let Some(color) = color.as_ref().filter(|_| dict.get(key).is_none()) {
+            set_string(dict, key, color);
         }
     }
 }
@@ -1500,15 +1513,18 @@ mod tests {
     }
 
     #[test]
-    fn the_accent_colour_is_in_the_plist() {
+    fn the_colours_are_in_the_plist() {
         let assets = Compiled {
             accent_color: Some("AccentColor".to_string()),
+            widget_background_color: Some("Back".to_string()),
             ..Compiled::default()
         };
         let mut dict = PlistDict::from_entries(Vec::new());
         set_assets(&mut dict, &assets);
         let name = |name: &str| Some(Plist::String(name.to_string()));
         assert_eq!(dict.get("NSAccentColorName").cloned(), name("AccentColor"));
+        let background = dict.get("NSWidgetBackgroundColorName");
+        assert_eq!(background.cloned(), name("Back"));
         set_string(&mut dict, "NSAccentColorName", "Mine");
         set_assets(&mut dict, &assets);
         assert_eq!(dict.get("NSAccentColorName").cloned(), name("Mine"));
