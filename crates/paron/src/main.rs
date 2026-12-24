@@ -94,13 +94,13 @@ fn run_test_command(args: &[String]) -> i32 {
     let mut device = "booted".to_string();
     let mut sdk = "iphonesimulator".to_string();
     let mut sdk_root: Option<PathBuf> = None;
-    let mut engine = "paron".to_string();
+    let mut engine: Option<String> = None;
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
         match arg.as_str() {
             "--project" | "-project" => project = Some(value(&mut iter, arg).into()),
             "--target" | "-target" => target = Some(value(&mut iter, arg)),
-            "--engine" => engine = value(&mut iter, arg),
+            "--engine" => engine = Some(value(&mut iter, arg)),
             "--device" => device = value(&mut iter, arg),
             "--sdk" => sdk = value(&mut iter, arg),
             "--sdk-root" => sdk_root = Some(value(&mut iter, arg).into()),
@@ -130,10 +130,11 @@ fn run_test_command(args: &[String]) -> i32 {
         // As the test action of a scheme does.
         "-configuration".into(),
         "Debug".into(),
-        "--engine".into(),
-        engine.clone(),
         "build".into(),
     ];
+    if let Some(engine) = &engine {
+        build_args.extend(["--engine".into(), engine.clone()]);
+    }
     if let Some(root) = &sdk_root {
         build_args.push("--sdk-root".into());
         build_args.push(root.to_string_lossy().into_owned());
@@ -143,30 +144,8 @@ fn run_test_command(args: &[String]) -> i32 {
         return build_status;
     }
 
-    // Find the bundle the build produced.
-    let base_dir = paron::xcproj::base_dir(&paron::xcproj::document(&project_path));
-    let build = base_dir.join(".build");
-    let platform = if sdk.starts_with("iphonesimulator") {
-        "iPhoneSimulator"
-    } else {
-        "iPhoneOS"
-    };
-    let is_swift_build = engine == "swift-build";
-    let products = if is_swift_build {
-        let platform = platform.to_ascii_lowercase();
-        build.join(format!("Build/Products/Debug-{platform}"))
-    } else {
-        build.join(&target_name)
-    };
-    let project = match paron::xcproj::open(&project_path) {
-        Ok((project, _)) => project,
-        Err(error) => {
-            eprintln!("paron test: {error}");
-            return 1;
-        }
-    };
-    let bundle = match project.resolve_settings(&target_name, "Debug") {
-        Ok(settings) => products.join(settings.text("FULL_PRODUCT_NAME")),
+    let (bundle, folders) = match paron::xcodebuild::test_bundle(&build_args) {
+        Ok(found) => found,
         Err(error) => {
             eprintln!("paron test: {target_name}: {error}");
             return 1;
@@ -203,6 +182,11 @@ fn run_test_command(args: &[String]) -> i32 {
         eprintln!("paron test: cannot find the developer directory (set DEVELOPER_DIR)");
         return 1;
     };
+    let platform = if sdk.starts_with("iphonesimulator") {
+        "iPhoneSimulator"
+    } else {
+        "iPhoneOS"
+    };
     let Some(agent) = paron::test_runner::agent_path(&developer_dir, platform) else {
         eprintln!(
             "paron test: no xctest agent for {platform} under {}",
@@ -211,19 +195,6 @@ fn run_test_command(args: &[String]) -> i32 {
         return 1;
     };
 
-    let folders = if is_swift_build {
-        // All products are in one folder.
-        std::path::absolute(&products).map(|folder| vec![folder])
-    } else {
-        paron::test_runner::product_folders(&project, &build, &target_name)
-    };
-    let folders = match folders {
-        Ok(folders) => folders,
-        Err(e) => {
-            eprintln!("paron test: {e}");
-            return 1;
-        }
-    };
     match paron::test_runner::run_bundle(&agent, &device, &folders, &bundle) {
         Ok(summary) => {
             println!("{}", summary.output.trim_end());

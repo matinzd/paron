@@ -6,7 +6,6 @@ export IPHONEOS_SDK=/path/to/iPhoneOS.sdk
 paron sdk prepare --sdk "$IPHONEOS_SDK" --out .sdk-prepared
 paron xcodebuild -project MyApp.xcodeproj -target MyApp -sdk iphoneos \
     --sdk-root .sdk-prepared build
-#   Built .../MyApp.app for MyApp (Debug)
 #   ** BUILD SUCCEEDED **
 
 # Inspect a project.
@@ -36,7 +35,6 @@ iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk
 
 make ios-app
 #   prepared .../iPhoneOS.sdk (678 stub file(s) rewritten) at .sdk-prepared
-#       Built fixtures/HelloIOSObjC/.build/HelloIOSObjC/HelloIOSObjC.app for HelloIOSObjC (Debug)
 #   ** BUILD SUCCEEDED **
 ```
 
@@ -59,6 +57,18 @@ paron xcodebuild -project <project>.xcodeproj -target <Target> -sdk iphoneos bui
 `-sdk iphoneos` looks for the SDK in `--sdk-root`, then `$IPHONEOS_SDK`, then an
 Xcode installation, and fails with a clear error when there is none. Without
 `-sdk`, `paron` builds for the host, which is how the Linux fixtures run.
+
+On Linux, the app is in `.build/Build/Products/Debug-iphoneos`, beside the project, and
+[Swift Build](SWIFT_BUILD.md) makes it. On a Mac the old engine does, and the app is in
+`.build/<Target>`. `-derivedDataPath` is another folder for all results.
+
+A workspace needs a scheme:
+
+```sh
+paron xcodebuild -workspace MyApp.xcworkspace -list
+paron xcodebuild -workspace MyApp.xcworkspace -scheme MyApp \
+    -destination 'generic/platform=iOS' build
+```
 
 ## The Swift toolchain
 
@@ -118,7 +128,7 @@ its host's symbols when loaded) and handed to the platform's own `xctest` agent 
 the simulator. The exit code is 1 when a test fails or when nothing ran. A
 build that fails first exits with `xcodebuild`'s code (65).
 
-With `--engine swift-build`, the bundle can be built on Linux too
+Linux builds the bundle too, but has no simulator to run it
 ([`SWIFT_BUILD.md`](SWIFT_BUILD.md#tests)).
 
 ## Archiving
@@ -138,5 +148,5 @@ The zip is stored rather than deflated — no dependency, and every unarchiver
 reads it — and its entries carry a fixed timestamp, so two archives of the same
 build are the same bytes.
 
-With `--engine swift-build`, the archive has the files that Xcode puts in it
+On Linux, the archive has the files that Xcode puts in it
 ([`SWIFT_BUILD.md`](SWIFT_BUILD.md#signatures-and-archives)).

@@ -19,6 +19,7 @@ group: Start
 | Linker | In Xcode | `lld-21` |
 | iOS SDK | In Xcode | A copy from your own Xcode |
 | Signing for a device | `openssl` | `openssl` |
+| Build engine | In Paron | [Swift Build](https://github.com/matinzd/paron/blob/master/docs/SWIFT_BUILD.md#get-swift-build), or else the older engine in Paron, with a warning |
 | Swift packages from the internet | `git` | `git` |
 
 Swift must have the same major and minor version as the compiler of the SDK. That is 6.4 for the SDK of Xcode 27. Apps with only Objective-C, C or C++ do not need Swift.

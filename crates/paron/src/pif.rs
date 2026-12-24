@@ -118,7 +118,7 @@ impl Member {
 }
 
 /// The projects that a workspace lists, and the folders of its Swift packages.
-fn contents_of(workspace: &Path) -> Result<(Vec<PathBuf>, Vec<PathBuf>), String> {
+pub fn contents_of(workspace: &Path) -> Result<(Vec<PathBuf>, Vec<PathBuf>), String> {
     let file = workspace.join("contents.xcworkspacedata");
     let bytes = std::fs::read_to_string(&file)
         .map_err(|error| format!("cannot read {}: {error}", file.display()))?;

@@ -182,6 +182,9 @@ pub struct Scope {
     pub project_dir: PathBuf,
     /// Where the build puts the products of the target.
     pub products_dir: Option<PathBuf>,
+    /// Where the build puts the other files of the target, when that is another folder:
+    /// `Intermediates.noindex/App.build/Debug-iphoneos/App.build`.
+    pub temporary_dir: Option<PathBuf>,
     /// The name of the SDK, such as `iphoneos27.2`.
     pub sdk: Option<String>,
     /// The folder of the SDK.
@@ -200,6 +203,7 @@ impl Default for Scope {
         Self {
             project_dir: PathBuf::from("."),
             products_dir: None,
+            temporary_dir: None,
             sdk: None,
             sdk_path: None,
             arch: None,
@@ -225,6 +229,7 @@ impl Scope {
         Self {
             project_dir: project_dir.to_path_buf(),
             products_dir: Some(products_dir.to_path_buf()),
+            temporary_dir: None,
             sdk,
             sdk_path: target.sdk_path.clone(),
             arch,
@@ -256,29 +261,29 @@ impl Scope {
         set(&["SRCROOT", "PROJECT_DIR", "SOURCE_ROOT"], project_dir);
         if let Some(products) = &self.products_dir {
             let path = |path: &Path| path.to_string_lossy().into_owned();
+            let temporary = self.temporary_dir.as_ref().unwrap_or(products);
             set(
                 &[
                     "BUILT_PRODUCTS_DIR",
                     "TARGET_BUILD_DIR",
                     "CONFIGURATION_BUILD_DIR",
-                    "TARGET_TEMP_DIR",
-                    "TEMP_DIR",
                 ],
                 path(products),
             );
+            set(&["TARGET_TEMP_DIR", "TEMP_DIR"], path(temporary));
             set(
                 &[
                     "DERIVED_FILE_DIR",
                     "DERIVED_FILES_DIR",
                     "DERIVED_SOURCES_DIR",
                 ],
-                path(&products.join("DerivedSources")),
+                path(&temporary.join("DerivedSources")),
             );
             if let Some(build) = products.parent() {
-                set(
-                    &["BUILD_DIR", "BUILD_ROOT", "SYMROOT", "OBJROOT"],
-                    path(build),
-                );
+                set(&["BUILD_DIR", "BUILD_ROOT", "SYMROOT"], path(build));
+                let objects = self.temporary_dir.as_ref();
+                let objects = objects.and_then(|it| it.ancestors().nth(3));
+                set(&["OBJROOT"], path(objects.unwrap_or(build)));
             }
         }
         if let Some(sdk) = &self.sdk {

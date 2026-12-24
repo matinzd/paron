@@ -12,17 +12,21 @@ This page has the limits that most projects can meet. The [full list](https://gi
 
 ## Projects
 
-| What | What happens |
-| --- | --- |
-| Workspaces, and so CocoaPods | Stops |
-| App extensions, widgets, watch apps and app clips | Warning. The app does not have them |
-| Apps for watchOS, tvOS and Mac Catalyst | Not supported |
-| A resource bundle that the app contains | Stops |
-| Aggregate targets, external build systems and your own build rules | Stops |
-| A library or framework of another project | Stops |
-| Swift packages with dependencies or resources | Stops |
-| An `.xcframework` that contains a static library | Stops |
-| `-destination` | Only its platform is used, and only with `-scheme`. A warning names the rest |
+On Linux, Paron builds iOS apps with Swift Build, the engine inside Xcode. On a Mac it builds with its own older engine, which can do less.
+
+| What | On Linux | On a Mac |
+| --- | --- | --- |
+| Workspaces | Work | Stops |
+| Projects with CocoaPods | Tried with one app: its pods build | Stops |
+| App extensions and widgets | Work | Warning. The app does not have them |
+| Watch apps | Warning. The app does not have them | Warning. The app does not have them |
+| Apps for watchOS, tvOS and Mac Catalyst | Not supported | Not supported |
+| A library or framework of another project | Works | Stops |
+| Swift packages with dependencies or resources | Work | Stops |
+| Plug-ins of Swift packages | Warning. They do not run | Warning. They do not run |
+| A deployment target before iOS 15 | Stops, as in Xcode 27 | Builds |
+
+Of `-destination`, only the platform is used, and only with `-scheme`. A warning names the rest.
 
 ## Files that need a compiler of Apple
 

@@ -339,6 +339,11 @@ fn assets(call: &Call<'_>) -> Result<()> {
         minimum_os: call.value("--minimum-deployment-target"),
         loose: false,
     };
+    let is_stickers = |it: &&Path| matches!(kind_of(it).as_str(), "xcstickers" | "imagecatalog");
+    if let Some(stickers) = call.inputs.iter().copied().find(is_stickers) {
+        let message = format!("{}: stickers are not supported yet", stickers.display());
+        return Err(refused(message));
+    }
     let (icons, catalogs): (Vec<PathBuf>, Vec<PathBuf>) = call
         .inputs
         .iter()
