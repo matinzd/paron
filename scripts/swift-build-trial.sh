@@ -28,6 +28,7 @@ mkdir -p "$tools"
 for tool in ibtool actool xcstringstool; do cp "$xcp" "$tools/$tool"; done
 # LLVM has the other tools. Two of them don't know all that Swift Build asks.
 ln -sf "$(command -v dsymutil-21)" "$tools/dsymutil"
+ln -sf "$(command -v llvm-lipo-21)" "$tools/lipo"
 cat > "$tools/libtool" <<'SH'
 #!/bin/sh
 [ "$1" = -V ] && { echo "Apple Inc. version cctools-1040"; exit; }
@@ -39,7 +40,12 @@ args=()
 for arg in "$@"; do [ "$arg" = -no_atom_info ] || args+=("$arg"); done
 exec llvm-strip-21 "${args[@]}"
 SH
-chmod +x "$tools/libtool" "$tools/strip"
+# iOS also reads a picture that is not made smaller.
+cat > "$tools/copypng" <<'SH'
+#!/bin/bash
+exec cp "${@: -2}"
+SH
+chmod +x "$tools/libtool" "$tools/strip" "$tools/copypng"
 
 platform=iPhoneOS triple=arm64-apple-ios17.0
 [ "$sdk" = iphonesimulator ] && platform=iPhoneSimulator triple=$triple-simulator

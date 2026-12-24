@@ -18,6 +18,13 @@
 000000000000000000000037 = {"isa" = "PBXBuildFile"; "fileRef" = "00000000000000000000001B"; };
 000000000000000000000F00 = {"isa" = "PBXFileReference"; "lastKnownFileType" = "text.xcconfig"; "path" = "Lost.xcconfig"; "sourceTree" = "<group>"; };
 000000000000000000000014 = {"isa" = "PBXFileReference"; "lastKnownFileType" = "text"; "path" = "x.txt"; "sourceTree" = "SOURCE_ROOT"; };
+000000000000000000000E00 = {"isa" = "PBXFileReference"; "path" = "c.css"; "sourceTree" = "<group>"; };
+000000000000000000000E01 = {"isa" = "PBXFileReference"; "path" = "pb.c"; "sourceTree" = "<group>"; };
+000000000000000000000E02 = {"isa" = "PBXFileReference"; "path" = "Folder/en.lproj"; "sourceTree" = "<group>"; };
+000000000000000000000E03 = {"isa" = "PBXFileReference"; "path" = "gone.weird"; "sourceTree" = "<group>"; };
+000000000000000000000E04 = {"isa" = "PBXFileReference"; "path" = "Kit.modulemap"; "sourceTree" = "<group>"; "lastKnownFileType" = "sourcecode.module"; };
+000000000000000000000E05 = {"isa" = "PBXFileReference"; "path" = "wide.strings"; "sourceTree" = "<group>"; "fileEncoding" = "10"; };
+000000000000000000000E06 = {"isa" = "PBXFileReference"; "path" = "old.txt"; "sourceTree" = "<group>"; "fileEncoding" = "30"; };
 000000000000000000000015 = {"isa" = "PBXFileReference"; "explicitFileType" = "sourcecode.c.objc"; "fileEncoding" = "4"; "path" = "y.m"; "sourceTree" = "<group>"; "name" = "why.m"; };
 000000000000000000000016 = {"isa" = "PBXVariantGroup"; "children" = ("000000000000000000000017", ); "name" = "Main.storyboard"; "sourceTree" = "<group>"; };
 000000000000000000000017 = {"isa" = "PBXFileReference"; "lastKnownFileType" = "file.storyboard"; "name" = "Base"; "path" = "Base.lproj/Main.storyboard"; "sourceTree" = "<group>"; };
@@ -51,7 +58,7 @@
 000000000000000000000052 = {"isa" = "PBXContainerItemProxy"; "containerPortal" = "000000000000000000000001"; "proxyType" = "1"; "remoteGlobalIDString" = "000000000000000000000003"; "remoteInfo" = "Agg"; };
 000000000000000000000053 = {"isa" = "PBXContainerItemProxy"; "containerPortal" = "000000000000000000000001"; "proxyType" = "1"; "remoteGlobalIDString" = "000000000000000000000004"; "remoteInfo" = "Leg"; };
 00000000000000000000000A = {"isa" = "PBXGroup"; "children" = ("000000000000000000000014", "00000000000000000000000B", "000000000000000000000016", "000000000000000000000018", "00000000000000000000001A", "00000000000000000000001B", "00000000000000000000001D", "00000000000000000000001E", "00000000000000000000000C", ); "sourceTree" = "<group>"; };
-00000000000000000000000B = {"isa" = "PBXGroup"; "children" = ("000000000000000000000015", ); "name" = "Named only"; "sourceTree" = "<group>"; };
+00000000000000000000000B = {"isa" = "PBXGroup"; "children" = ("000000000000000000000015", "000000000000000000000E00", "000000000000000000000E01", "000000000000000000000E02", "000000000000000000000E03", "000000000000000000000E04", "000000000000000000000E05", "000000000000000000000E06", ); "name" = "Named only"; "sourceTree" = "<group>"; };
 00000000000000000000000C = {"isa" = "PBXGroup"; "children" = ("00000000000000000000001C", ); "name" = "Products"; "sourceTree" = "<group>"; };
 000000000000000000000001 = {"isa" = "PBXProject"; "buildConfigurationList" = "0000000000000000000000C9"; "compatibilityVersion" = "Xcode 14.0"; "mainGroup" = "00000000000000000000000A"; "productRefGroup" = "00000000000000000000000C"; "projectDirPath" = ""; "projectRoot" = ""; "targets" = ("000000000000000000000002", "000000000000000000000003", "000000000000000000000004", ); "knownRegions" = ("en", "Base", ); "developmentRegion" = "en"; "attributes" = {}; };
 }; rootObject = 000000000000000000000001;}

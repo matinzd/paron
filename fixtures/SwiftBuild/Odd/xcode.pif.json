@@ -5,10 +5,10 @@
    "name": "Odd",
    "path": "$ROOT/Odd.xcodeproj/project.xcworkspace",
    "projects": [
-    "PROJECT@v11_mod=8db362c9a9eeb1020af586b326a9b550_hash=fcdac0dbe7ff112a14f69b4c7818b33dplugins=1OJSG6M1FOV3XYQCBH7Z29RZ0FPR9XDE1"
+    "PROJECT@v11_mod=83151f398c28bab493ab0d37cab86590_hash=fcdac0dbe7ff112a14f69b4c7818b33dplugins=1OJSG6M1FOV3XYQCBH7Z29RZ0FPR9XDE1"
    ]
   },
-  "signature": "WORKSPACE@v11_hash=(null)_subobjects=7e21b667dd64180a5f3528165cae414b",
+  "signature": "WORKSPACE@v11_hash=(null)_subobjects=b64c647af4af09a1c7a91f52aeadf4f5",
   "type": "workspace"
  },
  {
@@ -44,6 +44,57 @@
         "fileType": "sourcecode.c.objc",
         "guid": "fcdac0dbe7ff112a14f69b4c7818b33ddf38d4208313bd75d79f6d67a84aae16",
         "path": "y.m",
+        "sourceTree": "<group>",
+        "type": "file"
+       },
+       {
+        "fileType": "text.css",
+        "guid": "fcdac0dbe7ff112a14f69b4c7818b33d5b38e809438826c83c03e36bbd0823ec",
+        "path": "c.css",
+        "sourceTree": "<group>",
+        "type": "file"
+       },
+       {
+        "fileType": "sourcecode.c.c",
+        "guid": "fcdac0dbe7ff112a14f69b4c7818b33d8774b8e07892e11759536bdfd719fb3b",
+        "path": "pb.c",
+        "sourceTree": "<group>",
+        "type": "file"
+       },
+       {
+        "fileType": "folder",
+        "guid": "fcdac0dbe7ff112a14f69b4c7818b33d426dfa452fcfc48c04a46935c24a131c",
+        "path": "Folder/en.lproj",
+        "sourceTree": "<group>",
+        "type": "file"
+       },
+       {
+        "fileType": "file",
+        "guid": "fcdac0dbe7ff112a14f69b4c7818b33dabe686cc82aa5af17fafa849e730243d",
+        "path": "gone.weird",
+        "sourceTree": "<group>",
+        "type": "file"
+       },
+       {
+        "fileType": "sourcecode.module-map",
+        "guid": "fcdac0dbe7ff112a14f69b4c7818b33df1957765ec488fff55ab311ad0025e42",
+        "path": "Kit.modulemap",
+        "sourceTree": "<group>",
+        "type": "file"
+       },
+       {
+        "fileTextEncoding": "utf-16",
+        "fileType": "text.plist.strings",
+        "guid": "fcdac0dbe7ff112a14f69b4c7818b33da40a97f01ed137b6c9efc2e6898452e4",
+        "path": "wide.strings",
+        "sourceTree": "<group>",
+        "type": "file"
+       },
+       {
+        "fileTextEncoding": "macintosh",
+        "fileType": "text",
+        "guid": "fcdac0dbe7ff112a14f69b4c7818b33de4a51d0cd2eda822031bd371eb609783",
+        "path": "old.txt",
         "sourceTree": "<group>",
         "type": "file"
        }
@@ -187,7 +238,7 @@
         "type": "file"
        }
       ],
-      "guid": "fcdac0dbe7ff112a14f69b4c7818b33d9c36a50e8c4e261699677a67966491a0",
+      "guid": "fcdac0dbe7ff112a14f69b4c7818b33d1dcd044f8eb0a9613b1a270b2c01f195",
       "name": "Recovered References",
       "path": "",
       "sourceTree": "<group>",
@@ -213,7 +264,7 @@
     "TARGET@v11_hash=7e5c40bb521eb89c385cd90cfeff8409"
    ]
   },
-  "signature": "PROJECT@v11_mod=8db362c9a9eeb1020af586b326a9b550_hash=fcdac0dbe7ff112a14f69b4c7818b33dplugins=1OJSG6M1FOV3XYQCBH7Z29RZ0FPR9XDE1",
+  "signature": "PROJECT@v11_mod=83151f398c28bab493ab0d37cab86590_hash=fcdac0dbe7ff112a14f69b4c7818b33dplugins=1OJSG6M1FOV3XYQCBH7Z29RZ0FPR9XDE1",
   "type": "project"
  },
  {

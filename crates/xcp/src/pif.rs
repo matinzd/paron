@@ -278,6 +278,19 @@ impl<'a> Writer<'a> {
                     Some(format!("{folder}/{file}"))
                 });
             if let Some(base) = base {
+                // Such a folder is one thing, and Xcode doesn't open the project.
+                if let Some((folder, file)) = base.split_once('/') {
+                    let whole = self.object(folder)?.strings("explicitFolders");
+                    if whole
+                        .iter()
+                        .flatten()
+                        .any(|it| Path::new(file).starts_with(it))
+                    {
+                        return Err(format!(
+                            "the settings file {file} is in a folder that is copied as a whole"
+                        ));
+                    }
+                }
                 item["baseConfigurationFileReference"] = json!(self.guid(&base));
             }
             all.push(item);
@@ -338,24 +351,41 @@ impl<'a> Writer<'a> {
         let path = text(file, "path");
         let recorded = file
             .string("explicitFileType")
-            .or_else(|| file.string("lastKnownFileType"));
+            .or_else(|| file.string("lastKnownFileType"))
+            // CocoaPods writes this one, which Xcode does not know.
+            .filter(|it| it != "sourcecode.module");
         let mut value = json!({
             "guid": self.guid(&file.id),
             "type": "file",
             "path": path,
             "sourceTree": source_tree(file),
-            "fileType": recorded
-                .unwrap_or_else(|| "file".to_string()),
+            "fileType": recorded.unwrap_or_else(|| self.type_of(file, &path)),
         });
         if parent == "variantGroup" {
             value["regionVariantName"] = json!(text(file, "name"));
         }
-        // The number is that of `NSStringEncoding`. Swift Build finds out the other encodings,
-        // or stops with an error.
-        if file.string("fileEncoding").as_deref() == Some("4") {
-            value["fileTextEncoding"] = json!("utf-8");
+        // Without a name, Swift Build finds out the encoding, or stops with an error.
+        if let Some(name) = file.string("fileEncoding").as_deref().and_then(encoding) {
+            value["fileTextEncoding"] = json!(name);
         }
         value
+    }
+
+    /// The type of a file that the project gives none.
+    fn type_of(&self, file: &PbxObject, path: &str) -> String {
+        if let Some(name) = filetype::known(Path::new(path)) {
+            return name.to_string();
+        }
+        let paths = self.project().resolve_all_file_paths(&self.directory());
+        let there = paths.get(&file.id);
+        let name = if there.is_some_and(|it| it.is_dir()) {
+            "folder"
+        } else if there.is_some_and(|it| it.is_file() && std::fs::read_to_string(it).is_ok()) {
+            "text"
+        } else {
+            "file"
+        };
+        name.to_string()
     }
 
     /// The files of a folder that the project names as a whole.
@@ -577,11 +607,8 @@ impl<'a> Writer<'a> {
                 files.extend(self.build_file(file)?);
             }
             let of_folders = folder_files.remove(kind).unwrap_or_default();
-            // Where Xcode has them when they are few. With more, it mixes them.
-            let at = match kind {
-                "sources" | "frameworks" => 0,
-                _ => files.len(),
-            };
+            // One of the places where Xcode has them. It is not always the same one.
+            let at = if kind == "sources" { 0 } else { files.len() };
             files.splice(at..at, of_folders);
             let mut value = json!({
                 "guid": self.guid(&phase.id),
@@ -850,6 +877,33 @@ fn add_script(value: &mut Value, phase: &PbxObject) {
     }
 }
 
+/// The name of a text encoding. A project has the number of `NSStringEncoding`.
+fn encoding(number: &str) -> Option<&'static str> {
+    Some(match number {
+        "1" => "us-ascii",
+        "2" => "x-nextstep",
+        "3" => "euc-jp",
+        "4" => "utf-8",
+        "5" => "iso-8859-1",
+        "8" => "cp932",
+        "9" => "iso-8859-2",
+        "10" => "utf-16",
+        "11" => "windows-1251",
+        "12" => "windows-1252",
+        "13" => "windows-1253",
+        "14" => "windows-1254",
+        "15" => "windows-1250",
+        "21" => "iso-2022-jp",
+        "30" => "macintosh",
+        "2415919360" => "utf-16be",
+        "2483028224" => "utf-16le",
+        "2348810496" => "utf-32",
+        "2550137088" => "utf-32be",
+        "2617245952" => "utf-32le",
+        _ => return None,
+    })
+}
+
 /// A path in a list of paths, which has spaces between them.
 fn escaped(path: &str) -> String {
     let mut text = String::new();
@@ -1045,6 +1099,20 @@ mod tests {
     }
 
     #[test]
+    fn a_device_is_not_opened_to_find_its_type() {
+        let file = r#""path" = "gone.weird"; "sourceTree" = "<group>""#;
+        let device = r#""path" = "/dev/null"; "sourceTree" = "<absolute>""#;
+        let list = read(&changed("xcp_pif_device", file, device)).unwrap();
+        let project = projects(&list).into_values().next().unwrap();
+        let text = project.to_string();
+        let described = text.split('{').find(|it| it.contains("/dev/null"));
+        assert!(
+            described.unwrap().contains(r#""fileType":"file""#),
+            "{text}"
+        );
+    }
+
+    #[test]
     fn a_path_is_escaped_as_xcode_escapes_it() {
         assert_eq!(
             escaped("$(PROJECT_DIR)/Folder/It's $x"),
@@ -1063,9 +1131,29 @@ mod tests {
     }
 
     #[test]
+    fn a_settings_file_in_a_folder_copied_as_a_whole_is_an_error() {
+        let from = r#""baseConfigurationReference" = "000000000000000000000F00";"#;
+        let to = r#""baseConfigurationReferenceAnchor" = "00000000000000000000001E";
+            "baseConfigurationReferenceRelativePath" = "Conf/x.xcconfig";"#;
+        let project = changed("xcp_pif_whole", from, to);
+        let folder = project.with_file_name("Folder").join("Conf");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("x.xcconfig"), "").unwrap();
+        read(&project).unwrap();
+
+        let file = project.join("project.pbxproj");
+        let text = std::fs::read_to_string(&file).unwrap();
+        let whole = r#""explicitFolders" = ("Conf", )"#;
+        let text = text.replace(r#""explicitFolders" = ()"#, whole);
+        std::fs::write(&file, text).unwrap();
+        let error = read(&project).unwrap_err();
+        assert!(error.contains("Conf/x.xcconfig"), "{error}");
+    }
+
+    #[test]
     fn a_group_in_itself_is_an_error() {
-        let child = r#""children" = ("000000000000000000000015", );"#;
-        let itself = r#""children" = ("00000000000000000000000B", );"#;
+        let child = r#""children" = ("000000000000000000000015", "#;
+        let itself = r#""children" = ("00000000000000000000000B", "#;
         let error = read(&changed("xcp_pif_cycle", child, itself)).unwrap_err();
         assert!(error.contains("is in itself"), "{error}");
     }
