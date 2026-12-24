@@ -357,10 +357,12 @@ fn compile_asset_catalogs(
         widget_background_color: spec
             .settings
             .non_empty("ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME"),
-        no_icon_files: spec
-            .settings
-            .non_empty("ASSETCATALOG_COMPILER_STANDALONE_ICON_BEHAVIOR")
-            == Some("none"),
+        // The check of the settings warned of another value.
+        icon_files: catalog::IconFiles::read(
+            spec.settings
+                .non_empty("ASSETCATALOG_COMPILER_STANDALONE_ICON_BEHAVIOR"),
+        )
+        .unwrap_or_default(),
         minimum_os: spec.minimum_os,
         // One that a Mac compiled is already in place, and an app reads only one.
         loose: car.exists(),
@@ -404,7 +406,9 @@ pub(crate) fn set_assets(dict: &mut PlistDict, assets: &Compiled) {
 /// `CFBundleIconName` is the icon in `Assets.car`. `CFBundleIconFiles` are loose
 /// files by the start of their names: `AppIcon60x60` finds `AppIcon60x60@2x.png`.
 fn set_icon(dict: &mut PlistDict, icon: &AppIcon) {
-    let pad_files = [icon.files.as_slice(), &icon.pad_files].concat();
+    let mut pad_files = [icon.files.as_slice(), &icon.pad_files].concat();
+    pad_files.sort();
+    pad_files.dedup();
     for (key, files) in [
         ("CFBundleIcons", &icon.files),
         ("CFBundleIcons~ipad", &pad_files),

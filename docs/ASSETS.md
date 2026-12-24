@@ -35,8 +35,8 @@ CI job can compile them and hand them to the Linux build.
   accent colour of the target becomes the app's tint, and a widget gets its background colour.
 * The app icon, from one 1024×1024 image or one image for each size. `Info.plist` gets
   the `CFBundleIcons` entries that `actool` would give. With
-  `ASSETCATALOG_COMPILER_STANDALONE_ICON_BEHAVIOR = none`, only `Assets.car` has the icon. The
-  value `all` is not supported.
+  `ASSETCATALOG_COMPILER_STANDALONE_ICON_BEHAVIOR = none`, only `Assets.car` has the icon,
+  and with `all` there is a file for each size too.
 
 An image that does not compile ships as a loose file under the name `imageNamed:` tries,
 for example `Sample@2x.png`, and the build prints a warning. The app finds a PNG that way.
