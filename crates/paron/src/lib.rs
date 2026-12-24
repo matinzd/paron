@@ -29,6 +29,7 @@ pub mod settings;
 pub mod sign;
 pub mod standin;
 pub mod swift;
+pub mod swift_build;
 pub mod swiftpm;
 #[cfg(test)]
 mod test_fixtures;
