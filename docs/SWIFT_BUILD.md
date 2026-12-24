@@ -8,8 +8,9 @@ here changes a normal build.
 ## The result
 
 It works. Swift Build `swift-6.4.4-RELEASE` compiles on Linux in about six minutes with 3
-processors. With [a small change](../docker/swift-build-text-encoding.patch) it builds these apps
-for the simulator, with `paron` in the place of `ibtool`, `actool` and `xcstringstool`:
+processors. With two changes, for [texts](../docker/swift-build-text-encoding.patch) and
+[programs](../docker/swift-build-mach-o.patch), it builds these apps for the simulator, with `paron`
+in the place of the tools of Xcode:
 
 | App | What it tries | In the simulator |
 | --- | --- | --- |
@@ -18,7 +19,7 @@ for the simulator, with `paron` in the place of `ibtool`, `actool` and `xcstring
 | `HelloAssets` | Objective-C, a catalogue and translations | Runs |
 | `HelloRealistic` | Configuration files, a static library | Runs |
 | `SwiftBuild/TwoProjects` | A workspace: an app, and a framework from another project | Runs |
-| `HelloFrameworks` | Five targets, one of them a static framework | **Does not install**, see below |
+| `HelloFrameworks` | Five targets, one of them a static framework | Runs |
 
 The apps have the same files as the ones of Xcode, and the same `Info.plist` except
 `BuildMachineOSBuild` (not compared for `HelloRealistic`). There are two differences: `HelloAssets`
@@ -66,10 +67,6 @@ pods. They were skipped: the generated code is in the repository, and SwiftLint 
 
 ## What does not work
 
-* **A static framework that is copied into an app.** Xcode puts a small dynamic library in the place
-  of the static one. Swift Build reads programs only on a Mac, so on Linux the static library stays
-  and iOS refuses to install the app. With that one file from the build of Xcode, `HelloFrameworks`
-  runs.
 * **Swift packages.** `paron pif` stops with an error. Xcode describes packages to Swift Build too,
   so `paron` would have to write that description.
 * **App Intents.** The tool that describes them is missing, so the script turns that step off,
@@ -83,7 +80,7 @@ pods. They were skipped: the generated code is in the repository, and SwiftLint 
   catalogue need it, because the project can't name the encoding of a file that the build makes.
 * **The order of the files in a synchronized folder.** Xcode sorts them as the Finder does, and
   `paron pif` by the bytes of their names.
-* **iOS versions without the Swift libraries.** Swift Build can't find out which ones an app needs.
+* **iOS versions without the Swift libraries.** The tool that copies them into an app is not tried.
 * **Core Data models, Metal and the other files that need a compiler of Apple.** As with the engine
   of `paron`.
 * **A launch screen with a part that `paron` does not know.** The app gets an empty one, with a
@@ -98,7 +95,7 @@ pods. They were skipped: the generated code is in the repository, and SwiftLint 
 * Swift Build and its libraries have to be compiled and shipped with `paron`: 737 MB before anything
   is left out.
 * The modules of the SDK are kept for each app. `paron` shares them between apps.
-* The build needs `llvm-21` for `dsymutil`, `libtool`, `lipo` and `strip`.
+* The build needs `llvm-21` for `dsymutil`, `llvm-lipo`, `llvm-strip` and others.
 * The first build of an app is slow, because Swift Build compiles the modules of the SDK. Later ones
   are fast:
 
@@ -114,11 +111,22 @@ pods. They were skipped: the generated code is in the repository, and SwiftLint 
 * `paron pif <project or workspace>` writes the description that Swift Build reads, and that Xcode
   makes too: `xcodebuild -dumpPIF` shows it. The tests compare the two. The projects that a project
   refers to are in it as well.
-* A copy of `paron` that is called `ibtool`, `actool` or `xcstringstool` takes the arguments of that
-  tool. It stops at an argument that it does not know. A symbolic link does not work: Swift Build
-  follows it and then calls the program `paron`.
+* `paron tools <folder>` writes a toolchain, a folder where `paron` has the names of the tools of
+  Xcode. Started by the name of a tool, it takes the arguments of that tool, and stops at one that
+  it does not know. Swift Build finds the toolchain by the variable `EXTERNAL_TOOLCHAINS_DIR` and
+  the setting `TOOLCHAINS`, and clang finds the linker by `COMPILER_PATH`.
 * [`scripts/swift-build-trial.sh`](../scripts/swift-build-trial.sh) puts the settings around it. The
   comments there say why each one is needed.
+
+### The tools
+
+| Tool | What `paron` does |
+| --- | --- |
+| `ibtool`, `actool`, `xcstringstool` | The work itself |
+| `ld` | Calls `ld64.lld`. That one can't join object files into one (`-r`), so `paron` writes an archive with the name of the object file, and the last link takes all of it |
+| `libtool`, `lipo`, `dsymutil`, `strip`, `bitcode_strip` | Calls the tool of LLVM, with the options that it knows |
+| `copypng` | Copies the picture. iOS also reads one that is not made smaller |
+| `embeddedBinaryValidationUtility` | Compares the identifiers and versions of an extension and its app, as Apple's tool does, but not the signatures |
 
 ## Try it
 
@@ -126,7 +134,7 @@ In the container of `make docker-shell`, with `llvm-21`, `libsqlite3-dev` and `p
 
 ```sh
 git clone --depth 1 --branch swift-6.4.4-RELEASE https://github.com/swiftlang/swift-build
-git -C swift-build apply "$PWD/docker/swift-build-text-encoding.patch"
+git -C swift-build apply "$PWD"/docker/swift-build-*.patch
 swift build --package-path swift-build -c release --product SWBBuildServiceBundle
 swift build --package-path swift-build -c release --product swbuild
 SWIFT_BUILD=$(swift build --package-path swift-build -c release --show-bin-path) \
