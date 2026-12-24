@@ -544,6 +544,7 @@ mod tests {
             );
             let document = xml::parse(&document).expect("parses");
             let context = Context {
+                document: None,
                 resources: None,
                 module: None,
                 scenes: &[],
@@ -610,6 +611,7 @@ mod tests {
             );
             let document = xml::parse(&document).expect("parses");
             let context = Context {
+                document: None,
                 resources: None,
                 module: None,
                 scenes: &[],
@@ -663,6 +665,7 @@ mod tests {
         let document = xml::parse(document).expect("parses");
         let scenes = scenes_of(&document).expect("has scenes");
         let context = Context {
+            document: None,
             resources: None,
             module: None,
             scenes: &scenes,

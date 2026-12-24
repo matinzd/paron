@@ -9,8 +9,8 @@ Measured against Xcode 27.2 (27B52).
 
 | Area | Apple has | Same | Partly | Refused | Differs | Lost |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Storyboard elements | 71 | 22 | 0 | 49 | 0 | 0 |
-| Settings of those elements | 380 | 206 | 4 | 170 | 0 | 0 |
+| Storyboard elements | 71 | 24 | 0 | 47 | 0 | 0 |
+| Settings of those elements | 380 | 233 | 4 | 143 | 0 | 0 |
 | Segues | 9 | 8 | 0 | 1 | 0 | 0 |
 | Layout attributes of a constraint | 20 | 20 | 0 | 0 | 0 | 0 |
 | Control events of an action | 15 | 15 | 0 | 0 | 0 | 0 |
@@ -113,7 +113,7 @@ has are on `view`, and those of a control are on one control.
 | `sceneKitView` | Refused | 0 of 1 |
 | `screenEdgePanGestureRecognizer` | Refused | none of its own |
 | `scrollView` | Same | 17 of 17 |
-| `searchBar` | Refused | 0 of 17 |
+| `searchBar` | Same | 17 of 17 |
 | `segmentedControl` | Refused | 0 of 3 |
 | `slider` | Same | 10 of 10 |
 | `splitViewController` | Refused | 0 of 10 |
@@ -131,7 +131,7 @@ has are on `view`, and those of a control are on one control.
 | `tableViewController` | Same | 1 of 2 |
 | `tapGestureRecognizer` | Refused | 0 of 3 |
 | `textField` | Same | 24 of 24 |
-| `textView` | Refused | 0 of 10 |
+| `textView` | Same | 10 of 10 |
 | `toolbar` | Refused | 0 of 8 |
 | `toolbarAppearance` | Refused | 0 of 2 |
 | `view` | Same | 23 of 23 |
@@ -325,7 +325,7 @@ has are on `view`, and those of a control are on one control.
 
 **`searchBar`** (view)
 
-* **Refused** (17): `backgroundImage`, `barStyle`, `barTintColor`, `enabled`, `placeholder`, `prompt`, `scopeBarBackgroundImage`, `searchBarStyle`, `searchFieldBackgroundPositionAdjustment`, `searchTextPositionAdjustment`, `showsBookmarkButton`, `showsCancelButton`, `showsScopeBar`, `showsSearchResultsButton`, `text`, `tintColor`, `translucent`
+* **Same** (17): `backgroundImage`, `barStyle`, `barTintColor`, `enabled`, `placeholder`, `prompt`, `scopeBarBackgroundImage`, `searchBarStyle`, `searchFieldBackgroundPositionAdjustment`, `searchTextPositionAdjustment`, `showsBookmarkButton`, `showsCancelButton`, `showsScopeBar`, `showsSearchResultsButton`, `text`, `tintColor`, `translucent`
 * **Not tested** (5): `scopeButtonTitles`, `searchFieldBackgroundPositionHorizontalAdjustment`, `searchFieldBackgroundPositionVerticalAdjustment`, `searchTextPositionHorizontalAdjustment`, `searchTextPositionVerticalAdjustment`
 
 **`segmentedControl`** (view)
@@ -403,7 +403,7 @@ has are on `view`, and those of a control are on one control.
 
 **`textView`** (view)
 
-* **Refused** (10): `adjustsFontForContentSizeCategory`, `allowsEditingTextAttributes`, `dataDetectorTypes`, `editable`, `findInteractionEnabled`, `font`, `selectable`, `text`, `textAlignment`, `textColor`
+* **Same** (10): `adjustsFontForContentSizeCategory`, `allowsEditingTextAttributes`, `dataDetectorTypes`, `editable`, `findInteractionEnabled`, `font`, `selectable`, `text`, `textAlignment`, `textColor`
 * **Not tested** (2): `attributedText`, `fontDescription`
 
 **`toolbar`** (view)

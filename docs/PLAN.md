@@ -57,8 +57,8 @@ request for each:
 6. **`--engine swift-build`** for `paron xcodebuild build`, with the configuration of the scheme,
    `-destination`, and one place for the compiled modules of the SDK.
 7. **Signing, archives and tests** with the app that Swift Build makes.
-8. **Text views in storyboards.** One app builds today only because `paron` leaves out its
-   extension, which has such a storyboard. Swift Build builds the extension.
+8. **Text views and search bars in storyboards.** One app built only because `paron` leaves out
+   its extension, which has such a storyboard. Swift Build builds the extension.
 9. **Make it the default**, when all 47 targets and the tests of the repository pass with it. It
    takes a `-workspace` then, which CocoaPods needs.
 10. **Remove the old engine**, about 9,000 lines.

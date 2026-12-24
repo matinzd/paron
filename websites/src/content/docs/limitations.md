@@ -49,7 +49,7 @@ Sanitizers, code coverage, profiles and link-time optimization are not applied. 
 
 This part is experimental. These stop the build:
 
-- Text views, segmented controls, collection views, date pickers, map views and web views.
+- Segmented controls, collection views, date pickers, map views and web views.
 - Gesture recognizers, bar button items and refresh controls.
 - Size classes and the keyboard layout guide.
 - Popover segues, and a xib with more than one object at its top.

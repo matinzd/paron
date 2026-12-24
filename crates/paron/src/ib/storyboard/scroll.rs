@@ -7,7 +7,7 @@ use super::{
 use crate::formats::xml::Element;
 use crate::ib::nib::Value;
 
-/// A layout guide that only a scroll view has.
+/// A layout guide that only a view that scrolls has.
 pub(super) struct Guide<'a> {
     pub(super) element: &'a Element,
     pub(super) class: &'static str,
@@ -17,7 +17,7 @@ pub(super) struct Guide<'a> {
 pub(super) fn guides(view: &Element) -> impl Iterator<Item = Guide<'_>> {
     let declared = view.children_named("viewLayoutGuide");
     declared
-        .filter(|_| view.name == "scrollView")
+        .filter(|_| ["scrollView", "textView"].contains(&view.name.as_str()))
         .filter_map(|element| {
             let class = match element.attribute("key")? {
                 "contentLayoutGuide" => "_UIScrollViewLayoutGuide",
@@ -65,7 +65,7 @@ pub(super) fn fill_guide(graph: &mut Graph, guide: &Guide, view: usize) -> Resul
     Ok(())
 }
 
-/// What a scroll view, and a table view because it scrolls, has after what every view has.
+/// What a scroll view, and a table view or a text view because it scrolls, has after what every view has.
 pub(super) fn attributes(element: &Element, attributes: &mut Attributes) -> Result<(), String> {
     if element.name == "scrollView" {
         refuse_others(element, &[&VIEW_PARTS[..], &["subviews"]].concat(), &[])?;
@@ -79,10 +79,10 @@ pub(super) fn attributes(element: &Element, attributes: &mut Attributes) -> Resu
     let style = choice(element, "indicatorStyle", &["default", "black", "white"])?;
     attributes.extend(style.map(|style| ("UIIndicatorStyle", style)));
     // `ibtool` leaves this out for a table.
-    let hides_vertical = if element.name == "scrollView" {
-        "NO"
-    } else {
+    let hides_vertical = if element.name == "tableView" {
         ""
+    } else {
+        "NO"
     };
     for (name, value, key, written) in [
         ("bounces", "NO", "UIBounceEnabled", Value::Flag),
