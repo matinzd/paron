@@ -270,27 +270,15 @@ impl AttributedText<'_> {
         self.styled(graph, Some(shadow))
     }
 
-    /// The first of the runs before one that looks the same.
-    fn first_like(&self, index: usize) -> Result<Option<usize>, String> {
-        for (position, other) in self.runs[..index].iter().enumerate() {
-            if other.looks_like(&self.runs[index])? {
-                return Ok(Some(position));
-            }
-        }
-        Ok(None)
-    }
-
     fn styled(&self, graph: &mut Graph, shadow: Option<usize>) -> Result<usize, String> {
-        let mut looks: Vec<(&str, usize)> = Vec::new();
-        for (index, run) in self.runs.iter().enumerate() {
-            if let Some(known) = self.first_like(index)? {
-                looks.push((run.text.as_str(), looks[known].1));
-                continue;
-            }
+        let mut looks = Vec::new();
+        for run in &self.runs {
             let mut objects = run.objects.clone();
             if let Some(style) = run.paragraph {
-                let style = own_paragraph(style)?;
-                objects.push((PARAGRAPH, graph.add("NSParagraphStyle", style)));
+                objects.push((
+                    PARAGRAPH,
+                    shared_paragraph(graph, run, own_paragraph(style)?),
+                ));
             }
             objects.extend(shadow.map(|shadow| ("NSShadow", shadow)));
             looks.push((run.text.as_str(), look(graph, objects)));
@@ -341,6 +329,20 @@ impl AttributedText<'_> {
             &looks,
         ))
     }
+}
+
+/// The paragraph style of a part of a text. Parts that look the same have one, also in
+/// another text of the nib. Parts with only the same style each have their own.
+fn shared_paragraph(graph: &mut Graph, run: &Run, style: Attributes) -> usize {
+    let known = graph.paragraphs.iter().find(|(objects, paragraph)| {
+        *objects == run.objects && graph.objects[*paragraph].attributes == style
+    });
+    if let Some((_, paragraph)) = known {
+        return *paragraph;
+    }
+    let paragraph = graph.push("NSParagraphStyle", style, false);
+    graph.paragraphs.push((run.objects.clone(), paragraph));
+    paragraph
 }
 
 /// The text of a text view that has one look, as attributed text.

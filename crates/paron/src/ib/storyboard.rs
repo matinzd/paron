@@ -738,6 +738,8 @@ struct Graph<'a> {
     plain_font: Option<usize>,
     /// The shadow that every text field gives its text.
     field_shadow: Option<usize>,
+    /// The paragraph styles of attributed texts, each with what else its text looks like.
+    paragraphs: Vec<(Vec<(&'static str, usize)>, usize)>,
     /// The short texts of the text views, which are one object for each text.
     short_texts: BTreeMap<String, usize>,
 }
@@ -754,6 +756,7 @@ impl<'a> Graph<'a> {
             accessibility: Vec::new(),
             plain_font: None,
             field_shadow: None,
+            paragraphs: Vec::new(),
             short_texts: BTreeMap::new(),
         };
         graph.reserve("NSObject");
@@ -4680,6 +4683,7 @@ mod tests {
             accessibility: Vec::new(),
             plain_font: None,
             field_shadow: None,
+            paragraphs: Vec::new(),
             short_texts: BTreeMap::new(),
         };
         for object in &nib.objects {
