@@ -32,4 +32,4 @@ A macro that is not in this table stops the build with its name. Those of Founda
 ## Not possible on Linux
 
 - Swift code that uses C++ directly (`SWIFT_OBJC_INTEROP_MODE = objcxx`). Swift can use C++ through Objective-C.
-- A Swift app for an iOS before 12.2.
+- An app for an iOS before 15, as in Xcode 27.

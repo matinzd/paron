@@ -8,23 +8,19 @@ contents: true
 
 When something is not supported, the build **stops** and names it. It prints a **warning** when the app still works without it. The few cases that give **no message** are marked.
 
-This page has the limits that most projects can meet. The [full list](https://github.com/matinzd/paron/blob/master/docs/LIMITATIONS.md) is in the repository.
+This page is about Linux, and has the limits that most projects can meet. On a Mac, Paron calls the `xcodebuild` of your Xcode, which has none of them, apart from [tests](simulator.md#run-unit-tests). The [full list](https://github.com/matinzd/paron/blob/master/docs/LIMITATIONS.md) is in the repository.
 
 ## Projects
 
-On Linux, Paron builds iOS apps with Swift Build, the engine inside Xcode. On a Mac it builds with its own older engine, which can do less.
+| What | What happens |
+| --- | --- |
+| Watch apps | Warning. The app does not have them |
+| Apps for macOS, watchOS, tvOS and Mac Catalyst, and command line tools | Not supported |
+| Plug-ins of Swift packages | Warning. They do not run |
+| Scripts of a scheme, before and after the build | Warning. They do not run |
+| A deployment target before iOS 15 | Stops, as in Xcode 27 |
 
-| What | On Linux | On a Mac |
-| --- | --- | --- |
-| Workspaces | Work | Stops |
-| Projects with CocoaPods | Tried with one app: its pods build | Stops |
-| App extensions and widgets | Work | Warning. The app does not have them |
-| Watch apps | Warning. The app does not have them | Warning. The app does not have them |
-| Apps for watchOS, tvOS and Mac Catalyst | Not supported | Not supported |
-| A library or framework of another project | Works | Stops |
-| Swift packages with dependencies or resources | Work | Stops |
-| Plug-ins of Swift packages | Warning. They do not run | Warning. They do not run |
-| A deployment target before iOS 15 | Stops, as in Xcode 27 | Builds |
+Projects with CocoaPods are tried with one app only. Its pods build.
 
 Of `-destination`, only the platform is used, and only with `-scheme`. A warning names the rest.
 
@@ -36,18 +32,18 @@ Of `-destination`, only the platform is used, and only with `-scheme`. A warning
 | Intent definitions and texture atlases | Stops |
 | A string catalogue with substitutions | Stops |
 | Icon Composer files (`.icon`) | Warning. The app has a blank icon |
-| The launch screen, from a storyboard or xib | Warning. The launch screen is empty |
+| A launch screen with a part that Paron does not know | Warning. The launch screen is empty |
 
 ## Code
 
 - **Names of resources in code**, such as `Image(.photo)` and `Text(.welcome)`, stop the compiler. Xcode writes code for them, and Paron does not. Use `Image("photo")`.
 - **App Intents** give a warning. Siri, Shortcuts and Spotlight do not find them.
-- **On Linux, upper and lower case count.** `#import "view.h"` does not find `View.h`.
-- **On Linux, some macros are missing.** [Swift on Linux](swift.md#the-macros) has the list.
+- **Upper and lower case count.** `#import "view.h"` does not find `View.h`.
+- **Some macros are missing.** [Swift on Linux](swift.md#the-macros) has the list.
 
 ## Build settings
 
-Sanitizers, code coverage, profiles and link-time optimization are not applied. Each gives a warning with its name, and so does any other setting that would change the app. [Coverage](coverage.md) has the numbers.
+Swift Build applies the settings as Xcode does. Sanitizers, code coverage, profiles, link-time optimization of C, merged libraries, typed allocators and pointer authentication are not possible. Each gives a warning with its name.
 
 ## Storyboards and xibs
 
@@ -76,6 +72,5 @@ The result was checked in the simulator of iOS 27.2, not on a device.
 ## Signing and the App Store
 
 - Uploading to the App Store is not tested.
-- There is no `.dSYM` file, so crash reports are harder to read.
 - On-demand resources are in the app itself, with a warning.
 - There is no command to install an app. [Run on a device](device.md#install-and-start) shows what to use.

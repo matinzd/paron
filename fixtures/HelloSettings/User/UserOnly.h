@@ -1,1 +1,0 @@
-#define FROM_USER_FOLDER 8

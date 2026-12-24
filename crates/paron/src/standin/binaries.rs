@@ -219,7 +219,7 @@ fn look_for_intents(args: &[String]) -> Result<i32> {
         return Err(refused("there is no list of the files".to_string()));
     };
     for file in fs::read_to_string(list)?.lines() {
-        if crate::command::uses_app_intents([Path::new(file)]) {
+        if imports_app_intents(Path::new(file)) {
             println!(
                 "{file}: warning: App Intents are not supported: Siri, Shortcuts and the \
                  configuration of a widget do not find the ones of this app"
@@ -442,6 +442,21 @@ fn join(args: &[String]) -> Result<i32> {
         fs::write(info, list)?;
     }
     Ok(status)
+}
+
+/// Whether a Swift file imports `AppIntents`. Xcode then writes a description of the intents into
+/// the app, which the system reads.
+fn imports_app_intents(path: &Path) -> bool {
+    path.extension().is_some_and(|it| it == "swift")
+        && fs::read_to_string(path).is_ok_and(|text| {
+            text.lines().any(|line| {
+                let code = line.split("//").next().unwrap_or_default();
+                let words = code.split([' ', '\t', ';', '.']);
+                let mut words = words.filter(|word| !word.is_empty());
+                // `import struct AppIntents.IntentParameter` is one too.
+                words.any(|word| word == "import") && words.any(|word| word == "AppIntents")
+            })
+        })
 }
 
 #[cfg(test)]

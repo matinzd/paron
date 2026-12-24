@@ -13,7 +13,6 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use crate::command::BuildTarget;
 use crate::ios::IosSdk;
 
 /// The longest value a setting expands to. A reference that would pass it is
@@ -131,8 +130,7 @@ pub fn defaults(product_type: &str) -> Vec<(&'static str, &'static str)> {
         "library.dynamic" => ("", "mh_dylib", ""),
         _ => ("", "mh_execute", ""),
     };
-    let mut all: Vec<_> = crate::flags::defaults().collect();
-    all.extend(DEFAULTS);
+    let mut all = DEFAULTS.to_vec();
     all.push(("MACH_O_TYPE", binary));
     if extension.is_empty() {
         all.push(("FULL_PRODUCT_NAME", "$(EXECUTABLE_NAME)"));
@@ -214,40 +212,23 @@ impl Default for Scope {
 }
 
 impl Scope {
-    /// The scope of a build for `target`.
-    pub fn new(project_dir: &Path, products_dir: &Path, target: &BuildTarget) -> Self {
-        let platform = if crate::command::is_simulator_triple(&target.triple) {
-            "iphonesimulator"
-        } else if crate::command::is_ios_triple(&target.triple) {
-            "iphoneos"
-        } else {
-            "macosx"
-        };
-        let sdk = target.sdk_path.as_deref().and_then(IosSdk::open);
-        let sdk = sdk.map(|sdk| format!("{platform}{}", sdk.version));
-        let arch = target.triple.split('-').next().map(str::to_string);
+    /// The scope of a build for iOS. Without the SDK, the settings that do not need it are still
+    /// right.
+    pub fn new(
+        project_dir: &Path,
+        products_dir: &Path,
+        platform: &str,
+        sdk: Option<&IosSdk>,
+    ) -> Self {
+        let version = sdk.map_or("", |sdk| &sdk.version);
         Self {
             project_dir: project_dir.to_path_buf(),
             products_dir: Some(products_dir.to_path_buf()),
-            temporary_dir: None,
-            sdk,
-            sdk_path: target.sdk_path.clone(),
-            arch,
-            is_install: false,
-            overrides: BTreeMap::new(),
+            sdk: Some(format!("{platform}{version}")),
+            sdk_path: sdk.map(|sdk| sdk.root.clone()),
+            arch: Some("arm64".to_string()),
+            ..Self::default()
         }
-    }
-
-    /// A line for each setting of the command line that this build decides itself.
-    pub fn ignored_overrides(&self) -> Vec<String> {
-        let facts = self.facts();
-        let ignored = self.overrides.iter().filter_map(|(name, value)| {
-            let (_, fact) = facts.iter().rfind(|(fact, _)| fact == name)?;
-            (fact != value).then(|| {
-                format!("the setting {name}={value} is not applied: this build uses '{fact}'")
-            })
-        });
-        ignored.collect()
     }
 
     /// The assignments that a project cannot change, because this build has decided
@@ -330,46 +311,6 @@ impl ResolvedSettings {
     /// The items of a setting that holds a list.
     pub fn list(&self, name: &str) -> Vec<String> {
         split_words(self.text(name))
-    }
-
-    pub fn is_yes(&self, name: &str) -> bool {
-        self.text(name) == "YES"
-    }
-
-    /// Whether `EXCLUDED_SOURCE_FILE_NAMES` leaves a file out of the build. The names in
-    /// `INCLUDED_SOURCE_FILE_NAMES` are stronger. An archive has no files that are only for
-    /// previews.
-    ///
-    /// `path` is the one that the project writes: as in Xcode, it counts, and not the one
-    /// on the disk.
-    pub fn leaves_out(&self, path: &Path) -> bool {
-        if self.text("ACTION") == "install" && self.is_development_asset(path) {
-            return true;
-        }
-        let path = path.to_string_lossy();
-        let has = |setting| {
-            let patterns = self.list(setting);
-            patterns.iter().any(|pattern| is_path_like(pattern, &path))
-        };
-        has("EXCLUDED_SOURCE_FILE_NAMES") && !has("INCLUDED_SOURCE_FILE_NAMES")
-    }
-
-    /// Whether `DEVELOPMENT_ASSET_PATHS` names the file or a folder it is in. Xcode does
-    /// not look at a folder that the setting names and that is a resource itself.
-    fn is_development_asset(&self, path: &Path) -> bool {
-        let assets = self.list("DEVELOPMENT_ASSET_PATHS");
-        let standard = |path: &Path| PathBuf::from(standardized(&path.to_string_lossy()));
-        let path = standard(path);
-        let mut assets = assets.iter().filter(|asset| !asset.is_empty());
-        assets.any(|asset| {
-            let asset = standard(&Path::new(self.text("SRCROOT")).join(asset));
-            path.starts_with(&asset) && (path != asset || on_disk(&asset).is_file())
-        })
-    }
-
-    /// Replace the references to settings in a text.
-    pub fn expand(&self, text: &str) -> String {
-        expand(text, &mut |name| self.text(name).to_string())
     }
 }
 
@@ -662,23 +603,6 @@ fn is_in_set(set: &str, c: char) -> bool {
     set.contains(&c) || set.windows(3).any(is_in_range)
 }
 
-/// Whether the last parts of a path fit a pattern that has as many. One that starts
-/// at the root is for the whole path.
-pub(crate) fn is_path_like(pattern: &str, path: &str) -> bool {
-    let (patterns, parts) = (pattern.split('/'), path.split('/'));
-    let (wanted, count) = (patterns.clone().count(), parts.clone().count());
-    let is_long_enough = if pattern.starts_with('/') {
-        wanted == count
-    } else {
-        wanted <= count
-    };
-    is_long_enough
-        && patterns
-            .rev()
-            .zip(parts.rev())
-            .all(|(pattern, part)| matches_pattern(pattern, part))
-}
-
 /// Split a value into its items, with the quotes and backslashes of a shell.
 pub fn split_words(text: &str) -> Vec<String> {
     let mut words = Vec::new();
@@ -884,102 +808,5 @@ mod tests {
         assert!(matches_pattern("a?c*e", "abcde"));
         assert!(!matches_pattern("iphoneos", "iphoneos27.2"));
         assert!(!matches_pattern("a?", "a"));
-    }
-
-    // What `xcodebuild` leaves out of an archive with each value.
-    #[test]
-    fn an_archive_has_no_files_for_previews() {
-        let folder = std::env::temp_dir().join("paron_development_assets");
-        std::fs::create_dir_all(folder.join("My Previews/Folder")).expect("makes a folder");
-        std::fs::write(folder.join("My Previews/a.txt"), "x").expect("writes");
-        let left_out = |action: &str, assets: &str| {
-            let settings = ResolvedSettings {
-                settings: resolve(&[
-                    ("ACTION", action),
-                    ("SRCROOT", &folder.to_string_lossy()),
-                    ("DEVELOPMENT_ASSET_PATHS", assets),
-                ]),
-                ..ResolvedSettings::default()
-            };
-            let mut files = vec![
-                "My Previews/a.txt",
-                "My Previews/Folder",
-                "main.m",
-                "My Previews/../other.m",
-            ];
-            files.retain(|file| settings.leaves_out(&folder.join(file)));
-            files.join(", ")
-        };
-        let both = "My Previews/a.txt, My Previews/Folder";
-        assert_eq!(left_out("install", "\"My Previews\""), both);
-        assert_eq!(left_out("build", "\"My Previews\""), "");
-        assert_eq!(
-            left_out("install", "My\\ Previews/a.txt \"My Previews/Folder\""),
-            "My Previews/a.txt"
-        );
-        assert_eq!(left_out("install", ""), "");
-        assert_eq!(left_out("install", "\"\""), "");
-        assert_eq!(left_out("install", "\"Sources/../My Previews\""), both);
-    }
-
-    // What `xcodebuild install` leaves out when the disk has `Previews` and the project
-    // names the folder `previews`.
-    #[test]
-    fn development_assets_are_compared_as_the_project_writes_them() {
-        let dir = std::env::temp_dir().join("paron_development_assets_case");
-        std::fs::create_dir_all(dir.join("Previews")).unwrap();
-        std::fs::write(dir.join("Previews/a.txt"), "").unwrap();
-        let is_left_out = |assets: &str| {
-            let settings = ResolvedSettings {
-                settings: resolve(&[
-                    ("ACTION", "install"),
-                    ("SRCROOT", &dir.to_string_lossy()),
-                    ("DEVELOPMENT_ASSET_PATHS", assets),
-                ]),
-                ..ResolvedSettings::default()
-            };
-            settings.leaves_out(&dir.join("previews/a.txt"))
-        };
-        assert!(is_left_out("previews"));
-        assert!(is_left_out("previews/a.txt"));
-        assert!(!is_left_out("Previews"));
-    }
-
-    // What `xcodebuild` leaves out of a build with each pattern.
-    #[test]
-    fn a_pattern_leaves_out_the_files_whose_last_parts_fit() {
-        let files = ["main.c", "a.c", "sub/b.c", "sub/deep/c.c", "sub/deep/Dx.c"];
-        let left_out = |excluded: &str, included: &str| {
-            let settings = ResolvedSettings {
-                settings: resolve(&[
-                    ("EXCLUDED_SOURCE_FILE_NAMES", excluded),
-                    ("INCLUDED_SOURCE_FILE_NAMES", included),
-                ]),
-                ..ResolvedSettings::default()
-            };
-            let mut files = files.to_vec();
-            files.retain(|file| settings.leaves_out(&Path::new("/project").join(file)));
-            files.join(" ")
-        };
-        for (excluded, expected) in [
-            ("a.c", "a.c"),
-            ("dx.c", ""),
-            ("?.c", "a.c sub/b.c sub/deep/c.c"),
-            ("[ab].c", "a.c sub/b.c"),
-            ("[!a-b].c", "sub/deep/c.c"),
-            ("*b*", "sub/b.c"),
-            ("sub", ""),
-            ("sub/deep", ""),
-            ("sub/*", "sub/b.c"),
-            ("deep/*", "sub/deep/c.c sub/deep/Dx.c"),
-            ("*/deep/*", "sub/deep/c.c sub/deep/Dx.c"),
-            ("sub/*/c.c", "sub/deep/c.c"),
-            ("/deep/c.c", ""),
-            ("/project/sub/*", "sub/b.c"),
-        ] {
-            assert_eq!(left_out(excluded, ""), expected, "{excluded}");
-        }
-        assert_eq!(left_out("a.c b.c", "b.c"), "a.c");
-        assert_eq!(left_out("", "b.c"), "");
     }
 }

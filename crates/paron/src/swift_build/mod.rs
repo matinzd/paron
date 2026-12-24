@@ -3,7 +3,7 @@
 mod log;
 mod platforms;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io::{BufRead, BufReader, ErrorKind};
 use std::path::{Path, PathBuf};
@@ -11,12 +11,12 @@ use std::process::{Command, Stdio};
 
 use serde_json::{Value, json};
 
-use crate::command::{BuildTarget, ObjcRuntime, Toolchain};
-use crate::executor::Executor;
 use crate::filetype::{self, Rule};
 use crate::ios::IosSdk;
+use crate::settings::Scope;
 use crate::sign::{SignOptions, SigningIdentity};
 use crate::standin::signing;
+use crate::swift::{BuildTarget, Toolchain};
 
 /// The version that `scripts/build-swift-build.sh` makes, and that `paron` is tested with.
 pub const VERSION: &str = "6.4.4-2";
@@ -146,12 +146,18 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     )?;
     let toolchain = Toolchain::default();
     let mut settings = settings(request.settings, &caches);
-    if switches_on(&description.objects, "ENABLE_MODULE_VERIFIER") {
-        eprintln!(
-            "paron: warning: ENABLE_MODULE_VERIFIER is not used: nothing checks the headers of \
-             the frameworks"
-        );
-        settings.insert("ENABLE_MODULE_VERIFIER".to_string(), "NO".to_string());
+    for (name, reason) in not_possible(&description.objects, request, &sdk) {
+        if name == "ENABLE_ENHANCED_SECURITY" {
+            eprintln!("paron: warning: a part of {name} is not used: {reason}");
+        } else {
+            eprintln!("paron: warning: {name} is not used: {reason}");
+            settings.insert(name.to_string(), "NO".to_string());
+        }
+    }
+    // Also `NO` is an argument that clang does not know.
+    for language in ["C", "CPLUSPLUS"] {
+        let name = format!("CLANG_ENABLE_{language}_TYPED_ALLOCATOR_SUPPORT");
+        settings.insert(name, "compiler-default".to_string());
     }
     add_signing(&mut settings, request.signing);
     if request.archive.is_some() {
@@ -298,8 +304,7 @@ fn target_for(sdk: &IosSdk, version: &str) -> BuildTarget {
     let simulator = if sdk.simulator { "-simulator" } else { "" };
     BuildTarget {
         triple: format!("arm64-apple-ios{version}{simulator}"),
-        sdk_path: Some(sdk.root.clone()),
-        objc_runtime: ObjcRuntime::default(),
+        sdk: sdk.root.clone(),
     }
 }
 
@@ -374,7 +379,7 @@ fn add_swift(
     request: &Request,
 ) -> Result<(), String> {
     let target = target_for(sdk, request.deployment_target.unwrap_or(&sdk.version));
-    Executor::check_swift_toolchain(&target, toolchain).map_err(|error| error.to_string())?;
+    crate::swift::check_version(toolchain, sdk)?;
     crate::swift::check_compatibility(&target)?;
     let (resources, arguments) = crate::swift::resources_and_arguments(&toolchain.swiftc)?;
     settings.insert(
@@ -390,12 +395,79 @@ fn contents<'a>(objects: &'a Value, kind: &'a str) -> impl Iterator<Item = &'a V
     objects.filter(move |it| it["type"] == kind)
 }
 
-/// Whether a project or a target has the setting with the value `YES`.
-fn switches_on(objects: &Value, setting: &str) -> bool {
-    let objects = objects.as_array().into_iter().flatten();
-    let configurations = objects.filter_map(|it| it["contents"]["buildConfigurations"].as_array());
-    let mut configurations = configurations.flatten();
-    configurations.any(|it| it["buildSettings"][setting] == "YES")
+const RUNTIME: &str = "the library that the app needs for it is only in Xcode";
+const ALLOCATORS: &str = "the clang of Linux has no typed allocators";
+
+/// The settings that stop a build on Linux, or that nothing applies, and why. The app works
+/// without each of them.
+const NOT_POSSIBLE: [(&str, &str); 13] = [
+    ("ENABLE_ADDRESS_SANITIZER", RUNTIME),
+    ("ENABLE_THREAD_SANITIZER", RUNTIME),
+    ("ENABLE_UNDEFINED_BEHAVIOR_SANITIZER", RUNTIME),
+    ("CLANG_COVERAGE_MAPPING", RUNTIME),
+    ("GCC_INSTRUMENT_PROGRAM_FLOW_ARCS", RUNTIME),
+    ("CLANG_INSTRUMENT_FOR_OPTIMIZATION_PROFILING", RUNTIME),
+    (
+        "LLVM_LTO",
+        "the linker of Linux cannot read the files that clang makes for it",
+    ),
+    (
+        "MERGED_BINARY_TYPE",
+        "the linker of Linux cannot merge libraries",
+    ),
+    ("CLANG_ENABLE_C_TYPED_ALLOCATOR_SUPPORT", ALLOCATORS),
+    ("CLANG_ENABLE_CPLUSPLUS_TYPED_ALLOCATOR_SUPPORT", ALLOCATORS),
+    (
+        "ENABLE_POINTER_AUTHENTICATION",
+        "the app is for arm64 only, and not for arm64e",
+    ),
+    (
+        "ENABLE_MODULE_VERIFIER",
+        "nothing checks the headers of the frameworks",
+    ),
+    // This one stays on. The allocators are a part of it.
+    ("ENABLE_ENHANCED_SECURITY", ALLOCATORS),
+];
+
+/// The settings of the projects in this build that are not possible here.
+fn not_possible(
+    objects: &Value,
+    request: &Request,
+    sdk: &IosSdk,
+) -> Vec<(&'static str, &'static str)> {
+    let projects = contents(objects, "project").filter_map(|it| it["contents"]["path"].as_str());
+    let mut all = Vec::new();
+    for path in projects.map(Path::new) {
+        // The description of a package has no project file.
+        let Ok((project, _)) = crate::xcproj::open(path) else {
+            continue;
+        };
+        let scope = Scope {
+            project_dir: path.parent().unwrap_or(path).to_path_buf(),
+            // For the settings with a condition.
+            sdk: Some(format!("{}{}", name_of_sdk(request), sdk.version)),
+            arch: Some("arm64".to_string()),
+            overrides: request.settings.clone(),
+            ..Scope::default()
+        };
+        let names = project
+            .targets()
+            .into_iter()
+            .filter_map(|it| it.string("name"));
+        // Another project can have other configurations. Swift Build reports what it cannot read.
+        all.extend(names.filter_map(|name| {
+            let settings = project.written_settings(&name, request.configuration, &scope);
+            settings.ok()
+        }));
+    }
+    let is_on = |name: &str| {
+        let mut values = all.iter().map(|it| it.text(name));
+        values.any(|it| !["", "NO", "none", "compiler-default"].contains(&it))
+    };
+    NOT_POSSIBLE
+        .into_iter()
+        .filter(|(name, _)| is_on(name))
+        .collect()
 }
 
 /// Build a project that names no SDK for the platform of the build. On a Mac, Swift Build takes
@@ -466,24 +538,64 @@ fn files_of_targets<'a>(objects: &'a Value, targets: &[Value]) -> Vec<(&'a Value
     files
 }
 
+/// The compiler of Apple that a file needs, and that `paron` does not have.
+fn missing_compiler(path: &str) -> Option<&'static str> {
+    match filetype::rule(filetype::type_of(Path::new(path))) {
+        Rule::Missing(tool) => Some(tool),
+        _ => None,
+    }
+}
+
+/// `paron resources`: print the files that the target copies or compiles into its bundle, and the
+/// ones that need a compiler of Apple.
+pub fn print_resources(project: &Path, target: &str) -> Result<(), String> {
+    let objects = crate::pif::read(project, None)?.objects;
+    let mut targets = contents(&objects, "target").map(|it| &it["contents"]);
+    let found = targets.find(|it| it["name"] == target);
+    let found = found.ok_or_else(|| {
+        let names = contents(&objects, "target").filter_map(|it| it["contents"]["name"].as_str());
+        let names: Vec<_> = names.collect();
+        format!(
+            "no target '{target}' in the project, which has: {}",
+            names.join(", ")
+        )
+    })?;
+    let files = files_with(&objects, |_| true);
+    let mut lines = BTreeSet::new();
+    for phase in found["buildPhases"].as_array().into_iter().flatten() {
+        let is_copied = phase["type"] == "com.apple.buildphase.resources";
+        for file in phase["buildFiles"].as_array().into_iter().flatten() {
+            let paths = files.iter().filter(|(it, _)| **it == file["fileReference"]);
+            for (_, path) in paths.filter(|(_, path)| !path.is_empty()) {
+                match missing_compiler(path) {
+                    Some(tool) => _ = lines.insert(format!("{path}  [needs {tool}]")),
+                    None if is_copied => _ = lines.insert((*path).to_string()),
+                    None => {}
+                }
+            }
+        }
+    }
+    if lines.is_empty() {
+        println!("{target} has no resources");
+    }
+    for line in lines {
+        println!("  {line}");
+    }
+    Ok(())
+}
+
 /// What to say after a build that failed about the files that need a compiler of Apple.
 ///
 /// Swift Build only says that it can't start the compiler. It is no error before the build,
 /// because the settings can leave a file out, and a project can have a rule for it.
 fn missing_compilers(objects: &Value, targets: &[Value]) -> Option<String> {
-    let missing = |path: &str| match filetype::rule(filetype::type_of(Path::new(path))) {
-        // Swift Build does these itself.
-        Rule::Missing(_) if path.ends_with(".xcappextensionpoints") => None,
-        Rule::Missing(tool) => Some(tool),
-        _ => None,
-    };
-    let files = files_with(objects, |path| missing(path).is_some());
+    let files = files_with(objects, |path| missing_compiler(path).is_some());
     let used = files_of_targets(objects, targets);
     let lines = used.iter().filter_map(|(guid, target)| {
         let (_, path) = files.iter().find(|(file, _)| file == guid)?;
         let name = Path::new(path).file_name()?.display();
         let target = target.as_str().unwrap_or_default();
-        let tool = missing(path)?;
+        let tool = missing_compiler(path)?;
         Some(format!("\n  {name} needs {tool} (in target '{target}')"))
     });
     let lines: String = lines.collect();

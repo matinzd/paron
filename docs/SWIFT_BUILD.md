@@ -8,14 +8,12 @@ paron xcodebuild build -project App.xcodeproj -scheme App \
     -destination 'generic/platform=iOS Simulator'
 ```
 
-It needs Swift Build beside `paron` ([how to get it](#get-swift-build)). The old engine of `paron` is
-still there, until [the last step of the plan](PLAN.md#swift-build). It builds in these cases:
+It needs Swift Build beside `paron` ([how to get it](#get-swift-build)). Without it, a build stops and
+says so. It builds only for iOS.
 
-* `--engine paron` asks for it. `paron test` takes the option too.
-* The build is not for iOS, such as a command line tool.
-* There is no Swift Build. On Linux a warning says so. For a Mac there is none to download.
-
-`--engine swift-build` never takes the old engine, and stops when there is no Swift Build.
+On a Mac, `paron` calls the `xcodebuild` of Xcode, which has Swift Build in it
+([more](USAGE.md#on-a-mac)). With a Swift Build that you compiled there, and its folder in
+`PARON_SWIFT_BUILD`, a Mac builds as Linux does.
 
 The app is in `.build/Build/Products/Debug-iphonesimulator`, beside the project: inside the folder of
 `-derivedDataPath`, the names are the ones of Xcode. The output, the warnings and the errors look
@@ -79,8 +77,7 @@ This is where Swift Build helps most.
 
 * **Workspaces.** `-workspace App.xcworkspace -scheme App` builds the targets of the scheme, also
   from more than one project. A product of one project goes into another without more work. The
-  messages for a wrong workspace or scheme, and the exit codes, are the ones of Xcode. Only Swift
-  Build builds a workspace.
+  messages for a wrong workspace or scheme, and the exit codes, are the ones of Xcode.
 * **Schemes.** `-list` shows the schemes that Xcode shows, with the ones that Xcode makes for a
   target without a scheme file. The schemes of Swift packages, and of the projects that a project
   refers to, are not in the list.
@@ -110,7 +107,7 @@ Apart from the PDF files, one image of a pod and two libraries that Xcode adds f
 app has the same files as the one of Xcode. The first build took 3 min 48 s with 4 processors, up to
 the first missing name.
 
-So both gaps are in `paron`, not in Swift Build. The engine of `paron` has the same two.
+So both gaps are in `paron`, not in Swift Build.
 
 The container needed more for the scripts: `rsync`, `file` and `bsdextrautils`, and a `/bin/sh` that
 is `bash`, as on a Mac. SwiftLint and the code generator of Apollo are programs for the Mac in their
@@ -139,11 +136,10 @@ A manifest is a program, and it runs on Linux here. One that asks for the system
   a widget do not find them.
 * **Names for the images, colours and texts of a catalogue in Swift.** An app that uses
   `Image(.sample)` does not compile. For texts, `xcstringstool` stops with an error.
-* **`-showBuildSettings`** stops with an error.
-* **A Mac.** `paron` has no Swift Build for a Mac to download, so there the old engine builds. A
-  Swift Build that you compile works.
+* **`-showBuildSettings` shows fewer settings than Xcode.** `paron` reads them from the project
+  itself, and leaves out most defaults of Xcode.
 * **The scripts of a scheme**, before and after the build, do not run, with a warning.
-* **Projects for a Mac.** Only the old engine builds for this computer.
+* **Projects for a Mac**, and command line tools. The build stops.
 * **Texts without a named encoding.** Swift Build finds the encoding only on a Mac, and stops on
   Linux. Our change takes UTF-8, or UTF-16 and UTF-32 with a byte-order mark. The texts of a string
   catalogue need it, because the project can't name the encoding of a file that the build makes.
@@ -151,9 +147,7 @@ A manifest is a program, and it runs on Linux here. One that asks for the system
   `paron pif` by the bytes of their names.
 * **iOS versions without the Swift libraries.** The tool that copies them into an app is not tried.
 * **Core Data models, Metal and the other files that need a compiler of Apple.** The build stops, and
-  then names each file, the compiler that it needs and the target. Stickers stop it too. The
-  variables `PARON_IGNORE_UNCOMPILED_SOURCES`, `PARON_COPY_UNCOMPILED_RESOURCES` and
-  `PARON_SKIP_SCRIPTS` are for the old engine only.
+  then names each file, the compiler that it needs and the target. Stickers stop it too.
 * **The check of a module** (`ENABLE_MODULE_VERIFIER`) needs a tool of Xcode. It is off, with a
   warning.
 * **A deployment target before iOS 15** stops the build, as in Xcode 27.
@@ -164,13 +158,12 @@ A manifest is a program, and it runs on Linux here. One that asks for the system
   finds the file and corrects the settings that name one. Swift Build copies it into the app with
   the name on the disk, and Xcode with the one in the project. A warning names the file.
 
-## Compared with the old engine
+## Apps of other people
 
-Both engines built the 74 app targets of 12 open source projects on Linux, for the simulator. The
-old engine builds 49 of them. Swift Build builds the same 49 and 3 more. The deployment target was
-15.0 for projects with an older one. The other 22 stop with both engines, at parts that `paron`
+Of the 74 app targets of 12 open source projects, 52 build on Linux for the simulator. The
+deployment target was 15.0 for projects with an older one. The other 22 stop at parts that `paron`
 does not compile yet: 18 at a storyboard or a xib, and the rest at Core Data, Core ML, a texture
-atlas and a string catalogue.
+atlas and a string catalogue. The engine that `paron` had before built 49 of them.
 
 Swift Build itself crashed twice in some 700 builds, in the Swift library that waits for the output
 of other programs. The next build goes on where that one stopped, so `paron` starts it once more, with a
@@ -185,12 +178,12 @@ warning.
 * The first build of an app is slow, because Swift Build compiles the modules of the SDK. Later ones
   are fast:
 
-| `HelloSwiftUI`, 3 processors | Swift Build | `paron` |
-| --- | --- | --- |
-| First build, no modules yet | 35 to 55 s | 80 s |
-| All again, with the modules | 1.6 s | 1.1 s |
-| One file changed | 1.5 s | not measured |
-| Nothing changed | 0.5 s | 0.4 s |
+| `HelloSwiftUI`, 3 processors | Time |
+| --- | --- |
+| First build, no modules yet | 35 to 55 s |
+| All again, with the modules | 1.6 s |
+| One file changed | 1.5 s |
+| Nothing changed | 0.5 s |
 
 ## How it works
 
@@ -258,10 +251,12 @@ of each part and our changes.
 
 ## The tests
 
-They build the example apps with both engines and compare the apps, sign and archive one with an
-extension, and build a test bundle. They need the SDKs, so GitHub does not run them. Without the
+They build the example apps and compare the files in them with a list that Xcode made
+([`files.txt`](../fixtures/SwiftBuild/files.txt)), sign and archive an app with an extension, and
+build a test bundle. On a Mac, the first test makes the list with Xcode again. The others need Swift
+Build and the SDKs, so GitHub does not run them. Without the
 SDK for a device or the libraries for tests, the tests that need these do nothing. In the container of `make docker-shell`, with Swift Build as
-above and `llvm-21` installed:
+above:
 
 ```sh
 IPHONESIMULATOR_SDK=/path/to/iPhoneSimulator.sdk IPHONEOS_SDK=/path/to/iPhoneOS.sdk \

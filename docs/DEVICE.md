@@ -2,6 +2,9 @@
 
 ## Signing
 
+This is about Linux. On a Mac, Xcode signs with the keychain and the settings of the project
+([`USAGE.md`](USAGE.md#on-a-mac)).
+
 **Signing works** with an identity, and ad-hoc without one. Ad-hoc:
 
 ```
@@ -26,8 +29,7 @@ Sealed Resources version=2 rules=10 files=1
 ```
 
 `PARON_IDENTITY` holds the same `<p12>[:password]` value and is the default for
-`--identity` when building with `-sdk iphoneos`. Simulator and host builds ignore
-it. `paron doctor` checks that the file exists.
+`--identity` when building with `-sdk iphoneos`. Simulator builds ignore it. `paron doctor` checks that the file exists.
 
 Two details cost real time and are worth knowing: only certificates that
 actually **issued** the leaf can be in the chain (a keychain holds several

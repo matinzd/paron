@@ -5,8 +5,6 @@
 //! what the project file says, so the settings, the rules and the order of the build stay
 //! the work of Swift Build. `xcodebuild -dumpPIF` writes the same list on a Mac, and the
 //! tests compare this one with it.
-//!
-//! This is for a trial of that engine. Nothing in a normal build uses it.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -948,7 +946,7 @@ impl<'a> Writer<'a> {
                 let is_exception =
                     exceptions.contains(&file.path) || exceptions.contains(&file.member);
                 let phase = match filetype::rule(&file.file_type) {
-                    Rule::Compile(_) | Rule::Missing(_) | Rule::Unknown => "sources",
+                    Rule::Compile | Rule::Missing(_) | Rule::Unknown => "sources",
                     Rule::Process | Rule::Copy => "resources",
                     Rule::Link => "frameworks",
                     Rule::Nothing => "headers",

@@ -1,4 +1,4 @@
-//! Build the example apps with both engines, and compare the apps.
+//! Build the example projects.
 //!
 //! This needs Swift Build and the SDK of the simulator, which is not free to share. Without them
 //! the tests say so and pass. `docs/SWIFT_BUILD.md` says how to run them.
@@ -26,11 +26,11 @@ fn is_ready() -> bool {
     ready
 }
 
-fn build(project: &Path, name: &str, engine: &str, out: &Path) -> Output {
+fn build(project: &Path, name: &str, out: &Path) -> Output {
     Command::new(env!("CARGO_BIN_EXE_paron"))
         .args(["xcodebuild", "build", "-quiet", "-sdk", "iphonesimulator"])
         .args(["-configuration", "Debug", "-target", name])
-        .args(["--engine", engine, "-project"])
+        .arg("-project")
         .arg(project.join(format!("{name}.xcodeproj")))
         .arg("-derivedDataPath")
         .arg(out)
@@ -67,52 +67,25 @@ fn sort(value: &mut Plist) {
     }
 }
 
-fn info(app: &Path) -> Plist {
-    let data = std::fs::read(app.join("Info.plist")).unwrap();
-    let mut info = parse_any(&data).unwrap();
-    sort(&mut info);
-    let Plist::Dict(dict) = &mut info else {
-        panic!("no dictionary");
-    };
-    // Xcode does the same as Swift Build here. The engine of `paron` also names the icons of an
-    // iPad for an app that is not for it, and an empty launch screen in place of a missing one.
-    let other = [
-        "CFBundleIcons~ipad",
-        "UILaunchScreen",
-        "UILaunchStoryboardName",
-    ];
-    dict.entries_mut()
-        .retain(|(key, _)| !other.contains(&key.as_str()));
-    info
-}
-
+/// Xcode makes the list on a Mac, where `paron` calls it, and Swift Build on Linux.
 #[test]
-fn both_engines_make_the_same_app() {
-    if !is_ready() {
+fn an_app_has_the_files_that_xcode_gives_it() {
+    let has_xcode =
+        cfg!(target_os = "macos") && paron::ios::IosSdk::discover_simulator(None).is_some();
+    if !has_xcode && !is_ready() {
         return;
     }
-    let out = std::env::temp_dir().join("paron_both_engines");
-    for name in [
-        "HelloAssets",
-        "HelloFrameworks",
-        "HelloIOSObjC",
-        "HelloRealistic",
-        "HelloStoryboard",
-        "HelloSwiftUI",
-        "HelloiOS",
-    ] {
+    let out = std::env::temp_dir().join("paron_engine_files");
+    let expected = std::fs::read_to_string(fixtures().join("SwiftBuild/files.txt")).unwrap();
+    for app in expected.split("\n\n") {
+        let (name, expected) = app.split_once(":\n").unwrap();
         let _ = std::fs::remove_dir_all(&out);
-        for engine in ["paron", "swift-build"] {
-            let output = build(&fixtures().join(name), name, engine, &out.join(engine));
-            assert!(output.status.success(), "{name}, {engine}: {output:?}");
-        }
-        let app = format!("{name}.app");
-        let own = out.join("paron").join(name).join(&app);
-        let new = out
-            .join("swift-build/Build/Products/Debug-iphonesimulator")
-            .join(&app);
-        assert_eq!(files_of(&own), files_of(&new), "{name}");
-        assert_eq!(info(&own), info(&new), "{name}");
+        let output = build(&fixtures().join(name), name, &out);
+        assert!(output.status.success(), "{name}: {output:?}");
+        let products = out.join("Build/Products/Debug-iphonesimulator");
+        let files = files_of(&products.join(format!("{name}.app")));
+        let files: Vec<_> = files.iter().filter_map(|it| it.to_str()).collect();
+        assert_eq!(files.join("\n"), expected.trim_end(), "{name}");
     }
     std::fs::remove_dir_all(&out).unwrap();
 }
@@ -143,7 +116,7 @@ fn an_error_looks_like_the_one_of_xcodebuild() {
     code += "int broken(void) { return missing; }\n";
     std::fs::write(&source, code).unwrap();
 
-    let output = build(&project, "HelloIOSObjC", "swift-build", &out.join("made"));
+    let output = build(&project, "HelloIOSObjC", &out.join("made"));
     assert_eq!(output.status.code(), Some(65));
     let text = String::from_utf8(output.stdout).unwrap();
     let source = source.display();
@@ -199,13 +172,13 @@ fn a_storyboard_that_a_mac_compiled_is_in_the_app() {
     let source = source.replace("<objects>", "<objects><unknownView id=\"no-pa-ro\"/>");
     std::fs::write(screens.join("Main.storyboard"), source).unwrap();
     let refused = folder.join("refused");
-    let refused = build(&project, "HelloStoryboard", "swift-build", &refused);
+    let refused = build(&project, "HelloStoryboard", &refused);
     assert_eq!(refused.status.code(), Some(65));
 
     std::fs::create_dir(screens.join("Main.storyboardc")).unwrap();
     std::fs::write(screens.join("Main.storyboardc/Info.plist"), "from a Mac").unwrap();
     let made = folder.join("made");
-    let output = build(&project, "HelloStoryboard", "swift-build", &made);
+    let output = build(&project, "HelloStoryboard", &made);
     let errors = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "{errors}");
     let line = "warning: support for storyboards and xibs is experimental";
@@ -258,6 +231,43 @@ exit 1
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
+/// Each of these stopped the build at a tool or a library that Linux does not have.
+#[test]
+fn a_setting_that_is_not_possible_on_linux_is_named_and_left_out() {
+    if !is_ready() {
+        return;
+    }
+    let out = std::env::temp_dir().join("paron_engine_settings");
+    let _ = std::fs::remove_dir_all(&out);
+    let project = out.join("HelloIOSObjC");
+    copy_example("HelloIOSObjC", &project);
+    let file = project.join("HelloIOSObjC.xcodeproj/project.pbxproj");
+    let text = std::fs::read_to_string(&file).unwrap();
+    let names = [
+        "ENABLE_ADDRESS_SANITIZER",
+        "CLANG_COVERAGE_MAPPING",
+        "CLANG_INSTRUMENT_FOR_OPTIMIZATION_PROFILING",
+        "LLVM_LTO",
+        "ENABLE_ENHANCED_SECURITY",
+        "ENABLE_POINTER_AUTHENTICATION",
+    ];
+    let on: String = names.iter().map(|it| format!("{it} = YES; ")).collect();
+    let start = "buildSettings = {";
+    let on = text.replace(
+        start,
+        &format!("{start} {on} \"MERGED_BINARY_TYPE[sdk=iphone*]\" = manual;"),
+    );
+    std::fs::write(&file, on).unwrap();
+    let output = build(&project, "HelloIOSObjC", &out.join("made"));
+    let errors = String::from_utf8(output.stderr).unwrap();
+    assert!(output.status.success(), "{errors}");
+    for name in names.iter().chain(&["MERGED_BINARY_TYPE"]) {
+        let line = format!("{name} is not used: ");
+        assert_eq!(errors.matches(&line).count(), 1, "{name}: {errors}");
+    }
+    std::fs::remove_dir_all(&out).unwrap();
+}
+
 #[test]
 fn a_missing_compiler_has_a_name() {
     if !is_ready() {
@@ -268,7 +278,7 @@ fn a_missing_compiler_has_a_name() {
     let project = out.join("HelloSwiftUI");
     copy_example("HelloSwiftUI", &project);
     std::fs::write(project.join("HelloSwiftUI/Sleep.mlmodel"), "").unwrap();
-    let output = build(&project, "HelloSwiftUI", "swift-build", &out.join("made"));
+    let output = build(&project, "HelloSwiftUI", &out.join("made"));
     assert_eq!(output.status.code(), Some(65));
     let errors = String::from_utf8(output.stderr).unwrap();
     let line =
@@ -368,7 +378,7 @@ fn an_archive_has_an_extension_with_its_own_entitlements() {
     let folder = out.join("identity");
     let options = identity(&folder);
     let output = Command::new(env!("CARGO_BIN_EXE_paron"))
-        .args(["xcodebuild", "archive", "--engine", "swift-build"])
+        .args(["xcodebuild", "archive"])
         .args(["-scheme", "HelloExtension", "-project"])
         .arg(fixtures().join("HelloExtension/HelloExtension.xcodeproj"))
         .args(["-destination", "generic/platform=iOS"])
@@ -390,7 +400,8 @@ fn an_archive_has_an_extension_with_its_own_entitlements() {
     assert!(text.contains(warning) || errors.contains(warning), "{text}");
 
     let app = out.join("App.xcarchive/Products/Applications/HelloExtension.app");
-    let Plist::Dict(info) = info(&app) else {
+    let info = std::fs::read(app.join("Info.plist")).unwrap();
+    let Plist::Dict(info) = parse_any(&info).unwrap() else {
         panic!("no dictionary");
     };
     let team = info.get("Team").and_then(Plist::as_str_value);
@@ -483,7 +494,7 @@ fn the_simulator_gets_the_entitlements_in_the_program() {
     let out = std::env::temp_dir().join("paron_engine_simulated");
     let _ = std::fs::remove_dir_all(&out);
     let output = Command::new(env!("CARGO_BIN_EXE_paron"))
-        .args(["xcodebuild", "build", "--engine", "swift-build"])
+        .args(["xcodebuild", "build"])
         .args(["-scheme", "HelloExtension", "-project"])
         .arg(fixtures().join("HelloExtension/HelloExtension.xcodeproj"))
         .args(["-destination", "generic/platform=iOS Simulator"])

@@ -6,46 +6,11 @@
 
 use std::path::Path;
 
-/// The language of a source file.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Lang {
-    Swift,
-    C,
-    ObjC,
-    Cpp,
-    ObjCpp,
-    /// Assembly, which goes through the C preprocessor first.
-    Assembly,
-}
-
-impl Lang {
-    /// What `clang -x` calls the language. Swift has a compiler of its own.
-    pub fn clang_name(self) -> Option<&'static str> {
-        match self {
-            Lang::Swift => None,
-            Lang::C => Some("c"),
-            Lang::ObjC => Some("objective-c"),
-            Lang::Cpp => Some("c++"),
-            Lang::ObjCpp => Some("objective-c++"),
-            Lang::Assembly => Some("assembler-with-cpp"),
-        }
-    }
-
-    /// Whether the C++ standard library has to be linked.
-    pub fn is_cpp(self) -> bool {
-        matches!(self, Lang::Cpp | Lang::ObjCpp)
-    }
-
-    pub fn is_objc(self) -> bool {
-        matches!(self, Lang::ObjC | Lang::ObjCpp)
-    }
-}
-
 /// What a build does with a file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Rule {
     /// A compiler makes an object of it.
-    Compile(Lang),
+    Compile,
     /// Xcode has a tool for it and `paron` does not. The text names the tool.
     Missing(&'static str),
     /// A resource that is compiled or converted, in whichever phase it is.
@@ -72,33 +37,21 @@ const MIG: Rule = Rule::Missing("`mig`, which produces source files");
 
 /// The extensions of each type, the type, and its rule.
 const TYPES: &[(&str, &str, Rule)] = &[
-    ("swift", "sourcecode.swift", Rule::Compile(Lang::Swift)),
-    ("c", "sourcecode.c.c", Rule::Compile(Lang::C)),
-    ("i", "sourcecode.c.c.preprocessed", Rule::Compile(Lang::C)),
-    ("m", "sourcecode.c.objc", Rule::Compile(Lang::ObjC)),
-    (
-        "mi",
-        "sourcecode.c.objc.preprocessed",
-        Rule::Compile(Lang::ObjC),
-    ),
+    ("swift", "sourcecode.swift", Rule::Compile),
+    ("c", "sourcecode.c.c", Rule::Compile),
+    ("i", "sourcecode.c.c.preprocessed", Rule::Compile),
+    ("m", "sourcecode.c.objc", Rule::Compile),
+    ("mi", "sourcecode.c.objc.preprocessed", Rule::Compile),
     (
         "cp cpp cc cxx c++ C tcc",
         "sourcecode.cpp.cpp",
-        Rule::Compile(Lang::Cpp),
+        Rule::Compile,
     ),
-    (
-        "ii",
-        "sourcecode.cpp.cpp.preprocessed",
-        Rule::Compile(Lang::Cpp),
-    ),
-    ("mm M", "sourcecode.cpp.objcpp", Rule::Compile(Lang::ObjCpp)),
-    (
-        "mii",
-        "sourcecode.cpp.objcpp.preprocessed",
-        Rule::Compile(Lang::ObjCpp),
-    ),
-    ("s", "sourcecode.asm", Rule::Compile(Lang::Assembly)),
-    ("asm", "sourcecode.asm.asm", Rule::Compile(Lang::Assembly)),
+    ("ii", "sourcecode.cpp.cpp.preprocessed", Rule::Compile),
+    ("mm M", "sourcecode.cpp.objcpp", Rule::Compile),
+    ("mii", "sourcecode.cpp.objcpp.preprocessed", Rule::Compile),
+    ("s", "sourcecode.asm", Rule::Compile),
+    ("asm", "sourcecode.asm.asm", Rule::Compile),
     ("h pch", "sourcecode.c.h", Rule::Nothing),
     (
         "hp hpp hxx h++ H pch++ hh ipp",
@@ -177,7 +130,7 @@ const TYPES: &[(&str, &str, Rule)] = &[
     (
         "xcappextensionpoints",
         "text.plist.xcappextensionpoints",
-        Rule::Missing("Xcode, which makes a .appextensionpoints"),
+        Rule::Process,
     ),
     ("docc", "folder.documentationcatalog", Rule::Nothing),
     ("java", "sourcecode.java", Rule::Unknown),
@@ -293,19 +246,20 @@ mod tests {
 
     #[test]
     fn each_extension_has_the_language_that_xcode_gives_it() {
-        for (names, lang) in [
-            ("a.swift", Lang::Swift),
-            ("a.c a.i", Lang::C),
-            ("a.m a.mi", Lang::ObjC),
+        for (names, kind) in [
+            ("a.swift", "sourcecode.swift"),
+            ("a.c a.i", "sourcecode.c.c"),
+            ("a.m a.mi", "sourcecode.c.objc"),
             (
                 "a.cpp a.cc a.cxx a.cp a.c++ a.C a.CPP a.ii a.tcc",
-                Lang::Cpp,
+                "sourcecode.cpp.cpp",
             ),
-            ("a.mm a.M", Lang::ObjCpp),
-            ("a.s a.S a.asm", Lang::Assembly),
+            ("a.mm a.M", "sourcecode.cpp.objcpp"),
+            ("a.s a.S a.asm", "sourcecode.asm"),
         ] {
             for name in names.split(' ') {
-                assert_eq!(rule_of(name), Rule::Compile(lang), "{name}");
+                assert!(type_of(Path::new(name)).starts_with(kind), "{name}");
+                assert_eq!(rule_of(name), Rule::Compile, "{name}");
             }
         }
     }
@@ -335,7 +289,7 @@ mod tests {
 
     #[test]
     fn a_type_without_a_rule_takes_the_one_of_its_parent() {
-        assert_eq!(rule("sourcecode.c.c.unheard-of"), Rule::Compile(Lang::C));
+        assert_eq!(rule("sourcecode.c.c.unheard-of"), Rule::Compile);
         assert_eq!(rule("text.unheard-of"), Rule::Copy);
     }
 }

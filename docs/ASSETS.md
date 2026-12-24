@@ -1,5 +1,7 @@
 # Assets and storyboards
 
+This is about Linux. On a Mac, Xcode compiles these files.
+
 `actool` compiles `.xcassets` into `Assets.car`, and `ibtool` compiles a
 `.storyboard` into a `.storyboardc` and a `.xib` into a `.nib`. `paron` compiles
 simple storyboards itself ([`STORYBOARDS.md`](STORYBOARDS.md) records the
@@ -21,7 +23,7 @@ git add Resources/Assets.car
 ships *that* instead of the
 source, so the project does not even have to change.
 
-**2. Compile on a Mac as part of the build.** A `PBXShellScriptBuildPhase` runs any
+**2. Compile on a Mac as part of the build.** A script phase of the project runs any
 command, so a project can fetch the artefacts from a Mac over `ssh` — or a macOS
 CI job can compile them and hand them to the Linux build.
 
@@ -47,9 +49,7 @@ for each scale, device and appearance, a colour has the same components, and the
 shows on the home screen.
 [`CAR.md`](CAR.md) records the format.
 
-A launch storyboard does not need a compiler: when
-no compiled one ships beside the sources, the bundle's plist gets the file-free
-`UILaunchScreen` dictionary instead, so the app launches with a blank launch
-screen rather than failing.
+A launch storyboard compiles like any other one. When it has a part that `paron` does not know, the
+app gets an empty launch screen, with a warning, and the build goes on.
 
 What is left out or stops the build is in [`LIMITATIONS.md`](LIMITATIONS.md).

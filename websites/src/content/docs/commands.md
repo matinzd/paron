@@ -26,11 +26,11 @@ The action is `build`, `clean` or `archive`. Without one, Paron builds. An optio
 | Option | What it does |
 | --- | --- |
 | `-project <path>` | The project |
-| `-workspace <path>` | A workspace, in the place of a project. It needs `-scheme`, and builds on Linux only |
+| `-workspace <path>` | A workspace, in the place of a project. It needs `-scheme` |
 | `-target <name>` | The target. Not needed when the project has only one |
 | `-scheme <name>` | Builds the targets of a scheme |
 | `-configuration <name>` | The configuration. Without it, Paron takes the one of the scheme, or the default of the project |
-| `-sdk <name>` | `iphoneos` or `iphonesimulator`. Without it, the project chooses on Linux, and on a Mac the build is for the Mac |
+| `-sdk <name>` | `iphoneos` or `iphonesimulator`. Without it, the project chooses |
 | `-derivedDataPath <path>` | The folder for all results. The default is `.build` beside the project |
 | `-archivePath <path>` | The folder for the archive |
 | `-list` | Lists targets, configurations and schemes |
@@ -42,12 +42,11 @@ The action is `build`, `clean` or `archive`. Without one, Paron builds. An optio
 
 ### Options that only Paron has
 
-Apple's `xcodebuild` does not have these.
+Apple's `xcodebuild` does not have these. On a Mac, only `--team` and `--ipa` work: Xcode uses its own SDK, and signs with your keychain.
 
 | Option | What it does |
 | --- | --- |
 | `--sdk-root <path>` | The SDK folder. It wins over `IPHONEOS_SDK` |
-| `--engine <name>` | `swift-build` or `paron`. On Linux, Paron builds iOS apps with [Swift Build](https://github.com/matinzd/paron/blob/master/docs/SWIFT_BUILD.md), the engine inside Xcode. On a Mac it builds with its own engine |
 | `--identity <p12>[:password]` | The certificate and key to sign with |
 | `--certificate-chain <pem>` | The certificates that issued yours |
 | `--profile <file>` | The provisioning profile |
@@ -76,8 +75,3 @@ They are the codes of `xcodebuild`.
 | `PARON_IDENTITY` | The same as `--identity` |
 | `PARON_LD64_LLD` | On Linux, the folder with the `ld64.lld` to use |
 | `PARON_SWIFT_BUILD` | The folder with Swift Build, when it is not beside `paron` |
-| `PARON_SKIP_SCRIPTS` | When set, the shell scripts of the project do not run |
-| `PARON_IGNORE_UNCOMPILED_SOURCES` | When set, the build goes on without sources that need a compiler of Apple, such as Metal |
-| `PARON_COPY_UNCOMPILED_RESOURCES` | When set, such resources are copied as they are |
-
-The last three work with the engine of Paron only. The last two can give an app that fails when it runs.

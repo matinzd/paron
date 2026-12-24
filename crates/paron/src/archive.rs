@@ -64,10 +64,10 @@ pub fn write_archive(
     fs::create_dir_all(&symbols)?;
     for folder in &properties.debug_symbols {
         let name = folder.file_name().unwrap_or_default();
-        crate::package::copy_tree(folder, &symbols.join(name), &[])?;
+        crate::package::copy_tree(folder, &symbols.join(name))?;
     }
     // The signature is of every file, so nothing is left out.
-    crate::package::copy_tree(app, &products.join(app_name), &[])?;
+    crate::package::copy_tree(app, &products.join(app_name))?;
 
     let info = archive_info(app_name, properties);
     fs::write(archive_path.join("Info.plist"), info)?;

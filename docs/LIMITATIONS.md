@@ -9,10 +9,9 @@ A project with a storyboard or a xib, or with an asset catalogue, also gets one 
 support for it is experimental. The line stays until that area is complete. It does not stop the
 build.
 
-On Linux, [Swift Build](SWIFT_BUILD.md) builds iOS apps, and it has
-[limits of its own](SWIFT_BUILD.md#what-does-not-work). The sections [Parts of a
-project](#parts-of-a-project) and [Projects and toolchain](#projects-and-toolchain) are about the old
-engine, which `--engine paron` chooses and which builds on a Mac.
+This is about Linux. On a Mac, `paron xcodebuild` calls the `xcodebuild` of Xcode, which has none of
+these limits. The ones of [Swift Build](SWIFT_BUILD.md#what-does-not-work) on Linux are in its own
+document.
 
 ## Storyboards and xibs
 
@@ -113,93 +112,68 @@ An `Assets.car` compiled on a Mac has none of these limits ([`ASSETS.md`](ASSETS
 * **Metal shaders, Core Data models, Core ML models, intent definitions and texture atlases**
   stop the build, which names the compiler they need. So do `lex`, `yacc`, `mig`, `iig`,
   DTrace and OpenCL sources. An app without its `default.metallib` or `.momd` would fail when it
-  runs. `PARON_IGNORE_UNCOMPILED_SOURCES` and `PARON_COPY_UNCOMPILED_RESOURCES` override this
-  with the old engine only.
+  runs.
 * **The scenes in a `.scnassets` folder** are copied and not converted, with a warning. Xcode
   makes them load faster, and changes a `.dae` file into a form that iOS can read.
 * **A string catalogue with substitutions** (`%#@files@`) stops the build.
-* **A launch screen storyboard or xib** is not used, with a warning: the app starts with an empty
-  launch screen, and still fills the whole screen. One that is compiled on a Mac is used
-  ([`ASSETS.md`](ASSETS.md)). One that `paron` cannot compile is left out, with a warning that says
-  why: code that loads it by name then fails.
+* **A launch screen with a part that `paron` does not know** is empty, with a warning that names the
+  part. One that is compiled on a Mac is used as it is ([`ASSETS.md`](ASSETS.md)).
 
 ## Parts of a project
 
-`paron` builds an app, a command line tool, a unit test bundle, and the frameworks and the static
-and dynamic libraries that they use. Another product type is refused by name. The build names what
-it leaves out of a project:
-
 | Part of the project | What happens |
 | --- | --- |
-| A resource bundle of the project | stops the build when the app links or contains it, because the app needs it. A warning when the app only depends on it: the app of Xcode does not have it either |
-| An app extension, a watch app, an app clip or a tool | a warning, and the app does not have it |
-| The app that a test bundle runs in | a warning: it is compiled for its module, and the tests run without it |
-| An aggregate target or an external build system | stops the build, because it can make code or resources |
-| A product of another `.xcodeproj` | stops the build when the target links or copies it. A warning when it only depends on it |
-| A build rule of the project | stops the build when the target has a file for it |
-| An `.xcframework` without a framework for the platform, or with a static library | stops the build |
-| Public headers of a library that is not a framework, and phases for Mac such as Rez and AppleScript | a warning |
-| A plug-in of a Swift package, and the `swiftSettings` and `linkerSettings` of a package | a warning |
-| A file in a Swift package that is not a Swift file | a warning |
-| The other targets of a scheme, and its scripts before and after the build | a warning |
+| A watch app | a warning, and the app for the phone does not have it |
+| A target for macOS, watchOS or tvOS, and a command line tool | stops the build |
+| The app that a test bundle runs in | the app is built, and the tests run without it |
+| A plug-in of a Swift package | a warning: it does not run |
+| The traits of a Swift package | stop the build |
+| The scripts of a scheme, before and after the build | a warning: they do not run |
+
+## Build settings
+
+Swift Build applies the settings as Xcode does. These are left out, each with a warning that names it:
+
+* **Sanitizers, code coverage and instruments for profiles.** The app needs a library that only Xcode
+  has.
+* **Link-time optimization of C and Objective-C** (`LLVM_LTO`). The linker cannot read the files that
+  clang makes for it. The one of Swift works.
+* **Merged libraries** (`MERGED_BINARY_TYPE`). The libraries stay separate, and the app has them.
+* **Typed allocators**, also as a part of `ENABLE_ENHANCED_SECURITY`, and pointer authentication.
+* **The check of a module** (`ENABLE_MODULE_VERIFIER`).
+
+A setting on the command line with a condition, such as `NAME[sdk=iphoneos*]=value`, stops the build.
+Xcode takes the condition as a part of the value.
+
+`-showBuildSettings` shows the settings of the project and the ones that `paron` knows. Xcode shows
+its defaults too.
 
 ## Projects and toolchain
 
-* **Some build settings are not applied.** The settings of the compilers and of the linker give
-  the arguments that Xcode gives. A setting that changes the app and that `paron` cannot apply
-  prints a warning with its name: the sanitizers, code coverage, profiles, link-time optimization
-  (`LLVM_LTO`, `SWIFT_LTO`), mergeable libraries, typed allocators and pointer authentication.
-  The settings of the other tools do the same: more options for `actool` and `ibtool`, the
-  format of property lists and `.strings` files, which files are copied, more options for
-  `codesign`, and another compiler. [`COVERAGE.md`](COVERAGE.md#all-build-settings) lists them as
-  **Refused**. The other settings change nothing in an app, and
-  [`idle.txt`](../crates/inventory/idle.txt) says why.
-* **Some build settings on the command line are not applied**, with a warning: those that say
-  where files go, such as `SYMROOT` and `CONFIGURATION_BUILD_DIR` (use `-derivedDataPath`), the
-  architecture, and in Swift packages the settings of the Swift compiler. One with a condition,
-  such as `NAME[sdk=iphoneos*]=value`, stops the build. Xcode takes the condition as a part of
-  the value.
-* **Property lists and `.strings` files are copied as text.** Xcode makes them binary, and
-  compresses a PNG that is not in a catalogue. iOS reads both forms.
 * **The names of resources in code**, such as `Image(.photo)` and `Text(.welcome)`, need code that
   Xcode writes for a catalogue. `paron` does not write it, so the compiler stops at such a name.
 * **App Intents have no `Metadata.appintents`**, with a warning: Siri, Shortcuts and Spotlight do
   not find the intents of the app.
-* **On-demand resources** are in the app itself, without their tags, with a warning.
-* **An embedded framework keeps its symbols.** Xcode strips them from the app in an archive.
-* **A framework is for the app that contains it.** `paron` builds it for one architecture, and
-  without the files that only other projects read: `.swiftinterface`, `.abi.json` and `.tbd`. A
-  framework with static code has no signature until an app contains it. A framework for macOS does
-  not have the folders with versions that Xcode makes there.
+* **On-demand resources of a catalogue** are in the app itself, without their tags, with a warning.
+* **A PNG that is not in a catalogue** is copied as it is. Xcode makes it smaller. iOS reads both.
 * **The `Info.plist` has no version of Xcode**: `DTXcode`, `DTXcodeBuild` and
   `BuildMachineOSBuild` are left out, because Linux has none. The App Store may ask for them.
-* **An archive is for an app.** Xcode also makes one for a framework; `paron` stops with an error.
-* **No `.dSYM` file**, and an archive keeps its symbols. Each has a warning. `SKIP_INSTALL` and
-  `INSTALL_PATH` of an app do not change its archive, with a warning.
 * **An app for a device has an ad-hoc signature** when no identity is given, with a warning. Xcode
   stops such a build.
 * **On Linux, the case of the letters counts in code**: `#import "view.h"` does not find
   `View.h`, and neither does a search path. The files that a project names are found in any case.
-* **A header is found by its path.** Xcode also finds each header of the project by its name
-  alone. Here the folder must be in `HEADER_SEARCH_PATHS` or `USER_HEADER_SEARCH_PATHS`, or the
-  compiler stops.
-* **An XML property list with a `<![CDATA[…]]>` section**, for example an `Info.plist`, stops the
-  build with `malformed XML plist`. Apple's tools read it. Write the text without the section,
-  with `&lt;` and `&amp;`.
 * **The SDK must be supplied**, from an Xcode installation. `paron` never ships it.
 * **Swift must have the major and minor version of the SDK's compiler**, 6.4 for an Xcode 27
   SDK. Another version is refused ([`USAGE.md`](USAGE.md#the-swift-toolchain)).
-* **On Linux, some macros of Apple's frameworks are missing**, and a file that uses one stops the
+* **Some macros of Apple's frameworks are missing**, and a file that uses one stops the
   build with the name of the macro: `@Generable` and the others of FoundationModels, and the
   macros of AppIntents and TipKit. The ones of SwiftUI, SwiftData, Foundation and Observation
   work ([`SWIFT.md`](SWIFT.md#the-macros)).
-* **On Linux, Swift cannot use C++ directly** (`SWIFT_OBJC_INTEROP_MODE = objcxx`): the toolchain
+* **Swift cannot use C++ directly** (`SWIFT_OBJC_INTEROP_MODE = objcxx`): the toolchain
   has no `Cxx` module for iOS. Swift can use C++ through Objective-C.
-* **On Linux, a Swift app for an iOS before 12.2** stops the build. The compiler needs a file that
-  only Xcode has. Xcode 27.2 itself supports iOS 15.0 and later.
-* **On Linux, a Swift app for iOS 15.0 to 15.3** needs a library that `paron sdk prepare` copies
+* **A deployment target before iOS 15** stops the build, as in Xcode 27.
+* **A Swift app for iOS 15.0 to 15.3** needs a library that `paron sdk prepare` copies
   from Xcode. Without it, the build stops and says so.
-* **A Swift package that depends on other packages or declares resources** is refused.
 * **iOS only.** watchOS and tvOS are not supported.
 * **No install command.** Use `devicectl` on a Mac or `ideviceinstaller` on Linux
   ([`DEVICE.md`](DEVICE.md#installing)).

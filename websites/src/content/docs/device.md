@@ -17,6 +17,11 @@ An iPhone only installs an app that is signed with a certificate, and with a pro
 
 Signing uses `openssl`.
 
+> [!NOTE]
+> **This is for Linux**
+>
+> On a Mac, Xcode signs the app with your keychain and the settings of the project. You do not need these files. Go on with [Install and start](#install-and-start).
+
 ## Build and sign
 
 ```sh
@@ -27,7 +32,7 @@ paron xcodebuild -project MyApp.xcodeproj -target MyApp -sdk iphoneos \
 
 `--identity` does the same as `PARON_IDENTITY`, but a password on the command line is visible to other programs.
 
-If the file has more than one certificate, Paron takes the newest one that is still valid. On a Mac it also finds the profiles that Xcode downloaded, so you can leave out `--profile`.
+If the file has more than one certificate, Paron takes the newest one that is still valid.
 
 Without an identity the app gets an ad-hoc signature, and the build prints a warning. A device does not install such an app.
 
@@ -36,7 +41,8 @@ Without an identity the app gets an ad-hoc signature, and the build prints a war
 On a Mac, use `devicectl`:
 
 ```sh
-xcrun devicectl device install app --device <udid> .build/MyApp/MyApp.app
+xcrun devicectl device install app --device <udid> \
+    .build/Build/Products/Debug-iphoneos/MyApp.app
 xcrun devicectl device process launch --device <udid> com.example.myapp
 ```
 
