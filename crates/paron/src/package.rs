@@ -555,6 +555,34 @@ pub(crate) fn compile_storyboard(
     for warning in storyboard::warnings(&document, is_base) {
         eprintln!("paron: warning: {}: {warning}", source.display());
     }
+    write_interface(&compiled, target)
+}
+
+/// Whether a file is a storyboard that Interface Builder made for the launch screen.
+pub(crate) fn is_launch_storyboard(source: &Path) -> bool {
+    let document = fs::read_to_string(source).map(|text| crate::formats::xml::parse(&text));
+    let is_storyboard = source.extension().is_some_and(|it| it == "storyboard");
+    is_storyboard
+        && matches!(document, Ok(Ok(document)) if document.attribute("launchScreen") == Some("YES"))
+}
+
+/// Write a storyboard with one empty screen, in the place of a launch screen that cannot be
+/// compiled.
+pub(crate) fn write_empty_launch_screen(target: &Path, minimum_os: Option<&str>) -> io::Result<()> {
+    let failed = |error: String| io::Error::new(io::ErrorKind::InvalidData, error);
+    let text = include_str!("ib/empty_launch_screen.storyboard");
+    let document = crate::formats::xml::parse(text).map_err(failed)?;
+    let options = storyboard::Options {
+        module: None,
+        is_base: false,
+        minimum_os,
+    };
+    let compiled = storyboard::compile_for(&document, "LaunchScreen", options)
+        .map_err(|error| failed(error.to_string()))?;
+    write_interface(&compiled, target)
+}
+
+fn write_interface(compiled: &storyboard::CompiledStoryboard, target: &Path) -> io::Result<()> {
     // A storyboard compiles to a directory of nibs; a xib to one `.nib` file.
     if compiled.files.len() == 1 && compiled.files[0].name.ends_with(".nib") {
         if let Some(parent) = target.parent() {

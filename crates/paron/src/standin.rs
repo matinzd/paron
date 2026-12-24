@@ -13,7 +13,9 @@ use crate::assets::catalog;
 use crate::formats::plist::{Plist, PlistDict};
 use crate::formats::xmlplist::to_xml;
 use crate::ib::storyboard;
-use crate::package::{compile_storyboard, set_assets};
+use crate::package::{
+    compile_storyboard, is_launch_storyboard, set_assets, write_empty_launch_screen,
+};
 
 /// The version of the tools in Xcode 27.2, whose output paron is compared with. Swift Build
 /// chooses some options by it.
@@ -180,7 +182,16 @@ fn interface(call: &Call<'_>) -> Result<()> {
             }
             (None, None) => return Err(refused("there is no place for the output".to_string())),
         };
-        compile_storyboard(input, &output, call.value("--module"), minimum_os)?;
+        match compile_storyboard(input, &output, call.value("--module"), minimum_os) {
+            Err(error) if error.kind() == ErrorKind::Unsupported && is_launch_storyboard(input) => {
+                eprintln!(
+                    "warning: {error}: the launch screen is empty, and also what code of the app \
+                     loads from this storyboard"
+                );
+                write_empty_launch_screen(&output, minimum_os)?;
+            }
+            done => done?,
+        }
     }
     // The launch storyboard and the like are named by settings, not by the document.
     call.write_info(PlistDict::from_entries(Vec::new()))
@@ -394,6 +405,35 @@ mod tests {
             assert!(app.join(name).is_file(), "{name}");
         }
         assert!(out.join("info.plist").is_file());
+    }
+
+    #[test]
+    fn a_launch_screen_that_does_not_compile_is_empty() {
+        let out = folder("launch");
+        let source = out.join("LaunchScreen.storyboard");
+        let compile = |attribute: &str, content: &str| {
+            let text = format!(
+                "<document {attribute} initialViewController=\"b\"><scenes><scene sceneID=\"a\">\
+                 <objects><viewController id=\"b\">{content}</viewController></objects></scene>\
+                 </scenes></document>"
+            );
+            fs::write(&source, text).unwrap();
+            let _ = fs::remove_dir_all(out.join("LaunchScreen.storyboardc"));
+            let folder = out.to_str().unwrap();
+            let source = source.to_str().unwrap();
+            run("ibtool", &[source, "--compilation-directory", folder])
+        };
+        let launch = "launchScreen=\"YES\"";
+        assert_eq!(compile(launch, "<layoutGuides/>"), 0);
+        let nib = out.join("LaunchScreen.storyboardc/ELS-VC-001-view-ELS-VW-001.nib");
+        assert!(nib.is_file());
+        // Any other screen has to be right, and so does the file.
+        assert_eq!(compile("", "<layoutGuides/>"), 1);
+        assert_eq!(compile(launch, "<layoutGuides>"), 1);
+        assert_eq!(fs::read_dir(&out).unwrap().count(), 1);
+        // One that compiles stays as it is.
+        assert_eq!(compile(launch, ""), 0);
+        assert!(!nib.exists());
     }
 
     #[test]
