@@ -17,6 +17,10 @@ const notes = {
       const kind = /^\[!(NOTE|WARNING)\]\s/.exec(ctx.textContent(first))?.[1].toLowerCase();
       const title = first.children.find((child) => child.tagName === "strong");
       if (!kind || !title) throw new Error("A note needs [!NOTE] or [!WARNING], and a title in bold");
+      // The title replaces its paragraph, so other text in it would disappear.
+      if (!ctx.textContent(first).trim().endsWith(`]\n${ctx.textContent(title)}`)) {
+        throw new Error("A note needs its title on a line of its own, and an empty line (`>`) after it");
+      }
       const icon = { type: "raw", value: `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[kind]}</svg>` };
       const className = kind === "note" ? ["pn-note"] : ["pn-note", `pn-note--${kind}`];
       ctx.replaceNode(node, { type: "element", tagName: "div", properties: { className }, children: [icon, title, ...rest] });

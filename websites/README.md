@@ -1,7 +1,7 @@
 # The website of Paron
 
 The start page and the documentation of Paron, for paron.dev. Made with
-[Astro](https://astro.build) 7, and with Markdown files for the text. It needs Node.js 22.23 or newer.
+[Astro](https://astro.build) 7, and with Markdown files for the text. It needs Node.js 22.23.4 or newer.
 
 ```sh
 npm ci
@@ -30,7 +30,8 @@ To change a colour, change `src/styles/brand/tokens.css`. The two `theme-color` 
 The pages are plain Markdown, and GitHub shows them well too.
 
 * Link to another page as a file: `[Install](install.md#get-the-ios-sdk)`.
-* A note starts with `> [!NOTE]` or `> [!WARNING]`, and then has its title in bold.
+* A note starts with `> [!NOTE]` or `> [!WARNING]`, then has its title in bold, an empty
+  line (`>`), and its text.
 * The heading above a table is also its name for a screen reader, so give each table its own heading.
 * A block of commands with the language `sh` gets a copy button.
 
