@@ -14,8 +14,11 @@ fn fixtures() -> PathBuf {
 }
 
 fn is_ready() -> bool {
-    let ready = paron::swift_build::find().is_ok()
-        && paron::ios::IosSdk::discover_simulator(None).is_some();
+    // As `paron` itself looks for it: this program is in another folder.
+    let paron = Path::new(env!("CARGO_BIN_EXE_paron")).parent().unwrap();
+    let is_there = std::env::var_os("PARON_SWIFT_BUILD").is_some()
+        || paron.join("../lib/paron/swift-build").is_dir();
+    let ready = is_there && paron::ios::IosSdk::discover_simulator(None).is_some();
     if !ready {
         eprintln!("skipping: no Swift Build, or no SDK of the simulator");
     }

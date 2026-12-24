@@ -138,8 +138,16 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
         let installed = folders.installed.display().to_string();
         settings.insert("DSTROOT".to_string(), installed);
     }
-    if has_swift(&description.objects) {
-        add_swift(&mut settings, &toolchain, &sdk, request)?;
+    let guids = guids(&description.objects, request)?;
+    let swift = swift_files(&description.objects);
+    if !swift.is_empty() {
+        match add_swift(&mut settings, &toolchain, &sdk, request) {
+            // Another target of the project can have the Swift code.
+            Err(error) if !needs(&description.objects, &guids, &swift) => {
+                eprintln!("paron: warning: a target with Swift code does not build: {error}");
+            }
+            result => result?,
+        }
     }
     // The function behind `#available`, which clang needs too. For the first iOS that it can be.
     let oldest = target_for(&sdk, "12.2");
@@ -158,7 +166,6 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
         .collect();
     let platforms = std::env::join_paths(platforms?).map_err(|error| error.to_string())?;
 
-    let guids = guids(&description.objects, request)?;
     let order = write("request.json", &order(request, &folders, &guids, &settings))?;
     let mut libraries = crate::swift::runtime_folders(&toolchain.swiftc)?;
     if let Some(folders) = std::env::var_os("LD_LIBRARY_PATH") {
@@ -322,8 +329,44 @@ fn contents<'a>(objects: &'a Value, kind: &'a str) -> impl Iterator<Item = &'a V
     objects.filter(move |it| it["type"] == kind)
 }
 
-fn has_swift(objects: &Value) -> bool {
-    objects.to_string().contains(".swift\"")
+/// The names that the description has for the files in Swift.
+fn swift_files(objects: &Value) -> Vec<&Value> {
+    let projects = contents(objects, "project");
+    let mut nodes: Vec<&Value> = projects.map(|it| &it["contents"]["groupTree"]).collect();
+    let mut found = Vec::new();
+    while let Some(node) = nodes.pop() {
+        if node["path"]
+            .as_str()
+            .is_some_and(|it| it.ends_with(".swift"))
+        {
+            found.push(&node["guid"]);
+        }
+        nodes.extend(node["children"].as_array().into_iter().flatten());
+    }
+    found
+}
+
+/// Whether one of the targets, or one that they name as a dependency, has one of the files.
+fn needs(objects: &Value, targets: &[Value], files: &[&Value]) -> bool {
+    let mut targets = targets.to_vec();
+    let mut index = 0;
+    while let Some(guid) = targets.get(index) {
+        let mut all = contents(objects, "target").map(|it| &it["contents"]);
+        if let Some(target) = all.find(|it| it["guid"] == *guid) {
+            let phases = target["buildPhases"].as_array().into_iter().flatten();
+            let mut used = phases.flat_map(|it| it["buildFiles"].as_array().into_iter().flatten());
+            if used.any(|it| files.contains(&&it["fileReference"])) {
+                return true;
+            }
+            for other in target["dependencies"].as_array().into_iter().flatten() {
+                if !targets.contains(&other["guid"]) {
+                    targets.push(other["guid"].clone());
+                }
+            }
+        }
+        index += 1;
+    }
+    false
 }
 
 /// The names that the description has for the targets to build.
@@ -470,6 +513,28 @@ mod tests {
         };
         assert_eq!(find("App"), Ok(vec![json!("guid-two")]));
         assert!(find("Watch").unwrap_err().contains("'Watch' is left out"));
+    }
+
+    #[test]
+    fn swift_is_needed_for_a_target_and_its_dependencies() {
+        let target = |name: &str, file: &str, other: &[&str]| {
+            let others: Vec<_> = other.iter().map(|it| json!({"guid": it})).collect();
+            json!({"type": "target", "contents": {"guid": name, "dependencies": others,
+                "buildPhases": [{"buildFiles": [{"fileReference": file}]}]}})
+        };
+        let objects = json!([
+            {"type": "project", "contents": {"groupTree": {"children": [
+                {"guid": "swift", "path": "a.swift"}, {"guid": "c", "path": "a.c"},
+            ]}}},
+            target("Kit", "swift", &["App"]),
+            target("App", "c", &["Kit"]),
+            target("Tool", "c", &["App-not-here"]),
+        ]);
+        let files = swift_files(&objects);
+        assert_eq!(files, [&json!("swift")]);
+        assert!(needs(&objects, &[json!("Kit")], &files));
+        assert!(needs(&objects, &[json!("App")], &files));
+        assert!(!needs(&objects, &[json!("Tool")], &files));
     }
 
     #[test]

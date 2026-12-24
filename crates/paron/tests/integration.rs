@@ -782,7 +782,7 @@ fn a_script_runs_again_when_the_settings_change() {
             S = {isa = PBXSourcesBuildPhase; files = (B); };
             R = {isa = PBXShellScriptBuildPhase; shellPath = /bin/sh;
                  inputPaths = ("$(SRCROOT)/main.c"); outputPaths = ("$(DERIVED_FILE_DIR)/made");
-                 shellScript = "echo $CONFIGURATION >> runs; mkdir -p $DERIVED_FILE_DIR; touch $DERIVED_FILE_DIR/made"; };
+                 shellScript = "echo $CONFIGURATION >> runs; mkdir -p $DERIVED_FILE_DIR; touch $DERIVED_FILE_DIR/made; test ! -e stop"; };
             L = {isa = XCConfigurationList; buildConfigurations = (C, D); };
             C = {isa = XCBuildConfiguration; name = Debug; buildSettings = { PRODUCT_NAME = App; }; };
             D = {isa = XCBuildConfiguration; name = Release; buildSettings = { PRODUCT_NAME = App; }; };
@@ -795,8 +795,19 @@ fn a_script_runs_again_when_the_settings_change() {
         let build = folder.join("b");
         try_build(&folder, "App", configuration, &build, &target, true).expect("builds");
     }
-    let runs = std::fs::read_to_string(folder.join("runs")).expect("reads");
-    assert_eq!(runs, "Debug\nRelease\n");
+    let runs = || std::fs::read_to_string(folder.join("runs")).expect("reads");
+    assert_eq!(runs(), "Debug\nRelease\n");
+
+    // One that fails can have changed the files of the other configuration.
+    let build = |configuration| {
+        let build = folder.join("b");
+        try_build(&folder, "App", configuration, &build, &target, true)
+    };
+    std::fs::write(folder.join("stop"), "").expect("writes");
+    build("Debug").expect_err("stops");
+    std::fs::remove_file(folder.join("stop")).expect("removes");
+    build("Release").expect("builds");
+    assert_eq!(runs(), "Debug\nRelease\nDebug\nRelease\n");
 }
 
 /// As with Xcode, the constants of the version are enough for a library.

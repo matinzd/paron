@@ -219,12 +219,7 @@ fn look_for_intents(args: &[String]) -> Result<i32> {
         return Err(refused("there is no list of the files".to_string()));
     };
     for file in fs::read_to_string(list)?.lines() {
-        let code = String::from_utf8_lossy(&fs::read(file)?).into_owned();
-        let has_intents = code.lines().any(|line| {
-            let line = line.split("//").next().unwrap_or_default();
-            line.trim_end().ends_with("import AppIntents")
-        });
-        if has_intents {
+        if crate::command::uses_app_intents([Path::new(file)]) {
             println!(
                 "{file}: warning: App Intents are not supported: Siri, Shortcuts and the \
                  configuration of a widget do not find the ones of this app"
