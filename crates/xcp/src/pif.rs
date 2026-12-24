@@ -278,6 +278,19 @@ impl<'a> Writer<'a> {
                     Some(format!("{folder}/{file}"))
                 });
             if let Some(base) = base {
+                // Such a folder is one thing, and Xcode doesn't open the project.
+                if let Some((folder, file)) = base.split_once('/') {
+                    let whole = self.object(folder)?.strings("explicitFolders");
+                    if whole
+                        .iter()
+                        .flatten()
+                        .any(|it| Path::new(file).starts_with(it))
+                    {
+                        return Err(format!(
+                            "the settings file {file} is in a folder that is copied as a whole"
+                        ));
+                    }
+                }
                 item["baseConfigurationFileReference"] = json!(self.guid(&base));
             }
             all.push(item);
@@ -1115,6 +1128,26 @@ mod tests {
         // Xcode writes the same.
         let path = r#""path":"../../Lost.xcconfig""#;
         assert!(list.to_string().contains(path), "{list}");
+    }
+
+    #[test]
+    fn a_settings_file_in_a_folder_copied_as_a_whole_is_an_error() {
+        let from = r#""baseConfigurationReference" = "000000000000000000000F00";"#;
+        let to = r#""baseConfigurationReferenceAnchor" = "00000000000000000000001E";
+            "baseConfigurationReferenceRelativePath" = "Conf/x.xcconfig";"#;
+        let project = changed("xcp_pif_whole", from, to);
+        let folder = project.with_file_name("Folder").join("Conf");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("x.xcconfig"), "").unwrap();
+        read(&project).unwrap();
+
+        let file = project.join("project.pbxproj");
+        let text = std::fs::read_to_string(&file).unwrap();
+        let whole = r#""explicitFolders" = ("Conf", )"#;
+        let text = text.replace(r#""explicitFolders" = ()"#, whole);
+        std::fs::write(&file, text).unwrap();
+        let error = read(&project).unwrap_err();
+        assert!(error.contains("Conf/x.xcconfig"), "{error}");
     }
 
     #[test]
