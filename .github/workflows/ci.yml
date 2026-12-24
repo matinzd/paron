@@ -74,19 +74,19 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Build xcp
-        run: cargo build --release -p xcp
+      - name: Build paron
+        run: cargo build --release -p paron
 
       - name: Inventory the installed iOS SDK
         run: |
           SDK=$(xcrun --sdk iphoneos --show-sdk-path)
-          ./target/release/xcp sdk inventory --sdk "$SDK" \
+          ./target/release/paron sdk inventory --sdk "$SDK" \
             --frameworks UIKit,Foundation --out /tmp/current.json | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Prepare the SDK for linking
         run: |
           SDK=$(xcrun --sdk iphoneos --show-sdk-path)
-          ./target/release/xcp sdk prepare --sdk "$SDK" --out /tmp/prepared | tee -a "$GITHUB_STEP_SUMMARY"
+          ./target/release/paron sdk prepare --sdk "$SDK" --out /tmp/prepared | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Fails when a dependency (or a transitive one) has a published advisory.
   audit:

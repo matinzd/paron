@@ -12,8 +12,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use xcp::formats::plist::{self, Plist, PlistDict};
-use xcp::formats::xml;
+use paron::formats::plist::{self, Plist, PlistDict};
+use paron::formats::xml;
 
 use crate::feature;
 use crate::headers::{Enumeration, Headers, lower_first};
@@ -161,7 +161,7 @@ pub fn specifications_folder(contents: &Path) -> PathBuf {
 /// Ask the installed Xcode for everything.
 pub fn record() -> Result<Record, String> {
     let contents = xcode()?;
-    let scratch = std::env::temp_dir().join(format!("xcp-inventory-{}", std::process::id()));
+    let scratch = std::env::temp_dir().join(format!("paron-inventory-{}", std::process::id()));
     std::fs::create_dir_all(&scratch).map_err(|error| error.to_string())?;
     let xcode = Xcode {
         contents,
@@ -1013,7 +1013,7 @@ fn inspected_properties(element: &xml::Element, names: &mut BTreeSet<String>) {
 pub fn output(command: &mut Command, limit: Duration) -> Result<String, String> {
     let name = format!("{command:?}");
     let scratch = std::env::temp_dir().join(format!(
-        "xcp-inventory-out-{}-{:?}",
+        "paron-inventory-out-{}-{:?}",
         std::process::id(),
         std::thread::current().id()
     ));

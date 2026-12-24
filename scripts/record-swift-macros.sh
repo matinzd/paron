@@ -1,6 +1,6 @@
 #!/bin/sh
 # Record what Apple's macros make of the files in fixtures/SwiftMacros, on a Mac with Xcode.
-# The tests on Linux compare the macros in crates/xcp/src/swift/macros with this.
+# The tests on Linux compare the macros in crates/paron/src/swift/macros with this.
 #
 # A file with a name that ends in `Errors` is wrong on purpose: for it, the messages of the
 # macros are recorded, and not the code.

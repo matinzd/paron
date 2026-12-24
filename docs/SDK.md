@@ -1,21 +1,21 @@
 # Reading Apple's SDK
 
-`xcp` builds against the SDK installed with Xcode. It can also list what that SDK
+`paron` builds against the SDK installed with Xcode. It can also list what that SDK
 contains, compare one release against another, and prepare a copy that an available
-linker can read. `xcp sdk` does that.
+linker can read. `paron sdk` does that.
 
 ## Commands
 
 ```sh
 # Inventory an installed SDK (frameworks, classes, method selectors).
-xcp sdk inventory --sdk "$(xcrun --sdk iphoneos --show-sdk-path)" \
+paron sdk inventory --sdk "$(xcrun --sdk iphoneos --show-sdk-path)" \
     --frameworks UIKit,Foundation --out /tmp/iphoneos.json
 
 # What changed between two inventories?
-xcp sdk diff /tmp/old.json /tmp/new.json
+paron sdk diff /tmp/old.json /tmp/new.json
 
 # Write a copy whose stub libraries an available linker can read.
-xcp sdk prepare --sdk "$(xcrun --sdk iphoneos --show-sdk-path)" --out .sdk-prepared
+paron sdk prepare --sdk "$(xcrun --sdk iphoneos --show-sdk-path)" --out .sdk-prepared
 ```
 
 `diff` exits 0 when the API is unchanged and 1 when anything was added or
@@ -43,5 +43,5 @@ lists a link consumes exactly as Apple shipped them
 
 Only *selectors* are recorded — the stable, comparable part of the API.
 Metadata comes from whichever plist format the SDK uses: `SDKSettings.plist` is
-binary in current releases, so `xcp` carries its own binary and XML plist
+binary in current releases, so `paron` carries its own binary and XML plist
 readers.

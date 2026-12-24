@@ -270,7 +270,7 @@ missing is 0, also the alpha.
 A system colour has `0x100` added to the colour space, and after the components a second
 `RLOC`, 1, the length of its name, and the name, such as `systemBlueColor`. The system
 looks the name up and does not read the components. This was checked with other ones in
-their place. So `xcp` writes the ones `actool` has for a name it does not know.
+their place. So `paron` writes the ones `actool` has for a name it does not know.
 
 `actool --accent-color` also puts the name of the set in the app's `Info.plist`, as
 `NSAccentColorName`. Without a colour in the set, or without the set, there is no key.

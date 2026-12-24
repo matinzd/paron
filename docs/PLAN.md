@@ -20,7 +20,7 @@ Windows.
 
 ### Ready for production
 
-`xcp` is ready for production when all of this is true:
+`paron` is ready for production when all of this is true:
 
 * **Real apps build.** Of a fixed list of 30 different open source projects that Xcode builds, at
   least 27 build on Linux without a change to the project, start in the simulator and show the same
@@ -40,8 +40,8 @@ Reviews and formats that are not known yet decide the date more than the rest.
 
 ## Next
 
-* **Workspaces.** `-workspace` is refused. `xcp` has to read the projects of an `.xcworkspace`, find
-  the scheme in one of them, and build a product of one project for another. An app that links a
+* **Workspaces.** `-workspace` is refused. `paron` has to read the projects of an `.xcworkspace`,
+  find the scheme in one of them, and build a product of one project for another. An app that links a
   library without a dependency on its target needs it too: Xcode finds the target by the name of
   its product.
 * **CocoaPods.** It needs workspaces, the resource bundles of a project and aggregate targets. Its
@@ -49,9 +49,16 @@ Reviews and formats that are not known yet decide the date more than the rest.
   does not have, such as `codesign`, `lipo` and `xcrun`. `pod install` still runs first, as with
   Xcode.
 * **React Native.** Its apps use CocoaPods, Node and the Hermes compiler. Not tried yet.
+* **Swift Build as the engine.** A [trial](SWIFT_BUILD.md) built our test apps and a workspace with
+  it on Linux. It would give workspaces, implicit dependencies and scripts. Before it could replace
+  the engine of `paron` it needs the description of Swift packages, a stand-in for static frameworks that are copied into
+  an app, the names of assets for Swift, signing, and a way to ship it. No decision yet.
+* **An app icon that no setting names.** `actool` compiles an icon only when
+  `ASSETCATALOG_COMPILER_APPICON_NAME` names it. `paron` takes the first one, so an app without the
+  setting gets an icon that Xcode's build does not have.
 * **PDF and SVG images in a catalogue.** Many apps use them for icons. `actool` draws a
   PDF or an SVG at each scale, and stores the vector too. iOS does not draw the vector
-  alone: `imageNamed:` raises an exception without the bitmaps. `xcp` cannot draw, so it
+  alone: `imageNamed:` raises an exception without the bitmaps. `paron` cannot draw, so it
   ships the files loose with a warning, and `imageNamed:` does not find them by name.
   It needs a drawing library.
 * **A flat icon from an Icon Composer file.** Draw the layers of a `.icon` over its
@@ -70,7 +77,7 @@ Reviews and formats that are not known yet decide the date more than the rest.
   [uploads stuck in processing](https://github.com/xtool-org/xtool/pull/325) with a
   catalogue written by a similar tool. The store may also ask for a loose 120×120 icon,
   which a single 1024×1024 icon does not give here. Until this is tested, do not rely
-  on `xcp` for a store build.
+  on `paron` for a store build.
 * **Build settings that are not applied.** The build warns about sanitizers, coverage, profiles
   and link-time optimization. The first three need a library of the compiler in the app. It also
   warns about the settings of other tools that change an app
@@ -79,7 +86,7 @@ Reviews and formats that are not known yet decide the date more than the rest.
   ([`LIMITATIONS.md`](LIMITATIONS.md#parts-of-a-project)).
 * **Frameworks for other projects.** `.swiftinterface`, `.abi.json` and `.tbd` files, more than one
   architecture, and mergeable libraries.
-* **Header maps.** Xcode finds each header of a project by its name alone. `xcp` needs its
+* **Header maps.** Xcode finds each header of a project by its name alone. `paron` needs its
   folder in a search path.
 * **`.dSYM` files, and an archive without symbols.** The container has no `dsymutil`.
 * **The files of an app as Xcode writes them.** Binary property lists and `.strings` files,
@@ -102,7 +109,7 @@ Reviews and formats that are not known yet decide the date more than the rest.
   `PATH`.
 * **Metal, Core Data and Core ML compilers.** Such files stop the build today, with
   the compiler they need named.
-* **Windows.** Parked for later. First test `xcp` in WSL and write a guide, then look at Windows
+* **Windows.** Parked for later. First test `paron` in WSL and write a guide, then look at Windows
   itself. Nothing of this is tested yet.
 * **Device families, watchOS and tvOS** — the platform abstraction is written to
   allow it; nothing else is.
@@ -117,7 +124,7 @@ UIKit compiles, links against Apple's stubs, packages and seals —
 
 What it took:
 
-* the compiler's version must match the SDK's; its build tag does not have to. `xcp`
+* the compiler's version must match the SDK's; its build tag does not have to. `paron`
   compares major and minor (`6.4`) and refuses a mismatch before compiling;
 * `-sdk` is enough for a matching compiler to find the SDK's modules and its own
   `SwiftShims`. `SWIFT_RESOURCE_DIR` is only an override: it adds `-resource-dir`,
@@ -128,7 +135,7 @@ What it took:
   `-Xlinker -platform_version` rather than clang's `-isysroot`/`-B`/`-Wl,`.
 
 On Linux the toolchain also misses headers, macros and a function of the compiler;
-[`SWIFT.md`](SWIFT.md) says what `xcp` adds. A UIKit app and a SwiftUI app that were built in the
+[`SWIFT.md`](SWIFT.md) says what `paron` adds. A UIKit app and a SwiftUI app that were built in the
 container run in the iOS 27.2 simulator.
 
 ### 2. A real signature
@@ -145,7 +152,7 @@ Info.plist entries=11
 Sealed Resources version=2 rules=10 files=1
 ```
 
-`xcp` assembles the CMS `SignedData` (openssl cannot emit it), embeds the
+`paron` assembles the CMS `SignedData` (openssl cannot emit it), embeds the
 certificate chain and any provisioning profile, seals the profile's entitlements,
 and records the team identifier in the code directory.
 
@@ -153,7 +160,7 @@ What made it work, in the order it was found:
 
 * only the intermediate that **issued** the leaf belongs in the chain — a keychain
   holds G1…G6 of Apple's WWDR authority and the wrong one fails verification
-  without explaining why, so `xcp` follows the issuer names up from the leaf and
+  without explaining why, so `paron` follows the issuer names up from the leaf and
   keeps only those certificates;
 * the designated requirement must be the `anchor apple generic` form naming the
   certificate — with `matchExists` 0 and `matchEqual` 1, and the development OID
@@ -179,13 +186,13 @@ wrong:
 |---|---|
 | `0xe8008029` code signature version unsupported | entitlements are sealed twice (XML in slot -5, **DER in slot -7**); the DER form starts with `APPLICATION 16` and keeps plist key order |
 | `0xe8008016` invalid entitlements | a profile grants capabilities the app never asked for; copying its `keychain-access-groups` wildcard poisons the signature |
-| `0xe8008018` identity no longer valid | the bundle was signed with the **oldest** certificate in the PKCS#12, which had expired — `xcp` now chooses the newest valid one and its matching key |
+| `0xe8008018` identity no longer valid | the bundle was signed with the **oldest** certificate in the PKCS#12, which had expired — `paron` now chooses the newest valid one and its matching key |
 
 ### 4. `.xcproj`
 
-`xcp` reads the newer JSON format as well as `.pbxproj`, through one model
+`paron` reads the newer JSON format as well as `.pbxproj`, through one model
 ([ADR 4](adr/0004-read-both-project-formats.md)). A project converted with
-`xcp project convert` (and with its `project.pbxproj` removed) builds, packages
+`paron project convert` (and with its `project.pbxproj` removed) builds, packages
 and signs exactly as before.
 
 The format was derived from the key names Apple's own tooling embeds — they match
@@ -225,7 +232,7 @@ ignore:
   has a signed copy without headers, and an empty library in the place of static code.
   `fixtures/HelloFrameworks` has a framework in Swift and Objective-C, one in each of them alone,
   and a dynamic library. The contents, names and signatures were compared with the build of Xcode.
-* **The settings of the compilers and the linker.** `crates/xcp/src/flags.tsv` has the default
+* **The settings of the compilers and the linker.** `crates/paron/src/flags.tsv` has the default
   value and the arguments of each. `make coverage-record` records what `xcodebuild` passes for
   every value of every setting, and a test compares the two. `fixtures/HelloSettings` prints
   what its settings change, and prints the same when Xcode builds it.
@@ -238,7 +245,7 @@ ignore:
   automatically, preferring the one that lasts longest.
 
 Plus **incremental builds** (an object is reused when its source and its recorded
-command are unchanged) and **`xcp doctor`**. `fixtures/HelloRealistic` exercises
+command are unchanged) and **`paron doctor`**. `fixtures/HelloRealistic` exercises
 all of it: an xcconfig chain, a frameworks phase, and an entitlements file.
 
 ### 7. Simulator support
@@ -269,7 +276,7 @@ said so:
   — before signing, so their output is sealed. They get `ACTION`,
   `CONFIGURATION`, `TARGET_NAME`, `SRCROOT`, `PROJECT_DIR`, `BUILT_PRODUCTS_DIR`
   and `PLATFORM_NAME`, with absolute paths (a relative one resolves against the
-  project and writes the output somewhere else). `XCP_SKIP_SCRIPTS=1` skips them.
+  project and writes the output somewhere else). `PARON_SKIP_SCRIPTS=1` skips them.
 
 A simulator build carries **no entitlements**: it is signed ad-hoc, and a
 restricted entitlement without a profile behind it is exactly what the simulator
@@ -277,7 +284,7 @@ refuses to launch.
 
 ### 9. Test bundles
 
-`xcp test --project … --target …` builds a unit-test target as a `.xctest`
+`paron test --project … --target …` builds a unit-test target as a `.xctest`
 bundle and runs it with the platform's `xctest` agent in the simulator, reporting
 the summary and exiting non-zero when anything fails.
 

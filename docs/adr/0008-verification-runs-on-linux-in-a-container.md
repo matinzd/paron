@@ -24,3 +24,7 @@ remove.
   one that matters for ABI questions.
 * Tests stay fast and deterministic, and run in CI without extra setup.
 * Two environments to keep in step — the cost of the guarantee.
+
+## Note, 2026-12-24
+
+`xcp` is now called Paron, and the image is `paron-linux:latest`.

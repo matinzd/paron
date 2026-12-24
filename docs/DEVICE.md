@@ -12,7 +12,7 @@ HelloIOSObjC.app: satisfies its Designated Requirement
 
 With `--identity <p12>[:password]`, `--certificate-chain <pem>` and
 `--profile <mobileprovision>` the bundle is signed with a real Apple
-Development certificate — `xcp` assembles the CMS `SignedData` itself, because
+Development certificate — `paron` assembles the CMS `SignedData` itself, because
 `openssl cms` cannot emit what Apple's verifier reads:
 
 ```
@@ -25,14 +25,14 @@ Info.plist entries=11
 Sealed Resources version=2 rules=10 files=1
 ```
 
-`XCP_IDENTITY` holds the same `<p12>[:password]` value and is the default for
+`PARON_IDENTITY` holds the same `<p12>[:password]` value and is the default for
 `--identity` when building with `-sdk iphoneos`. Simulator and host builds ignore
-it. `xcp doctor` checks that the file exists.
+it. `paron doctor` checks that the file exists.
 
 Two details cost real time and are worth knowing: only certificates that
 actually **issued** the leaf can be in the chain (a keychain holds several
 generations of the intermediate, and the wrong one fails verification with no
-explanation, so `xcp` drops them), and
+explanation, so `paron` drops them), and
 the two Apple-specific signed attributes (`1.2.840.113635.100.9.1`, `…9.2`)
 must **not** be added — with them a verifier reports the signature as modified.
 
@@ -49,7 +49,7 @@ $ xcrun devicectl device process launch --device <udid> com.example.hello-ios-ob
 Launched application with com.example.hello-ios-objc bundle identifier.
 ```
 
-Signing takes `--identity`, `--certificate-chain` and `--profile`; `xcp`
+Signing takes `--identity`, `--certificate-chain` and `--profile`; `paron`
 picks the newest still-valid certificate out of the PKCS#12 (a keychain
 accumulates years of them, and the first is usually the oldest), selects the
 entitlements the app actually asks for, resolves a wildcard profile's
@@ -61,7 +61,7 @@ Linux host with the device attached.
 
 Building and signing are not quite the end of the story: the app has to behave on
 a current system. Two things bit the fixture, and both come from iOS, not from
-`xcp`:
+`paron`:
 
 * **The scene lifecycle is mandatory.** An app that only implements
   `UIApplicationDelegate` is *terminated at launch* on iOS 26 and later — not

@@ -1,15 +1,15 @@
-//! What `xcp` does with each thing that Apple's tools accept.
+//! What `paron` does with each thing that Apple's tools accept.
 //!
-//! For storyboards and asset catalogues `xcp` compiles the same small file, and the
+//! For storyboards and asset catalogues `paron` compiles the same small file, and the
 //! result decides. For projects there is no small file to compare, so the source
-//! code of `xcp` decides: a build setting that nothing in it names is lost.
+//! code of `paron` decides: a build setting that nothing in it names is lost.
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use xcp::filetype::{Rule, rule, type_of};
-use xcp::ib::storyboard;
-use xcp::settings::matches_pattern;
+use paron::filetype::{Rule, rule, type_of};
+use paron::ib::storyboard;
+use paron::settings::matches_pattern;
 
 use crate::feature;
 use crate::probe::{self, Place, Scene};
@@ -68,7 +68,7 @@ pub struct Coverage {
 }
 
 impl Coverage {
-    /// Compare `xcp`, whose source is in this folder, with what was recorded.
+    /// Compare `paron`, whose source is in this folder, with what was recorded.
     pub fn of(record: &Record, source: &Path) -> Result<Coverage, String> {
         let code = code(source)?;
         Ok(Coverage {
@@ -81,7 +81,7 @@ impl Coverage {
                 .iter()
                 .map(|name| Row {
                     name: name.clone(),
-                    status: if xcp::left_out::is_built(name) {
+                    status: if paron::left_out::is_built(name) {
                         Status::Named
                     } else {
                         Status::Refused
@@ -115,10 +115,10 @@ fn is_idle(name: &str) -> bool {
 }
 
 fn build_setting(name: &str, code: &str) -> Row {
-    let status = if xcp::flags::is_not_applied(name) {
+    let status = if paron::flags::is_not_applied(name) {
         Status::Refused
-    } else if xcp::flags::is_applied(name)
-        || xcp::infoplist::is_applied(name)
+    } else if paron::flags::is_applied(name)
+        || paron::infoplist::is_applied(name)
         || code.contains(&format!("\"{name}\""))
         || code.contains(&format!("$({name})"))
     {
@@ -134,9 +134,9 @@ fn build_setting(name: &str, code: &str) -> Row {
     }
 }
 
-/// The fingerprint of what `xcp` makes of a scene.
+/// The fingerprint of what `paron` makes of a scene.
 fn print(scene: &Scene) -> Result<String, String> {
-    let document = xcp::formats::xml::parse(&probe::storyboard(std::slice::from_ref(scene)))?;
+    let document = paron::formats::xml::parse(&probe::storyboard(std::slice::from_ref(scene)))?;
     let files: Vec<(String, Vec<u8>)> = storyboard::compile(&document, "Probe", None)?
         .files
         .into_iter()
@@ -235,7 +235,7 @@ fn features(record: &Record) -> Result<Vec<(String, Vec<Row>)>, String> {
 fn sets(record: &Record) -> Result<Vec<Row>, String> {
     let text = |error: std::io::Error| error.to_string();
     let scratch = std::env::temp_dir().join(format!(
-        "xcp-coverage-{}-{:?}",
+        "paron-coverage-{}-{:?}",
         std::process::id(),
         std::thread::current().id()
     ));
@@ -250,13 +250,13 @@ fn sets(record: &Record) -> Result<Vec<Row>, String> {
         {
             std::fs::write(folder.join("Contents.json"), "{}").map_err(text)?;
         }
-        let options = xcp::assets::catalog::Options {
+        let options = paron::assets::catalog::Options {
             app_icon: None,
             accent_color: None,
             minimum_os: Some("17.0"),
             loose: false,
         };
-        let compiled = xcp::assets::catalog::compile(&[catalog], options);
+        let compiled = paron::assets::catalog::compile(&[catalog], options);
         let status = match compiled {
             Err(_) => Status::Refused,
             Ok(compiled) if compiled.warnings.iter().any(|it| it.contains("Child.")) => {
@@ -284,7 +284,7 @@ fn sets(record: &Record) -> Result<Vec<Row>, String> {
 /// Whether the front end takes an option of `xcodebuild`.
 fn option(name: &str) -> Row {
     let arguments = ["-project", "A.xcodeproj", name, "value", "build"].map(String::from);
-    let is_refused = xcp::xcodebuild::parse(&arguments)
+    let is_refused = paron::xcodebuild::parse(&arguments)
         .is_err_and(|failure| failure.0.contains(&format!("unsupported option '{name}'")));
     Row {
         name: name.to_string(),
@@ -324,12 +324,16 @@ fn files(record: &Record, code: &str) -> Vec<Row> {
         .collect()
 }
 
-/// The source code in a folder, without its tests.
+/// The source code in a folder, without its tests. What only passes a setting on to another
+/// engine is left out too, because it does not apply it.
 fn code(folder: &Path) -> Result<String, String> {
     let text = |error: std::io::Error| format!("{}: {error}", folder.display());
     let mut code = String::new();
     for entry in std::fs::read_dir(folder).map_err(text)? {
         let path = entry.map_err(text)?.path();
+        if path.ends_with("paron/src/pif.rs") {
+            continue;
+        }
         if path.is_dir() {
             code += &self::code(&path)?;
         } else if path.extension().is_some_and(|extension| extension == "rs") {
@@ -357,12 +361,12 @@ mod tests {
         assert_eq!(together(&[Same, Lost]), Lost);
     }
 
-    /// A setting that `xcp` neither applies nor reports must be in `idle.txt`, which says
+    /// A setting that `paron` neither applies nor reports must be in `idle.txt`, which says
     /// why it changes nothing.
     #[test]
     fn no_build_setting_is_ignored_without_a_reason() {
         let record = Record::read(include_str!("../apple.tsv")).unwrap();
-        let code = code(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../xcp/src")).unwrap();
+        let code = code(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../paron/src")).unwrap();
         let names = || record.build_settings.iter().map(|(_, name)| name);
         let ignored: Vec<_> = names()
             .chain(&record.new_project)
@@ -416,7 +420,7 @@ mod tests {
             "KEEP_PRIVATE_EXTERNS",
             "SWIFT_LINK_OBJC_RUNTIME",
         ];
-        let code = code(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../xcp/src")).unwrap();
+        let code = code(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../paron/src")).unwrap();
         let recording = include_str!("../../../fixtures/BuildSettings/arguments.tsv");
         let mut wrong: Vec<_> = recording
             .lines()

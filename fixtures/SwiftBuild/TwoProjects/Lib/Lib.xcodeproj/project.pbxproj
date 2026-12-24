@@ -1,0 +1,24 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1; classes = { }; objectVersion = 77;
+	objects = {
+BB0000000000000000000001 = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Words.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+BB0000000000000000000002 = {isa = PBXFileSystemSynchronizedRootGroup; path = Sources; sourceTree = "<group>"; };
+BB0000000000000000000003 = {isa = PBXGroup; children = (BB0000000000000000000002,  BB0000000000000000000004, ); sourceTree = "<group>"; };
+BB0000000000000000000004 = {isa = PBXGroup; children = (BB0000000000000000000001, ); name = Products; sourceTree = "<group>"; };
+BB0000000000000000000005 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+BB0000000000000000000006 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+BB0000000000000000000007 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+
+BB0000000000000000000008 = {isa = PBXNativeTarget; buildConfigurationList = BB000000000000000000000B; buildPhases = (BB0000000000000000000005, BB0000000000000000000006, BB0000000000000000000007,  ); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (BB0000000000000000000002, ); name = Words; productName = Words; productReference = BB0000000000000000000001; productType = "com.apple.product-type.framework"; };
+BB0000000000000000000009 = {isa = PBXProject; attributes = { BuildIndependentTargetsInParallel = 1; }; buildConfigurationList = BB000000000000000000000A; developmentRegion = en; hasScannedForEncodings = 0; knownRegions = (en, Base, ); mainGroup = BB0000000000000000000003; productRefGroup = BB0000000000000000000004; projectDirPath = "";  projectRoot = ""; targets = (BB0000000000000000000008, ); };
+BB0000000000000000000010 /* Debug */ = { isa = XCBuildConfiguration; buildSettings = { SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SWIFT_VERSION = 6.0; ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; ONLY_ACTIVE_ARCH = YES; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; }; name = Debug; };
+BB0000000000000000000011 /* Release */ = { isa = XCBuildConfiguration; buildSettings = { SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SWIFT_VERSION = 6.0; ALWAYS_SEARCH_USER_PATHS = NO; CLANG_ENABLE_MODULES = YES; ONLY_ACTIVE_ARCH = YES; }; name = Release; };
+BB0000000000000000000012 /* Debug */ = { isa = XCBuildConfiguration; buildSettings = { GENERATE_INFOPLIST_FILE = YES; MARKETING_VERSION = 1.0; CURRENT_PROJECT_VERSION = 1; PRODUCT_NAME = "$(TARGET_NAME)"; PRODUCT_BUNDLE_IDENTIFIER = com.example.words; DEFINES_MODULE = YES; DYLIB_INSTALL_NAME_BASE = "@rpath"; SKIP_INSTALL = YES; }; name = Debug; };
+BB0000000000000000000013 /* Release */ = { isa = XCBuildConfiguration; buildSettings = { GENERATE_INFOPLIST_FILE = YES; MARKETING_VERSION = 1.0; CURRENT_PROJECT_VERSION = 1; PRODUCT_NAME = "$(TARGET_NAME)"; PRODUCT_BUNDLE_IDENTIFIER = com.example.words; DEFINES_MODULE = YES; DYLIB_INSTALL_NAME_BASE = "@rpath"; SKIP_INSTALL = YES; }; name = Release; };
+BB000000000000000000000A = { isa = XCConfigurationList; buildConfigurations = (BB0000000000000000000010, BB0000000000000000000011, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+BB000000000000000000000B = { isa = XCConfigurationList; buildConfigurations = (BB0000000000000000000012, BB0000000000000000000013, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+
+	};
+	rootObject = BB0000000000000000000009;
+}

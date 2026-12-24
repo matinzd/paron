@@ -1,8 +1,8 @@
-//! `inventory`: what Apple's tools accept, and how much of it `xcp` covers.
+//! `inventory`: what Apple's tools accept, and how much of it `paron` covers.
 //!
 //! `record` asks the installed Xcode and writes `apple.tsv`, and `record-arguments`
 //! writes what `xcodebuild` passes for each build setting; both need a Mac.
-//! `report` compiles the same small files with `xcp` and writes
+//! `report` compiles the same small files with `paron` and writes
 //! `docs/COVERAGE.md`; it needs nothing of Apple's. `summary` prints only the tables
 //! of that file, for a CI run.
 
@@ -42,12 +42,12 @@ fn main() -> ExitCode {
     }
 }
 
-/// A text about what was recorded and what `xcp` does now.
+/// A text about what was recorded and what `paron` does now.
 fn overview(render: impl Fn(&Record, &Coverage) -> String) -> Result<String, String> {
     let path = recorded();
     let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
     let record = Record::read(&text)?;
-    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../xcp/src");
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../paron/src");
     let coverage = Coverage::of(&record, &source)?;
     Ok(render(&record, &coverage))
 }

@@ -1,0 +1,343 @@
+//! `paron doctor`: whether this machine can build an iOS app.
+//!
+//! Every check answers a question a build would otherwise fail on later, with an
+//! error that names something else: no linker, no SDK, no certificate, an
+//! expired one.
+
+use std::path::{Path, PathBuf};
+
+/// The outcome of one check.
+#[derive(Debug)]
+pub struct Check {
+    pub name: &'static str,
+    pub ok: bool,
+    /// Whether a build works but a device will not install what it makes.
+    pub limited: bool,
+    /// What to do about it when it is not ok.
+    pub detail: String,
+}
+
+impl Check {
+    fn pass(name: &'static str, detail: impl Into<String>) -> Check {
+        Check {
+            name,
+            ok: true,
+            limited: false,
+            detail: detail.into(),
+        }
+    }
+
+    fn limited(name: &'static str, detail: impl Into<String>) -> Check {
+        Check {
+            limited: true,
+            ..Check::pass(name, detail)
+        }
+    }
+
+    fn fail(name: &'static str, detail: impl Into<String>) -> Check {
+        Check {
+            name,
+            ok: false,
+            limited: false,
+            detail: detail.into(),
+        }
+    }
+}
+
+/// Run every check, in the order a build needs them.
+pub fn run() -> Vec<Check> {
+    let mut checks = Vec::new();
+
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let sdk = crate::ios::IosSdk::discover(None);
+    let swift = sdk.as_ref().and_then(crate::ios::SwiftToolchain::for_sdk);
+
+    // The C compiler and the Swift compiler.
+    checks.push(match find_program("clang", &path) {
+        Some(clang) => Check::pass("clang", clang.display().to_string()),
+        None => Check::fail("clang", "install clang (it comes with the Swift toolchain)"),
+    });
+    checks.push(swiftc_check(
+        find_program("swiftc", &path).as_deref(),
+        swift.as_ref(),
+    ));
+
+    // The Mach-O linker. On macOS the compiler's own linker is Apple's `ld`,
+    // which is the right one; elsewhere it has to be found.
+    if cfg!(target_os = "macos") {
+        checks.push(Check::pass(
+            "Mach-O linker",
+            "Apple's own `ld`, used through the compiler",
+        ));
+    } else {
+        match crate::ios::find_macho_linker() {
+            Some(directory) if crate::ios::is_of_swift(&directory) => checks.push(Check::fail(
+                "ld64.lld",
+                format!(
+                    "{} is a part of a Swift toolchain and does not link for iOS; install lld \
+                     (Ubuntu: `apt install lld-21`)",
+                    directory.join("ld64.lld").display()
+                ),
+            )),
+            Some(directory) => checks.push(Check::pass(
+                "ld64.lld",
+                format!("{}", directory.join("ld64.lld").display()),
+            )),
+            None => checks.push(Check::fail(
+                "ld64.lld",
+                "install lld (Ubuntu: `apt install lld-21`), put it on PATH, or \
+                 set PARON_LD64_LLD",
+            )),
+        }
+    }
+
+    // The SDK.
+    match &sdk {
+        Some(sdk) => {
+            checks.push(Check::pass(
+                "iOS SDK",
+                format!("{} ({})", sdk.name, sdk.root.display()),
+            ));
+            // Swift support needs the SDK's Swift modules.
+            match &swift {
+                Some(swift) => {
+                    let expected = swift
+                        .expected_version
+                        .clone()
+                        .unwrap_or_else(|| "unknown".to_string());
+                    let detail = match &swift.expected_tag {
+                        Some(tag) => format!("{expected}, built by {tag}"),
+                        None => expected.clone(),
+                    };
+                    checks.push(Check::pass("Swift modules", detail));
+                }
+                None => checks.push(Check::fail(
+                    "Swift modules",
+                    "the SDK carries no Swift modules; only Objective-C sources build",
+                )),
+            }
+        }
+        None => {
+            checks.push(Check::fail(
+                "iOS SDK",
+                "set IPHONEOS_SDK to an iPhoneOS.sdk from an Xcode installation",
+            ));
+            checks.push(Check::fail("Swift modules", "needs an SDK"));
+        }
+    }
+
+    // Signing: an identity, and a profile that covers a device.
+    let identity = std::env::var("PARON_IDENTITY").ok();
+    match identity.filter(|identity| !identity.is_empty()) {
+        Some(identity) => {
+            // `path[:password]`, as `--identity` takes it; only the path is shown.
+            let path = crate::sign::SigningIdentity::parse(&identity).p12;
+            if path.is_file() {
+                checks.push(Check::pass("signing identity", path.display().to_string()));
+            } else {
+                checks.push(Check::fail(
+                    "signing identity",
+                    format!(
+                        "PARON_IDENTITY points at {}, which does not exist",
+                        path.display()
+                    ),
+                ));
+            }
+        }
+        None => checks.push(Check::limited(
+            "signing identity",
+            "none configured: builds are ad-hoc signed, which a device will not install",
+        )),
+    }
+
+    match crate::sign::find_profile("*", None) {
+        Some(profile) => checks.push(Check::pass(
+            "provisioning profile",
+            profile.display().to_string(),
+        )),
+        None => checks.push(Check::limited(
+            "provisioning profile",
+            "no wildcard profile found; a build looks for one that names its app, or \
+             takes --profile",
+        )),
+    }
+
+    checks
+}
+
+/// The Swift compiler, and whether it can read the SDK's Swift modules: one of
+/// another version cannot, and the build refuses it.
+fn swiftc_check(swiftc: Option<&Path>, sdk: Option<&crate::ios::SwiftToolchain>) -> Check {
+    let Some(swiftc) = swiftc else {
+        return Check::fail(
+            "swiftc",
+            "install a Swift toolchain; for Swift apps it must match the SDK's Swift version",
+        );
+    };
+    match sdk {
+        Some(sdk) if sdk.version_matches(swiftc) == Some(false) => Check::fail(
+            "swiftc",
+            format!(
+                "{} is not Swift {}, which the SDK's modules need; install that toolchain \
+                 (Objective-C apps build without it)",
+                swiftc.display(),
+                sdk.expected_version.as_deref().unwrap_or("(unknown)"),
+            ),
+        ),
+        _ => Check::pass("swiftc", swiftc.display().to_string()),
+    }
+}
+
+/// Find a program in the directories of a `PATH`, as a shell would.
+fn find_program(name: &str, path: &std::ffi::OsStr) -> Option<PathBuf> {
+    std::env::split_paths(path)
+        .map(|directory| directory.join(name))
+        .find(|program| {
+            std::fs::metadata(program)
+                .is_ok_and(|meta| meta.is_file() && crate::archive::is_executable(&meta))
+        })
+}
+
+/// Print the checks and return an exit code: 0 when everything a build needs is
+/// present, 1 otherwise.
+pub fn run_cli() -> i32 {
+    let checks = run();
+    let mut failures = 0;
+    for check in &checks {
+        let mark = match check {
+            Check { ok: false, .. } => "FAIL",
+            Check { limited: true, .. } => "note",
+            _ => "ok  ",
+        };
+        println!("{mark}  {:<22} {}", check.name, check.detail);
+        if !check.ok {
+            failures += 1;
+        }
+    }
+    if failures > 0 {
+        println!("\n{failures} check(s) failed.");
+        1
+    } else {
+        println!("\nEverything a build needs is present.");
+        if checks.iter().any(|check| check.limited) {
+            println!("A device needs a signed app as well: see the notes above.");
+        }
+        0
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_check_says_what_to_do_when_it_fails() {
+        for check in run() {
+            if !check.ok {
+                assert!(
+                    !check.detail.is_empty(),
+                    "{} failed without advice",
+                    check.name
+                );
+            }
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_program_is_a_file_that_can_be_run() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join("paron_doctor_path");
+        let _ = std::fs::remove_dir_all(&dir);
+        for name in ["plain", "real"] {
+            std::fs::create_dir_all(dir.join(name)).unwrap();
+            std::fs::write(dir.join(name).join("tool"), "#!/bin/sh\n").unwrap();
+        }
+        let real = dir.join("real/tool");
+        std::fs::set_permissions(&real, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        // The first one cannot be run, so a shell passes over it.
+        let path = std::env::join_paths([dir.join("plain"), dir.join("real")]).unwrap();
+        assert_eq!(find_program("tool", &path), Some(real));
+        assert_eq!(find_program("no-such-program", &path), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_swiftc_of_another_version_fails_with_the_version_to_install() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join("paron_doctor_swiftc");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let swiftc = dir.join("swiftc");
+        std::fs::write(&swiftc, "#!/bin/sh\necho 'Swift version 6.1 (swift-6.1)'\n").unwrap();
+        std::fs::set_permissions(&swiftc, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let sdk = |version: &str| crate::ios::SwiftToolchain {
+            expected_tag: None,
+            resource_dir: None,
+            expected_version: Some(version.to_string()),
+        };
+
+        let wrong = swiftc_check(Some(&swiftc), Some(&sdk("6.4.2")));
+        assert!(!wrong.ok);
+        assert!(wrong.detail.contains("6.4.2"), "got {}", wrong.detail);
+        assert!(swiftc_check(Some(&swiftc), Some(&sdk("6.1"))).ok);
+        assert!(swiftc_check(Some(&swiftc), None).ok);
+        assert!(!swiftc_check(None, None).ok);
+    }
+}
+
+#[cfg(test)]
+mod coverage {
+    use super::*;
+
+    #[test]
+    fn the_checks_are_the_ones_a_build_needs_in_order() {
+        // A build needs a compiler, a linker, an SDK, the Swift modules that SDK
+        // expects, an identity to sign with and a profile to sign for. A check
+        // that disappears from here disappears from the output too, which is how
+        // a machine looks ready when it is not.
+        let names: Vec<&str> = run().iter().map(|check| check.name).collect();
+        for expected in ["clang", "swiftc", "iOS SDK", "signing"] {
+            assert!(
+                names.iter().any(|name| name.contains(expected)),
+                "{expected} is not checked: {names:?}"
+            );
+        }
+        // The linker check is named for what the platform needs: Apple's own `ld`
+        // on macOS, `ld64.lld` elsewhere.
+        assert!(
+            names
+                .iter()
+                .any(|name| name.contains("Mach-O") || name.contains("ld64.lld")),
+            "no linker is checked: {names:?}"
+        );
+    }
+
+    #[test]
+    fn every_check_names_itself_and_reports_something() {
+        for check in run() {
+            assert!(!check.name.is_empty());
+            assert!(
+                !check.detail.trim().is_empty(),
+                "{} says nothing",
+                check.name
+            );
+        }
+    }
+
+    #[test]
+    fn a_failed_check_exits_non_zero() {
+        // The exit code is what a script reads, so it has to follow the failures
+        // and not the successes.
+        let checks = run();
+        let failures = checks.iter().filter(|check| !check.ok).count();
+        let exit = run_cli();
+        assert_eq!(
+            exit,
+            i32::from(failures > 0),
+            "{failures} of {} checks failed but the exit code was {exit}",
+            checks.len()
+        );
+    }
+}
