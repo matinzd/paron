@@ -44,7 +44,10 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           merge-multiple: true
-      - run: gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "$NOTES" *.tar.xz
+      # Without archives of the version in the tag, this fails.
+      - run: |
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "$NOTES" \
+              "$GITHUB_REF_NAME"-linux-*.tar.xz
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

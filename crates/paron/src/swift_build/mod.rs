@@ -50,6 +50,9 @@ fn check(folder: PathBuf) -> Result<PathBuf, String> {
             folder.display(),
             version.trim()
         )),
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+            Err(format!("{}/VERSION: {error}", folder.display()))
+        }
         _ => Ok(folder),
     }
 }
@@ -407,6 +410,8 @@ mod tests {
         assert_eq!(check(folder.clone()), Ok(folder.clone()));
         std::fs::write(folder.join("VERSION"), format!("{VERSION}\n")).unwrap();
         assert_eq!(check(folder.clone()), Ok(folder.clone()));
+        std::fs::write(folder.join("VERSION"), [0xff]).unwrap();
+        assert!(check(folder.clone()).unwrap_err().contains("VERSION"));
         std::fs::write(folder.join("VERSION"), "6.4.3-1\n").unwrap();
         assert!(
             check(folder)

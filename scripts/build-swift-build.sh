@@ -48,6 +48,8 @@ cp "$parts"/*.patch "$work/$name/licenses"
 for licence in .build/checkouts/*/LICENSE* .build/checkouts/swift-llbuild/thirdparty/*/LICENSE*; do
     cp "$licence" "$work/$name/licenses/$(basename "$(dirname "$licence")").txt"
 done
+cp .build/checkouts/swift-system/Sources/CSystem/include/LICENSE-liburing.txt \
+    "$work/$name/licenses/liburing.txt"
 echo "$version" > "$work/$name/VERSION"
 
 archive=$out/$name-$version-linux-$(uname -m).tar.xz
