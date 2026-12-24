@@ -40,7 +40,7 @@ The repository still calls the tool `xcp`. The pages already say `paron`. After 
 
 * the variables `PARON_IDENTITY`, `PARON_LD64_LLD`, `PARON_SKIP_SCRIPTS`,
   `PARON_IGNORE_UNCOMPILED_SOURCES` and `PARON_COPY_UNCOMPILED_RESOURCES`, which are `XCP_…` today;
-* the folder `~/.cache/paron/swift`;
+* the folder `~/.cache/paron/swift`, or `paron/swift` in `XDG_CACHE_HOME`;
 * the numbers in `src/content/docs/coverage.md`, which come from `docs/COVERAGE.md`.
 
 The text was checked against commit `d774575` of this repository.

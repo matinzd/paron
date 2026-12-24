@@ -10,6 +10,7 @@
 body { margin: 0; overflow-wrap: break-word; }
 .skip { position: absolute; left: var(--gutter); top: -100px; z-index: 1; padding: var(--space-3) var(--space-5); border-radius: var(--radius-round); background: var(--accent); color: var(--on-accent); font: 700 16px/24px var(--font-display); }
 .skip:focus { top: var(--space-3); }
+.status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* Header and footer */
 .pn-header { max-width: var(--page); margin: 0 auto; padding-inline: var(--gutter); }

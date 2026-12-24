@@ -30,7 +30,7 @@ paron test --project MyApp.xcodeproj --target MyAppTests
 
 Paron builds the test bundle, and runs it with the test program of Xcode in the simulator that is running. Use `--device` with an identifier for another simulator.
 
-The exit code is 0 when all tests pass, and 1 when a test fails or when none ran.
+The exit code is 0 when all tests pass, and 1 when a test fails or when none ran. If the build fails, it is the [exit code of the build](commands.md#exit-codes).
 
 > [!WARNING]
 > **Tests run without their app**
