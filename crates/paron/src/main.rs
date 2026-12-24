@@ -158,7 +158,20 @@ fn run_test_command(args: &[String]) -> i32 {
     } else {
         build.join(&target_name)
     };
-    let bundle = products.join(format!("{target_name}.xctest"));
+    let project = match paron::xcproj::open(&project_path) {
+        Ok((project, _)) => project,
+        Err(error) => {
+            eprintln!("paron test: {error}");
+            return 1;
+        }
+    };
+    let bundle = match project.resolve_settings(&target_name, "Debug") {
+        Ok(settings) => products.join(settings.text("FULL_PRODUCT_NAME")),
+        Err(error) => {
+            eprintln!("paron test: {target_name}: {error}");
+            return 1;
+        }
+    };
     if !bundle.exists() {
         eprintln!(
             "paron test: no test bundle at {} — is the target a unit-test bundle?",
@@ -198,17 +211,12 @@ fn run_test_command(args: &[String]) -> i32 {
         return 1;
     };
 
-    let project = paron::xcproj::open(&project_path).map(|(project, _)| project);
-    let folders = project.and_then(|project| {
-        if is_swift_build {
-            // All products are in one folder.
-            return std::path::absolute(&products)
-                .map(|folder| vec![folder])
-                .map_err(|e| e.to_string());
-        }
+    let folders = if is_swift_build {
+        // All products are in one folder.
+        std::path::absolute(&products).map(|folder| vec![folder])
+    } else {
         paron::test_runner::product_folders(&project, &build, &target_name)
-            .map_err(|e| e.to_string())
-    });
+    };
     let folders = match folders {
         Ok(folders) => folders,
         Err(e) => {
@@ -707,10 +715,10 @@ fn split_command(cmd: &str) -> Vec<String> {
     let mut argv: Vec<String> = cmd.split_whitespace().map(|s| s.to_string()).collect();
     // A bare name is looked up on `PATH`; a path has to survive the change of
     // directory a compile command runs in.
-    if let Some(program) = argv.first_mut().filter(|program| program.contains('/')) {
-        if let Ok(path) = std::path::absolute(&*program) {
-            *program = path.to_string_lossy().into_owned();
-        }
+    if let Some(program) = argv.first_mut().filter(|program| program.contains('/'))
+        && let Ok(path) = std::path::absolute(&*program)
+    {
+        *program = path.to_string_lossy().into_owned();
     }
     argv
 }

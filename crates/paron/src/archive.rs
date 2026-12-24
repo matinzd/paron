@@ -24,6 +24,8 @@ pub struct ArchiveProperties {
     pub team: Option<String>,
     pub name: Option<String>,
     pub scheme: Option<String>,
+    /// The processors that the app is for.
+    pub architectures: Vec<&'static str>,
     /// Every `.dSYM` that the build made.
     pub debug_symbols: Vec<PathBuf>,
 }
@@ -79,11 +81,13 @@ fn archive_info(app_name: &std::ffi::OsStr, properties: &ArchiveProperties) -> S
         (key.to_string(), Plist::String(value))
     };
     let app_path = format!("Applications/{}", app_name.to_string_lossy());
+    let architectures = properties.architectures.iter();
+    let architectures = architectures.map(|it| Plist::String((*it).to_string()));
     let application = vec![
         text("ApplicationPath", &Some(app_path)),
         (
             "Architectures".to_string(),
-            Plist::Array(vec![Plist::String("arm64".to_string())]),
+            Plist::Array(architectures.collect()),
         ),
         text("CFBundleIdentifier", &properties.identifier),
         text("CFBundleShortVersionString", &properties.short_version),
@@ -356,6 +360,7 @@ mod tests {
                 team: Some("TEAM123456".to_string()),
                 name: Some("Sample".to_string()),
                 scheme: Some("Sample scheme".to_string()),
+                architectures: vec!["arm64", "x86_64"],
                 debug_symbols: vec![symbols],
             },
         )
@@ -379,6 +384,8 @@ mod tests {
             "Apple Development: someone",
             "TEAM123456",
             "Sample scheme",
+            "<string>arm64</string>",
+            "<string>x86_64</string>",
             "<date>20",
         ] {
             assert!(

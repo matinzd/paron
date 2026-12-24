@@ -286,6 +286,13 @@ pub fn runtime_library(
     if fs::read_to_string(&source).is_ok_and(|it| it == code) && Path::new(&library).exists() {
         return Ok(Some(library.into()));
     }
+    // When clang fails, an old library beside the new source would look right.
+    match fs::remove_file(&library) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+            return Err(format!("{library}: {error}"));
+        }
+        _ => {}
+    }
     fs::write(&source, code).map_err(|error| format!("{source}: {error}"))?;
     let compile = [
         "-target",

@@ -16,9 +16,10 @@ fn fixtures() -> PathBuf {
 fn is_ready() -> bool {
     // As `paron` itself looks for it: this program is in another folder.
     let paron = Path::new(env!("CARGO_BIN_EXE_paron")).parent().unwrap();
-    let is_there = std::env::var_os("PARON_SWIFT_BUILD").is_some()
-        || paron.join("../lib/paron/swift-build").is_dir();
-    let ready = is_there && paron::ios::IosSdk::discover_simulator(None).is_some();
+    let chosen = std::env::var_os("PARON_SWIFT_BUILD").filter(|it| !it.is_empty());
+    let folder = chosen.map_or_else(|| paron.join("../lib/paron/swift-build"), PathBuf::from);
+    let ready =
+        folder.join("swbuild").is_file() && paron::ios::IosSdk::discover_simulator(None).is_some();
     if !ready {
         eprintln!("skipping: no Swift Build, or no SDK of the simulator");
     }
@@ -319,6 +320,11 @@ fn a_test_bundle_is_built_on_linux_and_runs_on_a_mac() {
     let project = std::env::temp_dir().join("paron_engine_tests");
     let _ = std::fs::remove_dir_all(&project);
     copy_example("HelloTests", &project);
+    // The bundle has the name of the product, and not of the target.
+    let file = project.join("HelloTests.xcodeproj/project.pbxproj");
+    let text = std::fs::read_to_string(&file).unwrap();
+    let text = text.replace("PRODUCT_NAME = HelloTests;", "PRODUCT_NAME = Specs;");
+    std::fs::write(&file, text).unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_paron"))
         .args(["test", "--engine", "swift-build", "--target", "HelloTests"])
         .arg("--project")
@@ -326,12 +332,19 @@ fn a_test_bundle_is_built_on_linux_and_runs_on_a_mac() {
         .output()
         .unwrap();
     let products = project.join(".build/Build/Products/Debug-iphonesimulator");
-    assert!(
-        products.join("HelloTests.xctest/HelloTests").is_file(),
-        "{output:?}"
-    );
+    assert!(products.join("Specs.xctest/Specs").is_file(), "{output:?}");
     // One of the tests fails, to show that a failure is reported.
     assert_eq!(output.status.code(), Some(1));
+    let (text, errors) = (&output.stdout, &output.stderr);
+    let (text, errors) = (
+        String::from_utf8_lossy(text),
+        String::from_utf8_lossy(errors),
+    );
+    if cfg!(target_os = "macos") {
+        assert!(text.contains("3 test(s) executed, 1 failed."), "{output:?}");
+    } else {
+        assert!(errors.contains("which needs a Mac"), "{output:?}");
+    }
     std::fs::remove_dir_all(&project).unwrap();
 }
 
