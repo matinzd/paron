@@ -558,12 +558,21 @@ pub(crate) fn compile_storyboard(
     write_interface(&compiled, target)
 }
 
-/// Whether a file is a storyboard that Interface Builder made for the launch screen.
+/// Whether a file is a storyboard that Interface Builder made for the launch screen, with
+/// the scene that it starts at.
 pub(crate) fn is_launch_storyboard(source: &Path) -> bool {
     let document = fs::read_to_string(source).map(|text| crate::formats::xml::parse(&text));
-    let is_storyboard = source.extension().is_some_and(|it| it == "storyboard");
-    is_storyboard
-        && matches!(document, Ok(Ok(document)) if document.attribute("launchScreen") == Some("YES"))
+    let (true, Ok(Ok(document))) = (kind_of(source) == "storyboard", document) else {
+        return false;
+    };
+    let first = document.attribute("initialViewController");
+    let scenes = document.child("scenes").into_iter();
+    let mut controllers = scenes
+        .flat_map(|scenes| scenes.children_named("scene"))
+        .filter_map(|scene| scene.child("objects"))
+        .flat_map(|objects| &objects.children);
+    document.attribute("launchScreen") == Some("YES")
+        && controllers.any(|it| first.is_none() || it.attribute("id") == first)
 }
 
 /// Write a storyboard with one empty screen, in the place of a launch screen that cannot be

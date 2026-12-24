@@ -413,7 +413,7 @@ mod tests {
         let source = out.join("LaunchScreen.storyboard");
         let compile = |attribute: &str, content: &str| {
             let text = format!(
-                "<document {attribute} initialViewController=\"b\"><scenes><scene sceneID=\"a\">\
+                "<document {attribute}><scenes><scene sceneID=\"a\">\
                  <objects><viewController id=\"b\">{content}</viewController></objects></scene>\
                  </scenes></document>"
             );
@@ -423,13 +423,16 @@ mod tests {
             let source = source.to_str().unwrap();
             run("ibtool", &[source, "--compilation-directory", folder])
         };
-        let launch = "launchScreen=\"YES\"";
+        let first = "initialViewController=\"b\"";
+        let launch = &format!("launchScreen=\"YES\" {first}");
         assert_eq!(compile(launch, "<layoutGuides/>"), 0);
         let nib = out.join("LaunchScreen.storyboardc/ELS-VC-001-view-ELS-VW-001.nib");
         assert!(nib.is_file());
         // Any other screen has to be right, and so does the file.
-        assert_eq!(compile("", "<layoutGuides/>"), 1);
+        assert_eq!(compile(first, "<layoutGuides/>"), 1);
         assert_eq!(compile(launch, "<layoutGuides>"), 1);
+        let lost = "launchScreen=\"YES\" initialViewController=\"c\"";
+        assert_eq!(compile(lost, "<layoutGuides/>"), 1);
         assert_eq!(fs::read_dir(&out).unwrap().count(), 1);
         // One that compiles stays as it is.
         assert_eq!(compile(launch, ""), 0);
