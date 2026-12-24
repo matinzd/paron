@@ -34,7 +34,7 @@ UIViewControllerIdentifiersToNibNames   = { UIViewController-VC-1 : UIViewContro
 `UIStoryboard(name:bundle:)` reads the first and third; `instantiateInitialViewController`
 reads the second, which is absent when the storyboard has no entry point. The map
 lists every scene that something leads to: the entry point, the ones with a
-`storyboardIdentifier`, and the ones a segue from such a scene leads to. `ibtool` leaves the others out of the build, and so does `xcp`.
+`storyboardIdentifier`, and the ones a segue from such a scene leads to. `ibtool` leaves the others out of the build, and so does `paron`.
 
 ## The nib: `NIBArchive`, version 1
 
@@ -142,7 +142,7 @@ looks like a trailer rather than a table entry.
 
 ## The reader and the writer
 
-`xcp::ib::nib` parses these files, and `fixtures/StoryboardSample/compiled/` holds what
+`paron::ib::nib` parses these files, and `fixtures/StoryboardSample/compiled/` holds what
 `ibtool` produced for the sample storyboard so it is tested against the compiler
 rather than against a description of it. Two details only fell out while writing
 it: the header's integers are little-endian (nothing else in the file mixes
@@ -169,7 +169,7 @@ and draws the new text.
 ## What each class carries
 
 Compiling a storyboard with a label, a button, a text field and an image, and
-reading the result with `xcp nib dump`, gives the properties each class is built
+reading the result with `paron nib dump`, gives the properties each class is built
 from. These are the tables a compiler from `.storyboard` would write:
 
 | class | properties |
@@ -193,7 +193,7 @@ its view.
 
 ## Compiling one
 
-`xcp storyboard compile -in File.storyboard -out File.storyboardc
+`paron storyboard compile -in File.storyboard -out File.storyboardc
 [-minimum-deployment-target 16.0]` reads the XML
 and writes a catalogue: an `Info.plist` naming the entry point, a controller nib
 per scene, and a view nib. The object graphs mirror what `ibtool` writes — the
@@ -202,7 +202,7 @@ a scene needs, and every view with its bounds, centre, subviews and attributes.
 
 **It works** for a simple screen. A storyboard with a view controller, a view and
 labels, buttons, text fields or image views compiles into a catalogue that the simulator loads and
-draws: the label's text, its frame, the view's background. `xcp` compiles a
+draws: the label's text, its frame, the view's background. `paron` compiles a
 `.storyboard` resource during packaging, so an app whose screen comes from Interface
 Builder builds with no Mac involved.
 
@@ -261,7 +261,7 @@ of the view that holds it:
   that says so but has no constraints keeps its frame. A view with the key gets the
   autoresizing mask 36, which changes nothing, whatever the document says.
 
-In the simulator, `Constraints.storyboard` compiled by `xcp` and by `ibtool` gives the
+In the simulator, `Constraints.storyboard` compiled by `paron` and by `ibtool` gives the
 same frames for every view, on a screen wider than the one it was drawn for.
 
 ## Controllers
@@ -272,7 +272,7 @@ entry point, has a `storyboardIdentifier` or a custom class, or is made by the p
 
 A Swift class goes by its mangled name, `_TtC<length><module><length><class>`. With
 `customModuleProvider="target"` the module is the one being built (`ibtool --module`,
-`xcp storyboard compile -module`), even when the document names another.
+`paron storyboard compile -module`), even when the document names another.
 
 A controller with no view has no `UINibName` and no view nib.
 
@@ -302,7 +302,7 @@ of these.
 The segues' `viewController` outlets are sorted by the class of the template, then by the
 class of the controller. The `storyboard` outlets have the controllers that hold others
 before the ones with a view. With such controllers three deep, `ibtool` gives them in an
-order that changes from run to run, which has no effect on the app. `xcp` always gives the
+order that changes from run to run, which has no effect on the app. `paron` always gives the
 same one.
 
 ## Table views
@@ -365,7 +365,7 @@ trigger (`UpstreamPlaceholder-2` and up) go level by level instead, and the dict
 is sorted by name as text, so `UpstreamPlaceholder-10` comes before
 `UpstreamPlaceholder-2`. `Order.storyboard` in the tests has all of these.
 
-In the simulator, `Scenes.storyboard` compiled by `xcp` and by `ibtool` gives the same
+In the simulator, `Scenes.storyboard` compiled by `paron` and by `ibtool` gives the same
 result: the outlets are set, the actions reach the controller, and
 `instantiateViewController(withIdentifier:)` finds each scene.
 
@@ -391,7 +391,7 @@ the controller if that is one. A button (`touchUpInside`) or a text field
 (`editingDidEnd`) sends it `perform:`, and a container view is its `containerView`
 outlet.
 
-In the simulator, `Segues.storyboard` compiled by `xcp` and by `ibtool` gives the same
+In the simulator, `Segues.storyboard` compiled by `paron` and by `ibtool` gives the same
 result for each kind but `push` and `modal`, which iOS 8 replaced: the same screens
 appear, and `prepare(for:sender:)` and the unwind action get the same calls.
 
@@ -419,7 +419,7 @@ of its descriptor are `0x80008404`.
 * A text style has `UIIBTextStyle` in place of the descriptor and a point size of 0.
   `NSSize` is its size at the smallest setting.
 * A font of the program is a descriptor with its name. `ibtool` writes more when the font
-  is installed on the Mac that runs it. `xcp` always writes the short form.
+  is installed on the Mac that runs it. `paron` always writes the short form.
 * An element that asks for no font gets 17 points, and a text field 12. For a button, see
   [the version of the document](#the-version-of-a-document).
 * A label wants a minimum font size and a minimum scale. The document gives one, and the
@@ -452,7 +452,7 @@ A `tintColor` that is the system colour `tintColor` is the default, and `ibtool`
 out. It also ignores `tintAdjustmentMode`, `largeContentTitle`, a font's `design`, an
 image reference's `renderingMode`, and the `application` state of a button.
 
-In the simulator, `Settings.storyboard` compiled by `xcp` and by `ibtool` gives the same
+In the simulator, `Settings.storyboard` compiled by `paron` and by `ibtool` gives the same
 properties for every view, and the same picture of the screen.
 
 ## The version of a document
@@ -505,7 +505,7 @@ and 750, and all other views 250. `ibtool` writes a priority that differs from t
 
 **A segue** from a control is performed for `valueChanged`, and one from a button for
 `touchUpInside`. `ibtool` ends without a message for a segue from a view that is not a control,
-and for a `<control>` with views inside it. `xcp` refuses both.
+and for a `<control>` with views inside it. `paron` refuses both.
 
 ## Where the views are
 
@@ -561,7 +561,7 @@ keeps its fractions. These views keep their frames:
 its size: the view of a controller gets the size of the screen.
 
 For an app that also runs on a system before iOS 15, `ibtool` writes more: other nibs beside the
-first one (before 14.0), and a second description of a button with a configuration. `xcp` does
+first one (before 14.0), and a second description of a button with a configuration. `paron` does
 not, and prints a warning.
 
 ## Attributed text
@@ -576,10 +576,10 @@ An `<attributedString>` has a `<fragment>` for each part of the text. It becomes
 * These attributes compile, and the dictionary has them in this order: `NSBackgroundColor`,
   `NSBaselineOffset`, `NSColor`, `NSFont`, `NSKern`, `NSLigature`, `NSParagraphStyle`,
   `NSStrikethrough`, `NSStrokeColor`, `NSStrokeWidth`, `NSUnderline`. `ibtool` drops all the
-  others without a message, and `xcp` gives a warning.
+  others without a message, and `paron` gives a warning.
 * An `NSParagraphStyle` numbers the alignments as macOS does: `right` is 1 and `center` 2. Any
   writing direction but the natural one is 1.0, which UIKit reads as the natural one. `ibtool`
-  drops the tab stops, the lists and the tightening. `xcp` gives a warning for each of these.
+  drops the tab stops, the lists and the tightening. `paron` gives a warning for each of these.
 
 Each control changes the text:
 
@@ -599,7 +599,7 @@ nib has only the one it comes to first.
 
 In a document in `Base.lproj`, the `attributedTitle` and `attributedSubtitle` of a button
 configuration keep only their characters: `NSAttributes` is an empty dictionary. `ibtool` says
-nothing, and `xcp` gives a warning. The other attributed texts keep their look there.
+nothing, and `paron` gives a warning. The other attributed texts keep their look there.
 
 ## Translations
 
@@ -676,12 +676,12 @@ again when it draws the button.
 
 `ibtool` ignores a menu inside the configuration, `size`, `indicator`, `titleLineBreakMode`,
 `subtitleLineBreakMode`, `automaticallyUpdateForSelection`, `contentInsetsReference`, the insets
-of the background and its `topLeft` content mode. `xcp` refuses the menu and ignores the others
+of the background and its `topLeft` content mode. `paron` refuses the menu and ignores the others
 too. The menu of a button is a child of the button itself.
 
 **One difference.** When only the base colours of buttons use a colour of an asset
 catalogue, `ibtool` does not find its components and writes a placeholder, a grey purple.
-`xcp` writes the components that the document gives. An app sees the placeholder only when its
+`paron` writes the components that the document gives. An app sees the placeholder only when its
 catalogue does not have the colour.
 
 16,000 buttons with random settings compile to the same objects as with `ibtool`. In the
@@ -707,13 +707,13 @@ the views, so an outlet can lead to one.
 
 * **Names.** A menu without an identifier, and a command without a property list, need one that
   is not used twice. `ibtool` makes up another one each time: `com.apple.ib.menu.dynamic.` or
-  `com.apple.command-tag.ib.` and ten random characters. `xcp` puts the id of the element
+  `com.apple.command-tag.ib.` and ten random characters. `paron` puts the id of the element
   there, so the same document always gives the same nib.
 * **Where an action goes.** The nib of a storyboard has only the selector. UIKit looks in
   the responder chain for an object that answers to it. In a xib, `action` is empty and the nib
   has a `UIRuntimeEventConnection` without a `UIEventMask`. UIKit does not connect that one:
   it prints "Action connections … are not supported".
-* **What `ibtool` refuses, and `xcp` too.** Two menus with one identifier inside the menu of a
+* **What `ibtool` refuses, and `paron` too.** Two menus with one identifier inside the menu of a
   button, two commands with the same property list and the same action of the first responder,
   and a pop-up button whose menu has no command.
 
@@ -722,7 +722,7 @@ the views, so an outlet can lead to one.
 
 ## Colours
 
-`crates/xcp/src/ib/colour.rs` converts them, and `Colours.storyboard` in the tests has one of
+`crates/paron/src/ib/colour.rs` converts them, and `Colours.storyboard` in the tests has one of
 each kind. The conversion was decoded from what macOS returns for given colours.
 
 A nib holds a colour in extended sRGB (`NSColorSpace` 2) or in grey with a gamma of 2.2
@@ -737,7 +737,7 @@ A nib holds a colour in extended sRGB (`NSColorSpace` 2) or in grey with a gamma
 
 * **The curves** are `exp2(gamma * log2(x))`, with a polynomial for each function. They are
   close to the exact value and not the nearest one, so a maths library gives another last
-  digit. `xcp` has the same polynomials, and that is why its numbers are the same.
+  digit. `paron` has the same polynomials, and that is why its numbers are the same.
 * The numbers of the document are read to ten significant digits and cut to 0…1. A
   missing one is 0.
 * A component is there in single precision, and also in double (`UIRed-Double`) when that
@@ -758,7 +758,7 @@ A nib holds a colour in extended sRGB (`NSColorSpace` 2) or in grey with a gamma
 because a nib without it would load and then lay out wrong, or lack a screen.
 
 A `.storyboardc` compiled elsewhere and placed beside the `.storyboard` is shipped
-as it is, so a storyboard that `xcp` refuses can still be built that way.
+as it is, so a storyboard that `paron` refuses can still be built that way.
 
 A launch storyboard is a separate case: the packaging step gives `Info.plist` the
 file-free `UILaunchScreen` dictionary unless a ready-made `.storyboardc` ships. One that does not

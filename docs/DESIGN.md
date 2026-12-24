@@ -1,4 +1,4 @@
-# xcp — design
+# Paron: design
 
 ## Goal
 
@@ -15,7 +15,7 @@ device ([ADR 2](adr/0002-build-with-apples-sdk.md)).
 | 2. Cross-compile | `arm64-apple-ios` triples, SDK as sysroot, `ld64.lld`, stub preparation | done |
 | 3. Package | `<Name>.app`: executable, processed `Info.plist`, resources (what is refused is in [`LIMITATIONS.md`](LIMITATIONS.md)) | done |
 | 4. Sign | ad-hoc or with an Apple identity: `_CodeSignature/CodeResources`, code directory sealing `Info.plist`, resources and entitlements | done |
-| 5. Install | hand the bundle to a device, with `devicectl` or `ideviceinstaller`; `xcp` has no install command | done, outside `xcp` |
+| 5. Install | hand the bundle to a device, with `devicectl` or `ideviceinstaller`; `paron` has no install command | done, outside `paron` |
 
 Each stage produces an artefact that can be inspected on its own, which is how
 every stage is tested: the compile database, the Mach-O, the bundle, the
@@ -34,13 +34,13 @@ signature.
 
 Both formats are read, because they carry the same object model: `.pbxproj` is a
 NeXTSTEP or XML or binary property list, and `.xcproj` is JSON with the same keys
-([ADR 4](adr/0004-read-both-project-formats.md)); `xcp project convert` writes the
+([ADR 4](adr/0004-read-both-project-formats.md)); `paron project convert` writes the
 newer one.
 
 ## Architecture
 
 ```
-   ┌─────────────── xcp (Rust) ───────────────┐
+   ┌────────────── paron (Rust) ──────────────┐
    │ project → settings → compile database    │
    │            ↓                             │
    │ parallel executor ── clang / swiftc      │
@@ -53,7 +53,7 @@ newer one.
         <Name>.app  →  devicectl / ideviceinstaller  →  device
 ```
 
-`xcp` is the only program. It reads the project, computes a compile database
+`paron` is the only program. It reads the project, computes a compile database
 ([ADR 5](adr/0005-compile-database-between-resolve-and-build.md)), writes it to
 `<build dir>/<target>/compile_commands.json`, runs its commands with the
 compilers in parallel through argv prefixes
@@ -67,12 +67,12 @@ Open source, used as-is: clang and swiftc from the Swift toolchain, `ld64.lld` f
 Mach-O linking. Three more programs run when a project needs them: `ar` for static
 libraries, `openssl` to sign with an identity or read a provisioning profile, and
 `git` to fetch a remote Swift package. A project's own script phases run with
-`/bin/sh`. The SDK comes from the user's Xcode installation; `xcp` never
+`/bin/sh`. The SDK comes from the user's Xcode installation; `paron` never
 ships or redistributes it.
 
 ## `xcodebuild`-compatible front end
 
-`xcp xcodebuild` accepts the flags build scripts already pass — `-project`,
+`paron xcodebuild` accepts the flags build scripts already pass — `-project`,
 `-target`, `-scheme`, `-configuration`, `-sdk`, `-derivedDataPath`, `-archivePath`,
 `-list`, `-showBuildSettings`, `-version`, `-quiet`, `build`, `clean`, `archive` —
 and prints `** BUILD SUCCEEDED **` / `** BUILD FAILED **`. `-destination` is accepted
@@ -104,4 +104,4 @@ commands, the bundle layout, the `Info.plist`, the signature. Verification runs 
 Linux in a container ([ADR 8](adr/0008-verification-runs-on-linux-in-a-container.md)).
 
 The authoritative check for the pipeline is `codesign` on a Mac, applied to a
-bundle produced by `xcp`.
+bundle produced by `paron`.

@@ -63,3 +63,7 @@ needs a development identity and a profile: `xcp` takes a PKCS#12 and a
   testable without a device: the bundle can be inspected.
 * Signing is where device-side trust is decided; ad-hoc signing first keeps the
   pipeline usable before an identity exists.
+
+## Note, 2026-12-24
+
+`xcp` is now called Paron, and the command is `paron`.

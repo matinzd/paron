@@ -7,7 +7,7 @@ use crate::record::Record;
 
 const HEAD: &str = "# Coverage
 
-How much of what Apple's tools accept does `xcp` handle? This file is generated: do not
+How much of what Apple's tools accept does `paron` handle? This file is generated: do not
 edit it. `make coverage` writes it again, on any machine, and a test fails when it is out
 of date. What a gap means for an app is in [`LIMITATIONS.md`](LIMITATIONS.md), and what
 comes next is in [`PLAN.md`](PLAN.md).
@@ -17,7 +17,7 @@ comes next is in [`PLAN.md`](PLAN.md).
 const HOW: &str = "
 What the columns mean:
 
-* **Same**: `xcp` gives the same result as Apple's tool.
+* **Same**: `paron` gives the same result as Apple's tool.
 * **Partly**: some values give the same result, and others stop the build.
 * **Refused**: the build stops, or prints a warning, and names what is missing.
 * **Differs**: it compiles, and the result is not the one of Apple's tool.
@@ -27,20 +27,20 @@ How each is measured:
 
 * **Storyboards.** Class names come from the files of Interface Builder, and settings and
   their values from the headers of the SDK. Each one goes into a small storyboard, and it
-  counts when it changes what `ibtool` writes. `xcp` then compiles the same storyboard, and
+  counts when it changes what `ibtool` writes. `paron` then compiles the same storyboard, and
   the two results are compared. A setting is tried on one element that has it, with one
   value for a number, a text or a colour, and with every value of an enumeration.
 * **Asset catalogues.** The kinds of set are the ones that `actool` tells from a plain
-  folder. **Same** only means that `xcp` compiles the set without a warning. What it leaves
+  folder. **Same** only means that `paron` compiles the set without a warning. What it leaves
   out of a set is in [`LIMITATIONS.md`](LIMITATIONS.md#asset-catalogues).
 
 For projects there is no small file to compare, so the second table counts names. They come
-from the specification files of Xcode and from `xcodebuild -help`, and the code of `xcp` is
+from the specification files of Xcode and from `xcodebuild -help`, and the code of `paron` is
 searched for each:
 
 * **Known**: the code uses the name. It may still ignore a part of it.
 * **Refused**: the build stops, or prints a warning, and names it.
-* **No effect**: it changes nothing in an app that `xcp` can build.
+* **No effect**: it changes nothing in an app that `paron` can build.
   [`idle.txt`](../crates/inventory/idle.txt) says why.
 * **Not known**: no code uses the name, and there is **no message**. A test fails when a build
   setting gets here.
@@ -78,7 +78,7 @@ pub fn render(record: &Record, coverage: &Coverage) -> String {
 /// The two tables alone, for the summary of a CI run.
 pub fn summary(record: &Record, coverage: &Coverage) -> String {
     let mut text = format!(
-        "## Coverage\n\nWhat `xcp` handles of what Xcode {} accepts. What is **Lost** or \
+        "## Coverage\n\nWhat `paron` handles of what Xcode {} accepts. What is **Lost** or \
          **Not known** gives no message.\n\n",
         record.xcode
     );
@@ -166,7 +166,7 @@ fn elements(text: &mut String, coverage: &Coverage) {
         "\n## Storyboard elements\n\n\
          The settings of a class are on one element that has it, so those that every view\n\
          has are on `view`, and those of a control are on one control.\n\n\
-         | Element | `xcp` | Settings that are the same |\n| --- | --- | ---: |\n",
+         | Element | `paron` | Settings that are the same |\n| --- | --- | ---: |\n",
     );
     for it in &coverage.elements {
         let same = it.settings.iter().filter(|row| row.status == Status::Same);

@@ -17,11 +17,11 @@ tools are covered, counted by a script, is in [`COVERAGE.md`](COVERAGE.md).
 | Asset catalogs | image sets, colour sets and the app icon compile into an `Assets.car`, with a warning for what is left out; an `Assets.car` compiled on a Mac is shipped when one sits beside the catalogue |
 | String catalogs | done — `.xcstrings` compiles to one `.strings` (or `.stringsdict`) per language |
 | Interface files | storyboards compile into a `.storyboardc` and xibs into a `.nib` during packaging (view, table view, navigation and tab bar controllers, view, table views with prototype and static cells, labels, buttons and their plain, gray, tinted and filled styles, text fields, image views, stack views, scroll views, switches, sliders, steppers, page controls, progress views, activity indicators, outlets, actions, Auto Layout constraints, several scenes, segues, fonts, attributed text, button menus, images, accessibility settings, runtime attributes, translations of the texts in `Base.lproj`). Anything else is refused by name |
-| Metal, Core Data, Core ML | **not implemented** — such sources and resources stop the build, naming the compiler they need (`XCP_IGNORE_UNCOMPILED_SOURCES`, `XCP_COPY_UNCOMPILED_RESOURCES` override) |
+| Metal, Core Data, Core ML | **not implemented** — such sources and resources stop the build, naming the compiler they need (`PARON_IGNORE_UNCOMPILED_SOURCES`, `PARON_COPY_UNCOMPILED_RESOURCES` override) |
 | Shell script phases | done — run in phase order with the shell of the phase and the environment a script expects; declared inputs and outputs (including `.xcfilelist`) let an up-to-date phase be skipped. A phase for install builds only runs for `archive` |
 | Incremental builds | done — objects are reused when the source and the command are unchanged |
-| `xcp doctor` | done — says whether this machine can build, whether `swiftc` matches the SDK, and what to install |
-| Cross-compilation to iOS | done — iOS triples, sysroot, `ld64.lld`, SDK stub preparation, Swift toolchain selection. On Linux, `xcp` adds the macros of SwiftUI and SwiftData and what else a Swift toolchain does not have for iOS ([`SWIFT.md`](SWIFT.md)) |
+| `paron doctor` | done — says whether this machine can build, whether `swiftc` matches the SDK, and what to install |
+| Cross-compilation to iOS | done — iOS triples, sysroot, `ld64.lld`, SDK stub preparation, Swift toolchain selection. On Linux, `paron` adds the macros of SwiftUI and SwiftData and what else a Swift toolchain does not have for iOS ([`SWIFT.md`](SWIFT.md)) |
 | Linking against the SDK | done — links against Apple's `Foundation.tbd`/`UIKit.tbd` |
 | Packaging `.app` | done — bundle layout, `Info.plist` from a file, from build settings or from both, `PkgInfo`, resources |
 | Archiving | done — `xcodebuild archive` writes an `.xcarchive` and, with `--ipa`, a `Payload/` zip |
@@ -29,4 +29,4 @@ tools are covered, counted by a script, is in [`COVERAGE.md`](COVERAGE.md).
 | Signing (identity) | done — real Apple Development signature, verified by `codesign` |
 | Device install | **done** — a bundle built and signed on Linux installs and launches on an iPhone, with `devicectl` or `ideviceinstaller` |
 | Simulator | **done** — `-sdk iphonesimulator`, installed and launched with `simctl` |
-| Test bundles | **done** — `xcp test` builds a `.xctest` and runs it with the platform's agent |
+| Test bundles | **done** — `paron test` builds a `.xctest` and runs it with the platform's agent |

@@ -1,6 +1,6 @@
 [package]
 name = "inventory"
-description = "What Apple's tools accept, and how much of it xcp covers"
+description = "What Apple's tools accept, and how much of it paron covers"
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
@@ -8,7 +8,7 @@ rust-version.workspace = true
 version.workspace = true
 
 [dependencies]
-xcp = { path = "../xcp", version = "0.1.0" }
+paron = { path = "../paron", version = "0.1.0" }
 
 [lints]
 workspace = true

@@ -4,7 +4,7 @@
 //! file of a compiler or of the linker declares. `xcodebuild` builds it, and its log
 //! has the arguments. What a value adds and takes away, compared with a target
 //! without the setting, is written to `fixtures/BuildSettings/arguments.tsv`. A test
-//! of `xcp` reads that file.
+//! of `paron` reads that file.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -12,7 +12,7 @@ use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
 
-use xcp::formats::plist::{Plist, PlistDict};
+use paron::formats::plist::{Plist, PlistDict};
 
 use crate::apple::{dictionaries, output, read_plist, specifications_folder, version, xcode};
 
@@ -195,7 +195,7 @@ pub fn record() -> Result<String, String> {
         }
     }
 
-    let scratch = std::env::temp_dir().join(format!("xcp-arguments-{}", std::process::id()));
+    let scratch = std::env::temp_dir().join(format!("paron-arguments-{}", std::process::id()));
     std::fs::create_dir_all(&scratch).map_err(|error| error.to_string())?;
     // The log names the folder without its symbolic links.
     let scratch = scratch.canonicalize().map_err(|error| error.to_string())?;
@@ -661,7 +661,7 @@ mod tests {
                 sources: TOOLS[0].1,
             },
         ];
-        let project = xcp::PbxProject::parse(document(&probes).as_bytes()).expect("parses");
+        let project = paron::PbxProject::parse(document(&probes).as_bytes()).expect("parses");
         let settings = project.resolve_settings("T1", "Debug").expect("resolves");
         assert_eq!(settings.text("GCC_FAST_MATH"), "YES");
     }

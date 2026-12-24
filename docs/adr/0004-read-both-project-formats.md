@@ -41,3 +41,8 @@ Read both, through one model:
 ## Note, 2026-12-21
 
 The JSON reader is now `xcp::formats::json`.
+
+## Note, 2026-12-24
+
+`xcp` is now called Paron. The command is `paron project convert`, and the JSON reader is
+`paron::formats::json`.

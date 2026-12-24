@@ -32,3 +32,7 @@ shells out except the compilers and the linker themselves.
 also runs `ar`, `openssl` (identity signing and provisioning profiles), `git`
 (remote Swift packages) and a project's own script phases. The decision to use Rust
 is unchanged.
+
+## Note, 2026-12-24
+
+`xcp` is now called Paron, and the command is `paron`.

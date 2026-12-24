@@ -5,7 +5,7 @@
 #
 # SWIFT_BUILD      the folder that has swbuild
 # PLATFORMS        the folder that has iPhoneSimulator.platform and iPhoneOS.platform
-# XCP              the xcp to use, target/release/xcp if not set
+# PARON            the paron to use, target/release/paron if not set
 # OUT              the folder for everything this writes
 # XCODE_VERSION    what the app says it was made with, as DTXcode and DTXcodeBuild: "2720 27B52"
 set -euo pipefail
@@ -13,19 +13,19 @@ set -euo pipefail
 container=$(realpath "$1") target=$2 sdk=$3
 shift 3
 : "${SWIFT_BUILD:?}" "${PLATFORMS:?}"
-if [ -n "${XCP_SKIP_SCRIPTS+set}" ]; then
-    echo "XCP_SKIP_SCRIPTS is set, but Swift Build runs the scripts of a project" >&2
+if [ -n "${PARON_SKIP_SCRIPTS+set}" ]; then
+    echo "PARON_SKIP_SCRIPTS is set, but Swift Build runs the scripts of a project" >&2
     exit 1
 fi
 root=$(cd "$(dirname "$0")/.." && pwd)
-xcp=$(realpath "${XCP:-$root/target/release/xcp}")
+paron=$(realpath "${PARON:-$root/target/release/paron}")
 out=$(realpath -m "${OUT:-$root/build/swift-build/$target}")
 tools=$out/tools
 mkdir -p "$tools"
 
-# xcp takes the place of the tool whose name it has. Swift Build follows a symbolic
+# Paron takes the place of the tool whose name it has. Swift Build follows a symbolic
 # link before it starts a tool, which loses that name, so these are copies.
-for tool in ibtool actool xcstringstool; do cp "$xcp" "$tools/$tool"; done
+for tool in ibtool actool xcstringstool; do cp "$paron" "$tools/$tool"; done
 # LLVM has the other tools. Two of them don't know all that Swift Build asks.
 ln -sf "$(command -v dsymutil-21)" "$tools/dsymutil"
 ln -sf "$(command -v llvm-lipo-21)" "$tools/lipo"
@@ -50,22 +50,22 @@ chmod +x "$tools/libtool" "$tools/strip" "$tools/copypng"
 platform=iPhoneOS triple=arm64-apple-ios17.0
 [ "$sdk" = iphonesimulator ] && platform=iPhoneSimulator triple=$triple-simulator
 clang -target "$triple" -isysroot "$PLATFORMS/$platform.platform/Developer/SDKs/$platform.sdk" \
-    -c "$root/crates/xcp/src/swift/availability.c" -o "$out/availability-$sdk.o"
+    -c "$root/crates/paron/src/swift/availability.c" -o "$out/availability-$sdk.o"
 
-"$xcp" pif "$container" > "$out/project.pif"
+"$paron" pif "$container" > "$out/project.pif"
 python3 - "$out" "$target" "$sdk" "${XCODE_VERSION:-}" "$@" <<'PY'
 import glob, json, os, shlex, sys
 
 out, target, sdk, xcode, *settings = sys.argv[1:]
 objects = json.load(open(f"{out}/project.pif"))
 
-# What xcp gives the Swift compiler on Linux: see docs/SWIFT.md.
+# What Paron gives the Swift compiler on Linux: see docs/SWIFT.md.
 caches = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
 # A name with a dot is of one that is not finished.
-made = [it for it in glob.glob(f"{glob.escape(caches)}/xcp/swift/*/resources") if "." not in it.split("/")[-2]]
+made = [it for it in glob.glob(f"{glob.escape(caches)}/paron/swift/*/resources") if "." not in it.split("/")[-2]]
 swift = max(made, key=os.path.getmtime, default=None)
 if swift is None:
-    sys.exit("build an app with Swift with xcp first: it prepares the macros and the resources")
+    sys.exit("build an app with Swift with Paron first: it prepares the macros and the resources")
 macros = " ".join(f"-load-plugin-library {shlex.quote(it)}" for it in sorted(glob.glob(f"{glob.escape(swift)}/../*.so")))
 table = {
     "ARCHS": "arm64",

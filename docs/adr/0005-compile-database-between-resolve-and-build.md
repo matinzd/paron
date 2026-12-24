@@ -32,3 +32,7 @@ database's entries, and each build writes them to
 `<build dir>/<target>/compile_commands.json`. `xcp --compile-db <file>` writes the
 database without building, so it leaves out the module paths of Swift packages,
 which exist only after a build.
+
+## Note, 2026-12-24
+
+`xcp` is now called Paron, and the command is `paron`.

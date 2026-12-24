@@ -2,7 +2,7 @@
 
 ## The SDK is not part of this project
 
-`xcp` needs the iOS SDK, which comes with Xcode. This project does not include, host or
+Paron needs the iOS SDK, which comes with Xcode. This project does not include, host or
 download Xcode or an SDK. You bring your own copy, and you got it under an agreement with
 Apple.
 
@@ -17,17 +17,17 @@ So these terms do not permit using the SDK on an ordinary Linux computer. Read t
 that came with your Xcode, and decide for yourself if your use is allowed. This page is not
 legal advice.
 
-Do not publish an SDK, or the copy that `xcp sdk prepare` makes. Do not put one in a
+Do not publish an SDK, or the copy that `paron sdk prepare` makes. Do not put one in a
 repository, a container image or a download.
 
 ## On a Mac
 
-`xcp` also runs on macOS, with the SDK of `/Applications/Xcode.app` or `Xcode-beta.app`. The
+Paron also runs on macOS, with the SDK of `/Applications/Xcode.app` or `Xcode-beta.app`. The
 commands are the same. For an Xcode with another name or in another place, set `IPHONEOS_SDK`
 and `IPHONESIMULATOR_SDK`.
 
 ## Names
 
-`xcp` is an independent project and has not been authorized, sponsored, or otherwise
+Paron is an independent project and has not been authorized, sponsored, or otherwise
 approved by Apple Inc. Apple, iPhone, Mac, macOS and Xcode are trademarks of Apple Inc. The
 project uses these names only to say what it works with.

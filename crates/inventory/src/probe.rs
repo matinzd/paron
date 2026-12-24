@@ -8,7 +8,7 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
-use xcp::ib::nib::{Nib, Value};
+use paron::ib::nib::{Nib, Value};
 
 /// What a probe writes where an identifier needs the mark of its scene.
 const MARK: &str = "{n}";
@@ -283,8 +283,8 @@ mod tests {
     }
 
     fn compile(scenes: &[Scene]) -> Vec<(String, Vec<u8>)> {
-        let document = xcp::formats::xml::parse(&storyboard(scenes)).expect("parses");
-        xcp::ib::storyboard::compile(&document, "Probe", None)
+        let document = paron::formats::xml::parse(&storyboard(scenes)).expect("parses");
+        paron::ib::storyboard::compile(&document, "Probe", None)
             .expect("compiles")
             .files
             .into_iter()

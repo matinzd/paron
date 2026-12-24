@@ -1,7 +1,7 @@
 # Assets and storyboards
 
 `actool` compiles `.xcassets` into `Assets.car`, and `ibtool` compiles a
-`.storyboard` into a `.storyboardc` and a `.xib` into a `.nib`. `xcp` compiles
+`.storyboard` into a `.storyboardc` and a `.xib` into a `.nib`. `paron` compiles
 simple storyboards itself ([`STORYBOARDS.md`](STORYBOARDS.md) records the
 format and what is refused), and the images, colours and app icon of a catalogue. There
 are three ways to build an app that needs these compilers:
@@ -16,7 +16,7 @@ actool --output-format human-readable-text --compile Resources \
 git add Resources/Assets.car
 ```
 
-`xcp` picks an `Assets.car` sitting beside its `Assets.xcassets` (or a
+`paron` picks an `Assets.car` sitting beside its `Assets.xcassets` (or a
 `Main.storyboardc` beside `Main.storyboard`, or a `View.nib` beside `View.xib`) and
 ships *that* instead of the
 source, so the project does not even have to change.
@@ -25,7 +25,7 @@ source, so the project does not even have to change.
 command, so a project can fetch the artefacts from a Mac over `ssh` — or a macOS
 CI job can compile them and hand them to the Linux build.
 
-**3. Let `xcp` compile it.** Image sets, colour sets and the app icon compile into an
+**3. Let `paron` compile it.** Image sets, colour sets and the app icon compile into an
 `Assets.car`:
 
 * PNG, JPEG and HEIC images, by scale and by device (iPhone, iPad, CarPlay), with

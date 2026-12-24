@@ -46,3 +46,8 @@ Two practical details, both in `xcp::ios`:
   inspecting the artefact.
 * The build host needs an iOS SDK installed. `xcp` reports a clear error when it
   cannot find one rather than falling back to something that only looks similar.
+
+## Note, 2026-12-24
+
+`xcp` is now called Paron. The command is `paron`, the module is `paron::ios`, and the
+variable is `$PARON_LD64_LLD`.
