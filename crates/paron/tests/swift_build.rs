@@ -45,11 +45,9 @@ fn files(folder: &Path, start: &Path, all: &mut BTreeSet<PathBuf>) {
     }
 }
 
-/// The files of the app. Only the engine of `paron` signs, so far.
 fn files_of(app: &Path) -> BTreeSet<PathBuf> {
     let mut all = BTreeSet::new();
     files(app, app, &mut all);
-    all.retain(|file| !file.ends_with("_CodeSignature/CodeResources"));
     all
 }
 
@@ -115,6 +113,17 @@ fn both_engines_make_the_same_app() {
     std::fs::remove_dir_all(&out).unwrap();
 }
 
+fn copy_example(name: &str, project: &Path) {
+    let original = fixtures().join(name);
+    let mut all = BTreeSet::new();
+    files(&original, &original, &mut all);
+    for file in all.iter().filter(|it| !it.starts_with(".build")) {
+        let copy = project.join(file);
+        std::fs::create_dir_all(copy.parent().unwrap()).unwrap();
+        std::fs::copy(original.join(file), copy).unwrap();
+    }
+}
+
 #[test]
 fn an_error_looks_like_the_one_of_xcodebuild() {
     if !is_ready() {
@@ -123,14 +132,7 @@ fn an_error_looks_like_the_one_of_xcodebuild() {
     let out = std::env::temp_dir().join("paron_engine_error");
     let _ = std::fs::remove_dir_all(&out);
     let project = out.join("HelloIOSObjC");
-    let original = fixtures().join("HelloIOSObjC");
-    let mut all = BTreeSet::new();
-    files(&original, &original, &mut all);
-    for file in all.iter().filter(|it| !it.starts_with(".build")) {
-        let copy = project.join(file);
-        std::fs::create_dir_all(copy.parent().unwrap()).unwrap();
-        std::fs::copy(original.join(file), copy).unwrap();
-    }
+    copy_example("HelloIOSObjC", &project);
     let source = project.join("Sources/main.m");
     let mut code = std::fs::read_to_string(&source).unwrap();
     let line = code.lines().count() + 1;
@@ -145,5 +147,222 @@ fn an_error_looks_like_the_one_of_xcodebuild() {
     assert!(text.contains(&expected), "{text}");
     let errors = String::from_utf8(output.stderr).unwrap();
     assert_eq!(errors, "** BUILD FAILED **\n\n");
+    std::fs::remove_dir_all(&out).unwrap();
+}
+
+fn openssl(folder: &Path, args: &[&str]) {
+    let output = Command::new("openssl")
+        .args(args)
+        .current_dir(folder)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{args:?}: {output:?}");
+}
+
+/// Make a certificate and a profile that only this test trusts, and return their options, for a
+/// command that starts in `folder`.
+fn identity(folder: &Path) -> [&'static str; 4] {
+    std::fs::create_dir_all(folder).unwrap();
+    let subject = "/CN=Apple Development: Test Person (ABC)/OU=TEAM123456/O=Test";
+    openssl(
+        folder,
+        &[
+            &[
+                "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "9",
+            ][..],
+            &["-keyout", "key.pem", "-out", "cert.pem", "-subj", subject],
+        ]
+        .concat(),
+    );
+    let pair = ["-inkey", "key.pem"];
+    openssl(
+        folder,
+        &[
+            &["pkcs12", "-export", "-in", "cert.pem", "-out", "me.p12"][..],
+            &["-passout", "pass:the password"],
+            &pair,
+        ]
+        .concat(),
+    );
+    let profile = r#"<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict><key>Name</key><string>Test</string>
+<key>ExpirationDate</key><date>2099-01-01T00:00:00Z</date>
+<key>Entitlements</key><dict>
+<key>application-identifier</key><string>TEAM123456.*</string>
+<key>com.apple.developer.team-identifier</key><string>TEAM123456</string>
+<key>get-task-allow</key><true/>
+<key>keychain-access-groups</key><array><string>TEAM123456.*</string></array>
+</dict></dict></plist>"#;
+    std::fs::write(folder.join("profile.plist"), profile).unwrap();
+    openssl(
+        folder,
+        &[
+            &["cms", "-sign", "-in", "profile.plist", "-binary"][..],
+            &["-signer", "cert.pem", "-nodetach", "-outform", "DER"],
+            &["-out", "me.mobileprovision"],
+            &pair,
+        ]
+        .concat(),
+    );
+    [
+        "--identity",
+        "me.p12:the password",
+        "--profile",
+        "me.mobileprovision",
+    ]
+}
+
+/// The entitlements in the signature of a program, as lines of keys and values.
+fn entitlements(program: &Path) -> String {
+    let xml = paron::sign::entitlements_of(&std::fs::read(program).unwrap()).unwrap();
+    let mut all = parse_any(&xml).unwrap();
+    sort(&mut all);
+    let Plist::Dict(all) = all else {
+        panic!("no dictionary");
+    };
+    let line = |(key, value): &(String, Plist)| match value {
+        Plist::Array(items) => {
+            let items = items.iter().map(|it| it.as_str_value().unwrap());
+            format!("{key} = [{}]\n", items.collect::<Vec<_>>().join(", "))
+        }
+        Plist::Bool(value) => format!("{key} = {value}\n"),
+        other => format!("{key} = {}\n", other.as_str_value().unwrap()),
+    };
+    all.entries().iter().map(line).collect()
+}
+
+#[test]
+fn an_archive_has_an_extension_with_its_own_entitlements() {
+    if !is_ready() || paron::ios::IosSdk::discover(None).is_none() {
+        return;
+    }
+    let out = std::env::temp_dir().join("paron_engine_archive");
+    let _ = std::fs::remove_dir_all(&out);
+    let folder = out.join("identity");
+    let options = identity(&folder);
+    let output = Command::new(env!("CARGO_BIN_EXE_paron"))
+        .args(["xcodebuild", "archive", "--engine", "swift-build"])
+        .args(["-scheme", "HelloExtension", "-project"])
+        .arg(fixtures().join("HelloExtension/HelloExtension.xcodeproj"))
+        .args(["-destination", "generic/platform=iOS"])
+        .args(options)
+        .arg("-derivedDataPath")
+        .arg(out.join("made"))
+        .arg("-archivePath")
+        .arg(out.join("App.xcarchive"))
+        .arg("--ipa")
+        .arg(out.join("App.ipa"))
+        .current_dir(&folder)
+        .output()
+        .unwrap();
+    let text = String::from_utf8_lossy(&output.stdout).into_owned();
+    let errors = String::from_utf8_lossy(&output.stderr).into_owned();
+    assert!(output.status.success(), "{text}\n{errors}");
+    // The profile does not have the group that the extension shares.
+    let warning = "does not have the entitlement com.apple.security.application-groups";
+    assert!(text.contains(warning) || errors.contains(warning), "{text}");
+
+    let app = out.join("App.xcarchive/Products/Applications/HelloExtension.app");
+    let Plist::Dict(info) = info(&app) else {
+        panic!("no dictionary");
+    };
+    let team = info.get("Team").and_then(Plist::as_str_value);
+    assert_eq!(team, Some("TEAM123456."));
+    let identifier = "TEAM123456.com.example.hello-extension";
+    assert_eq!(
+        entitlements(&app.join("HelloExtension")),
+        format!(
+            "application-identifier = {identifier}\n\
+             com.apple.developer.team-identifier = TEAM123456\n\
+             get-task-allow = true\n\
+             keychain-access-groups = [TEAM123456.com.example.shared]\n"
+        )
+    );
+    assert_eq!(
+        entitlements(&app.join("PlugIns/Share.appex/Share")),
+        format!(
+            "application-identifier = {identifier}.share\n\
+             com.apple.developer.team-identifier = TEAM123456\n\
+             com.apple.security.application-groups = [group.com.example.hello-extension]\n\
+             get-task-allow = true\n\
+             keychain-access-groups = [{identifier}.share]\n"
+        )
+    );
+    for symbols in ["HelloExtension.app.dSYM", "Share.appex.dSYM"] {
+        assert!(out.join("App.xcarchive/dSYMs").join(symbols).is_dir());
+    }
+    assert!(out.join("App.ipa").is_file());
+
+    // No file of the build has the password, and it is not in the messages.
+    assert!(!text.contains("the password") && !errors.contains("the password"));
+    let mut made = BTreeSet::new();
+    files(&out.join("made"), &out.join("made"), &mut made);
+    for file in made {
+        let data = std::fs::read(out.join("made").join(&file)).unwrap_or_default();
+        let found = data.windows(12).any(|it| it == b"the password");
+        assert!(!found, "{}", file.display());
+    }
+    std::fs::remove_dir_all(&out).unwrap();
+}
+
+#[test]
+fn a_test_bundle_is_built_on_linux_and_runs_on_a_mac() {
+    let sdk = paron::ios::IosSdk::discover_simulator(None);
+    let libraries = sdk.map(|it| it.root.join("../../Library/Frameworks/XCTest.framework"));
+    if !is_ready() || !libraries.is_some_and(|it| it.is_dir()) {
+        eprintln!("skipping: no XCTest beside the SDK");
+        return;
+    }
+    let project = std::env::temp_dir().join("paron_engine_tests");
+    let _ = std::fs::remove_dir_all(&project);
+    copy_example("HelloTests", &project);
+    let output = Command::new(env!("CARGO_BIN_EXE_paron"))
+        .args(["test", "--engine", "swift-build", "--target", "HelloTests"])
+        .arg("--project")
+        .arg(project.join("HelloTests.xcodeproj"))
+        .output()
+        .unwrap();
+    let products = project.join(".build/Build/Products/Debug-iphonesimulator");
+    assert!(
+        products.join("HelloTests.xctest/HelloTests").is_file(),
+        "{output:?}"
+    );
+    // One of the tests fails, to show that a failure is reported.
+    assert_eq!(output.status.code(), Some(1));
+    std::fs::remove_dir_all(&project).unwrap();
+}
+
+/// The simulator reads the entitlements from a section of the program, and not from the signature.
+#[test]
+fn the_simulator_gets_the_entitlements_in_the_program() {
+    if !is_ready() {
+        return;
+    }
+    let out = std::env::temp_dir().join("paron_engine_simulated");
+    let _ = std::fs::remove_dir_all(&out);
+    let output = Command::new(env!("CARGO_BIN_EXE_paron"))
+        .args(["xcodebuild", "build", "--engine", "swift-build"])
+        .args(["-scheme", "HelloExtension", "-project"])
+        .arg(fixtures().join("HelloExtension/HelloExtension.xcodeproj"))
+        .args(["-destination", "generic/platform=iOS Simulator"])
+        .args(["--team", "TEAM123456", "-derivedDataPath"])
+        .arg(&out)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let app = out.join("Build/Products/Debug-iphonesimulator/HelloExtension.app");
+    for (program, group) in [
+        ("HelloExtension", "com.example.shared"),
+        (
+            "PlugIns/Share.appex/Share",
+            "com.example.hello-extension.share",
+        ),
+    ] {
+        // Also the extension, which was signed before the app took a copy of it.
+        assert_eq!(entitlements(&app.join(program)), "");
+        let program = std::fs::read(app.join(program)).unwrap();
+        let program = String::from_utf8_lossy(&program);
+        assert!(program.contains(&format!("<string>TEAM123456.{group}</string>")));
+    }
     std::fs::remove_dir_all(&out).unwrap();
 }

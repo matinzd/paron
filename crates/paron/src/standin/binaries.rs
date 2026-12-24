@@ -18,7 +18,9 @@ pub(super) const TOOLS: &[&str] = &[
     "appintentsnltrainingprocessor",
     "appshortcutstringsprocessor",
     "bitcode_strip",
+    "codesign",
     "copypng",
+    "derq",
     "dsymutil",
     "embeddedBinaryValidationUtility",
     "ld",
@@ -41,7 +43,9 @@ pub(super) fn run(tool: &str, args: &[String]) -> Result<i32> {
             }
             _ => Err(refused(format!("this call is not supported: {args:?}"))),
         },
+        "codesign" => super::signing::codesign(args),
         "copypng" => copy_picture(args),
+        "derq" => super::signing::derq(args),
         "embeddedBinaryValidationUtility" => check_embedded(args),
         "ld" => link(args),
         // Swift Build wants a version in this form, and chooses some options by it.
@@ -51,7 +55,7 @@ pub(super) fn run(tool: &str, args: &[String]) -> Result<i32> {
         }
         "libtool" => run_llvm("llvm-libtool-darwin", args),
         "lipo" => run_llvm("llvm-lipo", args),
-        "strip" => run_llvm("llvm-strip", &strip_options(args)?),
+        "strip" => strip(args),
         _ => run_llvm(tool, args),
     }
 }
@@ -85,27 +89,123 @@ fn copy_picture(args: &[String]) -> Result<i32> {
     }
 }
 
-/// The options of Apple's `strip` as `llvm-strip` has them.
-fn strip_options(args: &[String]) -> Result<Vec<String>> {
-    let mut options = Vec::new();
+/// `strip <options> <files>`, or `strip <options> <file> -o <copy>`.
+fn strip(args: &[String]) -> Result<i32> {
+    let Stripping {
+        mut options,
+        files,
+        copy,
+        swift,
+    } = strip_options(args)?;
+    let files = match (copy, files.as_slice()) {
+        (None, _) => files,
+        (Some(copy), [file]) => {
+            if *file != copy {
+                fs::copy(file, &copy)?;
+            }
+            vec![copy]
+        }
+        _ => return Err(refused("-o is for one file".to_string())),
+    };
+    // Apple's tool also looks at `-T` only together with another option.
+    if swift && !options.is_empty() {
+        for file in &files {
+            let mut data = fs::read(file)?;
+            if mark_swift_symbols(&mut data).is_some() {
+                fs::write(file, data)?;
+            }
+        }
+    }
+    options.extend(files);
+    run_llvm("llvm-strip", &options)
+}
+
+/// Mark the symbols that `-T` removes as symbols for a debugger, which `-S` and `-x` remove.
+///
+/// LLVM has `-T` too. It also removes what a library exports, and it leaves the numbers of the
+/// removed symbols in the table for the linker. Then it fails on its own result.
+/// Only a linked program has such symbols to remove. For another file this is `None`.
+fn mark_swift_symbols(data: &mut [u8]) -> Option<()> {
+    const FOR_DEBUGGER: u8 = 0x20;
+    let read = |data: &[u8], at: usize| {
+        let bytes = data.get(at..at + 4)?;
+        Some(u32::from_le_bytes(bytes.try_into().ok()?) as usize)
+    };
+    const LINKED: usize = 0x4;
+    if read(data, 0)? != 0xfeed_facf || read(data, 24)? & LINKED == 0 {
+        return None;
+    }
+    let (mut symbols, mut linked) = (None, None);
+    let mut command = 32;
+    for _ in 0..read(data, 16)? {
+        match read(data, command)? {
+            0x2 => symbols = Some(command),
+            0xb => linked = Some(command),
+            _ => {}
+        }
+        command += read(data, command + 4)?;
+    }
+    let symbols = symbols?;
+    let names = read(data, symbols + 16)?;
+    let first = read(data, symbols + 8)?;
+    let mut removed = Vec::new();
+    for index in 0..read(data, symbols + 12)? {
+        let symbol = first + index * 16;
+        let name = data.get(names + read(data, symbol)?..)?;
+        let kind = *data.get(symbol + 4)?;
+        let (is_exported, is_undefined) = (kind & 0x1 != 0, kind & 0xe == 0);
+        let is_swift = name.starts_with(b"_$s") || name.starts_with(b"_$S");
+        let is_removed = is_swift && kind & 0xe0 == 0 && (!is_exported || is_undefined);
+        if is_removed {
+            data[symbol + 4] = FOR_DEBUGGER;
+        }
+        removed.push(is_removed);
+    }
+    if let Some(linked) = linked {
+        let table = read(data, linked + 56)?;
+        for entry in 0..read(data, linked + 60)? {
+            let at = table + entry * 4;
+            if removed.get(read(data, at)?) == Some(&true) {
+                // Neither has a name: "local" and "absolute".
+                data[at..at + 4].copy_from_slice(&0xc000_0000_u32.to_le_bytes());
+            }
+        }
+    }
+    Some(())
+}
+
+#[derive(Debug, Default, PartialEq)]
+struct Stripping {
+    /// For `llvm-strip`.
+    options: Vec<String>,
+    files: Vec<String>,
+    copy: Option<String>,
+    /// Whether the symbols of Swift are removed.
+    swift: bool,
+}
+
+/// Read the options of Apple's `strip`.
+fn strip_options(args: &[String]) -> Result<Stripping> {
+    let mut all = Stripping::default();
     let mut args = args.iter();
     while let Some(arg) = args.next() {
         let letters = arg.strip_prefix('-').filter(|it| !it.is_empty());
         match (arg.as_str(), letters) {
             // LLVM has no information about atoms.
             ("-no_atom_info", _) => {}
-            ("-o", _) => options.extend([arg.clone(), value(arg, &mut args)?.clone()]),
+            ("-o", _) => all.copy = Some(value(arg, &mut args)?.clone()),
             // LLVM always keeps what `u` and `r` ask to keep. Projects write `-rSTx`.
             (_, Some(letters)) if letters.chars().all(|it| "DSTXurx".contains(it)) => {
-                let letters = letters.chars().filter(|it| !"ur".contains(*it));
-                options.extend(letters.map(|it| format!("-{it}")));
+                all.swift |= letters.contains('T');
+                let letters = letters.chars().filter(|it| !"Tur".contains(*it));
+                all.options.extend(letters.map(|it| format!("-{it}")));
             }
             // Some letters mean something else to LLVM, such as `-s`.
             (_, Some(_)) => return Err(refused(format!("the option {arg} is not supported"))),
-            _ => options.push(arg.clone()),
+            _ => all.files.push(arg.clone()),
         }
     }
-    Ok(options)
+    Ok(all)
 }
 
 /// `appintentsmetadataprocessor … --source-file-list <file>`: Apple's tool describes the App
@@ -135,15 +235,18 @@ fn look_for_intents(args: &[String]) -> Result<i32> {
     Ok(0)
 }
 
-/// `embeddedBinaryValidationUtility <extension> -info-plist-path <of the app>`: compare the
-/// identifiers and the versions, with the words of Apple's tool.
+/// `embeddedBinaryValidationUtility <extension> -signing-cert - -info-plist-path <of the app>`:
+/// compare the identifiers and the versions, with the words of Apple's tool. The certificate is
+/// the same for both.
 fn check_embedded(args: &[String]) -> Result<i32> {
-    let [extension, option, app] = args else {
-        return Err(refused(format!("this call is not supported: {args:?}")));
+    let (extension, app) = match args {
+        [extension, option, app] | [extension, _, _, option, app]
+            if option == "-info-plist-path" && (args.len() == 3 || args[1] == "-signing-cert") =>
+        {
+            (extension, app)
+        }
+        _ => return Err(refused(format!("this call is not supported: {args:?}"))),
     };
-    if option != "-info-plist-path" {
-        return Err(refused(format!("the option {option} is not supported")));
-    }
     let read = |path: &Path| {
         parse_any(&fs::read(path)?).map_err(|error| Error::new(ErrorKind::InvalidData, error))
     };
@@ -275,6 +378,9 @@ fn link_options(args: &[String]) -> Result<Vec<String>> {
                 sdk = Some(folder);
                 options.extend([arg.clone(), folder.clone()]);
             }
+            // `codesign` runs later. The one of Apple makes the room for a signature itself, and
+            // ours takes the room that the linker made.
+            "-no_adhoc_codesign" => options.push("-adhoc_codesign".to_string()),
             // Without this, the linker takes only the parts that something asks for.
             file if is_joined(file) => options.extend(["-force_load".to_string(), arg.clone()]),
             _ => options.push(arg.clone()),
@@ -481,9 +587,58 @@ mod tests {
         let args = strings(&["-D", "-rSTx", "-no_atom_info", "-o", "out", "in"]);
         assert_eq!(
             strip_options(&args).unwrap(),
-            ["-D", "-S", "-T", "-x", "-o", "out", "in"]
+            Stripping {
+                options: strings(&["-D", "-S", "-x"]),
+                files: strings(&["in"]),
+                copy: Some("out".to_string()),
+                swift: true,
+            }
         );
         strip_options(&strings(&["-s", "symbols", "in"])).unwrap_err();
+    }
+
+    #[test]
+    fn only_the_swift_symbols_of_a_library_itself_go() {
+        let numbers = |all: &[u32]| {
+            all.iter()
+                .flat_map(|it| it.to_le_bytes())
+                .collect::<Vec<_>>()
+        };
+        let names = b"\0_$slocal\0_$sexported\0_$sother\0_local\0";
+        let kinds = [(1, 0x0e), (10, 0x0f), (22, 0x01), (31, 0x0e)];
+        // The header, the table of the symbols and the one for the linker, in this order.
+        let (symbols, linked) = (32 + 24 + 80, 32 + 24 + 80 + 16 * 4);
+        let mut program = numbers(&[0xfeed_facf, 0, 0, 6, 2, 104, 0x4, 0]);
+        program.extend(numbers(&[
+            0x2,
+            24,
+            symbols,
+            4,
+            linked + 16,
+            names.len() as u32,
+        ]));
+        program.extend(numbers(&[0xb, 80]));
+        program.extend(numbers(&[0; 12]));
+        program.extend(numbers(&[linked, 4, 0, 0, 0, 0]));
+        for (name, kind) in kinds {
+            program.extend(numbers(&[name, kind, 0, 0]));
+        }
+        program.extend(numbers(&[2, 1, 0, 3]));
+        program.extend(names);
+
+        let mut object = program.clone();
+        object[24] = 0;
+        assert_eq!(mark_swift_symbols(&mut object), None);
+        assert_eq!(mark_swift_symbols(&mut b"!<arch>\n".to_vec()), None);
+
+        assert_eq!(mark_swift_symbols(&mut program), Some(()));
+        let kind = |index: usize| program[symbols as usize + index * 16 + 4];
+        assert_eq!(
+            [kind(0), kind(1), kind(2), kind(3)],
+            [0x20, 0x0f, 0x20, 0x0e]
+        );
+        let table = numbers(&[0xc000_0000, 1, 0xc000_0000, 3]);
+        assert_eq!(program[linked as usize..][..16], table);
     }
 
     #[test]

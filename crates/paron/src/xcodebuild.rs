@@ -248,23 +248,11 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
         });
     }
 
-    if engine == Engine::SwiftBuild {
-        let has_signing = identity.is_some()
-            || profile.is_some()
-            || certificate_chain.is_some()
-            || team.is_some();
-        let missing = match &action {
-            Some(Action::Archive) => Some("archive"),
-            Some(Action::ShowBuildSettings) => Some("show build settings"),
-            _ if has_signing => Some("sign"),
-            _ => None,
-        };
-        if let Some(missing) = missing {
-            return Err(Failure(
-                format!("--engine swift-build cannot {missing} yet; leave it out"),
-                EXIT_USAGE,
-            ));
-        }
+    if engine == Engine::SwiftBuild && action == Some(Action::ShowBuildSettings) {
+        return Err(Failure(
+            "--engine swift-build cannot show build settings yet; leave it out".into(),
+            EXIT_USAGE,
+        ));
     }
 
     let project = project.ok_or_else(|| Failure("no -project given".into(), EXIT_NO_PROJECT))?;
@@ -687,29 +675,13 @@ fn perform_build(
         overrides: invocation.settings.clone(),
         ..Executor::default()
     };
-    // The project may name its entitlements file; the team comes from the
-    // command line or the project's settings.
-    let entitlements_file = settings
-        .non_empty("CODE_SIGN_ENTITLEMENTS")
-        .map(|path| base_dir.join(path));
-    let team = invocation
-        .team
-        .clone()
-        .or_else(|| settings.non_empty("DEVELOPMENT_TEAM").map(str::to_string));
+    let simulator = build_target.triple.contains("-simulator");
+    let team = settings.non_empty("DEVELOPMENT_TEAM");
     executor.sign_options = crate::sign::SignOptions {
-        identity: signing_identity(invocation, std::env::var("PARON_IDENTITY").ok()),
-        profile: invocation.profile.clone(),
-        certificate_chain: invocation.certificate_chain.clone(),
-        entitlements_file,
-        team,
-        platform: Some(
-            if build_target.triple.contains("-simulator") {
-                "iPhoneSimulator"
-            } else {
-                "iPhoneOS"
-            }
-            .to_string(),
-        ),
+        entitlements_file: settings
+            .non_empty("CODE_SIGN_ENTITLEMENTS")
+            .map(|path| base_dir.join(path)),
+        ..sign_options(invocation, is_for_device(invocation), team, simulator)
     };
     executor
         .build_with_dependencies(
@@ -826,18 +798,42 @@ fn build_target_of(invocation: &Invocation) -> Result<BuildTarget, Failure> {
 /// the environment does not change those builds.
 fn signing_identity(
     invocation: &Invocation,
+    device: bool,
     from_environment: Option<String>,
 ) -> Option<crate::sign::SigningIdentity> {
-    let device = invocation
-        .sdk
-        .as_deref()
-        .is_some_and(|sdk| sdk.to_ascii_lowercase().starts_with("iphoneos"));
     invocation
         .identity
         .clone()
         .or_else(|| from_environment.filter(|value| device && !value.is_empty()))
         .as_deref()
         .map(crate::sign::SigningIdentity::parse)
+}
+
+fn is_for_device(invocation: &Invocation) -> bool {
+    let sdk = invocation.sdk.as_deref();
+    sdk.is_some_and(|sdk| sdk.to_ascii_lowercase().starts_with("iphoneos"))
+}
+
+/// What the options and the project say about signing. `team` is the one of the project.
+fn sign_options(
+    invocation: &Invocation,
+    device: bool,
+    team: Option<&str>,
+    simulator: bool,
+) -> crate::sign::SignOptions {
+    let platform = if simulator {
+        "iPhoneSimulator"
+    } else {
+        "iPhoneOS"
+    };
+    crate::sign::SignOptions {
+        identity: signing_identity(invocation, device, std::env::var("PARON_IDENTITY").ok()),
+        profile: invocation.profile.clone(),
+        certificate_chain: invocation.certificate_chain.clone(),
+        entitlements_file: None,
+        team: invocation.team.clone().or_else(|| team.map(str::to_string)),
+        platform: Some(platform.to_string()),
+    }
 }
 
 /// The targets to build: the ones that the scheme builds for running, or the one that is named.
@@ -868,20 +864,7 @@ fn build_with_swift_build(project: &PbxProject, invocation: &Invocation) -> i32 
         }
         Ok(outcome) => {
             eprintln!("** BUILD FAILED **\n");
-            let mut failed = outcome.failed;
-            if let Some(scheme) = &invocation.scheme {
-                let project = &project.name;
-                failed.push(format!("Building project {project} with scheme {scheme}"));
-            }
-            if !invocation.quiet && !failed.is_empty() {
-                eprintln!("\nThe following build commands failed:");
-                for command in &failed {
-                    eprintln!("\t{command}");
-                }
-                let count = failed.len();
-                let s = if count == 1 { "" } else { "s" };
-                eprintln!("({count} failure{s})");
-            }
+            print_failed_commands(project, invocation, outcome.failed);
             EXIT_FAILED
         }
         Err(e) => {
@@ -889,6 +872,25 @@ fn build_with_swift_build(project: &PbxProject, invocation: &Invocation) -> i32 
             eprintln!("** BUILD FAILED **");
             e.1
         }
+    }
+}
+
+fn print_failed_commands(project: &PbxProject, invocation: &Invocation, mut failed: Vec<String>) {
+    if let Some(scheme) = &invocation.scheme {
+        let (action, project) = match invocation.action {
+            Action::Archive => ("Archiving", &project.name),
+            _ => ("Building", &project.name),
+        };
+        failed.push(format!("{action} project {project} with scheme {scheme}"));
+    }
+    if !invocation.quiet && !failed.is_empty() {
+        eprintln!("\nThe following build commands failed:");
+        for command in &failed {
+            eprintln!("\t{command}");
+        }
+        let count = failed.len();
+        let s = if count == 1 { "" } else { "s" };
+        eprintln!("({count} failure{s})");
     }
 }
 
@@ -933,8 +935,20 @@ fn perform_swift_build(
             scheme.name
         );
     }
-    if !simulator {
-        eprintln!("paron: warning: --engine swift-build does not sign the app yet");
+    let mut signing = sign_options(
+        invocation,
+        !simulator,
+        setting("DEVELOPMENT_TEAM"),
+        simulator,
+    );
+    if let (None, Some(identity)) = (&signing.team, &signing.identity) {
+        signing.team = crate::sign::identity_subjects(identity).map(|(_, team)| team);
+    }
+    if !simulator && signing.identity.is_none() && setting("CODE_SIGNING_ALLOWED") != Some("NO") {
+        eprintln!(
+            "paron: warning: no identity to sign with: a device does not start the app. Give one \
+             with --identity"
+        );
     }
     let derived_data = build_dir_for(&invocation.project, invocation.derived_data.as_deref());
     // The folder `App.xcodeproj`, which gives the project its name, not the file in it.
@@ -949,71 +963,151 @@ fn perform_swift_build(
         deployment_target: setting("IPHONEOS_DEPLOYMENT_TARGET"),
         derived_data: &absolute(&derived_data)?,
         settings: &invocation.settings,
+        signing: &signing,
+        archive: (invocation.action == Action::Archive)
+            .then(|| {
+                invocation
+                    .scheme
+                    .as_deref()
+                    .or(targets.first().map(String::as_str))
+            })
+            .flatten(),
         quiet: invocation.quiet,
     })
     .map_err(failed)
 }
 
+/// What an archive has of a build.
+struct Archived {
+    app: PathBuf,
+    debug_symbols: Vec<PathBuf>,
+    identity: Option<crate::sign::SigningIdentity>,
+}
+
 /// `archive`: build, then package the app the way an `.xcarchive` and an `.ipa`
 /// are laid out.
 fn archive(project: &PbxProject, invocation: &Invocation) -> i32 {
-    // A framework is a bundle too, but the archive has a place for an app.
-    let target = resolve_target(project, invocation, Path::new(&invocation.project));
-    if target.is_ok_and(|it| !project.has_product_type(&it, ".application")) {
-        eprintln!("xcodebuild: error: this target produces no app bundle to archive");
-        eprintln!("** ARCHIVE FAILED **");
-        return EXIT_FAILED;
-    }
-    let output = match perform_build(project, invocation) {
-        Ok(output) => output,
+    match perform_archive(project, invocation) {
+        Ok(()) => {
+            println!("** ARCHIVE SUCCEEDED **");
+            0
+        }
         Err(e) => {
-            eprintln!("xcodebuild: error: {e}");
+            // Swift Build has said what is wrong.
+            if !e.0.is_empty() {
+                eprintln!("xcodebuild: error: {e}");
+            }
             eprintln!("** ARCHIVE FAILED **");
-            return e.1;
+            e.1
+        }
+    }
+}
+
+fn perform_archive(project: &PbxProject, invocation: &Invocation) -> Result<(), Failure> {
+    let failed = |message: String| Failure(message, EXIT_FAILED);
+    let archived = if invocation.engine == Engine::SwiftBuild {
+        archive_with_swift_build(project, invocation)?
+    } else {
+        // A framework is a bundle too, but the archive has a place for an app.
+        let target = resolve_target(project, invocation, Path::new(&invocation.project));
+        let is_app = target.is_ok_and(|it| project.has_product_type(&it, ".application"));
+        let bundle = match is_app {
+            true => perform_build(project, invocation)?.app_bundle,
+            false => None,
+        };
+        Archived {
+            app: bundle.ok_or_else(|| failed(NO_APP.to_string()))?.path,
+            debug_symbols: Vec::new(),
+            identity: signing_identity(
+                invocation,
+                is_for_device(invocation),
+                std::env::var("PARON_IDENTITY").ok(),
+            ),
         }
     };
-    let Some(bundle) = output.app_bundle else {
-        eprintln!("xcodebuild: error: this target produces no app bundle to archive");
-        eprintln!("** ARCHIVE FAILED **");
-        return EXIT_FAILED;
-    };
-    let archive_path = invocation
-        .archive_path
-        .clone()
-        .unwrap_or_else(|| bundle.path.with_extension("xcarchive"));
+    let app = &archived.app;
+    let name = app.file_stem().map(|it| it.to_string_lossy().into_owned());
+    let archive_path = invocation.archive_path.clone();
+    let archive_path = archive_path.unwrap_or_else(|| match invocation.engine {
+        Engine::Paron => app.with_extension("xcarchive"),
+        // The app is deep in the folders of the build.
+        Engine::SwiftBuild => {
+            build_dir_for(&invocation.project, invocation.derived_data.as_deref())
+                .join(name.as_deref().unwrap_or("App"))
+                .with_extension("xcarchive")
+        }
+    });
+    // `CODE_SIGNING_ALLOWED = NO` leaves the app without a signature.
+    let identity = archived.identity;
+    let identity = identity.filter(|_| app.join("_CodeSignature").exists());
+    // The certificate's name: the option itself carries the password.
+    let signer = identity.and_then(|it| crate::sign::identity_subjects(&it));
+    let (signing_identity, team) = signer.unzip();
+    let info_plist = app.join("Info.plist");
     let properties = crate::archive::ArchiveProperties {
-        identifier: crate::sign::bundle_identifier(&bundle.info_plist),
-        short_version: plist_value(&bundle.info_plist, "CFBundleShortVersionString"),
-        version: plist_value(&bundle.info_plist, "CFBundleVersion"),
-        // The certificate's name: the option itself carries the password.
-        signing_identity: signing_identity(invocation, std::env::var("PARON_IDENTITY").ok())
-            // `CODE_SIGNING_ALLOWED = NO` leaves the app without a signature.
-            .filter(|_| bundle.path.join("_CodeSignature").exists())
-            .and_then(|identity| crate::sign::identity_subjects(&identity))
-            .map(|(name, _)| name),
-        name: bundle
-            .path
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .map(|s| s.to_string()),
+        identifier: crate::sign::bundle_identifier(&info_plist),
+        short_version: plist_value(&info_plist, "CFBundleShortVersionString"),
+        version: plist_value(&info_plist, "CFBundleVersion"),
+        signing_identity,
+        team,
+        name,
+        scheme: invocation.scheme.clone(),
+        debug_symbols: archived.debug_symbols,
     };
-    if let Err(e) = crate::archive::write_archive(&bundle.path, &archive_path, &properties) {
-        eprintln!("xcodebuild: error: {e}");
-        eprintln!("** ARCHIVE FAILED **");
-        return EXIT_FAILED;
-    }
+    crate::archive::write_archive(app, &archive_path, &properties)
+        .map_err(|e| failed(e.to_string()))?;
     println!("    Archive {}", archive_path.display());
 
     if let Some(ipa) = &invocation.ipa_path {
-        if let Err(e) = crate::archive::write_ipa(&bundle.path, ipa) {
-            eprintln!("xcodebuild: error: {e}");
-            eprintln!("** ARCHIVE FAILED **");
-            return EXIT_FAILED;
-        }
+        crate::archive::write_ipa(app, ipa).map_err(|e| failed(e.to_string()))?;
         println!("    Export {}", ipa.display());
     }
-    println!("** ARCHIVE SUCCEEDED **");
-    0
+    Ok(())
+}
+
+const NO_APP: &str = "this target produces no app bundle to archive";
+
+/// Build what an archive has, as `xcodebuild` does: with the products in the folder that the
+/// installer of a Mac would copy.
+fn archive_with_swift_build(
+    project: &PbxProject,
+    invocation: &Invocation,
+) -> Result<Archived, Failure> {
+    let failed = |message: String| Failure(message, EXIT_FAILED);
+    let outcome = perform_swift_build(project, invocation)?;
+    if !outcome.succeeded {
+        print_failed_commands(project, invocation, outcome.failed);
+        return Err(failed(String::new()));
+    }
+    let list = |folder: &Path, extension: &str| {
+        let entries = std::fs::read_dir(folder).into_iter().flatten().flatten();
+        let mut found: Vec<_> = entries
+            .map(|it| it.path())
+            .filter(|it| extension.is_empty() || it.extension().is_some_and(|it| it == extension))
+            .collect();
+        found.sort();
+        found
+    };
+    let apps = list(&outcome.installed.join("Applications"), "app");
+    let app = match apps.as_slice() {
+        [app] => app.clone(),
+        [] => return Err(failed(NO_APP.to_string())),
+        _ => return Err(failed(format!("the scheme makes {} apps", apps.len()))),
+    };
+    for other in list(&outcome.installed, "") {
+        if !other.ends_with("Applications") {
+            eprintln!(
+                "paron: warning: the archive has only the app, and not what is in {}. Xcode sets \
+                 SKIP_INSTALL for a library that is in an app",
+                other.display()
+            );
+        }
+    }
+    Ok(Archived {
+        app,
+        debug_symbols: list(&outcome.products, "dSYM"),
+        identity: outcome.identity,
+    })
 }
 
 /// A string out of a bundle's `Info.plist`, when it can be read.
@@ -1118,7 +1212,9 @@ mod tests {
         let signs_with = |extra: &[&str]| {
             let mut list = vec!["-project", "App.xcodeproj"];
             list.extend(extra);
-            signing_identity(&parse(&args(&list)).unwrap(), Some("env.p12:pw".into()))
+            let invocation = parse(&args(&list)).unwrap();
+            let device = is_for_device(&invocation);
+            signing_identity(&invocation, device, Some("env.p12:pw".into()))
                 .map(|identity| (identity.p12, identity.password))
         };
         let env = Some((PathBuf::from("env.p12"), "pw".to_string()));
@@ -1180,18 +1276,12 @@ mod tests {
         assert_eq!(engine(&["build"]), Ok(Engine::Paron));
         assert_eq!(engine(&["--engine", "paron", "archive"]), Ok(Engine::Paron));
         let swift = ["--engine", "swift-build"];
-        for more in [&["build"][..], &["clean"], &["-list"]] {
+        for more in [&["build"][..], &["archive"], &["clean"], &["-list"]] {
             assert_eq!(engine(&[&swift, more].concat()), Ok(Engine::SwiftBuild));
         }
         engine(&["--engine", "make"]).unwrap_err();
-        for (more, words) in [
-            (&["archive"][..], "cannot archive yet"),
-            (&["-showBuildSettings"], "cannot show build settings yet"),
-            (&["--identity", "me.p12"], "cannot sign yet"),
-        ] {
-            let error = engine(&[&swift, more].concat()).unwrap_err();
-            assert!(error.0.contains(words), "{}", error.0);
-        }
+        let error = engine(&[&swift[..], &["-showBuildSettings"]].concat()).unwrap_err();
+        assert!(error.0.contains("cannot show build settings yet"));
     }
 
     #[test]

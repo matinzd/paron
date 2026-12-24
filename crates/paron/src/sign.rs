@@ -1647,6 +1647,54 @@ pub fn resolve_entitlements(plist: &[u8], identifier: &str) -> Vec<u8> {
     crate::formats::xmlplist::to_xml(&crate::formats::plist::Plist::Dict(selected)).into_bytes()
 }
 
+fn entitlements_dict(xml: &[u8]) -> Option<crate::formats::plist::PlistDict> {
+    match crate::formats::plist::parse_any(xml).ok()? {
+        crate::formats::plist::Plist::Dict(dict) => Some(dict),
+        _ => None,
+    }
+}
+
+/// The entitlements of an app, with what the profile says about who it is. As in Xcode, a
+/// project does not have to name the team.
+fn with_identity(own: &[u8], granted: &[u8]) -> Vec<u8> {
+    let (Some(mut own), Some(granted)) = (entitlements_dict(own), entitlements_dict(granted))
+    else {
+        return own.to_vec();
+    };
+    for (key, value) in granted.entries() {
+        if key != "get-task-allow" || own.get(key).is_none() {
+            own.insert(key, value.clone());
+        }
+    }
+    crate::formats::xmlplist::to_xml(&crate::formats::plist::Plist::Dict(own)).into_bytes()
+}
+
+/// The entitlements of an app that its profile does not have.
+fn not_granted(own: &[u8], profile: &[u8]) -> Vec<String> {
+    let (Some(own), Some(profile)) = (entitlements_dict(own), entitlements_dict(profile)) else {
+        return Vec::new();
+    };
+    let missing = own
+        .entries()
+        .iter()
+        .filter(|(key, _)| profile.get(key).is_none());
+    missing.map(|(key, _)| key.to_string()).collect()
+}
+
+/// The entitlements in the signature of a program.
+pub fn entitlements_of(program: &[u8]) -> Option<Vec<u8>> {
+    let slices = slices(program).ok()?;
+    let image = slices.map_or(program, |it| it[0].image);
+    let location = find_signature(image)?;
+    let blob = image.get(location.data_offset..location.data_offset + location.data_size)?;
+    let entries = blob.get(12..)?.chunks_exact(8).take(be32(blob, 8) as usize);
+    let entry = entries
+        .into_iter()
+        .find(|it| be32(it, 0) == CSSLOT_ENTITLEMENTS)?;
+    let part = blob.get(be32(entry, 4) as usize..)?;
+    part.get(8..be32(part, 4) as usize).map(<[u8]>::to_vec)
+}
+
 /// Whether a profile may be installed on `udid`, and whether it carries the app
 /// identifier the bundle uses.
 pub fn profile_covers(entitlements_plist: &[u8], identifier: &str) -> bool {
@@ -1909,42 +1957,45 @@ pub fn sign_bundle(
     identifier: &str,
     options: &SignOptions,
 ) -> io::Result<SignResult> {
-    // A development profile travels inside the bundle, so it is copied in (and
-    // sealed) before the resource envelope is computed.
-    let mut entitlements: Option<Vec<u8>> = None;
+    let entitlements = options.entitlements_file.as_ref();
+    let entitlements = entitlements.and_then(|file| fs::read(file).ok());
+    sign_app(bundle, executable_name, identifier, entitlements, options)
+}
+
+/// Sign an app or an extension that asks for these entitlements.
+pub(crate) fn sign_app(
+    bundle: &Path,
+    executable_name: &str,
+    identifier: &str,
+    entitlements: Option<Vec<u8>>,
+    options: &SignOptions,
+) -> io::Result<SignResult> {
     let simulator = options
         .platform
         .as_deref()
-        .map(|platform| platform.contains("Simulator"))
-        .unwrap_or(false);
-
-    // An entitlements file is the app's own request; the profile's grant is the
-    // fallback when the project has none. A simulator build carries neither: it
-    // is signed ad-hoc, and a restricted entitlement without a profile behind it
-    // is exactly what the simulator refuses to launch.
-    if !simulator {
-        if let Some(file) = &options.entitlements_file {
-            if let Ok(text) = fs::read(file) {
-                entitlements = Some(text);
-            }
-        }
-    }
+        .is_some_and(|platform| platform.contains("Simulator"));
+    // A simulator build has no profile, and its signature has an empty list of entitlements: a
+    // restricted entitlement without a profile behind it is exactly what the simulator refuses
+    // to launch. The program has a section with the real ones.
+    const NONE: &[u8] = b"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
+        <!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \
+        \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n\
+        <plist version=\"1.0\">\n<dict/>\n</plist>\n";
+    let mut entitlements = entitlements.map(|own| if simulator { NONE.to_vec() } else { own });
 
     // With no profile given, find one that grants this bundle identifier.
-    let discovered_profile = if simulator {
-        None
-    } else {
-        match &options.profile {
-            Some(path) => Some(path.clone()),
-            None => find_profile(identifier, options.team.as_deref()),
-        }
+    let profile = match &options.profile {
+        _ if simulator => None,
+        Some(path) => Some(path.clone()),
+        None => find_profile(identifier, options.team.as_deref()),
     };
-    let profile = discovered_profile.as_ref().or(options.profile.as_ref());
+    // A development profile travels inside the bundle, so it is copied in (and
+    // sealed) before the resource envelope is computed.
     if let Some(profile) = profile {
         let embedded = bundle.join("embedded.mobileprovision");
-        fs::copy(profile, &embedded)?;
-        let granted = profile_entitlements(profile)?;
-        let granted = resolve_entitlements(&granted, identifier);
+        fs::copy(&profile, &embedded)?;
+        let all = profile_entitlements(&profile)?;
+        let granted = resolve_entitlements(&all, identifier);
         if !profile_covers(&granted, identifier) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -1955,10 +2006,19 @@ pub fn sign_bundle(
                 ),
             ));
         }
-        // The profile's grant fills in only what the app did not ask for itself.
-        if entitlements.is_none() {
-            entitlements = Some(granted);
-        }
+        entitlements = Some(match entitlements {
+            Some(own) => {
+                for key in not_granted(&own, &all) {
+                    eprintln!(
+                        "warning: the profile {} does not have the entitlement {key}: a device \
+                         does not install the app",
+                        profile.display()
+                    );
+                }
+                with_identity(&own, &granted)
+            }
+            None => granted,
+        });
     }
 
     if let Some(identity) = &options.identity {
@@ -2070,6 +2130,28 @@ mod tests {
 
     fn hex(bytes: &[u8]) -> String {
         bytes.iter().map(|b| format!("{b:02x}")).collect()
+    }
+
+    #[test]
+    fn the_profile_says_who_an_app_with_its_own_entitlements_is() {
+        let xml = |keys: &str| format!("<plist version=\"1.0\"><dict>{keys}</dict></plist>");
+        let own = xml("<key>application-identifier</key><string>com.a</string>\
+             <key>get-task-allow</key><false/><key>aps-environment</key><string>x</string>");
+        let granted = xml("<key>application-identifier</key><string>T.com.a</string>\
+             <key>get-task-allow</key><true/>");
+        let all = with_identity(own.as_bytes(), granted.as_bytes());
+        let all = entitlements_dict(&all).unwrap();
+        let text = |key: &str| all.get(key).and_then(|it| it.as_str_value());
+        assert_eq!(text("application-identifier"), Some("T.com.a"));
+        assert_eq!(text("aps-environment"), Some("x"));
+        assert_eq!(
+            all.get("get-task-allow"),
+            Some(&crate::formats::plist::Plist::Bool(false))
+        );
+        assert_eq!(
+            not_granted(own.as_bytes(), granted.as_bytes()),
+            ["aps-environment"]
+        );
     }
 
     #[test]

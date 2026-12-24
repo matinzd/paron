@@ -5,6 +5,7 @@
 //! This is for the trial of that engine, like [`crate::pif`].
 
 mod binaries;
+pub mod signing;
 
 use std::collections::BTreeMap;
 use std::fs;

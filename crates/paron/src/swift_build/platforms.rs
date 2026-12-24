@@ -17,7 +17,8 @@ pub fn make(sdk: &IosSdk, cache: &Path) -> Result<PathBuf, String> {
         fs::canonicalize(&sdk.root).map_err(|error| format!("{}: {error}", sdk.root.display()))?;
     let build = build_of(&root).unwrap_or_default();
     let info = to_xml(&info(sdk));
-    let key = format!("{}\n{build}\n{info}", root.display());
+    let libraries = libraries_for_tests(&root);
+    let key = format!("{}\n{build}\n{info}\n{libraries:?}", root.display());
     let hash = crate::sign::sha256(key.as_bytes());
     let name: String = hash[..8].iter().map(|byte| format!("{byte:02x}")).collect();
     let folder = cache.join(&name);
@@ -27,7 +28,7 @@ pub fn make(sdk: &IosSdk, cache: &Path) -> Result<PathBuf, String> {
     // Another process may make the same folder now, so it gets its name when it is done.
     let unfinished = cache.join(format!("{name}.{}", std::process::id()));
     let _ = fs::remove_dir_all(&unfinished);
-    write(&unfinished, name_of(sdk), &root, &build, &info)
+    write(&unfinished, name_of(sdk), &root, &build, &info, &libraries)
         .map_err(|error| format!("{}: {error}", unfinished.display()))?;
     match fs::rename(&unfinished, &folder) {
         Err(error) if !folder.is_dir() => Err(format!("{}: {error}", folder.display())),
@@ -51,11 +52,33 @@ fn name_of(sdk: &IosSdk) -> &'static str {
     }
 }
 
-fn write(folder: &Path, name: &str, root: &Path, build: &str, info: &str) -> std::io::Result<()> {
+/// `XCTest` and the other libraries for tests, which are beside the SDKs of a platform and not in
+/// one. They are there when somebody copied them with the SDK.
+fn libraries_for_tests(sdk: &Path) -> Vec<PathBuf> {
+    let developer = sdk.parent().filter(|it| it.ends_with("Developer/SDKs"));
+    let developer = developer.and_then(Path::parent).into_iter();
+    developer
+        .flat_map(|it| ["Library", "usr"].map(|name| it.join(name)))
+        .filter(|folder| folder.is_dir())
+        .collect()
+}
+
+fn write(
+    folder: &Path,
+    name: &str,
+    root: &Path,
+    build: &str,
+    info: &str,
+    libraries: &[PathBuf],
+) -> std::io::Result<()> {
     let platform = folder.join(format!("{name}.platform"));
     let sdks = platform.join("Developer/SDKs");
     fs::create_dir_all(&sdks)?;
     std::os::unix::fs::symlink(root, sdks.join(format!("{name}.sdk")))?;
+    for library in libraries {
+        let name = library.file_name().unwrap_or_default();
+        std::os::unix::fs::symlink(library, platform.join("Developer").join(name))?;
+    }
     fs::write(platform.join("Info.plist"), info)?;
     let version = dict([("ProductBuildVersion", text(build))]);
     fs::write(platform.join("version.plist"), to_xml(&version))
@@ -144,6 +167,12 @@ fn info(sdk: &IosSdk) -> Plist {
     } else {
         "iOS"
     };
+    // Without these names, Swift Build does not know that a platform is a simulator.
+    let family = dict([
+        ("Device", text("iphoneos")),
+        ("Simulator", text("iphonesimulator")),
+    ]);
+    let is_deployment_platform = if sdk.simulator { "NO" } else { "YES" };
     dict([
         ("Type", text("Platform")),
         ("Name", text(&lower)),
@@ -153,6 +182,8 @@ fn info(sdk: &IosSdk) -> Plist {
         ("FamilyDisplayName", text("iOS")),
         ("FamilyIdentifier", text("iphoneos")),
         ("FamilyName", text("iOS")),
+        ("FamilyPlatforms", family),
+        ("IsDeploymentPlatform", text(is_deployment_platform)),
         ("MinimumSDKVersion", text(&sdk.version)),
         ("Version", text(&sdk.version)),
         ("AdditionalInfo", additional),
@@ -204,5 +235,63 @@ mod tests {
         );
         assert!(device.join("iPhoneOS.platform/Info.plist").is_file());
         fs::remove_dir_all(&folder).unwrap();
+    }
+
+    /// On a Mac with Xcode. Its version of the SDK can be another one.
+    #[test]
+    fn a_platform_is_described_as_in_xcode() {
+        let developer = std::env::var("DEVELOPER_DIR")
+            .unwrap_or_else(|_| "/Applications/Xcode.app/Contents/Developer".into());
+        for simulator in [false, true] {
+            let sdk = IosSdk {
+                root: PathBuf::new(),
+                name: String::new(),
+                version: String::new(),
+                simulator,
+            };
+            let name = name_of(&sdk);
+            let file = format!("{developer}/Platforms/{name}.platform/Info.plist");
+            let Ok(file) = fs::read(file) else {
+                eprintln!("skipping: no Xcode");
+                return;
+            };
+            let Plist::Dict(theirs) = crate::formats::plist::parse_any(&file).unwrap() else {
+                panic!("no dictionary");
+            };
+            let Plist::Dict(ours) = info(&sdk) else {
+                panic!("no dictionary");
+            };
+            // What Swift Build reads, and what is not a version.
+            for key in [
+                "Type",
+                "Name",
+                "Identifier",
+                "Description",
+                "FamilyName",
+                "FamilyDisplayName",
+                "FamilyIdentifier",
+                "FamilyPlatforms",
+                "IsDeploymentPlatform",
+                "DefaultProperties",
+                "OverrideProperties",
+            ] {
+                let sorted = |all: &PlistDict| {
+                    let mut value = all.get(key).cloned();
+                    if let Some(Plist::Dict(value)) = &mut value {
+                        let mut entries = value.entries().to_vec();
+                        entries.sort_by(|a, b| a.0.cmp(&b.0));
+                        *value = PlistDict::from_entries(entries);
+                    }
+                    value
+                };
+                // The device is one by default.
+                let default = (key == "IsDeploymentPlatform").then(|| text("YES"));
+                assert_eq!(
+                    sorted(&ours),
+                    sorted(&theirs).or(default),
+                    "{key} of {name}"
+                );
+            }
+        }
     }
 }
