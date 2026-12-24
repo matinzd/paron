@@ -40,6 +40,15 @@ The pages are plain Markdown, and GitHub shows them well too.
 The text was checked against commit `58c7237` of this repository. The numbers in
 `src/content/docs/coverage.md` come from `docs/COVERAGE.md`: when that file changes, copy them.
 
+## Putting it online
+
+`.github/workflows/website.yml` builds the site and checks its links for each pull request. A
+push to `master` that changes the site also puts it online with GitHub Pages.
+
+The domain is in the settings of the repository, under **Pages**, and not in a file. The site
+uses addresses such as `/docs/install/`, so it needs a domain of its own: it doesn't work
+in a folder such as `github.io/paron/`.
+
 ## Licences
 
 Quicksand, Figtree and JetBrains Mono have the SIL Open Font License 1.1. The texts are in
