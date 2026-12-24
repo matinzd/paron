@@ -1,6 +1,6 @@
 # Architecture decision records
 
-The decisions that shape `paron`, in the format from <https://adr.github.io/>: each
+The decisions that shape Paron, in the format from <https://adr.github.io/>: each
 record states the context, the decision, and the consequences — including the
 options that lost.
 

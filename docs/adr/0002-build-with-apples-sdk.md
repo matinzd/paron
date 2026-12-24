@@ -5,7 +5,7 @@ Status: Accepted
 
 ## Context
 
-`paron` exists so that an iOS app can be built on a Linux machine. The app must end
+`xcp` exists so that an iOS app can be built on a Linux machine. The app must end
 up calling Apple's frameworks on a device, which means the build has to agree
 with Apple's SDK exactly: same headers, same Swift and Objective-C ABIs, same
 system libraries, same bundle layout.
@@ -29,10 +29,10 @@ Use Apple's SDK as the sysroot, exactly as shipped:
   the SDK's own stub libraries for every framework the app uses;
 * take the SDK from the user's Xcode installation — it is never bundled here.
 
-Two practical details, both in `paron::ios`:
+Two practical details, both in `xcp::ios`:
 
 * the linker is not part of a default Linux toolchain, so its directory is
-  configurable (`$PARON_LD64_LLD`, then the usual LLVM locations);
+  configurable (`$XCP_LD64_LLD`, then the usual LLVM locations);
 * current SDK stubs list architectures that available linkers reject
   (`arm64e.x1-ios`). A prepared copy of the SDK rewrites those *target lists*
   only; the symbol lists a link consumes are left exactly as Apple shipped them.
@@ -44,5 +44,10 @@ Two practical details, both in `paron::ios`:
 * Correctness questions move to the toolchain: sysroots, Mach-O linking, bundle
   layout, signing. Every one has a known finish line and can be checked by
   inspecting the artefact.
-* The build host needs an iOS SDK installed. `paron` reports a clear error when it
+* The build host needs an iOS SDK installed. `xcp` reports a clear error when it
   cannot find one rather than falling back to something that only looks similar.
+
+## Note, 2026-12-24
+
+`xcp` is now called Paron. The command is `paron`, the module is `paron::ios`, and the
+variable is `$PARON_LD64_LLD`.

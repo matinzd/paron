@@ -20,7 +20,7 @@ and clang tooling.
 
 * The resolver is tested by inspecting the database (no compiler needed), and
   the executor is tested with fake tools.
-* `paron` prints and replays the exact commands it ran, which is how most ABI and
+* `xcp` prints and replays the exact commands it ran, which is how most ABI and
   flag bugs were found.
 * One in-memory format to keep in sync instead of "the code does both".
 
@@ -29,6 +29,10 @@ and clang tooling.
 Until this date the executor built its own commands and `compile_commands.json` was
 written only on request. Both now follow this record: the executor runs the
 database's entries, and each build writes them to
-`<build dir>/<target>/compile_commands.json`. `paron --compile-db <file>` writes the
+`<build dir>/<target>/compile_commands.json`. `xcp --compile-db <file>` writes the
 database without building, so it leaves out the module paths of Swift packages,
 which exist only after a build.
+
+## Note, 2026-12-24
+
+`xcp` is now called Paron, and the command is `paron`.

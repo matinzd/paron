@@ -12,7 +12,7 @@ remove.
 ## Decision
 
 * Every feature is verified inside a Linux container image
-  (`paron-linux:latest`: Swift 6.4, rustup, make, `lld-21`), on arm64.
+  (`xcp-linux:latest`: Swift 6.4, rustup, make, `lld-21`), on arm64.
 * Artefacts are inspected rather than eyeballed: the compile database, the
   Mach-O header and load commands, the bundle, the `Info.plist`, the signature.
 * Copy the tree into the container (`docker cp`) and run there; a bind mount has
@@ -24,3 +24,7 @@ remove.
   one that matters for ABI questions.
 * Tests stay fast and deterministic, and run in CI without extra setup.
 * Two environments to keep in step — the cost of the guarantee.
+
+## Note, 2026-12-24
+
+`xcp` is now called Paron, and the image is `paron-linux:latest`.
