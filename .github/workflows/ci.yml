@@ -2,10 +2,15 @@ name: CI
 
 # A push runs CI only on master. On other branches the pull request does it, so
 # that a commit doesn't run twice.
+# A change of only the website doesn't run it: website.yml checks that. If these
+# jobs become required for a merge, remove `paths-ignore`, because a pull request
+# would wait forever for a job that doesn't start.
 on:
   push:
     branches: [master]
+    paths-ignore: [websites/**, .github/workflows/website.yml]
   pull_request:
+    paths-ignore: [websites/**, .github/workflows/website.yml]
 
 # A new commit stops the older run of the same branch or pull request. The ref
 # is in the group, so different branches and pull requests don't stop each other.

@@ -1,0 +1,82 @@
+---
+import { getEntry } from "astro:content";
+import Pear from "../images/pear.svg";
+import Layout from "../layouts/Layout.astro";
+import { command } from "../site";
+
+// The numbers come from the first table of the coverage page.
+const table = (await getEntry("docs", "coverage"))!.body!;
+const areas = ["Storyboard elements", "Settings of those elements", "Layout attributes of a constraint", "Kinds of set in an asset catalogue"];
+const coverage = areas.map((area) => {
+  const row = table.split("\n").find((line) => line.startsWith(`| ${area} |`));
+  if (!row) throw new Error(`The coverage page has no row "${area}"`);
+  return row.split("|").slice(1, 4).map((cell) => cell.trim());
+});
+---
+<Layout title="Paron: build iOS apps on Linux and macOS">
+<main id="content" class="start">
+<section class="hero">
+  <div>
+    <h1>Build iOS apps on Linux and macOS</h1>
+    <p class="lead">Paron is an open source command line tool that builds iOS apps from Xcode projects. It compiles them with clang and Swift, and links them with Apple’s own SDK. The apps run on an iPhone and in the simulator.</p>
+    <div class="row">
+      <a class="pn-button" href="/docs/install/">Get started</a>
+      <a class="pn-button pn-button--line" href="/docs/what-is-paron/">What is Paron?</a>
+    </div>
+  </div>
+  <div class="art"><Pear class="pn-logo" aria-hidden="true" /></div>
+</section>
+<section class="two">
+  <div>
+    <h2>Check your machine first</h2>
+    <p>One command tells you what is ready and what to install.</p>
+    <div class="pn-command"><code>{command} doctor</code></div>
+  </div>
+  <pre class="pn-terminal" tabindex="0" aria-label="What the command prints on Linux" set:html={`<span class="ok">ok</span>    clang            <span class="muted">/usr/bin/clang</span>
+<span class="ok">ok</span>    swiftc           <span class="muted">/usr/bin/swiftc</span>
+<span class="ok">ok</span>    ld64.lld         <span class="muted">/usr/lib/llvm-21/bin/ld64.lld</span>
+<span class="ok">ok</span>    iOS SDK          iOS 27.2
+<span class="ok">ok</span>    Swift modules    6.4.2
+
+Everything a build needs is present.`} />
+</section>
+<section class="two">
+  <div>
+    <h2>Use the command you know</h2>
+    <p><code>{command} xcodebuild</code> takes the common options of <code>xcodebuild</code>, reads the same project file and gives the same exit codes.</p>
+    <p><a href="/docs/build/">Build an app</a></p>
+  </div>
+  <pre class="pn-terminal" tabindex="0" aria-label="A build" set:html={`<span class="muted">$</span> ${command} xcodebuild -project MyApp.xcodeproj \\
+    -target MyApp -sdk iphoneos build
+    Built <span class="muted">.build/MyApp/</span>MyApp.app for MyApp
+<span class="ok">** BUILD SUCCEEDED **</span>`} />
+</section>
+<section class="two">
+  <div>
+    <h2>It tells you what it cannot do</h2>
+    <p>When something is not supported, the build stops and names it, or prints a warning if the app still works without it. The few exceptions are in the <a href="/docs/limitations/">list of limitations</a>.</p>
+    <p>A script counts every feature against Apple’s tools. <a href="/docs/coverage/">See the coverage</a></p>
+  </div>
+  <div class="pn-table" tabindex="0" role="region" aria-label="Coverage">
+    <table>
+      <thead><tr><th>Area</th><th class="n">Apple has</th><th class="n">Same</th></tr></thead>
+      <tbody>
+      {coverage.map(([area, total, same]) =>
+        <tr><th scope="row">{area}</th><td class="n">{total}</td><td class="n">{same}</td></tr>)}
+      </tbody>
+    </table>
+  </div>
+</section>
+<section class="two">
+  <div>
+    <h2>You bring the iOS SDK</h2>
+    <p>The SDK comes from your own Xcode installation. Paron does not include, host or download it.</p>
+  </div>
+  <div class="pn-note pn-note--warning">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9.5v4.5M12 17.5h.01M10.4 3.9 2.5 18a1.9 1.9 0 0 0 1.6 2.8h15.8a1.9 1.9 0 0 0 1.6-2.8L13.6 3.9a1.9 1.9 0 0 0-3.2 0z"/></svg>
+    <strong>Read Apple’s terms before you start</strong>
+    <p>Apple’s agreement does not permit using the SDK on an ordinary Linux computer. Read <a href="/docs/apple/">what the terms say</a>, and decide for yourself if your use is allowed.</p>
+  </div>
+</section>
+</main>
+</Layout>
