@@ -7,7 +7,8 @@ the stage table in [`FEATURES.md`](FEATURES.md).
 
 ## Order
 
-1. **Fix what breaks real apps.** Build open source apps on Linux and fix what stops them.
+1. **Fix what breaks real apps.** Build open source apps on Linux and fix what stops them. This
+   starts with [Swift Build](#swift-build) as the engine, which also does most of step 2.
 2. **Workspaces and CocoaPods.** Many older apps and React Native apps need both.
 3. **Storyboards.** The old layout guides first, then gesture recognizers, size classes and the
    other elements.
@@ -38,6 +39,29 @@ Windows.
 The estimate of 23 December 2026 is between 9 January and 18 March 2027, for 50 to 85 pull requests.
 Reviews and formats that are not known yet decide the date more than the rest.
 
+## Swift Build
+
+`paron` is going to build with [Swift Build](SWIFT_BUILD.md), the engine inside Xcode, and not with
+its own engine ([decision](adr/0010-build-with-swift-build.md)). A prototype built 50 of 74 app
+targets from 12 open source projects, and the engine of `paron` builds 47. The steps, with a pull
+request for each:
+
+1. **Describe more kinds of projects.** A project that refers to another one, copy phases that name
+   their folder with a word, file names in other letter case, and apps with a watch app, which is
+   left out with a warning.
+2. **Launch screens.** An empty one with a warning when `paron` cannot compile the storyboard.
+3. **The linker and small tools.** `paron` does what the wrappers of the trial script do.
+4. **Swift packages**, with dependencies, resources and C code.
+5. **Ship Swift Build**: a fixed version for Intel and ARM processors, with our small changes and
+   the one for static frameworks from [SweetPad](https://github.com/sweetpad-dev/sweetpad).
+6. **`--engine swift-build`** for `paron xcodebuild build`, with the configuration of the scheme,
+   `-destination`, and one place for the compiled modules of the SDK.
+7. **Signing, archives and tests** with the app that Swift Build makes.
+8. **Text views in storyboards.** One app builds today only because `paron` leaves out its
+   extension, which has such a storyboard. Swift Build builds the extension.
+9. **Make it the default**, when all 47 targets and the tests of the repository pass with it.
+10. **Remove the old engine**, about 9,000 lines.
+
 ## Next
 
 * **Workspaces.** `-workspace` is refused. `paron` has to read the projects of an `.xcworkspace`,
@@ -49,10 +73,6 @@ Reviews and formats that are not known yet decide the date more than the rest.
   does not have, such as `codesign`, `lipo` and `xcrun`. `pod install` still runs first, as with
   Xcode.
 * **React Native.** Its apps use CocoaPods, Node and the Hermes compiler. Not tried yet.
-* **Swift Build as the engine.** A [trial](SWIFT_BUILD.md) built our test apps and a workspace with
-  it on Linux. It would give workspaces, implicit dependencies and scripts. Before it could replace
-  the engine of `paron` it needs the description of Swift packages, a stand-in for static frameworks that are copied into
-  an app, the names of assets for Swift, signing, and a way to ship it. No decision yet.
 * **An app icon that no setting names.** `actool` compiles an icon only when
   `ASSETCATALOG_COMPILER_APPICON_NAME` names it. `paron` takes the first one, so an app without the
   setting gets an icon that Xcode's build does not have.
