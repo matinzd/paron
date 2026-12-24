@@ -28,7 +28,9 @@ docker exec "$cid" sh -c 'cd /ws && rm -rf target fixtures/*/.build .sdk-prepare
 # command run under it fails.
 docker exec "$cid" sh -c 'cd /ws && if [ -f .git ]; then rm .git; fi'
 
-docker exec -e "TERM=${TERM:-xterm}" "$cid" sh -c "cd /ws && $*"
+# A shell needs what is typed.
+[ -t 0 ] && tty=-it
+docker exec ${tty:-} -e "TERM=${TERM:-xterm}" "$cid" sh -c "cd /ws && $*"
 
 # Anything the command asked for is copied back.
 if [ -n "$COPY_BACK" ]; then

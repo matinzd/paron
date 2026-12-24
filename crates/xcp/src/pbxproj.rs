@@ -1054,6 +1054,15 @@ impl PbxProject {
         if let Some(id) = self.project().and_then(|p| p.string("mainGroup")) {
             self.walk_group(&id, base_dir, &mut paths);
         }
+        // Xcode also finds a settings file that is in no group.
+        for configuration in self.objects_of_type("XCBuildConfiguration") {
+            let id = configuration.string("baseConfigurationReference");
+            if let Some(file) = id.and_then(|id| self.objects.get(&id)) {
+                let path = file.string("path").unwrap_or_default();
+                let path = paths.locate(file, base_dir, &path);
+                paths.files.entry(file.id.clone()).or_insert(path);
+            }
+        }
         paths.files
     }
 
@@ -1440,14 +1449,14 @@ pub(crate) fn strings_of(value: &Plist) -> Vec<String> {
 }
 
 /// Whether this is the folder of a Swift package.
-fn is_swift_package(folder: &Path) -> bool {
+pub(crate) fn is_swift_package(folder: &Path) -> bool {
     folder.join("Package.swift").is_file()
 }
 
 /// The paths in a synchronized folder, relative to it: its files, the folders that a
 /// build takes as one thing, among them Swift packages, and the ones in `whole`, which
 /// the project wants copied as they are. As in Xcode, a link to a folder is one thing too.
-fn list_folder(folder: &Path, prefix: &str, whole: &[String], found: &mut Vec<String>) {
+pub(crate) fn list_folder(folder: &Path, prefix: &str, whole: &[String], found: &mut Vec<String>) {
     let entries = std::fs::read_dir(folder).into_iter().flatten().flatten();
     let mut names: Vec<String> = entries
         .filter_map(|entry| entry.file_name().into_string().ok())
@@ -1538,7 +1547,7 @@ fn link_file(
     }
 }
 
-fn plist_to_setting_string(value: &Plist) -> String {
+pub(crate) fn plist_to_setting_string(value: &Plist) -> String {
     match value {
         Plist::String(s) | Plist::Scalar(_, s) => s.clone(),
         Plist::Bool(b) => if *b { "YES" } else { "NO" }.to_string(),
@@ -1954,6 +1963,28 @@ mod resolver_coverage {
              C1 = {isa = XCBuildConfiguration; name = Debug; buildSettings = { };
                 baseConfigurationReferenceAnchor = R1;
                 baseConfigurationReferenceRelativePath = Debug.xcconfig; };",
+        );
+        let scope = Scope {
+            project_dir: dir.clone(),
+            ..Scope::default()
+        };
+        let settings = project.resolve_settings_in("App", "Debug", &scope);
+        assert_eq!(settings.expect("resolves").text("FROM_FILE"), "1");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_configuration_file_in_no_group_is_read() {
+        let dir = temp_dir("lost-xcconfig");
+        std::fs::write(dir.join("Lost.xcconfig"), "FROM_FILE = 1\n").unwrap();
+        let project = app(
+            "buildConfigurationList = L1;",
+            "G1 = {isa = PBXGroup; children = (); sourceTree = \"<group>\"; };
+             F1 = {isa = PBXFileReference; path = Lost.xcconfig; sourceTree = \"<group>\"; };
+             A1 = {isa = PBXProject; mainGroup = G1; targets = (T1); buildConfigurationList = L1; };
+             L1 = {isa = XCConfigurationList; buildConfigurations = (C1); };
+             C1 = {isa = XCBuildConfiguration; name = Debug; buildSettings = { };
+                baseConfigurationReference = F1; };",
         );
         let scope = Scope {
             project_dir: dir.clone(),

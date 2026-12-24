@@ -377,7 +377,7 @@ fn compile_asset_catalogs(
 }
 
 /// Name the app's icon and its accent colour, unless the plist already does.
-fn set_assets(dict: &mut PlistDict, assets: &Compiled) {
+pub(crate) fn set_assets(dict: &mut PlistDict, assets: &Compiled) {
     if let Some(icon) = &assets.icon {
         set_icon(dict, icon);
     }
@@ -523,7 +523,7 @@ fn copy_resource(
 
 /// Compile a `.storyboard` or a `.xib` into `target`. `module` is the Swift module
 /// of the target the document belongs to, and `minimum_os` its deployment target.
-fn compile_storyboard(
+pub(crate) fn compile_storyboard(
     source: &Path,
     target: &Path,
     module: Option<&str>,
@@ -561,6 +561,10 @@ fn compile_storyboard(
             fs::create_dir_all(parent)?;
         }
         return fs::write(target, &compiled.files[0].bytes);
+    }
+    // As `ibtool` does: a scene that is no longer there must not stay in the app.
+    if target.is_dir() {
+        fs::remove_dir_all(target)?;
     }
     fs::create_dir_all(target)?;
     for file in &compiled.files {
@@ -651,7 +655,7 @@ fn compile_string_catalogue(
         .file_stem()
         .and_then(|stem| stem.to_str())
         .unwrap_or("Localizable");
-    let compiled = crate::xcstrings::compile(&text, table).map_err(|error| {
+    let compiled = crate::xcstrings::compile(&text, table, &[]).map_err(|error| {
         io::Error::new(
             io::ErrorKind::InvalidData,
             format!("{}: {error}", source.display()),

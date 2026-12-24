@@ -21,11 +21,13 @@ pub mod ios;
 pub mod left_out;
 pub mod package;
 pub mod pbxproj;
+pub mod pif;
 pub mod resources;
 pub mod scheme;
 pub mod sdk;
 pub mod settings;
 pub mod sign;
+pub mod standin;
 pub mod swift;
 pub mod swiftpm;
 #[cfg(test)]

@@ -324,12 +324,16 @@ fn files(record: &Record, code: &str) -> Vec<Row> {
         .collect()
 }
 
-/// The source code in a folder, without its tests.
+/// The source code in a folder, without its tests. What only passes a setting on to another
+/// engine is left out too, because it does not apply it.
 fn code(folder: &Path) -> Result<String, String> {
     let text = |error: std::io::Error| format!("{}: {error}", folder.display());
     let mut code = String::new();
     for entry in std::fs::read_dir(folder).map_err(text)? {
         let path = entry.map_err(text)?.path();
+        if path.ends_with("xcp/src/pif.rs") {
+            continue;
+        }
         if path.is_dir() {
             code += &self::code(&path)?;
         } else if path.extension().is_some_and(|extension| extension == "rs") {
