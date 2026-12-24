@@ -41,4 +41,4 @@ Compile the file again when you change the source. Paron does not notice that th
 
 ## Launch screens
 
-Paron does not use a launch screen from a storyboard or xib, and prints a warning. The app starts with an empty launch screen that fills the whole screen. Only a launch storyboard that you compiled on a Mac is used. A launch xib is not, even a compiled one.
+Paron does not use a launch screen from a storyboard or xib, and prints a warning. The app starts with an empty launch screen that fills the whole screen. If the app also uses that storyboard for its first screen, a part that Paron does not support still stops the build. Only a launch storyboard that you compiled on a Mac is used. A launch xib is not, even a compiled one.

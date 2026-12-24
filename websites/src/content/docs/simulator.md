@@ -32,6 +32,8 @@ Paron builds the test bundle, and runs it with the test program of Xcode in the 
 
 The exit code is 0 when all tests pass, and 1 when a test fails or when none ran. If the build fails, it is the [exit code of the build](commands.md#exit-codes).
 
+Read the output too. If a test crashes after another group of tests passed, the exit code can still be 0.
+
 > [!WARNING]
 > **Tests run without their app**
 >

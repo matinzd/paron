@@ -22,6 +22,7 @@ status.className = "status";
 status.setAttribute("role", "status");
 document.body.append(status);
 
+let clearing;
 document.addEventListener("click", async ({ target }) => {
   const button = target.closest(".pn-command button, .commands button");
   if (!button) return;
@@ -32,8 +33,7 @@ document.addEventListener("click", async ({ target }) => {
     result = "Not copied";
   }
   button.textContent = status.textContent = result;
-  setTimeout(() => {
-    button.textContent = "Copy";
-    status.textContent = "";
-  }, 2000);
+  setTimeout(() => { button.textContent = "Copy"; }, 2000);
+  clearTimeout(clearing);
+  clearing = setTimeout(() => { status.textContent = ""; }, 2000);
 });
