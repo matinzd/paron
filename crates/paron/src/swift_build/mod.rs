@@ -166,9 +166,23 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
         settings.insert("DSTROOT".to_string(), installed);
     }
     let guids = guids(&description.objects, request)?;
+    let used = files_of_targets(&description.objects, &guids);
+    for (kinds, area) in [
+        (&["storyboard", "xib"][..], "storyboards and xibs"),
+        (&["xcassets"], "asset catalogues"),
+    ] {
+        let files = files_with(&description.objects, |path| {
+            kinds.contains(&crate::package::kind_of(Path::new(path)).as_str())
+        });
+        if files
+            .iter()
+            .any(|(it, _)| used.iter().any(|(file, _)| file == it))
+        {
+            eprintln!("paron: warning: support for {area} is experimental");
+        }
+    }
     let swift = files_with(&description.objects, is_swift);
     if !swift.is_empty() {
-        let used = files_of_targets(&description.objects, &guids);
         let is_needed = used
             .iter()
             .any(|(it, _)| swift.iter().any(|(file, _)| file == it));
@@ -239,7 +253,7 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     };
     let (mut succeeded, mut log) = run().map_err(failed)?;
     if !succeeded && log.crashed {
-        // On Linux this happens in about one of 200 builds, in the library that waits for
+        // On Linux this happens in about one of 300 builds, in the library that waits for
         // the output of the tools. The next build goes on where this one stopped.
         eprintln!("paron: warning: Swift Build crashed, so paron starts it once more");
         (succeeded, log) = run().map_err(failed)?;
@@ -407,15 +421,20 @@ fn choose_platform(objects: &mut Value) {
     }
 }
 
-/// The files of the projects that `wanted` takes, each with its path in the group that has it.
+/// The files of the projects that `wanted` takes, each with its path in the group that has it. For
+/// a file with languages, the target names the group of them.
 fn files_with(objects: &Value, wanted: impl Fn(&str) -> bool) -> Vec<(&Value, &str)> {
     let projects = contents(objects, "project");
-    let mut nodes: Vec<&Value> = projects.map(|it| &it["contents"]["groupTree"]).collect();
+    let roots = projects.map(|it| (&it["contents"]["groupTree"], None));
+    let mut nodes: Vec<(&Value, Option<&Value>)> = roots.collect();
     let mut found = Vec::new();
-    while let Some(node) = nodes.pop() {
+    while let Some((node, languages)) = nodes.pop() {
+        let guid = languages.unwrap_or(&node["guid"]);
         let path = node["path"].as_str().filter(|it| wanted(it));
-        found.extend(path.map(|path| (&node["guid"], path)));
-        nodes.extend(node["children"].as_array().into_iter().flatten());
+        found.extend(path.map(|path| (guid, path)));
+        let languages = (node["type"] == "variantGroup").then_some(guid);
+        let children = node["children"].as_array().into_iter().flatten();
+        nodes.extend(children.map(|it| (it, languages)));
     }
     found
 }
@@ -672,6 +691,9 @@ mod tests {
             {"type": "project", "contents": {"groupTree": {"children": [
                 {"guid": "swift", "path": "a.swift"}, {"guid": "c", "path": "a.c"},
                 {"guid": "model", "path": "Models/Sleep.mlmodel"},
+                {"guid": "main", "type": "variantGroup", "path": "", "children": [
+                    {"guid": "main-base", "path": "Base.lproj/Main.storyboard"},
+                ]},
             ]}}},
             target("Kit", "swift", &["App"]),
             target("App", "c", &["Kit"]),
@@ -680,6 +702,10 @@ mod tests {
         ]);
         let swift = files_with(&objects, is_swift);
         assert_eq!(swift, [(&json!("swift"), "a.swift")]);
+        // A target names the group of the languages, not each file.
+        let storyboards = files_with(&objects, |it| it.ends_with(".storyboard"));
+        let main = json!("main");
+        assert_eq!(storyboards, [(&main, "Base.lproj/Main.storyboard")]);
         let files = |target: &str| {
             let files = files_of_targets(&objects, &[json!(target)]);
             let text = |(file, target): (&Value, &Value)| format!("{file} {target}");

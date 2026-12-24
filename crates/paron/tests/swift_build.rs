@@ -184,7 +184,39 @@ fn a_workspace_builds_the_projects_of_its_scheme() {
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
-/// In about one of 200 builds on Linux, Swift Build crashes while it waits for a tool.
+/// The way to build an app with a screen that paron does not compile.
+#[test]
+fn a_storyboard_that_a_mac_compiled_is_in_the_app() {
+    if !is_ready() {
+        return;
+    }
+    let folder = std::env::temp_dir().join("paron_engine_compiled");
+    let _ = std::fs::remove_dir_all(&folder);
+    let project = folder.join("HelloStoryboard");
+    copy_example("HelloStoryboard", &project);
+    let screens = project.join("App/Base.lproj");
+    let source = std::fs::read_to_string(screens.join("Main.storyboard")).unwrap();
+    let source = source.replace("<objects>", "<objects><unknownView id=\"no-pa-ro\"/>");
+    std::fs::write(screens.join("Main.storyboard"), source).unwrap();
+    let refused = folder.join("refused");
+    let refused = build(&project, "HelloStoryboard", "swift-build", &refused);
+    assert_eq!(refused.status.code(), Some(65));
+
+    std::fs::create_dir(screens.join("Main.storyboardc")).unwrap();
+    std::fs::write(screens.join("Main.storyboardc/Info.plist"), "from a Mac").unwrap();
+    let made = folder.join("made");
+    let output = build(&project, "HelloStoryboard", "swift-build", &made);
+    let errors = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{errors}");
+    let line = "warning: support for storyboards and xibs is experimental";
+    assert_eq!(errors.matches(line).count(), 1, "{errors}");
+    let app = made.join("Build/Products/Debug-iphonesimulator/HelloStoryboard.app");
+    let shipped = app.join("Base.lproj/Main.storyboardc/Info.plist");
+    assert_eq!(std::fs::read_to_string(shipped).unwrap(), "from a Mac");
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
+/// In about one of 300 builds on Linux, Swift Build crashes while it waits for a tool.
 #[cfg(unix)]
 #[test]
 fn a_crash_of_swift_build_starts_it_once_more() {

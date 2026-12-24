@@ -7,7 +7,7 @@ message**. What is planned is in [`PLAN.md`](PLAN.md), and
 
 A project with a storyboard or a xib, or with an asset catalogue, also gets one line that says that
 support for it is experimental. The line stays until that area is complete. It does not stop the
-build, and does not show for files that were compiled on a Mac.
+build.
 
 On Linux, [Swift Build](SWIFT_BUILD.md) builds iOS apps, and it has
 [limits of its own](SWIFT_BUILD.md#what-does-not-work). The sections [Parts of a

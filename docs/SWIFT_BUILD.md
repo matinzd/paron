@@ -172,7 +172,7 @@ old engine builds 49 of them. Swift Build builds the same 49 and 3 more. The dep
 does not compile yet: 18 at a storyboard or a xib, and the rest at Core Data, Core ML, a texture
 atlas and a string catalogue.
 
-Swift Build itself crashed twice in some 400 builds, in the Swift library that waits for the output
+Swift Build itself crashed twice in some 700 builds, in the Swift library that waits for the output
 of other programs. The next build goes on where that one stopped, so `paron` starts it once more, with a
 warning.
 

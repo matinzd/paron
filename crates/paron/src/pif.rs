@@ -573,6 +573,10 @@ impl<'a> Writer<'a> {
         let mut found = Vec::new();
         if let Some(folder) = self.paths.get(&group.id).map(|it| on_disk(it)) {
             list_folder(&folder, "", &whole, &mut found);
+            // Beside its source, the tools take what a Mac compiled in the place of that.
+            let compiled = |it: &String| crate::package::compiled_counterpart(&folder.join(it));
+            let compiled: Vec<PathBuf> = found.iter().filter_map(compiled).collect();
+            found.retain(|it| !compiled.contains(&folder.join(it)));
             // The targets that need a package name it.
             found.retain(|it| !is_swift_package(&folder.join(it)));
             // A link to a folder is copied as it is.
@@ -1339,9 +1343,14 @@ mod tests {
         std::fs::write(below.join("x.txt"), "PRODUCT_NAME = Named").unwrap();
         std::fs::create_dir_all(below.join("Folder/Package")).unwrap();
         std::fs::write(below.join("Folder/Package/Package.swift"), "").unwrap();
+        // The compiler takes the one that a Mac made, and the app has no copy of its own.
+        std::fs::create_dir_all(below.join("Folder/Main.storyboardc")).unwrap();
+        std::fs::write(below.join("Folder/Main.storyboard"), "").unwrap();
         let list = objects(&project);
         assert!(list.to_string().contains("only.m"), "{list}");
         assert!(!list.to_string().contains("Package"), "{list}");
+        assert!(list.to_string().contains("Main.storyboard\""), "{list}");
+        assert!(!list.to_string().contains("Main.storyboardc"), "{list}");
         assert!(list.to_string().contains("Named.app"), "{list}");
         let described = projects(&list).into_values().next().unwrap();
         assert_eq!(described["projectDirectory"], json!(below));
