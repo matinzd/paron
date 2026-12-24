@@ -34,16 +34,10 @@ The pages are plain Markdown, and GitHub shows them well too.
 * The heading above a table is also its name for a screen reader, so give each table its own heading.
 * A block of commands with the language `sh` gets a copy button.
 
-## Before the site goes live
+## Keeping the text correct
 
-The repository still calls the tool `xcp`. The pages already say `paron`. After the rename, check:
-
-* the variables `PARON_IDENTITY`, `PARON_LD64_LLD`, `PARON_SKIP_SCRIPTS`,
-  `PARON_IGNORE_UNCOMPILED_SOURCES` and `PARON_COPY_UNCOMPILED_RESOURCES`, which are `XCP_…` today;
-* the folder `~/.cache/paron/swift`, or `paron/swift` in `XDG_CACHE_HOME`;
-* the numbers in `src/content/docs/coverage.md`, which come from `docs/COVERAGE.md`.
-
-The text was checked against commit `d774575` of this repository.
+The text was checked against commit `58c7237` of this repository. The numbers in
+`src/content/docs/coverage.md` come from `docs/COVERAGE.md`: when that file changes, copy them.
 
 ## Licences
 
