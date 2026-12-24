@@ -95,10 +95,10 @@ pub fn names(project: &Path) -> Vec<String> {
         };
         for entry in entries.flatten() {
             let path = entry.path();
-            if path.extension().and_then(|e| e.to_str()) == Some("xcscheme") {
-                if let Some(name) = path.file_stem().and_then(|s| s.to_str()) {
-                    found.push(name.to_string());
-                }
+            if path.extension().and_then(|e| e.to_str()) == Some("xcscheme")
+                && let Some(name) = path.file_stem().and_then(|s| s.to_str())
+            {
+                found.push(name.to_string());
             }
         }
     }

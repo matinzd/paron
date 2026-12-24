@@ -227,8 +227,10 @@ impl<'a> Reader<'a> {
                     let byte_count = count * 2;
                     let text = raw.get(..byte_count).ok_or(BPlistError::Truncated)?;
                     let units: Vec<u16> = text
-                        .chunks_exact(2)
-                        .map(|pair| u16::from_be_bytes([pair[0], pair[1]]))
+                        .as_chunks()
+                        .0
+                        .iter()
+                        .map(|pair| u16::from_be_bytes(*pair))
                         .collect();
                     Ok(Plist::String(String::from_utf16_lossy(&units)))
                 }

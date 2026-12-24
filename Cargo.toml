@@ -10,7 +10,7 @@ edition = "2024"
 license = "MIT"
 # Bumped deliberately: adopt a new minimum only when a feature needs it, and
 # keep it a few releases behind current stable. See docs/RUST.md.
-rust-version = "1.85"
+rust-version = "1.89"
 publish = false
 
 [workspace.dependencies]
