@@ -133,7 +133,7 @@ fn check_embedded(args: &[String]) -> Result<i32> {
         );
         return Ok(1);
     }
-    for key in ["CFBundleShortVersionString", "CFBundleVersion"] {
+    for key in ["CFBundleVersion", "CFBundleShortVersionString"] {
         let [child, parent] = [&child, &parent].map(|info| {
             value(info, key).map_or("(null)".to_string(), |version| format!("('{version}')"))
         });
@@ -142,6 +142,8 @@ fn check_embedded(args: &[String]) -> Result<i32> {
                 "warning: The {key} of an app extension {child} must match that of its \
                  containing parent app {parent}."
             );
+            // Apple's tool stops at the first difference.
+            break;
         }
     }
     Ok(0)
