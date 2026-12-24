@@ -27,7 +27,7 @@ platform=iPhoneOS triple=arm64-apple-ios17.0
 clang -target "$triple" -isysroot "$PLATFORMS/$platform.platform/Developer/SDKs/$platform.sdk" \
     -c "$root/crates/paron/src/swift/availability.c" -o "$out/availability-$sdk.o"
 
-"$paron" pif "$container" > "$out/project.pif"
+"$paron" pif "$container" --packages "$out/SourcePackages" > "$out/project.pif"
 python3 - "$out" "$target" "$sdk" "${XCODE_VERSION:-}" "$@" <<'PY'
 import glob, json, os, shlex, sys
 

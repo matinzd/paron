@@ -64,11 +64,15 @@ fn run_tools_command(args: &[String]) -> i32 {
 
 /// `paron pif <project or workspace>`.
 fn run_pif_command(args: &[String]) -> i32 {
-    let [path] = args else {
-        eprintln!("usage: paron pif <.xcodeproj or .xcworkspace>");
-        return 2;
+    let (path, packages) = match args {
+        [path] => (path, None),
+        [path, option, folder] if option == "--packages" => (path, Some(folder.as_ref())),
+        _ => {
+            eprintln!("usage: paron pif <.xcodeproj or .xcworkspace> [--packages <folder>]");
+            return 2;
+        }
     };
-    match paron::pif::read(path.as_ref()) {
+    match paron::pif::read(path.as_ref(), packages) {
         Ok(description) => {
             for warning in &description.warnings {
                 eprintln!("warning: {warning}");
