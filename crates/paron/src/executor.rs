@@ -915,7 +915,7 @@ impl Executor {
 
     /// Refuse to start a Swift-for-iOS build with a toolchain that cannot read
     /// the SDK's Swift modules: the alternative is a wall of module errors.
-    fn check_swift_toolchain(
+    pub(crate) fn check_swift_toolchain(
         target: &BuildTarget,
         toolchain: &Toolchain,
     ) -> Result<(), BuildError> {

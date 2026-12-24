@@ -68,7 +68,7 @@ const VALUES: &[&str] = &[
 
 /// What the setting `TOOLCHAINS` calls the toolchain that [`install`] writes. Swift Build has
 /// other settings for one whose name starts with `org.swift`.
-const TOOLCHAIN: &str = "paron.tools";
+pub const TOOLCHAIN: &str = "paron.tools";
 
 /// The name of the tool that a program name stands for.
 pub fn tool(program: &str) -> Option<&'static str> {

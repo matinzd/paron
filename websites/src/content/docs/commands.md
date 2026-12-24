@@ -46,6 +46,7 @@ Apple's `xcodebuild` does not have these.
 | Option | What it does |
 | --- | --- |
 | `--sdk-root <path>` | The SDK folder. It wins over `IPHONEOS_SDK` |
+| `--engine swift-build` | Builds with [Swift Build](https://github.com/matinzd/paron/blob/master/docs/SWIFT_BUILD.md), the engine inside Xcode. It does not sign or archive yet |
 | `--identity <p12>[:password]` | The certificate and key to sign with |
 | `--certificate-chain <pem>` | The certificates that issued yours |
 | `--profile <file>` | The provisioning profile |

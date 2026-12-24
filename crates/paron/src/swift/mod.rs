@@ -69,6 +69,25 @@ pub fn adapt(toolchain: &Toolchain, target: &BuildTarget) -> Result<Toolchain, S
     Ok(toolchain)
 }
 
+/// The folder of resources for `SWIFT_RESOURCE_DIR`, and the arguments for each Swift file, that
+/// make the compiler of Linux work for iOS in Swift Build.
+pub fn resources_and_arguments(swiftc: &[String]) -> Result<(PathBuf, Vec<String>), String> {
+    let support = Support::find_or_make(swiftc, &cache_folder()?)?;
+    // The first two name the folder.
+    let arguments = support.arguments().split_off(2);
+    Ok((resources(&support.folder), arguments))
+}
+
+/// The folders with the libraries that a Swift program for this computer runs with.
+pub fn runtime_folders(swiftc: &[String]) -> Result<Vec<PathBuf>, String> {
+    let output = run(swiftc, &["-print-target-info"])?;
+    let info: serde_json::Value = serde_json::from_slice(&output.stdout)
+        .map_err(|error| format!("{} does not say where it is: {error}", swiftc.join(" ")))?;
+    let folders = info["paths"]["runtimeLibraryPaths"].as_array();
+    let folders = folders.into_iter().flatten().filter_map(|it| it.as_str());
+    Ok(folders.map(PathBuf::from).collect())
+}
+
 /// What a Swift toolchain says about itself.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Identity {
@@ -156,15 +175,18 @@ fn plugin(folder: &Path, module: &str) -> PathBuf {
     folder.join(format!("lib{module}.so"))
 }
 
-/// `$XDG_CACHE_HOME/paron/swift`, or the same in `~/.cache`.
-///
-/// Not the shared temporary folder: the compiler loads code from here.
+/// The folder of the macros. Not the shared temporary folder: the compiler loads code from here.
 fn cache_folder() -> Result<PathBuf, String> {
+    Ok(caches()?.join("swift"))
+}
+
+/// `$XDG_CACHE_HOME/paron`, or the same in `~/.cache`.
+pub fn caches() -> Result<PathBuf, String> {
     let from = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty());
     from("XDG_CACHE_HOME")
         .map(PathBuf::from)
         .or_else(|| from("HOME").map(|home| Path::new(&home).join(".cache")))
-        .map(|cache| cache.join("paron/swift"))
+        .map(|cache| cache.join("paron"))
         .ok_or_else(|| {
             "set HOME or XDG_CACHE_HOME, for the macros of Apple's frameworks".to_string()
         })

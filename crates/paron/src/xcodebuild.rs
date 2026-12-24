@@ -36,6 +36,16 @@ pub enum Action {
     Version,
 }
 
+/// What builds the project.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Engine {
+    /// The engine of `paron`.
+    #[default]
+    Paron,
+    /// Swift Build, the engine inside Xcode. See `docs/SWIFT_BUILD.md`.
+    SwiftBuild,
+}
+
 /// A parsed `xcodebuild` invocation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Invocation {
@@ -68,6 +78,7 @@ pub struct Invocation {
     /// here once. `SDKROOT` is in `sdk`.
     pub settings: BTreeMap<String, String>,
     pub action: Action,
+    pub engine: Engine,
     /// What was asked for and is not done, each one line.
     pub warnings: Vec<String>,
 }
@@ -120,6 +131,7 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
     let mut settings = BTreeMap::new();
     let mut destinations = Vec::new();
     let mut action: Option<Action> = None;
+    let mut engine = Engine::default();
 
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
@@ -150,6 +162,18 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
             "--ipa" => ipa_path = Some(value()?.into()),
             "-destination" => destinations.push(value()?),
             "-quiet" => quiet = true,
+            "--engine" => {
+                engine = match value()?.as_str() {
+                    "paron" => Engine::Paron,
+                    "swift-build" => Engine::SwiftBuild,
+                    other => {
+                        return Err(Failure(
+                            format!("unknown engine '{other}' (known: paron, swift-build)"),
+                            EXIT_USAGE,
+                        ));
+                    }
+                }
+            }
             "-version" => action = Some(Action::Version),
             "-list" => action = Some(Action::List),
             "-showBuildSettings" => action = Some(Action::ShowBuildSettings),
@@ -219,8 +243,28 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
             ipa_path: None,
             settings,
             action: Action::Version,
+            engine,
             warnings,
         });
+    }
+
+    if engine == Engine::SwiftBuild {
+        let has_signing = identity.is_some()
+            || profile.is_some()
+            || certificate_chain.is_some()
+            || team.is_some();
+        let missing = match &action {
+            Some(Action::Archive) => Some("archive"),
+            Some(Action::ShowBuildSettings) => Some("show build settings"),
+            _ if has_signing => Some("sign"),
+            _ => None,
+        };
+        if let Some(missing) = missing {
+            return Err(Failure(
+                format!("--engine swift-build cannot {missing} yet; leave it out"),
+                EXIT_USAGE,
+            ));
+        }
     }
 
     let project = project.ok_or_else(|| Failure("no -project given".into(), EXIT_NO_PROJECT))?;
@@ -242,6 +286,7 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
         ipa_path,
         settings,
         action: action.unwrap_or(Action::Build),
+        engine,
         warnings,
     })
 }
@@ -560,6 +605,9 @@ pub fn run(args: &[String]) -> i32 {
                 }
             }
         }
+        Action::Build if invocation.engine == Engine::SwiftBuild => {
+            build_with_swift_build(&project, &invocation)
+        }
         Action::Build => build(&project, &invocation),
     }
 }
@@ -792,6 +840,120 @@ fn signing_identity(
         .map(crate::sign::SigningIdentity::parse)
 }
 
+/// The targets to build: the ones that the scheme builds for running, or the one that is named.
+fn targets_of(project: &PbxProject, invocation: &Invocation) -> Result<Vec<String>, String> {
+    let scheme = invocation.scheme.as_deref();
+    let scheme = scheme.filter(|_| invocation.target.is_none());
+    let scheme = scheme.and_then(|name| crate::scheme::load(&invocation.project, name));
+    let entries = scheme.into_iter().flat_map(|it| it.build_entries);
+    let targets: Vec<String> = entries
+        .filter(|it| it.build_for_running)
+        .map(|it| it.target)
+        .collect();
+    if targets.is_empty() {
+        let target = resolve_target(project, invocation, &invocation.project)?;
+        return Ok(vec![target]);
+    }
+    Ok(targets)
+}
+
+/// `build --engine swift-build`.
+fn build_with_swift_build(project: &PbxProject, invocation: &Invocation) -> i32 {
+    match perform_swift_build(project, invocation) {
+        Ok(outcome) if outcome.succeeded => {
+            if !invocation.quiet {
+                println!("** BUILD SUCCEEDED **\n");
+            }
+            0
+        }
+        Ok(outcome) => {
+            eprintln!("** BUILD FAILED **\n");
+            let mut failed = outcome.failed;
+            if let Some(scheme) = &invocation.scheme {
+                let project = &project.name;
+                failed.push(format!("Building project {project} with scheme {scheme}"));
+            }
+            if !invocation.quiet && !failed.is_empty() {
+                eprintln!("\nThe following build commands failed:");
+                for command in &failed {
+                    eprintln!("\t{command}");
+                }
+                let count = failed.len();
+                let s = if count == 1 { "" } else { "s" };
+                eprintln!("({count} failure{s})");
+            }
+            EXIT_FAILED
+        }
+        Err(e) => {
+            eprintln!("xcodebuild: error: {e}");
+            eprintln!("** BUILD FAILED **");
+            e.1
+        }
+    }
+}
+
+fn perform_swift_build(
+    project: &PbxProject,
+    invocation: &Invocation,
+) -> Result<crate::swift_build::Outcome, Failure> {
+    let failed = |message: String| Failure(message, EXIT_FAILED);
+    let targets = targets_of(project, invocation).map_err(failed)?;
+    let configuration = &configuration_of(project, invocation);
+    let scope = Scope {
+        project_dir: base_dir_for(&invocation.project),
+        overrides: invocation.settings.clone(),
+        ..Scope::default()
+    };
+    let settings = targets.first().map(|target| {
+        project
+            .resolve_settings_in(target, configuration, &scope)
+            .map_err(|e| failed(format!("resolve settings: {e}")))
+    });
+    let settings = settings.transpose()?;
+    let setting = |name| settings.as_ref().and_then(|it| it.non_empty(name));
+    let sdk = invocation.sdk.as_deref().or(setting("SDKROOT"));
+    let sdk = sdk.unwrap_or("iphoneos").to_ascii_lowercase();
+    let simulator = sdk.starts_with("iphonesimulator");
+    // `auto` is what a project for more than one platform has.
+    if !simulator && !sdk.starts_with("iphoneos") && sdk != "auto" {
+        return Err(failed(format!(
+            "--engine swift-build builds for iOS, not for the SDK '{sdk}'"
+        )));
+    }
+    if std::env::var_os("PARON_SKIP_SCRIPTS").is_some() {
+        return Err(failed(
+            "PARON_SKIP_SCRIPTS is set, but Swift Build runs the scripts of a project".to_string(),
+        ));
+    }
+    let scheme = invocation.scheme.as_deref();
+    let scheme = scheme.and_then(|it| crate::scheme::load(&invocation.project, it));
+    if let Some(scheme) = scheme.filter(|it| it.has_build_scripts) {
+        eprintln!(
+            "paron: warning: the scripts before and after the build do not run (in scheme '{}')",
+            scheme.name
+        );
+    }
+    if !simulator {
+        eprintln!("paron: warning: --engine swift-build does not sign the app yet");
+    }
+    let derived_data = build_dir_for(&invocation.project, invocation.derived_data.as_deref());
+    // The folder `App.xcodeproj`, which gives the project its name, not the file in it.
+    let folder = invocation.project.parent();
+    let folder = folder.filter(|it| it.extension().is_some_and(|it| it == "xcodeproj"));
+    crate::swift_build::build(&crate::swift_build::Request {
+        project: folder.unwrap_or(&invocation.project),
+        targets: &targets,
+        configuration,
+        simulator,
+        sdk_root: invocation.sdk_root.as_deref(),
+        deployment_target: setting("IPHONEOS_DEPLOYMENT_TARGET"),
+        derived_data: &absolute(&derived_data)?,
+        settings: &invocation.settings,
+        quiet: invocation.quiet,
+    })
+    .map_err(failed)
+}
+
 /// `archive`: build, then package the app the way an `.xcarchive` and an `.ipa`
 /// are laid out.
 fn archive(project: &PbxProject, invocation: &Invocation) -> i32 {
@@ -855,7 +1017,7 @@ fn archive(project: &PbxProject, invocation: &Invocation) -> i32 {
 }
 
 /// A string out of a bundle's `Info.plist`, when it can be read.
-fn plist_value(info_plist: &Path, key: &str) -> Option<String> {
+pub(crate) fn plist_value(info_plist: &Path, key: &str) -> Option<String> {
     let bytes = std::fs::read(info_plist).ok()?;
     let plist = match String::from_utf8(bytes.clone()) {
         Ok(text) if crate::formats::xmlplist::is_xml(&text) => {
@@ -1003,9 +1165,33 @@ mod tests {
                 ipa_path: None,
                 settings: BTreeMap::new(),
                 action: Action::Build,
+                engine: Engine::Paron,
                 warnings: Vec::new(),
             }
         );
+    }
+
+    #[test]
+    fn the_engine_is_paron_unless_the_option_names_another() {
+        let engine = |more: &[&str]| {
+            let all = [&["-project", "App.xcodeproj"], more].concat();
+            parse(&args(&all)).map(|it| it.engine)
+        };
+        assert_eq!(engine(&["build"]), Ok(Engine::Paron));
+        assert_eq!(engine(&["--engine", "paron", "archive"]), Ok(Engine::Paron));
+        let swift = ["--engine", "swift-build"];
+        for more in [&["build"][..], &["clean"], &["-list"]] {
+            assert_eq!(engine(&[&swift, more].concat()), Ok(Engine::SwiftBuild));
+        }
+        engine(&["--engine", "make"]).unwrap_err();
+        for (more, words) in [
+            (&["archive"][..], "cannot archive yet"),
+            (&["-showBuildSettings"], "cannot show build settings yet"),
+            (&["--identity", "me.p12"], "cannot sign yet"),
+        ] {
+            let error = engine(&[&swift, more].concat()).unwrap_err();
+            assert!(error.0.contains(words), "{}", error.0);
+        }
     }
 
     #[test]
