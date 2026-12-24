@@ -24,6 +24,7 @@ use crate::pbxproj::{
     plist_to_setting_string, settings_of, strings_of, subfolder,
 };
 use crate::settings::on_disk;
+use crate::xcproj;
 
 /// A project of the workspace.
 #[derive(Debug)]
@@ -57,7 +58,7 @@ pub fn read(path: &Path) -> Result<Description, String> {
         if !seen.insert(std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone())) {
             continue;
         }
-        let (project, base_dir) = crate::xcproj::open(&path)?;
+        let (project, base_dir) = xcproj::open(&path)?;
         let member = Member {
             project,
             path,
@@ -90,7 +91,7 @@ impl Member {
         let path = |reference: &Plist| match reference {
             Plist::Dict(reference) => {
                 let id = reference.get("ProjectRef")?.as_str_value()?;
-                Some(on_disk(paths.get(id)?)).filter(|it| it.exists())
+                Some(on_disk(paths.get(id)?)).filter(|it| xcproj::document(it).is_file())
             }
             _ => None,
         };
@@ -191,22 +192,27 @@ fn watch_targets(members: &[Member]) -> BTreeMap<String, String> {
         for target in member.project.objects_of_type("PBXNativeTarget") {
             let kind = text(target, "productType");
             let name = text(target, "name");
-            let sdk = || {
-                let list = member
-                    .project
-                    .object(&text(target, "buildConfigurationList"))?;
-                let configuration = list.ids("buildConfigurations").first().copied()?;
-                let configuration = text(member.project.object(configuration)?, "name");
-                let settings = member
-                    .project
-                    .written_settings(&name, &configuration, &scope);
-                Some(settings.ok()?.text("SDKROOT").to_string())
+            // A target that is for the phone in one configuration stays.
+            let is_for_watch = |configuration: &str| {
+                let configuration = member.project.object(configuration);
+                let configuration = configuration.map(|it| text(it, "name"));
+                let settings = member.project.written_settings(
+                    &name,
+                    &configuration.unwrap_or_default(),
+                    &scope,
+                );
+                settings.is_ok_and(|it| it.text("SDKROOT").starts_with("watch"))
             };
+            let list = text(target, "buildConfigurationList");
+            let list = member.project.object(&list);
+            let configurations = list.map(|it| it.ids("buildConfigurations"));
+            let configurations = configurations.unwrap_or_default();
             // The container is an app for the phone.
             if !kind.ends_with("watchapp2-container")
                 && (kind.contains("application.watchapp")
                     || kind.contains("watchkit")
-                    || sdk().is_some_and(|it| it.starts_with("watch")))
+                    || !configurations.is_empty()
+                        && configurations.iter().all(|it| is_for_watch(it)))
             {
                 all.insert(guid(index, &target.id), name);
             }
@@ -617,7 +623,7 @@ impl<'a> Writer<'a> {
         let folder_files = self.folder_files(target)?;
         for configuration in &mut configurations {
             if kind == "standard" {
-                self.correct_settings(&name, configuration)?;
+                self.correct_settings(&name, configuration);
             }
             for (name, folder) in &folder_files.search_paths {
                 let setting = &mut configuration["buildSettings"][name];
@@ -663,15 +669,17 @@ impl<'a> Writer<'a> {
     }
 
     /// Correct the settings of a target that name a file or folder which the disk has in
-    /// another case.
-    fn correct_settings(&self, target: &str, configuration: &mut Value) -> Result<(), String> {
+    /// another case. Settings that cannot be read stay as they are: Swift Build reports a
+    /// lost file when it builds that configuration.
+    fn correct_settings(&self, target: &str, configuration: &mut Value) {
         let scope = Scope {
             project_dir: self.directory.clone(),
             ..Scope::default()
         };
         let name = configuration["name"].as_str().unwrap_or_default();
-        let settings = self.project().written_settings(target, name, &scope);
-        let settings = settings.map_err(|error| format!("{target}: {error}"))?;
+        let Ok(settings) = self.project().written_settings(target, name, &scope) else {
+            return;
+        };
         for (name, path) in files_in_other_case(&settings, &self.directory) {
             configuration["buildSettings"][name] = json!(path);
         }
@@ -689,7 +697,6 @@ impl<'a> Writer<'a> {
         if is_moved {
             configuration["buildSettings"][PREVIEW_FOLDERS] = json!(folders);
         }
-        Ok(())
     }
 
     /// Warn about a file that gets another name in the app than from Xcode. A copy in the
@@ -1507,6 +1514,31 @@ mod tests {
         assert_eq!(warnings.len(), 2, "{warnings:?}");
         assert!(warnings[0].starts_with("'Old' is for watchOS"));
         assert!(warnings[1].starts_with("'New' is for watchOS"));
+    }
+
+    #[test]
+    fn what_no_target_needs_may_be_lost() {
+        let project = project_with(
+            "needless",
+            r#"P = {isa = PBXProject; mainGroup = G; targets = (T, M); buildConfigurationList = L;
+                 projectReferences = ({ProjectRef = E; }); };
+            G = {isa = PBXGroup; children = (E, X); sourceTree = "<group>"; };
+            E = {isa = PBXFileReference; path = Empty.xcodeproj; sourceTree = "<group>"; };
+            X = {isa = PBXFileReference; path = lost.xcconfig; sourceTree = "<group>"; };
+            T = {isa = PBXNativeTarget; name = App; buildConfigurationList = L;
+                 productType = "com.apple.product-type.application"; };
+            M = {isa = PBXNativeTarget; name = Mixed; buildConfigurationList = L2;
+                 productType = "com.apple.product-type.framework"; };
+            L = {isa = XCConfigurationList; buildConfigurations = (C, R); defaultConfigurationName = Debug; };
+            L2 = {isa = XCConfigurationList; buildConfigurations = (C2, R2); defaultConfigurationName = Debug; };
+            C = {isa = XCBuildConfiguration; name = Debug; buildSettings = {}; };
+            R = {isa = XCBuildConfiguration; name = Release; buildSettings = {}; baseConfigurationReference = X; };
+            C2 = {isa = XCBuildConfiguration; name = Debug; buildSettings = { SDKROOT = watchos; }; };
+            R2 = {isa = XCBuildConfiguration; name = Release; buildSettings = { SDKROOT = iphoneos; }; };"#,
+            &["Empty.xcodeproj/note.txt"],
+        );
+        // A target that is for a watch in one configuration stays too.
+        assert_eq!(read(&project).unwrap().warnings, [""; 0]);
     }
 
     #[test]
