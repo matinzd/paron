@@ -1,0 +1,53 @@
+Let the copy step see on Linux that a program is signed. It then keeps the signature of an
+extension, as on a Mac, where it asks a framework of the system. See docs/SWIFT_BUILD.md.
+
+This patch has lines of Swift Build, https://github.com/swiftlang/swift-build, from the file that it
+changes. These lines stay under its licence, which is in LICENSE.txt. The notice of
+that file:
+
+  This source file is part of the Swift open source project
+
+  Copyright (c) 2025 Apple Inc. and the Swift project authors
+  Licensed under Apache License v2.0 with Runtime Library Exception
+
+  See http://swift.org/LICENSE.txt for license information
+  See http://swift.org/CONTRIBUTORS.txt for the list of Swift project authors
+
+  ===----------------------------------------------------------------------===//
+
+--- a/Sources/SWBUtil/PbxCp.swift
++++ b/Sources/SWBUtil/PbxCp.swift
+@@ -30,10 +30,32 @@
+             return false
+         }
+     #else
+-        return false
++        guard let bytes = try? localFS.read(path).bytes else { return false }
++        return isCodeSigned(bytes)
+     #endif
+ }
+ 
++/// Whether a program for one 64-bit architecture has a signature that is not from the linker, for a system without the Security framework.
++fileprivate func isCodeSigned(_ bytes: [UInt8]) -> Bool {
++    func number(at offset: Int, isBigEndian: Bool = false) -> Int {
++        guard offset + 4 <= bytes.count else { return 0 }
++        let word = bytes[offset..<offset + 4]
++        return (isBigEndian ? Array(word) : word.reversed()).reduce(0) { $0 << 8 | Int($1) }
++    }
++    guard number(at: 0) == 0xfeed_facf /* MH_MAGIC_64 */ else { return false }
++    var command = 32
++    for _ in 0..<number(at: 16) {
++        if number(at: command) == 0x1d /* LC_CODE_SIGNATURE */ {
++            let signature = number(at: command + 8)
++            // The code directory is the first part of a signature.
++            let directory = signature + number(at: signature + 16, isBigEndian: true)
++            return number(at: directory + 12, isBigEndian: true) & 0x20000 /* CS_LINKER_SIGNED */ == 0
++        }
++        command += number(at: command + 4)
++    }
++    return false
++}
++
+ public func pbxcp_path_is_staticOrObject(_ path: Path, fs: any FSProxy) -> Bool {
+     let linkageType = (try? MachO(reader: BinaryReader(data: fs.read(path))).slicesIncludingLinkage().linkage)
+     return linkageType == .static || linkageType == .macho(MachO.FileType.object)
