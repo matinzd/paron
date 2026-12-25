@@ -46,7 +46,13 @@ The [list of releases](https://github.com/matinzd/paron/releases) has all versio
 
 Swift must have the same major and minor version as the compiler of the SDK. That is 6.4 for the SDK of Xcode 27. On Linux, every app needs it, also one with only Objective-C, C or C++: Swift Build is written in Swift.
 
-Ubuntu 26.04 has `lld-21` and `llvm-21`. For an older one, get them from [apt.llvm.org](https://apt.llvm.org).
+On Ubuntu 26.04, this installs the linker, its tools, and the libraries of C++ that Swift needs on Linux:
+
+```sh
+sudo apt install build-essential lld-21 llvm-21
+```
+
+For an older Ubuntu, get `lld-21` and `llvm-21` from [apt.llvm.org](https://apt.llvm.org).
 
 ## Get the iOS SDK
 
@@ -82,6 +88,7 @@ It names each part that a build needs. A line with `FAIL` says what to install. 
 <pre class="pn-terminal" tabindex="0"><span class="ok">ok</span>    clang                  <span class="muted">/usr/bin/clang</span>
 <span class="ok">ok</span>    swiftc                 <span class="muted">/usr/bin/swiftc</span>
 <span class="ok">ok</span>    ld64.lld               <span class="muted">/usr/lib/llvm-21/bin/ld64.lld</span>
+<span class="ok">ok</span>    LLVM tools             <span class="muted">/usr/lib/llvm-21/bin/dsymutil</span>
 <span class="ok">ok</span>    iOS SDK                iOS 27.2
 <span class="ok">ok</span>    Swift modules          6.4.2
 <span class="warning">note</span>  signing identity       none configured: builds are ad-hoc signed, which a device will not install

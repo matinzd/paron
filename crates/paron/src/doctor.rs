@@ -89,6 +89,7 @@ pub fn run() -> Vec<Check> {
                  set PARON_LD64_LLD",
             )),
         }
+        checks.push(llvm_check(&crate::standin::llvm_folders()));
     }
 
     // The SDK.
@@ -176,6 +177,29 @@ pub fn run() -> Vec<Check> {
     }
 
     checks
+}
+
+/// The tools of LLVM that take the place of the ones of Xcode. The linker is in another package.
+fn llvm_check(folders: &[PathBuf]) -> Check {
+    let find = |tool: &str| {
+        let mut programs = folders.iter().map(|folder| folder.join(tool));
+        programs.find(|program| program.is_file())
+    };
+    let missing: Vec<&str> = crate::standin::LLVM_TOOLS
+        .into_iter()
+        .filter(|tool| find(tool).is_none())
+        .collect();
+    if missing.is_empty() {
+        let first = find(crate::standin::LLVM_TOOLS[0]).unwrap_or_default();
+        return Check::pass("LLVM tools", first.display().to_string());
+    }
+    Check::fail(
+        "LLVM tools",
+        format!(
+            "there is no {}; install LLVM (Ubuntu: `apt install llvm-21`)",
+            missing.join(", ")
+        ),
+    )
 }
 
 /// The Swift compiler, and whether it can read the SDK's Swift modules: one of
@@ -275,6 +299,30 @@ mod tests {
         assert_eq!(find_program("no-such-program", &path), None);
     }
 
+    #[test]
+    fn each_missing_tool_of_llvm_is_named() {
+        let dir = std::env::temp_dir().join("paron_doctor_llvm");
+        let _ = std::fs::remove_dir_all(&dir);
+        // Two folders, because the linker and the tools do not have to be in one.
+        let folders = [dir.join("linker"), dir.join("tools")];
+        for folder in &folders {
+            std::fs::create_dir_all(folder).unwrap();
+        }
+        let none = llvm_check(&folders);
+        assert!(!none.ok);
+        for tool in crate::standin::LLVM_TOOLS {
+            assert!(none.detail.contains(tool), "{}", none.detail);
+            std::fs::write(folders[1].join(tool), "").unwrap();
+        }
+        assert!(none.detail.contains("llvm-21"), "{}", none.detail);
+        assert!(llvm_check(&folders).ok);
+
+        std::fs::remove_file(folders[1].join("dsymutil")).unwrap();
+        let one = llvm_check(&folders);
+        assert!(!one.ok);
+        assert!(one.detail.contains("no dsymutil;"), "{}", one.detail);
+    }
+
     #[cfg(unix)]
     #[test]
     fn a_swiftc_of_another_version_fails_with_the_version_to_install() {
@@ -324,6 +372,8 @@ mod coverage {
                 .any(|name| name.contains("Mach-O") || name.contains("ld64.lld")),
             "no linker is checked: {names:?}"
         );
+        // On a Mac, Xcode has the other tools.
+        assert!(cfg!(target_os = "macos") || names.contains(&"LLVM tools"));
     }
 
     #[test]
