@@ -17,7 +17,7 @@ So these terms do not permit using the SDK on an ordinary Linux computer. Read t
 that came with your Xcode, and decide for yourself if your use is allowed. This page is not
 legal advice.
 
-Do not publish an SDK, or the copy that `paron sdk prepare` makes. Do not put one in a
+Do not publish an SDK, or a copy that `paron sdk prepare` or `paron sdk pack` makes. Do not put one in a
 repository, a container image or a download.
 
 ## On a Mac

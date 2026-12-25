@@ -9,7 +9,7 @@ Linux. `paron` adds what is missing when it builds, and nothing of this is neede
   Xcode 27 SDK. The `swift:6.4` container has one.
 * `lld-21`. The toolchain has an `ld64.lld` too, but that one refuses to link for iOS. `paron`
   takes another one when it finds it.
-* An SDK that `paron sdk prepare` copied out of Xcode, on the Mac.
+* An SDK that `paron sdk pack` copied out of Xcode, on the Mac.
 
 ## What `paron` adds
 

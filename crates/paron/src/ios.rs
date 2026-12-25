@@ -56,54 +56,40 @@ impl IosSdk {
         })
     }
 
-    /// Find an SDK: the explicit path, then `$IPHONEOS_SDK`, then the places
-    /// Xcode installs one (useful when running on a Mac).
+    /// Find the SDK for devices: the explicit path, then `$IPHONEOS_SDK`, then the one of Xcode, then
+    /// the one that `paron sdk install` put in place.
     pub fn discover(explicit: Option<&Path>) -> Option<IosSdk> {
-        if let Some(path) = explicit
-            && let Some(sdk) = Self::open(path)
-        {
-            return Some(sdk);
-        }
-        if let Some(path) = std::env::var_os("IPHONEOS_SDK")
-            && let Some(sdk) = Self::open(Path::new(&path))
-        {
-            return Some(sdk);
-        }
-        let candidates = [
-            "/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk",
-            "/Applications/Xcode-beta.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk",
-        ];
-        for candidate in candidates {
-            if let Some(sdk) = Self::open(Path::new(candidate)) {
-                return Some(sdk);
-            }
-        }
-        None
+        Self::find(explicit, "IPHONEOS_SDK", "iPhoneOS")
     }
 
-    /// Find the simulator SDK: `$IPHONESIMULATOR_SDK`, then the Xcode install.
+    /// Find the SDK for the simulator in the same way, with `$IPHONESIMULATOR_SDK`.
     pub fn discover_simulator(explicit: Option<&Path>) -> Option<IosSdk> {
-        if let Some(path) = explicit
-            && let Some(sdk) = Self::open(path)
-        {
-            return Some(sdk);
-        }
-        if let Some(path) = std::env::var_os("IPHONESIMULATOR_SDK")
-            && let Some(sdk) = Self::open(Path::new(&path))
-        {
-            return Some(sdk);
-        }
-        let candidates = [
-            "/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator.sdk",
-            "/Applications/Xcode-beta.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator.sdk",
-        ];
-        for candidate in candidates {
-            if let Some(sdk) = Self::open(Path::new(candidate)) {
-                return Some(sdk);
-            }
-        }
-        None
+        Self::find(explicit, "IPHONESIMULATOR_SDK", "iPhoneSimulator")
     }
+
+    fn find(explicit: Option<&Path>, variable: &str, platform: &str) -> Option<IosSdk> {
+        let of_xcode = ["Xcode", "Xcode-beta"].map(|app| {
+            let developer = format!("/Applications/{app}.app/Contents/Developer");
+            format!("{developer}/Platforms/{platform}.platform/Developer/SDKs/{platform}.sdk")
+                .into()
+        });
+        explicit
+            .map(PathBuf::from)
+            .into_iter()
+            .chain(std::env::var_os(variable).map(PathBuf::from))
+            .chain(of_xcode)
+            .chain(installed_sdks().map(|folder| folder.join(format!("{platform}.sdk"))))
+            .find_map(|path| Self::open(&path))
+    }
+}
+
+/// Where `paron sdk install` puts the SDKs: `$XDG_DATA_HOME/paron/sdks`, or the same in
+/// `~/.local/share`.
+pub fn installed_sdks() -> Option<PathBuf> {
+    let from = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty());
+    let data = from("XDG_DATA_HOME").map(PathBuf::from);
+    data.or_else(|| from("HOME").map(|home| Path::new(&home).join(".local/share")))
+        .map(|data| data.join("paron/sdks"))
 }
 
 /// Copy `source` to `destination`, rewriting the architecture spellings in the

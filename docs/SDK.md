@@ -18,6 +18,21 @@ paron sdk diff /tmp/old.json /tmp/new.json
 paron sdk prepare --sdk "$(xcrun --sdk iphoneos --show-sdk-path)" --out .sdk-prepared
 ```
 
+## From a Mac to Linux
+
+```sh
+paron sdk pack                            # on the Mac
+paron sdk install ios-sdk-27.2.tar.gz     # on Linux
+```
+
+`pack` takes the SDKs for devices and for the simulator from the Xcode that `xcode-select` names,
+prepares them as `prepare` does, and writes one file of about 65 MB. `install` puts them in
+`~/.local/share/paron/sdks` (or in `paron/sdks` in the folder that `XDG_DATA_HOME` names), in place of
+older ones. A build finds them there, after `--sdk-root` and the environment variables. Read
+[what Apple's terms say](APPLE.md) first, and do not publish the file.
+
+## Compare and prepare
+
 `diff` exits 0 when the API is unchanged and 1 when anything was added or
 removed, so it can gate a build.
 

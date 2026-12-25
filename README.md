@@ -37,10 +37,9 @@ for Linux or macOS, and says what else a computer needs. Then `paron doctor` say
 Build an app on Linux:
 
 ```sh
-export IPHONEOS_SDK=/path/to/iPhoneOS.sdk
-paron sdk prepare --sdk "$IPHONEOS_SDK" --out .sdk-prepared
-paron xcodebuild -project MyApp.xcodeproj -target MyApp -sdk iphoneos \
-    --sdk-root .sdk-prepared build
+paron sdk pack                            # on a Mac: makes ios-sdk-27.2.tar.gz
+paron sdk install ios-sdk-27.2.tar.gz     # on Linux, once
+paron xcodebuild -project MyApp.xcodeproj -target MyApp -sdk iphoneos build
 #   ** BUILD SUCCEEDED **
 ```
 
