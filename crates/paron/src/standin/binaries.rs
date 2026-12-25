@@ -272,6 +272,8 @@ fn join(args: &[String]) -> Result<i32> {
             | "-iphoneos_version_min"
             | "-ios_simulator_version_min"
             | "-lto_library"
+            | "-mllvm"
+            | "-objc_abi_version"
             | "-object_path_lto"
             | "-syslibroot" => {
                 value(arg, &mut args)?;
@@ -279,7 +281,7 @@ fn join(args: &[String]) -> Result<i32> {
             "-platform_version" => {
                 args.nth(2);
             }
-            "-r" | "-demangle" | "-dynamic" | "-no_deduplicate" => {}
+            "-r" | "-demangle" | "-dynamic" | "-no_deduplicate" | "-w" => {}
             other if ["-F", "-L", "-l"].iter().any(|it| other.starts_with(it)) => {}
             other => {
                 return Err(refused(format!(

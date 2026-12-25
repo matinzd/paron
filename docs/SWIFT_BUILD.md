@@ -20,6 +20,7 @@ in the place of the tools of Xcode:
 | `HelloRealistic` | Configuration files, a static library | Runs |
 | `SwiftBuild/TwoProjects` | A workspace: an app, and a framework from another project | Runs |
 | `HelloFrameworks` | Five targets, one of them a static framework | Runs |
+| `SwiftBuild/Packages` | Three Swift packages, with C code, resources and a dynamic library | Runs |
 
 The apps have the same files as the ones of Xcode, and the same `Info.plist` except
 `BuildMachineOSBuild` (not compared for `HelloRealistic`). There are two differences: `HelloAssets`
@@ -65,10 +66,25 @@ The container needed more for the scripts: `rsync`, `file` and `bsdextrautils`, 
 is `bash`, as on a Mac. SwiftLint and the code generator of Apollo are programs for the Mac in their
 pods. They were skipped: the generated code is in the repository, and SwiftLint makes none.
 
+## Swift packages
+
+`swift package dump-pif` of the package manager describes packages for Swift Build. For
+`SwiftBuild/Packages` it writes the same targets, files and settings as Xcode, except a few that
+only the package manager has and the oldest tvOS. So `paron` only writes a package that depends on
+the ones of the project, and lets the package manager do the rest: get the packages, choose the
+versions and describe them. It takes the versions from the `Package.resolved` of the project.
+
+Two apps from other people run in the simulator: HotProspects of
+[HackingWithSwift](https://github.com/twostraws/HackingWithSwift), which gets a package with
+resources, and [Blear](https://github.com/sindresorhus/Blear), with an extension.
+
+A manifest is a program, and it runs on Linux here. One that asks for the system
+(`#if os(Linux)`) can choose other targets than on a Mac.
+
 ## What does not work
 
-* **Swift packages.** `paron pif` stops with an error. Xcode describes packages to Swift Build too,
-  so `paron` would have to write that description.
+* **Plug-ins and traits of Swift packages.** A plug-in does not run, with a warning. A project that
+  names the traits of a package stops with an error.
 * **App Intents.** The tool that describes them is missing, so the script turns that step off,
   without a warning.
 * **Names for the images, colours and texts of a catalogue in Swift.** An app that uses
@@ -110,7 +126,8 @@ pods. They were skipped: the generated code is in the repository, and SwiftLint 
 
 * `paron pif <project or workspace>` writes the description that Swift Build reads, and that Xcode
   makes too: `xcodebuild -dumpPIF` shows it. The tests compare the two. The projects that a project
-  refers to are in it as well.
+  refers to are in it as well, and its Swift packages, which come into the folder that
+  `--packages` names.
 * `paron tools <folder>` writes a toolchain, a folder where `paron` has the names of the tools of
   Xcode. Started by the name of a tool, it takes the arguments of that tool, and stops at one that
   it does not know. Swift Build finds the toolchain by the variable `EXTERNAL_TOOLCHAINS_DIR` and

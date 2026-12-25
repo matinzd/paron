@@ -16,7 +16,7 @@ use crate::formats::plist::{Plist, PlistDict};
 use crate::formats::xmlplist::to_xml;
 use crate::ib::storyboard;
 use crate::package::{
-    compile_storyboard, is_launch_storyboard, set_assets, write_empty_launch_screen,
+    compile_storyboard, is_launch_storyboard, kind_of, set_assets, write_empty_launch_screen,
 };
 
 /// The version of the tools in Xcode 27.2, whose output paron is compared with. Swift Build
@@ -323,23 +323,32 @@ fn assets(call: &Call<'_>) -> Result<()> {
         .value("--compile")
         .map(Path::new)
         .ok_or_else(|| refused("there is no place for the output".to_string()))?;
-    let no_icon_files = match call.value("--standalone-icon-behavior") {
-        None | Some("default") => false,
-        Some("none") => true,
-        Some(other) => {
-            let message = format!("--standalone-icon-behavior {other} is not supported");
-            return Err(refused(message));
-        }
-    };
+    let behavior = call.value("--standalone-icon-behavior");
+    let icon_files = catalog::IconFiles::read(behavior).ok_or_else(|| {
+        let behavior = behavior.unwrap_or_default();
+        refused(format!(
+            "--standalone-icon-behavior {behavior} is not supported"
+        ))
+    })?;
     let options = catalog::Options {
         app_icon: call.value("--app-icon"),
         accent_color: call.value("--accent-color"),
         widget_background_color: call.value("--widget-background-color"),
-        no_icon_files,
+        icon_files,
         minimum_os: call.value("--minimum-deployment-target"),
         loose: false,
     };
-    let catalogs: Vec<PathBuf> = call.inputs.iter().map(|it| it.to_path_buf()).collect();
+    let (icons, catalogs): (Vec<PathBuf>, Vec<PathBuf>) = call
+        .inputs
+        .iter()
+        .map(|it| it.to_path_buf())
+        .partition(|it| kind_of(it) == "icon");
+    for icon in icons {
+        eprintln!(
+            "warning: {}: an Icon Composer file does not compile: the app has no icon from it",
+            icon.display()
+        );
+    }
     let compiled = catalog::compile(&catalogs, options)
         .map_err(|error| Error::new(ErrorKind::InvalidData, error))?;
     for warning in &compiled.warnings {
@@ -548,10 +557,20 @@ mod tests {
         let expected = format!("\0actool-25408\0\x10{source}\0@{car}\0@{icon}\0");
         assert_eq!(list, expected);
 
-        // The icon only in `Assets.car`.
+        // One of Icon Composer is left out.
+        let composed = out.join("App.icon");
+        fs::create_dir_all(&composed).unwrap();
+        fs::write(composed.join("icon.json"), "{}").unwrap();
+        let both = [&[composed.to_str().unwrap()], &call[..]].concat();
+        assert_eq!(run("actool", &both), 0);
+
+        // Every size of the icon, and then only the one in `Assets.car`.
         fs::remove_dir_all(path("thinned")).unwrap();
         let behavior = |value| [&call[..], &["--standalone-icon-behavior", value]].concat();
-        assert_eq!(run("actool", &behavior("all")), 1);
+        assert_eq!(run("actool", &behavior("some")), 1);
+        assert_eq!(run("actool", &behavior("all")), 0);
+        assert!(out.join("thinned/AppIcon60x60@3x.png").is_file());
+        fs::remove_dir_all(path("thinned")).unwrap();
         assert_eq!(run("actool", &behavior("none")), 0);
         let info = fs::read_to_string(path("info.plist")).unwrap();
         assert!(!info.contains("AppIcon60x60") && info.contains("CFBundleIconName"));

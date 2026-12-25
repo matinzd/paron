@@ -16,6 +16,28 @@ use crate::assets::rendition::{self, ImageFile, ImageKind, Intent};
 use crate::formats::json::{self, Json};
 use crate::formats::{heif, jpeg, png};
 
+/// The files of the app icon that are beside `Assets.car`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum IconFiles {
+    None,
+    /// The ones for the home screen of an iPhone and an iPad, at 2x.
+    #[default]
+    HomeScreen,
+    All,
+}
+
+impl IconFiles {
+    /// Read the value of the setting, which is also the one of the option of `actool`.
+    pub fn read(value: Option<&str>) -> Option<IconFiles> {
+        match value {
+            None | Some("default") => Some(IconFiles::HomeScreen),
+            Some("none") => Some(IconFiles::None),
+            Some("all") => Some(IconFiles::All),
+            Some(_) => None,
+        }
+    }
+}
+
 /// What a target asks of its catalogues.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Options<'a> {
@@ -25,9 +47,8 @@ pub struct Options<'a> {
     pub accent_color: Option<&'a str>,
     /// `ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME`.
     pub widget_background_color: Option<&'a str>,
-    /// `ASSETCATALOG_COMPILER_STANDALONE_ICON_BEHAVIOR` is `none`: only `Assets.car` has the
-    /// icon.
-    pub no_icon_files: bool,
+    /// `ASSETCATALOG_COMPILER_STANDALONE_ICON_BEHAVIOR`.
+    pub icon_files: IconFiles,
     /// The deployment target.
     pub minimum_os: Option<&'a str>,
     /// Write no `Assets.car`, because the app already has one: ship loose files.
@@ -448,8 +469,10 @@ impl Compiler<'_> {
                 if self.assets.insert(name.clone(), asset).is_some() {
                     self.warn(set, "the image set of the same name is left out");
                 }
-                let icon = self.home_screen_files(name, &entries);
-                if !self.options.no_icon_files && icon.files.is_empty() && icon.pad_files.is_empty()
+                let icon = self.icon_files(name, &entries);
+                if self.options.icon_files != IconFiles::None
+                    && icon.files.is_empty()
+                    && icon.pad_files.is_empty()
                 {
                     self.warn(
                         set,
@@ -546,26 +569,41 @@ impl Compiler<'_> {
         Ok(())
     }
 
-    /// Ship the two files `actool` leaves beside the catalogue: the iPhone and iPad
-    /// home screen icons at 2x.
-    fn home_screen_files(&mut self, name: String, entries: &[Entry<'_>]) -> AppIcon {
+    /// Ship the files `actool` leaves beside the catalogue.
+    fn icon_files(&mut self, name: String, entries: &[Entry<'_>]) -> AppIcon {
         let mut icon = AppIcon::default();
-        let wanted = |entry: &&Entry<'_>| entry.variant.scale == 2 && !self.options.no_icon_files;
-        for entry in entries.iter().filter(wanted) {
-            let extension = extension(&entry.path);
-            let (base, device) = match (size(entry.json), entry.variant.idiom) {
-                (Some("60x60"), 0 | PHONE) => (format!("{name}60x60"), ""),
-                (Some("76x76"), 0 | PAD) => (format!("{name}76x76"), "~ipad"),
+        for entry in entries {
+            let Some(size) = size(entry.json) else {
+                continue;
+            };
+            let is_pad = match (size, entry.variant.idiom) {
+                // For the shop, or the one that the other sizes are made of.
+                ("1024x1024", _) => continue,
+                ("76x76", 0) | (_, PAD) => true,
+                (_, 0 | PHONE) => false,
                 _ => continue,
             };
-            self.out
-                .loose
-                .insert(format!("{base}@2x{device}.{extension}"), entry.path.clone());
-            if device.is_empty() {
-                icon.files.push(base);
-            } else {
-                icon.pad_files.push(base);
+            let is_home_screen =
+                entry.variant.scale == 2 && size == if is_pad { "76x76" } else { "60x60" };
+            match self.options.icon_files {
+                IconFiles::None => continue,
+                IconFiles::HomeScreen if !is_home_screen => continue,
+                _ => {}
             }
+            let (device, files) = if is_pad {
+                ("~ipad", &mut icon.pad_files)
+            } else {
+                ("", &mut icon.files)
+            };
+            let base = format!("{name}{size}");
+            let file = format!("{base}{}{device}", suffix(entry.variant.scale));
+            let file = format!("{file}.{}", extension(&entry.path));
+            self.out.loose.insert(file, entry.path.clone());
+            files.push(base);
+        }
+        for files in [&mut icon.files, &mut icon.pad_files] {
+            files.sort();
+            files.dedup();
         }
         icon.name = Some(name);
         icon
