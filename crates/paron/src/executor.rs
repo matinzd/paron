@@ -2,6 +2,7 @@
 //! links them into an executable, and optionally runs it.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -866,7 +867,8 @@ impl Executor {
         if std::env::var_os("PARON_SKIP_SCRIPTS").is_some() {
             return Ok(());
         }
-        for phase in project.script_phase_details(target_name) {
+        let phases = project.script_phase_details(target_name);
+        for (index, phase) in phases.into_iter().enumerate() {
             let is_skipped = phase.is_for_install && !settings.is_yes("DEPLOYMENT_POSTPROCESSING");
             if phase.before_sources != before_sources || is_skipped {
                 continue;
@@ -876,13 +878,21 @@ impl Executor {
             // something it reads has changed — the same rule Xcode applies.
             let (inputs, outputs) = script_paths(&phase, base_dir, settings)
                 .map_err(|e| BuildError::Script(format!("'{name}': {e}")))?;
-            if script_is_up_to_date(&inputs, &outputs) {
+            let products = Path::new(settings.text("BUILT_PRODUCTS_DIR"));
+            // Its files also depend on the settings: a debug and a release build use one folder.
+            let mut hasher = DefaultHasher::new();
+            phase.script.hash(&mut hasher);
+            settings.settings.hash(&mut hasher);
+            let used = format!("{:016x}", hasher.finish());
+            let last = products.join(format!("script-phase-{index}.settings"));
+            let is_same = std::fs::read_to_string(&last).is_ok_and(|it| it == used);
+            if is_same && script_is_up_to_date(&inputs, &outputs) {
                 eprintln!("paron: skipping script phase '{name}' (up to date)");
                 continue;
             }
             eprintln!("paron: running script phase '{name}'");
             // In a file, as in Xcode: `-c` is not for a script in every shell.
-            let file = Path::new(settings.text("BUILT_PRODUCTS_DIR")).join("script-phase");
+            let file = products.join("script-phase");
             std::fs::write(&file, &phase.script)?;
             let mut shell = phase.shell.split_whitespace();
             let status = Command::new(shell.next().unwrap_or("/bin/sh"))
@@ -898,6 +908,7 @@ impl Executor {
                     status.code()
                 )));
             }
+            std::fs::write(&last, used)?;
         }
         Ok(())
     }

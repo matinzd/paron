@@ -36,7 +36,7 @@ The action is `build`, `clean` or `archive`. Without one, Paron builds. An optio
 | `-showBuildSettings` | Prints the build settings |
 | `-quiet` | Prints less |
 | `-version` | Prints the version of Paron |
-| `-destination <text>` | The platform, together with `-scheme`: `generic/platform=iOS Simulator`. The other parts have no effect, with a warning |
+| `-destination <text>` | The platform, together with `-scheme`: `'generic/platform=iOS Simulator'`. The other parts have no effect, with a warning |
 | `NAME=value` | Changes a build setting for this build |
 
 ### Options that only Paron has

@@ -762,6 +762,43 @@ fn a_library_runs_its_scripts_and_copies_its_headers() {
     assert!(!folder.join("not-stopped").exists());
 }
 
+/// A debug and a release build use one folder, so a script runs again for the other one.
+#[test]
+fn a_script_runs_again_when_the_settings_change() {
+    let Some(target) = mac_target() else {
+        return;
+    };
+    let folder = std::env::temp_dir().join("paron_test_script_settings");
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(folder.join("App.xcodeproj")).expect("makes a folder");
+    std::fs::write(folder.join("main.c"), "int main(void) { return 0; }\n").expect("writes");
+    std::fs::write(
+        folder.join("App.xcodeproj/project.pbxproj"),
+        r#"{ objects = {
+            P = {isa = PBXProject; mainGroup = G; targets = (T); buildConfigurationList = L; };
+            G = {isa = PBXGroup; children = (F); sourceTree = "<group>"; };
+            F = {isa = PBXFileReference; path = main.c; sourceTree = "<group>"; };
+            B = {isa = PBXBuildFile; fileRef = F; };
+            S = {isa = PBXSourcesBuildPhase; files = (B); };
+            R = {isa = PBXShellScriptBuildPhase; shellPath = /bin/sh;
+                 inputPaths = ("$(SRCROOT)/main.c"); outputPaths = ("$(DERIVED_FILE_DIR)/made");
+                 shellScript = "echo $CONFIGURATION >> runs; mkdir -p $DERIVED_FILE_DIR; touch $DERIVED_FILE_DIR/made"; };
+            L = {isa = XCConfigurationList; buildConfigurations = (C, D); };
+            C = {isa = XCBuildConfiguration; name = Debug; buildSettings = { PRODUCT_NAME = App; }; };
+            D = {isa = XCBuildConfiguration; name = Release; buildSettings = { PRODUCT_NAME = App; }; };
+            T = {isa = PBXNativeTarget; name = App; buildPhases = (R, S); buildConfigurationList = L;
+                 productType = "com.apple.product-type.tool"; };
+        }; rootObject = P; }"#,
+    )
+    .expect("writes");
+    for configuration in ["Debug", "Debug", "Release", "Release"] {
+        let build = folder.join("b");
+        try_build(&folder, "App", configuration, &build, &target, true).expect("builds");
+    }
+    let runs = std::fs::read_to_string(folder.join("runs")).expect("reads");
+    assert_eq!(runs, "Debug\nRelease\n");
+}
+
 /// As with Xcode, the constants of the version are enough for a library.
 /// Build the library `Kit` in `folder`, with these build phases and versioning system.
 fn build_kit(folder: &Path, phases: &str, versioning: &str) -> PathBuf {

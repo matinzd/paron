@@ -198,7 +198,14 @@ fn manifest(members: &[Member], folders: &[PathBuf]) -> Result<String, String> {
         for reference in project.objects_of_type("XCRemoteSwiftPackageReference") {
             let url = text(reference, "repositoryURL");
             let line = format!(".package(url: {url:?}, {})", requirement(reference)?);
-            all.entry(identity(&url)).or_insert(line);
+            let first = all.entry(identity(&url)).or_insert_with(|| line.clone());
+            // A manifest has a package once.
+            if *first != line {
+                eprintln!(
+                    "paron: warning: the projects ask for a package in two ways, and the first \
+                     one counts: {first} and {line}"
+                );
+            }
         }
     }
     // As in Xcode, a package on the disk takes the place of the one with the same name.
@@ -302,6 +309,8 @@ mod tests {
              G = {{isa = PBXGroup; children = (F); sourceTree = \"<group>\"; }};
              F = {{isa = PBXFileReference; path = Near; sourceTree = \"<group>\"; }};
              L = {{isa = XCLocalSwiftPackageReference; relativePath = Own; }};
+             Z = {{isa = XCRemoteSwiftPackageReference; repositoryURL = \"https://example.com/P0\";
+                 requirement = {{kind = branch; branch = second; }}; }};
              N = {{isa = XCRemoteSwiftPackageReference; repositoryURL = \"git@example.com:a/near.git\";
                  requirement = {{kind = branch; branch = main; }}; }}; }}; rootObject = P; }}"
         );
