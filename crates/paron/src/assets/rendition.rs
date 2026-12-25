@@ -19,6 +19,22 @@ pub enum Intent {
     Automatic = 16,
 }
 
+/// Where the pixels of an image come from, as a flag beside its [`Intent`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Origin {
+    /// They were drawn from a vector.
+    pub is_drawn: bool,
+    /// The system can draw a vector of the same image itself, `preserves-vector-representation`
+    /// in a catalogue.
+    pub keeps_vector: bool,
+}
+
+impl Origin {
+    fn flags(self) -> u32 {
+        u32::from(self.is_drawn) << 2 | u32::from(self.keeps_vector) << 8
+    }
+}
+
 /// The attribute that repeats an image's scale and says it is drawn whole.
 const OPACITY: (u32, [u32; 2]) = (1004, [0, 1.0f32.to_bits()]);
 
@@ -28,6 +44,7 @@ pub fn bitmap(
     height: u32,
     pixels: &[[u8; 4]],
     intent: Intent,
+    origin: Origin,
     scale: u32,
     source: &str,
 ) -> Vec<u8> {
@@ -37,7 +54,7 @@ pub fn bitmap(
     record(&mut table, 1007, &[stride]);
     chunk(
         &Prologue {
-            flags: intent as u32,
+            flags: intent as u32 | origin.flags(),
             width,
             height,
             scale: scale * 100,
@@ -69,16 +86,18 @@ pub enum ImageKind {
 }
 
 /// Wrap an image file as it is.
-pub fn image_file(file: &ImageFile<'_>, intent: Intent, scale: u32, source: &str) -> Vec<u8> {
+pub fn image_file(
+    file: &ImageFile<'_>,
+    intent: Intent,
+    origin: Origin,
+    scale: u32,
+    source: &str,
+) -> Vec<u8> {
     let mut table = size_records(file.width, file.height);
     record(&mut table, 1006, &[file.orientation]);
-    let mut payload = b"DWAR".to_vec();
-    payload.extend_from_slice(&0u32.to_le_bytes());
-    payload.extend_from_slice(&(file.bytes.len() as u32).to_le_bytes());
-    payload.extend_from_slice(file.bytes);
     chunk(
         &Prologue {
-            flags: intent as u32,
+            flags: intent as u32 | origin.flags(),
             width: 0,
             height: 0,
             scale: scale * 100,
@@ -91,8 +110,52 @@ pub fn image_file(file: &ImageFile<'_>, intent: Intent, scale: u32, source: &str
             name: source,
         },
         &table,
-        &payload,
+        &file_payload(file.bytes),
     )
+}
+
+/// The formats a drawing comes in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VectorKind {
+    Svg,
+    Pdf,
+}
+
+/// Wrap the file of a drawing, which belongs to the bitmaps that were made of it.
+pub fn vector_file(kind: VectorKind, bytes: &[u8], source: &str) -> Vec<u8> {
+    let mut table = Vec::new();
+    record(&mut table, OPACITY.0, &OPACITY.1);
+    record(&mut table, 1006, &[1]);
+    let origin = Origin {
+        is_drawn: true,
+        keeps_vector: false,
+    };
+    chunk(
+        &Prologue {
+            flags: origin.flags(),
+            width: 0,
+            height: 0,
+            scale: 0,
+            format: match kind {
+                VectorKind::Svg => *b" GVS",
+                VectorKind::Pdf => *b" FDP",
+            },
+            color_space: 0,
+            layout: 9,
+            name: source,
+        },
+        &table,
+        &file_payload(bytes),
+    )
+}
+
+/// A whole file, not compressed.
+fn file_payload(bytes: &[u8]) -> Vec<u8> {
+    let mut payload = b"DWAR".to_vec();
+    payload.extend_from_slice(&0u32.to_le_bytes());
+    payload.extend_from_slice(&(bytes.len() as u32).to_le_bytes());
+    payload.extend_from_slice(bytes);
+    payload
 }
 
 /// The list of the sizes an app icon comes in: width, height, and the index the
@@ -312,10 +375,28 @@ mod tests {
         for size in [1, 2] {
             let pixels = vec![RED; (size * size) as usize];
             assert_eq!(
-                bitmap(size, size, &pixels, Intent::Automatic, 1, "sample.png"),
+                bitmap(
+                    size,
+                    size,
+                    &pixels,
+                    Intent::Automatic,
+                    Origin::default(),
+                    1,
+                    "sample.png"
+                ),
                 compiled(&format!("{size}x{size}.istc"))
             );
         }
+    }
+
+    #[test]
+    fn a_vector_is_the_one_the_compiler_wrote() {
+        let file = crate::test_fixtures::fixture("VectorImages/even-odd.svg");
+        let file = std::fs::read(file).expect("the drawing");
+        assert_eq!(
+            vector_file(VectorKind::Svg, &file, "dark1.svg"),
+            compiled("vector.istc")
+        );
     }
 
     #[test]
@@ -368,7 +449,15 @@ mod tests {
     #[test]
     fn a_larger_image_differs_from_the_compiler_s_only_in_its_payload() {
         // `actool` predicts the pixels of a 4x4 image, which is not done here.
-        let ours = bitmap(4, 4, &[RED; 16], Intent::Automatic, 1, "sample.png");
+        let ours = bitmap(
+            4,
+            4,
+            &[RED; 16],
+            Intent::Automatic,
+            Origin::default(),
+            1,
+            "sample.png",
+        );
         let theirs = compiled("4x4-predicted.istc");
         let table_end = 184 + word(&theirs, 168);
         assert_eq!(ours[..180], theirs[..180]);
@@ -379,11 +468,27 @@ mod tests {
     #[test]
     fn transparency_is_not_a_rendering_intent() {
         let clear = [[0; 4]; 1];
-        let chunk = bitmap(1, 1, &clear, Intent::Automatic, 1, "a.png");
+        let chunk = bitmap(
+            1,
+            1,
+            &clear,
+            Intent::Automatic,
+            Origin::default(),
+            1,
+            "a.png",
+        );
         assert_eq!(word(&chunk, 8), 16, "drawn as it is");
         let payload = 184 + word(&chunk, 168);
         assert_eq!(word(&chunk, payload + 4), 0, "not opaque");
-        let chunk = bitmap(1, 1, &clear, Intent::Template, 1, "a.png");
+        let chunk = bitmap(
+            1,
+            1,
+            &clear,
+            Intent::Template,
+            Origin::default(),
+            1,
+            "a.png",
+        );
         assert_eq!(word(&chunk, 8), 8);
     }
 
@@ -391,7 +496,15 @@ mod tests {
     fn a_compressed_image_holds_every_row() {
         // 7 rows go into blocks of 2, 2, 2 and 1, each row padded to 32 bytes.
         let pixels: Vec<[u8; 4]> = (0..70 * 7).map(|n| [(n / 70) as u8, 0, 0, 255]).collect();
-        let chunk = bitmap(70, 7, &pixels, Intent::Automatic, 2, "rows.png");
+        let chunk = bitmap(
+            70,
+            7,
+            &pixels,
+            Intent::Automatic,
+            Origin::default(),
+            2,
+            "rows.png",
+        );
         let mut at = 184 + word(&chunk, 168);
         assert_eq!(&chunk[at..at + 4], b"MLEC");
         assert_eq!(word(&chunk, at + 4), 3, "opaque");
@@ -416,7 +529,15 @@ mod tests {
 
     #[test]
     fn a_long_file_name_is_cut_to_the_room_there_is() {
-        let chunk = bitmap(1, 1, &[RED], Intent::Original, 1, &"n".repeat(300));
+        let chunk = bitmap(
+            1,
+            1,
+            &[RED],
+            Intent::Original,
+            Origin::default(),
+            1,
+            &"n".repeat(300),
+        );
         assert_eq!(chunk[40 + 126], b'n');
         assert_eq!(chunk[40 + 127], 0);
         assert_eq!(word(&chunk, 168), 104, "the table follows as usual");
@@ -425,7 +546,15 @@ mod tests {
     #[test]
     fn a_large_image_is_cut_into_blocks_the_system_reads_whole() {
         let pixels = vec![RED; 1000 * 1200];
-        let chunk = bitmap(1000, 1200, &pixels, Intent::Automatic, 1, "large.png");
+        let chunk = bitmap(
+            1000,
+            1200,
+            &pixels,
+            Intent::Automatic,
+            Origin::default(),
+            1,
+            "large.png",
+        );
         let mut at = 184 + word(&chunk, 168) + 16;
         let mut rows = 0;
         while at < chunk.len() {

@@ -12,7 +12,7 @@ the stage table in [`FEATURES.md`](FEATURES.md).
 2. **CocoaPods.** Many older apps and React Native apps need it.
 3. **Storyboards.** The old layout guides first, then gesture recognizers, size classes and the
    other elements.
-4. **Asset catalogues.** PDF and SVG images, then icons in layers and the other kinds of set.
+4. **Asset catalogues.** Icons in layers and the other kinds of set.
 5. **App Intents.** The macros on Linux, and the description that the system reads.
 6. **Ready to release.** Core Data models, a release to download, and the checks below.
 
@@ -46,19 +46,13 @@ Reviews and formats that are not known yet decide the date more than the rest.
 * **`-exportArchive`.** `--ipa` writes an `.ipa` with the signature of the archive. Xcode can sign an
   archive again for the App Store or for testers, as an options file says.
 * **CocoaPods.** `-workspace` builds, and all pods of one app built in a trial
-  ([`SWIFT_BUILD.md`](SWIFT_BUILD.md#an-app-with-cocoapods)). Its app still needs PDF
-  images. Aggregate targets have no scheme of their own in `-list`.
+  ([`SWIFT_BUILD.md`](SWIFT_BUILD.md#an-app-with-cocoapods)). Aggregate targets have no scheme of their own in `-list`.
 * **React Native.** Its apps use CocoaPods, Node and the Hermes compiler. Not tried yet.
 * **An app icon that is not there.** When `ASSETCATALOG_COMPILER_APPICON_NAME` names an icon that
   no catalogue has, `actool` stops with an error. `paron` takes the first one, with a warning.
-* **PDF and SVG images in a catalogue.** Many apps use them for icons. `actool` draws a
-  PDF or an SVG at each scale, and stores the vector too. iOS does not draw the vector
-  alone: `imageNamed:` raises an exception without the bitmaps. `paron` cannot draw, so it
-  ships the files loose with a warning, and `imageNamed:` does not find them by name.
-  It needs a drawing library.
 * **A flat icon from an Icon Composer file.** Draw the layers of a `.icon` over its
-  background and compile the result as a 1024×1024 app icon. It comes after PDF and SVG,
-  because a layer is often an SVG.
+  background and compile the result as a 1024×1024 app icon. A layer is
+  often an SVG, which `paron` can draw.
 * **The rest of asset catalogues.** Image sets, colour sets and the app icon compile
   ([`CAR.md`](CAR.md)). Left out with a warning: symbols, data sets, sprite atlases,
   dark and tinted icons, slicing, and images for a size class or a display gamut. The

@@ -12,9 +12,10 @@ use std::path::{Path, PathBuf};
 
 use crate::assets::car_writer::{self, Appearance, Asset, Part, Variant};
 use crate::assets::color;
-use crate::assets::rendition::{self, ImageFile, ImageKind, Intent};
+use crate::assets::rendition::{self, ImageFile, ImageKind, Intent, Origin, VectorKind};
 use crate::formats::json::{self, Json};
 use crate::formats::{heif, jpeg, png};
+use vector::Drawing;
 
 /// The files of the app icon that are beside `Assets.car`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -275,32 +276,31 @@ impl Compiler<'_> {
             }
         }
 
-        let intent = contents
-            .get("properties")
-            .and_then(|properties| properties.get("template-rendering-intent"))
-            .and_then(Json::as_str);
+        let property = |name| contents.get("properties")?.get(name);
+        let keeps_vector = property("preserves-vector-representation") == Some(&Json::Bool(true));
+        let intent = property("template-rendering-intent").and_then(Json::as_str);
         let intent = match intent {
             Some("original") => Intent::Original,
             Some("template") => Intent::Template,
             _ => Intent::Automatic,
         };
-        let mut renditions = Vec::new();
-        for (variant, entry) in &chosen {
-            let encoded = if self.options.in_car.is_empty() {
-                encode_image(entry, intent).map_err(|error| format!("{}: {error}", entry.file))
-            } else {
-                Err("the app has an Assets.car that was compiled elsewhere".to_string())
-            };
-            match encoded {
-                Ok(rendition) => renditions.push((*variant, rendition)),
-                Err(error) => {
-                    self.loose_images(set, &name, &chosen, &error);
-                    return Ok(());
+        let encoded = if self.options.in_car.is_empty() {
+            encode_images(&chosen, intent, keeps_vector)
+        } else if chosen.is_empty() {
+            return Ok(());
+        } else {
+            Err("the app has an Assets.car that was compiled elsewhere".to_string())
+        };
+        match encoded {
+            Ok((renditions, warnings)) => {
+                for warning in warnings {
+                    self.warn(set, &warning);
+                }
+                if !renditions.is_empty() {
+                    self.assets.insert(name.clone(), Asset { name, renditions });
                 }
             }
-        }
-        if !renditions.is_empty() {
-            self.assets.insert(name.clone(), Asset { name, renditions });
+            Err(error) => self.loose_images(set, &name, &chosen, &error),
         }
         Ok(())
     }
@@ -761,11 +761,105 @@ fn special_case(json: &Json) -> Option<&str> {
     })
 }
 
-fn encode_image(entry: &Entry<'_>, intent: Intent) -> Result<Vec<u8>, String> {
+/// The renditions of an image set, and what to warn about.
+fn encode_images(
+    chosen: &BTreeMap<Variant, Entry<'_>>,
+    intent: Intent,
+    keeps_vector: bool,
+) -> Result<(Renditions, Vec<String>), String> {
+    let mut images: BTreeMap<Variant, Vec<u8>> = BTreeMap::new();
+    let mut drawings: BTreeMap<Variant, (&Entry<'_>, Drawing)> = BTreeMap::new();
+    let mut vectors: BTreeMap<Variant, Vec<u8>> = BTreeMap::new();
+    for (&variant, entry) in chosen {
+        let named = |error: String| format!("{}: {error}", entry.file);
+        let bytes = fs::read(&entry.path).map_err(|error| named(error.to_string()))?;
+        let Some(kind) = vector_kind(entry, &bytes) else {
+            let origin = Origin {
+                is_drawn: false,
+                keeps_vector,
+            };
+            let image = encode_image(entry, &bytes, intent, origin).map_err(named)?;
+            images.insert(variant, image);
+            continue;
+        };
+        let place = if keeps_vector {
+            Variant {
+                part: Part::Vector,
+                ..variant
+            }
+        } else {
+            // One for all the scales, which is the one for the largest.
+            Variant {
+                scale: 0,
+                ..variant
+            }
+        };
+        vectors.insert(place, rendition::vector_file(kind, &bytes, entry.file));
+        let drawing = match kind {
+            VectorKind::Svg => Drawing::svg(&bytes),
+            VectorKind::Pdf => Drawing::pdf(bytes),
+        };
+        drawings.insert(variant, (entry, drawing.map_err(named)?));
+    }
+
+    let mut warnings = Vec::new();
+    for (&variant, (entry, drawing)) in &drawings {
+        let at = |scale| Variant { scale, ..variant };
+        // `actool` looks in this order for the drawing of a scale that has no file.
+        let stands_in = [1, 3, 2]
+            .map(at)
+            .iter()
+            .find(|it| drawings.contains_key(it))
+            == Some(&variant);
+        for scale in [1, 2, 3] {
+            if scale != variant.scale && (!stands_in || chosen.contains_key(&at(scale))) {
+                continue;
+            }
+            let bitmap = drawing
+                .draw(scale)
+                .map_err(|error| format!("{}: {error}", entry.file))?;
+            let origin = Origin {
+                is_drawn: true,
+                keeps_vector,
+            };
+            let image = rendition::bitmap(
+                bitmap.width,
+                bitmap.height,
+                &bitmap.pixels,
+                intent,
+                origin,
+                scale.into(),
+                entry.file,
+            );
+            images.insert(at(scale), image);
+        }
+        let turned = (keeps_vector && drawing.is_turned())
+            .then_some("its page has a rotation, which the system adds when it draws the vector");
+        let missing = drawing.warnings().into_iter().chain(turned);
+        warnings.extend(missing.map(|warning| format!("{}: {warning}", entry.file)));
+    }
+    Ok((images.into_iter().chain(vectors).collect(), warnings))
+}
+
+fn vector_kind(entry: &Entry<'_>, bytes: &[u8]) -> Option<VectorKind> {
+    if bytes.starts_with(b"%PDF-") {
+        Some(VectorKind::Pdf)
+    } else if extension(&entry.path).eq_ignore_ascii_case("svg") {
+        Some(VectorKind::Svg)
+    } else {
+        None
+    }
+}
+
+fn encode_image(
+    entry: &Entry<'_>,
+    bytes: &[u8],
+    intent: Intent,
+    origin: Origin,
+) -> Result<Vec<u8>, String> {
     let scale = entry.variant.scale.into();
-    let bytes = fs::read(&entry.path).map_err(|error| error.to_string())?;
     let file = if bytes.starts_with(jpeg::SIGNATURE) {
-        let jpeg = jpeg::inspect(&bytes)?;
+        let jpeg = jpeg::inspect(bytes)?;
         if !matches!(jpeg.components, 1 | 3) {
             return Err("a JPEG in print colours is not supported".to_string());
         }
@@ -774,38 +868,40 @@ fn encode_image(entry: &Entry<'_>, intent: Intent) -> Result<Vec<u8>, String> {
             width: jpeg.width,
             height: jpeg.height,
             orientation: jpeg.orientation,
-            bytes: &bytes,
+            bytes,
         })
-    } else if heif::is_heif(&bytes) {
-        let heic = heif::inspect(&bytes)?;
+    } else if heif::is_heif(bytes) {
+        let heic = heif::inspect(bytes)?;
         Some(ImageFile {
             kind: ImageKind::Heic,
             width: heic.width,
             height: heic.height,
             orientation: heic.orientation,
-            bytes: &bytes,
+            bytes,
         })
     } else {
         None
     };
     if let Some(file) = file {
-        return Ok(rendition::image_file(&file, intent, scale, entry.file));
+        return Ok(rendition::image_file(
+            &file, intent, origin, scale, entry.file,
+        ));
     }
-    let image = decode(&bytes)?;
+    let image = decode(bytes)?;
     if !image.srgb {
         return Err("colours other than sRGB are not supported".to_string());
     }
-    Ok(bitmap(&image, intent, scale, entry.file))
+    Ok(bitmap(&image, intent, origin, scale, entry.file))
 }
 
 fn decode(bytes: &[u8]) -> Result<png::Png, String> {
     if !bytes.starts_with(png::SIGNATURE) {
-        return Err("only PNG, JPEG and HEIC images are supported".to_string());
+        return Err("only PNG, JPEG, HEIC, PDF and SVG images are supported".to_string());
     }
     png::decode(bytes)
 }
 
-fn bitmap(image: &png::Png, intent: Intent, scale: u32, source: &str) -> Vec<u8> {
+fn bitmap(image: &png::Png, intent: Intent, origin: Origin, scale: u32, source: &str) -> Vec<u8> {
     let pixels: Vec<[u8; 4]> = image
         .pixels
         .iter()
@@ -819,7 +915,15 @@ fn bitmap(image: &png::Png, intent: Intent, scale: u32, source: &str) -> Vec<u8>
             ]
         })
         .collect();
-    rendition::bitmap(image.width, image.height, &pixels, intent, scale, source)
+    rendition::bitmap(
+        image.width,
+        image.height,
+        &pixels,
+        intent,
+        origin,
+        scale,
+        source,
+    )
 }
 
 type Renditions = Vec<(Variant, Vec<u8>)>;
@@ -852,6 +956,7 @@ fn encode_icon(name: &str, entries: &[Entry<'_>]) -> Result<(Renditions, Vec<Str
         let encoded = bitmap(
             &image,
             Intent::Original,
+            Origin::default(),
             entry.variant.scale.into(),
             entry.file,
         );
@@ -989,6 +1094,140 @@ mod tests {
         assert_eq!(compiled.icon, None);
     }
 
+    /// The renditions in a catalogue of one asset: the scale, the part, the flags, and the
+    /// name of the file.
+    fn renditions(compiled: &Compiled) -> Vec<(u16, u16, u32, String)> {
+        let data = compiled.car.as_deref().expect("a catalogue");
+        let car = Car::parse(data).unwrap();
+        let tree = car.tree_of(data, "RENDITIONS").unwrap();
+        let leaf = car.leaf(data, tree.child as usize).unwrap();
+        let mut found: Vec<_> = leaf
+            .indices
+            .iter()
+            .map(|&(value, key)| {
+                let key = car.block_of(data, key as usize);
+                let short = |index: usize| u16::from_le_bytes([key[index * 2], key[index * 2 + 1]]);
+                let chunk = car.block_of(data, value as usize);
+                let flags = u32::from_le_bytes(*chunk[8..].first_chunk().unwrap());
+                let name = chunk[40..168].split(|&byte| byte == 0).next().unwrap();
+                let name = String::from_utf8(name.to_vec()).unwrap();
+                (short(2), short(7), flags, name)
+            })
+            .collect();
+        found.sort();
+        found
+    }
+
+    /// Add a set whose files are drawings or a PNG, and compile it.
+    fn compile_drawings(name: &str, contents: &str, files: &[(&str, &str)]) -> Compiled {
+        let catalog = catalog(name);
+        add(&catalog, "Icon.imageset", contents, &[]);
+        for (file, fixture) in files {
+            let fixture = crate::test_fixtures::fixture(fixture);
+            fs::copy(fixture, catalog.join("Icon.imageset").join(file)).unwrap();
+        }
+        compile_one(&catalog, Options::default())
+    }
+
+    const HEART: &str = "VectorImages/heart.svg";
+
+    #[test]
+    fn a_drawing_is_there_at_each_scale_and_as_it_is() {
+        let compiled = compile_drawings(
+            "drawing",
+            r#"{"images":[{"filename":"a.svg","idiom":"universal"}]}"#,
+            &[("a.svg", HEART)],
+        );
+        assert_eq!(compiled.warnings, Vec::<String>::new());
+        let file = || "a.svg".to_string();
+        assert_eq!(
+            renditions(&compiled),
+            [
+                (0, 181, 4, file()),
+                (1, 181, 0x14, file()),
+                (2, 181, 0x14, file()),
+                (3, 181, 0x14, file()),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_drawing_can_be_kept_for_the_system_to_draw() {
+        let compiled = compile_drawings(
+            "kept_drawing",
+            r#"{"images":[{"filename":"a.pdf","idiom":"universal"}],
+                "properties":{"preserves-vector-representation":true,
+                              "template-rendering-intent":"template"}}"#,
+            &[("a.pdf", "VectorImages/circle.pdf")],
+        );
+        assert_eq!(compiled.warnings, Vec::<String>::new());
+        let file = || "a.pdf".to_string();
+        assert_eq!(
+            renditions(&compiled),
+            [
+                (1, 42, 4, file()),
+                (1, 181, 0x10c, file()),
+                (2, 181, 0x10c, file()),
+                (3, 181, 0x10c, file()),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_kept_drawing_with_a_rotation_is_named() {
+        let compiled = compile_drawings(
+            "turned_drawing",
+            r#"{"images":[{"filename":"a.pdf","idiom":"universal"}],
+                "properties":{"preserves-vector-representation":true}}"#,
+            &[("a.pdf", "VectorImages/rotate.pdf")],
+        );
+        assert_eq!(
+            warnings(&compiled),
+            [
+                "Icon.imageset: a.pdf: its page has a rotation, which the system adds when it \
+                 draws the vector"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_drawing_stands_in_for_a_scale_without_a_file() {
+        // As `actool` does it: 1x is made of the file for 3x, and 2x keeps its PNG.
+        let compiled = compile_drawings(
+            "drawing_for_a_scale",
+            r#"{"images":[{"filename":"b.png","idiom":"universal","scale":"2x"},
+                          {"filename":"c.svg","idiom":"universal","scale":"3x"}]}"#,
+            &[("b.png", PNG), ("c.svg", HEART)],
+        );
+        let found = renditions(&compiled);
+        let found: Vec<_> = found.iter().map(|it| (it.0, it.2, it.3.as_str())).collect();
+        assert_eq!(
+            found,
+            [
+                (0, 4, "c.svg"),
+                (1, 0x14, "c.svg"),
+                (2, 0x10, "b.png"),
+                (3, 0x14, "c.svg"),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_part_of_a_drawing_that_is_left_out_is_named() {
+        let catalog = catalog("drawing_with_text");
+        let one = r#"{"images":[{"filename":"a.svg","idiom":"universal"}]}"#;
+        add(&catalog, "Icon.imageset", one, &[]);
+        let svg =
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><text>A</text></svg>"#;
+        fs::write(catalog.join("Icon.imageset/a.svg"), svg).unwrap();
+        let compiled = compile_one(&catalog, Options::default());
+        assert_eq!(renditions(&compiled).len(), 4);
+        assert_eq!(
+            warnings(&compiled),
+            ["Icon.imageset: a.svg: its text is not drawn: turn the text into outlines"]
+        );
+    }
+
     #[test]
     fn an_image_that_does_not_compile_ships_as_files() {
         let catalog = catalog("loose");
@@ -1011,8 +1250,8 @@ mod tests {
         assert_eq!(
             warnings(&compiled),
             [
-                "Vector.imageset: v.pdf: only PNG, JPEG and HEIC images are supported: shipped as \
-                 loose files, without variants for an appearance or a rendering intent",
+                "Vector.imageset: v.pdf: invalid PDF: shipped as loose files, \
+                 without variants for an appearance or a rendering intent",
                 "Vector.imageset: the app finds v.pdf only as `Vector.pdf`",
                 "Vector.imageset: c.png cannot be a loose file: left out",
             ]

@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/inventory", "crates/paron"]
+members = ["crates/inventory", "crates/paron", "crates/vector"]
 # A virtual workspace has no package edition to infer the resolver from, so it
 # is stated here rather than left to the (2024) member edition.
 resolver = "3"
@@ -10,13 +10,16 @@ edition = "2024"
 license = "MIT"
 # Bumped deliberately: adopt a new minimum only when a feature needs it, and
 # keep it a few releases behind current stable. See docs/RUST.md.
-rust-version = "1.89"
+rust-version = "1.92"
 publish = false
 
 [workspace.dependencies]
+hayro = { version = "0.10", default-features = false }
+resvg = { version = "0.51", default-features = false, features = ["raster-images"] }
 serde = { version = "1", default-features = false, features = ["std"] }
 serde_json = { version = "1", default-features = false, features = ["std"] }
 unicode-segmentation = "1.12"
+usvg = { version = "0.51", default-features = false, features = ["writer"] }
 
 # Lint policy. Enforced with `cargo clippy -- -D warnings` in CI and
 # `make check` locally; see docs/RUST.md for the reasoning behind the opt-outs.
@@ -72,6 +75,7 @@ cast_possible_wrap = "allow"        # deliberately narrowing ABI-derived integer
 cast_sign_loss = "allow"            # deliberately reinterpreting sign-bit-free fields
 cast_lossless = "allow"             # widening casts document the target type
 doc_markdown = "allow"              # Xcode identifiers are not Rust item names
+multiple_crate_versions = "allow"   # the drawing libraries do not agree on all of theirs
 assert_is_empty = "allow"           # `assert!(x.is_empty())` states the intent
 too_many_lines = "allow"            # format tables are long by nature
 literal_string_with_formatting_args = "allow"
@@ -106,3 +110,10 @@ match_bool = "allow"
 implicit_clone = "allow"
 uninlined_format_args = "allow"
 manual_string_new = "allow"
+
+# Without this, a test that draws takes ten times as long.
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.dev.package.vector]
+opt-level = 2

@@ -114,14 +114,14 @@ prologue included. For a 4×4 image `actool` emits:
 |---|---|---|
 | `0x00` | `ISTC` | tag |
 | `0x04` | `1` | version |
-| `0x08` | `16` | `template-rendering-intent`: `0` original, `8` template, `16` automatic; `0` in an icon |
+| `0x08` | `16` | `template-rendering-intent`: `0` original, `8` template, `16` automatic; `0` in an icon. Added to it: `4` for pixels that were drawn from a vector, `256` for an image that also has a vector the system may draw |
 | `0x0c` | `4` | width |
 | `0x10` | `4` | height |
 | `0x14` | `100` | scale, in hundredths: `200` for 2x |
-| `0x18` | `BGRA` | pixel order; `GEPJ` for a JPEG file, `FIEH` for a HEIC file |
+| `0x18` | `BGRA` | pixel order; `GEPJ` for a JPEG file, `FIEH` for a HEIC file, ` GVS` for an SVG file, ` FDP` for a PDF file |
 | `0x1c` | `1` | colour space: `1` sRGB, `0` when the payload says |
 | `0x20` | `0` | — |
-| `0x24` | `12` | layout: `12` an image, `1003` a part of an atlas, `1004` an atlas, `1009` a colour, `1010` the sizes of an icon |
+| `0x24` | `12` | layout: `9` a vector, `12` an image, `1003` a part of an atlas, `1004` an atlas, `1009` a colour, `1010` the sizes of an icon |
 | `0x28` | `sample.png` | the source file name, in 128 bytes that end with a zero |
 | `0xa8` | table | the attribute table below |
 | … | `MLEC` | the pixel payload below |
@@ -187,6 +187,28 @@ its start, and adds a bitmap of the image: the file has the number 2 in attribut
 its key and the bitmap has 0. Here the file is alone, without that attribute, and
 unchanged. The iOS 27.2 simulator draws the same pixels.
 
+### A vector
+
+A PDF or an SVG has a bitmap for each scale, like any image, and one more rendition with the file:
+layout `9`, `DWAR` as for a JPEG, no size and the scale `0`. Its table has only the records `1004`
+and `1006`. `actool` compresses an SVG, and writes a PDF again with only its first page. Here
+both are unchanged.
+
+* **Without `preserves-vector-representation`**, the file has part `181` and the scale `0` in its
+  key. There is one for each device and appearance: the one for the largest scale.
+* **With it**, each file has part `42` and its own scale, or `1`.
+
+A set can have a file for some scales only. `actool` then draws another file of the set for the ones
+that are missing: the one for 1x or without a scale, or else the one for the largest scale.
+
+iOS does not draw a vector alone: `imageNamed:` raises an exception when the bitmaps are not there.
+
+The size of a bitmap is the one of the drawing times the scale, rounded up for an SVG and to the
+nearest number for a PDF. The drawing is not stretched to that size: it starts at the bottom left. A
+length in an SVG is in points, so `1in` is 72. The size of a PDF is its crop box, and `actool` does
+not look at `Rotate` and `UserUnit`. The colours of a gradient in an SVG are mixed in the profile
+"Generic RGB", as `crates/vector/src/gradient.rs` explains.
+
 ## Rewriting an archive
 
 `Car::rewrite` writes the container back out: a 32-byte header, the first block at
@@ -204,7 +226,7 @@ variables; a rewrite zero-fills it, and the result loads.
 appearance, `13` language, `12` scale, `15` device (`0` any, `1` iPhone,
 `2` iPad, `4` CarPlay, `6` the App Store), `16` screen size, `9` icon size (only when
 there is an icon), `24` gamut (`1` Display P3, only when there is such a rendition), `17`
-identifier, `1` element (`85`) and `2` part (`181` an image, `217` a colour, `220` an
+identifier, `1` element (`85`) and `2` part (`181` an image, `42` a vector, `217` a colour, `220` an
 icon, `218` the sizes of an icon).
 
 * `RENDITIONS`: from a key, one 16-bit value for each attribute, to an `ISTC` chunk.

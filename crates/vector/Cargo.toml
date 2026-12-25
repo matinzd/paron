@@ -1,0 +1,16 @@
+[package]
+name = "vector"
+description = "Draws SVG and PDF images the way actool does"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+version.workspace = true
+
+[dependencies]
+hayro = { workspace = true }
+resvg = { workspace = true }
+usvg = { workspace = true }
+
+[lints]
+workspace = true

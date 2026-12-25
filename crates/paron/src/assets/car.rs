@@ -310,7 +310,7 @@ fn be32(data: &[u8], offset: usize) -> Result<u32, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::assets::rendition::{Intent, bitmap};
+    use crate::assets::rendition::{Intent, Origin, bitmap};
 
     fn sample() -> Vec<u8> {
         std::fs::read(crate::test_fixtures::fixture("AssetsSample/Assets.car"))
@@ -470,7 +470,15 @@ mod tests {
             .expect("a rendition block");
 
         let green = [0x00u8, 0xff, 0x00, 0xff];
-        let chunk = bitmap(4, 4, &[green; 16], Intent::Automatic, 1, "sample.png");
+        let chunk = bitmap(
+            4,
+            4,
+            &[green; 16],
+            Intent::Automatic,
+            Origin::default(),
+            1,
+            "sample.png",
+        );
         let mut replacements = BTreeMap::new();
         replacements.insert(rendition, chunk.clone());
         let rewritten = car.rewrite(&data, &replacements).expect("rewrites");
@@ -504,7 +512,15 @@ mod tests {
             .expect("a rendition block");
         replacements.insert(
             rendition,
-            bitmap(4, 4, &[green; 16], Intent::Automatic, 1, "sample.png"),
+            bitmap(
+                4,
+                4,
+                &[green; 16],
+                Intent::Automatic,
+                Origin::default(),
+                1,
+                "sample.png",
+            ),
         );
         let rewritten = car.rewrite(&data, &replacements).expect("rewrites");
         let again = Car::parse(&rewritten).expect("parses");

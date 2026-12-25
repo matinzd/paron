@@ -11,6 +11,7 @@ use paron::formats::json::{self, Json};
 use paron::formats::plist::{Plist, PlistDict};
 use paron::formats::{bplist, heif, jpeg, plist, png, xmlplist};
 use paron::ib::nib::Nib;
+use vector::Drawing;
 
 /// Deep enough to overflow a test thread's stack in a reader that recurses
 /// without a limit.
@@ -611,4 +612,29 @@ fn a_document_that_is_not_a_project_is_refused() {
     }
     let empty = Plist::Dict(PlistDict::from_entries(Vec::new()));
     paron::pbxproj::PbxProject::from_plist(empty).unwrap_err();
+}
+
+#[test]
+fn svg_drawings_survive_damage() {
+    for file in ["heart.svg", "gradient.svg", "stroke.svg"] {
+        damaged(&fixture(Path::new("VectorImages").join(file)), |bytes| {
+            let _ = Drawing::svg(bytes).and_then(|drawing| drawing.draw(1));
+        });
+    }
+}
+
+#[test]
+fn pdf_drawings_survive_damage() {
+    for file in ["circle.pdf", "gradient.pdf"] {
+        damaged(&fixture(Path::new("VectorImages").join(file)), |bytes| {
+            let _ = Drawing::pdf(bytes.to_vec()).and_then(|drawing| drawing.draw(1));
+        });
+    }
+}
+
+#[test]
+fn a_deep_svg_drawing_is_refused() {
+    let (open, close) = ("<g>".repeat(DEEP), "</g>".repeat(DEEP));
+    let text = format!(r#"<svg xmlns="http://www.w3.org/2000/svg">{open}{close}</svg>"#);
+    Drawing::svg(text.as_bytes()).unwrap_err();
 }
