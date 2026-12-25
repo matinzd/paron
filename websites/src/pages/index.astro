@@ -12,13 +12,19 @@ const coverage = areas.map((area) => {
   if (!row) throw new Error(`The coverage page has no row "${area}"`);
   return row;
 });
+// The name that a search engine shows for the site.
+const site = { "@context": "https://schema.org", "@type": "WebSite", name: "Paron", url: Astro.site };
 ---
-<Layout title="Paron: build iOS apps on Linux and macOS">
+<Layout
+  title="Paron: a cross-platform, Xcode-compatible build tool"
+  description="Bring your Xcode project and build your iOS app with one command. Paron is open source, and uses clang, Swift and Apple’s own SDK."
+>
+<script is:inline type="application/ld+json" set:html={JSON.stringify(site)} />
 <main id="content" class="start">
 <section class="hero">
   <div>
-    <h1>Build iOS apps on Linux and macOS</h1>
-    <p class="lead">Paron is an open source command line tool that builds iOS apps from Xcode projects. It compiles them with clang and Swift, and links them with Apple’s own SDK. The apps run on an iPhone and in the simulator.</p>
+    <h1>A cross-platform, Xcode-compatible build tool</h1>
+    <p class="lead">Bring your Xcode project and build your iOS app with one command. Paron is open source. It compiles the app with clang and Swift, and links it with Apple’s own SDK, for an iPhone or the simulator.</p>
     <div class="pn-command"><code>{install}</code></div>
     <p class="hint">On Linux, you also need the iOS SDK from a Mac with Xcode. <a href="/docs/install/">Read the install guide</a></p>
     <div class="row">

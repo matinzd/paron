@@ -8,10 +8,11 @@ import { repository } from "../site";
 
 interface Props {
   title: string;
-  description?: string;
+  description: string;
 }
-const { title, description = "Build iOS apps from Xcode projects, on Linux and macOS." } = Astro.props;
+const { title, description } = Astro.props;
 const here = Astro.url.pathname;
+const address = new URL(here, Astro.site);
 const own = ["/docs/coverage/", "/docs/limitations/"];
 ---
 <!doctype html>
@@ -21,6 +22,17 @@ const own = ["/docs/coverage/", "/docs/limitations/"];
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title}</title>
 <meta name="description" content={description}>
+<link rel="canonical" href={address}>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Paron">
+<meta property="og:title" content={title}>
+<meta property="og:description" content={description}>
+<meta property="og:url" content={address}>
+<meta property="og:image" content={new URL("/social.png", Astro.site)}>
+<meta property="og:image:width" content="2400">
+<meta property="og:image:height" content="1260">
+<meta property="og:image:alt" content="Paron: a cross-platform, Xcode-compatible build tool. Bring your Xcode project and build your iOS app with one command.">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#17241B" media="(prefers-color-scheme: dark)">
 <script is:inline>

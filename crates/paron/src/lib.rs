@@ -1,4 +1,4 @@
-//! Paron builds iOS apps from Xcode projects, on Linux and macOS.
+//! Paron is a cross-platform, Xcode-compatible build tool. It builds iOS apps.
 //!
 //! This library parses Xcode project configuration files (both the legacy
 //! `.pbxproj` property list and the newer `.xcproj` JSON format) into a common

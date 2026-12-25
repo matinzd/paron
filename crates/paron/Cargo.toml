@@ -1,6 +1,6 @@
 [package]
 name = "paron"
-description = "Build iOS apps from Xcode projects, on Linux and macOS"
+description = "A cross-platform, Xcode-compatible build tool"
 edition.workspace = true
 license.workspace = true
 publish.workspace = true
