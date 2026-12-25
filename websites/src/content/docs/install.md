@@ -79,18 +79,20 @@ The SDKs go to `~/.local/share/paron/sdks`, and a build finds them there. You ca
 paron doctor
 ```
 
-It names each part that a build needs. A line with `FAIL` says what to install. A line with `note` is only about installing on a device.
+It names each part that a build needs. A line with `FAIL` says what to install. A line with `note` does not stop a build. Here, the two notes are about installing on a device.
 
 <pre class="pn-terminal" tabindex="0"><span class="ok">ok</span>    clang                  <span class="muted">/usr/bin/clang</span>
 <span class="ok">ok</span>    swiftc                 <span class="muted">/usr/bin/swiftc</span>
 <span class="ok">ok</span>    ld64.lld               <span class="muted">/usr/lib/llvm-21/bin/ld64.lld</span>
 <span class="ok">ok</span>    LLVM tools             <span class="muted">/usr/lib/llvm-21/bin/dsymutil</span>
-<span class="ok">ok</span>    iOS SDK                iOS 27.2
-<span class="ok">ok</span>    Swift modules          6.4.2
+<span class="ok">ok</span>    iOS SDK                iOS 27.2 (/home/you/.local/share/paron/sdks/iPhoneOS.sdk)
+<span class="ok">ok</span>    Swift modules          6.4.2, built by swiftlang-6.4.2.1.9
 <span class="warning">note</span>  signing identity       none configured: builds are ad-hoc signed, which a device will not install
+<span class="warning">note</span>  provisioning profile   no wildcard profile found; a build looks for one that names its app, or takes --profile
+<span class="ok">ok</span>    Swift Build            <span class="muted">/home/you/.local/lib/paron/swift-build</span>
 
 Everything a build needs is present.
-A device needs a signed app as well: see the notes above.</pre>
+The notes above say what else a device or a trial needs.</pre>
 
 ## Build Paron yourself
 

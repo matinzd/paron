@@ -208,6 +208,8 @@ warning.
 * All apps share the compiled modules of the SDK, in `~/.cache/paron/swift-build`. They needed
   720 MB for our test apps, for the simulator and for devices.
 * The build needs `llvm-21` for `dsymutil`, `llvm-lipo`, `llvm-strip` and others.
+* `paron` passes on the messages of Swift Build, so that it does not see the terminal: clang adds the
+  width of a terminal to its arguments, and then the shared modules do not match.
 * The first build of an app is slow, because Swift Build compiles the modules of the SDK. Later ones
   are fast:
 

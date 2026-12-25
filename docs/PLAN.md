@@ -10,13 +10,20 @@ the stage table in [`FEATURES.md`](FEATURES.md).
 1. **Fix what breaks real apps.** Build open source apps on Linux and fix what stops them.
    [Swift Build](SWIFT_BUILD.md) is the engine now, which also does most of step 2.
 2. **CocoaPods.** Many older apps and React Native apps need it.
-3. **Storyboards.** The old layout guides first, then gesture recognizers, size classes and the
-   other elements.
+3. **Storyboards.** Most of the time goes here. The old layout guides first, then gesture
+   recognizers, size classes and the other elements.
 4. **Asset catalogues.** Icons in layers and the other kinds of set.
 5. **App Intents.** The macros on Linux, and the description that the system reads.
 6. **Ready to release.** Core Data models, a release to download, and the checks below.
 
-Later: a command that takes the arguments of `ibtool`, and Windows.
+Later, after the storyboards:
+
+* a GitHub Action that builds an app on Linux ([issue 184](https://github.com/matinzd/paron/issues/184));
+* certificates and profiles with an App Store Connect API key
+  ([issue 185](https://github.com/matinzd/paron/issues/185));
+* one command that installs and starts an app on an iPhone
+  ([issue 186](https://github.com/matinzd/paron/issues/186));
+* a command that takes the arguments of `ibtool`, and Windows.
 
 ### Ready for production
 
@@ -63,10 +70,9 @@ Reviews and formats that are not known yet decide the date more than the rest.
   glass effect, and a dark and a tinted picture. How `Assets.car` stores the layers is not decoded.
 * **Test a compiled asset catalogue on a real device.** `Assets.car` has only been
   checked in the iOS 27.2 simulator, for images and for the home screen icon.
-* **Test an App Store upload with a compiled asset catalogue.** xtool reported
-  [uploads stuck in processing](https://github.com/xtool-org/xtool/pull/325) with a
-  catalogue written by a similar tool. The store may also ask for a loose 120×120 icon,
-  which a single 1024×1024 icon does not give here. Until this is tested, do not rely
+* **Test an App Store upload with a compiled asset catalogue.** An upload can get stuck in
+  processing when another tool than `actool` wrote the catalogue. The store may also ask for a loose
+  120×120 icon, which a single 1024×1024 icon does not give here. Until this is tested, do not rely
   on `paron` for a store build.
 * **Sanitizers, code coverage and link-time optimization on Linux.** They give a warning
   ([`LIMITATIONS.md`](LIMITATIONS.md#build-settings)). The first two need a library of the compiler
