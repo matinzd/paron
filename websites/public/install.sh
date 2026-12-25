@@ -63,7 +63,7 @@ add_to_path() {
 # Ubuntu has lld-21 and llvm-21 since 26.04.
 has_llvm_21() (
     # shellcheck source=/dev/null
-    . /etc/os-release
+    . /etc/os-release 2>/dev/null || exit 1
     [ "$ID" = ubuntu ] && [ "${VERSION_ID%%.*}" -ge 26 ]
 )
 
@@ -79,7 +79,7 @@ install_packages() {
     if ask "Install them with apt?"; then
         as_root apt-get update
         # shellcheck disable=SC2086
-        as_root apt-get install -y --no-install-recommends $packages
+        as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $packages
     else
         echo "Later: sudo apt install $packages"
     fi
@@ -95,12 +95,14 @@ install_swift() {
     if ! has swiftly; then
         curl -fL --progress-bar "https://download.swift.org/swiftly/linux/swiftly-$(uname -m).tar.gz" | tar -xz -C "$new"
         "$new/swiftly" init --assume-yes --skip-install --quiet-shell-followup
-        add_to_path "${SWIFTLY_BIN_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/swiftly/bin}"
+        # swiftly takes the home folder of the user, which is not $HOME in a container of GitHub.
+        home=$(getent passwd "$(id -u)" | cut -d: -f6)
+        add_to_path "${SWIFTLY_BIN_DIR:-$home/.local/share/swiftly/bin}"
     fi
     swiftly install "$swift" --use --assume-yes --post-install-file "$new/packages.sh"
     if [ -s "$new/packages.sh" ]; then
         say "Swift needs some more packages."
-        as_root sh "$new/packages.sh"
+        as_root env DEBIAN_FRONTEND=noninteractive sh "$new/packages.sh"
     fi
 }
 

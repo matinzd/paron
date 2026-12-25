@@ -92,9 +92,8 @@ jobs:
           name: ${{ matrix.runner }}
           path: out
       - name: Install Paron and all that a build needs
-        # GitHub sets another one in a container, and swiftly does not use that.
-        env:
-          HOME: /root
+        # With bash, a failure of the installer stops the step, also in a pipe.
+        shell: bash
         run: |
           apt-get update
           apt-get install -y --no-install-recommends ca-certificates curl
