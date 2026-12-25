@@ -59,15 +59,15 @@ impl IosSdk {
     /// Find an SDK: the explicit path, then `$IPHONEOS_SDK`, then the places
     /// Xcode installs one (useful when running on a Mac).
     pub fn discover(explicit: Option<&Path>) -> Option<IosSdk> {
-        if let Some(path) = explicit {
-            if let Some(sdk) = Self::open(path) {
-                return Some(sdk);
-            }
+        if let Some(path) = explicit
+            && let Some(sdk) = Self::open(path)
+        {
+            return Some(sdk);
         }
-        if let Some(path) = std::env::var_os("IPHONEOS_SDK") {
-            if let Some(sdk) = Self::open(Path::new(&path)) {
-                return Some(sdk);
-            }
+        if let Some(path) = std::env::var_os("IPHONEOS_SDK")
+            && let Some(sdk) = Self::open(Path::new(&path))
+        {
+            return Some(sdk);
         }
         let candidates = [
             "/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk",
@@ -83,15 +83,15 @@ impl IosSdk {
 
     /// Find the simulator SDK: `$IPHONESIMULATOR_SDK`, then the Xcode install.
     pub fn discover_simulator(explicit: Option<&Path>) -> Option<IosSdk> {
-        if let Some(path) = explicit {
-            if let Some(sdk) = Self::open(path) {
-                return Some(sdk);
-            }
+        if let Some(path) = explicit
+            && let Some(sdk) = Self::open(path)
+        {
+            return Some(sdk);
         }
-        if let Some(path) = std::env::var_os("IPHONESIMULATOR_SDK") {
-            if let Some(sdk) = Self::open(Path::new(&path)) {
-                return Some(sdk);
-            }
+        if let Some(path) = std::env::var_os("IPHONESIMULATOR_SDK")
+            && let Some(sdk) = Self::open(Path::new(&path))
+        {
+            return Some(sdk);
         }
         let candidates = [
             "/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator.sdk",
@@ -329,13 +329,13 @@ impl SwiftToolchain {
             argv.push("-resource-dir".to_string());
             argv.push(dir.to_string_lossy().into_owned());
         }
-        if self.resource_dir.is_some() {
-            if let Some(include) = clang_builtin_include(swiftc) {
-                argv.push("-Xcc".to_string());
-                argv.push("-isystem".to_string());
-                argv.push("-Xcc".to_string());
-                argv.push(include.to_string_lossy().into_owned());
-            }
+        if self.resource_dir.is_some()
+            && let Some(include) = clang_builtin_include(swiftc)
+        {
+            argv.push("-Xcc".to_string());
+            argv.push("-isystem".to_string());
+            argv.push("-Xcc".to_string());
+            argv.push(include.to_string_lossy().into_owned());
         }
         argv
     }

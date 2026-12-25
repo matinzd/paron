@@ -279,8 +279,8 @@ pub(super) fn lay_out(contents: &[&[u8]], names: &[u8]) -> Vec<u8> {
         names_offset,
         names.len(),
     ];
-    for (field, number) in out[8..32].chunks_exact_mut(4).zip(header) {
-        field.copy_from_slice(&(number as u32).to_be_bytes());
+    for (field, number) in out[8..32].as_chunks_mut().0.iter_mut().zip(header) {
+        *field = (number as u32).to_be_bytes();
     }
     out
 }

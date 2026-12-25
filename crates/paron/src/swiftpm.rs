@@ -228,11 +228,11 @@ fn literal(declaration: &str, key: &str) -> Option<String> {
         let rest = declaration[start..].trim_start();
         // `name:` must be a key, not the tail of a longer identifier.
         let preceding = declaration[..from + offset].chars().last();
-        if let Some(character) = preceding {
-            if character.is_alphanumeric() || character == '_' {
-                from = start;
-                continue;
-            }
+        if let Some(character) = preceding
+            && (character.is_alphanumeric() || character == '_')
+        {
+            from = start;
+            continue;
         }
         let first = rest.chars().next()?;
         if first != '"' {

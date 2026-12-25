@@ -263,11 +263,11 @@ pub fn swift_module_arguments(
         argv.push(sdk.to_string_lossy().into_owned());
         // The SDK's Swift modules are the ones its interfaces describe; point
         // the compiler at them rather than at the host's standard library.
-        if let Some(ios_sdk) = crate::ios::IosSdk::open(sdk) {
-            if let Some(swift) = crate::ios::SwiftToolchain::for_sdk(&ios_sdk) {
-                let swiftc = std::path::Path::new(&toolchain.swiftc[0]);
-                argv.extend(swift.arguments(swiftc));
-            }
+        if let Some(ios_sdk) = crate::ios::IosSdk::open(sdk)
+            && let Some(swift) = crate::ios::SwiftToolchain::for_sdk(&ios_sdk)
+        {
+            let swiftc = std::path::Path::new(&toolchain.swiftc[0]);
+            argv.extend(swift.arguments(swiftc));
         }
     }
     // The module name is not cosmetic: a class's Objective-C name is

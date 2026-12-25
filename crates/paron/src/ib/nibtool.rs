@@ -68,11 +68,11 @@ pub fn run_cli(args: &[String]) -> i32 {
     if let Some((old, new)) = replace {
         let mut replaced = 0;
         for attribute in &mut nib.values {
-            if let Value::Bytes(bytes) = &attribute.value {
-                if bytes == old.as_bytes() {
-                    attribute.value = Value::Bytes(new.as_bytes().to_vec());
-                    replaced += 1;
-                }
+            if let Value::Bytes(bytes) = &attribute.value
+                && bytes == old.as_bytes()
+            {
+                attribute.value = Value::Bytes(new.as_bytes().to_vec());
+                replaced += 1;
             }
         }
         if replaced == 0 {

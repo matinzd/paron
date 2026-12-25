@@ -96,6 +96,22 @@ pub struct Outcome {
     pub identity: Option<SigningIdentity>,
 }
 
+/// Keep other builds out of `folder` as long as the file is open: they would write other files
+/// under the same names. Swift Build refuses a second build too, but only later.
+fn lock(folder: &Path) -> Result<fs::File, String> {
+    let failed = |error| format!("{}: {error}", folder.display());
+    fs::create_dir_all(folder).map_err(failed)?;
+    let file = fs::File::create(folder.join("lock")).map_err(failed)?;
+    match file.try_lock() {
+        Ok(()) => Ok(file),
+        Err(fs::TryLockError::WouldBlock) => Err(format!(
+            "another build uses {}. Wait for it, or choose another folder with -derivedDataPath",
+            folder.display()
+        )),
+        Err(fs::TryLockError::Error(error)) => Err(failed(error)),
+    }
+}
+
 /// Build, and print what happens.
 pub fn build(request: &Request) -> Result<Outcome, String> {
     let engine = find()
@@ -103,6 +119,7 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     let made = request.derived_data.join("Build");
     let own = made.join("Intermediates.noindex/Paron.build");
     let folders = Folders::new(&made, request.archive);
+    let _lock = lock(&own)?;
     let tools = own.join("tools");
     crate::standin::install(&tools).map_err(|error| format!("{}: {error}", tools.display()))?;
     let write = |name: &str, value: &Value| {
@@ -461,6 +478,16 @@ fn order(request: &Request, folders: &Folders, guids: &[Value], settings: &Setti
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn two_builds_do_not_use_one_folder() {
+        let folder = std::env::temp_dir().join("paron_swift_build_lock");
+        let first = lock(&folder).unwrap();
+        assert!(lock(&folder).unwrap_err().contains("another build uses"));
+        drop(first);
+        lock(&folder).unwrap();
+        fs::remove_dir_all(&folder).unwrap();
+    }
 
     #[test]
     fn the_command_line_is_stronger_than_the_settings_of_linux() {

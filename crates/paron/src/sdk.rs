@@ -137,10 +137,10 @@ pub fn inventory_from_symbols(name: &str, symbols: &str) -> Inventory {
     let mut classes: BTreeMap<String, ClassInfo> = BTreeMap::new();
     for line in symbols.lines() {
         let symbol = line.split_whitespace().last().unwrap_or("");
-        if let Some(class) = symbol.strip_prefix("_OBJC_CLASS_$_") {
-            if !class.is_empty() {
-                classes.entry(class.to_string()).or_default();
-            }
+        if let Some(class) = symbol.strip_prefix("_OBJC_CLASS_$_")
+            && !class.is_empty()
+        {
+            classes.entry(class.to_string()).or_default();
         }
     }
     let mut frameworks = BTreeMap::new();
@@ -192,10 +192,10 @@ fn sdk_info(sdk: &Path) -> SdkInfo {
                 .and_then(Plist::as_str_value)
                 .map(str::to_string);
             // CanonicalName reads better than the directory name when present.
-            if let Some(canonical) = dict.get("CanonicalName").and_then(Plist::as_str_value) {
-                if !canonical.is_empty() {
-                    info.name = canonical.to_string();
-                }
+            if let Some(canonical) = dict.get("CanonicalName").and_then(Plist::as_str_value)
+                && !canonical.is_empty()
+            {
+                info.name = canonical.to_string();
             }
         }
     }

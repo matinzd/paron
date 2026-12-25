@@ -1044,6 +1044,8 @@ fn perform_archive(project: &PbxProject, invocation: &Invocation) -> Result<(), 
     let signer = identity.and_then(|it| crate::sign::identity_subjects(&it));
     let (signing_identity, team) = signer.unzip();
     let info_plist = app.join("Info.plist");
+    let program = plist_value(&info_plist, "CFBundleExecutable");
+    let program = program.and_then(|it| std::fs::read(app.join(it)).ok());
     let properties = crate::archive::ArchiveProperties {
         identifier: crate::sign::bundle_identifier(&info_plist),
         short_version: plist_value(&info_plist, "CFBundleShortVersionString"),
@@ -1052,6 +1054,7 @@ fn perform_archive(project: &PbxProject, invocation: &Invocation) -> Result<(), 
         team,
         name,
         scheme: invocation.scheme.clone(),
+        architectures: program.map_or_else(Vec::new, |it| crate::sign::architectures_of(&it)),
         debug_symbols: archived.debug_symbols,
     };
     crate::archive::write_archive(app, &archive_path, &properties)

@@ -21,7 +21,9 @@
 
 use std::fs;
 use std::io;
+use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 // ---- SHA-256 ----
 //
@@ -676,11 +678,36 @@ pub struct IdentityMaterial {
     pub expires: Option<i64>,
 }
 
+/// A folder for keys and certificates that only this user can open, and that is there as
+/// long as this value.
+#[derive(Debug)]
+struct PrivateFolder(PathBuf);
+
+impl PrivateFolder {
+    fn new(name: &str) -> io::Result<Self> {
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let number = NEXT.fetch_add(1, Ordering::Relaxed);
+        let name = format!("paron-{name}-{}-{number}", std::process::id());
+        let path = std::env::temp_dir().join(name);
+        // One of a process that was stopped and had the same number.
+        let _ = fs::remove_dir_all(&path);
+        // This fails when there is a folder of somebody else.
+        fs::DirBuilder::new().mode(0o700).create(&path)?;
+        Ok(Self(path))
+    }
+}
+
+impl Drop for PrivateFolder {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
 impl IdentityMaterial {
     /// Pick the newest certificate in `identity` that is still valid, together
-    /// with the key that belongs to it.
-    pub fn choose(identity: &SigningIdentity, workdir: &Path) -> Option<IdentityMaterial> {
-        fs::create_dir_all(workdir).ok()?;
+    /// with the key that belongs to it. The files are in `folder`.
+    fn choose(identity: &SigningIdentity, folder: &PrivateFolder) -> Option<IdentityMaterial> {
+        let workdir = &folder.0;
         let p12 = identity.p12.to_string_lossy().into_owned();
         let password = format!("pass:{}", identity.password);
 
@@ -810,12 +837,10 @@ fn split_pem(text: &str, kind: &str) -> Vec<String> {
 /// identity used to sign the executable is no longer valid", which says nothing
 /// about the certificate — so `paron` says it instead.
 pub fn identity_expiry(identity: &SigningIdentity) -> Option<i64> {
-    let dir = std::env::temp_dir().join(format!("paron-expiry-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).ok()?;
+    let folder = PrivateFolder::new("expiry").ok()?;
     let p12 = identity.p12.to_string_lossy().into_owned();
     let password = format!("pass:{}", identity.password);
-    let leaf = dir.join("leaf.pem");
+    let leaf = folder.0.join("leaf.pem");
     let leaf_text = leaf.to_string_lossy().into_owned();
     let mut extracted = false;
     for legacy in [true, false] {
@@ -830,11 +855,9 @@ pub fn identity_expiry(identity: &SigningIdentity) -> Option<i64> {
         }
     }
     if !extracted {
-        let _ = fs::remove_dir_all(&dir);
         return None;
     }
     let out = openssl(&["x509", "-in", &leaf_text, "-noout", "-enddate"], None).ok()?;
-    let _ = fs::remove_dir_all(&dir);
     // "notAfter=Nov  9 13:41:29 2026 GMT"
     let text = String::from_utf8_lossy(&out);
     let value = text.trim().strip_prefix("notAfter=")?;
@@ -973,6 +996,7 @@ pub fn find_signature(data: &[u8]) -> Option<SignatureLocation> {
 }
 
 const CPU_TYPE_ARM64: u32 = 0x0100_000c;
+const CPU_TYPE_X86_64: u32 = 0x0100_0007;
 
 /// The number that the linker gives to each binary that it makes. All the parts of a
 /// universal one are known by the number of the part for Apple's own processors.
@@ -1109,7 +1133,11 @@ fn slices(data: &[u8]) -> io::Result<Option<Vec<FatSlice<'_>>>> {
     if data.len() < 8 || be32(data, 0) != FAT_MAGIC {
         return Ok(None);
     }
-    let entries = data[8..].chunks_exact(20).take(be32(data, 4) as usize);
+    let entries = data[8..]
+        .as_chunks::<20>()
+        .0
+        .iter()
+        .take(be32(data, 4) as usize);
     let slices = entries.map(|entry| {
         let start = be32(entry, 8) as usize;
         let image = data.get(start..start + be32(entry, 12) as usize);
@@ -1687,12 +1715,30 @@ pub fn entitlements_of(program: &[u8]) -> Option<Vec<u8>> {
     let image = slices.map_or(program, |it| it[0].image);
     let location = find_signature(image)?;
     let blob = image.get(location.data_offset..location.data_offset + location.data_size)?;
-    let entries = blob.get(12..)?.chunks_exact(8).take(be32(blob, 8) as usize);
+    let (entries, _) = blob.get(12..)?.as_chunks::<8>();
     let entry = entries
-        .into_iter()
-        .find(|it| be32(it, 0) == CSSLOT_ENTITLEMENTS)?;
+        .iter()
+        .take(be32(blob, 8) as usize)
+        .find(|it| be32(*it, 0) == CSSLOT_ENTITLEMENTS)?;
     let part = blob.get(be32(entry, 4) as usize..)?;
-    part.get(8..be32(part, 4) as usize).map(<[u8]>::to_vec)
+    let length = be32(part.get(..8)?, 4) as usize;
+    part.get(8..length).map(<[u8]>::to_vec)
+}
+
+/// The processors that a program is for, as `ARCHS` names them. Nothing for a file that is not
+/// for an Apple system.
+pub fn architectures_of(program: &[u8]) -> Vec<&'static str> {
+    let types: Vec<u32> = match slices(program) {
+        Ok(Some(slices)) => slices.iter().map(|it| be32(it.processor, 0)).collect(),
+        _ if program.len() >= 8 && le32(program, 0) == 0xfeed_facf => vec![le32(program, 4)],
+        _ => Vec::new(),
+    };
+    let named = types.into_iter().filter_map(|it| match it {
+        CPU_TYPE_ARM64 => Some("arm64"),
+        CPU_TYPE_X86_64 => Some("x86_64"),
+        _ => None,
+    });
+    named.collect()
 }
 
 /// Whether a profile may be installed on `udid`, and whether it carries the app
@@ -1742,10 +1788,8 @@ pub fn identity_subjects(identity: &SigningIdentity) -> Option<(String, String)>
         }
     }
     let leaf = leaf?;
-    let dir = std::env::temp_dir().join(format!("paron-cert-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).ok()?;
-    let path = dir.join("leaf.pem");
+    let folder = PrivateFolder::new("cert").ok()?;
+    let path = folder.0.join("leaf.pem");
     fs::write(&path, &leaf).ok()?;
     let out = openssl(
         &[
@@ -1760,7 +1804,6 @@ pub fn identity_subjects(identity: &SigningIdentity) -> Option<(String, String)>
         None,
     )
     .ok()?;
-    let _ = fs::remove_dir_all(&dir);
     let text = String::from_utf8_lossy(&out).into_owned();
     let field = |name: &str| -> Option<String> {
         text.split(',').find_map(|part| {
@@ -1785,47 +1828,20 @@ pub fn cms_sign(
     identity: &SigningIdentity,
     certificate_chain: Option<&Path>,
 ) -> io::Result<Vec<u8>> {
-    let dir = std::env::temp_dir().join(format!("paron-cms-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir)?;
-    let p12 = identity.p12.to_string_lossy().into_owned();
-    let password = format!("pass:{}", identity.password);
-    let leaf_pem = dir.join("leaf.pem");
-    let key = dir.join("key.pem");
+    let folder = PrivateFolder::new("cms")?;
+    let dir = &folder.0;
     let leaf_der = dir.join("leaf.der");
     let attributes = dir.join("attrs.der");
     let signature = dir.join("sig.bin");
 
-    // Apple exports PKCS#12 with RC2/3DES, which OpenSSL 3 only reads with
-    // `-legacy`; older OpenSSLs reject that flag, so both are tried.
-    let extract = |args: &[&str], out: &Path| -> io::Result<()> {
-        let out_text = out.to_string_lossy().into_owned();
-        for legacy in [true, false] {
-            let mut full: Vec<&str> = vec!["pkcs12", "-in", &p12, "-passin", &password];
-            if legacy {
-                full.push("-legacy");
-            }
-            full.extend_from_slice(args);
-            full.push("-out");
-            full.push(&out_text);
-            if openssl(&full, None).is_ok() {
-                return Ok(());
-            }
-        }
-        Err(io::Error::other(format!(
-            "openssl could not read {} — wrong password, or a format this OpenSSL cannot decode",
-            identity.p12.display()
-        )))
-    };
     // The bundle may hold years of certificates; take the one that is still
     // valid, with its own key.
-    let material = IdentityMaterial::choose(identity, &dir.join("identity")).ok_or_else(|| {
+    let material = IdentityMaterial::choose(identity, &folder).ok_or_else(|| {
         io::Error::new(
             io::ErrorKind::InvalidData,
             format!("no usable certificate in {}", identity.p12.display()),
         )
     })?;
-    let _ = (extract, &leaf_pem, &key);
 
     let leaf_pem_text = material.certificate.to_string_lossy().into_owned();
     let leaf_der_text = leaf_der.to_string_lossy().into_owned();
@@ -1928,8 +1944,6 @@ pub fn cms_sign(
     };
     let signed_data = crate::cms::build_signed_data(&params)
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "could not build SignedData"))?;
-
-    let _ = fs::remove_dir_all(&dir);
     Ok(signed_data)
 }
 
@@ -2022,10 +2036,9 @@ pub(crate) fn sign_app(
     }
 
     if let Some(identity) = &options.identity {
-        let workdir = std::env::temp_dir().join(format!("paron-expiry-{}", std::process::id()));
+        let folder = PrivateFolder::new("expiry")?;
         let expiry =
-            IdentityMaterial::choose(identity, &workdir).and_then(|material| material.expires);
-        let _ = fs::remove_dir_all(&workdir);
+            IdentityMaterial::choose(identity, &folder).and_then(|material| material.expires);
         if let Some(expiry) = expiry {
             let now = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -2307,6 +2320,45 @@ mod tests {
     }
 
     #[test]
+    fn only_this_user_can_open_the_folder_of_a_key() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let folder = PrivateFolder::new("test").unwrap();
+        let path = folder.0.clone();
+        let mode = fs::metadata(&path).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o700);
+        fs::write(path.join("key.pem"), "a key").unwrap();
+        assert_ne!(PrivateFolder::new("test").unwrap().0, path);
+        drop(folder);
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn a_damaged_signature_has_no_entitlements() {
+        // One entry, whose place is the last byte of the signature.
+        let numbers = [
+            CSMAGIC_EMBEDDED_SIGNATURE,
+            24,
+            1,
+            CSSLOT_ENTITLEMENTS,
+            23,
+            0,
+        ];
+        let blob: Vec<u8> = numbers.iter().flat_map(|it| it.to_be_bytes()).collect();
+        let mut program = vec![0; 48];
+        let command = [LC_CODE_SIGNATURE, 16, 48, blob.len() as u32];
+        for (at, number) in [(0, 0xfeed_facf), (16, 1)]
+            .into_iter()
+            .chain((32..).step_by(4).zip(command))
+        {
+            program[at..at + 4].copy_from_slice(&u32::to_le_bytes(number));
+        }
+        program.extend(blob);
+        assert!(find_signature(&program).is_some());
+        assert_eq!(entitlements_of(&program), None);
+    }
+
+    #[test]
     fn each_part_of_a_universal_library_is_signed() {
         let dir = temp_bundle("universal");
         let library = dir.join("Kit.dylib");
@@ -2329,6 +2381,11 @@ mod tests {
         fs::write(&library, universal(&parts)).unwrap();
         assert!(can_sign(&library).unwrap());
         assert!(!is_static_library(&library).unwrap());
+
+        let program = fs::read(&library).unwrap();
+        assert_eq!(architectures_of(&program), ["x86_64", "arm64"]);
+        assert_eq!(architectures_of(&code(CPU_TYPE_ARM64)), ["arm64"]);
+        assert!(architectures_of(b"\x7fELF and more").is_empty());
 
         let result = sign_library(&library, &SignOptions::default()).unwrap();
         // `UUID` and the number of the binary, as `codesign` does.

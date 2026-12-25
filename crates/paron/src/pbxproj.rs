@@ -463,13 +463,13 @@ impl PbxProject {
                                 destination: Some(destination),
                             }),
                     );
-                } else if let Some(path) = all_paths.get(&reference.id) {
-                    if is_wanted(reference, path) {
-                        resources.push(Resource {
-                            source: path.clone(),
-                            destination: None,
-                        });
-                    }
+                } else if let Some(path) = all_paths.get(&reference.id)
+                    && is_wanted(reference, path)
+                {
+                    resources.push(Resource {
+                        source: path.clone(),
+                        destination: None,
+                    });
                 }
             }
         }
@@ -1354,10 +1354,10 @@ pub(crate) fn other_name(written: &Path, found: &Path) -> Option<String> {
 
 /// The Xcode developer directory, from `$DEVELOPER_DIR` or `xcode-select`.
 fn developer_directory() -> Option<String> {
-    if let Ok(dir) = std::env::var("DEVELOPER_DIR") {
-        if !dir.is_empty() {
-            return Some(dir);
-        }
+    if let Ok(dir) = std::env::var("DEVELOPER_DIR")
+        && !dir.is_empty()
+    {
+        return Some(dir);
     }
     let output = std::process::Command::new("xcode-select")
         .arg("-p")
@@ -1403,10 +1403,10 @@ fn find_config<'a>(
     config_name: &str,
 ) -> Option<&'a str> {
     for id in config_list.ids("buildConfigurations") {
-        if let Some(obj) = objects.get(id) {
-            if obj.string("name").as_deref() == Some(config_name) {
-                return Some(id);
-            }
+        if let Some(obj) = objects.get(id)
+            && obj.string("name").as_deref() == Some(config_name)
+        {
+            return Some(id);
         }
     }
     None
