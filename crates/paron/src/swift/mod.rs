@@ -281,7 +281,12 @@ pub fn runtime_library(
         named("paron-runtime.o"),
         named("libparon-runtime.a"),
     );
-    fs::write(&source, AVAILABILITY).map_err(|error| format!("{source}: {error}"))?;
+    // A new library makes every program that has it link again.
+    let code = format!("// For {}.\n{AVAILABILITY}", target.triple);
+    if fs::read_to_string(&source).is_ok_and(|it| it == code) && Path::new(&library).exists() {
+        return Ok(Some(library.into()));
+    }
+    fs::write(&source, code).map_err(|error| format!("{source}: {error}"))?;
     let compile = [
         "-target",
         &target.triple,

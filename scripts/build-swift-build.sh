@@ -11,7 +11,7 @@
 # For another Swift Build, change the commit and Package.resolved too.
 set -euo pipefail
 
-version=6.4.4-1
+version=6.4.4-2
 commit=d14e22d4e6e4032f7bf60cfe517d4536de127f11
 
 mkdir -p "$1"

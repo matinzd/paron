@@ -65,6 +65,8 @@ request for each:
 
 ## Next
 
+* **`-exportArchive`.** `--ipa` writes an `.ipa` with the signature of the archive. Xcode can sign an
+  archive again for the App Store or for testers, as an options file says.
 * **Workspaces.** `-workspace` is refused. `paron` has to read the projects of an `.xcworkspace`,
   find the scheme in one of them, and build a product of one project for another. An app that links a
   library without a dependency on its target needs it too: Xcode finds the target by the name of
@@ -298,7 +300,7 @@ said so:
   and `PLATFORM_NAME`, with absolute paths (a relative one resolves against the
   project and writes the output somewhere else). `PARON_SKIP_SCRIPTS=1` skips them.
 
-A simulator build carries **no entitlements**: it is signed ad-hoc, and a
+The signature of a simulator build carries **no entitlements**: it is signed ad-hoc, and a
 restricted entitlement without a profile behind it is exactly what the simulator
 refuses to launch.
 

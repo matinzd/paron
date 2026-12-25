@@ -14,9 +14,11 @@ use serde_json::{Value, json};
 use crate::command::{BuildTarget, ObjcRuntime, Toolchain};
 use crate::executor::Executor;
 use crate::ios::IosSdk;
+use crate::sign::{SignOptions, SigningIdentity};
+use crate::standin::signing;
 
 /// The version that `scripts/build-swift-build.sh` makes, and that `paron` is tested with.
-pub const VERSION: &str = "6.4.4-1";
+pub const VERSION: &str = "6.4.4-2";
 
 /// The folder that has `swbuild`: `PARON_SWIFT_BUILD`, or `../lib/paron/swift-build` from the
 /// folder of `paron`.
@@ -73,6 +75,9 @@ pub struct Request<'a> {
     pub derived_data: &'a Path,
     /// The settings of the command line.
     pub settings: &'a BTreeMap<String, String>,
+    pub signing: &'a SignOptions,
+    /// The name of the scheme, for a build whose products go into an archive.
+    pub archive: Option<&'a str>,
     pub quiet: bool,
 }
 
@@ -82,6 +87,13 @@ pub struct Outcome {
     pub succeeded: bool,
     /// The commands that failed, as `xcodebuild` names them.
     pub failed: Vec<String>,
+    /// The folder with the products.
+    pub products: PathBuf,
+    /// For an archive, the folder with the products that are installed, such as
+    /// `Applications/App.app`.
+    pub installed: PathBuf,
+    /// What the app is signed with.
+    pub identity: Option<SigningIdentity>,
 }
 
 /// Build, and print what happens.
@@ -90,6 +102,7 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
         .map_err(|error| format!("{error}. docs/SWIFT_BUILD.md says how to get Swift Build"))?;
     let made = request.derived_data.join("Build");
     let own = made.join("Intermediates.noindex/Paron.build");
+    let folders = Folders::new(&made, request.archive);
     let tools = own.join("tools");
     crate::standin::install(&tools).map_err(|error| format!("{}: {error}", tools.display()))?;
     let write = |name: &str, value: &Value| {
@@ -113,8 +126,28 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     )?;
     let toolchain = Toolchain::default();
     let mut settings = settings(request.settings, &caches);
-    if has_swift(&description.objects) {
-        add_swift(&mut settings, &toolchain, &sdk, request)?;
+    add_signing(&mut settings, request.signing);
+    if request.archive.is_some() {
+        // What an earlier archive had and this one does not.
+        match fs::remove_dir_all(&folders.installed) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                return Err(format!("{}: {error}", folders.installed.display()));
+            }
+            _ => {}
+        }
+        let installed = folders.installed.display().to_string();
+        settings.insert("DSTROOT".to_string(), installed);
+    }
+    let guids = guids(&description.objects, request)?;
+    let swift = swift_files(&description.objects);
+    if !swift.is_empty() {
+        match add_swift(&mut settings, &toolchain, &sdk, request) {
+            // Another target of the project can have the Swift code.
+            Err(error) if !needs(&description.objects, &guids, &swift) => {
+                eprintln!("paron: warning: a target with Swift code does not build: {error}");
+            }
+            result => result?,
+        }
     }
     // The function behind `#available`, which clang needs too. For the first iOS that it can be.
     let oldest = target_for(&sdk, "12.2");
@@ -133,13 +166,15 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
         .collect();
     let platforms = std::env::join_paths(platforms?).map_err(|error| error.to_string())?;
 
-    let guids = guids(&description.objects, request)?;
-    let order = write("request.json", &order(request, &made, &guids, &settings))?;
+    let order = write("request.json", &order(request, &folders, &guids, &settings))?;
     let mut libraries = crate::swift::runtime_folders(&toolchain.swiftc)?;
     if let Some(folders) = std::env::var_os("LD_LIBRARY_PATH") {
         libraries.extend(std::env::split_paths(&folders));
     }
     let libraries = std::env::join_paths(libraries).map_err(|error| error.to_string())?;
+    let identity = own.join("signing.json");
+    let identity = signing::PrivateFile::write(identity, &signing::to_text(request.signing))
+        .map_err(|error| format!("the identity to sign with: {error}"))?;
     let program = engine.join("swbuild");
     let failed = |error: std::io::Error| format!("{}: {error}", program.display());
     let mut child = Command::new(&program)
@@ -149,6 +184,9 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
         .arg(order)
         .env("LD_LIBRARY_PATH", libraries)
         .env("EXTERNAL_TOOLCHAINS_DIR", &tools)
+        .env(signing::VARIABLE, &identity.0)
+        // Swift Build writes the environment into its files, and this one can have a password.
+        .env_remove("PARON_IDENTITY")
         // clang looks for the linker here before it looks beside itself.
         .env("COMPILER_PATH", tools.join("Paron.xctoolchain/usr/bin"))
         .env("XCODE_EXTRA_PLATFORM_FOLDERS", platforms)
@@ -168,6 +206,13 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     Ok(Outcome {
         succeeded: status.success() && log.succeeded,
         failed: log.failed,
+        products: folders.products.join(format!(
+            "{}-{}",
+            request.configuration,
+            name_of_sdk(request)
+        )),
+        installed: folders.installed,
+        identity: request.signing.identity.clone(),
     })
 }
 
@@ -205,7 +250,6 @@ fn settings(command_line: &Settings, caches: &Path) -> Settings {
     let mut settings: Settings = [
         ("ARCHS", "arm64"),
         ("ONLY_ACTIVE_ARCH", "YES"),
-        ("CODE_SIGNING_ALLOWED", "NO"),
         // This needs `sandbox-exec`, which only a Mac has.
         ("DISABLE_TASK_SANDBOXING", "YES"),
         // Nothing takes the place of these tools yet.
@@ -221,6 +265,29 @@ fn settings(command_line: &Settings, caches: &Path) -> Settings {
     let toolchains = settings.entry("TOOLCHAINS".into()).or_default();
     *toolchains = format!("{} {toolchains} $(inherited)", crate::standin::TOOLCHAIN);
     settings
+}
+
+/// Let Swift Build sign, with the tool that takes the place of `codesign`.
+///
+/// It does not look for a certificate itself: it knows only "-", for a signature without one.
+/// Then it still finds the entitlements of each target. The tool knows the certificate.
+fn add_signing(settings: &mut Settings, options: &SignOptions) {
+    // An empty identity is an old way to say that nothing is signed.
+    if settings
+        .get("CODE_SIGN_IDENTITY")
+        .is_some_and(String::is_empty)
+    {
+        return;
+    }
+    settings.insert("CODE_SIGN_IDENTITY".into(), "-".into());
+    settings.insert("AD_HOC_CODE_SIGNING_ALLOWED".into(), "YES".into());
+    // The default is the one in `/usr/bin`.
+    settings.insert("CODESIGN".into(), "codesign".into());
+    if let Some(team) = &options.team {
+        settings.insert("DEVELOPMENT_TEAM".into(), team.clone());
+    }
+    let option = signing::identity_option(options);
+    add_words(settings, "OTHER_CODE_SIGN_FLAGS", [option]);
 }
 
 /// Add words to a setting that is a list.
@@ -262,8 +329,44 @@ fn contents<'a>(objects: &'a Value, kind: &'a str) -> impl Iterator<Item = &'a V
     objects.filter(move |it| it["type"] == kind)
 }
 
-fn has_swift(objects: &Value) -> bool {
-    objects.to_string().contains(".swift\"")
+/// The names that the description has for the files in Swift.
+fn swift_files(objects: &Value) -> Vec<&Value> {
+    let projects = contents(objects, "project");
+    let mut nodes: Vec<&Value> = projects.map(|it| &it["contents"]["groupTree"]).collect();
+    let mut found = Vec::new();
+    while let Some(node) = nodes.pop() {
+        if node["path"]
+            .as_str()
+            .is_some_and(|it| it.ends_with(".swift"))
+        {
+            found.push(&node["guid"]);
+        }
+        nodes.extend(node["children"].as_array().into_iter().flatten());
+    }
+    found
+}
+
+/// Whether one of the targets, or one that they name as a dependency, has one of the files.
+fn needs(objects: &Value, targets: &[Value], files: &[&Value]) -> bool {
+    let mut targets = targets.to_vec();
+    let mut index = 0;
+    while let Some(guid) = targets.get(index) {
+        let mut all = contents(objects, "target").map(|it| &it["contents"]);
+        if let Some(target) = all.find(|it| it["guid"] == *guid) {
+            let phases = target["buildPhases"].as_array().into_iter().flatten();
+            let mut used = phases.flat_map(|it| it["buildFiles"].as_array().into_iter().flatten());
+            if used.any(|it| files.contains(&&it["fileReference"])) {
+                return true;
+            }
+            for other in target["dependencies"].as_array().into_iter().flatten() {
+                if !targets.contains(&other["guid"]) {
+                    targets.push(other["guid"].clone());
+                }
+            }
+        }
+        index += 1;
+    }
+    false
 }
 
 /// The names that the description has for the targets to build.
@@ -283,12 +386,40 @@ fn guids(objects: &Value, request: &Request) -> Result<Vec<Value>, String> {
     request.targets.iter().map(guid).collect()
 }
 
+/// Where the results go, in the folders that Xcode has too.
+struct Folders {
+    products: PathBuf,
+    intermediates: PathBuf,
+    installed: PathBuf,
+}
+
+impl Folders {
+    fn new(made: &Path, archive: Option<&str>) -> Self {
+        let intermediates = made.join("Intermediates.noindex");
+        match archive {
+            None => Self {
+                products: made.join("Products"),
+                installed: made.join("Products"),
+                intermediates,
+            },
+            Some(scheme) => {
+                let folder = intermediates.join("ArchiveIntermediates").join(scheme);
+                Self {
+                    products: folder.join("BuildProductsPath"),
+                    intermediates: folder.join("IntermediateBuildFilesPath"),
+                    installed: folder.join("InstallationBuildProductsLocation"),
+                }
+            }
+        }
+    }
+}
+
 /// What Swift Build is asked for.
-fn order(request: &Request, made: &Path, guids: &[Value], settings: &Settings) -> Value {
+fn order(request: &Request, folders: &Folders, guids: &[Value], settings: &Settings) -> Value {
     let sdk = name_of_sdk(request);
-    let folder = |name: &str| made.join(name).display().to_string();
+    let headers = folders.intermediates.join("PrecompiledHeaders");
     let parameters = json!({
-        "action": "build",
+        "action": if request.archive.is_some() { "install" } else { "build" },
         "configurationName": request.configuration,
         "activeArchitecture": "arm64",
         "activeRunDestination": {
@@ -300,10 +431,10 @@ fn order(request: &Request, made: &Path, guids: &[Value], settings: &Settings) -
         },
         "arenaInfo": {
             "derivedDataPath": request.derived_data.display().to_string(),
-            "buildProductsPath": folder("Products"),
-            "buildIntermediatesPath": folder("Intermediates.noindex"),
-            "pchPath": folder("Intermediates.noindex/PrecompiledHeaders"),
-            "indexPCHPath": folder("Intermediates.noindex/PrecompiledHeaders"),
+            "buildProductsPath": folders.products,
+            "buildIntermediatesPath": folders.intermediates,
+            "pchPath": headers,
+            "indexPCHPath": headers,
             "indexEnableDataStore": false,
         },
         "overrides": { "commandLine": { "table": settings } },
@@ -364,7 +495,10 @@ mod tests {
         ]);
         let find = |name: &str| {
             let settings = Settings::new();
+            let signing = SignOptions::default();
             let request = Request {
+                signing: &signing,
+                archive: None,
                 project: Path::new("/a/App.xcodeproj"),
                 targets: &[name.to_string()],
                 configuration: "Debug",
@@ -379,6 +513,28 @@ mod tests {
         };
         assert_eq!(find("App"), Ok(vec![json!("guid-two")]));
         assert!(find("Watch").unwrap_err().contains("'Watch' is left out"));
+    }
+
+    #[test]
+    fn swift_is_needed_for_a_target_and_its_dependencies() {
+        let target = |name: &str, file: &str, other: &[&str]| {
+            let others: Vec<_> = other.iter().map(|it| json!({"guid": it})).collect();
+            json!({"type": "target", "contents": {"guid": name, "dependencies": others,
+                "buildPhases": [{"buildFiles": [{"fileReference": file}]}]}})
+        };
+        let objects = json!([
+            {"type": "project", "contents": {"groupTree": {"children": [
+                {"guid": "swift", "path": "a.swift"}, {"guid": "c", "path": "a.c"},
+            ]}}},
+            target("Kit", "swift", &["App"]),
+            target("App", "c", &["Kit"]),
+            target("Tool", "c", &["App-not-here"]),
+        ]);
+        let files = swift_files(&objects);
+        assert_eq!(files, [&json!("swift")]);
+        assert!(needs(&objects, &[json!("Kit")], &files));
+        assert!(needs(&objects, &[json!("App")], &files));
+        assert!(!needs(&objects, &[json!("Tool")], &files));
     }
 
     #[test]

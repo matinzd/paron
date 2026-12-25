@@ -890,6 +890,8 @@ impl Executor {
                 eprintln!("paron: skipping script phase '{name}' (up to date)");
                 continue;
             }
+            // A script that fails can have changed its files, so then nothing is up to date.
+            let _ = std::fs::remove_file(&last);
             eprintln!("paron: running script phase '{name}'");
             // In a file, as in Xcode: `-c` is not for a script in every shell.
             let file = products.join("script-phase");

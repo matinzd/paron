@@ -9,6 +9,8 @@ paron xcodebuild build --engine swift-build -project App.xcodeproj -scheme App \
     -destination 'generic/platform=iOS Simulator'
 ```
 
+`archive` takes the option too, and so does `paron test`.
+
 [Get Swift Build](#get-swift-build) first. The app is in
 `.build/Build/Products/Debug-iphonesimulator`, beside the project: inside the folder of
 `-derivedDataPath`, the names are the ones of Xcode. The output, the warnings and the errors look
@@ -17,9 +19,8 @@ platform, and not this computer as with the engine of `paron`.
 
 ## The result
 
-It works. With two changes, for [texts](../docker/swift-build/text-encoding.patch) and
-[programs](../docker/swift-build/mach-o.patch), Swift Build `swift-6.4.4-RELEASE` builds these apps for the simulator, with `paron`
-in the place of the tools of Xcode:
+It works. With [five small changes](#our-changes), Swift Build `swift-6.4.4-RELEASE` builds these
+apps for the simulator, with `paron` in the place of the tools of Xcode:
 
 | App | What it tries | In the simulator |
 | --- | --- | --- |
@@ -30,11 +31,43 @@ in the place of the tools of Xcode:
 | `SwiftBuild/TwoProjects` | A workspace: an app, and a framework from another project | Runs |
 | `HelloFrameworks` | Five targets, one of them a static framework | Runs |
 | `SwiftBuild/Packages` | Three Swift packages, with C code, resources and a dynamic library | Runs |
+| `HelloExtension` | A share extension, and entitlements that name the team | Runs, with its keychain group |
+| `HelloTests` | A test bundle | Its tests run |
 
 The apps have the same files as the ones of Xcode, and the same `Info.plist` except
 the version of Xcode and of the Mac, which Linux does not have. There is one difference: Xcode
 builds a workspace with two more libraries, for its previews. The nibs of `HelloStoryboard` have the same objects and
 values.
+
+## Signatures and archives
+
+The build signs each part when Xcode does, so an extension or a framework has its own signature and
+its own entitlements. `--identity`, `--profile` and `--team` are the same as with the engine of
+`paron` ([`DEVICE.md`](DEVICE.md)). Without an identity, the signature names nobody, and a device
+does not start the app.
+
+* **Entitlements.** They are the ones that Xcode writes: `$(AppIdentifierPrefix)` is the team of
+  `--team`, or else of the certificate. The profile gives an app its identity. An entitlement that the
+  profile does not have gives a warning, because a device refuses such an app. For the simulator,
+  they are in a section of the program, as in Xcode.
+* **The password** of the identity is in a file that only you can read, and that goes away after the
+  build. Swift Build writes its commands and their variables into its folder, so it does not get
+  the password.
+* **Archives.** `archive` makes the same `.xcarchive` as Xcode, with a `.dSYM` for each program, and
+  without the symbols in the app. `--ipa` writes the `.ipa` too.
+
+`codesign --verify --strict` of Apple accepts the apps for the simulator, and the signatures of the
+ones for a device. No device started such an app yet: the test identity is not from Apple.
+
+## Tests
+
+`paron test --engine swift-build` builds a test bundle, also with Swift Testing. On a Mac it runs the
+tests in the simulator. Linux has no simulator, so there the command says where the bundle is, and
+its exit code is 1.
+
+The libraries for tests are not in the SDK but beside it. To build tests on Linux, copy these two
+folders of `iPhoneSimulator.platform/Developer` with the SDK, and keep their places: `Library`
+(`Frameworks` and `PrivateFrameworks` are enough) and `usr/lib`. The SDK is in `SDKs` beside them.
 
 ## Workspaces and CocoaPods
 
@@ -98,13 +131,13 @@ A manifest is a program, and it runs on Linux here. One that asks for the system
   a widget do not find them.
 * **Names for the images, colours and texts of a catalogue in Swift.** An app that uses
   `Image(.sample)` does not compile. For texts, `xcstringstool` stops with an error.
-* **Signing, archives and tests.** The app has no signature, with a warning for a device. The
-  options for a signature, `archive` and `-showBuildSettings` stop with an error, and `paron test`
-  uses the engine of `paron`.
+* **`-showBuildSettings`** stops with an error.
+* **A Mac.** `paron` has no Swift Build for a Mac to download, so there the option works only with
+  one that you compile.
 * **The scripts of a scheme**, before and after the build, do not run, with a warning.
 * **Projects for a Mac.** The option builds for iOS only.
 * **Texts without a named encoding.** Swift Build finds the encoding only on a Mac, and stops on
-  Linux. The change above takes UTF-8, or UTF-16 with a byte-order mark. The texts of a string
+  Linux. Our change takes UTF-8, or UTF-16 and UTF-32 with a byte-order mark. The texts of a string
   catalogue need it, because the project can't name the encoding of a file that the build makes.
 * **The order of the files in a synchronized folder.** Xcode sorts them as the Finder does, and
   `paron pif` by the bytes of their names.
@@ -158,12 +191,26 @@ A manifest is a program, and it runs on Linux here. One that asks for the system
 | `ibtool`, `actool`, `xcstringstool` | The work itself |
 | `ld` | Calls `ld64.lld`. That one can't join object files into one (`-r`), so `paron` writes an archive with the name of the object file, and the last link takes all of it |
 | `libtool`, `lipo`, `dsymutil`, `strip`, `bitcode_strip` | Calls the tool of LLVM, with the options that it knows |
+| `codesign`, `derq` | Signs, and writes entitlements in the binary form |
 | `copypng` | Copies the picture. iOS also reads one that is not made smaller |
 | `embeddedBinaryValidationUtility` | Compares the identifiers and versions of an extension and its app, as Apple's tool does, but not the signatures |
 
+### Our changes
+
+Each one is a file in [`docker/swift-build`](../docker/swift-build), for something that Swift Build
+knows only on a Mac:
+
+| File | What it changes |
+| --- | --- |
+| [`text-encoding.patch`](../docker/swift-build/text-encoding.patch) | Texts without a named encoding |
+| [`mach-o.patch`](../docker/swift-build/mach-o.patch) | Static frameworks |
+| [`derq.patch`](../docker/swift-build/derq.patch) | `derq` comes from the toolchain, and not from `/usr/bin` |
+| [`team.patch`](../docker/swift-build/team.patch) | The entitlements and the `Info.plist` get the team |
+| [`signed.patch`](../docker/swift-build/signed.patch) | A signed extension keeps its signature when the app gets its copy |
+
 ## Get Swift Build
 
-`paron` needs one version of Swift Build, `6.4.4-1`: the source of `swift-6.4.4-RELEASE` with the
+`paron` needs one version of Swift Build, `6.4.4-2`: the source of `swift-6.4.4-RELEASE` with the
 changes in [`docker/swift-build`](../docker/swift-build). It looks in two places, and
 `paron doctor` says what it found:
 
@@ -186,12 +233,13 @@ of each part and our changes.
 
 ## The tests
 
-Two tests build the example apps with both engines and compare the apps. They need the SDK of the
-simulator, so GitHub does not run them. In the container of `make docker-shell`, with Swift Build as
+They build the example apps with both engines and compare the apps, sign and archive one with an
+extension, and build a test bundle. They need the SDKs, so GitHub does not run them. Without the
+SDK for a device or the libraries for tests, the tests that need these do nothing. In the container of `make docker-shell`, with Swift Build as
 above and `llvm-21` installed:
 
 ```sh
-IPHONESIMULATOR_SDK=/path/to/iPhoneSimulator.sdk \
+IPHONESIMULATOR_SDK=/path/to/iPhoneSimulator.sdk IPHONEOS_SDK=/path/to/iPhoneOS.sdk \
     PARON_SWIFT_BUILD=$PWD/target/lib/paron/swift-build \
     cargo test -p paron --test swift_build -- --nocapture
 ```

@@ -118,6 +118,9 @@ its host's symbols when loaded) and handed to the platform's own `xctest` agent 
 the simulator. The exit code is 1 when a test fails or when nothing ran. A
 build that fails first exits with `xcodebuild`'s code (65).
 
+With `--engine swift-build`, the bundle can be built on Linux too
+([`SWIFT_BUILD.md`](SWIFT_BUILD.md#tests)).
+
 ## Archiving
 
 `xcodebuild archive` builds and packages what it produced the way a handover
@@ -134,3 +137,6 @@ paron xcodebuild archive -project App/App.xcodeproj -target App -sdk iphoneos \
 The zip is stored rather than deflated — no dependency, and every unarchiver
 reads it — and its entries carry a fixed timestamp, so two archives of the same
 build are the same bytes.
+
+With `--engine swift-build`, the archive has the files that Xcode puts in it
+([`SWIFT_BUILD.md`](SWIFT_BUILD.md#signatures-and-archives)).

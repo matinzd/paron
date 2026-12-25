@@ -1,7 +1,7 @@
 name: Swift Build
 
 # Compiles the Swift Build that Paron uses, for each processor. It takes long and changes seldom, so
-# it runs only when one of its files changes. A tag such as swift-build-6.4.4-1 makes a release.
+# it runs only when one of its files changes. A tag such as swift-build-6.4.4-2 makes a release.
 on:
   pull_request:
     paths:
@@ -52,5 +52,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           NOTES: |
-            Swift Build for Linux, compiled for Paron from the source of Apple with two small patches.
+            Swift Build for Linux, compiled for Paron from the source of Apple with small patches.
             Put the folder where docs/SWIFT_BUILD.md says.
