@@ -86,13 +86,15 @@ pub fn compile(text: &str, table: &str, languages: &[&str]) -> Result<Compiled, 
                     "the '{key}' entry in {language} has substitutions, which this cannot compile"
                 ));
             }
-            if let Some(variations) = plural_variations(localization) {
-                if variations.is_empty() {
+            if let Some(variations) = localization.get("variations") {
+                let cases = plural_cases(variations)
+                    .map_err(|error| format!("the '{key}' entry in {language} {error}"))?;
+                if cases.is_empty() {
                     continue;
                 }
                 let place = format!("({language}: {key})");
                 let (entry, warning) =
-                    plural::entry(&variations).map_err(|error| format!("{error} {place}"))?;
+                    plural::entry(&cases).map_err(|error| format!("{error} {place}"))?;
                 warnings.extend(warning.map(|it| format!("{it} {place}")));
                 let entries = plurals.entry(language.clone()).or_default();
                 entries.push((key.clone(), entry));
@@ -140,22 +142,28 @@ fn string_unit(localization: &Json) -> Option<String> {
         .map(specifiers::without_names)
 }
 
-/// The plural categories the entry defines, if it defines any.
-fn plural_variations(localization: &Json) -> Option<Vec<(String, String)>> {
-    let variations = localization.get("variations")?;
-    let plural = variations.get("plural")?;
-    let Json::Object(categories) = plural else {
-        return None;
+/// The text for each case of a plural, such as `one` and `other`.
+///
+/// Xcode reads no other text of an entry that has variations.
+fn plural_cases(variations: &Json) -> Result<Vec<(String, String)>, String> {
+    let Json::Object(kinds) = variations else {
+        return Err("has damaged variations".to_string());
     };
-    let mut out = Vec::new();
-    for (category, entry) in categories {
-        let value = entry
-            .get("stringUnit")
-            .and_then(|unit| unit.get("value"))
-            .and_then(|value| value.as_str())?;
-        out.push((category.clone(), value.to_string()));
+    let mut cases = Vec::new();
+    for (kind, values) in kinds {
+        let ("plural", Json::Object(values)) = (kind.as_str(), values) else {
+            return Err(format!("varies by {kind}, which this cannot compile"));
+        };
+        for (case, value) in values {
+            let text = value
+                .get("stringUnit")
+                .and_then(|unit| unit.get("value"))
+                .and_then(Json::as_str)
+                .ok_or_else(|| format!("has no text for the plural case {case}"))?;
+            cases.push((case.clone(), text.to_string()));
+        }
     }
-    Some(out)
+    Ok(cases)
 }
 
 /// Quote a `.strings` key or value. `.strings` accepts quoted strings, which is
@@ -314,6 +322,32 @@ mod tests {
             assert!(error.contains(expected), "{error}");
             assert!(error.ends_with("(en: k)"), "{error}");
         }
+    }
+
+    #[test]
+    fn variations_are_compiled_or_refused_but_never_left_out() {
+        let compiled = |variations: &str| {
+            let text = format!(
+                r#"{{"strings":{{"k":{{"localizations":{{"en":{{
+                "stringUnit":{{"value":"plain"}},"variations":{variations}}}}}}}}}}}"#
+            );
+            compile(&text, "Localizable", &[])
+        };
+        for (variations, expected) in [
+            (
+                r#"{"plural":{"other":{"stringUnit":{"value":"%d"}}},"device":{}}"#,
+                "varies by device",
+            ),
+            (r#"{"width":{}}"#, "varies by width"),
+            (
+                r#"{"plural":{"one":{"variations":{}}}}"#,
+                "no text for the plural case one",
+            ),
+        ] {
+            let error = compiled(variations).expect_err("refused");
+            assert!(error.contains(expected), "{error}");
+        }
+        assert_eq!(compiled("{}"), Ok(Compiled::default()));
     }
 
     #[test]
