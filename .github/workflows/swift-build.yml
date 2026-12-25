@@ -1,7 +1,8 @@
 name: Swift Build
 
 # Compiles the Swift Build that Paron uses, for each processor. It takes long and changes seldom, so
-# it runs only when one of its files changes. A tag such as swift-build-6.4.4-2 makes a release.
+# it runs only when one of its files changes. A tag such as swift-build-6.4.4-2 makes a
+# pre-release, because the latest release of this repository is for Paron itself.
 on:
   pull_request:
     paths:
@@ -47,6 +48,7 @@ jobs:
       # Without archives of the version in the tag, this fails.
       - run: |
           gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "$NOTES" \
+              --verify-tag --prerelease --latest=false \
               "$GITHUB_REF_NAME"-linux-*.tar.xz
         env:
           GH_TOKEN: ${{ github.token }}
