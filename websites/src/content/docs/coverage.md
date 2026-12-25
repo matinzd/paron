@@ -9,9 +9,9 @@ Measured against Xcode 27.2 (27B52).
 
 ## Storyboards and asset catalogues
 
-Each feature goes into a small file. Paron and Apple's tool compile it, and the script compares the two results. For asset catalogues, "Same" only means that Paron compiles the set without a warning.
+Each feature goes into a small file. Paron and Apple's tool compile it, and the script compares the two results. For asset catalogues, "Paron supports" only means that Paron compiles the set without a warning.
 
-| Area | Apple has | Same | Partly | Refused | Differs | Lost |
+| Area | Xcode supports | Paron supports | Partly | Refused | Differs | Lost |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Storyboard elements | 71 | 24 | 0 | 47 | 0 | 0 |
 | Settings of those elements | 380 | 233 | 4 | 143 | 0 | 0 |
@@ -24,7 +24,7 @@ Each feature goes into a small file. Paron and Apple's tool compile it, and the 
 | Kinds of set in an asset catalogue | 22 | 3 | 0 | 19 | 0 | 0 |
 
 <dl class="words">
-<div><dt><span class="pn-status pn-status--same"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3.2 3.2L13 5"/></svg>Same</span></dt><dd>The result is the same as Apple’s.</dd></div>
+<div><dt><span class="pn-status pn-status--same"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3.2 3.2L13 5"/></svg>Paron supports</span></dt><dd>The result is the same as Apple’s.</dd></div>
 <div><dt><span class="pn-status pn-status--partly"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.5a5.5 5.5 0 0 0 0 11z" fill="currentColor"/><circle cx="8" cy="8" r="5.5"/></svg>Partly</span></dt><dd>Some values give the same result, and others stop the build.</dd></div>
 <div><dt><span class="pn-status pn-status--refused"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8h9"/></svg>Refused</span></dt><dd>The build stops, or prints a warning, and names what is missing.</dd></div>
 <div><dt><span class="pn-status pn-status--differs"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6h10M3 10h10M10 3 6 13"/></svg>Differs</span></dt><dd>It compiles, and the result is not Apple’s.</dd></div>
@@ -37,7 +37,7 @@ Another 248 fields of Interface Builder match no setting that the script found. 
 
 For projects the script counts names. "Known" means that the code of Paron uses the name. It may still ignore a part of it.
 
-| Area | Apple has | Known | Refused | Not known |
+| Area | Xcode supports | Known | Refused | Not known |
 | --- | ---: | ---: | ---: | ---: |
 | Files that a compiler of Xcode reads | 49 | 30 | 19 | 0 |
 | Options of xcodebuild | 117 | 13 | 104 | 0 |

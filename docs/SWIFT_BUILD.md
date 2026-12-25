@@ -237,7 +237,9 @@ changes in [`docker/swift-build`](../docker/swift-build). It looks in two places
 2. `../lib/paron/swift-build`, from the folder of the `paron` program.
 
 GitHub compiles it for ARM and Intel processors when one of its files changes
-([workflow](../.github/workflows/swift-build.yml)). There is no release with it yet. To compile it yourself, in the container of
+([workflow](../.github/workflows/swift-build.yml)). The archives are in the pre-release
+[`swift-build-6.4.4-2`](https://github.com/matinzd/paron/releases/tag/swift-build-6.4.4-2), and
+`tar` unpacks them as below. To compile it yourself instead, in the container of
 `make docker-shell`:
 
 ```sh
