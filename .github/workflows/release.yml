@@ -12,9 +12,11 @@ on:
     tags: [v*]
   workflow_dispatch:
 
+# A new commit stops the older run of a pull request. A run for a tag finishes, so that a release is
+# never stopped halfway.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -79,7 +81,7 @@ jobs:
 
   # Each release is a pre-release until Paron is ready for production: docs/PLAN.md.
   publish:
-    if: github.ref_type == 'tag'
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     needs: build
     runs-on: ubuntu-26.04
     permissions:

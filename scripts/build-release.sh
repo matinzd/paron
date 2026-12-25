@@ -28,8 +28,11 @@ fi
 licenses=$work/paron/lib/paron/licenses
 cp LICENSE "$licenses/paron.txt"
 cargo vendor -q --locked "$work/vendor" > /dev/null
-for licence in "$work"/vendor/*/LICENSE*; do
-    cp "$licence" "$licenses/$(basename "$(dirname "$licence")")-$(basename "$licence").txt"
+# For a crate without such a file, `cp` has only the folder, so it fails.
+shopt -s nullglob
+for crate in "$work"/vendor/*; do
+    mkdir "$licenses/$(basename "$crate")"
+    cp "$crate"/{LICENSE,UNLICENSE,COPYING,NOTICE}* "$licenses/$(basename "$crate")"
 done
 cp "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" "$licenses/rust.html"
 
