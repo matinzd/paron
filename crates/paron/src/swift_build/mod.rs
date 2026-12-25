@@ -263,9 +263,19 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
         // clang looks for the linker here before it looks beside itself.
         .env("COMPILER_PATH", tools.join("Paron.xctoolchain/usr/bin"))
         .env("XCODE_EXTRA_PLATFORM_FOLDERS", platforms)
-        .stdout(Stdio::piped());
+        .stdout(Stdio::piped())
+        // In a terminal, clang adds the width of it to its arguments. Then the modules of the SDK in
+        // the shared folder do not match, and each build compiles them again.
+        .stderr(Stdio::piped());
     let mut run = || -> std::io::Result<(bool, log::Log)> {
         let mut child = command.spawn()?;
+        let mut errors = child.stderr.take().ok_or(ErrorKind::BrokenPipe)?;
+        let errors = std::thread::spawn(move || {
+            if std::io::copy(&mut errors, &mut std::io::stderr()).is_err() {
+                // The build goes on when nobody reads them.
+                let _ = std::io::copy(&mut errors, &mut std::io::sink());
+            }
+        });
         let mut log = log::Log::new(request.quiet);
         let mut messages = BufReader::new(child.stdout.take().ok_or(ErrorKind::BrokenPipe)?);
         let mut line = Vec::new();
@@ -276,6 +286,7 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
         }
         let _ = log.finish(&mut std::io::stdout());
         let status = child.wait()?;
+        let _ = errors.join();
         Ok((status.success() && log.succeeded, log))
     };
     let (mut succeeded, mut log) = run().map_err(failed)?;
