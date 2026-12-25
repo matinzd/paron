@@ -27,17 +27,28 @@ ask() {
     case $answer in '' | [Yy]*) ;; *) return 1 ;; esac
 }
 
+# The tar of Linux unpacks the download with xz. The one of a Mac needs no other program.
+install_xz() {
+    if [ "$(uname -s)" = Darwin ] || has xz; then return; fi
+    if ! has apt-get || ! ask "The download needs xz. Install the package xz-utils with apt?"; then
+        stop "install xz first. The package is xz-utils on Ubuntu and Debian, and xz on most others"
+    fi
+    as_root apt-get update
+    as_root apt-get install -y --no-install-recommends xz-utils
+}
+
 install_paron() {
     system=$(uname -s)-$(uname -m)
     case $system in
         Linux-x86_64 | Linux-aarch64 | Darwin-arm64) ;;
         *) stop "there is no download for $system. You can build Paron yourself: $guide#build-paron-yourself" ;;
     esac
+    install_xz
     say "Installing Paron $version in ~/.local"
     # Another address is for a test of a download that is not published.
     from=${PARON_DOWNLOAD:-https://github.com/matinzd/paron/releases/download/v$version}
-    curl -fL --progress-bar -o "$new/paron.tar.gz" "$from/paron-$system.tar.gz"
-    tar -xzf "$new/paron.tar.gz" -C "$new"
+    curl -fL --progress-bar -o "$new/paron.tar.xz" "$from/paron-$system.tar.xz"
+    tar -xJf "$new/paron.tar.xz" -C "$new"
     "$new/paron/bin/paron" --version || stop "Paron does not start here. It needs glibc 2.35 or newer, as in Ubuntu 22.04"
     mkdir -p ~/.local/bin ~/.local/lib
     rm -rf ~/.local/lib/paron

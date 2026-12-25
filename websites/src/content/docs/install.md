@@ -22,7 +22,7 @@ It puts Paron in `~/.local` and on the `PATH` of your shell. On Ubuntu 26.04 or 
 
 You can [read the script](https://paron.dev/install.sh) first. To install without questions, for example on a build server, end the command with `sh -s -- -y`. Run it again for a newer version.
 
-The download for Linux also has [Swift Build](https://github.com/matinzd/paron/blob/master/docs/SWIFT_BUILD.md), the engine that Paron builds with. It needs glibc 2.35 or newer, as in Ubuntu 22.04. The licences of all parts are in `~/.local/lib/paron`. The [list of releases](https://github.com/matinzd/paron/releases) has all versions.
+The download needs `xz` on Linux, and the script offers to install it. It also has [Swift Build](https://github.com/matinzd/paron/blob/master/docs/SWIFT_BUILD.md), the engine that Paron builds with. Paron needs glibc 2.35 or newer, as in Ubuntu 22.04. The licences of all parts are in `~/.local/lib/paron`. The [list of releases](https://github.com/matinzd/paron/releases) has all versions.
 
 To remove Paron:
 
