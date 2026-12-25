@@ -12,8 +12,14 @@ const coverage = areas.map((area) => {
   if (!row) throw new Error(`The coverage page has no row "${area}"`);
   return row;
 });
+// The name that a search engine shows for the site.
+const site = { "@context": "https://schema.org", "@type": "WebSite", name: "Paron", url: Astro.site };
 ---
-<Layout title="Paron: build iOS apps on Linux and macOS">
+<Layout
+  title="Paron: build iOS apps from Xcode projects, on Linux and macOS"
+  description="An open source command line tool that builds iOS apps from Xcode projects, with clang, Swift and Apple’s own SDK. The apps run on an iPhone and in the simulator."
+>
+<script is:inline type="application/ld+json" set:html={JSON.stringify(site)} />
 <main id="content" class="start">
 <section class="hero">
   <div>

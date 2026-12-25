@@ -1,6 +1,6 @@
 ---
 title: Commands
-description: Every command, option and environment variable.
+description: Every command, option and environment variable of Paron.
 order: 80
 group: Reference
 contents: true

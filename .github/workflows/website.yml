@@ -33,6 +33,7 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npm run build
+      - run: npm test
       - name: Check the links
         uses: lycheeverse/lychee-action@v2
         with:
