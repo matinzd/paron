@@ -12,7 +12,7 @@ pub(super) fn is_used() -> bool {
     cfg!(target_os = "macos") && !chosen && crate::swift_build::find().is_err()
 }
 
-/// Build or archive with Xcode, and return its exit code.
+/// Build, archive or show the settings with Xcode, and return its exit code.
 pub(super) fn run(args: &[String], invocation: &Invocation) -> i32 {
     match try_run(args, invocation) {
         Ok(status) => status,
@@ -26,7 +26,8 @@ pub(super) fn run(args: &[String], invocation: &Invocation) -> i32 {
 fn try_run(args: &[String], invocation: &Invocation) -> Result<i32, Failure> {
     let failed = |message: String| Failure(message, EXIT_FAILED);
     let archive = archive_path(invocation)?;
-    if std::env::var_os("PARON_IDENTITY").is_some_and(|it| !it.is_empty()) {
+    let has_identity = std::env::var_os("PARON_IDENTITY").is_some_and(|it| !it.is_empty());
+    if has_identity && invocation.action != Action::ShowBuildSettings {
         eprintln!("paron: warning: Xcode signs with the keychain, and not with PARON_IDENTITY");
     }
     let status = Command::new("xcrun")
@@ -37,14 +38,38 @@ fn try_run(args: &[String], invocation: &Invocation) -> Result<i32, Failure> {
     if let (true, Action::Archive, Some(ipa)) =
         (status.success(), &invocation.action, &invocation.ipa_path)
     {
-        let apps = archive.join("Products/Applications");
-        let mut entries = std::fs::read_dir(&apps).into_iter().flatten().flatten();
-        let app = entries.find(|it| it.path().extension().is_some_and(|it| it == "app"));
-        let app = app.ok_or_else(|| failed(format!("{} has no app", apps.display())))?;
-        crate::archive::write_ipa(&app.path(), ipa).map_err(|error| failed(error.to_string()))?;
+        let app = super::only_app(&archive.join("Products/Applications"))?;
+        crate::archive::write_ipa(&app, ipa).map_err(|error| failed(error.to_string()))?;
         println!("    Export {}", ipa.display());
     }
     Ok(status.code().unwrap_or(EXIT_FAILED))
+}
+
+/// The product of the target that the arguments name.
+pub(super) fn product(args: &[String], invocation: &Invocation) -> Result<PathBuf, Failure> {
+    let failed = |message: &str| {
+        let message = format!("the settings from the xcodebuild of Xcode: {message}");
+        Failure(message, EXIT_FAILED)
+    };
+    let output = Command::new("xcrun")
+        .arg("xcodebuild")
+        .args(arguments(args, invocation)?)
+        .args(["-showBuildSettings", "-json"])
+        .output()
+        .map_err(|error| failed(&error.to_string()))?;
+    if !output.status.success() {
+        return Err(failed(&String::from_utf8_lossy(&output.stderr)));
+    }
+    let targets: serde_json::Value =
+        serde_json::from_slice(&output.stdout).map_err(|error| failed(&error.to_string()))?;
+    let mut targets = targets.as_array().into_iter().flatten();
+    let target = targets.find(|it| it["target"].as_str() == invocation.target.as_deref());
+    let target = target.ok_or_else(|| failed("the target is not in them"))?;
+    let setting = |name: &str| {
+        let value = target["buildSettings"][name].as_str();
+        value.ok_or_else(|| failed(&format!("there is no {name}")))
+    };
+    Ok(PathBuf::from(setting("TARGET_BUILD_DIR")?).join(setting("FULL_PRODUCT_NAME")?))
 }
 
 fn archive_path(invocation: &Invocation) -> Result<PathBuf, Failure> {

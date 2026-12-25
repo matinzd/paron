@@ -188,6 +188,15 @@ impl PbxProject {
         self.objects.get(&self.root_object_id)
     }
 
+    /// The folder that the paths of the project start from. `base_dir` holds the `.xcodeproj`.
+    pub fn directory(&self, base_dir: &Path) -> PathBuf {
+        let folder = self.project().and_then(|it| it.string("projectDirPath"));
+        match folder.filter(|it| !it.is_empty()) {
+            Some(folder) => base_dir.join(folder),
+            None => base_dir.to_path_buf(),
+        }
+    }
+
     /// Look an object up by its identifier.
     pub fn object(&self, id: &str) -> Option<&PbxObject> {
         self.objects.get(id)
@@ -350,6 +359,9 @@ impl PbxProject {
         let mut assignments = Assignments::default();
         for (key, value) in crate::settings::defaults(&product_type) {
             assignments.push(key, value, config_name, scope);
+        }
+        if let Some((key, folder)) = scope.default_folder() {
+            assignments.push(key, &folder, config_name, scope);
         }
         if let Some(language) = project.string("developmentRegion") {
             assignments.push("DEVELOPMENT_LANGUAGE", &language, config_name, scope);

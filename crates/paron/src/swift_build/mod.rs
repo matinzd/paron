@@ -131,8 +131,19 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
         Ok::<_, String>(path)
     };
 
+    let sdk = sdk_of(request, request.simulator).ok_or(
+        "no iOS SDK found. Pass --sdk-root, or set IPHONEOS_SDK or, for the simulator, \
+         IPHONESIMULATOR_SDK",
+    )?;
+    let scope = Scope {
+        // For the settings with a condition.
+        sdk: Some(format!("{}{}", name_of_sdk(request), sdk.version)),
+        arch: Some("arm64".to_string()),
+        overrides: request.settings.clone(),
+        ..Scope::default()
+    };
     let packages = request.derived_data.join("SourcePackages");
-    let mut description = crate::pif::read(request.project, Some(&packages))?;
+    let mut description = crate::pif::read(request.project, Some(&packages), &scope)?;
     choose_platform(&mut description.objects);
     for warning in &description.warnings {
         eprintln!("paron: warning: {warning}");
@@ -140,13 +151,9 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     let project = write("project.pif", &description.objects)?;
 
     let caches = crate::swift::caches()?.join("swift-build");
-    let sdk = sdk_of(request, request.simulator).ok_or(
-        "no iOS SDK found. Pass --sdk-root, or set IPHONEOS_SDK or, for the simulator, \
-         IPHONESIMULATOR_SDK",
-    )?;
     let toolchain = Toolchain::default();
     let mut settings = settings(request.settings, &caches);
-    for (name, reason) in not_possible(&description.objects, request, &sdk) {
+    for (name, reason) in not_possible(&description.objects, request.configuration, &scope) {
         if name == "ENABLE_ENHANCED_SECURITY" {
             eprintln!("paron: warning: a part of {name} is not used: {reason}");
         } else {
@@ -158,6 +165,17 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     for language in ["C", "CPLUSPLUS"] {
         let name = format!("CLANG_ENABLE_{language}_TYPED_ALLOCATOR_SUPPORT");
         settings.insert(name, "compiler-default".to_string());
+    }
+    if !description.compiled.is_empty() {
+        let option = crate::standin::compiled_option(&description.compiled)
+            .map_err(|error| format!("the files that a Mac compiled: {error}"))?;
+        for name in [
+            "IBC_OTHER_FLAGS",
+            "IBSC_OTHER_FLAGS",
+            "ASSETCATALOG_OTHER_FLAGS",
+        ] {
+            add_words(&mut settings, name, [&option]);
+        }
     }
     add_signing(&mut settings, request.signing);
     if request.archive.is_some() {
@@ -268,7 +286,7 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
         }
     }
     if !succeeded && let Some(message) = missing_compilers(&description.objects, &guids) {
-        eprintln!("error: {message}");
+        eprintln!("paron: note: {message}");
     }
     Ok(Outcome {
         succeeded,
@@ -432,23 +450,20 @@ const NOT_POSSIBLE: [(&str, &str); 13] = [
 /// The settings of the projects in this build that are not possible here.
 fn not_possible(
     objects: &Value,
-    request: &Request,
-    sdk: &IosSdk,
+    configuration: &str,
+    scope: &Scope,
 ) -> Vec<(&'static str, &'static str)> {
-    let projects = contents(objects, "project").filter_map(|it| it["contents"]["path"].as_str());
     let mut all = Vec::new();
-    for path in projects.map(Path::new) {
+    for project in contents(objects, "project").map(|it| &it["contents"]) {
+        let text = |name: &str| Path::new(project[name].as_str().unwrap_or_default());
+        let (path, folder) = (text("path"), text("projectDirectory"));
         // The description of a package has no project file.
         let Ok((project, _)) = crate::xcproj::open(path) else {
             continue;
         };
         let scope = Scope {
-            project_dir: path.parent().unwrap_or(path).to_path_buf(),
-            // For the settings with a condition.
-            sdk: Some(format!("{}{}", name_of_sdk(request), sdk.version)),
-            arch: Some("arm64".to_string()),
-            overrides: request.settings.clone(),
-            ..Scope::default()
+            project_dir: folder.to_path_buf(),
+            ..scope.clone()
         };
         let names = project
             .targets()
@@ -456,7 +471,7 @@ fn not_possible(
             .filter_map(|it| it.string("name"));
         // Another project can have other configurations. Swift Build reports what it cannot read.
         all.extend(names.filter_map(|name| {
-            let settings = project.written_settings(&name, request.configuration, &scope);
+            let settings = project.written_settings(&name, configuration, &scope);
             settings.ok()
         }));
     }
@@ -549,7 +564,7 @@ fn missing_compiler(path: &str) -> Option<&'static str> {
 /// `paron resources`: print the files that the target copies or compiles into its bundle, and the
 /// ones that need a compiler of Apple.
 pub fn print_resources(project: &Path, target: &str) -> Result<(), String> {
-    let objects = crate::pif::read(project, None)?.objects;
+    let objects = crate::pif::read_without_packages(project)?.objects;
     let mut targets = contents(&objects, "target").map(|it| &it["contents"]);
     let found = targets.find(|it| it["name"] == target);
     let found = found.ok_or_else(|| {
@@ -586,8 +601,8 @@ pub fn print_resources(project: &Path, target: &str) -> Result<(), String> {
 
 /// What to say after a build that failed about the files that need a compiler of Apple.
 ///
-/// Swift Build only says that it can't start the compiler. It is no error before the build,
-/// because the settings can leave a file out, and a project can have a rule for it.
+/// Swift Build only says that it can't start the compiler. This is no more than a possible
+/// reason, because the settings can leave a file out, and a project can have a rule for it.
 fn missing_compilers(objects: &Value, targets: &[Value]) -> Option<String> {
     let files = files_with(objects, |path| missing_compiler(path).is_some());
     let used = files_of_targets(objects, targets);
@@ -600,7 +615,7 @@ fn missing_compilers(objects: &Value, targets: &[Value]) -> Option<String> {
     });
     let lines: String = lines.collect();
     (!lines.is_empty())
-        .then(|| format!("paron does not have the compiler for some files of this build:{lines}"))
+        .then(|| format!("paron does not have the compiler for these files. The build stops at them, unless a setting leaves them out:{lines}"))
 }
 
 /// The names that the description has for the targets to build.
@@ -710,7 +725,8 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("paron_lock_{}", std::process::id()));
         let first = lock(&folder).unwrap();
         assert!(lock(&folder).unwrap_err().contains("another build uses"));
-        drop(first);
+        // Not only closed: a process that another test starts can have it open for a moment.
+        first.unlock().unwrap();
         lock(&folder).unwrap();
         fs::remove_dir_all(&folder).unwrap();
     }
@@ -831,6 +847,30 @@ mod tests {
         let message = missing_compilers(&objects, &[json!("Clock")]).unwrap();
         let line = "Sleep.mlmodel needs `coremlc`, which produces a .mlmodelc (in target 'Clock')";
         assert!(message.ends_with(line), "{message}");
+    }
+
+    #[test]
+    fn a_setting_is_read_from_the_folder_that_the_project_names() {
+        let folder = std::env::temp_dir().join(format!("paron_below_{}", std::process::id()));
+        let project = folder.join("App.xcodeproj");
+        fs::create_dir_all(&project).unwrap();
+        fs::create_dir_all(folder.join("Below")).unwrap();
+        fs::write(folder.join("Below/a.xcconfig"), "LLVM_LTO = YES").unwrap();
+        let text = r#"{ objects = {
+            P = {isa = PBXProject; mainGroup = G; targets = (T); projectDirPath = Below; buildConfigurationList = L; };
+            G = {isa = PBXGroup; children = (X); sourceTree = "<group>"; };
+            X = {isa = PBXFileReference; path = a.xcconfig; sourceTree = "<group>"; };
+            T = {isa = PBXNativeTarget; name = App; buildConfigurationList = L;
+                 productType = "com.apple.product-type.application"; };
+            L = {isa = XCConfigurationList; buildConfigurations = (C); };
+            C = {isa = XCBuildConfiguration; name = Debug; buildSettings = {}; baseConfigurationReference = X; };
+        }; rootObject = P; }"#;
+        fs::write(project.join("project.pbxproj"), text).unwrap();
+        let objects = crate::pif::read_without_packages(&project).unwrap().objects;
+        let found = not_possible(&objects, "Debug", &Scope::default());
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].0, "LLVM_LTO");
+        fs::remove_dir_all(&folder).unwrap();
     }
 
     #[test]

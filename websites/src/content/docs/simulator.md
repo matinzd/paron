@@ -5,14 +5,15 @@ order: 30
 group: Start
 ---
 
-The simulator is a part of Xcode, so these steps work on a Mac only. Linux can build the app for it, with `-sdk iphonesimulator`.
+The simulator is a part of Xcode, so these steps work on a Mac only. Linux can build the app for it, with `-sdk iphonesimulator` and a copy of the SDK of the simulator: `IPHONESIMULATOR_SDK` or `--sdk-root` says where it is.
 
 ## Start the app
 
 Start a simulator, then build, install and launch:
 
 ```sh
-paron xcodebuild -project MyApp.xcodeproj -target MyApp -sdk iphonesimulator build
+paron xcodebuild -project MyApp.xcodeproj -target MyApp -configuration Debug \
+    -sdk iphonesimulator build
 xcrun simctl install booted .build/Build/Products/Debug-iphonesimulator/MyApp.app
 xcrun simctl launch booted com.example.myapp
 ```

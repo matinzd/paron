@@ -503,10 +503,10 @@ pub(super) fn left_out(element: &Element, source: Source, warnings: &mut Vec<Str
             ));
         }
     }
-    if element.name == "attributedString" && element.attribute("key") != Some("userComments") {
-        warnings.extend(lost_attributes(element));
-    }
     for child in &element.children {
+        if child.name == "attributedString" && child.attribute("key") != Some("userComments") {
+            warnings.extend(lost_attributes(child, element.name == "label"));
+        }
         left_out(child, source, warnings);
     }
 }
@@ -548,7 +548,7 @@ fn parts(text: &Element) -> impl Iterator<Item = &Element> {
         .filter(|part| matches!(text_of(part, "content"), Ok(Some(text)) if !text.is_empty()))
 }
 
-fn lost_attributes(element: &Element) -> Option<String> {
+fn lost_attributes(element: &Element, is_of_label: bool) -> Option<String> {
     let mut names = BTreeSet::new();
     let mut styles: Vec<&Element> = Vec::new();
     for attributes in parts(element).filter_map(|part| part.child("attributes")) {
@@ -571,10 +571,8 @@ fn lost_attributes(element: &Element) -> Option<String> {
             styles.push(style);
         }
     }
-    // Text of a label. The others keep every style.
-    if element.attribute("key") == Some("attributedText")
-        && styles.windows(2).any(|pair| pair[0] != pair[1])
-    {
+    // The others keep every style.
+    if is_of_label && styles.windows(2).any(|pair| pair[0] != pair[1]) {
         names.insert("every paragraph style after the first");
     }
     if names.is_empty() {

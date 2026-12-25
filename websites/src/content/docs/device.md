@@ -20,13 +20,18 @@ Signing uses `openssl`.
 > [!NOTE]
 > **This is for Linux**
 >
-> On a Mac, Xcode signs the app with your keychain and the settings of the project. You do not need these files. Go on with [Install and start](#install-and-start).
+> On a Mac, Xcode signs the app with your keychain and the settings of the project. You do not need these files, only this command before [Install and start](#install-and-start):
+>
+> ```sh
+> paron xcodebuild -project MyApp.xcodeproj -target MyApp -configuration Debug \
+>     -sdk iphoneos build
+> ```
 
 ## Build and sign
 
 ```sh
 export PARON_IDENTITY=identity.p12:password
-paron xcodebuild -project MyApp.xcodeproj -target MyApp -sdk iphoneos \
+paron xcodebuild -project MyApp.xcodeproj -target MyApp -configuration Debug -sdk iphoneos \
     --certificate-chain chain.pem --profile app.mobileprovision build
 ```
 

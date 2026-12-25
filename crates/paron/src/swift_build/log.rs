@@ -46,12 +46,13 @@ impl Log {
 
     /// One line of what `swbuild` prints. There is more than messages in it, such as their length.
     pub fn line(&mut self, line: &str, out: &mut impl Write) -> io::Result<()> {
-        if line.contains("The Xcode build system has crashed.") {
-            self.crashed = true;
-            return Ok(());
-        }
         match serde_json::from_str::<Value>(line) {
+            // The output of a script can have any text in it.
             Ok(event) if event.is_object() => self.event(&event, out),
+            _ if line.contains("The Xcode build system has crashed.") => {
+                self.crashed = true;
+                Ok(())
+            }
             _ if line.starts_with("error: ") && line.trim_end() != "error: build failed" => {
                 writeln!(out, "{}", line.trim_end())
             }
@@ -300,6 +301,19 @@ SwiftCompile Compiling (in target 'App' from project 'Hello')
             ["Copy b", "Ld App"].map(|it| format!("{it} (in target 'App' from project 'Hello')"));
         assert_eq!(log.failed, failed);
         assert!(!log.succeeded);
+    }
+
+    #[test]
+    fn the_output_of_a_script_is_no_crash() {
+        let message = "The Xcode build system has crashed.";
+        let crashed = |line: &str| {
+            let mut log = Log::new(true);
+            log.line(line, &mut Vec::new()).unwrap();
+            log.crashed
+        };
+        let output = format!(r#"{{"kind":"taskOutput","taskID":7,"data":"{message}"}}"#);
+        assert!(!crashed(&output));
+        assert!(crashed(&format!("error: failed: {message} Build again.")));
     }
 
     #[test]

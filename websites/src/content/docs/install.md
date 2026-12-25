@@ -22,7 +22,7 @@ group: Start
 | Build engine | In Xcode | [Swift Build](https://github.com/matinzd/paron/blob/master/docs/SWIFT_BUILD.md#get-swift-build) |
 | Swift packages from the internet | In Xcode | `git` |
 
-Swift must have the same major and minor version as the compiler of the SDK. That is 6.4 for the SDK of Xcode 27. Apps with only Objective-C, C or C++ do not need Swift.
+Swift must have the same major and minor version as the compiler of the SDK. That is 6.4 for the SDK of Xcode 27. On Linux, every app needs it, also one with only Objective-C, C or C++: Swift Build is written in Swift.
 
 ## Build Paron
 

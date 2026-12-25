@@ -42,8 +42,9 @@ HelloIOSObjC.app/
 `-sdk iphoneos` looks for the SDK in `--sdk-root`, then in `$IPHONEOS_SDK`, and fails with a clear
 error when there is none.
 
-The app is in `.build/Build/Products/Debug-iphoneos`, beside the project. `-derivedDataPath` is
-another folder for all results.
+The app is in `.build/Build/Products/<configuration>-iphoneos`, beside the project, for example
+`Debug-iphoneos`. Without `-configuration`, that is the one of the scheme or the default of the
+project. `-derivedDataPath` is another folder for all results.
 
 A workspace needs a scheme:
 
@@ -55,8 +56,8 @@ paron xcodebuild -workspace MyApp.xcworkspace -scheme MyApp \
 
 ## On a Mac
 
-`build` and `archive` call the `xcodebuild` of Xcode with the same arguments, so an app is the one
-that Xcode builds. `paron test` builds the same way. The products go into the same folder as on
+`build`, `archive` and `-showBuildSettings` call the `xcodebuild` of Xcode with the same arguments,
+so an app is the one that Xcode builds. `paron test` builds the same way. The products go into the same folder as on
 Linux. A few options are different:
 
 * `--sdk-root`, `--identity`, `--profile` and `--certificate-chain` stop with an error. Xcode uses its
@@ -64,7 +65,8 @@ Linux. A few options are different:
 * `--team` becomes the setting `DEVELOPMENT_TEAM`.
 * `archive` needs `-scheme`, as with Xcode. `--ipa` works too.
 
-`-list`, `-showBuildSettings` and `clean` are the work of `paron` itself, as on Linux.
+`-list` and `clean` are the work of `paron` itself, as on Linux. With
+[Swift Build](SWIFT_BUILD.md) beside `paron` or in `PARON_SWIFT_BUILD`, so is everything else.
 
 ## The Swift toolchain
 
@@ -88,7 +90,8 @@ A part of the project that `paron` cannot build stops the build or gives a warni
 ## Running in the simulator
 
 ```sh
-paron xcodebuild -project MyApp.xcodeproj -target MyApp -sdk iphonesimulator build
+paron xcodebuild -project MyApp.xcodeproj -target MyApp -configuration Debug \
+    -sdk iphonesimulator build
 xcrun simctl install booted .build/Build/Products/Debug-iphonesimulator/MyApp.app
 xcrun simctl launch booted com.example.myapp
 ```

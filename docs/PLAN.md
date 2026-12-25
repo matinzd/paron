@@ -41,6 +41,9 @@ Reviews and formats that are not known yet decide the date more than the rest.
 
 ## Next
 
+* **Files in another case that a setting leaves out.** `paron` gives Swift Build the path as the disk
+  has it. A pattern in `EXCLUDED_SOURCE_FILE_NAMES` with the case of the project then does not find
+  the file, so the build has a file that Xcode leaves out.
 * **`-exportArchive`.** `--ipa` writes an `.ipa` with the signature of the archive. Xcode can sign an
   archive again for the App Store or for testers, as an options file says.
 * **CocoaPods.** `-workspace` builds, and all pods of one app built in a trial

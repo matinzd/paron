@@ -51,8 +51,10 @@ pub struct Options<'a> {
     pub icon_files: IconFiles,
     /// The deployment target.
     pub minimum_os: Option<&'a str>,
-    /// Write no `Assets.car`, because the app already has one: ship loose files.
-    pub loose: bool,
+    /// The catalogues whose `Assets.car` a Mac compiled. They only give the app the names and
+    /// the files that belong to it. An app has one `Assets.car`, so the other catalogues ship
+    /// as loose files.
+    pub in_car: &'a [PathBuf],
 }
 
 /// What the catalogues of a target put in its bundle.
@@ -134,7 +136,16 @@ const PAD: u16 = 2;
 const MARKETING: u16 = 6;
 
 impl Compiler<'_> {
+    /// Whether the asset is in an `Assets.car` that a Mac compiled.
+    fn is_in_car(&self, path: &Path) -> bool {
+        self.options.in_car.iter().any(|it| path.starts_with(it))
+    }
+
     fn warn(&mut self, path: &Path, message: &str) {
+        // Nothing of it is lost.
+        if self.is_in_car(path) {
+            return;
+        }
         self.out
             .warnings
             .push(format!("{}: {message}", path.display()));
@@ -245,6 +256,9 @@ impl Compiler<'_> {
             );
             return Ok(());
         }
+        if self.is_in_car(set) {
+            return Ok(());
+        }
         let mut entries = self.entries(set, &contents);
         entries.retain(|entry| {
             let catalyst = text(entry.json, "subtype") == Some("mac-catalyst");
@@ -301,10 +315,10 @@ impl Compiler<'_> {
         };
         let mut renditions = Vec::new();
         for (variant, entry) in &chosen {
-            let encoded = if self.options.loose {
-                Err("the app has an Assets.car that was compiled elsewhere".to_string())
-            } else {
+            let encoded = if self.options.in_car.is_empty() {
                 encode_image(entry, intent).map_err(|error| format!("{}: {error}", entry.file))
+            } else {
+                Err("the app has an Assets.car that was compiled elsewhere".to_string())
             };
             match encoded {
                 Ok(rendition) => renditions.push((*variant, rendition)),
@@ -451,10 +465,14 @@ impl Compiler<'_> {
             }
             return Ok(());
         }
-        let encoded = if self.options.loose {
-            Err("the app has an Assets.car that was compiled elsewhere".to_string())
-        } else {
+        if self.is_in_car(set) {
+            self.out.icon = Some(self.icon_files(name(set), &entries));
+            return Ok(());
+        }
+        let encoded = if self.options.in_car.is_empty() {
             encode_icon(&name(set), &entries)
+        } else {
+            Err("the app has an Assets.car that was compiled elsewhere".to_string())
         };
         let icon = match encoded {
             Ok((renditions, warnings)) => {
@@ -514,11 +532,14 @@ impl Compiler<'_> {
         for (name, set) in sets {
             let contents = contents(&set)?;
             let mut colors: BTreeMap<Variant, Vec<u8>> = BTreeMap::new();
+            // Also the ones that only `actool` compiles.
+            let mut has_color = false;
             for json in list(&contents, "colors") {
                 // A new project has an accent colour with no colour in it.
                 let (Some(color), Some(idiom)) = (json.get("color"), idiom(json)) else {
                     continue;
                 };
+                has_color = true;
                 if let Some(case) = special_case(json).filter(|key| *key != "display-gamut") {
                     self.warn(
                         &set,
@@ -544,10 +565,11 @@ impl Compiler<'_> {
                     Err(error) => self.warn(&set, &format!("a colour is left out: {error}")),
                 }
             }
-            if colors.is_empty() {
+            let is_in_car = self.is_in_car(&set);
+            if colors.is_empty() && !(is_in_car && has_color) {
                 continue;
             }
-            if self.options.loose {
+            if !is_in_car && !self.options.in_car.is_empty() {
                 self.warn(
                     &set,
                     "the app has an Assets.car that was compiled elsewhere: left out",
@@ -559,6 +581,9 @@ impl Compiler<'_> {
             }
             if background == Some(name.as_str()) {
                 self.out.widget_background_color = Some(name.clone());
+            }
+            if is_in_car {
+                continue;
             }
             let asset = self.assets.entry(name.clone()).or_insert(Asset {
                 name,
@@ -890,7 +915,7 @@ mod tests {
         widget_background_color: None,
         icon_files: IconFiles::HomeScreen,
         minimum_os: None,
-        loose: false,
+        in_car: &[],
     };
 
     fn compile_one(catalog: &Path, options: Options<'_>) -> Compiled {
@@ -1134,6 +1159,31 @@ mod tests {
     }
 
     #[test]
+    fn a_colour_that_only_a_mac_compiles_has_its_name_in_the_app() {
+        let catalog = catalog("mac_color");
+        let color = r#"{"colors":[{"idiom":"universal","color":{"color-space":"from-2030",
+            "components":{}}}]}"#;
+        add(&catalog, "AccentColor.colorset", color, &[]);
+        let options = Options {
+            accent_color: Some("AccentColor"),
+            ..Options::default()
+        };
+        let compiled = compile_one(&catalog, options);
+        assert_eq!(compiled.accent_color, None);
+        assert_eq!(compiled.warnings.len(), 1);
+        let own = [catalog.clone()];
+        let options = Options {
+            in_car: &own,
+            ..options
+        };
+        let expected = Compiled {
+            accent_color: Some("AccentColor".to_string()),
+            ..Compiled::default()
+        };
+        assert_eq!(compile_one(&catalog, options), expected);
+    }
+
+    #[test]
     fn the_catalogues_of_a_target_become_one() {
         let first = catalog("first");
         let second = catalog("second");
@@ -1287,9 +1337,10 @@ mod tests {
         add(&catalog, "AppIcon.appiconset", icon, &["i.png"]);
         let color = r#"{"colors":[{"color":{"reference":"systemRedColor"}}]}"#;
         add(&catalog, "AccentColor.colorset", color, &[]);
+        let elsewhere = [PathBuf::from("/Other.xcassets")];
         let options = Options {
             accent_color: Some("AccentColor"),
-            loose: true,
+            in_car: &elsewhere,
             ..ICON
         };
         let compiled = compile_one(&catalog, options);
@@ -1312,6 +1363,34 @@ mod tests {
                 files: vec!["AppIcon60x60".to_string()],
                 pad_files: vec!["AppIcon76x76".to_string()],
             })
+        );
+
+        // The one that is in the `Assets.car` gives what `actool` writes next to that.
+        let own = [catalog.clone()];
+        let options = Options {
+            in_car: &own,
+            ..options
+        };
+        let compiled = compile_one(&catalog, options);
+        let with_car = compile_one(
+            &catalog,
+            Options {
+                in_car: &[],
+                ..options
+            },
+        );
+        assert!(with_car.car.is_some());
+        assert_eq!(
+            compiled,
+            Compiled {
+                car: None,
+                ..with_car
+            }
+        );
+        assert_eq!(compiled.accent_color.as_deref(), Some("AccentColor"));
+        assert_eq!(
+            loose(&compiled),
+            ["AppIcon60x60@2x.png", "AppIcon76x76@2x~ipad.png"]
         );
     }
 }

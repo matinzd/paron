@@ -146,7 +146,7 @@ A setting on the command line with a condition, such as `NAME[sdk=iphoneos*]=val
 Xcode takes the condition as a part of the value.
 
 `-showBuildSettings` shows the settings of the project and the ones that `paron` knows. Xcode shows
-its defaults too.
+its defaults too. On a Mac, it is Xcode that shows them.
 
 ## Projects and toolchain
 
