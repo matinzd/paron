@@ -41,7 +41,8 @@ enum Fill {
     Solid(Color),
     /// From the top to the bottom, or from one place to another.
     Linear([Color; 2], Option<[[f32; 2]; 2]>),
-    Automatic(Color),
+    /// The two colours, and whether the second one is the one in the file.
+    Automatic([Color; 2], bool),
 }
 
 /// Draw the icon at `path`.
@@ -143,6 +144,9 @@ fn draw_layer(
     let pixels = bitmap.pixels.into_iter().enumerate();
     let pixels = pixels.map(|(index, pixel)| {
         let [blue, green, red, alpha] = pixel.map(|part| f32::from(part) / 255.0);
+        if alpha == 0.0 {
+            return [0.0; 4];
+        }
         let part = |at: usize, area: &Range<f64>| {
             ((f64::from(at as u32) + 0.5 - area.start) / (area.end - area.start)) as f32
         };
@@ -176,9 +180,10 @@ fn is_hidden(json: &Json) -> bool {
 }
 
 /// The value of a property for an iPhone and an iPad in light mode. One without
-/// variants comes before the variants, as in `actool`.
+/// variants comes before the variants, as in `actool`. A `null` counts too, and
+/// takes the value of the others away.
 fn value<'a>(json: &'a Json, key: &str) -> Option<&'a Json> {
-    if let Some(value) = json.get(key).filter(|value| **value != Json::Null) {
+    if let Some(value) = json.get(key) {
         return Some(value);
     }
     let mut best = None;
@@ -194,9 +199,12 @@ fn value<'a>(json: &'a Json, key: &str) -> Option<&'a Json> {
             Some("light") => 1,
             Some(_) => continue,
         };
+        let Some(value) = variant.get("value") else {
+            continue;
+        };
         let rank = device + appearance;
         if best.is_none_or(|(other, _)| rank > other) {
-            best = Some((rank, variant.get("value")?));
+            best = Some((rank, value));
         }
     }
     best.map(|(_, value)| value)
@@ -211,7 +219,8 @@ fn fill(json: &Json) -> Result<Option<Fill>, String> {
         return Ok(Some(Fill::Solid(read(solid)?)));
     }
     if let Some(base) = fill.get("automatic-gradient") {
-        return Ok(Some(Fill::Automatic(read(base)?)));
+        let (colors, is_last) = automatic(read(base)?);
+        return Ok(Some(Fill::Automatic(colors, is_last)));
     }
     let mut colors = list(fill, "linear-gradient");
     if let (Some(first), Some(last)) = (colors.next(), colors.next()) {
@@ -222,6 +231,9 @@ fn fill(json: &Json) -> Result<Option<Fill>, String> {
         };
         let line = place("start").zip(place("stop")).map(<[_; 2]>::from);
         return Ok(Some(Fill::Linear([read(first)?, read(last)?], line)));
+    }
+    if *fill == Json::Null {
+        return Ok(Some(Fill::Own));
     }
     match fill.as_str() {
         Some("automatic" | "none" | "system-light") => Ok(Some(Fill::Own)),
@@ -326,10 +338,8 @@ fn background_color(fill: Fill, row: usize) -> Color {
         Fill::Solid(color) => return color,
         // Icon Composer does not look at the direction of a background.
         Fill::Linear(colors, _) => (colors, 0.1, 0.9),
-        Fill::Automatic(base) => match automatic(base) {
-            (colors, true) => (colors, 0.1, 0.65),
-            (colors, false) => (colors, 0.35, 0.9),
-        },
+        Fill::Automatic(colors, true) => (colors, 0.1, 0.65),
+        Fill::Automatic(colors, false) => (colors, 0.35, 0.9),
     };
     mix(
         colors[0],
@@ -344,10 +354,8 @@ fn layer_color(fill: Fill, [x, y]: [f32; 2]) -> Option<Color> {
         Fill::Own => return None,
         Fill::Solid(color) => return Some(color),
         Fill::Linear(colors, line) => (colors, line.unwrap_or([[0.5, 0.0], [0.5, 1.0]])),
-        Fill::Automatic(base) => match automatic(base) {
-            (colors, true) => (colors, [[0.5, 0.0], [0.5, 0.7]]),
-            (colors, false) => (colors, [[0.5, 0.3], [0.5, 1.0]]),
-        },
+        Fill::Automatic(colors, true) => (colors, [[0.5, 0.0], [0.5, 0.7]]),
+        Fill::Automatic(colors, false) => (colors, [[0.5, 0.3], [0.5, 1.0]]),
     };
     let (dx, dy) = (stop[0] - start[0], stop[1] - start[1]);
     let length = (dx * dx + dy * dy).max(f32::EPSILON);
@@ -513,6 +521,37 @@ mod tests {
                 {"appearance":"dark","value":{"solid":"gray:0,1"}}]}"#,
         );
         assert_eq!(at(&picture, 0, 0), [255; 3]);
+    }
+
+    #[test]
+    fn a_variant_can_take_a_fill_away() {
+        let draw = |name, variant: &str| {
+            let fill = format!(
+                r#""fill-specializations":[{{"value":{{"solid":"gray:0.2,1"}}}},{variant}]"#
+            );
+            let layer = format!(r#"{{"image-name":"a.svg",{fill}}}"#);
+            draw_with(
+                name,
+                &format!(r#"{{{fill},"groups":[{{"layers":[{layer}]}}]}}"#),
+            )
+        };
+        // The background is then the one of `automatic`, and the layer has its colours.
+        let picture = draw("null", r#"{"idiom":"square","value":null}"#);
+        assert_eq!(picture.warnings, [""; 0]);
+        assert_eq!(at(&picture, 0, 0), [255; 3]);
+        assert_eq!(at(&picture, 0, 1023), [235; 3]);
+        assert_eq!(at(&picture, 512, 512), [255, 0, 0]);
+        let picture = draw_with(
+            "plain_null",
+            r#"{"fill":null,"groups":[],"fill-specializations":[
+                {"value":{"solid":"gray:0.2,1"}}]}"#,
+        );
+        assert_eq!(at(&picture, 0, 1023), [235; 3]);
+        // One without a value does not count.
+        let picture = draw("no_value", r#"{"idiom":"square"}"#);
+        assert_eq!(picture.warnings, [""; 0]);
+        assert_eq!(at(&picture, 0, 0), [51; 3]);
+        assert_eq!(at(&picture, 512, 512), [51; 3]);
     }
 
     #[test]
