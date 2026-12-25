@@ -163,6 +163,68 @@ fn a_workspace_builds_the_projects_of_its_scheme() {
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
+/// The scripts of CocoaPods copy the frameworks into one app, and compile and copy the resources of
+/// the pod into the other. Xcode makes the lists on a Mac.
+#[test]
+fn the_scripts_of_cocoapods_fill_an_app() {
+    let has_xcode =
+        cfg!(target_os = "macos") && paron::ios::IosSdk::discover_simulator(None).is_some();
+    if !has_xcode && !is_ready() {
+        return;
+    }
+    let folder = temporary("pods");
+    copy_example("HelloPods", &folder);
+    for (scheme, expected) in [
+        (
+            "HelloPods",
+            &[
+                "Frameworks/Greeting.framework/Card.nib",
+                "Frameworks/Greeting.framework/Greeting",
+                "Frameworks/Greeting.framework/Info.plist",
+                "Frameworks/Greeting.framework/_CodeSignature/CodeResources",
+                "Frameworks/Greeting.framework/words.txt",
+                "HelloPods",
+                "Info.plist",
+                "PkgInfo",
+                "_CodeSignature/CodeResources",
+            ][..],
+        ),
+        (
+            "HelloStaticPods",
+            &[
+                "Card.nib",
+                "HelloStaticPods",
+                "Info.plist",
+                "PkgInfo",
+                "_CodeSignature/CodeResources",
+                "words.txt",
+            ],
+        ),
+    ] {
+        let output = Command::new(env!("CARGO_BIN_EXE_paron"))
+            .args(["xcodebuild", "build", "-quiet", "-scheme", scheme])
+            .args(["-destination", "generic/platform=iOS Simulator"])
+            .arg("-workspace")
+            .arg(folder.join("HelloPods.xcworkspace"))
+            .arg("-derivedDataPath")
+            .arg(folder.join("made"))
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{scheme}: {output:?}");
+        let products = folder.join("made/Build/Products/Debug-iphonesimulator");
+        let files = files_of(&products.join(format!("{scheme}.app")));
+        let files = files.iter().filter_map(|it| it.to_str());
+        // The picture is in `Assets.car` or a file of its own, and Xcode has two libraries for
+        // its previews.
+        let (pictures, files): (Vec<_>, Vec<_>) = files
+            .filter(|it| !it.ends_with(".dylib"))
+            .partition(|it| it.ends_with(".png") || it.ends_with(".car"));
+        assert_eq!(files, expected, "{scheme}");
+        assert_eq!(pictures.len(), 1, "{scheme}: {pictures:?}");
+    }
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
 /// The way to build an app with a screen that paron does not compile.
 #[test]
 fn a_storyboard_that_a_mac_compiled_is_in_the_app() {

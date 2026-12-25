@@ -20,7 +20,7 @@ This page is about Linux, and has the limits that most projects can meet. On a M
 | Scripts of a scheme, before and after the build | Warning. They do not run |
 | A deployment target before iOS 15 | Stops, as in Xcode 27 |
 
-Projects with CocoaPods are tried with one app only. Its pods build.
+The scripts of CocoaPods need three programs that Ubuntu does not always have: `sudo apt install bsdextrautils file rsync`. Without one of them, the build stops and names it. A script of your own that calls a program of a Mac by its full path, such as `/usr/libexec/PlistBuddy`, stops the build.
 
 Of `-destination`, only the platform is used, and only with `-scheme`. A warning names the rest.
 

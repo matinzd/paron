@@ -14,7 +14,7 @@ On Linux, [Swift Build](SWIFT_BUILD.md) plans and runs the build, as in Xcode. O
 | `xcodebuild`-compatible front end | `-project`, `-workspace`, `-target`, `-scheme`, `-configuration`, `-sdk`, `-destination`, `-derivedDataPath`, `-archivePath`, `-list`, `-showBuildSettings`, `build`, `clean`, `archive`, build settings (`NAME=value`) |
 | Targets | apps, frameworks, static and dynamic libraries, app extensions, resource bundles, unit tests and aggregate targets. Watch apps are left out with a warning |
 | Swift packages | local and remote ones, with dependencies, resources and C code |
-| CocoaPods | tried with one app: its pods build ([`SWIFT_BUILD.md`](SWIFT_BUILD.md#an-app-with-cocoapods)) |
+| CocoaPods | pods as frameworks and as static libraries, with the scripts that `pod install` writes. They need `rsync`, `file` and `rev` ([`SWIFT_BUILD.md`](SWIFT_BUILD.md#the-scripts-of-cocoapods)) |
 | Asset catalogs | image sets (PNG, JPEG, HEIC, PDF and SVG), colour sets and the app icon, also a flat one from an Icon Composer file, compile into an `Assets.car`, with a warning for what is left out; an `Assets.car` compiled on a Mac is shipped when one sits beside the catalogue |
 | String catalogs | `.xcstrings` compiles to one `.strings` (or `.stringsdict`) per language |
 | Names of resources in code | `Image(.photo)`, `Color(.brand)` and `Text(.welcome)` have the names that Xcode gives them, also `UIImage`, `UIColor` and Objective-C ([`ASSETS.md`](ASSETS.md#names-in-code)) |

@@ -1,0 +1,6 @@
+module Pods_HelloStaticPods {
+  umbrella header "Pods-HelloStaticPods-umbrella.h"
+
+  export *
+  module * { export * }
+}

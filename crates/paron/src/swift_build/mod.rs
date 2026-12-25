@@ -146,6 +146,7 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     let packages = request.derived_data.join("SourcePackages");
     let mut description = crate::pif::read(request.project, Some(&packages), &scope)?;
     choose_platform(&mut description.objects);
+    use_bash_for_pods(&mut description.objects);
     for warning in &description.warnings {
         eprintln!("paron: warning: {warning}");
     }
@@ -191,6 +192,8 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
         settings.insert("DSTROOT".to_string(), installed);
     }
     let guids = guids(&description.objects, request)?;
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    check_programs_for_pods(&description.objects, &guids, &path)?;
     let used = files_of_targets(&description.objects, &guids);
     for (kinds, area) in [
         (&["storyboard", "xib"][..], "storyboards and xibs"),
@@ -238,7 +241,7 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
 
     let order = write("request.json", &order(request, &folders, &guids, &settings))?;
     let (programs, mut libraries) = crate::swift::programs_and_libraries(&toolchain.swiftc)?;
-    let path = path_with(programs, &std::env::var_os("PATH").unwrap_or_default())?;
+    let path = path_with(programs, &path)?;
     if let Some(folders) = std::env::var_os("LD_LIBRARY_PATH") {
         libraries.extend(std::env::split_paths(&folders));
     }
@@ -521,6 +524,64 @@ fn choose_platform(objects: &mut Value) {
     }
 }
 
+const SCRIPT: &str = "com.apple.buildphase.shell-script";
+
+/// What runs a script of CocoaPods, whose path follows.
+///
+/// The scripts name `/bin/sh`, which is `bash` on a Mac and often another shell on Linux. One of
+/// them calls `/usr/bin/codesign`, which Linux does not have: the function has that name, and
+/// starts the one of the toolchain. The option stops a script at an error in `$(…)`, as in
+/// `/bin/sh`. The old `bash` of a Mac does not have it.
+const BASH_FOR_PODS: &str = r#"exec bash -c 'shopt -s inherit_errexit 2>/dev/null; /usr/bin/codesign() { codesign "$@"; }; . "$0"'"#;
+
+/// Run the scripts that CocoaPods writes, such as the one that copies the frameworks into the app.
+fn use_bash_for_pods(objects: &mut Value) {
+    for object in objects.as_array_mut().into_iter().flatten() {
+        let phases = object["contents"]["buildPhases"].as_array_mut();
+        for phase in phases.into_iter().flatten() {
+            if phase["type"] != SCRIPT || phase["shellPath"] != "/bin/sh" {
+                continue;
+            }
+            // Only the path, in quotes.
+            let script = phase["scriptContents"].as_str().unwrap_or_default().trim();
+            let path = script
+                .strip_prefix('"')
+                .and_then(|it| it.strip_suffix(".sh\""));
+            if path.is_some_and(|it| it.contains("/Target Support Files/") && !it.contains('"')) {
+                phase["scriptContents"] = json!(format!("{BASH_FOR_PODS} {script}\n"));
+            }
+        }
+    }
+}
+
+/// Stop when a program for the scripts of CocoaPods is missing. Without `file`, one goes on and
+/// leaves code for other processors in the app.
+fn check_programs_for_pods(objects: &Value, targets: &[Value], path: &OsStr) -> Result<(), String> {
+    let is_for_pods = |phase: &Value| {
+        let script = phase["scriptContents"].as_str();
+        script.is_some_and(|it| it.starts_with(BASH_FOR_PODS))
+    };
+    let targets = with_dependencies(objects, targets);
+    let mut phases = targets
+        .iter()
+        .flat_map(|it| it["buildPhases"].as_array().into_iter().flatten());
+    if !phases.any(is_for_pods) {
+        return Ok(());
+    }
+    let missing: Vec<&str> = ["bash", "file", "rev", "rsync"]
+        .into_iter()
+        .filter(|it| crate::doctor::find_program(it, path).is_none())
+        .collect();
+    if missing.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "the scripts of CocoaPods need {}, which this computer does not have. Install what is \
+         missing (Ubuntu: `apt install bash bsdextrautils file rsync`)",
+        missing.join(", ")
+    ))
+}
+
 /// The files of the projects that `wanted` takes, each with its path in the group that has it. For
 /// a file with languages, the target names the group of them.
 fn files_with(objects: &Value, wanted: impl Fn(&str) -> bool) -> Vec<(&Value, &str)> {
@@ -543,18 +604,15 @@ fn is_swift(path: &str) -> bool {
     path.ends_with(".swift")
 }
 
-/// The files that are in the targets, or in the ones that they name as dependencies. Each is
-/// with the name of its target.
-fn files_of_targets<'a>(objects: &'a Value, targets: &[Value]) -> Vec<(&'a Value, &'a Value)> {
+/// The targets, and the ones that they name as dependencies.
+fn with_dependencies<'a>(objects: &'a Value, targets: &[Value]) -> Vec<&'a Value> {
     let mut targets = targets.to_vec();
     let mut index = 0;
-    let mut files = Vec::new();
+    let mut found = Vec::new();
     while let Some(guid) = targets.get(index) {
         let mut all = contents(objects, "target").map(|it| &it["contents"]);
         if let Some(target) = all.find(|it| it["guid"] == *guid) {
-            let phases = target["buildPhases"].as_array().into_iter().flatten();
-            let used = phases.flat_map(|it| it["buildFiles"].as_array().into_iter().flatten());
-            files.extend(used.map(|it| (&it["fileReference"], &target["name"])));
+            found.push(target);
             for other in target["dependencies"].as_array().into_iter().flatten() {
                 if !targets.contains(&other["guid"]) {
                     targets.push(other["guid"].clone());
@@ -562,6 +620,18 @@ fn files_of_targets<'a>(objects: &'a Value, targets: &[Value]) -> Vec<(&'a Value
             }
         }
         index += 1;
+    }
+    found
+}
+
+/// The files that are in the targets, or in the ones that they name as dependencies. Each is
+/// with the name of its target.
+fn files_of_targets<'a>(objects: &'a Value, targets: &[Value]) -> Vec<(&'a Value, &'a Value)> {
+    let mut files = Vec::new();
+    for target in with_dependencies(objects, targets) {
+        let phases = target["buildPhases"].as_array().into_iter().flatten();
+        let used = phases.flat_map(|it| it["buildFiles"].as_array().into_iter().flatten());
+        files.extend(used.map(|it| (&it["fileReference"], &target["name"])));
     }
     files
 }
@@ -943,5 +1013,95 @@ mod tests {
                 .unwrap_err()
                 .contains("is Swift Build 6.4.3-1")
         );
+    }
+
+    #[test]
+    fn the_scripts_of_cocoapods_run_in_bash() {
+        let project = crate::test_fixtures::fixture("HelloPods/HelloPods.xcodeproj");
+        let mut objects = crate::pif::read_without_packages(&project).unwrap().objects;
+        use_bash_for_pods(&mut objects);
+        let phases = |target: &str| -> BTreeMap<String, bool> {
+            let mut targets = contents(&objects, "target").map(|it| &it["contents"]);
+            let target = targets.find(|it| it["name"] == target).unwrap();
+            let phases = target["buildPhases"].as_array().unwrap().iter();
+            let text = |it: &Value| it.as_str().unwrap().to_string();
+            phases
+                .filter(|it| it["type"] == SCRIPT)
+                .map(|it| {
+                    let is_changed = text(&it["scriptContents"]).starts_with(BASH_FOR_PODS);
+                    (text(&it["name"]), is_changed)
+                })
+                .collect()
+        };
+        let expected = |script: &str| {
+            let manifest = "[CP] Check Pods Manifest.lock";
+            [(manifest.to_string(), false), (script.to_string(), true)].into()
+        };
+        assert_eq!(phases("HelloPods"), expected("[CP] Embed Pods Frameworks"));
+        assert_eq!(
+            phases("HelloStaticPods"),
+            expected("[CP] Copy Pods Resources")
+        );
+
+        let targets: Vec<Value> = contents(&objects, "target")
+            .map(|it| it["contents"]["guid"].clone())
+            .collect();
+        let error = check_programs_for_pods(&objects, &targets, OsStr::new("")).unwrap_err();
+        assert!(error.contains("need bash, file, rev, rsync,"), "{error}");
+        assert_eq!(
+            check_programs_for_pods(&objects, &[], OsStr::new("")),
+            Ok(())
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_script_of_cocoapods_calls_the_codesign_of_the_toolchain() {
+        use std::os::unix::fs::PermissionsExt;
+        let folder = std::env::temp_dir().join(format!("paron_pods_{}", std::process::id()));
+        let scripts = folder.join("Target Support Files/Pods-App");
+        fs::create_dir_all(&scripts).unwrap();
+        let script = scripts.join("Pods-App-frameworks.sh");
+        // The parts of the real one that need `bash`, or that depend on how it is started.
+        let text = r#"#!/bin/sh
+set -e
+set -u
+set -o pipefail
+function on_error {
+  echo "${0##*/}:$1: error: Unexpected failure"
+}
+trap 'on_error $LINENO' ERR
+OPTIONS=(--force --sign)
+eval "/usr/bin/codesign ${OPTIONS[@]} - 'My App/A.framework' &"
+wait
+false
+echo "not reached"
+"#;
+        fs::write(&script, text).unwrap();
+        let codesign = folder.join("codesign");
+        fs::write(&codesign, "#!/bin/sh\nprintf '<%s>' \"$@\"\necho\n").unwrap();
+        fs::set_permissions(&codesign, fs::Permissions::from_mode(0o755)).unwrap();
+
+        let mut objects = json!([{"contents": {"buildPhases": [{
+            "type": SCRIPT,
+            "shellPath": "/bin/sh",
+            "scriptContents":
+                "\"${PODS_ROOT}/Target Support Files/Pods-App/Pods-App-frameworks.sh\"\n",
+        }]}}]);
+        use_bash_for_pods(&mut objects);
+        let phase = &objects[0]["contents"]["buildPhases"][0]["scriptContents"];
+        let path = std::env::var_os("PATH").unwrap();
+        let output = Command::new("/bin/sh")
+            .args(["-c", phase.as_str().unwrap()])
+            .env("PODS_ROOT", &folder)
+            .env("PATH", path_with(folder.clone(), &path).unwrap())
+            .output()
+            .unwrap();
+        let text = String::from_utf8(output.stdout).unwrap();
+        let expected = "<--force><--sign><-><My App/A.framework>\n\
+                        Pods-App-frameworks.sh:12: error: Unexpected failure\n";
+        assert_eq!(text, expected);
+        assert_eq!(output.status.code(), Some(1));
+        fs::remove_dir_all(&folder).unwrap();
     }
 }

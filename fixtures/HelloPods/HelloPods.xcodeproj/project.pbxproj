@@ -1,0 +1,512 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 46;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		1FB425B62F378A9016A33F4D /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E33CF824733228B97CFB151 /* App.swift */; };
+		7192FDD82BEA8E49E33BA2D0 /* libPods-HelloStaticPods.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 9872A6981DF041018ECA4154 /* libPods-HelloStaticPods.a */; };
+		90EA645FC7699E5ADB38588B /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E33CF824733228B97CFB151 /* App.swift */; };
+		AC2BC3E06353F77C2A787433 /* Pods_HelloPods.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3A1420CC693D47D78FEFC1D8 /* Pods_HelloPods.framework */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		0538E1869A7C01205ACFC8AD /* HelloPods.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HelloPods.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		06D3F20EED8B13E30CE49652 /* Pods-HelloPods.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-HelloPods.debug.xcconfig"; path = "Target Support Files/Pods-HelloPods/Pods-HelloPods.debug.xcconfig"; sourceTree = "<group>"; };
+		3A1420CC693D47D78FEFC1D8 /* Pods_HelloPods.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_HelloPods.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		5258A567654946FFBBF698B3 /* Pods-HelloStaticPods.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-HelloStaticPods.release.xcconfig"; path = "Target Support Files/Pods-HelloStaticPods/Pods-HelloStaticPods.release.xcconfig"; sourceTree = "<group>"; };
+		5E33CF824733228B97CFB151 /* App.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
+		737B27CBA992BAE275C09ED8 /* Pods-HelloPods.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-HelloPods.release.xcconfig"; path = "Target Support Files/Pods-HelloPods/Pods-HelloPods.release.xcconfig"; sourceTree = "<group>"; };
+		9872A6981DF041018ECA4154 /* libPods-HelloStaticPods.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-HelloStaticPods.a"; sourceTree = BUILT_PRODUCTS_DIR; };
+		D07257CA6FAB2F0BD79455C8 /* HelloStaticPods.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HelloStaticPods.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		D85338A55F12ED3C2EDE4B48 /* Pods-HelloStaticPods.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-HelloStaticPods.debug.xcconfig"; path = "Target Support Files/Pods-HelloStaticPods/Pods-HelloStaticPods.debug.xcconfig"; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		8E2F062A7E02233641F07041 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7192FDD82BEA8E49E33BA2D0 /* libPods-HelloStaticPods.a in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AAC28AD1DDE675A498F303FF /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AC2BC3E06353F77C2A787433 /* Pods_HelloPods.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		23AC83BEF8C6615070A45F36 = {
+			isa = PBXGroup;
+			children = (
+				4BC9728BC89847E19C0CFA24 /* Products */,
+				D1DB1767733BC402B540AB44 /* App */,
+				43A3C3214EB9D3417B9F0278 /* Pods */,
+				542FE8C2F0B17177FED6F454 /* Frameworks */,
+			);
+			sourceTree = "<group>";
+		};
+		43A3C3214EB9D3417B9F0278 /* Pods */ = {
+			isa = PBXGroup;
+			children = (
+				737B27CBA992BAE275C09ED8 /* Pods-HelloPods.release.xcconfig */,
+				06D3F20EED8B13E30CE49652 /* Pods-HelloPods.debug.xcconfig */,
+				5258A567654946FFBBF698B3 /* Pods-HelloStaticPods.release.xcconfig */,
+				D85338A55F12ED3C2EDE4B48 /* Pods-HelloStaticPods.debug.xcconfig */,
+			);
+			name = Pods;
+			path = Pods;
+			sourceTree = "<group>";
+		};
+		4BC9728BC89847E19C0CFA24 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				0538E1869A7C01205ACFC8AD /* HelloPods.app */,
+				D07257CA6FAB2F0BD79455C8 /* HelloStaticPods.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		542FE8C2F0B17177FED6F454 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				3A1420CC693D47D78FEFC1D8 /* Pods_HelloPods.framework */,
+				9872A6981DF041018ECA4154 /* libPods-HelloStaticPods.a */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		D1DB1767733BC402B540AB44 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				5E33CF824733228B97CFB151 /* App.swift */,
+			);
+			name = App;
+			path = App;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		8ECCC61B2D2FB303353C933F /* HelloPods */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 41B47FF390422295028564C8 /* Build configuration list for PBXNativeTarget "HelloPods" */;
+			buildPhases = (
+				DD83C89725FE4B8B6613484A /* [CP] Check Pods Manifest.lock */,
+				DF74B4B77EEDDDC1FEFB19D7 /* Sources */,
+				AAC28AD1DDE675A498F303FF /* Frameworks */,
+				993A2270C1AE13EAD2380273 /* Resources */,
+				56D07721B82486563AC470EA /* [CP] Embed Pods Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = HelloPods;
+			productName = HelloPods;
+			productReference = 0538E1869A7C01205ACFC8AD /* HelloPods.app */;
+			productType = "com.apple.product-type.application";
+		};
+		C59FF3798C1217A721308389 /* HelloStaticPods */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D204DBD352206DF27D8FA85A /* Build configuration list for PBXNativeTarget "HelloStaticPods" */;
+			buildPhases = (
+				86F34D2424D6EFE5FEB652A4 /* [CP] Check Pods Manifest.lock */,
+				511611E539FFC13320BA0AC2 /* Sources */,
+				8E2F062A7E02233641F07041 /* Frameworks */,
+				0226CF1327485CD9F85535C7 /* Resources */,
+				BB4C04F0AF8F4FDC7E0AF833 /* [CP] Copy Pods Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = HelloStaticPods;
+			productName = HelloStaticPods;
+			productReference = D07257CA6FAB2F0BD79455C8 /* HelloStaticPods.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		43EF12EDE797E260684D4C85 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = DF78FB521DA80CBF856F95E7 /* Build configuration list for PBXProject "HelloPods" */;
+			compatibilityVersion = "Xcode 3.2";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 23AC83BEF8C6615070A45F36;
+			minimizedProjectReferenceProxies = 0;
+			preferredProjectObjectVersion = 100;
+			productRefGroup = 4BC9728BC89847E19C0CFA24 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				8ECCC61B2D2FB303353C933F /* HelloPods */,
+				C59FF3798C1217A721308389 /* HelloStaticPods */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		0226CF1327485CD9F85535C7 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		993A2270C1AE13EAD2380273 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		56D07721B82486563AC470EA /* [CP] Embed Pods Frameworks */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"${PODS_ROOT}/Target Support Files/Pods-HelloPods/Pods-HelloPods-frameworks.sh",
+				"${BUILT_PRODUCTS_DIR}/Greeting-framework/Greeting.framework",
+			);
+			name = "[CP] Embed Pods Frameworks";
+			outputPaths = (
+				"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/Greeting.framework",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-HelloPods/Pods-HelloPods-frameworks.sh\"\n";
+			showEnvVarsInLog = 0;
+		};
+		86F34D2424D6EFE5FEB652A4 /* [CP] Check Pods Manifest.lock */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"${PODS_PODFILE_DIR_PATH}/Podfile.lock",
+				"${PODS_ROOT}/Manifest.lock",
+			);
+			name = "[CP] Check Pods Manifest.lock";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/Pods-HelloStaticPods-checkManifestLockResult.txt",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
+			showEnvVarsInLog = 0;
+		};
+		BB4C04F0AF8F4FDC7E0AF833 /* [CP] Copy Pods Resources */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"${PODS_ROOT}/Target Support Files/Pods-HelloStaticPods/Pods-HelloStaticPods-resources.sh",
+				"${PODS_ROOT}/../Greeting/Resources/Card.xib",
+				"${PODS_ROOT}/../Greeting/Resources/words.txt",
+				"${PODS_ROOT}/../Greeting/Resources/Greeting.xcassets",
+			);
+			name = "[CP] Copy Pods Resources";
+			outputPaths = (
+				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/Card.nib",
+				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/words.txt",
+				"${TARGET_BUILD_DIR}/${UNLOCALIZED_RESOURCES_FOLDER_PATH}/Assets.car",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-HelloStaticPods/Pods-HelloStaticPods-resources.sh\"\n";
+			showEnvVarsInLog = 0;
+		};
+		DD83C89725FE4B8B6613484A /* [CP] Check Pods Manifest.lock */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"${PODS_PODFILE_DIR_PATH}/Podfile.lock",
+				"${PODS_ROOT}/Manifest.lock",
+			);
+			name = "[CP] Check Pods Manifest.lock";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/Pods-HelloPods-checkManifestLockResult.txt",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
+			showEnvVarsInLog = 0;
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		511611E539FFC13320BA0AC2 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1FB425B62F378A9016A33F4D /* App.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DF74B4B77EEDDDC1FEFB19D7 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				90EA645FC7699E5ADB38588B /* App.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		06684A635160639AD20AAEBD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 06D3F20EED8B13E30CE49652 /* Pods-HelloPods.debug.xcconfig */;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.HelloPods;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		5C0C24FCA0D3539B38DCBBB3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 737B27CBA992BAE275C09ED8 /* Pods-HelloPods.release.xcconfig */;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.HelloPods;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		8CD2F9F8A91897AB026E2D52 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		C1A5660F98B2949F303BFA35 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5258A567654946FFBBF698B3 /* Pods-HelloStaticPods.release.xcconfig */;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.HelloStaticPods;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		F3B889E0C51879B77F2A1CA3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = D85338A55F12ED3C2EDE4B48 /* Pods-HelloStaticPods.debug.xcconfig */;
+			buildSettings = {
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.HelloStaticPods;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		FC2C03B3507CBAA88008346B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		41B47FF390422295028564C8 /* Build configuration list for PBXNativeTarget "HelloPods" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5C0C24FCA0D3539B38DCBBB3 /* Release */,
+				06684A635160639AD20AAEBD /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D204DBD352206DF27D8FA85A /* Build configuration list for PBXNativeTarget "HelloStaticPods" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C1A5660F98B2949F303BFA35 /* Release */,
+				F3B889E0C51879B77F2A1CA3 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		DF78FB521DA80CBF856F95E7 /* Build configuration list for PBXProject "HelloPods" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FC2C03B3507CBAA88008346B /* Debug */,
+				8CD2F9F8A91897AB026E2D52 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 43EF12EDE797E260684D4C85 /* Project object */;
+}

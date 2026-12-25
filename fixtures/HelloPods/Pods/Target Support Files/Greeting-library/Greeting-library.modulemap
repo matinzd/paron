@@ -1,0 +1,6 @@
+module Greeting {
+  umbrella header "Greeting-library-umbrella.h"
+
+  export *
+  module * { export * }
+}

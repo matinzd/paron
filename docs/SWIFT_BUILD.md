@@ -87,8 +87,30 @@ This is where Swift Build helps most.
   implicit dependencies. A copy of `TwoProjects` without the named dependency, and with a script
   that copies the framework into the app as the one of CocoaPods does, builds. Without implicit
   dependencies the same app fails.
-* **Scripts.** Swift Build is the same code that runs them in Xcode, with the same variables. Only
-  that one script was tried.
+* **Scripts.** Swift Build is the same code that runs them in Xcode, with the same variables. A
+  script can call the tools of `paron` by their names, also with `xcrun`. One that calls a program of a
+  Mac by its full path, such as `/usr/libexec/PlistBuddy`, stops the build.
+
+### The scripts of CocoaPods
+
+`HelloPods` is an app with a pod, once as a framework (`use_frameworks!`) and once as a static
+library. Its scripts are the ones that `pod install` 1.17.0 wrote:
+
+| Script | What it needs on Linux |
+| --- | --- |
+| Check Pods Manifest.lock | Nothing more |
+| Embed Pods Frameworks | `bash`, `file`, `rev`, `rsync`, and `/usr/bin/codesign` |
+| Copy Pods Resources | `bash`, `rsync`, and `xcrun` for `ibtool` and `actool` |
+
+* **The shell.** The scripts name `/bin/sh`, which is `bash` on a Mac and `dash` on Ubuntu. `paron`
+  runs the ones in `Target Support Files` with `bash`.
+* **`/usr/bin/codesign`.** Linux does not have it, and `paron` does not write into `/usr/bin`. It gives
+  `bash` a function with that name, which calls the `codesign` of `paron`. The files of the pods stay
+  as they are.
+* **The other programs.** On Ubuntu, `apt install bsdextrautils file rsync` has them. Without one of
+  them, the build stops before it starts and names it.
+* **Core Data models in the resources of a static pod** stop the script, because `momc` is only in
+  Xcode.
 
 ### An app with CocoaPods
 
@@ -218,6 +240,7 @@ warning.
 | `ld` | Calls `ld64.lld`. That one can't join object files into one (`-r`), so `paron` writes an archive with the name of the object file, and the last link takes all of it |
 | `libtool`, `lipo`, `dsymutil`, `strip`, `bitcode_strip` | Calls the tool of LLVM, with the options that it knows |
 | `codesign`, `derq` | Signs, and writes entitlements in the binary form |
+| `xcrun` | Starts a tool by its name, or finds it (`--find`), for the scripts of a project. It takes no other option |
 | `copypng` | Copies the picture. iOS also reads one that is not made smaller |
 | `embeddedBinaryValidationUtility` | Compares the identifiers and versions of an extension and its app, as Apple's tool does, but not the signatures |
 

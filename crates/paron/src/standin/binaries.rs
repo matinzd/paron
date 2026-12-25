@@ -27,6 +27,7 @@ pub(super) const TOOLS: &[&str] = &[
     "libtool",
     "lipo",
     "strip",
+    "xcrun",
 ];
 
 /// Do what the tool does, and return the exit status.
@@ -56,6 +57,7 @@ pub(super) fn run(tool: &str, args: &[String]) -> Result<i32> {
         "libtool" => run_llvm("llvm-libtool-darwin", args),
         "lipo" => run_llvm("llvm-lipo", args),
         "strip" => strip(args),
+        "xcrun" => run_by_name(args),
         _ => run_llvm(tool, args),
     }
 }
@@ -92,6 +94,39 @@ fn run_llvm(name: &str, args: &[String]) -> Result<i32> {
             let message = format!("there is no {name}: install LLVM, for example llvm-21");
             Error::new(ErrorKind::NotFound, message)
         })?;
+    let status = Command::new(program).args(args).status()?;
+    Ok(status.code().unwrap_or(1))
+}
+
+/// `xcrun <tool> <arguments>` or `xcrun --find <tool>`, which only scripts call: a tool of this
+/// toolchain, or else a program on the `PATH`.
+fn run_by_name(args: &[String]) -> Result<i32> {
+    let (is_search, args) = match args {
+        [option, args @ ..] if ["--find", "-find", "-f"].contains(&option.as_str()) => (true, args),
+        _ => (false, args),
+    };
+    let [tool, args @ ..] = args else {
+        return Err(refused("there is no tool to run".to_string()));
+    };
+    if tool.starts_with('-') {
+        return Err(refused(format!("the option {tool} is not supported")));
+    }
+    let own = std::env::current_exe()?.with_file_name(tool);
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let program = Some(own)
+        .filter(|it| it.is_file())
+        .or_else(|| crate::doctor::find_program(tool, &path));
+    let Some(program) = program else {
+        // The text and the status of Apple's.
+        eprintln!(
+            "xcrun: error: unable to find utility \"{tool}\", not a developer tool or in PATH"
+        );
+        return Ok(72);
+    };
+    if is_search {
+        println!("{}", program.display());
+        return Ok(0);
+    }
     let status = Command::new(program).args(args).status()?;
     Ok(status.code().unwrap_or(1))
 }
@@ -722,5 +757,18 @@ mod tests {
         assert_eq!(copy_picture(&strings(&call)).unwrap(), 0);
         assert_eq!(fs::read_to_string(path("b.png")).unwrap(), "picture");
         copy_picture(&strings(&["-new", &path("a.png"), &path("c.png")])).unwrap_err();
+    }
+
+    #[test]
+    fn a_script_finds_and_runs_a_tool_by_its_name() {
+        let run = |args: &[&str]| run_by_name(&strings(args));
+        assert_eq!(run(&["--find", "sh"]).unwrap(), 0);
+        assert_eq!(run(&["sh", "-c", "exit 3"]).unwrap(), 3);
+        // As with the one of Apple.
+        assert_eq!(run(&["no-such-tool", "a"]).unwrap(), 72);
+        assert_eq!(run(&["--find", "no-such-tool"]).unwrap(), 72);
+        for args in [&["--sdk", "iphoneos", "sh"][..], &["--find"], &[]] {
+            assert_eq!(run(args).unwrap_err().kind(), ErrorKind::Unsupported);
+        }
     }
 }

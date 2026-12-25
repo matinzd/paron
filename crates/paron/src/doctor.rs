@@ -231,7 +231,7 @@ fn swiftc_check(swiftc: Option<&Path>, sdk: Option<&crate::ios::SwiftToolchain>)
 }
 
 /// Find a program in the directories of a `PATH`, as a shell would.
-fn find_program(name: &str, path: &std::ffi::OsStr) -> Option<PathBuf> {
+pub(crate) fn find_program(name: &str, path: &std::ffi::OsStr) -> Option<PathBuf> {
     std::env::split_paths(path)
         .map(|directory| directory.join(name))
         .find(|program| {
