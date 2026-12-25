@@ -86,6 +86,8 @@ pods. They were skipped: the generated code is in the repository, and SwiftLint 
 * **iOS versions without the Swift libraries.** Swift Build can't find out which ones an app needs.
 * **Core Data models, Metal and the other files that need a compiler of Apple.** As with the engine
   of `paron`.
+* **A launch screen with a part that `paron` does not know.** The app gets an empty one, with a
+  warning. Any other storyboard like that stops the build.
 * **Watch apps.** `paron pif` leaves them out of the app for the phone, with a warning.
 * **The name of a file in other upper and lower case letters than in the project.** `paron pif`
   finds the file and corrects the settings that name one. Swift Build copies it into the app with
