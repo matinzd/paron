@@ -25,15 +25,18 @@ fn help_lists_the_commands_and_succeeds() {
     }
 }
 
-/// The guide names the download, so it changes with each release.
+/// The installer names the download, so it changes with each release.
 #[test]
-fn the_version_is_the_one_of_the_install_guide() {
+fn the_version_is_the_one_that_the_installer_gets() {
     let version = env!("CARGO_PKG_VERSION");
     let (code, output, _) = paron(&["--version"]);
     assert_eq!((code, output), (Some(0), format!("paron {version}\n")));
-    let guide = include_str!("../../../websites/src/content/docs/install.md");
-    let address = format!("https://github.com/matinzd/paron/releases/download/v{version}/");
-    assert!(guide.contains(&address), "the guide has another version");
+    let installer = include_str!("../../../websites/public/install.sh");
+    let line = format!("\nversion={version}\n");
+    assert!(
+        installer.contains(&line),
+        "the installer has another version"
+    );
 }
 
 /// Run the binary, and return its exit code, standard output and standard error.

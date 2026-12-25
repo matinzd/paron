@@ -15,26 +15,24 @@ group: Start
 This is for Linux on an Intel, AMD or ARM processor, and for a Mac with Apple silicon:
 
 ```sh
-mkdir -p ~/.local
-curl -fL "https://github.com/matinzd/paron/releases/download/v0.1.0-alpha.1/paron-$(uname -s)-$(uname -m).tar.gz" |
-    tar -xz -C ~/.local --strip-components=1
-export PATH="$HOME/.local/bin:$PATH"
-paron --version
+curl -fsSL https://paron.dev/install.sh | sh
 ```
 
-Put the line with `export` in the settings of your shell too, such as `~/.bashrc` or `~/.zshrc`.
+It puts Paron in `~/.local` and on the `PATH` of your shell. On Ubuntu 26.04 or newer, it also offers to install the packages and the Swift that a build needs, and it asks before each. At the end, it runs `paron doctor`, which names what is still missing.
 
-On Linux, the download also has [Swift Build](https://github.com/matinzd/paron/blob/master/docs/SWIFT_BUILD.md), the engine that Paron builds with. It needs glibc 2.35 or newer, as in Ubuntu 22.04. The licences of all parts are in `~/.local/lib/paron`.
+You can [read the script](https://paron.dev/install.sh) first. To install without questions, for example on a build server, end the command with `sh -s -- -y`. Run it again for a newer version.
 
-To remove Paron, or before you install another version:
+The download for Linux also has [Swift Build](https://github.com/matinzd/paron/blob/master/docs/SWIFT_BUILD.md), the engine that Paron builds with. It needs glibc 2.35 or newer, as in Ubuntu 22.04. The licences of all parts are in `~/.local/lib/paron`. The [list of releases](https://github.com/matinzd/paron/releases) has all versions.
+
+To remove Paron:
 
 ```sh
 rm -r ~/.local/bin/paron ~/.local/lib/paron
 ```
 
-The [list of releases](https://github.com/matinzd/paron/releases) has all versions.
-
 ## What else you need
+
+On Ubuntu 26.04 or newer, the installer does all of this except the SDK. On another Linux, install these parts yourself:
 
 | Part | On a Mac | On Linux |
 | --- | --- | --- |
@@ -46,13 +44,7 @@ The [list of releases](https://github.com/matinzd/paron/releases) has all versio
 
 Swift must have the same major and minor version as the compiler of the SDK. That is 6.4 for the SDK of Xcode 27. On Linux, every app needs it, also one with only Objective-C, C or C++: Swift Build is written in Swift.
 
-On Ubuntu 26.04, this installs the linker, its tools, and the libraries of C++ that Swift needs on Linux:
-
-```sh
-sudo apt install build-essential lld-21 llvm-21
-```
-
-For an older Ubuntu, get `lld-21` and `llvm-21` from [apt.llvm.org](https://apt.llvm.org).
+For an older Ubuntu and for Debian, `lld-21` and `llvm-21` are at [apt.llvm.org](https://apt.llvm.org). Install `build-essential` too: Swift needs its C++ libraries.
 
 ## Get the iOS SDK
 
