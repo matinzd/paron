@@ -70,10 +70,9 @@ Reviews and formats that are not known yet decide the date more than the rest.
   glass effect, and a dark and a tinted picture. How `Assets.car` stores the layers is not decoded.
 * **Test a compiled asset catalogue on a real device.** `Assets.car` has only been
   checked in the iOS 27.2 simulator, for images and for the home screen icon.
-* **Test an App Store upload with a compiled asset catalogue.** xtool reported
-  [uploads stuck in processing](https://github.com/xtool-org/xtool/pull/325) with a
-  catalogue written by a similar tool. The store may also ask for a loose 120×120 icon,
-  which a single 1024×1024 icon does not give here. Until this is tested, do not rely
+* **Test an App Store upload with a compiled asset catalogue.** An upload can get stuck in
+  processing when another tool than `actool` wrote the catalogue. The store may also ask for a loose
+  120×120 icon, which a single 1024×1024 icon does not give here. Until this is tested, do not rely
   on `paron` for a store build.
 * **Sanitizers, code coverage and link-time optimization on Linux.** They give a warning
   ([`LIMITATIONS.md`](LIMITATIONS.md#build-settings)). The first two need a library of the compiler
