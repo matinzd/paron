@@ -53,9 +53,7 @@ jobs:
       - run: scripts/build-release.sh out ${{ runner.os == 'Linux' && 'swift-build.tar.xz' || '' }}
 
       - name: Install it as in the guide
-        run: sh websites/public/install.sh
-        env:
-          PARON_DOWNLOAD: file://${{ github.workspace }}/out
+        run: PARON_DOWNLOAD="file://$PWD/out" sh websites/public/install.sh
 
       - name: The tag has the version of Paron
         if: github.ref_type == 'tag'
@@ -97,10 +95,8 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends ca-certificates curl
-          sh websites/public/install.sh -y | tee install.log
+          PARON_DOWNLOAD="file://$PWD/out" sh websites/public/install.sh -y | tee install.log
           test "$(grep '^FAIL' install.log | cut -c7-19)" = "$(printf 'iOS SDK      \nSwift modules')"
-        env:
-          PARON_DOWNLOAD: file://${{ github.workspace }}/out
 
   # Each release is a pre-release until Paron is ready for production: docs/PLAN.md.
   publish:
