@@ -32,9 +32,11 @@ CI job can compile them and hand them to the Linux build.
   rendering intents and with variants for light, dark and high contrast, in folders with
   or without a namespace.
 * Colours, with the same variants and with one for Display P3, and system colours. The
-  accent colour of the target becomes the app's tint.
+  accent colour of the target becomes the app's tint, and a widget gets its background colour.
 * The app icon, from one 1024×1024 image or one image for each size. `Info.plist` gets
-  the `CFBundleIcons` entries that `actool` would give.
+  the `CFBundleIcons` entries that `actool` would give. With
+  `ASSETCATALOG_COMPILER_STANDALONE_ICON_BEHAVIOR = none`, only `Assets.car` has the icon. The
+  value `all` is not supported.
 
 An image that does not compile ships as a loose file under the name `imageNamed:` tries,
 for example `Sample@2x.png`, and the build prints a warning. The app finds a PNG that way.

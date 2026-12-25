@@ -23,6 +23,11 @@ pub struct Options<'a> {
     pub app_icon: Option<&'a str>,
     /// `ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME`.
     pub accent_color: Option<&'a str>,
+    /// `ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME`.
+    pub widget_background_color: Option<&'a str>,
+    /// `ASSETCATALOG_COMPILER_STANDALONE_ICON_BEHAVIOR` is `none`: only `Assets.car` has the
+    /// icon.
+    pub no_icon_files: bool,
     /// The deployment target.
     pub minimum_os: Option<&'a str>,
     /// Write no `Assets.car`, because the app already has one: ship loose files.
@@ -39,6 +44,8 @@ pub struct Compiled {
     pub icon: Option<AppIcon>,
     /// The colour set that gives the app's tint, when it has a colour.
     pub accent_color: Option<String>,
+    /// The colour set behind a widget, when it has a colour.
+    pub widget_background_color: Option<String>,
     /// What did not make it, each one line.
     pub warnings: Vec<String>,
 }
@@ -68,6 +75,9 @@ pub fn compile(catalogs: &[PathBuf], options: Options<'_>) -> Result<Compiled, S
         compiler.folder(catalog, "")?;
     }
     compiler.app_icon()?;
+    if !catalogs.is_empty() {
+        compiler.missing_colors();
+    }
     compiler.color_sets()?;
     if !compiler.assets.is_empty() {
         let assets: Vec<Asset> = compiler.assets.into_values().collect();
@@ -439,7 +449,8 @@ impl Compiler<'_> {
                     self.warn(set, "the image set of the same name is left out");
                 }
                 let icon = self.home_screen_files(name, &entries);
-                if icon.files.is_empty() && icon.pad_files.is_empty() {
+                if !self.options.no_icon_files && icon.files.is_empty() && icon.pad_files.is_empty()
+                {
                     self.warn(
                         set,
                         "no smaller files are made of it: only Assets.car has it",
@@ -456,11 +467,27 @@ impl Compiler<'_> {
         Ok(())
     }
 
+    /// Warn of a colour that the target names and no catalogue has, in the words of `actool`.
+    fn missing_colors(&mut self) {
+        for (kind, name) in [
+            ("Accent", self.options.accent_color),
+            ("Background", self.options.widget_background_color),
+        ] {
+            let name = name.unwrap_or_default();
+            if !name.is_empty() && !self.color_sets.contains_key(name) {
+                let missing =
+                    format!("{kind} color ‘{name}’ is not present in any asset catalogs.");
+                self.out.warnings.push(missing);
+            }
+        }
+    }
+
     /// Compile the colour sets, after the images: a set of the same name as an image set
     /// becomes a part of that asset.
     fn color_sets(&mut self) -> Result<(), String> {
         let sets = std::mem::take(&mut self.color_sets);
         let accent = self.options.accent_color.filter(|name| !name.is_empty());
+        let background = self.options.widget_background_color;
         for (name, set) in sets {
             let contents = contents(&set)?;
             let mut colors: BTreeMap<Variant, Vec<u8>> = BTreeMap::new();
@@ -507,6 +534,9 @@ impl Compiler<'_> {
             if accent == Some(name.as_str()) {
                 self.out.accent_color = Some(name.clone());
             }
+            if background == Some(name.as_str()) {
+                self.out.widget_background_color = Some(name.clone());
+            }
             let asset = self.assets.entry(name.clone()).or_insert(Asset {
                 name,
                 renditions: Vec::new(),
@@ -520,7 +550,8 @@ impl Compiler<'_> {
     /// home screen icons at 2x.
     fn home_screen_files(&mut self, name: String, entries: &[Entry<'_>]) -> AppIcon {
         let mut icon = AppIcon::default();
-        for entry in entries.iter().filter(|entry| entry.variant.scale == 2) {
+        let wanted = |entry: &&Entry<'_>| entry.variant.scale == 2 && !self.options.no_icon_files;
+        for entry in entries.iter().filter(wanted) {
             let extension = extension(&entry.path);
             let (base, device) = match (size(entry.json), entry.variant.idiom) {
                 (Some("60x60"), 0 | PHONE) => (format!("{name}60x60"), ""),
@@ -1021,6 +1052,26 @@ mod tests {
             let key: Vec<u8> = key.into_iter().flat_map(u16::to_le_bytes).collect();
             assert!(data.windows(18).any(|bytes| bytes == key), "{key:?}");
         }
+    }
+
+    #[test]
+    fn a_widget_has_a_background_colour() {
+        let catalog = catalog("widget_color");
+        let red = r#"{"colors":[{"idiom":"universal","color":{"color-space":"srgb",
+            "components":{"red":"1","green":"0","blue":"0","alpha":"1"}}}]}"#;
+        add(&catalog, "Back.colorset", red, &[]);
+        let options = Options {
+            accent_color: Some("Tint"),
+            widget_background_color: Some("Back"),
+            ..Options::default()
+        };
+        let compiled = compile_one(&catalog, options);
+        assert_eq!(compiled.widget_background_color.as_deref(), Some("Back"));
+        assert_eq!(compiled.accent_color, None);
+        let missing = "Accent color ‘Tint’ is not present in any asset catalogs.";
+        assert_eq!(compiled.warnings, [missing]);
+        // Without a catalogue, Xcode does not call `actool`.
+        assert_eq!(compile(&[], options).unwrap(), Compiled::default());
     }
 
     #[test]
