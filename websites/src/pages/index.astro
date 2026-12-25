@@ -5,12 +5,12 @@ import Layout from "../layouts/Layout.astro";
 import { command } from "../site";
 
 // The numbers come from the first table of the coverage page.
-const table = (await getEntry("docs", "coverage"))!.body!;
+const rows = (await getEntry("docs", "coverage"))!.body!.split("\n").map((line) => line.split("|").map((cell) => cell.trim()));
 const areas = ["Storyboard elements", "Settings of those elements", "Layout attributes of a constraint", "Kinds of set in an asset catalogue"];
 const coverage = areas.map((area) => {
-  const row = table.split("\n").find((line) => line.startsWith(`| ${area} |`));
+  const row = rows.find(([, name]) => name === area);
   if (!row) throw new Error(`The coverage page has no row "${area}"`);
-  return row.split("|").slice(1, 4).map((cell) => cell.trim());
+  return row;
 });
 ---
 <Layout title="Paron: build iOS apps on Linux and macOS">
@@ -48,7 +48,6 @@ Everything a build needs is present.`} />
   </div>
   <pre class="pn-terminal" tabindex="0" aria-label="A build" set:html={`<span class="muted">$</span> ${command} xcodebuild -project MyApp.xcodeproj \\
     -target MyApp -sdk iphoneos build
-    Built <span class="muted">.build/MyApp/</span>MyApp.app for MyApp
 <span class="ok">** BUILD SUCCEEDED **</span>`} />
 </section>
 <section class="two">
@@ -59,10 +58,10 @@ Everything a build needs is present.`} />
   </div>
   <div class="pn-table" tabindex="0" role="region" aria-label="Coverage">
     <table>
-      <thead><tr><th>Area</th><th class="n">Apple has</th><th class="n">Same</th></tr></thead>
+      <thead><tr><th>Area</th><th class="n">Xcode supports</th><th class="n">Paron supports</th></tr></thead>
       <tbody>
-      {coverage.map(([area, total, same]) =>
-        <tr><th scope="row">{area}</th><td class="n">{total}</td><td class="n">{same}</td></tr>)}
+      {coverage.map(([, area, total, supported]) =>
+        <tr><th scope="row">{area}</th><td class="n">{total}</td><td class="n">{supported}</td></tr>)}
       </tbody>
     </table>
   </div>

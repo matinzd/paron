@@ -17,7 +17,8 @@ comes next is in [`PLAN.md`](PLAN.md).
 const HOW: &str = "
 What the columns mean:
 
-* **Same**: `paron` gives the same result as Apple's tool.
+* **Paron supports**: `paron` gives the same result as Apple's tool. The lists below call this
+  **Same**.
 * **Partly**: some values give the same result, and others stop the build.
 * **Refused**: the build stops, or prints a warning, and names what is missing.
 * **Differs**: it compiles, and the result is not the one of Apple's tool.
@@ -31,23 +32,19 @@ How each is measured:
   the two results are compared. A setting is tried on one element that has it, with one
   value for a number, a text or a colour, and with every value of an enumeration.
 * **Asset catalogues.** The kinds of set are the ones that `actool` tells from a plain
-  folder. **Same** only means that `paron` compiles the set without a warning. What it leaves
-  out of a set is in [`LIMITATIONS.md`](LIMITATIONS.md#asset-catalogues).
+  folder. Here, **Same** only means that `paron` compiles the set without a warning. What
+  it leaves out of a set is in [`LIMITATIONS.md`](LIMITATIONS.md#asset-catalogues).
 
-For projects there is no small file to compare, so the second table counts names. They come
-from the specification files of Xcode and from `xcodebuild -help`, and the code of `paron` is
-searched for each:
+For the files of a project and the options of `xcodebuild` there is no small file to compare,
+so the second table counts names. They come from the specification files of Xcode and from
+`xcodebuild -help`:
 
-* **Known**: the code uses the name. It may still ignore a part of it.
-* **Refused**: the build stops, or prints a warning, and names it.
-* **No effect**: it changes nothing in an app that `paron` can build.
-  [`idle.txt`](../crates/inventory/idle.txt) says why.
-* **Not known**: no code uses the name, and there is **no message**. A test fails when a build
-  setting gets here.
+* **Known**: `paron` takes it. It may still ignore a part of it.
+* **Refused**: the build stops and names it.
+* **Not known**: `paron` does not know the name.
 
-The arguments that a known build setting gives to a compiler or to the linker are those of
-`xcodebuild`: a test compares each value with the recording in
-`fixtures/BuildSettings/arguments.tsv`.
+Build settings and types of targets are not here: Swift Build applies them, and it is a part of
+Xcode too. What `paron` cannot build with it is in [`SWIFT_BUILD.md`](SWIFT_BUILD.md).
 ";
 
 /// Write the whole file.
@@ -65,21 +62,16 @@ pub fn render(record: &Record, coverage: &Coverage) -> String {
     by_status(&mut text, &coverage.sets);
     text.push_str("\n## Files that a compiler of Xcode reads\n\n");
     by_status(&mut text, &coverage.files);
-    text.push_str("\n## Product types\n\n");
-    by_status(&mut text, &coverage.products);
     text.push_str("\n## Options of `xcodebuild`\n\n");
     by_status(&mut text, &coverage.options);
-    text.push_str("\n## Build settings that Xcode writes into a new project\n\n");
-    by_status(&mut text, &coverage.new_project);
-    build_settings(&mut text, coverage);
     text
 }
 
 /// The two tables alone, for the summary of a CI run.
 pub fn summary(record: &Record, coverage: &Coverage) -> String {
     let mut text = format!(
-        "## Coverage\n\nWhat `paron` handles of what Xcode {} accepts. What is **Lost** or \
-         **Not known** gives no message.\n\n",
+        "## Coverage\n\nWhat `paron` handles of what Xcode {} accepts. What is **Lost** gives no \
+         message.\n\n",
         record.xcode
     );
     overview(&mut text, coverage);
@@ -88,7 +80,7 @@ pub fn summary(record: &Record, coverage: &Coverage) -> String {
 
 fn overview(text: &mut String, coverage: &Coverage) {
     text.push_str(
-        "| Area | Apple has | Same | Partly | Refused | Differs | Lost |\n\
+        "| Area | Xcode supports | Paron supports | Partly | Refused | Differs | Lost |\n\
          | --- | ---: | ---: | ---: | ---: | ---: | ---: |\n",
     );
     let count = |rows: &[&Row], status| rows.iter().filter(|row| row.status == status).count();
@@ -128,17 +120,16 @@ fn overview(text: &mut String, coverage: &Coverage) {
         text,
         "\nNot counted: {unconfirmed} fields of Interface Builder's inspectors that match no \
          setting found here. They are in the lists as **Not tested**.\n\n\
-         | Area, by name | Apple has | Known | Refused | No effect | Not known |\n\
-         | --- | ---: | ---: | ---: | ---: | ---: |"
+         | Area, by name | Xcode supports | Known | Refused | Not known |\n\
+         | --- | ---: | ---: | ---: | ---: |"
     );
     let mut line = |title: &str, rows: &[&Row]| {
         let _ = writeln!(
             text,
-            "| {title} | {} | {} | {} | {} | {} |",
+            "| {title} | {} | {} | {} | {} |",
             rows.len(),
             count(rows, Status::Named),
             count(rows, Status::Refused),
-            count(rows, Status::Idle),
             count(rows, Status::Unnamed),
         );
     };
@@ -146,18 +137,9 @@ fn overview(text: &mut String, coverage: &Coverage) {
         "Files that a compiler of Xcode reads",
         &Vec::from_iter(&coverage.files),
     );
-    line("Product types", &Vec::from_iter(&coverage.products));
     line(
         "Options of `xcodebuild`",
         &Vec::from_iter(&coverage.options),
-    );
-    line(
-        "Build settings that Xcode writes into a new project",
-        &Vec::from_iter(&coverage.new_project),
-    );
-    line(
-        "All build settings",
-        &Vec::from_iter(coverage.build_settings.values().flatten()),
     );
 }
 
@@ -199,32 +181,10 @@ fn elements(text: &mut String, coverage: &Coverage) {
     }
 }
 
-fn build_settings(text: &mut String, coverage: &Coverage) {
-    text.push_str(
-        "\n## All build settings\n\n\
-         The names are in `crates/inventory/apple.tsv`.\n\n\
-         | Specification | Settings | Known |\n| --- | ---: | ---: |\n",
-    );
-    for (area, rows) in &coverage.build_settings {
-        let used = rows
-            .iter()
-            .filter(|row| row.status == Status::Named)
-            .count();
-        let _ = writeln!(text, "| {area} | {} | {used} |", rows.len());
-    }
-    let rows = coverage.build_settings.values().flatten();
-    let known: Vec<Row> = rows
-        .filter(|row| matches!(row.status, Status::Named | Status::Refused))
-        .cloned()
-        .collect();
-    text.push('\n');
-    by_status(text, &known);
-}
-
 /// The names, in one list for each status.
 fn by_status(text: &mut String, rows: &[Row]) {
-    use Status::{Differs, Idle, Lost, Named, Partly, Refused, Same, Unnamed};
-    for status in [Lost, Differs, Unnamed, Refused, Partly, Idle, Same, Named] {
+    use Status::{Differs, Lost, Named, Partly, Refused, Same, Unnamed};
+    for status in [Lost, Differs, Unnamed, Refused, Partly, Same, Named] {
         let names = rows.iter().filter(|row| row.status == status);
         list(text, title(status), names.map(|row| row.name.as_str()));
     }
@@ -257,7 +217,6 @@ fn title(status: Status) -> &'static str {
         Status::Refused => "Refused",
         Status::Differs => "Differs",
         Status::Lost => "Lost",
-        Status::Idle => "No effect",
         Status::Named => "Known",
         Status::Unnamed => "Not known",
     }
@@ -265,8 +224,6 @@ fn title(status: Status) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeMap;
-
     use super::*;
 
     #[test]
@@ -284,10 +241,7 @@ mod tests {
             features: Vec::new(),
             sets: vec![set],
             options: Vec::new(),
-            products: Vec::new(),
             files: Vec::new(),
-            build_settings: BTreeMap::new(),
-            new_project: Vec::new(),
         };
         let text = summary(&record, &coverage);
         assert!(text.contains("Xcode 27.2"), "{text}");

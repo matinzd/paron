@@ -1,0 +1,40 @@
+Let `swbuild` answer with the team of the project, so that `$(AppIdentifierPrefix)` and
+`$(TeamIdentifierPrefix)` have a value, as in Xcode. See docs/SWIFT_BUILD.md.
+
+This patch has lines of Swift Build, https://github.com/swiftlang/swift-build, from the file that it
+changes. These lines stay under its licence, which is in LICENSE.txt. The notice of
+that file:
+
+  This source file is part of the Swift open source project
+
+  Copyright (c) 2025 Apple Inc. and the Swift project authors
+  Licensed under Apache License v2.0 with Runtime Library Exception
+
+  See http://swift.org/LICENSE.txt for license information
+  See http://swift.org/CONTRIBUTORS.txt for the list of Swift project authors
+
+  ===----------------------------------------------------------------------===//
+
+--- a/Sources/SwiftBuild/ConsoleCommands/SWBServiceConsoleBuildCommand.swift
++++ b/Sources/SwiftBuild/ConsoleCommands/SWBServiceConsoleBuildCommand.swift
+@@ -491,15 +491,17 @@
+     public func provisioningTaskInputs(targetGUID: String, provisioningSourceData: SWBProvisioningTaskInputsSourceData) async -> SWBProvisioningTaskInputs {
+         let identity = provisioningSourceData.signingCertificateIdentifier
+         if identity == "-" {
++            // The entitlements and the Info.plist of an app can name the team.
++            let prefix = provisioningSourceData.teamID.map { $0.isEmpty ? "" : $0 + "." } ?? ""
+             let signedEntitlements = provisioningSourceData.entitlementsDestination == "Signature"
+-            ? provisioningSourceData.productTypeEntitlements.merging(["application-identifier": .plString(provisioningSourceData.bundleIdentifier)], uniquingKeysWith: { _, new in new }).merging(provisioningSourceData.projectEntitlements ?? [:], uniquingKeysWith: { _, new in new })
++            ? provisioningSourceData.productTypeEntitlements.merging(["application-identifier": .plString(prefix + provisioningSourceData.bundleIdentifier)], uniquingKeysWith: { _, new in new }).merging(provisioningSourceData.projectEntitlements ?? [:], uniquingKeysWith: { _, new in new })
+             : [:]
+ 
+             let simulatedEntitlements = provisioningSourceData.entitlementsDestination == "__entitlements"
+-            ? provisioningSourceData.productTypeEntitlements.merging(["application-identifier": .plString(provisioningSourceData.bundleIdentifier)], uniquingKeysWith: { _, new in new }).merging(provisioningSourceData.projectEntitlements ?? [:], uniquingKeysWith: { _, new in new })
++            ? provisioningSourceData.productTypeEntitlements.merging(["application-identifier": .plString(prefix + provisioningSourceData.bundleIdentifier)], uniquingKeysWith: { _, new in new }).merging(provisioningSourceData.projectEntitlements ?? [:], uniquingKeysWith: { _, new in new })
+             : [:]
+ 
+-            return SWBProvisioningTaskInputs(identityHash: "-", identityName: "-", profileName: nil, profileUUID: nil, profilePath: nil, designatedRequirements: nil, signedEntitlements: signedEntitlements.merging(provisioningSourceData.sdkRoot.contains("simulator") ? ["get-task-allow": .plBool(true)] : [:], uniquingKeysWith: { _, new  in new }), simulatedEntitlements: simulatedEntitlements, appIdentifierPrefix: nil, teamIdentifierPrefix: nil, isEnterpriseTeam: nil, keychainPath: nil, errors: [], warnings: [])
++            return SWBProvisioningTaskInputs(identityHash: "-", identityName: "-", profileName: nil, profileUUID: nil, profilePath: nil, designatedRequirements: nil, signedEntitlements: signedEntitlements.merging(provisioningSourceData.sdkRoot.contains("simulator") ? ["get-task-allow": .plBool(true)] : [:], uniquingKeysWith: { _, new  in new }), simulatedEntitlements: simulatedEntitlements, appIdentifierPrefix: prefix, teamIdentifierPrefix: prefix, isEnterpriseTeam: nil, keychainPath: nil, errors: [], warnings: [])
+         } else if identity.isEmpty {
+             return SWBProvisioningTaskInputs()
+         } else {

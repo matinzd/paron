@@ -1,0 +1,100 @@
+name: Release
+
+# Makes the downloads of Paron, and installs each one to try it. Only a tag publishes them, such as
+# v0.1.0-alpha.1. The version is in Cargo.toml.
+on:
+  pull_request:
+    paths:
+      - .github/release-notes.md
+      - .github/workflows/release.yml
+      - scripts/build-release.sh
+  push:
+    tags: [v*]
+  workflow_dispatch:
+
+# A new commit stops the older run of a pull request. A run for a tag finishes, so that a release is
+# never stopped halfway.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          # An old system, for the same reason as in swift-build.yml.
+          - runner: ubuntu-26.04
+            container: swift:6.4-jammy
+          - runner: ubuntu-26.04-arm
+            container: swift:6.4-jammy
+          - runner: macos-26
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.container }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust and get Swift Build
+        if: runner.os == 'Linux'
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential ca-certificates curl xz-utils
+          curl -sSf https://sh.rustup.rs \
+            | sh -s -- -y --default-toolchain none --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+          version=$(sed -n 's/^version=//p' scripts/build-swift-build.sh)
+          curl -fsSL -o swift-build.tar.xz \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/swift-build-$version/swift-build-$version-linux-$(uname -m).tar.xz"
+
+      - run: scripts/build-release.sh out ${{ runner.os == 'Linux' && 'swift-build.tar.xz' || '' }}
+
+      - name: Install it as in the guide
+        run: |
+          mkdir -p ~/.local
+          tar -xzf out/paron-*.tar.gz -C ~/.local --strip-components=1
+          ~/.local/bin/paron --version
+
+      - name: The tag has the version of Paron
+        if: github.ref_type == 'tag'
+        run: test "$(~/.local/bin/paron --version)" = "paron ${GITHUB_REF_NAME#v}"
+
+      # Without an SDK, a build is not possible here.
+      - name: Paron finds its Swift Build, and that starts
+        if: runner.os == 'Linux'
+        run: |
+          ~/.local/bin/paron doctor | grep '^ok *Swift Build'
+          ~/.local/lib/paron/swift-build/swbuild --help
+
+      - name: Build an app
+        if: runner.os == 'macOS'
+        run: |
+          ~/.local/bin/paron xcodebuild -project fixtures/HelloSwiftUI/HelloSwiftUI.xcodeproj \
+            -target HelloSwiftUI -sdk iphonesimulator build
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.runner }}
+          path: out
+
+  # Each release is a pre-release until Paron is ready for production: docs/PLAN.md.
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: out
+          merge-multiple: true
+      - run: |
+          gh release create "$GITHUB_REF_NAME" --title "Paron ${GITHUB_REF_NAME#v}" \
+              --notes-file .github/release-notes.md \
+              --verify-tag --prerelease --latest=false out/paron-*.tar.gz
+        env:
+          GH_TOKEN: ${{ github.token }}

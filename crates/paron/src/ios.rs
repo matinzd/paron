@@ -59,15 +59,15 @@ impl IosSdk {
     /// Find an SDK: the explicit path, then `$IPHONEOS_SDK`, then the places
     /// Xcode installs one (useful when running on a Mac).
     pub fn discover(explicit: Option<&Path>) -> Option<IosSdk> {
-        if let Some(path) = explicit {
-            if let Some(sdk) = Self::open(path) {
-                return Some(sdk);
-            }
+        if let Some(path) = explicit
+            && let Some(sdk) = Self::open(path)
+        {
+            return Some(sdk);
         }
-        if let Some(path) = std::env::var_os("IPHONEOS_SDK") {
-            if let Some(sdk) = Self::open(Path::new(&path)) {
-                return Some(sdk);
-            }
+        if let Some(path) = std::env::var_os("IPHONEOS_SDK")
+            && let Some(sdk) = Self::open(Path::new(&path))
+        {
+            return Some(sdk);
         }
         let candidates = [
             "/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk",
@@ -83,15 +83,15 @@ impl IosSdk {
 
     /// Find the simulator SDK: `$IPHONESIMULATOR_SDK`, then the Xcode install.
     pub fn discover_simulator(explicit: Option<&Path>) -> Option<IosSdk> {
-        if let Some(path) = explicit {
-            if let Some(sdk) = Self::open(path) {
-                return Some(sdk);
-            }
+        if let Some(path) = explicit
+            && let Some(sdk) = Self::open(path)
+        {
+            return Some(sdk);
         }
-        if let Some(path) = std::env::var_os("IPHONESIMULATOR_SDK") {
-            if let Some(sdk) = Self::open(Path::new(&path)) {
-                return Some(sdk);
-            }
+        if let Some(path) = std::env::var_os("IPHONESIMULATOR_SDK")
+            && let Some(sdk) = Self::open(Path::new(&path))
+        {
+            return Some(sdk);
         }
         let candidates = [
             "/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator.sdk",
@@ -103,60 +103,6 @@ impl IosSdk {
             }
         }
         None
-    }
-
-    /// The platform name a Mach-O linker expects.
-    pub fn platform_name(&self) -> &'static str {
-        if self.simulator {
-            "ios-simulator"
-        } else {
-            "ios"
-        }
-    }
-
-    /// The `-mios-version-min` value: the project's deployment target when it
-    /// has one, else the SDK version.
-    pub fn deployment_target(&self, requested: Option<&str>) -> String {
-        match requested {
-            Some(value) if !value.trim().is_empty() => value.trim().to_string(),
-            _ => self.version.clone(),
-        }
-    }
-
-    /// Arguments for compiling one source file to an iOS object.
-    pub fn compile_args(&self, deployment: &str, arch: &str) -> Vec<String> {
-        vec![
-            "-target".to_string(),
-            format!("{arch}-apple-ios{deployment}"),
-            "-isysroot".to_string(),
-            self.root.to_string_lossy().into_owned(),
-            format!("-F{}", self.frameworks_dir().to_string_lossy()),
-            format!("-mios-version-min={deployment}"),
-        ]
-    }
-
-    /// Arguments for linking, including the linker that can produce Mach-O.
-    pub fn link_args(&self, deployment: &str, arch: &str, linker: Option<&Path>) -> Vec<String> {
-        let mut args = vec![
-            "-target".to_string(),
-            format!("{arch}-apple-ios{deployment}"),
-            "-isysroot".to_string(),
-            self.root.to_string_lossy().into_owned(),
-            format!("-F{}", self.frameworks_dir().to_string_lossy()),
-            format!("-L{}", self.root.join("usr/lib").to_string_lossy()),
-        ];
-        if let Some(dir) = linker {
-            args.push(format!("-B{}", dir.to_string_lossy()));
-        }
-        args.push("-fuse-ld=lld".to_string());
-        args.push(format!(
-            "-Wl,-platform_version,ios,{deployment},{deployment}"
-        ));
-        args
-    }
-
-    pub fn frameworks_dir(&self) -> PathBuf {
-        self.root.join("System/Library/Frameworks")
     }
 }
 
@@ -275,28 +221,18 @@ pub struct SwiftToolchain {
     /// The build tag the SDK's interfaces were produced by, e.g.
     /// `swiftlang-6.4.2.1.9`.
     pub expected_tag: Option<String>,
-    /// A resource directory to force, from `$SWIFT_RESOURCE_DIR`.
-    pub resource_dir: Option<PathBuf>,
     /// The Swift version the SDK's interfaces were built with, if knowable.
     pub expected_version: Option<String>,
 }
 
 impl SwiftToolchain {
-    /// What the SDK says about its Swift modules, and any resource directory the
-    /// caller insists on.
-    ///
-    /// A compiler that ships with the same toolchain as the SDK needs nothing:
-    /// `-sdk` is enough for it to find the platform's modules *and* its own
-    /// `SwiftShims`. `$SWIFT_RESOURCE_DIR` therefore only takes effect when it is
-    /// set, and it is not a substitute for a matching compiler — the shims live
-    /// in the toolchain, not in the SDK.
+    /// What the SDK says about its Swift modules.
     pub fn for_sdk(sdk: &IosSdk) -> Option<SwiftToolchain> {
         let in_sdk = sdk.root.join("usr/lib/swift");
         let interface = interface_text(&in_sdk)?;
         Some(SwiftToolchain {
             expected_version: interface_swift_version(&in_sdk),
             expected_tag: interface_swift_tag(&interface),
-            resource_dir: std::env::var_os("SWIFT_RESOURCE_DIR").map(PathBuf::from),
         })
     }
 
@@ -315,64 +251,6 @@ impl SwiftToolchain {
         // tag is not a reason to refuse.
         Some(matches_version(&text, expected))
     }
-
-    /// Arguments that point the compiler at the SDK's Swift modules, and at the
-    /// builtin headers of the C compiler behind the importer.
-    ///
-    /// The second part matters: `-resource-dir` redirects the Swift resources, so
-    /// the importer no longer finds `stdbool.h` and friends on its own, and
-    /// everything that touches a C header fails with "file not found" rather than
-    /// anything resembling the cause.
-    pub fn arguments(&self, swiftc: &Path) -> Vec<String> {
-        let mut argv = Vec::new();
-        if let Some(dir) = &self.resource_dir {
-            argv.push("-resource-dir".to_string());
-            argv.push(dir.to_string_lossy().into_owned());
-        }
-        if self.resource_dir.is_some() {
-            if let Some(include) = clang_builtin_include(swiftc) {
-                argv.push("-Xcc".to_string());
-                argv.push("-isystem".to_string());
-                argv.push("-Xcc".to_string());
-                argv.push(include.to_string_lossy().into_owned());
-            }
-        }
-        argv
-    }
-}
-
-/// The builtin C headers shipped with the C compiler behind `swiftc`, at
-/// `<toolchain>/usr/lib/clang/<version>/include`.
-pub fn clang_builtin_include(swiftc: &Path) -> Option<PathBuf> {
-    // `swiftc` may be a bare name resolved through PATH; the layout is only
-    // discoverable from a real path.
-    let resolved = if swiftc.components().count() > 1 {
-        swiftc.to_path_buf()
-    } else {
-        resolve_on_path(swiftc.as_os_str().to_str().unwrap_or("swiftc"))?
-    };
-    let bin = resolved.parent()?;
-    let lib = bin.parent()?.join("lib/clang");
-    let mut candidates: Vec<PathBuf> = fs::read_dir(&lib)
-        .ok()?
-        .filter_map(|entry| entry.ok())
-        .map(|entry| entry.path().join("include"))
-        .filter(|include| include.join("stdbool.h").exists())
-        .collect();
-    candidates.sort();
-    candidates.pop() // newest version wins
-}
-
-/// Resolve a bare program name through `$PATH`.
-fn resolve_on_path(name: &str) -> Option<PathBuf> {
-    let path = std::env::var_os("PATH")?;
-    for dir in std::env::split_paths(&path) {
-        let candidate = dir.join(name);
-        if candidate.is_file() {
-            return Some(candidate);
-        }
-    }
-    None
 }
 
 /// The Swift version from a `.swiftinterface` header, e.g. `6.4.2` from
@@ -583,29 +461,12 @@ mod tests {
         let sdk = IosSdk::open(&root).expect("sdk should open");
         assert_eq!(sdk.name, "iOS 27.2");
         assert_eq!(sdk.version, "27.2");
-        assert_eq!(sdk.frameworks_dir(), root.join("System/Library/Frameworks"));
     }
 
     #[test]
     fn rejects_a_directory_that_is_not_an_sdk() {
         let dir = temp_dir("reject");
         assert!(IosSdk::open(&dir).is_none());
-    }
-
-    #[test]
-    fn compile_arguments_target_ios_with_the_sdk_as_sysroot() {
-        let dir = temp_dir("compile");
-        let root = fake_sdk(&dir);
-        let sdk = IosSdk::open(&root).unwrap();
-        let args = sdk.compile_args("17.0", "arm64");
-        assert_eq!(args[1], "arm64-apple-ios17.0");
-        assert!(args.contains(&"-isysroot".to_string()));
-        assert!(args.contains(&root.to_string_lossy().into_owned()));
-        assert!(args.iter().any(|a| a == "-mios-version-min=17.0"));
-        assert!(
-            args.iter()
-                .any(|a| a.ends_with("System/Library/Frameworks"))
-        );
     }
 
     #[test]
@@ -622,29 +483,6 @@ mod tests {
         for _ in 0..2 {
             prepare_stubs(&source, &dir.join("out")).unwrap();
         }
-    }
-
-    #[test]
-    fn link_arguments_select_a_macho_linker_and_platform_version() {
-        let dir = temp_dir("link");
-        let root = fake_sdk(&dir);
-        let sdk = IosSdk::open(&root).unwrap();
-        let linker = PathBuf::from("/usr/lib/llvm-20/bin");
-        let args = sdk.link_args("17.0", "arm64", Some(&linker));
-        assert!(args.contains(&"-fuse-ld=lld".to_string()));
-        assert!(args.contains(&"-B/usr/lib/llvm-20/bin".to_string()));
-        assert!(args.contains(&"-Wl,-platform_version,ios,17.0,17.0".to_string()));
-        assert!(args.iter().any(|a| a.ends_with("usr/lib")));
-    }
-
-    #[test]
-    fn deployment_target_prefers_the_projects_value() {
-        let dir = temp_dir("deployment");
-        let root = fake_sdk(&dir);
-        let sdk = IosSdk::open(&root).unwrap();
-        assert_eq!(sdk.deployment_target(Some("15.0")), "15.0");
-        assert_eq!(sdk.deployment_target(None), "27.2");
-        assert_eq!(sdk.deployment_target(Some("   ")), "27.2");
     }
 
     #[test]
@@ -673,55 +511,6 @@ mod tests {
     }
 
     #[test]
-    fn a_toolchain_reports_its_arguments_and_resource_dir() {
-        let dir = temp_dir("swiftargs");
-        let modules = dir.join("Swift.swiftmodule");
-        fs::create_dir_all(&modules).unwrap();
-        fs::write(
-            modules.join("x.swiftinterface"),
-            "// swift-compiler-version: Apple Swift version 6.4.2 effective-5.10\n",
-        )
-        .unwrap();
-        let toolchain = SwiftToolchain {
-            resource_dir: Some(dir.clone()),
-            expected_version: interface_swift_version(&dir),
-            expected_tag: None,
-        };
-        let argv = toolchain.arguments(Path::new("/nonexistent/swiftc"));
-        assert_eq!(argv[0], "-resource-dir");
-        assert_eq!(argv[1], dir.to_string_lossy());
-
-        // Without an explicit resource directory nothing is added: a compiler
-        // shipped with the SDK's toolchain finds the modules through `-sdk` and
-        // finds its own `SwiftShims`, which a redirected resource directory
-        // hides.
-        let hosts_own = SwiftToolchain {
-            resource_dir: None,
-            expected_version: None,
-            expected_tag: None,
-        };
-        assert!(
-            hosts_own
-                .arguments(Path::new("/nonexistent/swiftc"))
-                .is_empty()
-        );
-
-        // A real toolchain also points the importer at its C builtin headers.
-        let fake_toolchain = dir.clone();
-        let bin = fake_toolchain.join("bin");
-        let include = fake_toolchain.join("lib/clang/21/include");
-        fs::create_dir_all(&bin).unwrap();
-        fs::create_dir_all(&include).unwrap();
-        fs::write(include.join("stdbool.h"), "").unwrap();
-        let swiftc = bin.join("swiftc");
-        assert_eq!(clang_builtin_include(&swiftc), Some(include.clone()));
-        let argv = toolchain.arguments(&swiftc);
-        assert!(argv.contains(&"-isystem".to_string()));
-        assert!(argv.iter().any(|a| a.ends_with("lib/clang/21/include")));
-        assert_eq!(toolchain.expected_version.as_deref(), Some("6.4.2"));
-    }
-
-    #[test]
     fn the_simulator_sdk_is_told_apart_from_the_device_one() {
         let dir = temp_dir("simulator");
         let root = dir.join("iPhoneSimulator.sdk");
@@ -733,7 +522,6 @@ mod tests {
         .unwrap();
         let sdk = IosSdk::open(&root).expect("opens");
         assert!(sdk.simulator);
-        assert_eq!(sdk.platform_name(), "ios-simulator");
     }
 
     #[test]

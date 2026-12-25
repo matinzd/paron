@@ -11,6 +11,8 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::pbxproj::{PbxObject, PbxProject};
+
 /// What a scheme asks for.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Scheme {
@@ -23,6 +25,8 @@ pub struct Scheme {
     pub has_build_scripts: bool,
     /// The configuration the run action uses, if it says.
     pub launch_configuration: Option<String>,
+    /// The configuration the archive action uses, if it says.
+    pub archive_configuration: Option<String>,
 }
 
 /// One `<BuildActionEntry>` of a scheme.
@@ -30,9 +34,14 @@ pub struct Scheme {
 pub struct BuildEntry {
     /// The target's name as the entry refers to it (`BlueprintName`).
     pub target: String,
+    /// The project that has the target, from the folder of the project or workspace of the
+    /// scheme.
+    pub project: Option<String>,
     /// Whether the entry is built for running (the ones `xcodebuild build`
     /// builds).
     pub build_for_running: bool,
+    /// Whether the entry is built for an archive.
+    pub build_for_archiving: bool,
     /// A configuration named on the entry itself, overriding the action's.
     pub configuration: Option<String>,
 }
@@ -93,16 +102,57 @@ pub fn names(project: &Path) -> Vec<String> {
         };
         for entry in entries.flatten() {
             let path = entry.path();
-            if path.extension().and_then(|e| e.to_str()) == Some("xcscheme") {
-                if let Some(name) = path.file_stem().and_then(|s| s.to_str()) {
-                    found.push(name.to_string());
-                }
+            if path.extension().and_then(|e| e.to_str()) == Some("xcscheme")
+                && let Some(name) = path.file_stem().and_then(|s| s.to_str())
+            {
+                found.push(name.to_string());
             }
         }
     }
     found.sort();
     found.dedup();
     found
+}
+
+/// The names that `-scheme` takes for a project.
+///
+/// Xcode makes a scheme for each target that no file of a scheme builds, except for tests of
+/// something else and for the extension that is the code of a watch app.
+pub fn names_with_targets(folder: &Path, project: &PbxProject) -> Vec<String> {
+    let mut names = names(folder);
+    let schemes = names.iter().filter_map(|it| load(folder, it));
+    // A scheme can also build a target of another project, with the same name.
+    let file = |it: &&Path| it.extension().is_some_and(|it| it == "xcodeproj");
+    let own = folder.ancestors().find(file).unwrap_or(folder);
+    let is_own = |entry: &BuildEntry| {
+        let project = entry.project.as_deref();
+        project.is_none_or(|it| own.with_file_name(it) == own)
+    };
+    let built: Vec<String> = schemes
+        .flat_map(|it| it.build_entries)
+        .filter(is_own)
+        .map(|it| it.target)
+        .collect();
+    let is = |target: &PbxObject, kinds: &[&str]| {
+        let kind = target.string("productType").unwrap_or_default();
+        kinds.iter().any(|it| kind.ends_with(it))
+    };
+    let is_test = |it: &&PbxObject| is(it, &[".bundle.unit-test", ".bundle.ui-testing"]);
+    let mut targets = project.targets();
+    if !targets.iter().all(is_test) {
+        targets.retain(|it| !is_test(it));
+    }
+    targets.retain(|it| !is(it, &[".watchkit2-extension"]));
+    let made = targets.iter().filter_map(|it| it.string("name"));
+    names.extend(made.filter(|it| !built.contains(it)));
+    sort(&mut names);
+    names
+}
+
+/// In the order of Xcode.
+pub fn sort(names: &mut Vec<String>) {
+    names.sort_by_key(|it| (it.to_lowercase(), it.clone()));
+    names.dedup();
 }
 
 /// Parse a scheme document.
@@ -120,14 +170,19 @@ pub fn parse(text: &str, name: &str) -> Result<Scheme, String> {
         ..Scheme::default()
     };
 
-    // The launch action's configuration: the attribute on the LaunchAction tag.
-    if let Some(position) = text.find("<LaunchAction") {
+    // The configuration of an action is an attribute on its tag.
+    let configuration_of = |action: &str| {
+        let Some(position) = text.find(&format!("<{action}")) else {
+            return Ok(None);
+        };
         let tag = &text[position..];
-        let end = tag.find('>').ok_or("unterminated <LaunchAction>")?;
-        if let Some(value) = attribute(&tag[..end], "buildConfiguration") {
-            scheme.launch_configuration = Some(value);
-        }
-    }
+        let end = tag
+            .find('>')
+            .ok_or_else(|| format!("unterminated <{action}>"))?;
+        Ok::<_, String>(attribute(&tag[..end], "buildConfiguration"))
+    };
+    scheme.launch_configuration = configuration_of("LaunchAction")?;
+    scheme.archive_configuration = configuration_of("ArchiveAction")?;
 
     let build_action = text.split_once("<BuildAction").map_or("", |(_, rest)| rest);
     let build_action = build_action.split("</BuildAction>").next().unwrap_or("");
@@ -139,9 +194,7 @@ pub fn parse(text: &str, name: &str) -> Result<Scheme, String> {
         let entry = &rest[position..];
         let end = entry.find('>').ok_or("unterminated <BuildActionEntry>")?;
         let tag = &entry[..end];
-        let build_for_running = attribute(tag, "buildForRunning")
-            .map(|value| value != "NO")
-            .unwrap_or(true);
+        let is_built_for = |action| attribute(tag, action).is_none_or(|value| value != "NO");
         let configuration = attribute(tag, "buildConfiguration");
 
         // The target is named by the entry's <BuildableReference>.
@@ -152,7 +205,10 @@ pub fn parse(text: &str, name: &str) -> Result<Scheme, String> {
         if let Some(target) = target {
             scheme.build_entries.push(BuildEntry {
                 target,
-                build_for_running,
+                project: attribute(body, "ReferencedContainer")
+                    .and_then(|it| it.strip_prefix("container:").map(str::to_string)),
+                build_for_running: is_built_for("buildForRunning"),
+                build_for_archiving: is_built_for("buildForArchiving"),
                 configuration,
             });
         }
@@ -165,14 +221,20 @@ pub fn parse(text: &str, name: &str) -> Result<Scheme, String> {
     Ok(scheme)
 }
 
-/// The value of `name="..."` in an XML tag or attribute list, with entities
-/// decoded: a target called `A & B` is written `A &amp; B`.
+/// The value of `name = "..."` in an XML tag or attribute list, with entities
+/// decoded: a target called `A & B` is written `A &amp; B`. Xcode writes the
+/// spaces around the `=`, and other tools leave them out.
 fn attribute(text: &str, name: &str) -> Option<String> {
-    let needle = format!("{name}=\"");
-    let start = text.find(&needle)? + needle.len();
-    let rest = &text[start..];
-    let end = rest.find('"')?;
-    Some(decode_entities(&rest[..end]))
+    let value = |(start, _)| {
+        let before: &str = &text[..start];
+        if !before.is_empty() && !before.ends_with(char::is_whitespace) {
+            return None;
+        }
+        let rest = text[start + name.len()..].trim_start();
+        let rest = rest.strip_prefix('=')?.trim_start().strip_prefix('"')?;
+        Some(decode_entities(&rest[..rest.find('"')?]))
+    };
+    text.match_indices(name).find_map(value)
 }
 
 /// Remove `<!-- ... -->`, which may hold elements that look like the real ones.
@@ -284,8 +346,25 @@ mod tests {
         assert_eq!(scheme.build_entries.len(), 2);
         assert_eq!(scheme.build_entries[0].target, "App");
         assert!(scheme.build_entries[0].build_for_running);
+        let project = scheme.build_entries[0].project.as_deref();
+        assert_eq!(project, Some("App.xcodeproj"));
         assert_eq!(scheme.build_entries[1].target, "Helper");
         assert!(!scheme.build_entries[1].build_for_running);
+        assert!(scheme.build_entries[1].build_for_archiving);
+        let text = SAMPLE.replacen("buildForArchiving=\"YES\"", "buildForArchiving=\"NO\"", 1);
+        let scheme = parse(&text, "App").unwrap();
+        assert!(!scheme.build_entries[0].build_for_archiving);
+    }
+
+    #[test]
+    fn the_spaces_of_xcode_change_nothing() {
+        let text = SAMPLE.replace('=', " = ");
+        let spaced = parse(&text, "App").unwrap();
+        assert_eq!(spaced, parse(SAMPLE, "App").unwrap());
+        assert_eq!(
+            attribute("aName = \"1\" Name = \"2\"", "Name").unwrap(),
+            "2"
+        );
     }
 
     #[test]
@@ -325,6 +404,61 @@ mod tests {
     #[test]
     fn rejects_a_document_that_is_not_a_scheme() {
         parse("<notascheme/>", "X").unwrap_err();
+    }
+
+    #[test]
+    fn a_project_without_schemes_has_one_for_each_target() {
+        let names = |targets: &[(&str, &str)]| {
+            let target = |(name, kind): &(&str, &str)| {
+                format!(
+                    "{name} = {{ isa = PBXNativeTarget; name = {name}; \
+                     productType = \"com.apple.product-type.{kind}\"; }};"
+                )
+            };
+            let targets: String = targets.iter().map(target).collect();
+            let text = format!(
+                "// !$*UTF8*$!\n{{ objects = {{ P = {{ isa = PBXProject; }}; {targets} }}; \
+                 rootObject = P; }}"
+            );
+            let project = PbxProject::parse(text.as_bytes()).unwrap();
+            names_with_targets(Path::new("/nowhere/App.xcodeproj"), &project)
+        };
+        let tests = ("Specs", "bundle.unit-test");
+        let screens = ("Screens", "bundle.ui-testing");
+        assert_eq!(
+            names(&[("Kit", "framework"), tests, ("App", "application")]),
+            ["App", "Kit"]
+        );
+        assert_eq!(names(&[tests, screens]), ["Screens", "Specs"]);
+        let clock = ("Clock", "watchkit2-extension");
+        assert_eq!(
+            names(&[clock, ("iPad", "tool"), ("Jam", "tool")]),
+            ["iPad", "Jam"]
+        );
+    }
+
+    /// Xcode 27.2 lists the same schemes for such a project.
+    #[test]
+    fn a_target_of_another_project_does_not_take_the_place_of_an_own_one() {
+        let folder = std::env::temp_dir().join(format!("paron_own_{}", std::process::id()));
+        let folder = folder.join("App.xcodeproj");
+        let shared = folder.join("xcshareddata/xcschemes");
+        std::fs::create_dir_all(&shared).unwrap();
+        let text = "{ objects = { P = {isa = PBXProject; }; T = {isa = PBXNativeTarget; \
+                    name = Helper; productType = \"com.apple.product-type.framework\"; }; }; \
+                    rootObject = P; }";
+        let project = PbxProject::parse(text.as_bytes()).unwrap();
+        for (container, expected) in [
+            ("App.xcodeproj", &["Other"][..]),
+            ("Lib.xcodeproj", &["Helper", "Other"]),
+        ] {
+            let text = SAMPLE.replace("container:App.xcodeproj", &format!("container:{container}"));
+            std::fs::write(shared.join("Other.xcscheme"), text).unwrap();
+            for path in [&folder, &folder.join("project.pbxproj")] {
+                assert_eq!(names_with_targets(path, &project), expected);
+            }
+        }
+        std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
     }
 
     #[test]

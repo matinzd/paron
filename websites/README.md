@@ -6,7 +6,6 @@ The start page and the documentation of Paron, for paron.dev. Made with
 ```sh
 npm ci
 npm run dev     # look at the site on http://localhost:4321
-npm test        # build the site, and find broken links
 npm run build   # write the site to dist/
 ```
 
@@ -39,6 +38,15 @@ The pages are plain Markdown, and GitHub shows them well too.
 
 The text was checked against commit `58c7237` of this repository. The numbers in
 `src/content/docs/coverage.md` come from `docs/COVERAGE.md`: when that file changes, copy them.
+
+## Putting it online
+
+`.github/workflows/website.yml` builds the site and checks its links with
+[lychee](https://lychee.cli.rs) for each pull request. A push to `master` that changes the site
+also puts it online on paron.dev, with GitHub Pages.
+
+The site is built for paron.dev only. The domain is in the settings of the repository, under
+**Pages**, and in `astro.config.js`.
 
 ## Licences
 

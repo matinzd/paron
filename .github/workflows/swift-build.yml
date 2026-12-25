@@ -1,0 +1,58 @@
+name: Swift Build
+
+# Compiles the Swift Build that Paron uses, for each processor. It takes long and changes seldom, so
+# it runs only when one of its files changes. A tag such as swift-build-6.4.4-2 makes a
+# pre-release, because the latest release of this repository is for Paron itself.
+on:
+  pull_request:
+    paths:
+      - docker/swift-build/**
+      - scripts/build-swift-build.sh
+      - .github/workflows/swift-build.yml
+  push:
+    tags: [swift-build-*]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        runner: [ubuntu-26.04, ubuntu-26.04-arm]
+    runs-on: ${{ matrix.runner }}
+    # An old system, because a program runs with the C library of where it was made and newer ones.
+    container: swift:6.4-jammy
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - run: apt-get update && apt-get install -y --no-install-recommends xz-utils
+      - run: scripts/build-swift-build.sh out
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.runner }}
+          path: out
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+      # Without archives of the version in the tag, this fails.
+      - run: |
+          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes "$NOTES" \
+              --verify-tag --prerelease --latest=false \
+              "$GITHUB_REF_NAME"-linux-*.tar.xz
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NOTES: |
+            Swift Build for Linux, compiled for Paron from the source of Apple with small patches.
+            Put the folder where docs/SWIFT_BUILD.md says.

@@ -73,6 +73,15 @@ fn utc_time(seconds_since_epoch: u64) -> Vec<u8> {
     tlv(TAG_UTC_TIME, text.as_bytes())
 }
 
+/// This moment, as a date in a property list.
+pub(crate) fn now() -> String {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    let seconds = now.map_or(0, |it| it.as_secs());
+    let (year, month, day) = civil_from_days((seconds / 86_400) as i64);
+    let (hour, minute, second) = (seconds / 3600 % 24, seconds / 60 % 60, seconds % 60);
+    format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}Z")
+}
+
 /// Days since 1970-01-01 to a civil date (Howard Hinnant's algorithm).
 fn civil_from_days(z: i64) -> (i64, u32, u32) {
     let z = z + 719_468;
@@ -290,10 +299,10 @@ fn der_entitlement_value(value: &crate::formats::plist::Plist) -> Vec<u8> {
             sequence(&encoded.iter().map(|v| v.as_slice()).collect::<Vec<_>>())
         }
         Plist::Dict(dict) => {
-            // Key order follows the plist: Apple does not sort here, and a
-            // verifier compares what it re-encodes.
-            let entries: Vec<Vec<u8>> = dict
-                .entries()
+            // As Apple's `derq`. `codesign` can't read keys in another order.
+            let mut entries: Vec<_> = dict.entries().iter().collect();
+            entries.sort_by(|one, two| one.0.cmp(&two.0));
+            let entries: Vec<Vec<u8>> = entries
                 .iter()
                 .map(|(key, value)| {
                     sequence(&[
@@ -367,6 +376,16 @@ mod tests {
                 b'Z'
             ]
         );
+    }
+
+    #[test]
+    fn der_entitlements_have_the_keys_in_order_as_with_derq() {
+        let xml = "<plist version=\"1.0\"><dict><key>z</key><dict><key>b</key><true/><key>a</key>\
+                   <false/></dict><key>B</key><true/><key>ab</key><true/></dict></plist>";
+        // What `derq query -f xml -i <file> -o <file> --raw` of Xcode 27.2 writes.
+        let expected = b"p-\x02\x01\x01\xb0(0\x06\x0c\x01B\x01\x01\xff0\x07\x0c\x02ab\x01\x01\xff\
+                         0\x15\x0c\x01z\xb0\x100\x06\x0c\x01a\x01\x01\x000\x06\x0c\x01b\x01\x01\xff";
+        assert_eq!(der_entitlements(xml.as_bytes()).unwrap(), expected);
     }
 
     #[test]

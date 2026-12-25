@@ -7,8 +7,7 @@
   },
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build",
-    "test": "astro build && node check-links.js"
+    "build": "astro build"
   },
   "dependencies": {
     "@astrojs/markdown-satteri": "0.5.1",

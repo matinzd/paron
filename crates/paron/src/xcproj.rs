@@ -288,13 +288,12 @@ mod tests {
     }
 
     #[test]
-    fn resolves_settings_and_sources_like_the_plist_front_end() {
+    fn resolves_settings_and_paths_like_the_plist_front_end() {
         let project = parse(SAMPLE).expect("parses");
         let settings = project.resolve_settings("App", "Debug").expect("settings");
         assert_eq!(settings.text("PRODUCT_NAME"), "App");
-        let sources = project.resolve_sources(Path::new("/tmp/project"), "App");
-        assert_eq!(sources.len(), 1);
-        assert!(sources[0].path.ends_with("Sources/main.m"));
+        let paths = project.resolve_all_file_paths(Path::new("/tmp/project"));
+        assert!(paths.values().any(|it| it.ends_with("Sources/main.m")));
     }
 
     #[test]

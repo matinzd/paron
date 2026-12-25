@@ -91,8 +91,8 @@ pub fn decode(data: &[u8]) -> Result<Png, String> {
 }
 
 fn numbers(body: &[u8]) -> impl Iterator<Item = u32> {
-    body.chunks_exact(4)
-        .map(|bytes| u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
+    let (numbers, _) = body.as_chunks();
+    numbers.iter().map(|bytes| u32::from_be_bytes(*bytes))
 }
 
 fn read_header(body: &[u8]) -> Result<Header, String> {
@@ -285,9 +285,8 @@ fn pixel(
     };
     // `tRNS` names the one colour that is transparent.
     let alpha = |samples: &[u16]| {
-        let key = transparency
-            .chunks_exact(2)
-            .map(|bytes| u16::from_be_bytes([bytes[0], bytes[1]]));
+        let (key, _) = transparency.as_chunks();
+        let key = key.iter().map(|bytes| u16::from_be_bytes(*bytes));
         if !transparency.is_empty() && key.eq(samples.iter().copied()) {
             0
         } else {

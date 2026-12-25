@@ -1,5 +1,7 @@
 name: Website
 
+# Each change of the website is built and checked. A push to master also puts it
+# online on paron.dev, with GitHub Pages.
 on:
   push:
     branches: [master]
@@ -7,9 +9,11 @@ on:
   pull_request:
     paths: [websites/**, .github/workflows/website.yml]
 
+# A new commit stops the older run of a pull request. A run on master finishes,
+# so that a deployment is never stopped halfway.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -28,5 +32,28 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
-      - name: Build and check the links
-        run: npm test
+      - run: npm run build
+      - name: Check the links
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: >-
+            --offline --include-fragments --index-files index.html
+            --root-dir ${{ github.workspace }}/websites/dist websites/dist
+      # For a pull request too, so that a problem here shows before the merge.
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: websites/dist
+
+  deploy:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-26.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

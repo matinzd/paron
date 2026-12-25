@@ -1,19 +1,25 @@
-//! `ibtool`, `actool` and `xcstringstool` for a build engine that calls them, which Swift Build does.
+//! The tools of Xcode that Swift Build calls.
 //!
-//! paron takes their place when it is started by one of these names, for example through a
-//! link. It knows the calls that Swift Build makes, and stops at any other option. This is
-//! for the trial of that engine, like [`crate::pif`].
+//! paron takes the place of a tool when it is started by its name: `paron tools <folder>` makes
+//! a folder of them. It knows the calls that Swift Build makes, and stops at any other option.
+
+mod binaries;
+pub mod signing;
 
 use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 use std::fs;
 use std::io::{Error, ErrorKind, Result};
 use std::path::{Path, PathBuf};
 
-use crate::assets::catalog;
+use crate::assets::catalog::{self, AppIcon, Compiled};
 use crate::formats::plist::{Plist, PlistDict};
 use crate::formats::xmlplist::to_xml;
 use crate::ib::storyboard;
-use crate::package::{compile_storyboard, set_assets};
+use crate::package::{
+    compile_storyboard, compiled_counterpart, copy_tree, is_launch_storyboard, kind_of,
+    write_empty_launch_screen,
+};
 
 /// The version of the tools in Xcode 27.2, whose output paron is compared with. Swift Build
 /// chooses some options by it.
@@ -57,25 +63,80 @@ const VALUES: &[&str] = &[
     "--product-type",
     // Text or binary: the system reads both.
     "--serialization-format",
+    "--standalone-icon-behavior",
     "--target-device",
+    "--widget-background-color",
 ];
+
+/// What the setting `TOOLCHAINS` calls the toolchain that [`install`] writes. Swift Build has
+/// other settings for one whose name starts with `org.swift`.
+pub const TOOLCHAIN: &str = "paron.tools";
+
+/// The version of that toolchain, without a part such as `-alpha.1`. Swift Build reads only
+/// numbers, and does not use a toolchain with another version.
+const TOOLCHAIN_VERSION: &str = concat!(
+    env!("CARGO_PKG_VERSION_MAJOR"),
+    ".",
+    env!("CARGO_PKG_VERSION_MINOR"),
+    ".",
+    env!("CARGO_PKG_VERSION_PATCH")
+);
 
 /// The name of the tool that a program name stands for.
 pub fn tool(program: &str) -> Option<&'static str> {
     let name = Path::new(program).file_name()?;
-    let tools = ["ibtool", "actool", "xcstringstool"];
-    tools.into_iter().find(|tool| name == *tool)
+    all_tools().find(|tool| name == *tool)
+}
+
+fn all_tools() -> impl Iterator<Item = &'static str> {
+    let resources = ["ibtool", "actool", "xcstringstool"];
+    resources.into_iter().chain(binaries::TOOLS.iter().copied())
+}
+
+/// `paron tools <folder>`: write `Paron.xctoolchain` into `folder`, where this program has the
+/// name of every tool.
+///
+/// Swift Build reads the toolchains in the folder that `EXTERNAL_TOOLCHAINS_DIR` names, and the
+/// setting `TOOLCHAINS` puts one before the others. On the `PATH` the tools would come after
+/// the ones of Linux in `/usr/bin`, such as `strip`.
+pub fn install(folder: &Path) -> Result<()> {
+    let program = std::env::current_exe()?;
+    let toolchain = folder.join("Paron.xctoolchain");
+    let tools = toolchain.join("usr/bin");
+    fs::create_dir_all(&tools)?;
+    for tool in all_tools() {
+        let target = tools.join(tool);
+        match fs::remove_file(&target) {
+            Err(error) if error.kind() != ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
+        // Swift Build follows a symbolic link before it starts a tool, which loses the name.
+        // A hard link keeps it, but can't go to another disk.
+        fs::hard_link(&program, &target).or_else(|_| fs::copy(&program, &target).map(|_| ()))?;
+    }
+    let text = |key: &str, value: &str| (key.to_string(), Plist::String(value.to_string()));
+    let info = PlistDict::from_entries(vec![
+        text("DisplayName", "Paron"),
+        text("Identifier", TOOLCHAIN),
+        text("Version", TOOLCHAIN_VERSION),
+    ]);
+    fs::write(toolchain.join("Info.plist"), to_xml(&Plist::Dict(info)))
 }
 
 /// Do what the tool does, and return the exit status.
 pub fn run_cli(tool: &str, args: &[String]) -> i32 {
-    let done = Call::parse(args).and_then(|call| match tool {
-        "ibtool" => interface(&call),
-        "xcstringstool" => strings(&call),
-        _ => assets(&call),
-    });
+    let done = if binaries::TOOLS.contains(&tool) {
+        binaries::run(tool, args)
+    } else {
+        let done = Call::parse(args).and_then(|call| match tool {
+            "ibtool" => interface(&call),
+            "xcstringstool" => strings(&call),
+            _ => assets(&call),
+        });
+        done.map(|()| 0)
+    };
     match done {
-        Ok(()) => 0,
+        Ok(status) => status,
         Err(error) => {
             // The form in which Swift Build finds an error in the output.
             eprintln!("error: {tool}: {error}");
@@ -103,6 +164,8 @@ impl<'a> Call<'a> {
                     .next()
                     .ok_or_else(|| refused(format!("{arg} has no value")))?;
                 call.values.entry(arg).or_default().push(value);
+            } else if arg.starts_with(COMPILED_OPTION) {
+                // Only there to make the command another one.
             } else if arg.starts_with('-') {
                 return Err(refused(format!("the option {arg} is not supported")));
             } else {
@@ -126,6 +189,31 @@ impl<'a> Call<'a> {
             None => Ok(()),
         }
     }
+}
+
+/// An option that only these `ibtool` and `actool` have. Swift Build calls the tool again when the command
+/// changes, and does not know the files that a Mac compiled.
+const COMPILED_OPTION: &str = "--paron-compiled=";
+
+/// The option that changes with the files or folders in `compiled`.
+pub fn compiled_option(compiled: &BTreeSet<PathBuf>) -> Result<String> {
+    let mut all = Vec::new();
+    let mut waiting: Vec<PathBuf> = compiled.iter().rev().cloned().collect();
+    while let Some(path) = waiting.pop() {
+        all.extend(path.to_string_lossy().bytes());
+        all.extend([0, u8::from(path.is_dir())]);
+        if path.is_dir() {
+            let entries = fs::read_dir(&path)?.map(|it| Ok(it?.path()));
+            let mut entries = entries.collect::<Result<Vec<_>>>()?;
+            entries.sort();
+            waiting.extend(entries);
+        } else {
+            all.extend(crate::sign::sha256(&fs::read(&path)?));
+        }
+    }
+    let hash = crate::sign::sha256(&all);
+    let hash: String = hash[..8].iter().map(|it| format!("{it:02x}")).collect();
+    Ok(format!("{COMPILED_OPTION}{hash}"))
 }
 
 fn refused(message: String) -> Error {
@@ -180,7 +268,28 @@ fn interface(call: &Call<'_>) -> Result<()> {
             }
             (None, None) => return Err(refused("there is no place for the output".to_string())),
         };
-        compile_storyboard(input, &output, call.value("--module"), minimum_os)?;
+        // A Mac made this one from the same document, with everything in it.
+        if let Some(compiled) = compiled_counterpart(input) {
+            if output.is_dir() {
+                fs::remove_dir_all(&output)?;
+            }
+            if compiled.is_dir() {
+                copy_tree(&compiled, &output)?;
+            } else {
+                fs::copy(&compiled, &output)?;
+            }
+            continue;
+        }
+        match compile_storyboard(input, &output, call.value("--module"), minimum_os) {
+            Err(error) if error.kind() == ErrorKind::Unsupported && is_launch_storyboard(input) => {
+                eprintln!(
+                    "warning: {error}: the launch screen is empty, and also what code of the app \
+                     loads from this storyboard"
+                );
+                write_empty_launch_screen(&output, minimum_os)?;
+            }
+            done => done?,
+        }
     }
     // The launch storyboard and the like are named by settings, not by the document.
     call.write_info(PlistDict::from_entries(Vec::new()))
@@ -265,13 +374,53 @@ fn assets(call: &Call<'_>) -> Result<()> {
         .value("--compile")
         .map(Path::new)
         .ok_or_else(|| refused("there is no place for the output".to_string()))?;
+    let behavior = call.value("--standalone-icon-behavior");
+    let icon_files = catalog::IconFiles::read(behavior).ok_or_else(|| {
+        let behavior = behavior.unwrap_or_default();
+        refused(format!(
+            "--standalone-icon-behavior {behavior} is not supported"
+        ))
+    })?;
+    // The ones that a Mac compiled. An app reads only one `Assets.car`.
+    let (mut in_car, mut cars) = (Vec::new(), Vec::new());
+    for input in &call.inputs {
+        if let Some(car) = compiled_counterpart(input) {
+            in_car.push(input.to_path_buf());
+            cars.push(car);
+        }
+    }
+    cars.dedup();
+    if let [one, other, ..] = cars.as_slice() {
+        return Err(refused(format!(
+            "an app has one Assets.car, and there are {} and {}",
+            one.display(),
+            other.display()
+        )));
+    }
     let options = catalog::Options {
         app_icon: call.value("--app-icon"),
         accent_color: call.value("--accent-color"),
+        widget_background_color: call.value("--widget-background-color"),
+        icon_files,
         minimum_os: call.value("--minimum-deployment-target"),
-        loose: false,
+        in_car: &in_car,
     };
-    let catalogs: Vec<PathBuf> = call.inputs.iter().map(|it| it.to_path_buf()).collect();
+    let is_stickers = |it: &&Path| matches!(kind_of(it).as_str(), "xcstickers" | "imagecatalog");
+    if let Some(stickers) = call.inputs.iter().copied().find(is_stickers) {
+        let message = format!("{}: stickers are not supported yet", stickers.display());
+        return Err(refused(message));
+    }
+    let (icons, catalogs): (Vec<PathBuf>, Vec<PathBuf>) = call
+        .inputs
+        .iter()
+        .map(|it| it.to_path_buf())
+        .partition(|it| kind_of(it) == "icon");
+    for icon in icons {
+        eprintln!(
+            "warning: {}: an Icon Composer file does not compile: the app has no icon from it",
+            icon.display()
+        );
+    }
     let compiled = catalog::compile(&catalogs, options)
         .map_err(|error| Error::new(ErrorKind::InvalidData, error))?;
     for warning in &compiled.warnings {
@@ -282,6 +431,10 @@ fn assets(call: &Call<'_>) -> Result<()> {
     if let Some(bytes) = &compiled.car {
         outputs.push(folder.join("Assets.car"));
         fs::write(folder.join("Assets.car"), bytes)?;
+    }
+    for car in &cars {
+        outputs.push(folder.join("Assets.car"));
+        fs::copy(car, folder.join("Assets.car"))?;
     }
     for (name, source) in &compiled.loose {
         let target = folder.join(name);
@@ -298,15 +451,20 @@ fn assets(call: &Call<'_>) -> Result<()> {
     }
     call.write_info(info)?;
     if let Some(path) = call.value("--export-dependency-info") {
-        fs::write(path, dependencies(&call.inputs, &outputs))?;
+        let mut inputs = call.inputs.clone();
+        inputs.extend(cars.iter().map(PathBuf::as_path));
+        fs::write(
+            path,
+            dependencies(&format!("actool-{}", VERSION.0), &inputs, &outputs),
+        )?;
     }
     Ok(())
 }
 
-/// The list of files that a build engine reads to know when to call the tool again: the
+/// The list of files that Swift Build reads to know when to call the tool again: the
 /// tool, what it read and what it wrote, each with a byte for its kind and a zero at the end.
-fn dependencies(inputs: &[&Path], outputs: &[PathBuf]) -> Vec<u8> {
-    let mut list = format!("\0actool-{}\0", VERSION.0).into_bytes();
+fn dependencies(tool: &str, inputs: &[&Path], outputs: &[PathBuf]) -> Vec<u8> {
+    let mut list = format!("\0{tool}\0").into_bytes();
     let inputs = inputs.iter().map(|path| (0x10, *path));
     let outputs = outputs.iter().map(|path| (0x40, path.as_path()));
     for (kind, path) in inputs.chain(outputs) {
@@ -315,6 +473,47 @@ fn dependencies(inputs: &[&Path], outputs: &[PathBuf]) -> Vec<u8> {
         list.push(0);
     }
     list
+}
+
+/// Name the app's icon and its colours.
+fn set_assets(dict: &mut PlistDict, assets: &Compiled) {
+    if let Some(icon) = &assets.icon {
+        set_icon(dict, icon);
+    }
+    for (key, color) in [
+        ("NSAccentColorName", &assets.accent_color),
+        (
+            "NSWidgetBackgroundColorName",
+            &assets.widget_background_color,
+        ),
+    ] {
+        if let Some(color) = color {
+            dict.insert(key, Plist::String(color.clone()));
+        }
+    }
+}
+
+/// `CFBundleIconName` is the icon in `Assets.car`. `CFBundleIconFiles` are loose
+/// files by the start of their names: `AppIcon60x60` finds `AppIcon60x60@2x.png`.
+fn set_icon(dict: &mut PlistDict, icon: &AppIcon) {
+    let mut pad_files = [icon.files.as_slice(), &icon.pad_files].concat();
+    pad_files.sort();
+    pad_files.dedup();
+    for (key, files) in [
+        ("CFBundleIcons", &icon.files),
+        ("CFBundleIcons~ipad", &pad_files),
+    ] {
+        let mut primary = PlistDict::from_entries(Vec::new());
+        if !files.is_empty() {
+            let files = files.iter().cloned().map(Plist::String).collect();
+            primary.insert("CFBundleIconFiles", Plist::Array(files));
+        }
+        if let Some(name) = &icon.name {
+            primary.insert("CFBundleIconName", Plist::String(name.clone()));
+        }
+        let primary = ("CFBundlePrimaryIcon".to_string(), Plist::Dict(primary));
+        dict.insert(key, Plist::Dict(PlistDict::from_entries(vec![primary])));
+    }
 }
 
 #[cfg(test)]
@@ -339,7 +538,26 @@ mod tests {
     fn a_program_name_chooses_the_tool() {
         assert_eq!(tool("/tools/ibtool"), Some("ibtool"));
         assert_eq!(tool("actool"), Some("actool"));
+        assert_eq!(tool("/tools/ld"), Some("ld"));
         assert_eq!(tool("/usr/bin/paron"), None);
+    }
+
+    #[test]
+    fn a_folder_gets_every_tool() {
+        let out = folder("tools");
+        // The second time replaces the first ones.
+        install(&out).unwrap();
+        install(&out).unwrap();
+        let out = out.join("Paron.xctoolchain");
+        let info = fs::read_to_string(out.join("Info.plist")).unwrap();
+        assert!(info.contains("<string>paron.tools</string>"), "{info}");
+        let is_number = |part: &str| part.parse::<u32>().is_ok();
+        assert!(TOOLCHAIN_VERSION.split('.').all(is_number));
+        let version = format!("<string>{TOOLCHAIN_VERSION}</string>");
+        assert!(info.contains(&version), "{info}");
+        for tool in all_tools() {
+            assert!(out.join("usr/bin").join(tool).is_file(), "{tool}");
+        }
     }
 
     #[test]
@@ -397,6 +615,137 @@ mod tests {
     }
 
     #[test]
+    fn files_that_a_mac_compiled_are_used() {
+        let out = folder("compiled");
+        let path = |name: &str| out.join(name).to_str().unwrap().to_string();
+        for made in [
+            "Main.storyboardc",
+            "Assets.xcassets",
+            "Other.xcassets",
+            "made",
+        ] {
+            fs::create_dir_all(path(made)).unwrap();
+        }
+        // Nothing here compiles these two.
+        fs::write(path("Main.storyboard"), "<document><what/></document>").unwrap();
+        fs::write(path("View.xib"), "<document><what/></document>").unwrap();
+        fs::write(path("Main.storyboardc/Info.plist"), "from a Mac").unwrap();
+        fs::write(path("View.nib"), "from a Mac").unwrap();
+        fs::write(path("Assets.car"), "from a Mac").unwrap();
+
+        let source = path("Main.storyboard");
+        let old = path("made/Main.storyboardc");
+        fs::create_dir_all(&old).unwrap();
+        fs::write(out.join("made/Main.storyboardc/old.nib"), "").unwrap();
+        let folder = ["--compilation-directory", &path("made")];
+        assert_eq!(
+            run("ibtool", &[&[source.as_str()], &folder[..]].concat()),
+            0
+        );
+        assert_eq!(fs::read_dir(&old).unwrap().count(), 1);
+        let nib = path("made/View.nib");
+        assert_eq!(run("ibtool", &["--compile", &nib, &path("View.xib")]), 0);
+        assert_eq!(fs::read_to_string(nib).unwrap(), "from a Mac");
+
+        let list = path("dependencies");
+        let compile = [
+            "--compile",
+            &path("made"),
+            "--export-dependency-info",
+            &list,
+        ];
+        let source = path("Assets.xcassets");
+        assert_eq!(
+            run("actool", &[&[source.as_str()], &compile[..]].concat()),
+            0
+        );
+        let car = fs::read_to_string(path("made/Assets.car")).unwrap();
+        assert_eq!(car, "from a Mac");
+        // A new file from the Mac starts the tool again.
+        let list = String::from_utf8(fs::read(list).unwrap()).unwrap();
+        assert!(
+            list.contains(&format!("\x10{}\0", path("Assets.car"))),
+            "{list}"
+        );
+    }
+
+    #[test]
+    fn a_launch_screen_that_does_not_compile_is_empty() {
+        let out = folder("launch");
+        let source = out.join("LaunchScreen.storyboard");
+        let compile = |attribute: &str, content: &str| {
+            let text = format!(
+                "<document {attribute}><scenes><scene sceneID=\"a\">\
+                 <objects><viewController id=\"b\">{content}</viewController></objects></scene>\
+                 </scenes></document>"
+            );
+            fs::write(&source, text).unwrap();
+            let folder = out.to_str().unwrap();
+            let source = source.to_str().unwrap();
+            run("ibtool", &[source, "--compilation-directory", folder])
+        };
+        let first = "initialViewController=\"b\"";
+        let launch = &format!("launchScreen=\"YES\" {first}");
+        assert_eq!(compile(launch, "<layoutGuides/>"), 0);
+        let nib = out.join("LaunchScreen.storyboardc/ELS-VC-001-view-ELS-VW-001.nib");
+        assert!(nib.is_file());
+        // Any other screen has to be right, and so does the file.
+        assert_eq!(compile(first, "<layoutGuides/>"), 1);
+        assert_eq!(compile(launch, "<layoutGuides>"), 1);
+        let lost = "launchScreen=\"YES\" initialViewController=\"c\"";
+        assert_eq!(compile(lost, "<layoutGuides/>"), 1);
+        assert_eq!(fs::read_dir(&out).unwrap().count(), 1);
+        // One that compiles stays as it is.
+        assert_eq!(compile(launch, ""), 0);
+        assert!(!nib.exists());
+    }
+
+    #[test]
+    fn a_catalogue_that_a_mac_compiled_still_gives_the_icon() {
+        let out = folder("compiled_icon");
+        let path = |name: &str| out.join(name).to_str().unwrap().to_string();
+        let source = fixture("HelloStoryboard/App/Assets.xcassets");
+        copy_tree(&source, &out.join("Assets.xcassets")).unwrap();
+        let compile = |made: &str| {
+            let call = [
+                &path("Assets.xcassets"),
+                "--compile",
+                &path(made),
+                "--app-icon",
+                "AppIcon",
+                "--target-device",
+                "iphone",
+                "--minimum-deployment-target",
+                "17.0",
+                "--output-partial-info-plist",
+                &path("info.plist"),
+            ];
+            assert_eq!(run("actool", &call), 0);
+            assert!(out.join(made).join("AppIcon60x60@2x.png").is_file());
+            fs::read_to_string(path("info.plist")).unwrap()
+        };
+        let info = compile("own");
+        fs::write(path("Assets.car"), "from a Mac").unwrap();
+        assert_eq!(compile("made"), info);
+        assert!(info.contains("CFBundleIconName"), "{info}");
+        let car = fs::read_to_string(path("made/Assets.car")).unwrap();
+        assert_eq!(car, "from a Mac");
+    }
+
+    #[test]
+    fn the_option_changes_with_what_a_mac_compiled() {
+        let out = folder("option");
+        let screen = out.join("Main.storyboardc");
+        fs::create_dir_all(&screen).unwrap();
+        fs::write(screen.join("Info.plist"), "one").unwrap();
+        let compiled = [screen.clone()].into();
+        let first = compiled_option(&compiled).unwrap();
+        assert_eq!(compiled_option(&compiled).unwrap(), first);
+        fs::write(screen.join("Info.plist"), "two").unwrap();
+        assert_ne!(compiled_option(&compiled).unwrap(), first);
+    }
+
+    #[test]
     fn a_catalogue_is_compiled_with_the_list_of_its_files() {
         let out = folder("actool");
         let path = |name: &str| out.join(name).to_str().unwrap().to_string();
@@ -429,6 +778,26 @@ mod tests {
         let icon = path("thinned/AppIcon60x60@2x.png");
         let expected = format!("\0actool-25408\0\x10{source}\0@{car}\0@{icon}\0");
         assert_eq!(list, expected);
+
+        // One of Icon Composer is left out.
+        let composed = out.join("App.icon");
+        fs::create_dir_all(&composed).unwrap();
+        fs::write(composed.join("icon.json"), "{}").unwrap();
+        let both = [&[composed.to_str().unwrap()], &call[..]].concat();
+        assert_eq!(run("actool", &both), 0);
+
+        // Every size of the icon, and then only the one in `Assets.car`.
+        fs::remove_dir_all(path("thinned")).unwrap();
+        let behavior = |value| [&call[..], &["--standalone-icon-behavior", value]].concat();
+        assert_eq!(run("actool", &behavior("some")), 1);
+        assert_eq!(run("actool", &behavior("all")), 0);
+        assert!(out.join("thinned/AppIcon60x60@3x.png").is_file());
+        fs::remove_dir_all(path("thinned")).unwrap();
+        assert_eq!(run("actool", &behavior("none")), 0);
+        let info = fs::read_to_string(path("info.plist")).unwrap();
+        assert!(!info.contains("AppIcon60x60") && info.contains("CFBundleIconName"));
+        let files = fs::read_dir(path("thinned")).unwrap();
+        assert_eq!(files.count(), 1);
     }
 
     #[test]

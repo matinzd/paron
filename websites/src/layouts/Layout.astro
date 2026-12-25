@@ -11,7 +11,7 @@ interface Props {
   description?: string;
 }
 const { title, description = "Build iOS apps from Xcode projects, on Linux and macOS." } = Astro.props;
-const here = Astro.url.pathname.replace(/\/?$/, "/");
+const here = Astro.url.pathname;
 const own = ["/docs/coverage/", "/docs/limitations/"];
 ---
 <!doctype html>

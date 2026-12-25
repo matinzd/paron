@@ -1,0 +1,354 @@
+//! The Swift packages of a workspace.
+//!
+//! `swift package dump-pif` describes packages with the same names and settings as Xcode, so
+//! what is here is only a package that depends on all the ones that the projects name.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use serde_json::{Value, json};
+
+use super::{Member, text};
+use crate::formats::plist::Plist;
+use crate::pbxproj::{PbxObject, is_swift_package, list_folder, plist_to_setting_string};
+use crate::settings::on_disk;
+
+/// The folder of the package that depends on all the others. No other package may have the
+/// same name.
+const ROOT: &str = "paron-packages";
+
+/// What the name of a product starts with when it is a plug-in.
+pub(super) const PLUG_IN: &str = "plugin:";
+
+/// The devices that Xcode lets a package run on. The package manager leaves this to it.
+const DEVICES: &str = "1,2,3,4,6,7";
+
+/// The packages of a workspace, as Swift Build reads them.
+#[derive(Debug, Default)]
+pub struct Packages {
+    /// The projects and targets.
+    pub(super) objects: Vec<Value>,
+    pub(super) warnings: Vec<String>,
+    /// Whether nobody looked for them.
+    pub(super) is_unknown: bool,
+}
+
+impl Packages {
+    pub(super) fn unknown() -> Packages {
+        Packages {
+            is_unknown: true,
+            ..Packages::default()
+        }
+    }
+
+    /// Take the packages from the description of a workspace, without `root`, the package
+    /// that is there only for the others.
+    pub(super) fn of_workspace(objects: Vec<Value>, root: &str) -> Packages {
+        let guid = |it: &Value| {
+            let guid = it["contents"]["guid"].as_str();
+            guid.unwrap_or_default().to_string()
+        };
+        let is_package = |it: &Value| {
+            it["type"] == "project"
+                && guid(it)
+                    .strip_prefix("PACKAGE:")
+                    .is_some_and(|it| it != root)
+        };
+        let (mut all, others): (Vec<_>, Vec<_>) = objects.into_iter().partition(is_package);
+        let lists = all.iter().map(|it| it["contents"]["targets"].as_array());
+        let targets: Vec<Value> = lists.flatten().flatten().cloned().collect();
+        for project in &mut all {
+            let configurations = project["contents"]["buildConfigurations"].as_array_mut();
+            for configuration in configurations.into_iter().flatten() {
+                let devices = &mut configuration["buildSettings"]["TARGETED_DEVICE_FAMILY"];
+                if *devices == "" {
+                    *devices = json!(DEVICES);
+                }
+            }
+        }
+        let is_wanted = |it: &Value| it["type"] == "target" && targets.contains(&it["signature"]);
+        all.extend(others.into_iter().filter(is_wanted));
+        Packages {
+            objects: all,
+            ..Packages::default()
+        }
+    }
+
+    /// The signatures of the projects.
+    pub(super) fn projects(&self) -> impl Iterator<Item = String> {
+        let projects = self.objects.iter().filter(|it| it["type"] == "project");
+        projects.filter_map(|it| Some(it["signature"].as_str()?.to_string()))
+    }
+
+    /// The target that makes the product `name` of a package. A project does not say which
+    /// package it is when that one is in the workspace.
+    pub(super) fn product(&self, name: &str, package: Option<&str>) -> Result<String, String> {
+        let end = format!("_{name}.{name}");
+        let guids = self.objects.iter().filter_map(|it| {
+            let guid = it["contents"]["guid"].as_str()?;
+            let found = guid
+                .strip_prefix("PACKAGE-PRODUCT:")?
+                .strip_suffix(end.as_str())?;
+            package
+                .is_none_or(|it| it == found)
+                .then(|| guid.to_string())
+        });
+        let found: Vec<String> = guids.collect();
+        match found.as_slice() {
+            [guid] => Ok(guid.clone()),
+            [] => {
+                let place = package.map_or_else(
+                    || "no package has".to_string(),
+                    |it| format!("the package {it} does not have"),
+                );
+                Err(format!("{place} the product {name}"))
+            }
+            _ => Err(format!("more than one package has the product {name}")),
+        }
+    }
+}
+
+/// The name that the package manager has for a package: the last part of its place.
+fn identity(place: &str) -> String {
+    let name = place.trim_end_matches('/').rsplit(['/', ':']).next();
+    let name = name.unwrap_or_default();
+    name.strip_suffix(".git").unwrap_or(name).to_lowercase()
+}
+
+/// The folder of a package that a project refers to.
+fn local_folder(reference: &PbxObject, directory: &Path) -> Result<PathBuf, String> {
+    let folder = on_disk(&directory.join(text(reference, "relativePath")));
+    fs::canonicalize(&folder).map_err(|error| format!("{}: {error}", folder.display()))
+}
+
+/// The name of the package that a project refers to.
+pub(super) fn identity_of(reference: &PbxObject, directory: &Path) -> Result<String, String> {
+    if reference.isa == "XCLocalSwiftPackageReference" {
+        let folder = local_folder(reference, directory)?;
+        return Ok(identity(&folder.to_string_lossy()));
+    }
+    Ok(identity(&text(reference, "repositoryURL")))
+}
+
+/// The versions that a project takes of a package, as a manifest has them.
+fn requirement(reference: &PbxObject) -> Result<String, String> {
+    let url = text(reference, "repositoryURL");
+    if reference.get("traits").is_some() {
+        return Err(format!(
+            "{url}: the traits of a package are not supported yet"
+        ));
+    }
+    let Some(Plist::Dict(rule)) = reference.get("requirement") else {
+        return Err(format!(
+            "{url}: the project has no version for this package"
+        ));
+    };
+    let value = |key: &str| {
+        let value = rule.get(key).map(plist_to_setting_string);
+        value.ok_or_else(|| format!("{url}: the version of this package has no {key}"))
+    };
+    Ok(match value("kind")?.as_str() {
+        "upToNextMajorVersion" => format!("from: {:?}", value("minimumVersion")?),
+        "upToNextMinorVersion" => {
+            format!(".upToNextMinor(from: {:?})", value("minimumVersion")?)
+        }
+        "exactVersion" => format!("exact: {:?}", value("version")?),
+        "versionRange" => format!(
+            "{:?}..<{:?}",
+            value("minimumVersion")?,
+            value("maximumVersion")?
+        ),
+        "branch" => format!("branch: {:?}", value("branch")?),
+        "revision" => format!("revision: {:?}", value("revision")?),
+        other => {
+            return Err(format!(
+                "{url}: a version of the kind {other} is not supported"
+            ));
+        }
+    })
+}
+
+/// The packages in the files of a project.
+fn folders_in(member: &Member) -> Vec<PathBuf> {
+    let paths = member.project.resolve_all_file_paths(&member.directory());
+    let mut all = Vec::new();
+    for file in member.project.objects_of_type("PBXFileReference") {
+        let folder = paths.get(&file.id).map(|it| on_disk(it));
+        all.extend(folder.filter(|it| is_swift_package(it)));
+    }
+    for group in member
+        .project
+        .objects_of_type("PBXFileSystemSynchronizedRootGroup")
+    {
+        let Some(folder) = paths.get(&group.id).map(|it| on_disk(it)) else {
+            continue;
+        };
+        let mut found = Vec::new();
+        list_folder(&folder, "", &[], &mut found);
+        let found = found.iter().map(|it| folder.join(it));
+        all.extend(found.filter(|it| is_swift_package(it)));
+    }
+    all
+}
+
+/// The manifest that names all packages: the ones of the workspace, which are in `folders`,
+/// and the ones that its projects have or refer to.
+fn manifest(members: &[Member], folders: &[PathBuf]) -> Result<String, String> {
+    let mut local = folders.to_vec();
+    let mut all = BTreeMap::new();
+    for member in members {
+        local.extend(folders_in(member));
+        let project = &member.project;
+        for reference in project.objects_of_type("XCLocalSwiftPackageReference") {
+            local.push(local_folder(reference, &member.directory())?);
+        }
+        for reference in project.objects_of_type("XCRemoteSwiftPackageReference") {
+            let url = text(reference, "repositoryURL");
+            let line = format!(".package(url: {url:?}, {})", requirement(reference)?);
+            let first = all.entry(identity(&url)).or_insert_with(|| line.clone());
+            // A manifest has a package once.
+            if *first != line {
+                eprintln!(
+                    "paron: warning: the projects ask for a package in two ways, and the first \
+                     one counts: {first} and {line}"
+                );
+            }
+        }
+    }
+    // As in Xcode, a package on the disk takes the place of the one with the same name.
+    for folder in local {
+        let folder =
+            fs::canonicalize(&folder).map_err(|error| format!("{}: {error}", folder.display()))?;
+        let folder = folder.to_string_lossy();
+        all.insert(identity(&folder), format!(".package(path: {folder:?})"));
+    }
+    let lines: Vec<String> = all.into_values().collect();
+    Ok(format!(
+        "// swift-tools-version: 5.9\nimport PackageDescription\n\n\
+         let package = Package(name: {ROOT:?}, dependencies: [\n    {},\n])\n",
+        lines.join(",\n    ")
+    ))
+}
+
+/// Get the packages of a workspace into the folder `place`, and describe them. `resolved` is
+/// the file in which Xcode keeps the versions.
+pub(super) fn read(
+    members: &[Member],
+    folders: &[PathBuf],
+    resolved: &Path,
+    place: Option<&Path>,
+) -> Result<Packages, String> {
+    let is_needed = |it: &Member| {
+        let products = it
+            .project
+            .objects_of_type("XCSwiftPackageProductDependency");
+        let mut names = products.iter().map(|it| text(it, "productName"));
+        names.any(|it| !it.starts_with(PLUG_IN))
+    };
+    if !members.iter().any(is_needed) {
+        return Ok(Packages::default());
+    }
+    let place =
+        place.ok_or("the project has Swift packages: name a folder for them with --packages")?;
+    let place = std::path::absolute(place).map_err(|error| error.to_string())?;
+    let root = place.join(ROOT);
+    let failed = |error: std::io::Error| format!("{}: {error}", root.display());
+    fs::create_dir_all(&root).map_err(failed)?;
+    fs::write(root.join("Package.swift"), manifest(members, folders)?).map_err(failed)?;
+    if resolved.is_file() {
+        fs::copy(resolved, root.join("Package.resolved")).map_err(failed)?;
+    }
+    let output = Command::new("swift")
+        .args(["package", "--package-path"])
+        .arg(&root)
+        .arg("--scratch-path")
+        .arg(&place)
+        // Xcode makes frameworks of them.
+        .args(["--experimental-build-dylibs-as-frameworks", "dump-pif"])
+        .output()
+        .map_err(|error| format!("cannot run swift: {error}"))?;
+    let messages = String::from_utf8_lossy(&output.stderr);
+    if !output.status.success() {
+        return Err(format!("the Swift packages:\n{}", messages.trim_end()));
+    }
+    let objects = serde_json::from_slice(&output.stdout)
+        .map_err(|error| format!("cannot read the description of the packages: {error}"))?;
+    let mut packages = Packages::of_workspace(objects, ROOT);
+    let warnings = messages
+        .lines()
+        .filter_map(|it| it.strip_prefix("warning: "));
+    // Nothing in our own package uses the others.
+    let warnings = warnings.filter(|it| !it.starts_with(&format!("'{ROOT}'")));
+    packages.warnings.extend(warnings.map(str::to_string));
+    Ok(packages)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::pbxproj::PbxProject;
+
+    #[test]
+    fn the_manifest_has_the_versions_of_the_project() {
+        let folder = std::env::temp_dir().join("paron_packages_manifest");
+        let _ = fs::remove_dir_all(&folder);
+        for package in ["Own", "Near"] {
+            fs::create_dir_all(folder.join(package)).unwrap();
+            fs::write(folder.join(package).join("Package.swift"), "").unwrap();
+        }
+        let rules = [
+            "{kind = upToNextMajorVersion; minimumVersion = 1.2.0; }",
+            "{kind = upToNextMinorVersion; minimumVersion = 1.2.0; }",
+            "{kind = exactVersion; version = 1.2.0; }",
+            "{kind = versionRange; minimumVersion = 1.2.0; maximumVersion = 3.0.0; }",
+            "{kind = branch; branch = main; }",
+            "{kind = revision; revision = abc; }",
+        ];
+        let mut objects = String::new();
+        for (index, rule) in rules.iter().enumerate() {
+            objects += &format!(
+                "R{index} = {{isa = XCRemoteSwiftPackageReference; \
+                 repositoryURL = \"https://example.com/p{index}.git\"; requirement = {rule}; }};"
+            );
+        }
+        let text = format!(
+            "{{ objects = {{ P = {{isa = PBXProject; mainGroup = G; }}; {objects}
+             G = {{isa = PBXGroup; children = (F); sourceTree = \"<group>\"; }};
+             F = {{isa = PBXFileReference; path = Near; sourceTree = \"<group>\"; }};
+             L = {{isa = XCLocalSwiftPackageReference; relativePath = Own; }};
+             Z = {{isa = XCRemoteSwiftPackageReference; repositoryURL = \"https://example.com/P0\";
+                 requirement = {{kind = branch; branch = second; }}; }};
+             N = {{isa = XCRemoteSwiftPackageReference; repositoryURL = \"git@example.com:a/near.git\";
+                 requirement = {{kind = branch; branch = main; }}; }}; }}; rootObject = P; }}"
+        );
+        let member = Member {
+            project: PbxProject::parse(text.as_bytes()).unwrap(),
+            path: folder.join("App.xcodeproj"),
+            base_dir: folder.clone(),
+        };
+        let folder = fs::canonicalize(&folder).unwrap();
+        let path = |name: &str| format!(".package(path: {:?})", folder.join(name));
+        let url = |index: usize, version: &str| {
+            format!(".package(url: \"https://example.com/p{index}.git\", {version})")
+        };
+        let expected = [
+            // The one on the disk, and not the one with the same name from the network.
+            path("Near"),
+            path("Own"),
+            url(0, "from: \"1.2.0\""),
+            url(1, ".upToNextMinor(from: \"1.2.0\")"),
+            url(2, "exact: \"1.2.0\""),
+            url(3, "\"1.2.0\"..<\"3.0.0\""),
+            url(4, "branch: \"main\""),
+            url(5, "revision: \"abc\""),
+        ];
+        let text = manifest(&[member], &[]).unwrap();
+        let found: Vec<&str> = text
+            .lines()
+            .filter_map(|it| it.trim().strip_suffix(','))
+            .collect();
+        assert_eq!(found, expected);
+    }
+}

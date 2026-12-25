@@ -36,6 +36,9 @@ crates/
       formats/        readers and writers that know only a file format
       ib/             storyboards, xibs and nibs
       assets/         asset catalogues and `Assets.car`
+      swift_build/    starts Swift Build and prints its messages
+      standin/        does the work of Apple's tools that Swift Build calls
+      swift/          what a Swift toolchain for Linux does not have for iOS
     tests/            integration tests against the public API
   inventory/          a development tool: what Apple's tools accept, and what `paron` covers
 fixtures/             Xcode projects and compiled artefacts the tests read
@@ -82,6 +85,19 @@ make audit      # cargo-audit over Cargo.lock (`cargo install cargo-audit`)
 
 `Cargo.lock` is committed: this is an application, and the build has to be the
 same one that was tested.
+
+## Make a release
+
+1. Change `version` in `Cargo.toml` and the address in the
+   [install guide](../websites/src/content/docs/install.md). Run `cargo update --workspace`. A test
+   fails when the two are not the same.
+2. Read [the text of the release](../.github/release-notes.md): are the limits still true?
+3. After the merge, push a tag with the version, such as `v0.1.0-alpha.1`. The
+   [workflow](../.github/workflows/release.yml) makes the downloads, installs each one, and publishes
+   them as a pre-release.
+
+A new version of Swift Build needs its own release first, because the downloads for Linux have its
+files. `scripts/build-release.sh` makes the download for your own computer.
 
 ## Lints
 

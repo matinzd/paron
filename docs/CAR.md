@@ -273,7 +273,8 @@ looks the name up and does not read the components. This was checked with other 
 their place. So `paron` writes the ones `actool` has for a name it does not know.
 
 `actool --accent-color` also puts the name of the set in the app's `Info.plist`, as
-`NSAccentColorName`. Without a colour in the set, or without the set, there is no key.
+`NSAccentColorName`, and `--widget-background-color` as `NSWidgetBackgroundColorName`. Without
+a colour in the set, or without the set, there is no key.
 
 `fixtures/AssetsSample/Assets.car` is a real three-file catalogue — one 4×4 PNG —
 kept precisely so the reader and the writer can be tested against what `actool`

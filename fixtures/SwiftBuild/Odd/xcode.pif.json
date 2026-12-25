@@ -5,10 +5,10 @@
    "name": "Odd",
    "path": "$ROOT/Odd.xcodeproj/project.xcworkspace",
    "projects": [
-    "PROJECT@v11_mod=83151f398c28bab493ab0d37cab86590_hash=fcdac0dbe7ff112a14f69b4c7818b33dplugins=1OJSG6M1FOV3XYQCBH7Z29RZ0FPR9XDE1"
+    "PROJECT@v11_mod=6ce181c67c341383d024223eb68e4e0a_hash=fcdac0dbe7ff112a14f69b4c7818b33dplugins=1OJSG6M1FOV3XYQCBH7Z29RZ0FPR9XDE1"
    ]
   },
-  "signature": "WORKSPACE@v11_hash=(null)_subobjects=b64c647af4af09a1c7a91f52aeadf4f5",
+  "signature": "WORKSPACE@v11_hash=(null)_subobjects=b73281ac1d7dac571ec2083af9a2e1fb",
   "type": "workspace"
  },
  {
@@ -238,7 +238,7 @@
         "type": "file"
        }
       ],
-      "guid": "fcdac0dbe7ff112a14f69b4c7818b33d1dcd044f8eb0a9613b1a270b2c01f195",
+      "guid": "fcdac0dbe7ff112a14f69b4c7818b33dbf8ae8f3b10a99f77f6b46e02b39f10c",
       "name": "Recovered References",
       "path": "",
       "sourceTree": "<group>",
@@ -259,12 +259,12 @@
    "path": "$ROOT/Odd.xcodeproj",
    "projectDirectory": "$ROOT",
    "targets": [
-    "TARGET@v11_hash=61723eb5eb38d4828ad30d60135fd2dd",
+    "TARGET@v11_hash=7b3170b04b23929b3543f755257ee5f3",
     "TARGET@v11_hash=7accfb11ff19475d8253e2e313585271",
     "TARGET@v11_hash=7e5c40bb521eb89c385cd90cfeff8409"
    ]
   },
-  "signature": "PROJECT@v11_mod=83151f398c28bab493ab0d37cab86590_hash=fcdac0dbe7ff112a14f69b4c7818b33dplugins=1OJSG6M1FOV3XYQCBH7Z29RZ0FPR9XDE1",
+  "signature": "PROJECT@v11_mod=6ce181c67c341383d024223eb68e4e0a_hash=fcdac0dbe7ff112a14f69b4c7818b33dplugins=1OJSG6M1FOV3XYQCBH7Z29RZ0FPR9XDE1",
   "type": "project"
  },
  {
@@ -457,6 +457,76 @@
      "destinationSubpath": "inc/$(PRODUCT_NAME)",
      "guid": "fcdac0dbe7ff112a14f69b4c7818b33de2fa0cc5e725b39583a6c86cefd21d1a",
      "type": "com.apple.buildphase.copy-files"
+    },
+    {
+     "buildFiles": [],
+     "destinationSubfolder": "",
+     "destinationSubpath": "/tmp/y",
+     "guid": "fcdac0dbe7ff112a14f69b4c7818b33dfde2aefadf5c39d025bfd895e802b531",
+     "type": "com.apple.buildphase.copy-files"
+    },
+    {
+     "buildFiles": [],
+     "destinationSubfolder": "$(WRAPPER_NAME)",
+     "destinationSubpath": "",
+     "guid": "fcdac0dbe7ff112a14f69b4c7818b33d6af0e948c352d037f2638ae3118b0449",
+     "type": "com.apple.buildphase.copy-files"
+    },
+    {
+     "buildFiles": [],
+     "destinationSubfolder": "$(EXECUTABLE_FOLDER_PATH)",
+     "destinationSubpath": "",
+     "guid": "fcdac0dbe7ff112a14f69b4c7818b33dc4496f085124b1ee485650356dcd21ff",
+     "type": "com.apple.buildphase.copy-files"
+    },
+    {
+     "buildFiles": [],
+     "destinationSubfolder": "$(UNLOCALIZED_RESOURCES_FOLDER_PATH)",
+     "destinationSubpath": "",
+     "guid": "fcdac0dbe7ff112a14f69b4c7818b33ddcbb7f1f003ead29bcbf3c7e3e68b0ed",
+     "type": "com.apple.buildphase.copy-files"
+    },
+    {
+     "buildFiles": [],
+     "destinationSubfolder": "$(FRAMEWORKS_FOLDER_PATH)",
+     "destinationSubpath": "",
+     "guid": "fcdac0dbe7ff112a14f69b4c7818b33d1c0bb7a604e0d5371a7583d3cfae4d2f",
+     "type": "com.apple.buildphase.copy-files"
+    },
+    {
+     "buildFiles": [],
+     "destinationSubfolder": "$(SHARED_FRAMEWORKS_FOLDER_PATH)",
+     "destinationSubpath": "",
+     "guid": "fcdac0dbe7ff112a14f69b4c7818b33d5350fc563f48f455c662e67fc9569ff3",
+     "type": "com.apple.buildphase.copy-files"
+    },
+    {
+     "buildFiles": [],
+     "destinationSubfolder": "$(SHARED_SUPPORT_FOLDER_PATH)",
+     "destinationSubpath": "",
+     "guid": "fcdac0dbe7ff112a14f69b4c7818b33d1219e4700c32c68275565214e1ff014f",
+     "type": "com.apple.buildphase.copy-files"
+    },
+    {
+     "buildFiles": [],
+     "destinationSubfolder": "$(PLUGINS_FOLDER_PATH)",
+     "destinationSubpath": "",
+     "guid": "fcdac0dbe7ff112a14f69b4c7818b33d3a20fdbbf9e8dacbc90e463f7f834863",
+     "type": "com.apple.buildphase.copy-files"
+    },
+    {
+     "buildFiles": [],
+     "destinationSubfolder": "$(JAVA_FOLDER_PATH)",
+     "destinationSubpath": "",
+     "guid": "fcdac0dbe7ff112a14f69b4c7818b33daebf63bc2b56f224692a7fd33f38bf41",
+     "type": "com.apple.buildphase.copy-files"
+    },
+    {
+     "buildFiles": [],
+     "destinationSubfolder": "<builtProductsDir>",
+     "destinationSubpath": "",
+     "guid": "fcdac0dbe7ff112a14f69b4c7818b33db75e1308d8bba85197adf6f46ff4d537",
+     "type": "com.apple.buildphase.copy-files"
     }
    ],
    "buildRules": [
@@ -522,7 +592,7 @@
    ],
    "type": "standard"
   },
-  "signature": "TARGET@v11_hash=61723eb5eb38d4828ad30d60135fd2dd",
+  "signature": "TARGET@v11_hash=7b3170b04b23929b3543f755257ee5f3",
   "type": "target"
  },
  {

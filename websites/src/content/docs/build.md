@@ -8,15 +8,17 @@ group: Start
 ## Build for a device
 
 ```sh
-paron xcodebuild -project MyApp.xcodeproj -target MyApp -sdk iphoneos build
+paron xcodebuild -project MyApp.xcodeproj -target MyApp -configuration Debug \
+    -sdk iphoneos build
 ```
 
-<pre class="pn-terminal" tabindex="0">    Built <span class="muted">.build/MyApp/</span>MyApp.app for MyApp
-<span class="ok">** BUILD SUCCEEDED **</span></pre>
+<pre class="pn-terminal" tabindex="0"><span class="ok">** BUILD SUCCEEDED **</span></pre>
 
-The app is in the folder `.build`, beside the project. Use `-derivedDataPath` for another folder.
+The app is `.build/Build/Products/Debug-iphoneos/MyApp.app`, beside the project. With another configuration, that is the start of the folder's name. Use `-derivedDataPath` for another folder.
 
-Without `-sdk`, Paron builds for the computer that it runs on. That is for command line tools, not for iOS apps.
+Without `-sdk`, the project chooses the platform.
+
+On Linux, the engine is [Swift Build](https://github.com/matinzd/paron/blob/master/docs/SWIFT_BUILD.md), the one inside Xcode. On a Mac, Paron calls the `xcodebuild` of your Xcode.
 
 ## Look at a project
 
@@ -34,8 +36,8 @@ paron xcodebuild -project MyApp.xcodeproj -target MyApp -showBuildSettings
 
 ## Choose what to build
 
-- **A scheme.** `-scheme MyApp` reads the scheme, shared or personal, and builds the first target that it runs. The other targets of the scheme give a warning.
-- **A configuration.** Paron uses `Debug` when you do not name one, also when the scheme or the project has another default. Use `-configuration Release` for a release build.
+- **A scheme.** `-scheme MyApp` reads the scheme, shared or personal, and builds its targets.
+- **A configuration.** Without `-configuration`, Paron takes the one that the scheme runs with. With `-target`, it takes the default of the project.
 - **A build setting.** Put it at the end, as with `xcodebuild`:
 
 ```sh
@@ -50,15 +52,14 @@ The libraries and frameworks of the project that a target uses are built first.
 - Both project formats: `project.pbxproj` and the newer `project.xcproj`.
 - `.xcconfig` files, with `#include` and `$(inherited)`.
 - Swift, Objective-C, C, C++, Objective-C++ and assembly.
-- Swift packages in a folder or from a git address, if they have no dependencies and no resources.
-
-A workspace (`-workspace`) is not supported yet, so projects with CocoaPods do not build.
+- Swift packages in a folder or from a git address, with their dependencies and resources.
+- A workspace: `-workspace MyApp.xcworkspace -scheme MyApp`.
 
 ## When something is not supported
 
 The build stops and names it, or prints a warning if the app still works without it.
 
-<pre class="pn-terminal" tabindex="0"><span class="muted">$</span> paron xcodebuild -workspace MyApp.xcworkspace build
-<span class="error">xcodebuild: error:</span> unsupported option '-workspace'</pre>
+<pre class="pn-terminal" tabindex="0"><span class="muted">$</span> paron xcodebuild -project MyApp.xcodeproj -showTestPlans
+<span class="error">xcodebuild: error:</span> unsupported option '-showTestPlans'</pre>
 
 The [known limitations](limitations.md) list what stops a build and what gives a warning.
