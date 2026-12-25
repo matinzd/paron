@@ -46,16 +46,9 @@ The text was checked against commit `58c7237` of this repository. The numbers in
 push to `master` that changes the site also puts it online with GitHub Pages.
 
 The address of the site is in the settings of the repository, under **Pages**, and not in a file.
-The workflow reads it there, so the site works on a domain of its own and in a folder such as
-`github.io/paron/`. After you change the address, run the workflow by hand: **Actions**,
-**Website**, **Run workflow**.
-
-Write addresses in the pages from the start of the site, such as `/docs/install/`:
-`src/middleware.ts` adds the folder. To test the site in a folder:
-
-```sh
-PAGES_BASE_PATH=/paron npm test
-```
+It can change without a new build: `src/relative.js` makes every address in the built site relative
+to its page, so the site works on a domain and in a folder such as `github.io/paron/`. In the pages,
+write addresses from the start of the site, such as `/docs/install/`.
 
 ## Licences
 
