@@ -73,14 +73,14 @@ ships or redistributes it.
 ## `xcodebuild`-compatible front end
 
 `paron xcodebuild` accepts the flags build scripts already pass — `-project`,
-`-target`, `-scheme`, `-configuration`, `-sdk`, `-derivedDataPath`, `-archivePath`,
+`-workspace`, `-target`, `-scheme`, `-configuration`, `-sdk`, `-derivedDataPath`, `-archivePath`,
 `-list`, `-showBuildSettings`, `-version`, `-quiet`, `build`, `clean`, `archive` —
 and prints `** BUILD SUCCEEDED **` / `** BUILD FAILED **`. The platform of `-destination`
 chooses the SDK, as with Xcode only together with `-scheme`; a warning names the parts that `paron`
 does not use, such as the name of a simulator. Without `-configuration`, the scheme
 names the configuration of the action, or the project its default. A build setting such as `CODE_SIGNING_ALLOWED=NO` is stronger than the
-project's, in each target of the build. `--engine swift-build` builds with
-[Swift Build](SWIFT_BUILD.md) and not with the engine of `paron`.
+project's, in each target of the build. On Linux,
+[Swift Build](SWIFT_BUILD.md) builds iOS apps, and `--engine paron` chooses the old engine.
 
 It exits with `xcodebuild`'s own codes, measured against Xcode 27.2:
 

@@ -154,6 +154,129 @@ fn an_error_looks_like_the_one_of_xcodebuild() {
     std::fs::remove_dir_all(&out).unwrap();
 }
 
+/// Nothing names the engine here.
+#[test]
+fn a_workspace_builds_the_projects_of_its_scheme() {
+    if !is_ready() {
+        return;
+    }
+    let folder = std::env::temp_dir().join("paron_engine_workspace");
+    let _ = std::fs::remove_dir_all(&folder);
+    copy_example("SwiftBuild/TwoProjects", &folder);
+    let run = |arguments: &[&str]| {
+        let output = Command::new(env!("CARGO_BIN_EXE_paron"))
+            .args(["xcodebuild", "-sdk", "iphonesimulator"])
+            .args(["-scheme", "TwoProjects", "-workspace"])
+            .arg(folder.join("TwoProjects.xcworkspace"))
+            .args(arguments)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        String::from_utf8(output.stdout).unwrap()
+    };
+    run(&["build", "-quiet"]);
+    let products = folder.join(".build/Build/Products/Debug-iphonesimulator");
+    let app = products.join("TwoProjects.app");
+    assert!(app.join("Frameworks/Words.framework/Words").is_file());
+    let settings = run(&["-showBuildSettings"]);
+    let line = format!("        TARGET_BUILD_DIR = {}\n", products.display());
+    assert!(settings.contains(&line), "{settings}");
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
+/// The way to build an app with a screen that paron does not compile.
+#[test]
+fn a_storyboard_that_a_mac_compiled_is_in_the_app() {
+    if !is_ready() {
+        return;
+    }
+    let folder = std::env::temp_dir().join("paron_engine_compiled");
+    let _ = std::fs::remove_dir_all(&folder);
+    let project = folder.join("HelloStoryboard");
+    copy_example("HelloStoryboard", &project);
+    let screens = project.join("App/Base.lproj");
+    let source = std::fs::read_to_string(screens.join("Main.storyboard")).unwrap();
+    let source = source.replace("<objects>", "<objects><unknownView id=\"no-pa-ro\"/>");
+    std::fs::write(screens.join("Main.storyboard"), source).unwrap();
+    let refused = folder.join("refused");
+    let refused = build(&project, "HelloStoryboard", "swift-build", &refused);
+    assert_eq!(refused.status.code(), Some(65));
+
+    std::fs::create_dir(screens.join("Main.storyboardc")).unwrap();
+    std::fs::write(screens.join("Main.storyboardc/Info.plist"), "from a Mac").unwrap();
+    let made = folder.join("made");
+    let output = build(&project, "HelloStoryboard", "swift-build", &made);
+    let errors = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{errors}");
+    let line = "warning: support for storyboards and xibs is experimental";
+    assert_eq!(errors.matches(line).count(), 1, "{errors}");
+    let app = made.join("Build/Products/Debug-iphonesimulator/HelloStoryboard.app");
+    let shipped = app.join("Base.lproj/Main.storyboardc/Info.plist");
+    assert_eq!(std::fs::read_to_string(shipped).unwrap(), "from a Mac");
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
+/// In about one of 300 builds on Linux, Swift Build crashes while it waits for a tool.
+#[cfg(unix)]
+#[test]
+fn a_crash_of_swift_build_starts_it_once_more() {
+    use std::os::unix::fs::PermissionsExt;
+
+    if !is_ready() {
+        return;
+    }
+    let folder = std::env::temp_dir().join("paron_engine_crash");
+    let _ = std::fs::remove_dir_all(&folder);
+    let engine = folder.join("engine");
+    std::fs::create_dir_all(&engine).unwrap();
+    let script = r#"#!/bin/sh
+echo "error: failed to close session: The Xcode build system has crashed. Build again to continue."
+echo run >> "$(dirname "$0")/runs"
+exit 1
+"#;
+    let program = engine.join("swbuild");
+    std::fs::write(&program, script).unwrap();
+    std::fs::set_permissions(&program, PermissionsExt::from_mode(0o755)).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_paron"))
+        .args(["xcodebuild", "build", "-sdk", "iphonesimulator"])
+        .arg("-project")
+        .arg(fixtures().join("HelloiOS/HelloiOS.xcodeproj"))
+        .args(["-target", "HelloiOS", "-derivedDataPath"])
+        .arg(folder.join("made"))
+        .env("PARON_SWIFT_BUILD", &engine)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(65));
+    let errors = String::from_utf8(output.stderr).unwrap();
+    assert!(errors.contains("paron starts it once more"), "{errors}");
+    assert!(
+        errors.contains("error: Swift Build crashed again\n"),
+        "{errors}"
+    );
+    let runs = std::fs::read_to_string(engine.join("runs")).unwrap();
+    assert_eq!(runs.lines().count(), 2);
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
+#[test]
+fn a_missing_compiler_has_a_name() {
+    if !is_ready() {
+        return;
+    }
+    let out = std::env::temp_dir().join("paron_engine_missing");
+    let _ = std::fs::remove_dir_all(&out);
+    let project = out.join("HelloSwiftUI");
+    copy_example("HelloSwiftUI", &project);
+    std::fs::write(project.join("HelloSwiftUI/Sleep.mlmodel"), "").unwrap();
+    let output = build(&project, "HelloSwiftUI", "swift-build", &out.join("made"));
+    assert_eq!(output.status.code(), Some(65));
+    let errors = String::from_utf8(output.stderr).unwrap();
+    let line =
+        "Sleep.mlmodel needs `coremlc`, which produces a .mlmodelc (in target 'HelloSwiftUI')";
+    assert!(errors.contains(line), "{errors}");
+    std::fs::remove_dir_all(&out).unwrap();
+}
+
 fn openssl(folder: &Path, args: &[&str]) {
     let output = Command::new("openssl")
         .args(args)
@@ -323,10 +446,13 @@ fn a_test_bundle_is_built_on_linux_and_runs_on_a_mac() {
     // The bundle has the name of the product, and not of the target.
     let file = project.join("HelloTests.xcodeproj/project.pbxproj");
     let text = std::fs::read_to_string(&file).unwrap();
-    let text = text.replace("PRODUCT_NAME = HelloTests;", "PRODUCT_NAME = Specs;");
+    let text = text.replace(
+        "PRODUCT_NAME = HelloTests;",
+        "PRODUCT_NAME = Other; \"PRODUCT_NAME[sdk=iphonesimulator*]\" = Specs;",
+    );
     std::fs::write(&file, text).unwrap();
     let output = Command::new(env!("CARGO_BIN_EXE_paron"))
-        .args(["test", "--engine", "swift-build", "--target", "HelloTests"])
+        .args(["test", "--target", "HelloTests"])
         .arg("--project")
         .arg(project.join("HelloTests.xcodeproj"))
         .output()

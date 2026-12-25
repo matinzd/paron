@@ -181,6 +181,54 @@ fn failures_exit_with_xcodebuild_s_codes() {
 }
 
 #[test]
+fn a_workspace_has_the_schemes_of_its_projects() {
+    // Measured with Xcode 27.2's `xcodebuild` and the same arguments.
+    let folder = fixtures().join("SwiftBuild/TwoProjects/TwoProjects.xcworkspace");
+    let folder = folder.to_str().unwrap();
+    let run = |arguments: &[&str]| paron(&[&["xcodebuild", "-workspace"], arguments].concat());
+    let (code, text, _) = run(&[folder, "-list"]);
+    let list = "Information about workspace \"TwoProjects\":\n    Schemes:\n        \
+                TwoProjects\n        Words\n\n";
+    assert_eq!((code, text.as_str()), (Some(0), list));
+    for (arguments, code, message) in [
+        (
+            [folder, "-scheme", "Nope"],
+            65,
+            "The workspace named \"TwoProjects\" does not contain a scheme named \"Nope\". The \
+             \"-list\" option can be used to find the names of the schemes in the workspace.",
+        ),
+        (
+            ["Nope.xcworkspace", "-scheme", "Nope"],
+            66,
+            "'Nope.xcworkspace' does not exist.",
+        ),
+    ] {
+        let (status, _, error) = run(&arguments);
+        assert_eq!(status, Some(code), "{error}");
+        assert_eq!(error, format!("xcodebuild: error: {message}\n"));
+    }
+}
+
+/// Without Swift Build, the old engine builds a project, but it can't build a workspace.
+#[test]
+fn a_workspace_needs_swift_build() {
+    let folder = fixtures().join("SwiftBuild/TwoProjects/TwoProjects.xcworkspace");
+    let output = Command::new(binary())
+        .args(["xcodebuild", "build", "-scheme", "Words", "-workspace"])
+        .arg(folder)
+        .env("PARON_SWIFT_BUILD", "/nowhere")
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(65));
+    let error = String::from_utf8(output.stderr).unwrap();
+    assert!(
+        error.contains("only Swift Build builds a workspace"),
+        "{error}"
+    );
+    assert!(error.contains("/nowhere has no Swift Build"), "{error}");
+}
+
+#[test]
 fn a_setting_of_the_command_line_is_stronger_than_the_project_s() {
     // Measured with Xcode 27.2 and the same arguments.
     let project = fixtures().join("HelloIOSObjC/HelloIOSObjC.xcodeproj");
@@ -299,6 +347,9 @@ fn listing_a_fixture_names_its_targets() {
         Release
 
     If no build configuration is specified and -scheme is not passed then \"Debug\" is used.
+
+    Schemes:
+        HelloiOS
 
 "
     );

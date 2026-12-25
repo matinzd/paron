@@ -24,8 +24,8 @@ Paron builds with Swift Build. Paron keeps what Swift Build does not have on Lin
 * it links and signs without Apple's tools;
 * it has the commands and the messages of `xcodebuild`.
 
-The engine of Paron stays the default until Swift Build builds every app that it builds. Then it is
-removed. [`PLAN.md`](../PLAN.md#swift-build) has the steps.
+The engine of Paron stayed the default until Swift Build built every app that it builds. On Linux,
+Swift Build is the default since then. The old engine is removed next. [`PLAN.md`](../PLAN.md#swift-build) has the steps.
 
 ## Consequences
 

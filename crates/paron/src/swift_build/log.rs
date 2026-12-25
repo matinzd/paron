@@ -31,6 +31,9 @@ pub struct Log {
     /// The titles of the commands that failed.
     pub failed: Vec<String>,
     pub succeeded: bool,
+    /// Whether the service of Swift Build stopped in the middle, which says nothing about the
+    /// project.
+    pub crashed: bool,
 }
 
 impl Log {
@@ -43,6 +46,10 @@ impl Log {
 
     /// One line of what `swbuild` prints. There is more than messages in it, such as their length.
     pub fn line(&mut self, line: &str, out: &mut impl Write) -> io::Result<()> {
+        if line.contains("The Xcode build system has crashed.") {
+            self.crashed = true;
+            return Ok(());
+        }
         match serde_json::from_str::<Value>(line) {
             Ok(event) if event.is_object() => self.event(&event, out),
             _ if line.starts_with("error: ") && line.trim_end() != "error: build failed" => {

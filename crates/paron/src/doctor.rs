@@ -168,7 +168,10 @@ pub fn run() -> Vec<Check> {
             Ok(folder) => Check::pass("Swift Build", folder.display().to_string()),
             Err(error) => Check::limited(
                 "Swift Build",
-                format!("{error}; only the trial in docs/SWIFT_BUILD.md needs it"),
+                format!(
+                    "{error}; without it, the older engine of paron builds, which can do less. \
+                     docs/SWIFT_BUILD.md says how to get it"
+                ),
             ),
         });
     }

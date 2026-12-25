@@ -17,7 +17,8 @@ use crate::formats::plist::{Plist, PlistDict};
 use crate::formats::xmlplist::to_xml;
 use crate::ib::storyboard;
 use crate::package::{
-    compile_storyboard, is_launch_storyboard, kind_of, set_assets, write_empty_launch_screen,
+    compile_storyboard, compiled_counterpart, copy_tree, is_launch_storyboard, kind_of, set_assets,
+    write_empty_launch_screen,
 };
 
 /// The version of the tools in Xcode 27.2, whose output paron is compared with. Swift Build
@@ -230,6 +231,18 @@ fn interface(call: &Call<'_>) -> Result<()> {
             }
             (None, None) => return Err(refused("there is no place for the output".to_string())),
         };
+        // A Mac made this one from the same document, with everything in it.
+        if let Some(compiled) = compiled_counterpart(input) {
+            if output.is_dir() {
+                fs::remove_dir_all(&output)?;
+            }
+            if compiled.is_dir() {
+                copy_tree(&compiled, &output, &[])?;
+            } else {
+                fs::copy(&compiled, &output)?;
+            }
+            continue;
+        }
         match compile_storyboard(input, &output, call.value("--module"), minimum_os) {
             Err(error) if error.kind() == ErrorKind::Unsupported && is_launch_storyboard(input) => {
                 eprintln!(
@@ -331,17 +344,37 @@ fn assets(call: &Call<'_>) -> Result<()> {
             "--standalone-icon-behavior {behavior} is not supported"
         ))
     })?;
+    // The ones that a Mac compiled. An app reads only one `Assets.car`.
+    let mut cars: Vec<PathBuf> = call
+        .inputs
+        .iter()
+        .filter_map(|it| compiled_counterpart(it))
+        .collect();
+    cars.dedup();
+    if let [one, other, ..] = cars.as_slice() {
+        return Err(refused(format!(
+            "an app has one Assets.car, and there are {} and {}",
+            one.display(),
+            other.display()
+        )));
+    }
     let options = catalog::Options {
         app_icon: call.value("--app-icon"),
         accent_color: call.value("--accent-color"),
         widget_background_color: call.value("--widget-background-color"),
         icon_files,
         minimum_os: call.value("--minimum-deployment-target"),
-        loose: false,
+        loose: !cars.is_empty(),
     };
+    let is_stickers = |it: &&Path| matches!(kind_of(it).as_str(), "xcstickers" | "imagecatalog");
+    if let Some(stickers) = call.inputs.iter().copied().find(is_stickers) {
+        let message = format!("{}: stickers are not supported yet", stickers.display());
+        return Err(refused(message));
+    }
     let (icons, catalogs): (Vec<PathBuf>, Vec<PathBuf>) = call
         .inputs
         .iter()
+        .filter(|it| compiled_counterpart(it).is_none())
         .map(|it| it.to_path_buf())
         .partition(|it| kind_of(it) == "icon");
     for icon in icons {
@@ -361,6 +394,10 @@ fn assets(call: &Call<'_>) -> Result<()> {
         outputs.push(folder.join("Assets.car"));
         fs::write(folder.join("Assets.car"), bytes)?;
     }
+    for car in &cars {
+        outputs.push(folder.join("Assets.car"));
+        fs::copy(car, folder.join("Assets.car"))?;
+    }
     for (name, source) in &compiled.loose {
         let target = folder.join(name);
         fs::create_dir_all(target.parent().unwrap_or(folder))?;
@@ -376,9 +413,11 @@ fn assets(call: &Call<'_>) -> Result<()> {
     }
     call.write_info(info)?;
     if let Some(path) = call.value("--export-dependency-info") {
+        let mut inputs = call.inputs.clone();
+        inputs.extend(cars.iter().map(PathBuf::as_path));
         fs::write(
             path,
-            dependencies(&format!("actool-{}", VERSION.0), &call.inputs, &outputs),
+            dependencies(&format!("actool-{}", VERSION.0), &inputs, &outputs),
         )?;
     }
     Ok(())
@@ -490,6 +529,61 @@ mod tests {
             assert!(app.join(name).is_file(), "{name}");
         }
         assert!(out.join("info.plist").is_file());
+    }
+
+    #[test]
+    fn files_that_a_mac_compiled_are_used() {
+        let out = folder("compiled");
+        let path = |name: &str| out.join(name).to_str().unwrap().to_string();
+        for made in [
+            "Main.storyboardc",
+            "Assets.xcassets",
+            "Other.xcassets",
+            "made",
+        ] {
+            fs::create_dir_all(path(made)).unwrap();
+        }
+        // Nothing here compiles these two.
+        fs::write(path("Main.storyboard"), "<document><what/></document>").unwrap();
+        fs::write(path("View.xib"), "<document><what/></document>").unwrap();
+        fs::write(path("Main.storyboardc/Info.plist"), "from a Mac").unwrap();
+        fs::write(path("View.nib"), "from a Mac").unwrap();
+        fs::write(path("Assets.car"), "from a Mac").unwrap();
+
+        let source = path("Main.storyboard");
+        let old = path("made/Main.storyboardc");
+        fs::create_dir_all(&old).unwrap();
+        fs::write(out.join("made/Main.storyboardc/old.nib"), "").unwrap();
+        let folder = ["--compilation-directory", &path("made")];
+        assert_eq!(
+            run("ibtool", &[&[source.as_str()], &folder[..]].concat()),
+            0
+        );
+        assert_eq!(fs::read_dir(&old).unwrap().count(), 1);
+        let nib = path("made/View.nib");
+        assert_eq!(run("ibtool", &["--compile", &nib, &path("View.xib")]), 0);
+        assert_eq!(fs::read_to_string(nib).unwrap(), "from a Mac");
+
+        let list = path("dependencies");
+        let compile = [
+            "--compile",
+            &path("made"),
+            "--export-dependency-info",
+            &list,
+        ];
+        let source = path("Assets.xcassets");
+        assert_eq!(
+            run("actool", &[&[source.as_str()], &compile[..]].concat()),
+            0
+        );
+        let car = fs::read_to_string(path("made/Assets.car")).unwrap();
+        assert_eq!(car, "from a Mac");
+        // A new file from the Mac starts the tool again.
+        let list = String::from_utf8(fs::read(list).unwrap()).unwrap();
+        assert!(
+            list.contains(&format!("\x10{}\0", path("Assets.car"))),
+            "{list}"
+        );
     }
 
     #[test]

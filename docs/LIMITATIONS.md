@@ -7,7 +7,12 @@ message**. What is planned is in [`PLAN.md`](PLAN.md), and
 
 A project with a storyboard or a xib, or with an asset catalogue, also gets one line that says that
 support for it is experimental. The line stays until that area is complete. It does not stop the
-build, and does not show for files that were compiled on a Mac.
+build.
+
+On Linux, [Swift Build](SWIFT_BUILD.md) builds iOS apps, and it has
+[limits of its own](SWIFT_BUILD.md#what-does-not-work). The sections [Parts of a
+project](#parts-of-a-project) and [Projects and toolchain](#projects-and-toolchain) are about the old
+engine, which `--engine paron` chooses and which builds on a Mac.
 
 ## Storyboards and xibs
 
@@ -108,7 +113,8 @@ An `Assets.car` compiled on a Mac has none of these limits ([`ASSETS.md`](ASSETS
 * **Metal shaders, Core Data models, Core ML models, intent definitions and texture atlases**
   stop the build, which names the compiler they need. So do `lex`, `yacc`, `mig`, `iig`,
   DTrace and OpenCL sources. An app without its `default.metallib` or `.momd` would fail when it
-  runs. `PARON_IGNORE_UNCOMPILED_SOURCES` and `PARON_COPY_UNCOMPILED_RESOURCES` override this.
+  runs. `PARON_IGNORE_UNCOMPILED_SOURCES` and `PARON_COPY_UNCOMPILED_RESOURCES` override this
+  with the old engine only.
 * **The scenes in a `.scnassets` folder** are copied and not converted, with a warning. Xcode
   makes them load faster, and changes a `.dae` file into a form that iOS can read.
 * **A string catalogue with substitutions** (`%#@files@`) stops the build.

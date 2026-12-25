@@ -70,7 +70,7 @@ ios-app: paron
 	./target/release/paron xcodebuild \
 	    -project fixtures/HelloIOSObjC/HelloIOSObjC.xcodeproj \
 	    -target HelloIOSObjC -sdk iphoneos --sdk-root .sdk-prepared build
-	@echo "app: fixtures/HelloIOSObjC/.build/HelloIOSObjC/HelloIOSObjC.app"
+	@find fixtures/HelloIOSObjC/.build -name HelloIOSObjC.app -type d -prune
 
 # An app whose picture and icon come from an asset catalogue, which Paron compiles
 # into `Assets.car`.
@@ -80,7 +80,7 @@ ios-assets-app: paron
 	./target/release/paron xcodebuild \
 	    -project fixtures/HelloAssets/HelloAssets.xcodeproj \
 	    -target HelloAssets -sdk iphoneos --sdk-root .sdk-prepared build
-	@echo "app: fixtures/HelloAssets/.build/HelloAssets/HelloAssets.app"
+	@find fixtures/HelloAssets/.build -name HelloAssets.app -type d -prune
 
 # The Swift app needs a toolchain of the SDK's own version — Apple's or an
 # open-source build of it, either works:
@@ -91,7 +91,7 @@ ios-swift-app: paron
 	./target/release/paron xcodebuild \
 	    -project fixtures/HelloiOS/HelloiOS.xcodeproj \
 	    -target HelloiOS -sdk iphoneos --sdk-root .sdk-prepared build
-	@echo "app: fixtures/HelloiOS/.build/HelloiOS/HelloiOS.app"
+	@find fixtures/HelloiOS/.build -name HelloiOS.app -type d -prune
 
 # ---- Docker ----
 

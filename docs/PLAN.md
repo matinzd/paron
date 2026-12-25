@@ -9,7 +9,7 @@ the stage table in [`FEATURES.md`](FEATURES.md).
 
 1. **Fix what breaks real apps.** Build open source apps on Linux and fix what stops them. This
    starts with [Swift Build](#swift-build) as the engine, which also does most of step 2.
-2. **Workspaces and CocoaPods.** Many older apps and React Native apps need both.
+2. **CocoaPods.** Many older apps and React Native apps need it.
 3. **Storyboards.** The old layout guides first, then gesture recognizers, size classes and the
    other elements.
 4. **Asset catalogues.** PDF and SVG images, then icons in layers and the other kinds of set.
@@ -41,10 +41,10 @@ Reviews and formats that are not known yet decide the date more than the rest.
 
 ## Swift Build
 
-`paron` is going to build with [Swift Build](SWIFT_BUILD.md), the engine inside Xcode, and not with
-its own engine ([decision](adr/0010-build-with-swift-build.md)). A prototype built 50 of 74 app
-targets from 12 open source projects, and the engine of `paron` builds 47. The steps, with a pull
-request for each:
+On Linux, `paron` builds iOS apps with [Swift Build](SWIFT_BUILD.md), the engine inside Xcode, and
+not with its own engine ([decision](adr/0010-build-with-swift-build.md)). It builds 52 of 74 app
+targets from 12 open source projects, and the old engine 49. The steps, with a pull request for
+each. Only the last one is left:
 
 1. **Describe more kinds of projects.** A project that refers to another one, copy phases that name
    their folder with a word, file names in other letter case, and apps with a watch app, which is
@@ -59,22 +59,17 @@ request for each:
 7. **Signing, archives and tests** with the app that Swift Build makes.
 8. **Text views and search bars in storyboards.** One app built only because `paron` leaves out
    its extension, which has such a storyboard. Swift Build builds the extension.
-9. **Make it the default**, when all 47 targets and the tests of the repository pass with it. It
-   takes a `-workspace` then, which CocoaPods needs.
-10. **Remove the old engine**, about 9,000 lines.
+9. **Make it the default**, with `-workspace`, which CocoaPods needs.
+10. **Remove the old engine**, about 9,000 lines. A Mac has no Swift Build to download, so it needs
+    another way to build first.
 
 ## Next
 
 * **`-exportArchive`.** `--ipa` writes an `.ipa` with the signature of the archive. Xcode can sign an
   archive again for the App Store or for testers, as an options file says.
-* **Workspaces.** `-workspace` is refused. `paron` has to read the projects of an `.xcworkspace`,
-  find the scheme in one of them, and build a product of one project for another. An app that links a
-  library without a dependency on its target needs it too: Xcode finds the target by the name of
-  its product.
-* **CocoaPods.** It needs workspaces, the resource bundles of a project and aggregate targets. Its
-  scripts need the `SCRIPT_INPUT_FILE_…` and `SCRIPT_OUTPUT_FILE_…` variables, and commands that Linux
-  does not have, such as `codesign`, `lipo` and `xcrun`. `pod install` still runs first, as with
-  Xcode.
+* **CocoaPods.** `-workspace` builds, and all pods of one app built in a trial
+  ([`SWIFT_BUILD.md`](SWIFT_BUILD.md#an-app-with-cocoapods)). Its app still needs the names of
+  resources in Swift and PDF images. Aggregate targets have no scheme of their own in `-list`.
 * **React Native.** Its apps use CocoaPods, Node and the Hermes compiler. Not tried yet.
 * **An app icon that is not there.** When `ASSETCATALOG_COMPILER_APPICON_NAME` names an icon that
   no catalogue has, `actool` stops with an error. `paron` takes the first one, with a warning.

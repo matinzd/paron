@@ -5,7 +5,7 @@ mod platforms;
 
 use std::collections::BTreeMap;
 use std::fs;
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 
 use crate::command::{BuildTarget, ObjcRuntime, Toolchain};
 use crate::executor::Executor;
+use crate::filetype::{self, Rule};
 use crate::ios::IosSdk;
 use crate::sign::{SignOptions, SigningIdentity};
 use crate::standin::signing;
@@ -52,7 +53,7 @@ fn check(folder: PathBuf) -> Result<PathBuf, String> {
             folder.display(),
             version.trim()
         )),
-        Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+        Err(error) if error.kind() != ErrorKind::NotFound => {
             Err(format!("{}/VERSION: {error}", folder.display()))
         }
         _ => Ok(folder),
@@ -62,9 +63,10 @@ fn check(folder: PathBuf) -> Result<PathBuf, String> {
 /// What to build.
 #[derive(Debug)]
 pub struct Request<'a> {
-    /// The `.xcodeproj`.
+    /// The `.xcodeproj` or `.xcworkspace`.
     pub project: &'a Path,
-    pub targets: &'a [String],
+    /// The targets, each with its project.
+    pub targets: &'a [(PathBuf, String)],
     pub configuration: &'a str,
     pub simulator: bool,
     /// The SDK that `--sdk-root` names.
@@ -130,7 +132,8 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     };
 
     let packages = request.derived_data.join("SourcePackages");
-    let description = crate::pif::read(request.project, Some(&packages))?;
+    let mut description = crate::pif::read(request.project, Some(&packages))?;
+    choose_platform(&mut description.objects);
     for warning in &description.warnings {
         eprintln!("paron: warning: {warning}");
     }
@@ -143,11 +146,18 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     )?;
     let toolchain = Toolchain::default();
     let mut settings = settings(request.settings, &caches);
+    if switches_on(&description.objects, "ENABLE_MODULE_VERIFIER") {
+        eprintln!(
+            "paron: warning: ENABLE_MODULE_VERIFIER is not used: nothing checks the headers of \
+             the frameworks"
+        );
+        settings.insert("ENABLE_MODULE_VERIFIER".to_string(), "NO".to_string());
+    }
     add_signing(&mut settings, request.signing);
     if request.archive.is_some() {
         // What an earlier archive had and this one does not.
         match fs::remove_dir_all(&folders.installed) {
-            Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+            Err(error) if error.kind() != ErrorKind::NotFound => {
                 return Err(format!("{}: {error}", folders.installed.display()));
             }
             _ => {}
@@ -156,11 +166,29 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
         settings.insert("DSTROOT".to_string(), installed);
     }
     let guids = guids(&description.objects, request)?;
-    let swift = swift_files(&description.objects);
+    let used = files_of_targets(&description.objects, &guids);
+    for (kinds, area) in [
+        (&["storyboard", "xib"][..], "storyboards and xibs"),
+        (&["xcassets"], "asset catalogues"),
+    ] {
+        let files = files_with(&description.objects, |path| {
+            kinds.contains(&crate::package::kind_of(Path::new(path)).as_str())
+        });
+        if files
+            .iter()
+            .any(|(it, _)| used.iter().any(|(file, _)| file == it))
+        {
+            eprintln!("paron: warning: support for {area} is experimental");
+        }
+    }
+    let swift = files_with(&description.objects, is_swift);
     if !swift.is_empty() {
+        let is_needed = used
+            .iter()
+            .any(|(it, _)| swift.iter().any(|(file, _)| file == it));
         match add_swift(&mut settings, &toolchain, &sdk, request) {
             // Another target of the project can have the Swift code.
-            Err(error) if !needs(&description.objects, &guids, &swift) => {
+            Err(error) if !is_needed => {
                 eprintln!("paron: warning: a target with Swift code does not build: {error}");
             }
             result => result?,
@@ -194,7 +222,8 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
         .map_err(|error| format!("the identity to sign with: {error}"))?;
     let program = engine.join("swbuild");
     let failed = |error: std::io::Error| format!("{}: {error}", program.display());
-    let mut child = Command::new(&program)
+    let mut command = Command::new(&program);
+    command
         .arg("build")
         .arg(project)
         .arg("--buildRequestFile")
@@ -207,21 +236,36 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
         // clang looks for the linker here before it looks beside itself.
         .env("COMPILER_PATH", tools.join("Paron.xctoolchain/usr/bin"))
         .env("XCODE_EXTRA_PLATFORM_FOLDERS", platforms)
-        .stdout(Stdio::piped())
-        .spawn()
-        .map_err(failed)?;
-    let mut log = log::Log::new(request.quiet);
-    let mut messages = BufReader::new(child.stdout.take().ok_or("no output")?);
-    let mut line = Vec::new();
-    while messages.read_until(b'\n', &mut line).map_err(failed)? > 0 {
-        // The build goes on when nobody reads the output, as with `| head`.
-        let _ = log.line(&String::from_utf8_lossy(&line), &mut std::io::stdout());
-        line.clear();
+        .stdout(Stdio::piped());
+    let mut run = || -> std::io::Result<(bool, log::Log)> {
+        let mut child = command.spawn()?;
+        let mut log = log::Log::new(request.quiet);
+        let mut messages = BufReader::new(child.stdout.take().ok_or(ErrorKind::BrokenPipe)?);
+        let mut line = Vec::new();
+        while messages.read_until(b'\n', &mut line)? > 0 {
+            // The build goes on when nobody reads the output, as with `| head`.
+            let _ = log.line(&String::from_utf8_lossy(&line), &mut std::io::stdout());
+            line.clear();
+        }
+        let _ = log.finish(&mut std::io::stdout());
+        let status = child.wait()?;
+        Ok((status.success() && log.succeeded, log))
+    };
+    let (mut succeeded, mut log) = run().map_err(failed)?;
+    if !succeeded && log.crashed {
+        // On Linux this happens in about one of 300 builds, in the library that waits for
+        // the output of the tools. The next build goes on where this one stopped.
+        eprintln!("paron: warning: Swift Build crashed, so paron starts it once more");
+        (succeeded, log) = run().map_err(failed)?;
+        if log.crashed {
+            eprintln!("error: Swift Build crashed again");
+        }
     }
-    let _ = log.finish(&mut std::io::stdout());
-    let status = child.wait().map_err(failed)?;
+    if !succeeded && let Some(message) = missing_compilers(&description.objects, &guids) {
+        eprintln!("error: {message}");
+    }
     Ok(Outcome {
-        succeeded: status.success() && log.succeeded,
+        succeeded,
         failed: log.failed,
         products: folders.products.join(format!(
             "{}-{}",
@@ -346,35 +390,71 @@ fn contents<'a>(objects: &'a Value, kind: &'a str) -> impl Iterator<Item = &'a V
     objects.filter(move |it| it["type"] == kind)
 }
 
-/// The names that the description has for the files in Swift.
-fn swift_files(objects: &Value) -> Vec<&Value> {
-    let projects = contents(objects, "project");
-    let mut nodes: Vec<&Value> = projects.map(|it| &it["contents"]["groupTree"]).collect();
-    let mut found = Vec::new();
-    while let Some(node) = nodes.pop() {
-        if node["path"]
-            .as_str()
-            .is_some_and(|it| it.ends_with(".swift"))
-        {
-            found.push(&node["guid"]);
+/// Whether a project or a target has the setting with the value `YES`.
+fn switches_on(objects: &Value, setting: &str) -> bool {
+    let objects = objects.as_array().into_iter().flatten();
+    let configurations = objects.filter_map(|it| it["contents"]["buildConfigurations"].as_array());
+    let mut configurations = configurations.flatten();
+    configurations.any(|it| it["buildSettings"][setting] == "YES")
+}
+
+/// Build a project that names no SDK for the platform of the build. On a Mac, Swift Build takes
+/// the SDK of macOS first and then changes it. On Linux there is none to start with.
+fn choose_platform(objects: &mut Value) {
+    for object in objects.as_array_mut().into_iter().flatten() {
+        let is_project = object["type"] == "project";
+        let configurations = object["contents"]["buildConfigurations"].as_array_mut();
+        for configuration in configurations.into_iter().flatten() {
+            // The file with settings can name one.
+            let has_file = !configuration["baseConfigurationFileReference"].is_null();
+            let Some(settings) = configuration["buildSettings"].as_object_mut() else {
+                continue;
+            };
+            let names_none = match settings.get("SDKROOT") {
+                Some(sdk) => sdk == "",
+                None => is_project && !has_file,
+            };
+            if names_none {
+                settings.insert("SDKROOT".to_string(), json!("auto"));
+            }
         }
-        nodes.extend(node["children"].as_array().into_iter().flatten());
+    }
+}
+
+/// The files of the projects that `wanted` takes, each with its path in the group that has it. For
+/// a file with languages, the target names the group of them.
+fn files_with(objects: &Value, wanted: impl Fn(&str) -> bool) -> Vec<(&Value, &str)> {
+    let projects = contents(objects, "project");
+    let roots = projects.map(|it| (&it["contents"]["groupTree"], None));
+    let mut nodes: Vec<(&Value, Option<&Value>)> = roots.collect();
+    let mut found = Vec::new();
+    while let Some((node, languages)) = nodes.pop() {
+        let guid = languages.unwrap_or(&node["guid"]);
+        let path = node["path"].as_str().filter(|it| wanted(it));
+        found.extend(path.map(|path| (guid, path)));
+        let languages = (node["type"] == "variantGroup").then_some(guid);
+        let children = node["children"].as_array().into_iter().flatten();
+        nodes.extend(children.map(|it| (it, languages)));
     }
     found
 }
 
-/// Whether one of the targets, or one that they name as a dependency, has one of the files.
-fn needs(objects: &Value, targets: &[Value], files: &[&Value]) -> bool {
+fn is_swift(path: &str) -> bool {
+    path.ends_with(".swift")
+}
+
+/// The files that are in the targets, or in the ones that they name as dependencies. Each is
+/// with the name of its target.
+fn files_of_targets<'a>(objects: &'a Value, targets: &[Value]) -> Vec<(&'a Value, &'a Value)> {
     let mut targets = targets.to_vec();
     let mut index = 0;
+    let mut files = Vec::new();
     while let Some(guid) = targets.get(index) {
         let mut all = contents(objects, "target").map(|it| &it["contents"]);
         if let Some(target) = all.find(|it| it["guid"] == *guid) {
             let phases = target["buildPhases"].as_array().into_iter().flatten();
-            let mut used = phases.flat_map(|it| it["buildFiles"].as_array().into_iter().flatten());
-            if used.any(|it| files.contains(&&it["fileReference"])) {
-                return true;
-            }
+            let used = phases.flat_map(|it| it["buildFiles"].as_array().into_iter().flatten());
+            files.extend(used.map(|it| (&it["fileReference"], &target["name"])));
             for other in target["dependencies"].as_array().into_iter().flatten() {
                 if !targets.contains(&other["guid"]) {
                     targets.push(other["guid"].clone());
@@ -383,17 +463,51 @@ fn needs(objects: &Value, targets: &[Value], files: &[&Value]) -> bool {
         }
         index += 1;
     }
-    false
+    files
+}
+
+/// What to say after a build that failed about the files that need a compiler of Apple.
+///
+/// Swift Build only says that it can't start the compiler. It is no error before the build,
+/// because the settings can leave a file out, and a project can have a rule for it.
+fn missing_compilers(objects: &Value, targets: &[Value]) -> Option<String> {
+    let missing = |path: &str| match filetype::rule(filetype::type_of(Path::new(path))) {
+        // Swift Build does these itself.
+        Rule::Missing(_) if path.ends_with(".xcappextensionpoints") => None,
+        Rule::Missing(tool) => Some(tool),
+        _ => None,
+    };
+    let files = files_with(objects, |path| missing(path).is_some());
+    let used = files_of_targets(objects, targets);
+    let lines = used.iter().filter_map(|(guid, target)| {
+        let (_, path) = files.iter().find(|(file, _)| file == guid)?;
+        let name = Path::new(path).file_name()?.display();
+        let target = target.as_str().unwrap_or_default();
+        let tool = missing(path)?;
+        Some(format!("\n  {name} needs {tool} (in target '{target}')"))
+    });
+    let lines: String = lines.collect();
+    (!lines.is_empty())
+        .then(|| format!("paron does not have the compiler for some files of this build:{lines}"))
 }
 
 /// The names that the description has for the targets to build.
 fn guids(objects: &Value, request: &Request) -> Result<Vec<Value>, String> {
-    let project = std::path::absolute(request.project).map_err(|error| error.to_string())?;
-    let is_this = |it: &&Value| it["contents"]["path"].as_str().map(Path::new) == Some(&project);
-    let project = contents(objects, "project").find(is_this);
-    let own = project.and_then(|it| it["contents"]["targets"].as_array());
-    let own: Vec<&Value> = own.into_iter().flatten().collect();
-    let guid = |name: &String| {
+    // A workspace can write the path of a project in another way than its scheme.
+    let real = |path: &Path| {
+        fs::canonicalize(path)
+            .or_else(|_| std::path::absolute(path))
+            .unwrap_or_else(|_| path.to_path_buf())
+    };
+    let guid = |(project, name): &(PathBuf, String)| {
+        let path = real(project);
+        let is_this = |it: &&Value| {
+            let its = it["contents"]["path"].as_str();
+            its.is_some_and(|it| real(Path::new(it)) == path)
+        };
+        let project = contents(objects, "project").find(is_this);
+        let own = project.and_then(|it| it["contents"]["targets"].as_array());
+        let own: Vec<&Value> = own.into_iter().flatten().collect();
         contents(objects, "target")
             .filter(|it| own.contains(&&it["signature"]))
             .find(|it| it["contents"]["name"] == **name)
@@ -481,7 +595,7 @@ mod tests {
 
     #[test]
     fn two_builds_do_not_use_one_folder() {
-        let folder = std::env::temp_dir().join("paron_swift_build_lock");
+        let folder = std::env::temp_dir().join(format!("paron_lock_{}", std::process::id()));
         let first = lock(&folder).unwrap();
         assert!(lock(&folder).unwrap_err().contains("another build uses"));
         drop(first);
@@ -527,7 +641,7 @@ mod tests {
                 signing: &signing,
                 archive: None,
                 project: Path::new("/a/App.xcodeproj"),
-                targets: &[name.to_string()],
+                targets: &[("/a/App.xcodeproj".into(), name.to_string())],
                 configuration: "Debug",
                 simulator: true,
                 sdk_root: None,
@@ -543,25 +657,68 @@ mod tests {
     }
 
     #[test]
-    fn swift_is_needed_for_a_target_and_its_dependencies() {
+    fn a_project_without_an_sdk_is_for_the_platform_of_the_build() {
+        let object = |kind: &str, configuration: Value| json!({"type": kind, "contents": {"buildConfigurations": [configuration]}});
+        let mut objects = json!([
+            object("project", json!({"buildSettings": {}})),
+            object("project", json!({"buildSettings": {"SDKROOT": ""}})),
+            object("project", json!({"buildSettings": {"SDKROOT": "iphoneos"}})),
+            object(
+                "project",
+                json!({"buildSettings": {}, "baseConfigurationFileReference": "f"})
+            ),
+            object("target", json!({"buildSettings": {}})),
+            object("target", json!({"buildSettings": {"SDKROOT": ""}})),
+        ]);
+        choose_platform(&mut objects);
+        let objects = objects.as_array().unwrap().iter();
+        let sdk = |it: &Value| {
+            let settings = &it["contents"]["buildConfigurations"][0]["buildSettings"];
+            settings["SDKROOT"].as_str().unwrap_or("-").to_string()
+        };
+        let sdks: Vec<String> = objects.map(sdk).collect();
+        assert_eq!(sdks, ["auto", "auto", "iphoneos", "-", "-", "auto"]);
+    }
+
+    #[test]
+    fn a_target_needs_what_is_in_its_dependencies() {
         let target = |name: &str, file: &str, other: &[&str]| {
             let others: Vec<_> = other.iter().map(|it| json!({"guid": it})).collect();
-            json!({"type": "target", "contents": {"guid": name, "dependencies": others,
+            json!({"type": "target", "contents": {"guid": name, "name": name, "dependencies": others,
                 "buildPhases": [{"buildFiles": [{"fileReference": file}]}]}})
         };
         let objects = json!([
             {"type": "project", "contents": {"groupTree": {"children": [
                 {"guid": "swift", "path": "a.swift"}, {"guid": "c", "path": "a.c"},
+                {"guid": "model", "path": "Models/Sleep.mlmodel"},
+                {"guid": "main", "type": "variantGroup", "path": "", "children": [
+                    {"guid": "main-base", "path": "Base.lproj/Main.storyboard"},
+                ]},
             ]}}},
             target("Kit", "swift", &["App"]),
             target("App", "c", &["Kit"]),
             target("Tool", "c", &["App-not-here"]),
+            target("Clock", "model", &["Kit"]),
         ]);
-        let files = swift_files(&objects);
-        assert_eq!(files, [&json!("swift")]);
-        assert!(needs(&objects, &[json!("Kit")], &files));
-        assert!(needs(&objects, &[json!("App")], &files));
-        assert!(!needs(&objects, &[json!("Tool")], &files));
+        let swift = files_with(&objects, is_swift);
+        assert_eq!(swift, [(&json!("swift"), "a.swift")]);
+        // A target names the group of the languages, not each file.
+        let storyboards = files_with(&objects, |it| it.ends_with(".storyboard"));
+        let main = json!("main");
+        assert_eq!(storyboards, [(&main, "Base.lproj/Main.storyboard")]);
+        let files = |target: &str| {
+            let files = files_of_targets(&objects, &[json!(target)]);
+            let text = |(file, target): (&Value, &Value)| format!("{file} {target}");
+            files.into_iter().map(text).collect::<Vec<_>>()
+        };
+        assert_eq!(files("Kit"), [r#""swift" "Kit""#, r#""c" "App""#]);
+        assert_eq!(files("App"), [r#""c" "App""#, r#""swift" "Kit""#]);
+        assert_eq!(files("Tool"), [r#""c" "Tool""#]);
+
+        assert_eq!(missing_compilers(&objects, &[json!("App")]), None);
+        let message = missing_compilers(&objects, &[json!("Clock")]).unwrap();
+        let line = "Sleep.mlmodel needs `coremlc`, which produces a .mlmodelc (in target 'Clock')";
+        assert!(message.ends_with(line), "{message}");
     }
 
     #[test]
