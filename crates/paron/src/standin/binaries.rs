@@ -14,6 +14,9 @@ use crate::ios;
 
 /// The tools, by the names that Swift Build calls them.
 pub(super) const TOOLS: &[&str] = &[
+    "appintentsmetadataprocessor",
+    "appintentsnltrainingprocessor",
+    "appshortcutstringsprocessor",
     "bitcode_strip",
     "copypng",
     "dsymutil",
@@ -27,6 +30,9 @@ pub(super) const TOOLS: &[&str] = &[
 /// Do what the tool does, and return the exit status.
 pub(super) fn run(tool: &str, args: &[String]) -> Result<i32> {
     match tool {
+        "appintentsmetadataprocessor" => look_for_intents(args),
+        // These two read what the one above writes, so its warning is enough.
+        "appintentsnltrainingprocessor" | "appshortcutstringsprocessor" => Ok(0),
         // Swift Build writes the file first, which LLVM does not take.
         "bitcode_strip" => match args {
             [file, remove, output @ ..] if remove == "-r" => {
@@ -100,6 +106,33 @@ fn strip_options(args: &[String]) -> Result<Vec<String>> {
         }
     }
     Ok(options)
+}
+
+/// `appintentsmetadataprocessor … --source-file-list <file>`: Apple's tool describes the App
+/// Intents of a target. This only says that they are not described.
+fn look_for_intents(args: &[String]) -> Result<i32> {
+    let mut args = args.iter();
+    let Some(list) = args
+        .find(|arg| *arg == "--source-file-list")
+        .and_then(|_| args.next())
+    else {
+        return Err(refused("there is no list of the files".to_string()));
+    };
+    for file in fs::read_to_string(list)?.lines() {
+        let code = String::from_utf8_lossy(&fs::read(file)?).into_owned();
+        let has_intents = code.lines().any(|line| {
+            let line = line.split("//").next().unwrap_or_default();
+            line.trim_end().ends_with("import AppIntents")
+        });
+        if has_intents {
+            println!(
+                "{file}: warning: App Intents are not supported: Siri, Shortcuts and the \
+                 configuration of a widget do not find the ones of this app"
+            );
+            break;
+        }
+    }
+    Ok(0)
 }
 
 /// `embeddedBinaryValidationUtility <extension> -info-plist-path <of the app>`: compare the

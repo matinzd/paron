@@ -79,7 +79,8 @@ and prints `** BUILD SUCCEEDED **` / `** BUILD FAILED **`. The platform of `-des
 chooses the SDK, as with Xcode only together with `-scheme`; a warning names the parts that `paron`
 does not use, such as the name of a simulator. Without `-configuration`, the scheme
 names the configuration of the action, or the project its default. A build setting such as `CODE_SIGNING_ALLOWED=NO` is stronger than the
-project's, in each target of the build.
+project's, in each target of the build. `--engine swift-build` builds with
+[Swift Build](SWIFT_BUILD.md) and not with the engine of `paron`.
 
 It exits with `xcodebuild`'s own codes, measured against Xcode 27.2:
 

@@ -20,6 +20,7 @@ tools are covered, counted by a script, is in [`COVERAGE.md`](COVERAGE.md).
 | Metal, Core Data, Core ML | **not implemented** — such sources and resources stop the build, naming the compiler they need (`PARON_IGNORE_UNCOMPILED_SOURCES`, `PARON_COPY_UNCOMPILED_RESOURCES` override) |
 | Shell script phases | done — run in phase order with the shell of the phase and the environment a script expects; declared inputs and outputs (including `.xcfilelist`) let an up-to-date phase be skipped. A phase for install builds only runs for `archive` |
 | Incremental builds | done — objects are reused when the source and the command are unchanged |
+| `--engine swift-build` | builds an app with [Swift Build](SWIFT_BUILD.md), the engine inside Xcode. It does not sign or archive yet |
 | `paron doctor` | done — says whether this machine can build, whether `swiftc` matches the SDK, where [Swift Build](SWIFT_BUILD.md) is, and what to install |
 | Cross-compilation to iOS | done — iOS triples, sysroot, `ld64.lld`, SDK stub preparation, Swift toolchain selection. On Linux, `paron` adds the macros of SwiftUI and SwiftData and what else a Swift toolchain does not have for iOS ([`SWIFT.md`](SWIFT.md)) |
 | Linking against the SDK | done — links against Apple's `Foundation.tbd`/`UIKit.tbd` |

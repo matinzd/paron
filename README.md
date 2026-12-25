@@ -71,7 +71,7 @@ paron xcodebuild -project MyApp.xcodeproj -target MyApp -sdk iphoneos \
 | Know what Apple's terms and names mean here | [`APPLE.md`](docs/APPLE.md) |
 | Learn how it is built | [`DESIGN.md`](docs/DESIGN.md), and the [decisions](docs/adr/README.md) |
 | Learn the file formats | [`CAR.md`](docs/CAR.md), [`STORYBOARDS.md`](docs/STORYBOARDS.md) |
-| Read about the trial with Swift Build | [`SWIFT_BUILD.md`](docs/SWIFT_BUILD.md) |
+| Build with Swift Build, the engine inside Xcode | [`SWIFT_BUILD.md`](docs/SWIFT_BUILD.md) |
 | See what is next | [`PLAN.md`](docs/PLAN.md) |
 | Change the code | [`RUST.md`](docs/RUST.md) |
 
