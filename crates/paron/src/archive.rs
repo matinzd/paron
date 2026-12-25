@@ -21,7 +21,13 @@ pub struct ArchiveProperties {
     pub short_version: Option<String>,
     pub version: Option<String>,
     pub signing_identity: Option<String>,
+    pub team: Option<String>,
     pub name: Option<String>,
+    pub scheme: Option<String>,
+    /// The processors that the app is for.
+    pub architectures: Vec<&'static str>,
+    /// Every `.dSYM` that the build made.
+    pub debug_symbols: Vec<PathBuf>,
 }
 
 /// Copy a built app into an `.xcarchive`, with the plist that describes it.
@@ -54,64 +60,61 @@ pub fn write_archive(
 
     // dSYMs is part of the shape even when the build produced none: tooling
     // looks for it rather than for its absence.
-    fs::create_dir_all(archive_path.join("dSYMs"))?;
+    let symbols = archive_path.join("dSYMs");
+    fs::create_dir_all(&symbols)?;
+    for folder in &properties.debug_symbols {
+        let name = folder.file_name().unwrap_or_default();
+        crate::package::copy_tree(folder, &symbols.join(name))?;
+    }
     // The signature is of every file, so nothing is left out.
-    crate::package::copy_tree(app, &products.join(app_name), &[])?;
+    crate::package::copy_tree(app, &products.join(app_name))?;
 
     let info = archive_info(app_name, properties);
     fs::write(archive_path.join("Info.plist"), info)?;
     Ok(archive_path.to_path_buf())
 }
 
-/// The archive's own `Info.plist`.
+/// The archive's own `Info.plist`, with the keys that Xcode writes.
 fn archive_info(app_name: &std::ffi::OsStr, properties: &ArchiveProperties) -> String {
-    let empty = || "".to_string();
+    let text = |key: &str, value: &Option<String>| {
+        let value = value.clone().unwrap_or_default();
+        (key.to_string(), Plist::String(value))
+    };
     let app_path = format!("Applications/{}", app_name.to_string_lossy());
-    let mut application = vec![
+    let architectures = properties.architectures.iter();
+    let architectures = architectures.map(|it| Plist::String((*it).to_string()));
+    let application = vec![
+        text("ApplicationPath", &Some(app_path)),
         (
-            "ApplicationPath".to_string(),
-            Plist::String(app_path.clone()),
+            "Architectures".to_string(),
+            Plist::Array(architectures.collect()),
         ),
-        (
-            "CFBundleIdentifier".to_string(),
-            Plist::String(properties.identifier.clone().unwrap_or_else(empty)),
-        ),
-        (
-            "CFBundleShortVersionString".to_string(),
-            Plist::String(properties.short_version.clone().unwrap_or_else(empty)),
-        ),
-        (
-            "CFBundleVersion".to_string(),
-            Plist::String(properties.version.clone().unwrap_or_else(empty)),
-        ),
+        text("CFBundleIdentifier", &properties.identifier),
+        text("CFBundleShortVersionString", &properties.short_version),
+        text("CFBundleVersion", &properties.version),
+        text("SigningIdentity", &properties.signing_identity),
+        text("Team", &properties.team),
     ];
-    if let Some(identity) = &properties.signing_identity {
-        application.push((
-            "SigningIdentity".to_string(),
-            Plist::String(identity.clone()),
-        ));
-    }
-
-    let dict = PlistDict::from_entries(vec![
+    let name = properties.name.as_deref().unwrap_or("Application");
+    let mut entries = vec![
+        (
+            "ApplicationProperties".to_string(),
+            Plist::Dict(PlistDict::from_entries(application)),
+        ),
         (
             "ArchiveVersion".to_string(),
             Plist::Scalar(Scalar::Integer, "2".to_string()),
         ),
         (
-            "Name".to_string(),
-            Plist::String(
-                properties
-                    .name
-                    .clone()
-                    .unwrap_or_else(|| "Application".to_string()),
-            ),
+            "CreationDate".to_string(),
+            Plist::Scalar(Scalar::Date, crate::cms::now()),
         ),
-        (
-            "ApplicationProperties".to_string(),
-            Plist::Dict(PlistDict::from_entries(application)),
-        ),
-    ]);
-    crate::formats::xmlplist::to_xml(&Plist::Dict(dict))
+        text("Name", &Some(name.to_string())),
+    ];
+    if properties.scheme.is_some() {
+        entries.push(text("SchemeName", &properties.scheme));
+    }
+    crate::formats::xmlplist::to_xml(&Plist::Dict(PlistDict::from_entries(entries)))
 }
 
 /// Zip the app inside an archive as `Payload/<name>.app`, the layout an `.ipa`
@@ -344,6 +347,8 @@ mod tests {
         // The signature has it, so the copy needs it too.
         fs::write(app.join("CVS"), "x").unwrap();
         let archive = dir.join("Sample.xcarchive");
+        let symbols = dir.join("Part.framework.dSYM");
+        fs::create_dir_all(symbols.join("Contents")).unwrap();
         write_archive(
             &app,
             &archive,
@@ -352,7 +357,11 @@ mod tests {
                 short_version: Some("1.0".to_string()),
                 version: Some("42".to_string()),
                 signing_identity: Some("Apple Development: someone".to_string()),
+                team: Some("TEAM123456".to_string()),
                 name: Some("Sample".to_string()),
+                scheme: Some("Sample scheme".to_string()),
+                architectures: vec!["arm64", "x86_64"],
+                debug_symbols: vec![symbols],
             },
         )
         .expect("writes an archive");
@@ -364,7 +373,7 @@ mod tests {
         );
         assert!(archived.join("_CodeSignature/CodeResources").is_file());
         assert!(archived.join("CVS").is_file());
-        assert!(archive.join("dSYMs").is_dir());
+        assert!(archive.join("dSYMs/Part.framework.dSYM/Contents").is_dir());
 
         let info = fs::read_to_string(archive.join("Info.plist")).unwrap();
         for expected in [
@@ -373,6 +382,11 @@ mod tests {
             "1.0",
             "42",
             "Apple Development: someone",
+            "TEAM123456",
+            "Sample scheme",
+            "<string>arm64</string>",
+            "<string>x86_64</string>",
+            "<date>20",
         ] {
             assert!(
                 info.contains(expected),

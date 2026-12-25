@@ -5,11 +5,9 @@
 //! what the project file says, so the settings, the rules and the order of the build stay
 //! the work of Swift Build. `xcodebuild -dumpPIF` writes the same list on a Mac, and the
 //! tests compare this one with it.
-//!
-//! This is for a trial of that engine. Nothing in a normal build uses it. It does not know
-//! Swift packages, and stops with an error for a project that has them.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value, json};
@@ -19,9 +17,15 @@ use crate::filetype::{self, Rule};
 use crate::formats::plist::Plist;
 use crate::formats::xml::Element;
 use crate::pbxproj::{
-    PbxObject, PbxProject, is_swift_package, list_folder, plist_to_setting_string, settings_of,
-    strings_of,
+    PbxObject, PbxProject, files_in_other_case, is_swift_package, list_folder, other_name,
+    plist_to_setting_string, settings_of, strings_of, subfolder,
 };
+use crate::settings::on_disk;
+use crate::xcproj;
+
+mod packages;
+
+use packages::Packages;
 
 /// A project of the workspace.
 #[derive(Debug)]
@@ -33,44 +37,109 @@ pub struct Member {
     pub base_dir: PathBuf,
 }
 
-/// The objects of the project or workspace at `path`.
-pub fn read(path: &Path) -> Result<Value, String> {
+/// What Swift Build reads, and what is not as the project has it.
+#[derive(Debug)]
+pub struct Description {
+    pub objects: Value,
+    pub warnings: Vec<String>,
+    /// The files that a Mac compiled and that take the place of their source.
+    pub compiled: BTreeSet<PathBuf>,
+}
+
+/// Describe the project or workspace at `path`, with the projects that it refers to.
+///
+/// The Swift packages that it needs come into the folder `packages`. `scope` says what the build is
+/// for, except for the folder of the project.
+pub fn read(path: &Path, packages: Option<&Path>, scope: &Scope) -> Result<Description, String> {
     let path = std::path::absolute(path).map_err(|error| error.to_string())?;
-    let paths = if path.extension().is_some_and(|it| it == "xcworkspace") {
-        projects_of(&path)?
+    let (members, folders, resolved) = open(&path)?;
+    let packages = packages::read(&members, &folders, &resolved, packages)?;
+    workspace(&path, &members, packages, scope)
+}
+
+/// Describe a project or workspace without its Swift packages, for a look at its own files.
+pub fn read_without_packages(path: &Path) -> Result<Description, String> {
+    let path = std::path::absolute(path).map_err(|error| error.to_string())?;
+    let (members, ..) = open(&path)?;
+    workspace(&path, &members, Packages::unknown(), &Scope::default())
+}
+
+/// The projects of a project or workspace, the folders of the Swift packages that a
+/// workspace lists, and the file with the versions of all packages.
+fn open(path: &Path) -> Result<(Vec<Member>, Vec<PathBuf>, PathBuf), String> {
+    let (paths, folders, shared) = if path.extension().is_some_and(|it| it == "xcworkspace") {
+        let (projects, folders) = contents_of(path)?;
+        (projects, folders, path.to_path_buf())
     } else {
-        vec![path.clone()]
+        (
+            vec![path.to_path_buf()],
+            Vec::new(),
+            path.join("project.xcworkspace"),
+        )
     };
-    let mut members = Vec::new();
-    for path in paths {
-        let (project, base_dir) = crate::xcproj::open(&path)?;
-        members.push(Member {
+    let mut members: Vec<Member> = Vec::new();
+    let mut seen = BTreeSet::new();
+    let mut waiting = VecDeque::from(paths);
+    while let Some(path) = waiting.pop_front() {
+        if !seen.insert(std::fs::canonicalize(&path).unwrap_or_else(|_| path.clone())) {
+            continue;
+        }
+        let (project, base_dir) = xcproj::open(&path)?;
+        let member = Member {
             project,
             path,
             base_dir,
-        });
+        };
+        waiting.extend(member.references());
+        members.push(member);
     }
-    workspace(&path, &members)
+    let resolved = shared.join("xcshareddata/swiftpm/Package.resolved");
+    Ok((members, folders, resolved))
 }
 
-/// The projects that a workspace lists.
-fn projects_of(workspace: &Path) -> Result<Vec<PathBuf>, String> {
+impl Member {
+    /// The folder that the paths of the project start from.
+    fn directory(&self) -> PathBuf {
+        self.project.directory(&self.base_dir)
+    }
+
+    /// The other projects that this one has in it. A lost one is an error only for a
+    /// target that needs it.
+    fn references(&self) -> Vec<PathBuf> {
+        let root = self.project.object(&self.project.root_object_id);
+        let Some(Plist::Array(references)) = root.and_then(|it| it.get("projectReferences")) else {
+            return Vec::new();
+        };
+        let paths = self.project.resolve_all_file_paths(&self.directory());
+        let path = |reference: &Plist| match reference {
+            Plist::Dict(reference) => {
+                let id = reference.get("ProjectRef")?.as_str_value()?;
+                Some(on_disk(paths.get(id)?)).filter(|it| xcproj::document(it).is_file())
+            }
+            _ => None,
+        };
+        references.iter().filter_map(path).collect()
+    }
+}
+
+/// The projects that a workspace lists, and the folders of its Swift packages.
+pub fn contents_of(workspace: &Path) -> Result<(Vec<PathBuf>, Vec<PathBuf>), String> {
     let file = workspace.join("contents.xcworkspacedata");
     let bytes = std::fs::read_to_string(&file)
         .map_err(|error| format!("cannot read {}: {error}", file.display()))?;
     let root = crate::formats::xml::parse(&bytes)
         .map_err(|error| format!("cannot parse {}: {error}", file.display()))?;
-    let mut projects = Vec::new();
+    let mut all = Vec::new();
     let folder = workspace.parent().unwrap_or(Path::new("/"));
-    add_projects(&root, folder, folder, &mut projects)?;
-    Ok(projects)
+    add_contents(&root, folder, folder, &mut all)?;
+    Ok(all.into_iter().partition(|it| !is_swift_package(it)))
 }
 
-fn add_projects(
+fn add_contents(
     element: &Element,
     workspace_folder: &Path,
     folder: &Path,
-    projects: &mut Vec<PathBuf>,
+    all: &mut Vec<PathBuf>,
 ) -> Result<(), String> {
     for child in &element.children {
         let location = child.attribute("location").unwrap_or_default();
@@ -82,25 +151,39 @@ fn add_projects(
             other => return Err(format!("the location {other}: is not supported")),
         };
         if child.name == "Group" {
-            add_projects(child, workspace_folder, &path, projects)?;
-        } else if path.extension().is_some_and(|it| it == "xcodeproj") {
-            projects.push(path);
-        } else if path.join("Package.swift").is_file() {
-            return Err(format!(
-                "{}: Swift packages are not supported",
-                path.display()
-            ));
+            add_contents(child, workspace_folder, &path, all)?;
+        } else if path.extension().is_some_and(|it| it == "xcodeproj") || is_swift_package(&path) {
+            all.push(path);
         }
     }
     Ok(())
 }
 
 /// The objects of a workspace. `path` is the `.xcworkspace`, or the one project.
-pub fn workspace(path: &Path, members: &[Member]) -> Result<Value, String> {
+fn workspace(
+    path: &Path,
+    members: &[Member],
+    packages: Packages,
+    scope: &Scope,
+) -> Result<Description, String> {
     let mut objects = Vec::new();
     let mut projects = Vec::new();
-    for index in 0..members.len() {
-        let writer = Writer { members, index };
+    let compiled = RefCell::default();
+    let warnings = RefCell::new(packages.warnings.clone());
+    let watch = watch_targets(members);
+    for (index, member) in members.iter().enumerate() {
+        let directory = member.directory();
+        let writer = Writer {
+            members,
+            index,
+            paths: member.project.resolve_all_file_paths(&directory),
+            directory,
+            watch: &watch,
+            packages: &packages,
+            scope,
+            warnings: &warnings,
+            compiled: &compiled,
+        };
         let mut targets = Vec::new();
         let root = writer.object(&writer.project().root_object_id)?;
         for target in writer.objects(root, "targets")? {
@@ -109,6 +192,8 @@ pub fn workspace(path: &Path, members: &[Member]) -> Result<Value, String> {
         let project = writer.root(targets)?;
         projects.push(add(&mut objects, "project", project));
     }
+    projects.extend(packages.projects());
+    objects.extend(packages.objects);
     let name = path.file_stem().unwrap_or_default().to_string_lossy();
     let workspace = json!({
         "guid": format!("workspace:{}", path.display()),
@@ -119,7 +204,51 @@ pub fn workspace(path: &Path, members: &[Member]) -> Result<Value, String> {
     add(&mut objects, "workspace", workspace);
     // The workspace has to be the first.
     objects.rotate_right(1);
-    Ok(Value::Array(objects))
+    Ok(Description {
+        objects: Value::Array(objects),
+        warnings: warnings.into_inner(),
+        compiled: compiled.into_inner(),
+    })
+}
+
+/// The targets for a watch, by the names that they have in the workspace.
+fn watch_targets(members: &[Member]) -> BTreeMap<String, String> {
+    let mut all = BTreeMap::new();
+    for (index, member) in members.iter().enumerate() {
+        let scope = Scope {
+            project_dir: member.directory(),
+            ..Scope::default()
+        };
+        for target in member.project.objects_of_type("PBXNativeTarget") {
+            let kind = text(target, "productType");
+            let name = text(target, "name");
+            // A target that is for the phone in one configuration stays.
+            let is_for_watch = |configuration: &str| {
+                let configuration = member.project.object(configuration);
+                let configuration = configuration.map(|it| text(it, "name"));
+                let settings = member.project.written_settings(
+                    &name,
+                    &configuration.unwrap_or_default(),
+                    &scope,
+                );
+                settings.is_ok_and(|it| it.text("SDKROOT").starts_with("watch"))
+            };
+            let list = text(target, "buildConfigurationList");
+            let list = member.project.object(&list);
+            let configurations = list.map(|it| it.ids("buildConfigurations"));
+            let configurations = configurations.unwrap_or_default();
+            // The container is an app for the phone.
+            if !kind.ends_with("watchapp2-container")
+                && (kind.contains("application.watchapp")
+                    || kind.contains("watchkit")
+                    || !configurations.is_empty()
+                        && configurations.iter().all(|it| is_for_watch(it)))
+            {
+                all.insert(guid(index, &target.id), name);
+            }
+        }
+    }
+    all
 }
 
 /// Add an object and return its signature, by which the others name it. Swift Build reads
@@ -135,6 +264,15 @@ fn add(objects: &mut Vec<Value>, kind: &str, contents: Value) -> String {
 struct Writer<'a> {
     members: &'a [Member],
     index: usize,
+    /// The folder that the paths of the project start from.
+    directory: PathBuf,
+    /// The files of the project, as it writes them.
+    paths: BTreeMap<String, PathBuf>,
+    watch: &'a BTreeMap<String, String>,
+    packages: &'a Packages,
+    scope: &'a Scope,
+    warnings: &'a RefCell<Vec<String>>,
+    compiled: &'a RefCell<BTreeSet<PathBuf>>,
 }
 
 impl<'a> Writer<'a> {
@@ -162,25 +300,51 @@ impl<'a> Writer<'a> {
         guid(self.index, id)
     }
 
-    /// The folder that the paths of the project start from.
-    fn directory(&self) -> PathBuf {
-        let member = &self.members[self.index];
-        let root = self.project().objects.get(&self.project().root_object_id);
-        match root.map(|it| text(it, "projectDirPath")).as_deref() {
-            None | Some("") => member.base_dir.clone(),
-            Some(folder) => member.base_dir.join(folder),
+    fn warn(&self, message: String) {
+        let mut warnings = self.warnings.borrow_mut();
+        if !warnings.contains(&message) {
+            warnings.push(message);
+        }
+    }
+
+    /// Whether `target` goes without another target, because that one is for a watch.
+    fn leaves_out(&self, other: &str, target: &PbxObject) -> bool {
+        let Some(name) = self.watch.get(other) else {
+            return false;
+        };
+        if self.watch.contains_key(&self.guid(&target.id)) {
+            return false;
+        }
+        let target = text(target, "name");
+        self.warn(format!(
+            "'{name}' is for watchOS, which is not supported, and is left out (in target '{target}')"
+        ));
+        true
+    }
+
+    /// The real path of a file or folder, when the disk has it in another case than the
+    /// project.
+    fn moved(&self, object: &PbxObject) -> Option<PathBuf> {
+        let tree = source_tree(object);
+        if !["<group>", "SOURCE_ROOT", "<absolute>"].contains(&tree.as_str()) {
+            return None;
+        }
+        let written = self.paths.get(&object.id)?;
+        Some(on_disk(written)).filter(|it| it != written)
+    }
+
+    /// Put the real path in the description of a file or folder. Swift Build opens it as
+    /// it is written, which only a Mac forgives.
+    fn correct_case(&self, object: &PbxObject, value: &mut Value) {
+        if let Some(path) = self.moved(object) {
+            value["path"] = json!(path);
+            value["sourceTree"] = json!("<absolute>");
         }
     }
 
     fn root(&self, targets: Vec<String>) -> Result<Value, String> {
         let member = &self.members[self.index];
         let root = self.object(&self.project().root_object_id)?;
-        if !root.ids("packageReferences").is_empty() {
-            return Err(format!(
-                "{}: Swift packages are not supported",
-                member.project.name
-            ));
-        }
         let (configurations, default) = self.configurations(root)?;
         let main = self.object(&text(root, "mainGroup"))?;
         let mut tree = self.group(main, &mut Vec::new())?;
@@ -203,7 +367,7 @@ impl<'a> Writer<'a> {
         Ok(json!({
             "guid": self.guid(&root.id),
             "path": member.path,
-            "projectDirectory": self.directory(),
+            "projectDirectory": self.directory,
             "targets": targets,
             "groupTree": tree,
             "buildConfigurations": configurations,
@@ -245,7 +409,7 @@ impl<'a> Writer<'a> {
             };
             if let Some(reference) = reference.filter(is_lost) {
                 let mut file = self.file(reference, "group");
-                if source_tree(reference) == "<group>" {
+                if file["sourceTree"] == "<group>" {
                     file["path"] = json!(format!("{up}{}", text(reference, "path")));
                 }
                 files.insert(&reference.id, file);
@@ -295,10 +459,7 @@ impl<'a> Writer<'a> {
             }
             all.push(item);
         }
-        let default = list
-            .string("defaultConfigurationName")
-            .or_else(|| Some(all.first()?["name"].as_str()?.to_string()))
-            .unwrap_or_default();
+        let default = self.project().default_in(list).unwrap_or_default();
         Ok((all, default))
     }
 
@@ -325,6 +486,7 @@ impl<'a> Writer<'a> {
         if kind == "versionGroup" {
             value["fileType"] = json!(filetype::type_of(Path::new(&path)));
         }
+        self.correct_case(group, &mut value);
         let children = if group.isa == "PBXFileSystemSynchronizedRootGroup" {
             self.synchronized_children(group)
         } else {
@@ -368,7 +530,17 @@ impl<'a> Writer<'a> {
         if let Some(name) = file.string("fileEncoding").as_deref().and_then(encoding) {
             value["fileTextEncoding"] = json!(name);
         }
+        self.correct_case(file, &mut value);
+        if let Some(path) = self.paths.get(&file.id) {
+            self.note_compiled(&on_disk(path));
+        }
         value
+    }
+
+    /// Remember what a Mac compiled in the place of a file.
+    fn note_compiled(&self, source: &Path) {
+        let compiled = crate::package::compiled_counterpart(source);
+        self.compiled.borrow_mut().extend(compiled);
     }
 
     /// The type of a file that the project gives none.
@@ -376,8 +548,8 @@ impl<'a> Writer<'a> {
         if let Some(name) = filetype::known(Path::new(path)) {
             return name.to_string();
         }
-        let paths = self.project().resolve_all_file_paths(&self.directory());
-        let there = paths.get(&file.id);
+        let there = self.paths.get(&file.id).map(|it| on_disk(it));
+        let there = there.as_deref();
         let name = if there.is_some_and(|it| it.is_dir()) {
             "folder"
         } else if there.is_some_and(|it| it.is_file() && std::fs::read_to_string(it).is_ok()) {
@@ -392,7 +564,11 @@ impl<'a> Writer<'a> {
     fn synchronized_children(&self, group: &PbxObject) -> Vec<Value> {
         let mut children = Vec::new();
         let mut localised: BTreeMap<String, Vec<Value>> = BTreeMap::new();
+        let folder = self.paths.get(&group.id).map(|it| on_disk(it));
         for file in self.synchronized_files(group) {
+            if let Some(folder) = &folder {
+                self.note_compiled(&folder.join(&file.path));
+            }
             let mut value = json!({
                 "guid": self.guid(&format!("{}/{}", group.id, file.path)),
                 "type": "file",
@@ -422,11 +598,10 @@ impl<'a> Writer<'a> {
     }
 
     fn synchronized_files(&self, group: &PbxObject) -> Vec<FolderFile> {
-        let paths = self.project().resolve_all_file_paths(&self.directory());
         let mut whole = group.strings("explicitFolders").unwrap_or_default();
         let mut found = Vec::new();
-        if let Some(folder) = paths.get(&group.id) {
-            list_folder(folder, "", &whole, &mut found);
+        if let Some(folder) = self.paths.get(&group.id).map(|it| on_disk(it)) {
+            list_folder(&folder, "", &whole, &mut found);
             // The targets that need a package name it.
             found.retain(|it| !is_swift_package(&folder.join(it)));
             // A link to a folder is copied as it is.
@@ -460,8 +635,7 @@ impl<'a> Writer<'a> {
         if portal == self.project().root_object_id {
             return Some(self.index);
         }
-        let paths = self.project().resolve_all_file_paths(&self.directory());
-        let path = std::fs::canonicalize(paths.get(&portal)?).ok()?;
+        let path = std::fs::canonicalize(on_disk(self.paths.get(&portal)?)).ok()?;
         self.members
             .iter()
             .position(|it| std::fs::canonicalize(&it.path).is_ok_and(|it| it == path))
@@ -479,12 +653,12 @@ impl<'a> Writer<'a> {
                 ));
             }
         };
-        if !target.ids("packageProductDependencies").is_empty() {
-            return Err(format!("{name}: Swift packages are not supported"));
-        }
         let (mut configurations, default) = self.configurations(target)?;
         let folder_files = self.folder_files(target)?;
         for configuration in &mut configurations {
+            if kind == "standard" {
+                self.correct_settings(&name, configuration);
+            }
             for (name, folder) in &folder_files.search_paths {
                 let setting = &mut configuration["buildSettings"][name];
                 let before = setting.as_str().unwrap_or("$(inherited)");
@@ -495,7 +669,7 @@ impl<'a> Writer<'a> {
             "guid": self.guid(&target.id),
             "name": name,
             "type": kind,
-            "buildConfigurations": configurations,
+            "buildConfigurations": &configurations,
             "dependencies": self.dependencies(target)?,
         });
         if kind == "external" {
@@ -512,12 +686,17 @@ impl<'a> Writer<'a> {
             value["productTypeIdentifier"] = json!(text(target, "productType"));
             // Not the name in the project file: Swift Build chooses `-lName` or a path by it.
             let scope = Scope {
-                project_dir: self.directory(),
+                project_dir: self.directory.clone(),
                 ..Scope::default()
             };
-            let settings = self
-                .project()
-                .resolve_settings_in(&name, &default, &scope)
+            let resolve = |configuration: &str| {
+                let project = self.project();
+                project.resolve_settings_in(&name, configuration, &scope)
+            };
+            // A lost file is an error only for a build of the configuration that needs it.
+            let others = configurations.iter().filter_map(|it| it["name"].as_str());
+            let settings = resolve(&default)
+                .or_else(|error| others.map(resolve).find_map(Result::ok).ok_or(error))
                 .map_err(|error| format!("{name}: {error}"))?;
             value["productReference"] = json!({
                 "guid": self.guid(&format!("{}/product", target.id)),
@@ -526,6 +705,64 @@ impl<'a> Writer<'a> {
             });
         }
         Ok(value)
+    }
+
+    /// Correct the settings of a target that name a file or folder which the disk has in
+    /// another case. Settings that cannot be read stay as they are: Swift Build reports a
+    /// lost file when it builds that configuration. The path can depend on the platform and on
+    /// the command line, so this looks for the one of this build.
+    fn correct_settings(&self, target: &str, configuration: &mut Value) {
+        let scope = Scope {
+            project_dir: self.directory.clone(),
+            ..self.scope.clone()
+        };
+        let name = configuration["name"].as_str().unwrap_or_default();
+        let Ok(settings) = self.project().written_settings(target, name, &scope) else {
+            return;
+        };
+        let correct = |configuration: &mut Value, name: &str, value: String| {
+            let settings = configuration["buildSettings"].as_object_mut();
+            let Some(settings) = settings else { return };
+            // One with a condition is stronger, and this is already the one of this build.
+            if self.scope.sdk.is_some() {
+                settings.retain(|key, _| key.split_once('[').is_none_or(|it| it.0 != name));
+            }
+            settings.insert(name.to_string(), json!(value));
+        };
+        for (name, path) in files_in_other_case(&settings, &self.directory) {
+            correct(configuration, &name, path);
+        }
+        let mut is_moved = false;
+        let folders = settings.list(PREVIEW_FOLDERS).into_iter().map(|folder| {
+            let written = self.directory.join(&folder);
+            let found = on_disk(&written);
+            if found == written {
+                return escaped(&folder);
+            }
+            is_moved = true;
+            escaped(&found.to_string_lossy())
+        });
+        let folders = folders.collect::<Vec<_>>().join(" ");
+        if is_moved {
+            correct(configuration, PREVIEW_FOLDERS, folders);
+        }
+    }
+
+    /// Warn about a file that gets another name in the app than from Xcode. A copy in the
+    /// app has the name of the project, and Swift Build gives it the one of the disk.
+    fn check_names(&self, reference: &PbxObject) {
+        let children = self.objects(reference, "children").unwrap_or_default();
+        for file in children.into_iter().chain([reference]) {
+            let Some(found) = self.moved(file) else {
+                continue;
+            };
+            if let Some(name) = other_name(&self.paths[&file.id], &found) {
+                self.warn(format!(
+                    "{}: the project calls this file {name}, and the app gets it with the name on the disk",
+                    found.display()
+                ));
+            }
+        }
     }
 
     fn dependencies(&self, target: &PbxObject) -> Result<Vec<Value>, String> {
@@ -546,11 +783,31 @@ impl<'a> Writer<'a> {
                         format!("{name} (from {})", container.to_string_lossy()),
                     )
                 }
-                (None, None) => return Err("Swift packages are not supported".to_string()),
+                (None, None) => {
+                    let id = text(dependency, "productRef");
+                    let name = text(self.object(&id)?, "productName");
+                    if let Some(name) = name.strip_prefix(packages::PLUG_IN) {
+                        self.warn(format!(
+                            "the plug-in '{name}' of a Swift package does not run, and what it makes is missing (in target '{}')",
+                            text(target, "name")
+                        ));
+                        continue;
+                    }
+                    (self.package_product(&id)?, name)
+                }
             };
+            if self.leaves_out(&guid, target) {
+                continue;
+            }
             let mut value = json!({ "guid": guid, "name": name });
             add_platforms(&mut value, dependency);
             all.push(value);
+        }
+        for id in target.ids("packageProductDependencies") {
+            let guid = self.package_product(id)?;
+            if !all.iter().any(|it| it["guid"] == *guid) {
+                all.push(json!({ "guid": guid, "name": text(self.object(id)?, "productName") }));
+            }
         }
         Ok(all)
     }
@@ -604,7 +861,7 @@ impl<'a> Writer<'a> {
             };
             let mut files = Vec::new();
             for file in self.objects(phase, "files")? {
-                files.extend(self.build_file(file)?);
+                files.extend(self.build_file(file, kind, target)?);
             }
             let of_folders = folder_files.remove(kind).unwrap_or_default();
             // One of the places where Xcode has them. It is not always the same one.
@@ -640,9 +897,20 @@ impl<'a> Writer<'a> {
     }
 
     /// A file of a phase, or nothing when the project has lost what it names.
-    fn build_file(&self, file: &PbxObject) -> Result<Option<Value>, String> {
-        if file.string("productRef").is_some() {
-            return Err("Swift packages are not supported".to_string());
+    fn build_file(
+        &self,
+        file: &PbxObject,
+        phase: &str,
+        target: &PbxObject,
+    ) -> Result<Option<Value>, String> {
+        if let Some(product) = file.string("productRef") {
+            let mut value = json!({
+                "guid": self.guid(&file.id),
+                "targetReference": self.package_product(&product)?,
+            });
+            add_attributes(&mut value, &settings_of(file, "ATTRIBUTES"))?;
+            add_platforms(&mut value, file);
+            return Ok(Some(value));
         }
         let reference = file.string("fileRef").and_then(|id| self.object(&id).ok());
         let Some(reference) = reference else {
@@ -650,12 +918,16 @@ impl<'a> Writer<'a> {
         };
         let mut value = json!({ "guid": self.guid(&file.id) });
         match self.maker(reference) {
-            Some(target) => value["targetReference"] = json!(target),
+            Some(other) if self.leaves_out(&other, target) => return Ok(None),
+            Some(other) => value["targetReference"] = json!(other),
             None if reference.isa == "PBXReferenceProxy" => {
                 let path = text(reference, "path");
                 return Err(format!("the project that makes {path} is not here"));
             }
             None => value["fileReference"] = json!(self.guid(&reference.id)),
+        }
+        if ["resources", "copy-files"].contains(&phase) {
+            self.check_names(reference);
         }
         let options = settings_of(file, "COMPILER_FLAGS").join(" ");
         if !options.is_empty() {
@@ -670,12 +942,26 @@ impl<'a> Writer<'a> {
         Ok(Some(value))
     }
 
+    /// The target that makes a product of a Swift package.
+    fn package_product(&self, id: &str) -> Result<String, String> {
+        let product = self.object(id)?;
+        if self.packages.is_unknown {
+            return Ok(format!("PACKAGE-PRODUCT:{}", text(product, "productName")));
+        }
+        let package = product.string("package");
+        let package = package.and_then(|it| self.object(&it).ok());
+        let package = package.map(|it| packages::identity_of(it, &self.directory));
+        self.packages.product(
+            &text(product, "productName"),
+            package.transpose()?.as_deref(),
+        )
+    }
+
     /// The files that a target has from folders, by the phase that they belong in.
     fn folder_files(&self, target: &PbxObject) -> Result<FolderFiles, String> {
         let own = target.ids("fileSystemSynchronizedGroups");
         let mut all = FolderFiles::default();
-        let directory = self.directory();
-        let paths = self.project().resolve_all_file_paths(&directory);
+        let directory = &self.directory;
         for group in self
             .project()
             .objects_of_type("PBXFileSystemSynchronizedRootGroup")
@@ -699,18 +985,30 @@ impl<'a> Writer<'a> {
             let exceptions = set
                 .and_then(|set| set.strings("membershipExceptions"))
                 .unwrap_or_default();
-            // A localised file is in the target once, with all its languages.
-            let mut seen = Vec::new();
-            for file in self.synchronized_files(group) {
+            let is_in = |file: &FolderFile| {
                 let is_exception =
                     exceptions.contains(&file.path) || exceptions.contains(&file.member);
+                is_own != is_exception
+            };
+            let folder = self.paths.get(&group.id).map(|it| on_disk(it));
+            let folder = folder.unwrap_or_default();
+            let files = self.synchronized_files(group).into_iter().filter(is_in);
+            let mut files: Vec<FolderFile> = files.collect();
+            // Beside its source, the tools take what a Mac compiled in the place of that.
+            let paths = files.iter().map(|it| folder.join(&it.path));
+            let compiled = paths.filter_map(|it| crate::package::compiled_counterpart(&it));
+            let compiled: Vec<PathBuf> = compiled.collect();
+            files.retain(|it| !compiled.contains(&folder.join(&it.path)));
+            // A localised file is in the target once, with all its languages.
+            let mut seen = Vec::new();
+            for file in files {
                 let phase = match filetype::rule(&file.file_type) {
-                    Rule::Compile(_) | Rule::Missing(_) | Rule::Unknown => "sources",
+                    Rule::Compile | Rule::Missing(_) | Rule::Unknown => "sources",
                     Rule::Process | Rule::Copy => "resources",
                     Rule::Link => "frameworks",
                     Rule::Nothing => "headers",
                 };
-                if is_own == is_exception || seen.contains(&file.member) {
+                if seen.contains(&file.member) {
                     continue;
                 }
                 let of_file = |table: &str| match set?.get(table)? {
@@ -745,10 +1043,10 @@ impl<'a> Writer<'a> {
                     "archive.ar" | "compiled.mach-o.dylib" => Some("LIBRARY_SEARCH_PATHS"),
                     _ => None,
                 };
-                if let (Some(setting), Some(folder)) = (setting, paths.get(&group.id)) {
-                    let file = folder.join(&file.path);
+                if let (Some(setting), Some(folder)) = (setting, self.paths.get(&group.id)) {
+                    let file = on_disk(folder).join(&file.path);
                     let folder = file.parent().unwrap_or(folder);
-                    let folder = folder.strip_prefix(&directory).unwrap_or(folder);
+                    let folder = folder.strip_prefix(directory).unwrap_or(folder);
                     let path = Path::new("$(PROJECT_DIR)").join(folder);
                     let path = (setting, escaped(&path.to_string_lossy()));
                     if !all.search_paths.contains(&path) {
@@ -770,6 +1068,9 @@ struct FolderFiles {
     /// A setting, and the folder that Xcode adds to it.
     search_paths: Vec<(&'static str, String)>,
 }
+
+/// The folders with files for the previews. Swift Build stops when one is not there.
+const PREVIEW_FOLDERS: &str = "DEVELOPMENT_ASSET_PATHS";
 
 /// How a project names all languages of a file together.
 const LOCALIZED: &str = "/Localized: ";
@@ -834,7 +1135,7 @@ fn source_tree(object: &PbxObject) -> String {
 
 /// The folder that a copy-files phase fills.
 fn destination(phase: &PbxObject) -> Result<&'static str, String> {
-    Ok(match text(phase, "dstSubfolderSpec").as_str() {
+    Ok(match subfolder(phase).unwrap_or_default().as_str() {
         "0" => "",
         "1" => "$(WRAPPER_NAME)",
         "6" => "$(EXECUTABLE_FOLDER_PATH)",
@@ -846,9 +1147,7 @@ fn destination(phase: &PbxObject) -> Result<&'static str, String> {
         "15" => "$(JAVA_FOLDER_PATH)",
         "16" => "<builtProductsDir>",
         other => {
-            return Err(format!(
-                "a copy to the folder number {other} is not supported"
-            ));
+            return Err(format!("a copy to the folder {other} is not supported"));
         }
     })
 }
@@ -1034,13 +1333,22 @@ mod tests {
         }
     }
 
+    fn objects(path: &Path) -> Value {
+        read(path, None, &Scope::default()).unwrap().objects
+    }
+
     /// How the objects of a fixture differ from the ones of `xcodebuild -dumpPIF`.
     fn differences(folder: &str, container: &str) -> Vec<String> {
         let folder = fixture(folder);
         let text = std::fs::read_to_string(folder.join("xcode.pif.json")).unwrap();
         let text = text.replace("$ROOT", folder.to_str().unwrap());
-        let xcode = projects(&serde_json::from_str(&text).unwrap());
-        let paron = projects(&read(&folder.join(container)).unwrap());
+        let xcode: Value = serde_json::from_str(&text).unwrap();
+        // The packages of Xcode, so that this needs no package manager.
+        let packages = Packages::of_workspace(xcode.as_array().unwrap().clone(), "");
+        let container = folder.join(container);
+        let (members, ..) = open(&container).unwrap();
+        let paron = workspace(&container, &members, packages, &Scope::default()).unwrap();
+        let (xcode, paron) = (projects(&xcode), projects(&paron.objects));
         assert!(xcode.keys().eq(paron.keys()), "{:?}", paron.keys());
         let (mut names, mut found) = (Names::new(), Vec::new());
         for (path, project) in &xcode {
@@ -1090,11 +1398,18 @@ mod tests {
         std::fs::write(below.join("x.txt"), "PRODUCT_NAME = Named").unwrap();
         std::fs::create_dir_all(below.join("Folder/Package")).unwrap();
         std::fs::write(below.join("Folder/Package/Package.swift"), "").unwrap();
-        let list = read(&project).unwrap();
+        // The compiler takes the one that a Mac made, and the app has no copy of its own.
+        std::fs::create_dir_all(below.join("Folder/Main.storyboardc")).unwrap();
+        std::fs::write(below.join("Folder/Main.storyboard"), "").unwrap();
+        let list = objects(&project);
         assert!(list.to_string().contains("only.m"), "{list}");
         assert!(!list.to_string().contains("Package"), "{list}");
+        assert!(list.to_string().contains("Main.storyboard\""), "{list}");
         assert!(list.to_string().contains("Named.app"), "{list}");
         let described = projects(&list).into_values().next().unwrap();
+        let target = described["targets"][0].to_string();
+        assert!(target.contains("/Main.storyboard\""), "{target}");
+        assert!(!target.contains("Main.storyboardc"), "{target}");
         assert_eq!(described["projectDirectory"], json!(below));
     }
 
@@ -1102,7 +1417,7 @@ mod tests {
     fn a_device_is_not_opened_to_find_its_type() {
         let file = r#""path" = "gone.weird"; "sourceTree" = "<group>""#;
         let device = r#""path" = "/dev/null"; "sourceTree" = "<absolute>""#;
-        let list = read(&changed("paron_pif_device", file, device)).unwrap();
+        let list = objects(&changed("paron_pif_device", file, device));
         let project = projects(&list).into_values().next().unwrap();
         let text = project.to_string();
         let described = text.split('{').find(|it| it.contains("/dev/null"));
@@ -1124,7 +1439,7 @@ mod tests {
     fn a_lost_file_is_next_to_the_project() {
         let main = r#"00000000000000000000000A = {"isa" = "PBXGroup"; "#;
         let in_folder = format!(r#"{main}"path" = "Sources/App"; "#);
-        let list = read(&changed("paron_pif_lost", main, &in_folder)).unwrap();
+        let list = objects(&changed("paron_pif_lost", main, &in_folder));
         // Xcode writes the same.
         let path = r#""path":"../../Lost.xcconfig""#;
         assert!(list.to_string().contains(path), "{list}");
@@ -1139,14 +1454,14 @@ mod tests {
         let folder = project.with_file_name("Folder").join("Conf");
         std::fs::create_dir_all(&folder).unwrap();
         std::fs::write(folder.join("x.xcconfig"), "").unwrap();
-        read(&project).unwrap();
+        read(&project, None, &Scope::default()).unwrap();
 
         let file = project.join("project.pbxproj");
         let text = std::fs::read_to_string(&file).unwrap();
         let whole = r#""explicitFolders" = ("Conf", )"#;
         let text = text.replace(r#""explicitFolders" = ()"#, whole);
         std::fs::write(&file, text).unwrap();
-        let error = read(&project).unwrap_err();
+        let error = read(&project, None, &Scope::default()).unwrap_err();
         assert!(error.contains("Conf/x.xcconfig"), "{error}");
     }
 
@@ -1154,7 +1469,12 @@ mod tests {
     fn a_group_in_itself_is_an_error() {
         let child = r#""children" = ("000000000000000000000015", "#;
         let itself = r#""children" = ("00000000000000000000000B", "#;
-        let error = read(&changed("paron_pif_cycle", child, itself)).unwrap_err();
+        let error = read(
+            &changed("paron_pif_cycle", child, itself),
+            None,
+            &Scope::default(),
+        )
+        .unwrap_err();
         assert!(error.contains("is in itself"), "{error}");
     }
 
@@ -1165,24 +1485,372 @@ mod tests {
     }
 
     #[test]
-    fn a_target_of_a_project_that_is_not_here_is_an_error() {
-        let project = fixture("SwiftBuild/TwoProjects/TwoProjects.xcodeproj");
-        let error = read(&project).unwrap_err();
-        assert!(error.contains("Words"), "{error}");
+    fn a_project_comes_with_the_projects_that_it_refers_to() {
+        let found = differences("SwiftBuild/TwoProjects", "TwoProjects.xcodeproj");
+        assert_eq!(found, [""; 0]);
     }
 
     #[test]
-    fn a_package_in_a_workspace_is_an_error() {
-        let folder = std::env::temp_dir().join("paron_pif_package");
-        let workspace = folder.join("App.xcworkspace");
-        for path in [&workspace, &folder.join("Kit")] {
-            std::fs::create_dir_all(path).unwrap();
+    fn a_target_of_a_project_that_is_not_here_is_an_error() {
+        let project = temporary("gone").join("App.xcodeproj");
+        std::fs::create_dir_all(&project).unwrap();
+        let file = fixture("SwiftBuild/TwoProjects/TwoProjects.xcodeproj/project.pbxproj");
+        std::fs::copy(file, project.join("project.pbxproj")).unwrap();
+        let error = read(&project, None, &Scope::default()).unwrap_err();
+        assert!(error.contains("Words"), "{error}");
+    }
+
+    /// An empty folder for a test.
+    fn temporary(name: &str) -> PathBuf {
+        let folder = std::env::temp_dir().join(format!("paron_pif_{name}"));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(&folder).unwrap();
+        folder
+    }
+
+    /// A project with these objects, next to these files.
+    fn project_with(name: &str, objects: &str, files: &[&str]) -> PathBuf {
+        let folder = temporary(name);
+        for file in files {
+            let file = folder.join(file);
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, "").unwrap();
         }
-        std::fs::write(folder.join("Kit/Package.swift"), "").unwrap();
-        let list = r#"<Workspace version="1.0"><FileRef location="group:Kit"/></Workspace>"#;
-        std::fs::write(workspace.join("contents.xcworkspacedata"), list).unwrap();
-        let error = read(&workspace).unwrap_err();
-        assert!(error.contains("Swift packages"), "{error}");
+        let project = folder.join("App.xcodeproj");
+        std::fs::create_dir_all(&project).unwrap();
+        let text = format!("{{ objects = {{ {objects} }}; rootObject = P; }}");
+        std::fs::write(project.join("project.pbxproj"), text).unwrap();
+        project
+    }
+
+    /// The path of each file in a group, from the folder of the project.
+    fn paths_in(group: &Value, folder: &Path, all: &mut Vec<PathBuf>) {
+        let path = group["path"].as_str().unwrap_or_default();
+        let folder = folder.join(path);
+        let children = group["children"].as_array();
+        if group["type"] == "file" {
+            all.push(folder.clone());
+        }
+        for child in children.into_iter().flatten() {
+            paths_in(child, &folder, all);
+        }
+    }
+
+    #[test]
+    fn a_file_in_another_case_has_its_real_path() {
+        let project = project_with(
+            "case",
+            r#"P = {isa = PBXProject; mainGroup = G; targets = (T); buildConfigurationList = L; };
+            G = {isa = PBXGroup; children = (G1, Y); sourceTree = "<group>"; };
+            G1 = {isa = PBXGroup; children = (F1, F2, V); path = src; sourceTree = "<group>"; };
+            F1 = {isa = PBXFileReference; path = main.c; sourceTree = "<group>"; };
+            F2 = {isa = PBXFileReference; path = note.txt; sourceTree = "<group>"; };
+            V = {isa = PBXVariantGroup; children = (F3); name = Texts.strings; sourceTree = "<group>"; };
+            F3 = {isa = PBXFileReference; name = en; path = EN.lproj/Texts.strings; sourceTree = "<group>"; };
+            Y = {isa = PBXFileSystemSynchronizedRootGroup; path = folder; sourceTree = "<group>"; };
+            B1 = {isa = PBXBuildFile; fileRef = F1; };
+            B2 = {isa = PBXBuildFile; fileRef = F2; };
+            B3 = {isa = PBXBuildFile; fileRef = V; };
+            S = {isa = PBXSourcesBuildPhase; files = (B1); };
+            R = {isa = PBXResourcesBuildPhase; files = (B2, B3); };
+            T = {isa = PBXNativeTarget; name = App; buildPhases = (S, R); buildConfigurationList = L;
+                 fileSystemSynchronizedGroups = (Y); productType = "com.apple.product-type.application"; };
+            L = {isa = XCConfigurationList; buildConfigurations = (C); };
+            C = {isa = XCBuildConfiguration; name = Debug; buildSettings = {
+                 INFOPLIST_FILE = "$(SRCROOT)/src/info.plist"; DEVELOPMENT_ASSET_PATHS = "\"src/my previews\" Src"; }; };"#,
+            &[
+                "Src/Main.c",
+                "Src/Note.txt",
+                "Src/Info.plist",
+                "Src/en.lproj/Texts.strings",
+                "Src/My Previews/a.txt",
+                "Folder/more.c",
+            ],
+        );
+        let folder = project.parent().unwrap();
+        let description = read(&project, None, &Scope::default()).unwrap();
+        let described = projects(&description.objects).into_values().next().unwrap();
+        let mut paths = Vec::new();
+        paths_in(&described["groupTree"], folder, &mut paths);
+        assert_eq!(paths.len(), 4, "{paths:?}");
+        assert!(paths.iter().all(|it| it.is_file()), "{paths:?}");
+        let settings = &described["targets"][0]["buildConfigurations"][0]["buildSettings"];
+        let info = settings["INFOPLIST_FILE"].as_str().unwrap();
+        let info = info.replace("$(SRCROOT)", folder.to_str().unwrap());
+        assert!(Path::new(&info).is_file(), "{info}");
+        let previews = settings["DEVELOPMENT_ASSET_PATHS"].as_str().unwrap();
+
+        // The disk of a Mac forgives the other case, so everything stays as it is there.
+        if folder.join("src").exists() {
+            assert_eq!(previews, "\"src/my previews\" Src");
+            assert_eq!(description.warnings, [""; 0]);
+        } else {
+            let real = folder.join(r"Src/My\ Previews");
+            assert_eq!(previews, format!("{} Src", real.display()));
+            let warnings = &description.warnings;
+            assert_eq!(warnings.len(), 1, "{warnings:?}");
+            assert!(warnings[0].contains("Src/Note.txt: the project calls this file note.txt"));
+        }
+    }
+
+    #[test]
+    fn the_case_of_a_path_is_the_one_of_this_build() {
+        let project = project_with(
+            "case_of_build",
+            r#"P = {isa = PBXProject; mainGroup = G; targets = (T); buildConfigurationList = L0; };
+            G = {isa = PBXGroup; children = (); sourceTree = "<group>"; };
+            T = {isa = PBXNativeTarget; name = App; buildConfigurationList = L;
+                 productType = "com.apple.product-type.application"; };
+            L0 = {isa = XCConfigurationList; buildConfigurations = (C0); };
+            C0 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {}; };
+            L = {isa = XCConfigurationList; buildConfigurations = (C); };
+            C = {isa = XCBuildConfiguration; name = Debug; buildSettings = {
+                 "INFOPLIST_FILE[sdk=iphonesimulator*]" = "$(FOLDER)/info.plist"; FOLDER = none; }; };"#,
+            &["Src/Info.plist"],
+        );
+        let folder = project.parent().unwrap();
+        let info = |scope: &Scope| {
+            let list = read(&project, None, scope).unwrap().objects;
+            let described = projects(&list).into_values().next().unwrap();
+            described["targets"][0]["buildConfigurations"][0]["buildSettings"].clone()
+        };
+        let conditional = "INFOPLIST_FILE[sdk=iphonesimulator*]";
+        let written = info(&Scope::default());
+        assert_eq!(written[conditional], "$(FOLDER)/info.plist");
+        let scope = Scope {
+            sdk: Some("iphonesimulator27.2".to_string()),
+            overrides: [("FOLDER".to_string(), "src".to_string())].into(),
+            ..Scope::default()
+        };
+        let found = info(&scope);
+        // The disk of a Mac forgives the other case.
+        if folder.join("src").exists() {
+            assert_eq!(found, written);
+        } else {
+            let real = folder.join("Src/Info.plist");
+            assert_eq!(found["INFOPLIST_FILE"], json!(real));
+            assert_eq!(found.get(conditional), None);
+        }
+    }
+
+    #[test]
+    fn a_file_that_a_mac_compiled_stays_without_its_source() {
+        let project = project_with(
+            "counterpart",
+            r#"P = {isa = PBXProject; mainGroup = G; targets = (T, K); buildConfigurationList = L; };
+            G = {isa = PBXGroup; children = (Y); sourceTree = "<group>"; };
+            Y = {isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>"; exceptions = (E); };
+            E = {isa = PBXFileSystemSynchronizedBuildFileExceptionSet; target = T;
+                 membershipExceptions = (View.xib); };
+            T = {isa = PBXNativeTarget; name = App; buildPhases = (R); buildConfigurationList = L;
+                 fileSystemSynchronizedGroups = (Y); productType = "com.apple.product-type.application"; };
+            K = {isa = PBXNativeTarget; name = Kit; buildPhases = (R2); buildConfigurationList = L;
+                 fileSystemSynchronizedGroups = (Y); productType = "com.apple.product-type.application"; };
+            R = {isa = PBXResourcesBuildPhase; files = (); };
+            R2 = {isa = PBXResourcesBuildPhase; files = (); };
+            L = {isa = XCConfigurationList; buildConfigurations = (C); };
+            C = {isa = XCBuildConfiguration; name = Debug; buildSettings = {}; };"#,
+            &[
+                "App/View.xib",
+                "App/View.nib",
+                "App/Assets.xcassets/Contents.json",
+                "App/Assets.car",
+            ],
+        );
+        let description = read(&project, None, &Scope::default()).unwrap();
+        let described = projects(&description.objects).into_values().next().unwrap();
+        let files = |target: usize| {
+            let phase = &described["targets"][target]["buildPhases"][0];
+            let files = phase["buildFiles"].as_array().unwrap().iter();
+            let files = files.map(|it| it["fileReference"].as_str().unwrap());
+            let names = files.map(|it| it.rsplit('/').next().unwrap().to_string());
+            names.collect::<Vec<_>>()
+        };
+        assert_eq!(files(0), ["Assets.xcassets", "View.nib"]);
+        assert_eq!(files(1), ["Assets.xcassets", "View.xib"]);
+        let compiled = ["Assets.car", "View.nib"].map(|it| project.with_file_name("App").join(it));
+        assert_eq!(description.compiled, compiled.into());
+    }
+
+    #[test]
+    fn an_app_is_described_without_its_watch_app() {
+        let project = project_with(
+            "watch",
+            r#"P = {isa = PBXProject; mainGroup = G; targets = (T, W, N); buildConfigurationList = L; };
+            G = {isa = PBXGroup; children = (A, A1, A2); sourceTree = "<group>"; };
+            A = {isa = PBXFileReference; explicitFileType = wrapper.application; path = App.app; sourceTree = BUILT_PRODUCTS_DIR; };
+            A1 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = Old.app; sourceTree = BUILT_PRODUCTS_DIR; };
+            A2 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = New.app; sourceTree = BUILT_PRODUCTS_DIR; };
+            B1 = {isa = PBXBuildFile; fileRef = A1; };
+            B2 = {isa = PBXBuildFile; fileRef = A2; };
+            E = {isa = PBXCopyFilesBuildPhase; dstPath = "$(CONTENTS_FOLDER_PATH)/Watch"; dstSubfolderSpec = 16; files = (B1, B2); };
+            D1 = {isa = PBXTargetDependency; target = W; };
+            D2 = {isa = PBXTargetDependency; target = N; };
+            T = {isa = PBXNativeTarget; name = App; buildPhases = (E); dependencies = (D1, D2); buildConfigurationList = L;
+                 productReference = A; productType = "com.apple.product-type.application"; };
+            W = {isa = PBXNativeTarget; name = Old; dependencies = (D2); buildConfigurationList = L;
+                 productReference = A1; productType = "com.apple.product-type.application.watchapp2"; };
+            N = {isa = PBXNativeTarget; name = New; buildConfigurationList = L2;
+                 productReference = A2; productType = "com.apple.product-type.application"; };
+            L = {isa = XCConfigurationList; buildConfigurations = (C); };
+            L2 = {isa = XCConfigurationList; buildConfigurations = (C2); };
+            C = {isa = XCBuildConfiguration; name = Debug; buildSettings = {}; };
+            C2 = {isa = XCBuildConfiguration; name = Debug; buildSettings = { SDKROOT = watchos; }; };"#,
+            &[],
+        );
+        let description = read(&project, None, &Scope::default()).unwrap();
+        let described = projects(&description.objects).into_values().next().unwrap();
+        let app = &described["targets"][0];
+        assert_eq!(app["dependencies"], json!([]));
+        assert_eq!(app["buildPhases"][0]["buildFiles"], json!([]));
+        // What is between two targets for a watch stays.
+        assert_eq!(described["targets"][1]["dependencies"][0]["name"], "New");
+        let warnings = &description.warnings;
+        assert_eq!(warnings.len(), 2, "{warnings:?}");
+        assert!(warnings[0].starts_with("'Old' is for watchOS"));
+        assert!(warnings[1].starts_with("'New' is for watchOS"));
+    }
+
+    #[test]
+    fn what_no_target_needs_may_be_lost() {
+        let project = project_with(
+            "needless",
+            r#"P = {isa = PBXProject; mainGroup = G; targets = (T, M); buildConfigurationList = L;
+                 projectReferences = ({ProjectRef = E; }); };
+            G = {isa = PBXGroup; children = (E, X); sourceTree = "<group>"; };
+            E = {isa = PBXFileReference; path = Empty.xcodeproj; sourceTree = "<group>"; };
+            X = {isa = PBXFileReference; path = lost.xcconfig; sourceTree = "<group>"; };
+            T = {isa = PBXNativeTarget; name = App; buildConfigurationList = L;
+                 productType = "com.apple.product-type.application"; };
+            M = {isa = PBXNativeTarget; name = Mixed; buildConfigurationList = L2;
+                 productType = "com.apple.product-type.framework"; };
+            L = {isa = XCConfigurationList; buildConfigurations = (C, R); defaultConfigurationName = Debug; };
+            L2 = {isa = XCConfigurationList; buildConfigurations = (C2, R2); defaultConfigurationName = Debug; };
+            C = {isa = XCBuildConfiguration; name = Debug; buildSettings = {}; };
+            R = {isa = XCBuildConfiguration; name = Release; buildSettings = {}; baseConfigurationReference = X; };
+            C2 = {isa = XCBuildConfiguration; name = Debug; buildSettings = { SDKROOT = watchos; }; };
+            R2 = {isa = XCBuildConfiguration; name = Release; buildSettings = { SDKROOT = iphoneos; }; };"#,
+            &["Empty.xcodeproj/note.txt"],
+        );
+        // A target that is for a watch in one configuration stays too.
+        assert_eq!(
+            read(&project, None, &Scope::default()).unwrap().warnings,
+            [""; 0]
+        );
+
+        // Also when the lost file is of the configuration that builds without a choice.
+        let file = project.join("project.pbxproj");
+        let text = std::fs::read_to_string(&file).unwrap();
+        let text = text.replace("ConfigurationName = Debug", "ConfigurationName = Release");
+        std::fs::write(&file, &text).unwrap();
+        read(&project, None, &Scope::default()).unwrap();
+        // With no other configuration, nothing says how the product is called.
+        std::fs::write(&file, text.replace("(C, R)", "(R)")).unwrap();
+        let error = read(&project, None, &Scope::default()).unwrap_err();
+        assert!(error.contains("lost.xcconfig"), "{error}");
+    }
+
+    #[test]
+    fn an_app_names_the_products_of_its_packages_as_xcode_does() {
+        // Xcode calls two uses of a product by one name. Swift Build does not need that.
+        assert_eq!(
+            differences("SwiftBuild/Packages", "Packages.xcodeproj"),
+            [".targets[0].buildPhases[3].buildFiles[0].guid: names another object"]
+        );
+    }
+
+    /// The package manager on a Mac can be an older one, which does not know the options.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn packages_are_described_as_xcode_describes_them() {
+        // What only the package manager writes, and the oldest system for a device that is no phone.
+        const OTHER: &[&str] = &[
+            "BUILD_SERVER_PROTOCOL_TARGET_TAGS",
+            "DOCC_EXTRACT_PROJECT_HEADERS_DOCUMENTATION",
+            "SWIFT_DISABLE_COMPILATION_FOR_STATIC_LINKING_WHEN_ANY_TARGET_IS_PROMOTED_TO_DYNAMIC",
+            "SYMBOL_GRAPH_EXTRACTOR_OUTPUT_DIR",
+            "TAPI_EXTRACT_API_OUTPUT_DIR",
+            "TVOS_DEPLOYMENT_TARGET",
+            "impartedBuildProperties.buildSettings.LD_RUNPATH_SEARCH_PATHS",
+        ];
+        let folder = fixture("SwiftBuild/Packages");
+        let text = std::fs::read_to_string(folder.join("xcode.pif.json")).unwrap();
+        let text = text.replace("$ROOT", folder.to_str().unwrap());
+        let place = temporary("packages");
+        let paron = read(
+            &folder.join("Packages.xcodeproj"),
+            Some(&place),
+            &Scope::default(),
+        )
+        .unwrap();
+        assert_eq!(paron.warnings, [""; 0]);
+        let targets = |list: &Value| -> BTreeMap<String, Value> {
+            let all = list.as_array().unwrap().iter();
+            let all = all.filter(|it| it["type"] == "target").map(|it| {
+                let target = it["contents"].clone();
+                (target["guid"].as_str().unwrap().to_string(), target)
+            });
+            all.filter(|(guid, _)| guid.starts_with("PACKAGE-"))
+                .collect()
+        };
+        let xcode = targets(&serde_json::from_str(&text).unwrap());
+        let paron = targets(&paron.objects);
+        let (mut names, mut found) = (Names::new(), Vec::new());
+        for (guid, target) in &xcode {
+            compare(target, &paron[guid], guid, &mut names, &mut found);
+        }
+        found.retain(|it| !OTHER.iter().any(|other| it.contains(other)));
+        assert_eq!(found, [""; 0]);
+    }
+
+    #[test]
+    fn packages_need_a_folder() {
+        let project = fixture("SwiftBuild/Packages/Packages.xcodeproj");
+        let error = read(&project, None, &Scope::default()).unwrap_err();
+        assert!(error.contains("--packages"), "{error}");
+    }
+
+    #[test]
+    fn a_plug_in_of_a_package_is_left_out() {
+        let project = project_with(
+            "plug_in",
+            r#"P = {isa = PBXProject; mainGroup = G; targets = (T); buildConfigurationList = L; };
+            G = {isa = PBXGroup; children = (); sourceTree = "<group>"; };
+            D = {isa = PBXTargetDependency; productRef = R; };
+            R = {isa = XCSwiftPackageProductDependency; productName = "plugin:Lint"; };
+            T = {isa = PBXNativeTarget; name = App; dependencies = (D); buildConfigurationList = L;
+                 productType = "com.apple.product-type.application"; };
+            L = {isa = XCConfigurationList; buildConfigurations = (C); };
+            C = {isa = XCBuildConfiguration; name = Debug; buildSettings = {}; };"#,
+            &[],
+        );
+        let warnings = read(&project, None, &Scope::default()).unwrap().warnings;
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
+        assert!(warnings[0].starts_with("the plug-in 'Lint'"));
+    }
+
+    /// `xcodebuild -dumpPIF` of Xcode 27.2 writes the same name.
+    #[test]
+    fn a_project_without_a_default_configuration_is_released() {
+        let folder = std::env::temp_dir().join("paron_pif_no_default");
+        let _ = std::fs::remove_dir_all(&folder);
+        let project = folder.join("App.xcodeproj");
+        std::fs::create_dir_all(&project).unwrap();
+        std::fs::write(
+            project.join("project.pbxproj"),
+            r#"{ objects = {
+                P = { isa = PBXProject; buildConfigurationList = L; mainGroup = G; targets = (); };
+                G = { isa = PBXGroup; children = (); sourceTree = "<group>"; };
+                L = { isa = XCConfigurationList; buildConfigurations = (A, B); };
+                A = { isa = XCBuildConfiguration; name = Debug; buildSettings = {}; };
+                B = { isa = XCBuildConfiguration; name = Release; buildSettings = {}; };
+            }; rootObject = P; }"#,
+        )
+        .unwrap();
+        let description = read(&project, None, &Scope::default()).unwrap();
+        let project = projects(&description.objects).into_values().next().unwrap();
+        assert_eq!(project["defaultConfigurationName"], "Release");
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 
     #[test]

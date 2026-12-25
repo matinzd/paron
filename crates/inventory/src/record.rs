@@ -38,13 +38,8 @@ pub struct Record {
     pub sets: Vec<String>,
     /// The options of `xcodebuild`.
     pub options: Vec<String>,
-    pub products: Vec<String>,
     /// A compiler of Xcode, and the extension of a file that it compiles.
     pub files: Vec<(String, String)>,
-    /// A specification file, and a build setting that it declares.
-    pub build_settings: Vec<(String, String)>,
-    /// The build settings that Xcode writes into a new project.
-    pub new_project: Vec<String>,
 }
 
 impl Record {
@@ -85,17 +80,8 @@ impl Record {
         for name in &self.options {
             line(&["option", name]);
         }
-        for name in &self.products {
-            line(&["product", name]);
-        }
         for (tool, extension) in &self.files {
             line(&["file", tool, extension]);
-        }
-        for (area, name) in &self.build_settings {
-            line(&["build-setting", area, name]);
-        }
-        for name in &self.new_project {
-            line(&["new-project", name]);
         }
         lines.join("\n") + "\n"
     }
@@ -134,12 +120,7 @@ impl Record {
                 }),
                 ["set", name] => record.sets.push(own(name)),
                 ["option", name] => record.options.push(own(name)),
-                ["product", name] => record.products.push(own(name)),
-                ["new-project", name] => record.new_project.push(own(name)),
                 ["file", tool, extension] => record.files.push((own(tool), own(extension))),
-                ["build-setting", area, name] => {
-                    record.build_settings.push((own(area), own(name)));
-                }
                 _ => return Err(format!("line {}: `{line}` is not understood", number + 1)),
             }
         }
@@ -160,10 +141,7 @@ mod tests {
                     feature\tsegue\tshow\t0c\n\
                     set\timageset\n\
                     option\t-project\n\
-                    product\tcom.apple.product-type.tool\n\
-                    file\tSwift\tswift\n\
-                    build-setting\tSwift\tSWIFT_VERSION\n\
-                    new-project\tSWIFT_VERSION\n";
+                    file\tSwift\tswift\n";
         let record = Record::read(text).expect("reads");
         assert_eq!(record.elements["label"].place, Place::View);
         assert_eq!(record.write(), text);

@@ -162,6 +162,19 @@ pub fn run() -> Vec<Check> {
         )),
     }
 
+    // On a Mac, Xcode has it.
+    if !cfg!(target_os = "macos") {
+        checks.push(match crate::swift_build::find() {
+            Ok(folder) => Check::pass("Swift Build", folder.display().to_string()),
+            Err(error) => Check::fail(
+                "Swift Build",
+                format!(
+                    "{error}; nothing builds without it. docs/SWIFT_BUILD.md says how to get it"
+                ),
+            ),
+        });
+    }
+
     checks
 }
 
@@ -220,7 +233,7 @@ pub fn run_cli() -> i32 {
     } else {
         println!("\nEverything a build needs is present.");
         if checks.iter().any(|check| check.limited) {
-            println!("A device needs a signed app as well: see the notes above.");
+            println!("The notes above say what else a device or a trial needs.");
         }
         0
     }
@@ -274,7 +287,6 @@ mod tests {
         std::fs::set_permissions(&swiftc, std::fs::Permissions::from_mode(0o755)).unwrap();
         let sdk = |version: &str| crate::ios::SwiftToolchain {
             expected_tag: None,
-            resource_dir: None,
             expected_version: Some(version.to_string()),
         };
 

@@ -25,23 +25,24 @@ The action is `build`, `clean` or `archive`. Without one, Paron builds. An optio
 
 | Option | What it does |
 | --- | --- |
-| `-project <path>` | The project. Always needed |
+| `-project <path>` | The project |
+| `-workspace <path>` | A workspace, in the place of a project. It needs `-scheme` |
 | `-target <name>` | The target. Not needed when the project has only one |
-| `-scheme <name>` | Builds the target of a scheme |
-| `-configuration <name>` | The configuration. Without it, Paron uses `Debug`, also when the scheme or the project names another one. **No message** |
-| `-sdk <name>` | `iphoneos` or `iphonesimulator`. Without it, the build is for this computer |
+| `-scheme <name>` | Builds the targets of a scheme |
+| `-configuration <name>` | The configuration. Without it, Paron takes the one of the scheme, or the default of the project |
+| `-sdk <name>` | `iphoneos` or `iphonesimulator`. Without it, the project chooses |
 | `-derivedDataPath <path>` | The folder for all results. The default is `.build` beside the project |
 | `-archivePath <path>` | The folder for the archive |
-| `-list` | Lists targets and configurations |
+| `-list` | Lists targets, configurations and schemes |
 | `-showBuildSettings` | Prints the build settings |
 | `-quiet` | Prints less |
 | `-version` | Prints the version of Paron |
-| `-destination <text>` | Has no effect, and gives **no message**. Use `-sdk` |
+| `-destination <text>` | The platform, together with `-scheme`: `'generic/platform=iOS Simulator'`. The other parts have no effect, with a warning |
 | `NAME=value` | Changes a build setting for this build |
 
 ### Options that only Paron has
 
-Apple's `xcodebuild` does not have these.
+Apple's `xcodebuild` does not have these. On a Mac, only `--team` and `--ipa` work: Xcode uses its own SDK, and signs with your keychain.
 
 | Option | What it does |
 | --- | --- |
@@ -62,6 +63,7 @@ They are the codes of `xcodebuild`.
 | 64 | An option is wrong or not supported |
 | 65 | The build failed |
 | 66 | No project |
+| 70 | Paron does not build for the platform of `-destination` |
 | 74 | The project cannot be read |
 
 ## Environment variables
@@ -72,8 +74,4 @@ They are the codes of `xcodebuild`.
 | `IPHONESIMULATOR_SDK` | The SDK for the simulator |
 | `PARON_IDENTITY` | The same as `--identity` |
 | `PARON_LD64_LLD` | On Linux, the folder with the `ld64.lld` to use |
-| `PARON_SKIP_SCRIPTS` | When set, the shell scripts of the project do not run |
-| `PARON_IGNORE_UNCOMPILED_SOURCES` | When set, the build goes on without sources that need a compiler of Apple, such as Metal |
-| `PARON_COPY_UNCOMPILED_RESOURCES` | When set, such resources are copied as they are |
-
-The last two can give an app that fails when it runs.
+| `PARON_SWIFT_BUILD` | The folder with Swift Build, when it is not beside `paron` |

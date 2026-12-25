@@ -5,18 +5,20 @@
 
 # Paron: build iOS apps from Xcode projects, on Linux and macOS
 
-Paron builds iOS apps from Xcode projects, without Xcode's build system. It parses the
-project, resolves settings, cross-compiles with clang and Swift for `arm64-apple-ios`,
-links against **Apple's own SDK stubs**, and packages the result. The app then runs on a
+Paron builds iOS apps from Xcode projects on Linux. It reads the project and builds it with
+[Swift Build](docs/SWIFT_BUILD.md), the open source engine inside Xcode. It does the work of the
+tools that only a Mac has: it compiles storyboards and images, links against
+**Apple's own SDK stubs**, and signs. The app then runs on a
 device, using Apple's frameworks — nothing about the SDK is reimplemented, so anything an
 app imports is available.
 
 The command is `paron`. The name comes from *päron*, the Swedish word for pear.
 
 On Linux, nothing here wraps Xcode or Apple's binaries. The toolchain (clang, swiftc,
-`ld64.lld`) is open source and used as-is; the SDK comes from the user's own Xcode
-installation. On a Mac, the compiler links with its own linker, which is Apple's `ld`. The
-reasoning is recorded in [ADR 2](docs/adr/0002-build-with-apples-sdk.md).
+`ld64.lld`) is open source; the SDK comes from the user's own Xcode installation. On a Mac,
+`paron xcodebuild` calls the `xcodebuild` of Xcode, so the same commands work on both. The
+reasoning is recorded in [ADR 2](docs/adr/0002-build-with-apples-sdk.md) and
+[ADR 10](docs/adr/0010-build-with-swift-build.md).
 
 It builds apps from Xcode projects, with Swift, Objective-C, Swift packages, string
 catalogues, simple storyboards and images. It signs them with an Apple Development
@@ -30,29 +32,28 @@ and has not been authorized, sponsored, or otherwise approved by Apple Inc.
 ## Quick start
 
 Requires Rust, and for iOS builds an iOS SDK from an Xcode installation. A Mac with Xcode
-has the rest; Linux also needs clang, swiftc and `ld64.lld` (in `lld-21`). Signing with an
-identity also needs `openssl`, and remote Swift packages need `git`.
+has the rest; Linux also needs [Swift Build](docs/SWIFT_BUILD.md#get-swift-build), clang and swiftc,
+`lld-21` and `llvm-21`. Signing with an identity also needs `openssl`, and remote Swift packages need
+`git`.
 
 ```sh
 paron doctor    # is this machine ready? (toolchain, linker, SDK, signing)
 make            # build the tool
 make test       # the test suite
-make ios-app        # the Objective-C fixture, against $IPHONEOS_SDK
-make ios-swift-app  # the Swift fixture (needs a swiftc of the SDK's version)
+make ios-app    # on Linux: an example app, against $IPHONEOS_SDK
 make docker-test   # the suite inside the Linux container
 make docker-shell  # a shell on a fresh copy of the tree in the container
 ```
 
 The container image is `docker/Dockerfile.linux-build`.
 
-Build an app:
+Build an app on Linux:
 
 ```sh
 export IPHONEOS_SDK=/path/to/iPhoneOS.sdk
 paron sdk prepare --sdk "$IPHONEOS_SDK" --out .sdk-prepared
 paron xcodebuild -project MyApp.xcodeproj -target MyApp -sdk iphoneos \
     --sdk-root .sdk-prepared build
-#   Built .../MyApp.app for MyApp (Debug)
 #   ** BUILD SUCCEEDED **
 ```
 
@@ -71,7 +72,7 @@ paron xcodebuild -project MyApp.xcodeproj -target MyApp -sdk iphoneos \
 | Know what Apple's terms and names mean here | [`APPLE.md`](docs/APPLE.md) |
 | Learn how it is built | [`DESIGN.md`](docs/DESIGN.md), and the [decisions](docs/adr/README.md) |
 | Learn the file formats | [`CAR.md`](docs/CAR.md), [`STORYBOARDS.md`](docs/STORYBOARDS.md) |
-| Read about the trial with Swift Build | [`SWIFT_BUILD.md`](docs/SWIFT_BUILD.md) |
+| Know the engine, Swift Build | [`SWIFT_BUILD.md`](docs/SWIFT_BUILD.md) |
 | See what is next | [`PLAN.md`](docs/PLAN.md) |
 | Change the code | [`RUST.md`](docs/RUST.md) |
 

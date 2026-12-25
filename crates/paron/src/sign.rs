@@ -21,7 +21,9 @@
 
 use std::fs;
 use std::io;
+use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 // ---- SHA-256 ----
 //
@@ -676,11 +678,36 @@ pub struct IdentityMaterial {
     pub expires: Option<i64>,
 }
 
+/// A folder for keys and certificates that only this user can open, and that is there as
+/// long as this value.
+#[derive(Debug)]
+struct PrivateFolder(PathBuf);
+
+impl PrivateFolder {
+    fn new(name: &str) -> io::Result<Self> {
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let number = NEXT.fetch_add(1, Ordering::Relaxed);
+        let name = format!("paron-{name}-{}-{number}", std::process::id());
+        let path = std::env::temp_dir().join(name);
+        // One of a process that was stopped and had the same number.
+        let _ = fs::remove_dir_all(&path);
+        // This fails when there is a folder of somebody else.
+        fs::DirBuilder::new().mode(0o700).create(&path)?;
+        Ok(Self(path))
+    }
+}
+
+impl Drop for PrivateFolder {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
 impl IdentityMaterial {
     /// Pick the newest certificate in `identity` that is still valid, together
-    /// with the key that belongs to it.
-    pub fn choose(identity: &SigningIdentity, workdir: &Path) -> Option<IdentityMaterial> {
-        fs::create_dir_all(workdir).ok()?;
+    /// with the key that belongs to it. The files are in `folder`.
+    fn choose(identity: &SigningIdentity, folder: &PrivateFolder) -> Option<IdentityMaterial> {
+        let workdir = &folder.0;
         let p12 = identity.p12.to_string_lossy().into_owned();
         let password = format!("pass:{}", identity.password);
 
@@ -810,12 +837,10 @@ fn split_pem(text: &str, kind: &str) -> Vec<String> {
 /// identity used to sign the executable is no longer valid", which says nothing
 /// about the certificate — so `paron` says it instead.
 pub fn identity_expiry(identity: &SigningIdentity) -> Option<i64> {
-    let dir = std::env::temp_dir().join(format!("paron-expiry-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).ok()?;
+    let folder = PrivateFolder::new("expiry").ok()?;
     let p12 = identity.p12.to_string_lossy().into_owned();
     let password = format!("pass:{}", identity.password);
-    let leaf = dir.join("leaf.pem");
+    let leaf = folder.0.join("leaf.pem");
     let leaf_text = leaf.to_string_lossy().into_owned();
     let mut extracted = false;
     for legacy in [true, false] {
@@ -830,11 +855,9 @@ pub fn identity_expiry(identity: &SigningIdentity) -> Option<i64> {
         }
     }
     if !extracted {
-        let _ = fs::remove_dir_all(&dir);
         return None;
     }
     let out = openssl(&["x509", "-in", &leaf_text, "-noout", "-enddate"], None).ok()?;
-    let _ = fs::remove_dir_all(&dir);
     // "notAfter=Nov  9 13:41:29 2026 GMT"
     let text = String::from_utf8_lossy(&out);
     let value = text.trim().strip_prefix("notAfter=")?;
@@ -973,6 +996,7 @@ pub fn find_signature(data: &[u8]) -> Option<SignatureLocation> {
 }
 
 const CPU_TYPE_ARM64: u32 = 0x0100_000c;
+const CPU_TYPE_X86_64: u32 = 0x0100_0007;
 
 /// The number that the linker gives to each binary that it makes. All the parts of a
 /// universal one are known by the number of the part for Apple's own processors.
@@ -1109,7 +1133,11 @@ fn slices(data: &[u8]) -> io::Result<Option<Vec<FatSlice<'_>>>> {
     if data.len() < 8 || be32(data, 0) != FAT_MAGIC {
         return Ok(None);
     }
-    let entries = data[8..].chunks_exact(20).take(be32(data, 4) as usize);
+    let entries = data[8..]
+        .as_chunks::<20>()
+        .0
+        .iter()
+        .take(be32(data, 4) as usize);
     let slices = entries.map(|entry| {
         let start = be32(entry, 8) as usize;
         let image = data.get(start..start + be32(entry, 12) as usize);
@@ -1143,16 +1171,6 @@ fn universal(slices: &[(FatSlice<'_>, Vec<u8>)]) -> Vec<u8> {
     }
     body[..header.len()].copy_from_slice(&header);
     body
-}
-
-/// Whether a file is code that the system loads and that [`sign_executable`] can sign.
-pub fn can_sign(binary: &Path) -> io::Result<bool> {
-    let data = fs::read(binary)?;
-    Ok(match slices(&data) {
-        Ok(Some(slices)) => slices.iter().all(|it| find_signature(it.image).is_some()),
-        Ok(None) => find_signature(&data).is_some(),
-        Err(_) => false,
-    })
 }
 
 /// Whether a file is a static library, also when it has several architectures.
@@ -1647,6 +1665,72 @@ pub fn resolve_entitlements(plist: &[u8], identifier: &str) -> Vec<u8> {
     crate::formats::xmlplist::to_xml(&crate::formats::plist::Plist::Dict(selected)).into_bytes()
 }
 
+fn entitlements_dict(xml: &[u8]) -> Option<crate::formats::plist::PlistDict> {
+    match crate::formats::plist::parse_any(xml).ok()? {
+        crate::formats::plist::Plist::Dict(dict) => Some(dict),
+        _ => None,
+    }
+}
+
+/// The entitlements of an app, with what the profile says about who it is. As in Xcode, a
+/// project does not have to name the team.
+fn with_identity(own: &[u8], granted: &[u8]) -> Vec<u8> {
+    let (Some(mut own), Some(granted)) = (entitlements_dict(own), entitlements_dict(granted))
+    else {
+        return own.to_vec();
+    };
+    for (key, value) in granted.entries() {
+        if key != "get-task-allow" || own.get(key).is_none() {
+            own.insert(key, value.clone());
+        }
+    }
+    crate::formats::xmlplist::to_xml(&crate::formats::plist::Plist::Dict(own)).into_bytes()
+}
+
+/// The entitlements of an app that its profile does not have.
+fn not_granted(own: &[u8], profile: &[u8]) -> Vec<String> {
+    let (Some(own), Some(profile)) = (entitlements_dict(own), entitlements_dict(profile)) else {
+        return Vec::new();
+    };
+    let missing = own
+        .entries()
+        .iter()
+        .filter(|(key, _)| profile.get(key).is_none());
+    missing.map(|(key, _)| key.to_string()).collect()
+}
+
+/// The entitlements in the signature of a program.
+pub fn entitlements_of(program: &[u8]) -> Option<Vec<u8>> {
+    let slices = slices(program).ok()?;
+    let image = slices.map_or(program, |it| it[0].image);
+    let location = find_signature(image)?;
+    let blob = image.get(location.data_offset..location.data_offset + location.data_size)?;
+    let (entries, _) = blob.get(12..)?.as_chunks::<8>();
+    let entry = entries
+        .iter()
+        .take(be32(blob, 8) as usize)
+        .find(|it| be32(*it, 0) == CSSLOT_ENTITLEMENTS)?;
+    let part = blob.get(be32(entry, 4) as usize..)?;
+    let length = be32(part.get(..8)?, 4) as usize;
+    part.get(8..length).map(<[u8]>::to_vec)
+}
+
+/// The processors that a program is for, as `ARCHS` names them. Nothing for a file that is not
+/// for an Apple system.
+pub fn architectures_of(program: &[u8]) -> Vec<&'static str> {
+    let types: Vec<u32> = match slices(program) {
+        Ok(Some(slices)) => slices.iter().map(|it| be32(it.processor, 0)).collect(),
+        _ if program.len() >= 8 && le32(program, 0) == 0xfeed_facf => vec![le32(program, 4)],
+        _ => Vec::new(),
+    };
+    let named = types.into_iter().filter_map(|it| match it {
+        CPU_TYPE_ARM64 => Some("arm64"),
+        CPU_TYPE_X86_64 => Some("x86_64"),
+        _ => None,
+    });
+    named.collect()
+}
+
 /// Whether a profile may be installed on `udid`, and whether it carries the app
 /// identifier the bundle uses.
 pub fn profile_covers(entitlements_plist: &[u8], identifier: &str) -> bool {
@@ -1694,10 +1778,8 @@ pub fn identity_subjects(identity: &SigningIdentity) -> Option<(String, String)>
         }
     }
     let leaf = leaf?;
-    let dir = std::env::temp_dir().join(format!("paron-cert-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir).ok()?;
-    let path = dir.join("leaf.pem");
+    let folder = PrivateFolder::new("cert").ok()?;
+    let path = folder.0.join("leaf.pem");
     fs::write(&path, &leaf).ok()?;
     let out = openssl(
         &[
@@ -1712,7 +1794,6 @@ pub fn identity_subjects(identity: &SigningIdentity) -> Option<(String, String)>
         None,
     )
     .ok()?;
-    let _ = fs::remove_dir_all(&dir);
     let text = String::from_utf8_lossy(&out).into_owned();
     let field = |name: &str| -> Option<String> {
         text.split(',').find_map(|part| {
@@ -1737,47 +1818,20 @@ pub fn cms_sign(
     identity: &SigningIdentity,
     certificate_chain: Option<&Path>,
 ) -> io::Result<Vec<u8>> {
-    let dir = std::env::temp_dir().join(format!("paron-cms-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(&dir)?;
-    let p12 = identity.p12.to_string_lossy().into_owned();
-    let password = format!("pass:{}", identity.password);
-    let leaf_pem = dir.join("leaf.pem");
-    let key = dir.join("key.pem");
+    let folder = PrivateFolder::new("cms")?;
+    let dir = &folder.0;
     let leaf_der = dir.join("leaf.der");
     let attributes = dir.join("attrs.der");
     let signature = dir.join("sig.bin");
 
-    // Apple exports PKCS#12 with RC2/3DES, which OpenSSL 3 only reads with
-    // `-legacy`; older OpenSSLs reject that flag, so both are tried.
-    let extract = |args: &[&str], out: &Path| -> io::Result<()> {
-        let out_text = out.to_string_lossy().into_owned();
-        for legacy in [true, false] {
-            let mut full: Vec<&str> = vec!["pkcs12", "-in", &p12, "-passin", &password];
-            if legacy {
-                full.push("-legacy");
-            }
-            full.extend_from_slice(args);
-            full.push("-out");
-            full.push(&out_text);
-            if openssl(&full, None).is_ok() {
-                return Ok(());
-            }
-        }
-        Err(io::Error::other(format!(
-            "openssl could not read {} — wrong password, or a format this OpenSSL cannot decode",
-            identity.p12.display()
-        )))
-    };
     // The bundle may hold years of certificates; take the one that is still
     // valid, with its own key.
-    let material = IdentityMaterial::choose(identity, &dir.join("identity")).ok_or_else(|| {
+    let material = IdentityMaterial::choose(identity, &folder).ok_or_else(|| {
         io::Error::new(
             io::ErrorKind::InvalidData,
             format!("no usable certificate in {}", identity.p12.display()),
         )
     })?;
-    let _ = (extract, &leaf_pem, &key);
 
     let leaf_pem_text = material.certificate.to_string_lossy().into_owned();
     let leaf_der_text = leaf_der.to_string_lossy().into_owned();
@@ -1880,8 +1934,6 @@ pub fn cms_sign(
     };
     let signed_data = crate::cms::build_signed_data(&params)
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "could not build SignedData"))?;
-
-    let _ = fs::remove_dir_all(&dir);
     Ok(signed_data)
 }
 
@@ -1902,49 +1954,40 @@ fn issuing_chain(leaf: &[u8], candidates: &[Vec<u8>]) -> Vec<Vec<u8>> {
     chain
 }
 
-/// Sign a bundle: write `CodeResources`, then seal the executable.
-pub fn sign_bundle(
+/// Sign an app or an extension that asks for these entitlements.
+pub(crate) fn sign_app(
     bundle: &Path,
     executable_name: &str,
     identifier: &str,
+    entitlements: Option<Vec<u8>>,
     options: &SignOptions,
 ) -> io::Result<SignResult> {
-    // A development profile travels inside the bundle, so it is copied in (and
-    // sealed) before the resource envelope is computed.
-    let mut entitlements: Option<Vec<u8>> = None;
     let simulator = options
         .platform
         .as_deref()
-        .map(|platform| platform.contains("Simulator"))
-        .unwrap_or(false);
-
-    // An entitlements file is the app's own request; the profile's grant is the
-    // fallback when the project has none. A simulator build carries neither: it
-    // is signed ad-hoc, and a restricted entitlement without a profile behind it
-    // is exactly what the simulator refuses to launch.
-    if !simulator {
-        if let Some(file) = &options.entitlements_file {
-            if let Ok(text) = fs::read(file) {
-                entitlements = Some(text);
-            }
-        }
-    }
+        .is_some_and(|platform| platform.contains("Simulator"));
+    // A simulator build has no profile, and its signature has an empty list of entitlements: a
+    // restricted entitlement without a profile behind it is exactly what the simulator refuses
+    // to launch. The program has a section with the real ones.
+    const NONE: &[u8] = b"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
+        <!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \
+        \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n\
+        <plist version=\"1.0\">\n<dict/>\n</plist>\n";
+    let mut entitlements = entitlements.map(|own| if simulator { NONE.to_vec() } else { own });
 
     // With no profile given, find one that grants this bundle identifier.
-    let discovered_profile = if simulator {
-        None
-    } else {
-        match &options.profile {
-            Some(path) => Some(path.clone()),
-            None => find_profile(identifier, options.team.as_deref()),
-        }
+    let profile = match &options.profile {
+        _ if simulator => None,
+        Some(path) => Some(path.clone()),
+        None => find_profile(identifier, options.team.as_deref()),
     };
-    let profile = discovered_profile.as_ref().or(options.profile.as_ref());
+    // A development profile travels inside the bundle, so it is copied in (and
+    // sealed) before the resource envelope is computed.
     if let Some(profile) = profile {
         let embedded = bundle.join("embedded.mobileprovision");
-        fs::copy(profile, &embedded)?;
-        let granted = profile_entitlements(profile)?;
-        let granted = resolve_entitlements(&granted, identifier);
+        fs::copy(&profile, &embedded)?;
+        let all = profile_entitlements(&profile)?;
+        let granted = resolve_entitlements(&all, identifier);
         if !profile_covers(&granted, identifier) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -1955,17 +1998,25 @@ pub fn sign_bundle(
                 ),
             ));
         }
-        // The profile's grant fills in only what the app did not ask for itself.
-        if entitlements.is_none() {
-            entitlements = Some(granted);
-        }
+        entitlements = Some(match entitlements {
+            Some(own) => {
+                for key in not_granted(&own, &all) {
+                    eprintln!(
+                        "warning: the profile {} does not have the entitlement {key}: a device \
+                         does not install the app",
+                        profile.display()
+                    );
+                }
+                with_identity(&own, &granted)
+            }
+            None => granted,
+        });
     }
 
     if let Some(identity) = &options.identity {
-        let workdir = std::env::temp_dir().join(format!("paron-expiry-{}", std::process::id()));
+        let folder = PrivateFolder::new("expiry")?;
         let expiry =
-            IdentityMaterial::choose(identity, &workdir).and_then(|material| material.expires);
-        let _ = fs::remove_dir_all(&workdir);
+            IdentityMaterial::choose(identity, &folder).and_then(|material| material.expires);
         if let Some(expiry) = expiry {
             let now = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -2070,6 +2121,28 @@ mod tests {
 
     fn hex(bytes: &[u8]) -> String {
         bytes.iter().map(|b| format!("{b:02x}")).collect()
+    }
+
+    #[test]
+    fn the_profile_says_who_an_app_with_its_own_entitlements_is() {
+        let xml = |keys: &str| format!("<plist version=\"1.0\"><dict>{keys}</dict></plist>");
+        let own = xml("<key>application-identifier</key><string>com.a</string>\
+             <key>get-task-allow</key><false/><key>aps-environment</key><string>x</string>");
+        let granted = xml("<key>application-identifier</key><string>T.com.a</string>\
+             <key>get-task-allow</key><true/>");
+        let all = with_identity(own.as_bytes(), granted.as_bytes());
+        let all = entitlements_dict(&all).unwrap();
+        let text = |key: &str| all.get(key).and_then(|it| it.as_str_value());
+        assert_eq!(text("application-identifier"), Some("T.com.a"));
+        assert_eq!(text("aps-environment"), Some("x"));
+        assert_eq!(
+            all.get("get-task-allow"),
+            Some(&crate::formats::plist::Plist::Bool(false))
+        );
+        assert_eq!(
+            not_granted(own.as_bytes(), granted.as_bytes()),
+            ["aps-environment"]
+        );
     }
 
     #[test]
@@ -2225,6 +2298,45 @@ mod tests {
     }
 
     #[test]
+    fn only_this_user_can_open_the_folder_of_a_key() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let folder = PrivateFolder::new("test").unwrap();
+        let path = folder.0.clone();
+        let mode = fs::metadata(&path).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o700);
+        fs::write(path.join("key.pem"), "a key").unwrap();
+        assert_ne!(PrivateFolder::new("test").unwrap().0, path);
+        drop(folder);
+        assert!(!path.exists());
+    }
+
+    #[test]
+    fn a_damaged_signature_has_no_entitlements() {
+        // One entry, whose place is the last byte of the signature.
+        let numbers = [
+            CSMAGIC_EMBEDDED_SIGNATURE,
+            24,
+            1,
+            CSSLOT_ENTITLEMENTS,
+            23,
+            0,
+        ];
+        let blob: Vec<u8> = numbers.iter().flat_map(|it| it.to_be_bytes()).collect();
+        let mut program = vec![0; 48];
+        let command = [LC_CODE_SIGNATURE, 16, 48, blob.len() as u32];
+        for (at, number) in [(0, 0xfeed_facf), (16, 1)]
+            .into_iter()
+            .chain((32..).step_by(4).zip(command))
+        {
+            program[at..at + 4].copy_from_slice(&u32::to_le_bytes(number));
+        }
+        program.extend(blob);
+        assert!(find_signature(&program).is_some());
+        assert_eq!(entitlements_of(&program), None);
+    }
+
+    #[test]
     fn each_part_of_a_universal_library_is_signed() {
         let dir = temp_bundle("universal");
         let library = dir.join("Kit.dylib");
@@ -2245,8 +2357,12 @@ mod tests {
             })
             .collect();
         fs::write(&library, universal(&parts)).unwrap();
-        assert!(can_sign(&library).unwrap());
         assert!(!is_static_library(&library).unwrap());
+
+        let program = fs::read(&library).unwrap();
+        assert_eq!(architectures_of(&program), ["x86_64", "arm64"]);
+        assert_eq!(architectures_of(&code(CPU_TYPE_ARM64)), ["arm64"]);
+        assert!(architectures_of(b"\x7fELF and more").is_empty());
 
         let result = sign_library(&library, &SignOptions::default()).unwrap();
         // `UUID` and the number of the binary, as `codesign` does.
@@ -2273,10 +2389,8 @@ mod tests {
         let library = dir.join("Part");
         fs::write(&library, b"!<arch>\nrest of it").unwrap();
         assert!(is_static_library(&library).unwrap());
-        assert!(!can_sign(&library).unwrap());
         // A damaged universal binary is neither.
         fs::write(&library, [0xca, 0xfe, 0xba, 0xbe, 0, 0, 0, 1]).unwrap();
-        assert!(!can_sign(&library).unwrap());
         assert!(!is_static_library(&library).unwrap());
     }
 
@@ -2286,7 +2400,6 @@ mod tests {
         let mut data = code(CPU_TYPE_ARM64);
         data.pop();
         fs::write(&library, data).unwrap();
-        assert!(!can_sign(&library).unwrap());
         sign_library(&library, &SignOptions::default()).unwrap_err();
         // A command at the end of the file without the place of the signature.
         let words = [
@@ -2303,7 +2416,6 @@ mod tests {
         ];
         let data: Vec<u8> = words.iter().flat_map(|it| it.to_le_bytes()).collect();
         fs::write(&library, data).unwrap();
-        assert!(!can_sign(&library).unwrap());
     }
 
     #[test]

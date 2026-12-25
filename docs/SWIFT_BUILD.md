@@ -1,14 +1,29 @@
-# Swift Build as the engine: a trial
+# Swift Build as the engine
 
 [Swift Build](https://github.com/swiftlang/swift-build) is the engine inside Xcode, and Apple has
-its source open. This page says what happened when it built our test apps on Linux. Swift Build
-is going to replace the engine of `paron`. Until then, nothing here changes a normal build.
+its source open. On Linux, `paron` builds iOS apps with it, without an option:
+
+```sh
+paron xcodebuild build -project App.xcodeproj -scheme App \
+    -destination 'generic/platform=iOS Simulator'
+```
+
+It needs Swift Build beside `paron` ([how to get it](#get-swift-build)). Without it, a build stops and
+says so. It builds only for iOS.
+
+On a Mac, `paron` calls the `xcodebuild` of Xcode, which has Swift Build in it
+([more](USAGE.md#on-a-mac)). With a Swift Build that you compiled there, and its folder in
+`PARON_SWIFT_BUILD`, a Mac builds as Linux does.
+
+The app is in `.build/Build/Products/Debug-iphonesimulator`, beside the project: inside the folder of
+`-derivedDataPath`, the names are the ones of Xcode. The output, the warnings and the errors look
+like the ones of `xcodebuild` too. Without `-sdk` and `-destination`, the project chooses the
+platform, and not this computer.
 
 ## The result
 
-It works. Swift Build `swift-6.4.4-RELEASE` compiles on Linux in about six minutes with 3
-processors. With [a small change](../docker/swift-build-text-encoding.patch) it builds these apps
-for the simulator, with `paron` in the place of `ibtool`, `actool` and `xcstringstool`:
+It works. With [five small changes](#our-changes), Swift Build `swift-6.4.4-RELEASE` builds these
+apps for the simulator, with `paron` in the place of the tools of Xcode:
 
 | App | What it tries | In the simulator |
 | --- | --- | --- |
@@ -17,20 +32,55 @@ for the simulator, with `paron` in the place of `ibtool`, `actool` and `xcstring
 | `HelloAssets` | Objective-C, a catalogue and translations | Runs |
 | `HelloRealistic` | Configuration files, a static library | Runs |
 | `SwiftBuild/TwoProjects` | A workspace: an app, and a framework from another project | Runs |
-| `HelloFrameworks` | Five targets, one of them a static framework | **Does not install**, see below |
+| `HelloFrameworks` | Five targets, one of them a static framework | Runs |
+| `SwiftBuild/Packages` | Three Swift packages, with C code, resources and a dynamic library | Runs |
+| `HelloExtension` | A share extension, and entitlements that name the team | Runs, with its keychain group |
+| `HelloTests` | A test bundle | Its tests run |
 
 The apps have the same files as the ones of Xcode, and the same `Info.plist` except
-`BuildMachineOSBuild` (not compared for `HelloRealistic`). There are two differences: `HelloAssets`
-has an icon, which Xcode leaves out because no setting names it, and Xcode builds a workspace with
-two more libraries, for its previews. The nibs of `HelloStoryboard` have the same objects and
+the version of Xcode and of the Mac, which Linux does not have. There is one difference: Xcode
+builds a workspace with two more libraries, for its previews. The nibs of `HelloStoryboard` have the same objects and
 values.
+
+## Signatures and archives
+
+The build signs each part when Xcode does, so an extension or a framework has its own signature and
+its own entitlements. [`DEVICE.md`](DEVICE.md) describes `--identity`, `--profile` and `--team`. Without an identity, the signature names nobody, and a device
+does not start the app.
+
+* **Entitlements.** They are the ones that Xcode writes: `$(AppIdentifierPrefix)` is the team of
+  `--team`, or else of the certificate. The profile gives an app its identity. An entitlement that the
+  profile does not have gives a warning, because a device refuses such an app. For the simulator,
+  they are in a section of the program, as in Xcode.
+* **The password** of the identity is in a file that only you can read, and that goes away after the
+  build. Swift Build writes its commands and their variables into its folder, so it does not get
+  the password.
+* **Archives.** `archive` makes the same `.xcarchive` as Xcode, with a `.dSYM` for each program, and
+  without the symbols in the app. `--ipa` writes the `.ipa` too.
+
+`codesign --verify --strict` of Apple accepts the apps for the simulator, and the signatures of the
+ones for a device. No device started such an app yet: the test identity is not from Apple.
+
+## Tests
+
+`paron test` builds a test bundle, also with Swift Testing. On a Mac it runs the
+tests in the simulator. Linux has no simulator, so there the command says where the bundle is, and
+its exit code is 1.
+
+The libraries for tests are not in the SDK but beside it. To build tests on Linux, copy these two
+folders of `iPhoneSimulator.platform/Developer` with the SDK, and keep their places: `Library`
+(`Frameworks` and `PrivateFrameworks` are enough) and `usr/lib`. The SDK is in `SDKs` beside them.
 
 ## Workspaces and CocoaPods
 
 This is where Swift Build helps most.
 
-* **Workspaces.** `paron pif` reads the projects of an `.xcworkspace`, and Swift Build does the
-  rest. A product of one project goes into another without more work.
+* **Workspaces.** `-workspace App.xcworkspace -scheme App` builds the targets of the scheme, also
+  from more than one project. A product of one project goes into another without more work. The
+  messages for a wrong workspace or scheme, and the exit codes, are the ones of Xcode.
+* **Schemes.** `-list` shows the schemes that Xcode shows, with the ones that Xcode makes for a
+  target without a scheme file. The schemes of Swift packages, and of the projects that a project
+  refers to, are not in the list.
 * **Dependencies that no project names.** An app of CocoaPods links `Pods_App.framework` and does
   not say which target makes it. Swift Build finds the target by its product, when it is asked for
   implicit dependencies. A copy of `TwoProjects` without the named dependency, and with a script
@@ -57,75 +107,162 @@ Apart from the PDF files, one image of a pod and two libraries that Xcode adds f
 app has the same files as the one of Xcode. The first build took 3 min 48 s with 4 processors, up to
 the first missing name.
 
-So both gaps are in `paron`, not in Swift Build. The engine of `paron` has the same two.
+So both gaps are in `paron`, not in Swift Build.
 
 The container needed more for the scripts: `rsync`, `file` and `bsdextrautils`, and a `/bin/sh` that
 is `bash`, as on a Mac. SwiftLint and the code generator of Apollo are programs for the Mac in their
 pods. They were skipped: the generated code is in the repository, and SwiftLint makes none.
 
+## Swift packages
+
+`swift package dump-pif` of the package manager describes packages for Swift Build. For
+`SwiftBuild/Packages` it writes the same targets, files and settings as Xcode, except a few that
+only the package manager has and the oldest tvOS. So `paron` only writes a package that depends on
+the ones of the project, and lets the package manager do the rest: get the packages, choose the
+versions and describe them. It takes the versions from the `Package.resolved` of the project.
+
+Two apps from other people run in the simulator: HotProspects of
+[HackingWithSwift](https://github.com/twostraws/HackingWithSwift), which gets a package with
+resources, and [Blear](https://github.com/sindresorhus/Blear), with an extension.
+
+A manifest is a program, and it runs on Linux here. One that asks for the system
+(`#if os(Linux)`) can choose other targets than on a Mac.
+
 ## What does not work
 
-* **A static framework that is copied into an app.** Xcode puts a small dynamic library in the place
-  of the static one. Swift Build reads programs only on a Mac, so on Linux the static library stays
-  and iOS refuses to install the app. With that one file from the build of Xcode, `HelloFrameworks`
-  runs.
-* **Swift packages.** `paron pif` stops with an error. Xcode describes packages to Swift Build too,
-  so `paron` would have to write that description.
-* **App Intents.** The tool that describes them is missing, so the script turns that step off,
-  without a warning.
+* **Plug-ins and traits of Swift packages.** A plug-in does not run, with a warning. A project that
+  names the traits of a package stops with an error.
+* **App Intents.** Nothing describes them, with a warning. Siri, Shortcuts and the configuration of
+  a widget do not find them.
 * **Names for the images, colours and texts of a catalogue in Swift.** An app that uses
-  `Image(.sample)` does not compile. The script turns the names of images and colours off. For
-  texts, `xcstringstool` stops with an error.
-* **Signing.** The script turns it off. `paron` would sign the app afterwards.
+  `Image(.sample)` does not compile. For texts, `xcstringstool` stops with an error.
+* **`-showBuildSettings` shows fewer settings than Xcode.** `paron` reads them from the project
+  itself, and leaves out most defaults of Xcode.
+* **The scripts of a scheme**, before and after the build, do not run, with a warning.
+* **Projects for a Mac**, and command line tools. The build stops.
 * **Texts without a named encoding.** Swift Build finds the encoding only on a Mac, and stops on
-  Linux. The change above takes UTF-8, or UTF-16 with a byte-order mark. The texts of a string
+  Linux. Our change takes UTF-8, or UTF-16 and UTF-32 with a byte-order mark. The texts of a string
   catalogue need it, because the project can't name the encoding of a file that the build makes.
 * **The order of the files in a synchronized folder.** Xcode sorts them as the Finder does, and
   `paron pif` by the bytes of their names.
-* **iOS versions without the Swift libraries.** Swift Build can't find out which ones an app needs.
-* **Core Data models, Metal and the other files that need a compiler of Apple.** As with the engine
-  of `paron`.
+* **iOS versions without the Swift libraries.** The tool that copies them into an app is not tried.
+* **Core Data models, Metal and the other files that need a compiler of Apple.** The build stops, and
+  then names the files that can be the reason, each with its compiler and its target. Stickers stop
+  it too.
+* **The check of a module** (`ENABLE_MODULE_VERIFIER`) needs a tool of Xcode. It is off, with a
+  warning.
+* **A deployment target before iOS 15** stops the build, as in Xcode 27.
+* **A launch screen with a part that `paron` does not know.** The app gets an empty one, with a
+  warning. Any other storyboard like that stops the build.
+* **Watch apps.** `paron pif` leaves them out of the app for the phone, with a warning.
+* **The name of a file in other upper and lower case letters than in the project.** `paron pif`
+  finds the file and corrects the settings that name one. Swift Build copies it into the app with
+  the name on the disk, and Xcode with the one in the project. A warning names the file.
+
+## Apps of other people
+
+Of the 74 app targets of 12 open source projects, 52 build on Linux for the simulator. The
+deployment target was 15.0 for projects with an older one. The other 22 stop at parts that `paron`
+does not compile yet: 18 at a storyboard or a xib, and the rest at Core Data, Core ML, a texture
+atlas and a string catalogue. The engine that `paron` had before built 49 of them.
+
+Swift Build itself crashed twice in some 700 builds, in the Swift library that waits for the output
+of other programs. The next build goes on where that one stopped, so `paron` starts it once more, with a
+warning.
 
 ## What it costs
 
-* Swift Build and its libraries have to be compiled and shipped with `paron`: 737 MB before anything
-  is left out.
-* The modules of the SDK are kept for each app. `paron` shares them between apps.
-* The build needs `llvm-21` for `dsymutil`, `libtool`, `lipo` and `strip`.
+* Swift Build is 8.5 MB to download, and 49 MB on the disk.
+* All apps share the compiled modules of the SDK, in `~/.cache/paron/swift-build`. They needed
+  720 MB for our test apps, for the simulator and for devices.
+* The build needs `llvm-21` for `dsymutil`, `llvm-lipo`, `llvm-strip` and others.
 * The first build of an app is slow, because Swift Build compiles the modules of the SDK. Later ones
   are fast:
 
-| `HelloSwiftUI`, 3 processors | Swift Build | `paron` |
-| --- | --- | --- |
-| First build, no modules yet | 35 to 55 s | 80 s |
-| All again, with the modules | 1.6 s | 1.1 s |
-| One file changed | 1.5 s | not measured |
-| Nothing changed | 0.5 s | 0.4 s |
+| `HelloSwiftUI`, 3 processors | Time |
+| --- | --- |
+| First build, no modules yet | 35 to 55 s |
+| All again, with the modules | 1.6 s |
+| One file changed | 1.5 s |
+| Nothing changed | 0.5 s |
 
 ## How it works
 
 * `paron pif <project or workspace>` writes the description that Swift Build reads, and that Xcode
-  makes too: `xcodebuild -dumpPIF` shows it. The tests compare the two.
-* A copy of `paron` that is called `ibtool`, `actool` or `xcstringstool` takes the arguments of that
-  tool. It stops at an argument that it does not know. A symbolic link does not work: Swift Build
-  follows it and then calls the program `paron`.
-* [`scripts/swift-build-trial.sh`](../scripts/swift-build-trial.sh) puts the settings around it. The
-  comments there say why each one is needed.
+  makes too: `xcodebuild -dumpPIF` shows it. The tests compare the two. The projects that a project
+  refers to are in it as well, and its Swift packages, which come into the folder that
+  `--packages` names.
+* `paron tools <folder>` writes a toolchain, a folder where `paron` has the names of the tools of
+  Xcode. Started by the name of a tool, it takes the arguments of that tool, and stops at one that
+  it does not know. Swift Build finds the toolchain by the variable `EXTERNAL_TOOLCHAINS_DIR` and
+  the setting `TOOLCHAINS`, and clang finds the linker by `COMPILER_PATH`.
+* `paron xcodebuild build` puts these two in
+  `Build/Intermediates.noindex/Paron.build`, adds the settings that Linux needs, starts Swift Build
+  and prints its messages. The comments in
+  [`swift_build/mod.rs`](../crates/paron/src/swift_build/mod.rs) say why each setting is needed.
+* Swift Build finds an SDK in a folder `iPhoneOS.platform`, as in Xcode. `paron` makes that folder
+  in `~/.cache/paron/swift-build`, with a link to the SDK.
 
-## Try it
+### The tools
 
-In the container of `make docker-shell`, with `llvm-21`, `libsqlite3-dev` and `python3` installed:
+| Tool | What `paron` does |
+| --- | --- |
+| `ibtool`, `actool`, `xcstringstool` | The work itself |
+| `ld` | Calls `ld64.lld`. That one can't join object files into one (`-r`), so `paron` writes an archive with the name of the object file, and the last link takes all of it |
+| `libtool`, `lipo`, `dsymutil`, `strip`, `bitcode_strip` | Calls the tool of LLVM, with the options that it knows |
+| `codesign`, `derq` | Signs, and writes entitlements in the binary form |
+| `copypng` | Copies the picture. iOS also reads one that is not made smaller |
+| `embeddedBinaryValidationUtility` | Compares the identifiers and versions of an extension and its app, as Apple's tool does, but not the signatures |
+
+### Our changes
+
+Each one is a file in [`docker/swift-build`](../docker/swift-build), for something that Swift Build
+knows only on a Mac:
+
+| File | What it changes |
+| --- | --- |
+| [`text-encoding.patch`](../docker/swift-build/text-encoding.patch) | Texts without a named encoding |
+| [`mach-o.patch`](../docker/swift-build/mach-o.patch) | Static frameworks |
+| [`derq.patch`](../docker/swift-build/derq.patch) | `derq` comes from the toolchain, and not from `/usr/bin` |
+| [`team.patch`](../docker/swift-build/team.patch) | The entitlements and the `Info.plist` get the team |
+| [`signed.patch`](../docker/swift-build/signed.patch) | A signed extension keeps its signature when the app gets its copy |
+
+## Get Swift Build
+
+`paron` needs one version of Swift Build, `6.4.4-2`: the source of `swift-6.4.4-RELEASE` with the
+changes in [`docker/swift-build`](../docker/swift-build). It looks in two places, and
+`paron doctor` says what it found:
+
+1. the folder in the variable `PARON_SWIFT_BUILD`;
+2. `../lib/paron/swift-build`, from the folder of the `paron` program.
+
+GitHub compiles it for ARM and Intel processors when one of its files changes
+([workflow](../.github/workflows/swift-build.yml)). There is no release with it yet. To compile it yourself, in the container of
+`make docker-shell`:
 
 ```sh
-git clone --depth 1 --branch swift-6.4.4-RELEASE https://github.com/swiftlang/swift-build
-git -C swift-build apply "$PWD/docker/swift-build-text-encoding.patch"
-swift build --package-path swift-build -c release --product SWBBuildServiceBundle
-swift build --package-path swift-build -c release --product swbuild
-SWIFT_BUILD=$(swift build --package-path swift-build -c release --show-bin-path) \
-PLATFORMS=/path/to/Platforms \
-    scripts/swift-build-trial.sh fixtures/HelloStoryboard/HelloStoryboard.xcodeproj HelloStoryboard iphonesimulator
+scripts/build-swift-build.sh build
+mkdir -p target/lib/paron
+tar -C target/lib/paron -xf build/swift-build-*.tar.xz
 ```
 
-`PLATFORMS` has the `iPhoneSimulator.platform` and `iPhoneOS.platform` folders of an Xcode, each
-with its `Info.plist` and an SDK that `paron sdk prepare` made. Build an app with Swift with `paron`
-first: it makes the macros that the script needs.
+The programs have SQLite in them, and use the libraries of the Swift toolchain that is installed. The
+ones of GitHub need glibc 2.35 or newer, as in Ubuntu 22.04. The folder `licenses` has the licence
+of each part and our changes.
+
+## The tests
+
+They build the example apps and compare the files in them with a list that Xcode made
+([`files.txt`](../fixtures/SwiftBuild/files.txt)), sign and archive an app with an extension, and
+build a test bundle. On a Mac, the first test makes the list with Xcode again. The others need Swift
+Build and the SDKs, so GitHub does not run them. Without the
+SDK for a device or the libraries for tests, the tests that need these do nothing. In the container of `make docker-shell`, with Swift Build as
+above:
+
+```sh
+IPHONESIMULATOR_SDK=/path/to/iPhoneSimulator.sdk IPHONEOS_SDK=/path/to/iPhoneOS.sdk \
+    PARON_SWIFT_BUILD=$PWD/target/lib/paron/swift-build \
+    cargo test -p paron --test swift_build -- --nocapture
+```
+
+`paron sdk prepare` makes the SDK that fits in a container.

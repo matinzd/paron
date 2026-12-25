@@ -466,7 +466,7 @@ as one that was written by hand, counts as the oldest.
 |---|---|
 | 57 | the normal state of a button always has a title colour and a shadow colour, both black if the document has none |
 | 879 | in a storyboard, a switch is 79×27. Its right side and its middle stay where they are |
-| 1908 | a text field with `allowsEditingTextAttributes` has its attributed text also without `usesAttributedText` |
+| 1908 | a text field or a text view with `allowsEditingTextAttributes` has its attributed text also without `usesAttributedText` |
 | 3717 | a button without a font has 17 points. Later, a system button has 15 and the others 18 |
 | 6171 | the view of a xib [never gets the size of the screen](#where-the-views-are) |
 
@@ -506,6 +506,38 @@ and 750, and all other views 250. `ibtool` writes a priority that differs from t
 **A segue** from a control is performed for `valueChanged`, and one from a button for
 `touchUpInside`. `ibtool` ends without a message for a segue from a view that is not a control,
 and for a `<control>` with views inside it. `paron` refuses both.
+
+## Text views and search bars
+
+`TextInputs.storyboard` and `TextInputs.xib` in the tests set everything below.
+
+**A text view** is a scroll view, and has what a scroll view has. Its text is in the nib twice, as
+`UIText` and as `UIAttributedText`, which has the font, the colour and the alignment. What is
+different from a text field:
+
+* A text view without a font has 17 points. A `dataDetectorType` is a bit field in
+  `UIDataDetectorTypes`: `phoneNumber` 1, `link` 2, `address` 4, `calendarEvent` 8,
+  `shipmentTrackingNumber` 16, `flightNumber` 32 and `lookupSuggestion` 64.
+* UIKit starts a sentence with a capital letter in a new text view, so `ibtool` writes the setting
+  0 for a document that does not say so.
+* A white background is `systemBackgroundColor`, which is black in dark mode. No other view has this.
+* A text view that does not scroll never has `UIClipsToBounds`.
+* `UITextHighlightAttributes` has the tint of the text view, or else the one of the view that holds
+  it, or else blue. `ibtool` does not look further, and not from the header or the footer of a table.
+
+**Attributed text** replaces the font, the colour and the text of a text view with
+`usesAttributedText`. One with `allowsEditingTextAttributes` loses them in a storyboard too, and in a
+xib it keeps them. This is the same for a text field.
+
+**A search bar** always has a text, which can be empty. Its `barTintColor` is written without its
+transparency, as a colour of its own. One that is different in dark mode refers to the colour it was
+made of, as `UIDynamicModifiedBaseColor`. The two offsets are strings, such as `{-1.5, 2.25}`.
+
+In the simulator, `TextInputs.storyboard` compiled by `paron` and by `ibtool` gives the same
+properties for every view and the same pictures, in light and dark mode and in a second language.
+
+**The tint of a storyboard**, a `<color key="tintColor">` beside its scenes, is written as the
+`UITintColor` of each scene's view that has none of its own.
 
 ## Where the views are
 
@@ -588,11 +620,13 @@ Each control changes the text:
 | A button's `attributedTitle`, a configuration's `attributedTitle` and `attributedSubtitle` | `NSAttributedString` | nothing |
 | A label with `usesAttributedText` | `NSMutableAttributedString` | the first paragraph style is the one of all the text, with the line breaks of the label. The label's shadow is added when the text has more than one part, or when the shadow is not the usual one |
 | A text field with `usesAttributedText` or `allowsEditingTextAttributes` | `NSAttributedString` | the usual shadow is always added |
+| A text view with one of these | `NSAttributedString` | nothing |
 
-A label and a text field take their own font and alignment from the text, not from their
-settings. They take the first font there is. A label takes the colour of the first character,
-and a text field the first colour there is. A label whose text gives no font has the system
-font with `UIFontDescriptorOptions` 0. A text field then has no `UIFont`.
+A label, a text field and a text view take their own font and alignment from the text, not
+from their settings. A text view takes the font and the colour of the first character. The
+others take the first font there is. A label takes the colour of the first character, and a
+text field the first colour there is. A label whose text gives no font has the system font
+with `UIFontDescriptorOptions` 0. A text field then has no `UIFont`.
 
 Equal dictionaries are one object, and so are equal numbers: when 2 and 2.0 are both used, the
 nib has only the one it comes to first.
@@ -625,6 +659,8 @@ does not show those translations, whichever tool built it.
 | --- | --- |
 | A label | `text` |
 | A text field | `text`, `placeholder` |
+| A text view | `text` |
+| A search bar | `text`, `placeholder`, `prompt`, `scopeButtonTitles[0]` and so on |
 | A button | `normalTitle`, `highlightedTitle`, `disabledTitle`, `selectedTitle`, `focusedTitle`, `configuration.title`, `configuration.subtitle` |
 | A controller, a menu | `title` |
 | A navigation item | `title`, `prompt` |
@@ -639,6 +675,12 @@ does not show those translations, whichever tool built it.
 * These are always an `NSString`: attributed text, runtime attributes and identifiers.
 * An empty text is an `NSString` too. The empty title of a navigation item and the empty text of a
   text field are not in the nib at all.
+* `ibtool` treats a text view in its own way. The text of one with a class of the app is not
+  translated. If two text views of a nib have the same short text, such as `Hello`, both have the
+  key of the first one. macOS keeps such a text in its pointer, so `ibtool` takes both for one
+  object. That goes for up to 7 ASCII characters, 9 of 64 common ones or 11 of the 32 most common.
+  The attributed text of a longer one has no key, and UIKit shows that one. So an app built with
+  Xcode does not translate the text of such a text view either.
 
 ## Button styles
 
@@ -760,9 +802,8 @@ because a nib without it would load and then lay out wrong, or lack a screen.
 A `.storyboardc` compiled elsewhere and placed beside the `.storyboard` is shipped
 as it is, so a storyboard that `paron` refuses can still be built that way.
 
-A launch storyboard is a separate case: the packaging step gives `Info.plist` the
-file-free `UILaunchScreen` dictionary unless a ready-made `.storyboardc` ships. One that does not
-compile is left out with a warning, unless the app also names it as its interface.
+A launch storyboard is a separate case: one with a part that `paron` does not know becomes an empty
+screen, with a warning.
 
 ## What is still unknown
 

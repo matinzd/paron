@@ -1,13 +1,11 @@
 # Linux build environment for Paron.
 #
-# Base: the official Swift image (aarch64-unknown-linux-gnu) gives us swiftc,
-# clang, and lld for Linux. We add Rust so `paron` itself can be built natively
-# inside the container, then smoke-test it by compiling + running a Swift
-# program for Linux.
+# Base: the official Swift image gives us swiftc and clang for Linux. We add Rust, so that
+# `paron` itself can be built, and the tools of LLVM that a build of an app needs.
 #
 # Build from the repo root:
 #   docker build -f docker/Dockerfile.linux-build -t paron-linux .
-# Run the smoke test:
+# Run the tests:
 #   docker run --rm --platform linux/arm64 paron-linux
 FROM swift:6.4
 
@@ -16,7 +14,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         curl git build-essential ca-certificates \
         # ld64.lld: Mach-O linking for iOS builds. The image bundles LLD 21; the
         # same package a Linux user installs is added so both are the same version.
-        lld-21 \
+        # llvm-21 has dsymutil, llvm-lipo, llvm-strip and others.
+        lld-21 llvm-21 \
     && rm -rf /var/lib/apt/lists/*
 
 ENV RUSTUP_HOME=/opt/rustup \
@@ -32,9 +31,5 @@ COPY . .
 # Build Paron natively for Linux.
 RUN cargo build --release -p paron
 
-# Smoke test: compile + link + run the HelloCLI program for Linux.
-# The triple is overridden because the fixture's settings are macOS-oriented;
-# the source (a plain `print`) is platform-agnostic.
-CMD ["cargo", "run", "--release", "-p", "paron", "--", \
-     "--build", "--run", "--triple", "aarch64-unknown-linux-gnu", \
-     "fixtures/HelloCLI/HelloCLI.xcodeproj/project.pbxproj", "--target", "HelloCLI"]
+# The tests that build an app also need Swift Build and an SDK: docs/SWIFT_BUILD.md.
+CMD ["make", "test"]

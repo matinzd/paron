@@ -1,8 +1,7 @@
 # Swift for iOS on Linux
 
 The compiler of a Swift toolchain for Linux can make code for iOS. The files around it are for
-Linux. `paron` adds what is missing when it builds a target with Swift, and does nothing of this
-on a Mac. The code is in [`crates/paron/src/swift`](../crates/paron/src/swift/mod.rs).
+Linux. `paron` adds what is missing when it builds, and nothing of this is needed on a Mac. The code is in [`crates/paron/src/swift`](../crates/paron/src/swift/mod.rs).
 
 ## What you need
 
@@ -24,8 +23,6 @@ on a Mac. The code is in [`crates/paron/src/swift`](../crates/paron/src/swift/mo
 
 The first build with a toolchain compiles the macros, which takes about ten seconds. They stay
 in `$XDG_CACHE_HOME/paron/swift`, or `~/.cache/paron/swift`. You can delete that folder.
-
-`SWIFT_RESOURCE_DIR` replaces all of this with a folder of your own, so there are no macros.
 
 ## The macros
 

@@ -67,7 +67,7 @@ fn entry<'a>(value: &'a Plist, key: &str) -> &'a Plist {
 
 // ---- Old-style property lists ----
 
-const PROJECT: &str = "HelloDeps/HelloDeps.xcodeproj/project.pbxproj";
+const PROJECT: &str = "HelloFrameworks/HelloFrameworks.xcodeproj/project.pbxproj";
 
 #[test]
 fn plist_refuses_every_truncation() {

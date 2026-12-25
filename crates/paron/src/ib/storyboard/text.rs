@@ -162,15 +162,7 @@ fn own_paragraph(element: &Element) -> Result<Attributes, String> {
 
 fn paragraph(element: &Element, line_break: Option<Value>) -> Result<Attributes, String> {
     let mut attributes = Vec::new();
-    // Numbered as on a Mac, where the right is before the center.
-    let alignment = match text_alignment(element) {
-        1 => 2,
-        2 => 1,
-        other => other,
-    };
-    if alignment != 0 {
-        attributes.push(("NSAlignment", Value::Small(alignment)));
-    }
+    attributes.extend(mac_alignment(text_alignment(element)));
     attributes.extend(line_break.map(|mode| ("NSLineBreakMode", mode)));
     for (key, name) in [
         ("NSLineSpacing", "lineSpacing"),
@@ -197,6 +189,18 @@ fn paragraph(element: &Element, line_break: Option<Value>) -> Result<Attributes,
     Ok(attributes)
 }
 
+/// An alignment as a paragraph style has it: numbered as on a Mac, where the right is
+/// before the center. The left is what it has already.
+fn mac_alignment(alignment: u8) -> Option<(&'static str, Value)> {
+    let alignment = match alignment {
+        0 => return None,
+        1 => 2,
+        2 => 1,
+        other => other,
+    };
+    Some(("NSAlignment", Value::Small(alignment)))
+}
+
 /// `NSTextAlignment`'s number on iOS. A style that gives none has the natural one.
 fn text_alignment(paragraph: &Element) -> u8 {
     match paragraph.attribute("alignment") {
@@ -221,6 +225,11 @@ impl AttributedText<'_> {
     /// The colour of the first character, which a label takes.
     pub(super) fn first_colour(&self) -> Option<usize> {
         self.runs.first()?.object("NSColor")
+    }
+
+    /// The font of the first character, which a text view takes.
+    pub(super) fn first_font(&self) -> Option<usize> {
+        self.runs.first()?.object("NSFont")
     }
 
     /// The size of the first font.
@@ -266,8 +275,10 @@ impl AttributedText<'_> {
         for run in &self.runs {
             let mut objects = run.objects.clone();
             if let Some(style) = run.paragraph {
-                let style = own_paragraph(style)?;
-                objects.push((PARAGRAPH, graph.add("NSParagraphStyle", style)));
+                objects.push((
+                    PARAGRAPH,
+                    shared_paragraph(graph, run, own_paragraph(style)?),
+                ));
             }
             objects.extend(shadow.map(|shadow| ("NSShadow", shadow)));
             looks.push((run.text.as_str(), look(graph, objects)));
@@ -318,6 +329,37 @@ impl AttributedText<'_> {
             &looks,
         ))
     }
+}
+
+/// The paragraph style of a part of a text. Parts that look the same have one, also in
+/// another text of the nib. Parts with only the same style each have their own.
+fn shared_paragraph(graph: &mut Graph, run: &Run, style: Attributes) -> usize {
+    let known = graph.paragraphs.iter().find(|(objects, paragraph)| {
+        *objects == run.objects && graph.objects[*paragraph].attributes == style
+    });
+    if let Some((_, paragraph)) = known {
+        return *paragraph;
+    }
+    let paragraph = graph.push("NSParagraphStyle", style, false);
+    graph.paragraphs.push((run.objects.clone(), paragraph));
+    paragraph
+}
+
+/// The text of a text view that has one look, as attributed text.
+pub(super) fn plain(
+    graph: &mut Graph,
+    text: usize,
+    font: usize,
+    colour: Option<usize>,
+    alignment: u8,
+) -> usize {
+    let mut style: Attributes = mac_alignment(alignment).into_iter().collect();
+    style.push(("NSTabStops", Value::Nil));
+    let style = graph.add("NSMutableParagraphStyle", style);
+    let mut objects = vec![("NSFont", font), (PARAGRAPH, style)];
+    objects.extend(colour.map(|colour| ("NSColor", colour)));
+    let look = look(graph, objects);
+    attributed_string(graph, "NSAttributedString", text, &[("", look)])
 }
 
 /// The dictionary that says how a run looks. It has its keys by name.
@@ -413,23 +455,38 @@ const PARAGRAPH_LOSES: [&str; 3] = [
     "tighteningFactorForTruncation",
 ];
 
-/// Whether the nib has the attributed text of a label or a text field.
-pub(super) fn has_attributed(element: &Element, plug_in: PlugIn) -> bool {
-    let is = |name: &str| element.attribute(name) == Some("YES");
-    let is_old_field = element.name == "textField" && plug_in < PlugIn::PLAIN_FIELDS;
-    is("usesAttributedText") || (is_old_field && is("allowsEditingTextAttributes"))
+/// The kind of document that a text is in.
+#[derive(Clone, Copy)]
+pub(super) struct Source {
+    pub(super) plug_in: PlugIn,
+    pub(super) is_xib: bool,
+}
+
+/// Whether the user can give parts of the text of a text field or a text view another look.
+fn allows_editing(element: &Element) -> bool {
+    ["textField", "textView"].contains(&element.name.as_str())
+        && element.attribute("allowsEditingTextAttributes") == Some("YES")
+}
+
+/// Whether a label, a text field or a text view takes attributed text, and so no other text,
+/// font or colour. One in a storyboard does if the user can change the look of its text.
+pub(super) fn takes_attributed(element: &Element, source: Source) -> bool {
+    has_attributed(element, source) || (allows_editing(element) && !source.is_xib)
+}
+
+/// Whether the nib has the attributed text of a label, a text field or a text view.
+pub(super) fn has_attributed(element: &Element, source: Source) -> bool {
+    element.attribute("usesAttributedText") == Some("YES")
+        || (allows_editing(element) && source.plug_in < PlugIn::PLAIN_FIELDS)
 }
 
 /// What the attributed text of a document says that its nib does not hold. `ibtool` leaves
 /// it out too, and says nothing.
-pub(super) fn left_out(element: &Element, plug_in: PlugIn, warnings: &mut Vec<String>) {
-    let is = |name: &str| element.attribute(name) == Some("YES");
-    let is_field = element.name == "textField";
-    let is_attributed = is("usesAttributedText") || (is_field && is("allowsEditingTextAttributes"));
+pub(super) fn left_out(element: &Element, source: Source, warnings: &mut Vec<String>) {
     let text = keyed(element, "attributedString", "attributedText");
-    if matches!(element.name.as_str(), "label" | "textField")
-        && is_attributed
-        && text.is_none_or(|_| !has_attributed(element, plug_in))
+    if matches!(element.name.as_str(), "label" | "textField" | "textView")
+        && takes_attributed(element, source)
+        && text.is_none_or(|_| !has_attributed(element, source))
     {
         let children = element.children.iter().map(|child| child.attribute("key"));
         let mut lost: Vec<&str> = children
@@ -446,11 +503,11 @@ pub(super) fn left_out(element: &Element, plug_in: PlugIn, warnings: &mut Vec<St
             ));
         }
     }
-    if element.name == "attributedString" && element.attribute("key") != Some("userComments") {
-        warnings.extend(lost_attributes(element));
-    }
     for child in &element.children {
-        left_out(child, plug_in, warnings);
+        if child.name == "attributedString" && child.attribute("key") != Some("userComments") {
+            warnings.extend(lost_attributes(child, element.name == "label"));
+        }
+        left_out(child, source, warnings);
     }
 }
 
@@ -491,7 +548,7 @@ fn parts(text: &Element) -> impl Iterator<Item = &Element> {
         .filter(|part| matches!(text_of(part, "content"), Ok(Some(text)) if !text.is_empty()))
 }
 
-fn lost_attributes(element: &Element) -> Option<String> {
+fn lost_attributes(element: &Element, is_of_label: bool) -> Option<String> {
     let mut names = BTreeSet::new();
     let mut styles: Vec<&Element> = Vec::new();
     for attributes in parts(element).filter_map(|part| part.child("attributes")) {
@@ -514,10 +571,8 @@ fn lost_attributes(element: &Element) -> Option<String> {
             styles.push(style);
         }
     }
-    // Text of a label. The others keep every style.
-    if element.attribute("key") == Some("attributedText")
-        && styles.windows(2).any(|pair| pair[0] != pair[1])
-    {
+    // The others keep every style.
+    if is_of_label && styles.windows(2).any(|pair| pair[0] != pair[1]) {
         names.insert("every paragraph style after the first");
     }
     if names.is_empty() {
