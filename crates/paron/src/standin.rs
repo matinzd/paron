@@ -6,6 +6,8 @@
 mod binaries;
 pub mod signing;
 
+pub(crate) use binaries::{LLVM_TOOLS, llvm_folders};
+
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::fs;
