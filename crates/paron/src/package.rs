@@ -62,13 +62,12 @@ pub(crate) fn kind_of(path: &Path) -> String {
     extension.to_string_lossy().to_ascii_lowercase()
 }
 
-/// Compile a `.storyboard` or a `.xib` into `target`. `module` is the Swift module
-/// of the target the document belongs to, and `minimum_os` its deployment target.
+/// Compile a `.storyboard` or a `.xib` into `target`. The place of the two can also say that the
+/// texts have translations.
 pub(crate) fn compile_storyboard(
     source: &Path,
     target: &Path,
-    module: Option<&str>,
-    minimum_os: Option<&str>,
+    options: storyboard::Options,
 ) -> io::Result<()> {
     let text = fs::read_to_string(source)?;
     let invalid = |error: String| {
@@ -76,17 +75,13 @@ pub(crate) fn compile_storyboard(
         io::Error::new(io::ErrorKind::InvalidData, message)
     };
     let document = crate::formats::xml::parse(&text).map_err(invalid)?;
-    storyboard::check_target(minimum_os).map_err(invalid)?;
+    storyboard::check_target(options.minimum_os).map_err(invalid)?;
     let stem = source
         .file_stem()
         .and_then(|stem| stem.to_str())
         .unwrap_or("Main");
-    let is_base = storyboard::is_base(source, target);
-    let options = storyboard::Options {
-        module,
-        is_base,
-        minimum_os,
-    };
+    let is_base = options.is_base || storyboard::is_base(source, target);
+    let options = storyboard::Options { is_base, ..options };
     let compiled = storyboard::compile_for(&document, stem, options).map_err(|error| {
         io::Error::new(
             io::ErrorKind::Unsupported,
@@ -164,7 +159,8 @@ pub fn compiled_counterpart(source: &Path) -> Option<PathBuf> {
     }
 }
 
-/// Copy a directory, keeping the symbolic links inside it as links.
+/// Copy a directory, keeping the symbolic links inside it as links. A file or a link that is there
+/// is replaced.
 pub(crate) fn copy_tree(source: &Path, destination: &Path) -> io::Result<()> {
     fs::create_dir_all(destination)?;
     for entry in fs::read_dir(source)? {
@@ -174,7 +170,13 @@ pub(crate) fn copy_tree(source: &Path, destination: &Path) -> io::Result<()> {
         let kind = entry.file_type()?;
         if kind.is_dir() {
             copy_tree(&path, &target)?;
-        } else if kind.is_symlink() {
+            continue;
+        }
+        match fs::remove_file(&target) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
+        if kind.is_symlink() {
             symlink(&fs::read_link(&path)?, &target)?;
         } else {
             fs::copy(&path, &target)?;
@@ -215,7 +217,11 @@ mod tests {
         let bundle = temp_dir("storyboard_module");
         let source = fixture("StoryboardSample/Scenes.storyboard");
         let target = bundle.join("Scenes.storyboardc");
-        compile_storyboard(&source, &target, Some("SceneApp"), None).expect("compiles");
+        let options = storyboard::Options {
+            module: Some("SceneApp"),
+            ..Default::default()
+        };
+        compile_storyboard(&source, &target, options).expect("compiles");
         let nib = target.join("UIViewController-HOM-01.nib");
         let nib = Nib::parse(&fs::read(nib).unwrap()).expect("a readable nib");
         let class = Value::Bytes(b"_TtC8SceneApp14HomeController".to_vec());
@@ -227,7 +233,7 @@ mod tests {
         let bundle = temp_dir("xib");
         let nib = bundle.join("View.nib");
         let source = fixture("StoryboardSample/View.xib");
-        compile_storyboard(&source, &nib, None, None).expect("compiles");
+        compile_storyboard(&source, &nib, storyboard::Options::default()).expect("compiles");
         assert!(nib.is_file(), "a xib should compile to one .nib file");
         let parsed = Nib::parse(&fs::read(&nib).unwrap()).expect("a readable nib");
         assert!(parsed.classes.iter().any(|entry| entry.name == "UIView"));
@@ -242,7 +248,12 @@ mod tests {
             ("View.xib", "Base.lproj/View.nib"),
         ] {
             let source = fixture(format!("StoryboardSample/{source}"));
-            compile_storyboard(&source, &bundle.join(target), None, None).expect("compiles");
+            compile_storyboard(
+                &source,
+                &bundle.join(target),
+                storyboard::Options::default(),
+            )
+            .expect("compiles");
         }
 
         // Only the texts of the base language are looked up in the `.strings` files.
@@ -281,7 +292,11 @@ mod tests {
         let mut nibs = Vec::new();
         for target in ["16.0", "17.0"] {
             let folder = dir.join(target);
-            compile_storyboard(&source, &folder, None, Some(target)).expect("compiles");
+            let options = storyboard::Options {
+                minimum_os: Some(target),
+                ..Default::default()
+            };
+            compile_storyboard(&source, &folder, options).expect("compiles");
             let name = "Root-C-view-ROO-V.nib";
             let options = storyboard::Options {
                 minimum_os: Some(target),

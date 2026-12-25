@@ -1,0 +1,16 @@
+PODS:
+  - Greeting (1.0)
+
+DEPENDENCIES:
+  - Greeting (from `Greeting`)
+
+EXTERNAL SOURCES:
+  Greeting:
+    :path: Greeting
+
+SPEC CHECKSUMS:
+  Greeting: ee492d96ec2715e4e48166d5b06e450aeb212c5b
+
+PODFILE CHECKSUM: 3f19404f780d28a6e9f7ee465e08ef37a28e7c18
+
+COCOAPODS: 1.17.0

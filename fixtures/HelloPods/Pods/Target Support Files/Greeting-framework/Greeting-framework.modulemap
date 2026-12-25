@@ -1,0 +1,6 @@
+framework module Greeting {
+  umbrella header "Greeting-framework-umbrella.h"
+
+  export *
+  module * { export * }
+}

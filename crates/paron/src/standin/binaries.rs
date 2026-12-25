@@ -21,12 +21,14 @@ pub(super) const TOOLS: &[&str] = &[
     "codesign",
     "copypng",
     "derq",
+    "ditto",
     "dsymutil",
     "embeddedBinaryValidationUtility",
     "ld",
     "libtool",
     "lipo",
     "strip",
+    "xcrun",
 ];
 
 /// Do what the tool does, and return the exit status.
@@ -46,6 +48,7 @@ pub(super) fn run(tool: &str, args: &[String]) -> Result<i32> {
         "codesign" => super::signing::codesign(args),
         "copypng" => copy_picture(args),
         "derq" => super::signing::derq(args),
+        "ditto" => copy_with_folders(args),
         "embeddedBinaryValidationUtility" => check_embedded(args),
         "ld" => link(args),
         // Swift Build wants a version in this form, and chooses some options by it.
@@ -56,6 +59,7 @@ pub(super) fn run(tool: &str, args: &[String]) -> Result<i32> {
         "libtool" => run_llvm("llvm-libtool-darwin", args),
         "lipo" => run_llvm("llvm-lipo", args),
         "strip" => strip(args),
+        "xcrun" => run_by_name(args),
         _ => run_llvm(tool, args),
     }
 }
@@ -96,6 +100,39 @@ fn run_llvm(name: &str, args: &[String]) -> Result<i32> {
     Ok(status.code().unwrap_or(1))
 }
 
+/// `xcrun <tool> <arguments>` or `xcrun --find <tool>`, which only scripts call: a tool of this
+/// toolchain, or else a program on the `PATH`.
+fn run_by_name(args: &[String]) -> Result<i32> {
+    let (is_search, args) = match args {
+        [option, args @ ..] if ["--find", "-find", "-f"].contains(&option.as_str()) => (true, args),
+        _ => (false, args),
+    };
+    let [tool, args @ ..] = args else {
+        return Err(refused("there is no tool to run".to_string()));
+    };
+    if tool.starts_with('-') {
+        return Err(refused(format!("the option {tool} is not supported")));
+    }
+    let own = std::env::current_exe()?.with_file_name(tool);
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let program = Some(own)
+        .filter(|it| it.is_file())
+        .or_else(|| crate::doctor::find_program(tool, &path));
+    let Some(program) = program else {
+        // The text and the status of Apple's.
+        eprintln!(
+            "xcrun: error: unable to find utility \"{tool}\", not a developer tool or in PATH"
+        );
+        return Ok(72);
+    };
+    if is_search {
+        println!("{}", program.display());
+        return Ok(0);
+    }
+    let status = Command::new(program).args(args).status()?;
+    Ok(status.code().unwrap_or(1))
+}
+
 /// `copypng <options> <picture> <copy>`. The options make the file smaller, and iOS also
 /// reads one that is not.
 fn copy_picture(args: &[String]) -> Result<i32> {
@@ -105,6 +142,27 @@ fn copy_picture(args: &[String]) -> Result<i32> {
         (Some(from), Some(to), None) if !from.starts_with('-') => fs::copy(from, to).map(|_| 0),
         _ => Err(refused(format!("this call is not supported: {args:?}"))),
     }
+}
+
+/// `ditto <from> <to>`, which only scripts call. It makes the folders that the copy needs, and adds
+/// the files of a folder to the ones that are there.
+fn copy_with_folders(args: &[String]) -> Result<i32> {
+    let [from, to] = args else {
+        return Err(refused(format!("this call is not supported: {args:?}")));
+    };
+    if from.starts_with('-') {
+        return Err(refused(format!("the option {from} is not supported")));
+    }
+    let (from, mut to) = (Path::new(from), PathBuf::from(to));
+    if from.is_dir() {
+        return crate::package::copy_tree(from, &to).map(|()| 0);
+    }
+    if to.is_dir() {
+        to.push(from.file_name().unwrap_or_default());
+    }
+    fs::create_dir_all(to.parent().unwrap_or(Path::new("")))?;
+    let named = |error: Error| Error::new(error.kind(), format!("{}: {error}", from.display()));
+    fs::copy(from, to).map(|_| 0).map_err(named)
 }
 
 /// `strip <options> <files>`, or `strip <options> <file> -o <copy>`.
@@ -722,5 +780,49 @@ mod tests {
         assert_eq!(copy_picture(&strings(&call)).unwrap(), 0);
         assert_eq!(fs::read_to_string(path("b.png")).unwrap(), "picture");
         copy_picture(&strings(&["-new", &path("a.png"), &path("c.png")])).unwrap_err();
+    }
+
+    #[test]
+    fn a_script_finds_and_runs_a_tool_by_its_name() {
+        let run = |args: &[&str]| run_by_name(&strings(args));
+        assert_eq!(run(&["--find", "sh"]).unwrap(), 0);
+        assert_eq!(run(&["sh", "-c", "exit 3"]).unwrap(), 3);
+        // As with the one of Apple.
+        assert_eq!(run(&["no-such-tool", "a"]).unwrap(), 72);
+        assert_eq!(run(&["--find", "no-such-tool"]).unwrap(), 72);
+        for args in [&["--sdk", "iphoneos", "sh"][..], &["--find"], &[]] {
+            assert_eq!(run(args).unwrap_err().kind(), ErrorKind::Unsupported);
+        }
+    }
+
+    #[test]
+    fn a_script_copies_a_file_with_the_folders_for_it() {
+        let out = folder("ditto");
+        let path = |name: &str| out.join(name).to_str().unwrap().to_string();
+        let ditto = |from: &str, to: &str| copy_with_folders(&[path(from), path(to)]);
+        let read = |name: &str| fs::read_to_string(path(name)).unwrap();
+        fs::write(path("Pod-Swift.h"), "new").unwrap();
+        ditto("Pod-Swift.h", "Compatibility Header/Pod.h").unwrap();
+        assert_eq!(read("Compatibility Header/Pod.h"), "new");
+        // Into a folder that is there, in the place of an old one.
+        fs::write(path("Compatibility Header/Pod-Swift.h"), "old").unwrap();
+        ditto("Pod-Swift.h", "Compatibility Header").unwrap();
+        assert_eq!(read("Compatibility Header/Pod-Swift.h"), "new");
+        ditto("Compatibility Header", "all/Headers").unwrap();
+        assert_eq!(read("all/Headers/Pod.h"), "new");
+        // Again, with a link that is there now.
+        for original in ["Pod.h", "Pod-Swift.h"] {
+            let link = path("Compatibility Header/Link.h");
+            let _ = fs::remove_file(&link);
+            crate::package::symlink(Path::new(original), Path::new(&link)).unwrap();
+            ditto("Compatibility Header", "all/Headers").unwrap();
+            let copy = fs::read_link(path("all/Headers/Link.h")).unwrap();
+            assert_eq!(copy, Path::new(original));
+        }
+
+        let error = ditto("none", "copy").unwrap_err().to_string();
+        assert!(error.contains(&path("none")), "{error}");
+        copy_with_folders(&strings(&["-V", "a", "b"])).unwrap_err();
+        copy_with_folders(&strings(&["-V", "a"])).unwrap_err();
     }
 }

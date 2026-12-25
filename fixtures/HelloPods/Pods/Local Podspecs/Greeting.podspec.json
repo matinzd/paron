@@ -1,0 +1,18 @@
+{
+  "name": "Greeting",
+  "version": "1.0",
+  "summary": "A screen with resources, for the tests of Paron",
+  "homepage": "https://paron.dev",
+  "license": "MIT",
+  "authors": "Paron",
+  "source": {
+    "git": "https://github.com/matinzd/paron.git"
+  },
+  "platforms": {
+    "ios": "15.0"
+  },
+  "swift_versions": "5.0",
+  "source_files": "Sources/*.swift",
+  "resources": "Resources/*",
+  "swift_version": "5.0"
+}

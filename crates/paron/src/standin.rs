@@ -39,6 +39,7 @@ const FLAGS: &[&str] = &[
     "--version",
     "--print-asset-tag-combinations",
     "--dry-run",
+    "--reference-external-strings-file",
 ];
 
 /// Options with a value.
@@ -72,6 +73,8 @@ const VALUES: &[&str] = &[
     "--output-partial-info-plist",
     "--platform",
     "--product-type",
+    // It is the one that the app is built with, whose values are in this program.
+    "--sdk",
     // Text or binary: the system reads both.
     "--serialization-format",
     "--standalone-icon-behavior",
@@ -311,7 +314,12 @@ fn interface(call: &Call<'_>) -> Result<()> {
             }
             continue;
         }
-        match compile_storyboard(input, &output, call.value("--module"), minimum_os) {
+        let options = storyboard::Options {
+            module: call.value("--module"),
+            is_base: call.has("--reference-external-strings-file"),
+            minimum_os,
+        };
+        match compile_storyboard(input, &output, options) {
             Err(error) if error.kind() == ErrorKind::Unsupported && is_launch_storyboard(input) => {
                 eprintln!(
                     "warning: {error}: the launch screen is empty, and also what code of the app \
@@ -451,9 +459,13 @@ fn assets(call: &Call<'_>) -> Result<()> {
             "--standalone-icon-behavior {behavior} is not supported"
         ))
     })?;
+    // A script of CocoaPods names a catalogue twice, by two paths. `actool` takes it once.
+    let mut known = BTreeSet::new();
+    let mut inputs = call.inputs.clone();
+    inputs.retain(|it| known.insert(fs::canonicalize(it).unwrap_or_else(|_| it.to_path_buf())));
     // The ones that a Mac compiled. An app reads only one `Assets.car`.
     let (mut in_car, mut cars) = (Vec::new(), Vec::new());
-    for input in &call.inputs {
+    for input in &inputs {
         if let Some(car) = compiled_counterpart(input) {
             in_car.push(input.to_path_buf());
             cars.push(car);
@@ -476,11 +488,11 @@ fn assets(call: &Call<'_>) -> Result<()> {
         in_car: &in_car,
     };
     let is_stickers = |it: &&Path| matches!(kind_of(it).as_str(), "xcstickers" | "imagecatalog");
-    if let Some(stickers) = call.inputs.iter().copied().find(is_stickers) {
+    if let Some(stickers) = inputs.iter().copied().find(is_stickers) {
         let message = format!("{}: stickers are not supported yet", stickers.display());
         return Err(refused(message));
     }
-    let catalogs: Vec<PathBuf> = call.inputs.iter().map(|it| it.to_path_buf()).collect();
+    let catalogs: Vec<PathBuf> = inputs.iter().map(|it| it.to_path_buf()).collect();
     let compiled = catalog::compile(&catalogs, options)
         .map_err(|error| Error::new(ErrorKind::InvalidData, error))?;
     for warning in &compiled.warnings {
@@ -510,7 +522,6 @@ fn assets(call: &Call<'_>) -> Result<()> {
             .retain(|(key, _)| key != "CFBundleIcons~ipad");
     }
     call.write_info(info)?;
-    let mut inputs = call.inputs.clone();
     inputs.extend(cars.iter().map(PathBuf::as_path));
     call.write_dependencies(&inputs, &outputs)
 }
@@ -787,6 +798,72 @@ mod tests {
             assert!(app.join(name).is_file(), "{name}");
         }
         assert!(out.join("info.plist").is_file());
+    }
+
+    /// `ibtool` writes the same for such a document in any folder as for one in `Base.lproj`.
+    #[test]
+    fn a_script_of_cocoapods_compiles_a_xib_whose_texts_have_translations() {
+        let out = folder("pods");
+        let nib = out.join("Menu.nib");
+        let source = fixture("StoryboardSample/Menu.xib");
+        let arguments = [
+            "--reference-external-strings-file",
+            "--errors",
+            "--warnings",
+            "--notices",
+            "--minimum-deployment-target",
+            "17.0",
+            "--output-format",
+            "human-readable-text",
+            "--compile",
+            nib.to_str().unwrap(),
+            source.to_str().unwrap(),
+            "--sdk",
+            "/SDKs/iPhoneSimulator.sdk",
+            "--target-device",
+            "ipad",
+            "--target-device",
+            "iphone",
+        ];
+        assert_eq!(run("ibtool", &arguments), 0);
+        let with_translations = fs::read(&nib).unwrap();
+        assert_eq!(run("ibtool", &arguments[1..]), 0);
+        assert_ne!(fs::read(&nib).unwrap(), with_translations);
+        let same = out.join("Base.lproj/Menu.nib");
+        let same = same.to_str().unwrap();
+        let arguments = arguments.map(|it| {
+            if it == nib.to_str().unwrap() {
+                same
+            } else {
+                it
+            }
+        });
+        assert_eq!(run("ibtool", &arguments[1..]), 0);
+        assert_eq!(fs::read(same).unwrap(), with_translations);
+    }
+
+    #[test]
+    fn a_catalogue_with_two_paths_is_compiled_once() {
+        let out = folder("twice");
+        let pod = fixture("HelloPods/Greeting/Resources");
+        let paths = ["Greeting.xcassets", "../Resources/Greeting.xcassets"];
+        let paths = paths.map(|it| pod.join(it).to_str().unwrap().to_string());
+        let list = out.join("list");
+        let arguments = [
+            "--export-dependency-info",
+            list.to_str().unwrap(),
+            "--compile",
+            out.to_str().unwrap(),
+            &paths[0],
+            &paths[1],
+        ];
+        assert_eq!(run("actool", &arguments), 0);
+        let list = fs::read(list).unwrap();
+        let list = String::from_utf8_lossy(&list);
+        assert!(
+            list.contains(&paths[0]) && !list.contains(&paths[1]),
+            "{list}"
+        );
     }
 
     #[test]

@@ -140,6 +140,8 @@ An `Assets.car` compiled on a Mac has none of these limits ([`ASSETS.md`](ASSETS
 | A plug-in of a Swift package | a warning: it does not run |
 | The traits of a Swift package | stop the build |
 | The scripts of a scheme, before and after the build | a warning: they do not run |
+| A script that calls a program of a Mac by its full path, such as `/usr/libexec/PlistBuddy` | the script fails, and the build stops. The scripts of CocoaPods work ([more](SWIFT_BUILD.md#the-scripts-of-cocoapods)) |
+| A static pod with a Core Data model in its resources | its script stops the build: `momc` is only in Xcode |
 
 ## Build settings
 

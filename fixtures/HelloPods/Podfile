@@ -1,0 +1,11 @@
+# After a change here or in Greeting: pod install --no-repo-update
+platform :ios, '15.0'
+
+target 'HelloPods' do
+  use_frameworks!
+  pod 'Greeting', :path => 'Greeting'
+end
+
+target 'HelloStaticPods' do
+  pod 'Greeting', :path => 'Greeting'
+end
