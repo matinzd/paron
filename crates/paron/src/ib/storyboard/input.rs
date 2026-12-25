@@ -335,7 +335,10 @@ pub(super) fn search_bar(
             .enumerate()
             .map(|(index, title)| {
                 let property = format!("scopeButtonTitles[{index}]");
-                graph.text(element, &property, &title.text)
+                // `ibtool` finds no text in one that is written in another way.
+                let is_encoded = title.attribute("base64-UTF8") == Some("YES");
+                let title = if is_encoded { "" } else { &title.text };
+                graph.text(element, &property, title)
             })
             .collect::<Result<_, _>>()?;
         if !titles.is_empty() {

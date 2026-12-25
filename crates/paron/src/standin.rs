@@ -7,6 +7,7 @@ mod binaries;
 pub mod signing;
 
 use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 use std::fs;
 use std::io::{Error, ErrorKind, Result};
 use std::path::{Path, PathBuf};
@@ -153,6 +154,8 @@ impl<'a> Call<'a> {
                     .next()
                     .ok_or_else(|| refused(format!("{arg} has no value")))?;
                 call.values.entry(arg).or_default().push(value);
+            } else if arg.starts_with(COMPILED_OPTION) {
+                // Only there to make the command another one.
             } else if arg.starts_with('-') {
                 return Err(refused(format!("the option {arg} is not supported")));
             } else {
@@ -176,6 +179,30 @@ impl<'a> Call<'a> {
             None => Ok(()),
         }
     }
+}
+
+/// An option that only this `ibtool` has. Swift Build calls the tool again when the command
+/// changes, and does not know the files that a Mac compiled.
+const COMPILED_OPTION: &str = "--paron-compiled=";
+
+/// The option that changes with the files or folders in `compiled`.
+pub fn compiled_option(compiled: &BTreeSet<PathBuf>) -> Result<String> {
+    let mut all = Vec::new();
+    let mut waiting: Vec<PathBuf> = compiled.iter().rev().cloned().collect();
+    while let Some(path) = waiting.pop() {
+        all.extend(path.to_string_lossy().bytes());
+        if path.is_dir() {
+            let entries = fs::read_dir(&path)?.map(|it| Ok(it?.path()));
+            let mut entries = entries.collect::<Result<Vec<_>>>()?;
+            entries.sort();
+            waiting.extend(entries);
+        } else {
+            all.extend(crate::sign::sha256(&fs::read(&path)?));
+        }
+    }
+    let hash = crate::sign::sha256(&all);
+    let hash: String = hash[..8].iter().map(|it| format!("{it:02x}")).collect();
+    Ok(format!("{COMPILED_OPTION}{hash}"))
 }
 
 fn refused(message: String) -> Error {
@@ -344,11 +371,13 @@ fn assets(call: &Call<'_>) -> Result<()> {
         ))
     })?;
     // The ones that a Mac compiled. An app reads only one `Assets.car`.
-    let mut cars: Vec<PathBuf> = call
-        .inputs
-        .iter()
-        .filter_map(|it| compiled_counterpart(it))
-        .collect();
+    let (mut in_car, mut cars) = (Vec::new(), Vec::new());
+    for input in &call.inputs {
+        if let Some(car) = compiled_counterpart(input) {
+            in_car.push(input.to_path_buf());
+            cars.push(car);
+        }
+    }
     cars.dedup();
     if let [one, other, ..] = cars.as_slice() {
         return Err(refused(format!(
@@ -363,7 +392,7 @@ fn assets(call: &Call<'_>) -> Result<()> {
         widget_background_color: call.value("--widget-background-color"),
         icon_files,
         minimum_os: call.value("--minimum-deployment-target"),
-        loose: !cars.is_empty(),
+        in_car: &in_car,
     };
     let is_stickers = |it: &&Path| matches!(kind_of(it).as_str(), "xcstickers" | "imagecatalog");
     if let Some(stickers) = call.inputs.iter().copied().find(is_stickers) {
@@ -373,7 +402,6 @@ fn assets(call: &Call<'_>) -> Result<()> {
     let (icons, catalogs): (Vec<PathBuf>, Vec<PathBuf>) = call
         .inputs
         .iter()
-        .filter(|it| compiled_counterpart(it).is_none())
         .map(|it| it.to_path_buf())
         .partition(|it| kind_of(it) == "icon");
     for icon in icons {
@@ -637,7 +665,6 @@ mod tests {
                  </scenes></document>"
             );
             fs::write(&source, text).unwrap();
-            let _ = fs::remove_dir_all(out.join("LaunchScreen.storyboardc"));
             let folder = out.to_str().unwrap();
             let source = source.to_str().unwrap();
             run("ibtool", &[source, "--compilation-directory", folder])
@@ -656,6 +683,51 @@ mod tests {
         // One that compiles stays as it is.
         assert_eq!(compile(launch, ""), 0);
         assert!(!nib.exists());
+    }
+
+    #[test]
+    fn a_catalogue_that_a_mac_compiled_still_gives_the_icon() {
+        let out = folder("compiled_icon");
+        let path = |name: &str| out.join(name).to_str().unwrap().to_string();
+        let source = fixture("HelloStoryboard/App/Assets.xcassets");
+        copy_tree(&source, &out.join("Assets.xcassets")).unwrap();
+        let compile = |made: &str| {
+            let call = [
+                &path("Assets.xcassets"),
+                "--compile",
+                &path(made),
+                "--app-icon",
+                "AppIcon",
+                "--target-device",
+                "iphone",
+                "--minimum-deployment-target",
+                "17.0",
+                "--output-partial-info-plist",
+                &path("info.plist"),
+            ];
+            assert_eq!(run("actool", &call), 0);
+            assert!(out.join(made).join("AppIcon60x60@2x.png").is_file());
+            fs::read_to_string(path("info.plist")).unwrap()
+        };
+        let info = compile("own");
+        fs::write(path("Assets.car"), "from a Mac").unwrap();
+        assert_eq!(compile("made"), info);
+        assert!(info.contains("CFBundleIconName"), "{info}");
+        let car = fs::read_to_string(path("made/Assets.car")).unwrap();
+        assert_eq!(car, "from a Mac");
+    }
+
+    #[test]
+    fn the_option_changes_with_what_a_mac_compiled() {
+        let out = folder("option");
+        let screen = out.join("Main.storyboardc");
+        fs::create_dir_all(&screen).unwrap();
+        fs::write(screen.join("Info.plist"), "one").unwrap();
+        let compiled = [screen.clone()].into();
+        let first = compiled_option(&compiled).unwrap();
+        assert_eq!(compiled_option(&compiled).unwrap(), first);
+        fs::write(screen.join("Info.plist"), "two").unwrap();
+        assert_ne!(compiled_option(&compiled).unwrap(), first);
     }
 
     #[test]

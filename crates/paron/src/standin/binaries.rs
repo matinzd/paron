@@ -218,16 +218,20 @@ fn look_for_intents(args: &[String]) -> Result<i32> {
     else {
         return Err(refused("there is no list of the files".to_string()));
     };
-    for file in fs::read_to_string(list)?.lines() {
-        if imports_app_intents(Path::new(file)) {
-            println!(
-                "{file}: warning: App Intents are not supported: Siri, Shortcuts and the \
-                 configuration of a widget do not find the ones of this app"
-            );
-            break;
-        }
+    if let Some(file) = file_with_intents(&fs::read_to_string(list)?) {
+        println!(
+            "{file}: warning: App Intents are not supported: Siri, Shortcuts and the \
+             configuration of a widget do not find the ones of this app"
+        );
     }
     Ok(0)
+}
+
+/// The first file in a list that imports `AppIntents`. A path in the list can have quotes and
+/// backslashes, as in a shell.
+fn file_with_intents(list: &str) -> Option<String> {
+    let mut files = crate::settings::split_words(list).into_iter();
+    files.find(|file| imports_app_intents(Path::new(file)))
 }
 
 /// `embeddedBinaryValidationUtility <extension> -signing-cert - -info-plist-path <of the app>`:
@@ -523,6 +527,15 @@ mod tests {
             with_response_files(&args).unwrap(),
             ["-v", "-o", r#"a "b" \c"#, "", "-r", "@rpath/x"]
         );
+    }
+
+    #[test]
+    fn intents_are_found_below_a_folder_with_a_space() {
+        let file = folder("my app").join("A.swift");
+        fs::write(&file, "import AppIntents\n").unwrap();
+        let file = file.to_str().unwrap().to_string();
+        let list = format!("/gone/B.swift\n{}\n", file.replace(' ', "\\ "));
+        assert_eq!(file_with_intents(&list), Some(file));
     }
 
     #[test]

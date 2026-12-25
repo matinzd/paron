@@ -147,7 +147,8 @@ A manifest is a program, and it runs on Linux here. One that asks for the system
   `paron pif` by the bytes of their names.
 * **iOS versions without the Swift libraries.** The tool that copies them into an app is not tried.
 * **Core Data models, Metal and the other files that need a compiler of Apple.** The build stops, and
-  then names each file, the compiler that it needs and the target. Stickers stop it too.
+  then names the files that can be the reason, each with its compiler and its target. Stickers stop
+  it too.
 * **The check of a module** (`ENABLE_MODULE_VERIFIER`) needs a tool of Xcode. It is off, with a
   warning.
 * **A deployment target before iOS 15** stops the build, as in Xcode 27.

@@ -303,7 +303,8 @@ impl Invocation {
         let project = match folder {
             Some(folder) => {
                 self.scheme_folder = Some(folder.clone());
-                let targets = targets_of_scheme(self);
+                // Any entry: a scheme can have targets that are not for this action.
+                let targets = targets_of_scheme(self, |_| true);
                 targets.into_iter().next().map(|(project, _)| project)
             }
             None => projects.into_iter().find(|it| {
@@ -421,10 +422,22 @@ fn project_path(value: &str) -> PathBuf {
 /// `.xcodeproj`'s parent, or the document's parent for a loose file.
 fn base_dir_for(project: &Path) -> PathBuf {
     let parent = project.parent().unwrap_or(Path::new("."));
-    if parent.extension().and_then(|e| e.to_str()) == Some("xcodeproj") {
-        parent.parent().unwrap_or(Path::new(".")).to_path_buf()
-    } else {
-        parent.to_path_buf()
+    let folder = match parent.extension().and_then(|e| e.to_str()) {
+        Some("xcodeproj") => parent.parent().unwrap_or(Path::new(".")),
+        _ => parent,
+    };
+    // The parent of `App.xcodeproj` has no name.
+    match folder.as_os_str().is_empty() {
+        true => PathBuf::from("."),
+        false => folder.to_path_buf(),
+    }
+}
+
+/// Whether the action builds an entry of a scheme.
+fn is_for_action(invocation: &Invocation, entry: &crate::scheme::BuildEntry) -> bool {
+    match invocation.action {
+        Action::Archive => entry.build_for_archiving,
+        _ => entry.build_for_running,
     }
 }
 
@@ -435,7 +448,7 @@ fn resolve_target(project: &PbxProject, invocation: &Invocation) -> Result<Strin
         scheme
             .build_entries
             .iter()
-            .find(|entry| entry.build_for_running)
+            .find(|entry| is_for_action(invocation, entry))
             .or_else(|| scheme.build_entries.first())
             .map(|entry| entry.target.clone())
     });
@@ -512,8 +525,11 @@ pub fn run(args: &[String]) -> i32 {
         }
     };
 
-    let is_build = matches!(invocation.action, Action::Build | Action::Archive);
-    if is_build && xcode::is_used() {
+    let is_of_build = matches!(
+        invocation.action,
+        Action::Build | Action::Archive | Action::ShowBuildSettings
+    );
+    if is_of_build && xcode::is_used() {
         return xcode::run(args, &invocation);
     }
 
@@ -688,9 +704,9 @@ fn settings_to_show(
     let configuration = &configuration_of(project, invocation);
     let build_dir = invocation.build_dir();
     let named = [(PathBuf::new(), target.clone())];
-    let settings = settings_of_build(project, invocation, &named).ok();
+    let settings = settings_of_build(project, invocation, &named)?;
+    let sdk = sdk_of_build(invocation, settings.as_ref())?;
     // Without the SDK, the settings that do not need it are still right.
-    let sdk = sdk_of_build(invocation, settings.flatten().as_ref()).unwrap_or("iphoneos");
     let root = invocation.sdk_root.as_deref();
     let found = match sdk {
         "iphonesimulator" => IosSdk::discover_simulator(root),
@@ -705,7 +721,7 @@ fn settings_to_show(
         overrides: invocation.settings.clone(),
         temporary_dir: Some(objects.join(&folder).join(format!("{target}.build"))),
         ..Scope::new(
-            &absolute(&base_dir_for(&invocation.project))?,
+            &absolute(&project.directory(&base_dir_for(&invocation.project)))?,
             &made.join("Products").join(folder),
             sdk,
             found.as_ref(),
@@ -719,10 +735,14 @@ fn settings_to_show(
 /// uses are beside it.
 pub fn test_bundle(args: &[String]) -> Result<PathBuf, Failure> {
     let invocation = parse(args)?;
+    if xcode::is_used() {
+        return xcode::product(args, &invocation);
+    }
     let (project, _) = crate::xcproj::open(&invocation.project)
         .map_err(|error| Failure(error.to_string(), EXIT_FAILED))?;
     let (_, settings) = settings_to_show(&project, &invocation)?;
-    let folder = PathBuf::from(settings.text("TARGET_BUILD_DIR"));
+    // A folder that the project names can start from its own.
+    let folder = Path::new(settings.text("SRCROOT")).join(settings.text("TARGET_BUILD_DIR"));
     Ok(folder.join(settings.text("FULL_PRODUCT_NAME")))
 }
 
@@ -772,8 +792,11 @@ fn sign_options(
     }
 }
 
-/// The targets that the scheme builds for running, each with its project.
-fn targets_of_scheme(invocation: &Invocation) -> Vec<(PathBuf, String)> {
+/// The targets of the scheme that are `wanted`, each with its project.
+fn targets_of_scheme(
+    invocation: &Invocation,
+    wanted: impl Fn(&crate::scheme::BuildEntry) -> bool,
+) -> Vec<(PathBuf, String)> {
     let folder = invocation.scheme_folder();
     let folder = match folder.is_dir() {
         true => folder,
@@ -783,7 +806,7 @@ fn targets_of_scheme(invocation: &Invocation) -> Vec<(PathBuf, String)> {
         .scheme()
         .into_iter()
         .flat_map(|it| it.build_entries);
-    let entries = entries.filter(|it| it.build_for_running);
+    let entries = entries.filter(|it| wanted(it));
     let targets = entries.map(|entry| {
         let project = entry.project.map(|it| folder.with_file_name(it));
         // A project that has a new name can have the old one in its schemes.
@@ -803,7 +826,7 @@ fn targets_of(
 ) -> Result<Vec<(PathBuf, String)>, String> {
     let targets = match invocation.target {
         Some(_) => Vec::new(),
-        None => targets_of_scheme(invocation),
+        None => targets_of_scheme(invocation, |entry| is_for_action(invocation, entry)),
     };
     if targets.is_empty() {
         let target = resolve_target(project, invocation)?;
@@ -864,7 +887,7 @@ fn settings_of_build(
     targets: &[(PathBuf, String)],
 ) -> Result<Option<ResolvedSettings>, Failure> {
     let scope = Scope {
-        project_dir: base_dir_for(&invocation.project),
+        project_dir: project.directory(&base_dir_for(&invocation.project)),
         overrides: invocation.settings.clone(),
         ..Scope::default()
     };
@@ -876,11 +899,11 @@ fn settings_of_build(
     settings.transpose().map_err(failed)
 }
 
-/// The platform that Swift Build builds for, or the name of an SDK that is not for iOS.
+/// The platform that Swift Build builds for.
 fn sdk_of_build(
     invocation: &Invocation,
     settings: Option<&ResolvedSettings>,
-) -> Result<&'static str, String> {
+) -> Result<&'static str, Failure> {
     let from_project = settings.and_then(|it| it.non_empty("SDKROOT"));
     let sdk = invocation.sdk.as_deref().or(from_project);
     let sdk = sdk.unwrap_or("iphoneos").to_ascii_lowercase();
@@ -891,7 +914,8 @@ fn sdk_of_build(
     if sdk.starts_with("iphoneos") || sdk == "auto" {
         return Ok("iphoneos");
     }
-    Err(sdk)
+    let message = format!("paron builds only for iOS, not for the SDK '{sdk}'");
+    Err(Failure(message, EXIT_USAGE))
 }
 
 fn perform_build(
@@ -903,10 +927,7 @@ fn perform_build(
     let configuration = &configuration_of(project, invocation);
     let settings = settings_of_build(project, invocation, &targets)?;
     let setting = |name| settings.as_ref().and_then(|it| it.non_empty(name));
-    let sdk = sdk_of_build(invocation, settings.as_ref()).map_err(|sdk| {
-        let message = format!("paron builds only for iOS, not for the SDK '{sdk}'");
-        Failure(message, EXIT_USAGE)
-    })?;
+    let sdk = sdk_of_build(invocation, settings.as_ref())?;
     let simulator = sdk == "iphonesimulator";
     if let Some(scheme) = invocation.scheme().filter(|it| it.has_build_scripts) {
         eprintln!(
@@ -1020,7 +1041,26 @@ fn perform_archive(project: &PbxProject, invocation: &Invocation) -> Result<(), 
     Ok(())
 }
 
-const NO_APP: &str = "this target produces no app bundle to archive";
+/// What a folder has with this extension, or all of it.
+fn list(folder: &Path, extension: &str) -> Vec<PathBuf> {
+    let entries = std::fs::read_dir(folder).into_iter().flatten().flatten();
+    let mut found: Vec<_> = entries
+        .map(|it| it.path())
+        .filter(|it| extension.is_empty() || it.extension().is_some_and(|it| it == extension))
+        .collect();
+    found.sort();
+    found
+}
+
+/// The app of an archive, which is in `folder`.
+fn only_app(folder: &Path) -> Result<PathBuf, Failure> {
+    let message = match list(folder, "app").as_slice() {
+        [app] => return Ok(app.clone()),
+        [] => "this target produces no app bundle to archive".to_string(),
+        apps => format!("the scheme makes {} apps", apps.len()),
+    };
+    Err(Failure(message, EXIT_FAILED))
+}
 
 /// Build what an archive has, as `xcodebuild` does: with the products in the folder that the
 /// installer of a Mac would copy.
@@ -1031,21 +1071,7 @@ fn build_for_archive(project: &PbxProject, invocation: &Invocation) -> Result<Ar
         print_failed_commands(project, invocation, outcome.failed);
         return Err(failed(String::new()));
     }
-    let list = |folder: &Path, extension: &str| {
-        let entries = std::fs::read_dir(folder).into_iter().flatten().flatten();
-        let mut found: Vec<_> = entries
-            .map(|it| it.path())
-            .filter(|it| extension.is_empty() || it.extension().is_some_and(|it| it == extension))
-            .collect();
-        found.sort();
-        found
-    };
-    let apps = list(&outcome.installed.join("Applications"), "app");
-    let app = match apps.as_slice() {
-        [app] => app.clone(),
-        [] => return Err(failed(NO_APP.to_string())),
-        _ => return Err(failed(format!("the scheme makes {} apps", apps.len()))),
-    };
+    let app = only_app(&outcome.installed.join("Applications"))?;
     for other in list(&outcome.installed, "") {
         if !other.ends_with("Applications") {
             eprintln!(
@@ -1344,6 +1370,51 @@ mod tests {
         parse(&args(&["-project"])).unwrap_err();
         let err = parse(&args(&["-project", "A", "-toolchain", "Other", "build"])).unwrap_err();
         assert!(err.0.contains("-toolchain"), "got {err}");
+    }
+
+    #[test]
+    fn an_archive_has_exactly_one_app() {
+        let folder = std::env::temp_dir().join(format!("paron_apps_{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let error = only_app(&folder).unwrap_err();
+        assert!(error.0.contains("no app bundle"), "{error}");
+        std::fs::create_dir(folder.join("One.app")).unwrap();
+        assert_eq!(only_app(&folder), Ok(folder.join("One.app")));
+        std::fs::create_dir(folder.join("Two.app")).unwrap();
+        let error = only_app(&folder).unwrap_err();
+        assert_eq!(error.0, "the scheme makes 2 apps");
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn a_scheme_has_other_targets_for_an_archive() {
+        let folder = std::env::temp_dir().join(format!("paron_entries_{}", std::process::id()));
+        let schemes = folder.join("App.xcodeproj/xcshareddata/xcschemes");
+        std::fs::create_dir_all(&schemes).unwrap();
+        let entry = |target: &str, running: &str, archiving: &str| {
+            format!(
+                "<BuildActionEntry buildForRunning=\"{running}\" buildForArchiving=\"{archiving}\">\
+                 <BuildableReference BlueprintName=\"{target}\" \
+                 ReferencedContainer=\"container:App.xcodeproj\"/></BuildActionEntry>"
+            )
+        };
+        let text = format!(
+            "<Scheme><BuildAction><BuildActionEntries>{}{}</BuildActionEntries></BuildAction></Scheme>",
+            entry("Tool", "YES", "NO"),
+            entry("App", "NO", "YES")
+        );
+        std::fs::write(schemes.join("All.xcscheme"), text).unwrap();
+        let project = folder.join("App.xcodeproj");
+        let project = project.to_str().unwrap();
+        let targets = |action: &str| {
+            let invocation = parse(&args(&[action, "-project", project, "-scheme", "All"]));
+            let invocation = invocation.unwrap();
+            let all = targets_of_scheme(&invocation, |entry| is_for_action(&invocation, entry));
+            all.into_iter().map(|(_, name)| name).collect::<Vec<_>>()
+        };
+        assert_eq!(targets("build"), ["Tool"]);
+        assert_eq!(targets("archive"), ["App"]);
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 
     #[test]

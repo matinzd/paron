@@ -21,7 +21,8 @@ device ([ADR 2](adr/0002-build-with-apples-sdk.md)).
 | 7. Sign | `paron`, called as `codesign` | Ad-hoc or with an Apple identity ([ADR 7](adr/0007-package-and-sign-the-app.md)) |
 | 8. Install | `devicectl` or `ideviceinstaller` | `paron` has no install command |
 
-On a Mac, `paron xcodebuild` calls Apple's `xcodebuild` for all of this.
+On a Mac, `paron xcodebuild` calls Apple's `xcodebuild` to build, to archive and to show the build
+settings, unless it finds Swift Build or `PARON_SWIFT_BUILD` names one.
 
 ## What we measured on the source machine (macOS 27.2, Xcode 27.2)
 

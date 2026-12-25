@@ -231,6 +231,12 @@ impl Scope {
         }
     }
 
+    /// Where the products go, unless the project names another folder.
+    pub fn default_folder(&self) -> Option<(&'static str, String)> {
+        let folder = self.products_dir.as_ref()?.to_string_lossy();
+        Some(("CONFIGURATION_BUILD_DIR", folder.into_owned()))
+    }
+
     /// The assignments that a project cannot change, because this build has decided
     /// them: `SDKROOT = iphoneos` in a project is the path of the SDK in the build.
     pub fn facts(&self) -> Vec<(&'static str, String)> {
@@ -244,12 +250,8 @@ impl Scope {
             let path = |path: &Path| path.to_string_lossy().into_owned();
             let temporary = self.temporary_dir.as_ref().unwrap_or(products);
             set(
-                &[
-                    "BUILT_PRODUCTS_DIR",
-                    "TARGET_BUILD_DIR",
-                    "CONFIGURATION_BUILD_DIR",
-                ],
-                path(products),
+                &["BUILT_PRODUCTS_DIR", "TARGET_BUILD_DIR"],
+                "$(CONFIGURATION_BUILD_DIR)".to_string(),
             );
             set(&["TARGET_TEMP_DIR", "TEMP_DIR"], path(temporary));
             set(

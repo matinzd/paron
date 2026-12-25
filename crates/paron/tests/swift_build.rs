@@ -26,6 +26,14 @@ fn is_ready() -> bool {
     ready
 }
 
+/// An empty folder that only this run uses.
+fn temporary(name: &str) -> PathBuf {
+    let name = format!("paron_engine_{name}_{}", std::process::id());
+    let folder = std::env::temp_dir().join(name);
+    let _ = std::fs::remove_dir_all(&folder);
+    folder
+}
+
 fn build(project: &Path, name: &str, out: &Path) -> Output {
     Command::new(env!("CARGO_BIN_EXE_paron"))
         .args(["xcodebuild", "build", "-quiet", "-sdk", "iphonesimulator"])
@@ -75,7 +83,7 @@ fn an_app_has_the_files_that_xcode_gives_it() {
     if !has_xcode && !is_ready() {
         return;
     }
-    let out = std::env::temp_dir().join("paron_engine_files");
+    let out = temporary("files");
     let expected = std::fs::read_to_string(fixtures().join("SwiftBuild/files.txt")).unwrap();
     for app in expected.split("\n\n") {
         let (name, expected) = app.split_once(":\n").unwrap();
@@ -106,8 +114,7 @@ fn an_error_looks_like_the_one_of_xcodebuild() {
     if !is_ready() {
         return;
     }
-    let out = std::env::temp_dir().join("paron_engine_error");
-    let _ = std::fs::remove_dir_all(&out);
+    let out = temporary("error");
     let project = out.join("HelloIOSObjC");
     copy_example("HelloIOSObjC", &project);
     let source = project.join("Sources/main.m");
@@ -133,8 +140,7 @@ fn a_workspace_builds_the_projects_of_its_scheme() {
     if !is_ready() {
         return;
     }
-    let folder = std::env::temp_dir().join("paron_engine_workspace");
-    let _ = std::fs::remove_dir_all(&folder);
+    let folder = temporary("workspace");
     copy_example("SwiftBuild/TwoProjects", &folder);
     let run = |arguments: &[&str]| {
         let output = Command::new(env!("CARGO_BIN_EXE_paron"))
@@ -163,8 +169,7 @@ fn a_storyboard_that_a_mac_compiled_is_in_the_app() {
     if !is_ready() {
         return;
     }
-    let folder = std::env::temp_dir().join("paron_engine_compiled");
-    let _ = std::fs::remove_dir_all(&folder);
+    let folder = temporary("compiled");
     let project = folder.join("HelloStoryboard");
     copy_example("HelloStoryboard", &project);
     let screens = project.join("App/Base.lproj");
@@ -185,7 +190,14 @@ fn a_storyboard_that_a_mac_compiled_is_in_the_app() {
     assert_eq!(errors.matches(line).count(), 1, "{errors}");
     let app = made.join("Build/Products/Debug-iphonesimulator/HelloStoryboard.app");
     let shipped = app.join("Base.lproj/Main.storyboardc/Info.plist");
-    assert_eq!(std::fs::read_to_string(shipped).unwrap(), "from a Mac");
+    assert_eq!(std::fs::read_to_string(&shipped).unwrap(), "from a Mac");
+
+    // A new one takes the place of it, also when nothing else changed.
+    let newer = "a newer one from a Mac";
+    std::fs::write(screens.join("Main.storyboardc/Info.plist"), newer).unwrap();
+    let output = build(&project, "HelloStoryboard", &made);
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(std::fs::read_to_string(shipped).unwrap(), newer);
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
@@ -198,8 +210,7 @@ fn a_crash_of_swift_build_starts_it_once_more() {
     if !is_ready() {
         return;
     }
-    let folder = std::env::temp_dir().join("paron_engine_crash");
-    let _ = std::fs::remove_dir_all(&folder);
+    let folder = temporary("crash");
     let engine = folder.join("engine");
     std::fs::create_dir_all(&engine).unwrap();
     let script = r#"#!/bin/sh
@@ -237,8 +248,7 @@ fn a_setting_that_is_not_possible_on_linux_is_named_and_left_out() {
     if !is_ready() {
         return;
     }
-    let out = std::env::temp_dir().join("paron_engine_settings");
-    let _ = std::fs::remove_dir_all(&out);
+    let out = temporary("settings");
     let project = out.join("HelloIOSObjC");
     copy_example("HelloIOSObjC", &project);
     let file = project.join("HelloIOSObjC.xcodeproj/project.pbxproj");
@@ -273,8 +283,7 @@ fn a_missing_compiler_has_a_name() {
     if !is_ready() {
         return;
     }
-    let out = std::env::temp_dir().join("paron_engine_missing");
-    let _ = std::fs::remove_dir_all(&out);
+    let out = temporary("missing");
     let project = out.join("HelloSwiftUI");
     copy_example("HelloSwiftUI", &project);
     std::fs::write(project.join("HelloSwiftUI/Sleep.mlmodel"), "").unwrap();
@@ -373,8 +382,7 @@ fn an_archive_has_an_extension_with_its_own_entitlements() {
     if !is_ready() || paron::ios::IosSdk::discover(None).is_none() {
         return;
     }
-    let out = std::env::temp_dir().join("paron_engine_archive");
-    let _ = std::fs::remove_dir_all(&out);
+    let out = temporary("archive");
     let folder = out.join("identity");
     let options = identity(&folder);
     let output = Command::new(env!("CARGO_BIN_EXE_paron"))
@@ -451,8 +459,7 @@ fn a_test_bundle_is_built_on_linux_and_runs_on_a_mac() {
         eprintln!("skipping: no XCTest beside the SDK");
         return;
     }
-    let project = std::env::temp_dir().join("paron_engine_tests");
-    let _ = std::fs::remove_dir_all(&project);
+    let project = temporary("tests");
     copy_example("HelloTests", &project);
     // The bundle has the name of the product, and not of the target.
     let file = project.join("HelloTests.xcodeproj/project.pbxproj");
@@ -491,8 +498,7 @@ fn the_simulator_gets_the_entitlements_in_the_program() {
     if !is_ready() {
         return;
     }
-    let out = std::env::temp_dir().join("paron_engine_simulated");
-    let _ = std::fs::remove_dir_all(&out);
+    let out = temporary("simulated");
     let output = Command::new(env!("CARGO_BIN_EXE_paron"))
         .args(["xcodebuild", "build"])
         .args(["-scheme", "HelloExtension", "-project"])

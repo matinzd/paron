@@ -8,12 +8,13 @@ group: Start
 ## Build for a device
 
 ```sh
-paron xcodebuild -project MyApp.xcodeproj -target MyApp -sdk iphoneos build
+paron xcodebuild -project MyApp.xcodeproj -target MyApp -configuration Debug \
+    -sdk iphoneos build
 ```
 
 <pre class="pn-terminal" tabindex="0"><span class="ok">** BUILD SUCCEEDED **</span></pre>
 
-The app is `.build/Build/Products/Debug-iphoneos/MyApp.app`, beside the project. Use `-derivedDataPath` for another folder.
+The app is `.build/Build/Products/Debug-iphoneos/MyApp.app`, beside the project. With another configuration, that is the start of the folder's name. Use `-derivedDataPath` for another folder.
 
 Without `-sdk`, the project chooses the platform.
 

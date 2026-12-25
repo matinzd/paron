@@ -69,7 +69,7 @@ fn run_pif_command(args: &[String]) -> i32 {
             return 2;
         }
     };
-    match paron::pif::read(path.as_ref(), packages) {
+    match paron::pif::read(path.as_ref(), packages, &paron::Scope::default()) {
         Ok(description) => {
             for warning in &description.warnings {
                 eprintln!("warning: {warning}");

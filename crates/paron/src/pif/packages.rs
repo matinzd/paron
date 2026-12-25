@@ -31,9 +31,18 @@ pub struct Packages {
     /// The projects and targets.
     pub(super) objects: Vec<Value>,
     pub(super) warnings: Vec<String>,
+    /// Whether nobody looked for them.
+    pub(super) is_unknown: bool,
 }
 
 impl Packages {
+    pub(super) fn unknown() -> Packages {
+        Packages {
+            is_unknown: true,
+            ..Packages::default()
+        }
+    }
+
     /// Take the packages from the description of a workspace, without `root`, the package
     /// that is there only for the others.
     pub(super) fn of_workspace(objects: Vec<Value>, root: &str) -> Packages {
@@ -63,7 +72,7 @@ impl Packages {
         all.extend(others.into_iter().filter(is_wanted));
         Packages {
             objects: all,
-            warnings: Vec::new(),
+            ..Packages::default()
         }
     }
 

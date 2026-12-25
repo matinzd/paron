@@ -174,19 +174,66 @@ fn a_build_without_swift_build_says_what_is_missing() {
     assert!(error.contains("/nowhere has no Swift Build"), "{error}");
 }
 
+/// The settings as `paron` itself reads them, also on a Mac.
+fn own_settings(project: &Path, arguments: &[&str]) -> (Option<i32>, String, String) {
+    let output = Command::new(binary())
+        .args(["xcodebuild", "-showBuildSettings", "-project"])
+        .arg(project)
+        .args(arguments)
+        .env("PARON_SWIFT_BUILD", "/nowhere")
+        .output()
+        .expect("runs");
+    (
+        output.status.code(),
+        String::from_utf8_lossy(&output.stdout).into_owned(),
+        String::from_utf8_lossy(&output.stderr).into_owned(),
+    )
+}
+
+#[test]
+fn the_settings_are_only_those_of_a_build_for_ios() {
+    let project = fixtures().join("HelloIOSObjC/HelloIOSObjC.xcodeproj");
+    let (code, text, error) = own_settings(&project, &["-sdk", "macosx"]);
+    assert_eq!((code, text.as_str()), (Some(64), ""));
+    assert!(error.contains("only for iOS"), "{error}");
+}
+
+#[test]
+fn a_project_can_choose_the_folder_of_its_products() {
+    let project = fixtures().join("HelloIOSObjC/HelloIOSObjC.xcodeproj");
+    let chosen = ["CONFIGURATION_BUILD_DIR=/chosen"];
+    let (code, text, error) = own_settings(&project, &chosen);
+    assert_eq!(code, Some(0), "{error}");
+    for name in ["BUILT_PRODUCTS_DIR", "TARGET_BUILD_DIR"] {
+        assert!(
+            text.contains(&format!("        {name} = /chosen\n")),
+            "{text}"
+        );
+    }
+}
+
+#[test]
+fn the_resources_of_a_project_with_packages_need_no_package_manager() {
+    let project = fixtures().join("SwiftBuild/Packages/Packages.xcodeproj");
+    let project = project.to_str().unwrap();
+    let arguments = ["resources", "--project", project, "--target", "Packages"];
+    let (code, text, error) = paron(&arguments);
+    assert_eq!((code, error.as_str()), (Some(0), ""));
+    assert_eq!(text, "Packages has no resources\n");
+}
+
 #[test]
 fn a_setting_of_the_command_line_is_stronger_than_the_project_s() {
     // Measured with Xcode 27.2 and the same arguments.
     let project = fixtures().join("HelloIOSObjC/HelloIOSObjC.xcodeproj");
-    let (code, text, error) = paron(&[
-        "xcodebuild",
-        "-project",
-        project.to_str().unwrap(),
-        "-showBuildSettings",
-        "PRODUCT_BUNDLE_IDENTIFIER=$(inherited).$(SUFFIX)",
-        "SUFFIX=dev",
-        "TARGET_NAME=Other",
-    ]);
+    let (code, text, error) = own_settings(
+        &project,
+        &[
+            "PRODUCT_BUNDLE_IDENTIFIER=$(inherited).$(SUFFIX)",
+            "SUFFIX=dev",
+            "TARGET_NAME=Other",
+        ],
+    );
     assert_eq!(code, Some(0), "{error}");
     let command_line = "Build settings from command line:
     PRODUCT_BUNDLE_IDENTIFIER = $(inherited).$(SUFFIX)

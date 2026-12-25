@@ -5215,6 +5215,14 @@ mod tests {
         );
         assert!(tabs[0].ends_with("every paragraph style after the first, tabStops"));
 
+        // Only a label has one style for all of its text.
+        let mut view = text(&style("<tabStops><textTab location=\"28\"/></tabStops>"));
+        for name in ["textView", "textField"] {
+            view.name = name.to_string();
+            let lost = warnings(&view, false);
+            assert!(lost[0].ends_with("does not hold: tabStops"), "{lost:?}");
+        }
+
         let field = "<textField allowsEditingTextAttributes=\"YES\" text=\"A\"/>";
         let field = warnings(&xml::parse(field).expect("parses"), false);
         assert!(field[0].ends_with("so it loses its text"), "{field:?}");
@@ -5498,6 +5506,21 @@ mod tests {
             let nib = "TextInputs.nib";
             assert_same_as_ibtool(&compiled, nib, &format!("{folder}{nib}"));
         }
+
+        // Xcode writes some titles in another way, and `ibtool` makes them empty.
+        let path = crate::test_fixtures::fixture("StoryboardSample/TextInputs.storyboard");
+        let text = std::fs::read_to_string(path).unwrap();
+        let empty = "<string/>\n                                </scopeButtonTitles>";
+        assert!(text.contains(empty));
+        let encoded = empty.replace("<string/>", "<string base64-UTF8=\"YES\">QWxsIA==</string>");
+        let document = xml::parse(&text.replace(empty, &encoded)).unwrap();
+        let options = Options {
+            module: Some("SceneApp"),
+            minimum_os: Some("17.0"),
+            ..Options::default()
+        };
+        let compiled = compile_for(&document, "TextInputs", options).expect("compiles");
+        assert_same_catalogue(&compiled, "TextInputs.storyboardc");
     }
 
     #[test]

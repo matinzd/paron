@@ -40,6 +40,8 @@ pub struct BuildEntry {
     /// Whether the entry is built for running (the ones `xcodebuild build`
     /// builds).
     pub build_for_running: bool,
+    /// Whether the entry is built for an archive.
+    pub build_for_archiving: bool,
     /// A configuration named on the entry itself, overriding the action's.
     pub configuration: Option<String>,
 }
@@ -119,8 +121,16 @@ pub fn names(project: &Path) -> Vec<String> {
 pub fn names_with_targets(folder: &Path, project: &PbxProject) -> Vec<String> {
     let mut names = names(folder);
     let schemes = names.iter().filter_map(|it| load(folder, it));
+    // A scheme can also build a target of another project, with the same name.
+    let file = |it: &&Path| it.extension().is_some_and(|it| it == "xcodeproj");
+    let own = folder.ancestors().find(file).unwrap_or(folder);
+    let is_own = |entry: &BuildEntry| {
+        let project = entry.project.as_deref();
+        project.is_none_or(|it| own.with_file_name(it) == own)
+    };
     let built: Vec<String> = schemes
         .flat_map(|it| it.build_entries)
+        .filter(is_own)
         .map(|it| it.target)
         .collect();
     let is = |target: &PbxObject, kinds: &[&str]| {
@@ -184,9 +194,7 @@ pub fn parse(text: &str, name: &str) -> Result<Scheme, String> {
         let entry = &rest[position..];
         let end = entry.find('>').ok_or("unterminated <BuildActionEntry>")?;
         let tag = &entry[..end];
-        let build_for_running = attribute(tag, "buildForRunning")
-            .map(|value| value != "NO")
-            .unwrap_or(true);
+        let is_built_for = |action| attribute(tag, action).is_none_or(|value| value != "NO");
         let configuration = attribute(tag, "buildConfiguration");
 
         // The target is named by the entry's <BuildableReference>.
@@ -199,7 +207,8 @@ pub fn parse(text: &str, name: &str) -> Result<Scheme, String> {
                 target,
                 project: attribute(body, "ReferencedContainer")
                     .and_then(|it| it.strip_prefix("container:").map(str::to_string)),
-                build_for_running,
+                build_for_running: is_built_for("buildForRunning"),
+                build_for_archiving: is_built_for("buildForArchiving"),
                 configuration,
             });
         }
@@ -341,6 +350,10 @@ mod tests {
         assert_eq!(project, Some("App.xcodeproj"));
         assert_eq!(scheme.build_entries[1].target, "Helper");
         assert!(!scheme.build_entries[1].build_for_running);
+        assert!(scheme.build_entries[1].build_for_archiving);
+        let text = SAMPLE.replacen("buildForArchiving=\"YES\"", "buildForArchiving=\"NO\"", 1);
+        let scheme = parse(&text, "App").unwrap();
+        assert!(!scheme.build_entries[0].build_for_archiving);
     }
 
     #[test]
@@ -422,6 +435,30 @@ mod tests {
             names(&[clock, ("iPad", "tool"), ("Jam", "tool")]),
             ["iPad", "Jam"]
         );
+    }
+
+    /// Xcode 27.2 lists the same schemes for such a project.
+    #[test]
+    fn a_target_of_another_project_does_not_take_the_place_of_an_own_one() {
+        let folder = std::env::temp_dir().join(format!("paron_own_{}", std::process::id()));
+        let folder = folder.join("App.xcodeproj");
+        let shared = folder.join("xcshareddata/xcschemes");
+        std::fs::create_dir_all(&shared).unwrap();
+        let text = "{ objects = { P = {isa = PBXProject; }; T = {isa = PBXNativeTarget; \
+                    name = Helper; productType = \"com.apple.product-type.framework\"; }; }; \
+                    rootObject = P; }";
+        let project = PbxProject::parse(text.as_bytes()).unwrap();
+        for (container, expected) in [
+            ("App.xcodeproj", &["Other"][..]),
+            ("Lib.xcodeproj", &["Helper", "Other"]),
+        ] {
+            let text = SAMPLE.replace("container:App.xcodeproj", &format!("container:{container}"));
+            std::fs::write(shared.join("Other.xcscheme"), text).unwrap();
+            for path in [&folder, &folder.join("project.pbxproj")] {
+                assert_eq!(names_with_targets(path, &project), expected);
+            }
+        }
+        std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
     }
 
     #[test]
