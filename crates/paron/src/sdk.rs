@@ -503,8 +503,14 @@ pub fn run_cli(args: &[String]) -> i32 {
         "inventory" => inventory_cli(rest),
         "diff" => diff_cli(rest),
         "prepare" => prepare_cli(rest),
-        "pack" if rest.is_empty() => report(archive::pack()),
-        "install" if rest.len() == 1 => report(install(Path::new(&rest[0]))),
+        "pack" => match rest {
+            [] => report(archive::pack()),
+            _ => usage(),
+        },
+        "install" => match rest {
+            [file] if !file.starts_with('-') => report(install(Path::new(file))),
+            _ => usage(),
+        },
         "-h" | "--help" | "help" => usage(),
         other => {
             eprintln!("paron sdk: unknown subcommand '{other}'");

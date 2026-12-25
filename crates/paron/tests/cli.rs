@@ -515,3 +515,16 @@ fn a_file_with_an_sdk_is_installed_for_the_user() {
     }
     std::fs::remove_dir_all(&folder).unwrap();
 }
+
+#[test]
+fn a_wrong_use_of_the_sdk_commands_shows_how_to_use_them() {
+    for arguments in [
+        &["sdk", "install"][..],
+        &["sdk", "install", "--help"],
+        &["sdk", "pack", "more"],
+    ] {
+        let (code, _, error) = paron(arguments);
+        assert_eq!(code, Some(2), "{arguments:?}");
+        assert!(error.starts_with("usage: paron sdk"), "{error}");
+    }
+}

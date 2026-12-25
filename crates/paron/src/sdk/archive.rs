@@ -45,17 +45,27 @@ fn write(folder: &Path, file: &Path) -> Result<(), String> {
         // Without what only a Mac knows. The tar of Linux warns about it, once for each file.
         command.args(["--no-mac-metadata", "--no-xattrs", "--no-fflags"]);
     }
+    // It gets its name at the end, so that a part of a file never looks like all of it.
+    let part = PathBuf::from(format!("{}.part", file.display()));
     let names = SDKS.map(|(name, _)| name);
-    run(command
+    let made = run(command
         .arg("-czf")
-        .arg(file)
+        .arg(&part)
         .arg("-C")
         .arg(folder)
-        .args(names))
+        .args(names));
+    if made.is_err() {
+        let _ = fs::remove_file(&part);
+    }
+    made?;
+    fs::rename(&part, file).map_err(|error| format!("{}: {error}", file.display()))
 }
 
 /// Put the SDKs of a file that `pack` made where a build finds them. Returns what to say.
 pub(super) fn install(file: &Path, sdks: &Path) -> Result<String, String> {
+    if !file.is_file() {
+        return Err(format!("there is no file {}", file.display()));
+    }
     // In the same place, so that a folder can move from one to the other.
     let folder = Folder::make(sdks.to_path_buf())?;
     run(Command::new("tar")
@@ -98,7 +108,11 @@ struct Folder(PathBuf);
 impl Folder {
     fn make(parent: PathBuf) -> Result<Self, String> {
         let folder = parent.join(format!("paron-sdk-{}", std::process::id()));
-        fs::create_dir_all(&folder).map_err(|error| format!("{}: {error}", folder.display()))?;
+        // One that was stopped before can have the same number.
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(&parent)
+            .and_then(|()| fs::create_dir(&folder))
+            .map_err(|error| format!("{}: {error}", folder.display()))?;
         Ok(Self(folder))
     }
 }
@@ -152,12 +166,27 @@ mod tests {
         sdks(&installed, "26.0");
         let file = work.join("sdk.tar.gz");
         write(&source, &file).unwrap();
+        // What an install left that was stopped, with the number of this process.
+        let left = installed.join(format!("paron-sdk-{}", std::process::id()));
+        sdks(&left, "1.0");
 
         let error = install(&file, &installed).unwrap_err();
         assert!(error.contains("paron sdk pack"), "{error}");
-        install(&work.join("missing"), &installed).unwrap_err();
-        assert!(IosSdk::open(&installed.join("iPhoneOS.sdk")).is_some());
+        let sdk = IosSdk::open(&installed.join("iPhoneOS.sdk")).unwrap();
+        assert_eq!(sdk.version, "26.0");
         assert_eq!(fs::read_dir(&installed).unwrap().count(), SDKS.len());
+        fs::remove_dir_all(&work).unwrap();
+    }
+
+    #[test]
+    fn an_error_leaves_no_new_files() {
+        let work = std::env::temp_dir().join(format!("paron_missing_{}", std::process::id()));
+        fs::create_dir_all(&work).unwrap();
+        let error = install(&work.join("missing"), &work.join("sdks")).unwrap_err();
+        assert!(error.contains("there is no file"), "{error}");
+        // Without the folders of the SDKs, tar stops.
+        write(&work, &work.join("sdk.tar.gz")).unwrap_err();
+        assert_eq!(fs::read_dir(&work).unwrap().count(), 0);
         fs::remove_dir_all(&work).unwrap();
     }
 }
