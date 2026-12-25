@@ -1,7 +1,7 @@
 # 5. The compile database is the artefact between resolution and execution
 
 Date: 2026-12-20
-Status: Accepted
+Status: Superseded by [record 10](0010-build-with-swift-build.md)
 
 ## Context
 
@@ -36,3 +36,6 @@ which exist only after a build.
 ## Note, 2026-12-24
 
 `xcp` is now called Paron, and the command is `paron`.
+
+The engine that this record describes is gone. Swift Build plans the commands and runs them, and it
+keeps its plan in its own folder. There is no `compile_commands.json` any more.

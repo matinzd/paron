@@ -3,10 +3,10 @@
 //! The compiler itself can make code for iOS, but three things around it are for Linux:
 //!
 //! * its folder of resources has headers of Linux, which hide those of the SDK, and a
-//!   `SwiftShims` that the compiler then does not look for in the SDK. [`adapt`] gives it a
-//!   folder that has only the headers of clang;
-//! * the macros of `SwiftUI` and Foundation are plugins that Apple ships for macOS. [`adapt`]
-//!   compiles the ones in `macros/`, once for each toolchain;
+//!   `SwiftShims` that the compiler then does not look for in the SDK.
+//!   [`resources_and_arguments`] gives it a folder that has only the headers of clang;
+//! * the macros of `SwiftUI` and Foundation are plugins that Apple ships for macOS. The same
+//!   function compiles the ones in `macros/`, once for each toolchain;
 //! * the library of the compiler with the function behind `#available` is missing.
 //!   [`runtime_library`] makes it.
 //!
@@ -18,7 +18,32 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::Mutex;
 
-use crate::command::{BuildTarget, Toolchain, is_ios_triple, is_simulator_triple, version_of};
+use crate::ios::{IosSdk, SwiftToolchain};
+
+/// How to start the compilers. The first word is the program, and the others are arguments, as in
+/// `["xcrun", "swiftc"]`.
+#[derive(Debug, Clone)]
+pub struct Toolchain {
+    pub swiftc: Vec<String>,
+    pub clang: Vec<String>,
+}
+
+impl Default for Toolchain {
+    fn default() -> Self {
+        Self {
+            swiftc: vec!["swiftc".to_string()],
+            clang: vec!["clang".to_string()],
+        }
+    }
+}
+
+/// What the compilers make code for.
+#[derive(Debug, Clone)]
+pub struct BuildTarget {
+    /// Such as `arm64-apple-ios17.0-simulator`.
+    pub triple: String,
+    pub sdk: PathBuf,
+}
 
 /// The plugins, by the name of the module that the SDK gives its macros.
 const PLUGINS: [(&str, &str); 4] = [
@@ -40,33 +65,32 @@ const PLUGINS: [(&str, &str); 4] = [
 const AVAILABILITY: &str = include_str!("availability.c");
 
 /// Whether the build needs what this module makes.
-fn is_needed(target: &BuildTarget) -> bool {
-    !cfg!(target_os = "macos") && target.sdk_path.is_some() && is_ios_triple(&target.triple)
-}
+const IS_NEEDED: bool = !cfg!(target_os = "macos");
 
-/// The toolchain with the arguments that make its Swift compiler work for iOS.
-///
-/// # Errors
-///
-/// Also for an iOS before 12.2, which has no Swift of its own. The compiler then reads a
-/// file of Xcode, and its message says only the path of that file.
-pub fn adapt(toolchain: &Toolchain, target: &BuildTarget) -> Result<Toolchain, String> {
-    let mut toolchain = toolchain.clone();
-    let is_adapted = toolchain.swiftc.iter().any(|it| it == "-resource-dir");
-    if !is_needed(target) || is_adapted || std::env::var_os("SWIFT_RESOURCE_DIR").is_some() {
-        return Ok(toolchain);
-    }
-    let version = version_of(&target.triple);
-    if is_before(&version, (12, 2)) {
+/// Refuse a Swift compiler that cannot read the modules of the SDK. Without this, the build ends in
+/// many errors about modules.
+pub fn check_version(toolchain: &Toolchain, sdk: &IosSdk) -> Result<(), String> {
+    let Some(swift) = SwiftToolchain::for_sdk(sdk) else {
         return Err(format!(
-            "on Linux, Swift compiles for iOS 12.2 and later, and the deployment target is \
-             {version}. Xcode 27.2 supports iOS 15.0 and later: set IPHONEOS_DEPLOYMENT_TARGET \
-             = 15.0 in the project"
+            "the SDK at {} has no Swift modules (usr/lib/swift); use a complete SDK from an Xcode \
+             installation",
+            sdk.root.display()
         ));
+    };
+    let swiftc = &toolchain.swiftc[0];
+    if swift.version_matches(Path::new(swiftc)) != Some(false) {
+        return Ok(());
     }
-    let support = Support::find_or_make(&toolchain.swiftc, &cache_folder()?)?;
-    toolchain.swiftc.extend(support.arguments());
-    Ok(toolchain)
+    let expected = swift.expected_version.as_deref().unwrap_or("(unknown)");
+    // Only the version has to match. The tag names the toolchain that Apple used.
+    let identity = match &swift.expected_tag {
+        Some(tag) => format!("built by {tag}"),
+        None => "of a matching version".to_string(),
+    };
+    Err(format!(
+        "{swiftc} cannot read the SDK's Swift {expected} modules ({identity}); install a Swift \
+         toolchain of that version and put its swiftc on PATH"
+    ))
 }
 
 /// The folder of resources for `SWIFT_RESOURCE_DIR`, and the arguments for each Swift file, that
@@ -123,7 +147,7 @@ impl Identity {
     }
 }
 
-/// The folder that [`adapt`] makes for a toolchain.
+/// The folder that this module makes for a toolchain.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Support {
     folder: PathBuf,
@@ -272,7 +296,7 @@ pub fn runtime_library(
     target: &BuildTarget,
     folder: &Path,
 ) -> Result<Option<PathBuf>, String> {
-    if !is_needed(target) {
+    if !IS_NEEDED {
         return Ok(None);
     }
     let named = |name: &str| folder.join(name).to_string_lossy().into_owned();
@@ -321,15 +345,12 @@ pub fn runtime_library(
 /// iOS 15.0 to 15.3 have a Swift runtime with errors, and `libswiftCompatibility56.a` in the
 /// app corrects them. Without it the linker stops on a symbol that says nothing.
 pub fn check_compatibility(target: &BuildTarget) -> Result<(), String> {
-    let Some(sdk) = target.sdk_path.as_deref().filter(|_| is_needed(target)) else {
-        return Ok(());
-    };
     let version = version_of(&target.triple);
     let library = Path::new("usr/lib/swift/libswiftCompatibility56.a");
-    if !is_before(&version, (15, 4)) || sdk.join(library).exists() {
+    if !IS_NEEDED || !is_before(&version, (15, 4)) || target.sdk.join(library).exists() {
         return Ok(());
     }
-    let platform = if is_simulator_triple(&target.triple) {
+    let platform = if target.triple.ends_with("-simulator") {
         "iphonesimulator"
     } else {
         "iphoneos"
@@ -340,8 +361,15 @@ pub fn check_compatibility(target: &BuildTarget) -> Result<(), String> {
          XcodeDefault.xctoolchain/usr/lib/swift. With IPHONEOS_DEPLOYMENT_TARGET = 15.4 it \
          is not needed",
         library.display(),
-        sdk.display(),
+        target.sdk.display(),
     ))
+}
+
+/// The version in a triple: `17.0` for `arm64-apple-ios17.0-simulator`.
+fn version_of(triple: &str) -> String {
+    let (_, after) = triple.split_once("-ios").unwrap_or_default();
+    let is_version = |c: &char| c.is_ascii_digit() || *c == '.';
+    after.chars().take_while(is_version).collect()
 }
 
 fn is_before(version: &str, limit: (u32, u32)) -> bool {
@@ -383,19 +411,5 @@ mod tests {
         assert!(!is_before("15.4", (15, 4)));
         assert!(!is_before("15.10", (15, 4)));
         assert!(!is_before("17.0", (15, 4)));
-    }
-
-    #[test]
-    fn another_system_needs_nothing() {
-        let target = BuildTarget {
-            triple: "aarch64-unknown-linux-gnu".to_string(),
-            sdk_path: None,
-            objc_runtime: crate::command::ObjcRuntime::default(),
-        };
-        let toolchain = Toolchain::default();
-        assert_eq!(adapt(&toolchain, &target).unwrap().swiftc, ["swiftc"]);
-        let folder = Path::new("/nonexistent");
-        assert_eq!(runtime_library(&toolchain, &target, folder), Ok(None));
-        assert_eq!(check_compatibility(&target), Ok(()));
     }
 }

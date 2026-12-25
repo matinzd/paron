@@ -16,11 +16,11 @@ group: Start
 | --- | --- | --- |
 | Rust | From [rustup.rs](https://rustup.rs) | From [rustup.rs](https://rustup.rs) |
 | Compilers | In Xcode | clang and Swift 6.4, from [swift.org](https://www.swift.org/install/linux/) |
-| Linker | In Xcode | `lld-21` |
+| Linker and its tools | In Xcode | `lld-21` and `llvm-21` |
 | iOS SDK | In Xcode | A copy from your own Xcode |
-| Signing for a device | `openssl` | `openssl` |
-| Build engine | In Paron | [Swift Build](https://github.com/matinzd/paron/blob/master/docs/SWIFT_BUILD.md#get-swift-build), or else the older engine in Paron, with a warning |
-| Swift packages from the internet | `git` | `git` |
+| Signing for a device | In Xcode | `openssl` |
+| Build engine | In Xcode | [Swift Build](https://github.com/matinzd/paron/blob/master/docs/SWIFT_BUILD.md#get-swift-build) |
+| Swift packages from the internet | In Xcode | `git` |
 
 Swift must have the same major and minor version as the compiler of the SDK. That is 6.4 for the SDK of Xcode 27. Apps with only Objective-C, C or C++ do not need Swift.
 
@@ -37,7 +37,7 @@ export PATH="$PWD/target/release:$PATH"
 
 ## Get the iOS SDK
 
-**On a Mac**, Paron finds the SDK of `/Applications/Xcode.app` or `Xcode-beta.app`. For an Xcode in another place, set `IPHONEOS_SDK` and `IPHONESIMULATOR_SDK` to the two SDK folders.
+**On a Mac**, you have it: Paron calls the Xcode that `xcode-select` names, and Xcode uses its own SDK.
 
 **On Linux**, you bring a copy.
 

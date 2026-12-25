@@ -58,7 +58,7 @@ fn an_availability_check_asks_the_system_for_the_right_version() {
 #[cfg(target_os = "linux")]
 mod linux {
     use super::{run, temp_dir};
-    use paron::command::{BuildTarget, ObjcRuntime, Toolchain};
+    use paron::swift::{BuildTarget, Toolchain, resources_and_arguments};
     use std::collections::BTreeSet;
     use std::fs;
     use std::path::{Path, PathBuf};
@@ -67,8 +67,7 @@ mod linux {
     fn target(triple: &str, sdk: &Path) -> BuildTarget {
         BuildTarget {
             triple: triple.to_string(),
-            sdk_path: Some(sdk.to_path_buf()),
-            objc_runtime: ObjcRuntime::default(),
+            sdk: sdk.to_path_buf(),
         }
     }
 
@@ -78,10 +77,9 @@ mod linux {
 
     /// A `swiftc` with the plugins of paron, for this machine.
     fn swiftc_with_plugins(modules: &Path) -> Command {
-        let target = target("arm64-apple-ios17.0", modules);
-        let adapted = paron::swift::adapt(&Toolchain::default(), &target).unwrap();
-        let mut command = Command::new(&adapted.swiftc[0]);
-        for pair in adapted.swiftc.windows(2) {
+        let (_, arguments) = resources_and_arguments(&["swiftc".to_string()]).unwrap();
+        let mut command = Command::new("swiftc");
+        for pair in arguments.windows(2) {
             if ["-load-plugin-library", "-Xfrontend"].contains(&pair[0].as_str()) {
                 command.args(pair);
             }
@@ -267,14 +265,13 @@ struct Place: Codable { var x = 1 }
         )
         .unwrap();
 
-        let target = target("arm64-apple-ios17.0", &sdk);
-        let adapted = paron::swift::adapt(&Toolchain::default(), &target).unwrap();
-        let again = paron::swift::adapt(&adapted, &target).unwrap();
-        assert_eq!(adapted.swiftc, again.swiftc);
-        run(Command::new(&adapted.swiftc[0])
-            .args(&adapted.swiftc[1..])
-            .args(["-target", &target.triple, "-parse-stdlib", "-typecheck"])
-            .arg("-sdk")
+        let (resources, arguments) = resources_and_arguments(&["swiftc".to_string()]).unwrap();
+        run(Command::new("swiftc")
+            .arg("-resource-dir")
+            .arg(resources)
+            .args(arguments)
+            .args(["-target", "arm64-apple-ios17.0"])
+            .args(["-parse-stdlib", "-typecheck", "-sdk"])
             .arg(&sdk)
             .arg(&source));
     }
@@ -321,21 +318,6 @@ exports:
                 .arg(&program));
             assert_eq!(fs::read(program).unwrap()[..4], [0xcf, 0xfa, 0xed, 0xfe]);
         }
-    }
-
-    #[test]
-    fn swift_for_an_old_ios_is_refused_with_the_reason() {
-        let sdk = temp_dir("old_ios");
-        let adapt = |triple: &str| {
-            let error = paron::swift::adapt(&Toolchain::default(), &target(triple, &sdk));
-            error.err().unwrap_or_default()
-        };
-        let message = adapt("arm64-apple-ios12.1");
-        assert!(
-            message.contains("the deployment target is 12.1"),
-            "{message}"
-        );
-        assert!(!adapt("arm64-apple-ios12.2").contains("the deployment target"));
     }
 
     #[test]

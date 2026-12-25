@@ -5,7 +5,7 @@ order: 5
 group: Start
 ---
 
-It does the work of Apple's `xcodebuild`. You give it an Xcode project, and you get an app that runs on an iPhone or in the simulator.
+It does the work of Apple's `xcodebuild`, with [Swift Build](https://github.com/swiftlang/swift-build), the open source engine inside Xcode. On a Mac it calls your Xcode. You give it an Xcode project, and you get an app that runs on an iPhone or in the simulator.
 
 ## What it does
 

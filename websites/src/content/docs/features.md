@@ -5,14 +5,17 @@ order: 90
 group: Reference
 ---
 
-| Part | What Paron does |
+On Linux, Paron builds with [Swift Build](https://github.com/matinzd/paron/blob/master/docs/SWIFT_BUILD.md), the engine inside Xcode. On a Mac it calls your Xcode, which does all of this.
+
+| Part | What Paron does on Linux |
 | --- | --- |
-| Projects | Reads `.pbxproj` and `.xcproj`, `.xcconfig` files, and folders that Xcode keeps in step with the disk |
+| Projects | Reads `.pbxproj` and `.xcproj`, `.xcconfig` files, folders that Xcode keeps in step with the disk, and workspaces |
 | Languages | Swift, Objective-C, C, C++, Objective-C++ and assembly. Swift and Objective-C can use each other |
-| Build settings | Gives the compilers and the linker the arguments that Xcode 27.2 gives |
-| Libraries and frameworks | Builds those of the project first, then links, copies and signs them. Also takes an `.xcframework` that contains frameworks |
-| Swift packages | Local ones and those from git. On a Mac, only those without dependencies and resources |
-| Workspaces | Builds the targets of a scheme, on Linux |
+| Build settings and build rules | The ones of Xcode, by Swift Build |
+| Libraries and frameworks | Builds, links, copies and signs them. Also takes an `.xcframework` |
+| App extensions and widgets | Builds them into the app |
+| Swift packages | Local ones and those from git, with dependencies and resources |
+| CocoaPods | Tried with one app: its pods build |
 | Shell scripts | Runs them in their place in the build, and skips one whose files did not change |
 | String catalogues | Compiles `.xcstrings` for each language |
 | Asset catalogues | Compiles images, colours and the app icon. **Experimental** |
@@ -20,8 +23,8 @@ group: Reference
 | Second builds | Compiles only what changed |
 | Signing | With an Apple Development certificate, or ad-hoc |
 | Devices | An app that was built and signed on Linux runs on an iPhone |
-| Simulator | Builds for it on a Mac |
-| Tests | Runs unit tests in the simulator |
-| Archives | Writes an `.xcarchive` and an `.ipa` file |
+| Simulator | Builds for it. A Mac runs the app |
+| Tests | Builds unit tests. A Mac runs them in the simulator |
+| Archives | Writes an `.xcarchive` with `.dSYM` files, and an `.ipa` file |
 
 What does not work is in [Known limitations](limitations.md).

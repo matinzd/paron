@@ -1173,16 +1173,6 @@ fn universal(slices: &[(FatSlice<'_>, Vec<u8>)]) -> Vec<u8> {
     body
 }
 
-/// Whether a file is code that the system loads and that [`sign_executable`] can sign.
-pub fn can_sign(binary: &Path) -> io::Result<bool> {
-    let data = fs::read(binary)?;
-    Ok(match slices(&data) {
-        Ok(Some(slices)) => slices.iter().all(|it| find_signature(it.image).is_some()),
-        Ok(None) => find_signature(&data).is_some(),
-        Err(_) => false,
-    })
-}
-
 /// Whether a file is a static library, also when it has several architectures.
 pub fn is_static_library(binary: &Path) -> io::Result<bool> {
     let data = fs::read(binary)?;
@@ -1964,18 +1954,6 @@ fn issuing_chain(leaf: &[u8], candidates: &[Vec<u8>]) -> Vec<Vec<u8>> {
     chain
 }
 
-/// Sign a bundle: write `CodeResources`, then seal the executable.
-pub fn sign_bundle(
-    bundle: &Path,
-    executable_name: &str,
-    identifier: &str,
-    options: &SignOptions,
-) -> io::Result<SignResult> {
-    let entitlements = options.entitlements_file.as_ref();
-    let entitlements = entitlements.and_then(|file| fs::read(file).ok());
-    sign_app(bundle, executable_name, identifier, entitlements, options)
-}
-
 /// Sign an app or an extension that asks for these entitlements.
 pub(crate) fn sign_app(
     bundle: &Path,
@@ -2379,7 +2357,6 @@ mod tests {
             })
             .collect();
         fs::write(&library, universal(&parts)).unwrap();
-        assert!(can_sign(&library).unwrap());
         assert!(!is_static_library(&library).unwrap());
 
         let program = fs::read(&library).unwrap();
@@ -2412,10 +2389,8 @@ mod tests {
         let library = dir.join("Part");
         fs::write(&library, b"!<arch>\nrest of it").unwrap();
         assert!(is_static_library(&library).unwrap());
-        assert!(!can_sign(&library).unwrap());
         // A damaged universal binary is neither.
         fs::write(&library, [0xca, 0xfe, 0xba, 0xbe, 0, 0, 0, 1]).unwrap();
-        assert!(!can_sign(&library).unwrap());
         assert!(!is_static_library(&library).unwrap());
     }
 
@@ -2425,7 +2400,6 @@ mod tests {
         let mut data = code(CPU_TYPE_ARM64);
         data.pop();
         fs::write(&library, data).unwrap();
-        assert!(!can_sign(&library).unwrap());
         sign_library(&library, &SignOptions::default()).unwrap_err();
         // A command at the end of the file without the place of the signature.
         let words = [
@@ -2442,7 +2416,6 @@ mod tests {
         ];
         let data: Vec<u8> = words.iter().flat_map(|it| it.to_le_bytes()).collect();
         fs::write(&library, data).unwrap();
-        assert!(!can_sign(&library).unwrap());
     }
 
     #[test]

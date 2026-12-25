@@ -802,9 +802,8 @@ because a nib without it would load and then lay out wrong, or lack a screen.
 A `.storyboardc` compiled elsewhere and placed beside the `.storyboard` is shipped
 as it is, so a storyboard that `paron` refuses can still be built that way.
 
-A launch storyboard is a separate case: the packaging step gives `Info.plist` the
-file-free `UILaunchScreen` dictionary unless a ready-made `.storyboardc` ships. One that does not
-compile is left out with a warning, unless the app also names it as its interface.
+A launch storyboard is a separate case: one with a part that `paron` does not know becomes an empty
+screen, with a warning.
 
 ## What is still unknown
 

@@ -8,7 +8,7 @@ group: Guides
 > [!WARNING]
 > **This part is experimental**
 >
-> Paron has its own compilers for these files, and they do not know everything that Xcode's know. A build that uses them prints one line that says so.
+> On Linux, Paron has its own compilers for these files, and they do not know everything that Xcode's know. A build that uses them prints one line that says so.
 
 ## Let Paron compile them
 
@@ -41,4 +41,4 @@ Compile the file again when you change the source. Paron does not notice that th
 
 ## Launch screens
 
-Paron does not use a launch screen from a storyboard or xib, and prints a warning. The app starts with an empty launch screen that fills the whole screen. If the app also uses that storyboard for its first screen, a part that Paron does not support still stops the build. Only a launch storyboard that you compiled on a Mac is used. A launch xib is not, even a compiled one.
+A launch storyboard compiles like any other one. When it has a part that Paron does not know, the app gets an empty launch screen that fills the whole screen, and the build prints a warning.

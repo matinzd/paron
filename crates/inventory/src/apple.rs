@@ -203,7 +203,6 @@ impl Xcode {
             ..Record::default()
         };
         self.specifications(&mut record)?;
-        record.new_project = self.new_project()?;
 
         self.elements(&headers, &mut record)?;
         eprintln!("{} elements", record.elements.len());
@@ -605,39 +604,11 @@ impl Xcode {
         Ok(sets.into_iter().collect())
     }
 
-    // ---- Projects ----
-
-    /// The settings in the templates that all projects and targets start from.
-    fn new_project(&self) -> Result<Vec<String>, String> {
-        let folder = self
-            .contents
-            .join("Developer/Library/Xcode/Templates/Project Templates/Base");
-        let mut names = BTreeSet::new();
-        for template in entries(&folder)? {
-            let path = template.join("TemplateInfo.plist");
-            if path.is_file() {
-                // Some hold CDATA, which `plutil` writes as plain text.
-                let text = output(
-                    Command::new("plutil")
-                        .args(["-convert", "xml1", "-o", "-"])
-                        .arg(&path),
-                    LIMIT,
-                )?;
-                let plist = plist::parse_any(text.as_bytes())
-                    .map_err(|error| format!("{}: {error}", path.display()))?;
-                setting_names(&plist, &mut names);
-            }
-        }
-        Ok(names.into_iter().collect())
-    }
-
-    /// Read the product types, the compilers and the build settings.
+    /// Read which files the compilers take.
     fn specifications(&self, record: &mut Record) -> Result<(), String> {
         let folder = specifications_folder(&self.contents);
         let mut extensions: BTreeMap<String, Vec<String>> = BTreeMap::new();
         let mut compilers = Vec::new();
-        let mut settings = BTreeMap::new();
-        let mut products = BTreeSet::new();
         for path in entries(&folder)? {
             if path
                 .extension()
@@ -660,22 +631,8 @@ impl Xcode {
                 if is_for_another_platform(&area) || is_for_another_platform(&identifier) {
                     continue;
                 }
-                if kind == "ProductType" {
-                    products.insert(identifier);
-                    continue;
-                }
                 if kind == "Compiler" {
                     compilers.push((area.clone(), list(specification, "InputFileTypes")));
-                }
-                for key in ["Options", "Properties"] {
-                    let options = specification.get(key).map(dictionaries).unwrap_or_default();
-                    for option in options {
-                        if let Some(name) = option.get("Name").and_then(Plist::as_str_value) {
-                            settings
-                                .entry(name.to_string())
-                                .or_insert_with(|| area.clone());
-                        }
-                    }
                 }
             }
         }
@@ -689,42 +646,8 @@ impl Xcode {
                 files.insert((area.clone(), extension.clone()));
             }
         }
-        record.products = products.into_iter().collect();
         record.files = files.into_iter().collect();
-        record.build_settings = settings
-            .into_iter()
-            // A name in lower case is of the specification, not of a project.
-            .filter(|(name, _)| name.bytes().all(|b| !b.is_ascii_lowercase()))
-            .map(|(name, area)| (area, name))
-            .collect();
-        record.build_settings.sort();
         Ok(())
-    }
-}
-
-/// Every key that is written like a build setting, without a condition such as
-/// `[sdk=iphoneos*]`.
-fn setting_names(plist: &Plist, found: &mut BTreeSet<String>) {
-    match plist {
-        Plist::Dict(dict) => {
-            for (key, value) in dict.entries() {
-                let name = key.split('[').next().unwrap_or("");
-                let is_setting = name.contains('_')
-                    && name
-                        .bytes()
-                        .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_');
-                if is_setting {
-                    found.insert(name.to_string());
-                }
-                setting_names(value, found);
-            }
-        }
-        Plist::Array(items) => {
-            for item in items {
-                setting_names(item, found);
-            }
-        }
-        _ => {}
     }
 }
 
@@ -1250,15 +1173,6 @@ mod tests {
         let mut found = BTreeSet::new();
         childless(&plist::parse(text.as_bytes()).expect("parses"), &mut found);
         assert_eq!(Vec::from_iter(found), ["A.imageset", "Child.colorset"]);
-    }
-
-    #[test]
-    fn a_template_names_its_settings() {
-        let text = "{ Project = { SharedSettings = { SWIFT_VERSION = 5; \
-                    \"MTL_FAST_MATH[sdk=iphoneos*]\" = YES; }; }; Kind = A_B; }";
-        let mut found = BTreeSet::new();
-        setting_names(&plist::parse(text.as_bytes()).expect("parses"), &mut found);
-        assert_eq!(Vec::from_iter(found), ["MTL_FAST_MATH", "SWIFT_VERSION"]);
     }
 
     #[test]

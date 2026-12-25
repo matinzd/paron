@@ -1,8 +1,7 @@
-//! The tools of Xcode that a build engine calls, which Swift Build does.
+//! The tools of Xcode that Swift Build calls.
 //!
 //! paron takes the place of a tool when it is started by its name: `paron tools <folder>` makes
 //! a folder of them. It knows the calls that Swift Build makes, and stops at any other option.
-//! This is for the trial of that engine, like [`crate::pif`].
 
 mod binaries;
 pub mod signing;
@@ -12,12 +11,12 @@ use std::fs;
 use std::io::{Error, ErrorKind, Result};
 use std::path::{Path, PathBuf};
 
-use crate::assets::catalog;
+use crate::assets::catalog::{self, AppIcon, Compiled};
 use crate::formats::plist::{Plist, PlistDict};
 use crate::formats::xmlplist::to_xml;
 use crate::ib::storyboard;
 use crate::package::{
-    compile_storyboard, compiled_counterpart, copy_tree, is_launch_storyboard, kind_of, set_assets,
+    compile_storyboard, compiled_counterpart, copy_tree, is_launch_storyboard, kind_of,
     write_empty_launch_screen,
 };
 
@@ -237,7 +236,7 @@ fn interface(call: &Call<'_>) -> Result<()> {
                 fs::remove_dir_all(&output)?;
             }
             if compiled.is_dir() {
-                copy_tree(&compiled, &output, &[])?;
+                copy_tree(&compiled, &output)?;
             } else {
                 fs::copy(&compiled, &output)?;
             }
@@ -423,7 +422,7 @@ fn assets(call: &Call<'_>) -> Result<()> {
     Ok(())
 }
 
-/// The list of files that a build engine reads to know when to call the tool again: the
+/// The list of files that Swift Build reads to know when to call the tool again: the
 /// tool, what it read and what it wrote, each with a byte for its kind and a zero at the end.
 fn dependencies(tool: &str, inputs: &[&Path], outputs: &[PathBuf]) -> Vec<u8> {
     let mut list = format!("\0{tool}\0").into_bytes();
@@ -435,6 +434,47 @@ fn dependencies(tool: &str, inputs: &[&Path], outputs: &[PathBuf]) -> Vec<u8> {
         list.push(0);
     }
     list
+}
+
+/// Name the app's icon and its colours.
+fn set_assets(dict: &mut PlistDict, assets: &Compiled) {
+    if let Some(icon) = &assets.icon {
+        set_icon(dict, icon);
+    }
+    for (key, color) in [
+        ("NSAccentColorName", &assets.accent_color),
+        (
+            "NSWidgetBackgroundColorName",
+            &assets.widget_background_color,
+        ),
+    ] {
+        if let Some(color) = color {
+            dict.insert(key, Plist::String(color.clone()));
+        }
+    }
+}
+
+/// `CFBundleIconName` is the icon in `Assets.car`. `CFBundleIconFiles` are loose
+/// files by the start of their names: `AppIcon60x60` finds `AppIcon60x60@2x.png`.
+fn set_icon(dict: &mut PlistDict, icon: &AppIcon) {
+    let mut pad_files = [icon.files.as_slice(), &icon.pad_files].concat();
+    pad_files.sort();
+    pad_files.dedup();
+    for (key, files) in [
+        ("CFBundleIcons", &icon.files),
+        ("CFBundleIcons~ipad", &pad_files),
+    ] {
+        let mut primary = PlistDict::from_entries(Vec::new());
+        if !files.is_empty() {
+            let files = files.iter().cloned().map(Plist::String).collect();
+            primary.insert("CFBundleIconFiles", Plist::Array(files));
+        }
+        if let Some(name) = &icon.name {
+            primary.insert("CFBundleIconName", Plist::String(name.clone()));
+        }
+        let primary = ("CFBundlePrimaryIcon".to_string(), Plist::Dict(primary));
+        dict.insert(key, Plist::Dict(PlistDict::from_entries(vec![primary])));
+    }
 }
 
 #[cfg(test)]

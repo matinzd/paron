@@ -24,21 +24,30 @@ Paron builds with Swift Build. Paron keeps what Swift Build does not have on Lin
 * it links and signs without Apple's tools;
 * it has the commands and the messages of `xcodebuild`.
 
-The engine of Paron stayed the default until Swift Build built every app that it builds. On Linux,
-Swift Build is the default since then. The old engine is removed next. [`PLAN.md`](../PLAN.md#swift-build) has the steps.
+The engine of Paron stayed until Swift Build built every app that it built, and 3 more. Then it was
+removed.
+
+On a Mac, `paron xcodebuild` calls the `xcodebuild` of Xcode, which has Swift Build in it. There is
+no Swift Build for a Mac to download, and every Mac with an iOS SDK has Xcode.
 
 ## Consequences
 
 * New rules of Xcode come with a new version of Swift Build, and not from our own work.
-* About 9,000 lines of Rust go away.
+* About 14,000 lines of Rust went away.
 * The download grows by 8.5 MB, because it has Swift Build in it, and the program on the disk by 49 MB.
 * Paron pins a version of Swift Build and carries small changes to it. Each one is offered to
   Swift Build when it can be useful there.
-* When the old engine is removed, [record 5](0005-compile-database-between-resolve-and-build.md) and
-  [record 6](0006-toolchain-as-argv-prefixes.md) end with it.
+* [Record 5](0005-compile-database-between-resolve-and-build.md) and
+  [record 6](0006-toolchain-as-argv-prefixes.md) ended with the old engine.
+* Paron on Linux builds only for iOS. The old engine also built command line tools for the computer
+  that it ran on.
+* On a Mac, an app is signed by Xcode with the keychain. The options `--identity` and `--profile`
+  are for Linux.
 
 ## The options that lost
 
 * **Keep our engine.** We would write the rules of Xcode again, one app at a time, and again after
   each new Xcode.
 * **Keep both.** Every feature would need two implementations and two sets of tests.
+* **Compile Swift Build for a Mac too.** It would be one more program to ship, for a computer that has
+  it already.

@@ -69,20 +69,6 @@ pub fn parse_summary(output: &str) -> Option<TestSummary> {
     })
 }
 
-/// The folders in `build` with the products that the tests of `target` use. A build of
-/// another target can leave products there that are not for these tests.
-pub fn product_folders(
-    project: &crate::pbxproj::PbxProject,
-    build: &Path,
-    target: &str,
-) -> std::io::Result<Vec<PathBuf>> {
-    // The system looks for them from another folder.
-    let build = std::path::absolute(build)?;
-    let targets = project.build_order(target).into_iter();
-    let others = targets.filter(|it| it != target);
-    Ok(others.map(|it| build.join(it)).collect())
-}
-
 /// The variables that name `folders` for the dynamic loader. `prefix` is in front of the
 /// names.
 pub(crate) fn library_folders<'a>(
@@ -106,14 +92,9 @@ fn search_path(folders: &[&Path], old: &OsStr) -> std::io::Result<OsString> {
 }
 
 /// Run `bundle` with the platform's agent in `device` (a simulator identifier or
-/// `booted`). The tests find the frameworks of the project in `folders`.
-pub fn run_bundle(
-    agent: &Path,
-    device: &str,
-    folders: &[PathBuf],
-    bundle: &Path,
-) -> std::io::Result<TestSummary> {
-    let folders = folders.iter().map(PathBuf::as_path);
+/// `booted`). The frameworks of the project that the tests use are beside it.
+pub fn run_bundle(agent: &Path, device: &str, bundle: &Path) -> std::io::Result<TestSummary> {
+    let folders = bundle.parent().into_iter();
     let output = Command::new("xcrun")
         .envs(library_folders("SIMCTL_CHILD_", folders)?)
         .args([
@@ -163,25 +144,6 @@ mod tests {
     #[test]
     fn output_without_a_summary_is_not_a_result() {
         assert!(parse_summary("dyld: Library not loaded").is_none());
-    }
-
-    #[test]
-    fn tests_find_the_products_of_their_own_dependencies() {
-        let text = r#"{ objects = {
-            A1 = {isa = PBXProject; targets = (T1, T2, T3); };
-            T1 = {isa = PBXNativeTarget; name = Tests; dependencies = (D1);
-                  productType = "com.apple.product-type.bundle.unit-test"; };
-            T2 = {isa = PBXNativeTarget; name = Part;
-                  productType = "com.apple.product-type.framework"; };
-            T3 = {isa = PBXNativeTarget; name = Other;
-                  productType = "com.apple.product-type.framework"; };
-            D1 = {isa = PBXTargetDependency; target = T2; };
-        }; rootObject = A1; }"#;
-        let project = crate::pbxproj::PbxProject::parse(text.as_bytes()).expect("parses");
-        // A relative folder: the tests run in another one.
-        let folders = product_folders(&project, Path::new(".build"), "Tests").expect("finds");
-        let here = std::env::current_dir().expect("a folder");
-        assert_eq!(folders, [here.join(".build/Part")]);
     }
 
     #[test]

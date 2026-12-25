@@ -13,9 +13,11 @@ paron xcodebuild -project MyApp.xcodeproj -target MyApp -sdk iphoneos build
 
 <pre class="pn-terminal" tabindex="0"><span class="ok">** BUILD SUCCEEDED **</span></pre>
 
-On Linux, the app is `.build/Build/Products/Debug-iphoneos/MyApp.app`, beside the project. On a Mac it is `.build/MyApp/MyApp.app`. Use `-derivedDataPath` for another folder.
+The app is `.build/Build/Products/Debug-iphoneos/MyApp.app`, beside the project. Use `-derivedDataPath` for another folder.
 
-Without `-sdk`, the project chooses the platform on Linux. On a Mac, Paron then builds for the Mac. That is for command line tools, not for iOS apps.
+Without `-sdk`, the project chooses the platform.
+
+On Linux, the engine is [Swift Build](https://github.com/matinzd/paron/blob/master/docs/SWIFT_BUILD.md), the one inside Xcode. On a Mac, Paron calls the `xcodebuild` of your Xcode.
 
 ## Look at a project
 
@@ -33,7 +35,7 @@ paron xcodebuild -project MyApp.xcodeproj -target MyApp -showBuildSettings
 
 ## Choose what to build
 
-- **A scheme.** `-scheme MyApp` reads the scheme, shared or personal, and builds its targets. On a Mac it builds only the first one, with a warning for the others.
+- **A scheme.** `-scheme MyApp` reads the scheme, shared or personal, and builds its targets.
 - **A configuration.** Without `-configuration`, Paron takes the one that the scheme runs with. With `-target`, it takes the default of the project.
 - **A build setting.** Put it at the end, as with `xcodebuild`:
 
@@ -49,8 +51,8 @@ The libraries and frameworks of the project that a target uses are built first.
 - Both project formats: `project.pbxproj` and the newer `project.xcproj`.
 - `.xcconfig` files, with `#include` and `$(inherited)`.
 - Swift, Objective-C, C, C++, Objective-C++ and assembly.
-- Swift packages in a folder or from a git address. On a Mac, only those without dependencies and resources.
-- On Linux, a workspace: `-workspace MyApp.xcworkspace -scheme MyApp`.
+- Swift packages in a folder or from a git address, with their dependencies and resources.
+- A workspace: `-workspace MyApp.xcworkspace -scheme MyApp`.
 
 ## When something is not supported
 

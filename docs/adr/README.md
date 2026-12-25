@@ -15,8 +15,8 @@ being true gets a dated note at the end of the record.
 | [0002](0002-build-with-apples-sdk.md) | Build with Apple's SDK; do not reimplement it | Accepted |
 | [0003](0003-rust-for-the-build-tool.md) | Write the build tool in Rust | Accepted |
 | [0004](0004-read-both-project-formats.md) | Read both project formats; `.pbxproj` first | Accepted |
-| [0005](0005-compile-database-between-resolve-and-build.md) | The compile database is the artefact between resolution and execution | Accepted |
-| [0006](0006-toolchain-as-argv-prefixes.md) | Model the toolchain as argv prefixes | Accepted |
+| [0005](0005-compile-database-between-resolve-and-build.md) | The compile database is the artefact between resolution and execution | Superseded by 0010 |
+| [0006](0006-toolchain-as-argv-prefixes.md) | Model the toolchain as argv prefixes | Superseded by 0010 |
 | [0007](0007-package-and-sign-the-app.md) | Packaging and signing are part of the pipeline | Accepted |
 | [0008](0008-verification-runs-on-linux-in-a-container.md) | Verify on Linux, in a container, with headless tests | Accepted |
 | [0010](0010-build-with-swift-build.md) | Build with Swift Build in the place of our own engine | Accepted |
