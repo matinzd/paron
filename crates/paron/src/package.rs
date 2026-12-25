@@ -159,7 +159,8 @@ pub fn compiled_counterpart(source: &Path) -> Option<PathBuf> {
     }
 }
 
-/// Copy a directory, keeping the symbolic links inside it as links.
+/// Copy a directory, keeping the symbolic links inside it as links. A file or a link that is there
+/// is replaced.
 pub(crate) fn copy_tree(source: &Path, destination: &Path) -> io::Result<()> {
     fs::create_dir_all(destination)?;
     for entry in fs::read_dir(source)? {
@@ -169,7 +170,13 @@ pub(crate) fn copy_tree(source: &Path, destination: &Path) -> io::Result<()> {
         let kind = entry.file_type()?;
         if kind.is_dir() {
             copy_tree(&path, &target)?;
-        } else if kind.is_symlink() {
+            continue;
+        }
+        match fs::remove_file(&target) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
+        if kind.is_symlink() {
             symlink(&fs::read_link(&path)?, &target)?;
         } else {
             fs::copy(&path, &target)?;

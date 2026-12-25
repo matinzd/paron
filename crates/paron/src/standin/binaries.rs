@@ -810,6 +810,15 @@ mod tests {
         assert_eq!(read("Compatibility Header/Pod-Swift.h"), "new");
         ditto("Compatibility Header", "all/Headers").unwrap();
         assert_eq!(read("all/Headers/Pod.h"), "new");
+        // Again, with a link that is there now.
+        for original in ["Pod.h", "Pod-Swift.h"] {
+            let link = path("Compatibility Header/Link.h");
+            let _ = fs::remove_file(&link);
+            crate::package::symlink(Path::new(original), Path::new(&link)).unwrap();
+            ditto("Compatibility Header", "all/Headers").unwrap();
+            let copy = fs::read_link(path("all/Headers/Link.h")).unwrap();
+            assert_eq!(copy, Path::new(original));
+        }
 
         let error = ditto("none", "copy").unwrap_err().to_string();
         assert!(error.contains(&path("none")), "{error}");

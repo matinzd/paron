@@ -53,7 +53,7 @@ Reviews and formats that are not known yet decide the date more than the rest.
 * **`-exportArchive`.** `--ipa` writes an `.ipa` with the signature of the archive. Xcode can sign an
   archive again for the App Store or for testers, as an options file says.
 * **CocoaPods.** `-workspace` builds, with the scripts of CocoaPods, and all pods of one app built in
-  a trial ([`SWIFT_BUILD.md`](SWIFT_BUILD.md#an-app-with-cocoapods)). That app has to be tried again.
+  a trial ([`SWIFT_BUILD.md`](SWIFT_BUILD.md#an-app-with-cocoapods)). That app has to be started again.
   Aggregate targets have no scheme of their own in `-list`.
 * **React Native.** Its apps use CocoaPods, Node and the Hermes compiler. Not tried yet.
 * **An app icon that is not there.** When `ASSETCATALOG_COMPILER_APPICON_NAME` names an icon that

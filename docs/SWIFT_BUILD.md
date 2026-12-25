@@ -120,25 +120,24 @@ accepts them. In an app for a device, the pod has the signature of the certifica
 ### An app with CocoaPods
 
 [SwiftHub](https://github.com/khoren93/SwiftHub) (commit `5f44f53`) is an open source app
-with 60 pods, which have 91 targets. It was tried twice. The first time, `pod install` ran on a Mac.
-The second time, everything ran on Linux.
+with 60 pods, which have 91 targets. It was tried three times. The first time, `pod install` ran on a Mac.
+After that, everything ran on Linux.
 
 * **The description is right.** `paron pif` describes the 94 targets as Xcode does. The only
   differences are the type of the privacy files and a path for the results of tests.
 * **All the pods build**, and so does the app, with the Swift names of its 123 texts and its images.
-* **The script that copies the pods stopped the build.** It calls `/usr/bin/codesign`. With the
-  `codesign` of `paron tools` at that place, it ran, and Apple's `codesign --verify --deep --strict`
-  accepted the app. [`paron` does this itself now](#the-scripts-of-cocoapods).
+* **The scripts of CocoaPods run**, without a change to the system. The first two times, the build
+  stopped at `/usr/bin/codesign`. With the `codesign` of `paron tools` at that place, Apple's
+  `codesign --verify --deep --strict` accepted the app. [`paron` does this itself
+  now](#the-scripts-of-cocoapods), and the app of the third build has its 48 frameworks, each with a
+  signature. The script that copies the XCFrameworks of three pods runs too.
 * **The app started, and then stopped at its first icon.** Its icons are PDF files, which `paron`
   could not draw then. With only `Assets.car` from the build of Xcode, the app ran and its first screen
   looked the same. `paron` draws the 68 icons now, and a test app in the simulator finds each one by
-  its name. SwiftHub itself was not built again since.
+  its name. The app of the third build was not started.
 
 Apart from the PDF files, one image of a pod and two libraries that Xcode adds for its previews, the
-app has the same files as the one of Xcode. The first build took 3 min 48 s with 4 processors, up to
-the first missing name.
-
-So the gaps are in `paron`, not in Swift Build.
+app had the same files as the one of Xcode. The third build took 4 min 20 s with 4 processors.
 
 `pod install` works on Linux with two variables. The container of Swift sets `SWIFT_VERSION` to
 `swift-6.4.4-RELEASE`, which CocoaPods cannot read, so it must be unset. The archives of three pods of
