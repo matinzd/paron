@@ -72,21 +72,20 @@ pub(crate) const LLVM_TOOLS: [&str; 6] = [
 
 /// Where the tools of LLVM can be: beside the linker, or else on the `PATH`.
 pub(crate) fn llvm_folders() -> Vec<PathBuf> {
+    // The folder of this program may be on the `PATH`, with a tool of the same name.
+    let own = std::env::current_exe().unwrap_or_default();
     let path = std::env::var_os("PATH").unwrap_or_default();
     ios::find_macho_linker()
         .into_iter()
-        .chain(std::env::split_paths(&path))
+        .chain(std::env::split_paths(&path).filter(|folder| Some(folder.as_path()) != own.parent()))
         .collect()
 }
 
 /// Run a tool of LLVM.
 fn run_llvm(name: &str, args: &[String]) -> Result<i32> {
     debug_assert!(name == "ld64.lld" || LLVM_TOOLS.contains(&name), "{name}");
-    // The folder of this program may be on the `PATH`, with a tool of the same name.
-    let own = std::env::current_exe()?;
     let program = llvm_folders()
         .into_iter()
-        .filter(|folder| Some(folder.as_path()) != own.parent())
         .map(|folder| folder.join(name))
         .find(|program| program.is_file())
         .ok_or_else(|| {
