@@ -33,6 +33,9 @@ CI job can compile them and hand them to the Linux build.
 * PNG, JPEG and HEIC images, by scale and by device (iPhone, iPad, CarPlay), with
   rendering intents and with variants for light, dark and high contrast, in folders with
   or without a namespace.
+* PDF and SVG images, which many apps use for icons. `paron` draws them at 1x, 2x and 3x, and
+  stores the file too, as `actool` does. With `preserves-vector-representation`, the system can
+  draw the file itself at a larger size.
 * Colours, with the same variants and with one for Display P3, and system colours. The
   accent colour of the target becomes the app's tint, and a widget gets its background colour.
 * The app icon that `ASSETCATALOG_COMPILER_APPICON_NAME` names, from one 1024×1024 image or one
@@ -48,6 +51,14 @@ The result was compared with `actool`'s in the iOS 27.2 simulator: the same imag
 for each scale, device and appearance, a colour has the same components, and the icon
 shows on the home screen.
 [`CAR.md`](CAR.md) records the format.
+
+A PDF or an SVG is drawn by [hayro](https://github.com/LaurenzV/hayro) and
+[resvg](https://github.com/linebender/resvg), on a Mac too. The pictures are not the same
+as `actool`'s bit for bit, but the difference is hard to see. In 355 open source icons (68 PDF and
+287 SVG), at three sizes, the average difference of a pixel is less than 1 of 255. The largest is at
+the edges of shapes. The tests compare each picture in
+[`fixtures/VectorImages`](../fixtures/VectorImages) with the one of `actool`.
+[`LIMITATIONS.md`](LIMITATIONS.md#asset-catalogues) says what differs more.
 
 A launch storyboard compiles like any other one. When it has a part that `paron` does not know, the
 app gets an empty launch screen, with a warning, and the build goes on.

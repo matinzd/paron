@@ -40,6 +40,7 @@ crates/
       standin/        does the work of Apple's tools that Swift Build calls
       swift/          what a Swift toolchain for Linux does not have for iOS
     tests/            integration tests against the public API
+  vector/             draws PDF and SVG images, with the libraries that needs
   inventory/          a development tool: what Apple's tools accept, and what `paron` covers
 fixtures/             Xcode projects and compiled artefacts the tests read
 ```

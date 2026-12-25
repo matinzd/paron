@@ -19,6 +19,8 @@ pub struct Asset {
 /// What a rendition is, as the number it is filed under.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Part {
+    /// The file of a drawing that the system may draw itself.
+    Vector = 42,
     #[default]
     Image = 181,
     Color = 217,
@@ -438,7 +440,7 @@ impl PageShape {
 mod tests {
     use super::*;
     use crate::assets::car::Car;
-    use crate::assets::rendition::{Intent, bitmap};
+    use crate::assets::rendition::{Intent, Origin, bitmap};
 
     fn image(name: &str, variant: Variant) -> Asset {
         let blue = [255, 0, 0, 255];
@@ -446,7 +448,15 @@ mod tests {
             name: name.to_string(),
             renditions: vec![(
                 variant,
-                bitmap(4, 4, &[blue; 16], Intent::Automatic, 1, "sample.png"),
+                bitmap(
+                    4,
+                    4,
+                    &[blue; 16],
+                    Intent::Automatic,
+                    Origin::default(),
+                    1,
+                    "sample.png",
+                ),
             )],
         }
     }

@@ -102,9 +102,10 @@ The second time, everything ran on Linux.
 * **The script that copies the pods stops the build.** It calls `/usr/bin/codesign`, which Linux does
   not have. With the `codesign` of `paron tools` at that place, it runs, and Apple's `codesign --verify
   --deep --strict` accepts the app.
-* **The app starts, and then stops at its first icon.** Its icons are PDF files, which `paron` ships
-  as loose files, with a warning. With only `Assets.car` from the build of Xcode, the app runs and
-  its first screen looks the same.
+* **The app started, and then stopped at its first icon.** Its icons are PDF files, which `paron`
+  could not draw then. With only `Assets.car` from the build of Xcode, the app ran and its first screen
+  looked the same. `paron` draws the 68 icons now, and a test app in the simulator finds each one by
+  its name. SwiftHub itself was not built again since.
 
 Apart from the PDF files, one image of a pod and two libraries that Xcode adds for its previews, the
 app has the same files as the one of Xcode. The first build took 3 min 48 s with 4 processors, up to

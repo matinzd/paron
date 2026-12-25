@@ -97,8 +97,17 @@ warning for each thing it leaves out. A damaged `Contents.json` stops the build.
   without a colour space that `paron` knows. `actool` gives the first white.
 * **Icon Composer files** (`.icon`) are copied into the app as they are, so the app has a
   blank icon.
-* **PDF and SVG images, and a PNG that is not sRGB** ship as loose files. The app finds such
-  a PNG by its name. It does not find the others without their extension.
+* **A PNG that is not sRGB** ships as a loose file. The app finds it by its name.
+* **Text in a PDF or an SVG** needs its font. `paron` draws text only when the font is in the PDF.
+  For other text there is a warning, and the fix is to turn it into outlines.
+* **A PDF or an SVG that `paron` cannot read** ships as a loose file, with a warning. The app finds
+  it only with its extension.
+* **A picture of a PDF or an SVG looks a little different in some cases**: print colours (CMYK), a
+  blur, a mask, and lines of a PDF without a width. In a few cases `actool` does not follow the SVG
+  standard and `paron` does: `mix-blend-mode`, arcs with flags written together (`01-2`),
+  `fill-opacity` without a fill, and some filters.
+* **A PDF that is kept as a vector** is copied with all its pages and its rotation. iOS draws the
+  first page, as with `actool`, but it turns the page. There is a warning for both.
 * **The file is larger than `actool`'s**, which predicts pixels before it compresses them.
 * **A single 1024×1024 icon is not resized into loose files**, with a warning. The home
   screen takes it from `Assets.car`.
