@@ -47,6 +47,21 @@ fn run_resources_command(args: &[String]) -> i32 {
     paron::resources::run_cli(&project, &base_dir, &target)
 }
 
+/// `paron tools <folder>`.
+fn run_tools_command(args: &[String]) -> i32 {
+    let [folder] = args else {
+        eprintln!("usage: paron tools <folder>");
+        return 2;
+    };
+    match paron::standin::install(folder.as_ref()) {
+        Ok(()) => 0,
+        Err(error) => {
+            eprintln!("paron tools: {error}");
+            1
+        }
+    }
+}
+
 /// `paron pif <project or workspace>`.
 fn run_pif_command(args: &[String]) -> i32 {
     let [path] = args else {
@@ -354,6 +369,11 @@ fn main() {
     // `paron pif` writes a project as the input of Swift Build, for the trial of that engine.
     if args.first().map(String::as_str) == Some("pif") {
         std::process::exit(run_pif_command(&args[1..]));
+    }
+
+    // `paron tools` makes the folder of tools that Swift Build calls.
+    if args.first().map(String::as_str) == Some("tools") {
+        std::process::exit(run_tools_command(&args[1..]));
     }
 
     // `paron xcodebuild ...` speaks the familiar xcodebuild command line.

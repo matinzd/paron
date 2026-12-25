@@ -20,32 +20,7 @@ fi
 root=$(cd "$(dirname "$0")/.." && pwd)
 paron=$(realpath "${PARON:-$root/target/release/paron}")
 out=$(realpath -m "${OUT:-$root/build/swift-build/$target}")
-tools=$out/tools
-mkdir -p "$tools"
-
-# Paron takes the place of the tool whose name it has. Swift Build follows a symbolic
-# link before it starts a tool, which loses that name, so these are copies.
-for tool in ibtool actool xcstringstool; do cp "$paron" "$tools/$tool"; done
-# LLVM has the other tools. Two of them don't know all that Swift Build asks.
-ln -sf "$(command -v dsymutil-21)" "$tools/dsymutil"
-ln -sf "$(command -v llvm-lipo-21)" "$tools/lipo"
-cat > "$tools/libtool" <<'SH'
-#!/bin/sh
-[ "$1" = -V ] && { echo "Apple Inc. version cctools-1040"; exit; }
-exec llvm-libtool-darwin-21 "$@"
-SH
-cat > "$tools/strip" <<'SH'
-#!/bin/bash
-args=()
-for arg in "$@"; do [ "$arg" = -no_atom_info ] || args+=("$arg"); done
-exec llvm-strip-21 "${args[@]}"
-SH
-# iOS also reads a picture that is not made smaller.
-cat > "$tools/copypng" <<'SH'
-#!/bin/bash
-exec cp "${@: -2}"
-SH
-chmod +x "$tools/libtool" "$tools/strip" "$tools/copypng"
+"$paron" tools "$out/tools"
 
 platform=iPhoneOS triple=arm64-apple-ios17.0
 [ "$sdk" = iphonesimulator ] && platform=iPhoneSimulator triple=$triple-simulator
@@ -71,15 +46,12 @@ table = {
     "ARCHS": "arm64",
     "ONLY_ACTIVE_ARCH": "YES",
     "CODE_SIGNING_ALLOWED": "NO",
-    "ALTERNATE_LINKER": "/usr/bin/ld64.lld-21",
-    "OTHER_LDFLAGS": f"$(inherited) -mlinker-version=1000 " + shlex.quote(f"{out}/availability-{sdk}.o"),
+    "OTHER_LDFLAGS": "$(inherited) " + shlex.quote(f"{out}/availability-{sdk}.o"),
     "SWIFT_RESOURCE_DIR": swift,
     "OTHER_SWIFT_FLAGS": f"$(inherited) {macros} -Xfrontend -enable-cross-import-overlays",
-    "STRIP": f"{out}/tools/strip",
-    "LIBTOOL": f"{out}/tools/libtool",
-    "DSYMUTIL": f"{out}/tools/dsymutil",
-    # The copy into an app calls /usr/bin/strip, which does not know the format.
-    "PBXCP_STRIP_UNSIGNED_BINARIES": "NO",
+    "TOOLCHAINS": "paron.tools $(inherited)",
+    # This needs sandbox-exec, which only a Mac has.
+    "DISABLE_TASK_SANDBOXING": "YES",
     # Nothing takes the place of these tools yet.
     "LM_SKIP_METADATA_EXTRACTION": "YES",
     "GENERATE_INTERMEDIATE_TEXT_BASED_STUBS": "NO",
@@ -125,7 +97,9 @@ json.dump(request, open(f"{out}/request.json", "w"))
 PY
 
 code=0
-PATH=$tools:$PATH XCODE_EXTRA_PLATFORM_FOLDERS=$PLATFORMS "$SWIFT_BUILD/swbuild" build "$out/project.pif" \
+# clang looks for the linker in COMPILER_PATH before the folder that it is in.
+EXTERNAL_TOOLCHAINS_DIR=$out/tools COMPILER_PATH=$out/tools/Paron.xctoolchain/usr/bin \
+XCODE_EXTRA_PLATFORM_FOLDERS=$PLATFORMS "$SWIFT_BUILD/swbuild" build "$out/project.pif" \
     --target "$target" --derivedDataPath "$out" --buildRequestFile "$out/request.json" \
     > "$out/log.jsonl" 2>&1 || code=$?
 python3 - "$out/log.jsonl" <<'PY'

@@ -1,8 +1,10 @@
-//! `ibtool`, `actool` and `xcstringstool` for a build engine that calls them, which Swift Build does.
+//! The tools of Xcode that a build engine calls, which Swift Build does.
 //!
-//! paron takes their place when it is started by one of these names, for example through a
-//! link. It knows the calls that Swift Build makes, and stops at any other option. This is
-//! for the trial of that engine, like [`crate::pif`].
+//! paron takes the place of a tool when it is started by its name: `paron tools <folder>` makes
+//! a folder of them. It knows the calls that Swift Build makes, and stops at any other option.
+//! This is for the trial of that engine, like [`crate::pif`].
+
+mod binaries;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -64,22 +66,65 @@ const VALUES: &[&str] = &[
     "--widget-background-color",
 ];
 
+/// What the setting `TOOLCHAINS` calls the toolchain that [`install`] writes. Swift Build has
+/// other settings for one whose name starts with `org.swift`.
+const TOOLCHAIN: &str = "paron.tools";
+
 /// The name of the tool that a program name stands for.
 pub fn tool(program: &str) -> Option<&'static str> {
     let name = Path::new(program).file_name()?;
-    let tools = ["ibtool", "actool", "xcstringstool"];
-    tools.into_iter().find(|tool| name == *tool)
+    all_tools().find(|tool| name == *tool)
+}
+
+fn all_tools() -> impl Iterator<Item = &'static str> {
+    let resources = ["ibtool", "actool", "xcstringstool"];
+    resources.into_iter().chain(binaries::TOOLS.iter().copied())
+}
+
+/// `paron tools <folder>`: write `Paron.xctoolchain` into `folder`, where this program has the
+/// name of every tool.
+///
+/// Swift Build reads the toolchains in the folder that `EXTERNAL_TOOLCHAINS_DIR` names, and the
+/// setting `TOOLCHAINS` puts one before the others. On the `PATH` the tools would come after
+/// the ones of Linux in `/usr/bin`, such as `strip`.
+pub fn install(folder: &Path) -> Result<()> {
+    let program = std::env::current_exe()?;
+    let toolchain = folder.join("Paron.xctoolchain");
+    let tools = toolchain.join("usr/bin");
+    fs::create_dir_all(&tools)?;
+    for tool in all_tools() {
+        let target = tools.join(tool);
+        match fs::remove_file(&target) {
+            Err(error) if error.kind() != ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
+        // Swift Build follows a symbolic link before it starts a tool, which loses the name.
+        // A hard link keeps it, but can't go to another disk.
+        fs::hard_link(&program, &target).or_else(|_| fs::copy(&program, &target).map(|_| ()))?;
+    }
+    let text = |key: &str, value: &str| (key.to_string(), Plist::String(value.to_string()));
+    let info = PlistDict::from_entries(vec![
+        text("DisplayName", "Paron"),
+        text("Identifier", TOOLCHAIN),
+        text("Version", env!("CARGO_PKG_VERSION")),
+    ]);
+    fs::write(toolchain.join("Info.plist"), to_xml(&Plist::Dict(info)))
 }
 
 /// Do what the tool does, and return the exit status.
 pub fn run_cli(tool: &str, args: &[String]) -> i32 {
-    let done = Call::parse(args).and_then(|call| match tool {
-        "ibtool" => interface(&call),
-        "xcstringstool" => strings(&call),
-        _ => assets(&call),
-    });
+    let done = if binaries::TOOLS.contains(&tool) {
+        binaries::run(tool, args)
+    } else {
+        let done = Call::parse(args).and_then(|call| match tool {
+            "ibtool" => interface(&call),
+            "xcstringstool" => strings(&call),
+            _ => assets(&call),
+        });
+        done.map(|()| 0)
+    };
     match done {
-        Ok(()) => 0,
+        Ok(status) => status,
         Err(error) => {
             // The form in which Swift Build finds an error in the output.
             eprintln!("error: {tool}: {error}");
@@ -321,15 +366,18 @@ fn assets(call: &Call<'_>) -> Result<()> {
     }
     call.write_info(info)?;
     if let Some(path) = call.value("--export-dependency-info") {
-        fs::write(path, dependencies(&call.inputs, &outputs))?;
+        fs::write(
+            path,
+            dependencies(&format!("actool-{}", VERSION.0), &call.inputs, &outputs),
+        )?;
     }
     Ok(())
 }
 
 /// The list of files that a build engine reads to know when to call the tool again: the
 /// tool, what it read and what it wrote, each with a byte for its kind and a zero at the end.
-fn dependencies(inputs: &[&Path], outputs: &[PathBuf]) -> Vec<u8> {
-    let mut list = format!("\0actool-{}\0", VERSION.0).into_bytes();
+fn dependencies(tool: &str, inputs: &[&Path], outputs: &[PathBuf]) -> Vec<u8> {
+    let mut list = format!("\0{tool}\0").into_bytes();
     let inputs = inputs.iter().map(|path| (0x10, *path));
     let outputs = outputs.iter().map(|path| (0x40, path.as_path()));
     for (kind, path) in inputs.chain(outputs) {
@@ -362,7 +410,22 @@ mod tests {
     fn a_program_name_chooses_the_tool() {
         assert_eq!(tool("/tools/ibtool"), Some("ibtool"));
         assert_eq!(tool("actool"), Some("actool"));
+        assert_eq!(tool("/tools/ld"), Some("ld"));
         assert_eq!(tool("/usr/bin/paron"), None);
+    }
+
+    #[test]
+    fn a_folder_gets_every_tool() {
+        let out = folder("tools");
+        // The second time replaces the first ones.
+        install(&out).unwrap();
+        install(&out).unwrap();
+        let out = out.join("Paron.xctoolchain");
+        let info = fs::read_to_string(out.join("Info.plist")).unwrap();
+        assert!(info.contains("<string>paron.tools</string>"), "{info}");
+        for tool in all_tools() {
+            assert!(out.join("usr/bin").join(tool).is_file(), "{tool}");
+        }
     }
 
     #[test]
