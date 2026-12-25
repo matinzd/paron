@@ -377,7 +377,13 @@ fn strings(call: &Call<'_>) -> Result<()> {
     let table = input.file_stem().unwrap_or_default().to_string_lossy();
     let compiled = crate::xcstrings::compile(&text, &table, &languages)
         .map_err(|error| Error::new(ErrorKind::InvalidData, error))?;
-    for file in compiled {
+    // The dry run comes first, and would say them twice.
+    if !call.has("--dry-run") {
+        for warning in &compiled.warnings {
+            eprintln!("{}: warning: {warning}", input.display());
+        }
+    }
+    for file in compiled.files {
         let target = Path::new(folder).join(&file.path);
         if call.has("--dry-run") {
             println!("{}", target.display());

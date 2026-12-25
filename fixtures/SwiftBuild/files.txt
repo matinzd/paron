@@ -58,8 +58,10 @@ PkgInfo
 _CodeSignature/CodeResources
 de.lproj/Errors.strings
 de.lproj/Localizable.strings
+de.lproj/Localizable.stringsdict
 en.lproj/Errors.strings
 en.lproj/Localizable.strings
+en.lproj/Localizable.stringsdict
 
 HelloStoryboard:
 AppIcon60x60@2x.png

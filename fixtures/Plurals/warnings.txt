@@ -1,0 +1,6 @@
+Cannot reliably infer argument number for plural variation because %d is used in multiple positions. Use an explicit substitution instead. (en: a42)
+Cannot reliably infer argument number for plural variation because %d is used in multiple positions. Use an explicit substitution instead. (en: a6)
+Cannot reliably infer argument number for plural variation because %d is used in multiple positions. Use an explicit substitution instead. (en: a7)
+Cannot reliably infer argument number for plural variation because %d is used in multiple positions. Use an explicit substitution instead. (en: a9)
+Cannot reliably infer argument number for plural variation because %lld is used in multiple positions. Use an explicit substitution instead. (en: a27)
+Cannot reliably infer argument number for plural variation because %lld is used in multiple positions. Use an explicit substitution instead. (en: a28)
