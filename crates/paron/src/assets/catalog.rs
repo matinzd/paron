@@ -842,7 +842,12 @@ fn encode_images(
 }
 
 fn vector_kind(entry: &Entry<'_>, bytes: &[u8]) -> Option<VectorKind> {
-    if bytes.starts_with(b"%PDF-") {
+    let is_raster = bytes.starts_with(png::SIGNATURE)
+        || bytes.starts_with(jpeg::SIGNATURE)
+        || heif::is_heif(bytes);
+    let is_named_pdf = extension(&entry.path).eq_ignore_ascii_case("pdf");
+    // A PDF can have other bytes before its signature. An image with a wrong name is still an image.
+    if bytes.starts_with(b"%PDF-") || (is_named_pdf && !is_raster) {
         Some(VectorKind::Pdf)
     } else if extension(&entry.path).eq_ignore_ascii_case("svg") {
         Some(VectorKind::Svg)
@@ -1187,6 +1192,35 @@ mod tests {
                 "Icon.imageset: a.pdf: its page has a rotation, which the system adds when it \
                  draws the vector"
             ]
+        );
+    }
+
+    #[test]
+    fn a_pdf_is_known_by_its_name_too() {
+        let catalog = catalog("pdf_names");
+        let png = fs::read(crate::test_fixtures::fixture(PNG)).unwrap();
+        let pdf = crate::test_fixtures::fixture("VectorImages/circle.pdf");
+        let pdf = fs::read(pdf).unwrap();
+        let late = [&[b'\n'; 1500], pdf.as_slice()].concat();
+        for (name, bytes) in [
+            ("Late", late.as_slice()),
+            ("Image", &png),
+            ("Broken", b"not a drawing"),
+        ] {
+            let set = catalog.join(name).with_extension("imageset");
+            fs::create_dir(&set).unwrap();
+            let contents = r#"{"images":[{"filename":"a.pdf","idiom":"universal"}]}"#;
+            fs::write(set.join("Contents.json"), contents).unwrap();
+            fs::write(set.join("a.pdf"), bytes).unwrap();
+        }
+        let compiled = compile_one(&catalog, Options::default());
+        // Three pictures and the drawing of one, and the picture of the other.
+        let names = ["Image", "Late"].map(str::to_string).to_vec();
+        assert_eq!(summary(&compiled), (names, 5));
+        let warnings = warnings(&compiled);
+        assert!(
+            warnings[0].starts_with("Broken.imageset: a.pdf: invalid PDF: shipped as loose files"),
+            "{warnings:?}"
         );
     }
 

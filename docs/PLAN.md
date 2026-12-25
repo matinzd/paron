@@ -53,6 +53,9 @@ Reviews and formats that are not known yet decide the date more than the rest.
 * **A flat icon from an Icon Composer file.** Draw the layers of a `.icon` over its
   background and compile the result as a 1024×1024 app icon. A layer is
   often an SVG, which `paron` can draw.
+* **PDF and SVG images like the ones of `actool` in every case.** Text in an SVG, text in a PDF
+  without its font, print colours, blurs, masks and lines without a width
+  ([issue 179](https://github.com/matinzd/paron/issues/179)).
 * **The rest of asset catalogues.** Image sets, colour sets and the app icon compile
   ([`CAR.md`](CAR.md)). Left out with a warning: symbols, data sets, sprite atlases,
   dark and tinted icons, slicing, and images for a size class or a display gamut. The
