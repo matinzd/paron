@@ -16,8 +16,7 @@ the stage table in [`FEATURES.md`](FEATURES.md).
 5. **App Intents.** The macros on Linux, and the description that the system reads.
 6. **Ready to release.** Core Data models, a release to download, and the checks below.
 
-Later: a command that takes the arguments of `ibtool`, a check on iOS 16 in GitHub Actions, and
-Windows.
+Later: a command that takes the arguments of `ibtool`, and Windows.
 
 ### Ready for production
 
