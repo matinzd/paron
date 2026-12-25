@@ -30,7 +30,7 @@ apps for the simulator, with `paron` in the place of the tools of Xcode:
 | `HelloStoryboard` | A storyboard with an outlet, an image and an icon. Also built for a device | Runs |
 | `HelloSwiftUI` | SwiftUI and macros | Runs |
 | `HelloAssets` | Objective-C, a catalogue and translations | Runs |
-| `HelloResources` | The names of images, colours and texts in Swift | Not tried yet with the one for Linux |
+| `HelloResources` | The names of images, colours and texts in Swift, and plurals | Runs |
 | `HelloRealistic` | Configuration files, a static library | Runs |
 | `SwiftBuild/TwoProjects` | A workspace: an app, and a framework from another project | Runs |
 | `HelloFrameworks` | Five targets, one of them a static framework | Runs |
@@ -93,13 +93,15 @@ This is where Swift Build helps most.
 ### An app with CocoaPods
 
 [SwiftHub](https://github.com/khoren93/SwiftHub) (commit `5f44f53`) is an open source app
-with 60 pods, which have 91 targets. `pod install` ran on a Mac first.
+with 60 pods, which have 91 targets. It was tried twice. The first time, `pod install` ran on a Mac.
+The second time, everything ran on Linux.
 
 * **The description is right.** `paron pif` describes the 94 targets as Xcode does. The only
   differences are the type of the privacy files and a path for the results of tests.
-* **All the pods build**, and the two scripts that CocoaPods adds to this app run.
-* **The app builds with help.** It uses the Swift names of its texts and images, which `paron` could
-  not write then. For this trial they came from the build of Xcode.
+* **All the pods build**, and so does the app, with the Swift names of its 123 texts and its images.
+* **The script that copies the pods stops the build.** It calls `/usr/bin/codesign`, which Linux does
+  not have. With the `codesign` of `paron tools` at that place, it runs, and Apple's `codesign --verify
+  --deep --strict` accepts the app.
 * **The app starts, and then stops at its first icon.** Its icons are PDF files, which `paron` ships
   as loose files, with a warning. With only `Assets.car` from the build of Xcode, the app runs and
   its first screen looks the same.
@@ -108,7 +110,12 @@ Apart from the PDF files, one image of a pod and two libraries that Xcode adds f
 app has the same files as the one of Xcode. The first build took 3 min 48 s with 4 processors, up to
 the first missing name.
 
-So both gaps are in `paron`, not in Swift Build.
+So the gaps are in `paron`, not in Swift Build.
+
+`pod install` works on Linux with two variables. The container of Swift sets `SWIFT_VERSION` to
+`swift-6.4.4-RELEASE`, which CocoaPods cannot read, so it must be unset. The archives of three pods of
+Google have hidden files of a Mac, and CocoaPods then leaves the folder of the pod empty, without an
+error. `TAR_OPTIONS="--exclude=._*"` prevents that.
 
 The container needed more for the scripts: `rsync`, `file` and `bsdextrautils`, and a `/bin/sh` that
 is `bash`, as on a Mac. SwiftLint and the code generator of Apollo are programs for the Mac in their
