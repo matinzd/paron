@@ -50,6 +50,17 @@ Info.plist
 PkgInfo
 _CodeSignature/CodeResources
 
+HelloResources:
+Assets.car
+HelloResources
+Info.plist
+PkgInfo
+_CodeSignature/CodeResources
+de.lproj/Errors.strings
+de.lproj/Localizable.strings
+en.lproj/Errors.strings
+en.lproj/Localizable.strings
+
 HelloStoryboard:
 AppIcon60x60@2x.png
 Assets.car

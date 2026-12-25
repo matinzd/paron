@@ -196,36 +196,7 @@ impl Compiler<'_> {
                         }
                     }
                 }
-                "symbolset"
-                | "dataset"
-                | "spriteatlas"
-                | "launchimage"
-                | "brandassets"
-                | "stickerpack"
-                | "stickersequence"
-                | "sticker"
-                | "stickersiconset"
-                | "imagestack"
-                | "imagestacklayer"
-                | "cubetextureset"
-                | "textureset"
-                | "mipmapset"
-                | "arresourcegroup"
-                | "arimageset"
-                | "arobjectset"
-                | "complicationset"
-                | "gcdashboardimage"
-                | "gcleaderboard"
-                | "gcleaderboardset"
-                | "iconset"
-                | "solidimagestack"
-                | "solidimagestacklayer"
-                | "glyphset"
-                | "iconbadgeset"
-                | "iconstack"
-                | "iconstackgroup"
-                | "modelset"
-                | "sidebariconset" => {
+                other if is_other_set(other) => {
                     self.warn(
                         &path,
                         &format!("a `.{extension}` is not supported: left out"),
@@ -659,8 +630,45 @@ impl Compiler<'_> {
     }
 }
 
+/// Whether a folder in a catalogue has something that is not supported.
+pub(super) fn is_other_set(extension: &str) -> bool {
+    matches!(
+        extension,
+        "symbolset"
+            | "dataset"
+            | "spriteatlas"
+            | "launchimage"
+            | "brandassets"
+            | "stickerpack"
+            | "stickersequence"
+            | "sticker"
+            | "stickersiconset"
+            | "imagestack"
+            | "imagestacklayer"
+            | "cubetextureset"
+            | "textureset"
+            | "mipmapset"
+            | "arresourcegroup"
+            | "arimageset"
+            | "arobjectset"
+            | "complicationset"
+            | "gcdashboardimage"
+            | "gcleaderboard"
+            | "gcleaderboardset"
+            | "iconset"
+            | "solidimagestack"
+            | "solidimagestacklayer"
+            | "glyphset"
+            | "iconbadgeset"
+            | "iconstack"
+            | "iconstackgroup"
+            | "modelset"
+            | "sidebariconset"
+    )
+}
+
 /// The `Contents.json` of a set or a folder, which a folder may do without.
-fn contents(folder: &Path) -> Result<Json, String> {
+pub(super) fn contents(folder: &Path) -> Result<Json, String> {
     let path = folder.join("Contents.json");
     if !path.exists() {
         return Ok(Json::Null);
@@ -669,7 +677,7 @@ fn contents(folder: &Path) -> Result<Json, String> {
     json::parse(&text).map_err(|error| format!("{}: {error}", path.display()))
 }
 
-fn list<'a>(contents: &'a Json, key: &str) -> impl Iterator<Item = &'a Json> {
+pub(super) fn list<'a>(contents: &'a Json, key: &str) -> impl Iterator<Item = &'a Json> {
     let items = match contents.get(key) {
         Some(Json::Array(items)) => items.as_slice(),
         _ => &[],
@@ -699,7 +707,7 @@ fn extension(path: &Path) -> &str {
         .unwrap_or("png")
 }
 
-fn text<'a>(json: &'a Json, key: &str) -> Option<&'a str> {
+pub(super) fn text<'a>(json: &'a Json, key: &str) -> Option<&'a str> {
     json.get(key).and_then(Json::as_str)
 }
 

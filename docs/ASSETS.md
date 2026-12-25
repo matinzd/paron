@@ -53,3 +53,21 @@ A launch storyboard compiles like any other one. When it has a part that `paron`
 app gets an empty launch screen, with a warning, and the build goes on.
 
 What is left out or stops the build is in [`LIMITATIONS.md`](LIMITATIONS.md).
+
+## Names in code
+
+Xcode writes code for a catalogue, so that an app can say `Image(.photo)`, `Color(.brand)` and
+`Text(.welcome)`. `paron` writes the same code, in the place of `actool` and `xcstringstool`:
+
+* **Images and colours** have their names in Swift and in Objective-C, with
+  `ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS`, which is on by default.
+  `ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS` adds the ones for `UIImage`,
+  `UIColor` and the other classes. Before iOS 17 they use the types that Xcode writes for it.
+* **Texts** have names with `STRING_CATALOG_GENERATE_SYMBOLS`, which is on in new projects. Only
+  texts that a person added by hand have one. `%(name)@` in a text is an argument with that name,
+  and the texts of `Errors.xcstrings` are in `.Errors`.
+
+`myPhoto` for `my-photo` is one of many rules. The tests compare more than 1000 names, and the code
+of a catalogue with hundreds of texts, with those of Xcode 27.2
+([`fixtures/ResourceNames`](../fixtures/ResourceNames)). When a text can't have a name, or two would
+have the same one, the build stops with the message of Xcode.

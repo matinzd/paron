@@ -46,8 +46,8 @@ Reviews and formats that are not known yet decide the date more than the rest.
 * **`-exportArchive`.** `--ipa` writes an `.ipa` with the signature of the archive. Xcode can sign an
   archive again for the App Store or for testers, as an options file says.
 * **CocoaPods.** `-workspace` builds, and all pods of one app built in a trial
-  ([`SWIFT_BUILD.md`](SWIFT_BUILD.md#an-app-with-cocoapods)). Its app still needs the names of
-  resources in Swift and PDF images. Aggregate targets have no scheme of their own in `-list`.
+  ([`SWIFT_BUILD.md`](SWIFT_BUILD.md#an-app-with-cocoapods)). Its app still needs PDF
+  images. Aggregate targets have no scheme of their own in `-list`.
 * **React Native.** Its apps use CocoaPods, Node and the Hermes compiler. Not tried yet.
 * **An app icon that is not there.** When `ASSETCATALOG_COMPILER_APPICON_NAME` names an icon that
   no catalogue has, `actool` stops with an error. `paron` takes the first one, with a warning.
@@ -80,8 +80,6 @@ Reviews and formats that are not known yet decide the date more than the rest.
   no way to print them.
 * **Our changes to Swift Build.** One is
   [offered to it](https://github.com/swiftlang/swift-build/pull/2124). The others can follow.
-* **Code for the names of resources**, such as `Image(.photo)`, for asset and string catalogues.
-  New projects have it on, so their code uses it.
 * **The description of App Intents**, `Metadata.appintents`, which the system reads.
 * **The rest of Interface Builder.** Simple storyboards and xibs compile, with
   outlets, actions, constraints, segues, navigation, tab bar and table view controllers.
