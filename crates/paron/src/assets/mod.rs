@@ -6,6 +6,7 @@ pub mod car;
 pub mod car_writer;
 pub mod catalog;
 mod color;
+mod icon_composer;
 mod lzvn;
 pub mod rendition;
 pub mod symbols;

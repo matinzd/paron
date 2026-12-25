@@ -31,7 +31,7 @@ Of `-destination`, only the platform is used, and only with `-scheme`. A warning
 | Metal, Core Data and Core ML files | Stops |
 | Intent definitions and texture atlases | Stops |
 | A string catalogue with substitutions | Stops |
-| Icon Composer files (`.icon`) | Warning. The app has a blank icon |
+| Icon Composer files (`.icon`) | Warning. The app icon is a flat picture, without the glass |
 | A launch screen with a part that Paron does not know | Warning. The launch screen is empty |
 
 ## Code

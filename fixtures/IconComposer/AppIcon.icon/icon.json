@@ -1,0 +1,138 @@
+{
+  "fill": {
+    "automatic-gradient": "display-p3:0.10000,0.45000,0.90000,1.00000"
+  },
+  "groups": [
+    {
+      "layers": [
+        {
+          "glass": false,
+          "image-name": "pear.svg",
+          "name": "Pear",
+          "fill": {
+            "linear-gradient": [
+              "srgb:0.95000,0.95000,0.40000,1.00000",
+              "extended-srgb:0.30000,0.65000,0.20000,1.00000"
+            ],
+            "orientation": {
+              "start": {
+                "x": 0.5,
+                "y": 0
+              },
+              "stop": {
+                "x": 0.5,
+                "y": 0.7
+              }
+            }
+          },
+          "position": {
+            "scale": 1.25,
+            "translation-in-points": [
+              0,
+              -20
+            ]
+          }
+        },
+        {
+          "glass": false,
+          "image-name": "leaf.svg",
+          "name": "Leaf",
+          "blend-mode": "multiply",
+          "position-specializations": [
+            {
+              "value": {
+                "scale": 1,
+                "translation-in-points": [
+                  -300,
+                  0
+                ]
+              }
+            },
+            {
+              "idiom": "square",
+              "value": {
+                "scale": 1,
+                "translation-in-points": [
+                  90,
+                  -230
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "none",
+        "opacity": 1
+      }
+    },
+    {
+      "layers": [
+        {
+          "glass": false,
+          "image-name": "leaf.svg",
+          "name": "Hidden",
+          "hidden": true
+        },
+        {
+          "glass": false,
+          "image-name": "dots.png",
+          "name": "Dots",
+          "opacity": 0.6,
+          "position": {
+            "scale": 20,
+            "translation-in-points": [
+              0,
+              0
+            ]
+          }
+        }
+      ],
+      "shadow": {
+        "kind": "none",
+        "opacity": 1
+      },
+      "blend-mode": "soft-light",
+      "position": {
+        "scale": 1.5,
+        "translation-in-points": [
+          0,
+          60
+        ]
+      }
+    },
+    {
+      "layers": [
+        {
+          "glass": false,
+          "image-name": "ring.svg",
+          "name": "Ring",
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "gray:0.80000,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "gray:0.20000,1.00000"
+              }
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "none",
+        "opacity": 1
+      },
+      "opacity": 0.5
+    }
+  ],
+  "supported-platforms": {
+    "circles": [
+      "watchOS"
+    ],
+    "squares": "shared"
+  }
+}
