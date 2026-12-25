@@ -1,17 +1,12 @@
 import Greeting
-import UIKit
+import SwiftUI
 
 @main
-final class AppDelegate: UIResponder, UIApplicationDelegate {
-    var window: UIWindow?
+struct HelloPodsApp: App {
+    var body: some Scene { WindowGroup { GreetingScreen() } }
+}
 
-    func application(
-        _ application: UIApplication,
-        didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?
-    ) -> Bool {
-        window = UIWindow(frame: UIScreen.main.bounds)
-        window?.rootViewController = GreetingController()
-        window?.makeKeyAndVisible()
-        return true
-    }
+struct GreetingScreen: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> GreetingController { GreetingController() }
+    func updateUIViewController(_ controller: GreetingController, context: Context) {}
 }

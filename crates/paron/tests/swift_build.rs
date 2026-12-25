@@ -522,6 +522,31 @@ fn an_archive_has_an_extension_with_its_own_entitlements() {
     std::fs::remove_dir_all(&out).unwrap();
 }
 
+/// The script that copies the framework of a pod signs it again, and a device takes only a signature
+/// with the certificate.
+#[test]
+fn a_pod_in_an_app_for_a_device_is_signed_with_the_certificate() {
+    if !is_ready() || paron::ios::IosSdk::discover(None).is_none() {
+        return;
+    }
+    let folder = temporary("signed_pods");
+    copy_example("HelloPods", &folder);
+    let output = Command::new(env!("CARGO_BIN_EXE_paron"))
+        .args(["xcodebuild", "build", "-quiet", "-scheme", "HelloPods"])
+        .args(["-destination", "generic/platform=iOS"])
+        .args(["-workspace", "HelloPods.xcworkspace"])
+        .args(["-derivedDataPath", "made"])
+        .args(identity(&folder))
+        .current_dir(&folder)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let app = folder.join("made/Build/Products/Debug-iphoneos/HelloPods.app");
+    let pod = std::fs::read(app.join("Frameworks/Greeting.framework/Greeting")).unwrap();
+    assert!(String::from_utf8_lossy(&pod).contains("Apple Development: Test Person"));
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
 #[test]
 fn a_test_bundle_is_built_on_linux_and_runs_on_a_mac() {
     let sdk = paron::ios::IosSdk::discover_simulator(None);

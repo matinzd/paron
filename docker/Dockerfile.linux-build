@@ -16,6 +16,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         # same package a Linux user installs is added so both are the same version.
         # llvm-21 has dsymutil, llvm-lipo, llvm-strip and others.
         lld-21 llvm-21 \
+        # The scripts of CocoaPods call rsync, file and rev, which is in bsdextrautils.
+        bsdextrautils file rsync \
     && rm -rf /var/lib/apt/lists/*
 
 ENV RUSTUP_HOME=/opt/rustup \

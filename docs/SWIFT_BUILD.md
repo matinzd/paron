@@ -34,6 +34,7 @@ apps for the simulator, with `paron` in the place of the tools of Xcode:
 | `HelloRealistic` | Configuration files, a static library | Runs |
 | `SwiftBuild/TwoProjects` | A workspace: an app, and a framework from another project | Runs |
 | `HelloFrameworks` | Five targets, one of them a static framework | Runs |
+| `HelloPods` | A pod with resources, as a framework in one app and as a static library in another | Both run |
 | `SwiftBuild/Packages` | Three Swift packages, with C code, resources and a dynamic library | Runs |
 | `HelloExtension` | A share extension, and entitlements that name the team | Runs, with its keychain group |
 | `HelloTests` | A test bundle | Its tests run |
@@ -101,6 +102,7 @@ library. Its scripts are the ones that `pod install` 1.17.0 wrote:
 | Check Pods Manifest.lock | Nothing more |
 | Embed Pods Frameworks | `bash`, `file`, `rev`, `rsync`, and `/usr/bin/codesign` |
 | Copy Pods Resources | `bash`, `rsync`, and `xcrun` for `ibtool` and `actool` |
+| Copy generated compatibility header, of a static pod in Swift | `ditto` |
 
 * **The shell.** The scripts name `/bin/sh`, which is `bash` on a Mac and `dash` on Ubuntu. `paron`
   runs the ones in `Target Support Files` with `bash`.
@@ -112,6 +114,9 @@ library. Its scripts are the ones that `pod install` 1.17.0 wrote:
 * **Core Data models in the resources of a static pod** stop the script, because `momc` is only in
   Xcode.
 
+Both apps show the same screen as the ones of Xcode, and Apple's `codesign --verify --deep --strict`
+accepts them. In an app for a device, the pod has the signature of the certificate too.
+
 ### An app with CocoaPods
 
 [SwiftHub](https://github.com/khoren93/SwiftHub) (commit `5f44f53`) is an open source app
@@ -121,9 +126,9 @@ The second time, everything ran on Linux.
 * **The description is right.** `paron pif` describes the 94 targets as Xcode does. The only
   differences are the type of the privacy files and a path for the results of tests.
 * **All the pods build**, and so does the app, with the Swift names of its 123 texts and its images.
-* **The script that copies the pods stops the build.** It calls `/usr/bin/codesign`, which Linux does
-  not have. With the `codesign` of `paron tools` at that place, it runs, and Apple's `codesign --verify
-  --deep --strict` accepts the app.
+* **The script that copies the pods stopped the build.** It calls `/usr/bin/codesign`. With the
+  `codesign` of `paron tools` at that place, it ran, and Apple's `codesign --verify --deep --strict`
+  accepted the app. [`paron` does this itself now](#the-scripts-of-cocoapods).
 * **The app started, and then stopped at its first icon.** Its icons are PDF files, which `paron`
   could not draw then. With only `Assets.car` from the build of Xcode, the app ran and its first screen
   looked the same. `paron` draws the 68 icons now, and a test app in the simulator finds each one by
@@ -140,9 +145,7 @@ So the gaps are in `paron`, not in Swift Build.
 Google have hidden files of a Mac, and CocoaPods then leaves the folder of the pod empty, without an
 error. `TAR_OPTIONS="--exclude=._*"` prevents that.
 
-The container needed more for the scripts: `rsync`, `file` and `bsdextrautils`, and a `/bin/sh` that
-is `bash`, as on a Mac. SwiftLint and the code generator of Apollo are programs for the Mac in their
-pods. They were skipped: the generated code is in the repository, and SwiftLint makes none.
+SwiftLint and the code generator of Apollo are programs for the Mac in their pods. They were skipped: the generated code is in the repository, and SwiftLint makes none.
 
 ## Swift packages
 
@@ -241,6 +244,7 @@ warning.
 | `libtool`, `lipo`, `dsymutil`, `strip`, `bitcode_strip` | Calls the tool of LLVM, with the options that it knows |
 | `codesign`, `derq` | Signs, and writes entitlements in the binary form |
 | `xcrun` | Starts a tool by its name, or finds it (`--find`), for the scripts of a project. It takes no other option |
+| `ditto` | Copies a file or a folder, and makes the folders for it, for the scripts of a project. It takes no option |
 | `copypng` | Copies the picture. iOS also reads one that is not made smaller |
 | `embeddedBinaryValidationUtility` | Compares the identifiers and versions of an extension and its app, as Apple's tool does, but not the signatures |
 
@@ -289,8 +293,8 @@ of each part and our changes.
 
 They build the example apps and compare the files in them with a list that Xcode made
 ([`files.txt`](../fixtures/SwiftBuild/files.txt)), sign and archive an app with an extension, and
-build a test bundle. On a Mac, the first test makes the list with Xcode again. The others need Swift
-Build and the SDKs, so GitHub does not run them. Without the
+build a test bundle and the apps of `HelloPods`. On a Mac, Xcode makes the list and `HelloPods` again. The
+others need Swift Build and the SDKs, so GitHub does not run them. Without the
 SDK for a device or the libraries for tests, the tests that need these do nothing. In the container of `make docker-shell`, with Swift Build as
 above:
 
