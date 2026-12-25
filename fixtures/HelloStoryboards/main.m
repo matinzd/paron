@@ -1,6 +1,7 @@
 // Loads every scene of the storyboards in the app, and prints where its views are:
 // first as they come out of the nib, then on the screen. `scripts/check-storyboards.sh`
 // compares the output for the nibs of Paron with the output for the ones of ibtool.
+// The output goes to the file in the first argument, or to the console without one.
 #import <UIKit/UIKit.h>
 
 static void PrintView(UIView *view, int depth) {
@@ -73,7 +74,11 @@ static void PrintView(UIView *view, int depth) {
 @end
 
 int main(int argc, char *argv[]) {
-    // So that the last line before a crash is not lost in a pipe.
+    if (argc > 1 && !freopen(argv[1], "w", stdout)) {
+        perror(argv[1]);
+        return 1;
+    }
+    // So that the last lines before a crash are not lost.
     setvbuf(stdout, NULL, _IOLBF, 0);
     @autoreleasepool {
         return UIApplicationMain(argc, argv, nil, NSStringFromClass(AppDelegate.class));

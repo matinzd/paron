@@ -16,7 +16,6 @@ version=${1:?usage: scripts/check-storyboards.sh <version of iOS>}
 cd "$(dirname "$0")/.."
 sources=fixtures/HelloStoryboards
 samples=fixtures/StoryboardSample
-bundle=com.example.hello-storyboards
 
 # The runtime, and the first iPhone that it can be.
 found=$(xcrun simctl list runtimes --json | python3 -c '
@@ -44,6 +43,9 @@ trap 'exit 1' INT TERM
 for nibs in paron iOS16 iOS17; do
     mkdir -p "$work/$nibs/HelloStoryboards.app"
     cp "$sources/Info.plist" "$work/$nibs/HelloStoryboards.app/"
+    # Three different apps: the simulator can fail to start an app that replaced another one.
+    plutil -replace CFBundleIdentifier -string "com.example.hello-storyboards.$nibs" \
+        "$work/$nibs/HelloStoryboards.app/Info.plist"
 done
 xcrun --sdk iphonesimulator clang -target "$(uname -m)-apple-ios16.0-simulator" \
     -fobjc-arc -Wall -Werror -framework UIKit -framework Foundation \
@@ -68,18 +70,20 @@ echo "Starting ${found% *} with iOS $version"
 device=$(xcrun simctl create paron-check-storyboards $found)
 xcrun simctl bootstatus "$device" -b >/dev/null
 for nibs in paron iOS16 iOS17; do
+    bundle=com.example.hello-storyboards.$nibs
     xcrun simctl install "$device" "$work/$nibs/HelloStoryboards.app"
-    # simctl adds a line with the number of the process.
-    xcrun simctl launch --console "$device" "$bundle" 2>"$work/$nibs.log" \
-        | sed "/^$bundle: /d" >"$work/$nibs.txt"
+    # The app writes the views to a file itself, because `--console` can lose the end of the
+    # output on a slow machine. It is here to wait for the app, and for the error of a crash.
+    : >"$work/$nibs.txt"
+    xcrun simctl launch --console "$device" "$bundle" "$work/$nibs.txt" \
+        >"$work/$nibs.log" 2>&1 || true
     if ! grep -qx DONE "$work/$nibs.txt"; then
         echo "error: the app with the nibs for $nibs stopped early" >&2
-        tail -n 5 "$work/$nibs.txt" >&2
+        grep '^== ' "$work/$nibs.txt" | tail -n 1 >&2
+        tail -n 20 "$work/$nibs.txt" >&2
         head -n 40 "$work/$nibs.log" >&2
         exit 1
     fi
-    # An app of the same version does not always replace the one before it.
-    xcrun simctl uninstall "$device" "$bundle"
 done
 
 if ! diff -u "$work/iOS16.txt" "$work/paron.txt"; then
