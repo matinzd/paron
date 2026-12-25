@@ -1,4 +1,4 @@
-# Paron: cross-platform iOS builds from Xcode projects.
+# Paron: a cross-platform, Xcode-compatible build tool.
 #
 #   make            build the tool
 #   make test       the test suite

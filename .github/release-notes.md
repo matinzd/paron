@@ -1,4 +1,4 @@
-Paron is a cross-platform tool that builds iOS apps from Xcode projects.
+Paron is a cross-platform, Xcode-compatible build tool. Bring your Xcode project and build your iOS app with one command.
 
 **This is an early version, for trying it out.** It builds many apps, but not every app. It is not ready for the work that you depend on.
 

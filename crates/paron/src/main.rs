@@ -284,7 +284,7 @@ fn run_project_command(args: &[String]) -> i32 {
 /// What `--help` prints.
 fn help_text() -> String {
     let mut text = String::new();
-    text.push_str("paron — cross-platform iOS builds from Xcode projects\n\n");
+    text.push_str("paron — a cross-platform, Xcode-compatible build tool\n\n");
     text.push_str(
         "usage: paron <subcommand>\n       paron --dump <project>\n       paron --version\n",
     );

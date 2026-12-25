@@ -3,10 +3,10 @@
   <img src="docs/images/paron-readme-light.svg" alt="Paron" width="320">
 </picture>
 
-# Paron: cross-platform iOS builds from Xcode projects
+# Paron: a cross-platform, Xcode-compatible build tool
 
-Paron is a cross-platform tool that builds iOS apps from Xcode projects. It reads the project
-and builds it with [Swift Build](docs/SWIFT_BUILD.md), the open source engine inside Xcode. It
+Paron is a cross-platform, Xcode-compatible build tool. It reads your Xcode project and
+builds your iOS app with [Swift Build](docs/SWIFT_BUILD.md), the open source engine inside Xcode. It
 does the work of the tools that only a Mac has: it compiles storyboards and images, links against
 **Apple's own SDK stubs**, and signs. The app then runs on a
 device, using Apple's frameworks — nothing about the SDK is reimplemented, so anything an
