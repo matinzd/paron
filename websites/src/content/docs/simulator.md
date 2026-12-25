@@ -5,7 +5,7 @@ order: 30
 group: Start
 ---
 
-The simulator is a part of Xcode, so these steps work on a Mac only. Linux can build the app for it, with `-sdk iphonesimulator` and a copy of the SDK of the simulator: `IPHONESIMULATOR_SDK` or `--sdk-root` says where it is.
+The simulator is a part of Xcode, so these steps work on a Mac only. Linux can build the app for it, with `-sdk iphonesimulator`: the file of `paron sdk pack` has the SDK of the simulator too.
 
 ## Start the app
 

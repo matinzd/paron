@@ -15,7 +15,7 @@ The Xcode and Apple SDKs Agreement (version EA2002, 8 June 2026) does not let yo
 
 So these terms do not permit using the SDK on an ordinary Linux computer. Read the agreement that came with your Xcode, and decide for yourself if your use is allowed. This page is not legal advice.
 
-Do not publish an SDK, or the copy that `paron sdk prepare` makes. Do not put one in a repository, a container image or a download.
+Do not publish an SDK, or a copy that `paron sdk prepare` or `paron sdk pack` makes. Do not put one in a repository, a container image or a download.
 
 ## Names
 

@@ -133,8 +133,8 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     };
 
     let sdk = sdk_of(request, request.simulator).ok_or(
-        "no iOS SDK found. Pass --sdk-root, or set IPHONEOS_SDK or, for the simulator, \
-         IPHONESIMULATOR_SDK",
+        "no iOS SDK found. Install it with `paron sdk install`, pass --sdk-root, or set \
+         IPHONEOS_SDK or, for the simulator, IPHONESIMULATOR_SDK",
     )?;
     let scope = Scope {
         // For the settings with a condition.

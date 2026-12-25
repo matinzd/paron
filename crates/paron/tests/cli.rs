@@ -475,3 +475,56 @@ fn a_localised_file_is_listed_with_its_folder() {
     assert_eq!(code, Some(0), "{error}");
     assert!(text.contains("en.lproj/z.strings"), "got {text}");
 }
+
+#[test]
+fn a_file_with_an_sdk_is_installed_for_the_user() {
+    let folder = std::env::temp_dir().join(format!("paron_cli_sdk_{}", std::process::id()));
+    let sdk = folder.join("iPhoneOS.sdk");
+    std::fs::create_dir_all(&sdk).unwrap();
+    std::fs::write(
+        sdk.join("SDKSettings.json"),
+        r#"{"DisplayName": "iOS 99.0"}"#,
+    )
+    .unwrap();
+    let file = folder.join("sdk.tar.gz");
+    let tar = Command::new("tar")
+        .arg("-czf")
+        .arg(&file)
+        .arg("-C")
+        .arg(&folder)
+        .arg("iPhoneOS.sdk")
+        .status();
+    assert!(tar.unwrap().success());
+    let paron = |arguments: &[&str]| {
+        Command::new(binary())
+            .args(arguments)
+            .env("XDG_DATA_HOME", &folder)
+            .env_remove("IPHONEOS_SDK")
+            .output()
+            .unwrap()
+    };
+    let output = paron(&["sdk", "install", file.to_str().unwrap()]);
+    assert!(output.status.success());
+    let place = folder.join("paron/sdks/iPhoneOS.sdk");
+    assert!(place.join("SDKSettings.json").is_file());
+    // On a Mac, the SDK of Xcode comes first.
+    if cfg!(target_os = "linux") {
+        let output = paron(&["doctor"]);
+        let text = String::from_utf8_lossy(&output.stdout);
+        assert!(text.contains(place.to_str().unwrap()), "{text}");
+    }
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
+#[test]
+fn a_wrong_use_of_the_sdk_commands_shows_how_to_use_them() {
+    for arguments in [
+        &["sdk", "install"][..],
+        &["sdk", "install", "--help"],
+        &["sdk", "pack", "more"],
+    ] {
+        let (code, _, error) = paron(arguments);
+        assert_eq!(code, Some(2), "{arguments:?}");
+        assert!(error.starts_with("usage: paron sdk"), "{error}");
+    }
+}

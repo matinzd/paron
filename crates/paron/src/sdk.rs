@@ -4,16 +4,19 @@
 //! class its SDK does not ship, and an SDK update changes that set. This records
 //! it, so the difference between two SDKs can be read rather than guessed at.
 //!
-//! Three operations:
+//! The operations:
 //!
 //! * `inventory` — scan an `.sdk` for its frameworks, classes and method
 //!   selectors, and write a JSON manifest.
 //! * `diff` — compare two manifests and report what was added or removed.
 //! * `prepare` — copy an SDK, rewriting its stubs so an available linker reads
 //!   them ([`crate::ios::prepare_stubs`]).
+//! * `pack` and `install` — take the SDKs of Xcode from a Mac to Linux, as one file.
 //!
 //! Inventories are plain JSON so they can be checked in as baselines and
 //! regenerated whenever Apple ships a new SDK or simulator runtime.
+
+mod archive;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -500,6 +503,14 @@ pub fn run_cli(args: &[String]) -> i32 {
         "inventory" => inventory_cli(rest),
         "diff" => diff_cli(rest),
         "prepare" => prepare_cli(rest),
+        "pack" => match rest {
+            [] => report(archive::pack()),
+            _ => usage(),
+        },
+        "install" => match rest {
+            [file] if !file.starts_with('-') => report(install(Path::new(file))),
+            _ => usage(),
+        },
         "-h" | "--help" | "help" => usage(),
         other => {
             eprintln!("paron sdk: unknown subcommand '{other}'");
@@ -516,7 +527,29 @@ fn usage() -> i32 {
     eprintln!("  inventory --symbols <file> --name <n>   build from nm output");
     eprintln!("  diff <old.json> <new.json>              report API changes");
     eprintln!("  prepare --sdk <path> --out <dir>       copy an SDK with linkable stubs");
+    eprintln!(
+        "  pack                                    on a Mac: the iOS SDKs of Xcode as one file"
+    );
+    eprintln!("  install <file>                          on Linux: install the SDKs of that file");
     2
+}
+
+fn install(file: &Path) -> Result<String, String> {
+    let sdks = crate::ios::installed_sdks().ok_or("set HOME, for the place of the SDKs")?;
+    archive::install(file, &sdks)
+}
+
+fn report(result: Result<String, String>) -> i32 {
+    match result {
+        Ok(message) => {
+            println!("{message}");
+            0
+        }
+        Err(error) => {
+            eprintln!("paron sdk: {error}");
+            1
+        }
+    }
 }
 
 /// `paron sdk prepare --sdk <path> --out <dir>`: copy an SDK, rewriting the

@@ -121,7 +121,12 @@ pub fn run() -> Vec<Check> {
         None => {
             checks.push(Check::fail(
                 "iOS SDK",
-                "set IPHONEOS_SDK to an iPhoneOS.sdk from an Xcode installation",
+                if cfg!(target_os = "macos") {
+                    "install Xcode, or set IPHONEOS_SDK to an iPhoneOS.sdk"
+                } else {
+                    "run `paron sdk pack` on a Mac with Xcode, copy the file to this computer, and run \
+                     `paron sdk install <file>`"
+                },
             ));
             checks.push(Check::fail("Swift modules", "needs an SDK"));
         }

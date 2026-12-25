@@ -12,6 +12,8 @@ contents: true
 | `paron xcodebuild` | Builds, cleans, archives, and shows a project |
 | `paron test` | Builds a unit test bundle and runs it |
 | `paron resources` | Lists what a target ships, and what needs a compiler |
+| `paron sdk pack` | On a Mac, writes the iOS SDKs of Xcode to one file |
+| `paron sdk install <file>` | On Linux, installs the SDKs of that file |
 | `paron sdk prepare` | Copies an SDK so that the linker on Linux can read it |
 | `paron sdk inventory` | Writes the classes and methods of an SDK as JSON |
 | `paron sdk diff` | Compares two inventories. The exit code is 1 when they differ |
@@ -70,8 +72,8 @@ They are the codes of `xcodebuild`.
 
 | Variable | What it does |
 | --- | --- |
-| `IPHONEOS_SDK` | The SDK for devices |
-| `IPHONESIMULATOR_SDK` | The SDK for the simulator |
+| `IPHONEOS_SDK` | The SDK for devices, in place of the one that `paron sdk install` installed |
+| `IPHONESIMULATOR_SDK` | The same for the simulator |
 | `PARON_IDENTITY` | The same as `--identity` |
 | `PARON_LD64_LLD` | On Linux, the folder with the `ld64.lld` to use |
 | `PARON_SWIFT_BUILD` | The folder with Swift Build, when it is not beside `paron` |

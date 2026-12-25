@@ -11,7 +11,7 @@ The Swift compiler for Linux can make code for iOS, but the files around it are 
 
 - A toolchain from [swift.org](https://www.swift.org/install/linux/) with the major and minor version of the SDK's compiler: 6.4 for the SDK of Xcode 27. Another version is refused before anything compiles.
 - `lld-21`. The toolchain has an `ld64.lld` too, but that one does not link for iOS.
-- An SDK that `paron sdk prepare` copied. [Install](install.md) shows how.
+- An SDK that `paron sdk pack` copied. [Install](install.md) shows how.
 
 The first build with a toolchain can take a few minutes, and the next ones are much faster. Paron compiles its macros and keeps them in `~/.cache/paron/swift` (or in `paron/swift` in the folder that `XDG_CACHE_HOME` names), and the compiler compiles the Swift modules of the SDK. You can delete that folder.
 

@@ -2,10 +2,9 @@
 
 ```sh
 # An iOS app on Linux, from a project file to a bundle.
-export IPHONEOS_SDK=/path/to/iPhoneOS.sdk
-paron sdk prepare --sdk "$IPHONEOS_SDK" --out .sdk-prepared
-paron xcodebuild -project MyApp.xcodeproj -target MyApp -sdk iphoneos \
-    --sdk-root .sdk-prepared build
+paron sdk pack                            # on a Mac: makes ios-sdk-27.2.tar.gz
+paron sdk install ios-sdk-27.2.tar.gz     # on Linux, once
+paron xcodebuild -project MyApp.xcodeproj -target MyApp -sdk iphoneos build
 #   ** BUILD SUCCEEDED **
 
 # Inspect a project.
@@ -17,7 +16,7 @@ paron xcodebuild -project MyApp.xcodeproj -target MyApp -sdk iphoneos \
     build CODE_SIGNING_ALLOWED=NO IPHONEOS_DEPLOYMENT_TARGET=17.0
 
 # Read an SDK, or compare two releases.
-paron sdk inventory --sdk "$IPHONEOS_SDK" --frameworks UIKit,Foundation --out sdk.json
+paron sdk inventory --sdk ~/.local/share/paron/sdks/iPhoneOS.sdk --frameworks UIKit,Foundation --out sdk.json
 paron sdk diff old.json sdk.json
 ```
 
@@ -27,8 +26,8 @@ Without `-sdk` and `-destination`, the project chooses the platform.
 
 This is for Linux. `paron` needs [Swift Build](SWIFT_BUILD.md#get-swift-build), a
 [Swift toolchain](#the-swift-toolchain), `lld-21`, `llvm-21` and the SDK from your Xcode
-installation; `paron doctor` says what is missing. `paron sdk prepare` copies the SDK, with stubs that
-the linker can read.
+installation; `paron doctor` says what is missing. `paron sdk pack` and `paron sdk install` bring the
+SDK from a Mac ([`SDK.md`](SDK.md#from-a-mac-to-linux)).
 
 `make ios-app` does it for one of our examples, an ordinary UIKit app:
 
@@ -39,8 +38,8 @@ HelloIOSObjC.app/
   greeting.txt     from the target's Copy Bundle Resources phase
 ```
 
-`-sdk iphoneos` looks for the SDK in `--sdk-root`, then in `$IPHONEOS_SDK`, and fails with a clear
-error when there is none.
+`-sdk iphoneos` looks for the SDK in `--sdk-root`, then in `$IPHONEOS_SDK`, then for the one that
+`paron sdk install` put in place, and fails with a clear error when there is none.
 
 The app is in `.build/Build/Products/<configuration>-iphoneos`, beside the project, for example
 `Debug-iphoneos`. Without `-configuration`, that is the one of the scheme or the default of the
@@ -96,8 +95,8 @@ xcrun simctl install booted .build/Build/Products/Debug-iphonesimulator/MyApp.ap
 xcrun simctl launch booted com.example.myapp
 ```
 
-On Linux, `-sdk iphonesimulator` takes the SDK in `$IPHONESIMULATOR_SDK`. Copy the app to a Mac to
-run it.
+On Linux, `-sdk iphonesimulator` takes the SDK in `$IPHONESIMULATOR_SDK`, or the one of
+`paron sdk install`. Copy the app to a Mac to run it.
 
 ## Running tests
 

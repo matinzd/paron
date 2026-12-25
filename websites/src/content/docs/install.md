@@ -38,7 +38,7 @@ On Ubuntu 26.04 or newer, the installer does all of this except the SDK. On anot
 | --- | --- | --- |
 | Compilers | In Xcode | clang and Swift 6.4, from [swift.org](https://www.swift.org/install/linux/) |
 | Linker and its tools | In Xcode | `lld-21` and `llvm-21` |
-| iOS SDK | In Xcode | A copy from your own Xcode |
+| iOS SDK | In Xcode | A [copy from your own Xcode](#get-the-ios-sdk) |
 | Signing for a device | In Xcode | `openssl` |
 | Swift packages from the internet | In Xcode | `git` |
 
@@ -57,17 +57,21 @@ For an older Ubuntu and for Debian, `lld-21` and `llvm-21` are at [apt.llvm.org]
 >
 > They do not permit using the SDK on an ordinary Linux computer. Read [what the terms say](apple.md), and decide for yourself if your use is allowed. Do not publish the copy.
 
-Make the copy on the Mac. The linker on Linux cannot read some files of the SDK as they are, so this command also changes the list of processors in them:
+On a Mac with Xcode, install Paron with the same command as above, and make the copy:
 
 ```sh
-paron sdk prepare --sdk "$(xcrun --sdk iphoneos --show-sdk-path)" --out iPhoneOS.sdk
+paron sdk pack
 ```
 
-Move the folder `iPhoneOS.sdk` to the Linux machine, and say where it is:
+It makes one file of about 65 MB, such as `ios-sdk-27.2.tar.gz`, with the SDKs for devices and for the simulator. The linker on Linux cannot read some files of the SDK as they are, so the command also changes the list of processors in them.
+
+Move the file to the Linux machine, for example with `scp`, and install it there:
 
 ```sh
-export IPHONEOS_SDK=/path/to/iPhoneOS.sdk
+paron sdk install ios-sdk-27.2.tar.gz
 ```
+
+The SDKs go to `~/.local/share/paron/sdks`, and a build finds them there. You can delete the file.
 
 ## Check your machine
 
