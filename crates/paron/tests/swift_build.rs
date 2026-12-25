@@ -210,35 +210,65 @@ fn a_storyboard_that_a_mac_compiled_is_in_the_app() {
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
-/// In about one of 300 builds on Linux, Swift Build crashes while it waits for a tool.
+/// A build with a script in the place of Swift Build, which is in `folder/engine`.
 #[cfg(unix)]
-#[test]
-fn a_crash_of_swift_build_starts_it_once_more() {
+fn build_with(script: &str, folder: &Path) -> Command {
     use std::os::unix::fs::PermissionsExt;
 
-    if !is_ready() {
-        return;
-    }
-    let folder = temporary("crash");
     let engine = folder.join("engine");
     std::fs::create_dir_all(&engine).unwrap();
-    let script = r#"#!/bin/sh
-echo "error: failed to close session: The Xcode build system has crashed. Build again to continue."
-echo run >> "$(dirname "$0")/runs"
-exit 1
-"#;
     let program = engine.join("swbuild");
     std::fs::write(&program, script).unwrap();
     std::fs::set_permissions(&program, PermissionsExt::from_mode(0o755)).unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_paron"))
+    let mut command = Command::new(env!("CARGO_BIN_EXE_paron"));
+    command
         .args(["xcodebuild", "build", "-sdk", "iphonesimulator"])
         .arg("-project")
         .arg(fixtures().join("HelloiOS/HelloiOS.xcodeproj"))
         .args(["-target", "HelloiOS", "-derivedDataPath"])
         .arg(folder.join("made"))
-        .env("PARON_SWIFT_BUILD", &engine)
-        .output()
-        .unwrap();
+        .env("PARON_SWIFT_BUILD", engine);
+    command
+}
+
+/// clang adds the width of a terminal to its arguments, and the modules of the SDK that another
+/// build compiled do not match then.
+#[cfg(unix)]
+#[test]
+fn swift_build_does_not_see_the_terminal() {
+    if !is_ready() {
+        return;
+    }
+    let folder = temporary("terminal");
+    // The file takes the place of the terminal.
+    let script = r#"#!/bin/sh
+[ -p /dev/stderr ] && echo "a pipe" >&2
+exit 1
+"#;
+    let mut command = build_with(script, &folder);
+    let errors = folder.join("errors");
+    let file = std::fs::File::create(&errors).unwrap();
+    let status = command.stderr(file).status().unwrap();
+    assert_eq!(status.code(), Some(65));
+    let errors = std::fs::read_to_string(errors).unwrap();
+    assert!(errors.contains("a pipe\n"), "{errors}");
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
+/// In about one of 300 builds on Linux, Swift Build crashes while it waits for a tool.
+#[cfg(unix)]
+#[test]
+fn a_crash_of_swift_build_starts_it_once_more() {
+    if !is_ready() {
+        return;
+    }
+    let folder = temporary("crash");
+    let script = r#"#!/bin/sh
+echo "error: failed to close session: The Xcode build system has crashed. Build again to continue."
+echo run >> "$(dirname "$0")/runs"
+exit 1
+"#;
+    let output = build_with(script, &folder).output().unwrap();
     assert_eq!(output.status.code(), Some(65));
     let errors = String::from_utf8(output.stderr).unwrap();
     assert!(errors.contains("paron starts it once more"), "{errors}");
@@ -246,7 +276,7 @@ exit 1
         errors.contains("error: Swift Build crashed again\n"),
         "{errors}"
     );
-    let runs = std::fs::read_to_string(engine.join("runs")).unwrap();
+    let runs = std::fs::read_to_string(folder.join("engine/runs")).unwrap();
     assert_eq!(runs.lines().count(), 2);
     std::fs::remove_dir_all(&folder).unwrap();
 }
