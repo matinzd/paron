@@ -58,10 +58,10 @@ Everything a build needs is present.`} />
   </div>
   <div class="pn-table" tabindex="0" role="region" aria-label="Coverage">
     <table>
-      <thead><tr><th>Area</th><th class="n">Apple has</th><th class="n">Same</th></tr></thead>
+      <thead><tr><th>Area</th><th class="n">Xcode supports</th><th class="n">Paron supports</th></tr></thead>
       <tbody>
-      {coverage.map(([, area, total, same]) =>
-        <tr><th scope="row">{area}</th><td class="n">{total}</td><td class="n">{same}</td></tr>)}
+      {coverage.map(([, area, total, supported]) =>
+        <tr><th scope="row">{area}</th><td class="n">{total}</td><td class="n">{supported}</td></tr>)}
       </tbody>
     </table>
   </div>

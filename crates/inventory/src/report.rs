@@ -17,7 +17,8 @@ comes next is in [`PLAN.md`](PLAN.md).
 const HOW: &str = "
 What the columns mean:
 
-* **Same**: `paron` gives the same result as Apple's tool.
+* **Paron supports**: `paron` gives the same result as Apple's tool. The lists below call this
+  **Same**.
 * **Partly**: some values give the same result, and others stop the build.
 * **Refused**: the build stops, or prints a warning, and names what is missing.
 * **Differs**: it compiles, and the result is not the one of Apple's tool.
@@ -31,8 +32,8 @@ How each is measured:
   the two results are compared. A setting is tried on one element that has it, with one
   value for a number, a text or a colour, and with every value of an enumeration.
 * **Asset catalogues.** The kinds of set are the ones that `actool` tells from a plain
-  folder. **Same** only means that `paron` compiles the set without a warning. What it leaves
-  out of a set is in [`LIMITATIONS.md`](LIMITATIONS.md#asset-catalogues).
+  folder. Here, **Same** only means that `paron` compiles the set without a warning. What
+  it leaves out of a set is in [`LIMITATIONS.md`](LIMITATIONS.md#asset-catalogues).
 
 For the files of a project and the options of `xcodebuild` there is no small file to compare,
 so the second table counts names. They come from the specification files of Xcode and from
@@ -79,7 +80,7 @@ pub fn summary(record: &Record, coverage: &Coverage) -> String {
 
 fn overview(text: &mut String, coverage: &Coverage) {
     text.push_str(
-        "| Area | Apple has | Same | Partly | Refused | Differs | Lost |\n\
+        "| Area | Xcode supports | Paron supports | Partly | Refused | Differs | Lost |\n\
          | --- | ---: | ---: | ---: | ---: | ---: | ---: |\n",
     );
     let count = |rows: &[&Row], status| rows.iter().filter(|row| row.status == status).count();
@@ -119,7 +120,7 @@ fn overview(text: &mut String, coverage: &Coverage) {
         text,
         "\nNot counted: {unconfirmed} fields of Interface Builder's inspectors that match no \
          setting found here. They are in the lists as **Not tested**.\n\n\
-         | Area, by name | Apple has | Known | Refused | Not known |\n\
+         | Area, by name | Xcode supports | Known | Refused | Not known |\n\
          | --- | ---: | ---: | ---: | ---: |"
     );
     let mut line = |title: &str, rows: &[&Row]| {
