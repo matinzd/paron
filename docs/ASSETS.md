@@ -43,6 +43,8 @@ CI job can compile them and hand them to the Linux build.
   the `CFBundleIcons` entries that `actool` would give. With
   `ASSETCATALOG_COMPILER_STANDALONE_ICON_BEHAVIOR = none`, only `Assets.car` has the icon,
   and with `all` there is a file for each size too.
+* An Icon Composer file, `.icon`, as the app icon. `paron` draws its layers as one flat picture of
+  1024×1024 pixels, without the glass ([below](#icon-composer-files)).
 
 An image that does not compile ships as a loose file under the name `imageNamed:` tries,
 for example `Sample@2x.png`, and the build prints a warning. The app finds a PNG that way.
@@ -59,6 +61,29 @@ as `actool`'s bit for bit, but the difference is hard to see. In 355 open source
 the edges of shapes. The tests compare each picture in
 [`fixtures/VectorImages`](../fixtures/VectorImages) with the one of `actool`.
 [`LIMITATIONS.md`](LIMITATIONS.md#asset-catalogues) says what differs more.
+
+### Icon Composer files
+
+A `.icon` is a folder with an `icon.json` and the images of its layers. `actool` gives iOS 26 the
+layers, and older systems a picture of them. `paron` makes only a picture. These rules were
+measured with about 150 icons that `actool` of Xcode 27.2 compiled:
+
+* The canvas has 1024 points, and a layer is in its middle with its own size. The position of a
+  group scales and moves the positions of its layers. The first layer and the first group are at
+  the top.
+* The value for the iPhone and iPad (`iOS`, then `square`) comes before the one for any device. A
+  property without variants comes before the variants.
+* A fill replaces the colours of a layer. In an SVG it fills each shape, also one with
+  `fill="none"`.
+* The gradient of a background starts at 10% of the height and ends at 90%, whatever its direction
+  is. The one of a layer follows its direction, and is slower at both ends.
+* An automatic gradient has the given colour and a second one. In Display P3, `paron` mixes the
+  given colour with 20%, 25% or 30% white, more for a brighter colour, and makes the result 20%
+  more saturated. Above a brightness of 75% it takes 90% of the colour instead.
+* A blend mode of a layer works in its group only. `soft-light` has another formula than on the web.
+
+In the icons without glass and shadows, the pictures differ by 1 of 255 on average. The test
+compares [`fixtures/IconComposer`](../fixtures/IconComposer) with the picture of `actool`.
 
 A launch storyboard compiles like any other one. When it has a part that `paron` does not know, the
 app gets an empty launch screen, with a warning, and the build goes on.

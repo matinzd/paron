@@ -95,8 +95,10 @@ warning for each thing it leaves out. A damaged `Contents.json` stops the build.
   `.modelset` and `.sidebariconset`.
 * **A colour that `actool` guesses at**: one with a component that is not a number, or
   without a colour space that `paron` knows. `actool` gives the first white.
-* **Icon Composer files** (`.icon`) are copied into the app as they are, so the app has a
-  blank icon.
+* **An Icon Composer file** (`.icon`) becomes a flat picture, with a warning. The glass, the light
+  at the edges, the shadows, the translucency and the dark and the tinted variant are left out, so
+  on iOS 26 and newer the icon does not have its layers. A layer that `paron` cannot read is left
+  out, with a warning. `actool` stops the build there.
 * **A PNG that is not sRGB** ships as a loose file. The app finds it by its name.
 * **Text in a PDF or an SVG** needs its font. `paron` draws text only when the font is in the PDF.
   For other text there is a warning, and the fix is to turn it into outlines.

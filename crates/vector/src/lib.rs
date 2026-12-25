@@ -8,6 +8,8 @@ mod gradient;
 mod pdf;
 mod svg;
 
+use std::ops::Range;
+
 /// A drawing that was read, and can be drawn at any scale.
 #[derive(Debug)]
 pub struct Drawing {
@@ -64,6 +66,48 @@ impl Drawing {
     }
 }
 
+/// An image in the picture of an Icon Composer file.
+#[derive(Debug)]
+pub struct Layer {
+    svg: svg::Svg,
+}
+
+impl Layer {
+    pub fn svg(bytes: &[u8]) -> Result<Self, String> {
+        let svg = svg::Svg::read(bytes)?;
+        Ok(Self { svg })
+    }
+
+    /// An SVG that gets another fill, for which only the alpha of the bitmap counts. As with
+    /// `actool`, this fills each shape, also one that has no fill or does not show.
+    pub fn svg_shapes(bytes: &[u8]) -> Result<Self, String> {
+        let svg = svg::Svg::read_shapes(bytes)?;
+        Ok(Self { svg })
+    }
+
+    /// A PNG or a JPEG, with its size.
+    pub fn image(bytes: Vec<u8>, width: u32, height: u32) -> Result<Self, String> {
+        let svg = svg::Svg::of_image(bytes, width, height)?;
+        Ok(Self { svg })
+    }
+
+    /// Draw it with `scale` pixels for each point, on a square with sides of `side` pixels.
+    /// Its middle goes to `center`. The columns and the rows of its area come back too.
+    pub fn draw(
+        &self,
+        side: u16,
+        scale: f64,
+        center: [f64; 2],
+    ) -> Result<(Bitmap, [Range<f64>; 2]), String> {
+        self.svg.draw_on_square(side, scale, center)
+    }
+
+    /// What is not in its bitmap, each one a phrase.
+    pub fn warnings(&self) -> &[&'static str] {
+        &self.svg.warnings
+    }
+}
+
 /// The size of a bitmap, and how much larger the drawing for it is.
 #[derive(Debug, Clone, Copy)]
 struct Canvas {
@@ -77,15 +121,15 @@ struct Canvas {
 
 impl Canvas {
     const MOST_DETAIL: u32 = 4;
+    /// More than any image an app can show, and the libraries count in 16 bits.
+    const LONGEST: f64 = 16384.0;
 
     /// `width` and `height` are in pixels.
     fn new(width: f64, height: f64) -> Result<Self, String> {
-        /// More than any image an app can show, and the libraries count in 16 bits.
-        const LONGEST: f64 = 16384.0;
         /// Half a gigabyte.
         const MOST_PIXELS: f64 = (1 << 27) as f64;
         const MOST_DRAWN: u64 = 1 << 25;
-        if !(width <= LONGEST && height <= LONGEST && width * height <= MOST_PIXELS) {
+        if !(width <= Self::LONGEST && height <= Self::LONGEST && width * height <= MOST_PIXELS) {
             return Err(format!("{width}×{height} pixels are too many"));
         }
         let (width, height) = ((width as u32).max(1), (height as u32).max(1));

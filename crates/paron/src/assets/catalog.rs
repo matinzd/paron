@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 
 use crate::assets::car_writer::{self, Appearance, Asset, Part, Variant};
 use crate::assets::color;
+use crate::assets::icon_composer;
 use crate::assets::rendition::{self, ImageFile, ImageKind, Intent, Origin, VectorKind};
 use crate::formats::json::{self, Json};
 use crate::formats::{heif, jpeg, png};
@@ -85,7 +86,8 @@ pub struct AppIcon {
     pub pad_files: Vec<String>,
 }
 
-/// Compile `catalogs`, all those of one target, which share one `Assets.car`.
+/// Compile `catalogs`, all those of one target, which share one `Assets.car`. An Icon
+/// Composer file can be one of them.
 pub fn compile(catalogs: &[PathBuf], options: Options<'_>) -> Result<Compiled, String> {
     let mut compiler = Compiler {
         options,
@@ -95,7 +97,11 @@ pub fn compile(catalogs: &[PathBuf], options: Options<'_>) -> Result<Compiled, S
         icon_sets: Vec::new(),
         out: Compiled::default(),
     };
-    for catalog in catalogs {
+    // An icon of Icon Composer comes before an icon set of the same name.
+    let (icons, catalogs): (Vec<&PathBuf>, Vec<&PathBuf>) =
+        catalogs.iter().partition(|path| is_composed(path));
+    compiler.icon_sets.extend(icons.into_iter().cloned());
+    for catalog in &catalogs {
         compiler.folder(catalog, "")?;
     }
     compiler.app_icon()?;
@@ -129,6 +135,11 @@ struct Entry<'a> {
     path: PathBuf,
     variant: Variant,
     json: &'a Json,
+}
+
+/// Whether it is a file of Icon Composer.
+fn is_composed(path: &Path) -> bool {
+    extension(path) == "icon"
 }
 
 /// The idioms of an iOS app, as `actool` numbers them.
@@ -408,6 +419,9 @@ impl Compiler<'_> {
             self.warn(other, "this is not the app's icon: left out");
         }
 
+        if is_composed(set) {
+            return self.composed_icon(set, name(set));
+        }
         let contents = contents(set)?;
         let mut entries = self.entries(set, &contents);
         // `actool` leaves an icon for another platform out too, and says nothing.
@@ -451,13 +465,7 @@ impl Compiler<'_> {
                     self.warn(set, &warning);
                 }
                 let name = name(set);
-                let asset = Asset {
-                    name: name.clone(),
-                    renditions,
-                };
-                if self.assets.insert(name.clone(), asset).is_some() {
-                    self.warn(set, "the image set of the same name is left out");
-                }
+                self.add_icon(set, name.clone(), renditions);
                 let icon = self.icon_files(name, &entries);
                 if self.options.icon_files != IconFiles::None
                     && icon.files.is_empty()
@@ -476,6 +484,61 @@ impl Compiler<'_> {
             }
         };
         self.out.icon = Some(icon);
+        Ok(())
+    }
+
+    fn add_icon(&mut self, set: &Path, name: String, renditions: Renditions) {
+        let asset = Asset {
+            name: name.clone(),
+            renditions,
+        };
+        if self.assets.insert(name, asset).is_some() {
+            self.warn(set, "the image set of the same name is left out");
+        }
+    }
+
+    /// Compile a picture of an Icon Composer file as the app's icon.
+    fn composed_icon(&mut self, path: &Path, name: String) -> Result<(), String> {
+        if !self.options.in_car.is_empty() {
+            self.warn(
+                path,
+                "the app has an Assets.car that was compiled elsewhere: this icon is left out",
+            );
+            return Ok(());
+        }
+        let picture = icon_composer::draw(path)?;
+        for warning in &picture.warnings {
+            self.warn(path, warning);
+        }
+        self.warn(
+            path,
+            "the icon is a flat picture, without glass, shadows and a dark and a tinted variant, \
+             and only Assets.car has it",
+        );
+        let side = icon_composer::SIDE;
+        let bitmap = rendition::bitmap(
+            side.into(),
+            side.into(),
+            &picture.pixels,
+            Intent::Original,
+            Origin::default(),
+            1,
+            &format!("{name}.png"),
+        );
+        let image = IconImage {
+            half_points: u32::from(side) * 2,
+            variant: Variant {
+                scale: 1,
+                ..Variant::default()
+            },
+            bitmap,
+        };
+        let renditions = icon_renditions(&name, vec![image]);
+        self.add_icon(path, name.clone(), renditions);
+        self.out.icon = Some(AppIcon {
+            name: Some(name),
+            ..AppIcon::default()
+        });
         Ok(())
     }
 
@@ -933,52 +996,69 @@ fn bitmap(image: &png::Png, intent: Intent, origin: Origin, scale: u32, source: 
 
 type Renditions = Vec<(Variant, Vec<u8>)>;
 
-/// The renditions of an app icon, and what to warn about: each image, filed under
-/// the place of its size among all of them, and for each device a list of its sizes.
+/// One size of an app icon.
+struct IconImage {
+    /// An iPad icon has 83.5 points.
+    half_points: u32,
+    variant: Variant,
+    bitmap: Vec<u8>,
+}
+
+/// The renditions of an app icon, and what to warn about.
 fn encode_icon(name: &str, entries: &[Entry<'_>]) -> Result<(Renditions, Vec<String>), String> {
-    let mut sized = Vec::new();
+    let mut images = Vec::new();
+    let mut warnings = Vec::new();
     for entry in entries {
-        // Points, of which an iPad icon has 83.5: in halves.
         let points = size(entry.json)
             .and_then(|size| size.split('x').next())
             .and_then(|points| points.parse::<f32>().ok())
             .filter(|points| (1.0..=4096.0).contains(points))
             .ok_or_else(|| format!("{} has no size", entry.file))?;
-        sized.push(((points * 2.0) as u32, entry));
-    }
-    let sizes: BTreeSet<u32> = sized.iter().map(|(size, _)| *size).collect();
-    let sizes: Vec<u32> = sizes.into_iter().collect();
-
-    let mut renditions: BTreeMap<Variant, Vec<u8>> = BTreeMap::new();
-    let mut lists: BTreeMap<u16, BTreeSet<[u32; 3]>> = BTreeMap::new();
-    let mut warnings = Vec::new();
-    for (size, entry) in sized {
         let bytes = fs::read(&entry.path).map_err(|error| format!("{}: {error}", entry.file))?;
         let image = decode(&bytes).map_err(|error| format!("{}: {error}", entry.file))?;
         if !image.srgb {
             warnings.push(format!("the colours of {} are read as sRGB", entry.file));
         }
-        let encoded = bitmap(
-            &image,
-            Intent::Original,
-            Origin::default(),
-            entry.variant.scale.into(),
-            entry.file,
-        );
+        images.push(IconImage {
+            half_points: (points * 2.0) as u32,
+            variant: entry.variant,
+            bitmap: bitmap(
+                &image,
+                Intent::Original,
+                Origin::default(),
+                entry.variant.scale.into(),
+                entry.file,
+            ),
+        });
+    }
+    Ok((icon_renditions(name, images), warnings))
+}
+
+/// Each image, filed under the place of its size among all of them, and for each device a
+/// list of its sizes.
+fn icon_renditions(name: &str, images: Vec<IconImage>) -> Renditions {
+    let sizes: BTreeSet<u32> = images.iter().map(|image| image.half_points).collect();
+    let sizes: Vec<u32> = sizes.into_iter().collect();
+
+    let mut renditions: BTreeMap<Variant, Vec<u8>> = BTreeMap::new();
+    let mut lists: BTreeMap<u16, BTreeSet<[u32; 3]>> = BTreeMap::new();
+    for image in images {
+        let size = image.half_points;
         let index = sizes.partition_point(|other| *other < size) as u16 + 1;
         // An icon for any device is there once for each.
-        let idioms = match entry.variant.idiom {
+        let idioms = match image.variant.idiom {
             0 => [PHONE, PAD].as_slice(),
-            _ => std::slice::from_ref(&entry.variant.idiom),
+            _ => std::slice::from_ref(&image.variant.idiom),
         };
         for &idiom in idioms {
             let variant = Variant {
                 part: Part::Icon,
                 idiom,
                 icon_index: index,
-                ..entry.variant
+                ..image.variant
             };
-            renditions.entry(variant).or_insert_with(|| encoded.clone());
+            let place = renditions.entry(variant);
+            place.or_insert_with(|| image.bitmap.clone());
             let list = lists.entry(idiom).or_default();
             list.insert([u32::from(index), size / 2, size / 2]);
         }
@@ -993,7 +1073,7 @@ fn encode_icon(name: &str, entries: &[Entry<'_>]) -> Result<(Renditions, Vec<Str
         };
         (variant, rendition::icon_sizes(name, &sizes))
     });
-    Ok((renditions.into_iter().chain(lists).collect(), warnings))
+    renditions.into_iter().chain(lists).collect()
 }
 
 #[cfg(test)]
@@ -1523,6 +1603,28 @@ mod tests {
     }
 
     /// Measured with `actool`: the icon is not in the catalogue, and there is no message.
+    #[test]
+    fn an_icon_of_icon_composer_becomes_one_picture() {
+        let catalog = catalog("composed");
+        let icon = crate::test_fixtures::fixture("IconComposer/AppIcon.icon");
+        // An icon set of the same name is not used.
+        let set = r#"{"images":[{"filename":"i.png","idiom":"universal","size":"1024x1024"}]}"#;
+        add(&catalog, "AppIcon.appiconset", set, &["i.png"]);
+        let both = [catalog, icon.clone()];
+        let compiled = compile(&both, ICON).unwrap();
+        // One for an iPhone and one for an iPad, each with a list of its sizes.
+        assert_eq!(summary(&compiled), (vec!["AppIcon".to_string()], 4));
+        assert_eq!(compiled.loose, BTreeMap::new());
+        assert_eq!(compiled.icon.unwrap().name.as_deref(), Some("AppIcon"));
+        assert!(compiled.warnings[0].ends_with("this is not the app's icon: left out"));
+        assert!(compiled.warnings[1].contains("the icon is a flat picture"));
+        assert_eq!(compiled.warnings.len(), 2);
+
+        // Without a name for the icon there is none.
+        let compiled = compile(&[icon], Options::default()).unwrap();
+        assert_eq!(compiled, Compiled::default());
+    }
+
     #[test]
     fn an_icon_that_is_not_named_is_left_out() {
         let catalog = catalog("icon_not_named");

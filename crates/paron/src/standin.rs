@@ -480,17 +480,7 @@ fn assets(call: &Call<'_>) -> Result<()> {
         let message = format!("{}: stickers are not supported yet", stickers.display());
         return Err(refused(message));
     }
-    let (icons, catalogs): (Vec<PathBuf>, Vec<PathBuf>) = call
-        .inputs
-        .iter()
-        .map(|it| it.to_path_buf())
-        .partition(|it| kind_of(it) == "icon");
-    for icon in icons {
-        eprintln!(
-            "warning: {}: an Icon Composer file does not compile: the app has no icon from it",
-            icon.display()
-        );
-    }
+    let catalogs: Vec<PathBuf> = call.inputs.iter().map(|it| it.to_path_buf()).collect();
     let compiled = catalog::compile(&catalogs, options)
         .map_err(|error| Error::new(ErrorKind::InvalidData, error))?;
     for warning in &compiled.warnings {
