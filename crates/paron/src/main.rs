@@ -285,7 +285,9 @@ fn run_project_command(args: &[String]) -> i32 {
 fn help_text() -> String {
     let mut text = String::new();
     text.push_str("paron — build iOS apps from Xcode projects, on Linux and macOS\n\n");
-    text.push_str("usage: paron <subcommand>\n       paron --dump <project>\n");
+    text.push_str(
+        "usage: paron <subcommand>\n       paron --dump <project>\n       paron --version\n",
+    );
     text.push_str("\nsubcommands:\n");
     for line in [
         "  xcodebuild <args>   the xcodebuild-compatible front end (build, clean,",
@@ -372,6 +374,10 @@ fn main() {
             let mut out = std::io::stdout().lock();
             let _ = out.write_all(help_text().as_bytes());
             let _ = out.flush();
+            std::process::exit(0);
+        }
+        [option] if option == "--version" => {
+            println!("paron {}", env!("CARGO_PKG_VERSION"));
             std::process::exit(0);
         }
         [option, project] if option == "--dump" => PathBuf::from(project),

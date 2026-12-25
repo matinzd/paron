@@ -31,21 +31,8 @@ and has not been authorized, sponsored, or otherwise approved by Apple Inc.
 
 ## Quick start
 
-Requires Rust, and for iOS builds an iOS SDK from an Xcode installation. A Mac with Xcode
-has the rest; Linux also needs [Swift Build](docs/SWIFT_BUILD.md#get-swift-build), clang and swiftc,
-`lld-21` and `llvm-21`. Signing with an identity also needs `openssl`, and remote Swift packages need
-`git`.
-
-```sh
-paron doctor    # is this machine ready? (toolchain, linker, SDK, signing)
-make            # build the tool
-make test       # the test suite
-make ios-app    # on Linux: an example app, against $IPHONEOS_SDK
-make docker-test   # the suite inside the Linux container
-make docker-shell  # a shell on a fresh copy of the tree in the container
-```
-
-The container image is `docker/Dockerfile.linux-build`.
+The [install guide](https://paron.dev/docs/install/) has the command that installs the pre-release
+for Linux or macOS, and says what else a computer needs. Then `paron doctor` says if it is ready.
 
 Build an app on Linux:
 
@@ -56,6 +43,19 @@ paron xcodebuild -project MyApp.xcodeproj -target MyApp -sdk iphoneos \
     --sdk-root .sdk-prepared build
 #   ** BUILD SUCCEEDED **
 ```
+
+To work on Paron itself, you need Rust, and on Linux also
+[Swift Build](docs/SWIFT_BUILD.md#get-swift-build):
+
+```sh
+make            # build the tool
+make test       # the test suite
+make ios-app    # on Linux: an example app, against $IPHONEOS_SDK
+make docker-test   # the suite inside the Linux container
+make docker-shell  # a shell on a fresh copy of the tree in the container
+```
+
+The container image is `docker/Dockerfile.linux-build`.
 
 ## Documentation
 

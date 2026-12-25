@@ -229,6 +229,9 @@ knows only on a Mac:
 
 ## Get Swift Build
 
+The [download of Paron for Linux](https://paron.dev/docs/install/) has it already. You need this only
+when you build Paron yourself.
+
 `paron` needs one version of Swift Build, `6.4.4-2`: the source of `swift-6.4.4-RELEASE` with the
 changes in [`docker/swift-build`](../docker/swift-build). It looks in two places, and
 `paron doctor` says what it found:
