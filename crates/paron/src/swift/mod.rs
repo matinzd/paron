@@ -102,14 +102,23 @@ pub fn resources_and_arguments(swiftc: &[String]) -> Result<(PathBuf, Vec<String
     Ok((resources(&support.folder), arguments))
 }
 
-/// The folders with the libraries that a Swift program for this computer runs with.
-pub fn runtime_folders(swiftc: &[String]) -> Result<Vec<PathBuf>, String> {
+/// Where a toolchain has its programs, and the libraries that a Swift program for this computer
+/// runs with.
+///
+/// The compiler says it itself, because the `swiftc` of `swiftly` is only a link to `swiftly`.
+pub fn programs_and_libraries(swiftc: &[String]) -> Result<(PathBuf, Vec<PathBuf>), String> {
     let output = run(swiftc, &["-print-target-info"])?;
     let info: serde_json::Value = serde_json::from_slice(&output.stdout)
         .map_err(|error| format!("{} does not say where it is: {error}", swiftc.join(" ")))?;
+    let resources = info["paths"]["runtimeResourcePath"].as_str();
+    // `usr/lib/swift`, beside `usr/bin`.
+    let programs = resources
+        .and_then(|it| Path::new(it).ancestors().nth(2))
+        .ok_or_else(|| format!("{} does not say where it is", swiftc.join(" ")))?
+        .join("bin");
     let folders = info["paths"]["runtimeLibraryPaths"].as_array();
     let folders = folders.into_iter().flatten().filter_map(|it| it.as_str());
-    Ok(folders.map(PathBuf::from).collect())
+    Ok((programs, folders.map(PathBuf::from).collect()))
 }
 
 /// What a Swift toolchain says about itself.

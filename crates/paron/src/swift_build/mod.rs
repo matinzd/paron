@@ -4,6 +4,7 @@ mod log;
 mod platforms;
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::io::{BufRead, BufReader, ErrorKind};
 use std::path::{Path, PathBuf};
@@ -236,7 +237,8 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     let platforms = std::env::join_paths(platforms?).map_err(|error| error.to_string())?;
 
     let order = write("request.json", &order(request, &folders, &guids, &settings))?;
-    let mut libraries = crate::swift::runtime_folders(&toolchain.swiftc)?;
+    let (programs, mut libraries) = crate::swift::programs_and_libraries(&toolchain.swiftc)?;
+    let path = path_with(programs, &std::env::var_os("PATH").unwrap_or_default())?;
     if let Some(folders) = std::env::var_os("LD_LIBRARY_PATH") {
         libraries.extend(std::env::split_paths(&folders));
     }
@@ -252,6 +254,7 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
         .arg(project)
         .arg("--buildRequestFile")
         .arg(order)
+        .env("PATH", path)
         .env("LD_LIBRARY_PATH", libraries)
         .env("EXTERNAL_TOOLCHAINS_DIR", &tools)
         .env(signing::VARIABLE, &identity.0)
@@ -299,6 +302,17 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
         installed: folders.installed,
         identity: request.signing.identity.clone(),
     })
+}
+
+/// The `PATH` for Swift Build, which takes the folder of the first `swiftc` there as the one of the
+/// toolchain. The toolchain comes just before it, so that all other programs stay the same.
+fn path_with(toolchain: PathBuf, path: &OsStr) -> Result<OsString, String> {
+    let mut folders: Vec<PathBuf> = std::env::split_paths(path).collect();
+    let first = folders
+        .iter()
+        .position(|folder| folder.join("swiftc").is_file());
+    folders.insert(first.unwrap_or(0), toolchain);
+    std::env::join_paths(folders).map_err(|error| error.to_string())
 }
 
 fn name_of_sdk(request: &Request) -> &'static str {
@@ -728,6 +742,26 @@ mod tests {
         // Not only closed: a process that another test starts can have it open for a moment.
         first.unlock().unwrap();
         lock(&folder).unwrap();
+        fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn swift_build_finds_the_toolchain_and_not_a_link_to_it() {
+        let folder = std::env::temp_dir().join(format!("paron_path_{}", std::process::id()));
+        let links = folder.join("swiftly/bin");
+        fs::create_dir_all(&links).unwrap();
+        fs::write(links.join("swiftc"), "").unwrap();
+        let own = folder.join("own");
+        let path = std::env::join_paths([&own, &links, Path::new("/usr/bin")]).unwrap();
+        let path = path_with("/toolchain/usr/bin".into(), &path).unwrap();
+        let folders: Vec<PathBuf> = std::env::split_paths(&path).collect();
+        let expected = [
+            &own,
+            Path::new("/toolchain/usr/bin"),
+            &links,
+            Path::new("/usr/bin"),
+        ];
+        assert_eq!(folders, expected);
         fs::remove_dir_all(&folder).unwrap();
     }
 
