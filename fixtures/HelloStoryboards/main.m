@@ -15,7 +15,8 @@ static void PrintView(UIView *view, int depth) {
 @implementation UIViewController (Outlets)
 
 - (void)setValue:(id)value forUndefinedKey:(NSString *)key {
-    printf("outlet %s is a %s\n", key.UTF8String, NSStringFromClass([value class]).UTF8String);
+    printf("outlet %s is a %s\n", key.UTF8String,
+           value ? NSStringFromClass([value class]).UTF8String : "nil");
 }
 
 @end
@@ -49,6 +50,10 @@ static void PrintView(UIView *view, int depth) {
             [NSDictionary dictionaryWithContentsOfURL:[url URLByAppendingPathComponent:@"Info.plist"]
                                                 error:nil];
         NSDictionary *scenes = info[@"UIViewControllerIdentifiersToNibNames"];
+        if (scenes.count == 0) {
+            printf("error: %s has no scene with an identifier\n", name.UTF8String);
+            exit(1);
+        }
         UIStoryboard *storyboard = [UIStoryboard storyboardWithName:name bundle:nil];
         for (NSString *identifier in [scenes.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
             UIViewController *controller =
@@ -68,6 +73,8 @@ static void PrintView(UIView *view, int depth) {
 @end
 
 int main(int argc, char *argv[]) {
+    // So that the last line before a crash is not lost in a pipe.
+    setvbuf(stdout, NULL, _IOLBF, 0);
     @autoreleasepool {
         return UIApplicationMain(argc, argv, nil, NSStringFromClass(AppDelegate.class));
     }

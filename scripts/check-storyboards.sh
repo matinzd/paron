@@ -37,7 +37,7 @@ cargo build --release -p paron
 
 work=$(mktemp -d)
 device=
-trap 'test -z "$device" || xcrun simctl delete "$device"; rm -rf "$work"' EXIT
+trap 'test -z "$device" || xcrun simctl delete "$device" || true; rm -rf "$work"' EXIT
 trap 'exit 1' INT TERM
 
 # The app itself comes from Apple's clang, so that only the nibs differ.
@@ -90,4 +90,4 @@ if cmp -s "$work/iOS17.txt" "$work/paron.txt"; then
     echo "error: the nibs for iOS 17 give the same views, so this checks nothing" >&2
     exit 1
 fi
-echo "iOS $version: the nibs of Paron and ibtool give the same $(grep -c mask "$work/paron.txt") views"
+echo "iOS $version: the nibs of Paron and ibtool give the same $(grep -c ' mask [0-9]' "$work/paron.txt") views"

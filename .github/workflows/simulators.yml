@@ -9,6 +9,7 @@ on:
   pull_request:
     paths:
       - .github/workflows/simulators.yml
+      - crates/paron/src/formats/**
       - crates/paron/src/ib/**
       - fixtures/HelloStoryboards/**
       - fixtures/StoryboardSample/**
@@ -23,9 +24,10 @@ on:
 permissions:
   contents: read
 
-# A new commit stops the older run of the same pull request.
+# A new commit stops the older run of the same pull request. Runs that are started by hand
+# don't stop each other.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -51,7 +53,7 @@ jobs:
         env:
           IOS: ${{ matrix.ios }}
         run: |
-          xcrun simctl list runtimes | grep -F "iOS $IOS " \
+          xcrun simctl list runtimes available | grep -F "iOS $IOS " \
             || xcodebuild -downloadPlatform iOS -buildVersion "$IOS"
 
       - name: Check the storyboards
