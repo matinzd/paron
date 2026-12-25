@@ -1,6 +1,6 @@
 //! The arguments of a text, from its format specifiers such as `%lld` and `%(name)@`.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use super::names::{self, Problem};
 use crate::formats::json::Json;
@@ -225,7 +225,7 @@ fn add_text(
     substitutions: &BTreeMap<&str, Option<usize>>,
 ) -> Result<BTreeMap<String, usize>, String> {
     let mut referenced = BTreeMap::new();
-    let mut names = BTreeSet::new();
+    let mut names = BTreeMap::new();
     let mut count = 0;
     for piece in pieces(text) {
         let Piece::Specifier(specifier) = piece else {
@@ -250,9 +250,10 @@ fn add_text(
             count += usize::from(specifier.conversion != VALUE);
             count.max(1)
         });
-        // Two arguments can't have one name.
+        // Two arguments can't have one name. The value of a substitution has its name once.
         if let Some(name) = &specifier.name
-            && !names.insert(name.clone())
+            && let Some(other) = names.insert(name.clone(), position)
+            && (other != position || specifier.conversion == VALUE)
         {
             return Err(INCONSISTENT.to_string());
         }

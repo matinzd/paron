@@ -270,6 +270,32 @@ mod tests {
     }
 
     #[test]
+    fn an_argument_can_be_used_twice_with_its_name() {
+        let made = |text: &str| {
+            made(&format!(
+                r#""k":{{"extractionState":"manual","localizations":{{"en":{{
+                "stringUnit":{{"state":"translated","value":"{text}"}}}}}}}}"#
+            ))
+            .unwrap()
+        };
+        for (text, arguments) in [
+            ("%1$(n)lld and %1$(n)lld", "k(n: Int)"),
+            ("%(n)lld and %1$(n)lld", "k(n: Int)"),
+            ("%1$(n)lld %2$@ %1$(n)lld", "k(n: Int, _ arg2: String)"),
+        ] {
+            let made = made(text);
+            assert!(made.code.contains(arguments), "{text}: {made:?}");
+        }
+        for text in [
+            "%1$(n)lld and %2$(n)lld",
+            "%(n)lld and %(n)lld",
+            "%(n)arg %(n)arg",
+        ] {
+            assert_eq!(made(text).errors.len(), 1, "{text}");
+        }
+    }
+
+    #[test]
     fn two_texts_with_one_name_have_none() {
         let made = made(
             r#""a b":{"extractionState":"manual"},"a-b":{"extractionState":"manual"},

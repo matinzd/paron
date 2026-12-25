@@ -564,6 +564,9 @@ fn asset_symbols(call: &Call<'_>) -> Result<()> {
     let mut outputs = Vec::new();
     for (name, text) in SYMBOL_FILES.into_iter().zip(files) {
         if let Some(path) = call.value(name) {
+            if let Some(folder) = Path::new(path).parent() {
+                fs::create_dir_all(folder)?;
+            }
             fs::write(path, text)?;
             outputs.push(PathBuf::from(path));
         }
@@ -735,7 +738,7 @@ mod tests {
                 "--generate-objc-asset-symbols",
                 &file("Symbols.h"),
                 "--generate-asset-symbol-index",
-                &file("Index.plist"),
+                &file("new/Index.plist"),
             ];
             assert_eq!(run("actool", &arguments), 0);
             fs::read_to_string(out.join("Symbols.swift")).unwrap()

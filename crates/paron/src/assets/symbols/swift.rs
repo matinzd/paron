@@ -35,6 +35,7 @@ pub(super) fn write(assets: &[Asset], options: Options<'_>) -> String {
             .filter(|it| options.frameworks.contains(&it.name()))
             .collect(),
     };
+    // Also when it knows none of the wanted ones, as Xcode does.
     if code.frameworks.is_empty() {
         code.frameworks = Framework::ALL.to_vec();
     }
