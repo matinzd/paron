@@ -7,7 +7,11 @@ import { command } from "../site";
 // The numbers come from the first table of the coverage page.
 const rows = (await getEntry("docs", "coverage"))!.body!.split("\n").map((line) => line.split("|").map((cell) => cell.trim()));
 const areas = ["Storyboard elements", "Settings of those elements", "Layout attributes of a constraint", "Kinds of set in an asset catalogue"];
-const coverage = areas.map((area) => rows.find(([, name]) => name === area)!);
+const coverage = areas.map((area) => {
+  const row = rows.find(([, name]) => name === area);
+  if (!row) throw new Error(`The coverage page has no row "${area}"`);
+  return row;
+});
 ---
 <Layout title="Paron: build iOS apps on Linux and macOS">
 <main id="content" class="start">
