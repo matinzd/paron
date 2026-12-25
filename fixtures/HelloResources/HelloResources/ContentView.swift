@@ -12,6 +12,8 @@ struct ContentView: View {
                 .foregroundStyle(Color(.brand))
             Text(.greeting(name: "Paron"))
                 .foregroundStyle(.brand)
+            Text(.files(count: 1))
+            Text(.files(count: 3))
             Text(.Errors.noNetwork)
         }
     }
