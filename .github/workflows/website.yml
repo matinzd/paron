@@ -1,16 +1,13 @@
 name: Website
 
 # Each change of the website is built and checked. A push to master also puts it
-# online on GitHub Pages. The address is not in this repository: with a workflow,
-# GitHub reads it only from the Pages settings and ignores a CNAME file. After a
-# change of the address there, run this by hand, because the links depend on it.
+# online on paron.dev, with GitHub Pages.
 on:
   push:
     branches: [master]
     paths: [websites/**, .github/workflows/website.yml]
   pull_request:
     paths: [websites/**, .github/workflows/website.yml]
-  workflow_dispatch:
 
 # A new commit stops the older run of a pull request. A run on master finishes,
 # so that a deployment is never stopped halfway.
@@ -24,9 +21,6 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-26.04
-    permissions:
-      contents: read
-      pages: read
     defaults:
       run:
         working-directory: websites
@@ -37,21 +31,21 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - id: pages
-        uses: actions/configure-pages@v6
       - run: npm ci
-      - name: Build and check the links
-        run: npm test
-        env:
-          PAGES_ORIGIN: ${{ steps.pages.outputs.origin }}
-          PAGES_BASE_PATH: ${{ steps.pages.outputs.base_path }}
+      - run: npm run build
+      - name: Check the links
+        uses: lycheeverse/lychee-action@v2
+        with:
+          args: >-
+            --offline --include-fragments --index-files index.html
+            --root-dir ${{ github.workspace }}/websites/dist websites/dist
       # For a pull request too, so that a problem here shows before the merge.
       - uses: actions/upload-pages-artifact@v5
         with:
           path: websites/dist
 
   deploy:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    if: github.event_name == 'push'
     needs: build
     runs-on: ubuntu-26.04
     permissions:

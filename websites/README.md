@@ -6,7 +6,6 @@ The start page and the documentation of Paron, for paron.dev. Made with
 ```sh
 npm ci
 npm run dev     # look at the site on http://localhost:4321
-npm test        # build the site, and find broken links
 npm run build   # write the site to dist/
 ```
 
@@ -42,20 +41,12 @@ The text was checked against commit `58c7237` of this repository. The numbers in
 
 ## Putting it online
 
-`.github/workflows/website.yml` builds the site and checks its links for each pull request. A
-push to `master` that changes the site also puts it online with GitHub Pages.
+`.github/workflows/website.yml` builds the site and checks its links with
+[lychee](https://lychee.cli.rs) for each pull request. A push to `master` that changes the site
+also puts it online on paron.dev, with GitHub Pages.
 
-The address of the site is in the settings of the repository, under **Pages**, and not in a file.
-The workflow reads it there, so the site works on a domain of its own and in a folder such as
-`github.io/paron/`. After you change the address, run the workflow by hand: **Actions**,
-**Website**, **Run workflow**.
-
-Write addresses in the pages from the start of the site, such as `/docs/install/`:
-`src/middleware.ts` adds the folder. To test the site in a folder:
-
-```sh
-PAGES_BASE_PATH=/paron npm test
-```
+The site is built for paron.dev only. The domain is in the settings of the repository, under
+**Pages**, and in `astro.config.js`.
 
 ## Licences
 

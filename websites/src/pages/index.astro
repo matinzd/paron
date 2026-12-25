@@ -5,12 +5,12 @@ import Layout from "../layouts/Layout.astro";
 import { command } from "../site";
 
 // The numbers come from the first table of the coverage page.
-const table = (await getEntry("docs", "coverage"))!.body!;
+const rows = (await getEntry("docs", "coverage"))!.body!.split("\n").map((line) => line.split("|").map((cell) => cell.trim()));
 const areas = ["Storyboard elements", "Settings of those elements", "Layout attributes of a constraint", "Kinds of set in an asset catalogue"];
 const coverage = areas.map((area) => {
-  const row = table.split("\n").find((line) => line.startsWith(`| ${area} |`));
+  const row = rows.find(([, name]) => name === area);
   if (!row) throw new Error(`The coverage page has no row "${area}"`);
-  return row.split("|").slice(1, 4).map((cell) => cell.trim());
+  return row;
 });
 ---
 <Layout title="Paron: build iOS apps on Linux and macOS">
@@ -60,7 +60,7 @@ Everything a build needs is present.`} />
     <table>
       <thead><tr><th>Area</th><th class="n">Apple has</th><th class="n">Same</th></tr></thead>
       <tbody>
-      {coverage.map(([area, total, same]) =>
+      {coverage.map(([, area, total, same]) =>
         <tr><th scope="row">{area}</th><td class="n">{total}</td><td class="n">{same}</td></tr>)}
       </tbody>
     </table>
