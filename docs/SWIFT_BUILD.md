@@ -2,7 +2,8 @@
 
 [Swift Build](https://github.com/swiftlang/swift-build) is the engine inside Xcode, and Apple has
 its source open. This page says what happened when it built our test apps on Linux. Swift Build
-is going to replace the engine of `paron`. Until then, nothing here changes a normal build.
+is going to replace the engine of `paron` ([the steps](PLAN.md#swift-build)). Until then, nothing
+here changes a normal build.
 
 ## The result
 
@@ -85,6 +86,10 @@ pods. They were skipped: the generated code is in the repository, and SwiftLint 
 * **iOS versions without the Swift libraries.** Swift Build can't find out which ones an app needs.
 * **Core Data models, Metal and the other files that need a compiler of Apple.** As with the engine
   of `paron`.
+* **Watch apps.** `paron pif` leaves them out of the app for the phone, with a warning.
+* **The name of a file in other upper and lower case letters than in the project.** `paron pif`
+  finds the file and corrects the settings that name one. Swift Build copies it into the app with
+  the name on the disk, and Xcode with the one in the project. A warning names the file.
 
 ## What it costs
 
@@ -105,7 +110,8 @@ pods. They were skipped: the generated code is in the repository, and SwiftLint 
 ## How it works
 
 * `paron pif <project or workspace>` writes the description that Swift Build reads, and that Xcode
-  makes too: `xcodebuild -dumpPIF` shows it. The tests compare the two.
+  makes too: `xcodebuild -dumpPIF` shows it. The tests compare the two. The projects that a project
+  refers to are in it as well.
 * A copy of `paron` that is called `ibtool`, `actool` or `xcstringstool` takes the arguments of that
   tool. It stops at an argument that it does not know. A symbolic link does not work: Swift Build
   follows it and then calls the program `paron`.

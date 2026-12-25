@@ -1177,6 +1177,20 @@ impl PbxProject {
         config_name: &str,
         scope: &Scope,
     ) -> Result<ResolvedSettings, ResolveError> {
+        let mut resolved = self.written_settings(target_name, config_name, scope)?;
+        let moved = files_in_other_case(&resolved, &scope.project_dir);
+        resolved.settings.extend(moved);
+        Ok(resolved)
+    }
+
+    /// The settings with the paths as the project writes them, also where the disk has
+    /// other upper and lower case letters.
+    pub(crate) fn written_settings(
+        &self,
+        target_name: &str,
+        config_name: &str,
+        scope: &Scope,
+    ) -> Result<ResolvedSettings, ResolveError> {
         let target = self
             .target(target_name)
             .ok_or_else(|| ResolveError::UnknownTarget(target_name.to_string()))?;
@@ -1264,22 +1278,10 @@ impl PbxProject {
         for (key, value) in scope.facts() {
             assignments.push(key, &value, config_name, scope);
         }
-        let mut settings = assignments.resolve();
-        for name in FILES {
-            let Some(value) = settings.get_mut(name).filter(|value| !value.is_empty()) else {
-                continue;
-            };
-            let path = scope.project_dir.join(&*value);
-            let found = on_disk(&path);
-            if found != path {
-                *value = found.to_string_lossy().into_owned();
-            }
-        }
-
         Ok(ResolvedSettings {
             target: target_name.to_string(),
             configuration: config_name.to_string(),
-            settings,
+            settings: assignments.resolve(),
         })
     }
 }
@@ -1294,9 +1296,24 @@ const FILES: [&str; 6] = [
     "SWIFT_OBJC_BRIDGING_HEADER",
 ];
 
+/// The settings that name a file which the disk has in another case, with its real path.
+pub(crate) fn files_in_other_case(
+    settings: &ResolvedSettings,
+    project_dir: &Path,
+) -> Vec<(String, String)> {
+    let moved = |name: &&str| {
+        let value = settings.text(name);
+        let path = project_dir.join(value);
+        let found = on_disk(&path);
+        let is_moved = !value.is_empty() && found != path;
+        is_moved.then(|| (name.to_string(), found.to_string_lossy().into_owned()))
+    };
+    FILES.iter().filter_map(moved).collect()
+}
+
 /// The name that the project gives to a file, when the disk has it in another case. The
 /// copy in the app has the name of the project, as with Xcode.
-fn other_name(written: &Path, found: &Path) -> Option<String> {
+pub(crate) fn other_name(written: &Path, found: &Path) -> Option<String> {
     let name = written.file_name()?;
     (found.file_name() != Some(name)).then(|| name.to_string_lossy().into_owned())
 }
@@ -1394,11 +1411,35 @@ pub(crate) fn is_skipped(phase: &PbxObject, settings: &ResolvedSettings) -> bool
     is_for_install(phase) && !settings.is_yes("DEPLOYMENT_POSTPROCESSING")
 }
 
+/// The number of the folder that a copy-files phase fills. A project of Xcode 27 can have a
+/// word in its place.
+pub(crate) fn subfolder(phase: &PbxObject) -> Option<String> {
+    let Some(word) = phase.string("dstSubfolder") else {
+        return phase.string("dstSubfolderSpec");
+    };
+    let number = match word.as_str() {
+        "None" => "0",
+        "Wrapper" => "1",
+        "Executables" => "6",
+        "Resources" => "7",
+        "Frameworks" => "10",
+        "SharedFrameworks" => "11",
+        "SharedSupport" => "12",
+        "PlugIns" => "13",
+        "Java" => "15",
+        "Product" => "16",
+        // Xcode does not open a project with another word.
+        _ => return Some(word),
+    };
+    Some(number.to_string())
+}
+
 /// The folder that a copy-files phase fills, relative to the bundle or absolute. The
 /// numbers are those of Xcode, and the folders the ones that it makes in an iOS app.
 pub(crate) fn copy_destination(phase: &PbxObject, settings: &ResolvedSettings) -> Option<PathBuf> {
     let path = settings.expand(&phase.string("dstPath").unwrap_or_default());
-    let folder = match phase.string("dstSubfolderSpec").as_deref() {
+    let number = subfolder(phase);
+    let folder = match number.as_deref() {
         Some("0") if path.is_empty() => return None,
         Some("0") => settings.text("SRCROOT"),
         Some("10") => "Frameworks",
@@ -1411,7 +1452,7 @@ pub(crate) fn copy_destination(phase: &PbxObject, settings: &ResolvedSettings) -
         _ => "",
     };
     // `$(EXTENSIONS_FOLDER_PATH)` can start with a slash that means nothing.
-    let is_absolute = phase.string("dstSubfolderSpec").as_deref() == Some("0");
+    let is_absolute = number.as_deref() == Some("0");
     let path = if is_absolute {
         &path
     } else {
@@ -1777,6 +1818,19 @@ mod resolver_coverage {
             }}; rootObject = A1; }}"
         );
         PbxProject::parse(text.as_bytes()).expect("parses")
+    }
+
+    #[test]
+    fn a_copy_files_phase_can_name_its_folder_with_a_word() {
+        let project = app(
+            "buildPhases = (C1, C2);",
+            "C1 = {isa = PBXCopyFilesBuildPhase; dstSubfolder = PlugIns; dstPath = Sub; };
+             C2 = {isa = PBXCopyFilesBuildPhase; dstSubfolder = None; dstPath = \"/abs\"; };",
+        );
+        let settings = ResolvedSettings::default();
+        let folder = |id| copy_destination(project.object(id).unwrap(), &settings);
+        assert_eq!(folder("C1"), Some(PathBuf::from("PlugIns/Sub")));
+        assert_eq!(folder("C2"), Some(PathBuf::from("/abs")));
     }
 
     #[test]

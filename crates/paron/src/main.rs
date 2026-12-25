@@ -54,8 +54,11 @@ fn run_pif_command(args: &[String]) -> i32 {
         return 2;
     };
     match paron::pif::read(path.as_ref()) {
-        Ok(objects) => {
-            println!("{objects:#}");
+        Ok(description) => {
+            for warning in &description.warnings {
+                eprintln!("warning: {warning}");
+            }
+            println!("{:#}", description.objects);
             0
         }
         Err(error) => {
