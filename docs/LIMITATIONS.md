@@ -22,10 +22,10 @@ source is used in its place ([`ASSETS.md`](ASSETS.md)).
   view.**
 * **Size class variations, the keyboard layout guide and `lastBaseline`.**
 * **Any view but a plain view, a label, an image view, a scroll view, a stack view, a table view,
-  a container view, a progress view, an activity indicator and these controls:** a button, a text
-  field, a switch, a slider, a stepper, a page control and a control of the app. For example a text
-  view, a segmented control, a collection view or a date picker.
-* **A view inside a control.** `ibtool` ends without a message.
+  a container view, a text view, a search bar, a progress view, an activity indicator and these
+  controls:** a button, a text field, a switch, a slider, a stepper, a page control and a control of
+  the app. For example a segmented control, a collection view or a date picker.
+* **A view inside a control or a text view.** `ibtool` ends without a message.
 * **A xib with more than one object at its top.**
 * **In attributed text:** a font of macOS that iOS does not have, such as `titleBar`.
 * **In a table view or a scroll view:** a refresh control. `ibtool` drops it without a message.
@@ -46,8 +46,8 @@ These give a warning. `ibtool` drops the same things without a message:
 * **In a button configuration of a document in `Base.lproj`:** the fonts, the colours and the rest
   of the look of an attributed title or subtitle
   ([`STORYBOARDS.md`](STORYBOARDS.md#attributed-text)).
-* **A text field that takes attributed text and has none** loses its font, its colour and its
-  plain text. In a document of Xcode 5 or later, it needs `usesAttributedText`.
+* **A text field or a text view that takes attributed text and has none** loses its font, its
+  colour and its plain text. In a storyboard of Xcode 5 or later, it needs `usesAttributedText`.
 * **A deployment target before 15.0**, which Xcode 27.2 does not support either. Storyboards and
   xibs are compiled for iOS 15 and later, so on an older system a screen can look wrong or fail
   to load. `ibtool` writes more for such a target.
@@ -55,6 +55,8 @@ These give a warning. `ibtool` drops the same things without a message:
 This compiles, but not as with Xcode, with **no message**:
 
 * **A custom font** gets other options in its font descriptor than `ibtool` writes.
+* **Attributed text of a label with more than one part**, and rarely of a text field, can have its
+  shadow in the nib once where `ibtool` writes an equal one again. The screen is the same.
 * **A controller that more than one container view shows** gets the size of the first one in the
   document. `ibtool` takes one of them, and not always the same.
 * **Autoresizing masks in rare cases:** a view that shrinks to nothing at 0, 0 is 1000×1000 with

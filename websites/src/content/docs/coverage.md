@@ -13,8 +13,8 @@ Each feature goes into a small file. Paron and Apple's tool compile it, and the 
 
 | Area | Apple has | Same | Partly | Refused | Differs | Lost |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Storyboard elements | 71 | 22 | 0 | 49 | 0 | 0 |
-| Settings of those elements | 380 | 206 | 4 | 170 | 0 | 0 |
+| Storyboard elements | 71 | 24 | 0 | 47 | 0 | 0 |
+| Settings of those elements | 380 | 233 | 4 | 143 | 0 | 0 |
 | Segues | 9 | 8 | 0 | 1 | 0 | 0 |
 | Layout attributes of a constraint | 20 | 20 | 0 | 0 | 0 | 0 |
 | Control events of an action | 15 | 15 | 0 | 0 | 0 | 0 |

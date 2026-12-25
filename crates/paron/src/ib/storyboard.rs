@@ -23,6 +23,7 @@ use crate::ib::nib::{Attribute, ClassEntry, Nib, Object, Value};
 use text::attributed_text;
 
 mod controls;
+mod input;
 mod layout;
 mod menu;
 mod scroll;
@@ -50,6 +51,8 @@ pub struct CompiledStoryboard {
 /// What every nib of a document depends on.
 #[derive(Debug, Clone, Copy)]
 struct Context<'a> {
+    /// The storyboard, which can have a tint for all of its scenes.
+    document: Option<&'a Element>,
     /// The document's `<resources>`, which describe the colours of the asset catalogue and the images.
     resources: Option<&'a Element>,
     /// The Swift module being built, which a class of the target belongs to.
@@ -122,6 +125,13 @@ impl<'a> Context<'a> {
         self.scenes.is_empty()
     }
 
+    fn text_source(&self) -> text::Source {
+        text::Source {
+            plug_in: self.plug_in,
+            is_xib: self.is_xib(),
+        }
+    }
+
     /// Where a view is in the nib.
     fn frame_of(&self, element: &Element) -> Frame {
         self.frames.frame_of(element)
@@ -177,6 +187,7 @@ pub fn compile_for(
 ) -> Result<CompiledStoryboard, String> {
     check_target(options.minimum_os)?;
     let context = Context {
+        document: None,
         resources: document.child("resources"),
         module: options.module,
         scenes: &[],
@@ -420,6 +431,7 @@ fn compile_storyboard(document: &Element, context: Context) -> Result<CompiledSt
         return Err("the entry point names no scene".to_string());
     }
     let context = Context {
+        document: Some(document),
         scenes: &scenes,
         ..context
     };
@@ -489,7 +501,11 @@ pub fn warnings(document: &Element, is_base: bool) -> Vec<String> {
     if is_base {
         text::lost_in_base(document, &mut warnings);
     }
-    text::left_out(document, PlugIn::of(document), &mut warnings);
+    let source = text::Source {
+        plug_in: PlugIn::of(document),
+        is_xib: document.child("scenes").is_none(),
+    };
+    text::left_out(document, source, &mut warnings);
     menu::left_out(document, &mut warnings);
     for constraint in menu::descendants(document) {
         let is_used =
@@ -512,6 +528,7 @@ fn without_unused_scenes(document: &Element) -> Element {
         return used;
     };
     let context = Context {
+        document: None,
         resources: None,
         module: None,
         scenes: &scenes,
@@ -595,7 +612,7 @@ fn refuse_uncompiled(element: &Element) -> Result<(), String> {
                 (name, text.attribute("key")),
                 // Comments on an object.
                 (_, Some("userComments"))
-                    | ("label" | "textField", Some("attributedText"))
+                    | ("label" | "textField" | "textView", Some("attributedText"))
                     | ("state", Some("attributedTitle"))
                     | (
                         "buttonConfiguration",
@@ -721,6 +738,10 @@ struct Graph<'a> {
     plain_font: Option<usize>,
     /// The shadow that every text field gives its text.
     field_shadow: Option<usize>,
+    /// The paragraph styles of attributed texts, each with what else its text looks like.
+    paragraphs: Vec<(Vec<(&'static str, usize)>, usize)>,
+    /// The short texts of the text views, which are one object for each text.
+    short_texts: BTreeMap<String, usize>,
 }
 
 impl<'a> Graph<'a> {
@@ -735,6 +756,8 @@ impl<'a> Graph<'a> {
             accessibility: Vec::new(),
             plain_font: None,
             field_shadow: None,
+            paragraphs: Vec::new(),
+            short_texts: BTreeMap::new(),
         };
         graph.reserve("NSObject");
         graph
@@ -1269,6 +1292,7 @@ fn class_rank(element: &Element) -> usize {
         "pageControl",
         "progressView",
         "scrollView",
+        "searchBar",
         "slider",
         "stackView",
         "stepper",
@@ -1277,6 +1301,7 @@ fn class_rank(element: &Element) -> usize {
         "tableViewCell",
         "tableViewCellContentView",
         "textField",
+        "textView",
         "view",
         "viewLayoutGuide",
     ]
@@ -2163,6 +2188,9 @@ struct Scope<'a> {
     constrained: BTreeSet<&'a str>,
     /// The labels that UIKit fills in, in a cell of one of its styles.
     cell_labels: BTreeSet<&'a str>,
+    /// The view that each text view is in, which can have its tint. The bars of a table are
+    /// not in here.
+    text_view_holders: BTreeMap<&'a str, &'a Element>,
     /// The empty identifier the placeholder guides share.
     unnamed: usize,
     /// The scene whose controller loads the view.
@@ -2296,6 +2324,11 @@ fn declare<'a>(
         let labels = labels.filter_map(|name| element.attribute(name));
         scope.cell_labels.extend(labels);
     }
+    let text_views = parts(element).into_iter();
+    let text_views =
+        text_views.filter(|part| part.name == "textView" && element.name != "tableView");
+    let held = text_views.filter_map(|view| Some((view.attribute("id")?, element)));
+    scope.text_view_holders.extend(held);
     let cells = table::sections(element).iter().flat_map(table::cells);
     parts(element)
         .into_iter()
@@ -2356,6 +2389,8 @@ fn build_view(
         "tableView" => table::attributes(graph, scope, element, &mut attributes)?,
         "tableViewCell" => table::cell_attributes(graph, element, frame, &mut attributes)?,
         "scrollView" => scroll::attributes(element, &mut attributes)?,
+        "textView" => input::text_view(graph, scope, element, &mut attributes)?,
+        "searchBar" => input::search_bar(graph, element, &mut attributes)?,
         "stackView" => stack::attributes(graph, element, &children, &mut attributes)?,
         _ => controls::attributes(graph, element, &mut attributes)?,
     }
@@ -2436,7 +2471,12 @@ fn view_attributes(
         && ["image", "highlightedImage"].iter().any(|key| {
             element.attribute(key).is_some() || keyed(element, "imageReference", key).is_some()
         });
-    if !is("opaque", "NO") && !is_symbol {
+    // A search bar goes by what is behind it, whatever the document says.
+    let is_opaque = match element.name.as_str() {
+        "searchBar" => is("translucent", "NO"),
+        _ => !is("opaque", "NO") && !is_symbol,
+    };
+    if is_opaque {
         attributes.push(("UIOpaque", Value::Empty));
     }
     let is_hidden = match element.name.as_str() {
@@ -2491,11 +2531,13 @@ fn view_attributes(
     if content_mode != 0 {
         attributes.push(("UIContentMode", Value::Small(content_mode)));
     }
-    if is("clipsSubviews", "YES") {
+    // A text view that does not scroll shows all of its text.
+    let is_unclipped = element.name == "textView" && is("scrollEnabled", "NO");
+    if is("clipsSubviews", "YES") && !is_unclipped {
         attributes.push(("UIClipsToBounds", Value::Empty));
     }
     let is_tab_bar = element.name == "tabBar";
-    if let (false, Some(colour)) = (is_tab_bar, colour_of(graph, element, "tintColor")?) {
+    if let (false, Some(colour)) = (is_tab_bar, tint(graph, scope, element)?) {
         attributes.push(("UITintColor", at(colour)));
     }
 
@@ -2573,11 +2615,24 @@ fn view_attributes(
     Ok((attributes, held))
 }
 
+/// The tint a view has itself. The view of a controller has the one of the storyboard,
+/// unless the document gives it one.
+fn tint(graph: &mut Graph, scope: &Scope, element: &Element) -> Result<Option<usize>, String> {
+    let is_scene_view = scope.scene.is_some() && scope.root == element.attribute("id");
+    let is_own = keyed(element, "color", "tintColor").is_some();
+    match graph.context.document {
+        Some(document) if is_scene_view && !is_own => colour_of(graph, document, "tintColor"),
+        _ => colour_of(graph, element, "tintColor"),
+    }
+}
+
 /// How firmly a new object of the class keeps to the size of its content, across and
 /// down. `ibtool` writes only what differs from that.
 fn stock_hugging(element: &Element) -> (f64, f64) {
     match element.name.as_str() {
-        "activityIndicatorView" | "pageControl" | "stepper" | "switch" | "tabBar" => (750.0, 750.0),
+        "activityIndicatorView" | "pageControl" | "stepper" | "switch" | "tabBar" | "searchBar" => {
+            (750.0, 750.0)
+        }
         "progressView" | "slider" => (250.0, 750.0),
         "button"
             if ["detailDisclosure", "infoLight", "infoDark", "contactAdd"]
@@ -2839,6 +2894,8 @@ fn class_for_element(name: &str) -> Result<&'static str, String> {
         "tableViewCell" => "UITableViewCell",
         "tableViewCellContentView" => "UITableViewCellContentView",
         "scrollView" => "UIScrollView",
+        "textView" => "UITextView",
+        "searchBar" => "UISearchBar",
         "stackView" => "UIStackView",
         "control" => "UIControl",
         "switch" => "UISwitch",
@@ -3778,8 +3835,9 @@ fn text_field_attributes(
     let is = |name: &str| element.attribute(name) == Some("YES");
     control_attributes(graph, element, attributes)?;
     // The text of such a field has the font and the colour, and the field itself has none.
-    let is_attributed = is("usesAttributedText") || is("allowsEditingTextAttributes");
-    let attributed = match text::has_attributed(element, graph.context.plug_in) {
+    let source = graph.context.text_source();
+    let is_attributed = text::takes_attributed(element, source);
+    let attributed = match text::has_attributed(element, source) {
         true => attributed_text(graph, element, "attributedText")?,
         false => None,
     };
@@ -3852,106 +3910,13 @@ fn text_field_attributes(
     )?;
     attributes.extend(clear_button.map(|mode| ("UIClearButtonMode", mode)));
     attributes.push(("UIClearButtonOffset", point(3.0, 1.0)));
-    if let Some(traits) = element.child("textInputTraits") {
-        text_input_traits(graph, traits, attributes)?;
-    }
+    input::traits(graph, element, attributes)?;
     attributes.push((
         "UIDisableTextColorUpdateOnTraitCollectionChange",
         truth(attributed.is_none()),
     ));
     if element.attribute("borderStyle") == Some("roundedRect") || background.is_some() {
         attributes.push(("UIRoundedRectBackgroundCornerRadius", Value::Double(0.0)));
-    }
-    Ok(())
-}
-
-/// Which keyboard a text field gets, and what it does to what is typed.
-fn text_input_traits(
-    graph: &mut Graph,
-    traits: &Element,
-    attributes: &mut Attributes,
-) -> Result<(), String> {
-    const THREE_WAY: &[&str] = &["default", "no", "yes"];
-    let is_secure = traits.attribute("secureTextEntry") == Some("YES");
-    let add = |attributes: &mut Vec<_>, name, key, choices: &[&str]| {
-        choice(traits, name, choices)
-            .map(|value| attributes.extend(value.map(|value| (key, value))))
-    };
-    for (name, key, choices) in [
-        (
-            "autocapitalizationType",
-            "UIAutocapitalizationType",
-            ["none", "words", "sentences", "allCharacters"].as_slice(),
-        ),
-        ("autocorrectionType", "UIAutocorrectionType", THREE_WAY),
-        ("spellCheckingType", "UISpellCheckingType", THREE_WAY),
-        (
-            "keyboardAppearance",
-            "UIKeyboardAppearance",
-            &["default", "alert|dark", "light"],
-        ),
-        (
-            "keyboardType",
-            "UIKeyboardType",
-            &[
-                "default",
-                "alphabet",
-                "numbersAndPunctuation",
-                "URL",
-                "numberPad",
-                "phonePad",
-                "namePhonePad",
-                "emailAddress",
-                "decimalPad",
-                "twitter",
-                "webSearch",
-                "ASCIICapableNumberPad",
-            ],
-        ),
-        (
-            "returnKeyType",
-            "UIReturnKeyType",
-            &[
-                "default",
-                "go",
-                "google",
-                "join",
-                "next",
-                "route",
-                "search",
-                "send",
-                "yahoo",
-                "done",
-                "emergencyCall",
-                "continue",
-            ],
-        ),
-    ] {
-        if name == "autocorrectionType" && is_secure {
-            // A password is not corrected, whatever the document says.
-            attributes.push((key, Value::Small(1)));
-            continue;
-        }
-        add(attributes, name, key, choices)?;
-    }
-    if traits.attribute("enablesReturnKeyAutomatically") == Some("YES") {
-        attributes.push(("UIEnablesReturnKeyAutomatically", Value::Empty));
-    }
-    if is_secure {
-        attributes.push(("UISecureTextEntry", Value::Empty));
-    }
-    if let Some(content) = traits.attribute("textContentType") {
-        attributes.push(("UITextContentType", at(graph.string(content))));
-    }
-    for (name, key) in [
-        ("smartInsertDeleteType", "UITextSmartInsertDeleteType"),
-        ("smartQuotesType", "UITextSmartQuotesType"),
-        ("smartDashesType", "UITextSmartDashesType"),
-    ] {
-        add(attributes, name, key, THREE_WAY)?;
-    }
-    if is_secure {
-        attributes.push(("UITextInlinePredictionType", Value::Small(1)));
     }
     Ok(())
 }
@@ -4385,6 +4350,8 @@ fn read_colour<'a>(
     element: &'a Element,
     key: &str,
 ) -> Result<Option<(ColourName<'a>, Colour)>, String> {
+    // A text view with a white background follows the light or dark appearance.
+    let adapts_white = element.name == "textView" && key == "backgroundColor";
     let Some(element) = keyed(element, "color", key) else {
         return Ok(None);
     };
@@ -4415,8 +4382,12 @@ fn read_colour<'a>(
         )));
     }
     let mut colour = colour::read(element, false)?;
-    let name = plain_name(&mut colour).map_or(ColourName::None, ColourName::System);
-    Ok(Some((name, colour)))
+    let name = match plain_name(&mut colour) {
+        Some("whiteColor") if adapts_white => "systemBackgroundColor",
+        Some(name) => name,
+        None => return Ok(Some((ColourName::None, colour))),
+    };
+    Ok(Some((ColourName::System(name), colour)))
 }
 
 /// The name of white, black and clear, which `ibtool` gives a grey that is within the
@@ -4696,6 +4667,7 @@ mod tests {
 
         let mut graph = Graph {
             context: Context {
+                document: None,
                 resources: None,
                 module: None,
                 scenes: &[],
@@ -4711,6 +4683,8 @@ mod tests {
             accessibility: Vec::new(),
             plain_font: None,
             field_shadow: None,
+            paragraphs: Vec::new(),
+            short_texts: BTreeMap::new(),
         };
         for object in &nib.objects {
             let class = nib.class_of(object).expect("a class");
@@ -5055,7 +5029,16 @@ mod tests {
             ),
             // Their own settings are not compiled, so the view would lose them.
             (inside("segmentedControl", ""), "<segmentedControl>"),
-            (inside("textView", ""), "<textView>"),
+            (inside("datePicker", ""), "<datePicker>"),
+            // `ibtool` itself ends without a message for a view in a text view.
+            (
+                inside("textView", "<subviews><view id=\"I-1\"/></subviews>"),
+                "<subviews>",
+            ),
+            (
+                inside("searchBar searchBarStyle=\"round\"", ""),
+                "searchBarStyle=\"round\"",
+            ),
             // `ibtool` itself ends without a message for this one.
             (
                 inside("control", "<subviews><view id=\"I-1\"/></subviews>"),
@@ -5498,6 +5481,26 @@ mod tests {
     }
 
     #[test]
+    fn text_views_and_search_bars_are_the_ones_ibtool_writes() {
+        // Text views with every kind of text and tint, search bars with every setting, and
+        // both in a table, a cell and a stack view. The storyboard has a tint of its own.
+        let storyboard = source("TextInputs.storyboard");
+        let xib = source("TextInputs.xib");
+        for (folder, target) in [("iOS16/", "15.0"), ("iOS16/", "16.4"), ("", "17.0")] {
+            let options = Options {
+                module: Some("SceneApp"),
+                minimum_os: Some(target),
+                ..Options::default()
+            };
+            let compiled = compile_for(&storyboard, "TextInputs", options).expect("compiles");
+            assert_same_catalogue(&compiled, &format!("{folder}TextInputs.storyboardc"));
+            let compiled = compile_for(&xib, "TextInputs", options).expect("compiles");
+            let nib = "TextInputs.nib";
+            assert_same_as_ibtool(&compiled, nib, &format!("{folder}{nib}"));
+        }
+    }
+
+    #[test]
     fn a_document_is_compiled_for_the_xcode_that_wrote_it() {
         // Buttons without a font or a colour, attributed text fields and a switch, from
         // Xcode 27 and from a document that names no version.
@@ -5568,13 +5571,14 @@ mod tests {
             "Tables",
             "Tabs",
             "Text",
+            "TextInputs",
             "Translations",
         ] {
             let document = source(&format!("{name}.storyboard"));
             let compiled = compile_for(&document, name, in_base).expect("compiles");
             assert_same_catalogue(&compiled, &format!("Base.lproj/{name}.storyboardc"));
         }
-        for name in ["Cell", "Controls", "Menu"] {
+        for name in ["Cell", "Controls", "Menu", "TextInputs"] {
             let document = source(&format!("{name}.xib"));
             let compiled = compile_for(&document, name, in_base).expect("compiles");
             let nib = format!("{name}.nib");
