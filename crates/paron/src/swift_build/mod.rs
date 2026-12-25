@@ -169,7 +169,11 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     if !description.compiled.is_empty() {
         let option = crate::standin::compiled_option(&description.compiled)
             .map_err(|error| format!("the files that a Mac compiled: {error}"))?;
-        for name in ["IBC_OTHER_FLAGS", "IBSC_OTHER_FLAGS"] {
+        for name in [
+            "IBC_OTHER_FLAGS",
+            "IBSC_OTHER_FLAGS",
+            "ASSETCATALOG_OTHER_FLAGS",
+        ] {
             add_words(&mut settings, name, [&option]);
         }
     }

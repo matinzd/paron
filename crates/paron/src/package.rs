@@ -151,11 +151,6 @@ fn write_interface(compiled: &storyboard::CompiledStoryboard, target: &Path) -> 
     Ok(())
 }
 
-/// Whether a file is a storyboard or a xib.
-pub(crate) fn is_interface(path: &Path) -> bool {
-    ["storyboard", "xib"].contains(&kind_of(path).as_str())
-}
-
 /// The compiled form of an uncompiled resource, when a build host produced it
 /// next to the source: `Assets.car` beside `Assets.xcassets`, `Main.storyboardc`
 /// beside `Main.storyboard`, `View.nib` beside `View.xib`.

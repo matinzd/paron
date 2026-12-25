@@ -181,7 +181,7 @@ impl<'a> Call<'a> {
     }
 }
 
-/// An option that only this `ibtool` has. Swift Build calls the tool again when the command
+/// An option that only these `ibtool` and `actool` have. Swift Build calls the tool again when the command
 /// changes, and does not know the files that a Mac compiled.
 const COMPILED_OPTION: &str = "--paron-compiled=";
 
@@ -191,6 +191,7 @@ pub fn compiled_option(compiled: &BTreeSet<PathBuf>) -> Result<String> {
     let mut waiting: Vec<PathBuf> = compiled.iter().rev().cloned().collect();
     while let Some(path) = waiting.pop() {
         all.extend(path.to_string_lossy().bytes());
+        all.extend([0, u8::from(path.is_dir())]);
         if path.is_dir() {
             let entries = fs::read_dir(&path)?.map(|it| Ok(it?.path()));
             let mut entries = entries.collect::<Result<Vec<_>>>()?;

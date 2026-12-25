@@ -198,6 +198,15 @@ fn a_storyboard_that_a_mac_compiled_is_in_the_app() {
     let output = build(&project, "HelloStoryboard", &made);
     assert!(output.status.success(), "{output:?}");
     assert_eq!(std::fs::read_to_string(shipped).unwrap(), newer);
+
+    // The same for a catalogue, also when `paron` compiled it before.
+    for text in ["one", "two"] {
+        std::fs::write(project.join("App/Assets.car"), text).unwrap();
+        let output = build(&project, "HelloStoryboard", &made);
+        assert!(output.status.success(), "{output:?}");
+        let shipped = std::fs::read_to_string(app.join("Assets.car"));
+        assert_eq!(shipped.unwrap(), text);
+    }
     std::fs::remove_dir_all(&folder).unwrap();
 }
 

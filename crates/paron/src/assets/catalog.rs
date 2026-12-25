@@ -532,11 +532,14 @@ impl Compiler<'_> {
         for (name, set) in sets {
             let contents = contents(&set)?;
             let mut colors: BTreeMap<Variant, Vec<u8>> = BTreeMap::new();
+            // Also the ones that only `actool` compiles.
+            let mut has_color = false;
             for json in list(&contents, "colors") {
                 // A new project has an accent colour with no colour in it.
                 let (Some(color), Some(idiom)) = (json.get("color"), idiom(json)) else {
                     continue;
                 };
+                has_color = true;
                 if let Some(case) = special_case(json).filter(|key| *key != "display-gamut") {
                     self.warn(
                         &set,
@@ -562,10 +565,10 @@ impl Compiler<'_> {
                     Err(error) => self.warn(&set, &format!("a colour is left out: {error}")),
                 }
             }
-            if colors.is_empty() {
+            let is_in_car = self.is_in_car(&set);
+            if colors.is_empty() && !(is_in_car && has_color) {
                 continue;
             }
-            let is_in_car = self.is_in_car(&set);
             if !is_in_car && !self.options.in_car.is_empty() {
                 self.warn(
                     &set,
@@ -1153,6 +1156,31 @@ mod tests {
             ..Options::default()
         };
         assert_eq!(compile_one(&catalog, options), Compiled::default());
+    }
+
+    #[test]
+    fn a_colour_that_only_a_mac_compiles_has_its_name_in_the_app() {
+        let catalog = catalog("mac_color");
+        let color = r#"{"colors":[{"idiom":"universal","color":{"color-space":"from-2030",
+            "components":{}}}]}"#;
+        add(&catalog, "AccentColor.colorset", color, &[]);
+        let options = Options {
+            accent_color: Some("AccentColor"),
+            ..Options::default()
+        };
+        let compiled = compile_one(&catalog, options);
+        assert_eq!(compiled.accent_color, None);
+        assert_eq!(compiled.warnings.len(), 1);
+        let own = [catalog.clone()];
+        let options = Options {
+            in_car: &own,
+            ..options
+        };
+        let expected = Compiled {
+            accent_color: Some("AccentColor".to_string()),
+            ..Compiled::default()
+        };
+        assert_eq!(compile_one(&catalog, options), expected);
     }
 
     #[test]

@@ -42,7 +42,7 @@ pub struct Member {
 pub struct Description {
     pub objects: Value,
     pub warnings: Vec<String>,
-    /// The interface files that a Mac compiled and that take the place of their source.
+    /// The files that a Mac compiled and that take the place of their source.
     pub compiled: BTreeSet<PathBuf>,
 }
 
@@ -537,12 +537,10 @@ impl<'a> Writer<'a> {
         value
     }
 
-    /// Remember what a Mac compiled in the place of an interface file.
+    /// Remember what a Mac compiled in the place of a file.
     fn note_compiled(&self, source: &Path) {
-        if crate::package::is_interface(source) {
-            let compiled = crate::package::compiled_counterpart(source);
-            self.compiled.borrow_mut().extend(compiled);
-        }
+        let compiled = crate::package::compiled_counterpart(source);
+        self.compiled.borrow_mut().extend(compiled);
     }
 
     /// The type of a file that the project gives none.
@@ -1652,7 +1650,12 @@ mod tests {
             R2 = {isa = PBXResourcesBuildPhase; files = (); };
             L = {isa = XCConfigurationList; buildConfigurations = (C); };
             C = {isa = XCBuildConfiguration; name = Debug; buildSettings = {}; };"#,
-            &["App/View.xib", "App/View.nib"],
+            &[
+                "App/View.xib",
+                "App/View.nib",
+                "App/Assets.xcassets/Contents.json",
+                "App/Assets.car",
+            ],
         );
         let description = read(&project, None, &Scope::default()).unwrap();
         let described = projects(&description.objects).into_values().next().unwrap();
@@ -1663,10 +1666,10 @@ mod tests {
             let names = files.map(|it| it.rsplit('/').next().unwrap().to_string());
             names.collect::<Vec<_>>()
         };
-        assert_eq!(files(0), ["View.nib"]);
-        assert_eq!(files(1), ["View.xib"]);
-        let nib = project.with_file_name("App").join("View.nib");
-        assert_eq!(description.compiled, [nib].into());
+        assert_eq!(files(0), ["Assets.xcassets", "View.nib"]);
+        assert_eq!(files(1), ["Assets.xcassets", "View.xib"]);
+        let compiled = ["Assets.car", "View.nib"].map(|it| project.with_file_name("App").join(it));
+        assert_eq!(description.compiled, compiled.into());
     }
 
     #[test]

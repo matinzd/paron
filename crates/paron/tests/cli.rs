@@ -198,6 +198,21 @@ fn the_settings_are_only_those_of_a_build_for_ios() {
     assert!(error.contains("only for iOS"), "{error}");
 }
 
+#[cfg(target_os = "macos")]
+#[test]
+fn the_settings_from_xcode_come_without_a_word_on_signing() {
+    let output = Command::new(binary())
+        .args(["xcodebuild", "-showBuildSettings", "-project"])
+        .arg(fixtures().join("HelloIOSObjC/HelloIOSObjC.xcodeproj"))
+        .env("PARON_IDENTITY", "/some.p12")
+        .env_remove("PARON_SWIFT_BUILD")
+        .output()
+        .expect("runs");
+    let errors = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{errors}");
+    assert!(!errors.contains("PARON_IDENTITY"), "{errors}");
+}
+
 #[test]
 fn a_project_can_choose_the_folder_of_its_products() {
     let project = fixtures().join("HelloIOSObjC/HelloIOSObjC.xcodeproj");

@@ -26,7 +26,8 @@ pub(super) fn run(args: &[String], invocation: &Invocation) -> i32 {
 fn try_run(args: &[String], invocation: &Invocation) -> Result<i32, Failure> {
     let failed = |message: String| Failure(message, EXIT_FAILED);
     let archive = archive_path(invocation)?;
-    if std::env::var_os("PARON_IDENTITY").is_some_and(|it| !it.is_empty()) {
+    let has_identity = std::env::var_os("PARON_IDENTITY").is_some_and(|it| !it.is_empty());
+    if has_identity && invocation.action != Action::ShowBuildSettings {
         eprintln!("paron: warning: Xcode signs with the keychain, and not with PARON_IDENTITY");
     }
     let status = Command::new("xcrun")
@@ -44,7 +45,7 @@ fn try_run(args: &[String], invocation: &Invocation) -> Result<i32, Failure> {
     Ok(status.code().unwrap_or(EXIT_FAILED))
 }
 
-/// The product of the target that `xcodebuild` builds with these arguments.
+/// The product of the target that the arguments name.
 pub(super) fn product(args: &[String], invocation: &Invocation) -> Result<PathBuf, Failure> {
     let failed = |message: &str| {
         let message = format!("the settings from the xcodebuild of Xcode: {message}");
@@ -61,8 +62,11 @@ pub(super) fn product(args: &[String], invocation: &Invocation) -> Result<PathBu
     }
     let targets: serde_json::Value =
         serde_json::from_slice(&output.stdout).map_err(|error| failed(&error.to_string()))?;
+    let mut targets = targets.as_array().into_iter().flatten();
+    let target = targets.find(|it| it["target"].as_str() == invocation.target.as_deref());
+    let target = target.ok_or_else(|| failed("the target is not in them"))?;
     let setting = |name: &str| {
-        let value = targets[0]["buildSettings"][name].as_str();
+        let value = target["buildSettings"][name].as_str();
         value.ok_or_else(|| failed(&format!("there is no {name}")))
     };
     Ok(PathBuf::from(setting("TARGET_BUILD_DIR")?).join(setting("FULL_PRODUCT_NAME")?))
