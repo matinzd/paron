@@ -45,9 +45,17 @@ The text was checked against commit `58c7237` of this repository. The numbers in
 `.github/workflows/website.yml` builds the site and checks its links for each pull request. A
 push to `master` that changes the site also puts it online with GitHub Pages.
 
-The domain is in the settings of the repository, under **Pages**, and not in a file. The site
-uses addresses such as `/docs/install/`, so it needs a domain of its own: it doesn't work
-in a folder such as `github.io/paron/`.
+The address of the site is in the settings of the repository, under **Pages**, and not in a file.
+The workflow reads it there, so the site works on a domain of its own and in a folder such as
+`github.io/paron/`. After you change the address, run the workflow by hand: **Actions**,
+**Website**, **Run workflow**.
+
+Write addresses in the pages from the start of the site, such as `/docs/install/`:
+`src/middleware.ts` adds the folder. To test the site in a folder:
+
+```sh
+PAGES_BASE_PATH=/paron npm test
+```
 
 ## Licences
 
