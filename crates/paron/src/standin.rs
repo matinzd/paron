@@ -15,6 +15,7 @@ use std::io::{Error, ErrorKind, Result};
 use std::path::{Path, PathBuf};
 
 use crate::assets::catalog::{self, AppIcon, Compiled};
+use crate::assets::symbols;
 use crate::formats::plist::{Plist, PlistDict};
 use crate::formats::xmlplist::to_xml;
 use crate::ib::storyboard;
@@ -56,6 +57,14 @@ const VALUES: &[&str] = &[
     "--minimum-deployment-target",
     "--module",
     "--format",
+    "--generate-asset-symbol-backwards-deployment-support",
+    "--generate-asset-symbol-errors",
+    "--generate-asset-symbol-framework-support",
+    "--generate-asset-symbol-index",
+    "--generate-asset-symbol-warnings",
+    "--generate-objc-asset-symbols",
+    "--generate-swift-asset-symbol-extensions",
+    "--generate-swift-asset-symbols",
     "-l",
     "--language",
     "--output-directory",
@@ -183,6 +192,26 @@ impl<'a> Call<'a> {
 
     fn value(&self, name: &str) -> Option<&'a str> {
         self.values.get(name)?.last().copied()
+    }
+
+    /// An option that is `YES` or `NO`.
+    fn switch(&self, name: &str) -> Result<Option<bool>> {
+        match self.value(name) {
+            None => Ok(None),
+            Some("YES") => Ok(Some(true)),
+            Some("NO") => Ok(Some(false)),
+            Some(other) => Err(refused(format!("{name} {other} is not supported"))),
+        }
+    }
+
+    fn write_dependencies(&self, inputs: &[&Path], outputs: &[PathBuf]) -> Result<()> {
+        match self.value("--export-dependency-info") {
+            Some(path) => fs::write(
+                path,
+                dependencies(&format!("actool-{}", VERSION.0), inputs, outputs),
+            ),
+            None => Ok(()),
+        }
     }
 
     fn write_info(&self, info: PlistDict) -> Result<()> {
@@ -330,8 +359,10 @@ fn strings(call: &Call<'_>) -> Result<()> {
     else {
         return Err(refused("this call is not supported".to_string()));
     };
-    if *command != Path::new("compile") {
-        return Err(refused(format!("{} is not supported", command.display())));
+    match command.to_str() {
+        Some("compile") => {}
+        Some("generate-symbols") => return text_symbols(call, input, Path::new(folder)),
+        _ => return Err(refused(format!("{} is not supported", command.display()))),
     }
     if let Some(format) = call
         .value("--format")
@@ -358,6 +389,34 @@ fn strings(call: &Call<'_>) -> Result<()> {
     Ok(())
 }
 
+/// `xcstringstool generate-symbols`: write the names that code uses for the texts.
+fn text_symbols(call: &Call<'_>, input: &Path, folder: &Path) -> Result<()> {
+    if let Some(language) = call.value("--language").filter(|it| *it != "swift") {
+        return Err(refused(format!("the language {language} is not supported")));
+    }
+    let text = fs::read_to_string(input)?;
+    let table = input.file_stem().unwrap_or_default().to_string_lossy();
+    let generated = crate::xcstrings::symbols::generate(&text, &table)
+        .map_err(|error| Error::new(ErrorKind::InvalidData, error))?;
+    let file = folder.join(format!("GeneratedStringSymbols_{table}.swift"));
+    fs::write(file, generated.code)?;
+    for (kind, messages) in [
+        ("warning", &generated.warnings),
+        ("error", &generated.errors),
+    ] {
+        for message in messages {
+            eprintln!("{}: {kind}: {message}", input.display());
+        }
+    }
+    match generated.errors.len() {
+        0 => Ok(()),
+        count => Err(Error::new(
+            ErrorKind::InvalidData,
+            format!("{}: texts without a name: {count}", input.display()),
+        )),
+    }
+}
+
 /// `actool`: compile the asset catalogues of a target.
 fn assets(call: &Call<'_>) -> Result<()> {
     if call.has("--version") {
@@ -371,6 +430,9 @@ fn assets(call: &Call<'_>) -> Result<()> {
             Plist::Array(Vec::new()),
         );
         return Ok(());
+    }
+    if SYMBOL_FILES.iter().any(|name| call.value(name).is_some()) {
+        return asset_symbols(call);
     }
     let folder = call
         .value("--compile")
@@ -452,15 +514,64 @@ fn assets(call: &Call<'_>) -> Result<()> {
             .retain(|(key, _)| key != "CFBundleIcons~ipad");
     }
     call.write_info(info)?;
-    if let Some(path) = call.value("--export-dependency-info") {
-        let mut inputs = call.inputs.clone();
-        inputs.extend(cars.iter().map(PathBuf::as_path));
-        fs::write(
-            path,
-            dependencies(&format!("actool-{}", VERSION.0), &inputs, &outputs),
-        )?;
+    let mut inputs = call.inputs.clone();
+    inputs.extend(cars.iter().map(PathBuf::as_path));
+    call.write_dependencies(&inputs, &outputs)
+}
+
+/// The files with the names of the assets, for Swift, for Objective-C and for Xcode.
+const SYMBOL_FILES: [&str; 3] = [
+    "--generate-swift-asset-symbols",
+    "--generate-objc-asset-symbols",
+    "--generate-asset-symbol-index",
+];
+
+/// Write the names that code uses for the assets, such as `.photo`. As with the `actool` of
+/// Apple, this is all that such a call does, also when it names a folder for the rest.
+fn asset_symbols(call: &Call<'_>) -> Result<()> {
+    let catalogs: Vec<PathBuf> = call
+        .inputs
+        .iter()
+        .filter(|it| kind_of(it) == "xcassets")
+        .map(|it| it.to_path_buf())
+        .collect();
+    let list = |name| call.values.get(name).map_or(&[][..], Vec::as_slice);
+    let minimum_os = call.value("--minimum-deployment-target");
+    // iOS 17 has the types of the resources.
+    let is_old = minimum_os
+        .and_then(|it| it.split('.').next()?.parse::<u32>().ok())
+        .is_some_and(|it| it < 17);
+    let support = call.switch("--generate-asset-symbol-backwards-deployment-support")?;
+    let options = symbols::Options {
+        devices: list("--target-device"),
+        extensions: call
+            .switch("--generate-swift-asset-symbol-extensions")?
+            .unwrap_or(true),
+        frameworks: list("--generate-asset-symbol-framework-support"),
+        is_for_old_systems: support.unwrap_or(is_old),
+        warnings: call
+            .switch("--generate-asset-symbol-warnings")?
+            .unwrap_or(true),
+        bundle_identifier: call.value("--bundle-identifier").unwrap_or_default(),
+    };
+    let mut symbols = symbols::generate(&catalogs, options)
+        .map_err(|error| Error::new(ErrorKind::InvalidData, error))?;
+    if is_old && support == Some(false) {
+        // Without them there is no code that works.
+        symbols.swift.clear();
     }
-    Ok(())
+    let files = [symbols.swift, symbols.header, to_xml(&symbols.index)];
+    let mut outputs = Vec::new();
+    for (name, text) in SYMBOL_FILES.into_iter().zip(files) {
+        if let Some(path) = call.value(name) {
+            if let Some(folder) = Path::new(path).parent() {
+                fs::create_dir_all(folder)?;
+            }
+            fs::write(path, text)?;
+            outputs.push(PathBuf::from(path));
+        }
+    }
+    call.write_dependencies(&call.inputs, &outputs)
 }
 
 /// The list of files that Swift Build reads to know when to call the tool again: the
@@ -572,6 +683,72 @@ mod tests {
             run("xcstringstool", &["generate-symbols", "a.xcstrings"]),
             1
         );
+    }
+
+    #[test]
+    fn a_catalogue_of_texts_gives_swift_code() {
+        let out = folder("text_symbols");
+        let catalogue = fixture("ResourceNames/Texts.xcstrings");
+        let run = |language: &str| {
+            let arguments = [
+                "generate-symbols",
+                "--language",
+                language,
+                "--output-directory",
+                out.to_str().unwrap(),
+                catalogue.to_str().unwrap(),
+            ];
+            run("xcstringstool", &arguments)
+        };
+
+        // Some of them can't have a name, but the others are there.
+        assert_eq!(run("swift"), 1);
+        let made = fs::read_to_string(out.join("GeneratedStringSymbols_Texts.swift")).unwrap();
+        let expected = fs::read_to_string(fixture("ResourceNames/Texts.swift")).unwrap();
+        assert_eq!(made, expected);
+        assert_eq!(run("objc"), 1);
+        fs::remove_dir_all(&out).unwrap();
+    }
+
+    /// Swift Build starts `actool` for these files alone.
+    #[test]
+    fn a_catalogue_of_assets_gives_code_and_nothing_else() {
+        let out = folder("asset_symbols");
+        let catalogue = fixture("ResourceNames/Kinds.xcassets");
+        let run = |target: &str, for_old_systems: &str| {
+            let file = |name: &str| out.join(name).display().to_string();
+            let arguments = [
+                catalogue.to_str().unwrap(),
+                "--compile",
+                out.to_str().unwrap(),
+                "--platform",
+                "iphonesimulator",
+                "--minimum-deployment-target",
+                target,
+                "--target-device",
+                "iphone",
+                "--bundle-identifier",
+                "com.example.App",
+                "--generate-swift-asset-symbol-extensions",
+                "YES",
+                "--generate-asset-symbol-backwards-deployment-support",
+                for_old_systems,
+                "--generate-swift-asset-symbols",
+                &file("Symbols.swift"),
+                "--generate-objc-asset-symbols",
+                &file("Symbols.h"),
+                "--generate-asset-symbol-index",
+                &file("new/Index.plist"),
+            ];
+            assert_eq!(run("actool", &arguments), 0);
+            fs::read_to_string(out.join("Symbols.swift")).unwrap()
+        };
+
+        let expected = fixture("ResourceNames/ios17/Symbols.swift");
+        assert_eq!(run("17.0", "NO"), fs::read_to_string(expected).unwrap());
+        assert_eq!(fs::read_dir(&out).unwrap().count(), 3);
+        assert_eq!(run("16.0", "NO"), "");
+        fs::remove_dir_all(&out).unwrap();
     }
 
     #[test]

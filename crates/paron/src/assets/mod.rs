@@ -8,3 +8,4 @@ pub mod catalog;
 mod color;
 mod lzvn;
 pub mod rendition;
+pub mod symbols;

@@ -16,6 +16,7 @@ publish = false
 [workspace.dependencies]
 serde = { version = "1", default-features = false, features = ["std"] }
 serde_json = { version = "1", default-features = false, features = ["std"] }
+unicode-segmentation = "1.12"
 
 # Lint policy. Enforced with `cargo clippy -- -D warnings` in CI and
 # `make check` locally; see docs/RUST.md for the reasoning behind the opt-outs.

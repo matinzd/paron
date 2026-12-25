@@ -350,9 +350,8 @@ fn settings(command_line: &Settings, caches: &Path) -> Settings {
         ("ONLY_ACTIVE_ARCH", "YES"),
         // This needs `sandbox-exec`, which only a Mac has.
         ("DISABLE_TASK_SANDBOXING", "YES"),
-        // Nothing takes the place of these tools yet.
+        // Nothing takes the place of this tool yet.
         ("GENERATE_INTERMEDIATE_TEXT_BASED_STUBS", "NO"),
-        ("ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS", "NO"),
         // All apps share the compiled modules of the SDK.
         ("SDK_EXPLICIT_MODULES_OUTPUT_PATH", &modules("explicit")),
         ("MODULE_CACHE_DIR", &modules("implicit")),

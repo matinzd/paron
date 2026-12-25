@@ -11,5 +11,6 @@ pub mod jpeg;
 pub mod json;
 pub mod plist;
 pub mod png;
+pub(crate) mod swift_text;
 pub mod xml;
 pub mod xmlplist;

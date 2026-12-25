@@ -150,8 +150,6 @@ its defaults too. On a Mac, it is Xcode that shows them.
 
 ## Projects and toolchain
 
-* **The names of resources in code**, such as `Image(.photo)` and `Text(.welcome)`, need code that
-  Xcode writes for a catalogue. `paron` does not write it, so the compiler stops at such a name.
 * **App Intents have no `Metadata.appintents`**, with a warning: Siri, Shortcuts and Spotlight do
   not find the intents of the app.
 * **On-demand resources of a catalogue** are in the app itself, without their tags, with a warning.

@@ -9,6 +9,9 @@
 //! Only what can be compiled faithfully is compiled: a catalogue using something
 //! this does not handle is refused rather than shipped half-translated.
 
+mod specifiers;
+pub mod symbols;
+
 use std::collections::BTreeMap;
 
 use crate::formats::json::Json;
@@ -155,7 +158,7 @@ fn string_unit(localization: &Json) -> Option<String> {
     let unit = localization.get("stringUnit")?;
     unit.get("value")
         .and_then(|value| value.as_str())
-        .map(|value| value.to_string())
+        .map(specifiers::without_names)
 }
 
 /// The plural categories the entry defines, if it defines any.
@@ -171,7 +174,7 @@ fn plural_variations(localization: &Json) -> Option<Vec<(String, String)>> {
             .get("stringUnit")
             .and_then(|unit| unit.get("value"))
             .and_then(|value| value.as_str())?;
-        out.push((category.clone(), value.to_string()));
+        out.push((category.clone(), specifiers::without_names(value)));
     }
     Some(out)
 }

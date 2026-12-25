@@ -18,6 +18,7 @@ On Linux, Paron builds with [Swift Build](https://github.com/matinzd/paron/blob/
 | CocoaPods | Tried with one app: its pods build |
 | Shell scripts | Runs them in their place in the build, and skips one whose files did not change |
 | String catalogues | Compiles `.xcstrings` for each language |
+| Names of resources in code | `Image(.photo)`, `Color(.brand)` and `Text(.welcome)` have the names that Xcode gives them |
 | Asset catalogues | Compiles images, colours and the app icon. **Experimental** |
 | Storyboards and xibs | Compiles common views, controls, constraints and segues. **Experimental** |
 | Second builds | Compiles only what changed |

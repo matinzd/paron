@@ -30,6 +30,7 @@ apps for the simulator, with `paron` in the place of the tools of Xcode:
 | `HelloStoryboard` | A storyboard with an outlet, an image and an icon. Also built for a device | Runs |
 | `HelloSwiftUI` | SwiftUI and macros | Runs |
 | `HelloAssets` | Objective-C, a catalogue and translations | Runs |
+| `HelloResources` | The names of images, colours and texts in Swift | Not tried yet with the one for Linux |
 | `HelloRealistic` | Configuration files, a static library | Runs |
 | `SwiftBuild/TwoProjects` | A workspace: an app, and a framework from another project | Runs |
 | `HelloFrameworks` | Five targets, one of them a static framework | Runs |
@@ -97,8 +98,8 @@ with 60 pods, which have 91 targets. `pod install` ran on a Mac first.
 * **The description is right.** `paron pif` describes the 94 targets as Xcode does. The only
   differences are the type of the privacy files and a path for the results of tests.
 * **All the pods build**, and the two scripts that CocoaPods adds to this app run.
-* **The app builds with help.** It uses the Swift names of its texts and images, which `paron` can't
-  write yet. For this trial they came from the build of Xcode.
+* **The app builds with help.** It uses the Swift names of its texts and images, which `paron` could
+  not write then. For this trial they came from the build of Xcode.
 * **The app starts, and then stops at its first icon.** Its icons are PDF files, which `paron` ships
   as loose files, with a warning. With only `Assets.car` from the build of Xcode, the app runs and
   its first screen looks the same.
@@ -134,8 +135,6 @@ A manifest is a program, and it runs on Linux here. One that asks for the system
   names the traits of a package stops with an error.
 * **App Intents.** Nothing describes them, with a warning. Siri, Shortcuts and the configuration of
   a widget do not find them.
-* **Names for the images, colours and texts of a catalogue in Swift.** An app that uses
-  `Image(.sample)` does not compile. For texts, `xcstringstool` stops with an error.
 * **`-showBuildSettings` shows fewer settings than Xcode.** `paron` reads them from the project
   itself, and leaves out most defaults of Xcode.
 * **The scripts of a scheme**, before and after the build, do not run, with a warning.

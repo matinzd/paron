@@ -36,7 +36,6 @@ Of `-destination`, only the platform is used, and only with `-scheme`. A warning
 
 ## Code
 
-- **Names of resources in code**, such as `Image(.photo)` and `Text(.welcome)`, stop the compiler. Xcode writes code for them, and Paron does not. Use `Image("photo")`.
 - **App Intents** give a warning. Siri, Shortcuts and Spotlight do not find them.
 - **Upper and lower case count.** `#import "view.h"` does not find `View.h`.
 - **Some macros are missing.** [Swift on Linux](swift.md#the-macros) has the list.
