@@ -596,15 +596,19 @@ For an app that also runs on a system before iOS 15, `ibtool` writes more: other
 first one (before 14.0), and a second description of a button with a configuration. `paron` does
 not, and prints a warning.
 
-`scripts/check-storyboards.sh <version>` runs `fixtures/HelloStoryboards`, an app for iOS 16, in
-a simulator with that version of iOS. The nibs of `paron` have to give the same views as the ones
-of `ibtool`, for each storyboard in `fixtures/StoryboardSample/compiled/iOS16`. A Mac with macOS 27
-cannot have a simulator before iOS 17, so the workflow `simulators.yml` does this on a GitHub
-machine with macOS 15, with iOS 16.4 and 18.5. It runs for each pull request that changes the
-storyboard code, and by hand for other versions:
+`scripts/check-storyboards.sh <version>` runs `fixtures/HelloStoryboards` in a simulator with that
+version of iOS. The nibs of `paron` have to give the same views as the ones of `ibtool`, for each
+storyboard in `fixtures/StoryboardSample/compiled/iOS16`, once compiled for iOS 16 and once for
+iOS 17.
+
+The workflow `simulators.yml` does this on GitHub with iOS 18.6, 26.5 and 27.2, for each pull
+request that changes the storyboard code. iOS 18, 26 and 27 were on 98% of the devices in November
+2026. Change the versions when a new iOS comes out. An app for iOS 16 is still checked, but on a
+newer system: what only iOS 16 or 17 itself does wrong shows when the workflow is started by hand.
+A Mac with macOS 27 cannot install iOS 16, and GitHub's machine with macOS 15 can:
 
 ```sh
-gh workflow run simulators.yml -f ios='["17.5"]'
+gh workflow run simulators.yml -f ios='["16.4", "17.5"]'
 ```
 
 ## Attributed text
