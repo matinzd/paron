@@ -287,7 +287,21 @@ fn listing_a_fixture_names_its_targets() {
         .expect("runs");
     let text = String::from_utf8_lossy(&output.stdout);
     assert!(output.status.success(), "list failed: {text}");
-    assert!(text.contains("HelloiOS"), "targets not listed: {text}");
+    // What Xcode 27.2 prints.
+    assert_eq!(
+        text,
+        "Information about project \"HelloiOS\":
+    Targets:
+        HelloiOS
+
+    Build Configurations:
+        Debug
+        Release
+
+    If no build configuration is specified and -scheme is not passed then \"Debug\" is used.
+
+"
+    );
 }
 
 #[test]

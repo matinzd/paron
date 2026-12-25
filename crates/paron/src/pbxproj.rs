@@ -237,6 +237,40 @@ impl PbxProject {
         Self::from_plist(crate::formats::plist::parse(input)?)
     }
 
+    /// The names of the configurations of the project itself, in its order.
+    pub fn configuration_names(&self) -> Vec<String> {
+        let list = self.configuration_list();
+        list.map_or_else(Vec::new, |list| self.names_in(list))
+    }
+
+    /// The configuration of a build that names none and has no scheme.
+    pub fn default_configuration(&self) -> Option<String> {
+        self.default_in(self.configuration_list()?)
+    }
+
+    /// The default of a list of configurations: the one it names, or `Release`, or the first one.
+    /// Xcode 27.2 has these rules.
+    pub fn default_in(&self, list: &PbxObject) -> Option<String> {
+        let names = self.names_in(list);
+        let named = list.string("defaultConfigurationName");
+        [named, Some("Release".to_string())]
+            .into_iter()
+            .flatten()
+            .find(|name| names.contains(name))
+            .or_else(|| names.first().cloned())
+    }
+
+    fn names_in(&self, list: &PbxObject) -> Vec<String> {
+        let ids = list.ids("buildConfigurations").into_iter();
+        ids.filter_map(|id| self.object(id)?.string("name"))
+            .collect()
+    }
+
+    fn configuration_list(&self) -> Option<&PbxObject> {
+        let root = self.object(&self.root_object_id)?;
+        self.object(&root.string("buildConfigurationList")?)
+    }
+
     /// Build the object model from an already-parsed document. Both project
     /// formats end up here: `.pbxproj` from a property list, `.xcproj` from JSON
     /// converted to the same shape.

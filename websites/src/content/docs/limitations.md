@@ -22,8 +22,7 @@ This page has the limits that most projects can meet. The [full list](https://gi
 | A library or framework of another project | Stops |
 | Swift packages with dependencies or resources | Stops |
 | An `.xcframework` that contains a static library | Stops |
-| `-destination` | Has no effect. **No message** |
-| The default configuration of a scheme or project | Paron uses `Debug`. **No message**. Name one with `-configuration` |
+| `-destination` | Only its platform is used, and only with `-scheme`. A warning names the rest |
 
 ## Files that need a compiler of Apple
 

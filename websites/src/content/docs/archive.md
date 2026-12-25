@@ -13,10 +13,7 @@ paron xcodebuild archive -project MyApp.xcodeproj -target MyApp \
 
 `-archivePath` is the folder for the archive. `--ipa` also writes an `.ipa` file, and is an option of Paron that `xcodebuild` does not have.
 
-> [!WARNING]
-> **Give -configuration Release**
->
-> Paron uses `Debug` when you do not name a configuration, also for an archive. Xcode takes the one from the scheme.
+With `-scheme`, the configuration is the one that the scheme archives with, usually `Release`. With `-target`, it is the default of the project. `-configuration Release` is stronger than both.
 
 To sign the archive, add the options from [Run on a device](device.md#build-and-sign).
 

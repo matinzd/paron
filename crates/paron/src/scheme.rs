@@ -23,6 +23,8 @@ pub struct Scheme {
     pub has_build_scripts: bool,
     /// The configuration the run action uses, if it says.
     pub launch_configuration: Option<String>,
+    /// The configuration the archive action uses, if it says.
+    pub archive_configuration: Option<String>,
 }
 
 /// One `<BuildActionEntry>` of a scheme.
@@ -120,14 +122,19 @@ pub fn parse(text: &str, name: &str) -> Result<Scheme, String> {
         ..Scheme::default()
     };
 
-    // The launch action's configuration: the attribute on the LaunchAction tag.
-    if let Some(position) = text.find("<LaunchAction") {
+    // The configuration of an action is an attribute on its tag.
+    let configuration_of = |action: &str| {
+        let Some(position) = text.find(&format!("<{action}")) else {
+            return Ok(None);
+        };
         let tag = &text[position..];
-        let end = tag.find('>').ok_or("unterminated <LaunchAction>")?;
-        if let Some(value) = attribute(&tag[..end], "buildConfiguration") {
-            scheme.launch_configuration = Some(value);
-        }
-    }
+        let end = tag
+            .find('>')
+            .ok_or_else(|| format!("unterminated <{action}>"))?;
+        Ok::<_, String>(attribute(&tag[..end], "buildConfiguration"))
+    };
+    scheme.launch_configuration = configuration_of("LaunchAction")?;
+    scheme.archive_configuration = configuration_of("ArchiveAction")?;
 
     let build_action = text.split_once("<BuildAction").map_or("", |(_, rest)| rest);
     let build_action = build_action.split("</BuildAction>").next().unwrap_or("");

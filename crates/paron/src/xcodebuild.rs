@@ -8,7 +8,7 @@
 //! Supported: -project, -target, -scheme, -configuration, -sdk,
 //! -derivedDataPath, -archivePath, -showBuildSettings, -list, -version, -quiet,
 //! the `build` / `clean` / `archive` actions, and build settings such as
-//! `CODE_SIGNING_ALLOWED=NO`. -destination is accepted and ignored.
+//! `CODE_SIGNING_ALLOWED=NO`. The platform of -destination chooses the SDK.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -68,6 +68,8 @@ pub struct Invocation {
     /// here once. `SDKROOT` is in `sdk`.
     pub settings: BTreeMap<String, String>,
     pub action: Action,
+    /// What was asked for and is not done, each one line.
+    pub warnings: Vec<String>,
 }
 
 /// The exit codes `xcodebuild` uses, measured against Xcode 27.2. They are the
@@ -79,6 +81,8 @@ const EXIT_USAGE: i32 = 64;
 const EXIT_FAILED: i32 = 65;
 /// No project, or one that does not exist.
 const EXIT_NO_PROJECT: i32 = 66;
+/// A destination that is not there.
+const EXIT_DESTINATION: i32 = 70;
 /// A project that is there and cannot be read.
 const EXIT_UNREADABLE: i32 = 74;
 
@@ -114,6 +118,7 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
     let mut archive_path: Option<PathBuf> = None;
     let mut ipa_path: Option<PathBuf> = None;
     let mut settings = BTreeMap::new();
+    let mut destinations = Vec::new();
     let mut action: Option<Action> = None;
 
     let mut iter = args.iter();
@@ -143,11 +148,7 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
             "-derivedDataPath" => derived_data = Some(value()?.into()),
             "-archivePath" | "--archive-path" => archive_path = Some(value()?.into()),
             "--ipa" => ipa_path = Some(value()?.into()),
-            // -destination selects a simulator or device; we build for the host
-            // or -sdk, so accept and ignore it rather than failing scripts.
-            "-destination" => {
-                value()?;
-            }
+            "-destination" => destinations.push(value()?),
             "-quiet" => quiet = true,
             "-version" => action = Some(Action::Version),
             "-list" => action = Some(Action::List),
@@ -181,7 +182,22 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
     }
 
     // As in Xcode, `-sdk` is stronger than `SDKROOT=`.
-    let sdk = sdk.or(settings.remove("SDKROOT"));
+    let mut sdk = sdk.or(settings.remove("SDKROOT"));
+    let mut warnings = Vec::new();
+    let mut destinations = destinations.iter();
+    if let Some(destination) = destinations.next() {
+        // As in Xcode, it is stronger than `-sdk`, and does nothing without a scheme.
+        if scheme.is_some() && target.is_none() {
+            sdk = sdk_of_destination(destination, &mut warnings)?.or(sdk);
+        } else {
+            warnings.push("-destination does nothing without -scheme".to_string());
+        }
+    }
+    for left_out in destinations {
+        warnings.push(format!(
+            "only the first -destination is built, not '{left_out}'"
+        ));
+    }
 
     // -version needs no project.
     if action == Some(Action::Version) {
@@ -203,6 +219,7 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
             ipa_path: None,
             settings,
             action: Action::Version,
+            warnings,
         });
     }
 
@@ -225,7 +242,52 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
         ipa_path,
         settings,
         action: action.unwrap_or(Action::Build),
+        warnings,
     })
+}
+
+/// The SDK for a destination such as `generic/platform=iOS Simulator`, or `None` when it does not
+/// say the platform.
+fn sdk_of_destination(
+    destination: &str,
+    warnings: &mut Vec<String>,
+) -> Result<Option<String>, Failure> {
+    let mut sdk = None;
+    let mut others = Vec::new();
+    let parts = destination.strip_prefix("generic/").unwrap_or(destination);
+    for part in parts.split(',') {
+        let Some((key, value)) = part.split_once('=') else {
+            return Err(Failure(
+                "option 'Destination' requires at least one parameter of the form 'key=value'"
+                    .into(),
+                EXIT_USAGE,
+            ));
+        };
+        if key.trim() != "platform" {
+            others.push(part.trim());
+            continue;
+        }
+        let name = match value.trim() {
+            "iOS" => "iphoneos",
+            "iOS Simulator" => "iphonesimulator",
+            "macOS" => "macosx",
+            other => {
+                return Err(Failure(
+                    format!("paron does not build for the platform '{other}' of -destination"),
+                    EXIT_DESTINATION,
+                ));
+            }
+        };
+        sdk = Some(name.to_string());
+    }
+    if !others.is_empty() {
+        let others = others.join(",");
+        warnings.push(match sdk {
+            Some(_) => format!("only the platform of -destination is used, not '{others}'"),
+            None => format!("-destination '{others}' names no platform, so it does nothing"),
+        });
+    }
+    Ok(sdk)
 }
 
 /// Expand a `.xcodeproj` directory to the `project.pbxproj` inside it.
@@ -304,21 +366,27 @@ fn resolve_target(
     }
 }
 
-/// The configuration names declared by the project's configuration list.
-pub fn configurations(project: &PbxProject) -> Vec<String> {
-    let mut names = Vec::new();
-    for list in project.objects_of_type("XCConfigurationList") {
-        for reference in list.ids("buildConfigurations") {
-            if let Some(config) = project.object(reference) {
-                if let Some(name) = config.string("name") {
-                    if !names.contains(&name) {
-                        names.push(name);
-                    }
-                }
-            }
-        }
+/// The configuration to build: `-configuration`, or the one that the scheme has for the action, or
+/// the default of the project.
+fn configuration_of(project: &PbxProject, invocation: &Invocation) -> String {
+    if let Some(name) = &invocation.configuration {
+        return name.clone();
     }
-    names
+    let archive = invocation.action == Action::Archive;
+    let scheme = invocation.scheme.as_deref();
+    let from_scheme = scheme.filter(|_| invocation.target.is_none()).map(|name| {
+        let scheme = crate::scheme::load(&invocation.project, name).unwrap_or_default();
+        // The other names are what Xcode takes when a scheme does not say, or has no file.
+        if archive {
+            scheme.archive_configuration.unwrap_or("Release".into())
+        } else {
+            scheme.launch_configuration.unwrap_or("Debug".into())
+        }
+    });
+    from_scheme
+        .filter(|name| project.configuration_names().contains(name))
+        .or_else(|| project.default_configuration())
+        .unwrap_or_else(|| "Debug".to_string())
 }
 
 /// Run the invocation, printing `xcodebuild`-style output.
@@ -333,6 +401,10 @@ pub fn run(args: &[String]) -> i32 {
             return e.1;
         }
     };
+
+    for warning in &invocation.warnings {
+        eprintln!("paron: warning: {warning}");
+    }
 
     // -version is answered without touching a project.
     if invocation.action == Action::Version {
@@ -410,18 +482,24 @@ pub fn run(args: &[String]) -> i32 {
             for t in &targets {
                 println!("        {t}");
             }
-            println!("    Build Configurations:");
-            for c in configurations(&project) {
+            println!("\n    Build Configurations:");
+            for c in project.configuration_names() {
                 println!("        {c}");
+            }
+            if let Some(default) = project.default_configuration() {
+                println!(
+                    "\n    If no build configuration is specified and -scheme is not passed then \
+                     \"{default}\" is used."
+                );
             }
             let schemes = crate::scheme::names(&project_path);
             if !schemes.is_empty() {
-                println!("    Schemes:");
+                println!("\n    Schemes:");
                 for scheme in &schemes {
                     println!("        {scheme}");
                 }
             }
-            println!("    Default Configuration: Debug");
+            println!();
             0
         }
         Action::ShowBuildSettings => {
@@ -432,7 +510,7 @@ pub fn run(args: &[String]) -> i32 {
                     return EXIT_FAILED;
                 }
             };
-            let configuration = invocation.configuration.as_deref().unwrap_or("Debug");
+            let configuration = &configuration_of(&project, &invocation);
             let build_dir = build_dir_for(&invocation.project, invocation.derived_data.as_deref());
             let scope = scope_of(&invocation, &target).unwrap_or_else(|_| Scope {
                 // Without the SDK, the settings that do not need it are still right.
@@ -531,7 +609,7 @@ fn perform_build(
             eprintln!("paron: warning: {warning}");
         }
     }
-    let configuration = invocation.configuration.as_deref().unwrap_or("Debug");
+    let configuration = &configuration_of(project, invocation);
     let base_dir = absolute(&project_dir(&invocation.project))?;
     let build_dir = absolute(&build_dir_for(
         &invocation.project,
@@ -925,6 +1003,7 @@ mod tests {
                 ipa_path: None,
                 settings: BTreeMap::new(),
                 action: Action::Build,
+                warnings: Vec::new(),
             }
         );
     }
@@ -992,6 +1071,125 @@ mod tests {
         assert_eq!(sdk(&[]).as_deref(), Some("iphoneos"));
         let option = sdk(&["-sdk", "iphonesimulator"]);
         assert_eq!(option.as_deref(), Some("iphonesimulator"));
+    }
+
+    #[test]
+    fn the_platform_of_the_destination_chooses_the_sdk() {
+        let parsed = |extra: &[&str]| {
+            let mut list = vec!["-project", "App.xcodeproj"];
+            list.extend(extra);
+            parse(&args(&list)).map(|it| (it.sdk, it.warnings))
+        };
+        let simulator = Some("iphonesimulator".to_string());
+        // As in Xcode, it is stronger than `-sdk`.
+        assert_eq!(
+            parsed(&[
+                "-scheme",
+                "App",
+                "-sdk",
+                "iphoneos",
+                "-destination",
+                "generic/platform=iOS Simulator"
+            ]),
+            Ok((simulator.clone(), Vec::new()))
+        );
+        let (sdk, warnings) = parsed(&[
+            "-scheme",
+            "App",
+            "-destination",
+            "platform=iOS Simulator,name=iPhone 17,OS=latest",
+        ])
+        .unwrap();
+        assert_eq!(sdk, simulator);
+        assert!(
+            warnings[0].contains("'name=iPhone 17,OS=latest'"),
+            "{warnings:?}"
+        );
+        // Xcode does not use it without a scheme, and says nothing.
+        let (sdk, warnings) = parsed(&[
+            "-target",
+            "App",
+            "-destination",
+            "generic/platform=iOS Simulator",
+        ])
+        .unwrap();
+        assert_eq!((sdk, warnings.len()), (None, 1));
+        let code = |destination| {
+            let result = parsed(&["-scheme", "App", "-destination", destination]);
+            result.unwrap_err().1
+        };
+        assert_eq!(code("iPhone 17"), EXIT_USAGE);
+        assert_eq!(code("generic/platform=tvOS"), EXIT_DESTINATION);
+    }
+
+    /// Measured with `xcodebuild -showBuildSettings` of Xcode 27.2, for a project with these
+    /// names and this default, and no file for its scheme.
+    #[test]
+    fn the_configuration_is_the_one_that_xcode_chooses() {
+        for (names, default, target, build, archive) in [
+            (["Debug", "Release"], "Debug", "Debug", "Debug", "Release"),
+            (["Debug", "Release"], "Nope", "Release", "Debug", "Release"),
+            (["Alpha", "Beta"], "", "Alpha", "Alpha", "Alpha"),
+            (["Alpha", "Beta"], "Beta", "Beta", "Beta", "Beta"),
+            (["Zzz", "Debug"], "", "Zzz", "Debug", "Zzz"),
+            (["Release", "Debug"], "", "Release", "Debug", "Release"),
+        ] {
+            let project = format!(
+                r#"{{ objects = {{
+                    P = {{ isa = PBXProject; buildConfigurationList = L; }};
+                    L = {{ isa = XCConfigurationList; buildConfigurations = (A, B);
+                           defaultConfigurationName = "{default}"; }};
+                    A = {{ isa = XCBuildConfiguration; name = {}; }};
+                    B = {{ isa = XCBuildConfiguration; name = {}; }};
+                }}; rootObject = P; }}"#,
+                names[0], names[1]
+            );
+            let project = PbxProject::parse(project.as_bytes()).unwrap();
+            let chosen = |extra: &[&str]| {
+                let mut list = vec!["-project", "/nonexistent/App.xcodeproj"];
+                list.extend(extra);
+                configuration_of(&project, &parse(&args(&list)).unwrap())
+            };
+            assert_eq!(chosen(&["-target", "App"]), target, "{names:?} {default}");
+            assert_eq!(chosen(&["-scheme", "App"]), build, "{names:?} {default}");
+            assert_eq!(
+                chosen(&["-scheme", "App", "archive"]),
+                archive,
+                "{names:?} {default}"
+            );
+            assert_eq!(chosen(&["-configuration", "Own"]), "Own");
+        }
+    }
+
+    #[test]
+    fn a_scheme_names_the_configuration_of_each_action() {
+        let folder = std::env::temp_dir().join("paron_scheme_configuration");
+        let _ = std::fs::remove_dir_all(&folder);
+        let schemes = folder.join("App.xcodeproj/xcshareddata/xcschemes");
+        std::fs::create_dir_all(&schemes).unwrap();
+        std::fs::write(
+            schemes.join("Own.xcscheme"),
+            r#"<Scheme><LaunchAction buildConfiguration="Release">
+               </LaunchAction><ArchiveAction buildConfiguration="Debug"></ArchiveAction></Scheme>"#,
+        )
+        .unwrap();
+        let project = PbxProject::parse(
+            br#"{ objects = {
+                P = { isa = PBXProject; buildConfigurationList = L; };
+                L = { isa = XCConfigurationList; buildConfigurations = (A, B); };
+                A = { isa = XCBuildConfiguration; name = Debug; };
+                B = { isa = XCBuildConfiguration; name = Release; };
+            }; rootObject = P; }"#,
+        )
+        .unwrap();
+        let path = folder.join("App.xcodeproj").display().to_string();
+        let chosen = |action| {
+            let list = args(&["-project", &path, "-scheme", "Own", action]);
+            configuration_of(&project, &parse(&list).unwrap())
+        };
+        assert_eq!(chosen("build"), "Release");
+        assert_eq!(chosen("archive"), "Debug");
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 
     #[test]
