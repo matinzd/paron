@@ -1,6 +1,6 @@
 ---
 title: What is Paron?
-description: Paron is an open source command line tool that builds iOS apps from Xcode projects, on Linux and macOS.
+description: Paron is an open source, cross-platform command line tool that builds iOS apps from Xcode projects.
 order: 5
 group: Start
 ---

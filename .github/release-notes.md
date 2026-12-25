@@ -1,4 +1,4 @@
-Paron builds iOS apps from Xcode projects, on Linux and macOS.
+Paron is a cross-platform tool that builds iOS apps from Xcode projects.
 
 **This is an early version, for trying it out.** It builds many apps, but not every app. It is not ready for the work that you depend on.
 
