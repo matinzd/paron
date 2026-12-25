@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Make the download of a release of Paron, for the system and processor of this computer.
+#
+#   scripts/build-release.sh <folder for the archive> [archive of Swift Build]
+#
+# Linux needs the second one, which scripts/build-swift-build.sh makes. Its files go to the place where
+# `paron` looks for them, so that one download has everything.
+set -euo pipefail
+
+mkdir -p "$1"
+out=$(realpath "$1")
+if [ "$(uname -s)" = Linux ]; then
+    swift_build=$(realpath "${2:?Linux needs the archive of Swift Build}")
+fi
+cd "$(dirname "$0")/.."
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+cargo build --release --locked -p paron
+
+mkdir -p "$work"/paron/{bin,lib/paron/licenses}
+cp target/release/paron "$work/paron/bin"
+if [ "$(uname -s)" = Linux ]; then
+    tar -C "$work/paron/lib/paron" -xf "$swift_build"
+fi
+
+# The licence of Paron, of the crates and of the standard library of Rust. Swift Build has its own.
+licenses=$work/paron/lib/paron/licenses
+cp LICENSE "$licenses/paron.txt"
+cargo vendor -q --locked "$work/vendor" > /dev/null
+for licence in "$work"/vendor/*/LICENSE*; do
+    cp "$licence" "$licenses/$(basename "$(dirname "$licence")")-$(basename "$licence").txt"
+done
+cp "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" "$licenses/rust.html"
+
+archive=$out/paron-$(uname -s)-$(uname -m).tar.gz
+# Without the variable, tar on a Mac adds files with the attributes of macOS.
+COPYFILE_DISABLE=1 tar -C "$work" -czf "$archive" paron
+du -h "$archive"

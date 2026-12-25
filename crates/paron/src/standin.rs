@@ -72,6 +72,16 @@ const VALUES: &[&str] = &[
 /// other settings for one whose name starts with `org.swift`.
 pub const TOOLCHAIN: &str = "paron.tools";
 
+/// The version of that toolchain, without a part such as `-alpha.1`. Swift Build reads only
+/// numbers, and does not use a toolchain with another version.
+const TOOLCHAIN_VERSION: &str = concat!(
+    env!("CARGO_PKG_VERSION_MAJOR"),
+    ".",
+    env!("CARGO_PKG_VERSION_MINOR"),
+    ".",
+    env!("CARGO_PKG_VERSION_PATCH")
+);
+
 /// The name of the tool that a program name stands for.
 pub fn tool(program: &str) -> Option<&'static str> {
     let name = Path::new(program).file_name()?;
@@ -108,7 +118,7 @@ pub fn install(folder: &Path) -> Result<()> {
     let info = PlistDict::from_entries(vec![
         text("DisplayName", "Paron"),
         text("Identifier", TOOLCHAIN),
-        text("Version", env!("CARGO_PKG_VERSION")),
+        text("Version", TOOLCHAIN_VERSION),
     ]);
     fs::write(toolchain.join("Info.plist"), to_xml(&Plist::Dict(info)))
 }
@@ -541,6 +551,10 @@ mod tests {
         let out = out.join("Paron.xctoolchain");
         let info = fs::read_to_string(out.join("Info.plist")).unwrap();
         assert!(info.contains("<string>paron.tools</string>"), "{info}");
+        let is_number = |part: &str| part.parse::<u32>().is_ok();
+        assert!(TOOLCHAIN_VERSION.split('.').all(is_number));
+        let version = format!("<string>{TOOLCHAIN_VERSION}</string>");
+        assert!(info.contains(&version), "{info}");
         for tool in all_tools() {
             assert!(out.join("usr/bin").join(tool).is_file(), "{tool}");
         }

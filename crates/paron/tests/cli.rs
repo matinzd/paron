@@ -25,6 +25,17 @@ fn help_lists_the_commands_and_succeeds() {
     }
 }
 
+/// The guide names the download, so it changes with each release.
+#[test]
+fn the_version_is_the_one_of_the_install_guide() {
+    let version = env!("CARGO_PKG_VERSION");
+    let (code, output, _) = paron(&["--version"]);
+    assert_eq!((code, output), (Some(0), format!("paron {version}\n")));
+    let guide = include_str!("../../../websites/src/content/docs/install.md");
+    let address = format!("https://github.com/matinzd/paron/releases/download/v{version}/");
+    assert!(guide.contains(&address), "the guide has another version");
+}
+
 /// Run the binary, and return its exit code, standard output and standard error.
 fn paron(arguments: &[&str]) -> (Option<i32>, String, String) {
     let output = Command::new(binary())
