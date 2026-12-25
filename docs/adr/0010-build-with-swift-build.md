@@ -31,7 +31,7 @@ removed. [`PLAN.md`](../PLAN.md#swift-build) has the steps.
 
 * New rules of Xcode come with a new version of Swift Build, and not from our own work.
 * About 9,000 lines of Rust go away.
-* The download grows, because it has Swift Build in it. It is 737 MB before anything is left out.
+* The download grows by 8.5 MB, because it has Swift Build in it, and the program on the disk by 49 MB.
 * Paron pins a version of Swift Build and carries small changes to it. Each one is offered to
   Swift Build when it can be useful there.
 * When the old engine is removed, [record 5](0005-compile-database-between-resolve-and-build.md) and

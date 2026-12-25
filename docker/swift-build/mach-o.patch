@@ -22,7 +22,7 @@ processor, arm64e.x1, was added. The notice of SweetPad:
   OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 It has lines of Swift Build, https://github.com/swiftlang/swift-build, from the files that it
-changes. These lines stay under its licence, which is in swift-build-LICENSE.txt. The notice of
+changes. These lines stay under its licence, which is in LICENSE.txt. The notice of
 those files:
 
   This source file is part of the Swift open source project

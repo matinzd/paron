@@ -3,7 +3,7 @@
 #
 #   scripts/swift-build-trial.sh <project or workspace> <target> <iphonesimulator or iphoneos> [SETTING=value...]
 #
-# SWIFT_BUILD      the folder that has swbuild
+# SWIFT_BUILD      the folder that has swbuild, ../lib/paron/swift-build from the folder of paron if not set
 # PLATFORMS        the folder that has iPhoneSimulator.platform and iPhoneOS.platform
 # PARON            the paron to use, target/release/paron if not set
 # OUT              the folder for everything this writes
@@ -12,13 +12,14 @@ set -euo pipefail
 
 container=$(realpath "$1") target=$2 sdk=$3
 shift 3
-: "${SWIFT_BUILD:?}" "${PLATFORMS:?}"
+: "${PLATFORMS:?}"
 if [ -n "${PARON_SKIP_SCRIPTS+set}" ]; then
     echo "PARON_SKIP_SCRIPTS is set, but Swift Build runs the scripts of a project" >&2
     exit 1
 fi
 root=$(cd "$(dirname "$0")/.." && pwd)
 paron=$(realpath "${PARON:-$root/target/release/paron}")
+SWIFT_BUILD=$(realpath "${SWIFT_BUILD:-$(dirname "$paron")/../lib/paron/swift-build}")
 out=$(realpath -m "${OUT:-$root/build/swift-build/$target}")
 "$paron" tools "$out/tools"
 
@@ -96,8 +97,12 @@ request = {
 json.dump(request, open(f"{out}/request.json", "w"))
 PY
 
+# The libraries that Swift Build runs with, wherever the toolchain is.
+libraries=$(swiftc -print-target-info | python3 -c 'import json, sys; print(":".join(json.load(sys.stdin)["paths"]["runtimeLibraryPaths"]))')
+
 code=0
 # clang looks for the linker in COMPILER_PATH before the folder that it is in.
+LD_LIBRARY_PATH=$libraries${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH} \
 EXTERNAL_TOOLCHAINS_DIR=$out/tools COMPILER_PATH=$out/tools/Paron.xctoolchain/usr/bin \
 XCODE_EXTRA_PLATFORM_FOLDERS=$PLATFORMS "$SWIFT_BUILD/swbuild" build "$out/project.pif" \
     --target "$target" --derivedDataPath "$out" --buildRequestFile "$out/request.json" \

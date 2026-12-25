@@ -7,9 +7,8 @@ here changes a normal build.
 
 ## The result
 
-It works. Swift Build `swift-6.4.4-RELEASE` compiles on Linux in about six minutes with 3
-processors. With two changes, for [texts](../docker/swift-build-text-encoding.patch) and
-[programs](../docker/swift-build-mach-o.patch), it builds these apps for the simulator, with `paron`
+It works. With two changes, for [texts](../docker/swift-build/text-encoding.patch) and
+[programs](../docker/swift-build/mach-o.patch), Swift Build `swift-6.4.4-RELEASE` builds these apps for the simulator, with `paron`
 in the place of the tools of Xcode:
 
 | App | What it tries | In the simulator |
@@ -108,8 +107,7 @@ A manifest is a program, and it runs on Linux here. One that asks for the system
 
 ## What it costs
 
-* Swift Build and its libraries have to be compiled and shipped with `paron`: 737 MB before anything
-  is left out.
+* Swift Build comes with `paron`: 8.5 MB to download, and 49 MB on the disk.
 * The modules of the SDK are kept for each app. `paron` shares them between apps.
 * The build needs `llvm-21` for `dsymutil`, `llvm-lipo`, `llvm-strip` and others.
 * The first build of an app is slow, because Swift Build compiles the modules of the SDK. Later ones
@@ -145,16 +143,35 @@ A manifest is a program, and it runs on Linux here. One that asks for the system
 | `copypng` | Copies the picture. iOS also reads one that is not made smaller |
 | `embeddedBinaryValidationUtility` | Compares the identifiers and versions of an extension and its app, as Apple's tool does, but not the signatures |
 
-## Try it
+## Get Swift Build
 
-In the container of `make docker-shell`, with `llvm-21`, `libsqlite3-dev` and `python3` installed:
+`paron` needs one version of Swift Build, `6.4.4-1`: the source of `swift-6.4.4-RELEASE` with the
+changes in [`docker/swift-build`](../docker/swift-build). It looks in two places, and
+`paron doctor` says what it found:
+
+1. the folder in the variable `PARON_SWIFT_BUILD`;
+2. `../lib/paron/swift-build`, from the folder of the `paron` program.
+
+GitHub compiles it for ARM and Intel processors when one of its files changes
+([workflow](../.github/workflows/swift-build.yml)). To compile it yourself, in the container of
+`make docker-shell`:
 
 ```sh
-git clone --depth 1 --branch swift-6.4.4-RELEASE https://github.com/swiftlang/swift-build
-git -C swift-build apply "$PWD"/docker/swift-build-*.patch
-swift build --package-path swift-build -c release --product SWBBuildServiceBundle
-swift build --package-path swift-build -c release --product swbuild
-SWIFT_BUILD=$(swift build --package-path swift-build -c release --show-bin-path) \
+scripts/build-swift-build.sh build
+mkdir -p target/lib/paron
+tar -C target/lib/paron -xf build/swift-build-*.tar.xz
+```
+
+The programs have SQLite in them, and use the libraries of the Swift toolchain that is installed. The
+ones of GitHub need glibc 2.35 or newer, as in Ubuntu 22.04. The folder `licenses` has the licence
+of each part and our changes.
+
+## Try it
+
+In the container of `make docker-shell`, with Swift Build as above, and `llvm-21` and `python3`
+installed:
+
+```sh
 PLATFORMS=/path/to/Platforms \
     scripts/swift-build-trial.sh fixtures/HelloStoryboard/HelloStoryboard.xcodeproj HelloStoryboard iphonesimulator
 ```
