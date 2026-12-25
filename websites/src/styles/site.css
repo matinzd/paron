@@ -31,6 +31,8 @@ h3 { margin: 0; font: 700 20px/28px var(--font-display); }
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); gap: var(--space-7); align-items: center; padding: var(--space-6) 0 var(--space-8); }
 .hero h1 { font-size: 64px; line-height: 68px; letter-spacing: -.02em; }
 .hero .lead { margin-top: var(--space-5); }
+.hero .pn-command { max-width: 540px; margin-top: var(--space-6); }
+.hint { margin: var(--space-3) 0 0; font-size: 15px; line-height: 24px; color: var(--muted); }
 .art { display: grid; place-items: center; height: 440px; border-radius: var(--radius-lg); background: var(--pear); color: var(--forest); }
 .art .pn-logo { height: 300px; }
 .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: var(--space-5) var(--space-8); align-items: center; padding: var(--space-8) 0; border-top: var(--stroke-line) solid var(--ink); }

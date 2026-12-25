@@ -36,7 +36,7 @@ for crate in "$work"/vendor/*; do
 done
 cp "$(rustc --print sysroot)/share/doc/rust/COPYRIGHT-library.html" "$licenses/rust.html"
 
-archive=$out/paron-$(uname -s)-$(uname -m).tar.gz
+archive=$out/paron-$(uname -s)-$(uname -m).tar.xz
 # Without the variable, tar on a Mac adds files with the attributes of macOS.
-COPYFILE_DISABLE=1 tar -C "$work" -czf "$archive" paron
+COPYFILE_DISABLE=1 XZ_OPT=-9 tar -C "$work" -cJf "$archive" paron
 du -h "$archive"

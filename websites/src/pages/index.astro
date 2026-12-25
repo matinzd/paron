@@ -2,7 +2,7 @@
 import { getEntry } from "astro:content";
 import Pear from "../images/pear.svg";
 import Layout from "../layouts/Layout.astro";
-import { command } from "../site";
+import { command, install } from "../site";
 
 // The numbers come from the first table of the coverage page.
 const rows = (await getEntry("docs", "coverage"))!.body!.split("\n").map((line) => line.split("|").map((cell) => cell.trim()));
@@ -19,6 +19,8 @@ const coverage = areas.map((area) => {
   <div>
     <h1>Build iOS apps on Linux and macOS</h1>
     <p class="lead">Paron is an open source command line tool that builds iOS apps from Xcode projects. It compiles them with clang and Swift, and links them with Apple’s own SDK. The apps run on an iPhone and in the simulator.</p>
+    <div class="pn-command"><code>{install}</code></div>
+    <p class="hint">On Linux, you also need the iOS SDK from a Mac with Xcode. <a href="/docs/install/">Read the install guide</a></p>
     <div class="row">
       <a class="pn-button" href="/docs/install/">Get started</a>
       <a class="pn-button pn-button--line" href="/docs/what-is-paron/">What is Paron?</a>

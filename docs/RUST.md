@@ -88,11 +88,11 @@ same one that was tested.
 
 ## Make a release
 
-1. Change `version` in `Cargo.toml` and the address in the
-   [install guide](../websites/src/content/docs/install.md). Run `cargo update --workspace`. A test
-   fails when the two are not the same.
+1. Change `version` in `Cargo.toml` and in the [installer](../websites/public/install.sh). Run
+   `cargo update --workspace`. A test fails when the two are not the same.
 2. Read [the text of the release](../.github/release-notes.md): are the limits still true?
-3. After the merge, push a tag with the version, such as `v0.1.0-alpha.1`. The
+3. Right after the merge, push a tag with the version, such as `v0.1.0-alpha.1`. The installer on
+   the website already asks for the new version then. The
    [workflow](../.github/workflows/release.yml) makes the downloads, installs each one, and publishes
    them as a pre-release.
 

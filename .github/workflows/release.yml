@@ -8,6 +8,7 @@ on:
       - .github/release-notes.md
       - .github/workflows/release.yml
       - scripts/build-release.sh
+      - websites/public/install.sh
   push:
     tags: [v*]
   workflow_dispatch:
@@ -52,10 +53,7 @@ jobs:
       - run: scripts/build-release.sh out ${{ runner.os == 'Linux' && 'swift-build.tar.xz' || '' }}
 
       - name: Install it as in the guide
-        run: |
-          mkdir -p ~/.local
-          tar -xzf out/paron-*.tar.gz -C ~/.local --strip-components=1
-          ~/.local/bin/paron --version
+        run: PARON_DOWNLOAD="file://$PWD/out" sh websites/public/install.sh
 
       - name: The tag has the version of Paron
         if: github.ref_type == 'tag'
@@ -79,10 +77,33 @@ jobs:
           name: ${{ matrix.runner }}
           path: out
 
+  # The installer on a new Ubuntu, with the packages and Swift. Only the SDK is missing after it.
+  ubuntu:
+    needs: build
+    strategy:
+      matrix:
+        runner: [ubuntu-26.04, ubuntu-26.04-arm]
+    runs-on: ${{ matrix.runner }}
+    container: ubuntu:26.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ matrix.runner }}
+          path: out
+      - name: Install Paron and all that a build needs
+        # With bash, a failure of the installer stops the step, also in a pipe.
+        shell: bash
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends ca-certificates curl
+          PARON_DOWNLOAD="file://$PWD/out" sh websites/public/install.sh -y | tee install.log
+          test "$(grep '^FAIL' install.log | cut -c7-19)" = "$(printf 'iOS SDK      \nSwift modules')"
+
   # Each release is a pre-release until Paron is ready for production: docs/PLAN.md.
   publish:
     if: github.event_name == 'push' && github.ref_type == 'tag'
-    needs: build
+    needs: [build, ubuntu]
     runs-on: ubuntu-26.04
     permissions:
       contents: write
@@ -95,6 +116,6 @@ jobs:
       - run: |
           gh release create "$GITHUB_REF_NAME" --title "Paron ${GITHUB_REF_NAME#v}" \
               --notes-file .github/release-notes.md \
-              --verify-tag --prerelease --latest=false out/paron-*.tar.gz
+              --verify-tag --prerelease --latest=false out/paron-*.tar.xz
         env:
           GH_TOKEN: ${{ github.token }}
