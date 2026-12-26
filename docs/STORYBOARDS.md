@@ -478,11 +478,13 @@ scene's view. `Tables.storyboard` in the tests has what is below.
 
 **Prototype cells.** Each is a whole nib, as the `archiveData` of a `UINib`.
 `UITableViewCellPrototypeNibs` has them by reuse identifier.
-`UITableViewCellPrototypeNibExternalObjects` has, by the same identifiers, what each refers
-to outside itself: its own `UpstreamPlaceholder-1` and up, and the table nib's proxy for
-each. Every cell has an entry there, also an empty one. The nib of a cell holds the cell's
-connections, and the segue from the cell itself is its `selectionSegueTemplate` or
-`accessoryActionSegueTemplate` outlet.
+`UITableViewCellPrototypeNibExternalObjects` has, by the same identifiers, what each refers to
+outside itself: its own `UpstreamPlaceholder-1` and up, and the table nib's proxy for each. Every
+cell has an entry there, also an empty one. The nib of a cell holds the cell's connections, and the
+segue from the cell itself is its `selectionSegueTemplate` or `accessoryActionSegueTemplate` outlet.
+An outlet of a cell can go to the table, to its header, or to a view beside the controller. `ibtool`
+refuses one to another prototype cell or to a layout guide. The numbers follow the order of the
+cell's own connections.
 
 **Static cells.** The table's nib also has a `UITableViewDataSource`, which the outlet
 `staticDataSource` gives to the controller. It has a `UITableViewSection` for each section,
@@ -558,6 +560,15 @@ A collection view can be the view of a controller too. `Collections.storyboard` 
 `ibtool` ignores some settings of the document: whether cells can be selected, edited or
 focused, headers and footers that stay on the screen, and the own size of a cell.
 
+**Background views.** A `<view key="backgroundView">` of a collection view is its only entry in
+`UISubviews`, and `UIBackgroundView` too. It never has
+`UIViewDoesNotTranslateAutoresizingMaskIntoConstraints`, whatever the document says. For iOS 16 it
+keeps its size when the collection view gets another one. Its segues come before the ones of the
+cells. In a table, a cell, or a header or footer of a collection view, `ibtool` leaves a view with
+such a key out without a message, and `paron` gives a warning. There an outlet named
+`backgroundView` or `selectedBackgroundView` sets it, to a view beside the controller.
+`Backgrounds.storyboard` in the tests has both.
+
 ## Outlets and actions of a scene
 
 The connections of a scene are in the view's nib, but the controller is not. So the
@@ -583,8 +594,8 @@ the views one view holds are in the opposite order. Accessibility settings are i
 too. In a xib, both are in the document's order. The segues that views
 trigger (`UpstreamPlaceholder-2` and up) go level by level instead. The other objects outside the
 nib are numbered in that order too, but with the views of each view, and the header and the footer
-of a table, the other way round. The cells of a table are not. The dictionary
-is sorted by name as text, so `UpstreamPlaceholder-10` comes before
+of a table, the other way round. The prototype cells come after all of them, the last cell first.
+The dictionary is sorted by name as text, so `UpstreamPlaceholder-10` comes before
 `UpstreamPlaceholder-2`. `Order.storyboard` in the tests has all of these.
 
 In the simulator, `Scenes.storyboard` compiled by `paron` and by `ibtool` gives the same

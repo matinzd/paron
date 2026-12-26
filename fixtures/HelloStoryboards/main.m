@@ -78,6 +78,34 @@ static void FillCollections(UIView *view, CollectionSource *source) {
 
 @end
 
+static void PrintView(UIView *view, int depth);
+
+// The backgrounds of Backgrounds.storyboard. The one of a selected cell is not on the screen.
+static void PrintBackgrounds(UIView *view) {
+    if ([view isKindOfClass:UICollectionView.class]) {
+        UICollectionView *collection = (UICollectionView *)view;
+        PrintView(collection.backgroundView, 0);
+        for (NSInteger item = 0; item < 2; item++) {
+            NSIndexPath *path = [NSIndexPath indexPathForItem:item inSection:0];
+            UICollectionViewCell *cell = [collection cellForItemAtIndexPath:path];
+            printf("item %ld %s\n", (long)item, NSStringFromClass(cell.class).UTF8String);
+            if (cell.backgroundView) PrintView(cell.backgroundView, 1);
+            if (cell.selectedBackgroundView) PrintView(cell.selectedBackgroundView, 1);
+        }
+    } else if ([view isKindOfClass:UITableView.class]) {
+        UITableView *table = (UITableView *)view;
+        PrintView(table.backgroundView, 0);
+        for (NSString *identifier in @[ @"One", @"Two" ]) {
+            UITableViewCell *cell = [table dequeueReusableCellWithIdentifier:identifier];
+            printf("cell %s\n", identifier.UTF8String);
+            PrintView(cell, 1);
+            if (cell.selectedBackgroundView) PrintView(cell.selectedBackgroundView, 1);
+        }
+    } else {
+        for (UIView *subview in view.subviews) PrintBackgrounds(subview);
+    }
+}
+
 static void PrintLayout(UICollectionView *view, int depth) {
     printf("%*s  layout %s, prefetches %d, springs %d\n", depth * 2, "",
            NSStringFromClass(view.collectionViewLayout.class).UTF8String, view.prefetchingEnabled,
@@ -860,6 +888,7 @@ static void PrintSizeClasses(UIWindow *window, UIViewController *controller, con
                     (UIListContentConfiguration *)((SampleRows *)controller).row.contentConfiguration;
                 printf("the outlet has the cell '%s'\n", content.text.UTF8String);
             }
+            if ([name isEqualToString:@"Backgrounds"]) PrintBackgrounds(controller.view);
             if ([name isEqualToString:@"Gestures"]) PrintRecognizers(controller.view);
             if ([name isEqualToString:@"Controllers"]) {
                 PrintController(controller, 0);

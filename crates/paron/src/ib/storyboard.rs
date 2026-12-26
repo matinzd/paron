@@ -25,6 +25,7 @@ use guides::Built;
 use text::attributed_text;
 use view_guides::{Kind, safe_area};
 
+mod background;
 mod bar_items;
 mod beside;
 mod collection;
@@ -239,6 +240,7 @@ pub fn compile_for(
     };
     let mut document = document.clone();
     variation::settle(&mut document, size_classes);
+    background::remove_left_out(&mut document);
     collection::name_content_views(&mut document)?;
     list_content::settle(&mut document)?;
     picker::place_refresh_controls(&mut document)?;
@@ -319,7 +321,7 @@ fn compile_xib(document: &Element, context: Context) -> Result<Nib, String> {
         }
     }
     let connections = connections(&mut graph, objects, None)?;
-    Ok(graph.finish(&top_level, &connections))
+    graph.finish(&top_level, &connections)
 }
 
 /// A scene of a storyboard: a view controller, and how the others find it.
@@ -484,10 +486,6 @@ impl<'a> Scene<'a> {
 
     /// The objects that are in the nib of the controller, by identifier.
     fn in_controller_nib(&self) -> BTreeSet<&'a str> {
-        fn ids(root: &Element) -> impl Iterator<Item = &str> {
-            let all = std::iter::once(root).chain(menu::descendants(root));
-            all.filter_map(|element| element.attribute("id"))
-        }
         let beside = self.beside.iter().copied();
         let mut own: BTreeSet<&str> = bar_items::in_controller_nib(self.controller)
             .chain(beside.clone().flat_map(ids))
@@ -535,69 +533,66 @@ impl<'a> Scene<'a> {
     /// trigger. The loader passes each to the view's nib under a name that says its
     /// position here: the segues of a view come after the ones of the views around it.
     fn upstream(&self) -> Result<Vec<&'a str>, String> {
+        let own = self.in_controller_nib();
+        let segues = self.segues();
+        let is_segue = |id: &str| segues.iter().any(|it| it.attribute("id") == Some(id));
+        let mut upstream = self.connected()?;
+        upstream.retain(|id| own.contains(id) || is_segue(id));
+        Ok(upstream)
+    }
+
+    /// Everything that the connections of the view's nib and of its cells have at an end, in
+    /// the order in which `ibtool` counts what is outside a nib.
+    fn connected(&self) -> Result<Vec<&'a str>, String> {
         sources(self.controller, false)?; // Refuses what is not supported.
         let bars = bar_items::order(self.controller);
         let mut sources = [mirrored(self.controller), bars].concat();
         let views = sources.iter().copied();
         let apart = views.flat_map(|view| prototypes(view).chain(collection::left_out(view)));
-        let mut parts: Vec<Vec<&Element>> = apart.map(from_the_last).collect();
+        let apart: Vec<&Element> = apart.collect();
         let bars = sources.split_off(sources.len() - bar_items::order(self.controller).len());
         sources.extend(self.beside_sources(true)?);
         sources.extend(bars);
-        parts.insert(0, sources);
+        sources.extend(apart.into_iter().rev().flat_map(from_the_last));
         let anchors = self.anchors(&self.in_controller_nib(), false);
-        self.upstream_of(parts, &by_depth(self.controller)[1..], &anchors)
+        self.ends_of(sources, &by_depth(self.controller)[1..], &anchors)
     }
 
-    /// The same for a cell of a table or a collection view beside the controller, which goes
-    /// straight into the nib of the controller.
-    fn upstream_of_cell(&self, cell: &'a Element) -> Result<Vec<&'a str>, String> {
-        for (_, connection) in connections_in(cell) {
-            let destination = connection.attribute("destination");
-            if destination.is_some() && destination == self.first_responder {
-                return Err(
-                    "a connection to the first responder in a prototype cell beside a \
-                     controller, which ibtool leaves out"
-                        .to_string(),
-                );
-            }
-        }
-        self.upstream_of(vec![from_the_last(cell)], &by_depth(cell), &[])
+    /// The same for the nib of one cell of a table or a collection view.
+    fn connected_to_cell(&self, cell: &'a Element) -> Result<Vec<&'a str>, String> {
+        self.ends_of(from_the_last(cell), &by_depth(cell), &[])
     }
 
-    fn upstream_of(
+    fn ends_of(
         &self,
-        parts: Vec<Vec<&'a Element>>,
+        sources: Vec<&'a Element>,
         triggering: &[&'a Element],
         anchors: &[(&'static str, &'a str, &'a str)],
     ) -> Result<Vec<&'a str>, String> {
         let own = self.in_controller_nib();
-        let mut upstream = Vec::new();
         let points: BTreeSet<&str> = anchors.iter().map(|(_, segue, _)| *segue).collect();
-        for sources in parts {
-            let declared = declared_by(sources);
-            let declared = declared.filter(|it| !self.is_in_controller_nib(&own, *it));
-            let mut wires = Wires::of(declared)?;
-            if upstream.is_empty() {
-                wires.outlets.extend(anchors);
-            }
-            for id in wires.sorted_for(self).ends() {
-                if (own.contains(id) || points.contains(id)) && !upstream.contains(&id) {
-                    upstream.push(id);
-                }
-            }
-        }
-        let triggered = triggering
-            .iter()
-            .flat_map(|source| declared_connections(source))
-            .filter(|connection| connection.name == "segue");
-        for segue in triggered {
+        let mut triggered = Vec::new();
+        let connections = triggering.iter().copied().flat_map(declared_connections);
+        for segue in connections.filter(|connection| connection.name == "segue") {
             let id = id_of(segue)?;
             if !points.contains(id) {
-                upstream.push(id);
+                triggered.push(id);
             }
         }
-        Ok(upstream)
+        let declared = declared_by(sources);
+        let mut wires = Wires::of(declared.filter(|it| !self.is_in_controller_nib(&own, *it)))?;
+        wires.outlets.extend(anchors);
+        let segues = self.segues();
+        let is_segue = |id: &str| segues.iter().any(|it| it.attribute("id") == Some(id));
+        let mut ends = Vec::new();
+        for id in wires.sorted_for(self).ends() {
+            if (points.contains(id) || !is_segue(id)) && !ends.contains(&id) {
+                ends.push(id);
+            }
+        }
+        // The segues that views trigger are after everything else.
+        ends.extend(triggered);
+        Ok(ends)
     }
 }
 
@@ -615,6 +610,12 @@ fn view_of(controller: &Element) -> Option<&Element> {
         .children
         .iter()
         .find(|child| child.attribute("key") == Some("view") && child.name != "nil")
+}
+
+/// The identifiers of an element and of everything inside it.
+fn ids(root: &Element) -> impl Iterator<Item = &str> {
+    let all = std::iter::once(root).chain(menu::descendants(root));
+    all.filter_map(|element| element.attribute("id"))
 }
 
 fn upstream_name(position: usize) -> String {
@@ -734,6 +735,7 @@ pub fn warnings(document: &Element, is_base: bool) -> Vec<String> {
     segue::left_out(document, &mut warnings);
     view_guides::left_out(document, &mut warnings);
     collection::warn_of_left_out(document, &mut warnings);
+    background::left_out(document, &mut warnings);
     for constraint in menu::descendants(document) {
         let is_used =
             constraint.name == "constraint" && constraint.attribute("placeholder") != Some("YES");
@@ -1024,9 +1026,9 @@ struct Graph<'a> {
     no_tabs: Option<usize>,
     /// Whether the nib is the one of controllers, so that its bars are theirs.
     is_of_controllers: bool,
-    /// The dictionary of what the nib of each cell refers to outside itself, and the
-    /// identifiers. Some of those objects come after the table.
-    passed_to_cells: Vec<(usize, Vec<String>)>,
+    /// For the nib of each cell: its reuse identifier, the dictionary of what it refers to
+    /// outside itself, and the identifiers. Some of those objects come after the table.
+    passed_to_cells: Vec<(String, usize, Vec<String>)>,
 }
 
 impl<'a> Graph<'a> {
@@ -1142,16 +1144,24 @@ impl<'a> Graph<'a> {
 
     /// What a nib refers to outside itself, as a dictionary has it: each name, and the
     /// object. As text, `UpstreamPlaceholder-10` comes before `UpstreamPlaceholder-2`.
-    fn upstream(&mut self, ids: &[impl AsRef<str>]) -> Vec<usize> {
+    fn upstream(&mut self, ids: &[impl AsRef<str>]) -> Result<Vec<usize>, String> {
         let names = (0..ids.len()).map(upstream_name);
         let mut named: Vec<(String, &str)> = names.zip(ids.iter().map(AsRef::as_ref)).collect();
         named.sort();
         let mut entries = Vec::new();
         for (name, id) in named {
             entries.push(self.string(&name));
-            entries.push(self.ids[id]);
+            let object = self.ids.get(id);
+            let object =
+                object.ok_or_else(|| format!("a connection to {id}, and this cannot find {id}"))?;
+            if self.objects[*object].class == "_UILayoutGuide" {
+                return Err(format!(
+                    "a connection to the layout guide {id} of a controller"
+                ));
+            }
+            entries.push(*object);
         }
-        entries
+        Ok(entries)
     }
 
     /// How far a margin of a view is from the edge, or the center, with this
@@ -1198,9 +1208,10 @@ impl<'a> Graph<'a> {
     }
 
     /// Fill in the root with the lists it points at, and build the nib.
-    fn finish(mut self, top_level: &[usize], connections: &[usize]) -> Nib {
-        for (dictionary, ids) in std::mem::take(&mut self.passed_to_cells) {
+    fn finish(mut self, top_level: &[usize], connections: &[usize]) -> Result<Nib, String> {
+        for (cell, dictionary, ids) in std::mem::take(&mut self.passed_to_cells) {
             let objects = self.upstream(&ids);
+            let objects = objects.map_err(|error| format!("the cell '{cell}' has {error}"))?;
             self.fill(dictionary, inlined(&objects));
         }
         let objects = self.listed(top_level);
@@ -1243,7 +1254,7 @@ impl<'a> Graph<'a> {
                 ("IBUINibLNEVersionKey", Value::Small(1)),
             ],
         );
-        self.nib()
+        Ok(self.nib())
     }
 
     /// The objects in the order `ibtool` numbers them: each one where it is first
@@ -1497,7 +1508,7 @@ fn declared_connections(element: &Element) -> impl Iterator<Item = &Element> {
 }
 
 /// Every connection an element and what it holds declare, each with the element
-/// that declares it. The header and the footer of a table come first, and what is in the
+/// that declares it. The bars of a table and a background view come first, and what is in the
 /// bars after the view.
 fn connections_in(element: &Element) -> Vec<(&Element, &Element)> {
     let mut found: Vec<(&Element, &Element)> = declared_connections(element)
@@ -1531,6 +1542,7 @@ fn held_views(element: &Element, is_in_cell: bool) -> Vec<&Element> {
             .collect(),
         "collectionViewCell" => collection::content_view(element).into_iter().collect(),
         "visualEffectView" => effect::content_view(element).into_iter().collect(),
+        "collectionView" => background::of(element).into_iter().collect(),
         _ if controller::is_controller(element) => view_of(element).into_iter().collect(),
         _ => {
             let mut held = bar_items::held(element);
@@ -2143,7 +2155,7 @@ fn controller_nib<'a>(scene: &'a Scene<'a>, context: Context<'a>) -> Result<Nib,
     let objects: Vec<usize> = objects.into_iter().map(|(_, object)| object).collect();
     top_level.extend(&objects[first..]);
     top_level.splice(..0, objects[..first].iter().copied());
-    Ok(graph.finish(&top_level, &connections))
+    graph.finish(&top_level, &connections)
 }
 
 /// The connections of controllers that are in their own nib: the ones of what their bars
@@ -2379,7 +2391,7 @@ fn add_controller<'a>(
     attributes.extend(navigation_item.map(|item| ("UINavigationItem", at(item))));
     let upstream = scene.upstream()?;
     if let Some(name) = scene.view_nib_name()? {
-        let external = graph.upstream(&upstream);
+        let external = graph.upstream(&upstream)?;
         // An empty one is shared with the other controllers, but with no other object.
         let table = match (external.is_empty(), added.no_externals) {
             (true, Some(table)) => table,
@@ -2662,7 +2674,7 @@ fn view_nib(scene: &Scene, view: &Element, context: Context) -> Result<Nib, Stri
         let outlet = outlet(&mut graph, "staticDataSource", owner, source);
         connected.insert(collections, outlet);
     }
-    Ok(graph.finish(&top_level, &connected))
+    graph.finish(&top_level, &connected)
 }
 
 // ---- Views ----
@@ -2883,6 +2895,7 @@ fn parts(element: &Element) -> Vec<&Element> {
             .collect(),
         "collectionViewCell" => collection::content_view(element).into_iter().collect(),
         "visualEffectView" => effect::content_view(element).into_iter().collect(),
+        "collectionView" => background::of(element).into_iter().collect(),
         _ => subviews(element).iter().collect(),
     }
 }
@@ -3050,7 +3063,8 @@ fn build_view(
         "tableViewCell" => {}
         "collectionView" => {
             let layout = collection::layout_of(element).map(id_of).transpose()?;
-            contents.splice(..0, layout.map(|id| graph.ids[id]));
+            let layout = layout.map(|id| graph.ids[id]);
+            contents.splice(..0, children.into_iter().chain(layout));
         }
         _ => contents.extend(children),
     }
@@ -3213,7 +3227,9 @@ fn view_attributes(
     }
 
     // The constraints this view holds, and its safe area when one of those uses it.
-    if is_without_frame {
+    // `ibtool` does not say it for the background of a collection view.
+    let is_background = is("key", "backgroundView");
+    if is_without_frame && !is_background {
         attributes.push((
             "UIViewDoesNotTranslateAutoresizingMaskIntoConstraints",
             Value::Empty,
@@ -5972,6 +5988,40 @@ mod tests {
     }
 
     #[test]
+    fn background_views_are_the_ones_ibtool_writes() {
+        // The one of a collection view is inside it. A cell has outlets to views beside the
+        // controller, to its collection or table view, and to views in the background.
+        let document = source("Backgrounds.storyboard");
+        for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
+            let options = Options {
+                minimum_os: Some(target),
+                ..Options::default()
+            };
+            let compiled = compile_for(&document, "Backgrounds", options).expect("compiles");
+            assert_same_catalogue(&compiled, &format!("{folder}Backgrounds.storyboardc"));
+        }
+        // `ibtool` leaves these out too, the background without a message.
+        let cell = "the <collectionViewCell> gno-ce-aaa has no reuse identifier, so it is left out";
+        let background =
+            "the selectedBackgroundView of two-ce-aaa is left out: only an outlet can set it";
+        assert_eq!(warnings(&document, false), [cell, background]);
+    }
+
+    #[test]
+    fn a_background_view_keeps_its_size() {
+        // The collection view gets the size of the phone.
+        let view = "<collectionView id=\"C-1\"><rect key=\"frame\" width=\"300\" height=\"400\"/>\
+                    <autoresizingMask key=\"autoresizingMask\" widthSizable=\"YES\" heightSizable=\"YES\"/>\
+                    <collectionViewFlowLayout key=\"collectionViewLayout\" id=\"L-1\"/>\
+                    <view key=\"backgroundView\" id=\"B-1\"><rect key=\"frame\" width=\"300\" height=\"400\"/>\
+                    <autoresizingMask key=\"autoresizingMask\" widthSizable=\"YES\" heightSizable=\"YES\"/>\
+                    </view></collectionView>";
+        let bounds = |class| values(view, class, "UIBounds");
+        assert_eq!(bounds("UICollectionView"), [rect(0.0, 0.0, 393.0, 852.0)]);
+        assert_eq!(bounds("UIView"), [rect(0.0, 0.0, 300.0, 400.0)]);
+    }
+
+    #[test]
     fn size_classes_are_the_ones_ibtool_writes() {
         // Every property that can change, views and constraints that come and go, and a cell of
         // a table. The storyboard is for a phone on its side, so the values where a system
@@ -5995,7 +6045,9 @@ mod tests {
     /// for an upright phone with a system that does not read the changes.
     fn values(view: &str, class: &str, key: &str) -> Vec<Value> {
         let text = format!(
-            "<document><device id=\"retina6_12\"/><objects>\
+            "<document><device id=\"retina6_12\"/><dependencies>\
+             <plugIn identifier=\"com.apple.InterfaceBuilder.IBCocoaTouchPlugin\" version=\"22504\"/>\
+             </dependencies><objects>\
              <placeholder placeholderIdentifier=\"IBFilesOwner\" id=\"-1\"/>{view}</objects></document>"
         );
         let options = Options {
@@ -7282,8 +7334,12 @@ mod tests {
                 "<containerView> in a cell",
             ),
             (
-                prototypes(&[("cell", "<view key=\"backgroundView\"/>")]),
-                "backgroundView",
+                prototypes(&[(
+                    "cell",
+                    "<view key=\"backgroundView\" id=\"B-1\"/><connections>\
+                     <outlet property=\"panel\" destination=\"B-1\" id=\"O-1\"/></connections>",
+                )]),
+                "the cell 'cell' has a connection to B-1, and this cannot find B-1",
             ),
             (
                 inside(
@@ -7302,10 +7358,6 @@ mod tests {
                      <exclude reference=\"I-1\"/></mask></variation></collectionViewCell></cells>",
                 ),
                 "for a size class",
-            ),
-            (
-                collection("<view key=\"backgroundView\"/>"),
-                "backgroundView",
             ),
             (
                 collection(

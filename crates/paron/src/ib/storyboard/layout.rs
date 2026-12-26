@@ -232,7 +232,8 @@ impl<'a> Frames<'a> {
         origin: Option<(f64, f64)>,
         fixed: &BTreeSet<&str>,
     ) {
-        if old == new || ["tableViewCell", "collectionViewCell"].contains(&parent.name.as_str()) {
+        let is_kept = ["tableViewCell", "collectionViewCell", "collectionView"];
+        if old == new || is_kept.contains(&parent.name.as_str()) {
             return;
         }
         let absent = variation::left_out(parent);

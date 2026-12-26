@@ -53,10 +53,12 @@ source is used in its place ([`ASSETS.md`](ASSETS.md)).
 * **In a segmented control or a date picker:** a segment without a title, which stops `ibtool` too, a
   mode or a style that `ibtool` does not know, such as `yearAndMonth`, and a date picker that does
   not use the current date and has no date. `ibtool` gives that one the time of the build.
-* **In a table view:** a cell's background view or selected background view, and an outlet to the
-  content view of a cell with a content configuration. A segue, a connection or an accessibility
-  setting inside that content view, which is not in the nib.
-* **In a collection view:** its background view, an outlet from a cell to a view outside it, and two cells with the same reuse identifier, which stop `ibtool` too.
+* **In a cell with a content configuration:** an outlet to its content view, and a segue, a
+  connection or an accessibility setting inside that content view, which is not in the nib.
+* **In a table or a collection view:** two cells with the same reuse identifier, which stop `ibtool`
+  too.
+* **An outlet to a background view that is left out**, because it is inside a table or a cell. `ibtool`
+  leaves the outlet out too, without a message.
 * **The controllers of a search or an activity**, a navigation controller inside another, and a
   controller that two others hold. In a split view controller, the relationships `primary`,
   `secondary` and `inspector`, which `ibtool` leaves out without a message.
@@ -76,7 +78,8 @@ These give a warning. `ibtool` drops the same things, most of them without a mes
 
 * **A cell, a header or a footer of a collection view without a reuse identifier**, because no
   program can ask for it.
-
+* **A background view inside a table or a cell** in the document. An outlet to a view beside the
+  controller works, which is how Interface Builder sets one.
 * **In the appearance of a bar**, such as `standardAppearance`: the colour, the effect and the
   image of the background, the shadow, and everything in the appearance of its buttons and items.
   `ibtool` of Xcode 27.2 keeps only the text attributes of the titles and their offset.
