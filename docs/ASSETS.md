@@ -62,6 +62,11 @@ the edges of shapes. The tests compare each picture in
 [`fixtures/VectorImages`](../fixtures/VectorImages) with the one of `actool`.
 [`LIMITATIONS.md`](LIMITATIONS.md#asset-catalogues) says what differs more.
 
+Text in an SVG is drawn with the Foxit fonts of [PDFium](https://pdfium.googlesource.com/pdfium/),
+which are in `paron` itself. So a picture is the same on each computer, whatever fonts that has.
+[`scripts/make-text-fonts.py`](../scripts/make-text-fonts.py) makes the files in
+[`crates/vector/fonts`](../crates/vector/fonts), and their licence is there too.
+
 ### Icon Composer files
 
 A `.icon` is a folder with an `icon.json` and the images of its layers. `actool` gives iOS 26 the

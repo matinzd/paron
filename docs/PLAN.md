@@ -61,7 +61,7 @@ more than the rest.
 * **React Native.** Its apps use CocoaPods, Node and the Hermes compiler. Not tried yet.
 * **An app icon that is not there.** When `ASSETCATALOG_COMPILER_APPICON_NAME` names an icon that
   no catalogue has, `actool` stops with an error. `paron` takes the first one, with a warning.
-* **PDF and SVG images like the ones of `actool` in every case.** Text in an SVG, text in a PDF
+* **PDF and SVG images like the ones of `actool` in every case.** Text in a PDF
   without its font, print colours, blurs, masks and lines without a width
   ([issue 179](https://github.com/matinzd/paron/issues/179)).
 * **The rest of asset catalogues.** Image sets, colour sets and the app icon compile

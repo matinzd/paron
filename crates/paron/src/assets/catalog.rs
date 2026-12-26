@@ -1332,13 +1332,16 @@ mod tests {
         let one = r#"{"images":[{"filename":"a.svg","idiom":"universal"}]}"#;
         add(&catalog, "Icon.imageset", one, &[]);
         let svg =
-            r#"<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><text>A</text></svg>"#;
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><text>日</text></svg>"#;
         fs::write(catalog.join("Icon.imageset/a.svg"), svg).unwrap();
         let compiled = compile_one(&catalog, Options::default());
         assert_eq!(renditions(&compiled).len(), 4);
         assert_eq!(
             warnings(&compiled),
-            ["Icon.imageset: a.svg: its text is not drawn: turn the text into outlines"]
+            [
+                "Icon.imageset: a.svg: a character of its text is not drawn: \
+              turn the text into outlines"
+            ]
         );
     }
 

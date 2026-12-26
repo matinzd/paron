@@ -7,6 +7,7 @@
 mod gradient;
 mod pdf;
 mod svg;
+mod text;
 
 use std::ops::Range;
 
