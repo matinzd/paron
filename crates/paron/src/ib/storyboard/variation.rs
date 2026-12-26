@@ -485,7 +485,7 @@ struct Property {
 
 /// The properties, in the order of the nib. `ibtool` writes the `highlightedColor` of a label
 /// too, but UIKit stops the app because it has no property with that name.
-const PROPERTIES: [Property; 29] = {
+const PROPERTIES: [Property; 31] = {
     const fn on(
         path: &'static str,
         says: &'static [&'static str],
@@ -562,6 +562,12 @@ const PROPERTIES: [Property; 29] = {
             &["progressView"],
         ),
         on("sectionIndexColor", &["sectionIndexColor"], &["tableView"]),
+        on("selectedColor", &["selectedColor"], &["colorWell"]),
+        on(
+            "selectedSegmentTintColor",
+            &["selectedSegmentTintColor"],
+            &["segmentedControl"],
+        ),
         on("separatorColor", &["separatorColor"], &["tableView"]),
         on("shadowColor", &["shadowColor"], &["label"]),
         on("spacing", &["spacing", "spacingType"], &["stackView"]),

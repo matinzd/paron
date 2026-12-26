@@ -147,7 +147,7 @@ pub(super) fn text_view(
 ) -> Result<(), String> {
     let known = ["fontDescription", "textInputTraits", "dataDetectorType"];
     refuse_others(element, &[&VIEW_PARTS[..], &known].concat(), &["text"])?;
-    scroll::attributes(element, attributes)?;
+    scroll::attributes(graph, element, attributes)?;
     let is = |name: &str, value: &str| element.attribute(name) == Some(value);
 
     // One that takes attributed text has no other text, font or colour.

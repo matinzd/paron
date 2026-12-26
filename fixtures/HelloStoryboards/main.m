@@ -99,6 +99,31 @@ static void PrintLayout(UICollectionView *view, int depth) {
 @implementation SampleEffect
 @end
 
+// The segmented control with a class of its own in Pickers.storyboard.
+@interface SampleSegments : UISegmentedControl
+@end
+
+@implementation SampleSegments
+@end
+
+// What the picker in Pickers.storyboard asks its controller.
+@interface UIViewController (SampleRows) <UIPickerViewDataSource, UIPickerViewDelegate>
+@end
+
+@implementation UIViewController (SampleRows)
+- (NSInteger)numberOfComponentsInPickerView:(UIPickerView *)picker {
+    return 2;
+}
+- (NSInteger)pickerView:(UIPickerView *)picker numberOfRowsInComponent:(NSInteger)component {
+    return 5;
+}
+- (NSString *)pickerView:(UIPickerView *)picker
+             titleForRow:(NSInteger)row
+            forComponent:(NSInteger)component {
+    return [NSString stringWithFormat:@"Row %ld", (long)row];
+}
+@end
+
 // Without the addresses of the objects, which are others each time.
 static NSString *WithoutAddresses(NSString *text) {
     return [text stringByReplacingOccurrencesOfString:@"0x[0-9a-f]+"
@@ -163,6 +188,66 @@ static NSArray<NSString *> *FrameworkSettings(UIView *view) {
     return nil;
 }
 
+// The settings of a control that picks something, or nil if it is not one of them.
+static NSArray<NSString *> *PickerSettings(UIView *view) {
+    if ([view isKindOfClass:UISegmentedControl.class]) {
+        return @[
+            @"selectedSegmentIndex", @"momentary", @"apportionsSegmentWidthsByContent",
+            @"springLoaded", @"numberOfSegments",
+        ];
+    }
+    if ([view isKindOfClass:UIDatePicker.class]) {
+        // The date of one that shows the current time is another one each time.
+        BOOL isNow = fabs(((UIDatePicker *)view).date.timeIntervalSinceNow) < 86400;
+        return [@[
+            @"datePickerMode", @"preferredDatePickerStyle", @"datePickerStyle", @"minuteInterval",
+            @"countDownDuration", @"locale.localeIdentifier", @"minimumDate", @"maximumDate",
+        ] arrayByAddingObjectsFromArray:isNow ? @[] : @[ @"date" ]];
+    }
+    if ([view isKindOfClass:UIPickerView.class]) return @[ @"numberOfComponents" ];
+    if ([view isKindOfClass:UIColorWell.class]) return @[ @"title", @"supportsAlpha" ];
+    if ([view isKindOfClass:UIPasteControl.class]) {
+        return @[ @"configuration.displayMode", @"configuration.cornerStyle", @"target" ];
+    }
+    if ([view isKindOfClass:UIRefreshControl.class]) {
+        return @[ @"refreshing", @"attributedTitle" ];
+    }
+    return nil;
+}
+
+// What a control that picks something shows, and what it tells when that changes.
+static void PrintPicker(UIView *view, int depth) {
+    if ([view isKindOfClass:UISegmentedControl.class]) {
+        UISegmentedControl *control = (UISegmentedControl *)view;
+        printf("%*s  selected %s\n", depth * 2, "",
+               Describe(control.selectedSegmentTintColor).UTF8String);
+        for (NSUInteger index = 0; index < control.numberOfSegments; index++) {
+            printf("%*s  segment %s image %s width %g offset %s enabled %d\n", depth * 2, "",
+                   [control titleForSegmentAtIndex:index].UTF8String ?: "none",
+                   NSStringFromCGSize([control imageForSegmentAtIndex:index].size).UTF8String,
+                   [control widthForSegmentAtIndex:index],
+                   NSStringFromCGSize([control contentOffsetForSegmentAtIndex:index]).UTF8String,
+                   [control isEnabledForSegmentAtIndex:index]);
+        }
+    }
+    if ([view isKindOfClass:UIColorWell.class]) {
+        printf("%*s  colour %s\n", depth * 2, "",
+               Describe(((UIColorWell *)view).selectedColor).UTF8String);
+    }
+    if (![view isKindOfClass:UIControl.class]) return;
+    UIControl *control = (UIControl *)view;
+    printf("%*s  enabled %d tint %s aligned %ld %ld\n", depth * 2, "", control.enabled,
+           Describe(control.tintColor).UTF8String, (long)control.contentHorizontalAlignment,
+           (long)control.contentVerticalAlignment);
+    for (id target in control.allTargets) {
+        NSArray *actions = [control actionsForTarget:target
+                                     forControlEvent:UIControlEventValueChanged];
+        printf("%*s  tells %s %s\n", depth * 2, "",
+               NSStringFromClass([target class]).UTF8String,
+               [actions componentsJoinedByString:@" "].UTF8String ?: "nothing");
+    }
+}
+
 static void PrintView(UIView *view, int depth) {
     printf("%*s%s %s mask %lu%s\n", depth * 2, "", NSStringFromClass(view.class).UTF8String,
            NSStringFromCGRect(view.frame).UTF8String, (unsigned long)view.autoresizingMask,
@@ -200,7 +285,9 @@ static void PrintView(UIView *view, int depth) {
                WithoutAddresses(effect.effect.description).UTF8String,
                Describe(effect.contentView.tintColor).UTF8String);
     }
-    NSArray<NSString *> *settings = FrameworkSettings(view);
+    NSArray<NSString *> *settings = PickerSettings(view);
+    if (settings) PrintPicker(view, depth);
+    settings = settings ?: FrameworkSettings(view);
     for (NSString *setting in settings) {
         printf("%*s  %s %s\n", depth * 2, "", setting.UTF8String,
                WithoutAddresses([[view valueForKeyPath:setting] description]).UTF8String ?: "none");
@@ -210,7 +297,8 @@ static void PrintView(UIView *view, int depth) {
         printf("%*s  clearColor %g %g %g %g\n", depth * 2, "", clear.red, clear.green, clear.blue,
                clear.alpha);
     }
-    // What is inside a bar or a view of another framework belongs to the system, not to the nib.
+    // What is inside a bar, such a control or a view of another framework belongs to the system,
+    // not to the nib.
     if ([view isKindOfClass:UINavigationBar.class] || [view isKindOfClass:UIToolbar.class]) return;
     if (settings) return;
     for (UIView *subview in view.subviews) PrintView(subview, depth + 1);

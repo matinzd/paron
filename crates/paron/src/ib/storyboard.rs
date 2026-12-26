@@ -33,6 +33,7 @@ mod guides;
 mod input;
 mod layout;
 mod menu;
+mod picker;
 mod scroll;
 mod stack;
 mod tab_bar;
@@ -222,6 +223,7 @@ pub fn compile_for(
     let mut document = document.clone();
     variation::settle(&mut document, size_classes);
     collection::name_content_views(&mut document)?;
+    picker::place_refresh_controls(&mut document)?;
     layout::place_insets(&mut document, None);
     let document = &document;
     let context = Context {
@@ -600,6 +602,7 @@ pub fn warnings(document: &Element, is_base: bool) -> Vec<String> {
     gesture::left_out(document, &mut warnings);
     effect::left_out(document, &mut warnings);
     framework::left_out(document, &mut warnings);
+    picker::left_out(document, &mut warnings);
     collection::warn_of_left_out(document, &mut warnings);
     for constraint in menu::descendants(document) {
         let is_used =
@@ -720,7 +723,7 @@ fn refuse_uncompiled(element: &Element) -> Result<(), String> {
                 // Comments on an object.
                 (_, Some("userComments"))
                     | ("label" | "textField" | "textView", Some("attributedText"))
-                    | ("state", Some("attributedTitle"))
+                    | ("state" | "refreshControl", Some("attributedTitle"))
                     | (
                         "buttonConfiguration",
                         Some("attributedTitle" | "attributedSubtitle")
@@ -915,11 +918,13 @@ impl<'a> Graph<'a> {
     /// Strings, fonts, colours and images are values: two that are equal are one object,
     /// which every place that uses it refers to. So is an array with nothing in it.
     fn add(&mut self, class: &str, attributes: Attributes) -> usize {
-        const SHARED: [&str; 9] = [
+        const SHARED: [&str; 11] = [
             "UIImageNibPlaceholder",
             "NSString",
             "NSLocalizableString",
             "NSNumber",
+            "NSDate",
+            "NSLocale",
             "NSDictionary",
             // The attributes of a bold font.
             "NSMutableDictionary",
@@ -1356,9 +1361,11 @@ fn connections_in(element: &Element) -> Vec<(&Element, &Element)> {
 fn held_views(element: &Element, is_in_cell: bool) -> Vec<&Element> {
     match element.name.as_str() {
         "objects" => element.children.iter().collect(),
-        "tableView" => table::bars(element)
-            .chain(table::sections(element))
-            .collect(),
+        "tableView" => {
+            let refresh = picker::refresh_control_of(element).into_iter();
+            let views = refresh.chain(table::bars(element));
+            views.chain(table::sections(element)).collect()
+        }
         "tableViewSection" => table::cells(element).iter().rev().collect(),
         "tableViewCell" => element
             .child("tableViewCellContentView")
@@ -1443,7 +1450,8 @@ fn walk(root: &Element, is_mirrored: bool) -> Vec<&Element> {
         let is_in_cell = is_in_cell || element.name == "tableViewCell";
         let mut held = if element.name == "tableView" {
             pending.extend(table::sections(element).iter().rev().map(|it| (it, false)));
-            table::bars(element).collect()
+            let refresh = picker::refresh_control_of(element).into_iter();
+            refresh.chain(table::bars(element)).collect()
         } else {
             held_views(element, is_in_cell)
         };
@@ -1484,9 +1492,11 @@ fn class_rank(element: &Element) -> usize {
         "collectionViewController",
         "collectionViewFlowLayout",
         "collectionViewLayout",
+        "colorWell",
         "command",
         "containerView",
         "control",
+        "datePicker",
         "gestureRecognizer",
         "imageView",
         "label",
@@ -1497,12 +1507,16 @@ fn class_rank(element: &Element) -> usize {
         "navigationItem",
         "pageControl",
         "panGestureRecognizer",
+        "pasteControl",
+        "pickerView",
         "pinchGestureRecognizer",
         "progressView",
+        "refreshControl",
         "rotationGestureRecognizer",
         "screenEdgePanGestureRecognizer",
         "scrollView",
         "searchBar",
+        "segmentedControl",
         "slider",
         "stackView",
         "stepper",
@@ -1882,7 +1896,8 @@ fn segue_trigger(control: &Element) -> Result<i64, String> {
         _ if gesture::is_recognizer(control) => Ok(0),
         "button" => control_event("touchUpInside"),
         "textField" => control_event("editingDidEnd"),
-        "control" | "pageControl" | "slider" | "stepper" | "switch" => {
+        "colorWell" | "control" | "datePicker" | "pageControl" | "pasteControl"
+        | "refreshControl" | "segmentedControl" | "slider" | "stepper" | "switch" => {
             control_event("valueChanged")
         }
         other => Err(format!("a <segue> from a <{other}> is not supported yet")),
@@ -2817,7 +2832,10 @@ fn declare<'a>(
 /// The views the document has inside a view, in the order the view has them.
 fn parts(element: &Element) -> Vec<&Element> {
     match element.name.as_str() {
-        "tableView" => table::bars(element).rev().collect(),
+        "tableView" => {
+            let bars = table::bars(element).rev();
+            bars.chain(picker::refresh_control_of(element)).collect()
+        }
         "tableViewCell" => element
             .child("tableViewCellContentView")
             .into_iter()
@@ -2875,23 +2893,27 @@ fn build_view(
     let absent = variation::absent_views(graph.context.size_classes, element)?;
     let absent: Vec<_> = absent.iter().filter_map(|id| graph.ids.get(*id)).collect();
     let mut installed_views = children.clone();
-    installed_views.retain(|view| !absent.contains(&view));
+    let refresh = picker::refresh_control_of(element).map(id_of).transpose()?;
+    let refresh = refresh.map(|id| graph.ids[id]);
+    installed_views.retain(|view| !absent.contains(&view) && Some(*view) != refresh);
+    let segments = picker::segments(graph, element)?;
+    let drawn_segments = picker::drawn(element, &segments)?;
     let (mut attributes, held) = view_attributes(
         graph,
         scope,
         element,
         frame,
         object,
-        if element.name == "visualEffectView" {
+        match element.name.as_str() {
             // Its content view has a place of its own.
-            &[]
-        } else {
-            &installed_views
+            "visualEffectView" => &[],
+            "segmentedControl" => &drawn_segments,
+            _ => &installed_views,
         },
         &guides,
     )?;
     runtime_attributes(graph, element, object)?;
-    let mut first = Vec::new();
+    let mut first = Vec::from_iter(refresh);
     match element.name.as_str() {
         "label" => label_attributes(graph, element, &mut attributes)?,
         "button" => button_attributes(graph, element, &mut attributes)?,
@@ -2903,7 +2925,7 @@ fn build_view(
         "collectionViewCell" | "collectionReusableView" => {
             collection::reusable_attributes(graph, element, &mut attributes)?;
         }
-        "scrollView" => scroll::attributes(element, &mut attributes)?,
+        "scrollView" => scroll::attributes(graph, element, &mut attributes)?,
         "textView" => input::text_view(graph, scope, element, &mut attributes)?,
         "searchBar" => input::search_bar(graph, element, &mut attributes)?,
         "stackView" => stack::attributes(graph, element, &installed_views, &mut attributes)?,
@@ -2914,7 +2936,7 @@ fn build_view(
         name if framework::class(name).is_some() => {
             framework::attributes(graph, element, &mut attributes)?;
         }
-        _ => controls::attributes(graph, element, &mut attributes)?,
+        _ => controls::attributes(graph, element, &segments, &mut attributes)?,
     }
     let (absent, installed) = variation::installed_constraints(graph, element, &scope.presence)?;
     let in_bar = bar_items::views(bar_items::held(element));
@@ -3105,7 +3127,10 @@ fn view_attributes(
     if element.name == "visualEffectView" || scope.effect_content.contains_key(id) {
         attributes.push(("UIShouldNotAdaptToMaterials", Value::Empty));
     }
-    if let Some(alpha) = number_attribute(element, "alpha")? {
+    // A segmented control shows that it is off by its alpha.
+    let is_dimmed = element.name == "segmentedControl" && is("enabled", "NO");
+    let alpha = number_attribute(element, "alpha")?;
+    if let Some(alpha) = is_dimmed.then_some(0.5).or(alpha) {
         attributes.push(("UIAlpha", Value::Number(alpha as f32)));
     }
     if is("clearsContextBeforeDrawing", "NO") {
@@ -3120,9 +3145,15 @@ fn view_attributes(
     if is("clipsSubviews", "YES") && !is_unclipped {
         attributes.push(("UIClipsToBounds", Value::Empty));
     }
-    let is_tab_bar = element.name == "tabBar";
-    if let (false, Some(colour)) = (is_tab_bar, tint(graph, scope, element)?) {
-        attributes.push(("UITintColor", at(colour)));
+    let tint_key = match element.name.as_str() {
+        // These have it at another place.
+        "tabBar" | "refreshControl" => None,
+        "segmentedControl" => Some("UISegmentedControlTintColor"),
+        _ => Some("UITintColor"),
+    };
+    if let Some(key) = tint_key {
+        let tint = tint(graph, scope, element)?;
+        attributes.extend(tint.map(|colour| (key, at(colour))));
     }
 
     // The constraints this view holds, and its safe area when one of those uses it.
@@ -3240,12 +3271,14 @@ fn stock_hugging(element: &Element) -> (f64, f64) {
         "activityIndicatorView"
         | "navigationBar"
         | "pageControl"
+        | "pickerView"
         | "searchBar"
         | "stepper"
         | "switch"
         | "tabBar"
         | "toolbar" => (750.0, 750.0),
-        "progressView" | "slider" => (250.0, 750.0),
+        "progressView" | "segmentedControl" | "slider" => (250.0, 750.0),
+        _ if picker::has_wheels(element) && picker::is_timer(element) => (750.0, 750.0),
         "button"
             if ["detailDisclosure", "infoLight", "infoDark", "contactAdd"]
                 .iter()
@@ -3552,6 +3585,12 @@ fn class_for_element(name: &str) -> Result<&'static str, String> {
         "stepper" => "UIStepper",
         "progressView" => "UIProgressView",
         "pageControl" => "UIPageControl",
+        "segmentedControl" => "UISegmentedControl",
+        "datePicker" => "UIDatePicker",
+        "pickerView" => "UIPickerView",
+        "colorWell" => "UIColorWell",
+        "pasteControl" => "UIPasteControl",
+        "refreshControl" => "UIRefreshControl",
         "activityIndicatorView" => "UIActivityIndicatorView",
         "visualEffectView" => "UIVisualEffectView",
         other => match framework::class(other) {
@@ -3674,8 +3713,10 @@ fn label_attributes(
         minimum_scale = scale.or(minimum.map(|minimum| minimum / size));
         // Without a font there is no size to scale.
         let has_font = !is_attributed || attributed.is_some();
-        let scaled = scale.map(|scale| has_font.then_some(scale * size));
-        if let Some(size) = scaled.unwrap_or(minimum) {
+        // Interface Builder has a scaled size in quarters of a point.
+        let quarters = |scale: f64| (f64::from(scale as f32) * size * 4.0).round() / 4.0;
+        let scaled = scale.map(|scale| has_font.then(|| quarters(scale)));
+        if let Some(size) = scaled.unwrap_or(minimum).filter(|size| *size > 0.0) {
             attributes.push(("UIMinimumFontSize", Value::Number(size as f32)));
         }
     }
@@ -3778,9 +3819,15 @@ fn control_attributes(
         "contentHorizontalAlignment",
         &["center", "left", "right", "fill", "leading", "trailing"],
     )?;
+    // In the middle, the date goes to the right.
+    let horizontal = horizontal.or(picker::is_compact(element).then_some(Value::Small(5)));
     attributes.extend(horizontal.map(|alignment| ("UIContentHorizontalAlignment", alignment)));
     let is = |name: &str| element.attribute(name) == Some("YES");
-    if element.name == "button" && is("pointerInteraction") {
+    let has_pointer = match element.name.as_str() {
+        "button" => is("pointerInteraction"),
+        name => name == "segmentedControl",
+    };
+    if has_pointer {
         attributes.push(("UIPointerInteractionEnabled", Value::Empty));
     }
     if is("showsMenuAsPrimaryAction") {
@@ -4505,10 +4552,11 @@ fn accessibility(graph: &mut Graph, element: &Element, object: usize) -> Result<
         ("header", 1 << 16),
     ];
     /// The elements that a `.strings` file can translate the accessibility texts of.
-    const TRANSLATED: [&str; 10] = [
+    const TRANSLATED: [&str; 11] = [
         "button",
         "imageView",
         "label",
+        "pickerView",
         "progressView",
         "slider",
         "switch",
@@ -6026,6 +6074,153 @@ mod tests {
         }
     }
 
+    #[test]
+    fn controls_that_pick_something_are_the_ones_ibtool_writes() {
+        // Segments with a title, an image, a width and an offset, every style of a date picker,
+        // what a picker, a colour well and a paste control have, and the refresh control of a
+        // table with and without a header.
+        for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
+            let options = Options {
+                minimum_os: Some(target),
+                ..Options::default()
+            };
+            let document = source("Pickers.storyboard");
+            let compiled = compile_for(&document, "Pickers", options).expect("compiles");
+            assert_same_catalogue(&compiled, &format!("{folder}Pickers.storyboardc"));
+            let xib = compile_for(&source("Pickers.xib"), "Pickers", options);
+            let nib = "Pickers.nib";
+            assert_same_as_ibtool(&xib.expect("compiles"), nib, &format!("{folder}{nib}"));
+        }
+    }
+
+    #[test]
+    fn what_a_control_that_picks_something_cannot_have_is_refused_by_name() {
+        for (view, reason) in [
+            (
+                "<segmentedControl id=\"E-1\"><segments><segment/></segments></segmentedControl>",
+                "a <segment> of E-1 has no title",
+            ),
+            (
+                "<datePicker id=\"E-1\" datePickerMode=\"yearAndMonth\"/>",
+                "datePickerMode=\"yearAndMonth\"",
+            ),
+            (
+                "<datePicker id=\"E-1\" style=\"round\"/>",
+                "style=\"round\"",
+            ),
+            (
+                "<datePicker id=\"E-1\" useCurrentDate=\"NO\"/>",
+                "the date picker E-1 does not use the current date",
+            ),
+            (
+                "<datePicker id=\"E-1\"><date key=\"minimumDate\"/></datePicker>",
+                "the minimumDate of a date picker has no",
+            ),
+            (
+                "<pasteControl id=\"E-1\" cornerStyle=\"sharp\"/>",
+                "cornerStyle=\"sharp\"",
+            ),
+        ] {
+            let error = compile(&scene_with(view), "Main", None).expect_err(view);
+            assert!(error.contains(reason), "{view}: {error}");
+        }
+    }
+
+    #[test]
+    fn what_a_nib_does_not_have_of_a_control_gives_a_warning() {
+        let of = |control: &str| warnings(&scene_with(control), false);
+        for (control, lost) in [
+            (
+                "<pasteControl id=\"E-1\" cornerRadius=\"4\"><color key=\"baseForegroundColor\" \
+                 white=\"0\" alpha=\"1\"/></pasteControl>",
+                "baseForegroundColor, cornerRadius of the <pasteControl> E-1",
+            ),
+            (
+                "<segmentedControl id=\"E-1\" enabled=\"NO\" alpha=\"0.75\"><segments>\
+                 <segment title=\"A\" image=\"a\"/></segments></segmentedControl>",
+                "alpha, the title of a segment with an image of the <segmentedControl> E-1",
+            ),
+            (
+                "<segmentedControl id=\"E-1\"><segments><segment title=\"A\"><imageReference \
+                 key=\"image\" image=\"star\" catalog=\"system\"/></segment></segments>\
+                 </segmentedControl>",
+                "the title of a segment with an image of the <segmentedControl> E-1",
+            ),
+            (
+                "<datePicker id=\"E-1\" datePickerMode=\"countDownTimer\" minuteInterval=\"5\" \
+                 countDownDuration=\"600\"/>",
+                "countDownDuration of the <datePicker> E-1",
+            ),
+        ] {
+            let expected = format!("left out, because a nib has no place for it: {lost}");
+            assert_eq!(of(control), [expected]);
+        }
+        for control in [
+            "<pasteControl id=\"E-1\" cornerStyle=\"capsule\"/>",
+            "<segmentedControl id=\"E-1\" alpha=\"0.75\"><segments>\
+             <segment title=\"\" image=\"a\"/><segment title=\"A\"/></segments></segmentedControl>",
+            "<datePicker id=\"E-1\" datePickerMode=\"countDownTimer\" minuteInterval=\"5\" \
+             countDownDuration=\"300\"/>",
+            "<datePicker id=\"E-1\" countDownDuration=\"600\"/>",
+        ] {
+            assert_eq!(of(control), [""; 0]);
+        }
+    }
+
+    #[test]
+    fn only_a_refresh_control_goes_from_the_controller_to_its_table() {
+        let with = |extra: &str| {
+            let text = format!(
+                "<document initialViewController=\"C-1\"><scenes><scene sceneID=\"S-1\"><objects>\
+                 <tableViewController id=\"C-1\"><tableView key=\"view\" id=\"T-1\"/>{extra}\
+                 </tableViewController></objects></scene></scenes></document>"
+            );
+            let document = xml::parse(&text).expect("parses");
+            compile(&document, "Main", None)
+        };
+        let without = with("").expect("compiles");
+        let none = with("<nil key=\"refreshControl\"/>").expect("compiles");
+        assert_eq!(none, without);
+        let refused = with("<view key=\"refreshControl\" id=\"R-1\"/>");
+        assert_eq!(refused, Err("<view> is not supported yet".to_string()));
+    }
+
+    #[test]
+    fn the_smallest_size_of_a_scaled_font_is_in_quarters_of_a_point() {
+        // Measured with `ibtool` of Xcode 27.2.
+        for (size, scale, expected) in [
+            ("22", "0.9", Some(19.75)),
+            ("17", "0.7", Some(12.0)),
+            ("17.25", "0.5", Some(8.75)),
+            // With a scale of 64 bits, these go up.
+            ("17.5", "0.35", Some(6.0)),
+            ("12.5", "0.65", Some(8.0)),
+            ("17.1", "1", Some(17.0)),
+            ("17", "0.01", Some(0.25)),
+            ("17", "0.001", None),
+        ] {
+            let label = format!(
+                "<label id=\"E-1\" minimumScaleFactor=\"{scale}\"><fontDescription \
+                 key=\"fontDescription\" type=\"system\" pointSize=\"{size}\"/></label>"
+            );
+            let compiled = compile(&scene_with(&label), "Main", None).expect("compiles");
+            let file = compiled
+                .files
+                .iter()
+                .find(|file| file.name.contains("view"));
+            let nib = Nib::parse(&file.expect("has a view").bytes).expect("parses");
+            let sizes = nib
+                .objects
+                .iter()
+                .flat_map(|object| nib.attributes_of(object));
+            let smallest = sizes
+                .filter(|it| nib.keys[it.key as usize] == "UIMinimumFontSize")
+                .map(|it| it.value.clone());
+            let expected: Vec<Value> = expected.map(Value::Number).into_iter().collect();
+            assert_eq!(smallest.collect::<Vec<_>>(), expected, "{scale} of {size}");
+        }
+    }
+
     /// A scene with one view inside its own.
     fn scene_with(view: &str) -> Element {
         let text = format!(
@@ -6461,11 +6656,11 @@ mod tests {
     fn a_storyboard_using_something_unsupported_is_refused() {
         let text = "<document initialViewController=\"V-1\"><scenes><scene><objects>\
                     <viewController id=\"V-1\"><view key=\"view\" id=\"WV-1\"><subviews>\
-                    <datePicker id=\"D-1\"/></subviews></view></viewController>\
+                    <futureView id=\"D-1\"/></subviews></view></viewController>\
                     </objects></scene></scenes></document>";
         let document = xml::parse(text).expect("parses");
-        let error = compile(&document, "Main", None).expect_err("a date picker is not supported");
-        assert!(error.contains("datePicker"), "unhelpful error: {error}");
+        let error = compile(&document, "Main", None).expect_err("is refused");
+        assert!(error.contains("futureView"), "unhelpful error: {error}");
     }
 
     /// Why a storyboard is refused: one scene, with these in its view and in its
@@ -6617,9 +6812,6 @@ mod tests {
                 ),
                 "pop-up button has no command",
             ),
-            // Their own settings are not compiled, so the view would lose them.
-            (inside("segmentedControl", ""), "<segmentedControl>"),
-            (inside("datePicker", ""), "<datePicker>"),
             // `ibtool` itself ends without a message for a view in a text view.
             (
                 inside("textView", "<subviews><view id=\"I-1\"/></subviews>"),
@@ -7271,6 +7463,7 @@ mod tests {
             "Frameworks",
             "Gestures",
             "Menus",
+            "Pickers",
             "Scenes",
             "Settings",
             "Tables",
@@ -7290,6 +7483,7 @@ mod tests {
             "Effects",
             "Gestures",
             "Menu",
+            "Pickers",
             "TextInputs",
         ] {
             let document = source(&format!("{name}.xib"));

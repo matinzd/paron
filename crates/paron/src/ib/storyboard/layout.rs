@@ -147,10 +147,14 @@ impl<'a> Frames<'a> {
 
     /// Where a view is in the nib.
     pub(super) fn frame_of(&self, element: &Element) -> Frame {
+        controls::least_size(element, self.document_frame_of(element))
+    }
+
+    /// The same, for a control that has another size than the document says.
+    pub(super) fn document_frame_of(&self, element: &Element) -> Frame {
         let id = element.attribute("id").unwrap_or_default();
         let placed = self.placed.get(id).copied();
-        let frame = placed.unwrap_or_else(|| frame_of(element));
-        controls::least_size(element, frame)
+        placed.unwrap_or_else(|| frame_of(element))
     }
 
     /// Where a view is before the size of the screen counts.
