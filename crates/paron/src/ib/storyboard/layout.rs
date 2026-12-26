@@ -93,7 +93,14 @@ impl<'a> Frames<'a> {
     ) -> Frames<'a> {
         let mut frames = Frames::default();
         frames.fill_empty(root);
-        let has_screen = ["scrollView", "tableView", "view"].contains(&root.name.as_str())
+        let with_screen = [
+            "collectionView",
+            "scrollView",
+            "tableView",
+            "textView",
+            "view",
+        ];
+        let has_screen = with_screen.contains(&root.name.as_str())
             && context.plug_in >= PlugIn::SCREENS_IN_XIBS
             // The view has a size that was typed in, or that is its own.
             && !root.children.iter().any(|child| {

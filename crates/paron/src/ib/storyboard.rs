@@ -528,7 +528,7 @@ pub fn warnings(document: &Element, is_base: bool) -> Vec<String> {
     };
     text::left_out(document, source, &mut warnings);
     menu::left_out(document, &mut warnings);
-    collection::left_out(document, &mut warnings);
+    collection::warn_of_left_out(document, &mut warnings);
     for constraint in menu::descendants(document) {
         let is_used =
             constraint.name == "constraint" && constraint.attribute("placeholder") != Some("YES");
@@ -1418,7 +1418,8 @@ fn connections(
     // The nib of a cell that a program asks for has the cell's own connections.
     let mut known = sources.clone();
     for view in &sources {
-        let apart = prototypes(view).flat_map(connections_in);
+        let apart = prototypes(view).chain(collection::left_out(view));
+        let apart = apart.flat_map(connections_in);
         known.extend(apart.map(|(source, _)| source));
     }
     let missed = connections_in(element)
@@ -5181,6 +5182,61 @@ mod tests {
                 "the <collectionReusableView> H-1 has no reuse identifier, so it is left out",
             ]
         );
+    }
+
+    #[test]
+    fn the_connections_of_a_cell_that_is_left_out_are_left_out() {
+        let nib = |inside: &str| {
+            let text = format!(
+                "<document><objects>\
+                 <placeholder placeholderIdentifier=\"IBFilesOwner\" id=\"-1\"/>\
+                 <collectionView id=\"C-1\">\
+                 <collectionViewFlowLayout key=\"collectionViewLayout\" id=\"L-1\"/>\
+                 <cells>{inside}</cells></collectionView>\
+                 </objects></document>"
+            );
+            let document = xml::parse(&text).expect("parses");
+            let mut compiled = compile(&document, "View", None).expect("compiles");
+            compiled.files.remove(0).bytes
+        };
+        let cell = "<collectionViewCell id=\"E-1\"><connections>\
+                    <outlet property=\"owner\" destination=\"-1\" id=\"O-1\"/>\
+                    </connections></collectionViewCell>";
+        assert_eq!(nib(cell), nib(""));
+    }
+
+    #[test]
+    fn a_view_that_scrolls_fills_the_screen_of_its_xib() {
+        // Before iOS 17, as `ibtool` has it: the view of the document is smaller.
+        for name in ["collectionView", "scrollView", "tableView", "textView"] {
+            let layout = match name {
+                "collectionView" => {
+                    "<collectionViewFlowLayout key=\"collectionViewLayout\" id=\"L-1\"/>"
+                }
+                _ => "",
+            };
+            let text = format!(
+                "<document><device id=\"retina6_12\"/><dependencies><plugIn version=\"22504\"/>\
+                 </dependencies><objects>\
+                 <placeholder placeholderIdentifier=\"IBFilesOwner\" id=\"-1\"/><{name} id=\"V-1\">\
+                 <rect key=\"frame\" x=\"0\" y=\"0\" width=\"200\" height=\"300\"/>{layout}</{name}>\
+                 </objects></document>"
+            );
+            for (target, size) in [("16.4", (393.0, 852.0)), ("17.0", (200.0, 300.0))] {
+                let options = Options {
+                    minimum_os: Some(target),
+                    ..Options::default()
+                };
+                let document = xml::parse(&text).expect("parses");
+                let compiled = compile_for(&document, "View", options).expect("compiles");
+                let nib = Nib::parse(&compiled.files[0].bytes).expect("parses back");
+                let expected = rect(0.0, 0.0, size.0, size.1);
+                assert!(
+                    nib.values.iter().any(|value| value.value == expected),
+                    "{name} for iOS {target}"
+                );
+            }
+        }
     }
 
     #[test]

@@ -34,14 +34,20 @@ fn bars(view: &Element) -> impl Iterator<Item = (&'static str, &Element)> {
     })
 }
 
-/// The cells, headers and footers a program asks for, by reuse identifier. `ibtool` leaves
-/// out the ones without an identifier.
+/// The cells, headers and footers a program asks for, by reuse identifier.
 pub(super) fn prototypes(view: &Element) -> impl Iterator<Item = &Element> {
+    parts(view).filter(|part| identifier(part).is_some())
+}
+
+/// The cells, headers and footers without an identifier. `ibtool` leaves them out, with their
+/// connections.
+pub(super) fn left_out(view: &Element) -> impl Iterator<Item = &Element> {
+    parts(view).filter(|part| identifier(part).is_none())
+}
+
+fn parts(view: &Element) -> impl Iterator<Item = &Element> {
     let bars = bars(view).map(|(_, bar)| bar);
-    cells(view)
-        .iter()
-        .chain(bars)
-        .filter(|element| identifier(element).is_some())
+    cells(view).iter().chain(bars)
 }
 
 fn identifier(element: &Element) -> Option<&str> {
@@ -51,11 +57,8 @@ fn identifier(element: &Element) -> Option<&str> {
 }
 
 /// Add a warning for each cell, header and footer that no program can ask for.
-pub(super) fn left_out(element: &Element, warnings: &mut Vec<String>) {
-    let views = cells(element)
-        .iter()
-        .chain(bars(element).map(|(_, bar)| bar));
-    for view in views.filter(|view| identifier(view).is_none()) {
+pub(super) fn warn_of_left_out(element: &Element, warnings: &mut Vec<String>) {
+    for view in left_out(element) {
         warnings.push(format!(
             "the <{}> {} has no reuse identifier, so it is left out",
             view.name,
@@ -63,7 +66,7 @@ pub(super) fn left_out(element: &Element, warnings: &mut Vec<String>) {
         ));
     }
     for child in &element.children {
-        left_out(child, warnings);
+        warn_of_left_out(child, warnings);
     }
 }
 
