@@ -49,6 +49,20 @@
     picture.contentMode = UIViewContentModeScaleAspectFit;
     [controller.view addSubview:picture];
 
+    // So does the symbol, a template that the app SF Symbols could have made. It has the size
+    // and the weight of a text, and here also its two layers.
+    UIImageSymbolConfiguration *style = [[UIImageSymbolConfiguration
+        configurationWithPointSize:60 weight:UIImageSymbolWeightLight]
+        configurationByApplyingConfiguration:[UIImageSymbolConfiguration
+            configurationWithPaletteColors:@[ UIColor.systemBlueColor, UIColor.systemGreenColor ]]];
+    UIImage *symbol = [UIImage imageNamed:@"Drop" inBundle:nil withConfiguration:style];
+    NSLog(@"symbol: %@ %@", symbol.isSymbolImage ? @"loaded" : @"nil",
+          NSStringFromCGSize(symbol.size));
+    UIImageView *drop = [[UIImageView alloc] initWithFrame:CGRectMake(20, 560, 335, 90)];
+    drop.image = symbol;
+    drop.contentMode = UIViewContentModeCenter;
+    [controller.view addSubview:drop];
+
     UILabel *label = [[UILabel alloc] initWithFrame:CGRectMake(20, 500, 335, 40)];
     // A literal, not NSLocalizedString: without a strings table the lookup returns
     // nil and the screen stays blank.

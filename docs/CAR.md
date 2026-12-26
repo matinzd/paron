@@ -114,14 +114,14 @@ prologue included. For a 4×4 image `actool` emits:
 |---|---|---|
 | `0x00` | `ISTC` | tag |
 | `0x04` | `1` | version |
-| `0x08` | `16` | `template-rendering-intent`: `0` original, `8` template, `16` automatic; `0` in an icon. Added to it: `4` for pixels that were drawn from a vector, `256` for an image that also has a vector the system may draw |
+| `0x08` | `16` | `template-rendering-intent`: `0` original, `8` template, `16` automatic; `0` in an icon. Added to it: `4` for pixels that were drawn from a vector, `64` for a symbol that the system turns around for the other direction, `256` for an image that also has a vector the system may draw |
 | `0x0c` | `4` | width |
 | `0x10` | `4` | height |
 | `0x14` | `100` | scale, in hundredths: `200` for 2x |
 | `0x18` | `BGRA` | pixel order; `GEPJ` for a JPEG file, `FIEH` for a HEIC file, ` GVS` for an SVG file, ` FDP` for a PDF file |
 | `0x1c` | `1` | colour space: `1` sRGB, `0` when the payload says |
 | `0x20` | `0` | — |
-| `0x24` | `12` | layout: `9` a vector, `12` an image, `1003` a part of an atlas, `1004` an atlas, `1009` a colour, `1010` the sizes of an icon |
+| `0x24` | `12` | layout: `9` a vector, `12` an image, `1003` a part of an atlas, `1004` an atlas, `1009` a colour, `1010` the sizes of an icon, `1017` a drawing of a symbol |
 | `0x28` | `sample.png` | the source file name, in 128 bytes that end with a zero |
 | `0xa8` | table | the attribute table below |
 | … | `MLEC` | the pixel payload below |
@@ -209,6 +209,44 @@ length in an SVG is in points, so `1in` is 72. The size of a PDF is its crop box
 not look at `Rotate` and `UserUnit`. The colours of a gradient in an SVG are mixed in the profile
 "Generic RGB", as `crates/vector/src/gradient.rs` explains.
 
+### A symbol
+
+A symbol set has templates. A template is one SVG with a drawing for each weight and size: a group with
+an id such as `Regular-M`. Each drawing is a rendition of its own, with layout `1017`, format
+` GVS`, no size, the scale `100` and the colour space `0`. The payload is a small SVG, in `DWAR`
+as above. `actool` compresses it. These rules were measured with about 290 templates that `actool` of
+Xcode 27.2 compiled. `crates/vector/src/symbol.rs` follows them.
+
+After the records `1004` and `1006`, the table has two more:
+
+| Record | Values |
+|---|---|
+| `1018` | flags (`3`, and `4` more when the system can mix the drawings), the size of the font (`17`), the baseline above the bottom of the drawing, the capline above the baseline, the version of the template, the left margin, 1.162109375, the right margin, 1.162109375, and the number of pictures. For each picture follow an index and a size of a font |
+| `1019` | `1`, the rendering mode (`1` template, `2` multicolor, `3` hierarchical, `4` palette, `0` any other), and the layers (`1` multicolor, `2` hierarchical) |
+
+* **The size.** The distance between `Baseline-M` and `Capline-M`, divided by 1443/2048 and rounded, is
+  the size of the font in the template. The drawing is scaled from that to 17 points.
+* **The margins** are the distances from the drawing to the lines `left-margin-Regular-M` and
+  `right-margin-Regular-M`, for each drawing with its own name. In a template before version 2 they are
+  boxes, and only the width counts. A drawing without margins has the ones of Regular-M, or else of
+  Regular-S. When the drawings can be mixed, Regular-S comes first.
+* **Mixing.** With Ultralight-S, Regular-S and Black-S, and from version 3 on, the system makes the
+  other drawings from these three. They need the same shapes in the same order, and paths with the
+  same commands. Otherwise there has to be a Regular-M.
+* **Layers.** Classes that start with `multicolor-` and `hierarchical-` make them, from version 3 on.
+* **The SVG.** The view box is around the shapes and the width of their lines, and the group `s` has the
+  scale. The styles of the classes in the drawing are in a `<style>`, and also in the attributes. A
+  class that starts with `SFSymbolsPreview` is only in the attributes. A number has six digits. For a
+  command that a path repeats without its letter, `paron` writes the letter, which means the same.
+
+`actool` also adds pictures of Regular-M for text of 15, 17 and 20 points, at each scale. The
+key has their index in attribute `9`. When it cannot make a Regular-M, there are none, and that is
+the form that `paron` always writes. The system then draws each size itself.
+
+A symbol with `language-direction` has the direction in its key. When a set has only one of the two, the
+system turns the symbol around for the other one, which is the flag `64`. Beside a symbol without a
+direction, the direction of another one does not count.
+
 ## Rewriting an archive
 
 `Car::rewrite` writes the container back out: a 32-byte header, the first block at
@@ -226,11 +264,16 @@ variables; a rewrite zero-fills it, and the result loads.
 appearance, `13` language, `12` scale, `15` device (`0` any, `1` iPhone,
 `2` iPad, `4` CarPlay, `6` the App Store), `16` screen size, `9` icon size (only when
 there is an icon), `24` gamut (`1` Display P3, only when there is such a rendition), `17`
-identifier, `1` element (`85`) and `2` part (`181` an image, `42` a vector, `217` a colour, `220` an
-icon, `218` the sizes of an icon).
+identifier, `1` element (`85`) and `2` part (`181` an image, `42` a vector, `59` a symbol, `217` a
+colour, `220` an icon, `218` the sizes of an icon).
+
+With a symbol there are three more: `26` weight (`1` Ultralight to `9` Black) and `27` size (`1` small to
+`3` large) after `16`, and `25` before `24`, which is `5` for a symbol and `0` for the rest. With a
+direction, `4` comes after `24`: `5` left to right, `4` right to left.
 
 * `RENDITIONS`: from a key, one 16-bit value for each attribute, to an `ISTC` chunk.
-* `FACETKEYS`: from a name to its element, part and identifier.
+* `FACETKEYS`: from a name to its element, part and identifier, and to `5` for attribute `25` when it
+  has a symbol.
 * `APPEARANCEKEYS`: from the names of the appearances to their numbers. `UIAppearanceAny`
   is 0 and always there. The others are there when a rendition has them:
   `UIAppearanceDark` 1, `UIAppearanceHighContrastAny` 2, `UIAppearanceHighContrastDark`
@@ -254,8 +297,9 @@ known. It does not have to be: the system finds the identifier in `FACETKEYS` an
 for it in `RENDITIONS`, and never computes it. This was checked in the simulator with
 the fixture. Changed to another value in both tables, the copy of the keys included, the
 image loads; changed in only one, `imageNamed:` returns nil. So `car_writer` numbers the
-assets from 1, and two names never share an identifier. An image set and a colour set of
-the same name are one name with one identifier, and its part in `FACETKEYS` is `181`.
+assets from 1, and two names never share an identifier. An image set, a symbol set and a colour set of
+the same name are one name with one identifier. Its part in `FACETKEYS` is the one of the first of
+them, in this order.
 
 ### App icons
 

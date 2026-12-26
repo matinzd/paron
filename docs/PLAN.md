@@ -72,8 +72,8 @@ more than the rest.
 * **PDF and SVG images like the ones of `actool` in every case.** Text in a PDF
   without its font, print colours, blurs, masks and lines without a width
   ([issue 179](https://github.com/matinzd/paron/issues/179)).
-* **The rest of asset catalogues.** Image sets, colour sets and the app icon compile
-  ([`CAR.md`](CAR.md)). Left out with a warning: symbols, data sets, sprite atlases,
+* **The rest of asset catalogues.** Image sets, symbol sets, colour sets and the app icon compile
+  ([`CAR.md`](CAR.md)). Left out with a warning: data sets, sprite atlases,
   dark and tinted icons, slicing, and images for a size class or a display gamut. The
   pixel predictor of `dmp2` would make the file smaller.
 * **The layered icon of an Icon Composer file.** `paron` compiles a flat picture of it.

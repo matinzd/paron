@@ -6,6 +6,7 @@
 
 use crate::assets::color::Color;
 use crate::assets::lzvn;
+use vector::symbol::{Glyph, Symbol};
 
 /// How a control may recolour an image, `template-rendering-intent` in a
 /// catalogue.
@@ -146,6 +147,76 @@ pub fn vector_file(kind: VectorKind, bytes: &[u8], source: &str) -> Vec<u8> {
         },
         &table,
         &file_payload(bytes),
+    )
+}
+
+/// How a symbol gets its colours, `symbol-rendering-intent` in a catalogue.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum SymbolRendering {
+    /// The system chooses, or draws it in one colour.
+    #[default]
+    Automatic = 0,
+    Template = 1,
+    Multicolor = 2,
+    Hierarchical = 3,
+    Palette = 4,
+}
+
+/// One drawing of a symbol. With `is_mirrored`, the system turns it around for a language of
+/// the other direction.
+///
+/// `actool` also adds pictures of the most used drawing, in a few sizes. Without them the
+/// system draws each size itself, as it does for any other size.
+pub fn glyph(
+    symbol: &Symbol,
+    glyph: &Glyph,
+    rendering: SymbolRendering,
+    is_mirrored: bool,
+    source: &str,
+) -> Vec<u8> {
+    /// Twice in the record of a glyph, beside the margins. `actool` writes the same number
+    /// for each symbol.
+    const VERTICAL_MARGIN: f32 = 1.162_109_4;
+    let mut table = Vec::new();
+    record(&mut table, OPACITY.0, &OPACITY.1);
+    record(&mut table, 1006, &[1]);
+    record(
+        &mut table,
+        1018,
+        &[
+            3 | u32::from(symbol.is_interpolatable) << 2,
+            Glyph::POINT_SIZE,
+            glyph.baseline.to_bits(),
+            glyph.capline.to_bits(),
+            symbol.version.to_bits(),
+            glyph.left_margin.to_bits(),
+            VERTICAL_MARGIN.to_bits(),
+            glyph.right_margin.to_bits(),
+            VERTICAL_MARGIN.to_bits(),
+            // How many pictures there are.
+            0,
+        ],
+    );
+    let layers =
+        u32::from(symbol.has_multicolor_layers) | u32::from(symbol.has_hierarchical_layers) << 1;
+    record(&mut table, 1019, &[1, rendering as u32, layers]);
+    let origin = Origin {
+        is_drawn: true,
+        keeps_vector: false,
+    };
+    chunk(
+        &Prologue {
+            flags: origin.flags() | u32::from(is_mirrored) << 6,
+            width: 0,
+            height: 0,
+            scale: 100,
+            format: *b" GVS",
+            color_space: 0,
+            layout: 1017,
+            name: source,
+        },
+        &table,
+        &file_payload(glyph.svg.as_bytes()),
     )
 }
 
@@ -397,6 +468,35 @@ mod tests {
             vector_file(VectorKind::Svg, &file, "dark1.svg"),
             compiled("vector.istc")
         );
+    }
+
+    #[test]
+    fn a_symbol_is_the_one_the_compiler_wrote() {
+        // With one more line in this drawing, the system cannot mix the three of them. Then
+        // `actool` adds no pictures to them.
+        let file = crate::test_fixtures::fixture("Symbols/variable.svg");
+        let file = std::fs::read_to_string(file).expect("the template");
+        let symbol = Symbol::read(file.replace("M50 -79", "M50 -70L50 -79").as_bytes());
+        let symbol = symbol.expect("a symbol");
+        let regular = &symbol.glyphs[1];
+        let ours = glyph(
+            &symbol,
+            regular,
+            SymbolRendering::Automatic,
+            false,
+            "box.svg",
+        );
+        let theirs = compiled("glyph.istc");
+        // All but the length of the drawing and the drawing itself, which `actool` compresses.
+        let payload = 184 + word(&theirs, 168);
+        assert_eq!(ours[..180], theirs[..180]);
+        assert_eq!(ours[184..payload], theirs[184..payload]);
+        assert_eq!(ours[payload + 12..], *regular.svg.as_bytes());
+
+        let mirrored = glyph(&symbol, regular, SymbolRendering::Palette, true, "box.svg");
+        assert_eq!(word(&mirrored, 8), 4 | 64);
+        // The last record, 1019.
+        assert_eq!(word(&mirrored, payload - 8), 4);
     }
 
     #[test]

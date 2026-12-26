@@ -9,7 +9,9 @@ version.workspace = true
 
 [dependencies]
 hayro = { workspace = true }
+kurbo = { workspace = true }
 resvg = { workspace = true }
+svgtypes = { workspace = true }
 usvg = { workspace = true }
 
 [lints]

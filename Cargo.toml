@@ -15,9 +15,11 @@ publish = false
 
 [workspace.dependencies]
 hayro = { version = "0.10", default-features = false }
+kurbo = "0.13"
 resvg = { version = "0.51", default-features = false, features = ["raster-images", "text"] }
 serde = { version = "1", default-features = false, features = ["std"] }
 serde_json = { version = "1", default-features = false, features = ["std"] }
+svgtypes = "0.16"
 unicode-segmentation = "1.12"
 usvg = { version = "0.51", default-features = false, features = ["text", "writer"] }
 
