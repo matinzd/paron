@@ -36,6 +36,21 @@
                             <imageView userInteractionEnabled="NO" contentMode="scaleToFill" fixedFrame="YES" image="inside" highlightedImage="elsewhere" translatesAutoresizingMaskIntoConstraints="NO" id="im1-00-mis">
                                 <rect key="frame" x="0" y="340" width="25" height="25"/>
                             </imageView>
+                            <imageView userInteractionEnabled="NO" contentMode="scaleToFill" fixedFrame="YES" image="star" catalog="system" translatesAutoresizingMaskIntoConstraints="NO" id="im2-00-mis">
+                                <rect key="frame" x="40" y="340" width="25" height="25"/>
+                                <preferredSymbolConfiguration key="preferredSymbolConfiguration"/>
+                            </imageView>
+                            <imageView userInteractionEnabled="NO" contentMode="scaleToFill" fixedFrame="YES" image="star" catalog="system" translatesAutoresizingMaskIntoConstraints="NO" id="im3-00-mis">
+                                <rect key="frame" x="80" y="340" width="25" height="25"/>
+                                <preferredSymbolConfiguration key="preferredSymbolConfiguration" configurationType="pointSize" pointSize="0.0" weight="bold"/>
+                            </imageView>
+                            <button opaque="NO" contentMode="scaleToFill" fixedFrame="YES" contentHorizontalAlignment="center" contentVerticalAlignment="center" buttonType="system" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="bt2-00-mis">
+                                <rect key="frame" x="120" y="340" width="100" height="30"/>
+                                <state key="normal" title="x"/>
+                                <buttonConfiguration key="configuration" style="plain" image="star" catalog="system" title="x">
+                                    <preferredSymbolConfiguration key="preferredSymbolConfigurationForImage"/>
+                                </buttonConfiguration>
+                            </button>
                             <navigationBar contentMode="scaleToFill" fixedFrame="YES" translatesAutoresizingMaskIntoConstraints="NO" id="nb1-00-mis">
                                 <rect key="frame" x="0" y="400" width="393" height="44"/>
                                 <textAttributes key="titleTextAttributes">
@@ -55,6 +70,7 @@
     </scenes>
     <resources>
         <image name="elsewhere" width="25" height="25"/>
+        <image name="star" catalog="system" width="128" height="122"/>
         <image name="inside" width="25" height="25">
             <mutableData key="keyedArchiveRepresentation">
 YnBsaXN0MDDUAQIDBAUGBwpYJHZlcnNpb25ZJGFyY2hpdmVyVCR0b3BYJG9iamVjdHMSAAGGoF8Q

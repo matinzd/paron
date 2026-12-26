@@ -138,12 +138,13 @@ impl<'a> Frames<'a> {
     /// The frames that the views of a storyboard get.
     pub(super) fn of_storyboard(document: &'a Element, context: Context<'a>) -> Frames<'a> {
         let is_old = is_old(context.minimum_os);
+        let has_any_screen = is_old || (is_for_pads(document) && has_traits(document));
         let mut layout = Layout {
             holders: holders(context.scenes),
             containers: containers(context.scenes),
             presenters: presenters(context.scenes),
             screen: screen(document),
-            without_screen: is_old.then_some(any_screen(document)),
+            without_screen: has_any_screen.then_some(any_screen(document)),
             is_old,
             given: BTreeMap::new(),
             visited: BTreeSet::new(),
@@ -301,7 +302,7 @@ fn any_screen(document: &Element) -> Size {
     if has_traits(document) {
         (600.0, 600.0)
     } else {
-        PHONE
+        any_device(document)
     }
 }
 
@@ -535,7 +536,11 @@ fn screen(document: &Element) -> Option<Size> {
     });
     let is_landscape = device.attribute("orientation") == Some("landscape");
 
+    let has_traits = has_traits(document);
     if let Some((_, width, height)) = PHONES.iter().find(|(name, ..)| *name == id) {
+        if !has_traits && is_for_pads(document) {
+            return Some(PAD);
+        }
         // These two are not in the simulator any more, and `ibtool` takes another one.
         let is_replaced = ["retina3_5", "retina6_72"].contains(&id);
         return Some(if is_landscape && !is_replaced {
@@ -562,8 +567,8 @@ fn screen(document: &Element) -> Option<Size> {
         (Some("splitview2_3"), ..) => width - BAR - narrow,
         _ => width,
     };
-    // Without trait collections, a document is for a phone.
-    Some(if has_traits(document) {
+    // Without trait collections, a document is for one kind of device.
+    Some(if has_traits || is_for_pads(document) {
         (width, height)
     } else {
         PHONE
@@ -580,8 +585,18 @@ pub(super) fn size_classes(document: &Element) -> SizeClasses {
     }
 }
 
-/// The phone that `ibtool` takes if it cannot take the selected device.
+/// Whether a document is only for the iPad.
+fn is_for_pads(document: &Element) -> bool {
+    document.attribute("targetRuntime") == Some("iOS.CocoaTouch.iPad")
+}
+
+/// The device that `ibtool` takes if it cannot take the selected one.
+fn any_device(document: &Element) -> Size {
+    if is_for_pads(document) { PAD } else { PHONE }
+}
+
 const PHONE: Size = (393.0, 852.0);
+const PAD: Size = (820.0, 1180.0);
 
 /// The phones of Interface Builder in portrait: identifier, width and height.
 const PHONES: [(&str, f64, f64); 14] = [
@@ -661,6 +676,13 @@ mod tests {
         }
         assert_eq!(size("", "id=\"retina4_7\""), Some((375.0, 667.0)));
         assert_eq!(size("", "id=\"ipad9_7\""), Some(PHONE));
+        // A document that is only for the iPad.
+        let pads = "targetRuntime=\"iOS.CocoaTouch.iPad\"";
+        assert_eq!(size(pads, "id=\"ipad9_7\""), Some((768.0, 1024.0)));
+        assert_eq!(size(pads, "id=\"retina4_7\""), Some(PAD));
+        assert_eq!(size(pads, "id=\"ipad10_5\""), None);
+        let pads = format!("{pads} useTraitCollections=\"YES\"");
+        assert_eq!(size(&pads, "id=\"retina4_7\""), Some((375.0, 667.0)));
         let old = "<document useTraitCollections=\"YES\"><device id=\"ipad7_9\" \
                    orientation=\"landscape\"><adaptation id=\"splitview1_2\"/></device></document>";
         let old = screen(&xml::parse(old).expect("parses"));

@@ -52,7 +52,7 @@
                 <action selector="press:" destination="own-v1-aaa" id="own-a2-aaa"/>
             </connections>
         </swipeGestureRecognizer>
-        <panGestureRecognizer minimumNumberOfTouches="1" id="own-p1-aaa">
+        <panGestureRecognizer delaysTouchesEnded="NO" minimumNumberOfTouches="1" id="own-p1-aaa">
             <connections>
                 <action selector="same:" destination="-2" id="own-a3-aaa"/>
             </connections>
