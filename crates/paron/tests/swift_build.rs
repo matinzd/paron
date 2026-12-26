@@ -35,15 +35,19 @@ fn temporary(name: &str) -> PathBuf {
 }
 
 fn build(project: &Path, name: &str, out: &Path) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_paron"))
+    build_command(project, name, out).output().unwrap()
+}
+
+fn build_command(project: &Path, name: &str, out: &Path) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_paron"));
+    command
         .args(["xcodebuild", "build", "-quiet", "-sdk", "iphonesimulator"])
         .args(["-configuration", "Debug", "-target", name])
         .arg("-project")
         .arg(project.join(format!("{name}.xcodeproj")))
         .arg("-derivedDataPath")
-        .arg(out)
-        .output()
-        .unwrap()
+        .arg(out);
+    command
 }
 
 fn files(folder: &Path, start: &Path, all: &mut BTreeSet<PathBuf>) {
@@ -110,24 +114,47 @@ fn both_formats_of_a_project_make_the_same_app() {
     let out = folder.join("made");
     let make = || {
         let _ = std::fs::remove_dir_all(&out);
-        let output = build(&project, "HelloRealistic", &out);
+        // Swift Build writes the keys of the Info.plist in another order each time, and a signature
+        // has the hash of that file.
+        let mut command = build_command(&project, "HelloRealistic", &out);
+        let output = command.arg("CODE_SIGNING_ALLOWED=NO").output().unwrap();
         assert!(output.status.success(), "{output:?}");
         let app = out.join("Build/Products/Debug-iphonesimulator/HelloRealistic.app");
-        let files = files_of(&app).into_iter();
-        let files = files.map(|it| (it.clone(), std::fs::read(app.join(it)).unwrap()));
-        files.collect::<BTreeMap<_, _>>()
+        let mut files = BTreeMap::new();
+        for name in files_of(&app) {
+            let contents = std::fs::read(app.join(&name)).unwrap();
+            files.insert(name, contents);
+        }
+        let info = files.remove(Path::new("Info.plist")).unwrap();
+        (in_order(&parse_any(&info).unwrap()), files)
     };
-    let older = make();
+    let (older_info, older) = make();
     let inside = project.join("HelloRealistic.xcodeproj");
     std::fs::remove_file(inside.join("project.pbxproj")).unwrap();
     let new = fixtures().join("SwiftBuild/HelloRealistic.xcproj");
     std::fs::copy(new, inside.join("project.xcproj")).unwrap();
-    let new = make();
+    let (new_info, new) = make();
+    assert_eq!(new_info, older_info);
     assert!(new.keys().eq(older.keys()), "{:?}", new.keys());
     let other = new.iter().filter(|(name, it)| older[*name] != **it);
     let other: Vec<_> = other.map(|it| it.0).collect();
     assert!(other.is_empty(), "{other:?}");
     std::fs::remove_dir_all(&folder).unwrap();
+}
+
+/// A property list as text, with its keys in the order of their names.
+fn in_order(value: &Plist) -> String {
+    match value {
+        Plist::Dict(entries) => {
+            let entries = entries
+                .entries()
+                .iter()
+                .map(|(key, it)| (key, in_order(it)));
+            format!("{:?}", entries.collect::<BTreeMap<_, _>>())
+        }
+        Plist::Array(items) => format!("{:?}", items.iter().map(in_order).collect::<Vec<_>>()),
+        other => format!("{other:?}"),
+    }
 }
 
 fn copy_example(name: &str, project: &Path) {
