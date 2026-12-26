@@ -1832,6 +1832,7 @@ fn class_rank(element: &Element) -> usize {
         "viewController",
         "viewLayoutGuide",
         "visualEffectView",
+        "webView",
         "wkWebView",
     ]
     .iter()
@@ -2659,6 +2660,9 @@ fn add_controller<'a>(
     let held: Vec<usize> = inside.iter().map(|(_, object)| *object).collect();
     let views = variation::Held::with_views(views, variation::Kind::Plain);
     graph.held.insert(controller, views);
+    if element.attribute("autoresizesArchivedViewToFullSize") == Some("NO") && !is_placeholder {
+        attributes.push(("UIAutoresizesArchivedViewToFullSize", Value::Flag));
+    }
     if !toolbar_items.is_empty() && !is_placeholder {
         let items = graph.collection("NSArray", &toolbar_items);
         attributes.push(("UIToolbarItems", at(items)));
@@ -6828,6 +6832,16 @@ mod tests {
             |value: &str| of(&format!("<mapView id=\"E-1\" showsBuildings=\"{value}\"/>"));
         assert!(buildings("NO")[0].contains("showsBuildings of a <mapView> E-1"));
         assert!(buildings("YES").is_empty());
+        let old_web = |settings: &str| of(&format!("<webView id=\"E-1\" {settings}/>"));
+        let deprecated =
+            "the <webView> E-1 is a UIWebView, which is deprecated since iOS 12.0: use WKWebView";
+        assert_eq!(
+            old_web("paginationMode=\"unpaginated\" scalesPageToFit=\"YES\""),
+            [deprecated]
+        );
+        let with_pages = old_web("paginationMode=\"leftToRight\"");
+        assert!(with_pages[0].contains("paginationMode of a <webView> E-1"));
+        assert_eq!(with_pages[1..], [deprecated]);
         let web = |types: &str| {
             of(&format!(
                 "<wkWebView id=\"E-1\"><wkWebViewConfiguration key=\"configuration\">\

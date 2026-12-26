@@ -12,8 +12,8 @@ Measured against Xcode 27.2 (27B52).
 
 | Area | Xcode supports | Paron supports | Partly | Refused | Differs | Lost |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Storyboard elements | 71 | 68 | 0 | 3 | 0 | 0 |
-| Settings of those elements | 380 | 373 | 4 | 3 | 0 | 0 |
+| Storyboard elements | 71 | 69 | 0 | 2 | 0 | 0 |
+| Settings of those elements | 380 | 375 | 4 | 1 | 0 | 0 |
 | Segues | 9 | 9 | 0 | 0 | 0 | 0 |
 | Layout attributes of a constraint | 20 | 20 | 0 | 0 | 0 | 0 |
 | Control events of an action | 15 | 15 | 0 | 0 | 0 | 0 |
@@ -135,7 +135,7 @@ has are on `view`, and those of a control are on one control.
 | `viewController` | Same | 10 of 12 |
 | `viewControllerPlaceholder` | Same | none of its own |
 | `visualEffectView` | Same | none of its own |
-| `webView` | Refused | 0 of 2 |
+| `webView` | Same | 2 of 2 |
 | `window` | Refused | none of its own |
 | `wkWebView` | Same | 4 of 4 |
 
@@ -427,7 +427,7 @@ has are on `view`, and those of a control are on one control.
 
 **`webView`** (view)
 
-* **Refused** (2): `dataDetectorTypes`, `scalesPageToFit`
+* **Same** (2): `dataDetectorTypes`, `scalesPageToFit`
 * **Not tested** (9): `allowsInlineMediaPlayback`, `gapBetweenPages`, `keyboardDisplayRequiresUserAction`, `mediaPlaybackAllowsAirPlay`, `mediaPlaybackRequiresUserAction`, `pageLength`, `paginationBreakingMode`, `paginationMode`, `suppressesIncrementalRendering`
 
 **`window`** (view)
