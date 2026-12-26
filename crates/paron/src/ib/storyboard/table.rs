@@ -6,8 +6,8 @@ use super::{
     Attributes, Context, Frame, Graph, PlugIn, Scene, Scope, VIEW_PARTS, at, build_tree,
     build_view, button_background, choice, collection, colour_of, connections, connections_in,
     has_margins, id_of, ids, inlined, inset, keyed, list_content, named_colour, number_attribute,
-    point, proxies, rect, refuse_others, scroll, settings, starts_cell, text_of, upstream_name,
-    variation, view_of, walk,
+    point, previewing, proxies, rect, refuse_others, scroll, settings, starts_cell, text_of,
+    upstream_name, variation, view_of, walk,
 };
 use crate::formats::xml::Element;
 use crate::ib::colour::{self, Components};
@@ -477,11 +477,12 @@ fn cell_nib<'a>(
     let inside: BTreeSet<&str> = ids(cell).collect();
     let used: BTreeSet<&str> = declared
         .into_iter()
-        .filter_map(|(_, connection)| match connection.name.as_str() {
-            "segue" => connection.attribute("id"),
+        .flat_map(|(_, connection)| match connection.name.as_str() {
+            "segue" => connection.attribute("id").into_iter().collect(),
+            previewing::STORAGE | previewing::REGISTRANT => previewing::needed(connection),
             _ => {
-                let destination = connection.attribute("destination");
-                destination.filter(|id| !inside.contains(id))
+                let destination = connection.attribute("destination").into_iter();
+                destination.filter(|id| !inside.contains(id)).collect()
             }
         })
         .collect();
@@ -506,6 +507,13 @@ fn cell_nib<'a>(
     settings(&mut graph, &sources)?;
     let connections = connections(&mut graph, cell, sources, None)?;
     Ok((graph.finish(&top_level, &connections)?, upstream))
+}
+
+/// How many of the objects of a cell are before its guides: the content view and the second text.
+/// The constraints of the second text are after the views.
+pub(super) fn before_guides(graph: &Graph, cell: &Element) -> Result<usize, String> {
+    let second_text = named_view(graph, cell, "detailTextLabel")?;
+    Ok(1 + usize::from(second_text.is_some()))
 }
 
 /// The outlet through which a cell performs its segue.
@@ -718,6 +726,7 @@ pub(super) fn cell_attributes(
         let view = named_view(graph, element, name)?;
         attributes.push((key, view.map_or(Value::Nil, at)));
     }
+    attributes.extend(previewing::of_accessory(graph, element)?);
     Ok(())
 }
 

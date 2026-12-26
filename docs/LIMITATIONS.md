@@ -31,6 +31,8 @@ source is used in its place ([more](ASSETS.md)).
   container view.** Also a segue of kind `popover`, which `ibtool` compiles to one that pushes, and
   a popover that has nothing to point at, which stops `ibtool` too. The views that still get
   touches beside a popover are not in a nib: they give a warning.
+* **Two segues with a preview (peek and pop) on one view**, such as the selection and the accessory of
+  a cell. `ibtool` keeps only one of the previews.
 * **A variation for a device other than the Mac**, such as `userInterfaceIdiom=pad`. `ibtool`
   writes a change that has no condition.
 * **A xib in the format of Xcode 4** (`<archive>`). Save it again with Xcode.

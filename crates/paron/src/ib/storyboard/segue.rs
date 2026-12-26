@@ -1,7 +1,10 @@
 //! Segues: the templates that UIKit makes them from, the events that perform them, and what
 //! a popover points at.
 
-use super::{Graph, Scene, at, control_event, custom_class, gesture, id_of, number, refuse_others};
+use super::{
+    Graph, Scene, at, control_event, custom_class, gesture, id_of, number, previewing,
+    refuse_others,
+};
 use crate::formats::xml::Element;
 use crate::ib::nib::Value;
 
@@ -42,8 +45,35 @@ pub(super) fn trigger(control: &Element) -> Result<i64, String> {
     }
 }
 
+/// The templates of these segues, which their connections find by identifier.
+pub(super) fn templates(graph: &mut Graph, segues: &[&Element]) -> Result<Vec<usize>, String> {
+    let mut templates = Vec::new();
+    for segue in segues {
+        let template = template(graph, segue)?;
+        graph.ids.insert(id_of(segue)?.to_string(), template);
+        templates.push(template);
+    }
+    Ok(templates)
+}
+
+/// The class of the template of a segue.
+pub(super) fn class(segue: &Element) -> Result<&'static str, String> {
+    Ok(match segue.attribute("kind").unwrap_or_default() {
+        "show" | "showDetail" => "UIStoryboardShowSegueTemplate",
+        "presentation" => "UIStoryboardPresentationSegueTemplate",
+        "popoverPresentation" => "UIStoryboardPopoverPresentationSegueTemplate",
+        "custom" => "UIStoryboardSegueTemplate",
+        "embed" => "UIStoryboardEmbedSegueTemplate",
+        "push" | "replace" => "UIStoryboardPushSegueTemplate",
+        "modal" => "UIStoryboardModalSegueTemplate",
+        "unwind" => "UIStoryboardUnwindSegueTemplate",
+        previewing::KIND => "UIStoryboardPreviewingSegueTemplate",
+        other => return Err(format!("a <segue> of kind '{other}' is not supported yet")),
+    })
+}
+
 /// The template a segue is made from each time it is performed.
-pub(super) fn template(graph: &mut Graph, segue: &Element) -> Result<usize, String> {
+fn template(graph: &mut Graph, segue: &Element) -> Result<usize, String> {
     refuse_others(segue, &["connections"], &["popoverArrowDirection"])?;
     if let Some(connections) = segue.child("connections") {
         // `left_out` tells about the views that still get touches beside a popover.
@@ -61,17 +91,7 @@ pub(super) fn template(graph: &mut Graph, segue: &Element) -> Result<usize, Stri
     }
     let name = |key| segue.attribute(key);
     let kind = name("kind").unwrap_or_default();
-    let class = match kind {
-        "show" | "showDetail" => "UIStoryboardShowSegueTemplate",
-        "presentation" => "UIStoryboardPresentationSegueTemplate",
-        "popoverPresentation" => "UIStoryboardPopoverPresentationSegueTemplate",
-        "custom" => "UIStoryboardSegueTemplate",
-        "embed" => "UIStoryboardEmbedSegueTemplate",
-        "push" | "replace" => "UIStoryboardPushSegueTemplate",
-        "modal" => "UIStoryboardModalSegueTemplate",
-        "unwind" => "UIStoryboardUnwindSegueTemplate",
-        other => return Err(format!("a <segue> of kind '{other}' is not supported yet")),
-    };
+    let class = class(segue)?;
 
     let mut attributes = Vec::new();
     if let Some(identifier) = name("identifier") {
@@ -140,7 +160,12 @@ pub(super) fn template(graph: &mut Graph, segue: &Element) -> Result<usize, Stri
             }
             let directions = Value::Small(arrow_directions(segue));
             attributes.push(("UIPermittedArrowDirections", directions));
-            attributes.push(("UIPassthroughViews", Value::Nil));
+            // The one that commits a preview has a list of its own, without views.
+            let views = match name("key") {
+                Some("commit") => at(graph.collection("NSArray", &[])),
+                _ => Value::Nil,
+            };
+            attributes.push(("UIPassthroughViews", views));
             attributes.push(("UIAnchorBarButtonItem", Value::Nil));
             attributes.push(("UIAnchorView", Value::Nil));
         }
