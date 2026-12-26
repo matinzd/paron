@@ -51,9 +51,9 @@ Swift Build applies the settings as Xcode does. Sanitizers, code coverage, profi
 This part is experimental. These stop the build:
 
 - A controller or a menu at the top of a xib.
-- A table view cell with a list configuration.
+- The `ARView` of RealityKit, and the old web view (`UIWebView`).
 
-A custom font gets a slightly different description than Xcode writes, with **no message**.
+A custom font in attributed text keeps its name, with **no message**. Xcode writes the system font there when the Mac does not have the font.
 
 If your storyboard does not compile, [compile it once on a Mac](assets.md#or-compile-them-once-on-a-mac).
 
