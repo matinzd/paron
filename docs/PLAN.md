@@ -42,8 +42,11 @@ Later, after the storyboards:
 * **Others can use it.** There is a licence, a release to download and a guide to install it, and
   CI passes.
 
-The estimate of 23 December 2026 is between 9 January and 18 March 2027, for 50 to 85 pull requests.
-Reviews and formats that are not known yet decide the date more than the rest.
+The estimate of 26 December 2026 is between 6 January and 19 February 2027, for the 43 to 74 pull
+requests that are left. Since 23 December, about 6 pull requests of this plan reached `master` each
+day. The estimate takes 6 a day for the early date and 2 a day for the late one, and adds 3 to 14
+days for the last checks. Reviews, storyboards and formats that are not known yet decide the date
+more than the rest.
 
 ## Next
 
