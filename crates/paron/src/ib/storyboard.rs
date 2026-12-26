@@ -276,6 +276,7 @@ fn compile_with(
         false => SizeClasses::default(),
     };
     let mut document = document.clone();
+    text::settle(&mut document);
     variation::settle(&mut document, size_classes);
     background::remove_left_out(&mut document);
     if is_storyboard {
@@ -761,8 +762,9 @@ pub fn warnings(document: &Element, is_base: bool) -> Vec<String> {
     if document.child("scenes").is_some() {
         table::settle(&mut document);
     }
-    let mut warnings = Vec::new();
+    text::settle(&mut document);
     let document = &document;
+    let mut warnings = Vec::new();
     if is_base {
         text::lost_in_base(document, &mut warnings);
     }
@@ -2436,8 +2438,8 @@ fn add_controller<'a>(
     let views = views.into_iter().map(|view| Ok(graph.ids[id_of(view)?]));
     let views = views.collect::<Result<Vec<_>, String>>()?;
     let mut attributes = Vec::new();
-    if let Some(title) = element.attribute("title") {
-        attributes.push(("UITitle", at(graph.text(element, "title", title)?)));
+    if let Some(title) = text_of(element, "title")? {
+        attributes.push(("UITitle", at(graph.text(element, "title", &title)?)));
     }
     attributes.extend(tab_bar_item.map(|item| ("UITabBarItem", at(item))));
     attributes.extend(navigation_item.map(|item| ("UINavigationItem", at(item))));
@@ -2637,7 +2639,7 @@ fn refuse_controller_contents(controller: &Element) -> Result<(), String> {
     ];
     let is_compiled = |child: &Element| {
         KNOWN.contains(&child.name.as_str())
-            || ["view", "contentSizeForViewInPopover"]
+            || ["title", "view", "contentSizeForViewInPopover"]
                 .contains(&child.attribute("key").unwrap_or_default())
             || is_for_canvas(child)
     };
@@ -2675,7 +2677,14 @@ fn navigation_title(graph: &mut Graph, element: &Element) -> Result<Attributes, 
     if title.is_empty() {
         return Ok(Vec::new());
     }
-    let title = graph.text(element, "title", &title)?;
+    // `ibtool` takes the spaces off, and puts a title of only spaces in quotes.
+    let is_space = |letter: char| letter.is_whitespace() || letter == '\u{200b}';
+    // Then it is no longer a text for translation.
+    let title = match title.trim_matches(is_space) {
+        "" => graph.string(&format!("“{title}”")),
+        shown if shown != title => graph.string(shown),
+        _ => graph.text(element, "title", &title)?,
+    };
     let no_attributes = graph.collection("NSDictionary", &[]);
     let styled = graph.add(
         "NSAttributedString",
@@ -4434,13 +4443,24 @@ fn text_of(element: &Element, key: &str) -> Result<Option<String>, String> {
     let Some(child) = keyed(element, "string", key).or(keyed(element, "mutableString", key)) else {
         return Ok(None);
     };
-    if child.attribute("base64-UTF8") != Some("YES") {
-        return Ok(Some(child.text.clone()));
-    }
-    decode_base64(&child.text)
-        .and_then(|bytes| String::from_utf8(bytes).ok())
+    decoded(child)
         .map(Some)
-        .ok_or_else(|| format!("the {key} of a <{}> is not valid base64", element.name))
+        .map_err(|error| format!("the {key} of a <{}> {error}", element.name))
+}
+
+/// The text of an element. One that starts or ends with a space is in base64, without the
+/// `=` at its end. `ibtool` finds no text in one that has them.
+fn decoded(element: &Element) -> Result<String, &'static str> {
+    if element.attribute("base64-UTF8") != Some("YES") {
+        return Ok(element.text.clone());
+    }
+    if element.text.contains('=') {
+        return Ok(String::new());
+    }
+    decode_base64(&element.text)
+        .and_then(|bytes| String::from_utf8(bytes).ok())
+        .map(|text| text::as_written(&text))
+        .ok_or("is not valid base64")
 }
 
 /// The child of a kind that gives the property `key`.
@@ -4589,7 +4609,13 @@ fn runtime_value(graph: &mut Graph, attribute: &Element) -> Result<Value, String
         }
         "string" => {
             let text = text_of(attribute, "value")?.unwrap_or_default();
-            at(graph.string(&text))
+            let is_mutable = keyed(attribute, "mutableString", "value").is_some();
+            let class = match is_mutable && text.contains(|letter| letter < ' ') {
+                true => "NSMutableString",
+                false => "NSString",
+            };
+            let bytes = Value::Bytes(text.into_bytes());
+            at(graph.add(class, vec![("NS.bytes", bytes)]))
         }
         "point" => boxed(1, "NS.pointval", pair_text(part("x")?, part("y")?)),
         "size" => boxed(2, "NS.sizeval", pair_text(part("width")?, part("height")?)),
@@ -6945,6 +6971,54 @@ mod tests {
     }
 
     #[test]
+    fn special_texts_are_the_ones_ibtool_writes() {
+        // Texts of only spaces, other line breaks, CDATA and base64, for labels, titles,
+        // accessibility and runtime attributes.
+        for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
+            let options = Options {
+                minimum_os: Some(target),
+                ..Options::default()
+            };
+            let compiled = compile_for(&source("SpecialTexts.storyboard"), "", options);
+            let catalogue = format!("{folder}SpecialTexts.storyboardc");
+            assert_same_catalogue(&compiled.expect("compiles"), &catalogue);
+        }
+
+        // A part of a text with only spaces is not there, so nothing of it is lost.
+        let label = "<label id=\"L-1\" usesAttributedText=\"YES\"><attributedString \
+                     key=\"attributedText\"><fragment content=\"A\"/><fragment><string \
+                     key=\"content\"> </string><attributes><integer key=\"NSSpellOut\" \
+                     value=\"1\"/></attributes></fragment></attributedString></label>";
+        let of = |label: &str| warnings(&scene_with(label), false);
+        assert_eq!(of(label), [""; 0]);
+        assert_eq!(of(&label.replace("> </", ">B</")).len(), 1);
+    }
+
+    #[test]
+    fn a_changed_title_is_not_translated() {
+        let is_translated = |title: &str| {
+            let text = format!(
+                "<document><objects><placeholder placeholderIdentifier=\"IBFilesOwner\" \
+                 id=\"-1\"/><navigationBar id=\"B-1\"><items><navigationItem id=\"I-1\" \
+                 title=\"{title}\"/></items></navigationBar></objects></document>"
+            );
+            let options = Options {
+                is_base: true,
+                ..Options::default()
+            };
+            let document = xml::parse(&text).expect("parses");
+            let compiled = compile_for(&document, "View", options).expect("compiles");
+            let nib = Nib::parse(&compiled.files[0].bytes).expect("parses");
+            nib.objects
+                .iter()
+                .any(|object| nib.class_of(object) == Some("NSLocalizableString"))
+        };
+        assert!(is_translated("Title"));
+        assert!(!is_translated("Title "));
+        assert!(!is_translated(" "));
+    }
+
+    #[test]
     fn attributed_text_keeps_a_font_of_the_program() {
         // `ibtool` has the system font in its place if the Mac does not have the font.
         let text = "<document><objects><placeholder id=\"-1\" \
@@ -8111,7 +8185,7 @@ mod tests {
             assert_same_as_ibtool(&compiled, nib, &format!("{folder}{nib}"));
         }
 
-        // Xcode writes some titles in another way, and `ibtool` makes them empty.
+        // `ibtool` finds no text in base64 with a `=` at its end, which Xcode does not write.
         let path = crate::test_fixtures::fixture("StoryboardSample/TextInputs.storyboard");
         let text = std::fs::read_to_string(path).unwrap();
         let empty = "<string/>\n                                </scopeButtonTitles>";

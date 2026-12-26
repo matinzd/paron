@@ -707,7 +707,16 @@ controller are in the controller's nib. They are sorted by the position of the o
 `UINibObjectsKey`, counted from one and compared as text: 10 comes before 2.
 
 **Text** with a line break or a space at its end is not an attribute but a `<string>` child,
-sometimes in base64 (`base64-UTF8="YES"`).
+sometimes in base64 (`base64-UTF8="YES"`), without the `=` at its end: with one, `ibtool` finds no
+text. It changes some characters:
+
+* A child with only spaces and line breaks is an empty text. An attribute or base64 keeps them.
+* `\r\n` and `\r` become `\n`, but not in an attribute or base64 with only spaces and line breaks.
+  A byte order mark at the start goes away.
+* The title of a navigation item loses the spaces around it, and a title of only spaces gets “ and ”
+  around it. Such a title is not translated.
+* The `<mutableString>` of a runtime attribute is an `NSMutableString` only with a line break, a
+  tab or another control character in it.
 
 **Accessibility** settings are the `UINibAccessibilityConfigurationsKey` array of the root,
 in the order connections take the views in. The key for the object is `UIAccessibileObject`,
