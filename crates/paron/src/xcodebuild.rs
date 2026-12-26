@@ -1176,9 +1176,29 @@ pub(crate) fn plist_value(info_plist: &Path, key: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::BTreeSet;
 
     fn args(items: &[&str]) -> Vec<String> {
         items.iter().map(|s| s.to_string()).collect()
+    }
+
+    /// `docs/COMMANDS.md` has the options that `parse` takes, not more and not fewer.
+    #[test]
+    fn the_document_has_each_option() {
+        let option =
+            |line: &str, quote| Some(line.split(quote).nth(1)?.split(' ').next()?.to_string());
+        let code = include_str!("xcodebuild.rs").lines().map(str::trim);
+        let taken: BTreeSet<_> = code
+            .filter(|line| line.starts_with("\"-") && line.contains(" => "))
+            .filter_map(|line| option(line, '"'))
+            .collect();
+        let document = include_str!("../../../docs/COMMANDS.md").lines();
+        let documented: BTreeSet<_> = document
+            .filter(|line| line.starts_with("| `-"))
+            .filter_map(|line| option(line, '`'))
+            .collect();
+        assert!(taken.contains("-project"));
+        assert_eq!(documented, taken);
     }
 
     #[test]

@@ -12,7 +12,7 @@ It needs Swift Build beside `paron` ([how to get it](#get-swift-build)). Without
 says so. It builds only for iOS.
 
 On a Mac, `paron` calls the `xcodebuild` of Xcode, which has Swift Build in it
-([more](USAGE.md#on-a-mac)). With a Swift Build that you compiled there, and its folder in
+([more](BUILD.md#on-a-mac)). With a Swift Build that you compiled there, and its folder in
 `PARON_SWIFT_BUILD`, a Mac builds as Linux does.
 
 The app is in `.build/Build/Products/Debug-iphonesimulator`, beside the project: inside the folder of

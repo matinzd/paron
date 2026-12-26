@@ -1,5 +1,7 @@
 # Apple's SDK and names
 
+What Apple's terms say about the iOS SDK, and how Paron relates to Apple.
+
 ## The SDK is not part of this project
 
 Paron needs the iOS SDK, which comes with Xcode. This project does not include, host or

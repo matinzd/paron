@@ -1,10 +1,6 @@
----
-title: Commands
-description: Every command, option and environment variable of Paron.
-order: 80
-group: Reference
-contents: true
----
+# Commands
+
+Every command, option and environment variable of Paron.
 
 | Command | What it does |
 | --- | --- |
@@ -72,8 +68,11 @@ They are the codes of `xcodebuild`.
 
 | Variable | What it does |
 | --- | --- |
+| `DEVELOPER_DIR` | On a Mac, the `Contents/Developer` folder of the Xcode to use, as with the tools of Apple |
 | `IPHONEOS_SDK` | The SDK for devices, in place of the one that `paron sdk install` installed |
 | `IPHONESIMULATOR_SDK` | The same for the simulator |
 | `PARON_IDENTITY` | The same as `--identity` |
 | `PARON_LD64_LLD` | On Linux, the folder with the `ld64.lld` to use |
 | `PARON_SWIFT_BUILD` | The folder with Swift Build, when it is not beside `paron` |
+| `XDG_CACHE_HOME` | The folder for the macros that Paron compiled, in the place of `~/.cache` |
+| `XDG_DATA_HOME` | The folder for the SDKs of `paron sdk install`, in the place of `~/.local/share` |

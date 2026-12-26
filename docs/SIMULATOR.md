@@ -1,9 +1,6 @@
----
-title: Run in the simulator
-description: Build for the iOS simulator, start the app and run unit tests. This needs a Mac.
-order: 30
-group: Start
----
+# Run in the simulator
+
+Build for the iOS simulator, start the app and run unit tests. This needs a Mac.
 
 The simulator is a part of Xcode, so these steps work on a Mac only. Linux can build the app for it, with `-sdk iphonesimulator`: the file of `paron sdk pack` has the SDK of the simulator too.
 
@@ -29,9 +26,9 @@ paron test --project MyApp.xcodeproj --target MyAppTests
 <pre class="pn-terminal" tabindex="0">Test Case '-[GreetingTests testAddition]' passed (0.001 seconds).
 3 test(s) executed, 1 failed.</pre>
 
-Paron builds the test bundle, and runs it with the test program of Xcode in the simulator that is running. Use `--device` with an identifier for another simulator.
+On Linux, this only builds the test bundle ([more](SWIFT_BUILD.md#tests)). On a Mac, Paron also runs it with the test program of Xcode in the simulator that is running. Use `--device` with an identifier for another simulator.
 
-The exit code is 0 when all tests pass, and 1 when a test fails or when none ran. If the build fails, it is the [exit code of the build](commands.md#exit-codes).
+The exit code is 0 when all tests pass, and 1 when a test fails or when none ran. If the build fails, it is the [exit code of the build](COMMANDS.md#exit-codes).
 
 Read the output too. If a test crashes after another group of tests passed, the exit code can still be 0.
 

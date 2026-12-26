@@ -1,16 +1,18 @@
 # Known limitations
 
-What `paron` cannot do yet. When something is not supported, the build stops and names it. It
+What Paron cannot do yet, and what happens when your project needs it.
+
+When something is not supported, the build stops and names it. It
 prints a warning when the app still works without it. The exceptions are marked **no
-message**. What is planned is in [`PLAN.md`](PLAN.md), and
-[`COVERAGE.md`](COVERAGE.md) lists every feature by name.
+message**. What is planned is in the [plan](PLAN.md), and
+[Coverage](COVERAGE.md) lists every feature by name.
 
 A project with a storyboard or a xib, or with an asset catalogue, also gets one line that says that
 support for it is experimental. The line stays until that area is complete. It does not stop the
 build.
 
 `paron check` lists what your project has of this, without a build
-([`USAGE.md`](USAGE.md#check-a-project-first)).
+([more](BUILD.md#check-a-project-first)).
 
 This is about Linux. On a Mac, `paron xcodebuild` calls the `xcodebuild` of Xcode, which has none of
 these limits. The ones of [Swift Build](SWIFT_BUILD.md#what-does-not-work) on Linux are in its own
@@ -19,7 +21,7 @@ document.
 ## Storyboards and xibs
 
 These stop the build. A `.storyboardc` or `.nib` compiled on a Mac and placed beside the
-source is used in its place ([`ASSETS.md`](ASSETS.md)).
+source is used in its place ([more](ASSETS.md)).
 
 * **In the menu of a button:** the image or the shortcut of a command, which stop `ibtool` too,
   alternates, system menus and a class of the app. The menu of anything but a button.
@@ -67,7 +69,7 @@ source is used in its place ([`ASSETS.md`](ASSETS.md)).
   controller that two others hold. In a split view controller, the relationships `primary`,
   `secondary` and `inspector`, which `ibtool` leaves out without a message.
 * **In an effect view, a web view or a map view:** a style of a blur or a vibrancy, a type of a map
-  or a format of pixels that is not in [`STORYBOARDS.md`](STORYBOARDS.md#effect-views), and a web
+  or a format of pixels that is not in [this list](STORYBOARDS.md#effect-views), and a web
   view without a configuration, which stops `ibtool` too. Also a constraint between the content view
   of an effect view and a view outside it: `ibtool` compiles it, but the app stops when it loads the
   nib.
@@ -86,7 +88,7 @@ These give a warning. `ibtool` drops the same things, most of them without a mes
 * **A prototype cell, or a header or a footer of a collection view, without a reuse identifier**,
   because no program can ask for it.
 * **A table cell without a reuse identifier as the header or the footer of a table** where `ibtool`
-  takes it for a prototype cell. See [`STORYBOARDS.md`](STORYBOARDS.md#table-views).
+  takes it for a prototype cell. See [the rules for tables](STORYBOARDS.md#table-views).
 * **A background view inside a table or a cell** in the document. An outlet to a view beside the
   controller works, which is how Interface Builder sets one.
 * **In the appearance of a bar**, such as `standardAppearance`: the colour, the effect and the
@@ -118,12 +120,12 @@ These give a warning. `ibtool` drops the same things, most of them without a mes
 * **In a menu:** every action of a command but the last. In a xib, all of them: UIKit does not
   connect the actions of a command there, also in an app built with Xcode.
 * **In attributed text:** links, tab stops, lists, a writing direction, and every attribute that
-  is not in [`STORYBOARDS.md`](STORYBOARDS.md#attributed-text). A label and a refresh control keep only their first
+  is not in [this list](STORYBOARDS.md#attributed-text). A label and a refresh control keep only their first
   paragraph style.
 * **The multiplier of a constraint that is zero, negative or not a number.** It counts as 1.
 * **In a button configuration of a document in `Base.lproj`:** the fonts, the colours and the rest
   of the look of an attributed title or subtitle
-  ([`STORYBOARDS.md`](STORYBOARDS.md#attributed-text)).
+  ([more](STORYBOARDS.md#attributed-text)).
 * **A text field or a text view that takes attributed text and has none** loses its font, its
   colour and its plain text. In a storyboard of Xcode 5 or later, it needs `usesAttributedText`.
 * **A deployment target before 15.0**, which Xcode 27.2 does not support either. Storyboards and
@@ -144,7 +146,7 @@ This compiles, but not as with Xcode, with **no message**:
 ### Colours
 
 All other colours have exactly the values that `ibtool` writes
-([`STORYBOARDS.md`](STORYBOARDS.md#colours)). These stop the build, and all are rare:
+([more](STORYBOARDS.md#colours)). These stop the build, and all are rare:
 
 | Colour | Why | When it happens |
 | --- | --- | --- |
@@ -206,7 +208,7 @@ warning for each thing it leaves out. A damaged `Contents.json` stops the build.
 * **Not tested: a real device and an App Store upload.** The iOS 27.2 simulator is where the
   file was checked.
 
-An `Assets.car` compiled on a Mac has none of these limits ([`ASSETS.md`](ASSETS.md)).
+An `Assets.car` compiled on a Mac has none of these limits ([more](ASSETS.md)).
 
 ## Other files that need a compiler of Apple
 
@@ -218,7 +220,7 @@ An `Assets.car` compiled on a Mac has none of these limits ([`ASSETS.md`](ASSETS
   makes them load faster, and changes a `.dae` file into a form that iOS can read.
 * **A string catalogue with substitutions** (`%#@files@`) stops the build.
 * **A launch screen with a part that `paron` does not know** is empty, with a warning that names the
-  part. One that is compiled on a Mac is used as it is ([`ASSETS.md`](ASSETS.md)).
+  part. One that is compiled on a Mac is used as it is ([more](ASSETS.md)).
 
 ## Parts of a project
 
@@ -271,12 +273,12 @@ its defaults too. On a Mac, it is Xcode that shows them.
 * **On Linux, the case of the letters counts in code**: `#import "view.h"` does not find
   `View.h`, and neither does a search path. The files that a project names are found in any case.
 * **The SDK must be supplied**, from an Xcode installation. `paron` never ships it.
-* **Swift must have the major and minor version of the SDK's compiler**, 6.4 for an Xcode 27
-  SDK. Another version is refused ([`USAGE.md`](USAGE.md#the-swift-toolchain)).
+* **Swift must have the major and minor version of the SDK's compiler**. Another version is refused
+  ([more](INSTALL.md#what-else-you-need)).
 * **Some macros of Apple's frameworks are missing**, and a file that uses one stops the
   build with the name of the macro: `@Generable` and the others of FoundationModels, and the
   macros of AppIntents and TipKit. The ones of SwiftUI, SwiftData, Foundation and Observation
-  work ([`SWIFT.md`](SWIFT.md#the-macros)).
+  work ([more](SWIFT.md#the-macros)).
 * **Swift cannot use C++ directly** (`SWIFT_OBJC_INTEROP_MODE = objcxx`): the toolchain
   has no `Cxx` module for iOS. Swift can use C++ through Objective-C.
 * **A deployment target before iOS 15** stops the build, also the one of a pod.
@@ -284,4 +286,4 @@ its defaults too. On a Mac, it is Xcode that shows them.
   from Xcode. Without it, the build stops and says so.
 * **iOS only.** watchOS and tvOS are not supported.
 * **No install command.** Use `devicectl` on a Mac or `ideviceinstaller` on Linux
-  ([`DEVICE.md`](DEVICE.md#installing)).
+  ([more](DEVICE.md#install-and-start)).

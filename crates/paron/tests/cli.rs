@@ -4,6 +4,7 @@
 //! that is silently ignored, or a subcommand that exits 0 after doing nothing,
 //! would only be noticed by hand.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -23,6 +24,71 @@ fn help_lists_the_commands_and_succeeds() {
     for expected in ["--dump", "xcodebuild", "test", "resources"] {
         assert!(text.contains(expected), "help omits {expected}: {text}");
     }
+}
+
+/// `docs/COMMANDS.md` has the subcommands of `--help`, not more and not fewer.
+#[test]
+fn the_document_has_each_command() {
+    let (_, help, _) = paron(&["--help"]);
+    let (_, commands) = help.split_once("subcommands:\n").expect("the list");
+    let first_word = |line: &str| line.split(' ').next().map(str::to_string);
+    let listed: BTreeSet<_> = commands
+        .lines()
+        .filter_map(|line| line.strip_prefix("  ")?.split_once("  "))
+        .filter_map(|(name, _)| first_word(name))
+        .filter(|name| !name.is_empty())
+        .collect();
+    let documented: BTreeSet<_> = include_str!("../../../docs/COMMANDS.md")
+        .lines()
+        .filter_map(|line| first_word(line.strip_prefix("| `paron ")?))
+        .map(|name| name.trim_end_matches('`').to_string())
+        .collect();
+    assert!(listed.contains("xcodebuild"));
+    assert_eq!(documented, listed);
+}
+
+/// `docs/COMMANDS.md` has the environment variables that the code names, not more and not fewer.
+#[test]
+fn the_document_has_each_environment_variable() {
+    let mut folders = vec![Path::new(env!("CARGO_MANIFEST_DIR")).join("src")];
+    let mut named = BTreeSet::new();
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(folder).expect("a folder") {
+            let path = entry.expect("an entry").path();
+            if path.is_dir() {
+                folders.push(path);
+            } else if path.extension().is_some_and(|it| it == "rs") {
+                let code = std::fs::read_to_string(path).expect("code");
+                named.extend(
+                    code.split('"')
+                        .filter(|it| is_variable(it))
+                        .map(str::to_string),
+                );
+            }
+        }
+    }
+    // Paron sets this one itself, for the programs that it starts.
+    assert!(named.remove("PARON_SIGNING"));
+    let document = include_str!("../../../docs/COMMANDS.md");
+    let (_, table) = document
+        .split_once("## Environment variables")
+        .expect("the list");
+    let documented: BTreeSet<_> = table
+        .lines()
+        .filter_map(|line| Some(line.strip_prefix("| `")?.split_once('`')?.0.to_string()))
+        .collect();
+    assert_eq!(documented, named);
+}
+
+/// Whether a text is the name of a variable that a user can set for Paron.
+fn is_variable(text: &str) -> bool {
+    let ours = ["PARON_", "XDG_"].iter().any(|it| text.starts_with(it));
+    let known = ["DEVELOPER_DIR", "IPHONEOS_SDK", "IPHONESIMULATOR_SDK"].contains(&text);
+    known
+        || ours
+            && text
+                .chars()
+                .all(|it| it.is_ascii_uppercase() || it.is_ascii_digit() || it == '_')
 }
 
 /// The installer names the download, so it changes with each release.

@@ -1,5 +1,8 @@
 // The parts of the design system that Markdown can't write, and Astro has no setting for.
 import { satteriHeadingIdsPlugin } from "@astrojs/markdown-satteri";
+import { fileOf, pages } from "./pages.js";
+import { repository } from "./site.js";
+import { values } from "./values.js";
 
 const element = (tagName, properties, children = []) => ({ type: "element", tagName, properties, children });
 
@@ -29,15 +32,49 @@ const notes = {
   },
 };
 
-// Pages link to each other as files, such as `install.md#rust`, so that the links work on GitHub too.
+// `{{swift}}` in a page becomes the value with this name.
+const fill = {
+  name: "fill",
+  text(node, ctx) {
+    if (!node.value.includes("{{")) return;
+    let text = node.value;
+    for (const [name, value] of Object.entries(values)) text = text.replaceAll(`{{${name}}}`, value);
+    if (text.includes("{{")) throw new Error(`src/values.js has no value for a name in "${text}"`);
+    ctx.setField(node, "value", text);
+  },
+};
+
+// The heading of a document and its first paragraph are the title and the description of the page.
+const head = () => {
+  const found = {};
+  return {
+    name: "head",
+    element: {
+      filter: ["h1", "p"],
+      visit(node, ctx) {
+        const name = node.tagName === "h1" ? "title" : "description";
+        if (found[name]) return;
+        found[name] = ctx.textContent(node);
+        Object.assign(ctx.data.astro.frontmatter, found);
+        ctx.removeNode(node);
+      },
+    },
+  };
+};
+
+// The documents link to each other as files, such as `INSTALL.md#get-the-ios-sdk`. A file that is
+// no page here is on GitHub.
 const links = {
   name: "links",
   element: {
     filter: ["a"],
     visit(node, ctx) {
-      const [file, section] = (node.properties.href ?? "").split("#");
-      if (file.includes("/") || !file.endsWith(".md")) return;
-      ctx.setProperty(node, "href", `/docs/${file.slice(0, -".md".length)}/${section ? `#${section}` : ""}`);
+      const { href } = node.properties;
+      if (href.startsWith("#") || href.includes(":")) return;
+      const [file, section] = href.split("#");
+      const page = pages.find((page) => fileOf(page) === file);
+      const address = page ? `/docs/${page}/` : new URL(file, `${repository}/blob/master/docs/`).href;
+      ctx.setProperty(node, "href", section ? `${address}#${section}` : address);
     },
   },
 };
@@ -74,4 +111,4 @@ const scrolling = () => {
   };
 };
 
-export const plugins = [notes, links, satteriHeadingIdsPlugin(), anchors, scrolling];
+export const plugins = [fill, head, notes, links, satteriHeadingIdsPlugin(), anchors, scrolling];

@@ -166,6 +166,10 @@ line. Docs describe the code as it is, not the history of how it got there —
 decisions that need a narrative belong in `docs/adr/`, and measurements in
 `docs/DESIGN.md`.
 
+Write each number, version, table and list once, in code and in documents. Another place links to it
+or reads it: the website reads its pages from `docs/`. Where that is not possible, a test compares
+the two, as for the options in `docs/COMMANDS.md`.
+
 ## Errors and panics
 
 * Library code returns a `Result` with a context-carrying error; `main.rs`
