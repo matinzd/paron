@@ -945,7 +945,11 @@ of these that exists:
 1. The size that was typed in for the controller (`freeformSize`).
 2. The size of the navigation or tab bar controller that the controller starts in.
 3. The size of the container view that shows the controller.
-4. The screen: the `<device>` that is selected in Interface Builder. An iPad can have a split
+4. The size that the second and the third rule give the controller that a segue leads from, or the
+   one before that. This holds for every kind of segue but a custom one. When several segues lead to
+   one controller, `ibtool` takes any of them, and can give another size the next time. Paron always
+   takes the first in the document.
+5. The screen: the `<device>` that is selected in Interface Builder. An iPad can have a split
    layout. A document without `useTraitCollections` is for a phone: with an iPad, it gets
    393×852.
 
