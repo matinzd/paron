@@ -22,6 +22,8 @@ This page is about Linux, and has the limits that most projects can meet. On a M
 
 The scripts of CocoaPods need three programs that Ubuntu does not always have: `sudo apt install bsdextrautils file rsync`. Without one of them, the build stops and names it. A script of your own that calls a program of a Mac by its full path, such as `/usr/libexec/PlistBuddy`, stops the build. So does one that calls a program for a Mac in the project, such as the `swiftlint` of a pod: Paron names the program and says what to do.
 
+`pod install` on Linux can leave the folder of a pod empty without an error, for example the one of `FirebaseAnalytics`. Paron stops before the build, names the pods and shows the commands that download them again.
+
 Of `-destination`, only the platform is used, and only with `-scheme`. A warning names the rest.
 
 ## Files that need a compiler of Apple

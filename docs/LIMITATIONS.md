@@ -218,6 +218,7 @@ An `Assets.car` compiled on a Mac has none of these limits ([`ASSETS.md`](ASSETS
 | The scripts of a scheme, before and after the build | a warning: they do not run |
 | A script that calls a program of a Mac by its full path, such as `/usr/libexec/PlistBuddy` | the script fails, and the build stops. The scripts of CocoaPods work ([more](SWIFT_BUILD.md#the-scripts-of-cocoapods)) |
 | A script that calls a program for a Mac in the project, such as the `swiftlint` of a pod | the script fails, and the build stops with the names of all such programs. The ones that are there before the build are in a warning at its start ([more](SWIFT_BUILD.md#programs-for-a-mac)) |
+| A pod whose folder is empty, although its podspec names files | stops the build before it starts, and says how to download the pod again. Without a podspec to look at, it is a warning ([more](SWIFT_BUILD.md#pods-without-their-files)) |
 | A static pod with a Core Data model in its resources | its script stops the build: `momc` is only in Xcode |
 
 ## Build settings

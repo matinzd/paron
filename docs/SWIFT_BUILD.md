@@ -139,6 +139,26 @@ the error works as before. There are two ways to repair one that does not:
 A program that a script finds only by a variable of its own has no warning before the build. One that
 fails without an error in the output has no name.
 
+### Pods without their files
+
+`pod install` on Linux can leave the folder of a pod empty, without an error. It happens when the
+archive of the pod has hidden files of a Mac (`._Name`) beside its folder: CocoaPods then looks for the
+files one folder too high, finds none and removes the rest. The copy in its cache is empty too, so the
+next `pod install` does not help. The build would only stop later, at a module that it cannot find.
+
+`paron` looks at the folders of the pods that the app uses before the build:
+
+* **The podspec names files for iOS:** the build stops, with the names of all such pods and the
+  commands that download them again.
+* **The podspec names none:** nothing happens. Such a pod only brings other pods, and an empty folder is
+  right.
+* **There is no podspec to look at:** a warning, which comes again when the build fails.
+
+The podspec is in `Pods/Local Podspecs` or in the cache of CocoaPods, for the version in
+`Pods/Manifest.lock`. `paron` finds the cache in its usual place, or by `CP_CACHE_DIR` and `CP_HOME_DIR`.
+It is not there when `pod install` ran on another computer or as another user. A pod with a `:path` is
+not checked.
+
 ### An app with CocoaPods
 
 [SwiftHub](https://github.com/khoren93/SwiftHub) (commit `5f44f53`) is an open source app
@@ -163,8 +183,8 @@ app had the same files as the one of Xcode. The third build took 4 min 20 s with
 
 `pod install` works on Linux with two variables. The container of Swift sets `SWIFT_VERSION` to
 `swift-6.4.4-RELEASE`, which CocoaPods cannot read, so it must be unset. The archives of three pods of
-Google have hidden files of a Mac, and CocoaPods then leaves the folder of the pod empty, without an
-error. `TAR_OPTIONS="--exclude=._*"` prevents that.
+Google have hidden files of a Mac, and CocoaPods then [leaves the folder of the pod
+empty](#pods-without-their-files). `TAR_OPTIONS="--exclude=._*"` prevents that.
 
 SwiftLint and the code generator of Apollo are [programs for a Mac](#programs-for-a-mac) in their pods,
 and the build stops at their scripts. For this test they were replaced by empty scripts: the generated

@@ -708,6 +708,72 @@ fn a_pod_in_an_app_for_a_device_is_signed_with_the_certificate() {
 }
 
 #[test]
+fn a_pod_whose_files_are_missing_stops_the_build() {
+    if !is_ready() {
+        return;
+    }
+    let folder = temporary("empty_pods");
+    copy_example("HelloPods", &folder);
+    let pods = folder.join("Pods");
+    // As for a pod that `pod install` downloads. The other app has the same pod, with its files.
+    let settings =
+        pods.join("Target Support Files/Greeting-framework/Greeting-framework.debug.xcconfig");
+    let text = std::fs::read_to_string(&settings).unwrap();
+    let text = text.replace("${PODS_ROOT}/../Greeting", "${PODS_ROOT}/Greeting");
+    std::fs::write(&settings, text).unwrap();
+    std::fs::create_dir(pods.join("Greeting")).unwrap();
+    let run = |scheme: &str| {
+        let output = Command::new(env!("CARGO_BIN_EXE_paron"))
+            .args(["xcodebuild", "build", "-quiet", "-scheme", scheme])
+            .args(["-destination", "generic/platform=iOS Simulator"])
+            .args(["-workspace", "HelloPods.xcworkspace"])
+            .args(["-derivedDataPath", "made"])
+            .env("CP_CACHE_DIR", folder.join("cache"))
+            .current_dir(&folder)
+            .output()
+            .unwrap();
+        let errors = String::from_utf8(output.stderr).unwrap();
+        (output.status.success(), errors)
+    };
+    let title = "the folders of these pods are empty";
+    let line = "/Pods/Greeting\n";
+
+    // CocoaPods finds nothing to compile in the empty folder, so its target is another kind.
+    let project = pods.join("Pods.xcodeproj/project.pbxproj");
+    let complete = std::fs::read_to_string(&project).unwrap();
+    let name = "Build configuration list for PBXNativeTarget \"Greeting-framework\"";
+    let (before, after) = complete.split_once(name).unwrap();
+    let (before, target) = before.rsplit_once("isa = PBXNativeTarget;").unwrap();
+    let empty = format!("{before}isa = PBXAggregateTarget;{target}{name}{after}");
+    std::fs::write(&project, empty).unwrap();
+    let (succeeded, errors) = run("HelloPods");
+    std::fs::write(&project, complete).unwrap();
+    assert!(!succeeded, "{errors}");
+    let error = format!("{title}, although the pods have files:\n");
+    assert!(errors.contains(&error) && errors.contains(line), "{errors}");
+    assert!(!folder.join("made/Build/Products").exists(), "{errors}");
+    let (succeeded, errors) = run("HelloStaticPods");
+    assert!(succeeded && !errors.contains(title), "{errors}");
+
+    // Without a podspec, nobody knows if the pod has files. This one is complete.
+    std::fs::remove_file(pods.join("Local Podspecs/Greeting.podspec.json")).unwrap();
+    let source = folder.join("App/App.swift");
+    let code = std::fs::read_to_string(&source).unwrap();
+    std::fs::write(&source, format!("{code}\nlet broken = missing\n")).unwrap();
+    let (succeeded, errors) = run("HelloPods");
+    assert!(!succeeded, "{errors}");
+    for kind in ["warning", "note"] {
+        let message = format!("paron: {kind}: {title}. That is right only for");
+        assert_eq!(errors.matches(&message).count(), 1, "{errors}");
+    }
+    std::fs::write(&source, code).unwrap();
+    let (succeeded, errors) = run("HelloPods");
+    assert!(succeeded, "{errors}");
+    assert_eq!(errors.matches(title).count(), 1, "{errors}");
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
+#[test]
 fn a_test_bundle_is_built_on_linux_and_runs_on_a_mac() {
     let sdk = paron::ios::IosSdk::discover_simulator(None);
     let libraries = sdk.map(|it| it.root.join("../../Library/Frameworks/XCTest.framework"));

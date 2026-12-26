@@ -1,10 +1,11 @@
 //! Building with Swift Build, the engine inside Xcode. See `docs/SWIFT_BUILD.md`.
 
+mod empty_pods;
 mod log;
 mod mac_programs;
 mod platforms;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::io::{BufRead, BufReader, ErrorKind};
@@ -19,6 +20,8 @@ use crate::settings::{ResolvedSettings, Scope};
 use crate::sign::{SignOptions, SigningIdentity};
 use crate::standin::signing;
 use crate::swift::{BuildTarget, Toolchain};
+
+use empty_pods::EmptyPods;
 
 /// The version that `scripts/build-swift-build.sh` makes, and that `paron` is tested with.
 pub const VERSION: &str = "6.4.4-2";
@@ -196,6 +199,17 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     let guids = guids(&description.objects, request)?;
     let path = std::env::var_os("PATH").unwrap_or_default();
     check_programs_for_pods(&description.objects, &guids, &path)?;
+    let pods = with_makers(&description.objects, &guids);
+    let pods = targets
+        .iter()
+        .filter(|(target, _)| pods.iter().any(|it| it["guid"] == target["guid"]));
+    let pods = EmptyPods::find(pods.map(|(_, it)| it), empty_pods::cache().as_deref());
+    if let Some(message) = pods.error() {
+        return Err(message);
+    }
+    if let Some(message) = pods.warning() {
+        eprintln!("paron: warning: {message}");
+    }
     let used = files_of_targets(&description.objects, &guids);
     let scripts = if cfg!(target_os = "macos") {
         Vec::new()
@@ -320,6 +334,10 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
         eprintln!("error: {message}");
     }
     if !succeeded && let Some(message) = missing_compilers(&description.objects, &guids) {
+        eprintln!("paron: note: {message}");
+    }
+    // The first time was before all the messages of the build.
+    if !succeeded && let Some(message) = pods.warning() {
         eprintln!("paron: note: {message}");
     }
     Ok(Outcome {
@@ -671,6 +689,32 @@ fn with_dependencies<'a>(objects: &'a Value, targets: &[Value]) -> Vec<&'a Value
     found
 }
 
+/// The targets with their dependencies, and the ones that make a file that one of them uses. An app
+/// links `Pods_App.framework` and does not name the target that makes it.
+fn with_makers<'a>(objects: &'a Value, targets: &[Value]) -> Vec<&'a Value> {
+    let paths = files_with(objects, |_| true);
+    let paths: HashMap<&Value, &str> = paths.into_iter().collect();
+    let mut targets = targets.to_vec();
+    loop {
+        let found = with_dependencies(objects, &targets);
+        let files: HashSet<&OsStr> = files_of_targets(objects, &targets)
+            .iter()
+            .filter_map(|(file, _)| Path::new(paths.get(file)?).file_name())
+            .collect();
+        let makers = contents(objects, "target").map(|it| &it["contents"]);
+        let makers = makers.filter(|it| {
+            let product = it["productReference"]["name"].as_str();
+            product.is_some_and(|it| files.contains(OsStr::new(it)))
+                && !found.iter().any(|other| other["guid"] == it["guid"])
+        });
+        let before = targets.len();
+        targets.extend(makers.map(|it| it["guid"].clone()));
+        if targets.len() == before {
+            return found;
+        }
+    }
+}
+
 /// The files that are in the targets, or in the ones that they name as dependencies. Each is
 /// with the name of its target.
 fn files_of_targets<'a>(objects: &'a Value, targets: &[Value]) -> Vec<(&'a Value, &'a Value)> {
@@ -1015,11 +1059,14 @@ mod tests {
             L = {isa = XCConfigurationList; buildConfigurations = (C); };
             C = {isa = XCBuildConfiguration; name = Debug; buildSettings = {}; baseConfigurationReference = X; };
         }; rootObject = P; }"#;
-        fs::write(project.join("project.pbxproj"), text).unwrap();
-        let objects = crate::pif::read_without_packages(&project).unwrap().objects;
-        let found = not_possible(&settings_of_targets(&objects, "Debug", &Scope::default()));
-        assert_eq!(found.len(), 1);
-        assert_eq!(found[0].0, "LLVM_LTO");
+        for kind in ["PBXNativeTarget", "PBXAggregateTarget"] {
+            let text = text.replace("PBXNativeTarget", kind);
+            fs::write(project.join("project.pbxproj"), text).unwrap();
+            let objects = crate::pif::read_without_packages(&project).unwrap().objects;
+            let found = not_possible(&settings_of_targets(&objects, "Debug", &Scope::default()));
+            assert_eq!(found.len(), 1, "{kind}");
+            assert_eq!(found[0].0, "LLVM_LTO");
+        }
         fs::remove_dir_all(&folder).unwrap();
     }
 
@@ -1099,6 +1146,25 @@ mod tests {
             check_programs_for_pods(&objects, &[], OsStr::new("")),
             Ok(())
         );
+    }
+
+    #[test]
+    fn an_app_has_the_pods_of_the_framework_that_it_links() {
+        let project = crate::test_fixtures::fixture("HelloPods/HelloPods.xcworkspace");
+        let objects = crate::pif::read_without_packages(&project).unwrap().objects;
+        let targets = || contents(&objects, "target").map(|it| &it["contents"]);
+        for (app, pods) in [
+            ("HelloPods", ["Pods-HelloPods", "Greeting-framework"]),
+            (
+                "HelloStaticPods",
+                ["Pods-HelloStaticPods", "Greeting-library"],
+            ),
+        ] {
+            let app = targets().find(|it| it["name"] == app).unwrap();
+            let found = with_makers(&objects, &[app["guid"].clone()]);
+            let names: Vec<_> = found.iter().map(|it| &it["name"]).collect();
+            assert_eq!(names, [&app["name"], &json!(pods[0]), &json!(pods[1])]);
+        }
     }
 
     #[cfg(unix)]
