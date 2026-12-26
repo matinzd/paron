@@ -279,6 +279,9 @@ fn compile_with(
     text::settle(&mut document);
     variation::settle(&mut document, size_classes);
     background::remove_left_out(&mut document);
+    if is_storyboard {
+        table::settle(&mut document);
+    }
     collection::name_content_views(&mut document)?;
     list_content::settle(&mut document)?;
     picker::place_refresh_controls(&mut document)?;
@@ -587,7 +590,7 @@ impl<'a> Scene<'a> {
         let bars = bar_items::order(self.controller);
         let mut sources = [mirrored(self.controller), bars].concat();
         let views = sources.iter().copied();
-        let apart = views.flat_map(|view| prototypes(view).chain(collection::left_out(view)));
+        let apart = views.flat_map(|view| prototypes(view).chain(left_out(view)));
         let apart: Vec<&Element> = apart.collect();
         let bars = sources.split_off(sources.len() - bar_items::order(self.controller).len());
         sources.extend(self.beside_sources(true)?);
@@ -757,8 +760,11 @@ pub fn target_warning(minimum_os: Option<&str>) -> Option<String> {
 pub fn warnings(document: &Element, is_base: bool) -> Vec<String> {
     let mut document = without_unused_scenes(document);
     text::settle(&mut document);
-    let document = &document;
+    if document.child("scenes").is_some() {
+        table::settle(&mut document);
+    }
     let mut warnings = Vec::new();
+    let document = &document;
     if is_base {
         text::lost_in_base(document, &mut warnings);
     }
@@ -777,6 +783,7 @@ pub fn warnings(document: &Element, is_base: bool) -> Vec<String> {
     segue::left_out(document, &mut warnings);
     view_guides::left_out(document, &mut warnings);
     collection::warn_of_left_out(document, &mut warnings);
+    table::warn_of_left_out(document, &mut warnings);
     background::left_out(document, &mut warnings);
     for constraint in menu::descendants(document) {
         let is_used =
@@ -1624,8 +1631,12 @@ fn by_depth(root: &Element) -> Vec<&Element> {
 
 /// The views a program asks a table or a collection view for, each of which has its own nib.
 fn prototypes(view: &Element) -> impl Iterator<Item = &Element> {
-    let cells = table::prototypes(view).iter();
-    cells.chain(collection::prototypes(view))
+    table::prototypes(view).chain(collection::prototypes(view))
+}
+
+/// The views that a program cannot ask for, because they have no reuse identifier.
+fn left_out(view: &Element) -> impl Iterator<Item = &Element> {
+    table::left_out(view).chain(collection::left_out(view))
 }
 
 /// An element and the views inside it, in the order `ibtool` takes connections that are
@@ -2054,7 +2065,7 @@ fn sources(element: &Element, is_xib: bool) -> Result<Vec<&Element>, String> {
     let mut known = sources.clone();
     known.extend(bar_items::bars(element));
     for view in &sources {
-        let apart = prototypes(view).chain(collection::left_out(view));
+        let apart = prototypes(view).chain(left_out(view));
         let apart = apart.flat_map(connections_in);
         known.extend(apart.map(|(source, _)| source));
     }
@@ -6750,6 +6761,47 @@ mod tests {
     }
 
     #[test]
+    fn a_table_cell_without_an_identifier_is_left_out_with_a_warning() {
+        // Headers and footers that are cells, in tables without other prototypes, and a
+        // prototype with connections.
+        let storyboard = source("CellIdentifiers.storyboard");
+        for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
+            let options = Options {
+                minimum_os: Some(target),
+                ..Options::default()
+            };
+            let compiled = compile_for(&storyboard, "", options).expect("compiles");
+            assert_same_catalogue(&compiled, &format!("{folder}CellIdentifiers.storyboardc"));
+        }
+        let bar = "a table without prototype cells cannot have a <tableViewCell> there";
+        assert_eq!(
+            warnings(&storyboard, false),
+            [
+                format!("the tableFooterView ftr-00-hdr is left out: {bar}"),
+                "the <tableViewCell> pr1-00-prt has no reuse identifier, so it is left out"
+                    .to_string(),
+                format!("the tableHeaderView hd3-00-sta is left out: {bar}"),
+            ]
+        );
+
+        // The list of prototypes can also be there without a cell.
+        let table = "<tableView id=\"T-1\"><prototypes/><tableViewCell id=\"C-1\" \
+                     key=\"tableHeaderView\"/></tableView>";
+        assert_eq!(
+            warnings(&scene_with(table), false),
+            [format!("the tableHeaderView C-1 is left out: {bar}")]
+        );
+
+        // A cell can also be a view that is left out for another reason.
+        let table = "<tableView id=\"T-1\"><tableViewCell id=\"C-1\" key=\"backgroundView\"/>\
+                     </tableView>";
+        assert_eq!(
+            warnings(&scene_with(table), false),
+            ["the backgroundView of T-1 is left out: only an outlet can set it"]
+        );
+    }
+
+    #[test]
     fn the_connections_of_a_cell_that_is_left_out_are_left_out() {
         let nib = |inside: &str| {
             let text = format!(
@@ -7083,7 +7135,9 @@ mod tests {
                  content configuration of the {element}"
             )]
         };
-        let cell = format!("<tableViewCell id=\"C-1\">{CONFIGURATION}</tableViewCell>");
+        let cell = format!(
+            "<tableViewCell id=\"C-1\" reuseIdentifier=\"c\">{CONFIGURATION}</tableViewCell>"
+        );
         assert_eq!(
             warned(&format!(
                 "<tableView><prototypes>{cell}</prototypes></tableView>"
@@ -7443,8 +7497,18 @@ mod tests {
                 inside("tableView", "<refreshControl key=\"refreshControl\"/>"),
                 "<refreshControl>",
             ),
-            (prototypes(&[("", "")]), "no reuse identifier"),
             (prototypes(&[("twice", ""), ("twice", "")]), "'twice'"),
+            (
+                inside(
+                    "tableView dataMode=\"prototypes\"",
+                    "<prototypes><tableViewCell id=\"C-1\" reuseIdentifier=\"cell\">\
+                     <tableViewCellContentView key=\"contentView\" id=\"C-2\"><subviews>\
+                     <tableView id=\"T-2\"><tableViewCell id=\"H-2\" key=\"tableHeaderView\"/>\
+                     </tableView></subviews></tableViewCellContentView></tableViewCell>\
+                     </prototypes>",
+                ),
+                "inside another cell",
+            ),
             (
                 prototypes(&[("cell", CONTAINER)]),
                 "<containerView> in a cell",
@@ -7462,7 +7526,7 @@ mod tests {
                     "tableView dataMode=\"static\"",
                     "<sections><tableViewSection id=\"X-1\"/></sections>",
                 ),
-                "<sections>",
+                "static cells outside a table view controller",
             ),
             // `ibtool` itself ends without a message for this one.
             (inside("collectionView", "<cells/>"), "no layout"),

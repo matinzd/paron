@@ -486,6 +486,10 @@ An outlet of a cell can go to the table, to its header, or to a view beside the 
 refuses one to another prototype cell or to a layout guide. The numbers follow the order of the
 cell's own connections.
 
+A cell without a reuse identifier has no entry, but the table's nib still has a proxy for what its
+connections go to. A `tableViewCell` can also be the `tableHeaderView` or the `tableFooterView`. If the
+table has no prototype cells, `ibtool` takes it for one: the table then has no such header or footer.
+
 **Static cells.** The table's nib also has a `UITableViewDataSource`, which the outlet
 `staticDataSource` gives to the controller. It has a `UITableViewSection` for each section,
 and that has a `UITableViewRow` for each cell with the cell's height.

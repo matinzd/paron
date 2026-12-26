@@ -59,7 +59,8 @@ source is used in its place ([`ASSETS.md`](ASSETS.md)).
 * **In a cell with a content configuration:** an outlet to its content view, and a segue, a
   connection or an accessibility setting inside that content view, which is not in the nib.
 * **In a table or a collection view:** two cells with the same reuse identifier, which stop `ibtool`
-  too.
+  too, but not if they are the header and the footer of a table: it then keeps the header. Also
+  prototype cells in a table or a collection view that is inside another cell.
 * **An outlet to a background view that is left out**, because it is inside a table or a cell. `ibtool`
   leaves the outlet out too, without a message.
 * **The controllers of a search or an activity**, a navigation controller inside another, and a
@@ -79,8 +80,10 @@ source is used in its place ([`ASSETS.md`](ASSETS.md)).
 
 These give a warning. `ibtool` drops the same things, most of them without a message:
 
-* **A cell, a header or a footer of a collection view without a reuse identifier**, because no
-  program can ask for it.
+* **A prototype cell, or a header or a footer of a collection view, without a reuse identifier**,
+  because no program can ask for it.
+* **A table cell without a reuse identifier as the header or the footer of a table** that has no
+  prototype cells.
 * **A background view inside a table or a cell** in the document. An outlet to a view beside the
   controller works, which is how Interface Builder sets one.
 * **In the appearance of a bar**, such as `standardAppearance`: the colour, the effect and the
