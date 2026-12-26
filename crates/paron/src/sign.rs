@@ -450,7 +450,7 @@ const RULES_V2: &str = r#"
     </dict>
 "#;
 
-pub(crate) fn base64(data: &[u8]) -> String {
+pub fn base64(data: &[u8]) -> String {
     const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
     for chunk in data.chunks(3) {
@@ -1788,19 +1788,17 @@ pub fn identity_subjects(identity: &SigningIdentity) -> Option<(String, String)>
             &path.to_string_lossy(),
             "-noout",
             "-subject",
+            // One field on each line, because a name can have a comma.
             "-nameopt",
-            "RFC2253",
+            "sep_multiline,sname,utf8",
         ],
         None,
     )
     .ok()?;
     let text = String::from_utf8_lossy(&out).into_owned();
     let field = |name: &str| -> Option<String> {
-        text.split(',').find_map(|part| {
-            let part = part.trim().trim_start_matches("subject=");
-            part.strip_prefix(&format!("{name}="))
-                .map(|v| v.to_string())
-        })
+        let mut lines = text.lines().map(str::trim);
+        lines.find_map(|line| line.strip_prefix(&format!("{name}=")).map(str::to_string))
     };
     Some((field("CN")?, field("OU").unwrap_or_default()))
 }
@@ -2454,7 +2452,7 @@ mod tests {
             "-days",
             "2",
             "-subj",
-            "/CN=Test Signer/OU=ABCDE12345",
+            "/CN=Test, Signer/OU=ABCDE12345",
             "-keyout",
             &key,
             "-out",
@@ -2480,6 +2478,11 @@ mod tests {
             identity: Some(SigningIdentity::parse(&format!("{p12}:x"))),
             ..SignOptions::default()
         };
+        // Also with the `openssl` of macOS, which writes its answer in another way.
+        assert_eq!(
+            identity_subjects(options.identity.as_ref().unwrap()),
+            Some(("Test, Signer".to_string(), "ABCDE12345".to_string()))
+        );
         sign_library(&library, &options).unwrap();
 
         let signed = fs::read(&library).unwrap();

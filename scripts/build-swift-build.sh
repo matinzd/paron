@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
-# Compile the Swift Build that Paron uses, on Linux, for the processor of this computer.
+# Compile the Swift Build that Paron uses, for the processor of this computer.
 #
 #   scripts/build-swift-build.sh <folder for the archive>
+#
+# On a Mac, where only the tests of Paron need it, it makes the folder `swift-build` there and no
+# archive.
 #
 # The archive has only what a build needs. SQLite is in the programs. The libraries of Swift come from
 # the toolchain of the user: with a copy in the programs, Foundation loses a conversion that Swift
@@ -31,6 +34,10 @@ fi
 git apply "$parts"/*.patch
 cp "$parts/Package.resolved" .
 
+if [ "$(uname)" = Darwin ]; then
+    # Another Swift can be the first one on the PATH.
+    PATH=$(dirname "$(xcrun --find swift)"):$PATH
+fi
 export LLBUILD_USE_EMBEDDED_SQLITE=1 LLBUILD_NO_TERMINFO=1
 for product in SWBBuildServiceBundle swbuild; do
     swift build -c release --product "$product" --force-resolved-versions \
@@ -51,6 +58,12 @@ done
 cp .build/checkouts/swift-system/Sources/CSystem/include/LICENSE-liburing.txt \
     "$work/$name/licenses/liburing.txt"
 echo "$version" > "$work/$name/VERSION"
+
+if [ "$(uname)" = Darwin ]; then
+    rm -rf "${out:?}/$name"
+    mv "$work/$name" "$out"
+    exit
+fi
 
 archive=$out/$name-$version-linux-$(uname -m).tar.xz
 tar -C "$work" --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 -c "$name" | xz -T0 -9e > "$archive"

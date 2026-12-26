@@ -424,6 +424,10 @@ fn is_joined(path: &str) -> bool {
         && &start == b"!<arch>\n"
 }
 
+/// How to optimize the code, which the clang of Xcode passes on. For the linker of LLVM it is only
+/// about the size of its own tables, and `-Os` is an error.
+const OPTIMIZATIONS: [&str; 7] = ["-O0", "-O1", "-O2", "-O3", "-Os", "-Oz", "-Ofast"];
+
 /// The arguments for the linker of LLVM.
 fn link_options(args: &[String]) -> Result<Vec<String>> {
     let mut options = Vec::new();
@@ -456,6 +460,7 @@ fn link_options(args: &[String]) -> Result<Vec<String>> {
             // `codesign` runs later. The one of Apple makes the room for a signature itself, and
             // ours takes the room that the linker made.
             "-no_adhoc_codesign" => options.push("-adhoc_codesign".to_string()),
+            level if OPTIMIZATIONS.contains(&level) => {}
             // Without this, the linker takes only the parts that something asks for.
             file if is_joined(file) => options.extend(["-force_load".to_string(), arg.clone()]),
             _ => options.push(arg.clone()),
@@ -496,6 +501,7 @@ fn join(args: &[String]) -> Result<i32> {
                 args.nth(2);
             }
             "-r" | "-demangle" | "-dynamic" | "-no_deduplicate" | "-w" => {}
+            level if OPTIMIZATIONS.contains(&level) => {}
             other if ["-F", "-L", "-l"].iter().any(|it| other.starts_with(it)) => {}
             other => {
                 return Err(refused(format!(
@@ -571,6 +577,12 @@ mod tests {
             options(&["-filelist", &list]),
             ["-force_load", &kit, "-filelist", &list]
         );
+    }
+
+    #[test]
+    fn the_linker_does_not_get_how_to_optimize_the_code() {
+        let options = link_options(&strings(&["-Os", "-ObjC", "-O0", "a.o"])).unwrap();
+        assert_eq!(options, ["-ObjC", "a.o"]);
     }
 
     #[test]

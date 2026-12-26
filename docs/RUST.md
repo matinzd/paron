@@ -41,7 +41,8 @@ crates/
       swift/          what a Swift toolchain for Linux does not have for iOS
     tests/            integration tests against the public API
   vector/             draws PDF and SVG images, with the libraries that needs
-  inventory/          a development tool: what Apple's tools accept, and what `paron` covers
+  inventory/          a development tool: what Apple's tools accept, what `paron` covers,
+                      and how its apps differ from Xcode's
 fixtures/             Xcode projects and compiled artefacts the tests read
 ```
 
@@ -83,6 +84,9 @@ cargo lint      # clippy over every target with warnings as errors
 cargo doc-check # rustdoc with warnings as errors
 make audit      # cargo-audit over Cargo.lock (`cargo install cargo-audit`)
 ```
+
+On a Mac, GitHub also runs the tests that need Xcode, and
+[compares the example apps with Xcode's](SWIFT_BUILD.md#the-comparison-with-xcode).
 
 `Cargo.lock` is committed: this is an application, and the build has to be the
 same one that was tested.
