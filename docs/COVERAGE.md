@@ -9,8 +9,8 @@ Measured against Xcode 27.2 (27B52).
 
 | Area | Xcode supports | Paron supports | Partly | Refused | Differs | Lost |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Storyboard elements | 71 | 28 | 0 | 43 | 0 | 0 |
-| Settings of those elements | 380 | 235 | 5 | 140 | 0 | 0 |
+| Storyboard elements | 71 | 39 | 0 | 32 | 0 | 0 |
+| Settings of those elements | 380 | 297 | 5 | 78 | 0 | 0 |
 | Segues | 9 | 8 | 0 | 1 | 0 | 0 |
 | Layout attributes of a constraint | 20 | 20 | 0 | 0 | 0 | 0 |
 | Control events of an action | 15 | 15 | 0 | 0 | 0 | 0 |
@@ -68,8 +68,8 @@ has are on `view`, and those of a control are on one control.
 | `arView` | Refused | none of its own |
 | `arscnView` | Refused | none of its own |
 | `avPlayerViewController` | Refused | 0 of 1 |
-| `barButtonItem` | Refused | 0 of 15 |
-| `barButtonItemAppearance` | Refused | none of its own |
+| `barButtonItem` | Same | 15 of 15 |
+| `barButtonItemAppearance` | Same | none of its own |
 | `button` | Same | 15 of 16 |
 | `buttonConfiguration` | Same | 13 of 13 |
 | `collectionReusableView` | Same | 0 of 1 |
@@ -89,11 +89,11 @@ has are on `view`, and those of a control are on one control.
 | `label` | Same | 20 of 20 |
 | `lookAroundViewController` | Refused | 0 of 2 |
 | `mapView` | Refused | 0 of 12 |
-| `menu` | Refused | none of its own |
+| `menu` | Same | none of its own |
 | `mtkView` | Refused | 0 of 6 |
-| `navigationBar` | Refused | 0 of 11 |
-| `navigationBarAppearance` | Refused | 0 of 4 |
-| `navigationController` | Same | 2 of 5 |
+| `navigationBar` | Same | 11 of 11 |
+| `navigationBarAppearance` | Same | 4 of 4 |
+| `navigationController` | Same | 5 of 5 |
 | `pageControl` | Same | 5 of 5 |
 | `pageViewController` | Refused | 0 of 4 |
 | `panGestureRecognizer` | Refused | 0 of 2 |
@@ -115,19 +115,19 @@ has are on `view`, and those of a control are on one control.
 | `stepper` | Same | 7 of 7 |
 | `swipeGestureRecognizer` | Refused | 0 of 1 |
 | `switch` | Same | 5 of 5 |
-| `tabBar` | Refused | 0 of 11 |
-| `tabBarAppearance` | Refused | 0 of 3 |
+| `tabBar` | Same | 11 of 11 |
+| `tabBarAppearance` | Same | 3 of 3 |
 | `tabBarController` | Same | none of its own |
-| `tabBarItem` | Refused | 0 of 5 |
-| `tabBarItemAppearance` | Refused | none of its own |
+| `tabBarItem` | Same | 5 of 5 |
+| `tabBarItemAppearance` | Same | none of its own |
 | `tableView` | Same | 20 of 20 |
 | `tableViewCell` | Same | 8 of 9 |
 | `tableViewController` | Same | 1 of 2 |
 | `tapGestureRecognizer` | Refused | 0 of 3 |
 | `textField` | Same | 24 of 24 |
 | `textView` | Same | 10 of 10 |
-| `toolbar` | Refused | 0 of 8 |
-| `toolbarAppearance` | Refused | 0 of 2 |
+| `toolbar` | Same | 8 of 8 |
+| `toolbarAppearance` | Same | 2 of 2 |
 | `view` | Same | 23 of 23 |
 | `viewController` | Same | 9 of 12 |
 | `viewControllerPlaceholder` | Refused | none of its own |
@@ -153,7 +153,7 @@ has are on `view`, and those of a control are on one control.
 
 **`barButtonItem`** (in toolbar items)
 
-* **Refused** (15): `changesSelectionAsPrimaryAction`, `customView`, `enabled`, `hidden`, `image`, `imageInsets`, `largeContentSizeImage`, `largeContentSizeImageInsets`, `menu`, `style`, `systemItem`, `tag`, `tintColor`, `title`, `width`
+* **Same** (15): `changesSelectionAsPrimaryAction`, `customView`, `enabled`, `hidden`, `image`, `imageInsets`, `largeContentSizeImage`, `largeContentSizeImageInsets`, `menu`, `style`, `systemItem`, `tag`, `tintColor`, `title`, `width`
 * **Not tested** (1): `springLoaded`
 
 **`button`** (view)
@@ -250,18 +250,17 @@ has are on `view`, and those of a control are on one control.
 
 **`navigationBar`** (view)
 
-* **Refused** (11): `backIndicatorImage`, `backIndicatorTransitionMaskImage`, `barStyle`, `barTintColor`, `compactAppearance`, `compactScrollEdgeAppearance`, `scrollEdgeAppearance`, `shadowImage`, `standardAppearance`, `tintColor`, `translucent`
+* **Same** (11): `backIndicatorImage`, `backIndicatorTransitionMaskImage`, `barStyle`, `barTintColor`, `compactAppearance`, `compactScrollEdgeAppearance`, `scrollEdgeAppearance`, `shadowImage`, `standardAppearance`, `tintColor`, `translucent`
 * **Not tested** (15): `hasCustomCompactAppearance`, `hasCustomCompactScrollEdgeAppearance`, `hasCustomScrollEdgeAppearance`, `hasCustomStandardAppearance`, `ibPrefersLargeTitles`, `largeTitleFontDescription`, `largeTitleTextColor`, `largeTitleTextShadowColor`, `largeTitleTextShadowHorizontalOffset`, `largeTitleTextShadowVerticalOffset`, `titleFontDescription`, `titleTextColor`, `titleTextShadowColor`, `titleTextShadowHorizontalOffset`, `titleTextShadowVerticalOffset`
 
 **`navigationBarAppearance`** (key navigationBar standardAppearance)
 
-* **Refused** (4): `backButtonAppearance`, `buttonAppearance`, `doneButtonAppearance`, `titlePositionAdjustment`
+* **Same** (4): `backButtonAppearance`, `buttonAppearance`, `doneButtonAppearance`, `titlePositionAdjustment`
 * **Not tested** (12): `largeTitleFontDescription`, `largeTitleTextColor`, `largeTitleTextShadowColor`, `largeTitleTextShadowHorizontalOffset`, `largeTitleTextShadowVerticalOffset`, `titleFontDescription`, `titlePositionHorizontalAdjustment`, `titlePositionVerticalAdjustment`, `titleTextColor`, `titleTextShadowColor`, `titleTextShadowHorizontalOffset`, `titleTextShadowVerticalOffset`
 
 **`navigationController`** (controller)
 
-* **Refused** (3): `hidesBarsOnSwipe`, `hidesBarsWhenKeyboardAppears`, `hidesBarsWhenVerticallyCompact`
-* **Same** (2): `navigationBarHidden`, `toolbarHidden`
+* **Same** (5): `hidesBarsOnSwipe`, `hidesBarsWhenKeyboardAppears`, `hidesBarsWhenVerticallyCompact`, `navigationBarHidden`, `toolbarHidden`
 * **Not tested** (1): `hidesBarsOnTap`
 
 **`pageControl`** (view)
@@ -357,17 +356,17 @@ has are on `view`, and those of a control are on one control.
 
 **`tabBar`** (view)
 
-* **Refused** (11): `backgroundImage`, `barStyle`, `barTintColor`, `itemPositioning`, `itemSpacing`, `itemWidth`, `scrollEdgeAppearance`, `selectedImageTintColor`, `selectionIndicatorImage`, `standardAppearance`, `translucent`
+* **Same** (11): `backgroundImage`, `barStyle`, `barTintColor`, `itemPositioning`, `itemSpacing`, `itemWidth`, `scrollEdgeAppearance`, `selectedImageTintColor`, `selectionIndicatorImage`, `standardAppearance`, `translucent`
 * **Not tested** (3): `hasCustomScrollEdgeAppearance`, `hasCustomStandardAppearance`, `shadowImage`
 
 **`tabBarAppearance`** (key tabBar standardAppearance)
 
-* **Refused** (3): `compactInlineLayoutAppearance`, `inlineLayoutAppearance`, `stackedLayoutAppearance`
+* **Same** (3): `compactInlineLayoutAppearance`, `inlineLayoutAppearance`, `stackedLayoutAppearance`
 * **Not tested** (5): `selectionIndicatorImage`, `selectionIndicatorTintColor`, `stackedItemPositioning`, `stackedItemSpacing`, `stackedItemWidth`
 
 **`tabBarItem`** (in tabBar items)
 
-* **Refused** (5): `badgeColor`, `badgeValue`, `selectedImage`, `systemItem`, `titlePositionAdjustment`
+* **Same** (5): `badgeColor`, `badgeValue`, `selectedImage`, `systemItem`, `titlePositionAdjustment`
 * **Not tested** (3): `springLoaded`, `titlePositionHorizontalAdjustment`, `titlePositionVerticalAdjustment`
 
 **`tableView`** (view)
@@ -403,12 +402,12 @@ has are on `view`, and those of a control are on one control.
 
 **`toolbar`** (view)
 
-* **Refused** (8): `barStyle`, `barTintColor`, `compactAppearance`, `compactScrollEdgeAppearance`, `scrollEdgeAppearance`, `standardAppearance`, `tintColor`, `translucent`
+* **Same** (8): `barStyle`, `barTintColor`, `compactAppearance`, `compactScrollEdgeAppearance`, `scrollEdgeAppearance`, `standardAppearance`, `tintColor`, `translucent`
 * **Not tested** (4): `hasCustomCompactAppearance`, `hasCustomCompactScrollEdgeAppearance`, `hasCustomScrollEdgeAppearance`, `hasCustomStandardAppearance`
 
 **`toolbarAppearance`** (key toolbar standardAppearance)
 
-* **Refused** (2): `buttonAppearance`, `doneButtonAppearance`
+* **Same** (2): `buttonAppearance`, `doneButtonAppearance`
 
 **`view`** (view)
 

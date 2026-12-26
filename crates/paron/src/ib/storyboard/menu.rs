@@ -1,4 +1,4 @@
-//! The menu of a button.
+//! The menu of a button, which can be in a bar.
 
 use std::collections::BTreeSet;
 
@@ -9,6 +9,9 @@ fn children(menu: &Element) -> &[Element] {
     menu.child("children")
         .map_or(&[], |children| &children.children)
 }
+
+/// The elements that can have a menu.
+pub(super) const HOLDERS: [&str; 2] = ["button", "barButtonItem"];
 
 /// The menu of a button.
 pub(super) fn of(button: &Element) -> Option<&Element> {
@@ -24,7 +27,10 @@ pub(super) fn check(root: &Element) -> Result<(), String> {
         let mut all = all.iter();
         all.find(|element| element.attribute("id") == Some(id))
     };
-    for button in all.iter().filter(|element| element.name == "button") {
+    for button in all
+        .iter()
+        .filter(|element| HOLDERS.contains(&element.name.as_str()))
+    {
         let Some(menu) = of(button) else {
             continue;
         };
@@ -69,7 +75,8 @@ pub(super) fn check(root: &Element) -> Result<(), String> {
             }
         }
         let is_on = |name| button.attribute(name) == Some("YES");
-        if is_on("changesSelectionAsPrimaryAction")
+        if button.name == "button"
+            && is_on("changesSelectionAsPrimaryAction")
             && is_on("showsMenuAsPrimaryAction")
             && !held.iter().any(|element| element.name == "command")
         {
@@ -105,8 +112,8 @@ pub(super) fn descendants(root: &Element) -> Vec<&Element> {
 ///
 /// `ibtool` makes up a new identifier each time for a menu without one, and for a command
 /// without a property list. This takes the id in the document, so that the same document
-/// always gives the same nib.
-pub(super) fn object(graph: &mut Graph, menu: &Element) -> Result<usize, String> {
+/// always gives the same nib. `button` is the one that has the menu.
+pub(super) fn object(graph: &mut Graph, menu: &Element, button: &Element) -> Result<usize, String> {
     refuse_attributes(menu, &["key", "title", "identifier", "id", "userLabel"])?;
     refuse_others(menu, &["children", "menuOptions"], &["title", "identifier"])?;
     let id = id_of(menu)?;
@@ -126,8 +133,8 @@ pub(super) fn object(graph: &mut Graph, menu: &Element) -> Result<usize, String>
     let held = children(menu)
         .iter()
         .map(|child| match child.name.as_str() {
-            "menu" => object(graph, child),
-            "command" => command(graph, child),
+            "menu" => object(graph, child, button),
+            "command" => command(graph, child, button.name == "barButtonItem"),
             name => Err(format!("a <{name}> in a <menu> is not supported yet")),
         })
         .collect::<Result<Vec<_>, _>>()?;
@@ -161,7 +168,7 @@ pub(super) fn object(graph: &mut Graph, menu: &Element) -> Result<usize, String>
     Ok(object)
 }
 
-fn command(graph: &mut Graph, command: &Element) -> Result<usize, String> {
+fn command(graph: &mut Graph, command: &Element, is_in_bar: bool) -> Result<usize, String> {
     refuse_attributes(
         command,
         &[
@@ -204,10 +211,18 @@ fn command(graph: &mut Graph, command: &Element) -> Result<usize, String> {
     if graph.context.is_xib() {
         selector = "";
     }
-    attributes.push(("action", at(graph.string(selector))));
+    // In a bar, a command without a property list has none, and an action that nothing
+    // answers to tells it apart.
     let tag = named(command, "propertyListString")?;
-    let tag = tag.unwrap_or_else(|| format!("com.apple.command-tag.ib.{id}"));
-    attributes.push(("propertyList", at(graph.string(&tag))));
+    let action = match (is_in_bar, selector, &tag) {
+        (true, "", None) => format!(".unimplementedUICommandAction-{id}"),
+        _ => selector.to_string(),
+    };
+    attributes.push(("action", at(graph.string(&action))));
+    let made_up = (!is_in_bar).then(|| format!("com.apple.command-tag.ib.{id}"));
+    if let Some(tag) = tag.or(made_up) {
+        attributes.push(("propertyList", at(graph.string(&tag))));
+    }
     let looks = flags(
         keyed(command, "menuElementAttributes", "attributes"),
         &[("disabled", 1), ("destructive", 1 << 1), ("hidden", 1 << 2)],
