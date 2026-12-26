@@ -1,9 +1,6 @@
----
-title: Archive an app
-description: Make an .xcarchive and an .ipa file.
-order: 70
-group: Guides
----
+# Archive an app
+
+Make an .xcarchive and an .ipa file.
 
 ```sh
 paron xcodebuild archive -project MyApp.xcodeproj -scheme MyApp \
@@ -15,11 +12,11 @@ paron xcodebuild archive -project MyApp.xcodeproj -scheme MyApp \
 
 Without `-configuration`, Paron takes the one that the scheme archives with, usually `Release`. On Linux, `-target` works too. On a Mac, Xcode needs a scheme.
 
-To sign the archive on Linux, add the options from [Run on a device](device.md#build-and-sign).
+To sign the archive on Linux, add the options from [Run on a device](DEVICE.md#build-and-sign).
 
 ## What is different from Xcode
 
-The archive has the same files, with a `.dSYM` for each program. These are different on Linux:
+The archive has the same files, with a `.dSYM` for each program. Two `.ipa` files of the same build are the same bytes, because their entries have a fixed time. These are different on Linux:
 
 - An archive is for an app. Paron stops with an error for a framework.
 - The `Info.plist` does not say which Xcode built the app, because Paron did.

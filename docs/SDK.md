@@ -22,7 +22,7 @@ paron sdk prepare --sdk "$(xcrun --sdk iphoneos --show-sdk-path)" --out .sdk-pre
 
 ```sh
 paron sdk pack                            # on the Mac
-paron sdk install ios-sdk-27.2.tar.gz     # on Linux
+paron sdk install ios-sdk-*.tar.gz        # on Linux
 ```
 
 `pack` takes the SDKs for devices and for the simulator from the Xcode that `xcode-select` names,

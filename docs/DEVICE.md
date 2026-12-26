@@ -1,22 +1,77 @@
-# Signing, installing and running on a device
+# Run on a device
 
-## Signing
+Sign the app with your Apple Development certificate, and install it on an iPhone.
 
-This is about Linux. On a Mac, Xcode signs with the keychain and the settings of the project
-([`USAGE.md`](USAGE.md#on-a-mac)).
+An iPhone only installs an app that is signed with a certificate, and with a provisioning profile that names the device. You get both from your Apple developer account.
 
-**Signing works** with an identity, and ad-hoc without one. Ad-hoc:
+## What you need
 
+| File | What it is |
+| --- | --- |
+| `identity.p12` | Your Apple Development certificate with its private key, exported from Keychain Access |
+| `chain.pem` | The certificates of Apple that issued yours |
+| `app.mobileprovision` | The provisioning profile |
+
+Signing uses `openssl`.
+
+> [!NOTE]
+> **This is for Linux**
+>
+> On a Mac, Xcode signs the app with your keychain and the settings of the project. You do not need these files, only this command before [Install and start](#install-and-start):
+>
+> ```sh
+> paron xcodebuild -project MyApp.xcodeproj -target MyApp -configuration Debug \
+>     -sdk iphoneos build
+> ```
+
+## Build and sign
+
+```sh
+export PARON_IDENTITY=identity.p12:password
+paron xcodebuild -project MyApp.xcodeproj -target MyApp -configuration Debug -sdk iphoneos \
+    --certificate-chain chain.pem --profile app.mobileprovision build
 ```
-$ codesign --verify --deep --strict HelloIOSObjC.app
-HelloIOSObjC.app: valid on disk
-HelloIOSObjC.app: satisfies its Designated Requirement
+
+`--identity` does the same as `PARON_IDENTITY`, but a password on the command line is visible to other programs.
+
+If the file has more than one certificate, Paron takes the newest one that is still valid.
+
+Without an identity the app gets an ad-hoc signature, and the build prints a warning. A device does not install such an app.
+
+## Install and start
+
+On a Mac, use `devicectl`:
+
+```sh
+xcrun devicectl device install app --device <udid> \
+    .build/Build/Products/Debug-iphoneos/MyApp.app
+xcrun devicectl device process launch --device <udid> com.example.myapp
 ```
 
-With `--identity <p12>[:password]`, `--certificate-chain <pem>` and
-`--profile <mobileprovision>` the bundle is signed with a real Apple
-Development certificate — `paron` assembles the CMS `SignedData` itself, because
-`openssl cms` cannot emit what Apple's verifier reads:
+On Linux, connect the iPhone and use [`ideviceinstaller`](https://github.com/libimobiledevice/ideviceinstaller). Paron has no install command of its own.
+
+## If the app stops at once
+
+- **It has no scenes.** iOS 26 and later stop an app that only has a `UIApplicationDelegate`. Add `UIApplicationSceneManifest` to the `Info.plist`, and create the window in a `UIWindowSceneDelegate`.
+- **The screen has no texts.** `NSLocalizedString` returns `nil` when the app has no table of strings. Use a text in the code, or add the `.lproj` folder.
+- **Something else.** The crash report says more than the console. Copy the reports from the device to your Mac:
+
+```sh
+xcrun devicectl device copy from --device <udid> \
+    --domain-type systemCrashLogs --source . --destination ./crashes
+```
+
+The report is JSON after its first line. `exception.type` names the signal, and the names in the thread that stopped usually say which rule of iOS it broke.
+
+To see what the app prints while it runs, start it with `--console`:
+
+```sh
+xcrun devicectl device process launch --console --device <udid> com.example.myapp
+```
+
+## How Paron signs
+
+`codesign --verify --strict` of Apple accepts the result:
 
 ```
 $ codesign -dv HelloIOSObjC.app
@@ -28,66 +83,7 @@ Info.plist entries=11
 Sealed Resources version=2 rules=10 files=1
 ```
 
-`PARON_IDENTITY` holds the same `<p12>[:password]` value and is the default for
-`--identity` when building with `-sdk iphoneos`. Simulator builds ignore it. `paron doctor` checks that the file exists.
-
-Two details cost real time and are worth knowing: only certificates that
-actually **issued** the leaf can be in the chain (a keychain holds several
-generations of the intermediate, and the wrong one fails verification with no
-explanation, so `paron` drops them), and
-the two Apple-specific signed attributes (`1.2.840.113635.100.9.1`, `…9.2`)
-must **not** be added — with them a verifier reports the signature as modified.
-
-## Installing
-
-**Installing works.** A bundle built and signed on Linux installs and launches
-on a device:
-
-```
-$ xcrun devicectl device install app --device <udid> HelloIOSObjC.app
-App installed:
-• bundleID: com.example.hello-ios-objc
-$ xcrun devicectl device process launch --device <udid> com.example.hello-ios-objc
-Launched application with com.example.hello-ios-objc bundle identifier.
-```
-
-Signing takes `--identity`, `--certificate-chain` and `--profile`; `paron`
-picks the newest still-valid certificate out of the PKCS#12 (a keychain
-accumulates years of them, and the first is usually the oldest), selects the
-entitlements the app actually asks for, resolves a wildcard profile's
-`application-identifier`, and seals the entitlements in both the XML and DER
-forms. The install itself is `devicectl` on macOS or `ideviceinstaller` on a
-Linux host with the device attached.
-
-## Running on a device
-
-Building and signing are not quite the end of the story: the app has to behave on
-a current system. Two things bit the fixture, and both come from iOS, not from
-`paron`:
-
-* **The scene lifecycle is mandatory.** An app that only implements
-  `UIApplicationDelegate` is *terminated at launch* on iOS 26 and later — not
-  warned about. The system evaluates it in
-  `__UIApplicationEvaluateRuntimeIssueForNoSceneLifecycleAdoption` and traps
-  (`EXC_BREAKPOINT`). A working app declares `UIApplicationSceneManifest` in its
-  `Info.plist` and implements `UIWindowSceneDelegate`, creating its window in
-  `scene:willConnectToSession:options:`.
-* **`NSLocalizedString` returns `nil` without a strings table**, so
-  `label.text = NSLocalizedString(@"…", nil)` gives a blank screen rather than the
-  key. Use a literal, or ship the `.lproj` the string lives in.
-
-When something goes wrong on the device, the console says little and the crash
-report says everything:
-
-```sh
-# Stream the app's output while it runs
-xcrun devicectl device process launch --console --device <udid> <bundle-id>
-
-# Pull the crash reports
-xcrun devicectl device copy from --device <udid> \
-    --domain-type systemCrashLogs --source . --destination ./crashes
-```
-
-The `.ips` report is JSON after the first line: `exception.type` names the signal
-(`EXC_BREAKPOINT` is a trap, not a bad access) and the faulting thread's symbol
-names usually say which runtime rule fired.
+- **The signature.** Paron writes the CMS `SignedData` itself, because `openssl cms` cannot make what the check of Apple reads. The two signed attributes of Apple (`1.2.840.113635.100.9.1` and `…9.2`) must not be in it: with them, the check says that the signature was changed.
+- **The chain.** Only certificates that issued yours can be in it. A keychain has several generations of the one in the middle, and a wrong one fails without a reason, so Paron leaves it out.
+- **The entitlements.** Paron takes the ones that the app asks for, puts the identifier of the app in the place of the wildcard of a profile, and writes them as XML and as DER.
+- **The simulator** needs no identity, so a build for it ignores `PARON_IDENTITY`. `paron doctor` checks that the file exists.

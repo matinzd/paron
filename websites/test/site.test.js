@@ -1,10 +1,10 @@
 // Checks the built site in dist/, so run `npm run build` first.
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { pages as docs } from "../src/pages.js";
 
-const docs = readdirSync("src/content/docs").map((file) => `docs/${file.slice(0, -".md".length)}/`);
-const pages = ["", ...docs];
+const pages = ["", ...docs.map((page) => `docs/${page}/`)];
 const sitemap = readFileSync("dist/sitemap-0.xml", "utf8");
 
 for (const page of pages) {
@@ -28,4 +28,19 @@ test("the picture has the size that the tags give", () => {
   const html = readFileSync("dist/index.html", "utf8");
   assert.ok(html.includes(`<meta property="og:image:width" content="${png.readUInt32BE(16)}">`));
   assert.ok(html.includes(`<meta property="og:image:height" content="${png.readUInt32BE(20)}">`));
+});
+
+test("the pages have the values of the installer", () => {
+  const html = readFileSync("dist/docs/install/index.html", "utf8");
+  const packages = readFileSync("public/install.sh", "utf8").split('packages="')[1].split('"')[0];
+  assert.ok(html.includes(`<code>${packages}</code>`));
+});
+
+test("the start page and the coverage page have the numbers of docs/COVERAGE.md", () => {
+  const report = readFileSync("../docs/COVERAGE.md", "utf8");
+  const [, , total, supported] = report.split("\n").find((line) => line.startsWith("| Storyboard elements |")).split("|").map((cell) => cell.trim());
+  for (const page of ["", "docs/coverage/"]) {
+    const cells = readFileSync(`dist/${page}index.html`, "utf8").split("Storyboard elements</t")[1].split("</tr>")[0];
+    assert.ok(cells.includes(`>${total}</td>`) && cells.includes(`>${supported}</td>`));
+  }
 });

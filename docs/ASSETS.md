@@ -1,34 +1,43 @@
-# Assets and storyboards
+# Storyboards and assets
 
-This is about Linux. On a Mac, Xcode compiles these files.
+Build an app that has storyboards, xibs or an asset catalogue.
 
-`actool` compiles `.xcassets` into `Assets.car`, and `ibtool` compiles a
-`.storyboard` into a `.storyboardc` and a `.xib` into a `.nib`. `paron` compiles
-simple storyboards itself ([`STORYBOARDS.md`](STORYBOARDS.md) records the
-format and what is refused), and the images, colours and app icon of a catalogue. There
-are three ways to build an app that needs these compilers:
+> [!WARNING]
+> **This part is experimental**
+>
+> On Linux, Paron has its own compilers for these files, and they do not know everything that Xcode's know. A build that uses them prints one line that says so. On a Mac, Xcode compiles them.
 
-**1. Compile once on a Mac, commit the artefact.** The compiled form is a static
-file the app reads; regenerate it when the sources change.
+## Let Paron compile them
+
+You do not have to do anything. Paron compiles the storyboards, xibs and asset catalogues of a target during the build. What it does not know stops the build with its name, or gives a warning if the app still works without it. The [known limitations](LIMITATIONS.md#storyboards-and-xibs) have the list, and [Coverage](COVERAGE.md) has every feature by name.
+
+A launch storyboard compiles like any other one. When it has a part that Paron does not know, the app gets an empty launch screen, with a warning, and the build goes on.
+
+## Or compile them once on a Mac
+
+If Paron cannot compile a file, use the result of Apple's compiler. Put the compiled file beside the source, and Paron copies it into the app. You do not have to change the project.
+
+| Source | Compiled file beside it |
+| --- | --- |
+| `Assets.xcassets` | `Assets.car` |
+| `Main.storyboard` | `Main.storyboardc` |
+| `View.xib` | `View.nib` |
+
+For an asset catalogue, run this on the Mac:
 
 ```sh
-actool --output-format human-readable-text --compile Resources \
-    --target-device iphone --platform iphonesimulator \
-    --minimum-deployment-target 17.0 App/Assets.xcassets
-git add Resources/Assets.car
+xcrun actool --output-format human-readable-text --compile Resources \
+    --target-device iphone --platform iphoneos \
+    --minimum-deployment-target 17.0 Resources/Assets.xcassets
 ```
 
-`paron` picks an `Assets.car` sitting beside its `Assets.xcassets` (or a
-`Main.storyboardc` beside `Main.storyboard`, or a `View.nib` beside `View.xib`) and
-ships *that* instead of the
-source, so the project does not even have to change.
+Compile the file again when you change the source. Paron does not notice that the two are different.
 
-**2. Compile on a Mac as part of the build.** A script phase of the project runs any
-command, so a project can fetch the artefacts from a Mac over `ssh` — or a macOS
-CI job can compile them and hand them to the Linux build.
+A script phase of the project can do this too: it runs any command, so it can get the files from a Mac over `ssh`.
 
-**3. Let `paron` compile it.** Image sets, colour sets and the app icon compile into an
-`Assets.car`:
+## What an asset catalogue can have
+
+Image sets, colour sets and the app icon compile into an `Assets.car`:
 
 * PNG, JPEG and HEIC images, by scale and by device (iPhone, iPad, CarPlay), with
   rendering intents and with variants for light, dark and high contrast, in folders with
@@ -52,7 +61,7 @@ for example `Sample@2x.png`, and the build prints a warning. The app finds a PNG
 The result was compared with `actool`'s in the iOS 27.2 simulator: the same images load
 for each scale, device and appearance, a colour has the same components, and the icon
 shows on the home screen.
-[`CAR.md`](CAR.md) records the format.
+The format is in [its own document](CAR.md).
 
 A PDF or an SVG is drawn by [hayro](https://github.com/LaurenzV/hayro) and
 [resvg](https://github.com/linebender/resvg), on a Mac too. The pictures are not the same
@@ -60,7 +69,7 @@ as `actool`'s bit for bit, but the difference is hard to see. In 355 open source
 287 SVG), at three sizes, the average difference of a pixel is less than 1 of 255. The largest is at
 the edges of shapes. The tests compare each picture in
 [`fixtures/VectorImages`](../fixtures/VectorImages) with the one of `actool`.
-[`LIMITATIONS.md`](LIMITATIONS.md#asset-catalogues) says what differs more.
+The [known limitations](LIMITATIONS.md#asset-catalogues) say what differs more.
 
 Text in an SVG is drawn with the Foxit fonts of [PDFium](https://pdfium.googlesource.com/pdfium/),
 which are in `paron` itself. So a picture is the same on each computer, whatever fonts that has.
@@ -90,10 +99,7 @@ measured with about 150 icons that `actool` of Xcode 27.2 compiled:
 In the icons without glass and shadows, the pictures differ by 1 of 255 on average. The test
 compares [`fixtures/IconComposer`](../fixtures/IconComposer) with the picture of `actool`.
 
-A launch storyboard compiles like any other one. When it has a part that `paron` does not know, the
-app gets an empty launch screen, with a warning, and the build goes on.
-
-What is left out or stops the build is in [`LIMITATIONS.md`](LIMITATIONS.md).
+The format of a compiled storyboard is in [its own document](STORYBOARDS.md) too.
 
 ## Names in code
 

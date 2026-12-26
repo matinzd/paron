@@ -2,9 +2,10 @@
 import { getEntry } from "astro:content";
 import Pear from "../images/pear.svg";
 import Layout from "../layouts/Layout.astro";
-import { command, install } from "../site";
+import { command, install, summary, tagline } from "../site.js";
+import { values } from "../values.js";
 
-// The numbers come from the first table of the coverage page.
+// The numbers come from the first table of docs/COVERAGE.md.
 const rows = (await getEntry("docs", "coverage"))!.body!.split("\n").map((line) => line.split("|").map((cell) => cell.trim()));
 const areas = ["Storyboard elements", "Settings of those elements", "Layout attributes of a constraint", "Kinds of set in an asset catalogue"];
 const coverage = areas.map((area) => {
@@ -12,19 +13,20 @@ const coverage = areas.map((area) => {
   if (!row) throw new Error(`The coverage page has no row "${area}"`);
   return row;
 });
+const llvm = values.packages.split(" ").find((name) => name.startsWith("llvm-"));
 // The name that a search engine shows for the site.
 const site = { "@context": "https://schema.org", "@type": "WebSite", name: "Paron", url: Astro.site };
 ---
 <Layout
-  title="Paron: a cross-platform, Xcode-compatible build tool"
-  description="Bring your Xcode project and build your iOS app with one command. Paron is open source, and uses clang, Swift and Apple’s own SDK."
+  title={`Paron: a ${tagline}`}
+  description={`${summary} Paron is open source, and uses clang, Swift and Apple’s own SDK.`}
 >
 <script is:inline type="application/ld+json" set:html={JSON.stringify(site)} />
 <main id="content" class="start">
 <section class="hero">
   <div>
-    <h1>A cross-platform, Xcode-compatible build tool</h1>
-    <p class="lead">Bring your Xcode project and build your iOS app with one command. Paron is open source. It compiles the app with clang and Swift, and links it with Apple’s own SDK, for an iPhone or the simulator.</p>
+    <h1>A {tagline}</h1>
+    <p class="lead">{summary} Paron is open source. It compiles the app with clang and Swift, and links it with Apple’s own SDK, for an iPhone or the simulator.</p>
     <div class="pn-command"><code>{install}</code></div>
     <p class="hint">On Linux, you also need the iOS SDK from a Mac with Xcode. <a href="/docs/install/">Read the install guide</a></p>
     <div class="row">
@@ -42,9 +44,8 @@ const site = { "@context": "https://schema.org", "@type": "WebSite", name: "Paro
   </div>
   <pre class="pn-terminal" tabindex="0" aria-label="What the command prints on Linux" set:html={`<span class="ok">ok</span>    clang            <span class="muted">/usr/bin/clang</span>
 <span class="ok">ok</span>    swiftc           <span class="muted">/usr/bin/swiftc</span>
-<span class="ok">ok</span>    ld64.lld         <span class="muted">/usr/lib/llvm-21/bin/ld64.lld</span>
-<span class="ok">ok</span>    iOS SDK          iOS 27.2
-<span class="ok">ok</span>    Swift modules    6.4.2
+<span class="ok">ok</span>    ld64.lld         <span class="muted">/usr/lib/${llvm}/bin/ld64.lld</span>
+<span class="ok">ok</span>    iOS SDK          iOS ${values.xcode}
 
 Everything a build needs is present.`} />
 </section>

@@ -1,42 +1,42 @@
 ---
-import { getCollection, render } from "astro:content";
-import { groups } from "../../content.config";
+import { getEntry, render } from "astro:content";
 import Layout from "../../layouts/Layout.astro";
+import { groups, pages } from "../../pages.js";
 
 export async function getStaticPaths() {
-  const pages = (await getCollection("docs")).sort((a, b) => a.data.order - b.data.order);
-  return pages.map((page, i) => ({
-    params: { page: page.id },
-    props: { page, pages, previous: pages[i - 1], next: pages[i + 1] },
+  const all = await Promise.all(pages.map(async (id) => {
+    const { Content, headings, remarkPluginFrontmatter } = await render((await getEntry("docs", id))!);
+    return { id, title: remarkPluginFrontmatter.title, description: remarkPluginFrontmatter.description, Content, headings };
   }));
+  return all.map((page, i) => ({ params: { page: page.id }, props: { page, all, previous: all[i - 1], next: all[i + 1] } }));
 }
-const { page, pages, previous, next } = Astro.props;
-const { Content, headings } = await render(page);
+const { page, all, previous, next } = Astro.props;
+const sections = page.headings.filter((heading) => heading.depth === 2);
 ---
-<Layout title={`${page.data.title} - Paron`} description={page.data.description}>
+<Layout title={`${page.title} - Paron`} description={page.description}>
 <div class="docs">
   <details class="pages">
     <summary>All pages</summary>
     <nav class="pn-menu" aria-label="Documentation">
-      {groups.map((group) => <>
+      {Object.entries(groups).map(([group, ids]) => <>
         <h2>{group}</h2>
         <ul>
-          {pages.filter((p) => p.data.group === group).map((p) =>
-            <li><a href={`/docs/${p.id}/`} aria-current={p.id === page.id ? "page" : undefined}>{p.data.title}</a></li>)}
+          {all.filter(({ id }) => ids.includes(id)).map(({ id, title }) =>
+            <li><a href={`/docs/${id}/`} aria-current={id === page.id ? "page" : undefined}>{title}</a></li>)}
         </ul>
       </>)}
     </nav>
   </details>
   <main id="content" class="text">
-    <h1>{page.data.title}</h1>
-    <p class="lead">{page.data.description}</p>
-    {page.data.contents && <nav class="contents" aria-label="On this page">
-      <ul>{headings.filter((h) => h.depth === 2).map((h) => <li><a href={`#${h.slug}`}>{h.text}</a></li>)}</ul>
+    <h1>{page.title}</h1>
+    <p class="lead">{page.description}</p>
+    {groups.Reference.includes(page.id) && sections.length > 2 && <nav class="contents" aria-label="On this page">
+      <ul>{sections.map((h) => <li><a href={`#${h.slug}`}>{h.text}</a></li>)}</ul>
     </nav>}
-    <Content />
+    <page.Content />
     <nav class="next" aria-label="Next and previous page">
-      {previous && <a href={`/docs/${previous.id}/`}><span>Previous</span>{previous.data.title}</a>}
-      {next && <a class="on" href={`/docs/${next.id}/`}><span>Next</span>{next.data.title}</a>}
+      {previous && <a href={`/docs/${previous.id}/`}><span>Previous</span>{previous.title}</a>}
+      {next && <a class="on" href={`/docs/${next.id}/`}><span>Next</span>{next.title}</a>}
     </nav>
   </main>
 </div>

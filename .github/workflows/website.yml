@@ -1,13 +1,13 @@
 name: Website
 
-# Each change of the website is built and checked. A push to master also puts it
-# online on paron.dev, with GitHub Pages.
+# Each change of the website, and of the documents that it reads, is built and
+# checked. A push to master also puts it online on paron.dev, with GitHub Pages.
 on:
   push:
     branches: [master]
-    paths: [websites/**, .github/workflows/website.yml]
+    paths: [websites/**, docs/**, .github/workflows/website.yml]
   pull_request:
-    paths: [websites/**, .github/workflows/website.yml]
+    paths: [websites/**, docs/**, .github/workflows/website.yml]
 
 # A new commit stops the older run of a pull request. A run on master finishes,
 # so that a deployment is never stopped halfway.

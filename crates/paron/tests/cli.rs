@@ -4,6 +4,7 @@
 //! that is silently ignored, or a subcommand that exits 0 after doing nothing,
 //! would only be noticed by hand.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -23,6 +24,27 @@ fn help_lists_the_commands_and_succeeds() {
     for expected in ["--dump", "xcodebuild", "test", "resources"] {
         assert!(text.contains(expected), "help omits {expected}: {text}");
     }
+}
+
+/// `docs/COMMANDS.md` has the subcommands of `--help`, not more and not fewer.
+#[test]
+fn the_document_has_each_command() {
+    let (_, help, _) = paron(&["--help"]);
+    let (_, commands) = help.split_once("subcommands:\n").expect("the list");
+    let first_word = |line: &str| line.split(' ').next().map(str::to_string);
+    let listed: BTreeSet<_> = commands
+        .lines()
+        .filter_map(|line| line.strip_prefix("  ")?.split_once("  "))
+        .filter_map(|(name, _)| first_word(name))
+        .filter(|name| !name.is_empty())
+        .collect();
+    let documented: BTreeSet<_> = include_str!("../../../docs/COMMANDS.md")
+        .lines()
+        .filter_map(|line| first_word(line.strip_prefix("| `paron ")?))
+        .map(|name| name.trim_end_matches('`').to_string())
+        .collect();
+    assert!(listed.contains("xcodebuild"));
+    assert_eq!(documented, listed);
 }
 
 /// The installer names the download, so it changes with each release.

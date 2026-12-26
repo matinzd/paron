@@ -7,10 +7,13 @@ use crate::record::Record;
 
 const HEAD: &str = "# Coverage
 
-How much of what Apple's tools accept does `paron` handle? This file is generated: do not
-edit it. `make coverage` writes it again, on any machine, and a test fails when it is out
-of date. What a gap means for an app is in [`LIMITATIONS.md`](LIMITATIONS.md), and what
-comes next is in [`PLAN.md`](PLAN.md).
+How much of what Apple's tools accept Paron handles, counted by a script.
+
+<!-- This file is generated: do not edit it. `make coverage` writes it again, on any machine, and
+a test fails when it is out of date. The website reads it too. -->
+
+What a gap means for an app is in the [known limitations](LIMITATIONS.md), and what comes next is
+in the [plan](PLAN.md).
 
 ";
 

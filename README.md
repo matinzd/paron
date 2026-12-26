@@ -37,8 +37,8 @@ for Linux or macOS, and says what else a computer needs. Then `paron doctor` say
 Build an app on Linux:
 
 ```sh
-paron sdk pack                            # on a Mac: makes ios-sdk-27.2.tar.gz
-paron sdk install ios-sdk-27.2.tar.gz     # on Linux, once
+paron sdk pack                       # on a Mac: makes one file, ios-sdk-….tar.gz
+paron sdk install ios-sdk-*.tar.gz   # on Linux, once
 paron xcodebuild -project MyApp.xcodeproj -target MyApp -sdk iphoneos build
 #   ** BUILD SUCCEEDED **
 ```
@@ -63,7 +63,11 @@ The container image is `docker/Dockerfile.linux-build`.
 | See what works | [`FEATURES.md`](docs/FEATURES.md) |
 | See how much of Apple's tools is covered | [`COVERAGE.md`](docs/COVERAGE.md) |
 | See what does not work | [`LIMITATIONS.md`](docs/LIMITATIONS.md) |
-| Build, test, archive, and run in the simulator | [`USAGE.md`](docs/USAGE.md) |
+| Install Paron and the iOS SDK | the [install guide](https://paron.dev/docs/install/) |
+| Build an app, or check a project first | [`BUILD.md`](docs/BUILD.md) |
+| Run in the simulator, and run tests | [`SIMULATOR.md`](docs/SIMULATOR.md) |
+| Archive an app | [`ARCHIVE.md`](docs/ARCHIVE.md) |
+| Look up a command, an option or an exit code | [`COMMANDS.md`](docs/COMMANDS.md) |
 | Sign, install and run on a device | [`DEVICE.md`](docs/DEVICE.md) |
 | Build Swift apps on Linux | [`SWIFT.md`](docs/SWIFT.md) |
 | Use asset catalogues and storyboards | [`ASSETS.md`](docs/ASSETS.md) |

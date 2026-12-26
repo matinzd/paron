@@ -9,6 +9,9 @@ set -eu
 
 version=0.1.0-alpha.4
 swift=6.4
+# The first Ubuntu with the packages below, and the oldest glibc that the download runs with.
+ubuntu=26.04
+glibc=2.35
 # The linker and its tools, the libraries of C++ that Swift needs, what checks a download of Swift, and
 # what Swift needs to get packages.
 packages="lld-21 llvm-21 build-essential ca-certificates git gnupg openssl unzip"
@@ -50,7 +53,7 @@ install_paron() {
     from=${PARON_DOWNLOAD:-https://github.com/matinzd/paron/releases/download/v$version}
     curl -fL --progress-bar -o "$new/paron.tar.xz" "$from/paron-$system.tar.xz"
     tar -xJf "$new/paron.tar.xz" -C "$new"
-    "$new/paron/bin/paron" --version || stop "Paron does not start here. It needs glibc 2.35 or newer, as in Ubuntu 22.04"
+    "$new/paron/bin/paron" --version || stop "Paron does not start here. It needs glibc $glibc or newer"
     mkdir -p ~/.local/bin ~/.local/lib
     rm -rf ~/.local/lib/paron
     mv "$new/paron/lib/paron" ~/.local/lib/
@@ -72,20 +75,19 @@ add_to_path() {
     changed=$settings
 }
 
-# Ubuntu has lld-21 and llvm-21 since 26.04.
-has_llvm_21() (
+has_packages() (
     # shellcheck source=/dev/null
     . /etc/os-release 2>/dev/null || exit 1
-    [ "$ID" = ubuntu ] && [ "${VERSION_ID%%.*}" -ge 26 ]
+    [ "$ID" = ubuntu ] && [ "${VERSION_ID%%.*}" -ge "${ubuntu%%.*}" ]
 )
 
 install_packages() {
     # shellcheck disable=SC2086 # Each word is a package.
     if dpkg -s $packages >/dev/null 2>&1; then return; fi
     say "A build needs these packages: $packages"
-    if ! has_llvm_21; then
+    if ! has_packages; then
         echo "Install them yourself. Your system can have other names for them."
-        echo "For an older Ubuntu and for Debian, lld-21 and llvm-21 are at https://apt.llvm.org"
+        echo "For an older Ubuntu and for Debian, the ones of LLVM are at https://apt.llvm.org"
         return
     fi
     if ask "Install them with apt?"; then

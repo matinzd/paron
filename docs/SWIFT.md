@@ -1,12 +1,16 @@
-# Swift for iOS on Linux
+# Swift on Linux
 
-The compiler of a Swift toolchain for Linux can make code for iOS. The files around it are for
-Linux. `paron` adds what is missing when it builds, and nothing of this is needed on a Mac. The code is in [`crates/paron/src/swift`](../crates/paron/src/swift/mod.rs).
+What Paron adds to a Swift toolchain for Linux, so that it can build for iOS.
+
+The compiler of the toolchain can make code for iOS, but the files around it are for Linux. `paron`
+adds what is missing when it builds. Nothing of this is needed on a Mac, because Xcode has it all. The
+code is in [`crates/paron/src/swift`](../crates/paron/src/swift/mod.rs).
 
 ## What you need
 
-* A toolchain from swift.org with the major and minor version of the SDK's compiler: 6.4 for an
-  Xcode 27 SDK. The `swift:6.4` container has one.
+* A toolchain from swift.org with the major and minor version of the SDK's compiler.
+  [Install](INSTALL.md#what-else-you-need) says which one that is. Another version is refused before
+  anything compiles.
 * `lld-21`. The toolchain has an `ld64.lld` too, but that one refuses to link for iOS. `paron`
   takes another one when it finds it.
 * An SDK that `paron sdk pack` copied out of Xcode, on the Mac.
@@ -21,8 +25,9 @@ Linux. `paron` adds what is missing when it builds, and nothing of this is neede
 | The function behind `#available` | `undefined symbol: ___isPlatformVersionAtLeast`, also from Objective-C | Links [a small one](../crates/paron/src/swift/availability.c) that asks the system |
 | `libswiftCompatibility56.a`, for iOS 15.0 to 15.3 | An undefined symbol | `paron sdk prepare` copies it from Xcode. Without it, the build stops and says so |
 
-The first build with a toolchain compiles the macros, which takes about ten seconds. They stay
-in `$XDG_CACHE_HOME/paron/swift`, or `~/.cache/paron/swift`. You can delete that folder.
+The first build with a toolchain can take a few minutes, and the next ones are much faster. `paron`
+compiles its macros, and the compiler compiles the Swift modules of the SDK. The macros stay in
+`$XDG_CACHE_HOME/paron/swift`, or `~/.cache/paron/swift`. You can delete that folder.
 
 ## The macros
 
@@ -40,8 +45,8 @@ functions that Apple's accepts, so they are hidden from it and put back:
 | Foundation | `#Predicate`, `#Expression`, `#bundle` |
 | Observation | `@Observable` and the others: the toolchain has them |
 
-A macro that is not in this table stops the build with its name
-([`LIMITATIONS.md`](LIMITATIONS.md)).
+A macro that is not in this table stops the build with its name. What else is not possible is in the
+[known limitations](LIMITATIONS.md#projects-and-toolchain).
 
 The macros also give the errors and warnings that Apple's give, at the same places. Three things
 are different on purpose:
