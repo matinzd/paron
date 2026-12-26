@@ -68,6 +68,8 @@ pub(super) fn settle(element: &mut Element) {
         .into_iter()
         .partition(is_cell);
     element.children = children;
+    // The document can have an empty list already.
+    element.children.retain(|child| child.name != "prototypes");
     element.children.push(Element {
         name: "prototypes".to_string(),
         children: cells,

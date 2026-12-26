@@ -759,12 +759,12 @@ pub fn target_warning(minimum_os: Option<&str>) -> Option<String> {
 /// The screen still works without it. A scene that nothing leads to says nothing.
 pub fn warnings(document: &Element, is_base: bool) -> Vec<String> {
     let mut document = without_unused_scenes(document);
+    text::settle(&mut document);
     if document.child("scenes").is_some() {
         table::settle(&mut document);
     }
-    text::settle(&mut document);
-    let document = &document;
     let mut warnings = Vec::new();
+    let document = &document;
     if is_base {
         text::lost_in_base(document, &mut warnings);
     }
@@ -6782,6 +6782,14 @@ mod tests {
                     .to_string(),
                 format!("the tableHeaderView hd3-00-sta is left out: {bar}"),
             ]
+        );
+
+        // The list of prototypes can also be there without a cell.
+        let table = "<tableView id=\"T-1\"><prototypes/><tableViewCell id=\"C-1\" \
+                     key=\"tableHeaderView\"/></tableView>";
+        assert_eq!(
+            warnings(&scene_with(table), false),
+            [format!("the tableHeaderView C-1 is left out: {bar}")]
         );
 
         // A cell can also be a view that is left out for another reason.
