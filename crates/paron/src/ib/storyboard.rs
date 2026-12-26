@@ -26,6 +26,8 @@ use text::attributed_text;
 mod bar_items;
 mod collection;
 mod controls;
+mod effect;
+mod framework;
 mod gesture;
 mod guides;
 mod input;
@@ -596,6 +598,8 @@ pub fn warnings(document: &Element, is_base: bool) -> Vec<String> {
     menu::left_out(document, &mut warnings);
     bar_items::left_out(document, &mut warnings);
     gesture::left_out(document, &mut warnings);
+    effect::left_out(document, &mut warnings);
+    framework::left_out(document, &mut warnings);
     collection::warn_of_left_out(document, &mut warnings);
     for constraint in menu::descendants(document) {
         let is_used =
@@ -991,10 +995,6 @@ impl<'a> Graph<'a> {
         entries
     }
 
-    fn is_view(&self, object: usize) -> bool {
-        !self.objects[object].class.ends_with("LayoutGuide")
-    }
-
     /// How far a margin of a view is from the edge, or the center, with this
     /// `NSLayoutAttribute`.
     fn margin(&self, view: usize, edge: u8) -> f64 {
@@ -1365,6 +1365,7 @@ fn held_views(element: &Element, is_in_cell: bool) -> Vec<&Element> {
             .into_iter()
             .collect(),
         "collectionViewCell" => collection::content_view(element).into_iter().collect(),
+        "visualEffectView" => effect::content_view(element).into_iter().collect(),
         name if name.ends_with("Controller") => view_of(element).into_iter().collect(),
         _ => {
             let mut held = bar_items::held(element);
@@ -1457,14 +1458,21 @@ fn walk(root: &Element, is_mirrored: bool) -> Vec<&Element> {
 }
 
 /// The rank of what a nib only refers to.
-const OUTSIDE: usize = 1;
+const OUTSIDE: usize = 6;
 
 /// Where the class of an object comes among the ones a nib connects. `ibtool` sorts by the
 /// names of its own classes, which an object with a class of the app keeps.
 fn class_rank(element: &Element) -> usize {
     [
+        "arscnView",
+        "arskView",
+        "glkView",
         "constraint",
+        "mapView",
+        "mtkView",
         "", // This is `OUTSIDE`.
+        "sceneKitView",
+        "skView",
         "activityIndicatorView",
         "barButtonItem",
         "barButtonItemGroup",
@@ -1514,6 +1522,8 @@ fn class_rank(element: &Element) -> usize {
         "view",
         "viewController",
         "viewLayoutGuide",
+        "visualEffectView",
+        "wkWebView",
     ]
     .iter()
     .position(|name| *name == element.name)
@@ -2574,7 +2584,13 @@ fn view_nib(scene: &Scene, view: &Element, context: Context) -> Result<Nib, Stri
     graph.ids.insert(OWNER.to_string(), owner);
 
     let tree = view_tree(&mut graph, view, Some(scene))?;
-    top_level.extend(&tree);
+    // The objects at the top are in the order of their classes.
+    let place = if class_rank(view) < OUTSIDE {
+        0
+    } else {
+        top_level.len()
+    };
+    top_level.splice(place..place, tree.iter().copied());
     let mut connected = connections(&mut graph, scene.controller, Some(scene))?;
     if let [_, source] = tree[..] {
         // The first of the outlets, which come after the collections.
@@ -2602,6 +2618,10 @@ struct Scope<'a> {
     cell_labels: BTreeSet<&'a str>,
     /// The content views of the cells of a collection view.
     collection_content: BTreeSet<&'a str>,
+    /// The content view of each effect view, with that view.
+    effect_content: BTreeMap<&'a str, &'a Element>,
+    /// What the constraints of ordinary views relate, with the constraint.
+    related_outside: BTreeMap<&'a str, &'a Element>,
     /// The view that each text view is in, which can have its tint. The bars of a table are
     /// not in here.
     text_view_holders: BTreeMap<&'a str, &'a Element>,
@@ -2626,6 +2646,17 @@ fn build_tree<'a>(
     scope.unnamed = graph.string("");
     scope.root = root.attribute("id");
     declare(graph, root, scope)?;
+    for (content, constraint) in &scope.related_outside {
+        if let Some(effect) = scope.effect_content.get(content) {
+            return Err(format!(
+                "the constraint {} relates a view to the content view of the <visualEffectView> \
+                 {}. An app built with Xcode stops when it loads that. Relate the view to the \
+                 effect view instead",
+                id_of(constraint)?,
+                id_of(effect)?
+            ));
+        }
+    }
     if let Some(scene) = scope.scene {
         guides::declare(graph, scene)?;
     }
@@ -2731,13 +2762,13 @@ fn declare<'a>(
     if let Some(margins) = Margins::of(element)? {
         graph.margins.insert(view, margins);
     }
-    if let Some(guide) = safe_area(element) {
-        let object = graph.reserve("UILayoutGuide");
+    let safe_area = safe_area(element).map(|guide| (guide, "UILayoutGuide"));
+    let guides = scroll::guides(element).map(|guide| (guide.element, guide.class));
+    for (guide, class) in safe_area.into_iter().chain(guides) {
+        let object = graph.reserve(class);
         graph.ids.insert(id_of(guide)?.to_string(), object);
-    }
-    for guide in scroll::guides(element) {
-        let object = graph.reserve(guide.class);
-        graph.ids.insert(id_of(guide.element)?.to_string(), object);
+        let placeholder = empty_guide(graph, scope.unnamed);
+        graph.listed_guides.insert(object, placeholder);
     }
     collection::declare(graph, element)?;
     for constraint in constraints(element) {
@@ -2758,6 +2789,19 @@ fn declare<'a>(
     let content = collection::content_view(element);
     let content = content.and_then(|content| content.attribute("id"));
     scope.collection_content.extend(content);
+    let content = effect::content_view(element);
+    let content = content.and_then(|content| content.attribute("id"));
+    scope.effect_content.extend(content.map(|id| (id, element)));
+    let is_ordinary = !["visualEffectView", "tableViewCellContentView"]
+        .contains(&element.name.as_str())
+        && !scope.effect_content.contains_key(id);
+    for constraint in constraints(element).filter(|_| is_ordinary) {
+        let items = ["firstItem", "secondItem"].map(|item| constraint.attribute(item));
+        let items = items.into_iter().flatten();
+        scope
+            .related_outside
+            .extend(items.map(|item| (item, constraint)));
+    }
     let text_views = parts(element).into_iter();
     let text_views =
         text_views.filter(|part| part.name == "textView" && element.name != "tableView");
@@ -2779,6 +2823,7 @@ fn parts(element: &Element) -> Vec<&Element> {
             .into_iter()
             .collect(),
         "collectionViewCell" => collection::content_view(element).into_iter().collect(),
+        "visualEffectView" => effect::content_view(element).into_iter().collect(),
         _ => subviews(element).iter().collect(),
     }
 }
@@ -2786,9 +2831,11 @@ fn parts(element: &Element) -> Vec<&Element> {
 /// The stock class of a view.
 fn class_of_view(scope: &Scope, element: &Element) -> Result<&'static str, String> {
     let class = class_for_element(&element.name)?;
-    let is_in_cell = element
-        .attribute("id")
-        .is_some_and(|id| scope.cell_labels.contains(id));
+    let id = element.attribute("id");
+    if id.is_some_and(|id| scope.effect_content.contains_key(id)) {
+        return Ok("_UIVisualEffectContentView");
+    }
+    let is_in_cell = id.is_some_and(|id| scope.cell_labels.contains(id));
     Ok(if class == "UILabel" && is_in_cell {
         "UITableViewLabel"
     } else {
@@ -2814,8 +2861,8 @@ fn build_view(
     if element.name == "tableViewCell" {
         children.push(table::separator(graph, element, frame)?);
     }
-    let has_guides =
-        is_scene_view && ["view", "scrollView", "stackView"].contains(&element.name.as_str());
+    let has_guides = is_scene_view
+        && ["view", "scrollView", "stackView", "glkView"].contains(&element.name.as_str());
     // `ibtool` has it for a header or a footer of a collection view too.
     let is_bar = element.name == "collectionReusableView" && scope.root == element.attribute("id");
     let can_have_safe_area = has_guides || is_bar;
@@ -2835,7 +2882,12 @@ fn build_view(
         element,
         frame,
         object,
-        &installed_views,
+        if element.name == "visualEffectView" {
+            // Its content view has a place of its own.
+            &[]
+        } else {
+            &installed_views
+        },
         &guides,
     )?;
     runtime_attributes(graph, element, object)?;
@@ -2858,22 +2910,38 @@ fn build_view(
         "navigationBar" | "tabBar" | "toolbar" => {
             (first, children) = bar_items::bar(graph, element, object, &mut attributes)?;
         }
+        "visualEffectView" => effect::attributes(graph, element, &mut attributes)?,
+        name if framework::class(name).is_some() => {
+            framework::attributes(graph, element, &mut attributes)?;
+        }
         _ => controls::attributes(graph, element, &mut attributes)?,
     }
     let (absent, installed) = variation::installed_constraints(graph, element, &scope.presence)?;
     let in_bar = bar_items::views(bar_items::held(element));
     let in_bar = in_bar.into_iter().map(|view| Ok(graph.ids[id_of(view)?]));
     let in_bar = in_bar.collect::<Result<Vec<_>, String>>()?;
+    let content = effect::content_view(element);
+    let shown = content
+        .map(|content| shown_in(graph, content))
+        .transpose()?
+        .unwrap_or_default();
     installed_views.extend(&in_bar);
+    installed_views.extend(&shown);
+    let kind = match element.name.as_str() {
+        "visualEffectView" => variation::Kind::Effect,
+        "tableViewCellContentView" => variation::Kind::CellContent,
+        _ if scope.effect_content.contains_key(id_of(element)?) => variation::Kind::EffectContent,
+        _ => variation::Kind::Plain,
+    };
     let can_hold = variation::Held {
         views: match in_bar.is_empty() {
-            true => children.clone(),
+            true => [&*children, &*shown].concat(),
             false => in_bar,
         },
         installed_views,
         constraints: held,
         installed: installed.clone(),
-        is_cell_content: element.name == "tableViewCellContentView",
+        kind,
     };
     variation::view(graph, scope, element, can_hold)?;
     name_class(graph, element, stock_class, &mut attributes);
@@ -2885,13 +2953,15 @@ fn build_view(
     let safe_area = has_safe_area.then(|| safe_area(element));
     let declared = scroll::guides(element).map(|guide| Some(guide.element));
     for guide in safe_area.into_iter().chain(declared) {
-        let placeholder = empty_guide(graph, scope.unnamed);
-        contents.push(placeholder);
-        if let Some(guide) = guide {
-            graph
-                .listed_guides
-                .insert(graph.ids[id_of(guide)?], placeholder);
-        }
+        contents.push(match guide {
+            Some(guide) => graph.listed_guides[&graph.ids[id_of(guide)?]],
+            None => empty_guide(graph, scope.unnamed),
+        });
+    }
+    if element.name == "visualEffectView" {
+        // What the content view shows is beside it.
+        contents.splice(..0, children.drain(..));
+        contents.extend(shown);
     }
     contents.extend(first);
     contents.extend(absent);
@@ -2926,6 +2996,14 @@ fn build_view(
     Ok(())
 }
 
+/// The views in a view that are there where the lists of the size classes are not read.
+fn shown_in(graph: &Graph, element: &Element) -> Result<Vec<usize>, String> {
+    let absent = variation::absent_views(graph.context.size_classes, element)?;
+    let views = parts(element).into_iter().map(id_of);
+    let views = views.filter(|id| !id.as_ref().is_ok_and(|id| absent.contains(id)));
+    views.map(|id| Ok(graph.ids[id?])).collect()
+}
+
 /// What every kind of view carries, and the constraints this one holds.
 fn view_attributes(
     graph: &mut Graph,
@@ -2958,6 +3036,7 @@ fn view_attributes(
         None if element.name == "tableView" && !variation::changes(element, "backgroundColor") => {
             table::background(graph, element)
         }
+        None if framework::is_scene_kit(element) => Some(white(graph)),
         background => background,
     };
     attributes.extend(background.map(|colour| ("UIBackgroundColor", at(colour))));
@@ -2969,6 +3048,7 @@ fn view_attributes(
     // A search bar goes by what is behind it, whatever the document says.
     let is_opaque = match element.name.as_str() {
         "navigationBar" | "searchBar" => is("translucent", "NO"),
+        _ if framework::is_sprite_kit(element) => !is("allowsTransparency", "YES"),
         _ => !is("opaque", "NO") && !is_symbol,
     };
     if is_opaque {
@@ -3021,6 +3101,9 @@ fn view_attributes(
     };
     if mask != 0 {
         attributes.push(("UIAutoresizingMask", Value::Small(mask)));
+    }
+    if element.name == "visualEffectView" || scope.effect_content.contains_key(id) {
+        attributes.push(("UIShouldNotAdaptToMaterials", Value::Empty));
     }
     if let Some(alpha) = number_attribute(element, "alpha")? {
         attributes.push(("UIAlpha", Value::Number(alpha as f32)));
@@ -3134,10 +3217,20 @@ fn view_attributes(
 fn tint(graph: &mut Graph, scope: &Scope, element: &Element) -> Result<Option<usize>, String> {
     let is_scene_view = scope.scene.is_some() && scope.root == element.attribute("id");
     let is_own = keyed(element, "color", "tintColor").is_some();
+    let id = element.attribute("id");
+    let effect = id.and_then(|id| scope.effect_content.get(id));
+    if let Some(vibrancy) = effect.and_then(|view| view.child("vibrancyEffect")) {
+        return effect::tint(graph, vibrancy).map(Some);
+    }
     match graph.context.document {
         Some(document) if is_scene_view && !is_own => colour_of(graph, document, "tintColor"),
         _ => colour_of(graph, element, "tintColor"),
     }
+}
+
+/// The white that some views have where the document has no colour.
+fn white(graph: &mut Graph) -> usize {
+    named_colour(graph, "whiteColor", Components::Grey(1.0), 1.0)
 }
 
 /// How firmly a new object of the class keeps to the size of its content, across and
@@ -3330,8 +3423,10 @@ fn constraint(graph: &mut Graph, element: &Element, owner: usize) -> Result<usiz
     }
 
     let object = graph.ids[id];
-    // The nib lists a view that a constraint further out relates before its siblings.
-    related.retain(|item| graph.is_view(*item));
+    // The nib lists what a constraint further out relates before its siblings.
+    for item in &mut related {
+        *item = graph.listed_guides.get(item).copied().unwrap_or(*item);
+    }
     graph.contents.insert(object, related);
     graph.fill(object, attributes);
     variation::constraint(graph, element, object)?;
@@ -3458,7 +3553,11 @@ fn class_for_element(name: &str) -> Result<&'static str, String> {
         "progressView" => "UIProgressView",
         "pageControl" => "UIPageControl",
         "activityIndicatorView" => "UIActivityIndicatorView",
-        other => return Err(format!("<{other}> is not supported yet")),
+        "visualEffectView" => "UIVisualEffectView",
+        other => match framework::class(other) {
+            Some(class) => class,
+            None => return Err(format!("<{other}> is not supported yet")),
+        },
     })
 }
 
@@ -4239,7 +4338,8 @@ impl Margins {
         }
         let directional = directional_margins(element);
         let Some(margins) = directional.or(keyed(element, "edgeInsets", "layoutMargins")) else {
-            return Ok((element.name == "stackView").then_some(Margins::equal(0.0)));
+            let has_none = ["stackView", "mapView"].contains(&element.name.as_str());
+            return Ok(has_none.then_some(Margins::equal(0.0)));
         };
         Margins::read(margins, directional.is_some()).map(Some)
     }
@@ -4404,9 +4504,23 @@ fn accessibility(graph: &mut Graph, element: &Element, object: usize) -> Result<
         ("causesPageTurn", 1 << 14),
         ("header", 1 << 16),
     ];
+    /// The elements that a `.strings` file can translate the accessibility texts of.
+    const TRANSLATED: [&str; 10] = [
+        "button",
+        "imageView",
+        "label",
+        "progressView",
+        "slider",
+        "switch",
+        "tableViewCell",
+        "textField",
+        "textView",
+        "view",
+    ];
     let Some(settings) = keyed(element, "accessibility", "accessibilityConfiguration") else {
         return Ok(());
     };
+    let is_translated = TRANSLATED.contains(&element.name.as_str());
     // The misspelling is in the format.
     let mut attributes = vec![("UIAccessibileObject", at(object))];
     for (name, key) in [
@@ -4416,8 +4530,8 @@ fn accessibility(graph: &mut Graph, element: &Element, object: usize) -> Result<
     ] {
         if let Some(text) = text_of(settings, name)? {
             let text = match name {
-                "hint" => graph.text(element, "accessibilityHint", &text)?,
-                "label" => graph.text(element, "accessibilityLabel", &text)?,
+                "hint" if is_translated => graph.text(element, "accessibilityHint", &text)?,
+                "label" if is_translated => graph.text(element, "accessibilityLabel", &text)?,
                 _ => graph.string(&text),
             };
             attributes.push((key, at(text)));
@@ -5045,6 +5159,35 @@ fn system_name(colour: &Element) -> Option<&str> {
 
 /// What a `<color>` says. `background` is what white and the background of the system are
 /// called where it is.
+/// The parts of a colour of an element, for a setting that is numbers and not an object.
+fn colour_parts(graph: &Graph, element: &Element, key: &str) -> Result<Option<[f64; 4]>, String> {
+    let Some(described) = keyed(element, "color", key) else {
+        return Ok(None);
+    };
+    if system_name(described).is_some() {
+        let (_, colour) = describe_colour(graph, described, None)?;
+        return Ok(Some(colour::parts(&colour)));
+    }
+    let named = described.attribute("name");
+    let named = named.filter(|_| described.attribute("colorSpace").is_none());
+    let (described, place) = match named {
+        Some(name) => (in_resources(graph, name)?, Place::Resources),
+        None if graph.context.is_xib() => (described, Place::Resources),
+        None => (described, Place::Numbers),
+    };
+    colour::read_parts(described, place).map(Some)
+}
+
+/// The colour of an asset catalogue, as the document has it.
+fn in_resources<'a>(graph: &Graph<'a>, name: &str) -> Result<&'a Element, String> {
+    let resources = graph.context.resources.into_iter();
+    resources
+        .flat_map(|resources| resources.children_named("namedColor"))
+        .find(|colour| colour.attribute("name") == Some(name))
+        .and_then(|colour| colour.child("color"))
+        .ok_or_else(|| format!("the document's resources lack the colour {name}"))
+}
+
 fn describe_colour<'a>(
     graph: &Graph,
     element: &'a Element,
@@ -5059,15 +5202,7 @@ fn describe_colour<'a>(
         return Ok((ColourName::System(name), colour));
     }
     if let (Some(name), None) = (element.attribute("name"), element.attribute("colorSpace")) {
-        let described = graph.context.resources.and_then(|resources| {
-            resources
-                .children_named("namedColor")
-                .find(|colour| colour.attribute("name") == Some(name))
-                .and_then(|colour| colour.child("color"))
-        });
-        let described =
-            described.ok_or_else(|| format!("the document's resources lack the colour {name}"))?;
-        let colour = colour::read(described, Place::Resources)?;
+        let colour = colour::read(in_resources(graph, name)?, Place::Resources)?;
         return Ok((ColourName::Catalogue(name), colour));
     }
     let place = match graph.context.is_xib() {
@@ -5868,6 +6003,164 @@ mod tests {
             let nib = "Gestures.nib";
             assert_same_as_ibtool(&xib.expect("compiles"), nib, &format!("{folder}{nib}"));
         }
+    }
+
+    #[test]
+    fn effect_views_and_views_of_other_frameworks_are_the_ones_ibtool_writes() {
+        // Every blur and vibrancy, what they hold, and an effect view as the view of a scene.
+        // Web, map, SceneKit, SpriteKit, ARKit, Metal and OpenGL views, without settings and
+        // with all of them, and a map as the view of a scene.
+        for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
+            let options = Options {
+                minimum_os: Some(target),
+                ..Options::default()
+            };
+            for name in ["Effects", "Frameworks"] {
+                let document = source(&format!("{name}.storyboard"));
+                let compiled = compile_for(&document, name, options).expect("compiles");
+                assert_same_catalogue(&compiled, &format!("{folder}{name}.storyboardc"));
+            }
+            let xib = compile_for(&source("Effects.xib"), "Effects", options);
+            let nib = "Effects.nib";
+            assert_same_as_ibtool(&xib.expect("compiles"), nib, &format!("{folder}{nib}"));
+        }
+    }
+
+    /// A scene with one view inside its own.
+    fn scene_with(view: &str) -> Element {
+        let text = format!(
+            "<document initialViewController=\"V-1\"><scenes><scene><objects>\
+             <viewController id=\"V-1\"><view key=\"view\" id=\"W-1\"><subviews>{view}</subviews></view>\
+             </viewController></objects></scene></scenes></document>"
+        );
+        xml::parse(&text).expect("parses")
+    }
+
+    #[test]
+    fn what_a_view_of_another_framework_cannot_have_is_refused_by_name() {
+        let frame = "<rect key=\"frame\" x=\"0\" y=\"0\" width=\"9\" height=\"9\"/>";
+        for (view, reason) in [
+            (
+                format!(
+                    "<visualEffectView id=\"E-1\">{frame}<blurEffect style=\"glass\"/></visualEffectView>"
+                ),
+                "a blur of the style glass",
+            ),
+            (
+                format!(
+                    "<visualEffectView id=\"E-1\">{frame}<vibrancyEffect style=\"glow\"/></visualEffectView>"
+                ),
+                "this style of a vibrancy",
+            ),
+            (
+                format!("<visualEffectView id=\"E-1\">{frame}<subviews/></visualEffectView>"),
+                "a <subviews> of a <visualEffectView>",
+            ),
+            (
+                format!("<wkWebView id=\"E-1\">{frame}</wkWebView>"),
+                "a <wkWebView> has no configuration",
+            ),
+            (
+                format!(
+                    "<wkWebView id=\"E-1\">{frame}<wkWebViewConfiguration key=\"configuration\"/></wkWebView>"
+                ),
+                "has no preferences",
+            ),
+            (
+                format!("<mapView id=\"E-1\" mapType=\"paper\">{frame}</mapView>"),
+                "this type of a <mapView>",
+            ),
+            (
+                format!("<mapView id=\"E-1\" pitchButtonVisibility=\"often\">{frame}</mapView>"),
+                "pitchButtonVisibility=\"often\"",
+            ),
+            (
+                format!(
+                    "<mapView id=\"E-1\">{frame}<globeMapConfiguration key=\"preferredConfiguration\"/></mapView>"
+                ),
+                "a <globeMapConfiguration> of a <mapView>",
+            ),
+            (
+                format!("<mtkView id=\"E-1\" colorPixelFormat=\"R8Unorm\">{frame}</mtkView>"),
+                "colorPixelFormat=\"R8Unorm\"",
+            ),
+            (
+                format!("<skView id=\"E-1\">{frame}<subviews/></skView>"),
+                "a <subviews> of a <skView>",
+            ),
+        ] {
+            let error = compile(&scene_with(&view), "Main", None).expect_err(&view);
+            assert!(error.contains(reason), "{view}: {error}");
+        }
+    }
+
+    #[test]
+    fn a_constraint_from_outside_to_the_content_of_an_effect_view_is_refused() {
+        // `ibtool` gives the content view the class `UIView`, and UIKit stops the app.
+        let scene = |item: &str| {
+            scene_with(&format!(
+                "<visualEffectView id=\"E-1\"><view key=\"contentView\" id=\"C-1\"/>\
+                 </visualEffectView></subviews><constraints><constraint firstItem=\"{item}\" \
+                 firstAttribute=\"top\" secondItem=\"W-1\" secondAttribute=\"top\" id=\"K-1\"/>\
+                 </constraints><subviews>"
+            ))
+        };
+        let error = compile(&scene("C-1"), "Main", None).expect_err("is refused");
+        assert!(
+            error.contains("the constraint K-1") && error.contains("E-1"),
+            "{error}"
+        );
+        compile(&scene("E-1"), "Main", None).expect("compiles");
+    }
+
+    #[test]
+    fn a_setting_of_a_framework_view_that_a_nib_has_no_place_for_gives_a_warning() {
+        let of = |view: &str| warnings(&scene_with(view), false);
+        assert_eq!(
+            of("<mtkView id=\"E-1\" framebufferOnly=\"NO\" presentsWithTransaction=\"YES\"/>"),
+            [
+                "left out, because a nib has no place for it: framebufferOnly, \
+              presentsWithTransaction of a <mtkView> E-1"
+            ]
+        );
+        let map = |traffic: &str| {
+            of(&format!(
+                "<mapView id=\"E-1\"><imageryMapConfiguration key=\"preferredConfiguration\" \
+                 showsTraffic=\"{traffic}\"/></mapView>"
+            ))
+        };
+        assert_eq!(map("YES").len(), 1);
+        assert!(map("NO").is_empty());
+        let buildings =
+            |value: &str| of(&format!("<mapView id=\"E-1\" showsBuildings=\"{value}\"/>"));
+        assert!(buildings("NO")[0].contains("showsBuildings of a <mapView> E-1"));
+        assert!(buildings("YES").is_empty());
+        let web = |types: &str| {
+            of(&format!(
+                "<wkWebView id=\"E-1\"><wkWebViewConfiguration key=\"configuration\">\
+                 <audiovisualMediaTypes {types}/></wkWebViewConfiguration></wkWebView>"
+            ))
+        };
+        assert!(web("audio=\"YES\"")[0].contains("only sound or only video"));
+        assert!(web("audio=\"YES\" video=\"YES\"").is_empty());
+        let api = |api: &str| {
+            of(&format!(
+                "<sceneKitView id=\"E-1\" preferredRenderingAPI=\"{api}\"/>"
+            ))
+        };
+        assert!(api("openGLES2")[0].contains("not with openGLES2"));
+        assert!(api("metal").is_empty() && api("0").is_empty() && api("1").is_empty());
+        let vibrancy = |blur: &str, tint: &str| {
+            of(&format!(
+                "<visualEffectView id=\"E-1\"><view key=\"contentView\" id=\"C-1\">{tint}</view>\
+                 <vibrancyEffect style=\"fill\"><blurEffect style=\"{blur}\"/></vibrancyEffect>\
+                 </visualEffectView>"
+            ))
+        };
+        assert!(vibrancy("dark", "")[0].contains("needs the blur of a system material"));
+        assert!(vibrancy("systemMaterial", "").is_empty());
+        let tint = "<color key=\"tintColor\" white=\"0\" alpha=\"1\"/>";
+        assert!(vibrancy("systemMaterial", tint)[0].contains("the tint of the content of E-1"));
     }
 
     #[test]
@@ -6974,6 +7267,8 @@ mod tests {
             "Bars",
             "Buttons",
             "Controls",
+            "Effects",
+            "Frameworks",
             "Gestures",
             "Menus",
             "Scenes",
@@ -6988,7 +7283,15 @@ mod tests {
             let compiled = compile_for(&document, name, in_base).expect("compiles");
             assert_same_catalogue(&compiled, &format!("Base.lproj/{name}.storyboardc"));
         }
-        for name in ["Bars", "Cell", "Controls", "Gestures", "Menu", "TextInputs"] {
+        for name in [
+            "Bars",
+            "Cell",
+            "Controls",
+            "Effects",
+            "Gestures",
+            "Menu",
+            "TextInputs",
+        ] {
             let document = source(&format!("{name}.xib"));
             let compiled = compile_for(&document, name, in_base).expect("compiles");
             let nib = format!("{name}.nib");

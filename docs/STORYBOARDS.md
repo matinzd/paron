@@ -656,6 +656,50 @@ properties for every view and the same pictures, in light and dark mode and in a
 **The tint of a storyboard**, a `<color key="tintColor">` beside its scenes, is written as the
 `UITintColor` of each scene's view that has none of its own.
 
+## Effect views
+
+`Effects.storyboard` and `Effects.xib` in the tests have all of this. A `UIVisualEffectView` has its
+content in a view with the key `contentView`, which has the class `_UIVisualEffectContentView` in the
+nib. The effect view names it in `UIVisualEffectViewContentView` and has no `UISubviews`. Both have
+`UIShouldNotAdaptToMaterials`.
+
+* The styles of a blur and of a vibrancy are numbers, in the order of `UIBlurEffect.Style` and
+  `UIVibrancyEffectStyle`. A material of the system also has the older style that comes closest to it.
+* An effect view without an effect has the regular blur. A `<blurEffect>` without a style is light,
+  and a vibrancy without a style is that of a second label.
+* The content of a vibrancy has a white tint. With the style `label` on a material of the system, it
+  is black, or white if the material is always dark, with an alpha of 0.96.
+* `ibtool` makes the content view a plain `UIView` if a constraint of a view outside the effect view
+  relates it. UIKit cannot use one there and stops the app, so `paron` refuses such a document.
+* In the list of objects, what the content view holds comes before the guides and the constraints of
+  the effect view.
+* What changes with the size class inside the content view is in the nib twice, once for the content
+  view and once for the effect view.
+
+## Views of other frameworks
+
+`Frameworks.storyboard` in the tests has all of this. An app has to link the framework of such a
+view, as with Xcode.
+
+| Element | Class | Where its settings are |
+| --- | --- | --- |
+| `wkWebView` | `WKWebView` | Keys with the names of the properties, and a `WKWebViewConfiguration` |
+| `mapView` | `MKMapView` | `MK…`, and an `MKMapConfiguration` of iOS 16, for every target |
+| `sceneKitView`, `arscnView` | `SCNView`, `ARSCNView` | Keys with the names of the properties, and `ib…` for three of them |
+| `skView`, `arskView` | `SKView`, `ARSKView` | `_…`, with the name of the scene in `_info` |
+| `mtkView` | `MTKView` | `MTKView…CoderKey` |
+| `glkView` | `GLKView` | `GLKView…CoderKey` |
+
+* The nib has these settings also where the document does not say them. A few settings have no
+  place in it, and `paron` warns about those.
+* The `clearColor` of a Metal view is four numbers in sRGB, and a colour outside sRGB is cut to it.
+* A map without a `preferredConfiguration` gets one that fits its `mapType`. With one, the type
+  follows from it.
+* A SceneKit view without a colour has a white background. A SpriteKit view is opaque unless it
+  allows transparency, whatever `opaque` says.
+* If a map view or a view of ARKit, Metal or OpenGL is the view of a controller, it comes before the
+  placeholders in the nib. `ibtool` sorts these by the names of its own classes.
+
 ## Where the views are
 
 `ibtool` does not write the frames of a storyboard as they are. It gives the view of each
@@ -834,12 +878,13 @@ does not show those translations, whichever tool built it.
 | A tab bar item | `title`, `badgeValue` |
 | A command of a menu | `title`, `discoverabilityTitle` |
 | A section of a table view | `headerTitle`, `footerTitle` |
-| Any element with accessibility settings | `accessibilityLabel`, `accessibilityHint` |
+| A plain view, a label, a button, a text field, a text view, an image view, a switch, a slider, a progress view, a table view cell | `accessibilityLabel`, `accessibilityHint` |
 
 * A navigation item or a tab bar item that takes its title from the controller has the key of the
   controller.
 * The nib of a prototype cell has the same keys.
-* These are always an `NSString`: attributed text, runtime attributes and identifiers.
+* These are always an `NSString`: attributed text, runtime attributes, identifiers, and the
+  accessibility texts of every other element.
 * An empty text is an `NSString` too. The empty title of a navigation item and the empty text of a
   text field are not in the nib at all.
 * `ibtool` treats a text view in its own way. The text of one with a class of the app is not

@@ -32,7 +32,8 @@ source is used in its place ([`ASSETS.md`](ASSETS.md)).
   `<view>`, as old versions of Xcode wrote it.
 * **Any view but a plain view, a label, an image view, a scroll view, a stack view, a table view,
   a collection view, a container view, a text view, a search bar, a navigation bar, a toolbar, a
-  tab bar, a progress view, an activity indicator and these
+  tab bar, a progress view, an activity indicator, an effect view, a web view (`WKWebView`), a map
+  view, a view of SceneKit, SpriteKit, ARKit, MetalKit or GLKit, and these
   controls:** a button, a text field, a switch, a slider, a stepper, a page control and a control of
   the app. For example a segmented control or a date picker.
 * **A view inside a control or a text view.** `ibtool` ends without a message.
@@ -45,6 +46,11 @@ source is used in its place ([`ASSETS.md`](ASSETS.md)).
 * **Controllers other than a view controller, a table view controller, a collection view
   controller, a navigation controller and a tab bar controller**, a navigation controller inside another, and a controller that two
   others hold.
+* **In an effect view, a web view or a map view:** a style of a blur or a vibrancy, a type of a map
+  or a format of pixels that is not in [`STORYBOARDS.md`](STORYBOARDS.md#effect-views), and a web
+  view without a configuration, which stops `ibtool` too. Also a constraint between the content view
+  of an effect view and a view outside it: `ibtool` compiles it, but the app stops when it loads the
+  nib.
 * **In a gesture recognizer:** more than one action or segue, of which `ibtool` keeps the last, and
   a direction, a button or a kind of touch that it does not know.
 * **In a bar.** `ibtool` drops these or writes something else, without a message: the groups of
@@ -66,6 +72,12 @@ These give a warning. `ibtool` drops the same things, most of them without a mes
 * **In a gesture recognizer:** `name`, `scale`, `rotation`, the scroll types of a pan, and the
   buttons of a mouse for anything but a tap. For `requiresExclusiveTouchType`, `ibtool` writes the
   value of `delaysTouchesEnded`.
+* **In an effect view:** the style of a vibrancy whose blur is not a material of the system, and the
+  tint of the content of a vibrancy, which is always white or, for a label, black or white.
+* **In a view of another framework:** `framebufferOnly`, `presentsWithTransaction` and
+  `drawableAttachmentIndex` of a Metal view, the traffic on a map of only pictures, a map without
+  buildings, and any rendering API of SceneKit but Metal. A web view that waits for the user to play
+  only sound or only video waits for both.
 * **In a menu:** every action of a command but the last. In a xib, all of them: UIKit does not
   connect the actions of a command there, also in an app built with Xcode.
 * **In attributed text:** links, tab stops, lists, a writing direction, and every attribute that

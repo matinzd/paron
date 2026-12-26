@@ -2,7 +2,14 @@
 // first as they come out of the nib, then on the screen. `scripts/check-storyboards.sh`
 // compares the output for the nibs of Paron with the output for the ones of ibtool.
 // The output goes to the file in the first argument, or to the console without one.
+#import <ARKit/ARKit.h>
+#import <GLKit/GLKit.h>
+#import <MapKit/MapKit.h>
+#import <MetalKit/MetalKit.h>
+#import <SceneKit/SceneKit.h>
+#import <SpriteKit/SpriteKit.h>
 #import <UIKit/UIKit.h>
+#import <WebKit/WebKit.h>
 
 // A colour in the light and in the dark appearance.
 static NSString *Describe(UIColor *colour) {
@@ -85,6 +92,77 @@ static void PrintLayout(UICollectionView *view, int depth) {
            (long)flow.scrollDirection);
 }
 
+// The effect view with a class of its own in Effects.storyboard.
+@interface SampleEffect : UIVisualEffectView
+@end
+
+@implementation SampleEffect
+@end
+
+// Without the addresses of the objects, which are others each time.
+static NSString *WithoutAddresses(NSString *text) {
+    return [text stringByReplacingOccurrencesOfString:@"0x[0-9a-f]+"
+                                           withString:@"0x"
+                                              options:NSRegularExpressionSearch
+                                                range:NSMakeRange(0, text.length)];
+}
+
+// The settings of a view of another framework, or nil if it is not one of them.
+static NSArray<NSString *> *FrameworkSettings(UIView *view) {
+    if ([view isKindOfClass:WKWebView.class]) {
+        return @[
+            @"allowsBackForwardNavigationGestures", @"customUserAgent", @"allowsLinkPreview",
+            @"findInteractionEnabled", @"configuration.suppressesIncrementalRendering",
+            @"configuration.applicationNameForUserAgent",
+            @"configuration.allowsAirPlayForMediaPlayback", @"configuration.dataDetectorTypes",
+            @"configuration.allowsInlineMediaPlayback",
+            @"configuration.mediaTypesRequiringUserActionForPlayback",
+            @"configuration.selectionGranularity", @"configuration.ignoresViewportScaleLimits",
+            @"configuration.allowsPictureInPictureMediaPlayback",
+            @"configuration.preferences.minimumFontSize",
+            @"configuration.preferences.javaScriptCanOpenWindowsAutomatically",
+            @"configuration.defaultWebpagePreferences.allowsContentJavaScript",
+        ];
+    }
+    if ([view isKindOfClass:MKMapView.class]) {
+        return @[
+            @"mapType", @"zoomEnabled", @"scrollEnabled", @"rotateEnabled", @"pitchEnabled",
+            @"showsCompass", @"showsScale", @"showsTraffic", @"showsBuildings",
+            @"showsUserLocation", @"preferredConfiguration.class",
+            @"preferredConfiguration.elevationStyle",
+        ];
+    }
+    if ([view isKindOfClass:SCNView.class]) {
+        return @[
+            @"playing", @"loops", @"autoenablesDefaultLighting", @"jitteringEnabled",
+            @"allowsCameraControl", @"antialiasingMode", @"scene",
+        ];
+    }
+    if ([view isKindOfClass:SKView.class]) {
+        return @[
+            @"preferredFramesPerSecond", @"paused", @"asynchronous", @"allowsTransparency",
+            @"ignoresSiblingOrder", @"shouldCullNonVisibleNodes", @"scene",
+        ];
+    }
+    if ([view isKindOfClass:MTKView.class]) {
+        return @[
+            @"colorPixelFormat", @"depthStencilPixelFormat", @"sampleCount", @"clearDepth",
+            @"clearStencil", @"preferredFramesPerSecond", @"enableSetNeedsDisplay", @"paused",
+            @"autoResizeDrawable", @"framebufferOnly", @"presentsWithTransaction",
+        ];
+    }
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    if ([view isKindOfClass:GLKView.class]) {
+#pragma clang diagnostic pop
+        return @[
+            @"drawableColorFormat", @"drawableDepthFormat", @"drawableStencilFormat",
+            @"drawableMultisample", @"enableSetNeedsDisplay",
+        ];
+    }
+    return nil;
+}
+
 static void PrintView(UIView *view, int depth) {
     printf("%*s%s %s mask %lu%s\n", depth * 2, "", NSStringFromClass(view.class).UTF8String,
            NSStringFromCGRect(view.frame).UTF8String, (unsigned long)view.autoresizingMask,
@@ -116,8 +194,25 @@ static void PrintView(UIView *view, int depth) {
     if ([view isKindOfClass:UISwitch.class]) {
         printf("%*s  on %s\n", depth * 2, "", Describe(((UISwitch *)view).onTintColor).UTF8String);
     }
-    // What is inside a bar belongs to the system, not to the nib.
+    if ([view isKindOfClass:UIVisualEffectView.class]) {
+        UIVisualEffectView *effect = (UIVisualEffectView *)view;
+        printf("%*s  effect %s, content tint %s\n", depth * 2, "",
+               WithoutAddresses(effect.effect.description).UTF8String,
+               Describe(effect.contentView.tintColor).UTF8String);
+    }
+    NSArray<NSString *> *settings = FrameworkSettings(view);
+    for (NSString *setting in settings) {
+        printf("%*s  %s %s\n", depth * 2, "", setting.UTF8String,
+               WithoutAddresses([[view valueForKeyPath:setting] description]).UTF8String ?: "none");
+    }
+    if ([view isKindOfClass:MTKView.class]) {
+        MTLClearColor clear = ((MTKView *)view).clearColor;
+        printf("%*s  clearColor %g %g %g %g\n", depth * 2, "", clear.red, clear.green, clear.blue,
+               clear.alpha);
+    }
+    // What is inside a bar or a view of another framework belongs to the system, not to the nib.
     if ([view isKindOfClass:UINavigationBar.class] || [view isKindOfClass:UIToolbar.class]) return;
+    if (settings) return;
     for (UIView *subview in view.subviews) PrintView(subview, depth + 1);
 }
 
@@ -282,11 +377,7 @@ static void PrintBars(UIViewController *controller) {
 static void PrintRecognizers(UIView *view) {
     for (UIGestureRecognizer *recognizer in view.gestureRecognizers) {
         // It has the targets and the actions, and also the addresses of the objects.
-        NSString *text = [recognizer.description
-            stringByReplacingOccurrencesOfString:@"0x[0-9a-f]+"
-                                      withString:@"0x"
-                                         options:NSRegularExpressionSearch
-                                           range:NSMakeRange(0, recognizer.description.length)];
+        NSString *text = WithoutAddresses(recognizer.description);
         printf("%s of a %s: %s\n  enabled %d cancels %d delays %d %d exclusive %d touches %s presses %s\n",
                NSStringFromClass(recognizer.class).UTF8String,
                NSStringFromClass(view.class).UTF8String, text.UTF8String, recognizer.enabled,

@@ -72,8 +72,17 @@ pub(super) struct Held {
     pub(super) constraints: Vec<usize>,
     /// The constraints it has where the list is not read.
     pub(super) installed: Vec<usize>,
-    /// Whether this is the content view of a cell of a table.
-    pub(super) is_cell_content: bool,
+    pub(super) kind: Kind,
+}
+
+/// How a view and its content view share the views inside.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Kind {
+    Plain,
+    CellContent,
+    EffectContent,
+    /// An effect view. What its content view has where the list is not read belongs to both.
+    Effect,
 }
 
 impl Held {
@@ -84,7 +93,7 @@ impl Held {
             views,
             constraints: Vec::new(),
             installed: Vec::new(),
-            is_cell_content: false,
+            kind: Kind::Plain,
         }
     }
 }
@@ -873,13 +882,21 @@ fn visit(
         return;
     };
     // The cell has the views in its content view too, so those come twice.
-    let twice = match held.is_cell_content {
-        true => &*held.installed_views,
-        false => &[],
+    let twice = match held.kind {
+        Kind::CellContent => &*held.installed_views,
+        _ => &[],
     };
-    let inside_twice = twice.iter().filter_map(|view| graph.held.get(view));
     let mut near: BTreeSet<usize> = held.views.iter().copied().collect();
-    near.extend(inside_twice.flat_map(|held| &held.views));
+    if held.kind != Kind::Plain {
+        let inside = held.installed_views.iter();
+        let inside = inside.filter_map(|view| graph.held.get(view));
+        near.extend(inside.flat_map(|held| &held.views));
+    }
+    if held.kind == Kind::Effect {
+        for view in &held.views {
+            visit(graph, *view, attached, belongs, order);
+        }
+    }
 
     let is_attached = |constraint: &&usize| {
         let mut views = items(graph, **constraint).filter(|item| graph.held.contains_key(item));
@@ -901,8 +918,10 @@ fn visit(
             }
         }
     }
-    for view in held.views.iter().chain(twice) {
-        visit(graph, *view, attached, belongs, order);
+    if held.kind != Kind::Effect {
+        for view in held.views.iter().chain(twice) {
+            visit(graph, *view, attached, belongs, order);
+        }
     }
 }
 
