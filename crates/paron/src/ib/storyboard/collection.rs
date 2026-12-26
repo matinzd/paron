@@ -50,7 +50,7 @@ fn parts(view: &Element) -> impl Iterator<Item = &Element> {
     cells(view).iter().chain(bars)
 }
 
-fn identifier(element: &Element) -> Option<&str> {
+pub(super) fn identifier(element: &Element) -> Option<&str> {
     element
         .attribute("reuseIdentifier")
         .filter(|identifier| !identifier.is_empty())
