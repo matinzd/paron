@@ -751,7 +751,8 @@ A label that can shrink its text by a factor has the smallest size in quarters o
 **Images** are a `UIImageNibPlaceholder`: the name, and the same name again as
 `UISystemSymbolResourceName` when the element says `catalog="system"`. The loader finds the
 image by that name and takes the size from it. `ibtool` writes a size of 1 by 1, and 0 by 0
-for a symbol. Equal images are one object. These settings of an `<imageReference>` count only
+for a symbol. Equal images are one object. An image that is only in the document, as in
+some old ones, gets the name `_IBBrokenImage_`, and Paron gives a warning. These settings of an `<imageReference>` count only
 for a symbol of the system:
 
 * `symbolScale` is `UISymbolScale` in the `UIImageSymbolConfiguration` of the image, and

@@ -5126,6 +5126,12 @@ fn image_of(graph: &mut Graph, element: &Element, key: &str) -> Result<Option<us
     image_object(graph, reference, name, catalogue, true).map(Some)
 }
 
+/// Whether the document has the image itself, as some old ones do. `ibtool` does not copy
+/// it into the nib.
+fn is_inside(image: &Element) -> bool {
+    keyed(image, "mutableData", "keyedArchiveRepresentation").is_some()
+}
+
 /// An image that `element` names, which the loader finds by that name: one of the
 /// program's, or a symbol of the system. A reference also says how to draw a symbol.
 fn image_object(
@@ -5142,6 +5148,10 @@ fn image_object(
             .children_named("image")
             .find(|image| image.attribute("name") == Some(name))
     });
+    let name = match described.is_some_and(is_inside) {
+        true => "_IBBrokenImage_",
+        false => name,
+    };
     let described = described.map(|image| image.attribute("catalog"));
     let is_system = catalogue == Some("system") && described.is_none_or(|of| of == catalogue);
     let name = at(graph.string(name));
@@ -5718,6 +5728,15 @@ fn in_resources<'a>(graph: &Graph<'a>, name: &str) -> Result<&'a Element, String
 /// Name the colours and the text styles that do not exist, and that `ibtool` does not mention. Where
 /// `ibtool` stops for one, there is an error and no warning.
 fn warn_of_missing(document: &Element, warnings: &mut Vec<String>) {
+    let resources = document.children_named("resources");
+    let images = resources.flat_map(|resources| resources.children_named("image"));
+    for image in images.filter(|image| is_inside(image)) {
+        warnings.push(format!(
+            "the image {} is only in the document, so the app does not show it: add it to an asset \
+             catalogue",
+            image.attribute("name").unwrap_or_default()
+        ));
+    }
     let resources = document.children_named("resources");
     let named = resources.flat_map(|resources| resources.children_named("namedColor"));
     let named: BTreeSet<_> = named
@@ -7263,6 +7282,8 @@ mod tests {
             "the document does not have the components of the colour Missing of l03-00-mis, so the \
              app needs the colour in its asset catalogue",
             "the text style Unknown of bt1-00-aaa does not exist, so its text has no font",
+            "the image inside is only in the document, so the app does not show it: add it to an \
+             asset catalogue",
         ] {
             assert!(warnings.iter().any(|it| it == expected), "{warnings:?}");
         }
