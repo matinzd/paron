@@ -6886,31 +6886,6 @@ mod tests {
     }
 
     #[test]
-    fn a_xib_can_be_empty() {
-        for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
-            let options = Options {
-                minimum_os: Some(target),
-                ..Options::default()
-            };
-            let compiled = compile_for(&source("Empty.xib"), "Empty", options).expect("compiles");
-            assert_same_as_ibtool(&compiled, "Empty.nib", &format!("{folder}Empty.nib"));
-        }
-    }
-
-    #[test]
-    fn any_provider_of_a_module_stands_for_the_target() {
-        let class = |provider: &str| {
-            let view = format!(r#"<view customClass="A" customModule="Old" {provider}/>"#);
-            custom_class(&xml::parse(&view).expect("parses"), Some("App"))
-        };
-        let of = |module: &str| Some(format!("_TtC3{module}1A"));
-        assert_eq!(class(r#"customModuleProvider="target""#), of("App"));
-        assert_eq!(class(r#"customModuleProvider="other""#), of("App"));
-        assert_eq!(class(r#"customModuleProvider="""#), of("Old"));
-        assert_eq!(class(""), of("Old"));
-    }
-
-    #[test]
     fn the_cells_inside_another_cell_have_nibs_of_their_own() {
         // Collection views and tables in the cells of both, in static cells, and in the header of
         // a table, with outlets, actions and segues that go through several nibs.
@@ -7135,6 +7110,31 @@ mod tests {
             let error = compile(&document, "Two", None).expect_err("it would be lost");
             assert!(error.contains(&format!("<{name}>")), "{error}");
         }
+    }
+
+    #[test]
+    fn a_xib_can_be_empty() {
+        for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
+            let options = Options {
+                minimum_os: Some(target),
+                ..Options::default()
+            };
+            let compiled = compile_for(&source("Empty.xib"), "Empty", options).expect("compiles");
+            assert_same_as_ibtool(&compiled, "Empty.nib", &format!("{folder}Empty.nib"));
+        }
+    }
+
+    #[test]
+    fn any_provider_of_a_module_stands_for_the_target() {
+        let class = |provider: &str| {
+            let view = format!(r#"<view customClass="A" customModule="Old" {provider}/>"#);
+            custom_class(&xml::parse(&view).expect("parses"), Some("App"))
+        };
+        let of = |module: &str| Some(format!("_TtC3{module}1A"));
+        assert_eq!(class(r#"customModuleProvider="target""#), of("App"));
+        assert_eq!(class(r#"customModuleProvider="other""#), of("App"));
+        assert_eq!(class(r#"customModuleProvider="""#), of("Old"));
+        assert_eq!(class(""), of("Old"));
     }
 
     #[test]
