@@ -4,29 +4,36 @@ Paron is a cross-platform, Xcode-compatible build tool. Bring your Xcode project
 
 ## What is new
 
-An app that stopped or looked wrong with 0.1.0-alpha.2 may build now. These changes are for Linux. On a Mac, Xcode already does all of this.
+An app that stopped or looked wrong with 0.1.0-alpha.3 may build now. Except for `paron check`, these changes are for Linux. On a Mac, Xcode already does all of this.
 
-**Build apps with CocoaPods**
+**See the problems of a project before you build**
 
-- The scripts of `pod install` run without a change to your system or to the files of the pods, with `use_frameworks!` and with static pods ([#188](https://github.com/matinzd/paron/pull/188)). They need three programs that Ubuntu does not always have: `sudo apt install bsdextrautils file rsync`.
-- As a test, [SwiftHub](https://github.com/khoren93/SwiftHub), an app with 60 pods, was built. SwiftLint and the code generator of Apollo are programs for a Mac, so empty scripts took their place. The app was not started.
+- `paron check` lists what Paron does not support in your project, all at once. It takes the options of `paron xcodebuild`, needs no iOS SDK and changes no file ([#229](https://github.com/matinzd/paron/pull/229)).
 
-**Use more kinds of images and icons**
+**Build more storyboards and xibs**
 
-- PDF and SVG images in an asset catalogue work, also with "Preserve Vector Data" ([#178](https://github.com/matinzd/paron/pull/178)). Text in an SVG is left out, with a warning. Turn it into outlines first.
-- An app with an Icon Composer file (`.icon`) has an icon. It is a flat picture: the glass, the shadows, and the dark and tinted variants are left out, with a warning ([#182](https://github.com/matinzd/paron/pull/182)).
+- 68 of the 71 elements of Interface Builder compile now, up from 24. New are, for example, collection views, bar buttons and toolbars, gesture recognizers, segmented controls, date pickers, map and web views, split views and popovers ([#205](https://github.com/matinzd/paron/pull/205), [#210](https://github.com/matinzd/paron/pull/210) to [#215](https://github.com/matinzd/paron/pull/215)).
+- Size classes work ([#209](https://github.com/matinzd/paron/pull/209)), and so do the layout guides of storyboards from before iOS 11 ([#202](https://github.com/matinzd/paron/pull/202)).
+- A table or a collection view can be inside a cell ([#237](https://github.com/matinzd/paron/pull/237)).
+- Some storyboards compiled before, but with other colours, fonts or margins than with Xcode, and without a message. These are fixed ([#201](https://github.com/matinzd/paron/pull/201), [#217](https://github.com/matinzd/paron/pull/217), [#220](https://github.com/matinzd/paron/pull/220)). If your app has storyboards, build it again.
 
-**Use the Swift names of your resources**
+**Open projects in the new format of Xcode 27**
 
-- `Image(.photo)`, `Color(.brand)` and `Text(.welcome)` compile, with the same names as in Xcode ([#175](https://github.com/matinzd/paron/pull/175)).
+- Paron reads a `project.xcproj` that Xcode 27.2 wrote. Before, it could not read any real one ([#235](https://github.com/matinzd/paron/pull/235)).
+- The command `paron project convert` is gone, because Xcode could not open what it wrote. On a Mac, `xcodebuild -convert-project` converts a project.
 
-**Show the right plurals**
+**Use Swift packages with compiled frameworks**
 
-- Texts with a plural in a string catalogue, such as "1 file" and "3 files", were wrong in every app. Now they are right ([#177](https://github.com/matinzd/paron/pull/177)). If your app has plurals, build it again.
+- An app with a binary target (XCFramework), such as Lottie, also builds for a device ([#226](https://github.com/matinzd/paron/pull/226)). For a zip, Swift needs one more program: `sudo apt install unzip`.
 
-**Wait less for a clean build**
+**Get a clear error from pods**
 
-- In a terminal, each clean build compiled parts of the iOS SDK again. For a small app, it took 35 to 55 seconds, and now it takes about 3 ([#187](https://github.com/matinzd/paron/pull/187)). The first build on a computer still takes longer.
+- `pod install` on Linux can leave the folder of a pod empty. Paron stops before the build and shows the commands that download the pod again ([#223](https://github.com/matinzd/paron/pull/223)).
+- When a script calls a program that only runs on a Mac, such as SwiftLint, Paron names the program and says what to do ([#206](https://github.com/matinzd/paron/pull/206)).
+
+**Keep the text of SVG images**
+
+- Text in an SVG is drawn, with free fonts that have the widths of Helvetica, Times and Courier. A warning names another font or a missing character ([#200](https://github.com/matinzd/paron/pull/200)).
 
 ## Install
 
@@ -40,7 +47,7 @@ It comes with your own Xcode, and no download here has a part of it. Apple's ter
 
 On a Mac, Paron calls the `xcodebuild` of Xcode, so these limits are the ones of Linux:
 
-- Storyboards and xibs with some elements, for example collection views, segmented controls, date pickers, bar button items and gesture recognizers.
+- Some rare parts of storyboards and xibs, for example the `ARView` of RealityKit, the old web view (`UIWebView`), or a controller in a xib.
 - Metal shaders, Core Data models and Core ML models.
 - Symbols, and dark and tinted app icons in asset catalogues.
 - String catalogues with substitutions (`%#@files@`).
