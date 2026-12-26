@@ -180,7 +180,7 @@ pub(super) fn settle(element: &mut Element, classes: SizeClasses) {
                 .insert("key".to_string(), TAKEN.to_string());
             taken.children.retain(|child| {
                 let mut names = properties(element).flat_map(|property| property.says);
-                names.any(|name| child.attribute("key") == Some(name))
+                names.any(|name| child.is_for(name))
             });
             settled.children.push(taken);
             *element = settled;
@@ -193,7 +193,7 @@ pub(super) fn settle(element: &mut Element, classes: SizeClasses) {
 
 /// Give an element a setting of another one.
 fn copy(from: &Element, name: &str, to: &mut Element) {
-    let is_it = |child: &&Element| child.attribute("key") == Some(name);
+    let is_it = |child: &&Element| child.is_for(name);
     to.children.retain(|child| !is_it(&child));
     to.children
         .extend(from.children.iter().filter(is_it).cloned());
@@ -409,7 +409,7 @@ pub(super) fn absent_views(classes: SizeClasses, element: &Element) -> Result<Ve
 /// does not resize these, not even if one of the size classes has them.
 pub(super) fn left_out(element: &Element) -> Vec<&str> {
     let variations = element.children_named("variation");
-    let default = variations.filter(|variation| variation.attribute("key") == Some("default"));
+    let default = variations.filter(|variation| variation.is_for("default"));
     default
         .filter_map(|variation| mask(variation, "subviews"))
         .flat_map(|mask| mask.children_named("exclude"))
@@ -487,7 +487,7 @@ pub(super) fn view(
             continue;
         }
         let mut others = element.children_named("variation");
-        let taken = others.find(|variation| variation.attribute("key") == Some(TAKEN));
+        let taken = others.find(|variation| variation.is_for(TAKEN));
         let base = value(graph, element, taken.unwrap_or(element), path)?;
         values.push((SizeClasses::default(), base));
         changes.push(Change::Property(path, values));
@@ -634,8 +634,7 @@ fn properties(element: &Element) -> impl Iterator<Item = &'static Property> {
 
 fn is_said(variation: &Element, name: &str) -> bool {
     let mut children = variation.children.iter();
-    variation.attribute(name).is_some()
-        || children.any(|child| child.attribute("key") == Some(name))
+    variation.attribute(name).is_some() || children.any(|child| child.is_for(name))
 }
 
 /// Whether a size class changes a property.
@@ -696,7 +695,7 @@ fn value(
 ) -> Result<Value, String> {
     let is = |name: &str| element.attribute(name) == Some("YES");
     // An attributed text has its own font and colour, but only for any size class.
-    let is_own = element.name == view.name || element.attribute("key") == Some(TAKEN);
+    let is_own = element.name == view.name || element.is_for(TAKEN);
     let is_attributed = is_own && text::has_attributed(view, graph.context.text_source());
     let object = match path {
         "alignment" | "axis" | "distribution" => {

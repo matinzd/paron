@@ -255,7 +255,7 @@ impl Map {
         let configuration = view
             .children
             .iter()
-            .find(|child| child.attribute("key") == Some("preferredConfiguration"));
+            .find(|child| child.is_for("preferredConfiguration"));
         let Some(map) = configuration else {
             let kind = MAPS
                 .iter()

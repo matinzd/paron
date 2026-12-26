@@ -28,7 +28,7 @@ fn cells(view: &Element) -> &[Element] {
 fn bars(view: &Element) -> impl Iterator<Item = (&'static str, &Element)> {
     BARS.iter().filter_map(|(key, kind)| {
         let mut bars = view.children_named("collectionReusableView");
-        let bar = bars.find(|bar| bar.attribute("key") == Some(key))?;
+        let bar = bars.find(|bar| bar.is_for(key))?;
         Some((*kind, bar))
     })
 }
@@ -284,7 +284,7 @@ pub(super) fn reusable_attributes(
 pub(super) fn content_view(cell: &Element) -> Option<&Element> {
     let mut children = cell.children.iter();
     children
-        .find(|child| child.attribute("key") == Some("contentView"))
+        .find(|child| child.is_for("contentView"))
         .filter(|_| cell.name == "collectionViewCell")
 }
 
@@ -342,8 +342,7 @@ fn name_content_view(cell: &mut Element) -> Result<(), String> {
     let Some(id) = cell.attribute("id").map(str::to_string) else {
         return Ok(());
     };
-    let is_old =
-        |child: &Element| child.name == "view" && child.attribute("key") == Some("contentView");
+    let is_old = |child: &Element| child.name == "view" && child.is_for("contentView");
     let is_layout =
         |part: &Element| ["constraints", "viewLayoutGuide"].contains(&part.name.as_str());
     let has_masks = variation::has_masks(cell);

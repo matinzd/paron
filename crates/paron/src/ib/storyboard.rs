@@ -51,6 +51,7 @@ mod stack;
 mod tab_bar;
 mod table;
 mod text;
+mod unused;
 mod variation;
 mod view_guides;
 
@@ -748,7 +749,7 @@ fn view_of(controller: &Element) -> Option<&Element> {
     controller
         .children
         .iter()
-        .find(|child| child.attribute("key") == Some("view") && child.name != "nil")
+        .find(|child| child.is_for("view") && child.name != "nil")
 }
 
 /// The identifiers of an element and of everything inside it.
@@ -897,6 +898,12 @@ pub fn warnings(document: &Element, is_base: bool) -> Vec<String> {
     warnings
 }
 
+/// The settings that [`compile_for`] did not look at when it compiled the document. The app does not
+/// get what they say.
+pub fn unused_settings(document: &Element) -> Vec<String> {
+    unused::settings(&without_unused_scenes(document))
+}
+
 /// The document as far as it compiles.
 fn without_unused_scenes(document: &Element) -> Element {
     let mut used = document.clone();
@@ -972,7 +979,7 @@ fn refuse_uncompiled(element: &Element, context: Context) -> Result<(), String> 
         "frame" => Some(element),
         _ if variation::refused(element).is_some() => variation::refused(element),
         // `menu::object` checks what is inside.
-        "menu" if element.attribute("key") == Some("menu") => return Ok(()),
+        "menu" if element.is_for("menu") => return Ok(()),
         "menu" => Some(element),
         "gestureRecognizers" => element.children.first(),
         "objects" => element.children.iter().find(|object| {
@@ -1626,7 +1633,7 @@ type Frame = (f64, f64, f64, f64);
 
 /// The frame an element carries, with IB's defaults when it has none.
 fn frame_of(element: &Element) -> Frame {
-    let rect = element.child("rect");
+    let rect = keyed(element, "rect", "frame");
     let read = |key: &str| -> f64 {
         rect.and_then(|rect| rect.attribute(key))
             .and_then(|value| value.parse().ok())
@@ -4663,7 +4670,7 @@ fn button_content(graph: &mut Graph, element: &Element) -> Result<Option<usize>,
     ] {
         let state = element
             .children_named("state")
-            .find(|state| state.attribute("key") == Some(name));
+            .find(|state| state.is_for(name));
         let mut content = Vec::new();
         if let Some(state) = state {
             if let Some(title) = text_of(state, "title")? {
@@ -4758,9 +4765,7 @@ fn decoded(element: &Element) -> Result<String, &'static str> {
 
 /// The child of a kind that gives the property `key`.
 fn keyed<'a>(element: &'a Element, kind: &'a str, key: &str) -> Option<&'a Element> {
-    element
-        .children_named(kind)
-        .find(|child| child.attribute("key") == Some(key))
+    element.children_named(kind).find(|child| child.is_for(key))
 }
 
 /// The space between the edges of a view and its margins.
@@ -4875,7 +4880,7 @@ fn runtime_value(graph: &mut Graph, attribute: &Element) -> Result<Value, String
         let child = attribute
             .children
             .iter()
-            .find(|child| child.attribute("key") == Some("value"))
+            .find(|child| child.is_for("value"))
             .ok_or("it has no value")?;
         number_attribute(child, name)?.ok_or_else(|| format!("its value has no {name}"))
     };
@@ -5638,9 +5643,7 @@ fn font(
 
 /// Whether an element says a property is nil, rather than saying nothing.
 fn is_nil(element: &Element, key: &str) -> bool {
-    element
-        .children_named("nil")
-        .any(|nil| nil.attribute("key") == Some(key))
+    element.children_named("nil").any(|nil| nil.is_for(key))
 }
 
 /// What names a colour, beside its components.
@@ -5835,8 +5838,7 @@ fn warn_of_missing(document: &Element, warnings: &mut Vec<String>) {
 /// does for the tint of a storyboard and the background of a view, and stops for the others.
 fn can_be_missing(storyboard: Option<&Element>, colour: &Element) -> bool {
     let tint = storyboard.and_then(|document| keyed(document, "color", "tintColor"));
-    colour.attribute("key") == Some("backgroundColor")
-        || tint.is_some_and(|tint| std::ptr::eq(tint, colour))
+    colour.is_for("backgroundColor") || tint.is_some_and(|tint| std::ptr::eq(tint, colour))
 }
 
 /// What a `<color>` says. `background` is what white and the background of the system are
@@ -8935,6 +8937,68 @@ mod tests {
         assert_eq!(settle("cells"), Ok(()));
         let refused = settle("prototypes").expect_err("is refused");
         assert!(refused.contains("in the <collectionView> L-1, which is in a cell"));
+    }
+
+    #[test]
+    fn a_setting_that_is_not_known_gives_a_warning() {
+        let compile = |label: &str| {
+            let text = format!(
+                "<document type=\"com.apple.InterfaceBuilder3.CocoaTouch.XIB\" version=\"3.0\">\
+                 <objects><placeholder placeholderIdentifier=\"IBFilesOwner\" id=\"-1\"/><view contentMode=\"scaleToFill\" id=\"V-1\"><rect key=\"frame\" x=\"0.0\" \
+                 y=\"0.0\" width=\"100\" height=\"100\"/><subviews>{label}</subviews></view></objects>\
+                 </document>"
+            );
+            let document = xml::parse(&text).expect("parses");
+            compile_for(&document, "", Options::default()).expect("compiles");
+            unused_settings(&document)
+        };
+        let label = |id: &str, settings: &str, parts: &str| {
+            format!(
+                "<label opaque=\"NO\" userLabel=\"Mine\" text=\"A\" {settings} id=\"{id}\"><rect \
+                 key=\"frame\" x=\"0.0\" y=\"0.0\" width=\"10\" height=\"10\"/>{parts}</label>"
+            )
+        };
+        assert_eq!(compile(&label("L-1", "", "")), Vec::<String>::new());
+        let one = label("L-1", "sparkles=\"YES\"", "");
+        assert_eq!(
+            compile(&one),
+            [
+                "Paron does not know the setting sparkles of a <label> (L-1), so the app does not get it"
+            ]
+        );
+        let two = label(
+            "L-2",
+            "sparkles=\"NO\"",
+            "<size key=\"glow\" width=\"1\" height=\"1\"/>",
+        );
+        assert_eq!(
+            compile(&[one, two].concat()),
+            [
+                "Paron does not know the <size> glow of a <label> (L-2), so the app does not get it",
+                "Paron does not know the setting sparkles of a <label> (L-1 and 1 more), so the app \
+                 does not get it",
+            ]
+        );
+    }
+
+    #[test]
+    fn every_setting_of_the_samples_is_known() {
+        let samples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/StoryboardSample");
+        let mut count = 0;
+        for entry in std::fs::read_dir(samples).expect("lists") {
+            let path = entry.expect("lists").path();
+            let ending = path.extension().unwrap_or_default();
+            if ending != "storyboard" && ending != "xib" {
+                continue;
+            }
+            let text = std::fs::read_to_string(&path).expect("reads");
+            let document = xml::parse(&text).expect("parses");
+            if compile_for(&document, "", Options::default()).is_ok() {
+                assert_eq!(unused_settings(&document), Vec::<String>::new(), "{path:?}");
+                count += 1;
+            }
+        }
+        assert!(count > 50, "only {count} samples compile");
     }
 
     #[test]

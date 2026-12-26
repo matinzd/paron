@@ -30,7 +30,7 @@ fn starts_nib(holder: &Element, element: &Element) -> bool {
         "tableViewCell" => holder.name == "prototypes",
         "collectionViewCell" => holder.name == "cells",
         "collectionReusableView" => holder.name == "collectionView",
-        _ => controller::is_controller(holder) && element.attribute("key") == Some("view"),
+        _ => controller::is_controller(holder) && element.is_for("view"),
     }
 }
 

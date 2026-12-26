@@ -15,7 +15,7 @@ pub(super) fn of(element: &Element) -> Option<&Element> {
         .children
         .iter()
         .filter(|_| element.name == "collectionView");
-    children.find(|child| child.attribute("key") == Some("backgroundView"))
+    children.find(|child| child.is_for("backgroundView"))
 }
 
 /// Whether `ibtool` leaves this child out. A table and a cell only have a background view
@@ -27,7 +27,7 @@ fn is_left_out(parent: &Element, child: &Element) -> bool {
     is_background
         && match parent.name.as_str() {
             "tableView" | "tableViewCell" | "collectionViewCell" | "collectionReusableView" => true,
-            "collectionView" => child.attribute("key") != Some("backgroundView"),
+            "collectionView" => !child.is_for("backgroundView"),
             _ => false,
         }
 }
