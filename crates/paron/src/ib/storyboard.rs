@@ -44,6 +44,7 @@ mod list_content;
 mod menu;
 mod outlet_collections;
 mod picker;
+mod previewing;
 mod scroll;
 mod segue;
 mod stack;
@@ -53,6 +54,7 @@ mod text;
 mod variation;
 mod view_guides;
 
+use previewing::Previews;
 use variation::SizeClasses;
 
 /// One compiled file: a name inside the `.storyboardc` and its bytes.
@@ -281,6 +283,7 @@ fn compile_with(
     let mut document = document.clone();
     text::settle(&mut document);
     connections::remove_lost(&mut document);
+    previewing::settle(&mut document)?;
     holders::settle(&mut document)?;
     variation::settle(&mut document, size_classes);
     background::remove_left_out(&mut document);
@@ -527,7 +530,8 @@ impl<'a> Scene<'a> {
         let destination = connection.attribute("destination");
         let is_controller = std::ptr::eq(source, self.controller);
         is_own(source.attribute("id"))
-            && (connection.name == "segue"
+            && (["segue", previewing::STORAGE, previewing::REGISTRANT]
+                .contains(&connection.name.as_str())
                 || is_own(destination)
                 || (!is_controller && destination == self.first_responder))
     }
@@ -584,8 +588,9 @@ impl<'a> Scene<'a> {
         let own = self.in_controller_nib();
         let segues = self.segues();
         let is_segue = |id: &str| segues.iter().any(|it| it.attribute("id") == Some(id));
+        let previews = Previews::of(self).ids();
         let mut upstream = self.connected()?;
-        upstream.retain(|id| own.contains(id) || is_segue(id));
+        upstream.retain(|id| own.contains(id) || is_segue(id) || previews.contains(id));
         Ok(upstream)
     }
 
@@ -649,8 +654,15 @@ impl<'a> Scene<'a> {
                 triggered.push(id);
             }
         }
+        let is_of_cell = !sources
+            .first()
+            .is_some_and(|root| controller::is_controller(root));
+        let mut views = sources.clone();
+        views.retain(|view| !own.contains(id_of(view).unwrap_or_default()));
+        let previews = previewing::numbered(self.element, &views, is_of_cell)?;
         let declared = declared_by(sources);
         let mut wires = Wires::of(declared.filter(|it| !self.is_in_controller_nib(&own, *it)))?;
+        wires.outlets.extend(previews);
         wires.outlets.extend(anchors);
         let segues = self.segues();
         let is_segue = |id: &str| segues.iter().any(|it| it.attribute("id") == Some(id));
@@ -1876,6 +1888,10 @@ impl<'a> Wires<'a> {
     fn of(declared: impl Iterator<Item = (&'a Element, &'a Element)>) -> Result<Wires<'a>, String> {
         let mut wires = Wires::default();
         for (source, connection) in declared {
+            // The outlets of previews have an order of their own.
+            if [previewing::STORAGE, previewing::REGISTRANT].contains(&connection.name.as_str()) {
+                continue;
+            }
             // The controller performs its own segues.
             if connection.name != "segue" {
                 wires.add(source, connection)?;
@@ -2194,6 +2210,13 @@ fn connections<'a>(
         }
     }
     let own = scene.map(Scene::in_controller_nib).unwrap_or_default();
+    let root = scene.map_or(element, |scene| scene.element);
+    let mut views = sources.clone();
+    views.retain(|view| !own.contains(id_of(view).unwrap_or_default()));
+    let is_cell = element.name != "objects" && scene.is_none();
+    wires
+        .outlets
+        .extend(previewing::listed(root, &views, is_cell)?);
     let declared = declared_by(sources)
         .filter(|declared| !scene.is_some_and(|scene| scene.is_in_controller_nib(&own, *declared)));
     wires.extend(Wires::of(declared)?);
@@ -2303,7 +2326,12 @@ fn controller_connections(graph: &mut Graph, added: &Added) -> Result<Written, S
         let own_bars = bar_items::bars(scene.controller).collect();
         let own = scene.in_controller_nib();
         let order = [vec![scene.controller], own_bars, shown];
-        let declared = declared_by(order.concat());
+        let order = order.concat();
+        let mut sources = order.clone();
+        sources.retain(|view| own.contains(id_of(view).unwrap_or_default()));
+        let previews = previewing::listed_of_controller(scene.element, &sources)?;
+        wires.outlets.extend(previews);
+        let declared = declared_by(order);
         let declared = declared.filter(|it| scene.is_in_controller_nib(&own, *it));
         wires.extend(Wires::of(declared)?);
         wires.outlets.extend(scene.anchors(&own, true));
@@ -2321,8 +2349,13 @@ fn controller_connections(graph: &mut Graph, added: &Added) -> Result<Written, S
     let mut templates = Vec::new();
     for position in added.segue_order() {
         let performer = added.controllers[position].scene;
-        for segue in performer.segues().into_iter().rev() {
-            let template = id_of(segue)?;
+        let segues = performer.segues();
+        let segues = segues
+            .into_iter()
+            .map(id_of)
+            .collect::<Result<Vec<_>, _>>()?;
+        let previews = Previews::of(performer);
+        for template in previews.with(segues).into_iter().rev() {
             let class = &*graph.objects[graph.ids[template]].class;
             templates.push((class, template));
             let controller = ("viewController", template, performer.id);
@@ -2513,12 +2546,8 @@ fn add_controller<'a>(
     let navigation_item = navigation_item(graph, element, bar_above)?;
     let is_tab = parent.is_some_and(|parent| parent.tab_bar.is_some());
     let tab_bar_item = tab_bar::item(graph, element, is_tab)?;
-    let mut templates = Vec::new();
-    for segue in scene.segues() {
-        let template = segue::template(graph, segue)?;
-        graph.ids.insert(id_of(segue)?.to_string(), template);
-        templates.push(template);
-    }
+    let templates = segue::templates(graph, &scene.segues())?;
+    let (previews, lists_of_previews) = Previews::of(scene).add(graph)?;
     let mut beside = Vec::new();
     for element in &scene.beside {
         let (class, objects) = beside::add(graph, element)?;
@@ -2545,6 +2574,7 @@ fn add_controller<'a>(
     contents.extend(tab_bar);
     contents.extend(declared("tabBarItem", tab_bar_item));
     contents.extend(toolbar);
+    contents.extend(previews);
     contents.extend(&templates);
     contents.extend(&toolbar_items);
     let views = bar_items::views_of_controller(element);
@@ -2645,6 +2675,7 @@ fn add_controller<'a>(
         let templates = graph.collection("NSArray", &templates);
         attributes.push(("UIStoryboardSegueTemplates", at(templates)));
     }
+    attributes.extend(lists_of_previews);
     if !beside.is_empty() {
         let beside: Vec<usize> = beside.iter().map(|(_, object)| *object).collect();
         let beside = graph.collection("NSArray", &beside);
@@ -3242,10 +3273,7 @@ fn build_view(
     match element.name.as_str() {
         "tableViewCell" if list_content::of(element).is_none() => {
             let mut cell = table::cell_contents(graph, element)?;
-            // The second text comes before the guides, and its own constraints after the views.
-            let second_text = table::named_view(graph, element, "detailTextLabel")?;
-            let before_guides = 1 + usize::from(second_text.is_some());
-            let after_guides = cell.split_off(before_guides);
+            let after_guides = cell.split_off(table::before_guides(graph, element)?);
             let views = contents.len() - own_constraints;
             contents.splice(views..views, after_guides);
             contents.splice(..0, cell);
@@ -3260,6 +3288,16 @@ fn build_view(
     }
     if let Some(menu) = menu::of(element) {
         contents.push(graph.ids[id_of(menu)?]);
+    }
+    if let Some((storage, is_of_accessory)) = previewing::storage_of(graph, element)? {
+        // The objects of a cell go by the names of the properties.
+        let is_cell = element.name == "tableViewCell" && list_content::of(element).is_none();
+        let position = match (is_of_accessory, is_cell) {
+            (true, _) => 0,
+            (false, true) => table::before_guides(graph, element)?,
+            (false, false) => contents.len(),
+        };
+        contents.insert(position, storage);
     }
     graph.contents.insert(object, contents);
     let context = graph.context;
@@ -3501,6 +3539,8 @@ fn view_attributes(
         "UIViewSemanticContentAttribute",
         semantic.unwrap_or(Value::Small(0)),
     ));
+    let storage = previewing::storage(graph, element)?;
+    attributes.extend(storage);
     attributes.push(("UIViewLargeContentStoredProperties", Value::Nil));
     Ok((attributes, held))
 }
@@ -8520,6 +8560,78 @@ mod tests {
         let compiled =
             compile(&source("Segues.storyboard"), "Segues", Some("SceneApp")).expect("compiles");
         assert_same_catalogue(&compiled, "Segues.storyboardc");
+    }
+
+    #[test]
+    fn previews_of_segues_are_the_ones_ibtool_writes() {
+        // Buttons and a control, one with a commit and a preview of its own, cells of a table and
+        // of a collection view, buttons inside cells and headers, and the accessory of a cell.
+        let storyboard = source("Previews.storyboard");
+        for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
+            let options = Options {
+                minimum_os: Some(target),
+                ..Options::default()
+            };
+            let compiled = compile_for(&storyboard, "", options).expect("compiles");
+            assert_same_catalogue(&compiled, &format!("{folder}Previews.storyboardc"));
+        }
+    }
+
+    #[test]
+    fn a_preview_that_ibtool_does_not_compile_is_refused_by_name() {
+        let commit = "<segue key=\"commit\" inheritsFrom=\"parent\" id=\"C-1\"/>";
+        let preview = "<segue key=\"preview\" inheritsFrom=\"commit\" id=\"P-1\"/>";
+        let settle = |source: &str, inside: &str| {
+            let segue =
+                format!("<segue id=\"S-1\" kind=\"show\" destination=\"D-1\">{inside}</segue>");
+            let text =
+                format!("<{source} id=\"V-1\"><connections>{segue}</connections></{source}>");
+            previewing::settle(&mut xml::parse(&text).expect("parses"))
+        };
+        let both = [commit, preview].concat();
+        assert_eq!(settle("button", &both), Ok(()));
+        let odd = "<segue key=\"preview\" kind=\"custom\" destination=\"D-1\" id=\"P-1\"/>";
+        for (source, inside, expected) in [
+            ("button", commit, "needs both a commit and a preview"),
+            ("button", preview, "needs both a commit and a preview"),
+            (
+                "button",
+                &[commit, odd].concat(),
+                "a preview of kind 'custom'",
+            ),
+            (
+                "barButtonItem",
+                &both,
+                "the <segue> of the <barButtonItem> V-1",
+            ),
+            (
+                "viewController",
+                &both,
+                "the <segue> of the <viewController> V-1",
+            ),
+        ] {
+            let refused = settle(source, inside).expect_err("is refused");
+            assert!(refused.contains(expected), "{refused}");
+        }
+    }
+
+    #[test]
+    fn a_cell_with_two_previews_is_refused_by_name() {
+        let segue = |number: u8| {
+            format!(
+                "<segue id=\"S-{number}\" kind=\"show\" destination=\"D-1\">\
+                 <segue key=\"commit\" inheritsFrom=\"parent\" id=\"C-{number}\"/>\
+                 <segue key=\"preview\" inheritsFrom=\"commit\" id=\"P-{number}\"/></segue>"
+            )
+        };
+        let cell = format!(
+            "<tableViewCell id=\"V-1\"><connections>{}{}</connections></tableViewCell>",
+            segue(1),
+            segue(2)
+        );
+        let refused = previewing::settle(&mut xml::parse(&cell).expect("parses"));
+        let refused = refused.expect_err("is refused");
+        assert!(refused.contains("more than one <segue> of V-1 has a preview"));
     }
 
     #[test]

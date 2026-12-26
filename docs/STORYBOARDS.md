@@ -675,6 +675,23 @@ still get touches beside a popover (`popoverPassthroughViews`) are not in the ni
 them without a message, and `paron` gives a warning. A segue of kind `popover`, from before iOS 8,
 is refused, because `ibtool` compiles it to one that pushes.
 
+**A preview** (peek and pop) is two more segues inside a segue, `commit` and `preview`. Each can take
+its settings from the one before it (`inheritsFrom`), without `animates`.
+
+* The controller has the templates in `UIStoryboardCommitSegueTemplates` and
+  `UIStoryboardPreviewSegueTemplates`. A preview is a `UIStoryboardPreviewingSegueTemplate`, with only
+  an identifier and a destination.
+* `UIStoryboardPreviewingRegistrants` has an object for each view that a finger can press, its
+  `sourceView`. For the cells of a table or a collection view, and for what is in them, that is the
+  table or the collection view.
+* The view has a `UIStoryboardPreviewingSegueTemplateStorage` with the outlets `commitTemplate`,
+  `previewTemplate` and `sender`, as `UIViewPreviewingSegueTemplateStorage`, or
+  `UIAccessoryActionPreviewingSegueTemplateStorage` for the accessory of a cell.
+* `previewing.rs` has the order of all this. `Previews.storyboard` in the tests has the cases.
+* `ibtool` stops for a commit without a preview or the opposite, for a preview with a kind of its own,
+  and for a segue of a bar button, a gesture recognizer or a controller. `paron` refuses these. It also
+  refuses two segues with a preview on one view, because `ibtool` keeps only one of them.
+
 In the simulator, `Segues.storyboard` compiled by `paron` and by `ibtool` gives the same
 result for each kind but `push` and `modal`, which iOS 8 replaced: the same screens
 appear, and `prepare(for:sender:)` and the unwind action get the same calls.

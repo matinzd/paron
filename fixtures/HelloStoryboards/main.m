@@ -721,6 +721,63 @@ static void PrintNested(UIView *view, CollectionSource *source, UIView *screen) 
     for (UIView *subview in view.subviews) PrintNested(subview, source, screen);
 }
 
+// What a view has for the preview of its segue.
+static void PrintStorage(UIView *view, NSString *key) {
+    id storage = [view valueForKey:key];
+    if (!storage) return;
+    UIView *sender = [storage valueForKey:@"sender"];
+    id commit = [storage valueForKey:@"commitTemplate"];
+    id preview = [storage valueForKey:@"previewTemplate"];
+    printf("%s with tag %ld: %s '%s', then %s '%s'\n", key.UTF8String, (long)sender.tag,
+           NSStringFromClass([preview class]).UTF8String,
+           [[preview valueForKey:@"identifier"] UTF8String] ?: "",
+           NSStringFromClass([commit class]).UTF8String,
+           [[commit valueForKey:@"identifier"] UTF8String] ?: "");
+}
+
+static void PrintPreviews(UIView *view) {
+    PrintStorage(view, @"previewingSegueTemplateStorage");
+    if ([view isKindOfClass:UITableViewCell.class]) {
+        PrintStorage(view, @"accessoryActionPreviewingSegueTemplateStorage");
+    }
+    for (UIView *subview in view.subviews) PrintPreviews(subview);
+}
+
+// Where a finger presses, as UIKit tells it.
+@interface SamplePress : NSObject
+@property(nonatomic) UIView *sourceView;
+@property(nonatomic) CGRect sourceRect;
+@end
+
+@implementation SamplePress
+@end
+
+// The object that a nib has for such a view.
+@protocol SampleRegistrant <NSObject>
+@property(nonatomic, readonly) UIView *sourceView;
+- (UIViewController *)previewingContext:(id)press viewControllerForLocation:(CGPoint)place;
+@end
+
+// Presses the middle of each view, and prints which controller UIKit shows for that.
+static void PressViews(UIView *view, id<SampleRegistrant> registrant) {
+    SamplePress *press = [SamplePress new];
+    press.sourceView = registrant.sourceView;
+    CGRect bounds = view.bounds;
+    CGPoint middle = CGPointMake(bounds.origin.x + bounds.size.width / 2,
+                                 bounds.origin.y + bounds.size.height / 2);
+    CGPoint place = [press.sourceView convertPoint:middle fromView:view];
+    if ([view isDescendantOfView:press.sourceView]) {
+        UIViewController *shown = [registrant previewingContext:press
+                                      viewControllerForLocation:place];
+        if (shown) {
+            printf("a press on the %s with tag %ld shows %s\n",
+                   NSStringFromClass(view.class).UTF8String, (long)view.tag,
+                   shown.nibName.UTF8String);
+        }
+    }
+    for (UIView *subview in view.subviews) PressViews(subview, registrant);
+}
+
 @interface SampleConstraint : NSLayoutConstraint
 @end
 
@@ -962,6 +1019,13 @@ static void PrintSizeClasses(UIWindow *window, UIViewController *controller, con
             }
             if ([name isEqualToString:@"Holders"]) {
                 PrintNested(controller.view, source, controller.view);
+            }
+            if ([name isEqualToString:@"Previews"]) {
+                PrintNested(controller.view, source, controller.view);
+                PrintPreviews(controller.view);
+                for (id registrant in [controller valueForKey:@"storyboardPreviewingRegistrants"]) {
+                    PressViews(controller.view, registrant);
+                }
             }
             if ([controller isKindOfClass:SampleHolders.class]) {
                 PrintHolders((SampleHolders *)controller, controller.view);
