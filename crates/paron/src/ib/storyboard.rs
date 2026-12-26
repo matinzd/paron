@@ -6141,6 +6141,12 @@ mod tests {
                 "alpha, the title of a segment with an image of the <segmentedControl> E-1",
             ),
             (
+                "<segmentedControl id=\"E-1\"><segments><segment title=\"A\"><imageReference \
+                 key=\"image\" image=\"star\" catalog=\"system\"/></segment></segments>\
+                 </segmentedControl>",
+                "the title of a segment with an image of the <segmentedControl> E-1",
+            ),
+            (
                 "<datePicker id=\"E-1\" datePickerMode=\"countDownTimer\" minuteInterval=\"5\" \
                  countDownDuration=\"600\"/>",
                 "countDownDuration of the <datePicker> E-1",
@@ -6159,6 +6165,24 @@ mod tests {
         ] {
             assert_eq!(of(control), [""; 0]);
         }
+    }
+
+    #[test]
+    fn only_a_refresh_control_goes_from_the_controller_to_its_table() {
+        let with = |extra: &str| {
+            let text = format!(
+                "<document initialViewController=\"C-1\"><scenes><scene sceneID=\"S-1\"><objects>\
+                 <tableViewController id=\"C-1\"><tableView key=\"view\" id=\"T-1\"/>{extra}\
+                 </tableViewController></objects></scene></scenes></document>"
+            );
+            let document = xml::parse(&text).expect("parses");
+            compile(&document, "Main", None)
+        };
+        let without = with("").expect("compiles");
+        let none = with("<nil key=\"refreshControl\"/>").expect("compiles");
+        assert_eq!(none, without);
+        let refused = with("<view key=\"refreshControl\" id=\"R-1\"/>");
+        assert_eq!(refused, Err("<view> is not supported yet".to_string()));
     }
 
     #[test]

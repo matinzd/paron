@@ -287,7 +287,9 @@ pub(super) fn place_refresh_controls(element: &mut Element) -> Result<(), String
     if element.name != "tableViewController" {
         return Ok(());
     }
-    let is_refresh = |child: &Element| child.attribute("key") == Some("refreshControl");
+    let is_refresh = |child: &Element| {
+        child.name == "refreshControl" && child.attribute("key") == Some("refreshControl")
+    };
     let is_table =
         |child: &Element| child.name == "tableView" && child.attribute("key") == Some("view");
     let control = element.children.iter().position(is_refresh);
@@ -334,7 +336,9 @@ pub(super) fn left_out(element: &Element, warnings: &mut Vec<String>) {
             settings.extend((is_off && has("alpha")).then_some("alpha"));
             let has_both = |segment: &Element| {
                 let title = text_of(segment, "title").ok().flatten();
-                segment.attribute("image").is_some() && title.is_some_and(|title| !title.is_empty())
+                let has_image = segment.attribute("image").is_some()
+                    || keyed(segment, "imageReference", "image").is_some();
+                has_image && title.is_some_and(|title| !title.is_empty())
             };
             let titles = elements(element).iter().any(has_both);
             settings.extend(titles.then_some("the title of a segment with an image"));
