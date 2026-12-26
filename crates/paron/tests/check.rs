@@ -308,6 +308,15 @@ fn a_file_that_a_build_does_not_compile_is_no_problem() {
         "SDKROOT = iphoneos; EXCLUDED_SOURCE_FILE_NAMES = \"*.storyboard\";",
     );
     assert_eq!(stops(&[left_out]), ["Sleep.mlmodel"]);
+    let only_one = (
+        "SDKROOT = iphoneos;",
+        "SDKROOT = iphoneos; EXCLUDED_SOURCE_FILE_NAMES = \"*\"; \
+         INCLUDED_SOURCE_FILE_NAMES = \"*.mlmodel\";",
+    );
+    assert_eq!(stops(&[only_one]), ["Sleep.mlmodel"]);
+    // A file beside the folder of the project.
+    let outside = ("path = \"Sleep.mlmodel\"", "path = \"../Sleep.mlmodel\"");
+    assert_eq!(stops(&[outside])[0], "../Sleep.mlmodel");
     std::fs::remove_dir_all(&folder).unwrap();
 }
 

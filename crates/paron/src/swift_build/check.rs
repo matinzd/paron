@@ -37,7 +37,9 @@ impl Report {
     /// another person who reads this.
     fn tidy(&mut self, folder: &Path) {
         let home = std::env::var("HOME").unwrap_or_default();
-        let folders = [(folder.display().to_string(), ""), (home, "~/")];
+        let above = folder.parent().unwrap_or(folder);
+        let [folder, above] = [folder, above].map(|it| it.display().to_string());
+        let folders = [(folder, ""), (above, "../"), (home, "~/")];
         for list in [&mut self.errors, &mut self.warnings] {
             let mut seen = BTreeSet::new();
             list.retain_mut(|it| {
@@ -232,10 +234,14 @@ impl Target<'_> {
         let files = phases.flat_map(|it| it["buildFiles"].as_array().into_iter().flatten());
         let files = files.filter(|it| is_for_ios(&it["platformFilters"]));
         let files = files.filter_map(|it| places.get(&it["fileReference"]));
-        let left_out = self.settings.list("EXCLUDED_SOURCE_FILE_NAMES");
+        let names = |setting| self.settings.list(setting);
+        let left_out = names("EXCLUDED_SOURCE_FILE_NAMES");
+        // The exceptions of the first setting. It does nothing alone.
+        let kept = names("INCLUDED_SOURCE_FILE_NAMES");
         let is_left_out = |file: &Path| {
             let name = file.file_name().unwrap_or_default().to_string_lossy();
-            left_out.iter().any(|it| matches_pattern(it, &name))
+            let is_in = |list: &[String]| list.iter().any(|it| matches_pattern(it, &name));
+            is_in(&left_out) && !is_in(&kept)
         };
         files
             .flatten()

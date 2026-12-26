@@ -68,10 +68,10 @@ paron check -project MyApp.xcodeproj -scheme MyApp
 # * MyApp/Sleep.mlmodel needs `coremlc`, which produces a .mlmodelc (in target 'MyApp')
 ```
 
-The report has two lists: what stops a build, and what gives a warning. It has no folder of your
-computer in it, so you can put it in an issue. The exit code is 65 when something stops the build, and
-0 when nothing does. The check uses the code of a build for the storyboards, the catalogues, the
-settings, the pods and the scripts, for the targets that this build needs.
+The report has two lists: what stops a build, and what gives a warning. Its paths start at the
+folder of the project, so you can put it in an issue. The exit code is 65 when something stops the
+build, and 0 when nothing does. The check uses the code of a build for the storyboards, the
+catalogues, the settings, the pods and the scripts, for the targets that this build needs.
 
 It does not look at everything:
 
