@@ -138,6 +138,15 @@ const DETECTORS: [(&str, u8); 7] = [
     ("lookupSuggestion", 64),
 ];
 
+/// What a view finds in its text to tap on, if the document says it.
+pub(super) fn detectors(element: &Element) -> Option<u8> {
+    let types = keyed(element, "dataDetectorType", "dataDetectorTypes")?;
+    let found = DETECTORS
+        .iter()
+        .filter(|(name, _)| types.attribute(name) == Some("YES"));
+    Some(found.map(|(_, bit)| bit).sum())
+}
+
 /// What a text view has after what every view has. It scrolls, too.
 pub(super) fn text_view(
     graph: &mut Graph,
@@ -204,12 +213,7 @@ pub(super) fn text_view(
     if is("editable", "NO") {
         attributes.push(("UIEditable", Value::Flag));
     }
-    let detectors = keyed(element, "dataDetectorType", "dataDetectorTypes").map_or(0, |types| {
-        let found = DETECTORS
-            .iter()
-            .filter(|(name, _)| types.attribute(name) == Some("YES"));
-        found.map(|(_, bit)| bit).sum()
-    });
+    let detectors = detectors(element).unwrap_or(0);
     if detectors != 0 {
         attributes.push(("UIDataDetectorTypes", Value::Small(detectors)));
     }

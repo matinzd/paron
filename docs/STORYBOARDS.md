@@ -937,6 +937,7 @@ view, as with Xcode.
 | Element | Class | Where its settings are |
 | --- | --- | --- |
 | `wkWebView` | `WKWebView` | Keys with the names of the properties, and a `WKWebViewConfiguration` |
+| `webView` | `UIWebView` of UIKit, which iOS 12 replaced | `UIScalesPageToFit` and `UIDataDetectorTypes` |
 | `mapView` | `MKMapView` | `MK…`, and an `MKMapConfiguration` of iOS 16, for every target |
 | `sceneKitView`, `arscnView` | `SCNView`, `ARSCNView` | Keys with the names of the properties, and `ib…` for three of them |
 | `skView`, `arskView` | `SKView`, `ARSKView` | `_…`, with the name of the scene in `_info` |
@@ -946,6 +947,8 @@ view, as with Xcode.
 * The nib has these settings also where the document does not say them. A few settings have no
   place in it, and `paron` warns about those.
 * The `clearColor` of a Metal view is four numbers in sRGB, and a colour outside sRGB is cut to it.
+* A `webView` without a `dataDetectorType` finds phone numbers, as a new `UIWebView` does. With an
+  empty one it finds nothing. The settings for media and pages have no place in the nib.
 * A map without a `preferredConfiguration` gets one that fits its `mapType`. With one, the type
   follows from it.
 * A SceneKit view without a colour has a white background. A SpriteKit view is opaque unless it

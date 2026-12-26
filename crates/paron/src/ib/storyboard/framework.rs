@@ -1,9 +1,10 @@
 //! Views that are not of UIKit: web pages, maps, and scenes of SceneKit, SpriteKit, Metal and
-//! OpenGL. Each class writes its settings itself, so each has names of its own for them.
+//! OpenGL. Each class writes its settings itself, so each has names of its own for them. The old
+//! web view of UIKit is here too.
 
 use super::{
-    Attributes, Graph, VIEW_PARTS, at, boolean, choice, number, number_attribute, refuse_others,
-    text_of,
+    Attributes, Graph, VIEW_PARTS, at, boolean, choice, input, number, number_attribute,
+    refuse_others, text_of,
 };
 use crate::formats::xml::Element;
 use crate::ib::nib::Value;
@@ -18,6 +19,7 @@ pub(super) fn class(name: &str) -> Option<&'static str> {
         "mtkView" => "MTKView",
         "sceneKitView" => "SCNView",
         "skView" => "SKView",
+        "webView" => "UIWebView",
         "wkWebView" => "WKWebView",
         _ => return None,
     })
@@ -42,10 +44,12 @@ pub(super) fn attributes(
     let keys: &[&str] = match element.name.as_str() {
         "wkWebView" => &["configuration", "customUserAgent"],
         "mapView" => &["preferredConfiguration"],
+        "webView" => &["dataDetectorTypes"],
         _ => &[],
     };
     refuse_others(element, &VIEW_PARTS, keys)?;
     attributes.extend(match element.name.as_str() {
+        "webView" => old_web_view(element),
         "wkWebView" => web_view(graph, element)?,
         "mapView" => map_view(graph, element)?,
         "mtkView" => metal_view(graph, element)?,
@@ -54,6 +58,19 @@ pub(super) fn attributes(
         _ => sprite_kit_view(graph, element)?,
     });
     Ok(())
+}
+
+/// A `UIWebView`, which iOS 12 replaced. A new one finds phone numbers.
+fn old_web_view(element: &Element) -> Attributes {
+    let mut attributes = vec![("UIDelegate", Value::Nil)];
+    if element.attribute("scalesPageToFit") == Some("YES") {
+        attributes.push(("UIScalesPageToFit", Value::Empty));
+    }
+    let detectors = input::detectors(element).unwrap_or(1);
+    if detectors != 0 {
+        attributes.push(("UIDataDetectorTypes", Value::Small(detectors)));
+    }
+    attributes
 }
 
 /// A setting that is on or off, and what it is in a new view.
@@ -522,6 +539,17 @@ pub(super) fn left_out(element: &Element, warnings: &mut Vec<String>) {
             ("presentsWithTransaction", "NO"),
         ],
         "mapView" => &[("showsBuildings", "YES")],
+        "webView" => &[
+            ("allowsInlineMediaPlayback", "NO"),
+            ("gapBetweenPages", "0.0"),
+            ("keyboardDisplayRequiresUserAction", "YES"),
+            ("mediaPlaybackAllowsAirPlay", "YES"),
+            ("mediaPlaybackRequiresUserAction", "YES"),
+            ("pageLength", "0.0"),
+            ("paginationBreakingMode", "page"),
+            ("paginationMode", "unpaginated"),
+            ("suppressesIncrementalRendering", "NO"),
+        ],
         "wkWebViewConfiguration" => &[("supportIncrementalRendering", "YES")],
         "imageryMapConfiguration" => &[("showsTraffic", "NO")],
         _ => &[],
@@ -538,6 +566,12 @@ pub(super) fn left_out(element: &Element, warnings: &mut Vec<String>) {
             lost.join(", "),
             element.name,
             id.unwrap_or_default()
+        ));
+    }
+    if element.name == "webView" {
+        warnings.push(format!(
+            "the <webView> {} is a UIWebView, which is deprecated since iOS 12.0: use WKWebView",
+            element.attribute("id").unwrap_or_default()
         ));
     }
     if element.name == "audiovisualMediaTypes" && is("audio") != is("video") && !is("all") {

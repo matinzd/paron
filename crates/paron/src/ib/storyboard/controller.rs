@@ -121,9 +121,6 @@ pub(super) fn presentation(
     attributes: &mut Attributes,
 ) -> Result<(), String> {
     let is = |name: &str| element.attribute(name) == Some("YES");
-    if element.attribute("autoresizesArchivedViewToFullSize") == Some("NO") {
-        attributes.push(("UIAutoresizesArchivedViewToFullSize", Value::Flag));
-    }
     if is("wantsFullScreenLayout") {
         attributes.push(("UIWantsFullScreenLayout", Value::Empty));
     }

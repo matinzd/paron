@@ -41,10 +41,10 @@ source is used in its place ([more](ASSETS.md)).
   highlighted colour of a label. With the last one, an app built with Xcode stops when it loads
   the view. Also other views or constraints in a collection view cell that has its content in a
   `<view>`, as old versions of Xcode wrote it.
-* **Any view but a plain view, a label, an image view, a scroll view, a stack view, a table view,
-  a collection view, a container view, a text view, a search bar, a navigation bar, a toolbar, a
-  tab bar, a progress view, an activity indicator, an effect view, a web view (`WKWebView`), a map
-  view, a view of SceneKit, SpriteKit, ARKit, MetalKit or GLKit, and these
+* **Any view but a plain view, a label, an image view, a scroll view, a stack view, a table view, a
+  collection view, a container view, a text view, a search bar, a navigation bar, a toolbar, a tab
+  bar, a progress view, an activity indicator, an effect view, a web view (`WKWebView` or
+  `UIWebView`), a map view, a view of SceneKit, SpriteKit, ARKit, MetalKit or GLKit, and these
   controls:** a button, a text field, a switch, a slider, a stepper, a page control, a segmented
   control, a date picker, a picker, a colour well, a paste control, a refresh control and a control
   of the app.
