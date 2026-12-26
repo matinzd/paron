@@ -1,21 +1,16 @@
-//! The `.xcproj` front end: Xcode's newer project format.
+//! The project of an `.xcodeproj`, in either format.
 //!
-//! A project saved in the new format is still an `.xcodeproj` directory, holding
-//! `project.xcproj` where the older one holds `project.pbxproj`. The document has
-//! the same object model — `objects`, `rootObject`, `buildSettings`, `isa`, … the
-//! key names are identical — so the work is syntax, not a second model: this
-//! module turns the JSON into the property-list values [`PbxProject`] already
-//! understands, and everything downstream (settings resolution, source
-//! resolution, the compile database) is shared.
-//!
-//! Where the formats do differ, numbers: JSON has them, property lists here carry
-//! every scalar as text, so `objectVersion: 77` becomes `"77"`.
+//! Such a folder has a `project.pbxproj`, or a `project.xcproj`, which Xcode writes since
+//! version 27. The newer format is JSON and has a model of its own. This module turns it into
+//! the objects of the older one, so that all that comes after it is the same for both.
 
 use std::path::{Path, PathBuf};
 
-use crate::formats::json::Json;
-use crate::formats::plist::{Plist, PlistDict};
+use crate::formats::json::parse_relaxed;
 use crate::pbxproj::PbxProject;
+
+mod objects;
+mod place;
 
 /// The file name Xcode uses inside an `.xcodeproj`.
 pub const PROJECT_FILE: &str = "project.xcproj";
@@ -28,8 +23,8 @@ pub fn is_xcproj(path: &Path) -> bool {
 /// Find the project document to read.
 ///
 /// That is an explicit `.xcproj`, or the `project.xcproj` sitting where a
-/// `.pbxproj` would be — in which case that `.pbxproj` has to be absent, because
-/// when a project carries both, the older file is the one to read.
+/// `.pbxproj` would be, when there is no `.pbxproj`. [`read`] refuses a folder
+/// that has both.
 ///
 /// `path` may be the project directory, the `.pbxproj` inside it (which is how
 /// `-project` resolves), or a loose document.
@@ -80,233 +75,368 @@ pub fn open(path: &Path) -> Result<(PbxProject, PathBuf), String> {
     let document = document(path);
     let bytes =
         std::fs::read(&document).map_err(|e| format!("cannot read {}: {e}", document.display()))?;
-    let mut project = if is_xcproj(&document) {
-        std::str::from_utf8(&bytes)
+    Ok((read(&document, &bytes)?, base_dir(&document)))
+}
+
+/// Read a project from the contents of its document, which says the format by its name.
+pub fn read(document: &Path, contents: &[u8]) -> Result<PbxProject, String> {
+    let other = if is_xcproj(document) {
+        "project.pbxproj"
+    } else {
+        PROJECT_FILE
+    };
+    // Xcode does not open it either: the two can say something else.
+    if document.with_file_name(other).is_file() {
+        return Err(format!(
+            "{} has a project.pbxproj and a {PROJECT_FILE}: keep only one of them",
+            document.parent().unwrap_or(document).display()
+        ));
+    }
+    let project = if is_xcproj(document) {
+        std::str::from_utf8(contents)
             .map_err(|e| e.to_string())
             .and_then(parse)
     } else {
-        PbxProject::parse(&bytes).map_err(|e| e.to_string())
-    }
-    .map_err(|e| format!("cannot parse {}: {e}", document.display()))?;
-    project.name = project_name(&document);
-    Ok((project, base_dir(&document)))
+        PbxProject::parse(contents).map_err(|e| e.to_string())
+    };
+    let mut project = project.map_err(|e| format!("cannot parse {}: {e}", document.display()))?;
+    project.name = project_name(document);
+    Ok(project)
 }
 
 /// Parse an `.xcproj` document.
 pub fn parse(text: &str) -> Result<PbxProject, String> {
-    let document = crate::formats::json::parse(text)?;
-    let value = to_plist(&document);
-    PbxProject::from_plist(value).map_err(|e| e.to_string())
-}
-
-/// Convert a JSON value to the property-list model.
-fn to_plist(value: &Json) -> Plist {
-    match value {
-        Json::Null => Plist::String(String::new()),
-        Json::Bool(flag) => Plist::Bool(*flag),
-        Json::Number(text) | Json::String(text) => Plist::String(text.clone()),
-        Json::Array(items) => Plist::Array(items.iter().map(to_plist).collect()),
-        Json::Object(map) => Plist::Dict(PlistDict::from_entries(
-            map.iter().map(|(k, v)| (k.clone(), to_plist(v))).collect(),
-        )),
-    }
-}
-
-/// Write a project back as an `.xcproj` document.
-///
-/// Two uses: converting an existing project to the new format, and checking that
-/// the two front ends agree — round-tripping a `.pbxproj` through JSON and
-/// comparing what each parse resolves to.
-pub fn to_json(project: &PbxProject) -> String {
-    let mut out = String::from("{\n");
-    out.push_str("  \"archiveVersion\": \"1\",\n");
-    out.push_str("  \"objectVersion\": \"77\",\n");
-    out.push_str(&format!(
-        "  \"rootObject\": {},\n",
-        quote(&project.root_object_id)
-    ));
-    out.push_str("  \"objects\": {\n");
-    let ids: Vec<&String> = project.objects.keys().collect();
-    for (index, id) in ids.iter().enumerate() {
-        out.push_str(&format!("    {}: {{\n", quote(id)));
-        let object = &project.objects[*id];
-        out.push_str(&format!("      \"isa\": {},\n", quote(&object.isa)));
-        let fields: Vec<(&String, &Plist)> = object
-            .fields
-            .entries()
-            .iter()
-            .filter(|(key, _)| key != "isa")
-            .map(|(key, value)| (key, value))
-            .collect();
-        for (position, (key, value)) in fields.iter().enumerate() {
-            let comma = if position + 1 == fields.len() {
-                ""
-            } else {
-                ","
-            };
-            out.push_str(&format!(
-                "      {}: {}{}\n",
-                quote(key),
-                json_value(value),
-                comma
-            ));
-        }
-        let trailing = if index + 1 == ids.len() { "" } else { "," };
-        out.push_str(&format!("    }}{trailing}\n"));
-    }
-    out.push_str("  }\n}\n");
-    out
-}
-
-fn json_value(value: &Plist) -> String {
-    match value {
-        Plist::String(text) | Plist::Scalar(_, text) => quote(text),
-        Plist::Bool(flag) => flag.to_string(),
-        Plist::Array(items) => {
-            let parts: Vec<String> = items.iter().map(json_value).collect();
-            format!("[{}]", parts.join(", "))
-        }
-        Plist::Dict(dict) => {
-            let parts: Vec<String> = dict
-                .entries()
-                .iter()
-                .map(|(key, value)| format!("{}: {}", quote(key), json_value(value)))
-                .collect();
-            format!("{{ {} }}", parts.join(", "))
-        }
-    }
-}
-
-fn quote(text: &str) -> String {
-    let mut out = String::with_capacity(text.len() + 2);
-    out.push('"');
-    for ch in text.chars() {
-        match ch {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\t' => out.push_str("\\t"),
-            other => out.push(other),
-        }
-    }
-    out.push('"');
-    out
+    objects::project(&parse_relaxed(text)?)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::formats::plist::Plist;
+    use crate::pbxproj::{PbxObject, strings_of};
 
-    /// The shape Xcode writes, reduced to the essentials: one target, one
-    /// source file, one build configuration.
+    /// A small project as Xcode writes it.
     const SAMPLE: &str = r#"{
-      "archiveVersion": "1",
-      "objectVersion": "77",
-      "rootObject": "AAAA0000000000000000000A",
-      "objects": {
-        "AAAA0000000000000000000A": {
-          "isa": "PBXProject",
-          "mainGroup": "AAAA00000000000000000004",
-          "targets": ["AAAA00000000000000000007"],
-          "buildConfigurationList": "AAAA0000000000000000000B"
-        },
-        "AAAA00000000000000000001": {
-          "isa": "PBXFileReference",
-          "path": "main.m",
-          "sourceTree": "<group>"
-        },
-        "AAAA00000000000000000003": {
-          "isa": "PBXBuildFile",
-          "fileRef": "AAAA00000000000000000001"
-        },
-        "AAAA00000000000000000004": {
-          "isa": "PBXGroup",
-          "children": ["AAAA00000000000000000005"]
-        },
-        "AAAA00000000000000000005": {
-          "isa": "PBXGroup",
-          "name": "Sources",
+      "default-configuration": "Release",
+      "configurations": [
+        { "name": "Debug", "file": "Settings/App.xcconfig" },
+        "Release",
+      ],
+      "localizations": { "development": "en", "supported": [ "Base" ] },
+      "packages": [
+        { "kind": "remote", "repository": "https://example.com/Kit.git", "version": { "branch": "main" } },
+      ],
+      "files": [
+        {
+          "kind": "group",
           "path": "Sources",
-          "children": ["AAAA00000000000000000001"]
+          "children": [
+            { "path": "b.m", "target-membership": [ "App/compile-sources" ] },
+            { "path": "a.m", "target-membership": [ { "build-phase": "App/compile-sources", "arguments": "-DA" } ] },
+          ],
         },
-        "AAAA00000000000000000007": {
-          "isa": "PBXNativeTarget",
+        { "kind": "group", "name": "Settings", "children": [ { "path": "App.xcconfig" } ] },
+        { "kind": "group", "name": "Products", "children": [ { "path": "<PRODUCTS>/App.app", "type": "wrapper.application" } ] },
+      ],
+      "targets": [
+        {
           "name": "App",
-          "productType": "com.apple.product-type.application",
-          "buildPhases": ["AAAA00000000000000000009"],
-          "buildConfigurationList": "AAAA00000000000000000008"
+          "id": "0000000000000000000000A1",
+          "product": "Products/App.app",
+          "product-type": "application",
+          "build-phases": [ "compile-sources", "resources", { "kind": "copy", "name": "Embed" } ],
+          "package-product-members": [
+            { "package": "Kit", "product-name": "Kit", "build-phase": { "build-phase": "copy/Embed" } },
+          ],
+          "build-settings": { "NAME": "any", "SDKROOT": "iphoneos" },
         },
-        "AAAA00000000000000000008": {
-          "isa": "XCConfigurationList",
-          "buildConfigurations": ["AAAA0000000000000000000E"],
-          "defaultConfigurationName": "Debug"
-        },
-        "AAAA00000000000000000009": {
-          "isa": "PBXSourcesBuildPhase",
-          "files": ["AAAA00000000000000000003"]
-        },
-        "AAAA0000000000000000000B": {
-          "isa": "XCConfigurationList",
-          "buildConfigurations": ["AAAA0000000000000000000C"]
-        },
-        "AAAA0000000000000000000C": {
-          "isa": "XCBuildConfiguration",
-          "name": "Debug",
-          "buildSettings": { "SDKROOT": "iphoneos", "PRODUCT_NAME": "App" }
-        },
-        "AAAA0000000000000000000E": {
-          "isa": "XCBuildConfiguration",
-          "name": "Debug",
-          "buildSettings": { "PRODUCT_NAME": "App", "INFOPLIST_FILE": "Info.plist" }
-        }
-      }
+      ],
     }"#;
 
+    /// The sample with one change in its text.
+    fn changed(from: &str, to: &str) -> Result<PbxProject, String> {
+        assert_eq!(SAMPLE.matches(from).count(), 1, "{from}");
+        parse(&SAMPLE.replace(from, to))
+    }
+
+    fn message(from: &str, to: &str) -> String {
+        changed(from, to).err().unwrap_or_default()
+    }
+
+    /// The only object of a kind.
+    fn only<'a>(project: &'a PbxProject, isa: &str) -> &'a PbxObject {
+        let mut all = project.objects.values().filter(|it| it.isa == isa);
+        let first = all.next().unwrap();
+        assert!(all.next().is_none(), "more than one {isa}");
+        first
+    }
+
     #[test]
-    fn reads_the_object_model_from_json() {
-        let project = parse(SAMPLE).expect("parses");
-        assert_eq!(project.root_object_id, "AAAA0000000000000000000A");
-        assert_eq!(project.objects.len(), 11);
-        let target = project.target("App").expect("target");
-        assert_eq!(target.isa, "PBXNativeTarget");
+    fn a_phase_has_its_files_in_the_order_of_their_names() {
+        let project = parse(SAMPLE).unwrap();
+        let phase = only(&project, "PBXSourcesBuildPhase");
+        let files = phase.ids("files").into_iter().map(|id| {
+            let file = project.object(id).unwrap().string("fileRef").unwrap();
+            project.object(&file).unwrap().string("path").unwrap()
+        });
+        assert_eq!(files.collect::<Vec<_>>(), ["a.m", "b.m"]);
+        let paths = project.resolve_all_file_paths(Path::new("/project"));
+        assert!(paths.values().any(|it| it.ends_with("Sources/a.m")));
+    }
+
+    #[test]
+    fn ids_do_not_depend_on_what_else_is_in_the_file() {
+        let ids = |project: PbxProject| only(&project, "PBXSourcesBuildPhase").id.clone();
+        let more =
+            r#""files": [ { "path": "first.txt", "target-membership": [ "App/resources" ] },"#;
         assert_eq!(
-            target.string("productType").as_deref(),
-            Some("com.apple.product-type.application")
+            ids(parse(SAMPLE).unwrap()),
+            ids(changed(r#""files": ["#, more).unwrap())
         );
     }
 
     #[test]
-    fn numbers_become_text_like_a_pbxproj() {
-        let project = parse(SAMPLE).expect("parses");
-        let root = project.project().expect("root object");
-        assert_eq!(root.string("objectVersion"), None); // not on the root object
-        let parsed = crate::formats::json::parse(SAMPLE).unwrap();
+    fn what_paron_does_not_know_stops_with_its_name() {
+        for (from, to, expected) in [
+            (
+                r#""default-configuration""#,
+                r#""zap": 1, "default-configuration""#,
+                r#"the key "zap" is not known here"#,
+            ),
+            (
+                r#""arguments": "-DA""#,
+                r#""arguments": "-DA", "zap": true"#,
+                r#"files[0].children[1].target-membership[0]: the key "zap" is not known here"#,
+            ),
+            (
+                r#""kind": "group", "name": "Settings""#,
+                r#""kind": "zap", "name": "Settings""#,
+                r#"files[1].kind: "zap" is not known here"#,
+            ),
+            (
+                r#"[ "compile-sources", "resources","#,
+                r#"[ "compile-sources", "zap","#,
+                r#"targets[0].build-phases[1]: the phase "zap" is not known here"#,
+            ),
+            (
+                r#""name": "Embed""#,
+                r#""name": "Embed", "bundle-base-path": "zap""#,
+                r#"targets[0].build-phases[2].bundle-base-path: "zap" is not known here"#,
+            ),
+            (
+                r#""id": "0000000000000000000000A1","#,
+                r#""id": "0000000000000000000000A1", "kind": "zap","#,
+                r#"targets[0].kind: "zap" is not known here"#,
+            ),
+            (
+                r#"{ "branch": "main" }"#,
+                r#"{ "branch": "main", "zap": "1" }"#,
+                r#"packages[0].version: the key "zap" is not known here"#,
+            ),
+            (
+                r#""default-configuration""#,
+                r#""required-capabilities": [ "zap" ], "default-configuration""#,
+                "the project needs a version of Xcode with support for zap, which paron does not have",
+            ),
+        ] {
+            assert_eq!(message(from, to), expected);
+        }
+    }
+
+    #[test]
+    fn a_name_has_to_be_for_one_thing() {
+        let file = "the project has no such file, or more than one";
+        let phase = "the project has no such phase, or more than one";
+        for (from, to, expected) in [
+            (
+                "Settings/App.xcconfig",
+                "Settings/Lost.xcconfig",
+                format!("configurations[0].file: {file}"),
+            ),
+            (
+                r#"{ "path": "App.xcconfig" }"#,
+                r#"{ "path": "App.xcconfig" }, { "path": "x/App.xcconfig" }"#,
+                format!("configurations[0].file: {file}"),
+            ),
+            (
+                r#""Products/App.app""#,
+                r#""id:nothing""#,
+                format!("targets[0].product: {file}"),
+            ),
+            (
+                r#"[ "App/compile-sources" ]"#,
+                r#"[ "App/headers" ]"#,
+                format!("files[0].children[0].target-membership[0]: {phase}"),
+            ),
+            (
+                r#"[ "compile-sources", "resources","#,
+                r#"[ "compile-sources", "compile-sources","#,
+                format!("files[0].children[0].target-membership[0]: {phase}"),
+            ),
+            // There can be many copies, so a copy always needs its name.
+            (
+                "copy/Embed",
+                "copy",
+                format!("targets[0].package-product-members[0].build-phase.build-phase: {phase}"),
+            ),
+            (
+                r#""package": "Kit""#,
+                r#""package": "Lost""#,
+                "targets[0].package-product-members[0].package: the project has no package with \
+                 this name, or more than one"
+                    .to_string(),
+            ),
+            (
+                r#""Release",
+      ]"#,
+                r#""Release", "Debug" ]"#,
+                "configurations[2]: the configuration Debug is there twice".to_string(),
+            ),
+            (
+                r#""path": "b.m""#,
+                r#""path": "b.m", "id": "0000000000000000000000A1""#,
+                "the id 0000000000000000000000A1 is there twice".to_string(),
+            ),
+        ] {
+            assert!(
+                message(from, to).ends_with(&expected),
+                "{}",
+                message(from, to)
+            );
+        }
+    }
+
+    #[test]
+    fn a_value_of_another_kind_is_an_error() {
+        for (from, to, expected) in [
+            (
+                r#""NAME": "any""#,
+                r#""NAME": 1"#,
+                "targets[0].build-settings.NAME: this has to be text",
+            ),
+            (
+                r#""default-configuration": "Release","#,
+                "",
+                r#"there is no "default-configuration""#,
+            ),
+            (
+                r#""path": "b.m""#,
+                r#""path": "~/b.m""#,
+                r#"files[0].children[0].path: "~/b.m" is not a path that Xcode writes"#,
+            ),
+            (
+                r#""path": "b.m""#,
+                r#""path": "<ZAP>/b.m""#,
+                r#"files[0].children[0].path: "<ZAP>/b.m" is not a path that Xcode writes"#,
+            ),
+            (
+                r#"[ "compile-sources", "resources","#,
+                r#"[ "compile-sources", "resources", "script","#,
+                "targets[0].build-phases[2]: this phase has to be an object",
+            ),
+        ] {
+            assert_eq!(message(from, to), expected);
+        }
+    }
+
+    #[test]
+    fn a_setting_can_be_for_some_configurations() {
+        let value = |settings: &str, configuration: &str| {
+            let text = SAMPLE.replace(r#", "file": "Settings/App.xcconfig""#, "");
+            let project = parse(&text.replace(r#""NAME": "any""#, settings)).unwrap();
+            let settings = project.resolve_settings("App", configuration).unwrap();
+            settings.text("NAME").to_string()
+        };
+        let two = r#""NAME[config=Debug]": "one", "NAME[config=Rel*]": "two""#;
+        assert_eq!(value(two, "Debug"), "one");
+        assert_eq!(value(two, "Release"), "two");
+        // Xcode takes the entry that says the least.
+        let all = r#""NAME[config=Debug]": "exact", "NAME[config=D*]": "some", "NAME": "any""#;
+        assert_eq!(value(all, "Debug"), "any");
+        let both = r#""NAME[config=Debug]": "exact", "NAME[config=D*]": "some""#;
+        assert_eq!(value(both, "Debug"), "some");
+        // For these two, the order in Xcode is another one each time.
         assert_eq!(
-            parsed.get("objectVersion").and_then(Json::as_str),
-            Some("77")
+            message(
+                r#""NAME": "any""#,
+                r#""NAME[config=D*]": "1", "NAME[config=*g]": "2""#
+            ),
+            "targets[0].build-settings.NAME[config=*g]: two entries set NAME for the \
+             configuration Debug"
+        );
+        assert_eq!(
+            message(
+                r#""NAME": "any""#,
+                r#""NAME[config=Debug][config=Release]": "1""#
+            ),
+            "targets[0].build-settings.NAME[config=Debug][config=Release]: a setting can have \
+             one condition for the configuration"
         );
     }
 
     #[test]
-    fn resolves_settings_and_paths_like_the_plist_front_end() {
-        let project = parse(SAMPLE).expect("parses");
-        let settings = project.resolve_settings("App", "Debug").expect("settings");
-        assert_eq!(settings.text("PRODUCT_NAME"), "App");
-        let paths = project.resolve_all_file_paths(Path::new("/tmp/project"));
-        assert!(paths.values().any(|it| it.ends_with("Sources/main.m")));
+    fn a_package_has_each_kind_of_version() {
+        for (version, expected) in [
+            (r#"{ "revision": "abc" }"#, "revision abc"),
+            (r#"{ "branch": "main" }"#, "branch main"),
+            (r#"{ "version": "1.2.3" }"#, "exactVersion 1.2.3"),
+            (
+                r#"{ "version-range": "1.0.0..<2.0.0" }"#,
+                "versionRange 2.0.0 1.0.0",
+            ),
+            (
+                r#"{ "version-range-min": "1.0.0", "version-range-max": "2.0.0" }"#,
+                "versionRange 2.0.0 1.0.0",
+            ),
+            (
+                r#"{ "up-to-next-minor-version": "1.0.0" }"#,
+                "upToNextMinorVersion 1.0.0",
+            ),
+            (
+                r#"{ "up-to-next-major-version": "1.0.0" }"#,
+                "upToNextMajorVersion 1.0.0",
+            ),
+        ] {
+            let project = changed(r#"{ "branch": "main" }"#, version).unwrap();
+            let package = only(&project, "XCRemoteSwiftPackageReference");
+            let Some(Plist::Dict(rule)) = package.get("requirement") else {
+                panic!("no version");
+            };
+            let fields = ["kind", "revision", "branch", "version"];
+            let fields = fields
+                .into_iter()
+                .chain(["maximumVersion", "minimumVersion"]);
+            let fields = fields.filter_map(|it| rule.get(it)?.as_str_value());
+            assert_eq!(fields.collect::<Vec<_>>().join(" "), expected);
+        }
     }
 
     #[test]
-    fn a_project_round_trips_through_json_unchanged() {
-        let project = parse(SAMPLE).expect("parses");
-        let json = to_json(&project);
-        let again = parse(&json).expect("re-parses");
-        assert_eq!(again.root_object_id, project.root_object_id);
-        assert_eq!(again.objects.len(), project.objects.len());
-        for (id, object) in &project.objects {
-            let other = again.objects.get(id).expect("same objects");
-            assert_eq!(other.isa, object.isa);
-            assert_eq!(other.fields, object.fields);
+    fn a_file_in_a_phase_has_its_attributes() {
+        for (key, expected) in [
+            (r#""header-role": "public""#, "Public"),
+            (r#""mach-interface-generation": "both""#, "Client Server"),
+            (r#""is-weak": true"#, "Weak"),
+            (r#""code-sign-on-copy": true"#, "CodeSignOnCopy"),
+            (r#""code-generation": "skip""#, "no_codegen"),
+            (r#""code-generation": "default""#, ""),
+            (
+                r#""code-generation-visibility": "private""#,
+                "private_codegen",
+            ),
+            (
+                r#""header-preservation": "remove-on-copy""#,
+                "RemoveHeadersOnCopy",
+            ),
+            (r#""decompress": true"#, "--decompress"),
+        ] {
+            let project = changed(r#""arguments": "-DA""#, key).unwrap();
+            let settings = project.objects.values().find_map(|it| it.get("settings"));
+            let attributes = match settings {
+                Some(Plist::Dict(it)) => it.get("ATTRIBUTES").map(strings_of),
+                _ => None,
+            };
+            assert_eq!(attributes.unwrap_or_default().join(" "), expected);
         }
     }
 
@@ -316,18 +446,20 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         assert!(locate(&dir).is_none());
-        std::fs::write(dir.join(PROJECT_FILE), "{}").unwrap();
+        std::fs::write(dir.join(PROJECT_FILE), SAMPLE).unwrap();
         assert_eq!(locate(&dir), Some(dir.join(PROJECT_FILE)));
-        // The pbxproj wins when both are present.
-        std::fs::write(dir.join("project.pbxproj"), "{}").unwrap();
-        assert_eq!(locate(&dir), None);
         // A path that resolved to the .pbxproj still finds the JSON one.
-        std::fs::remove_file(dir.join("project.pbxproj")).unwrap();
         assert_eq!(
             locate(&dir.join("project.pbxproj")),
             Some(dir.join(PROJECT_FILE))
         );
+        open(&dir).unwrap();
+        // Xcode does not open a project with both either.
+        std::fs::write(dir.join("project.pbxproj"), "{}").unwrap();
+        let error = open(&dir).err().unwrap();
+        assert!(error.ends_with("keep only one of them"), "{error}");
         assert!(is_xcproj(Path::new("App.xcodeproj/project.xcproj")));
         assert!(!is_xcproj(Path::new("project.pbxproj")));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

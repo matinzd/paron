@@ -526,15 +526,8 @@ fn open_project(invocation: &Invocation) -> Result<(PathBuf, PbxProject), Failur
         };
         Failure(message, code)
     })?;
-    let project = if crate::xcproj::is_xcproj(&path) {
-        let text = std::str::from_utf8(&input).map_err(|e| e.to_string());
-        text.and_then(crate::xcproj::parse)
-            .map_err(|e| format!("cannot parse {}: {e}", path.display()))
-    } else {
-        PbxProject::parse(&input).map_err(|e| format!("cannot parse project: {e}"))
-    };
-    let mut project = project.map_err(|message| Failure(message, EXIT_UNREADABLE))?;
-    project.name = crate::xcproj::project_name(&path);
+    let project = crate::xcproj::read(&path, &input);
+    let project = project.map_err(|message| Failure(message, EXIT_UNREADABLE))?;
     Ok((path, project))
 }
 

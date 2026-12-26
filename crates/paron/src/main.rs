@@ -208,79 +208,6 @@ fn run_test_command(args: &[String]) -> i32 {
     }
 }
 
-/// `paron project convert --project <path> [--out <file>]`.
-fn run_project_command(args: &[String]) -> i32 {
-    let Some(action) = args.first().map(String::as_str) else {
-        eprintln!("usage: paron project convert --project <path> [--out <file>]");
-        return 2;
-    };
-    if action != "convert" {
-        eprintln!("paron project: unknown command '{action}'");
-        return 2;
-    }
-    let mut project_path: Option<PathBuf> = None;
-    let mut out: Option<PathBuf> = None;
-    let mut iter = args.iter().skip(1);
-    while let Some(arg) = iter.next() {
-        match arg.as_str() {
-            "--project" | "-project" => project_path = Some(value(&mut iter, arg).into()),
-            "--out" => out = Some(value(&mut iter, arg).into()),
-            other => {
-                eprintln!("paron project convert: unexpected argument '{other}'");
-                return 2;
-            }
-        }
-    }
-    let Some(path) = project_path else {
-        eprintln!("paron project convert: --project is required");
-        return 2;
-    };
-    // A project directory holds `project.pbxproj`; a loose path is read as is.
-    let source = if path.is_dir() {
-        path.join("project.pbxproj")
-    } else {
-        path.clone()
-    };
-    let input = match std::fs::read(&source) {
-        Ok(bytes) => bytes,
-        Err(e) => {
-            eprintln!(
-                "paron project convert: cannot read {}: {e}",
-                source.display()
-            );
-            return 1;
-        }
-    };
-    let project = match pbxproj::PbxProject::parse(&input) {
-        Ok(project) => project,
-        Err(e) => {
-            eprintln!(
-                "paron project convert: cannot parse {}: {e}",
-                source.display()
-            );
-            return 1;
-        }
-    };
-    let destination = out.unwrap_or_else(|| {
-        let dir = if path.is_dir() {
-            path.clone()
-        } else {
-            source.parent().map(|p| p.to_path_buf()).unwrap_or_default()
-        };
-        dir.join(paron::xcproj::PROJECT_FILE)
-    });
-    let json = paron::xcproj::to_json(&project);
-    if let Err(e) = std::fs::write(&destination, json) {
-        eprintln!(
-            "paron project convert: cannot write {}: {e}",
-            destination.display()
-        );
-        return 1;
-    }
-    println!("wrote {}", destination.display());
-    0
-}
-
 /// What `--help` prints.
 fn help_text() -> String {
     let mut text = String::new();
@@ -297,7 +224,6 @@ fn help_text() -> String {
         "  sdk <command>       SDK inventory, diff and stub preparation",
         "  storyboard compile  compile a .storyboard into a .storyboardc",
         "  nib <command>       dump a compiled nib, or edit one",
-        "  project convert     write a project in the newer .xcproj format",
         "  resources           what a target ships, and what needs compiling",
         "  doctor              whether this machine can build",
     ] {
@@ -349,12 +275,6 @@ fn main() {
     // `paron doctor` says whether this machine can build an iOS app.
     if args.first().map(String::as_str) == Some("doctor") {
         std::process::exit(paron::doctor::run_cli());
-    }
-
-    // `paron project convert --project X.xcodeproj` writes the project in the
-    // newer `.xcproj` format.
-    if args.first().map(String::as_str) == Some("project") {
-        std::process::exit(run_project_command(&args[1..]));
     }
 
     // `paron pif` writes a project as the input of Swift Build.

@@ -1,0 +1,287 @@
+{
+  "default-configuration": "Release",
+  "configurations": [
+    { "name": "Debug", "file": "Base.xcconfig" },
+    "Release",
+    "Release Beta",
+  ],
+  "localizations": {
+    "development": "en",
+    "supported": [
+      "Base",
+      "de",
+      "fr",
+    ],
+  },
+  "imported-products": [
+    {
+      "name": "Words.framework",
+      "project": "Lib.xcodeproj",
+      "target": "Words",
+      "product-id": "BB0000000000000000000001",
+      "type": "wrapper.framework",
+      "target-membership": [
+        "NewFormat/frameworks",
+        { "build-phase": "NewFormat/copy/Embed", "code-sign-on-copy": true, "header-preservation": "remove-on-copy" },
+      ],
+    },
+  ],
+  "packages": [
+    {
+      "kind": "local",
+      "path": "Kit",
+    },
+  ],
+  "files": [
+    { "path": "Old/Plain.h", "line-ending": "line-feed", "target-membership": [ { "build-phase": "NewFormat/headers", "header-role": "public" } ] },
+    { "path": "Settings/Base.xcconfig" },
+    {
+      "kind": "group",
+      "path": "Old",
+      "name": "Old files",
+      "children": [
+        { "path": "plain.c", "encoding": "utf8", "target-membership": [ { "build-phase": "NewFormat/compile-sources", "arguments": "-DPLAIN=1 -Wall" } ] },
+        { "path": "Info.plist" },
+        { "path": "picture.jpg", "target-membership": [ { "build-phase": "NewFormat/resources", "asset-tags": [ "one", "two" ] } ] },
+        {
+          "path": "embed.txt",
+          "target-membership": [
+            { "build-phase": "NewFormat/copy/Embed", "platforms": [ "ios" ], "code-sign-on-copy": true },
+            { "build-phase": [ "NewFormat", "copy", { "name": "With/Slash" } ], "header-preservation": "remove-on-copy" },
+          ],
+        }, {
+          "kind": "variant-group",
+          "name": "Texts.strings",
+          "target-membership": [
+            "NewFormat/resources",
+          ],
+          "children": [
+            {
+              "path": "en.lproj/Texts.strings",
+            }, {
+              "path": "de.lproj/Texts.strings",
+              "encoding": "utf16-big-endian",
+            },
+          ],
+        }, {
+          "kind": "version-group",
+          "path": "Model.xcdatamodeld",
+          "current-version": "Model 2.xcdatamodel",
+          "type": "wrapper.xcdatamodel",
+          "children": [
+            {
+              "path": "Model.xcdatamodel",
+            }, {
+              "path": "Model 2.xcdatamodel",
+            },
+          ],
+        },
+        { "kind": "group", "path": "<PROJECT>/Shared/Below" },
+      ],
+    },
+    { "path": "<SDK>/System/Library/Frameworks/MapKit.framework", "target-membership": [ { "build-phase": "NewFormat/frameworks", "is-weak": true } ] },
+    { "path": "<DEVELOPER>/Library/X.framework" },
+    { "path": "<USER:MY_ROOT>/lib/y.a" },
+    { "path": "/tmp/absolute.txt" },
+    { "path": "\\<odd> name.txt" },
+    {
+      "kind": "folder",
+      "path": "App",
+      "file-types": {
+        "odd.data": "text.html",
+      },
+      "opaque-folders": [
+        "web",
+      ],
+      "target-membership": [
+        "NewFormat",
+      ],
+      "membership-exceptions": [
+        {
+          "target": "NewFormat",
+          "compiler-flags": {
+            "legacy.m": "-DVALUE=1",
+          },
+          "exclusions": [
+            "unused.m",
+          ],
+          "platforms": {
+            "mac.txt": [ "macos" ],
+          },
+          "asset-tags": {
+            "tagged.txt": [ "later" ],
+          },
+        },
+      ],
+    }, {
+      "kind": "folder",
+      "path": "Shared",
+      "target-membership": [
+        "Tests",
+      ],
+      "membership-exceptions": [
+        {
+          "target": "NewFormat",
+          "inclusions": [
+            "note.txt",
+          ],
+        },
+      ],
+    },
+    { "kind": "folder", "path": "Settings/Deep" },
+    { "path": "Lib/Lib.xcodeproj" },
+    { "path": "Kit" },
+    {
+      "kind": "group",
+      "name": "Products",
+      "children": [
+        { "path": "<PRODUCTS>/NewFormat.app", "id": "2216CDB2B5DC2A2D9F5B7A9A", "type": "wrapper.application", "index": false },
+        { "path": "<PRODUCTS>/Tests.xctest", "id": "DC8D8C805CB7E097FC4918BD", "type": "wrapper.cfbundle", "index": false },
+      ],
+    },
+  ],
+  "targets": [
+    {
+      "name": "NewFormat",
+      "id": "000000000000000000000002",
+      "product": "Products/NewFormat.app",
+      "product-type": "application",
+      "last-swift-update": "27.2",
+      "specialized-configurations": [
+        { "name": "Release", "file": { "anchor": "Deep", "relative-path": "Release.xcconfig" } },
+      ],
+      "dependencies": [
+        { "target": "Generate", "platforms": [ "ios" ] },
+        { "kind": "remoteTarget", "project": "Lib.xcodeproj", "target": "Words", "target-id": "BB0000000000000000000008" },
+        { "kind": "package", "package": "Kit", "product-name": "Lint", "product-type": "build-tool-plugin" },
+      ],
+      "build-phases": [
+        "headers",
+        "compile-sources",
+        "frameworks",
+        "resources",
+        {
+          "kind": "copy",
+          "name": "Embed",
+          "bundle-base-path": "frameworks-directory",
+        }, {
+          "kind": "copy",
+          "name": "With/Slash",
+          "bundle-base-path": "resources-directory",
+          "relative-path": "texts",
+          "scope": "install",
+        }, {
+          "kind": "script",
+          "name": "Lists",
+          "log-environment-variables": true,
+          "input-paths": [
+            "$(SRCROOT)/i",
+          ],
+          "input-file-list-paths": [
+            "i.xcfilelist",
+          ],
+          "output-paths": [
+            "$(DERIVED_FILE_DIR)/o",
+          ],
+          "output-file-list-paths": [
+            "o.xcfilelist",
+          ],
+          "dependency-file": "$(DERIVED_FILE_DIR)/d",
+          "run-on-every-build": true,
+          "scope": "install",
+          "shell": "/bin/zsh",
+          "script": [
+            "echo one",
+            "echo two",
+          ],
+        }, {
+          "kind": "script",
+          "name": "Run Script",
+          "shell": "/bin/sh",
+          "script": "echo three\n",
+        },
+      ],
+      "build-rules": [
+        {
+          "name": "r",
+          "processor": "com.apple.compilers.proxy.script",
+          "file-type": "pattern.proxy",
+          "file-patterns": "*.foo",
+          "input-files": [
+            "$(SRCROOT)/i",
+          ],
+          "input-file-lists": [
+            "il.xcfilelist",
+          ],
+          "output-files": [
+            "$(DERIVED_FILE_DIR)/$(INPUT_FILE_BASE).c",
+          ],
+          "output-file-lists": [
+            "ol.xcfilelist",
+          ],
+          "output-files-compiler-flags": [
+            "-DFOO",
+          ],
+          "dependency-file": "$(DERIVED_FILE_DIR)/r.d",
+          "run-once-per-architecture": false,
+          "script": [
+            "echo a",
+            "echo b",
+            "",
+          ],
+        },
+      ],
+      "package-product-members": [
+        {
+          "package": "Kit",
+          "product-name": "Kit",
+          "build-phase": { "build-phase": "frameworks", "platforms": [ "ios" ] },
+        },
+      ],
+      "build-settings": {
+        "FLAG": "other",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "LIST": "a b c",
+        "ONLY[config=Debug][sdk=iphoneos*]": "device",
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.example.newformat",
+        "PRODUCT_NAME": "$(TARGET_NAME)",
+      },
+    }, {
+      "name": "Tests",
+      "id": "000000000000000000000003",
+      "product": "Products/Tests.xctest",
+      "product-type": "bundle.unit-test",
+      "test-host-target": "NewFormat",
+      "dependencies": [
+        "NewFormat",
+      ],
+      "build-phases": [
+        "compile-sources",
+        "resources",
+      ],
+      "build-settings": {
+        "PRODUCT_NAME": "$(TARGET_NAME)",
+      },
+    }, {
+      "name": "Generate",
+      "id": "000000000000000000000004",
+      "kind": "aggregate",
+    }, {
+      "name": "Make",
+      "id": "000000000000000000000005",
+      "kind": "external-build-system",
+      "build-tool-path": "/usr/bin/make",
+      "build-tool-arguments": "$(ACTION)",
+      "build-tool-working-directory": "sub",
+      "pass-build-settings-in-environment": false,
+    },
+  ],
+  "build-settings": {
+    "IPHONEOS_DEPLOYMENT_TARGET": "17.0",
+    "ONLY_ACTIVE_ARCH[config=Debug]": "YES",
+    "SDKROOT": "iphoneos",
+    "SWIFT_VERSION": "5.0",
+  },
+  "last-upgrade": "27.2",
+  "last-swift-update": "27.2",
+}

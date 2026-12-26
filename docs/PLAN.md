@@ -192,15 +192,13 @@ wrong:
 
 ### 4. `.xcproj`
 
-`paron` reads the newer JSON format as well as `.pbxproj`, through one model
-([ADR 4](adr/0004-read-both-project-formats.md)). A project converted with
-`paron project convert` (and with its `project.pbxproj` removed) builds, packages
-and signs exactly as before.
+`paron` reads the projects that Xcode 27.2 writes in the newer format, through one model
+([ADR 4](adr/0004-read-both-project-formats.md)). `xcodebuild -convert-project xcproj` converted our
+example projects, and `xcodebuild -dumpPIF` says what Xcode reads in them: the tests compare that
+with the description of `paron` ([`NewFormat`](../fixtures/SwiftBuild/NewFormat)).
 
-The format was derived from the key names Apple's own tooling embeds — they match
-`.pbxproj`'s — and verified by round-tripping this repository's fixtures, which
-also exercises "both front ends resolve the same project identically". A project
-written by Xcode itself would be a valuable addition to `fixtures/`.
+Postponed: writing the format. `paron project convert` wrote a file that Xcode could not open, so the
+command is gone. On a Mac, Xcode converts a project in both directions.
 
 ### 5. Swift Build
 

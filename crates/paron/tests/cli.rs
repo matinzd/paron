@@ -313,25 +313,20 @@ fn listing_a_fixture_names_its_targets() {
 }
 
 #[test]
-fn resources_reads_a_project_in_the_newer_format() {
-    let dir = std::env::temp_dir().join("paron_cli_xcproj/App.xcodeproj");
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    let source = fixtures().join("HelloIOSObjC/HelloIOSObjC.xcodeproj");
-    let converted = Command::new(binary())
-        .args(["project", "convert", "--project", source.to_str().unwrap()])
-        .args(["--out", dir.join("project.xcproj").to_str().unwrap()])
-        .status()
-        .expect("runs");
-    assert!(converted.success());
+fn a_project_in_the_new_format_has_its_lists() {
+    let project = fixtures().join("SwiftBuild/NewFormat/Lib/Lib.xcodeproj");
     let output = Command::new(binary())
-        .args(["resources", "--project", dir.to_str().unwrap()])
-        .args(["--target", "HelloIOSObjC"])
+        .args(["xcodebuild", "-list", "-project"])
+        .arg(&project)
         .output()
         .expect("runs");
     let text = String::from_utf8_lossy(&output.stdout);
-    assert!(output.status.success(), "resources failed: {text}");
-    assert!(text.contains("greeting.txt"), "resource not listed: {text}");
+    assert!(output.status.success(), "{output:?}");
+    assert!(text.contains("Targets:\n        Words\n"), "{text}");
+    assert!(
+        text.contains("Configurations:\n        Debug\n        Release\n"),
+        "{text}"
+    );
 }
 
 #[test]

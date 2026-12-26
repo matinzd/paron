@@ -3,7 +3,7 @@
 //! This needs Swift Build and the SDK of the simulator, which is not free to share. Without them
 //! the tests say so and pass. `docs/SWIFT_BUILD.md` says how to run them.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -35,15 +35,19 @@ fn temporary(name: &str) -> PathBuf {
 }
 
 fn build(project: &Path, name: &str, out: &Path) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_paron"))
+    build_command(project, name, out).output().unwrap()
+}
+
+fn build_command(project: &Path, name: &str, out: &Path) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_paron"));
+    command
         .args(["xcodebuild", "build", "-quiet", "-sdk", "iphonesimulator"])
         .args(["-configuration", "Debug", "-target", name])
         .arg("-project")
         .arg(project.join(format!("{name}.xcodeproj")))
         .arg("-derivedDataPath")
-        .arg(out)
-        .output()
-        .unwrap()
+        .arg(out);
+    command
 }
 
 fn files(folder: &Path, start: &Path, all: &mut BTreeSet<PathBuf>) {
@@ -96,6 +100,61 @@ fn an_app_has_the_files_that_xcode_gives_it() {
         assert_eq!(files.join("\n"), expected.trim_end(), "{name}");
     }
     std::fs::remove_dir_all(&out).unwrap();
+}
+
+/// Xcode wrote `HelloRealistic.xcproj`, from the project in the older format.
+#[test]
+fn both_formats_of_a_project_make_the_same_app() {
+    if !is_ready() {
+        return;
+    }
+    let folder = temporary("formats");
+    let project = folder.join("HelloRealistic");
+    copy_example("HelloRealistic", &project);
+    let out = folder.join("made");
+    let make = || {
+        let _ = std::fs::remove_dir_all(&out);
+        // Swift Build writes the keys of the Info.plist in another order each time, and a signature
+        // has the hash of that file.
+        let mut command = build_command(&project, "HelloRealistic", &out);
+        let output = command.arg("CODE_SIGNING_ALLOWED=NO").output().unwrap();
+        assert!(output.status.success(), "{output:?}");
+        let app = out.join("Build/Products/Debug-iphonesimulator/HelloRealistic.app");
+        let mut files = BTreeMap::new();
+        for name in files_of(&app) {
+            let contents = std::fs::read(app.join(&name)).unwrap();
+            files.insert(name, contents);
+        }
+        let info = files.remove(Path::new("Info.plist")).unwrap();
+        (in_order(&parse_any(&info).unwrap()), files)
+    };
+    let (older_info, older) = make();
+    let inside = project.join("HelloRealistic.xcodeproj");
+    std::fs::remove_file(inside.join("project.pbxproj")).unwrap();
+    let new = fixtures().join("SwiftBuild/HelloRealistic.xcproj");
+    std::fs::copy(new, inside.join("project.xcproj")).unwrap();
+    let (new_info, new) = make();
+    assert_eq!(new_info, older_info);
+    assert!(new.keys().eq(older.keys()), "{:?}", new.keys());
+    let other = new.iter().filter(|(name, it)| older[*name] != **it);
+    let other: Vec<_> = other.map(|it| it.0).collect();
+    assert!(other.is_empty(), "{other:?}");
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
+/// A property list as text, with its keys in the order of their names.
+fn in_order(value: &Plist) -> String {
+    match value {
+        Plist::Dict(entries) => {
+            let entries = entries
+                .entries()
+                .iter()
+                .map(|(key, it)| (key, in_order(it)));
+            format!("{:?}", entries.collect::<BTreeMap<_, _>>())
+        }
+        Plist::Array(items) => format!("{:?}", items.iter().map(in_order).collect::<Vec<_>>()),
+        other => format!("{other:?}"),
+    }
 }
 
 fn copy_example(name: &str, project: &Path) {
