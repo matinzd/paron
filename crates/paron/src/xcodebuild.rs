@@ -512,6 +512,32 @@ fn configuration_of(project: &PbxProject, invocation: &Invocation) -> String {
         .unwrap_or_else(|| "Debug".to_string())
 }
 
+/// Read the project of the invocation. Returns its file too.
+fn open_project(invocation: &Invocation) -> Result<(PathBuf, PbxProject), Failure> {
+    // Either project format: `.pbxproj` is the plist one, `.xcproj` the JSON one,
+    // and a project directory may hold either.
+    let path = crate::xcproj::locate(&invocation.project);
+    let path = path.unwrap_or_else(|| invocation.project.clone());
+    let input = std::fs::read(&path).map_err(|e| {
+        let message = format!("cannot read {}: {e}", path.display());
+        let code = match e.kind() {
+            std::io::ErrorKind::NotFound => EXIT_NO_PROJECT,
+            _ => EXIT_UNREADABLE,
+        };
+        Failure(message, code)
+    })?;
+    let project = if crate::xcproj::is_xcproj(&path) {
+        let text = std::str::from_utf8(&input).map_err(|e| e.to_string());
+        text.and_then(crate::xcproj::parse)
+            .map_err(|e| format!("cannot parse {}: {e}", path.display()))
+    } else {
+        PbxProject::parse(&input).map_err(|e| format!("cannot parse project: {e}"))
+    };
+    let mut project = project.map_err(|message| Failure(message, EXIT_UNREADABLE))?;
+    project.name = crate::xcproj::project_name(&path);
+    Ok((path, project))
+}
+
 /// Run the invocation, printing `xcodebuild`-style output.
 ///
 /// Returns the process exit code: 0 on success, otherwise the code `xcodebuild`
@@ -561,50 +587,13 @@ pub fn run(args: &[String]) -> i32 {
         }
     }
 
-    // Either project format: `.pbxproj` is the plist one, `.xcproj` the JSON one,
-    // and a project directory may hold either.
-    let project_path = match crate::xcproj::locate(&invocation.project) {
-        Some(path) => path,
-        None => invocation.project.clone(),
-    };
-    let input = match std::fs::read(&project_path) {
-        Ok(input) => input,
+    let (project_path, project) = match open_project(&invocation) {
+        Ok(opened) => opened,
         Err(e) => {
-            eprintln!(
-                "xcodebuild: error: cannot read {}: {e}",
-                project_path.display()
-            );
-            return if e.kind() == std::io::ErrorKind::NotFound {
-                EXIT_NO_PROJECT
-            } else {
-                EXIT_UNREADABLE
-            };
+            eprintln!("xcodebuild: error: {e}");
+            return e.1;
         }
     };
-    let mut project = match crate::xcproj::is_xcproj(&project_path) {
-        true => match std::str::from_utf8(&input)
-            .map_err(|e| e.to_string())
-            .and_then(crate::xcproj::parse)
-        {
-            Ok(project) => project,
-            Err(e) => {
-                eprintln!(
-                    "xcodebuild: error: cannot parse {}: {e}",
-                    project_path.display()
-                );
-                return EXIT_UNREADABLE;
-            }
-        },
-        false => match PbxProject::parse(&input) {
-            Ok(project) => project,
-            Err(e) => {
-                eprintln!("xcodebuild: error: cannot parse project: {e}");
-                return EXIT_UNREADABLE;
-            }
-        },
-    };
-
-    project.name = crate::xcproj::project_name(&project_path);
 
     if !invocation.settings.is_empty() && !invocation.quiet {
         println!("Build settings from command line:");
@@ -922,6 +911,106 @@ fn perform_build(
     project: &PbxProject,
     invocation: &Invocation,
 ) -> Result<crate::swift_build::Outcome, Failure> {
+    with_request(project, invocation, |request, settings| {
+        if let Some(warning) = scheme_warning(invocation) {
+            eprintln!("paron: warning: {warning}");
+        }
+        let is_signed = settings.and_then(|it| it.non_empty("CODE_SIGNING_ALLOWED")) != Some("NO");
+        if !request.simulator && request.signing.identity.is_none() && is_signed {
+            eprintln!(
+                "paron: warning: no identity to sign with: a device does not start the app. Give \
+                 one with --identity"
+            );
+        }
+        crate::swift_build::build(request)
+    })
+}
+
+/// `paron check`: say what a build would stop at and what it would leave out, without a build. It
+/// takes the options of a build. Returns the exit code.
+pub fn check(args: &[String]) -> i32 {
+    match checked(args) {
+        Ok((title, report)) => {
+            use std::io::Write;
+            // Nobody has to read all of it, as with `| head`.
+            let _ = std::io::stdout().write_all(to_text(&title, &report).as_bytes());
+            match report.errors.is_empty() {
+                true => 0,
+                false => EXIT_FAILED,
+            }
+        }
+        Err(e) => {
+            eprintln!("paron check: {e}");
+            e.1
+        }
+    }
+}
+
+/// What the report is about, and the report.
+fn checked(args: &[String]) -> Result<(String, crate::swift_build::Report), Failure> {
+    let mut invocation = parse(args)?;
+    if !matches!(invocation.action, Action::Build | Action::Archive) {
+        let message = "only a build and an archive can be checked".to_string();
+        return Err(Failure(message, EXIT_USAGE));
+    }
+    if let Some(workspace) = invocation.workspace.clone() {
+        invocation.open_workspace(&workspace)?;
+    }
+    let (_, project) = open_project(&invocation)?;
+    with_request(&project, &invocation, |request, _| {
+        let names: Vec<&str> = request.targets.iter().map(|(_, it)| it.as_str()).collect();
+        let title = format!("{} ({})", names.join(", "), request.configuration);
+        let warnings = scheme_warning(&invocation);
+        let mut report = crate::swift_build::examine(request);
+        report
+            .warnings
+            .splice(..0, invocation.warnings.iter().cloned().chain(warnings));
+        Ok((title, report))
+    })
+}
+
+/// The report as text, which is also Markdown, for an issue.
+fn to_text(title: &str, report: &crate::swift_build::Report) -> String {
+    let mut text = format!(
+        "{title} with paron {}, without Xcode\n",
+        env!("CARGO_PKG_VERSION")
+    );
+    for (heading, items) in [
+        ("These stop the build:", &report.errors),
+        ("These give a warning:", &report.warnings),
+        ("Not checked:", &report.not_checked),
+    ] {
+        if !items.is_empty() {
+            text += &format!("\n{heading}\n\n");
+        }
+        for item in items {
+            text += &format!("* {}\n", item.replace('\n', "\n  "));
+        }
+    }
+    text += match report.errors.is_empty() {
+        true => {
+            "\nNothing here stops the build. The compilers can still find errors in the code.\n"
+        }
+        false => "\nA file can have more than this, which shows after these are gone.\n",
+    };
+    text
+}
+
+/// What a build leaves out of the scheme.
+fn scheme_warning(invocation: &Invocation) -> Option<String> {
+    let scheme = invocation.scheme().filter(|it| it.has_build_scripts)?;
+    Some(format!(
+        "the scripts before and after the build do not run (in scheme '{}')",
+        scheme.name
+    ))
+}
+
+/// Find out what to build, and do `work` with it and with the settings of the target.
+fn with_request<T>(
+    project: &PbxProject,
+    invocation: &Invocation,
+    work: impl FnOnce(&crate::swift_build::Request, Option<&ResolvedSettings>) -> Result<T, String>,
+) -> Result<T, Failure> {
     let failed = |message: String| Failure(message, EXIT_FAILED);
     let targets = targets_of(project, invocation).map_err(failed)?;
     let configuration = &configuration_of(project, invocation);
@@ -929,23 +1018,11 @@ fn perform_build(
     let setting = |name| settings.as_ref().and_then(|it| it.non_empty(name));
     let sdk = sdk_of_build(invocation, settings.as_ref())?;
     let simulator = sdk == "iphonesimulator";
-    if let Some(scheme) = invocation.scheme().filter(|it| it.has_build_scripts) {
-        eprintln!(
-            "paron: warning: the scripts before and after the build do not run (in scheme '{}')",
-            scheme.name
-        );
-    }
     let mut signing = sign_options(invocation, simulator, setting("DEVELOPMENT_TEAM"));
     if let (None, Some(identity)) = (&signing.team, &signing.identity) {
         signing.team = crate::sign::identity_subjects(identity).map(|(_, team)| team);
     }
-    if !simulator && signing.identity.is_none() && setting("CODE_SIGNING_ALLOWED") != Some("NO") {
-        eprintln!(
-            "paron: warning: no identity to sign with: a device does not start the app. Give one \
-             with --identity"
-        );
-    }
-    crate::swift_build::build(&crate::swift_build::Request {
+    let request = crate::swift_build::Request {
         project: match &invocation.workspace {
             Some(workspace) => workspace,
             None => invocation.project_folder(),
@@ -967,8 +1044,8 @@ fn perform_build(
             })
             .flatten(),
         quiet: invocation.quiet,
-    })
-    .map_err(failed)
+    };
+    work(&request, settings.as_ref()).map_err(failed)
 }
 
 /// What an archive has of a build.

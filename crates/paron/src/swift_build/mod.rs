@@ -1,5 +1,6 @@
 //! Building with Swift Build, the engine inside Xcode. See `docs/SWIFT_BUILD.md`.
 
+mod check;
 mod empty_pods;
 mod log;
 mod mac_programs;
@@ -21,6 +22,7 @@ use crate::sign::{SignOptions, SigningIdentity};
 use crate::standin::signing;
 use crate::swift::{BuildTarget, Toolchain};
 
+pub use check::{Report, examine};
 use empty_pods::EmptyPods;
 
 /// The version that `scripts/build-swift-build.sh` makes, and that `paron` is tested with.
@@ -140,13 +142,7 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
         "no iOS SDK found. Install it with `paron sdk install`, pass --sdk-root, or set \
          IPHONEOS_SDK or, for the simulator, IPHONESIMULATOR_SDK",
     )?;
-    let scope = Scope {
-        // For the settings with a condition.
-        sdk: Some(format!("{}{}", name_of_sdk(request), sdk.version)),
-        arch: Some("arm64".to_string()),
-        overrides: request.settings.clone(),
-        ..Scope::default()
-    };
+    let scope = scope_of(request, &sdk.version);
     let packages = request.derived_data.join("SourcePackages");
     let mut description = crate::pif::read(request.project, Some(&packages), &scope)?;
     choose_platform(&mut description.objects);
@@ -161,10 +157,8 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     let mut settings = settings(request.settings, &caches);
     let mut targets = settings_of_targets(&description.objects, request.configuration, &scope);
     for (name, reason) in not_possible(&targets) {
-        if name == "ENABLE_ENHANCED_SECURITY" {
-            eprintln!("paron: warning: a part of {name} is not used: {reason}");
-        } else {
-            eprintln!("paron: warning: {name} is not used: {reason}");
+        eprintln!("paron: warning: {}", left_out_setting(name, reason));
+        if name != "ENABLE_ENHANCED_SECURITY" {
             settings.insert(name.to_string(), "NO".to_string());
         }
     }
@@ -362,6 +356,17 @@ fn path_with(toolchain: PathBuf, path: &OsStr) -> Result<OsString, String> {
         .position(|folder| folder.join("swiftc").is_file());
     folders.insert(first.unwrap_or(0), toolchain);
     std::env::join_paths(folders).map_err(|error| error.to_string())
+}
+
+/// What the settings of a build depend on. `version` is the one of the SDK.
+fn scope_of(request: &Request, version: &str) -> Scope {
+    Scope {
+        // For the settings with a condition.
+        sdk: Some(format!("{}{version}", name_of_sdk(request))),
+        arch: Some("arm64".to_string()),
+        overrides: request.settings.clone(),
+        ..Scope::default()
+    }
 }
 
 fn name_of_sdk(request: &Request) -> &'static str {
@@ -566,6 +571,15 @@ fn not_possible(targets: &[(&Value, ResolvedSettings)]) -> Vec<(&'static str, &'
         .collect()
 }
 
+/// What to say about a setting that is [`not_possible`].
+fn left_out_setting(name: &str, reason: &str) -> String {
+    let part = match name {
+        "ENABLE_ENHANCED_SECURITY" => "a part of ",
+        _ => "",
+    };
+    format!("{part}{name} is not used: {reason}")
+}
+
 /// Build a project that names no SDK for the platform of the build. On a Mac, Swift Build takes
 /// the SDK of macOS first and then changes it. On Linux there is none to start with.
 fn choose_platform(objects: &mut Value) {
@@ -738,7 +752,7 @@ fn missing_compiler(path: &str) -> Option<&'static str> {
 /// `paron resources`: print the files that the target copies or compiles into its bundle, and the
 /// ones that need a compiler of Apple.
 pub fn print_resources(project: &Path, target: &str) -> Result<(), String> {
-    let objects = crate::pif::read_without_packages(project)?.objects;
+    let objects = crate::pif::read_without_packages(project, &Scope::default())?.objects;
     let mut targets = contents(&objects, "target").map(|it| &it["contents"]);
     let found = targets.find(|it| it["name"] == target);
     let found = found.ok_or_else(|| {
@@ -1062,7 +1076,9 @@ mod tests {
         for kind in ["PBXNativeTarget", "PBXAggregateTarget"] {
             let text = text.replace("PBXNativeTarget", kind);
             fs::write(project.join("project.pbxproj"), text).unwrap();
-            let objects = crate::pif::read_without_packages(&project).unwrap().objects;
+            let objects = crate::pif::read_without_packages(&project, &Scope::default())
+                .unwrap()
+                .objects;
             let found = not_possible(&settings_of_targets(&objects, "Debug", &Scope::default()));
             assert_eq!(found.len(), 1, "{kind}");
             assert_eq!(found[0].0, "LLVM_LTO");
@@ -1112,7 +1128,9 @@ mod tests {
     #[test]
     fn the_scripts_of_cocoapods_run_in_bash() {
         let project = crate::test_fixtures::fixture("HelloPods/HelloPods.xcodeproj");
-        let mut objects = crate::pif::read_without_packages(&project).unwrap().objects;
+        let mut objects = crate::pif::read_without_packages(&project, &Scope::default())
+            .unwrap()
+            .objects;
         use_bash_for_pods(&mut objects);
         let phases = |target: &str| -> BTreeMap<String, bool> {
             let mut targets = contents(&objects, "target").map(|it| &it["contents"]);
@@ -1151,7 +1169,9 @@ mod tests {
     #[test]
     fn an_app_has_the_pods_of_the_framework_that_it_links() {
         let project = crate::test_fixtures::fixture("HelloPods/HelloPods.xcworkspace");
-        let objects = crate::pif::read_without_packages(&project).unwrap().objects;
+        let objects = crate::pif::read_without_packages(&project, &Scope::default())
+            .unwrap()
+            .objects;
         let targets = || contents(&objects, "target").map(|it| &it["contents"]);
         for (app, pods) in [
             ("HelloPods", ["Pods-HelloPods", "Greeting-framework"]),

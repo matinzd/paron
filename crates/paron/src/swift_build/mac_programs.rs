@@ -116,6 +116,9 @@ impl Script<'_> {
                 continue;
             }
             for path in words(&text).iter().filter_map(|it| self.path(it)) {
+                if is_of_this_mac(&path) {
+                    continue;
+                }
                 if path.is_dir() {
                     names.folders.push(path);
                 } else if is_for_mac(&path) {
@@ -212,6 +215,20 @@ fn script_in(path: &Path) -> Option<String> {
     let is_script = start == b"#!" || path.extension().is_some_and(|it| it == "sh");
     let text = is_script.then(|| fs::read(path).ok()).flatten()?;
     Some(String::from_utf8_lossy(&text).into_owned())
+}
+
+/// Whether a path is of the Mac that this runs on, such as `/bin/sh`. Linux has its own.
+fn is_of_this_mac(path: &Path) -> bool {
+    let folders = [
+        "/bin",
+        "/sbin",
+        "/usr",
+        "/opt",
+        "/System",
+        "/Library",
+        "/Applications",
+    ];
+    cfg!(target_os = "macos") && folders.iter().any(|it| path.starts_with(it))
 }
 
 /// Whether a file is a program for macOS. One for iOS, such as the app that is built, is not.

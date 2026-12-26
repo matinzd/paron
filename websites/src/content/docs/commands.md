@@ -9,6 +9,7 @@ contents: true
 | Command | What it does |
 | --- | --- |
 | `paron doctor` | Says if this machine can build an iOS app |
+| `paron check` | Lists what a project has that stops a build or gives a warning. It takes the options of `paron xcodebuild` |
 | `paron xcodebuild` | Builds, cleans, archives, and shows a project |
 | `paron test` | Builds a unit test bundle and runs it |
 | `paron resources` | Lists what a target ships, and what needs a compiler |
@@ -63,7 +64,7 @@ They are the codes of `xcodebuild`.
 | ---: | --- |
 | 0 | It worked |
 | 64 | An option is wrong or not supported |
-| 65 | The build failed |
+| 65 | The build failed, or `paron check` found something that stops it |
 | 66 | No project |
 | 70 | Paron does not build for the platform of `-destination` |
 | 74 | The project cannot be read |
