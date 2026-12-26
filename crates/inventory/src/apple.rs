@@ -174,6 +174,52 @@ pub fn record() -> Result<Record, String> {
     record
 }
 
+/// Ask `actool` for the type of a file with each extension of `table`, and give the table with
+/// the answers. For another extension, add a line with it to the table first.
+pub fn file_types(table: &str) -> Result<String, String> {
+    let text = |error: std::io::Error| error.to_string();
+    let scratch = std::env::temp_dir().join(format!("paron-file-types-{}", std::process::id()));
+    let catalog = scratch.join("Probe.xcassets");
+    let mut lines = table.lines();
+    let title = lines.next().ok_or("the table is empty")?;
+    let extensions: BTreeSet<&str> = lines.filter_map(|line| line.split('\t').next()).collect();
+    for extension in &extensions {
+        let set = catalog.join(format!("{extension}.dataset"));
+        std::fs::create_dir_all(&set).map_err(text)?;
+        let file = format!("file.{extension}");
+        std::fs::write(set.join(&file), "").map_err(text)?;
+        let contents = format!(r#"{{"data":[{{"filename":"{file}","idiom":"universal"}}]}}"#);
+        std::fs::write(set.join("Contents.json"), contents).map_err(text)?;
+    }
+    output(
+        Command::new("xcrun")
+            .args(["actool", "--platform", "iphoneos", "--target-device"])
+            .args(["iphone", "--minimum-deployment-target", "17.0", "--compile"])
+            .args([&scratch, &catalog]),
+        LIMIT,
+    )?;
+    let info = output(
+        Command::new("xcrun")
+            .args(["assetutil", "--info"])
+            .arg(scratch.join("Assets.car")),
+        LIMIT,
+    )?;
+    std::fs::remove_dir_all(&scratch).map_err(text)?;
+    let info: serde_json::Value = serde_json::from_str(&info).map_err(|e| e.to_string())?;
+    let word = |entry: &serde_json::Value, key: &str| Some(entry.get(key)?.as_str()?.to_string());
+    let types: BTreeMap<String, String> = (info.as_array().into_iter().flatten())
+        .filter_map(|entry| Some((word(entry, "Name")?, word(entry, "UTI")?)))
+        .collect();
+    let mut lines = vec![title.to_string()];
+    for extension in extensions {
+        let identifier = types
+            .get(extension)
+            .ok_or_else(|| format!("actool has no answer for `{extension}`"))?;
+        lines.push(format!("{extension}\t{identifier}"));
+    }
+    Ok(lines.join("\n") + "\n")
+}
+
 impl Xcode {
     fn record(&self) -> Result<Record, String> {
         let sdk = output(

@@ -52,6 +52,7 @@ coverage:
 # times.
 coverage-record:
 	cargo run -q --release -p inventory record
+	cargo run -q --release -p inventory types
 	$(MAKE) coverage
 
 audit:

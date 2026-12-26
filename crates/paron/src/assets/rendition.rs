@@ -1,4 +1,4 @@
-//! The renditions of `Assets.car`: one image or colour, at one scale, for one device.
+//! The renditions of `Assets.car`: one image, colour or file, at one scale, for one device.
 //!
 //! A rendition is an `ISTC` chunk: a 184-byte prologue that says what it is, an
 //! attribute table, and a payload. Everything in it is little-endian.
@@ -217,6 +217,35 @@ pub fn glyph(
         },
         &table,
         &file_payload(glyph.svg.as_bytes()),
+    )
+}
+
+/// The file of a data set, of a type such as `public.json`.
+pub fn data(type_identifier: &str, bytes: &[u8]) -> Vec<u8> {
+    let mut table = Vec::new();
+    record(&mut table, OPACITY.0, &OPACITY.1);
+    // The type with the zero that ends it, after its length.
+    let length = type_identifier.len() as u32 + 1;
+    for number in [1005, 8 + length, length, 0] {
+        table.extend_from_slice(&number.to_le_bytes());
+    }
+    table.extend_from_slice(type_identifier.as_bytes());
+    table.push(0);
+    record(&mut table, 1006, &[1]);
+    chunk(
+        &Prologue {
+            flags: 0,
+            width: 0,
+            height: 0,
+            scale: 100,
+            format: *b"ATAD",
+            color_space: 0,
+            layout: 1000,
+            // The same for each one.
+            name: "CoreStructuredImage",
+        },
+        &table,
+        &file_payload(bytes),
     )
 }
 
@@ -497,6 +526,11 @@ mod tests {
         assert_eq!(word(&mirrored, 8), 4 | 64);
         // The last record, 1019.
         assert_eq!(word(&mirrored, payload - 8), 4);
+    }
+
+    #[test]
+    fn a_data_file_is_the_one_the_compiler_wrote() {
+        assert_eq!(data("public.json", b"{\"a\": 1}\n"), compiled("data.istc"));
     }
 
     #[test]
