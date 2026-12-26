@@ -355,6 +355,10 @@ fn compile_xib(document: &Element, context: Context) -> Result<Nib, String> {
     let roots: Vec<&Element> = objects.children.iter().filter(is_object).collect();
     menu::check(objects)?;
 
+    let controllers = roots.iter().filter(|root| controller::is_controller(root));
+    let controllers: Vec<Scene> = controllers
+        .map(|controller| Scene::of_xib(objects, controller))
+        .collect::<Result<_, String>>()?;
     let frames = layout::Frames::of_xib(document, &roots, context);
     let mut graph = Graph::new(Context {
         frames: &frames,
@@ -363,15 +367,29 @@ fn compile_xib(document: &Element, context: Context) -> Result<Nib, String> {
     let mut proxies = proxies(&mut graph, &placeholders).into_iter();
     // The objects can be anywhere between the placeholders.
     let mut top_level = Vec::new();
+    let mut scenes = controllers.iter();
     for object in &objects.children {
         if object.name == "placeholder" {
             top_level.extend(proxies.next());
+        } else if controller::is_controller(object) {
+            let scene = scenes.next().ok_or("a controller has no scene")?;
+            top_level.push(add_controller(
+                &mut graph,
+                scene,
+                None,
+                &mut Added::default(),
+            )?);
+            settings(&mut graph, &in_document(object))?;
         } else {
             top_level.extend(beside::add(&mut graph, object)?.1);
             settings(&mut graph, &in_document(object))?;
         }
     }
-    let connections = connections(&mut graph, objects, in_document(objects), None)?;
+    let bars = controllers
+        .iter()
+        .flat_map(|scene| bar_items::order(scene.controller));
+    let sources = in_document(objects).into_iter().chain(bars).collect();
+    let connections = connections(&mut graph, objects, sources, None)?;
     graph.finish(&top_level, &connections)
 }
 
@@ -421,6 +439,33 @@ impl<'a> Scene<'a> {
             name,
             is_initial: initial == Some(id),
             first_responder,
+        })
+    }
+
+    /// A controller at the top of a xib. Its view is in the same nib, and no segue leads to it.
+    fn of_xib(objects: &'a Element, controller: &'a Element) -> Result<Scene<'a>, String> {
+        let id = id_of(controller)?;
+        if controller.name == "collectionViewController" {
+            return Err(format!(
+                "{id} is a <collectionViewController> in a xib, which has no view with ibtool"
+            ));
+        }
+        if view_of(controller)
+            .and_then(picker::refresh_control_of)
+            .is_some()
+        {
+            return Err(format!(
+                "{id} has a <refreshControl> in a xib, which ibtool leaves out"
+            ));
+        }
+        Ok(Scene {
+            element: objects,
+            controller,
+            beside: Vec::new(),
+            id,
+            name: String::new(),
+            is_initial: false,
+            first_responder: None,
         })
     }
 
@@ -1982,16 +2027,17 @@ impl<'a> Wires<'a> {
     /// source and then of the destination. The collections of one object stay in the order of
     /// the document.
     fn sort(&mut self, ranks: &BTreeMap<&str, usize>) {
-        self.sort_from(None, ranks);
+        self.sort_from(&[], ranks);
     }
 
-    /// The same, with the connections of `first` before the others that have the same name.
-    fn sort_from(&mut self, first: Option<&str>, ranks: &BTreeMap<&str, usize>) {
+    /// The same, but the outlets of the controllers `first` are before all others, and their other
+    /// connections before those that have the same name.
+    fn sort_from(&mut self, first: &[&str], ranks: &BTreeMap<&str, usize>) {
         let rank = |id: &str| ranks.get(id).copied().unwrap_or(OUTSIDE);
-        let source = |id: &str| (first != Some(id), rank(id));
+        let source = |id: &str| (!first.contains(&id), rank(id));
         self.merge_collected(source, rank);
         self.outlets.sort_by_key(|(property, from, to)| {
-            (first != Some(*from), *property, rank(from), rank(to))
+            (!first.contains(from), *property, rank(from), rank(to))
         });
         self.actions
             .sort_by_key(|(event, selector, from, to)| (*event, *selector, source(from), rank(to)));
@@ -2033,19 +2079,23 @@ impl<'a> Wires<'a> {
         for element in elements {
             class_ranks(element, &mut ranks);
         }
-        self.sort_from(Some(first), &ranks);
+        self.sort_from(&[first], &ranks);
         self
     }
 
     /// Bring them in that order for a nib that has what is in `elements`, but only refers to
-    /// what is `outside`.
+    /// what is `outside`. In a xib, the elements hold controllers.
     fn sorted(mut self, elements: &[&Element], outside: &BTreeSet<&str>) -> Wires<'a> {
         let mut ranks = BTreeMap::new();
+        let held = elements.iter().filter(|element| element.name == "objects");
+        let held = held.flat_map(|objects| &objects.children);
+        let controllers = held.filter(|object| controller::is_controller(object));
+        let controllers: Vec<&str> = controllers.filter_map(|it| it.attribute("id")).collect();
         for element in elements {
             class_ranks(element, &mut ranks);
         }
         ranks.retain(|id, _| !outside.contains(id));
-        self.sort(&ranks);
+        self.sort_from(&controllers, &ranks);
         self
     }
 
@@ -2149,8 +2199,10 @@ impl<'a> Wires<'a> {
 /// Refuse the connections of anything that cannot have them here.
 fn refuse_other_sources(element: &Element) -> Result<(), String> {
     let mut known = from_the_last(element);
-    if controller::is_controller(element) {
-        known.extend(bar_items::order(element));
+    for controller in std::iter::once(element).chain(&element.children) {
+        if controller::is_controller(controller) {
+            known.extend(bar_items::order(controller));
+        }
     }
     // The nib of the controller has the connections of its bars, and the nib of a cell that a
     // program asks for has the cell's own.
@@ -2549,6 +2601,10 @@ fn add_controller<'a>(
     let tab_bar_item = tab_bar::item(graph, element, is_tab)?;
     let templates = segue::templates(graph, &scene.segues())?;
     let (previews, lists_of_previews) = Previews::of(scene).add(graph)?;
+    let own_view = scene.view().filter(|_| graph.context.is_xib());
+    let view = own_view
+        .map(|view| view_of_xib(graph, scene, view))
+        .transpose()?;
     let mut beside = Vec::new();
     for element in &scene.beside {
         let (class, objects) = beside::add(graph, element)?;
@@ -2575,6 +2631,7 @@ fn add_controller<'a>(
     contents.extend(tab_bar);
     contents.extend(declared("tabBarItem", tab_bar_item));
     contents.extend(toolbar);
+    contents.extend(view);
     contents.extend(previews);
     contents.extend(&templates);
     contents.extend(&toolbar_items);
@@ -2582,13 +2639,23 @@ fn add_controller<'a>(
     let views = views.into_iter().map(|view| Ok(graph.ids[id_of(view)?]));
     let views = views.collect::<Result<Vec<_>, String>>()?;
     let mut attributes = Vec::new();
+    attributes.extend(view.map(|view| ("UIView", at(view))));
     if let Some(title) = text_of(element, "title")? {
         attributes.push(("UITitle", at(graph.text(element, "title", &title)?)));
     }
     attributes.extend(tab_bar_item.map(|item| ("UITabBarItem", at(item))));
     attributes.extend(navigation_item.map(|item| ("UINavigationItem", at(item))));
-    let upstream = scene.upstream()?;
-    if let Some(name) = scene.view_nib_name()? {
+    let is_apart = !graph.context.is_xib();
+    let upstream = is_apart
+        .then(|| scene.upstream())
+        .transpose()?
+        .unwrap_or_default();
+    let other_nib = element.attribute("nibName");
+    let has_own_nib = is_apart && scene.view().is_some();
+    if let Some(name) = other_nib.filter(|_| !has_own_nib) {
+        attributes.push(("UINibName", at(graph.string(name))));
+    }
+    if let Some(name) = scene.view_nib_name()?.filter(|_| is_apart) {
         let external = graph.upstream(&upstream)?;
         // An empty one is shared with the other controllers, but with no other object.
         let table = match (external.is_empty(), added.no_externals) {
@@ -2638,6 +2705,7 @@ fn add_controller<'a>(
     let compact = column(controller::COMPACT);
     let has_columns = element.name == "splitViewController";
     let mut views = views;
+    views.extend(view);
     views.extend(beside.iter().map(|(_, object)| *object));
     views.extend(inside.iter().map(|(_, object)| *object));
     if has_columns {
@@ -2766,6 +2834,14 @@ fn add_controller<'a>(
     }
     graph.fill(controller, attributes);
     Ok(controller)
+}
+
+/// The view of a controller at the top of a xib.
+fn view_of_xib(graph: &mut Graph, scene: &Scene, view: &Element) -> Result<usize, String> {
+    match view_tree(graph, view, Some(scene))?[..] {
+        [view] => Ok(view),
+        _ => Err(format!("{} has more than one object", id_of(view)?)),
+    }
 }
 
 /// Refuse what a controller's element holds and this does not compile. What only
@@ -2948,7 +3024,7 @@ fn build_tree<'a>(
             ));
         }
     }
-    if let Some(scene) = scope.scene {
+    if let Some(scene) = scope.scene.filter(|_| !graph.context.is_xib()) {
         guides::declare(graph, scene)?;
     }
     let is_scene_view = scope.scene.is_some();
@@ -3163,7 +3239,8 @@ fn build_view(
     let can_have_safe_area = has_guides || is_bar || (is_beside && is_plain);
     let has_safe_area =
         safe_area(element).is_some() || (can_have_safe_area && graph.context.uses_safe_areas());
-    let guides = match scope.scene.filter(|_| has_guides) {
+    let has_old_guides = has_guides && !graph.context.is_xib();
+    let guides = match scope.scene.filter(|_| has_old_guides) {
         Some(scene) => guides::build(graph, scene, object, has_safe_area)?,
         None => collection::built(graph, element)?,
     };
@@ -7498,6 +7575,79 @@ mod tests {
     }
 
     #[test]
+    fn controllers_in_a_xib_are_the_ones_ibtool_writes() {
+        // One with everything a controller has, one with a typed size, one that loads another
+        // nib, a table view controller, and a navigation controller that shows nothing.
+        for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
+            let options = Options {
+                minimum_os: Some(target),
+                ..Options::default()
+            };
+            let compiled = compile_for(&source("Controllers.xib"), "Controllers", options);
+            let compiled = compiled.expect("compiles");
+            let nib = "Controllers.nib";
+            assert_same_as_ibtool(&compiled, nib, &format!("{folder}{nib}"));
+        }
+    }
+
+    #[test]
+    fn what_a_controller_in_a_xib_cannot_have_is_refused_by_name() {
+        let compiled = |controller: &str| {
+            let text = format!(
+                "<document><objects><placeholder placeholderIdentifier=\"IBFilesOwner\" id=\"-1\"/>\
+                 {controller}</objects></document>"
+            );
+            compile(&xml::parse(&text).expect("parses"), "Main", None)
+        };
+        let table = |inside: &str| {
+            format!(
+                "<tableViewController id=\"C-1\"><tableView key=\"view\" id=\"V-1\"/>{inside}\
+                 </tableViewController>"
+            )
+        };
+        compiled(&table("")).expect("compiles");
+        let refresh = "<refreshControl key=\"refreshControl\" id=\"R-1\"/>";
+        let guide = "<viewController id=\"C-1\"><layoutGuides>\
+                     <viewControllerLayoutGuide type=\"top\" id=\"G-1\"/></layoutGuides>\
+                     <view key=\"view\" id=\"V-1\"><constraints><constraint firstItem=\"G-1\" \
+                     firstAttribute=\"top\" id=\"K-1\"/></constraints></view></viewController>";
+        for (controller, reason) in [
+            (
+                "<collectionViewController id=\"C-1\"/>",
+                "C-1 is a <collectionViewController> in a xib",
+            ),
+            (&table(refresh), "C-1 has a <refreshControl> in a xib"),
+            (guide, "the constraint K-1 refers to G-1"),
+            (
+                "<tabBarController id=\"C-1\"><viewControllers/></tabBarController>",
+                "<viewControllers> is not supported yet",
+            ),
+        ] {
+            let error = compiled(controller).expect_err(controller);
+            assert!(error.contains(reason), "{controller}: {error}");
+        }
+    }
+
+    #[test]
+    fn a_controller_without_a_view_has_the_name_of_its_nib() {
+        let nib_name = |view: &str| {
+            let text = format!(
+                "<document initialViewController=\"C-1\"><scenes><scene><objects>\
+                 <viewController id=\"C-1\" nibName=\"Other\">{view}</viewController></objects>\
+                 </scene></scenes></document>"
+            );
+            let compiled = compile(&xml::parse(&text).expect("parses"), "Main", None);
+            let compiled = compiled.expect("compiles");
+            let file = |name: &str| compiled.files.iter().find(|file| file.name == name);
+            let nib = file("UIViewController-C-1.nib").expect("the nib of the controller");
+            nib.bytes.windows(5).any(|bytes| bytes == b"Other")
+        };
+        assert!(nib_name(""));
+        // Its own view wins.
+        assert!(!nib_name("<view key=\"view\" id=\"V-1\"/>"));
+    }
+
+    #[test]
     fn content_modes_have_the_names_that_xcode_writes() {
         // Every mode, for a view and for the image behind a button, also with a wrong name.
         for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
@@ -7513,17 +7663,13 @@ mod tests {
     }
 
     #[test]
-    fn a_controller_or_a_menu_at_the_top_of_a_xib_is_refused() {
-        for name in ["viewController", "menu"] {
-            let text = format!(
-                "<document><objects>\
-                 <placeholder placeholderIdentifier=\"IBFilesOwner\" id=\"-1\"/>\
-                 <view id=\"V-1\"/><{name} id=\"O-1\"/></objects></document>"
-            );
-            let document = xml::parse(&text).expect("parses");
-            let error = compile(&document, "Two", None).expect_err("it would be lost");
-            assert!(error.contains(&format!("<{name}>")), "{error}");
-        }
+    fn a_menu_at_the_top_of_a_xib_is_refused() {
+        let text = "<document><objects>\
+                    <placeholder placeholderIdentifier=\"IBFilesOwner\" id=\"-1\"/>\
+                    <view id=\"V-1\"/><menu id=\"O-1\"/></objects></document>";
+        let document = xml::parse(text).expect("parses");
+        let error = compile(&document, "Two", None).expect_err("it would be lost");
+        assert!(error.contains("<menu>"), "{error}");
     }
 
     #[test]

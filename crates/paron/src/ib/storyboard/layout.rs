@@ -11,8 +11,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::formats::xml::Element;
 
 use super::{
-    Context, Frame, PlugIn, Scene, SizeClasses, autoresizing, connections_in, controls,
-    declared_connections, frame_of, id_of, parts, related_by_layout, table, variation,
+    Context, Frame, PlugIn, Scene, SizeClasses, autoresizing, connections_in, controller, controls,
+    declared_connections, frame_of, id_of, parts, related_by_layout, table, variation, view_of,
 };
 
 /// A width and a height.
@@ -93,12 +93,25 @@ impl<'a> Frames<'a> {
     ) -> Frames<'a> {
         let mut frames = Frames::default();
         for root in roots {
-            frames.add_root(document, root, context);
+            let view = match controller::is_controller(root) {
+                true => view_of(root),
+                false => Some(*root),
+            };
+            if let Some(view) = view {
+                frames.add_root(document, view, freeform_size(root), context);
+            }
         }
         frames
     }
 
-    fn add_root(&mut self, document: &'a Element, root: &'a Element, context: Context<'a>) {
+    /// `typed` is the size that the controller of the view has in the document.
+    fn add_root(
+        &mut self,
+        document: &'a Element,
+        root: &'a Element,
+        typed: Option<Size>,
+        context: Context<'a>,
+    ) {
         self.fill_empty(root);
         let with_screen = [
             "collectionView",
@@ -117,7 +130,7 @@ impl<'a> Frames<'a> {
         if is_old(context.minimum_os) && has_screen {
             let (x, y, ..) = self.filled_frame_of(root);
             let screen = screen(document);
-            let (width, height) = screen.unwrap_or(any_screen(document));
+            let (width, height) = typed.or(screen).unwrap_or(any_screen(document));
             self.resize_root(root, (x, y, width, height), screen.is_some());
         }
     }
