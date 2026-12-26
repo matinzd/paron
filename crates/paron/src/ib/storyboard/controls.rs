@@ -2,7 +2,8 @@
 
 use super::{
     Attributes, Frame, Graph, VIEW_PARTS, at, boolean, choice, colour_of, control_attributes,
-    image_of, named_colour, number, number_attribute, rect_text, refuse_others, same, text_of,
+    image_of, named_colour, number, number_attribute, picker, rect_text, refuse_others, same,
+    text_of,
 };
 use crate::formats::xml::Element;
 use crate::ib::colour;
@@ -21,7 +22,7 @@ pub(super) fn old_switch_frame((x, y, width, height): Frame) -> Frame {
     )
 }
 
-/// Where a view is in the nib. A progress view is not less than 4 points high, and one of
+/// Where a view is in the nib. The wheels of a date picker have one size. A progress view is not less than 4 points high, and one of
 /// a bar is a point less than that.
 pub(super) fn least_size(element: &Element, (x, y, width, height): Frame) -> Frame {
     let height = match element.name.as_str() {
@@ -29,6 +30,7 @@ pub(super) fn least_size(element: &Element, (x, y, width, height): Frame) -> Fra
             height.max(4.0) - 1.0
         }
         "progressView" => height.max(4.0),
+        _ if picker::has_wheels(element) => return (x, y, 320.0, 216.0),
         _ => height,
     };
     (x, y, width, height)
@@ -49,11 +51,12 @@ pub(super) fn size_attribute(graph: &mut Graph, element: &Element, object: usize
     graph.runtime_attribute(object, "frame", at(frame));
 }
 
-/// What a control or a view that shows progress has after what every view has. The other
+/// What a control, with its `segments`, or a view that shows progress has after what every view has. The other
 /// views have nothing here.
 pub(super) fn attributes(
     graph: &mut Graph,
     element: &Element,
+    segments: &[usize],
     attributes: &mut Attributes,
 ) -> Result<(), String> {
     let (add, keys): (AddSettings, &[&str]) = match element.name.as_str() {
@@ -64,15 +67,28 @@ pub(super) fn attributes(
         "pageControl" => (page_control, &[]),
         "progressView" => (progress_view, &["progressImage", "trackImage"]),
         "activityIndicatorView" => (activity_indicator, &[]),
+        "segmentedControl" => (picker::segmented_control, &[]),
+        "datePicker" => (
+            picker::date_picker,
+            &["locale", "date", "minimumDate", "maximumDate"],
+        ),
+        "pickerView" => (picker::picker_view, &[]),
+        "colorWell" => (picker::color_well, &["title"]),
+        "pasteControl" => (picker::paste_control, &[]),
+        "refreshControl" => (picker::refresh_control, &[]),
         _ => return Ok(()),
     };
-    refuse_others(element, &VIEW_PARTS, &[keys, &["toolTip"]].concat())?;
-    if !["progressView", "activityIndicatorView"].contains(&element.name.as_str()) {
+    let has_segments = element.name == "segmentedControl";
+    let own: &[&str] = if has_segments { &["segments"] } else { &[] };
+    let known = [&VIEW_PARTS, own].concat();
+    refuse_others(element, &known, &[keys, &["toolTip"]].concat())?;
+    if !["progressView", "activityIndicatorView", "pickerView"].contains(&element.name.as_str()) {
         control_attributes(graph, element, attributes)?;
     }
     add(&mut Settings {
         graph,
         element,
+        segments,
         attributes,
     })
 }
@@ -81,23 +97,34 @@ pub(super) fn attributes(
 type AddSettings = fn(&mut Settings) -> Result<(), String>;
 
 /// The settings of one element, as they are written.
-struct Settings<'a, 'g> {
-    graph: &'a mut Graph<'g>,
-    element: &'a Element,
+pub(super) struct Settings<'a, 'g> {
+    pub(super) graph: &'a mut Graph<'g>,
+    pub(super) element: &'a Element,
+    /// The segments of a segmented control.
+    pub(super) segments: &'a [usize],
     attributes: &'a mut Attributes,
 }
 
 impl Settings<'_, '_> {
-    fn is(&self, name: &str, value: &str) -> bool {
+    pub(super) fn is(&self, name: &str, value: &str) -> bool {
         self.element.attribute(name) == Some(value)
     }
 
-    fn push(&mut self, key: &'static str, value: Value) {
+    pub(super) fn push(&mut self, key: &'static str, value: Value) {
         self.attributes.push((key, value));
     }
 
+    pub(super) fn extend(&mut self, key: &'static str, value: Option<Value>) {
+        self.attributes.extend(value.map(|value| (key, value)));
+    }
+
+    /// The position of a setting among its choices, unless it is the first.
+    pub(super) fn choice(&self, name: &str, choices: &[&str]) -> Result<Option<Value>, String> {
+        choice(self.element, name, choices)
+    }
+
     /// Write `written` if the document has `value` for the setting.
-    fn flag(&mut self, (name, value): (&str, &str), key: &'static str, written: bool) {
+    pub(super) fn flag(&mut self, (name, value): (&str, &str), key: &'static str, written: bool) {
         if self.is(name, value) {
             self.push(key, boolean(written));
         }
@@ -109,7 +136,7 @@ impl Settings<'_, '_> {
         Ok((!same(value, stock)).then_some(value))
     }
 
-    fn colour(&mut self, name: &str, key: &'static str) -> Result<bool, String> {
+    pub(super) fn colour(&mut self, name: &str, key: &'static str) -> Result<bool, String> {
         let colour = colour_of(self.graph, self.element, name)?;
         self.attributes
             .extend(colour.map(|colour| (key, at(colour))));

@@ -1,8 +1,8 @@
 //! Scroll views: how they scroll, and the guides for their content and their frame.
 
 use super::{
-    Attributes, Graph, VIEW_PARTS, at, choice, id_of, inset, number_attribute, refuse_others, same,
-    system_constraint,
+    Attributes, Graph, VIEW_PARTS, at, choice, id_of, inset, number_attribute, picker,
+    refuse_others, same, system_constraint,
 };
 use crate::formats::xml::Element;
 use crate::ib::nib::Value;
@@ -66,7 +66,11 @@ pub(super) fn fill_guide(graph: &mut Graph, guide: &Guide, view: usize) -> Resul
 }
 
 /// What a scroll view, and a table view or a text view because it scrolls, has after what every view has.
-pub(super) fn attributes(element: &Element, attributes: &mut Attributes) -> Result<(), String> {
+pub(super) fn attributes(
+    graph: &Graph,
+    element: &Element,
+    attributes: &mut Attributes,
+) -> Result<(), String> {
     if element.name == "scrollView" {
         refuse_others(element, &[&VIEW_PARTS[..], &["subviews"]].concat(), &[])?;
     }
@@ -135,6 +139,9 @@ pub(super) fn attributes(element: &Element, attributes: &mut Attributes) -> Resu
     ] {
         let scale = number_attribute(element, name)?.filter(|scale| !same(*scale, 1.0));
         attributes.extend(scale.map(|scale| (key, Value::Number(scale as f32))));
+    }
+    if let Some(control) = picker::refresh_control_of(element) {
+        attributes.push(("UIRefreshControl", at(graph.ids[id_of(control)?])));
     }
     if element.name == "collectionView" && element.attribute("dataMode") != Some("none") {
         attributes.push(("UIDelegate", Value::Nil));

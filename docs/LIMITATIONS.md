@@ -34,13 +34,18 @@ source is used in its place ([`ASSETS.md`](ASSETS.md)).
   a collection view, a container view, a text view, a search bar, a navigation bar, a toolbar, a
   tab bar, a progress view, an activity indicator, an effect view, a web view (`WKWebView`), a map
   view, a view of SceneKit, SpriteKit, ARKit, MetalKit or GLKit, and these
-  controls:** a button, a text field, a switch, a slider, a stepper, a page control and a control of
-  the app. For example a segmented control or a date picker.
+  controls:** a button, a text field, a switch, a slider, a stepper, a page control, a segmented
+  control, a date picker, a picker, a colour well, a paste control, a refresh control and a control
+  of the app.
 * **A view inside a control or a text view.** `ibtool` ends without a message.
 * **A xib with more than one object at its top.**
 * **A document for tvOS, macOS or watchOS.** `ibtool` refuses it for an iOS app too.
 * **In attributed text:** a font of macOS that iOS does not have, such as `titleBar`.
-* **In a table view or a scroll view:** a refresh control. `ibtool` drops it without a message.
+* **In a table view or a scroll view:** a refresh control. `ibtool` drops it without a message. The
+  one of a table view controller works.
+* **In a segmented control or a date picker:** a segment without a title, which stops `ibtool` too, a
+  mode or a style that `ibtool` does not know, such as `yearAndMonth`, and a date picker that does
+  not use the current date and has no date. `ibtool` gives that one the time of the build.
 * **In a table view:** a cell's background view or selected background view.
 * **In a collection view:** its background view, an outlet from a cell to a view outside it, and two cells with the same reuse identifier, which stop `ibtool` too.
 * **Controllers other than a view controller, a table view controller, a collection view
@@ -74,6 +79,9 @@ These give a warning. `ibtool` drops the same things, most of them without a mes
   value of `delaysTouchesEnded`.
 * **In an effect view:** the style of a vibrancy whose blur is not a material of the system, and the
   tint of the content of a vibrancy, which is always white or, for a label, black or white.
+* **In a paste control:** its colours and the radius of its corners.
+* **In a segmented control:** its alpha while it is off, and the title of a segment with an image.
+* **In a timer:** its duration. It starts with its shortest one, the value of `minuteInterval`.
 * **In a view of another framework:** `framebufferOnly`, `presentsWithTransaction` and
   `drawableAttachmentIndex` of a Metal view, the traffic on a map of only pictures, a map without
   buildings, and any rendering API of SceneKit but Metal. A web view that waits for the user to play
@@ -81,7 +89,7 @@ These give a warning. `ibtool` drops the same things, most of them without a mes
 * **In a menu:** every action of a command but the last. In a xib, all of them: UIKit does not
   connect the actions of a command there, also in an app built with Xcode.
 * **In attributed text:** links, tab stops, lists, a writing direction, and every attribute that
-  is not in [`STORYBOARDS.md`](STORYBOARDS.md#attributed-text). A label keeps only its first
+  is not in [`STORYBOARDS.md`](STORYBOARDS.md#attributed-text). A label and a refresh control keep only their first
   paragraph style.
 * **The multiplier of a constraint that is zero, negative or not a number.** It counts as 1.
 * **In a button configuration of a document in `Base.lproj`:** the fonts, the colours and the rest

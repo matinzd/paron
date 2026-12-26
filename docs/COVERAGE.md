@@ -9,8 +9,8 @@ Measured against Xcode 27.2 (27B52).
 
 | Area | Xcode supports | Paron supports | Partly | Refused | Differs | Lost |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Storyboard elements | 71 | 54 | 0 | 17 | 0 | 0 |
-| Settings of those elements | 380 | 338 | 5 | 37 | 0 | 0 |
+| Storyboard elements | 71 | 60 | 0 | 11 | 0 | 0 |
+| Settings of those elements | 380 | 350 | 5 | 25 | 0 | 0 |
 | Segues | 9 | 8 | 0 | 1 | 0 | 0 |
 | Layout attributes of a constraint | 20 | 20 | 0 | 0 | 0 | 0 |
 | Control events of an action | 15 | 15 | 0 | 0 | 0 | 0 |
@@ -76,10 +76,10 @@ has are on `view`, and those of a control are on one control.
 | `collectionView` | Same | 1 of 2 |
 | `collectionViewCell` | Same | none of its own |
 | `collectionViewController` | Same | 1 of 1 |
-| `colorWell` | Refused | 0 of 3 |
+| `colorWell` | Same | 3 of 3 |
 | `containerView` | Same | none of its own |
 | `control` | Same | 7 of 7 |
-| `datePicker` | Refused | 0 of 4 |
+| `datePicker` | Same | 4 of 4 |
 | `gestureRecognizer` | Same | 4 of 4 |
 | `glkView` | Same | 4 of 4 |
 | `glkViewController` | Refused | 0 of 3 |
@@ -97,18 +97,18 @@ has are on `view`, and those of a control are on one control.
 | `pageControl` | Same | 5 of 5 |
 | `pageViewController` | Refused | 0 of 4 |
 | `panGestureRecognizer` | Same | 2 of 2 |
-| `pasteControl` | Refused | none of its own |
-| `pickerView` | Refused | none of its own |
+| `pasteControl` | Same | none of its own |
+| `pickerView` | Same | none of its own |
 | `pinchGestureRecognizer` | Same | none of its own |
 | `pongPressGestureRecognizer` | Same | 4 of 4 |
 | `progressView` | Same | 6 of 6 |
-| `refreshControl` | Refused | 0 of 1 |
+| `refreshControl` | Same | 1 of 1 |
 | `rotationGestureRecognizer` | Same | none of its own |
 | `sceneKitView` | Same | 1 of 1 |
 | `screenEdgePanGestureRecognizer` | Same | none of its own |
 | `scrollView` | Same | 17 of 17 |
 | `searchBar` | Same | 17 of 17 |
-| `segmentedControl` | Refused | 0 of 3 |
+| `segmentedControl` | Same | 3 of 3 |
 | `slider` | Same | 10 of 10 |
 | `splitViewController` | Refused | 0 of 10 |
 | `stackView` | Same | 5 of 5 |
@@ -122,7 +122,7 @@ has are on `view`, and those of a control are on one control.
 | `tabBarItemAppearance` | Same | none of its own |
 | `tableView` | Same | 20 of 20 |
 | `tableViewCell` | Same | 8 of 9 |
-| `tableViewController` | Same | 1 of 2 |
+| `tableViewController` | Same | 2 of 2 |
 | `tapGestureRecognizer` | Same | 3 of 3 |
 | `textField` | Same | 24 of 24 |
 | `textView` | Same | 10 of 10 |
@@ -188,7 +188,7 @@ has are on `view`, and those of a control are on one control.
 
 **`colorWell`** (view)
 
-* **Refused** (3): `selectedColor`, `supportsAlpha`, `title`
+* **Same** (3): `selectedColor`, `supportsAlpha`, `title`
 
 **`control`** (view)
 
@@ -197,7 +197,7 @@ has are on `view`, and those of a control are on one control.
 
 **`datePicker`** (view)
 
-* **Refused** (4): `datePickerMode`, `maximumDate`, `minimumDate`, `minuteInterval`
+* **Same** (4): `datePickerMode`, `maximumDate`, `minimumDate`, `minuteInterval`
 * **Not tested** (7): `countDownDurationHours`, `countDownDurationMinutes`, `date`, `hasMaximumDate`, `hasMinimumDate`, `locale`, `preferredDatePickerStyle`
 
 **`gestureRecognizer`** (object)
@@ -296,7 +296,7 @@ has are on `view`, and those of a control are on one control.
 
 **`refreshControl`** (view)
 
-* **Refused** (1): `tintColor`
+* **Same** (1): `tintColor`
 * **Not tested** (1): `attributedTitle`
 
 **`rotationGestureRecognizer`** (object)
@@ -324,7 +324,7 @@ has are on `view`, and those of a control are on one control.
 
 **`segmentedControl`** (view)
 
-* **Refused** (3): `apportionsSegmentWidthsByContent`, `momentary`, `selectedSegmentTintColor`
+* **Same** (3): `apportionsSegmentWidthsByContent`, `momentary`, `selectedSegmentTintColor`
 * **Not tested** (10): `contentXOffsetsForInspectedSegment`, `contentYOffsetsForInspectedSegment`, `imageForInspectedSegment`, `isEnabledForInspectedSegment`, `isSelectedForInspectedSegment`, `numberOfSegments`, `segmentControlStyle`, `springLoaded`, `titleForInspectedSegment`, `widthForInspectedSegment`
 
 **`slider`** (view)
@@ -382,8 +382,7 @@ has are on `view`, and those of a control are on one control.
 
 **`tableViewController`** (controller)
 
-* **Refused** (1): `refreshControl`
-* **Same** (1): `clearsSelectionOnViewWillAppear`
+* **Same** (2): `clearsSelectionOnViewWillAppear`, `refreshControl`
 * **Not tested** (1): `attributedTitle`
 
 **`tapGestureRecognizer`** (object)

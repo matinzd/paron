@@ -523,6 +523,8 @@ of its descriptor are `0x80008404`.
 | `black` | `.SFUI-Black` | `CTFontBlackUsage` | 2 |
 | `italicSystem` | `.SFUI-RegularItalic` | `CTFontObliqueUsage` | 1 |
 
+A label that can shrink its text by a factor has the smallest size in quarters of a point.
+
 * A text style has `UIIBTextStyle` in place of the descriptor and a point size of 0.
   `NSSize` is its size at the smallest setting.
 * `.AppleSystemUIFont` is the system font in its regular weight.
@@ -614,13 +616,46 @@ A stepper without a maximum goes to 0, because Xcode leaves out the 0 and not th
 **Hidden activity indicators.** One that does not move is hidden if `hidesWhenStopped` is set,
 whatever its `hidden` says. One that moves is hidden only if the document says so.
 
-**The hugging priorities** of an activity indicator, a page control, a stepper, a switch and the
-buttons that draw a symbol are 750 when nothing is set. A progress view and a slider have 250
-and 750, and all other views 250. `ibtool` writes a priority that differs from these.
+**The hugging priorities** of an activity indicator, a page control, a picker, a stepper, a
+switch, a timer with wheels and the buttons that draw a symbol are 750 when nothing is set. A
+progress view, a segmented control and a slider have 250 and 750, and all other views 250. `ibtool` writes a priority that differs from these.
 
 **A segue** from a control is performed for `valueChanged`, and one from a button for
 `touchUpInside`. `ibtool` ends without a message for a segue from a view that is not a control,
 and for a `<control>` with views inside it. `paron` refuses both.
+
+## Controls that pick something
+
+`Pickers.storyboard` and `Pickers.xib` in the tests have all of this.
+
+**A segmented control** has its segments twice: in `UISegments` in the order of the document, and in
+`UISubviews` with the selected one last. Each is a `UISegment` without a width, 32 points high. Its
+`UISegmentInfo` is the image, or the title if there is none. One that is off has an alpha of 0.5,
+whatever its `alpha` says. A selected segment that it does not have counts as none.
+
+**A date picker** has these keys.
+
+| Key | Value |
+| --- | --- |
+| `UIPickerStyle` | 1, 2 or 3 for wheels, compact and inline |
+| `UIDatePickerMode` | 0, 1 or 3 for a time, a date and a timer. One with both has no key |
+| `UIDate`, `UIMinimumDate`, `UIMaximumDate` | An `NSDate`. A timer has none of them |
+| `UIMinuteInterval` | Nothing for 1, and 0 without a setting or for a picker of days |
+| `UICountDownDuration` | One interval of a timer in seconds. `ibtool` ignores the duration of the document |
+| `UIDatePickerUseCurrentDateDuringDecoding` | False for a timer, and for one with its own date |
+
+* `UIDate` is there only if `useCurrentDate` is `NO`.
+* The wheels are 320 by 216 points, whatever the frame says. As the header of a table they are not
+  as wide as the table, and the footer has the place that follows from the height in the document.
+* A compact one without an alignment, or in the middle, is aligned to the trailing side.
+
+**A paste control** has a `_UIImmutablePasteControlConfiguration`. Without any setting its corner
+style is 0, but -2 in a xib for iOS 17 and later or if there is a setting.
+
+**A refresh control** belongs to a table view controller in the document. In the nib it is the
+`UIRefreshControl` of the table, and it comes before the header in the lists of objects and
+connections. In an outlet collection it is always the last. All of its attributed title has the
+first paragraph style of the text.
 
 ## Text views and search bars
 
@@ -876,9 +911,10 @@ does not show those translations, whichever tool built it.
 | A navigation item | `title`, `prompt` |
 | A button in a bar | `title` |
 | A tab bar item | `title`, `badgeValue` |
+| A segmented control | `segmentTitles[0]` and so on |
 | A command of a menu | `title`, `discoverabilityTitle` |
 | A section of a table view | `headerTitle`, `footerTitle` |
-| A plain view, a label, a button, a text field, a text view, an image view, a switch, a slider, a progress view, a table view cell | `accessibilityLabel`, `accessibilityHint` |
+| A plain view, a label, a button, a text field, a text view, an image view, a switch, a slider, a progress view, a picker, a table view cell | `accessibilityLabel`, `accessibilityHint` |
 
 * A navigation item or a tab bar item that takes its title from the controller has the key of the
   controller.

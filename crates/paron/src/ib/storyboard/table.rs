@@ -56,14 +56,24 @@ pub(super) fn background(graph: &mut Graph, table: &Element) -> Option<usize> {
     Some(named_colour(graph, name, colour.components, colour.alpha))
 }
 
-/// Where a header or a footer of the whole table is. The document's top is not used.
+/// Where a header, a footer or the refresh control of the whole table is. The document's top is
+/// not used for the first two.
 pub(super) fn bar_frame(
     context: Context,
     table: &Element,
     element: &Element,
 ) -> Result<Frame, String> {
-    let (x, _, width, height) = context.frame_of(element);
-    let header = bar(table, "tableHeaderView").map_or(0.0, |header| context.frame_of(header).3);
+    let (x, y, width, height) = context.frame_of(element);
+    if element.name == "refreshControl" {
+        return Ok((x, y, width, height));
+    }
+    let header = bar(table, "tableHeaderView").map_or(0.0, |header| {
+        match super::picker::has_wheels(header) {
+            // Its own size comes after the footer has its place.
+            true => context.frames.document_frame_of(header).3,
+            false => context.frame_of(header).3,
+        }
+    });
     // A grouped table starts with a gap if there is no header.
     let gap = if is_grouped(table) && header == 0.0 {
         35.0
@@ -72,7 +82,11 @@ pub(super) fn bar_frame(
     };
     if element.attribute("key") == Some("tableHeaderView") {
         let (.., table_width, _) = context.frame_of(table);
-        return Ok((0.0, gap, table_width, height));
+        let width = match super::picker::has_wheels(element) {
+            true => width,
+            false => table_width,
+        };
+        return Ok((0.0, gap, width, height));
     }
     let section_footer = match number_attribute(table, "sectionFooterHeight")? {
         _ if !is_grouped(table) => 0.0,
@@ -93,7 +107,11 @@ pub(super) fn attributes(
     attributes: &mut Attributes,
 ) -> Result<(), String> {
     let known = [&VIEW_PARTS[..], &["sections", "prototypes"]].concat();
-    refuse_others(element, &known, &["tableHeaderView", "tableFooterView"])?;
+    refuse_others(
+        element,
+        &known,
+        &["tableHeaderView", "tableFooterView", "refreshControl"],
+    )?;
     let is = |name: &str, value: &str| element.attribute(name) == Some(value);
     for (mode, is_empty) in [
         ("static", sections(element).is_empty()),
@@ -114,7 +132,7 @@ pub(super) fn attributes(
         return Err("<sections> outside the table of a table view controller".to_string());
     }
 
-    scroll::attributes(element, attributes)?;
+    scroll::attributes(graph, element, attributes)?;
 
     let style = match element.attribute("style") {
         None | Some("plain") => 0,

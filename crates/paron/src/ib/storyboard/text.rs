@@ -258,6 +258,26 @@ impl AttributedText<'_> {
         self.styled(graph, text, None)
     }
 
+    /// The text of a refresh control, which has its first paragraph style for all of it.
+    pub(super) fn refresh_object(&self, graph: &mut Graph) -> Result<usize, String> {
+        let mut styles = self.runs.iter().map(|run| (run, run.paragraph));
+        let Some((first, Some(style))) = styles.find(|(_, style)| style.is_some()) else {
+            return self.object(graph);
+        };
+        if self.runs.iter().all(|run| run.paragraph == Some(style)) {
+            return self.object(graph);
+        }
+        let style = shared_paragraph(graph, first, own_paragraph(style)?);
+        let mut looks = Vec::new();
+        for run in &self.runs {
+            let mut objects = run.objects.clone();
+            objects.push((PARAGRAPH, style));
+            looks.push((run.text.as_str(), look(graph, objects)));
+        }
+        let text = graph.string(&self.text());
+        Ok(attributed_string(graph, "NSAttributedString", text, &looks))
+    }
+
     /// The text of a text view.
     pub(super) fn view_object(&self, graph: &mut Graph) -> Result<usize, String> {
         let text = long_string(graph, &self.text());
@@ -537,7 +557,8 @@ pub(super) fn left_out(element: &Element, source: Source, warnings: &mut Vec<Str
     }
     for child in &element.children {
         if child.name == "attributedString" && child.attribute("key") != Some("userComments") {
-            warnings.extend(lost_attributes(child, element.name == "label"));
+            let has_one_style = matches!(element.name.as_str(), "label" | "refreshControl");
+            warnings.extend(lost_attributes(child, has_one_style));
         }
         left_out(child, source, warnings);
     }
@@ -580,7 +601,7 @@ fn parts(text: &Element) -> impl Iterator<Item = &Element> {
         .filter(|part| matches!(text_of(part, "content"), Ok(Some(text)) if !text.is_empty()))
 }
 
-fn lost_attributes(element: &Element, is_of_label: bool) -> Option<String> {
+fn lost_attributes(element: &Element, has_one_style: bool) -> Option<String> {
     let mut names = BTreeSet::new();
     let mut styles: Vec<&Element> = Vec::new();
     for attributes in parts(element).filter_map(|part| part.child("attributes")) {
@@ -604,7 +625,7 @@ fn lost_attributes(element: &Element, is_of_label: bool) -> Option<String> {
         }
     }
     // The others keep every style.
-    if is_of_label && styles.windows(2).any(|pair| pair[0] != pair[1]) {
+    if has_one_style && styles.windows(2).any(|pair| pair[0] != pair[1]) {
         names.insert("every paragraph style after the first");
     }
     if names.is_empty() {
