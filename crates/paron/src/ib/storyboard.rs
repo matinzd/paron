@@ -6817,6 +6817,50 @@ mod tests {
     }
 
     #[test]
+    fn only_a_cell_that_repeats_or_is_static_counts_as_a_cell_around_a_table() {
+        fn with_id<'a>(element: &'a Element, id: &str) -> Option<&'a Element> {
+            if element.attribute("id") == Some(id) {
+                return Some(element);
+            }
+            element.children.iter().find_map(|child| with_id(child, id))
+        }
+        let table = "<tableView id=\"T-9\"><tableViewCell key=\"tableHeaderView\"/>\
+                     <prototypes><tableViewCell/></prototypes></tableView>";
+        let cell = |inside: &str| format!("<tableViewCell>{inside}</tableViewCell>");
+        let prototype = |inside: &str| {
+            let cell = cell(inside);
+            format!("<tableView><prototypes>{cell}</prototypes></tableView>")
+        };
+        let rows = cell(table);
+        let part = |name| format!("<collectionView><{name}>{table}</{name}></collectionView>");
+        for (document, counts) in [
+            (table.to_string(), false),
+            (prototype(table), true),
+            (prototype(&prototype(table)), false),
+            (prototype(&prototype(&prototype(table))), true),
+            (
+                format!("<tableViewSection><cells>{rows}</cells></tableViewSection>"),
+                true,
+            ),
+            (part("collectionReusableView"), true),
+            (part("cells"), true),
+            (format!("<subviews>{rows}</subviews>"), false),
+            (format!("<tableView><prototypes/>{rows}</tableView>"), false),
+            (format!("<objects>{table}</objects>"), true),
+            (
+                format!("<objects><viewController>{table}</viewController></objects>"),
+                false,
+            ),
+        ] {
+            let mut document = xml::parse(&document).expect("parses");
+            table::settle(&mut document, false);
+            let table = with_id(&document, "T-9").expect("is still there");
+            let is_moved = table.children_named("tableViewCell").next().is_none();
+            assert_eq!(is_moved, counts, "{document:?}");
+        }
+    }
+
+    #[test]
     fn a_layout_keeps_no_space_for_some_headers_that_are_left_out() {
         let size = |key| format!("<size key=\"{key}\" width=\"50\" height=\"20\"/>");
         let bar = |key, name| format!("<collectionReusableView key=\"{key}\" {name}/>");
@@ -7606,6 +7650,17 @@ mod tests {
                 "<refreshControl>",
             ),
             (prototypes(&[("twice", ""), ("twice", "")]), "'twice'"),
+            (
+                refusal(
+                    "",
+                    "<navigationItem key=\"navigationItem\" id=\"N-1\">\
+                     <tableView dataMode=\"prototypes\" key=\"titleView\" id=\"T-1\"><prototypes>\
+                     <tableViewCell id=\"C-1\" reuseIdentifier=\"cell\"/></prototypes>\
+                     </tableView></navigationItem>",
+                    "",
+                ),
+                "a prototype cell in a bar",
+            ),
             (
                 prototypes(&[("cell", CONTAINER)]),
                 "<containerView> in a cell",
