@@ -116,7 +116,9 @@ The lint table at the bottom of the root `Cargo.toml` enables:
 * every clippy group except `nursery`, plus the `restriction` lints Microsoft's
   [Pragmatic Rust Guidelines][guidelines] recommend
   (`undocumented_unsafe_blocks`, `map_err_ignore`, `unused_result_ok`,
-  `allow_attributes_without_reason`, and the rest).
+  `allow_attributes_without_reason`, and the rest);
+* `todo`, `unimplemented` and `debug_assert_with_mut_call`, for the rules under
+  [Workarounds and stubs](#workarounds-and-stubs).
 
 Warnings are errors in CI (`cargo clippy -- -D warnings`), so a lint is either
 satisfied, fixed, or turned off in the workspace table with a comment saying why.
@@ -143,6 +145,18 @@ pub fn link_arguments(/* ... */) {}
 
 `#[expect]` warns when the lint no longer fires, so the annotation goes away with
 the problem it was added for.
+
+## Workarounds and stubs
+
+* If you need a paragraph-long comment to justify why the workaround is OK, the
+  code is wrong — fix the code. The rule comes from
+  [the rewrite of Bun in Rust][bun].
+* Do not make code compile, or a test pass, with a stub or a placeholder value.
+  What `paron` cannot do yet stops with an error that says so.
+* When the same kind of bug comes back, prevent the whole kind with a type, a
+  lint or a test. A rule on this page is the last choice.
+* Do not call a function that changes something inside `debug_assert!`. A release
+  build removes the whole expression, with the call.
 
 ## Documentation
 
@@ -175,4 +189,5 @@ decisions that need a narrative belong in `docs/adr/`, and measurements in
 [skills]: https://github.com/leonardomso/rust-skills
 [guidelines]: https://microsoft.github.io/rust-guidelines/
 [api]: https://rust-lang.github.io/api-guidelines/checklist.html
+[bun]: https://bun.com/blog/bun-in-rust
 [style]: https://doc.rust-lang.org/nightly/style-guide/
