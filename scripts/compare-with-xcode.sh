@@ -57,17 +57,26 @@ build() { # <xcode or paron> <example>
     else
         set -- -project "$file.xcodeproj" -target "$name"
     fi
-    log=$out/$name/$tool.log
-    # Without the two libraries that Xcode adds to a debug build for its previews, and without an index
-    # for its editor. The team is there because Xcode takes one from the keychain when none is named.
-    set -- xcodebuild build "$@" -configuration Debug -sdk iphonesimulator \
-        -derivedDataPath "$out/build" --team TEAM123456 ARCHS=arm64 ENABLE_DEBUG_DYLIB=NO \
-        COMPILER_INDEX_STORE_ENABLE=NO
-    if [ "$tool" = xcode ]; then
-        env -u PARON_SWIFT_BUILD "$paron" "$@" >"$log" 2>&1
+    if [ "$tool" = paron ]; then
+        set -- "$paron" xcodebuild "$@" --team TEAM123456
     else
-        "$paron" "$@" >"$log" 2>&1
-    fi || {
+        # Xcode takes a team from the keychain when none is named. It shares the compiled modules of
+        # the SDK between the apps, as Paron does.
+        set -- xcrun xcodebuild "$@" DEVELOPMENT_TEAM=TEAM123456 \
+            MODULE_CACHE_DIR="$out/modules" SDK_EXPLICIT_MODULES_OUTPUT_PATH="$out/modules/explicit"
+    fi
+    if [ "$tool" = paron ] || [ -d "$file.xcworkspace" ]; then
+        set -- "$@" -derivedDataPath "$out/build"
+    else
+        # Xcode takes the option above only with a scheme.
+        set -- "$@" SYMROOT="$out/build/Build/Products" \
+            OBJROOT="$out/build/Build/Intermediates.noindex"
+    fi
+    log=$out/$name/$tool.log
+    # Without the two libraries that Xcode adds to a debug build for its previews, and without an
+    # index for its editor.
+    "$@" build -configuration Debug -sdk iphonesimulator ARCHS=arm64 ENABLE_DEBUG_DYLIB=NO \
+        COMPILER_INDEX_STORE_ENABLE=NO >"$log" 2>&1 || {
         echo "error: the build of $name with $tool failed" >&2
         grep -E 'error:|warning:' "$log" >&2 || tail -n 40 "$log" >&2
         return 1
@@ -111,7 +120,7 @@ for example in $apps; do
     build xcode "$example"
     build paron "$example"
 done
-rm -rf "$out/build"
+rm -rf "$out/build" "$out/modules"
 
 xcrun simctl bootstatus "$device" -b >/dev/null
 xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100

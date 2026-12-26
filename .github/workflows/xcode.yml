@@ -23,6 +23,8 @@ concurrency:
 env:
   # The version in docs/. Another one has other results.
   DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+  # Nobody debugs there, and without it the build and the cache are smaller.
+  CARGO_PROFILE_DEV_DEBUG: 0
 
 jobs:
   # It takes long and changes seldom, so the other jobs get it from the cache. The source is open,
@@ -57,6 +59,11 @@ jobs:
           path: target/lib/paron/swift-build
           key: ${{ needs.swift-build.outputs.key }}
           fail-on-cache-miss: true
+      # The compiled libraries of others, which change only with their versions.
+      - uses: actions/cache@v6
+        with:
+          path: target/debug
+          key: tests-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
       # One of the tests runs a test bundle there. It starts while the tests are compiled.
       - run: xcrun simctl boot "$(xcrun simctl create tests "iPhone 17")"
       - run: . scripts/tools-of-linux.sh && make test
@@ -72,6 +79,10 @@ jobs:
           path: target/lib/paron/swift-build
           key: ${{ needs.swift-build.outputs.key }}
           fail-on-cache-miss: true
+      - uses: actions/cache@v6
+        with:
+          path: target/release
+          key: compare-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
       - name: Build the examples with both and compare them
         run: . scripts/tools-of-linux.sh && scripts/compare-with-xcode.sh target/compare
       - if: always() && hashFiles('target/compare/summary.md') != ''

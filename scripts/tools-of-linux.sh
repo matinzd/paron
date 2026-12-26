@@ -7,11 +7,10 @@
 # PARON_SWIFT_BUILD names. The compiler and the SDK are the ones of Xcode. The other tools are the
 # ones of LLVM: from Homebrew, and the linker from Rust.
 
-# The linker of Apple's Swift comes after the one of Rust: it takes no app for the simulator.
 rust=$(rustc --print sysroot)/lib/rustlib/aarch64-apple-darwin/bin/gcc-ld
-swift=$(dirname "$(xcrun --find swiftc)")
 llvm=$(brew --prefix)/opt
-export PATH="$rust:$swift:$PATH:$llvm/llvm/bin:$llvm/llvm@20/bin"
+# In /usr/bin are the compilers of Xcode. Another Swift can be before them.
+export PATH="$rust:/usr/bin:$PATH:$llvm/llvm/bin:$llvm/llvm@20/bin"
 export PARON_SWIFT_BUILD="${PARON_SWIFT_BUILD:-$PWD/target/lib/paron/swift-build}"
 # Also when the Xcode that is chosen is not the one in /Applications/Xcode.app.
 IPHONEOS_SDK=$(xcrun --sdk iphoneos --show-sdk-path)
