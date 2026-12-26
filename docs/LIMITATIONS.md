@@ -26,7 +26,6 @@ source is used in its place ([`ASSETS.md`](ASSETS.md)).
   container view.** Also a segue of kind `popover`, which `ibtool` compiles to one that pushes, and
   a popover that has nothing to point at, which stops `ibtool` too. The views that still get
   touches beside a popover are not in a nib: they give a warning.
-* **The keyboard layout guide and `lastBaseline`.**
 * **For a size class:** the priority or the multiplier of a constraint, the image or the title of
   a button for a state, an image in an `<imageReference>`, the transparency of a view, and the
   highlighted colour of a label. With the last one, an app built with Xcode stops when it loads
@@ -40,7 +39,12 @@ source is used in its place ([`ASSETS.md`](ASSETS.md)).
   control, a date picker, a picker, a colour well, a paste control, a refresh control and a control
   of the app.
 * **A view inside a control or a text view.** `ibtool` ends without a message.
-* **A xib with more than one object at its top.**
+* **A controller or a menu at the top of a xib.** Also the accessibility settings of an object that
+  is no view: `ibtool` drops them without a message.
+* **A scene with two controllers**, which stops `ibtool` too.
+* **An outlet to the first responder.** `ibtool` drops it without a message. An action to it works.
+* **A constraint for `lastBaseline`.** The attribute has the name `baseline` in Interface Builder.
+  `ibtool` writes a constraint without an attribute for a name that it does not know.
 * **A document for tvOS, macOS or watchOS.** `ibtool` refuses it for an iOS app too.
 * **In attributed text:** a font of macOS that iOS does not have, such as `titleBar`.
 * **In a table view or a scroll view:** a refresh control. `ibtool` drops it without a message. The
@@ -48,7 +52,8 @@ source is used in its place ([`ASSETS.md`](ASSETS.md)).
 * **In a segmented control or a date picker:** a segment without a title, which stops `ibtool` too, a
   mode or a style that `ibtool` does not know, such as `yearAndMonth`, and a date picker that does
   not use the current date and has no date. `ibtool` gives that one the time of the build.
-* **In a table view:** a cell's background view or selected background view.
+* **In a table view:** a cell's background view or selected background view, and a cell with a
+  `<listContentConfiguration>`.
 * **In a collection view:** its background view, an outlet from a cell to a view outside it, and two cells with the same reuse identifier, which stop `ibtool` too.
 * **The controllers of a search or an activity**, a navigation controller inside another, and a
   controller that two others hold. In a split view controller, the relationships `primary`,

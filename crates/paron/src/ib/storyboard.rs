@@ -23,8 +23,10 @@ use crate::ib::nib::{Attribute, ClassEntry, Nib, Object, Value};
 use controller::stock_class;
 use guides::Built;
 use text::attributed_text;
+use view_guides::{Kind, safe_area};
 
 mod bar_items;
+mod beside;
 mod collection;
 mod controller;
 mod controls;
@@ -43,6 +45,7 @@ mod tab_bar;
 mod table;
 mod text;
 mod variation;
+mod view_guides;
 
 use variation::SizeClasses;
 
@@ -278,35 +281,28 @@ fn compile_xib(document: &Element, context: Context) -> Result<Nib, String> {
         return Err("a xib declares no placeholders".to_string());
     }
 
-    let is_object =
-        |child: &&Element| child.name != "placeholder" && !gesture::is_recognizer(child);
-    let mut roots = objects.children.iter().filter(is_object);
-    let root = roots.next().ok_or("a xib declares no view")?;
-    if let Some(second) = roots.next() {
-        return Err(format!(
-            "a xib with a second object at its top, a <{}>, is not supported yet",
-            second.name
-        ));
+    refuse_uncompiled(objects)?;
+    let is_object = |child: &&Element| child.name != "placeholder";
+    let roots: Vec<&Element> = objects.children.iter().filter(is_object).collect();
+    if roots.is_empty() {
+        return Err("a xib declares no object".to_string());
     }
-    refuse_uncompiled(root)?;
-    gesture::beside(objects).try_for_each(refuse_uncompiled)?;
     menu::check(objects)?;
 
-    let frames = layout::Frames::of_xib(document, root, context);
+    let frames = layout::Frames::of_xib(document, &roots, context);
     let mut graph = Graph::new(Context {
         frames: &frames,
         ..context
     });
     let mut proxies = proxies(&mut graph, &placeholders).into_iter();
-    // The view and the recognizers can be anywhere between the placeholders.
+    // The objects can be anywhere between the placeholders.
     let mut top_level = Vec::new();
     for object in &objects.children {
         if object.name == "placeholder" {
             top_level.extend(proxies.next());
-        } else if gesture::is_recognizer(object) {
-            top_level.push(gesture::add(&mut graph, object)?.1);
         } else {
-            top_level.extend(view_tree(&mut graph, object, None)?);
+            top_level.extend(beside::add(&mut graph, object)?.1);
+            settings(&mut graph, &in_document(object))?;
         }
     }
     let connections = connections(&mut graph, objects, None)?;
@@ -319,8 +315,8 @@ struct Scene<'a> {
     /// Everything the scene holds, of which the controller is one object.
     element: &'a Element,
     controller: &'a Element,
-    /// The gesture recognizers of its views.
-    recognizers: Vec<&'a Element>,
+    /// The views, gesture recognizers and other objects beside the controller.
+    beside: Vec<&'a Element>,
     id: &'a str,
     /// The name of its nib, which is also what a segue calls it.
     name: String,
@@ -332,12 +328,16 @@ struct Scene<'a> {
 impl<'a> Scene<'a> {
     fn new(scene: &'a Element, initial: Option<&str>) -> Result<Scene<'a>, String> {
         let objects = scene.child("objects").ok_or("a scene has no <objects>")?;
-        let controller = objects
-            .children
-            .iter()
-            .find(|child| controller::is_controller(child))
-            .ok_or("a scene has no view controller")?;
+        let children = objects.children.iter();
+        let mut controllers = children.filter(|child| controller::is_controller(child));
+        let controller = controllers.next().ok_or("a scene has no view controller")?;
         let id = id_of(controller)?;
+        if let Some(other) = controllers.next() {
+            return Err(format!(
+                "the scene of {id} has another controller, {}",
+                id_of(other)?
+            ));
+        }
         let name = match controller.attribute("storyboardIdentifier") {
             Some(identifier) => identifier.to_string(),
             None if controller.name == "hostingController" => format!("UIHostingController-{id}"),
@@ -350,12 +350,30 @@ impl<'a> Scene<'a> {
         Ok(Scene {
             element: scene,
             controller,
-            recognizers: gesture::beside(objects).collect(),
+            beside: beside::of(objects).collect(),
             id,
             name,
             is_initial: initial == Some(id),
             first_responder,
         })
+    }
+
+    /// Refuse what `ibtool` leaves out without a message: the first responder in an outlet. The
+    /// system finds it only for an action.
+    fn refuse_outlets_to_first_responder(&self) -> Result<(), String> {
+        let Some(first_responder) = self.first_responder else {
+            return Ok(());
+        };
+        let found = connections_in(self.element).into_iter().find(|(_, it)| {
+            it.name != "action" && it.attribute("destination") == Some(first_responder)
+        });
+        match found {
+            Some((source, _)) => Err(format!(
+                "a connection of {} goes to the first responder, which `ibtool` leaves out",
+                id_of(source)?
+            )),
+            None => Ok(()),
+        }
     }
 
     /// Whether a program can ask for it, which keeps it in the build.
@@ -380,10 +398,10 @@ impl<'a> Scene<'a> {
     /// Every segue that starts here, first the ones the controller performs itself.
     /// A relationship is not one: its destination is part of this scene's nib.
     fn segues(&self) -> Vec<&'a Element> {
-        let recognizers = self.recognizers.iter().copied();
+        let beside = self.beside.iter().copied();
         let segues = connections_in(self.controller)
             .into_iter()
-            .chain(recognizers.flat_map(connections_in))
+            .chain(beside.flat_map(connections_in))
             .filter(|(_, segue)| {
                 segue.name == "segue" && segue.attribute("kind") != Some("relationship")
             });
@@ -453,16 +471,39 @@ impl<'a> Scene<'a> {
 
     /// The objects that are in the nib of the controller, by identifier.
     fn in_controller_nib(&self) -> BTreeSet<&'a str> {
-        let recognizers = self.recognizers.iter();
-        bar_items::in_controller_nib(self.controller)
-            .chain(recognizers.filter_map(|it| it.attribute("id")))
-            .collect()
+        fn ids(root: &Element) -> impl Iterator<Item = &str> {
+            let all = std::iter::once(root).chain(menu::descendants(root));
+            all.filter_map(|element| element.attribute("id"))
+        }
+        let beside = self.beside.iter().copied();
+        let mut own: BTreeSet<&str> = bar_items::in_controller_nib(self.controller)
+            .chain(beside.clone().flat_map(ids))
+            .collect();
+        // A cell that a program asks for has its own nib.
+        let views = beside.flat_map(|it| [vec![it], menu::descendants(it)].concat());
+        for id in views.flat_map(prototypes).flat_map(ids) {
+            own.remove(id);
+        }
+        own
     }
 
-    /// What has a connection: the controller with everything inside, and the recognizers.
+    /// What has a connection: the controller with everything inside, and what is
+    /// beside it.
     fn parts(&self) -> Vec<&'a Element> {
         let controller = std::iter::once(self.controller);
-        controller.chain(self.recognizers.iter().copied()).collect()
+        controller.chain(self.beside.iter().copied()).collect()
+    }
+
+    /// Everything beside the controller that can have connections. The objects are first, and
+    /// then what each of them holds, the last of them first. In the nib of another controller,
+    /// `ibtool` does not have the views the other way round.
+    fn beside_sources(&self, is_mirrored: bool) -> Result<Vec<&'a Element>, String> {
+        let mut order = self.beside.clone();
+        for element in self.beside.iter().rev() {
+            sources(element, false)?; // Refuses what is not supported.
+            order.extend(&walk(element, is_mirrored)[1..]);
+        }
+        Ok(order)
     }
 
     /// What its popovers point at, in the nib of the controller or in the one of its view.
@@ -481,23 +522,51 @@ impl<'a> Scene<'a> {
     /// trigger. The loader passes each to the view's nib under a name that says its
     /// position here: the segues of a view come after the ones of the views around it.
     fn upstream(&self) -> Result<Vec<&'a str>, String> {
-        let own = self.in_controller_nib();
-        let mut sources = sources(self.controller, false)?;
-        let views = sources.len() - bar_items::order(self.controller).len();
-        sources.splice(..views, mirrored(self.controller));
-        sources.extend(&self.recognizers);
+        sources(self.controller, false)?; // Refuses what is not supported.
+        let bars = bar_items::order(self.controller);
+        let mut sources = [mirrored(self.controller), bars].concat();
         let views = sources.iter().copied();
         let apart = views.flat_map(|view| prototypes(view).chain(collection::left_out(view)));
-        let apart: Vec<Vec<&Element>> = apart.map(from_the_last).collect();
+        let mut parts: Vec<Vec<&Element>> = apart.map(from_the_last).collect();
+        let bars = sources.split_off(sources.len() - bar_items::order(self.controller).len());
+        sources.extend(self.beside_sources(true)?);
+        sources.extend(bars);
+        parts.insert(0, sources);
+        let anchors = self.anchors(&self.in_controller_nib(), false);
+        self.upstream_of(parts, &by_depth(self.controller)[1..], &anchors)
+    }
+
+    /// The same for a cell of a table or a collection view beside the controller, which goes
+    /// straight into the nib of the controller.
+    fn upstream_of_cell(&self, cell: &'a Element) -> Result<Vec<&'a str>, String> {
+        for (_, connection) in connections_in(cell) {
+            let destination = connection.attribute("destination");
+            if destination.is_some() && destination == self.first_responder {
+                return Err(
+                    "a connection to the first responder in a prototype cell beside a \
+                     controller, which ibtool leaves out"
+                        .to_string(),
+                );
+            }
+        }
+        self.upstream_of(vec![from_the_last(cell)], &by_depth(cell), &[])
+    }
+
+    fn upstream_of(
+        &self,
+        parts: Vec<Vec<&'a Element>>,
+        triggering: &[&'a Element],
+        anchors: &[(&'static str, &'a str, &'a str)],
+    ) -> Result<Vec<&'a str>, String> {
+        let own = self.in_controller_nib();
         let mut upstream = Vec::new();
-        let anchors = self.anchors(&own, false);
         let points: BTreeSet<&str> = anchors.iter().map(|(_, segue, _)| *segue).collect();
-        for sources in std::iter::once(sources).chain(apart) {
+        for sources in parts {
             let declared = declared_by(sources);
             let declared = declared.filter(|it| !self.is_in_controller_nib(&own, *it));
             let mut wires = Wires::of(declared)?;
             if upstream.is_empty() {
-                wires.outlets.extend(&anchors);
+                wires.outlets.extend(anchors);
             }
             for id in wires.sorted_for(self).ends() {
                 if (own.contains(id) || points.contains(id)) && !upstream.contains(&id) {
@@ -505,10 +574,9 @@ impl<'a> Scene<'a> {
                 }
             }
         }
-        let triggered = by_depth(self.controller)
-            .into_iter()
-            .skip(1)
-            .flat_map(declared_connections)
+        let triggered = triggering
+            .iter()
+            .flat_map(|source| declared_connections(source))
             .filter(|connection| connection.name == "segue");
         for segue in triggered {
             let id = id_of(segue)?;
@@ -579,6 +647,7 @@ fn compile_storyboard(document: &Element, context: Context) -> Result<CompiledSt
     for scene in &scenes {
         if loaded.contains(scene.id) {
             refuse_uncompiled(scene.element)?;
+            scene.refuse_outlets_to_first_responder()?;
             menu::check(scene.element)?;
         }
         if listed.contains(scene.id) {
@@ -649,6 +718,7 @@ pub fn warnings(document: &Element, is_base: bool) -> Vec<String> {
     framework::left_out(document, &mut warnings);
     picker::left_out(document, &mut warnings);
     segue::left_out(document, &mut warnings);
+    view_guides::left_out(document, &mut warnings);
     collection::warn_of_left_out(document, &mut warnings);
     for constraint in menu::descendants(document) {
         let is_used =
@@ -748,7 +818,7 @@ fn refuse_uncompiled(element: &Element) -> Result<(), String> {
         "menu" => Some(element),
         "gestureRecognizers" => element.children.first(),
         "objects" => element.children.iter().find(|object| {
-            !gesture::is_recognizer(object)
+            !beside::is_compiled(object)
                 && !controller::COMPILED.contains(&object.name.as_str())
                 && !["placeholder", "exit", controller::PLACEHOLDER].contains(&object.name.as_str())
         }),
@@ -939,6 +1009,9 @@ struct Graph<'a> {
     no_tabs: Option<usize>,
     /// Whether the nib is the one of controllers, so that its bars are theirs.
     is_of_controllers: bool,
+    /// The dictionary of what the nib of each cell refers to outside itself, and the
+    /// identifiers. Some of those objects come after the table.
+    passed_to_cells: Vec<(usize, Vec<String>)>,
 }
 
 impl<'a> Graph<'a> {
@@ -962,6 +1035,7 @@ impl<'a> Graph<'a> {
             listed_guides: BTreeMap::new(),
             no_tabs: None,
             is_of_controllers: false,
+            passed_to_cells: Vec::new(),
         };
         graph.reserve("NSObject");
         graph
@@ -1053,9 +1127,9 @@ impl<'a> Graph<'a> {
 
     /// What a nib refers to outside itself, as a dictionary has it: each name, and the
     /// object. As text, `UpstreamPlaceholder-10` comes before `UpstreamPlaceholder-2`.
-    fn upstream(&mut self, ids: &[&str]) -> Vec<usize> {
+    fn upstream(&mut self, ids: &[impl AsRef<str>]) -> Vec<usize> {
         let names = (0..ids.len()).map(upstream_name);
-        let mut named: Vec<(String, &str)> = names.zip(ids.iter().copied()).collect();
+        let mut named: Vec<(String, &str)> = names.zip(ids.iter().map(AsRef::as_ref)).collect();
         named.sort();
         let mut entries = Vec::new();
         for (name, id) in named {
@@ -1110,6 +1184,10 @@ impl<'a> Graph<'a> {
 
     /// Fill in the root with the lists it points at, and build the nib.
     fn finish(mut self, top_level: &[usize], connections: &[usize]) -> Nib {
+        for (dictionary, ids) in std::mem::take(&mut self.passed_to_cells) {
+            let objects = self.upstream(&ids);
+            self.fill(dictionary, inlined(&objects));
+        }
         let objects = self.listed(top_level);
         let accessibility = std::mem::take(&mut self.accessibility);
         let accessibility = self.collection("NSArray", &accessibility);
@@ -1564,6 +1642,7 @@ fn class_rank(element: &Element) -> usize {
         "command",
         "containerView",
         "control",
+        "customObject",
         "datePicker",
         "gestureRecognizer",
         "imagePickerController",
@@ -1933,7 +2012,7 @@ fn connections(
     let mut parts = vec![element];
     if let Some(scene) = scene {
         parts = scene.parts();
-        sources.extend(&scene.recognizers);
+        sources.extend(scene.beside_sources(true)?);
         // What is outside the nib has the order in which the nib refers to it.
         let upstream = scene.upstream()?;
         sources.sort_by_key(|source| {
@@ -2036,16 +2115,19 @@ fn controller_nib<'a>(scene: &'a Scene<'a>, context: Context<'a>) -> Result<Nib,
     }
     connections.extend(written.outlets);
     connections.extend(written.actions);
-    // The recognizers are before and after the controller, by the names of the stock classes.
-    let mut objects = std::mem::take(&mut added.recognizers);
+    // The others are before and after the controller, by the names of the stock classes.
+    let mut objects = std::mem::take(&mut added.beside);
     let class = controller::sorting_class(scene.controller);
     objects.push((&class, controller));
     objects.sort_by_key(|(class, _)| *class);
-    top_level.extend(objects.into_iter().map(|(_, object)| object));
-    // A controller of another framework is before the placeholders.
-    if class_rank(scene.controller) < OUTSIDE {
-        top_level.sort_by_key(|object| *object != controller);
-    }
+    // Those of most other frameworks are before the placeholders.
+    let first = objects
+        .iter()
+        .take_while(|(class, _)| *class < "NS")
+        .count();
+    let objects: Vec<usize> = objects.into_iter().map(|(_, object)| object).collect();
+    top_level.extend(&objects[first..]);
+    top_level.splice(..0, objects[..first].iter().copied());
     Ok(graph.finish(&top_level, &connections))
 }
 
@@ -2054,30 +2136,13 @@ fn controller_nib<'a>(scene: &'a Scene<'a>, context: Context<'a>) -> Result<Nib,
 /// the file's owner. Also adds the accessibility settings of the views in their bars.
 fn controller_connections(graph: &mut Graph, added: &Added) -> Result<Written, String> {
     let mut wires = Wires::default();
-    for AddedController { scene, .. } in &added.controllers {
+    for (position, AddedController { scene, .. }) in added.controllers.iter().enumerate() {
         let bars = bar_items::order(scene.controller);
-        for view in bars.iter().filter(|part| !bar_items::is_part(part)) {
-            if let Some(object) = view.attribute("id").and_then(|id| graph.ids.get(id)) {
-                accessibility(graph, view, *object)?;
-            }
-        }
-        let own_bars: Vec<&Element> = bar_items::bars(scene.controller).collect();
-        for part in scene.parts().into_iter().chain(own_bars.iter().copied()) {
-            let mut declared = declared_connections(part).filter(|it| it.name != "action");
-            if declared.any(|it| it.attribute("destination") == scene.first_responder) {
-                return Err(format!(
-                    "a connection of {} goes to the first responder, which `ibtool` leaves out",
-                    id_of(part)?
-                ));
-            }
-        }
+        let shown = [scene.beside_sources(position == 0)?, bars].concat();
+        settings(graph, &shown)?;
+        let own_bars = bar_items::bars(scene.controller).collect();
         let own = scene.in_controller_nib();
-        let order = [
-            vec![scene.controller],
-            own_bars,
-            bars,
-            scene.recognizers.clone(),
-        ];
+        let order = [vec![scene.controller], own_bars, shown];
         let declared = declared_by(order.concat());
         let declared = declared.filter(|it| scene.is_in_controller_nib(&own, *it));
         wires.extend(Wires::of(declared)?);
@@ -2109,11 +2174,12 @@ fn controller_connections(graph: &mut Graph, added: &Added) -> Result<Written, S
         ranks.insert(template, classes.range(..class).count());
     }
     wires.sort(&ranks);
-    // The outlets of the controllers are before all others.
-    let is_controller = |id: &str| added.controllers.iter().any(|added| added.scene.id == id);
+    // The outlets of the controllers are before all others, each before the ones it holds.
+    let controllers = added.controllers.iter();
+    let position = |id: &str| controllers.clone().position(|added| added.scene.id == id);
     wires
         .outlets
-        .sort_by_key(|(_, from, _)| !is_controller(from));
+        .sort_by_key(|(_, from, _)| position(from).unwrap_or(usize::MAX));
     wires.write(graph)
 }
 
@@ -2121,9 +2187,9 @@ fn controller_connections(graph: &mut Graph, added: &Added) -> Result<Written, S
 #[derive(Default)]
 struct Added<'a> {
     controllers: Vec<AddedController<'a>>,
-    /// The class and the object of each recognizer, those of one scene from the last to the
-    /// first.
-    recognizers: Vec<(&'static str, usize)>,
+    /// The class of each object beside a controller, and the object, those of one scene from the
+    /// last to the first.
+    beside: Vec<(&'static str, usize)>,
     /// What a controller whose view refers to nothing in the nib has for that.
     no_externals: Option<usize>,
 }
@@ -2259,11 +2325,12 @@ fn add_controller<'a>(
         graph.ids.insert(id_of(segue)?.to_string(), template);
         templates.push(template);
     }
-    let mut recognizers = Vec::new();
-    for recognizer in &scene.recognizers {
-        recognizers.push(gesture::add(graph, recognizer)?);
+    let mut beside = Vec::new();
+    for element in &scene.beside {
+        let (class, objects) = beside::add(graph, element)?;
+        beside.extend(objects.into_iter().map(|object| (class, object)));
     }
-    added.recognizers.extend(recognizers.iter().rev());
+    added.beside.extend(beside.iter().rev());
     let position = added.controllers.len();
     added.controllers.push(AddedController {
         scene,
@@ -2346,6 +2413,7 @@ fn add_controller<'a>(
     let compact = column(controller::COMPACT);
     let has_columns = element.name == "splitViewController";
     let mut views = views;
+    views.extend(beside.iter().map(|(_, object)| *object));
     views.extend(inside.iter().map(|(_, object)| *object));
     if has_columns {
         contents.splice(
@@ -2365,7 +2433,7 @@ fn add_controller<'a>(
     inside.retain(|(held, _)| held.relationship != controller::COMPACT);
     inside.sort_by_key(|(held, _)| controller::column(held.relationship));
     let held: Vec<usize> = inside.iter().map(|(_, object)| *object).collect();
-    let views = variation::Held::with_views(views);
+    let views = variation::Held::with_views(views, variation::Kind::Plain);
     graph.held.insert(controller, views);
     if !toolbar_items.is_empty() && !is_placeholder {
         let items = graph.collection("NSArray", &toolbar_items);
@@ -2383,11 +2451,11 @@ fn add_controller<'a>(
         let templates = graph.collection("NSArray", &templates);
         attributes.push(("UIStoryboardSegueTemplates", at(templates)));
     }
-    if !recognizers.is_empty() {
-        let recognizers: Vec<usize> = recognizers.iter().map(|(_, object)| *object).collect();
-        let recognizers = graph.collection("NSArray", &recognizers);
+    if !beside.is_empty() {
+        let beside: Vec<usize> = beside.iter().map(|(_, object)| *object).collect();
+        let beside = graph.collection("NSArray", &beside);
         let key = "UITopLevelObjectsToKeepAliveFromStoryboard";
-        attributes.push((key, at(recognizers)));
+        attributes.push((key, at(beside)));
     }
     if !is_placeholder {
         controller::presentation(graph, element, &mut attributes)?;
@@ -2558,6 +2626,7 @@ fn view_nib(scene: &Scene, view: &Element, context: Context) -> Result<Nib, Stri
     graph.ids.insert(OWNER.to_string(), owner);
 
     let tree = view_tree(&mut graph, view, Some(scene))?;
+    settings(&mut graph, &from_the_last(view))?;
     // The objects at the top are in the order of their classes.
     let place = if class_rank(view) < OUTSIDE {
         0
@@ -2658,12 +2727,18 @@ fn view_tree(
         }
         tree.push(table::data_source(graph, &scope, root)?);
     }
-    for element in settings_order(root, graph.context.is_xib()) {
-        if element.name != "tableViewSection" && !bar_items::is_part(element) {
-            accessibility(graph, element, graph.ids[id_of(element)?])?;
+    Ok(tree)
+}
+
+/// Add the accessibility settings of the views among some elements.
+fn settings(graph: &mut Graph, elements: &[&Element]) -> Result<(), String> {
+    for element in elements {
+        let is_view = element.name != "tableViewSection" && !bar_items::is_part(element);
+        if let (true, Some(object)) = (is_view, graph.ids.get(id_of(element)?)) {
+            accessibility(graph, element, *object)?;
         }
     }
-    Ok(tree)
+    Ok(())
 }
 
 fn id_of(element: &Element) -> Result<&str, String> {
@@ -2699,11 +2774,14 @@ fn related_by_layout(classes: SizeClasses, element: &Element) -> impl Iterator<I
 
 /// Whether a view has a constraint for its own width or height, which is a number.
 fn has_size(element: &Element) -> bool {
-    let id = element.attribute("id");
-    constraints(element).any(|constraint| {
-        let first = constraint.attribute("firstItem");
-        (first.is_none() || first == id) && constraint.attribute("secondItem").is_none()
-    })
+    constraints(element).any(|constraint| is_size_of(element, constraint))
+}
+
+/// Whether a constraint that a view holds is its own width or height.
+fn is_size_of(view: &Element, constraint: &Element) -> bool {
+    let first = constraint.attribute("firstItem");
+    (first.is_none() || first == view.attribute("id"))
+        && constraint.attribute("secondItem").is_none()
 }
 
 /// The constraints an element holds, without the ones Interface Builder keeps
@@ -2713,13 +2791,7 @@ fn constraints(element: &Element) -> impl Iterator<Item = &Element> {
         .filter(|constraint| constraint.attribute("placeholder") != Some("YES"))
 }
 
-fn safe_area(element: &Element) -> Option<&Element> {
-    element
-        .children_named("viewLayoutGuide")
-        .find(|guide| guide.attribute("key") == Some("safeArea"))
-}
-
-/// Reserve an object for every view, constraint and safe area in a tree, by id.
+/// Reserve an object for every view, constraint and layout guide in a tree, by id.
 fn declare<'a>(
     graph: &mut Graph,
     element: &'a Element,
@@ -2736,14 +2808,7 @@ fn declare<'a>(
     if let Some(margins) = Margins::of(element)? {
         graph.margins.insert(view, margins);
     }
-    let safe_area = safe_area(element).map(|guide| (guide, "UILayoutGuide"));
-    let guides = scroll::guides(element).map(|guide| (guide.element, guide.class));
-    for (guide, class) in safe_area.into_iter().chain(guides) {
-        let object = graph.reserve(class);
-        graph.ids.insert(id_of(guide)?.to_string(), object);
-        let placeholder = empty_guide(graph, scope.unnamed);
-        graph.listed_guides.insert(object, placeholder);
-    }
+    view_guides::declare(graph, element, scope.unnamed)?;
     collection::declare(graph, element)?;
     for constraint in constraints(element) {
         let object = graph.reserve("NSLayoutConstraint");
@@ -2838,11 +2903,13 @@ fn build_view(
     if element.name == "tableViewCell" {
         children.push(table::separator(graph, element, frame)?);
     }
-    let has_guides = is_scene_view
-        && ["view", "scrollView", "stackView", "glkView"].contains(&element.name.as_str());
+    let is_plain = ["view", "scrollView", "stackView", "glkView"].contains(&element.name.as_str());
+    let has_guides = is_scene_view && is_plain;
     // `ibtool` has it for a header or a footer of a collection view too.
     let is_bar = element.name == "collectionReusableView" && scope.root == element.attribute("id");
-    let can_have_safe_area = has_guides || is_bar;
+    // And for a view beside the controller.
+    let is_beside = is_beside(graph, scope, element);
+    let can_have_safe_area = has_guides || is_bar || (is_beside && is_plain);
     let has_safe_area =
         safe_area(element).is_some() || (can_have_safe_area && graph.context.uses_safe_areas());
     let guides = match scope.scene.filter(|_| has_guides) {
@@ -2931,13 +2998,16 @@ fn build_view(
     // `ibtool` lists an empty guide for the view of a scene that can use the safe area, and
     // for each guide that any view declares, whether or not a constraint uses it.
     let mut contents = Vec::new();
-    let safe_area = has_safe_area.then(|| safe_area(element));
-    let declared = scroll::guides(element).map(|guide| Some(guide.element));
-    for guide in safe_area.into_iter().chain(declared) {
-        contents.push(match guide {
-            Some(guide) => graph.listed_guides[&graph.ids[id_of(guide)?]],
-            None => empty_guide(graph, scope.unnamed),
+    for guide in view_guides::of(element) {
+        let own = graph.ids.get(id_of(guide.element)?);
+        let listed = own.map(|own| graph.listed_guides[own]);
+        contents.push(match listed {
+            Some(listed) => listed,
+            None => view_guides::listed(graph, guide.kind, scope.unnamed),
         });
+    }
+    if has_safe_area && safe_area(element).is_none() {
+        contents.push(view_guides::listed(graph, Kind::SafeArea, scope.unnamed));
     }
     if element.name == "visualEffectView" {
         // What the content view shows is beside it.
@@ -2956,7 +3026,7 @@ fn build_view(
         }
         "collectionView" => {
             let layout = collection::layout_of(element).map(id_of).transpose()?;
-            contents.extend(layout.map(|id| graph.ids[id]));
+            contents.splice(..0, layout.map(|id| graph.ids[id]));
         }
         _ => contents.extend(children),
     }
@@ -3067,6 +3137,9 @@ fn view_attributes(
         has_size(element)
     } else if is_root && scope.is_in_bar {
         false
+    } else if is_root && graph.is_of_controllers {
+        // Beside a controller, one that Interface Builder removes counts too.
+        declared_constraints(element).any(|constraint| is_size_of(element, constraint))
     } else {
         is_placed
             || (scope.collection_content.contains(id)
@@ -3134,7 +3207,6 @@ fn view_attributes(
     if let Some(guide) = safe_area(element) {
         let id = id_of(guide)?;
         let guide = graph.ids[id];
-        fill_safe_area(graph, guide, object);
         // An old document has the guide of a content view in the cell, and `ibtool` moves it.
         let is_moved = element.name == "view"
             && scope.collection_content.contains(id_of(element)?)
@@ -3154,8 +3226,8 @@ fn view_attributes(
             attributes.push(("UIViewLayoutGuides", at(array)));
         }
     }
-    for guide in scroll::guides(element) {
-        scroll::fill_guide(graph, &guide, object)?;
+    for guide in view_guides::of(element) {
+        view_guides::fill(graph, &guide, object)?;
     }
     for (key, kind, unset, stock) in [
         (
@@ -3202,8 +3274,13 @@ fn view_attributes(
     Ok((attributes, held))
 }
 
-/// The tint a view has itself. The view of a controller, and its bars and the views in its
-/// items, have the one of the storyboard, unless the document gives them one.
+/// Whether a view is one of those beside a controller, and not inside one of them.
+fn is_beside(graph: &Graph, scope: &Scope, view: &Element) -> bool {
+    graph.is_of_controllers && !scope.is_in_bar && scope.root == view.attribute("id")
+}
+
+/// The tint a view has itself. The view of a controller, a view beside it, and its bars and the
+/// views in its items, have the one of the storyboard, unless the document gives them one.
 fn tint(graph: &mut Graph, scope: &Scope, element: &Element) -> Result<Option<usize>, String> {
     let is_scene_view = scope.scene.is_some() && scope.root == element.attribute("id");
     let is_of_bars = graph.is_of_controllers
@@ -3218,7 +3295,9 @@ fn tint(graph: &mut Graph, scope: &Scope, element: &Element) -> Result<Option<us
         return effect::tint(graph, vibrancy).map(Some);
     }
     match graph.context.document {
-        Some(document) if (is_scene_view || is_of_bars) && !is_own => {
+        Some(document)
+            if (is_scene_view || is_of_bars || is_beside(graph, scope, element)) && !is_own =>
+        {
             colour_of(graph, document, "tintColor")
         }
         _ => colour_of(graph, element, "tintColor"),
@@ -3329,7 +3408,8 @@ fn layout_attribute(name: &str) -> Result<(u8, u8, f64), String> {
         "centerYWithinMargins" => (20, 10, 1.0),
         other => {
             return Err(format!(
-                "the layout attribute '{other}' is not supported yet"
+                "Interface Builder has no layout attribute '{other}'. The last baseline is \
+                 'baseline'"
             ));
         }
     })
@@ -3476,49 +3556,6 @@ fn system_constraint(
             ("NSLayoutIdentifier", at(identifier)),
         ],
     )
-}
-
-/// The guide without a view that a nib lists for one in the document.
-fn empty_guide(graph: &mut Graph, unnamed: usize) -> usize {
-    graph.add(
-        "UILayoutGuide",
-        vec![
-            ("UILayoutGuideOwningView", Value::Nil),
-            ("UILayoutGuideIdentifier", at(unnamed)),
-            ("UILayoutGuideOwningViewIsLocked", Value::Flag),
-            ("UILayoutGuideShouldBeArchived", Value::Flag),
-            ("UILayoutGuideAllowsNegativeDimensions", Value::Flag),
-        ],
-    )
-}
-
-/// Fill in a view's safe area guide, with the constraints that pin it to the view
-/// until the system moves it.
-fn fill_safe_area(graph: &mut Graph, guide: usize, view: usize) {
-    const IDENTIFIER: &str = "UIViewSafeAreaLayoutGuide";
-    let sides = [
-        ("top", 3, guide, view),
-        ("left", 1, guide, view),
-        ("bottom", 4, view, guide),
-        ("right", 2, view, guide),
-    ]
-    .map(|(side, attribute, first, second)| {
-        let name = format!("{IDENTIFIER}-{side}");
-        system_constraint(graph, &name, attribute, first, second)
-    });
-    let system_constraints = graph.collection("NSArray", &sides);
-    let identifier = graph.string(IDENTIFIER);
-    graph.fill(
-        guide,
-        vec![
-            ("UILayoutGuideOwningView", at(view)),
-            ("UILayoutGuideIdentifier", at(identifier)),
-            ("UILayoutGuideOwningViewIsLocked", Value::Empty),
-            ("UILayoutGuideShouldBeArchived", Value::Empty),
-            ("UILayoutGuideAllowsNegativeDimensions", Value::Empty),
-            ("UILayoutGuideSystemConstraints", at(system_constraints)),
-        ],
-    );
 }
 
 // ---- What each kind of view carries ----
@@ -5360,10 +5397,13 @@ mod tests {
     use super::*;
     use crate::formats::xml;
 
-    fn source(name: &str) -> Element {
+    fn source_text(name: &str) -> String {
         let path = crate::test_fixtures::fixture("StoryboardSample").join(name);
-        let text = std::fs::read_to_string(path).expect("read the sample");
-        xml::parse(&text).expect("parses")
+        std::fs::read_to_string(path).expect("read the sample")
+    }
+
+    fn source(name: &str) -> Element {
+        xml::parse(&source_text(name)).expect("parses")
     }
 
     fn sample() -> Element {
@@ -5606,6 +5646,7 @@ mod tests {
             listed_guides: BTreeMap::new(),
             no_tabs: None,
             is_of_controllers: false,
+            passed_to_cells: Vec::new(),
         };
         for object in &nib.objects {
             let class = nib.class_of(object).expect("a class");
@@ -5913,7 +5954,8 @@ mod tests {
         let to_responder = "<connections>\
                             <outlet property=\"next\" destination=\"R-1\" id=\"O-1\"/></connections>\
                             </viewController><placeholder id=\"R-1\" \
-                            placeholderIdentifier=\"IBFirstResponder\"/><viewController id=\"V-2\">";
+                            placeholderIdentifier=\"IBFirstResponder\"/></objects></scene>\
+                            <scene><objects><viewController id=\"V-2\">";
         let navigation =
             |inside: &str| format!("<navigationItem id=\"N-1\">{inside}</navigationItem>");
         let both = "<barButtonItem key=\"leftBarButtonItem\" id=\"B-1\"/><leftBarButtonItems/>";
@@ -6599,13 +6641,114 @@ mod tests {
     }
 
     #[test]
-    fn a_xib_with_two_objects_at_its_top_is_refused() {
-        let text = "<document><objects>\
-                    <placeholder placeholderIdentifier=\"IBFilesOwner\" id=\"-1\"/>\
-                    <view id=\"V-1\"/><label id=\"L-1\"/></objects></document>";
+    fn the_objects_beside_a_view_or_a_controller_are_the_ones_ibtool_writes() {
+        // Views, one with a container and two with settings for a wide window, a recognizer, a
+        // button of a bar and objects of the program, with connections in every direction. Also
+        // the keyboard layout guide of views and of a scroll view.
+        for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
+            let options = Options {
+                minimum_os: Some(target),
+                ..Options::default()
+            };
+            let document = source("Objects.storyboard");
+            let compiled = compile_for(&document, "Objects", options).expect("compiles");
+            assert_same_catalogue(&compiled, &format!("{folder}Objects.storyboardc"));
+            assert_eq!(
+                warnings(&document, false),
+                [
+                    "left out, because a nib has no place for it: followsUndockedKeyboard of a \
+                     <viewLayoutGuide> key-g3-aaa"
+                ]
+            );
+            let compiled = compile_for(&source("Objects.xib"), "Objects", options);
+            let compiled = compiled.expect("compiles");
+            assert_same_as_ibtool(&compiled, "Objects.nib", &format!("{folder}Objects.nib"));
+        }
+    }
+
+    #[test]
+    fn a_controller_or_a_menu_at_the_top_of_a_xib_is_refused() {
+        for name in ["viewController", "menu"] {
+            let text = format!(
+                "<document><objects>\
+                 <placeholder placeholderIdentifier=\"IBFilesOwner\" id=\"-1\"/>\
+                 <view id=\"V-1\"/><{name} id=\"O-1\"/></objects></document>"
+            );
+            let document = xml::parse(&text).expect("parses");
+            let error = compile(&document, "Two", None).expect_err("it would be lost");
+            assert!(error.contains(&format!("<{name}>")), "{error}");
+        }
+    }
+
+    #[test]
+    fn a_scene_with_two_controllers_is_refused() {
+        let text = "<document><scenes><scene><objects><viewController id=\"A-1\"/>\
+                    <viewController id=\"B-1\"/></objects></scene></scenes></document>";
         let document = xml::parse(text).expect("parses");
-        let error = compile(&document, "Two", None).expect_err("the label would be lost");
-        assert!(error.contains("a <label>"), "unhelpful error: {error}");
+        let error = compile(&document, "Two", None).expect_err("one would be lost");
+        assert_eq!(error, "the scene of A-1 has another controller, B-1");
+    }
+
+    #[test]
+    fn an_outlet_to_the_first_responder_is_refused() {
+        // `ibtool` leaves it out. One is in a cell, one in the view of a scene, and two are
+        // inside objects beside a controller.
+        let label = |id: &str| format!("id=\"{id}\">");
+        let outlet = "<connections><outlet property=\"next\" destination=\"bes-fr-aaa\" \
+                      id=\"new-o0-aaa\"/></connections>";
+        let text = source_text("Objects.storyboard");
+        let mut changed = vec![text.replace(
+            "<outlet property=\"helper\" destination=\"bes-h2-aaa\"",
+            "<outlet property=\"helper\" destination=\"bes-fr-aaa\"",
+        )];
+        for id in ["bes-vw-aaa", "bes-l0-aaa", "bev-l0-aaa"] {
+            changed.push(text.replace(&label(id), &format!("{}{outlet}", label(id))));
+        }
+        for changed in changed {
+            assert_ne!(changed, text);
+            let document = xml::parse(&changed).expect("parses");
+            let error = compile(&document, "Objects", None).expect_err("it would be lost");
+            assert!(error.contains("first responder"), "{error}");
+        }
+    }
+
+    #[test]
+    fn only_a_view_that_scrolls_has_a_guide_for_its_content() {
+        let kinds = |view: &str| {
+            let text = format!(
+                "<{view}><viewLayoutGuide key=\"contentLayoutGuide\" id=\"C-1\"/>\
+                 <viewLayoutGuide key=\"keyboard\" id=\"K-1\"/></{view}>"
+            );
+            view_guides::of(&xml::parse(&text).expect("parses")).len()
+        };
+        assert_eq!(kinds("scrollView"), 2);
+        assert_eq!(kinds("view"), 1);
+    }
+
+    #[test]
+    fn an_object_with_the_stock_class_has_no_class_of_its_own() {
+        // `ibtool` writes the class `NSObject` as no class.
+        let classes = |settings: &str| {
+            let text = format!(
+                "<document><objects><placeholder placeholderIdentifier=\"IBFilesOwner\" \
+                 id=\"-1\"/><customObject id=\"O-1\" {settings}/></objects></document>"
+            );
+            let document = xml::parse(&text).expect("parses");
+            let compiled = compile(&document, "Object", None).expect("compiles");
+            let nib = Nib::parse(&compiled.files[0].bytes).expect("parses");
+            let has = |name| nib.classes.iter().any(|class| class.name == name);
+            (has("UICustomObject"), has("UIClassSwapper"))
+        };
+        assert_eq!(classes(""), (true, false));
+        assert_eq!(classes("customClass=\"NSObject\""), (true, false));
+        assert_eq!(classes("customClass=\"Helper\""), (false, true));
+    }
+
+    #[test]
+    fn an_unknown_layout_attribute_names_the_one_of_interface_builder() {
+        // `ibtool` writes a constraint without an attribute for it.
+        let error = layout_attribute("lastBaseline").expect_err("is refused");
+        assert!(error.contains("'baseline'"), "unhelpful error: {error}");
     }
 
     #[test]
@@ -7628,6 +7771,7 @@ mod tests {
             "Frameworks",
             "Gestures",
             "Menus",
+            "Objects",
             "Pickers",
             "Scenes",
             "Settings",
@@ -7648,6 +7792,7 @@ mod tests {
             "Effects",
             "Gestures",
             "Menu",
+            "Objects",
             "Pickers",
             "TextInputs",
         ] {

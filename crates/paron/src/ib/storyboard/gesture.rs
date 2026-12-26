@@ -35,11 +35,6 @@ pub(super) fn class(element: &Element) -> Option<&'static str> {
     found.map(|(_, class)| *class)
 }
 
-/// The recognizers among the objects of a scene or a xib.
-pub(super) fn beside(objects: &Element) -> impl Iterator<Item = &Element> {
-    objects.children.iter().filter(|it| is_recognizer(it))
-}
-
 /// Add a recognizer to the nib. Returns its stock class and its object.
 pub(super) fn add(graph: &mut Graph, element: &Element) -> Result<(&'static str, usize), String> {
     let stock = class(element).ok_or_else(|| format!("<{}> is no recognizer", element.name))?;
