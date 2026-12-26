@@ -49,8 +49,11 @@ source is used in its place ([more](ASSETS.md)).
   control, a date picker, a picker, a colour well, a paste control, a refresh control and a control
   of the app.
 * **A view inside a control or a text view.** `ibtool` ends without a message.
-* **A controller or a menu at the top of a xib.** Also the accessibility settings of an object that
-  is no view: `ibtool` drops them without a message.
+* **A menu at the top of a xib.** Also the accessibility settings of an object that is no view:
+  `ibtool` drops them without a message.
+* **In a xib, a controller that holds other controllers or cells, and a collection view controller.**
+  Also a refresh control, and a constraint to an old layout guide (`topLayoutGuide`). `ibtool` loses
+  some of these without a message. Use a storyboard.
 * **A scene with two controllers**, which stops `ibtool` too.
 * **An outlet to the first responder.** `ibtool` drops it without a message. An action to it works.
 * **A constraint for `lastBaseline`.** The attribute has the name `baseline` in Interface Builder.

@@ -198,6 +198,7 @@ pub(super) fn attributes(
 
     let has_table = |scene: &Scene| {
         scene.controller.name == "tableViewController"
+            && !graph.context.is_xib()
             && view_of(scene.controller).is_some_and(|view| std::ptr::eq(view, element))
     };
     if is("dataMode", "static") && !scope.scene.is_some_and(has_table) {
@@ -378,7 +379,8 @@ fn scene_of<'a>(context: Context<'a>, scope: &Scope<'a>) -> Result<&'a Scene<'a>
     let scene = scope
         .scene
         .or(scope.around)
-        .or_else(|| context.scenes.iter().find(is_around));
+        .or_else(|| context.scenes.iter().find(is_around))
+        .filter(|_| !context.is_xib());
     scene.ok_or_else(|| {
         let place = if context.is_xib() { "xib" } else { "bar" };
         format!("a prototype cell in a {place} is not supported")

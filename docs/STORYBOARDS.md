@@ -467,6 +467,10 @@ recognizers, objects of the program (`<customObject>`), and buttons and items of
 * A cell that a program asks for has its own nib, also in a table or a collection view beside the
   controller. The nib that holds the table passes what the cell refers to.
 * In a xib the objects are where the document has them, among the placeholders.
+* A controller in a xib has the same settings as in a storyboard, and its view is in the same nib, as
+  `UIView`. The outlets of the controllers come before all others. `Controllers.xib` in the tests
+  has some.
+* A controller with a `nibName` gets a `UINibName`. In a storyboard, its own view wins.
 * An object of the program is a `UICustomObject`, or a `UIClassSwapper` if it has a class. The class
   `NSObject` counts as none.
 

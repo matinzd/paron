@@ -673,7 +673,7 @@ static void PerformSegues(UIViewController *controller) {
 
 @end
 
-// The controller in Objects.storyboard, and the owner of Objects.xib.
+// The controller in Objects.storyboard, and the owner of Objects.xib and Controllers.xib.
 @interface SampleOwner : UIViewController
 @property (nonatomic) UITextField *field;
 @property (nonatomic) UIView *panel;
@@ -1053,6 +1053,21 @@ static void PrintSizeClasses(UIWindow *window, UIViewController *controller, con
         if ([object isKindOfClass:UIView.class]) PrintView((UIView *)object, 0);
     }
     PrintObjects(owner, owner.view);
+    nib = [UINib nibWithNibName:@"Controllers" bundle:nil];
+    for (UIViewController *controller in [nib instantiateWithOwner:owner options:nil]) {
+        if (![controller isKindOfClass:UIViewController.class]) continue;
+        printf("== Controllers.xib has one with the nib %s\n",
+               controller.nibName.UTF8String ?: "none");
+        PrintController(controller, 0);
+        if (controller.nibName) continue;
+        self.window.rootViewController = controller;
+        PrintView(controller.view, 0);
+        if ([controller isKindOfClass:SampleOwner.class]) {
+            SampleOwner *first = (SampleOwner *)controller;
+            printf("  badge %s item %s panel %d\n", first.badge.text.UTF8String,
+                   first.item.title.UTF8String, first.panel == first.navigationItem.titleView);
+        }
+    }
     printf("DONE\n");
     exit(0);
 }
