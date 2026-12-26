@@ -30,6 +30,8 @@ pub struct Log {
     missing: Vec<String>,
     /// The titles of the commands that failed.
     pub failed: Vec<String>,
+    /// The title and the output of each script of a project that failed.
+    pub failed_scripts: Vec<(String, String)>,
     pub succeeded: bool,
     /// Whether the service of Swift Build stopped in the middle, which says nothing about the
     /// project.
@@ -156,6 +158,10 @@ impl Log {
         let has_failed = result == "failed";
         if has_failed {
             self.failed.push(task.title.clone());
+            if task.title.starts_with("PhaseScriptExecution ") {
+                let script = (task.title.clone(), task.output.clone());
+                self.failed_scripts.push(script);
+            }
         }
         let output = task.output.trim_end_matches('\n');
         // A Swift compiler has two commands for a file. One has the messages, and the other the
