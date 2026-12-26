@@ -282,7 +282,52 @@ A navigation controller's nib holds its root controller too, in `UIChildViewCont
 and `UIViewControllers`, and its bar. The bar's width and height do not come from the
 document, only its top does. The root's view still has a nib of its own, but the root
 is not in `Info.plist` unless something else leads to it. The nib has a second
-`UIStoryboardPlaceholder` proxy, so that each controller gets the storyboard.
+`UIStoryboardPlaceholder` proxy, so that each controller gets the storyboard. One without a root
+has neither of the two lists.
+
+The tint of the storyboard goes to the view of each controller, to its navigation bar and its
+toolbar, and to the views in its bar buttons and its title.
+
+### Split view controllers
+
+`Controllers.storyboard` in the tests has what is in this part and in the next three.
+
+* `UISplitViewControllerStyle` is 2 with a `supplementaryViewController`, else 1 with
+  `allowDoubleColumnStyle`, and is not there otherwise.
+* `UIChildViewControllers` has the main column, the supplementary one and the detail, whatever the
+  order in the document is. `compactViewController` is `UISplitViewControllerCompactColumnVC`, and
+  is not in the list.
+* `UISplitViewControllerPrimaryEdge` is always there. The other settings are there if the document
+  has them: the widths are doubles, and the rest are the numbers of UIKit's enumerations.
+
+If the program makes the controllers that another one holds (`destinationCreationSelector`), the
+holder has their selectors in `UIChildViewControllerSelectors`, in the order of the document.
+`ibtool` stops if only some of them have one.
+
+### Page view controllers and the ones of other frameworks
+
+| element | class | adds |
+|---|---|---|
+| `pageViewController` | `UIPageViewController` | `UITransitionStyle`, `UINavigationOrientation`, `UISpineLocation`, `UIDoubleSided`, `UIPageSpacing` without its fraction |
+| `imagePickerController` | `UIImagePickerController` | `UINavigationBar`, which it always has, the settings of a navigation controller, and `UIAllowsImageEditing` |
+| `avPlayerViewController` | `AVPlayerViewController` | `AVShowsPlaybackControls`, `AVVideoLayerGravity` |
+| `glkViewController` | `GLKViewController` | the frames for each second (1 if the document has none), and when it pauses |
+| `lookAroundViewController` | `MKLookAroundViewController` | `MKNavigationEnabled`, `MKShowsRoadLabels`, `MKPointOfInterestFilter` (nil) |
+| `hostingController` | `UIViewController` | nothing. Its class is one of the app |
+
+* A page view controller without a `spineLocation` has its spine in the middle. `ibtool` stops if
+  such a one is not `doubleSided`.
+* The controllers of AVKit, GLKit and MapKit come before the proxies in the nib.
+* Among other controllers, a hosting controller has the place of the name `UIHostingController`.
+* The `sourceType` of an image picker is not in the nib. `paron` gives a warning.
+
+### Scenes of another storyboard
+
+A `<viewControllerPlaceholder>` has a nib with a `UIStoryboardViewControllerPlaceholder`, which has
+only its `UIStoryboardIdentifier`, its parent and a class of the app if it has one. `Info.plist` says what it stands for, in
+`UIViewControllerIdentifiersToExternalStoryboardReferences`: the name of the nib, and a dictionary
+with `UIReferencedStoryboardName`, `UIReferencedControllerIdentifier` and
+`UIReferencedBundleIdentifier`.
 
 ### The old layout guides
 
@@ -491,12 +536,19 @@ sorted by the class of the template, and are otherwise in the reverse order.
 | `custom` | `UIStoryboardSegueTemplate` | `UISegueClassName` |
 | `embed` | `UIStoryboardEmbedSegueTemplate` | `UIPerformOnViewLoad` |
 | `unwind` | `UIStoryboardUnwindSegueTemplate` | `UIAction`; the destination is nil |
+| `popoverPresentation` | `UIStoryboardPopoverPresentationSegueTemplate` | `UIPermittedArrowDirections` |
 | `push`, `modal` | `UIStoryboardPushSegueTemplate`, `UIStoryboardModalSegueTemplate` | |
 
 A segue that a view triggers is one more `UpstreamPlaceholder` of the view's nib, after
 the controller if that is one. A button (`touchUpInside`) or a text field
 (`editingDidEnd`) sends it `perform:`, and a container view is its `containerView`
 outlet.
+
+What a popover points at is an outlet of the template, `anchorView` or `anchorBarButtonItem`. The
+one to a view is in the nib of the view. A document with neither stops `ibtool`. The views that
+still get touches beside a popover (`popoverPassthroughViews`) are not in the nib: `ibtool` drops
+them without a message, and `paron` gives a warning. A segue of kind `popover`, from before iOS 8,
+is refused, because `ibtool` compiles it to one that pushes.
 
 In the simulator, `Segues.storyboard` compiled by `paron` and by `ibtool` gives the same
 result for each kind but `push` and `modal`, which iOS 8 replaced: the same screens

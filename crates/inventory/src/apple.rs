@@ -688,6 +688,8 @@ fn always(name: &str) -> &'static str {
         "label" => "text=\"Label\"",
         "buttonConfiguration" => "style=\"plain\"",
         "viewControllerPlaceholder" => "storyboardName=\"Other\"",
+        // `ibtool` has an error for the pages of a new one, and Xcode stops at that.
+        "pageViewController" => "spineLocation=\"none\"",
         _ => "",
     }
 }

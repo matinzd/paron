@@ -11,8 +11,8 @@ the stage table in [`FEATURES.md`](FEATURES.md).
    [Swift Build](SWIFT_BUILD.md) is the engine now, which also does most of step 2.
 2. **CocoaPods.** Many older apps and React Native apps need it.
 3. **Storyboards.** Most of the time goes here. The old layout guides, collection views,
-   size classes, bars, gesture recognizers, effect, web and map views, and every kind of control
-   work. Next are the other elements, in the order of how many documents of open source apps each
+   size classes, bars, gesture recognizers, effect, web and map views, every kind of control and
+   nearly every kind of controller work. Next are the other elements, in the order of how many documents of open source apps each
    one stops.
 4. **Asset catalogues.** Icons in layers and the other kinds of set.
 5. **App Intents.** The macros on Linux, and the description that the system reads.
@@ -94,8 +94,7 @@ more than the rest.
   [offered to it](https://github.com/swiftlang/swift-build/pull/2124). The others can follow.
 * **The description of App Intents**, `Metadata.appintents`, which the system reads.
 * **The rest of Interface Builder.** Simple storyboards and xibs compile, with
-  outlets, actions, constraints, segues, navigation, tab bar and table view controllers.
-  Other views and other controllers are refused
+  outlets, actions, constraints, segues and controllers. Some views and settings are refused
   ([`LIMITATIONS.md`](LIMITATIONS.md#storyboards-and-xibs)). [`COVERAGE.md`](COVERAGE.md)
   counts what is left.
 * **The rest of Apple's macros on Linux.** FoundationModels, AppIntents and TipKit stop the

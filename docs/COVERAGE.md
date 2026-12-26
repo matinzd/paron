@@ -9,9 +9,9 @@ Measured against Xcode 27.2 (27B52).
 
 | Area | Xcode supports | Paron supports | Partly | Refused | Differs | Lost |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Storyboard elements | 71 | 60 | 0 | 11 | 0 | 0 |
-| Settings of those elements | 380 | 350 | 5 | 25 | 0 | 0 |
-| Segues | 9 | 8 | 0 | 1 | 0 | 0 |
+| Storyboard elements | 71 | 68 | 0 | 3 | 0 | 0 |
+| Settings of those elements | 380 | 371 | 5 | 4 | 0 | 0 |
+| Segues | 9 | 9 | 0 | 0 | 0 | 0 |
 | Layout attributes of a constraint | 20 | 20 | 0 | 0 | 0 | 0 |
 | Control events of an action | 15 | 15 | 0 | 0 | 0 | 0 |
 | Runtime attribute types | 10 | 10 | 0 | 0 | 0 | 0 |
@@ -67,7 +67,7 @@ has are on `view`, and those of a control are on one control.
 | `activityIndicatorView` | Same | 3 of 3 |
 | `arView` | Refused | none of its own |
 | `arscnView` | Same | none of its own |
-| `avPlayerViewController` | Refused | 0 of 1 |
+| `avPlayerViewController` | Same | 1 of 1 |
 | `barButtonItem` | Same | 15 of 15 |
 | `barButtonItemAppearance` | Same | none of its own |
 | `button` | Same | 15 of 16 |
@@ -82,12 +82,12 @@ has are on `view`, and those of a control are on one control.
 | `datePicker` | Same | 4 of 4 |
 | `gestureRecognizer` | Same | 4 of 4 |
 | `glkView` | Same | 4 of 4 |
-| `glkViewController` | Refused | 0 of 3 |
-| `hostingController` | Refused | none of its own |
-| `imagePickerController` | Refused | 0 of 1 |
+| `glkViewController` | Same | 3 of 3 |
+| `hostingController` | Same | none of its own |
+| `imagePickerController` | Same | 1 of 1 |
 | `imageView` | Same | 6 of 6 |
 | `label` | Same | 20 of 20 |
-| `lookAroundViewController` | Refused | 0 of 2 |
+| `lookAroundViewController` | Same | 2 of 2 |
 | `mapView` | Same | 12 of 12 |
 | `menu` | Same | none of its own |
 | `mtkView` | Same | 6 of 6 |
@@ -95,7 +95,7 @@ has are on `view`, and those of a control are on one control.
 | `navigationBarAppearance` | Same | 4 of 4 |
 | `navigationController` | Same | 5 of 5 |
 | `pageControl` | Same | 5 of 5 |
-| `pageViewController` | Refused | 0 of 4 |
+| `pageViewController` | Same | 4 of 4 |
 | `panGestureRecognizer` | Same | 2 of 2 |
 | `pasteControl` | Same | none of its own |
 | `pickerView` | Same | none of its own |
@@ -110,7 +110,7 @@ has are on `view`, and those of a control are on one control.
 | `searchBar` | Same | 17 of 17 |
 | `segmentedControl` | Same | 3 of 3 |
 | `slider` | Same | 10 of 10 |
-| `splitViewController` | Refused | 0 of 10 |
+| `splitViewController` | Same | 10 of 10 |
 | `stackView` | Same | 5 of 5 |
 | `stepper` | Same | 7 of 7 |
 | `swipeGestureRecognizer` | Same | 1 of 1 |
@@ -130,7 +130,7 @@ has are on `view`, and those of a control are on one control.
 | `toolbarAppearance` | Same | 2 of 2 |
 | `view` | Same | 23 of 23 |
 | `viewController` | Same | 9 of 12 |
-| `viewControllerPlaceholder` | Refused | none of its own |
+| `viewControllerPlaceholder` | Same | none of its own |
 | `visualEffectView` | Same | none of its own |
 | `webView` | Refused | 0 of 2 |
 | `window` | Refused | none of its own |
@@ -149,7 +149,7 @@ has are on `view`, and those of a control are on one control.
 
 **`avPlayerViewController`** (controller)
 
-* **Refused** (1): `showsPlaybackControls`
+* **Same** (1): `showsPlaybackControls`
 
 **`barButtonItem`** (in toolbar items)
 
@@ -212,11 +212,11 @@ has are on `view`, and those of a control are on one control.
 
 **`glkViewController`** (controller)
 
-* **Refused** (3): `pauseOnWillResignActive`, `preferredFramesPerSecond`, `resumeOnDidBecomeActive`
+* **Same** (3): `pauseOnWillResignActive`, `preferredFramesPerSecond`, `resumeOnDidBecomeActive`
 
 **`imagePickerController`** (controller)
 
-* **Refused** (1): `allowsImageEditing`
+* **Same** (1): `allowsImageEditing`
 * **Not tested** (1): `sourceType`
 
 **`imageView`** (view)
@@ -231,7 +231,7 @@ has are on `view`, and those of a control are on one control.
 
 **`lookAroundViewController`** (controller)
 
-* **Refused** (2): `navigationEnabled`, `showsRoadLabels`
+* **Same** (2): `navigationEnabled`, `showsRoadLabels`
 * **Not tested** (2): `pointOfInterestFilterExcludedCategories`, `pointOfInterestFilterIncludedCategories`
 
 **`mapView`** (view)
@@ -270,7 +270,7 @@ has are on `view`, and those of a control are on one control.
 
 **`pageViewController`** (controller)
 
-* **Refused** (4): `doubleSided`, `navigationOrientation`, `spineLocation`, `transitionStyle`
+* **Same** (4): `doubleSided`, `navigationOrientation`, `spineLocation`, `transitionStyle`
 * **Not tested** (1): `pageSpacing`
 
 **`panGestureRecognizer`** (object)
@@ -334,7 +334,7 @@ has are on `view`, and those of a control are on one control.
 
 **`splitViewController`** (controller)
 
-* **Refused** (10): `maximumPrimaryColumnWidth`, `maximumSupplementaryColumnWidth`, `minimumPrimaryColumnWidth`, `minimumSupplementaryColumnWidth`, `preferredDisplayMode`, `preferredPrimaryColumnWidthFraction`, `preferredSupplementaryColumnWidthFraction`, `presentsWithGesture`, `primaryBackgroundStyle`, `primaryEdge`
+* **Same** (10): `maximumPrimaryColumnWidth`, `maximumSupplementaryColumnWidth`, `minimumPrimaryColumnWidth`, `minimumSupplementaryColumnWidth`, `preferredDisplayMode`, `preferredPrimaryColumnWidthFraction`, `preferredSupplementaryColumnWidthFraction`, `presentsWithGesture`, `primaryBackgroundStyle`, `primaryEdge`
 * **Not tested** (3): `preferredSplitBehavior`, `style`, `usesCompactViewController`
 
 **`stackView`** (view)
@@ -439,8 +439,7 @@ has are on `view`, and those of a control are on one control.
 
 ## Segues
 
-* **Refused** (1): `popoverPresentation`
-* **Same** (8): `show`, `showDetail`, `presentation`, `embed`, `push`, `modal`, `custom`, `unwind`
+* **Same** (9): `show`, `showDetail`, `presentation`, `popoverPresentation`, `embed`, `push`, `modal`, `custom`, `unwind`
 
 ## Layout attributes of a constraint
 

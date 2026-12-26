@@ -22,8 +22,10 @@ source is used in its place ([`ASSETS.md`](ASSETS.md)).
   alternates, system menus and a class of the app. The menu of anything but a button.
 * **A button style other than plain, gray, tinted and filled.** `ibtool` of Xcode 27.2
   does not know another one either: it drops the style without a message.
-* **Popover segues, and a segue from anything but a control, a button in a bar, a gesture
-  recognizer, a cell or a container view.**
+* **A segue from anything but a control, a button in a bar, a gesture recognizer, a cell or a
+  container view.** Also a segue of kind `popover`, which `ibtool` compiles to one that pushes, and
+  a popover that has nothing to point at, which stops `ibtool` too. The views that still get
+  touches beside a popover are not in a nib: they give a warning.
 * **The keyboard layout guide and `lastBaseline`.**
 * **For a size class:** the priority or the multiplier of a constraint, the image or the title of
   a button for a state, an image in an `<imageReference>`, the transparency of a view, and the
@@ -48,9 +50,9 @@ source is used in its place ([`ASSETS.md`](ASSETS.md)).
   not use the current date and has no date. `ibtool` gives that one the time of the build.
 * **In a table view:** a cell's background view or selected background view.
 * **In a collection view:** its background view, an outlet from a cell to a view outside it, and two cells with the same reuse identifier, which stop `ibtool` too.
-* **Controllers other than a view controller, a table view controller, a collection view
-  controller, a navigation controller and a tab bar controller**, a navigation controller inside another, and a controller that two
-  others hold.
+* **The controllers of a search or an activity**, a navigation controller inside another, and a
+  controller that two others hold. In a split view controller, the relationships `primary`,
+  `secondary` and `inspector`, which `ibtool` leaves out without a message.
 * **In an effect view, a web view or a map view:** a style of a blur or a vibrancy, a type of a map
   or a format of pixels that is not in [`STORYBOARDS.md`](STORYBOARDS.md#effect-views), and a web
   view without a configuration, which stops `ibtool` too. Also a constraint between the content view
@@ -74,6 +76,11 @@ These give a warning. `ibtool` drops the same things, most of them without a mes
 * **Of a bar and its buttons:** what a nib has no place for, such as `hidesBackButton`,
   `backButtonTitle` and `subtitle` of a navigation item, and `selected` of a button.
   `hidesBarsOnTap` only works together with `hidesBarsOnSwipe`.
+* **In a segue:** what its kind has no use for, such as `modalPresentationStyle` of a `show` segue
+  and the class of an `embed` segue, and the views that get touches beside a popover.
+* **In a placeholder for a scene of another storyboard:** everything but its class and what it
+  refers to.
+* **In an image picker:** its `sourceType`.
 * **In a gesture recognizer:** `name`, `scale`, `rotation`, the scroll types of a pan, and the
   buttons of a mouse for anything but a tap. For `requiresExclusiveTouchType`, `ibtool` writes the
   value of `delaysTouchesEnded`.
