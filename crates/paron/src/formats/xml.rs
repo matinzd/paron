@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use crate::formats::plist::MAX_DEPTH;
 
 /// An element: its name, attributes, children and text.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Default, Clone, PartialEq)]
 pub struct Element {
     pub name: String,
     pub attributes: BTreeMap<String, String>,

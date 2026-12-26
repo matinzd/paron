@@ -22,8 +22,8 @@ source is used in its place ([`ASSETS.md`](ASSETS.md)).
   alternates, system menus and a class of the app. The menu of anything but a button.
 * **A button style other than plain, gray, tinted and filled.** `ibtool` of Xcode 27.2
   does not know another one either: it drops the style without a message.
-* **Popover segues, and a segue from anything but a control, a table view cell or a container
-  view.**
+* **Popover segues, and a segue from anything but a control, a button in a bar, a cell or a
+  container view.**
 * **The keyboard layout guide and `lastBaseline`.**
 * **For a size class:** the priority or the multiplier of a constraint, the image or the title of
   a button for a state, an image in an `<imageReference>`, the transparency of a view, and the
@@ -31,7 +31,8 @@ source is used in its place ([`ASSETS.md`](ASSETS.md)).
   the view. Also other views or constraints in a collection view cell that has its content in a
   `<view>`, as old versions of Xcode wrote it.
 * **Any view but a plain view, a label, an image view, a scroll view, a stack view, a table view,
-  a collection view, a container view, a text view, a search bar, a progress view, an activity indicator and these
+  a collection view, a container view, a text view, a search bar, a navigation bar, a toolbar, a
+  tab bar, a progress view, an activity indicator and these
   controls:** a button, a text field, a switch, a slider, a stepper, a page control and a control of
   the app. For example a segmented control or a date picker.
 * **A view inside a control or a text view.** `ibtool` ends without a message.
@@ -44,14 +45,24 @@ source is used in its place ([`ASSETS.md`](ASSETS.md)).
   a cell to a view outside it, and two cells with the same reuse identifier, which stop `ibtool` too.
 * **Controllers other than a view controller, a table view controller, a collection view
   controller, a navigation controller and a tab bar controller**, a navigation controller inside another, a controller that two
-  others hold, the style of a navigation bar, bars that hide themselves, the appearance
-  settings of a tab bar or its items, bar button items and gesture recognizers.
+  others hold, and gesture recognizers.
+* **In a bar.** `ibtool` drops these or writes something else, without a message: the groups of
+  buttons at the leading and the trailing side, all but the last of the actions and segues of one
+  button, an action to an object of another scene, the size classes of a button, the connections
+  of the bar of a controller, and a style, a system item or a customization that it does not know,
+  such as `prominent` or `close`.
 
 These give a warning. `ibtool` drops the same things, most of them without a message:
 
 * **A cell, a header or a footer of a collection view without a reuse identifier**, because no
   program can ask for it.
 
+* **In the appearance of a bar**, such as `standardAppearance`: the colour, the effect and the
+  image of the background, the shadow, and everything in the appearance of its buttons and items.
+  `ibtool` of Xcode 27.2 keeps only the text attributes of the titles and their offset.
+* **Of a bar and its buttons:** what a nib has no place for, such as `hidesBackButton`,
+  `backButtonTitle` and `subtitle` of a navigation item, and `selected` of a button.
+  `hidesBarsOnTap` only works together with `hidesBarsOnSwipe`.
 * **In a menu:** every action of a command but the last. In a xib, all of them: UIKit does not
   connect the actions of a command there, also in an app built with Xcode.
 * **In attributed text:** links, tab stops, lists, a writing direction, and every attribute that

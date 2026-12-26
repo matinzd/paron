@@ -10,9 +10,9 @@ the stage table in [`FEATURES.md`](FEATURES.md).
 1. **Fix what breaks real apps.** Build open source apps on Linux and fix what stops them.
    [Swift Build](SWIFT_BUILD.md) is the engine now, which also does most of step 2.
 2. **CocoaPods.** Many older apps and React Native apps need it.
-3. **Storyboards.** Most of the time goes here. The old layout guides, collection views
-   and size classes work. Next are bar buttons and the other elements, in the order of how many
-   documents of open source apps each one stops.
+3. **Storyboards.** Most of the time goes here. The old layout guides, collection views,
+   size classes and bars work. Next are gesture recognizers and the other elements, in the order
+   of how many documents of open source apps each one stops.
 4. **Asset catalogues.** Icons in layers and the other kinds of set.
 5. **App Intents.** The macros on Linux, and the description that the system reads.
 6. **Ready to release.** Core Data models, a release to download, and the checks below.

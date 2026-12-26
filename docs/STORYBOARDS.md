@@ -324,6 +324,45 @@ before the ones with a view. With such controllers three deep, `ibtool` gives th
 order that changes from run to run, which has no effect on the app. `paron` always gives the
 same one.
 
+### Bars and their buttons
+
+`Bars.storyboard` and `Bars.xib` in the tests have all of this.
+
+**Where they are.** The navigation item and the toolbar items of a controller are in the nib of the
+controller, with the views and the menus in them. So are their connections. An outlet from the
+view of the controller to one of them goes through a proxy, as for the controller itself. The bars
+of a navigation or a tab bar controller are in its nib too. A bar that is a view is in the nib of
+that view, with its items.
+
+**A button** is a `UIBarButtonItem`.
+
+* `UIStyle` is 1 for a button that says nothing and for `bordered`, 2 for `done`, and absent for
+  `plain`. `UISystemItem` is the number of `UIBarButtonItem.SystemItem`, with `UIIsSystemItem`.
+* An action is a `UIRuntimeEventConnection` without `UIEventMask`, which sets the target and the
+  action of the button. A segue is the action `perform:` of its template.
+* A view in a bar keeps the frame it has in the document.
+* A command of a menu there has no property list if the document has none, and one without an
+  action has the action `.unimplementedUICommandAction-` with its id.
+
+**The items** of a navigation bar are in `UILeftBarButtonItems` and `UIRightBarButtonItems`, and the
+first one of each also in `UILeftBarButtonItem` and `UIRightBarButtonItem`. The groups in the center
+are in `UICenterItemGroups`. A group that the user can move or remove needs an identifier. `ibtool`
+makes up another one each time for a group without its own; `paron` takes the id in the document,
+so that the nib is always the same.
+
+**The appearances** of iOS 13, such as `standardAppearance`, are in the nib twice: the one that the
+bar uses, and a copy in `UINibObjectsKey`. `ibtool` keeps the text attributes and the offset of the
+titles and drops the rest ([`LIMITATIONS.md`](LIMITATIONS.md)). A toolbar or a tab bar with any
+other appearance also gets a stock standard one.
+
+**The bar of a controller** is 54 high. A navigation bar and a tab bar are 0 wide. The navigation
+bar has the mask 2, a tab bar and a toolbar without a mask of its own have 10. A toolbar whose frame
+is all zeros is 1000 wide.
+
+**The order of the outlets** in the nib of a controller: the ones of controllers first, by name,
+and then all others by name, with `sceneViewController` and the `viewController` of each segue
+among them.
+
 ## Table views
 
 A table can be the view of a controller. Its nib then has no empty layout guide for the
@@ -769,6 +808,7 @@ does not show those translations, whichever tool built it.
 | A button | `normalTitle`, `highlightedTitle`, `disabledTitle`, `selectedTitle`, `focusedTitle`, `configuration.title`, `configuration.subtitle` |
 | A controller, a menu | `title` |
 | A navigation item | `title`, `prompt` |
+| A button in a bar | `title` |
 | A tab bar item | `title`, `badgeValue` |
 | A command of a menu | `title`, `discoverabilityTitle` |
 | A section of a table view | `headerTitle`, `footerTitle` |

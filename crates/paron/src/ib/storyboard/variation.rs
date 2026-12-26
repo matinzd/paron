@@ -76,6 +76,19 @@ pub(super) struct Held {
     pub(super) is_cell_content: bool,
 }
 
+impl Held {
+    /// What something that is no view, such as a controller, has in its bars.
+    pub(super) fn with_views(views: Vec<usize>) -> Held {
+        Held {
+            installed_views: views.clone(),
+            views,
+            constraints: Vec::new(),
+            installed: Vec::new(),
+            is_cell_content: false,
+        }
+    }
+}
+
 /// Refuse a variation of something that has none here.
 pub(super) fn refused(element: &Element) -> Option<&Element> {
     let can_vary = ["constraint", "tableViewCell"].contains(&element.name.as_str())

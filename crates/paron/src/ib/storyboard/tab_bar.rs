@@ -1,74 +1,38 @@
-//! The bar of a tab bar controller, and the item each of its tabs has in it.
+//! A tab bar, and the item that each tab has in it.
 
+use super::bar_items::{self, Shows};
 use super::{
-    Graph, Scope, at, choice, colour_of, frame_of, id_of, image_of, inlined, inset, item_of, keyed,
-    name_class, number, number_attribute, refuse_others, runtime_attributes, text_of,
-    view_attributes,
+    Attributes, Graph, at, choice, class_of, colour_of, id_of, image_of, inlined, name_class,
+    number, number_attribute, refuse_others, runtime_attributes, text_of,
 };
 use crate::formats::xml::Element;
 use crate::ib::nib::Value;
 
-/// The height the system gives a bar. The one in the document is not used.
-const HEIGHT: f64 = 54.0;
-
-/// Reserve the bar of a tab bar controller, if the document describes one.
-pub(super) fn reserve(graph: &mut Graph, controller: &Element) -> Option<usize> {
-    let bar = controller.child("tabBar")?;
-    Some(graph.reserve(class_of(bar, "UITabBar")))
-}
-
-/// The class to list for an object: its own, or the one that the loader swaps for the
-/// document's `customClass`.
-fn class_of<'a>(element: &Element, stock: &'a str) -> &'a str {
-    match element.attribute("customClass") {
-        Some(_) => "UIClassSwapper",
-        None => stock,
-    }
-}
-
-/// Fill in the bar, which shows the items of the tabs.
-pub(super) fn fill(
+/// Add what a tab bar has after what every view has.
+pub(super) fn attributes(
     graph: &mut Graph,
-    controller: &Element,
-    owner: usize,
-    bar: usize,
-    tabs: &[usize],
+    element: &Element,
+    shows: &Shows,
+    attributes: &mut Attributes,
 ) -> Result<(), String> {
-    let element = controller.child("tabBar").expect("the bar was reserved");
-    let known = [
-        "rect",
-        "autoresizingMask",
-        "color",
-        "imageReference",
-        "userDefinedRuntimeAttributes",
-    ];
-    refuse_others(element, &known, &[])?;
-    graph.ids.insert(id_of(element)?.to_string(), bar);
-    runtime_attributes(graph, element, bar)?;
-
-    let (_, y, _, _) = frame_of(element);
-    let frame = (0.0, y, 0.0, HEIGHT);
-    let (mut attributes, _) = view_attributes(
-        graph,
-        &Scope::default(),
-        element,
-        frame,
-        bar,
-        &[],
-        &super::guides::Built::default(),
-    )?;
-    let items: Vec<usize> = tabs
-        .iter()
-        .filter_map(|tab| item_of(graph, *tab, "UITabBarItem"))
-        .collect();
-    // Bars without items share an empty list, but with no other object.
-    let list = inlined(&items);
-    let shared = (0..graph.objects.len())
-        .filter(|_| items.is_empty())
-        .filter_map(|object| item_of(graph, object, "UIItems"))
-        .find(|items| graph.objects[*items].attributes == list);
-    let items = shared.unwrap_or_else(|| graph.push("NSArray", list, false));
-    attributes.extend([("UIDelegate", at(owner)), ("UIItems", at(items))]);
+    attributes.extend(shows.controller.map(|owner| ("UIDelegate", at(owner))));
+    // The bars of controllers without tabs share an empty list, but with no other object.
+    let items = match (shows.controller, &*shows.items) {
+        (Some(_), []) => match graph.no_tabs {
+            Some(items) => items,
+            None => {
+                let items = graph.push("NSArray", inlined(&[]), false);
+                *graph.no_tabs.insert(items)
+            }
+        },
+        (_, items) => graph.collection("NSArray", items),
+    };
+    attributes.push(("UIItems", at(items)));
+    if let Some(selected) = element.attribute("selectedItem") {
+        let item = graph.ids.get(selected);
+        let item = item.ok_or_else(|| format!("a <tabBar> has no item {selected}"))?;
+        attributes.push(("UISelectedItem", at(*item)));
+    }
     for (key, name) in [
         ("UIBarTintColor", "barTintColor"),
         ("UISelectedImageTintColor", "selectedImageTintColor"),
@@ -93,22 +57,11 @@ pub(super) fn fill(
         ("UITabBarItemWidth", "itemWidth"),
         ("UITabBarItemSpacing", "itemSpacing"),
     ] {
-        let size = number_attribute(element, name)?;
+        let size = number_attribute(element, name)?.filter(|size| *size != 0.0);
         attributes.extend(size.map(|size| (key, Value::Number(size as f32))));
     }
-    let translucence = match element.attribute("translucent") {
-        Some("NO") => 2,
-        _ => 1,
-    };
-    attributes.push(("UIBarTranslucence", Value::Small(translucence)));
-    let style = choice(
-        element,
-        "barStyle",
-        &["default", "black|blackOpaque", "blackTranslucent"],
-    )?;
-    attributes.extend(style.map(|style| ("UIBarStyle", style)));
-    name_class(graph, element, "UITabBar", &mut attributes);
-    graph.fill(bar, attributes);
+    attributes.push(("UIBarTranslucence", bar_items::translucence(element)));
+    attributes.extend(bar_items::style(element)?.map(|style| ("UIBarStyle", style)));
     Ok(())
 }
 
@@ -146,6 +99,11 @@ pub(super) fn item(
         attributes.push(("UISpringLoaded", Value::Empty));
         return Ok(Some(graph.add("UITabBarItem", attributes)));
     };
+    declared_item(graph, element).map(Some)
+}
+
+/// An item that the document describes.
+pub(super) fn declared_item(graph: &mut Graph, element: &Element) -> Result<usize, String> {
     let known = [
         "color",
         "imageReference",
@@ -154,17 +112,14 @@ pub(super) fn item(
         "string",
         "userDefinedRuntimeAttributes",
     ];
+    bar_items::expect(element, "tabBarItem")?;
     refuse_others(element, &known, &[])?;
 
     let mut attributes = Vec::new();
     let image = |graph: &mut Graph, key, name| -> Result<_, String> {
         Ok(image_of(graph, element, name)?.map(|image| (key, at(image))))
     };
-    attributes.extend(image(
-        graph,
-        "_UIBarItemLargeContentSizeImageCodingKey",
-        "largeContentSizeImage",
-    )?);
+    bar_items::large_image(graph, element, &mut attributes)?;
     if let Some(name) = element.attribute("systemItem") {
         let system = SYSTEM_ITEMS
             .iter()
@@ -190,18 +145,15 @@ pub(super) fn item(
     attributes.extend(colour.map(|colour| ("UIBadgeColor", at(colour))));
     attributes.extend(image(graph, "UIImage", "image")?);
     attributes.extend(image(graph, "UISelectedTemplateImage", "selectedImage")?);
-    attributes.extend(inset(element, "imageInsets")?.map(|inset| ("UIImageInsets", inset)));
-    attributes.extend(image(graph, "UILandscapeImagePhone", "landscapeImage")?);
-    if let Some(offset) = keyed(element, "offsetWrapper", "titlePositionAdjustment") {
-        let side = |name| number_attribute(offset, name).map(|side| side.unwrap_or(0.0));
-        let offset = format!("{{{}, {}}}", side("horizontal")?, side("vertical")?);
-        attributes.push(("UITitlePositionAdjustment", at(graph.string(&offset))));
-    }
+    bar_items::small_images(graph, element, &mut attributes)?;
+    let offset = bar_items::title_offset(graph, element)?;
+    attributes.extend(offset.map(|offset| ("UITitlePositionAdjustment", at(offset))));
     if element.attribute("springLoaded") == Some("YES") {
         attributes.push(("UISpringLoaded", Value::Empty));
     }
     name_class(graph, element, "UITabBarItem", &mut attributes);
     let item = graph.add(class_of(element, "UITabBarItem"), attributes);
+    graph.ids.insert(id_of(element)?.to_string(), item);
     runtime_attributes(graph, element, item)?;
-    Ok(Some(item))
+    Ok(item)
 }

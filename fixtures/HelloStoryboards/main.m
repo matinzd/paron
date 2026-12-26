@@ -117,16 +117,183 @@ static void PrintView(UIView *view, int depth) {
         printf("%*s  on %s\n", depth * 2, "", Describe(((UISwitch *)view).onTintColor).UTF8String);
     }
     // What is inside a bar belongs to the system, not to the nib.
-    if ([view isKindOfClass:UINavigationBar.class]) return;
+    if ([view isKindOfClass:UINavigationBar.class] || [view isKindOfClass:UIToolbar.class]) return;
     for (UIView *subview in view.subviews) PrintView(subview, depth + 1);
 }
 
-// The storyboards connect outlets that a plain controller does not have.
-@implementation UIViewController (Outlets)
+static NSString *DescribeText(NSDictionary<NSAttributedStringKey, id> *look) {
+    UIFont *font = look[NSFontAttributeName];
+    NSShadow *shadow = look[NSShadowAttributeName];
+    return [NSString stringWithFormat:@"font %@ %g colour %@ shadow %@ %@", font.fontName,
+                                      font.pointSize, Describe(look[NSForegroundColorAttributeName]),
+                                      NSStringFromCGSize(shadow.shadowOffset),
+                                      Describe(shadow.shadowColor)];
+}
 
-- (void)setValue:(id)value forUndefinedKey:(NSString *)key {
+static void PrintMenu(UIMenu *menu, int depth) {
+    printf("%*smenu %s\n", depth * 2, "", menu.title.UTF8String);
+    for (UIMenuElement *child in menu.children) {
+        if ([child isKindOfClass:UIMenu.class]) {
+            PrintMenu((UIMenu *)child, depth + 1);
+            continue;
+        }
+        UICommand *command = (UICommand *)child;
+        printf("%*scommand %s action %s attributes %lu state %ld\n", depth * 2 + 2, "",
+               command.title.UTF8String, NSStringFromSelector(command.action).UTF8String,
+               (unsigned long)command.attributes, (long)command.state);
+    }
+}
+
+static void PrintButton(const char *place, UIBarButtonItem *button) {
+    if (!button) return;
+    printf("%s button %s style %ld tag %ld width %g%s%s%s%s identifier %s\n", place,
+           button.title.UTF8String ?: "without a title", (long)button.style, (long)button.tag,
+           button.width, button.enabled ? "" : " disabled", button.hidden ? " hidden" : "",
+           button.springLoaded ? " springs" : "",
+           button.changesSelectionAsPrimaryAction ? " selects" : "",
+           button.accessibilityIdentifier.UTF8String ?: "none");
+    printf("  images %s %s %s insets %s %s %s tint %s\n",
+           NSStringFromCGSize(button.image.size).UTF8String,
+           NSStringFromCGSize(button.landscapeImagePhone.size).UTF8String,
+           NSStringFromCGSize(button.largeContentSizeImage.size).UTF8String,
+           NSStringFromUIEdgeInsets(button.imageInsets).UTF8String,
+           NSStringFromUIEdgeInsets(button.landscapeImagePhoneInsets).UTF8String,
+           NSStringFromUIEdgeInsets(button.largeContentSizeImageInsets).UTF8String,
+           Describe(button.tintColor).UTF8String);
+    if (button.menu) PrintMenu(button.menu, 1);
+    if (button.customView) PrintView(button.customView, 1);
+    if (!button.action) return;
+    // What a tap does. The target of a segue has a private class.
+    printf("  sends %s to a %s\n", NSStringFromSelector(button.action).UTF8String,
+           NSStringFromClass([button.target class]).UTF8String);
+    [UIApplication.sharedApplication sendAction:button.action
+                                             to:button.target
+                                           from:button
+                                       forEvent:nil];
+}
+
+static void PrintItem(UINavigationItem *item) {
+    printf("item %s prompt %s large title %ld style %ld supplements %d\n",
+           item.title.UTF8String ?: "without a title", item.prompt.UTF8String ?: "none",
+           (long)item.largeTitleDisplayMode, (long)item.style, item.leftItemsSupplementBackButton);
+    PrintButton("back", item.backBarButtonItem);
+    for (UIBarButtonItem *button in item.leftBarButtonItems) PrintButton("left", button);
+    if (item.titleView) PrintView(item.titleView, 1);
+    for (UIBarButtonItemGroup *group in item.centerItemGroups) {
+        printf("group of %lu\n", (unsigned long)group.barButtonItems.count);
+        PrintButton("representative", group.representativeItem);
+        for (UIBarButtonItem *button in group.barButtonItems) PrintButton("center", button);
+    }
+    for (UIBarButtonItem *button in item.rightBarButtonItems) PrintButton("right", button);
+}
+
+static void PrintAppearance(const char *name, UIBarAppearance *appearance) {
+    printf("%s appearance is a %s background %s shadow %s\n", name,
+           appearance ? NSStringFromClass(appearance.class).UTF8String : "nil",
+           Describe(appearance.backgroundColor).UTF8String,
+           Describe(appearance.shadowColor).UTF8String);
+    if (![appearance isKindOfClass:UINavigationBarAppearance.class]) return;
+    UINavigationBarAppearance *look = (UINavigationBarAppearance *)appearance;
+    printf("  title %s\n  large title %s\n  offset %g %g\n",
+           DescribeText(look.titleTextAttributes).UTF8String,
+           DescribeText(look.largeTitleTextAttributes).UTF8String,
+           look.titlePositionAdjustment.horizontal, look.titlePositionAdjustment.vertical);
+}
+
+static void PrintNavigationBar(UINavigationBar *bar) {
+    printf("navigation bar style %ld translucent %d large titles %d tint %s bar tint %s\n",
+           (long)bar.barStyle, bar.translucent, bar.prefersLargeTitles,
+           Describe(bar.tintColor).UTF8String, Describe(bar.barTintColor).UTF8String);
+    printf("  images %s %s %s\n  title %s\n  large title %s\n",
+           NSStringFromCGSize(bar.shadowImage.size).UTF8String,
+           NSStringFromCGSize(bar.backIndicatorImage.size).UTF8String,
+           NSStringFromCGSize(bar.backIndicatorTransitionMaskImage.size).UTF8String,
+           DescribeText(bar.titleTextAttributes).UTF8String,
+           DescribeText(bar.largeTitleTextAttributes).UTF8String);
+    PrintAppearance("standard", bar.standardAppearance);
+    PrintAppearance("compact", bar.compactAppearance);
+    PrintAppearance("scroll edge", bar.scrollEdgeAppearance);
+    for (UINavigationItem *item in bar.items) PrintItem(item);
+}
+
+static void PrintToolbar(UIToolbar *bar) {
+    printf("toolbar style %ld translucent %d tint %s bar tint %s\n", (long)bar.barStyle,
+           bar.translucent, Describe(bar.tintColor).UTF8String,
+           Describe(bar.barTintColor).UTF8String);
+    PrintAppearance("standard", bar.standardAppearance);
+    PrintAppearance("compact", bar.compactAppearance);
+    PrintAppearance("scroll edge", bar.scrollEdgeAppearance);
+    for (UIBarButtonItem *button in bar.items) PrintButton("toolbar", button);
+}
+
+static void PrintTabBar(UITabBar *bar) {
+    printf("tab bar style %ld translucent %d positioning %ld width %g spacing %g bar tint %s\n",
+           (long)bar.barStyle, bar.translucent, (long)bar.itemPositioning, bar.itemWidth,
+           bar.itemSpacing, Describe(bar.barTintColor).UTF8String);
+    PrintAppearance("standard", bar.standardAppearance);
+    PrintAppearance("scroll edge", bar.scrollEdgeAppearance);
+    for (UITabBarItem *item in bar.items) {
+        printf("tab %s badge %s %s tag %ld image %s%s%s\n",
+               item.title.UTF8String ?: "without a title", item.badgeValue.UTF8String ?: "none",
+               Describe(item.badgeColor).UTF8String, (long)item.tag,
+               NSStringFromCGSize(item.image.size).UTF8String, item.enabled ? "" : " disabled",
+               item == bar.selectedItem ? " selected" : "");
+    }
+}
+
+// The bars that are views in a storyboard, and not the ones of a controller.
+static void PrintBarViews(UIView *view) {
+    if ([view isKindOfClass:UINavigationBar.class]) return PrintNavigationBar((UINavigationBar *)view);
+    if ([view isKindOfClass:UIToolbar.class]) return PrintToolbar((UIToolbar *)view);
+    if ([view isKindOfClass:UITabBar.class]) return PrintTabBar((UITabBar *)view);
+    for (UIView *subview in view.subviews) PrintBarViews(subview);
+}
+
+// The bars of a controller of Bars.storyboard, what it shows in them, and what a tap on each
+// button does.
+static void PrintBars(UIViewController *controller) {
+    if ([controller isKindOfClass:UINavigationController.class]) {
+        UINavigationController *navigation = (UINavigationController *)controller;
+        printf("toolbar hidden %d, hides %d %d %d %d\n", navigation.toolbarHidden,
+               navigation.hidesBarsOnSwipe, navigation.hidesBarsOnTap,
+               navigation.hidesBarsWhenVerticallyCompact,
+               navigation.hidesBarsWhenKeyboardAppears);
+        PrintNavigationBar(navigation.navigationBar);
+        PrintToolbar(navigation.toolbar);
+        return;
+    }
+    if ([controller isKindOfClass:UITabBarController.class]) {
+        PrintTabBar(((UITabBarController *)controller).tabBar);
+        return;
+    }
+    PrintItem(controller.navigationItem);
+    for (UIBarButtonItem *button in controller.toolbarItems) PrintButton("tool", button);
+    PrintBarViews(controller.view);
+}
+
+static void PrintOutlet(NSString *key, id value) {
     printf("outlet %s is a %s\n", key.UTF8String,
            value ? NSStringFromClass([value class]).UTF8String : "nil");
+}
+
+// The storyboards connect outlets that a plain controller or view does not have, and
+// send actions.
+@implementation UIViewController (Outlets)
+
+- (void)same:(id)sender {
+    printf("  a %s got the action\n", NSStringFromClass(self.class).UTF8String);
+}
+
+- (void)setValue:(id)value forUndefinedKey:(NSString *)key {
+    PrintOutlet(key, value);
+}
+
+@end
+
+@implementation UIView (Outlets)
+
+- (void)setValue:(id)value forUndefinedKey:(NSString *)key {
+    PrintOutlet(key, value);
 }
 
 @end
@@ -200,6 +367,7 @@ static void PrintSizeClasses(UIWindow *window, UIViewController *controller, con
             [self.window layoutIfNeeded];
             printf("== %s %s on screen\n", name.UTF8String, identifier.UTF8String);
             PrintView(controller.view, 0);
+            if ([name isEqualToString:@"Bars"]) PrintBars(controller);
             if ([name isEqualToString:@"SizeClasses"]) {
                 self.window.rootViewController = nil;
                 PrintSizeClasses(self.window, controller, identifier.UTF8String);
