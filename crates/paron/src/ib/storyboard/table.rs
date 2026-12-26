@@ -483,6 +483,7 @@ pub(super) fn cell_attributes(
         "inset",
         "tableViewCellContentView",
         "viewLayoutGuide",
+        "gestureRecognizers",
         "userDefinedRuntimeAttributes",
         "variation",
     ];

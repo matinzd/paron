@@ -271,13 +271,68 @@ static void PrintBars(UIViewController *controller) {
     PrintBarViews(controller.view);
 }
 
+// The recognizer with a class of its own in Gestures.storyboard.
+@interface SampleTap : UITapGestureRecognizer
+@end
+
+@implementation SampleTap
+@end
+
+// The gesture recognizers of the views, with what each one waits for and what it does then.
+static void PrintRecognizers(UIView *view) {
+    for (UIGestureRecognizer *recognizer in view.gestureRecognizers) {
+        // It has the targets and the actions, and also the addresses of the objects.
+        NSString *text = [recognizer.description
+            stringByReplacingOccurrencesOfString:@"0x[0-9a-f]+"
+                                      withString:@"0x"
+                                         options:NSRegularExpressionSearch
+                                           range:NSMakeRange(0, recognizer.description.length)];
+        printf("%s of a %s: %s\n  enabled %d cancels %d delays %d %d exclusive %d touches %s presses %s\n",
+               NSStringFromClass(recognizer.class).UTF8String,
+               NSStringFromClass(view.class).UTF8String, text.UTF8String, recognizer.enabled,
+               recognizer.cancelsTouchesInView, recognizer.delaysTouchesBegan,
+               recognizer.delaysTouchesEnded, recognizer.requiresExclusiveTouchType,
+               [recognizer.allowedTouchTypes componentsJoinedByString:@" "].UTF8String,
+               [recognizer.allowedPressTypes componentsJoinedByString:@" "].UTF8String);
+        printf("  name %s delegate %s\n", recognizer.name.UTF8String ?: "none",
+               NSStringFromClass([(id)recognizer.delegate class]).UTF8String ?: "none");
+        if ([recognizer isKindOfClass:UITapGestureRecognizer.class]) {
+            UITapGestureRecognizer *tap = (UITapGestureRecognizer *)recognizer;
+            printf("  taps %lu touches %lu buttons %ld\n", (unsigned long)tap.numberOfTapsRequired,
+                   (unsigned long)tap.numberOfTouchesRequired, (long)tap.buttonMaskRequired);
+        }
+        if ([recognizer isKindOfClass:UILongPressGestureRecognizer.class]) {
+            UILongPressGestureRecognizer *press = (UILongPressGestureRecognizer *)recognizer;
+            printf("  taps %lu touches %lu for %g moves %g\n",
+                   (unsigned long)press.numberOfTapsRequired,
+                   (unsigned long)press.numberOfTouchesRequired, press.minimumPressDuration,
+                   press.allowableMovement);
+        }
+        if ([recognizer isKindOfClass:UIPanGestureRecognizer.class]) {
+            UIPanGestureRecognizer *pan = (UIPanGestureRecognizer *)recognizer;
+            printf("  touches %lu to %lu scrolls %ld\n", (unsigned long)pan.minimumNumberOfTouches,
+                   (unsigned long)pan.maximumNumberOfTouches, (long)pan.allowedScrollTypesMask);
+        }
+        if ([recognizer isKindOfClass:UIScreenEdgePanGestureRecognizer.class]) {
+            printf("  edges %lu\n",
+                   (unsigned long)((UIScreenEdgePanGestureRecognizer *)recognizer).edges);
+        }
+        if ([recognizer isKindOfClass:UISwipeGestureRecognizer.class]) {
+            UISwipeGestureRecognizer *swipe = (UISwipeGestureRecognizer *)recognizer;
+            printf("  touches %lu direction %lu\n", (unsigned long)swipe.numberOfTouchesRequired,
+                   (unsigned long)swipe.direction);
+        }
+    }
+    for (UIView *subview in view.subviews) PrintRecognizers(subview);
+}
+
 static void PrintOutlet(NSString *key, id value) {
     printf("outlet %s is a %s\n", key.UTF8String,
            value ? NSStringFromClass([value class]).UTF8String : "nil");
 }
 
-// The storyboards connect outlets that a plain controller or view does not have, and
-// send actions.
+// The storyboards connect outlets that a plain controller, view or recognizer does not have,
+// and send actions.
 @implementation UIViewController (Outlets)
 
 - (void)same:(id)sender {
@@ -299,6 +354,14 @@ static void PrintOutlet(NSString *key, id value) {
 @end
 
 @implementation UIBarButtonItem (Outlets)
+
+- (void)setValue:(id)value forUndefinedKey:(NSString *)key {
+    PrintOutlet(key, value);
+}
+
+@end
+
+@implementation UIGestureRecognizer (Outlets)
 
 - (void)setValue:(id)value forUndefinedKey:(NSString *)key {
     PrintOutlet(key, value);
@@ -376,6 +439,7 @@ static void PrintSizeClasses(UIWindow *window, UIViewController *controller, con
             printf("== %s %s on screen\n", name.UTF8String, identifier.UTF8String);
             PrintView(controller.view, 0);
             if ([name isEqualToString:@"Bars"]) PrintBars(controller);
+            if ([name isEqualToString:@"Gestures"]) PrintRecognizers(controller.view);
             if ([name isEqualToString:@"SizeClasses"]) {
                 self.window.rootViewController = nil;
                 PrintSizeClasses(self.window, controller, identifier.UTF8String);

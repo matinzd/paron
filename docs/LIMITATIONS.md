@@ -22,8 +22,8 @@ source is used in its place ([`ASSETS.md`](ASSETS.md)).
   alternates, system menus and a class of the app. The menu of anything but a button.
 * **A button style other than plain, gray, tinted and filled.** `ibtool` of Xcode 27.2
   does not know another one either: it drops the style without a message.
-* **Popover segues, and a segue from anything but a control, a button in a bar, a cell or a
-  container view.**
+* **Popover segues, and a segue from anything but a control, a button in a bar, a gesture
+  recognizer, a cell or a container view.**
 * **The keyboard layout guide and `lastBaseline`.**
 * **For a size class:** the priority or the multiplier of a constraint, the image or the title of
   a button for a state, an image in an `<imageReference>`, the transparency of a view, and the
@@ -41,11 +41,12 @@ source is used in its place ([`ASSETS.md`](ASSETS.md)).
 * **In attributed text:** a font of macOS that iOS does not have, such as `titleBar`.
 * **In a table view or a scroll view:** a refresh control. `ibtool` drops it without a message.
 * **In a table view:** a cell's background view or selected background view.
-* **In a collection view:** its background view, the gesture recognizers of a cell, an outlet from
-  a cell to a view outside it, and two cells with the same reuse identifier, which stop `ibtool` too.
+* **In a collection view:** its background view, an outlet from a cell to a view outside it, and two cells with the same reuse identifier, which stop `ibtool` too.
 * **Controllers other than a view controller, a table view controller, a collection view
-  controller, a navigation controller and a tab bar controller**, a navigation controller inside another, a controller that two
-  others hold, and gesture recognizers.
+  controller, a navigation controller and a tab bar controller**, a navigation controller inside another, and a controller that two
+  others hold.
+* **In a gesture recognizer:** more than one action or segue, of which `ibtool` keeps the last, and
+  a direction, a button or a kind of touch that it does not know.
 * **In a bar.** `ibtool` drops these or writes something else, without a message: the groups of
   buttons at the leading and the trailing side, all but the last of the actions and segues of one
   button, an action to an object of another scene, the size classes of a button, and a style, a system
@@ -62,6 +63,9 @@ These give a warning. `ibtool` drops the same things, most of them without a mes
 * **Of a bar and its buttons:** what a nib has no place for, such as `hidesBackButton`,
   `backButtonTitle` and `subtitle` of a navigation item, and `selected` of a button.
   `hidesBarsOnTap` only works together with `hidesBarsOnSwipe`.
+* **In a gesture recognizer:** `name`, `scale`, `rotation`, the scroll types of a pan, and the
+  buttons of a mouse for anything but a tap. For `requiresExclusiveTouchType`, `ibtool` writes the
+  value of `delaysTouchesEnded`.
 * **In a menu:** every action of a command but the last. In a xib, all of them: UIKit does not
   connect the actions of a command there, also in an app built with Xcode.
 * **In attributed text:** links, tab stops, lists, a writing direction, and every attribute that
