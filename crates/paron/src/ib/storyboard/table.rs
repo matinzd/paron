@@ -4,9 +4,9 @@ use std::collections::BTreeMap;
 
 use super::{
     Attributes, Context, Frame, Graph, PlugIn, Scene, Scope, VIEW_PARTS, at, build_view,
-    button_background, choice, colour_of, connections, connections_in, id_of, inlined, inset,
-    keyed, named_colour, number_attribute, point, proxies, rect, refuse_others, scroll, text_of,
-    upstream_name, variation, view_of, view_tree,
+    button_background, choice, colour_of, connections, connections_in, from_the_last, id_of,
+    inlined, inset, keyed, named_colour, number_attribute, point, proxies, rect, refuse_others,
+    scroll, settings, text_of, upstream_name, variation, view_of, view_tree,
 };
 use crate::formats::xml::Element;
 use crate::ib::colour::{self, Components};
@@ -299,10 +299,20 @@ pub(super) fn nibs<'e>(
 ) -> Result<Option<Nibs>, String> {
     let mut nibs: BTreeMap<String, (Nib, Vec<&str>)> = BTreeMap::new();
     for (identifier, view) in views {
-        let scene = scope
-            .scene
-            .ok_or("a prototype cell outside a scene is not supported")?;
-        let nib = cell_nib(scene, view, graph.context)?;
+        let mut scenes = graph.context.scenes.iter();
+        let is_around = |scene: &&Scene| {
+            let mut beside = scene.beside.iter();
+            beside.any(|it| it.attribute("id") == scope.root)
+        };
+        let (scene, upstream) = match scope.scene {
+            Some(scene) => (scene, scene.upstream()?),
+            None => {
+                let scene = scenes.find(is_around);
+                let scene = scene.ok_or("a prototype cell in a xib is not supported")?;
+                (scene, scene.upstream_of_cell(view)?)
+            }
+        };
+        let nib = cell_nib(scene, upstream, view, graph.context)?;
         if nibs.contains_key(&identifier) {
             return Err(format!(
                 "two prototype cells have the reuse identifier '{identifier}'"
@@ -331,8 +341,9 @@ pub(super) fn nibs<'e>(
             false,
         );
         entries.extend([identifier, nib]);
-        let objects = inlined(&graph.upstream(&upstream));
-        let objects = graph.push("NSMutableDictionary", objects, false);
+        let objects = graph.push("NSMutableDictionary", Vec::new(), false);
+        let upstream = upstream.into_iter().map(String::from).collect();
+        graph.passed_to_cells.push((objects, upstream));
         external.extend([identifier, objects]);
     }
     Ok(Some(Nibs {
@@ -344,6 +355,7 @@ pub(super) fn nibs<'e>(
 /// The nib of one cell, and the identifiers of what the scene passes in.
 fn cell_nib<'a>(
     scene: &Scene<'a>,
+    mut upstream: Vec<&'a str>,
     cell: &Element,
     context: Context,
 ) -> Result<(Nib, Vec<&'a str>), String> {
@@ -361,7 +373,6 @@ fn cell_nib<'a>(
             _ => connection.attribute("destination"),
         })
         .collect();
-    let mut upstream = scene.upstream()?;
     upstream.retain(|id| used.contains(&Some(*id)));
 
     let mut graph = Graph::new(context);
@@ -374,6 +385,7 @@ fn cell_nib<'a>(
     placeholders.extend(passed.map(|(name, id)| (name.as_str(), Some(*id))));
     let mut top_level = proxies(&mut graph, &placeholders);
     top_level.extend(view_tree(&mut graph, cell, None)?);
+    settings(&mut graph, &from_the_last(cell))?;
     let connections = connections(&mut graph, cell, None)?;
     Ok((graph.finish(&top_level, &connections), upstream))
 }

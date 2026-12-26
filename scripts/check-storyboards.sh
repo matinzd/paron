@@ -66,6 +66,14 @@ for compiled in "$samples"/compiled/iOS16/*.storyboardc; do
     cp -R "$compiled" "$work/ibtool16/HelloStoryboards.app/"
     cp -R "$samples/compiled/$name.storyboardc" "$work/ibtool17/HelloStoryboards.app/"
 done
+# And the xib that the app can load.
+for target in 16 17; do
+    ./target/release/paron storyboard compile -in "$samples/Objects.xib" \
+        -out "$work/xib$target" -minimum-deployment-target "$target.0"
+    cp "$work/xib$target/Objects.nib" "$work/paron$target/HelloStoryboards.app/"
+done
+cp "$samples/compiled/iOS16/Objects.nib" "$work/ibtool16/HelloStoryboards.app/"
+cp "$samples/compiled/Objects.nib" "$work/ibtool17/HelloStoryboards.app/"
 for nibs in $all; do
     cp "$work/HelloStoryboards" "$work/$nibs/HelloStoryboards.app/"
     codesign --force --sign - "$work/$nibs/HelloStoryboards.app"

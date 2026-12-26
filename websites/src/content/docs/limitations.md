@@ -48,8 +48,8 @@ Swift Build applies the settings as Xcode does. Sanitizers, code coverage, profi
 
 This part is experimental. These stop the build:
 
-- The keyboard layout guide.
-- A xib with more than one object at its top.
+- A controller or a menu at the top of a xib.
+- A table view cell with a list configuration.
 
 A custom font gets a slightly different description than Xcode writes, with **no message**.
 

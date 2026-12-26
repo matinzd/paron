@@ -7,6 +7,7 @@ use super::{
     Attributes, Graph, Scope, at, build_tree, choice, class_of, colour_of, declared_connections,
     font_object, frame_of, guides, id_of, image_of, inset, keyed, menu, name_class, number,
     number_attribute, rect, refuse_others, runtime_attributes, tab_bar, text_of, view_attributes,
+    view_guides,
 };
 use crate::formats::xml::Element;
 use crate::ib::nib::Value;
@@ -140,18 +141,30 @@ pub(super) fn in_controller_nib(controller: &Element) -> impl Iterator<Item = &s
         .filter_map(|element| element.attribute("id"))
 }
 
-/// The views in the bars of a controller or in one bar, without the ones inside those.
+/// The views in the bars of a controller or in one bar, without the ones inside those. They are
+/// in the order of the lists of what changes with the size classes.
 pub(super) fn views<'a>(parts: impl IntoIterator<Item = &'a Element>) -> Vec<&'a Element> {
-    let views = parts.into_iter().flat_map(|part| match is_part(part) {
-        true => views(held(part)),
-        false => vec![part],
+    let views = parts.into_iter().flat_map(|part| {
+        let mut held = match is_part(part) {
+            true => held(part),
+            false => return vec![part],
+        };
+        if part.name == "navigationItem" {
+            held.sort_by_key(|part| match part.name.as_str() {
+                "barButtonItemGroup" => 1,
+                "barButtonItem" => 2,
+                _ => 0,
+            });
+        }
+        views(held)
     });
     views.collect()
 }
 
 /// The views in what the bars of a controller show for it.
 pub(super) fn views_of_controller(controller: &Element) -> Vec<&Element> {
-    views(shown(controller).into_iter().rev())
+    let item = controller.child("navigationItem").into_iter();
+    views(item.chain(list(controller, "toolbarItems")))
 }
 
 // ---- The items ----
@@ -331,7 +344,7 @@ pub(super) fn buttons(
 }
 
 /// A button in a bar.
-fn button(graph: &mut Graph, element: &Element) -> Result<usize, String> {
+pub(super) fn button(graph: &mut Graph, element: &Element) -> Result<usize, String> {
     expect(element, "barButtonItem")?;
     // `left_out` has a warning for the ones that are not in the nib.
     let known = [
@@ -539,9 +552,9 @@ pub(super) fn fill_bar(
     let (mut attributes, _) =
         view_attributes(graph, &Scope::default(), element, frame, bar, &[], &none)?;
     let mut contents = Vec::new();
-    if guide.is_some() {
+    for guide in view_guides::of(element) {
         let unnamed = graph.string("");
-        contents.push(super::empty_guide(graph, unnamed));
+        contents.push(view_guides::listed(graph, guide.kind, unnamed));
     }
     contents.extend(bar_attributes(graph, element, &shows, &mut attributes)?);
     graph.contents.insert(bar, contents);

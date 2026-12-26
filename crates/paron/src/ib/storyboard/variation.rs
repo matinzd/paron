@@ -83,17 +83,20 @@ pub(super) enum Kind {
     EffectContent,
     /// An effect view. What its content view has where the list is not read belongs to both.
     Effect,
+    /// A button or an item of a bar, which is no view. Each of its views is like one at the top
+    /// of the nib.
+    BarItem,
 }
 
 impl Held {
     /// What something that is no view, such as a controller, has in its bars.
-    pub(super) fn with_views(views: Vec<usize>) -> Held {
+    pub(super) fn with_views(views: Vec<usize>, kind: Kind) -> Held {
         Held {
             installed_views: views.clone(),
             views,
             constraints: Vec::new(),
             installed: Vec::new(),
-            kind: Kind::Plain,
+            kind,
         }
     }
 }
@@ -816,7 +819,14 @@ pub(super) fn lists(graph: &mut Graph, top_level: &[usize]) -> Vec<usize> {
         Value::Integer(cell) if *key == "UITableRowCell" => Some(*cell as usize),
         _ => None,
     });
-    let top_level = [top_level, &cells.collect::<Vec<_>>()].concat();
+    let mut roots = Vec::new();
+    for top in top_level {
+        match graph.held.get(top) {
+            Some(held) if held.kind == Kind::BarItem => roots.extend(&held.views),
+            _ => roots.push(*top),
+        }
+    }
+    let top_level = [roots, cells.collect()].concat();
     for top in &top_level {
         let (mut on_screen, mut order) = (BTreeSet::new(), Vec::new());
         attached(graph, *top, &mut on_screen);

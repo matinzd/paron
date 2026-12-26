@@ -582,6 +582,89 @@ static void PerformSegues(UIViewController *controller) {
     }
 }
 
+// The object of the program in Objects.storyboard and Objects.xib.
+@interface SampleHelper : NSObject
+@property (nonatomic) UIView *panel;
+@property (nonatomic, weak) UIViewController *controller;
+@property (nonatomic) NSArray<UILabel *> *labels;
+@end
+
+@implementation SampleHelper
+
+- (void)go:(id)sender {
+    printf("  the helper got the action of a %s, panel %d controller %s\n",
+           NSStringFromClass([sender class]).UTF8String, self.panel != nil,
+           NSStringFromClass(self.controller.class).UTF8String ?: "none");
+    for (UILabel *label in self.labels) printf("  label %s\n", label.text.UTF8String);
+}
+
+@end
+
+// The controller in Objects.storyboard, and the owner of Objects.xib.
+@interface SampleOwner : UIViewController
+@property (nonatomic) UITextField *field;
+@property (nonatomic) UIView *panel;
+@property (nonatomic) UILabel *badge;
+@property (nonatomic) SampleHelper *helper;
+@property (nonatomic) UITableView *table;
+@property (nonatomic) UIBarButtonItem *item;
+@property (nonatomic) UIView *other;
+@end
+
+@implementation SampleOwner
+@end
+
+// Presses every button in a view.
+static void PressButtons(UIView *view) {
+    if ([view isKindOfClass:UIButton.class]) {
+        [(UIButton *)view sendActionsForControlEvents:UIControlEventTouchUpInside];
+        return;
+    }
+    for (UIView *subview in view.subviews) PressButtons(subview);
+}
+
+// Shows the objects beside a controller or a view, and uses them.
+static void PrintObjects(SampleOwner *owner, UIView *inside) {
+    if (owner.field) {
+        // The guide of the nib, and the one of the view that follows the keyboard.
+        for (NSLayoutConstraint *constraint in inside.constraints) {
+            for (UILayoutGuide *guide in @[ constraint.firstItem ?: inside,
+                                            constraint.secondItem ?: inside ]) {
+                if (![guide isKindOfClass:UILayoutGuide.class]) continue;
+                if (![guide.identifier isEqualToString:@"UIViewKeyboardLayoutGuide"]) continue;
+                printf("the nib has a %s at %s, the one of the view %d\n",
+                       NSStringFromClass(guide.class).UTF8String,
+                       NSStringFromCGRect(guide.layoutFrame).UTF8String,
+                       guide == inside.keyboardLayoutGuide);
+            }
+        }
+        printf("the keyboard of the view is at %s\n",
+               NSStringFromCGRect(inside.keyboardLayoutGuide.layoutFrame).UTF8String);
+        printf("follows undocked %d\n", inside.keyboardLayoutGuide.followsUndockedKeyboard);
+    }
+    for (UIView *view in @[ owner.panel ?: UIView.new, owner.badge ?: UIView.new,
+                            owner.other ?: UIView.new ]) {
+        [inside addSubview:view];
+        [inside layoutIfNeeded];
+        printf("beside is a %s with %lu recognizers\n", NSStringFromClass(view.class).UTF8String,
+               (unsigned long)view.gestureRecognizers.count);
+        PrintView(view, 1);
+    }
+    if (owner.table) {
+        UITableViewCell *cell = [owner.table dequeueReusableCellWithIdentifier:@"Row"];
+        [inside addSubview:cell];
+        PrintView(cell, 1);
+    }
+    PressButtons(inside);
+    if (owner.item) {
+        printf("item %s\n", owner.item.title.UTF8String);
+        [UIApplication.sharedApplication sendAction:owner.item.action
+                                                 to:owner.item.target
+                                               from:owner.item
+                                           forEvent:nil];
+    }
+}
+
 static void PrintOutlet(NSString *key, id value) {
     printf("outlet %s is a %s\n", key.UTF8String,
            value ? NSStringFromClass([value class]).UTF8String : "nil");
@@ -737,12 +820,24 @@ static void PrintSizeClasses(UIWindow *window, UIViewController *controller, con
                 PrintController(controller, 0);
                 if ([identifier isEqualToString:@"Popovers"]) PerformSegues(controller);
             }
+            if ([controller isKindOfClass:SampleOwner.class]) {
+                PrintObjects((SampleOwner *)controller, controller.view);
+            }
             if ([name isEqualToString:@"SizeClasses"]) {
                 self.window.rootViewController = nil;
                 PrintSizeClasses(self.window, controller, identifier.UTF8String);
             }
         }
     }
+    SampleOwner *owner = [SampleOwner new];
+    self.window.rootViewController = owner;
+    owner.view.backgroundColor = UIColor.whiteColor;
+    UINib *nib = [UINib nibWithNibName:@"Objects" bundle:nil];
+    for (NSObject *object in [nib instantiateWithOwner:owner options:nil]) {
+        printf("== Objects.xib has a %s\n", NSStringFromClass(object.class).UTF8String);
+        if ([object isKindOfClass:UIView.class]) PrintView((UIView *)object, 0);
+    }
+    PrintObjects(owner, owner.view);
     printf("DONE\n");
     exit(0);
 }

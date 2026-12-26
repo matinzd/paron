@@ -1,69 +1,11 @@
-//! Scroll views: how they scroll, and the guides for their content and their frame.
+//! Scroll views: how they scroll.
 
 use super::{
     Attributes, Graph, VIEW_PARTS, at, choice, id_of, inset, number_attribute, picker,
-    refuse_others, same, system_constraint,
+    refuse_others, same,
 };
 use crate::formats::xml::Element;
 use crate::ib::nib::Value;
-
-/// A layout guide that only a view that scrolls has.
-pub(super) struct Guide<'a> {
-    pub(super) element: &'a Element,
-    pub(super) class: &'static str,
-}
-
-/// The guides a scroll view declares, apart from its safe area.
-pub(super) fn guides(view: &Element) -> impl Iterator<Item = Guide<'_>> {
-    let declared = view.children_named("viewLayoutGuide");
-    declared
-        .filter(|_| ["scrollView", "textView"].contains(&view.name.as_str()))
-        .filter_map(|element| {
-            let class = match element.attribute("key")? {
-                "contentLayoutGuide" => "_UIScrollViewLayoutGuide",
-                "frameLayoutGuide" => "UILayoutGuide",
-                _ => return None,
-            };
-            Some(Guide { element, class })
-        })
-}
-
-/// Fill in a guide of a scroll view, with the constraints that pin it to the view until
-/// the view moves it.
-pub(super) fn fill_guide(graph: &mut Graph, guide: &Guide, view: usize) -> Result<(), String> {
-    let object = graph.ids[id_of(guide.element)?];
-    let (identifier, sides): (&str, &[(&str, u8)]) = match guide.class {
-        "UILayoutGuide" => (
-            "UIScrollView-frameLayoutGuide",
-            &[("minX", 1), ("minY", 3), ("width", 7), ("height", 8)],
-        ),
-        _ => (
-            "UIScrollView-contentLayoutGuide",
-            &[("minX", 1), ("minY", 3)],
-        ),
-    };
-    let sides: Vec<usize> = sides
-        .iter()
-        .map(|(side, attribute)| {
-            let name = format!("{identifier}-{side}");
-            system_constraint(graph, &name, *attribute, object, view)
-        })
-        .collect();
-    let system_constraints = graph.collection("NSArray", &sides);
-    let identifier = graph.string(identifier);
-    graph.fill(
-        object,
-        vec![
-            ("UILayoutGuideOwningView", at(view)),
-            ("UILayoutGuideIdentifier", at(identifier)),
-            ("UILayoutGuideOwningViewIsLocked", Value::Empty),
-            ("UILayoutGuideShouldBeArchived", Value::Flag),
-            ("UILayoutGuideAllowsNegativeDimensions", Value::Flag),
-            ("UILayoutGuideSystemConstraints", at(system_constraints)),
-        ],
-    );
-    Ok(())
-}
 
 /// What a scroll view, and a table view or a text view because it scrolls, has after what every view has.
 pub(super) fn attributes(

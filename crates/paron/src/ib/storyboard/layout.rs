@@ -88,11 +88,18 @@ impl<'a> Frames<'a> {
     /// The frames that the views of a xib get.
     pub(super) fn of_xib(
         document: &'a Element,
-        root: &'a Element,
+        roots: &[&'a Element],
         context: Context<'a>,
     ) -> Frames<'a> {
         let mut frames = Frames::default();
-        frames.fill_empty(root);
+        for root in roots {
+            frames.add_root(document, root, context);
+        }
+        frames
+    }
+
+    fn add_root(&mut self, document: &'a Element, root: &'a Element, context: Context<'a>) {
+        self.fill_empty(root);
         let with_screen = [
             "collectionView",
             "scrollView",
@@ -108,12 +115,11 @@ impl<'a> Frames<'a> {
                     && child.name != "simulatedScreenMetrics"
             });
         if is_old(context.minimum_os) && has_screen {
-            let (x, y, ..) = frames.filled_frame_of(root);
+            let (x, y, ..) = self.filled_frame_of(root);
             let screen = screen(document);
             let (width, height) = screen.unwrap_or(any_screen(document));
-            frames.resize_root(root, (x, y, width, height), screen.is_some());
+            self.resize_root(root, (x, y, width, height), screen.is_some());
         }
-        frames
     }
 
     /// The frames that the views of a storyboard get.
@@ -129,7 +135,9 @@ impl<'a> Frames<'a> {
             visited: BTreeSet::new(),
             frames: Frames::default(),
         };
-        for view in context.scenes.iter().filter_map(Scene::view) {
+        let beside = context.scenes.iter().flat_map(|scene| &scene.beside);
+        let views = context.scenes.iter().filter_map(Scene::view);
+        for view in views.chain(beside.copied()) {
             layout.frames.fill_empty(view);
             if context.plug_in < PlugIn::SIZED_SWITCHES {
                 layout.frames.size_switches(view);
@@ -367,7 +375,9 @@ fn holders<'a>(scenes: &'a [Scene<'a>]) -> BTreeMap<&'a str, &'a Scene<'a>> {
 fn containers<'a>(scenes: &'a [Scene<'a>]) -> BTreeMap<&'a str, (&'a Scene<'a>, &'a Element)> {
     let mut containers = BTreeMap::new();
     for scene in scenes {
-        for (container, segue) in connections_in(scene.controller) {
+        let beside = scene.beside.iter().copied();
+        let roots = std::iter::once(scene.controller).chain(beside);
+        for (container, segue) in roots.flat_map(connections_in) {
             if segue.attribute("kind") == Some("embed")
                 && let Some(inside) = segue.attribute("destination")
             {
@@ -629,7 +639,7 @@ mod tests {
             };
             let objects = document.child("objects").expect("has objects");
             let root = &objects.children[0];
-            Frames::of_xib(&document, root, context).frame_of(root)
+            Frames::of_xib(&document, &[root], context).frame_of(root)
         };
         let phone = "<device id=\"retina6_12\"/>";
         let metrics = |kind: &str| format!("<{kind} key=\"simulatedDestinationMetrics\"/>");
@@ -698,7 +708,7 @@ mod tests {
             let objects = document.child("objects").expect("has objects");
             let root = &objects.children[0];
             let view = &subviews(root)[0];
-            let frame = Frames::of_xib(&document, root, context).frame_of(view);
+            let frame = Frames::of_xib(&document, &[root], context).frame_of(view);
             assert_eq!(frame, (10.0, 10.0, expected, 20.0));
         }
     }

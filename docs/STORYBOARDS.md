@@ -258,6 +258,13 @@ of the view that holds it:
 * A view's safe area is a `UILayoutGuide` with four constraints of its own. It is
   written only when a constraint uses it, and `UIViewLayoutGuides` lists it only when
   that constraint belongs to the same view.
+* A view's keyboard layout guide is a `UILayoutGuide` with the identifier
+  `UIViewKeyboardLayoutGuide`, and has no constraints of its own. The empty guide for it in the list
+  of the nib's objects is a `UIKeyboardLayoutGuide`. The empty guides of one view have this order:
+  content, frame, keyboard, safe area. `ibtool` leaves out
+  `followsUndockedKeyboard`, so `paron` gives a warning for it. In the simulator with iOS 27.2 the
+  guide of the nib is not the one that `keyboardLayoutGuide` of the view gives, and it stays empty.
+  So a view with a constraint to it does not follow the keyboard, also with the nib of `ibtool`.
 * `UIViewDoesNotTranslateAutoresizingMaskIntoConstraints` is written when the
   document says so **and** a constraint names the view (a placeholder counts). So a view
   that says so but has no constraints keeps its frame. A view with the key gets the
@@ -408,21 +415,46 @@ is all zeros is 1000 wide.
 and then all others by name, with `sceneViewController` and the `viewController` of each segue
 among them.
 
-### Gesture recognizers
+### Objects beside a controller or a view
 
-`Gestures.storyboard` and `Gestures.xib` in the tests have all of this. A recognizer is beside the controller in the document, and a view names it in the collection
-`gestureRecognizers`. The controller's nib holds it, and the view's nib refers to it as to a button
-of a bar. `UITopLevelObjectsToKeepAliveFromStoryboard` of the controller lists all recognizers of
-the scene, also those that no view uses.
+A scene can have objects beside its controller, and a xib more than one at its top: views, gesture
+recognizers, objects of the program (`<customObject>`), and buttons and items of bars.
+`Objects.storyboard` and `Objects.xib` in the tests have all of this.
 
-* The recognizers and the controller at the top of the nib are sorted by the name of their stock
+* In a storyboard they are in the nib of the controller. Its
+  `UITopLevelObjectsToKeepAliveFromStoryboard` lists them. The view's nib refers to them as to a
+  button of a bar, from outside.
+* The objects and the controller at the top of the nib are sorted by the name of their stock
   class. Those of one class are in the opposite order of the document. With a navigation or a tab bar
   controller, the ones of the scenes inside are there too.
+* A view beside a controller keeps its frame, has the tint of the storyboard, and has an empty guide
+  for its safe area, also when the document declares none.
+* What changes with the size class in such a view is in the nib twice: in a list for the view, and
+  in the one of the controller. A navigation controller has it once more, after what changes in its
+  own bars and before what changes in the controllers inside.
+* A view in a button or an item of a bar beside a controller has a list of its own, as if it were at
+  the top. The views of one navigation item have the order title, center, left, right in the lists,
+  and left, title, center, right for connections and accessibility.
+* The accessibility settings of everything beside a controller come before the ones of its own bars,
+  and so do the connections. In a controller that is in the nib of another one, the views inside such
+  a view are not the other way round.
+* The size of such a view does not come from its frame if the view has a constraint for its own width
+  or height. A constraint that Interface Builder removes counts too.
+* A cell that a program asks for has its own nib, also in a table or a collection view beside the
+  controller. The nib that holds the table passes what the cell refers to.
+* In a xib the objects are where the document has them, among the placeholders.
+* An object of the program is a `UICustomObject`, or a `UIClassSwapper` if it has a class. The class
+  `NSObject` counts as none.
+
+### Gesture recognizers
+
+`Gestures.storyboard` and `Gestures.xib` in the tests have all of this. A recognizer is an object beside the controller or the view, and a view names it in
+the collection `gestureRecognizers`.
+
 * A tap and a long press keep their numbers of taps and touches in a `UITapRecognizer`.
 * `requiresExclusiveTouchType` in the nib follows `delaysTouchesEnded` in the document. `ibtool` does
   not look at the setting with its own name, so `paron` gives a warning for it.
 * An action has no `UIEventMask`, and a segue is the action `perform:` of its template.
-* In a xib the recognizers are where the document has them, among the placeholders and the view.
 
 If one view has recognizers of several classes, or several views of a xib share one, the order in
 which `ibtool` numbers them can change with the identifiers of the connections. `paron` does not
