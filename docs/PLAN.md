@@ -23,7 +23,13 @@ Later, after the storyboards:
   ([issue 185](https://github.com/matinzd/paron/issues/185));
 * one command that installs and starts an app on an iPhone
   ([issue 186](https://github.com/matinzd/paron/issues/186));
-* a command that takes the arguments of `ibtool`, and Windows.
+* a command that takes the arguments of `ibtool`, and Windows;
+* more checks that run by themselves: a build of the open source test apps each night
+  ([issue 190](https://github.com/matinzd/paron/issues/190)), a warning when a build gets much slower
+  ([issue 191](https://github.com/matinzd/paron/issues/191)), the comparison on the beta versions of
+  Apple ([issue 192](https://github.com/matinzd/paron/issues/192)) and tests with damaged storyboards
+  and images ([issue 193](https://github.com/matinzd/paron/issues/193)). The first one is the most
+  useful.
 
 ### Ready for production
 
@@ -89,10 +95,15 @@ Reviews and formats that are not known yet decide the date more than the rest.
   counts what is left.
 * **The rest of Apple's macros on Linux.** FoundationModels, AppIntents and TipKit stop the
   build ([`SWIFT.md`](SWIFT.md#the-macros)).
-* **Build a Swift app against Apple's SDK in CI.** The licence does not let the repository have
-  the SDK, so the tests on Linux use small modules in its place. A build of
-  `fixtures/HelloSwiftUI` and `fixtures/HelloiOS` in the container, and a run in the simulator,
-  are still done by hand.
+* **Build a Swift app against Apple's SDK in CI, on Linux.** The licence does not let the repository
+  have the SDK, so the tests on Linux use small modules in its place. On a Mac, GitHub builds the
+  example apps with the engine and the tools of Linux, and
+  [compares them with Xcode's](SWIFT_BUILD.md#the-comparison-with-xcode). A build in the container is
+  still done by hand.
+* **What the comparison with Xcode found.** The entitlements of a simulator build
+  ([issue 196](https://github.com/matinzd/paron/issues/196)) and three entries of an asset catalogue
+  ([issue 197](https://github.com/matinzd/paron/issues/197)) are not the same as Xcode's. The apps look
+  and work the same without them.
 * **Find a matching Swift toolchain automatically.** Today its `swiftc` has to be on
   `PATH`.
 * **Metal, Core Data and Core ML compilers.** Such files stop the build today, with

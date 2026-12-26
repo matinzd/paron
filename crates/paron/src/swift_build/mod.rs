@@ -266,6 +266,8 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
         // clang looks for the linker here before it looks beside itself.
         .env("COMPILER_PATH", tools.join("Paron.xctoolchain/usr/bin"))
         .env("XCODE_EXTRA_PLATFORM_FOLDERS", platforms)
+        // On a Mac, Xcode has a platform with the same name.
+        .env("XCODE_ONLY_EXTRA_PLATFORM_FOLDERS", "YES")
         .stdout(Stdio::piped())
         // In a terminal, clang adds the width of it to its arguments. Then the modules of the SDK in
         // the shared folder do not match, and each build compiles them again.
@@ -366,6 +368,12 @@ fn settings(command_line: &Settings, caches: &Path) -> Settings {
         ("DISABLE_TASK_SANDBOXING", "YES"),
         // Nothing takes the place of this tool yet.
         ("GENERATE_INTERMEDIATE_TEXT_BASED_STUBS", "NO"),
+        // Xcode shows its previews in another way now. The old way makes each function of a program
+        // replaceable.
+        ("ENABLE_PREVIEWS", "NO"),
+        // Only an editor reads the index. Without a folder for it, the one of a package goes into
+        // the folder of the project, with an argument of the compiler as its name.
+        ("COMPILER_INDEX_STORE_ENABLE", "NO"),
         // All apps share the compiled modules of the SDK.
         ("SDK_EXPLICIT_MODULES_OUTPUT_PATH", &modules("explicit")),
         ("MODULE_CACHE_DIR", &modules("implicit")),
@@ -426,6 +434,14 @@ fn add_swift(
     let target = target_for(sdk, request.deployment_target.unwrap_or(&sdk.version));
     crate::swift::check_version(toolchain, sdk)?;
     crate::swift::check_compatibility(&target)?;
+    if cfg!(target_os = "macos") {
+        add_words(
+            settings,
+            "OTHER_SWIFT_FLAGS",
+            crate::swift::plugins_of_xcode(sdk),
+        );
+        return Ok(());
+    }
     let (resources, arguments) = crate::swift::resources_and_arguments(&toolchain.swiftc)?;
     settings.insert(
         "SWIFT_RESOURCE_DIR".to_string(),

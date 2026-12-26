@@ -273,6 +273,34 @@ fn a_storyboard_that_a_mac_compiled_is_in_the_app() {
 }
 
 /// A build with a script in the place of Swift Build, which is in `folder/engine`.
+/// A package once wrote an index for an editor into the folder of the project. And with the old kind
+/// of previews, each function of a program is one that another can replace.
+#[test]
+fn a_build_makes_nothing_for_an_editor() {
+    if !is_ready() {
+        return;
+    }
+    let (project, out) = (temporary("alone"), temporary("alone_out"));
+    copy_example("SwiftBuild/Packages", &project);
+    let before = files_of(&project);
+    let output = build(&project, "Packages", &out);
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(files_of(&project), before);
+
+    let output = build(&fixtures().join("HelloSwiftUI"), "HelloSwiftUI", &out);
+    assert!(output.status.success(), "{output:?}");
+    let app = out.join("Build/Products/Debug-iphonesimulator/HelloSwiftUI.app");
+    let program = std::fs::read(app.join("HelloSwiftUI")).unwrap();
+    let replaceable = b"swift_getFunctionReplacement";
+    assert!(
+        !program
+            .windows(replaceable.len())
+            .any(|it| it == replaceable)
+    );
+    std::fs::remove_dir_all(&project).unwrap();
+    std::fs::remove_dir_all(&out).unwrap();
+}
+
 #[cfg(unix)]
 fn build_with(script: &str, folder: &Path) -> Command {
     use std::os::unix::fs::PermissionsExt;

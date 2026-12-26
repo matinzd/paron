@@ -102,6 +102,26 @@ pub fn resources_and_arguments(swiftc: &[String]) -> Result<(PathBuf, Vec<String
     Ok((resources(&support.folder), arguments))
 }
 
+/// The arguments with which the compiler of Xcode finds the macros of Apple's frameworks.
+///
+/// The ones for the simulator are in the platform for devices too. The compiler looks for it beside
+/// the platform of the SDK, and the folder that Swift Build gets has none there.
+pub fn plugins_of_xcode(sdk: &IosSdk) -> Vec<String> {
+    // `<platforms>/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator.sdk`
+    let root = fs::canonicalize(&sdk.root).unwrap_or_else(|_| sdk.root.clone());
+    let platforms = root.ancestors().nth(4).unwrap_or(&root);
+    let programs = platforms.join("iPhoneOS.platform/Developer/usr");
+    let plugins = programs.join("lib/swift/host/plugins");
+    if !plugins.is_dir() {
+        return Vec::new();
+    }
+    let server = programs.join("bin/swift-plugin-server");
+    vec![
+        "-external-plugin-path".to_string(),
+        format!("{}#{}", plugins.display(), server.display()),
+    ]
+}
+
 /// Where a toolchain has its programs, and the libraries that a Swift program for this computer
 /// runs with.
 ///

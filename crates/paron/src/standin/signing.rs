@@ -121,6 +121,9 @@ fn sign_product(args: &[String], mut options: SignOptions) -> Result<i32> {
             "--force" | "-f" | "--generate-entitlement-der" | "--generate-pre-encrypt-hashes" => {}
             _ if arg.starts_with(IDENTITY_OPTION) || arg == "--timestamp=none" => {}
             _ if arg.starts_with("--preserve-metadata") => is_signed_again = true,
+            // Swift Build asks for it on a Mac. The attributes are the ones of the Finder, which no
+            // tool of `paron` writes.
+            "--strip-disallowed-xattrs" => {}
             // Apple's server signs the time. An app for a device does not need it.
             "--timestamp" => {}
             _ if arg.starts_with('-') || product.is_some() => {
@@ -262,7 +265,9 @@ mod tests {
             "<plist version=\"1.0\"><dict/></plist>",
         )
         .unwrap();
-        let args = ["--sign", "-", bundle.to_str().unwrap()].map(str::to_string);
+        // The last option is one that Swift Build adds on a Mac.
+        let args = ["--sign", "-", "--strip-disallowed-xattrs"].map(str::to_string);
+        let args = [&args[..], &[bundle.display().to_string()]].concat();
         assert_eq!(sign_product(&args, SignOptions::default()).unwrap(), 0);
         assert!(!bundle.join("_CodeSignature").exists());
     }

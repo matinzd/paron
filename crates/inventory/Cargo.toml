@@ -9,6 +9,7 @@ version.workspace = true
 
 [dependencies]
 paron = { path = "../paron" }
+serde_json.workspace = true
 
 [lints]
 workspace = true

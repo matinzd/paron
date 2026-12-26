@@ -1,0 +1,203 @@
+use super::*;
+
+fn plist(text: &str) -> Plist {
+    parse_any(format!("<plist version=\"1.0\">{text}</plist>").as_bytes()).unwrap()
+}
+
+fn app(name: &str, differences: &[(&str, &str)]) -> App {
+    let differences = differences.iter().map(|(file, text)| Difference {
+        file: file.to_string(),
+        text: text.to_string(),
+    });
+    App {
+        name: name.to_string(),
+        differences: differences.collect(),
+        screens: Default::default(),
+    }
+}
+
+#[test]
+fn the_list_of_known_differences_can_be_read() {
+    Known::read(include_str!("../../known-differences.tsv")).unwrap();
+    let error = Known::read("# app\n*\tInfo.plist\ttext\n").unwrap_err();
+    assert!(error.contains("line 2"), "{error}");
+}
+
+#[test]
+fn a_star_stands_for_any_text() {
+    for (pattern, text) in [
+        ("a", "a"),
+        ("*", ""),
+        ("*/Info.plist", "Kit.bundle/Info.plist"),
+        ("a*b*c", "a1b2b3c"),
+        ("a*a", "aa"),
+    ] {
+        assert!(known::matches(pattern, text), "{pattern} {text}");
+    }
+    for (pattern, text) in [("a", "ab"), ("a*a", "a"), ("a*b*c", "a1c"), ("*x", "xy")] {
+        assert!(!known::matches(pattern, text), "{pattern} {text}");
+    }
+}
+
+#[test]
+fn only_a_new_difference_and_a_gone_one_are_errors() {
+    let known = Known::read("One\t*.plist\tonly Xcode: *\tLinux has none.\n").unwrap();
+    let expected = app("One", &[("Info.plist", "only Xcode: DTXcode = 1")]);
+    assert!(known.check(&[expected]).is_as_expected());
+
+    let apps = [
+        app(
+            "One",
+            &[("Info.plist", "only Xcode: DTXcode = 1"), ("a", "b")],
+        ),
+        // The rule is for another app.
+        app("Two", &[("Info.plist", "only Xcode: DTXcode = 1")]),
+    ];
+    let checked = known.check(&apps);
+    assert!(!checked.is_as_expected() && checked.gone.is_empty());
+    let new: Vec<_> = checked.apps.iter().map(|app| app.new.len()).collect();
+    assert_eq!(new, [1, 1]);
+    let text = report::markdown(&apps, &checked);
+    assert!(
+        text.contains("| One | 1 | 1 |") && text.contains("New in Two:"),
+        "{text}"
+    );
+    assert!(report::html(&apps, &checked).contains("Linux has none."));
+
+    let apps = [app("One", &[])];
+    let checked = known.check(&apps);
+    assert!(!checked.is_as_expected());
+    let text = report::markdown(&apps, &checked);
+    assert!(text.contains("One *.plist: only Xcode: *"), "{text}");
+}
+
+#[test]
+fn a_file_that_only_one_has_is_a_difference() {
+    let folder = std::env::temp_dir().join(format!("paron_compare_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    for (file, text) in [
+        ("xcode/same", "a"),
+        ("xcode/sub/theirs", "a"),
+        ("xcode/other", "a"),
+        ("paron/same", "a"),
+        ("paron/ours", "a"),
+        ("paron/other", "b"),
+    ] {
+        let path = folder.join(file);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    let differences = bundles(&folder.join("xcode"), &folder.join("paron")).unwrap();
+    std::fs::remove_dir_all(&folder).unwrap();
+    let expected = app(
+        "",
+        &[
+            ("other", "the bytes are different"),
+            ("ours", "only Paron has this file"),
+            ("sub/theirs", "only Xcode has this file"),
+        ],
+    );
+    assert_eq!(differences, expected.differences);
+}
+
+#[test]
+fn property_lists_are_compared_by_their_values() {
+    let one =
+        plist("<dict><key>A</key><array><string>x</string></array><key>B</key><true/></dict>");
+    let two =
+        plist("<dict><key>B</key><false/><key>A</key><array><string>x</string></array></dict>");
+    let differences = compare_facts(&values(&one, ""), &values(&two, ""));
+    assert_eq!(differences, ["B: Xcode = true, Paron = false"]);
+}
+
+#[test]
+fn a_signature_is_compared_without_its_hashes() {
+    let list = |file: &str, hash: &str| {
+        sealed(plist(&format!(
+            "<dict><key>files</key><dict><key>{file}</key><data>{hash}</data></dict>\
+             <key>files2</key><dict><key>{file}</key><dict><key>hash2</key><data>{hash}</data></dict>\
+             </dict><key>rules</key><dict><key>^a</key><true/></dict></dict>"
+        )))
+    };
+    assert_eq!(list("a.png", "AAAA"), list("a.png", "BBBB"));
+    let differences = compare_facts(&list("a.png", "AAAA"), &list("b.png", "AAAA"));
+    let expected = [
+        "files / a.png",
+        "files / b.png",
+        "files2 / a.png",
+        "files2 / b.png",
+    ];
+    let names: Vec<_> = differences
+        .iter()
+        .filter_map(|it| it.split(": ").nth(1))
+        .collect();
+    assert_eq!(names, expected);
+}
+
+#[test]
+fn an_image_that_is_not_there_is_a_difference() {
+    let image = |name: &str, size: u32| {
+        serde_json::json!({"AssetType": "Image", "Name": name, "Scale": 2, "PixelWidth": size,
+            "SizeOnDisk": size})
+    };
+    let info = |all: &[serde_json::Value]| {
+        catalogue(&serde_json::Value::from(all.to_vec()).to_string()).unwrap()
+    };
+    let theirs = info(&[image("a", 1), image("a", 2), image("b", 3)]);
+    let ours = info(&[image("a", 1), image("b", 4)]);
+    assert_eq!(
+        compare_facts(&theirs, &ours),
+        [
+            "only Xcode: Image a 2x again (PixelWidth 2)",
+            "Image b 2x: Xcode (PixelWidth 3), Paron (PixelWidth 4)"
+        ]
+    );
+}
+
+#[test]
+fn a_nib_is_compared_by_its_objects() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/StoryboardSample/compiled/Labels-view.nib");
+    let data = read(&path).unwrap();
+    let mut other = data.clone();
+    let name = b"UIFontPointSize";
+    let at = data.windows(name.len()).position(|it| it == name).unwrap();
+    other[at] = b'X';
+    let (theirs, ours) = (objects(&data).unwrap(), objects(&other).unwrap());
+    let differences = compare_facts(&theirs, &ours);
+    assert!(!differences.is_empty());
+    for it in &differences {
+        assert!(it.contains("IFontPointSize"), "{it}");
+    }
+}
+
+#[test]
+fn entitlements_are_found_in_a_program() {
+    let list =
+        "<?xml version=\"1.0\"?><plist version=\"1.0\"><dict><key>a</key><true/></dict></plist>";
+    let data = [
+        b"\xcf\xfa\xed\xfe",
+        list.as_bytes(),
+        b"\0\0",
+        list.as_bytes(),
+        b"\0<?xml",
+    ]
+    .concat();
+    assert_eq!(property_lists(&data).len(), 2);
+}
+
+#[test]
+fn one_other_pixel_is_a_difference() {
+    let screen = |pixels: &[u8]| Png {
+        width: pixels.len() as u32,
+        height: 1,
+        pixels: pixels.iter().map(|it| [*it, 0, 0, 255]).collect(),
+        gray: false,
+        srgb: true,
+    };
+    let compare = |ours: &[u8]| compare_screens(&screen(&[1, 2]), &screen(ours));
+    assert_eq!(compare(&[1, 2]), None);
+    let text = compare(&[1, 3]).unwrap();
+    assert!(text.starts_with("1 of 2 pixels"), "{text}");
+    assert!(compare(&[1, 2, 3]).unwrap().contains("size"));
+}

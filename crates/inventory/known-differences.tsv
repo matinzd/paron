@@ -1,0 +1,16 @@
+# The differences between an app of Paron and the same app of Xcode that are accepted, for
+# scripts/compare-with-xcode.sh. Another difference is an error, and so is a line here that nothing
+# needs any more.
+#
+# app, file, difference and reason, with a tab between them. `*` stands for any text. The first line
+# that fits counts.
+*	*Info.plist	only Xcode: DTXcode*	The version of Xcode, which Paron does not have (docs/LIMITATIONS.md).
+*	*	only Paron: needs dyld_stub_binder	The linker of LLVM always asks for this function of the system. Nothing calls it.
+*	*	only Paron: entitlements = {}	The signature has an empty list of entitlements, where Xcode writes none. It means the same (issue 196).
+*	Frameworks/*	only Paron: entitlements / application-identifier = *	A framework has the identifier of an app in its entitlements. The system reads only the ones of the app (issue 196).
+*	Assets.car	only Xcode: *subtype 1792*	Xcode adds the icon once more for iPhones with a screen of 1792 pixels. They use the other one (issue 197).
+HelloAssets	Assets.car	*Image Turned turned.heic universal 2x*	Xcode adds a HEIC picture once more, with fewer colours, for older systems (issue 197).
+HelloResources	Assets.car	only Xcode: PackedImage *	Xcode puts small pictures together in one. Paron writes each one by itself (issue 197).
+Packages	Kit_Kit.bundle/_CodeSignature/*	only Xcode has this file	Paron does not sign a bundle without code. The signature of the app has its files.
+Packages	_CodeSignature/CodeResources	only Xcode: files* / Kit_Kit.bundle/_CodeSignature/*	The same signature, in the list of the app.
+Packages	Packages	only Xcode: needs _swift_getTypeByMangledNameInContext*2	The linker of LLVM takes more code away that nothing calls.

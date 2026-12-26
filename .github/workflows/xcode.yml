@@ -1,0 +1,84 @@
+name: Xcode
+
+# On a Mac: runs all tests, and builds the example apps with Paron and with Xcode to compare them.
+# The page of a run has the two screens of each app side by side, as an artifact.
+#
+# Paron builds there as on Linux, with its own engine and tools. Xcode, its SDK and the apps stay on
+# the machine. The page has only what the examples show and what is different.
+on:
+  push:
+    branches: [master]
+    paths-ignore: &no-code [websites/**, docs/**, '*.md', .github/workflows/website.yml]
+  pull_request:
+    paths-ignore: *no-code
+
+permissions:
+  contents: read
+
+# A new commit stops the older run of the same branch or pull request.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The version in docs/. Another one has other results.
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+
+jobs:
+  # It takes long and changes seldom, so the other jobs get it from the cache. The source is open,
+  # and nothing of Xcode is in it.
+  swift-build:
+    # A standard machine, which is free for a public repository.
+    runs-on: xcode-27
+    timeout-minutes: 60
+    outputs:
+      key: ${{ steps.key.outputs.key }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: key
+        run: echo "key=swift-build-macos-${{ hashFiles('docker/swift-build/**', 'scripts/build-swift-build.sh') }}" >> "$GITHUB_OUTPUT"
+      - id: cache
+        uses: actions/cache@v6
+        with:
+          path: target/lib/paron/swift-build
+          key: ${{ steps.key.outputs.key }}
+          lookup-only: true
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: scripts/build-swift-build.sh target/lib/paron
+
+  tests:
+    needs: swift-build
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache/restore@v6
+        with:
+          path: target/lib/paron/swift-build
+          key: ${{ needs.swift-build.outputs.key }}
+          fail-on-cache-miss: true
+      # One of the tests runs a test bundle there. It starts while the tests are compiled.
+      - run: xcrun simctl boot "$(xcrun simctl create tests "iPhone 17")"
+      - run: . scripts/tools-of-linux.sh && make test
+
+  compare:
+    needs: swift-build
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/cache/restore@v6
+        with:
+          path: target/lib/paron/swift-build
+          key: ${{ needs.swift-build.outputs.key }}
+          fail-on-cache-miss: true
+      - name: Build the examples with both and compare them
+        run: . scripts/tools-of-linux.sh && scripts/compare-with-xcode.sh target/compare
+      - if: always() && hashFiles('target/compare/summary.md') != ''
+        run: cat target/compare/summary.md >> "$GITHUB_STEP_SUMMARY"
+      # Also when there is a new difference. A browser opens it without a download.
+      - if: always() && hashFiles('target/compare/report.html') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          path: target/compare/report.html
+          archive: false

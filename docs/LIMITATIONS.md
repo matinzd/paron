@@ -111,6 +111,9 @@ warning for each thing it leaves out. A damaged `Contents.json` stops the build.
 * **A PDF that is kept as a vector** is copied with all its pages and its rotation. iOS draws the
   first page, as with `actool`, but it turns the page. There is a warning for both.
 * **The file is larger than `actool`'s**, which predicts pixels before it compresses them.
+* **Three entries that `actool` adds are not there**, with **no message**: the icon once more for
+  iPhones with a screen of 1792 pixels, a second form of a HEIC picture with fewer colours, and small
+  pictures together in one. The app looks the same in the iOS 27.2 simulator.
 * **A single 1024×1024 icon is not resized into loose files**, with a warning. The home
   screen takes it from `Assets.car`.
 * **Not tested: a real device and an App Store upload.** The iOS 27.2 simulator is where the
@@ -169,6 +172,9 @@ its defaults too. On a Mac, it is Xcode that shows them.
 * **A PNG that is not in a catalogue** is copied as it is. Xcode makes it smaller. iOS reads both.
 * **The `Info.plist` has no version of Xcode**: `DTXcode`, `DTXcodeBuild` and
   `BuildMachineOSBuild` are left out, because Linux has none. The App Store may ask for them.
+* **In a build for the simulator, a framework has the identifier of an app** in its entitlements, and
+  the signature of an app can have an empty list of them. Xcode writes neither. The simulator does
+  not look at them.
 * **An app for a device has an ad-hoc signature** when no identity is given, with a warning. Xcode
   stops such a build.
 * **On Linux, the case of the letters counts in code**: `#import "view.h"` does not find

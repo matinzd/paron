@@ -42,7 +42,7 @@ apps for the simulator, with `paron` in the place of the tools of Xcode:
 The apps have the same files as the ones of Xcode, and the same `Info.plist` except
 the version of Xcode and of the Mac, which Linux does not have. There is one difference: Xcode
 builds a workspace with two more libraries, for its previews. The nibs of `HelloStoryboard` have the same objects and
-values.
+values. GitHub [compares them](#the-comparison-with-xcode) for each change of the code.
 
 ## Signatures and archives
 
@@ -286,6 +286,13 @@ mkdir -p target/lib/paron
 tar -C target/lib/paron -xf build/swift-build-*.tar.xz
 ```
 
+On a Mac, the same script makes the folder itself, with the Swift of Xcode. It takes about six
+minutes on a computer with ten cores:
+
+```sh
+scripts/build-swift-build.sh target/lib/paron
+```
+
 The programs have SQLite in them, and use the libraries of the Swift toolchain that is installed. The
 ones of GitHub need glibc 2.35 or newer, as in Ubuntu 22.04. The folder `licenses` has the licence
 of each part and our changes.
@@ -295,7 +302,7 @@ of each part and our changes.
 They build the example apps and compare the files in them with a list that Xcode made
 ([`files.txt`](../fixtures/SwiftBuild/files.txt)), sign and archive an app with an extension, and
 build a test bundle and the apps of `HelloPods`. On a Mac, Xcode makes the list and `HelloPods` again. The
-others need Swift Build and the SDKs, so GitHub does not run them. Without the
+others need Swift Build and the SDKs, so GitHub runs them only on a Mac, which has the SDKs in Xcode. Without the
 SDK for a device or the libraries for tests, the tests that need these do nothing. In the container of `make docker-shell`, with Swift Build as
 above:
 
@@ -306,3 +313,37 @@ IPHONESIMULATOR_SDK=/path/to/iPhoneSimulator.sdk IPHONEOS_SDK=/path/to/iPhoneOS.
 ```
 
 `paron sdk prepare` makes the SDK that fits in a container.
+
+On a Mac with Xcode 27.2, Rust and the `llvm` of Homebrew, with Swift Build as above and a simulator
+that is on:
+
+```sh
+. scripts/tools-of-linux.sh
+make test
+```
+
+## The comparison with Xcode
+
+[`scripts/compare-with-xcode.sh`](../scripts/compare-with-xcode.sh) builds 13 example apps on a Mac, each
+with `paron` and with Xcode. It opens both in a simulator and compares them:
+
+* the files, and the values in the property lists and texts;
+* the objects and values of the nibs, and the images, colours and icons of a catalogue;
+* what a program loads, exports and needs, and its entitlements;
+* the signature, and each pixel of the first screen.
+
+```sh
+. scripts/tools-of-linux.sh
+scripts/compare-with-xcode.sh target/compare
+```
+
+The result is `target/compare/report.html`, with the screens side by side. The differences that are
+accepted are in [`known-differences.tsv`](../crates/inventory/known-differences.tsv), each with its
+reason. Any other difference is an error. A line that nothing needs any more is one too, so that the
+list stays true.
+
+GitHub does this and runs all tests on a Mac when the code changes
+([workflow](../.github/workflows/xcode.yml)). The page of the run has the report. This `paron` works as
+on Linux, with its own engine and tools and the linker of LLVM. Three things are only on Linux, so
+this does not test them: the Swift compiler for Linux, the macros that `paron` adds to it, and a disk
+where the case of the letters counts.
