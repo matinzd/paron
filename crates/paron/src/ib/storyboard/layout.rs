@@ -128,6 +128,7 @@ impl<'a> Frames<'a> {
         let mut layout = Layout {
             holders: holders(context.scenes),
             containers: containers(context.scenes),
+            presenters: presenters(context.scenes),
             screen: screen(document),
             without_screen: is_old.then_some(any_screen(document)),
             is_old,
@@ -294,13 +295,14 @@ fn any_screen(document: &Element) -> Size {
 struct Layout<'a> {
     holders: BTreeMap<&'a str, &'a Scene<'a>>,
     containers: BTreeMap<&'a str, (&'a Scene<'a>, &'a Element)>,
+    presenters: BTreeMap<&'a str, &'a Scene<'a>>,
     /// The size of the screen that is selected in the document, if `ibtool` knows it.
     screen: Option<Size>,
     /// The size of a view if there is no such screen. `None` is the one in the document.
     without_screen: Option<Size>,
     /// Whether the app runs on a system before [`KEEPS_FRAMES`].
     is_old: bool,
-    /// What [`Layout::given_size`] found for each scene.
+    /// What [`Layout::size_around`] found for each scene.
     given: BTreeMap<&'a str, Option<Size>>,
     /// The scenes that have their frames, or are getting them.
     visited: BTreeSet<&'a str>,
@@ -325,17 +327,24 @@ impl<'a> Layout<'a> {
         self.frames.resize_root(view, new, self.screen.is_some());
     }
 
-    /// The size a controller has from itself, or from the controller or the view that
-    /// holds it. `None` is the whole screen.
+    /// The size a controller has from itself, or from what is around it. `None` is the whole
+    /// screen.
     fn given_size(&mut self, scene: &'a Scene<'a>) -> Option<Size> {
+        freeform_size(scene.controller).or_else(|| self.size_around(scene))
+    }
+
+    /// The size a controller has from the controller or the view that holds it, or else the one
+    /// that is around the controller that leads to it.
+    fn size_around(&mut self, scene: &'a Scene<'a>) -> Option<Size> {
         if let Some(size) = self.given.get(scene.id) {
             return *size;
         }
-        // Scenes in a damaged document can hold each other.
+        // Scenes can lead to each other, and in a damaged document also hold each other.
         self.given.insert(scene.id, None);
-        let size = freeform_size(scene.controller)
-            .or_else(|| self.size_from_holder(scene))
-            .or_else(|| self.size_from_container(scene));
+        let size = self
+            .size_from_holder(scene)
+            .or_else(|| self.size_from_container(scene))
+            .or_else(|| self.size_from_presenter(scene));
         self.given.insert(scene.id, size);
         size
     }
@@ -344,6 +353,12 @@ impl<'a> Layout<'a> {
     fn size_from_holder(&mut self, scene: &Scene) -> Option<Size> {
         let holder = *self.holders.get(scene.id)?;
         self.given_size(holder)
+    }
+
+    /// The size around the first controller that leads to a controller.
+    fn size_from_presenter(&mut self, scene: &Scene) -> Option<Size> {
+        let presenter = *self.presenters.get(scene.id)?;
+        self.size_around(presenter)
     }
 
     /// The size of the first container view that shows a controller.
@@ -387,6 +402,27 @@ fn containers<'a>(scenes: &'a [Scene<'a>]) -> BTreeMap<&'a str, (&'a Scene<'a>, 
         }
     }
     containers
+}
+
+/// The first controller with a segue to each controller, by the identifier of the controller that
+/// the segue leads to. `ibtool` has no size for a custom segue. With several segues to one
+/// controller, it takes any of them, and not always the same one.
+fn presenters<'a>(scenes: &'a [Scene<'a>]) -> BTreeMap<&'a str, &'a Scene<'a>> {
+    let mut presenters = BTreeMap::new();
+    for scene in scenes {
+        let beside = scene.beside.iter().copied();
+        let roots = std::iter::once(scene.controller).chain(beside);
+        for (_, segue) in roots.flat_map(connections_in) {
+            let kind = segue.attribute("kind");
+            if segue.name == "segue"
+                && !matches!(kind, Some("custom" | "embed" | "relationship"))
+                && let Some(shown) = segue.attribute("destination")
+            {
+                presenters.entry(shown).or_insert(scene);
+            }
+        }
+    }
+    presenters
 }
 
 /// The size that was typed in for a controller.
@@ -741,6 +777,27 @@ mod tests {
         }
     }
 
+    /// The frames of the views in a storyboard.
+    fn placed(document: &Element) -> BTreeMap<String, Frame> {
+        let scenes = scenes_of(document).expect("has scenes");
+        let context = Context {
+            document: None,
+            resources: None,
+            module: None,
+            scenes: &scenes,
+            is_base: false,
+            minimum_os: None,
+            plug_in: PlugIn::default(),
+            is_colour_matched: true,
+            size_classes: SizeClasses::default(),
+            frames: &Frames::default(),
+            others: &RefCell::default(),
+        };
+        let frames = Frames::of_storyboard(document, context);
+        let placed = frames.placed.into_iter();
+        placed.map(|(id, frame)| (id.to_string(), frame)).collect()
+    }
+
     #[test]
     fn a_controller_in_the_header_of_a_table_has_the_width_of_the_document() {
         // `ibtool` makes the header as wide as the table, and still gives the controller
@@ -755,23 +812,42 @@ mod tests {
              <scene><objects><viewController id=\"B\"><view key=\"view\" id=\"V\"/>\
              </viewController></objects></scene></scenes></document>";
         let document = xml::parse(document).expect("parses");
-        let scenes = scenes_of(&document).expect("has scenes");
-        let context = Context {
-            document: None,
-            resources: None,
-            module: None,
-            scenes: &scenes,
-            is_base: false,
-            minimum_os: None,
-            plug_in: PlugIn::default(),
-            is_colour_matched: true,
-            size_classes: SizeClasses::default(),
-            frames: &Frames::default(),
-            others: &RefCell::default(),
+        let placed = placed(&document);
+        assert_eq!(placed["T"], (0.0, 0.0, 414.0, 896.0));
+        assert_eq!(placed["V"], (0.0, 0.0, 393.0, 60.0));
+    }
+
+    #[test]
+    fn a_controller_has_the_size_around_the_one_that_leads_to_it() {
+        // The first controller has a second one in a container, and that one leads to a third.
+        let size = |in_second: &str, segue: &str, in_third: &str| {
+            let document = format!(
+                "<document useTraitCollections=\"YES\"><device id=\"retina6_12\"/><scenes>\
+                 <scene><objects><viewController id=\"A\"><view key=\"view\" id=\"A-V\"><subviews>\
+                 <containerView id=\"A-C\">\
+                 <rect key=\"frame\" x=\"0\" y=\"40\" width=\"300\" height=\"500\"/><connections>\
+                 <segue id=\"A-S\" kind=\"embed\" destination=\"B\"/></connections></containerView>\
+                 </subviews></view></viewController></objects></scene>\
+                 <scene><objects><viewController id=\"B\"><view key=\"view\" id=\"B-V\"/>\
+                 {in_second}<connections><segue id=\"B-S\" {segue} destination=\"C\"/></connections>\
+                 </viewController></objects></scene>\
+                 <scene><objects><viewController id=\"C\"><view key=\"view\" id=\"C-V\"/>\
+                 {in_third}</viewController></objects></scene></scenes></document>"
+            );
+            let (.., width, height) = placed(&xml::parse(&document).expect("parses"))["C-V"];
+            (width, height)
         };
-        let frames = Frames::of_storyboard(&document, context);
-        assert_eq!(frames.placed["T"], (0.0, 0.0, 414.0, 896.0));
-        assert_eq!(frames.placed["V"], (0.0, 0.0, 393.0, 60.0));
+        let typed = "<size key=\"freeformSize\" width=\"222\" height=\"333\"/>";
+        for kind in ["show", "showDetail", "presentation", "push", "modal"] {
+            let segue = format!("kind=\"{kind}\"");
+            assert_eq!(size("", &segue, ""), (300.0, 500.0), "{kind}");
+        }
+        // The size that was typed in for a controller is only its own.
+        assert_eq!(size(typed, "kind=\"show\"", ""), (300.0, 500.0));
+        assert_eq!(size("", "kind=\"show\"", typed), (222.0, 333.0));
+        // `ibtool` does not know what a custom segue does.
+        let custom = "kind=\"custom\" customClass=\"Slide\"";
+        assert_eq!(size("", custom, ""), (393.0, 852.0));
     }
 
     #[test]
