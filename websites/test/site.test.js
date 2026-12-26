@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { pages as docs } from "../src/pages.js";
+import { summary, tagline } from "../src/site.js";
 
 const pages = ["", ...docs.map((page) => `docs/${page}/`)];
 const sitemap = readFileSync("dist/sitemap-0.xml", "utf8");
@@ -43,4 +44,11 @@ test("the start page and the coverage page have the numbers of docs/COVERAGE.md"
     const cells = readFileSync(`dist/${page}index.html`, "utf8").split("Storyboard elements</t")[1].split("</tr>")[0];
     assert.ok(cells.includes(`>${total}</td>`) && cells.includes(`>${supported}</td>`));
   }
+});
+
+// When this fails, change src/images/social.html and make public/social.png again: README.md says how.
+test("the picture says the same as the start page", () => {
+  const text = readFileSync("src/images/social.html", "utf8").replaceAll("<br>", " ");
+  assert.ok(text.includes(`<h1>A ${tagline}</h1>`));
+  assert.ok(text.includes(`<p>${summary}</p>`));
 });
