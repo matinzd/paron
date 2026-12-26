@@ -719,6 +719,12 @@ static void PrintSizeClasses(UIWindow *window, UIViewController *controller, con
             UIViewController *controller =
                 [storyboard instantiateViewControllerWithIdentifier:identifier];
             printf("== %s %s loaded\n", name.UTF8String, identifier.UTF8String);
+            // On iOS 18 and 26 its view starts another process, and the app stops when the next
+            // scene replaces the view before that process answers.
+            if ([controller isKindOfClass:UIImagePickerController.class]) {
+                PrintController(controller, 0);
+                continue;
+            }
             PrintView(controller.view, 0);
             FillCollections(controller.view, source);
             self.window.rootViewController = controller;
