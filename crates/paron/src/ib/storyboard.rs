@@ -330,6 +330,9 @@ fn compile_with(
 /// that no constraint uses: the loader takes the first view in the
 /// top-level list as the owner's view, which is what `initWithNibName:` expects.
 fn compile_xib(document: &Element, context: Context) -> Result<Nib, String> {
+    if document.name == "archive" {
+        return Err("the document has the format of Xcode 4: save it again with Xcode".to_string());
+    }
     let objects = document.child("objects").ok_or("a xib has no <objects>")?;
 
     // The placeholders name what the loader passes in.
@@ -706,10 +709,7 @@ fn compile_storyboard(document: &Element, context: Context) -> Result<CompiledSt
 
     let initial = document.attribute("initialViewController");
     let scenes = scenes_of(document)?;
-    if scenes.is_empty() {
-        return Err("the storyboard has no scenes".to_string());
-    }
-    if initial.is_some() && !scenes.iter().any(|scene| scene.is_initial) {
+    if initial.is_some() && !scenes.is_empty() && !scenes.iter().any(|scene| scene.is_initial) {
         return Err("the entry point names no scene".to_string());
     }
     let context = Context {
@@ -807,6 +807,7 @@ pub fn warnings(document: &Element, is_base: bool) -> Vec<String> {
     list_content::left_out(document, &mut warnings);
     segue::left_out(document, &mut warnings);
     connections::warn_of_lost(document, &mut warnings);
+    warn_of_missing(document, &mut warnings);
     view_guides::left_out(document, &mut warnings);
     collection::warn_of_left_out(document, &mut warnings);
     table::warn_of_left_out(document, &mut warnings);
@@ -958,10 +959,14 @@ const VIEW_PARTS: [&str; 15] = [
 ];
 
 /// Whether only the canvas of Interface Builder uses a part of an element: a simulated bar,
-/// the size to draw a view at, or the place of the view.
+/// the size to draw a view at, or the place of the view. Or whether it says nothing, like the
+/// `<animations/>` of Xcode 6.
 fn is_for_canvas(part: &Element) -> bool {
     let key = part.attribute("key").unwrap_or_default();
-    part.name.starts_with("simulated") || key.starts_with("simulated") || key == "canvasLocation"
+    part.name.starts_with("simulated")
+        || key.starts_with("simulated")
+        || key == "canvasLocation"
+        || (part.name == "animations" && part.children.is_empty())
 }
 
 /// Refuse what an element has that is not of these kinds and not under these keys.
@@ -5185,11 +5190,13 @@ const TEXT_STYLES: [(&str, f64, f64); 11] = [
     ("UICTFontTextStyleCaption2", 11.0, 11.0),
 ];
 
+fn known_text_style(name: &str) -> Option<(&'static str, f64, f64)> {
+    let mut styles = TEXT_STYLES.into_iter();
+    styles.find(|(known, ..)| *known == name)
+}
+
 fn text_style(name: &str) -> Result<(&'static str, f64, f64), String> {
-    TEXT_STYLES
-        .into_iter()
-        .find(|(known, ..)| *known == name)
-        .ok_or_else(|| format!("the text style '{name}' is not supported yet"))
+    known_text_style(name).ok_or_else(|| format!("the text style '{name}' is not supported yet"))
 }
 
 /// The size of the font an element asks for, or `default` if it asks for none.
@@ -5198,7 +5205,7 @@ fn font_size(description: Option<&Element>, default: f64) -> Result<f64, String>
         return Ok(default);
     };
     if let Some(style) = description.attribute("style") {
-        return text_style(style).map(|(_, size, _)| size);
+        return Ok(known_text_style(style).map_or(0.0, |(_, size, _)| size));
     }
     let size = number_attribute(description, "pointSize")?;
     if font_name(description).is_some() {
@@ -5225,7 +5232,9 @@ fn font_object(
     let size = font_size(description, default)?;
 
     if let Some(style) = asked("style") {
-        let (style, _, smallest) = text_style(style)?;
+        let Some((style, _, smallest)) = known_text_style(style) else {
+            return Ok(empty_font(graph));
+        };
         let (name, traits) = match style {
             "UICTFontTextStyleHeadline" => (".SFUI-Semibold", 2),
             _ => (".SFUI-Regular", 0),
@@ -5254,6 +5263,31 @@ const NO_SCALING: [(&str, Value); 3] = [
     ("UIFontPointSizeForScaling", Value::Double(0.0)),
     ("UIFontMaximumPointSizeAfterScaling", Value::Double(0.0)),
 ];
+
+/// The font of a text style that does not exist: `ibtool` writes one that says nothing.
+fn empty_font(graph: &mut Graph) -> usize {
+    let descriptor = graph.push(
+        "UIFontDescriptor",
+        vec![
+            ("UIFontDescriptorAttributes", Value::Nil),
+            ("UIFontDescriptorOptions", Value::Small(0)),
+        ],
+        false,
+    );
+    let mut attributes = vec![
+        ("UIFontName", Value::Nil),
+        ("UIFontDescriptor", at(descriptor)),
+        ("UIFontPointSize", Value::Double(0.0)),
+    ];
+    attributes.extend(NO_SCALING);
+    attributes.extend([
+        ("UIFontTraits", Value::Small(0)),
+        ("UISystemFont", Value::Flag),
+        ("NSName", Value::Nil),
+        ("NSSize", Value::Double(0.0)),
+    ]);
+    graph.push("UIFont", attributes, false)
+}
 
 /// The fonts of iOS that a document can name, each after its `UIFontTraits`.
 const SYSTEM_FONTS: &str = include_str!("system_fonts.txt");
@@ -5560,6 +5594,43 @@ fn in_resources<'a>(graph: &Graph<'a>, name: &str) -> Result<&'a Element, String
         .ok_or_else(|| format!("the document's resources lack the colour {name}"))
 }
 
+/// Name the colours and the text styles that do not exist, and that `ibtool` does not mention.
+fn warn_of_missing(document: &Element, warnings: &mut Vec<String>) {
+    let resources = document.children_named("resources");
+    let named = resources.flat_map(|resources| resources.children_named("namedColor"));
+    let named: BTreeSet<_> = named
+        .filter_map(|colour| colour.attribute("name"))
+        .collect();
+    for element in std::iter::once(document).chain(menu::descendants(document)) {
+        let id = element.attribute("id").unwrap_or("the document");
+        for colour in element.children_named("color").filter(|it| is_named(it)) {
+            let name = colour.attribute("name").unwrap_or_default();
+            if !named.contains(name) {
+                warnings.push(format!(
+                    "the document does not have the components of the colour {name} of {id}, so \
+                     the app needs the colour in its asset catalogue"
+                ));
+            }
+        }
+        let font = element.child("fontDescription");
+        let style = font.and_then(|font| font.attribute("style"));
+        if let Some(style) = style.filter(|style| known_text_style(style).is_none()) {
+            warnings.push(format!(
+                "the text style {style} of {id} does not exist, so its text has no font"
+            ));
+        }
+    }
+}
+
+/// Whether `ibtool` goes on when the document does not have a colour of an asset catalogue. It
+/// does for the tint of a storyboard and the background of a view, and stops for the others.
+fn can_be_missing(graph: &Graph, colour: &Element) -> bool {
+    let document = graph.context.document;
+    let tint = document.and_then(|document| keyed(document, "color", "tintColor"));
+    colour.attribute("key") == Some("backgroundColor")
+        || tint.is_some_and(|tint| std::ptr::eq(tint, colour))
+}
+
 /// What a `<color>` says. `background` is what white and the background of the system are
 /// called where it is.
 fn describe_colour<'a>(
@@ -5578,7 +5649,12 @@ fn describe_colour<'a>(
         return Ok((ColourName::System(name), colour));
     }
     if let Some(name) = element.attribute("name").filter(|_| is_named(element)) {
-        let described = in_resources(graph, name)?;
+        let described = match in_resources(graph, name) {
+            Err(_) if is_matched && can_be_missing(graph, element) => {
+                return Ok((ColourName::Catalogue(name), colour::UNKNOWN));
+            }
+            described => described?,
+        };
         if !is_matched {
             // `ibtool` converts it like one without a name, and so loses the name.
             let colour = colour::read_unmatched_resource(described, place)?;
@@ -7021,6 +7097,65 @@ mod tests {
     }
 
     #[test]
+    fn a_variation_can_be_for_the_mac_or_the_colours_of_the_screen_or_dark_mode() {
+        let storyboard = source("Variations.storyboard");
+        for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
+            let options = Options {
+                minimum_os: Some(target),
+                ..Options::default()
+            };
+            let compiled = compile_for(&storyboard, "", options).expect("compiles");
+            assert_same_catalogue(&compiled, &format!("{folder}Variations.storyboardc"));
+        }
+    }
+
+    #[test]
+    fn colours_and_text_styles_that_do_not_exist_are_the_ones_ibtool_writes() {
+        // It also has a bar with two equal title settings, and an empty `<animations>`.
+        let storyboard = source("Missing.storyboard");
+        for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
+            let options = Options {
+                minimum_os: Some(target),
+                ..Options::default()
+            };
+            let compiled = compile_for(&storyboard, "", options).expect("compiles");
+            assert_same_catalogue(&compiled, &format!("{folder}Missing.storyboardc"));
+        }
+        let warnings = warnings(&storyboard, false);
+        for expected in [
+            "the document does not have the components of the colour MissingTint of the document, \
+             so the app needs the colour in its asset catalogue",
+            "the document does not have the components of the colour Missing of l03-00-mis, so the \
+             app needs the colour in its asset catalogue",
+            "the text style Unknown of bt1-00-aaa does not exist, so its text has no font",
+        ] {
+            assert!(warnings.iter().any(|it| it == expected), "{warnings:?}");
+        }
+    }
+
+    #[test]
+    fn a_storyboard_without_scenes_has_only_a_list_of_no_scenes() {
+        let storyboard = xml::parse("<document><scenes/></document>").expect("parses");
+        let compiled = compile(&storyboard, "Main", None).expect("compiles");
+        let names: Vec<&str> = compiled.files.iter().map(|it| it.name.as_str()).collect();
+        assert_eq!(names, ["Info.plist"]);
+        let list = String::from_utf8_lossy(&compiled.files[0].bytes).into_owned();
+        let list: String = list.split_whitespace().collect();
+        assert!(
+            list.contains("<key>UIViewControllerIdentifiersToNibNames</key><dict/>")
+                || list.contains("<key>UIViewControllerIdentifiersToNibNames</key><dict></dict>"),
+            "{list}"
+        );
+    }
+
+    #[test]
+    fn a_document_in_the_format_of_xcode_4_is_refused_by_name() {
+        let xib = xml::parse("<archive version=\"8.00\"><data/></archive>").expect("parses");
+        let refused = compile(&xib, "Old", None).expect_err("is refused");
+        assert!(refused.contains("the format of Xcode 4"), "{refused}");
+    }
+
+    #[test]
     fn a_connection_that_leads_out_of_its_scene_is_left_out_with_a_warning() {
         // Outlets, outlet collections and actions of a controller, of views, of a cell, of a bar
         // button and of a gesture recognizer.
@@ -7945,11 +8080,8 @@ mod tests {
                 "titleBar",
             ),
             (
-                inside(
-                    "label",
-                    "<fontDescription key=\"fontDescription\" style=\"Odd\"/>",
-                ),
-                "'Odd'",
+                inside("label", "<color key=\"textColor\" name=\"Odd\"/>"),
+                "lack the colour Odd",
             ),
             (
                 inside(

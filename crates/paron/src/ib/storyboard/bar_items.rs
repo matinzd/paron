@@ -5,9 +5,9 @@
 
 use super::{
     Attributes, Graph, Scope, at, build_tree, choice, class_of, colour_of, declared_connections,
-    font_object, frame_of, guides, id_of, image_of, inset, keyed, menu, name_class, number,
-    number_attribute, rect, refuse_others, runtime_attributes, tab_bar, text_of, view_attributes,
-    view_guides,
+    font_object, frame_of, guides, id_of, image_of, inlined, inset, keyed, menu, name_class,
+    number, number_attribute, rect, refuse_others, runtime_attributes, tab_bar, text_of,
+    view_attributes, view_guides,
 };
 use crate::formats::xml::Element;
 use crate::ib::nib::Value;
@@ -660,7 +660,7 @@ fn navigation_bar(
     if element.attribute("largeTitles") == Some("YES") {
         attributes.push(("UIBarPrefersLargeTitles", Value::Empty));
     }
-    let large = text_attributes(graph, element, "largeTitleTextAttributes", true)?;
+    let large = text_attributes(graph, element, "largeTitleTextAttributes", false)?;
     attributes.extend(large.map(|large| ("UIBarLargeTitleTextAttributes", at(large))));
     if shows.controller.is_some() {
         attributes.push(("UIIsLocked", Value::Empty));
@@ -674,7 +674,7 @@ fn navigation_bar(
     attributes.extend(shows.controller.map(|owner| ("UIDelegate", at(owner))));
     let shadow = image_of(graph, element, "shadowImage")?;
     attributes.extend(shadow.map(|shadow| ("UIShadowImage", at(shadow))));
-    let title = text_attributes(graph, element, "titleTextAttributes", true)?;
+    let title = text_attributes(graph, element, "titleTextAttributes", false)?;
     attributes.extend(title.map(|title| ("UITitleTextAttributes", at(title))));
     attributes.extend([
         ("UIBarPosition", Value::Small(2)),
@@ -693,12 +693,12 @@ fn navigation_bar(
     Ok(())
 }
 
-/// How a bar draws a title, as a dictionary.
+/// How a bar draws a title, as a dictionary. An appearance has no shadow.
 fn text_attributes(
     graph: &mut Graph,
     element: &Element,
     key: &str,
-    has_shadow: bool,
+    is_of_appearance: bool,
 ) -> Result<Option<usize>, String> {
     let Some(look) = keyed(element, "textAttributes", key) else {
         return Ok(None);
@@ -720,7 +720,7 @@ fn text_attributes(
     }
     let offset = keyed(look, "offsetWrapper", "textShadowOffset");
     let colour = colour_of(graph, look, "textShadowColor")?;
-    if has_shadow && (offset.is_some() || colour.is_some()) {
+    if !is_of_appearance && (offset.is_some() || colour.is_some()) {
         let side = |name: &str| -> Result<f64, String> {
             let side = offset.map(|offset| number_attribute(offset, name));
             Ok(side.transpose()?.flatten().unwrap_or(0.0))
@@ -737,7 +737,12 @@ fn text_attributes(
         shadow.push(("NSShadowColor", colour.map_or(Value::Nil, at)));
         entries.extend([graph.string("NSShadow"), graph.add("NSShadow", shadow)]);
     }
-    Ok(Some(graph.collection("NSDictionary", &entries)))
+    // Two bars, and the two titles of one, do not share theirs. Appearances do.
+    let is_shared = is_of_appearance || entries.is_empty();
+    Ok(Some(match is_shared {
+        true => graph.collection("NSDictionary", &entries),
+        false => graph.push("NSDictionary", inlined(&entries), false),
+    }))
 }
 
 // ---- The appearances of iOS 13 ----
@@ -847,7 +852,7 @@ fn appearance(graph: &mut Graph, element: &Element) -> Result<(usize, Vec<usize>
         ("Background.Style", Value::Small(1)),
     ];
     let title = |graph: &mut Graph, key, name| -> Result<_, String> {
-        let Some(look) = text_attributes(graph, element, name, false)? else {
+        let Some(look) = text_attributes(graph, element, name, true)? else {
             return Ok(None);
         };
         let text = graph.string(" ");

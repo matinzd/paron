@@ -31,6 +31,9 @@ source is used in its place ([more](ASSETS.md)).
   container view.** Also a segue of kind `popover`, which `ibtool` compiles to one that pushes, and
   a popover that has nothing to point at, which stops `ibtool` too. The views that still get
   touches beside a popover are not in a nib: they give a warning.
+* **A variation for a device other than the Mac**, such as `userInterfaceIdiom=pad`. `ibtool`
+  writes a change that has no condition.
+* **A xib in the format of Xcode 4** (`<archive>`). Save it again with Xcode.
 * **For a size class:** the priority or the multiplier of a constraint, the image or the title of
   a button for a state, an image in an `<imageReference>`, the transparency of a view, and the
   highlighted colour of a label. With the last one, an app built with Xcode stops when it loads
@@ -153,7 +156,7 @@ All other colours have exactly the values that `ibtool` writes
 | CMYK | macOS converts it with a colour profile that `paron` does not have | the colour was picked with the CMYK sliders |
 | A system colour of macOS (`colorSpace="catalog"`) other than `textColor` | its components can change with the Mac | the element was copied from a Mac app |
 | A system colour that `paron` does not know | the table is the one of Xcode 27.2 | a newer Xcode adds a colour. Add it to `system` in `crates/paron/src/ib/colour.rs` |
-| A named colour that is not in the document's `<resources>` | its components are not known | the file was edited by hand |
+| A named colour that is not in the document's `<resources>`, except as the tint of the storyboard or the background of a view | its components are not known, and `ibtool` stops too | the file was edited by hand |
 | An sRGB, Display P3, Adobe RGB or custom calibrated RGB colour with an alpha over 1, or with a component over 1 when all are steps of 1/255 | `ibtool` packs these into bytes, and a number that is too large gives an unrelated colour | the file was edited by hand |
 
 A colour of an asset catalogue compiles. An app without an `Assets.car` shows its light mode

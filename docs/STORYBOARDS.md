@@ -704,6 +704,8 @@ A label that can shrink its text by a factor has the smallest size in quarters o
 
 * A text style has `UIIBTextStyle` in place of the descriptor and a point size of 0.
   `NSSize` is its size at the smallest setting.
+* A text style that does not exist, such as `UICTFontTextStyleSubheadline`, gives a font without a
+  name and a size, and the build prints a warning. `Missing.storyboard` in the tests has one.
 * `.AppleSystemUIFont` is the system font in its regular weight.
 * A font with a name has a descriptor with that name and its size, which is 0 if the document gives
   none. For a font of iOS, the options of the descriptor are `0x80000000`, `UIFontTraits` is 1 for
@@ -1037,6 +1039,11 @@ regular. `SizeClasses.storyboard` and `SizeClasses.xib` in the tests have what i
   constraints is not known, so for many nested ones the number can differ. The app looks the same.
 * **The most exact variation counts.** Of two that say only one size class, the width counts
   before the height.
+* **A variation can also be for** the colours of the screen (`displayGamut`), light or dark mode
+  (`userInterfaceStyle`) and the Mac (`userInterfaceIdiom=mac`), alone or together with others.
+  The list has the ones with more conditions first. `Variations.storyboard` in the tests has them,
+  and `SizeClasses` in `variation.rs` has the order. For another device, such as `pad`, `ibtool`
+  writes a change without a condition, so `paron` refuses it.
 * `UIDescendants` has everything that the changes refer to. For a guide of a view, it has the
   empty guide of the contents list and not the guide itself.
 
@@ -1256,6 +1263,9 @@ A nib holds a colour in extended sRGB (`NSColorSpace` 2) or in grey with a gamma
   `Assets.car` and takes the components when it is not there. They are the ones for light
   mode, so an app without the colour set has them in dark mode too. The build prints a
   warning when an app without an `Assets.car` uses one.
+* **A named colour that the document does not have** stops `ibtool`, except as the tint of the
+  storyboard or the background of a view. These two get the components that a named colour in
+  attributed text has, and the build prints a warning.
 
 ## What is not compiled
 
