@@ -1,8 +1,8 @@
 //! Stack views: how they arrange the views inside them.
 
 use super::{
-    Attributes, Graph, VIEW_PARTS, at, boolean, choice, keyed, number_attribute, refuse_others,
-    subviews,
+    Attributes, Graph, VIEW_PARTS, at, boolean, choice, has_margins, number_attribute,
+    refuse_others, subviews,
 };
 use crate::formats::xml::Element;
 use crate::ib::nib::Value;
@@ -17,17 +17,6 @@ pub(super) fn arranged(view: &Element) -> impl Iterator<Item = &str> {
     let stack = (!arranged.is_empty()).then_some(view);
     let placed = stack.into_iter().chain(arranged);
     placed.filter_map(|view| view.attribute("id"))
-}
-
-/// Whether the document says how much space a view keeps around what it holds.
-fn has_margins(view: &Element) -> bool {
-    keyed(view, "edgeInsets", "layoutMargins").is_some()
-        || keyed(view, "directionalEdgeInsets", "directionalLayoutMargins").is_some()
-}
-
-/// The margins of a stack view that has none of its own.
-pub(super) fn stock_margins(view: &Element) -> Option<Value> {
-    (view.name == "stackView" && !has_margins(view)).then(|| super::rect(0.0, 0.0, 0.0, 0.0))
 }
 
 /// What a stack view has after what every view has. `children` are the objects of the

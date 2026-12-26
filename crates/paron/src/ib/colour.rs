@@ -26,18 +26,25 @@ pub enum Components {
     Rgb([f64; 3]),
 }
 
+/// Where a document has a colour, which decides how `ibtool` reads it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Place {
+    /// A view of a storyboard: the numbers count to ten significant digits.
+    Storyboard,
+    Xib,
+    /// The document's `<resources>`: `ibtool` converts the colour in one step, and has
+    /// `deviceRGB` for the same as sRGB.
+    Resources,
+}
+
 /// The colour a `<color>` element describes.
-///
-/// `ibtool` reads the ones in the document's `<resources>` in another way: it takes the
-/// numbers as they are, and not to ten significant digits, converts them in one step, and
-/// has `deviceRGB` for the same as sRGB.
-pub fn read(element: &Element, in_resources: bool) -> Result<Colour, String> {
+pub fn read(element: &Element, place: Place) -> Result<Colour, String> {
+    let in_resources = place == Place::Resources;
     let number = |name| -> Result<f64, String> {
         let value = number_attribute(element, name)?.unwrap_or(0.0);
-        Ok(if in_resources {
-            value
-        } else {
-            significant(value, 10)
+        Ok(match place {
+            Place::Storyboard => significant(value, 10),
+            Place::Xib | Place::Resources => value,
         })
     };
     let solid = |value: f64| value.clamp(0.0, 1.0);

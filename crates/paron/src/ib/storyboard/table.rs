@@ -3,10 +3,10 @@
 use std::collections::BTreeMap;
 
 use super::{
-    Attributes, Context, Frame, Graph, Scene, Scope, VIEW_PARTS, at, build_view, button_background,
-    choice, colour_of, connections, connections_in, id_of, inlined, inset, keyed, named_colour,
-    number_attribute, point, proxies, rect, refuse_others, scroll, text_of, upstream_name, view_of,
-    view_tree,
+    Attributes, Context, Frame, Graph, PlugIn, Scene, Scope, VIEW_PARTS, at, build_view,
+    button_background, choice, colour_of, connections, connections_in, id_of, inlined, inset,
+    keyed, named_colour, number_attribute, point, proxies, rect, refuse_others, scroll, text_of,
+    upstream_name, view_of, view_tree,
 };
 use crate::formats::xml::Element;
 use crate::ib::colour::{self, Components};
@@ -45,7 +45,7 @@ pub(super) fn prototypes(table: &Element) -> &[Element] {
 /// The names of the labels of a cell that UIKit fills in.
 pub(super) const LABELS: [&str; 2] = ["textLabel", "detailTextLabel"];
 
-fn is_grouped(table: &Element) -> bool {
+pub(super) fn is_grouped(table: &Element) -> bool {
     matches!(table.attribute("style"), Some("grouped" | "insetGrouped"))
 }
 
@@ -114,22 +114,6 @@ pub(super) fn attributes(
         return Err("<sections> outside the table of a table view controller".to_string());
     }
 
-    // A plain table calls its background by a name of its own.
-    if !is_grouped(element)
-        && keyed(element, "color", "backgroundColor").is_some_and(|colour| {
-            ["systemColor", "cocoaTouchSystemColor"]
-                .iter()
-                .any(|name| colour.attribute(name) == Some("systemBackgroundColor"))
-        })
-    {
-        let colour = named_colour(graph, "tableBackgroundColor", Components::Grey(1.0), 1.0);
-        for (key, value) in attributes.iter_mut() {
-            if *key == "UIBackgroundColor" {
-                *value = at(colour);
-            }
-        }
-    }
-
     scroll::attributes(element, attributes)?;
 
     let style = match element.attribute("style") {
@@ -145,8 +129,9 @@ pub(super) fn attributes(
     attributes.push(("UITableViewStyle", Value::Small(style)));
     attributes.push(("UIStyle", Value::Small(style.min(1))));
     match element.attribute("separatorStyle") {
-        // `ibtool` writes a single line for every table of the style "grouped".
-        Some("none" | "singleLineEtched") if style == 1 => {
+        Some("none" | "singleLineEtched")
+            if style == 1 && graph.context.plug_in < PlugIn::GROUPED_SEPARATORS =>
+        {
             attributes.push(("UISeparatorStyle", Value::Small(1)));
             attributes.push(("UISeparatorStyleIOS5AndLater", Value::Small(1)));
         }
