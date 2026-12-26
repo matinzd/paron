@@ -1,7 +1,8 @@
 //! Which view holds a constraint, and the order of the constraints that a view holds. `ibtool` does
 //! not always leave a constraint where the document has it, and sorts the ones of each view.
 
-use super::id_of;
+use super::layout::Frames;
+use super::{id_of, variation};
 use crate::formats::xml::Element;
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
@@ -11,6 +12,9 @@ struct Object {
     holder: Option<String>,
     is_guide: bool,
     corner: [f64; 2],
+    height: f64,
+    /// Whether it is a view that is only there for some size classes.
+    is_left_out: bool,
 }
 
 /// The objects of a document, by their identifiers.
@@ -21,33 +25,45 @@ type Holders = BTreeMap<String, Object>;
 /// view. Any other constraint stays too.
 pub(super) fn settle(document: &mut Element) -> Result<(), String> {
     let mut holders = Holders::new();
-    read(document, None, &mut holders);
+    read(document, None, &Frames::default(), &mut holders);
     let mut moved = BTreeMap::new();
     take(document, &holders, &mut moved)?;
     give(document, &mut moved);
-    sort(document, &holders);
     Ok(())
 }
 
-fn read(element: &Element, holder: Option<&str>, holders: &mut Holders) {
+/// The document with the constraints of each view in the order of `ibtool`, which measures where
+/// the views are in the nib.
+pub(super) fn with_sorted_constraints(document: &Element, frames: &Frames) -> Element {
+    let mut holders = Holders::new();
+    read(document, None, frames, &mut holders);
+    let mut document = document.clone();
+    sort(&mut document, &holders);
+    document
+}
+
+fn read(element: &Element, holder: Option<&str>, frames: &Frames, holders: &mut Holders) {
     let id = element.attribute("id");
     if let Some(id) = id {
-        let frame = element.children_named("rect");
-        let frame = frame
-            .filter(|rect| rect.attribute("key") == Some("frame"))
-            .last();
-        let side = |name| frame?.attribute(name)?.parse().ok();
+        let (x, y, _, height) = frames.document_frame_of(element);
         let object = Object {
             holder: holder.map(str::to_string),
             is_guide: element.name.ends_with("LayoutGuide"),
-            corner: ["x", "y"].map(|name| side(name).unwrap_or(0.0)),
+            corner: [x, y],
+            height,
+            is_left_out: false,
         };
         // Of an identifier that is there twice, the first place counts, so that the chain of
         // holders always ends.
         holders.entry(id.to_string()).or_insert(object);
     }
     for child in &element.children {
-        read(child, id.or(holder), holders);
+        read(child, id.or(holder), frames, holders);
+    }
+    for id in variation::left_out(element) {
+        if let Some(view) = holders.get_mut(id) {
+            view.is_left_out = true;
+        }
     }
 }
 
@@ -198,14 +214,27 @@ fn other_view<'a>(constraint: &'a Element, own: &'a str) -> Option<&'a str> {
 }
 
 /// Compare two views by how far their corners are from the corner of the nearest view around both.
+/// A view that is left out is in no view. Then nothing is around both, and `ibtool` measures from
+/// the bottom of the outermost view of each.
 fn compare_views(one: &str, other: &str, holders: &Holders) -> Ordering {
-    let chains = [one, other].map(|view| chain(view, holders).collect::<Vec<_>>());
+    let chains = [one, other].map(|view| {
+        let around = |id: &&str| {
+            let object = holders.get(*id).filter(|object| !object.is_left_out);
+            object?.holder.as_deref()
+        };
+        let chain = std::iter::successors(Some(view), around);
+        chain.collect::<Vec<_>>()
+    });
     let around = chains[0].iter().find(|id| chains[1].contains(id));
     let [distance, other_distance] = chains.each_ref().map(|chain| {
         let inside = chain.iter().take_while(|id| Some(*id) != around);
         let corners = inside.filter_map(|id| Some(holders.get(*id)?.corner));
         let [x, y] = corners.fold([0.0, 0.0], |[x, y], corner| [x + corner[0], y + corner[1]]);
-        x.hypot(y)
+        let outermost = chain.last().filter(|_| around.is_none());
+        match outermost.and_then(|id| holders.get(*id)) {
+            Some(outermost) => x.hypot(2.0 * outermost.corner[1] + outermost.height - y),
+            None => x.hypot(y),
+        }
     });
     distance
         .total_cmp(&other_distance)
@@ -245,13 +274,15 @@ fn about(constraint: &Element, own: &str) -> (Kind, [Option<usize>; 2], u32, u8)
 
 #[cfg(test)]
 mod tests {
-    use super::settle;
+    use super::super::layout::Frames;
+    use super::{settle, with_sorted_constraints};
     use crate::formats::xml::{Element, parse};
 
     /// The constraints of a view with the identifier `top` after settling, in their order.
     fn settled(inside: &str) -> Vec<String> {
         let mut top = parse(&format!("<view id=\"top\">{inside}</view>")).expect("a document");
         settle(&mut top).expect("settles");
+        let top = with_sorted_constraints(&top, &Frames::default());
         let list = top.child("constraints").expect("constraints");
         let id = |constraint: &Element| constraint.attribute("id").expect("an id").to_string();
         list.children.iter().map(id).collect()

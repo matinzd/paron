@@ -224,6 +224,12 @@ pub(super) fn text_view(
         attributes.push(("UIFindInteractionEnabled", Value::Empty));
     }
     traits(graph, element, attributes)?;
+    let text_kit = match element.attribute("layoutManager") {
+        Some("textKit1") => Some(1),
+        Some("textKit2") => Some(2),
+        _ => None,
+    };
+    attributes.extend(text_kit.map(|kind| ("UITextViewTextKitCodingFlavor", Value::Small(kind))));
 
     let highlight = highlight(graph, scope, element)?;
     attributes.push(("UITextHighlightAttributes", at(highlight)));

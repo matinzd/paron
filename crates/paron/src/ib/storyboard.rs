@@ -96,7 +96,7 @@ struct Context<'a> {
     /// [`variation`].
     size_classes: SizeClasses,
     /// The views that are not where the document has them.
-    frames: &'a layout::Frames<'a>,
+    frames: &'a layout::Frames,
     /// The errors after the first one. See [`Context::try_each`].
     others: &'a RefCell<Vec<String>>,
 }
@@ -195,6 +195,19 @@ impl<'a> Context<'a> {
             .is_some_and(|document| document.attribute("useSafeAreas") == Some("YES"))
     }
 
+    /// Whether the document says that it is for a system before iOS 17. Then its views
+    /// have the old layout guides next to a safe area.
+    fn is_for_old_guides(&self) -> bool {
+        let dependencies = self
+            .document
+            .and_then(|document| document.child("dependencies"));
+        let deployment = dependencies.and_then(|dependencies| dependencies.child("deployment"));
+        let version = deployment.and_then(|deployment| deployment.attribute("version"));
+        version
+            .and_then(|version| version.parse().ok())
+            .is_some_and(|version: u32| version < 0x1100)
+    }
+
     /// Where a view is in the nib.
     fn frame_of(&self, element: &Element) -> Frame {
         self.frames.frame_of(element)
@@ -291,12 +304,12 @@ fn compile_with(
         table::settle(&mut document, false);
         outlet_collections::settle(&mut document);
     }
+    table::put_own_views_first(&mut document);
     collection::name_content_views(&mut document)?;
     list_content::settle(&mut document)?;
     picker::place_refresh_controls(&mut document)?;
     controller::add_navigation_bars(&mut document)?;
     layout::place_insets(&mut document, None);
-    let document = &document;
     let context = Context {
         document: None,
         resources: document.child("resources"),
@@ -304,12 +317,15 @@ fn compile_with(
         scenes: &[],
         is_base: options.is_base,
         minimum_os: options.minimum_os,
-        plug_in: PlugIn::of(document),
+        plug_in: PlugIn::of(&document),
         is_colour_matched: document.attribute("colorMatched") == Some("YES"),
         size_classes,
         frames: &layout::Frames::default(),
         others,
     };
+    let frames = &layout::Frames::of(&document, context)?;
+    let context = Context { frames, ..context };
+    let document = &holders::with_sorted_constraints(&document, frames);
     if !is_storyboard {
         let nib = compile_xib(document, context)?;
         return Ok(CompiledStoryboard {
@@ -359,11 +375,7 @@ fn compile_xib(document: &Element, context: Context) -> Result<Nib, String> {
     let controllers: Vec<Scene> = controllers
         .map(|controller| Scene::of_xib(objects, controller))
         .collect::<Result<_, String>>()?;
-    let frames = layout::Frames::of_xib(document, &roots, context);
-    let mut graph = Graph::new(Context {
-        frames: &frames,
-        ..context
-    });
+    let mut graph = Graph::new(context);
     let mut proxies = proxies(&mut graph, &placeholders).into_iter();
     // The objects can be anywhere between the placeholders.
     let mut top_level = Vec::new();
@@ -774,11 +786,6 @@ fn compile_storyboard(document: &Element, context: Context) -> Result<CompiledSt
         scenes: &scenes,
         ..context
     };
-    let frames = layout::Frames::of_storyboard(document, context);
-    let context = Context {
-        frames: &frames,
-        ..context
-    };
     let Reachable { listed, loaded } = reachable(context)?;
 
     let mut files = Vec::new();
@@ -1137,6 +1144,9 @@ struct Graph<'a> {
     ids: BTreeMap<String, usize>,
     /// What each object holds that the nib lists as objects of their own.
     contents: BTreeMap<usize, Vec<usize>>,
+    /// The views and constraints that are not there where the lists of the size classes are not
+    /// read.
+    absent: BTreeSet<usize>,
     /// The margins of the views that have some of their own.
     margins: BTreeMap<usize, Margins>,
     /// The properties the document sets by name once the objects exist, each with its
@@ -1177,6 +1187,7 @@ impl<'a> Graph<'a> {
             objects: Vec::new(),
             ids: BTreeMap::new(),
             contents: BTreeMap::new(),
+            absent: BTreeSet::new(),
             margins: BTreeMap::new(),
             runtime_attributes: Vec::new(),
             accessibility: Vec::new(),
@@ -1334,15 +1345,30 @@ impl<'a> Graph<'a> {
     /// The objects the nib lists: the ones at the top, what each of those holds, and
     /// so on down.
     fn listed(&self, top_level: &[usize]) -> Vec<usize> {
-        let mut listed = top_level.to_vec();
+        self.by_level(top_level, |_| {})
+    }
+
+    /// The same objects as `ibtool` numbers them: at each level, the ones that are not there come
+    /// after the others. For a view in a view that is not there, `ibtool` can have another number.
+    fn numbered(&self, top_level: &[usize]) -> Vec<usize> {
+        self.by_level(top_level, |level| {
+            level.sort_by_key(|object| self.absent.contains(object));
+        })
+    }
+
+    fn by_level(&self, top_level: &[usize], arrange: impl Fn(&mut Vec<usize>)) -> Vec<usize> {
+        let mut objects = Vec::new();
         let mut seen: BTreeSet<usize> = top_level.iter().copied().collect();
-        let mut next = 0;
-        while let Some(object) = listed.get(next) {
-            let contents = self.contents.get(object).into_iter().flatten();
-            listed.extend(contents.filter(|object| seen.insert(**object)));
-            next += 1;
+        let mut level = top_level.to_vec();
+        while !level.is_empty() {
+            let contents = level.iter().filter_map(|object| self.contents.get(object));
+            let contents = contents.flatten().copied();
+            let mut next = contents.filter(|object| seen.insert(*object)).collect();
+            arrange(&mut next);
+            objects.append(&mut level);
+            level = next;
         }
-        listed
+        objects
     }
 
     /// Fill in the root with the lists it points at, and build the nib.
@@ -1357,8 +1383,9 @@ impl<'a> Graph<'a> {
         let accessibility = self.collection("NSArray", &accessibility);
         // `ibtool` counts the objects from one, and sorts the numbers as text: 10 comes
         // before 2.
+        let numbered = self.numbered(top_level);
         let number = |object: &usize| {
-            let position = objects.iter().position(|other| other == object);
+            let position = numbered.iter().position(|other| other == object);
             position.map(|position| (position + 1).to_string())
         };
         let mut runtime_attributes = std::mem::take(&mut self.runtime_attributes);
@@ -3241,15 +3268,21 @@ fn build_view(
         safe_area(element).is_some() || (can_have_safe_area && graph.context.uses_safe_areas());
     let has_old_guides = has_guides && !graph.context.is_xib();
     let guides = match scope.scene.filter(|_| has_old_guides) {
-        Some(scene) => guides::build(graph, scene, object, has_safe_area)?,
+        Some(scene) => {
+            let is_enough = has_safe_area && !graph.context.is_for_old_guides();
+            guides::build(graph, scene, object, is_enough)?
+        }
         None => collection::built(graph, element)?,
     };
     let absent = variation::absent_views(graph.context.size_classes, element)?;
-    let absent: Vec<_> = absent.iter().filter_map(|id| graph.ids.get(*id)).collect();
+    let absent: Vec<usize> = absent
+        .iter()
+        .filter_map(|id| graph.ids.get(*id).copied())
+        .collect();
     let mut installed_views = children.clone();
     let refresh = picker::refresh_control_of(element).map(id_of).transpose()?;
     let refresh = refresh.map(|id| graph.ids[id]);
-    installed_views.retain(|view| !absent.contains(&view) && Some(*view) != refresh);
+    installed_views.retain(|view| !absent.contains(view) && Some(*view) != refresh);
     let segments = picker::segments(graph, element)?;
     let drawn_segments = picker::drawn(element, &segments)?;
     let (mut attributes, held) = view_attributes(
@@ -3295,7 +3328,7 @@ fn build_view(
         }
         _ => controls::attributes(graph, element, &segments, &mut attributes)?,
     }
-    let (absent, installed) = variation::installed_constraints(graph, element, &scope.presence)?;
+    let own_constraints = variation::own_constraints(graph, element, &scope.presence)?;
     let in_bar = bar_items::views(bar_items::held(element));
     let in_bar = in_bar.into_iter().map(|view| Ok(graph.ids[id_of(view)?]));
     let in_bar = in_bar.collect::<Result<Vec<_>, String>>()?;
@@ -3319,7 +3352,7 @@ fn build_view(
         },
         installed_views,
         constraints: held,
-        installed: installed.clone(),
+        installed: own_constraints.installed.clone(),
         kind,
     };
     variation::view(graph, scope, element, can_hold)?;
@@ -3347,8 +3380,9 @@ fn build_view(
     }
     contents.extend(first);
     let before = contents.len();
-    contents.extend(absent);
-    contents.extend(installed);
+    contents.extend(&own_constraints.listed);
+    graph.absent.extend(own_constraints.absent);
+    graph.absent.extend(absent);
     let own_constraints = contents.len() - before;
     contents.extend(&guides.guides);
     match element.name.as_str() {
@@ -3515,6 +3549,16 @@ fn view_attributes(
     if let Some(alpha) = is_dimmed.then_some(0.5).or(alpha) {
         attributes.push(("UIAlpha", Value::Number(alpha as f32)));
     }
+    if let Some(stretch) = keyed(element, "rect", "contentStretch") {
+        let part = |name| Ok::<_, String>(number_attribute(stretch, name)?.unwrap_or(0.0));
+        let stretch = [part("x")?, part("y")?, part("width")?, part("height")?];
+        // The whole view is what it has without the setting.
+        let mut sides = stretch.into_iter().zip([0.0, 0.0, 1.0, 1.0]);
+        if !sides.all(|(side, whole)| same(side, whole)) {
+            let [x, y, width, height] = stretch;
+            attributes.push(("UIContentStretch", rect(x, y, width, height)));
+        }
+    }
     if is("clearsContextBeforeDrawing", "NO") {
         attributes.push(("UIClearsContextBeforeDrawing", Value::Flag));
     }
@@ -3550,7 +3594,7 @@ fn view_attributes(
     let held = constraints(element)
         .map(|element| constraint(graph, element, object))
         .collect::<Result<Vec<_>, _>>()?;
-    let (_, installed) = variation::installed_constraints(graph, element, &scope.presence)?;
+    let installed = variation::own_constraints(graph, element, &scope.presence)?.installed;
     let own = [(&*guides.constraints), &installed].concat();
     if !own.is_empty() {
         let array = graph.collection("NSMutableArray", &own);
@@ -5677,6 +5721,9 @@ fn read_colour<'a>(
     if is_in_text && is_matched && is_named(colour) && !graph.context.is_xib() {
         described.1 = colour::UNKNOWN;
     }
+    if key == "backgroundColor" && table::says_its_own_background(element, described) {
+        return Ok(None);
+    }
     Ok(Some(described))
 }
 
@@ -6203,6 +6250,7 @@ mod tests {
             objects: Vec::new(),
             ids: BTreeMap::new(),
             contents: BTreeMap::new(),
+            absent: BTreeSet::new(),
             margins: BTreeMap::new(),
             runtime_attributes: Vec::new(),
             accessibility: Vec::new(),
@@ -7290,6 +7338,48 @@ mod tests {
             let compiled = compile_for(&source("Pads.storyboard"), "", options);
             let compiled = compiled.expect("compiles");
             assert_same_catalogue(&compiled, &format!("{folder}Pads.storyboardc"));
+        }
+    }
+
+    #[test]
+    fn a_storyboard_for_a_system_before_ios_17_has_the_old_guides_too() {
+        for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
+            let options = Options {
+                minimum_os: Some(target),
+                ..Options::default()
+            };
+            let compiled = compile_for(&source("OldGuides.storyboard"), "", options);
+            let compiled = compiled.expect("compiles");
+            assert_same_catalogue(&compiled, &format!("{folder}OldGuides.storyboardc"));
+        }
+        // Measured with ibtool: iOS 16 has them, and iOS 17 does not.
+        let text = source_text("OldGuides.storyboard");
+        let has_guides = |version: &str| {
+            let text = text.replace("version=\"2304\"", &format!("version=\"{version}\""));
+            let document = xml::parse(&text).expect("parses");
+            let compiled = compile(&document, "", None).expect("compiles");
+            let bytes = compiled.files.iter().map(|file| file.bytes.as_slice());
+            bytes
+                .flat_map(|bytes| bytes.windows(14))
+                .any(|part| part == b"_UILayoutGuide")
+        };
+        assert_eq!(["4096", "4352"].map(has_guides), [true, false]);
+    }
+
+    #[test]
+    fn details_of_real_projects_are_the_same_in_every_place() {
+        // A table that says the colour which it has without it, the TextKit of a text view, a cell
+        // whose switch is before its text, and views that only a wide screen has.
+        for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
+            let options = Options {
+                minimum_os: Some(target),
+                ..Options::default()
+            };
+            let compiled = compile_for(&source("Details.xib"), "Details", options);
+            let ours = &compiled.expect("compiles").files[0].bytes;
+            let ours = Nib::parse(ours).expect("our nib parses");
+            let theirs = compiled_by_ibtool(&format!("{folder}Details.nib"));
+            assert_eq!(lines(&ours), lines(&theirs), "{folder}");
         }
     }
 
@@ -8825,6 +8915,26 @@ mod tests {
             let refused = settle(source, inside).expect_err("is refused");
             assert!(refused.contains(expected), "{refused}");
         }
+    }
+
+    #[test]
+    fn a_preview_in_a_list_in_a_reused_cell_is_refused_by_name() {
+        // The controller, which registers the list, is not in the nib of the cell.
+        let settle = |holder: &str| {
+            let text = format!(
+                "<tableView id=\"T-1\"><{holder}><tableViewCell id=\"C-1\"><collectionView \
+                 id=\"L-1\"><cells><collectionViewCell id=\"V-1\"><connections><segue id=\"S-1\" \
+                 kind=\"show\" destination=\"D-1\"><segue key=\"commit\" \
+                 inheritsFrom=\"parent\" id=\"C-2\"/><segue key=\"preview\" \
+                 inheritsFrom=\"commit\" id=\"P-1\"/></segue></connections>\
+                 </collectionViewCell></cells></collectionView></tableViewCell></{holder}>\
+                 </tableView>"
+            );
+            previewing::settle(&mut xml::parse(&text).expect("parses"))
+        };
+        assert_eq!(settle("cells"), Ok(()));
+        let refused = settle("prototypes").expect_err("is refused");
+        assert!(refused.contains("in the <collectionView> L-1, which is in a cell"));
     }
 
     #[test]

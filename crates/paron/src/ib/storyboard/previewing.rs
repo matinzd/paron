@@ -24,19 +24,32 @@ pub(super) const KIND: &str = "previewing";
 
 /// Take both segues out of each segue that has them, and add what a nib has for them.
 pub(super) fn settle(document: &mut Element) -> Result<(), String> {
-    settle_inside(document, false).map(|_| ())
+    settle_inside(document, false, false).map(|_| ())
 }
 
 /// Returns whether the table or the collection view around the element needs a registrant.
-fn settle_inside(element: &mut Element, is_in_list: bool) -> Result<bool, String> {
+/// `is_reused` is whether the element is in a cell that has a nib of its own.
+fn settle_inside(element: &mut Element, is_in_list: bool, is_reused: bool) -> Result<bool, String> {
     let is_list = matches!(element.name.as_str(), "tableView" | "collectionView");
     let mut is_needed = false;
     for child in &mut element.children {
-        is_needed |= settle_inside(child, is_in_list || is_list)?;
+        let holds_cells = matches!(
+            (element.name.as_str(), child.name.as_str()),
+            ("tableView", "prototypes") | ("collectionView", "cells" | "collectionReusableView")
+        );
+        is_needed |= settle_inside(child, is_in_list || is_list, is_reused || holds_cells)?;
     }
     let has_preview = take_previews(element)?;
     if (is_list && is_needed) || (has_preview && !is_in_list) {
-        let registrant = named(REGISTRANT, format!("{}-registrant", id_of(element)?));
+        let id = id_of(element)?;
+        if is_reused {
+            return Err(format!(
+                "a <segue> with a preview is in the <{}> {id}, which is in a cell that is reused. \
+                 This stops ibtool too",
+                element.name
+            ));
+        }
+        let registrant = named(REGISTRANT, format!("{id}-registrant"));
         connections_of(element).push(registrant);
     }
     Ok(!is_list && (is_needed || (has_preview && is_in_list)))

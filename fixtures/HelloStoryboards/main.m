@@ -784,6 +784,25 @@ static void PressViews(UIView *view, id<SampleRegistrant> registrant) {
 @implementation SampleConstraint
 @end
 
+// What Details.xib has and the views do not show: the TextKit of a text view, and the view that gets
+// a touch where a switch and the text of its cell overlap.
+static void PrintDetails(UIView *view) {
+    if ([view isKindOfClass:UITextView.class]) {
+        printf("  TextKit %d\n", ((UITextView *)view).textLayoutManager ? 2 : 1);
+    }
+    if ([view isKindOfClass:UITableViewCell.class]) {
+        UIView *contents = ((UITableViewCell *)view).contentView;
+        for (UIView *part in contents.subviews) {
+            CGPoint centre = [view convertPoint:part.center fromView:contents];
+            UIView *hit = [view hitTest:centre withEvent:nil];
+            printf("  a touch on a %s goes to a %s\n", NSStringFromClass(part.class).UTF8String,
+                   NSStringFromClass(hit.class).UTF8String);
+        }
+        return;
+    }
+    for (UIView *subview in view.subviews) PrintDetails(subview);
+}
+
 // The controller of Holders.storyboard. Its document leaves these constraints in views that are
 // not always the ones that get them in the nib.
 @interface SampleHolders : UIViewController
@@ -1067,6 +1086,12 @@ static void PrintSizeClasses(UIWindow *window, UIViewController *controller, con
             printf("  badge %s item %s panel %d\n", first.badge.text.UTF8String,
                    first.item.title.UTF8String, first.panel == first.navigationItem.titleView);
         }
+    }
+    nib = [UINib nibWithNibName:@"Details" bundle:nil];
+    for (UIView *view in [nib instantiateWithOwner:owner options:nil]) {
+        printf("== Details.xib has a %s\n", NSStringFromClass(view.class).UTF8String);
+        PrintView(view, 0);
+        PrintDetails(view);
     }
     printf("DONE\n");
     exit(0);

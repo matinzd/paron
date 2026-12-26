@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::{
     Attributes, Graph, Margins, Scope, at, choice, class_for_element, constraints, describe_colour,
     described_colour, font_object, id_of, image_of, is_nil, keyed, label_colour, number_attribute,
-    parts, stack, text, title_size,
+    parts, stack, table, text, title_size,
 };
 use crate::formats::xml::Element;
 use crate::ib::nib::Value;
@@ -426,19 +426,29 @@ pub(super) fn has_masks(element: &Element) -> bool {
     })
 }
 
-/// The constraints of an element that are not there where the lists are not read, and the
-/// ones that are. `views` says which views there are.
-pub(super) fn installed_constraints(
+/// The constraints that an element holds.
+pub(super) struct OwnConstraints {
+    pub(super) listed: Vec<usize>,
+    /// The ones that are there where the lists of the size classes are not read.
+    pub(super) installed: Vec<usize>,
+    /// The others.
+    pub(super) absent: Vec<usize>,
+}
+
+/// The constraints of an element. `views` says which views there are.
+pub(super) fn own_constraints(
     graph: &Graph,
     element: &Element,
     views: &Presence,
-) -> Result<(Vec<usize>, Vec<usize>), String> {
+) -> Result<OwnConstraints, String> {
     let classes = graph.context.size_classes;
     let mut own = Presence::default();
     own.read(element, "constraints")?;
-    let (mut absent, mut installed) = (Vec::new(), Vec::new());
+    let (mut listed, mut installed, mut absent) = (Vec::new(), Vec::new(), Vec::new());
     for constraint in constraints(element) {
         let id = id_of(constraint)?;
+        let object = graph.ids[id];
+        listed.push(object);
         let is_there = own.is_there(id, classes)
             && related(element, constraint).all(|view| views.is_there(view, classes));
         let list = if is_there {
@@ -446,9 +456,13 @@ pub(super) fn installed_constraints(
         } else {
             &mut absent
         };
-        list.push(graph.ids[id]);
+        list.push(object);
     }
-    Ok((absent, installed))
+    Ok(OwnConstraints {
+        listed,
+        installed,
+        absent,
+    })
 }
 
 /// Note what changes in a view, which can hold `held`.
@@ -727,7 +741,11 @@ fn value(
             (Some(colour), ..) => {
                 let place = graph.context.colour_place();
                 let (name, colour) = describe_colour(graph, colour, None, place)?;
-                Some(described_colour(graph, name, &colour))
+                let is_background = path == "backgroundColor" && is_own;
+                match is_background && table::says_its_own_background(view, (name, colour)) {
+                    true => None,
+                    false => Some(described_colour(graph, name, &colour)),
+                }
             }
             (None, "label", _) if is_nil(element, path) => None,
             (None, "label" | "textField", "textColor") => Some(label_colour(graph)),

@@ -3,14 +3,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{
-    Attributes, Context, Frame, Graph, PlugIn, Scene, Scope, VIEW_PARTS, at, build_tree,
-    build_view, button_background, choice, collection, colour_of, connections, connections_in,
-    has_margins, id_of, ids, inlined, inset, keyed, list_content, named_colour, number_attribute,
-    point, previewing, proxies, rect, refuse_others, scroll, settings, starts_cell, text_of,
-    upstream_name, variation, view_of, walk,
+    Attributes, ColourName, Context, Frame, Graph, PlugIn, Scene, Scope, VIEW_PARTS, at,
+    build_tree, build_view, button_background, choice, collection, colour_of, connections,
+    connections_in, has_margins, id_of, ids, inlined, inset, keyed, list_content, named_colour,
+    number_attribute, point, previewing, proxies, rect, refuse_others, scroll, settings,
+    starts_cell, text_of, upstream_name, variation, view_of, walk,
 };
 use crate::formats::xml::Element;
-use crate::ib::colour::{self, Components};
+use crate::ib::colour::{self, Colour, Components};
 use crate::ib::nib::{Nib, Value};
 
 /// A header or a footer of the whole table.
@@ -73,6 +73,25 @@ pub(super) fn settle(element: &mut Element, is_in_cell: bool) {
     }
 }
 
+/// Put the texts and the image of each cell with a style below its other views, as a cell does when
+/// it adds them itself.
+pub(super) fn put_own_views_first(element: &mut Element) {
+    if element.name == "tableViewCell" {
+        let own = ["textLabel", "detailTextLabel", "imageView"];
+        let own = own.map(|name| element.attribute(name).map(str::to_string));
+        let contents = element.children.iter_mut();
+        let contents = contents.filter(|child| child.name == "tableViewCellContentView");
+        let parts = contents.flat_map(|contents| &mut contents.children);
+        for views in parts.filter(|part| part.name == "subviews") {
+            views.children.sort_by_key(|view| {
+                let id = view.attribute("id").map(str::to_string);
+                id.is_none() || !own.contains(&id)
+            });
+        }
+    }
+    element.children.iter_mut().for_each(put_own_views_first);
+}
+
 /// Put the header and then the footer of a table, if they are cells, before its prototypes.
 fn move_bars(table: &mut Element) {
     let mut cells = Vec::new();
@@ -117,11 +136,31 @@ pub(super) fn is_grouped(table: &Element) -> bool {
     matches!(table.attribute("style"), Some("grouped" | "insetGrouped"))
 }
 
+pub(super) const GROUPED_BACKGROUND: &str = "systemGroupedBackgroundColor";
+
 /// The background of a table that has none of its own.
 pub(super) fn background(graph: &mut Graph, table: &Element) -> Option<usize> {
-    let name = "systemGroupedBackgroundColor";
-    let colour = colour::system(name).filter(|_| is_grouped(table))?;
-    Some(named_colour(graph, name, colour.components, colour.alpha))
+    let colour = colour::system(GROUPED_BACKGROUND).filter(|_| is_grouped(table))?;
+    Some(named_colour(
+        graph,
+        GROUPED_BACKGROUND,
+        colour.components,
+        colour.alpha,
+    ))
+}
+
+/// Whether a colour without a name is the one that a table with the style `grouped` has without it.
+/// `ibtool` compares them as floats, and not for `insetGrouped`.
+pub(super) fn says_its_own_background(table: &Element, colour: (ColourName, Colour)) -> bool {
+    let parts = |colour: Colour| match colour.components {
+        Components::Rgb(parts) => Some((parts.map(|part| part as f32), colour.alpha as f32)),
+        Components::Grey(_) => None,
+    };
+    let (ColourName::None, colour) = colour else {
+        return false;
+    };
+    let is_grouped = table.name == "tableView" && table.attribute("style") == Some("grouped");
+    is_grouped && parts(colour) == colour::system(GROUPED_BACKGROUND).and_then(parts)
 }
 
 /// Where a header, a footer or the refresh control of the whole table is. The document's top is
