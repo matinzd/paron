@@ -280,7 +280,7 @@ fn compile_with(
     variation::settle(&mut document, size_classes);
     background::remove_left_out(&mut document);
     if is_storyboard {
-        table::settle(&mut document);
+        table::settle(&mut document, false);
     }
     collection::name_content_views(&mut document)?;
     list_content::settle(&mut document)?;
@@ -362,7 +362,7 @@ fn compile_xib(document: &Element, context: Context) -> Result<Nib, String> {
             settings(&mut graph, &in_document(object))?;
         }
     }
-    let connections = connections(&mut graph, objects, None)?;
+    let connections = connections(&mut graph, objects, in_document(objects), None)?;
     graph.finish(&top_level, &connections)
 }
 
@@ -553,8 +553,8 @@ impl<'a> Scene<'a> {
     fn beside_sources(&self, is_mirrored: bool) -> Result<Vec<&'a Element>, String> {
         let mut order = self.beside.clone();
         for element in self.beside.iter().rev() {
-            sources(element, false)?; // Refuses what is not supported.
-            order.extend(&walk(element, is_mirrored)[1..]);
+            refuse_other_sources(element)?;
+            order.extend(&walk(element, false, is_mirrored)[1..]);
         }
         Ok(order)
     }
@@ -586,27 +586,49 @@ impl<'a> Scene<'a> {
     /// Everything that the connections of the view's nib and of its cells have at an end, in
     /// the order in which `ibtool` counts what is outside a nib.
     fn connected(&self) -> Result<Vec<&'a str>, String> {
-        sources(self.controller, false)?; // Refuses what is not supported.
-        let bars = bar_items::order(self.controller);
-        let mut sources = [mirrored(self.controller), bars].concat();
-        let views = sources.iter().copied();
-        let apart = views.flat_map(|view| prototypes(view).chain(left_out(view)));
-        let apart: Vec<&Element> = apart.collect();
-        let bars = sources.split_off(sources.len() - bar_items::order(self.controller).len());
+        refuse_other_sources(self.controller)?;
+        let mut sources = with_cells(self.controller, true);
         sources.extend(self.beside_sources(true)?);
-        sources.extend(bars);
-        sources.extend(apart.into_iter().rev().flat_map(from_the_last));
+        sources.extend(bar_items::order(self.controller));
         let anchors = self.anchors(&self.in_controller_nib(), false);
-        self.ends_of(sources, &by_depth(self.controller)[1..], &anchors)
+        self.ends_of(
+            &self.parts(),
+            sources,
+            &by_depth(self.controller, false)[1..],
+            &anchors,
+        )
     }
 
-    /// The same for the nib of one cell of a table or a collection view.
-    fn connected_to_cell(&self, cell: &'a Element) -> Result<Vec<&'a str>, String> {
-        self.ends_of(from_the_last(cell), &by_depth(cell), &[])
+    /// The same for the nib of one cell of a table or a collection view, which the nib of
+    /// `holders` has inside.
+    fn connected_to_cell(
+        &self,
+        cell: &'a Element,
+        holders: &[&'a Element],
+    ) -> Result<Vec<&'a str>, String> {
+        let is_in_cell = self.is_in_cell(cell);
+        let sources = with_cells(cell, !is_in_cell);
+        self.ends_of(holders, sources, &by_depth(cell, is_in_cell), &[])
     }
 
+    /// Whether an odd number of cells is around what a cell holds, with that cell.
+    fn is_in_cell(&self, cell: &Element) -> bool {
+        fn find(holder: &Element, cell: &Element, is_in_cell: bool) -> Option<bool> {
+            holder.children.iter().find_map(|child| {
+                let is_in_cell = is_in_cell != starts_cell(&holder.name, child);
+                if std::ptr::eq(child, cell) {
+                    return Some(is_in_cell);
+                }
+                find(child, cell, is_in_cell)
+            })
+        }
+        find(self.element, cell, false).unwrap_or_default()
+    }
+
+    /// `holders` are what the nib itself has. Only their classes count for the order.
     fn ends_of(
         &self,
+        holders: &[&'a Element],
         sources: Vec<&'a Element>,
         triggering: &[&'a Element],
         anchors: &[(&'static str, &'a str, &'a str)],
@@ -627,7 +649,7 @@ impl<'a> Scene<'a> {
         let segues = self.segues();
         let is_segue = |id: &str| segues.iter().any(|it| it.attribute("id") == Some(id));
         let mut ends = Vec::new();
-        for id in wires.sorted_for(self).ends() {
+        for id in wires.sorted_from(self.id, holders).ends() {
             if (points.contains(id) || !is_segue(id)) && !ends.contains(&id) {
                 ends.push(id);
             }
@@ -761,7 +783,7 @@ pub fn warnings(document: &Element, is_base: bool) -> Vec<String> {
     let mut document = without_unused_scenes(document);
     text::settle(&mut document);
     if document.child("scenes").is_some() {
-        table::settle(&mut document);
+        table::settle(&mut document, false);
     }
     let mut warnings = Vec::new();
     let document = &document;
@@ -1575,9 +1597,8 @@ fn connections_in(element: &Element) -> Vec<(&Element, &Element)> {
 }
 
 /// The views an element holds, the sections of a table, and the objects at the top of a
-/// xib. `ibtool` has the cells of a section, and everything inside a cell, from the last to
-/// the first.
-fn held_views(element: &Element, is_in_cell: bool) -> Vec<&Element> {
+/// xib. `ibtool` has the cells of a section from the last to the first.
+fn held_views(element: &Element) -> Vec<&Element> {
     match element.name.as_str() {
         "objects" => element.children.iter().collect(),
         "tableView" => {
@@ -1597,35 +1618,38 @@ fn held_views(element: &Element, is_in_cell: bool) -> Vec<&Element> {
         _ => {
             let mut held = bar_items::held(element);
             held.extend(subviews(element));
-            if is_in_cell {
-                held.reverse();
-            }
             held
         }
     }
 }
 
-/// An element and the views inside it, each after every view that is less deep. The cells a
-/// program asks a table for come after all the others.
-fn by_depth(root: &Element) -> Vec<&Element> {
-    fn levels(root: &Element) -> Vec<&Element> {
-        let mut order = vec![(root, false)];
-        let mut next = 0;
-        while let Some((element, is_in_cell)) = order.get(next).copied() {
-            let is_in_cell = is_in_cell || element.name == "tableViewCell";
-            let held = held_views(element, is_in_cell);
-            order.extend(held.into_iter().map(|view| (view, is_in_cell)));
-            next += 1;
+/// An element and the views inside it, each after every view that is less deep. The cells
+/// that programs ask for come after all the others, and the cells inside them later still.
+/// `is_in_cell` is the one of [`walk`].
+fn by_depth(root: &Element, is_in_cell: bool) -> Vec<&Element> {
+    let mut order = Vec::new();
+    let mut roots = vec![(root, is_in_cell)];
+    while !roots.is_empty() {
+        let mut cells = Vec::new();
+        for root in roots {
+            let mut views = vec![root];
+            let mut next = 0;
+            while let Some((element, is_in_cell)) = views.get(next).copied() {
+                let mut held = held_views(element);
+                let mut own: Vec<&Element> = prototypes(element).collect();
+                if is_in_cell {
+                    held.reverse();
+                    own.reverse();
+                }
+                cells.extend(own.into_iter().map(|cell| (cell, !is_in_cell)));
+                let is_in_cell = is_in_cell != (element.name == "tableViewSection");
+                views.extend(held.into_iter().map(|view| (view, is_in_cell)));
+                next += 1;
+            }
+            order.extend(views.into_iter().map(|(element, _)| element));
         }
-        order.into_iter().map(|(element, _)| element).collect()
+        roots = cells;
     }
-    let mut order = levels(root);
-    let views = order.iter();
-    let apart: Vec<&Element> = views
-        .flat_map(|view| prototypes(view))
-        .flat_map(levels)
-        .collect();
-    order.extend(apart);
     order
 }
 
@@ -1634,56 +1658,75 @@ fn prototypes(view: &Element) -> impl Iterator<Item = &Element> {
     table::prototypes(view).chain(collection::prototypes(view))
 }
 
+/// Everything inside an element, also in the cells that have a nib of their own or would have
+/// one. This is the order in which `ibtool` counts what is outside a nib: what one view holds,
+/// and then what each of those holds, the last of them first.
+fn with_cells(root: &Element, is_reversed: bool) -> Vec<&Element> {
+    let mut order = vec![root];
+    let mut pending = vec![root];
+    while let Some(element) = pending.pop() {
+        let mut held = held_views(element);
+        held.extend(table::declared(element).chain(collection::parts(element)));
+        if is_reversed && element.name != "tableViewSection" {
+            held.reverse();
+        }
+        order.extend(&held);
+        pending.extend(held);
+    }
+    order
+}
+
 /// The views that a program cannot ask for, because they have no reuse identifier.
 fn left_out(view: &Element) -> impl Iterator<Item = &Element> {
     table::left_out(view).chain(collection::left_out(view))
 }
 
-/// An element and the views inside it, in the order `ibtool` takes connections that are
-/// otherwise equal, and accessibility settings. For a xib it is the document's.
-fn settings_order(root: &Element, is_xib: bool) -> Vec<&Element> {
-    if is_xib {
-        in_document(root)
-    } else {
-        from_the_last(root)
-    }
-}
-
 /// An element and the views inside it, each before what it holds.
 fn in_document(root: &Element) -> Vec<&Element> {
     let mut order = vec![root];
-    order.extend(held_views(root, false).into_iter().flat_map(in_document));
+    order.extend(held_views(root).into_iter().flat_map(in_document));
     order
 }
 
 /// An element and the views inside it: what one holds together, and then what each of
-/// those holds, the last of them first.
+/// those holds, the last of them first. `ibtool` takes connections that are otherwise equal in
+/// this order, and accessibility settings. In a xib it takes them [`in_document`].
 fn from_the_last(root: &Element) -> Vec<&Element> {
-    walk(root, false)
+    walk(root, false, false)
 }
 
-/// [`from_the_last`] for a document that has the views the other way round.
-fn mirrored(root: &Element) -> Vec<&Element> {
-    walk(root, true)
+/// Whether one more cell is around a view than around what holds it, by the name of the holder.
+/// In a cell, `ibtool` has the views the other way round, and in a cell inside that one the
+/// first way again. A cell that is an ordinary header or subview does not count, and a view
+/// beside a controller counts as a cell.
+fn starts_cell(holder: &str, view: &Element) -> bool {
+    match holder {
+        "prototypes" | "cells" => true,
+        "collectionView" => view.name == "collectionReusableView",
+        "objects" => !controller::is_controller(view),
+        _ => false,
+    }
 }
 
-fn walk(root: &Element, is_mirrored: bool) -> Vec<&Element> {
+/// `is_in_cell` is whether an odd number of cells is around what the root holds.
+fn walk(root: &Element, is_in_cell: bool, is_mirrored: bool) -> Vec<&Element> {
     let mut order = vec![root];
-    let mut pending = vec![(root, false)];
+    let mut pending = vec![(root, is_in_cell)];
     while let Some((element, is_in_cell)) = pending.pop() {
-        let is_in_cell = is_in_cell || element.name == "tableViewCell";
         let mut held = if element.name == "tableView" {
-            pending.extend(table::sections(element).iter().rev().map(|it| (it, false)));
+            let sections = table::sections(element).iter().rev();
+            pending.extend(sections.map(|section| (section, is_in_cell)));
             let refresh = picker::refresh_control_of(element).into_iter();
             refresh.chain(table::bars(element)).collect()
         } else {
-            held_views(element, is_in_cell)
+            held_views(element)
         };
-        // The sections and what is inside them are never the other way round.
-        if is_mirrored && !is_in_cell && element.name != "tableViewSection" {
+        // The cells of a section are never the other way round.
+        if (is_in_cell || is_mirrored) && element.name != "tableViewSection" {
             held.reverse();
         }
         order.extend(&held);
+        let is_in_cell = is_in_cell != (element.name == "tableViewSection");
         pending.extend(held.into_iter().map(|view| (view, is_in_cell)));
     }
     order
@@ -1945,12 +1988,12 @@ impl<'a> Wires<'a> {
     /// Bring them in the order in which a scene numbers what the nib of its view refers to.
     /// With a view that has recognizers of several classes, the order of `ibtool` follows from
     /// the identifiers of the connections too. It only decides how the nib numbers them.
-    fn sorted_for(mut self, scene: &Scene) -> Wires<'a> {
+    fn sorted_from(mut self, first: &str, elements: &[&Element]) -> Wires<'a> {
         let mut ranks = BTreeMap::new();
-        for part in scene.parts() {
-            class_ranks(part, &mut ranks);
+        for element in elements {
+            class_ranks(element, &mut ranks);
         }
-        self.sort_from(Some(scene.id), &ranks);
+        self.sort_from(Some(first), &ranks);
         self
     }
 
@@ -2053,22 +2096,22 @@ impl<'a> Wires<'a> {
     }
 }
 
-/// Everything in an element that can have connections, in the order `ibtool` takes them.
-/// A connection of anything else is an error.
-fn sources(element: &Element, is_xib: bool) -> Result<Vec<&Element>, String> {
-    let mut sources = settings_order(element, is_xib);
+/// Refuse the connections of anything that cannot have them here.
+fn refuse_other_sources(element: &Element) -> Result<(), String> {
+    let mut known = from_the_last(element);
     if controller::is_controller(element) {
-        sources.extend(bar_items::order(element));
+        known.extend(bar_items::order(element));
     }
     // The nib of the controller has the connections of its bars, and the nib of a cell that a
     // program asks for has the cell's own.
-    let mut known = sources.clone();
+    let views = known.iter();
+    let apart = views.flat_map(|view| prototypes(view).chain(left_out(view)));
+    let apart: Vec<&Element> = apart
+        .flat_map(connections_in)
+        .map(|(source, _)| source)
+        .collect();
+    known.extend(apart);
     known.extend(bar_items::bars(element));
-    for view in &sources {
-        let apart = prototypes(view).chain(left_out(view));
-        let apart = apart.flat_map(connections_in);
-        known.extend(apart.map(|(source, _)| source));
-    }
     // `segue::template` has checked the ones of segues.
     let missed = connections_in(element).into_iter().find(|(source, _)| {
         source.name != "segue" && !known.iter().any(|known| std::ptr::eq(*known, *source))
@@ -2078,18 +2121,21 @@ fn sources(element: &Element, is_xib: bool) -> Result<Vec<&Element>, String> {
             "the connections of a <{}> are not supported yet",
             source.name
         )),
-        None => Ok(sources),
+        None => Ok(()),
     }
 }
 
 /// The connections declared inside an element, without the ones that are in the nib of the
 /// controller of `scene`. That is for the nib of its view, which the controller loads.
-fn connections(
+/// `sources` are what can have some, in the order that counts for those that are otherwise
+/// equal.
+fn connections<'a>(
     graph: &mut Graph,
     element: &Element,
-    scene: Option<&Scene>,
+    mut sources: Vec<&'a Element>,
+    scene: Option<&Scene<'a>>,
 ) -> Result<Vec<usize>, String> {
-    let mut sources = sources(element, graph.context.is_xib())?;
+    refuse_other_sources(element)?;
     let mut parts = vec![element];
     if let Some(scene) = scene {
         parts = scene.parts();
@@ -2724,7 +2770,9 @@ fn view_nib(scene: &Scene, view: &Element, context: Context) -> Result<Nib, Stri
         top_level.len()
     };
     top_level.splice(place..place, tree.iter().copied());
-    let mut connected = connections(&mut graph, scene.controller, Some(scene))?;
+    let mut sources = from_the_last(scene.controller);
+    sources.extend(bar_items::order(scene.controller));
+    let mut connected = connections(&mut graph, scene.controller, sources, Some(scene))?;
     if let [_, source] = tree[..] {
         // The first of the outlets, which come after the collections.
         let mut listed = connected.iter();
@@ -2762,10 +2810,18 @@ struct Scope<'a> {
     unnamed: usize,
     /// The scene whose controller loads the view.
     scene: Option<&'a Scene<'a>>,
-    /// The view that all the others are in, by identifier.
-    root: Option<&'a str>,
+    /// The scene that has the cell whose nib this is.
+    around: Option<&'a Scene<'a>>,
+    /// The view that all the others are in.
+    root: Option<&'a Element>,
     /// Whether that view is in a bar.
     is_in_bar: bool,
+}
+
+impl Scope<'_> {
+    fn is_root(&self, view: &Element) -> bool {
+        self.root.is_some_and(|root| std::ptr::eq(root, view))
+    }
 }
 
 /// Build a view and what it holds, and return it.
@@ -2777,7 +2833,7 @@ fn build_tree<'a>(
     // Reserved before any is filled in, because a constraint can name a view that
     // comes after it.
     scope.unnamed = graph.string("");
-    scope.root = root.attribute("id");
+    scope.root = Some(root);
     declare(graph, root, scope)?;
     for (content, constraint) in &scope.related_outside {
         if let Some(effect) = scope.effect_content.get(content) {
@@ -2999,7 +3055,7 @@ fn build_view(
     let is_plain = ["view", "scrollView", "stackView", "glkView"].contains(&element.name.as_str());
     let has_guides = is_scene_view && is_plain;
     // `ibtool` has it for a header or a footer of a collection view too.
-    let is_bar = element.name == "collectionReusableView" && scope.root == element.attribute("id");
+    let is_bar = element.name == "collectionReusableView" && scope.is_root(element);
     // And for a view beside the controller.
     let is_beside = is_beside(graph, scope, element);
     let can_have_safe_area = has_guides || is_bar || (is_beside && is_plain);
@@ -3228,7 +3284,7 @@ fn view_attributes(
     // mask that changes nothing. The view of a controller has the frame that the controller
     // gives it, unless a constraint says how large it is. Nothing else in the nib places
     // the view of a xib.
-    let is_root = scope.root == Some(id);
+    let is_root = scope.is_root(element);
     let is_placed = is("translatesAutoresizingMaskIntoConstraints", "NO")
         && (scope.constrained.contains(id)
             || (is_root && scope.scene.is_none() && !scope.is_in_bar));
@@ -3313,7 +3369,7 @@ fn view_attributes(
             && scope.collection_content.contains(id_of(element)?)
             && !children.is_empty();
         // The view of a scene keeps the guide of a constraint that is not there now.
-        let is_root = scope.root == element.attribute("id");
+        let is_root = scope.is_root(element);
         let mut own = constraints(element).zip(&held);
         let is_used = own.any(|(constraint, object)| {
             let items = [
@@ -3377,13 +3433,13 @@ fn view_attributes(
 
 /// Whether a view is one of those beside a controller, and not inside one of them.
 fn is_beside(graph: &Graph, scope: &Scope, view: &Element) -> bool {
-    graph.is_of_controllers && !scope.is_in_bar && scope.root == view.attribute("id")
+    graph.is_of_controllers && !scope.is_in_bar && scope.is_root(view)
 }
 
 /// The tint a view has itself. The view of a controller, a view beside it, and its bars and the
 /// views in its items, have the one of the storyboard, unless the document gives them one.
 fn tint(graph: &mut Graph, scope: &Scope, element: &Element) -> Result<Option<usize>, String> {
-    let is_scene_view = scope.scene.is_some() && scope.root == element.attribute("id");
+    let is_scene_view = scope.scene.is_some() && scope.is_root(element);
     let is_of_bars = graph.is_of_controllers
         && matches!(
             element.attribute("key"),
@@ -6761,6 +6817,57 @@ mod tests {
     }
 
     #[test]
+    fn a_layout_keeps_no_space_for_some_headers_that_are_left_out() {
+        let size = |key| format!("<size key=\"{key}\" width=\"50\" height=\"20\"/>");
+        let bar = |key, name| format!("<collectionReusableView key=\"{key}\" {name}/>");
+        let named = "reuseIdentifier=\"a\"";
+        let sizes = |bars: &str, is_in_cell| {
+            let mut view = xml::parse(&format!(
+                "<collectionView><collectionViewFlowLayout>{}{}</collectionViewFlowLayout>\
+                 <cells><collectionViewCell {named}/></cells>{bars}</collectionView>",
+                size("headerReferenceSize"),
+                size("footerReferenceSize"),
+            ))
+            .expect("parses");
+            collection::settle(&mut view, is_in_cell);
+            let layout = view.child("collectionViewFlowLayout").expect("has one");
+            let keys = layout.children.iter().map(|size| size.attribute("key"));
+            keys.flatten().map(str::to_string).collect::<Vec<_>>()
+        };
+        let both = ["headerReferenceSize", "footerReferenceSize"];
+        let header = bar("sectionHeaderView", "");
+        let footer = bar("sectionFooterView", "");
+        // The cell with an identifier comes first, or last inside another cell.
+        assert_eq!(sizes(&format!("{header}{footer}"), false), both);
+        assert!(sizes(&format!("{header}{footer}"), true).is_empty());
+        let footer = bar("sectionFooterView", named);
+        assert_eq!(sizes(&format!("{header}{footer}"), true), both);
+    }
+
+    #[test]
+    fn the_cells_inside_another_cell_have_nibs_of_their_own() {
+        // Collection views and tables in the cells of both, in static cells, and in the header of
+        // a table, with outlets, actions and segues that go through several nibs.
+        let storyboard = source("NestedCells.storyboard");
+        for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
+            let options = Options {
+                minimum_os: Some(target),
+                ..Options::default()
+            };
+            let compiled = compile_for(&storyboard, "", options).expect("compiles");
+            assert_same_catalogue(&compiled, &format!("{folder}NestedCells.storyboardc"));
+        }
+        assert_eq!(
+            warnings(&storyboard, false),
+            [
+                "the <collectionViewCell> ce3-00-row has no reuse identifier, so it is left out",
+                "the <collectionViewCell> ce1-00-hdr has no reuse identifier, so it is left out",
+                "the <collectionReusableView> hd1-00-hdr has no reuse identifier, so it is left out",
+            ]
+        );
+    }
+
+    #[test]
     fn a_table_cell_without_an_identifier_is_left_out_with_a_warning() {
         // Headers and footers that are cells, in tables without other prototypes, and a
         // prototype with connections.
@@ -6773,7 +6880,8 @@ mod tests {
             let compiled = compile_for(&storyboard, "", options).expect("compiles");
             assert_same_catalogue(&compiled, &format!("{folder}CellIdentifiers.storyboardc"));
         }
-        let bar = "a table without prototype cells cannot have a <tableViewCell> there";
+        let bar = "a <tableViewCell> there counts as a prototype cell, and it has no reuse \
+                   identifier";
         assert_eq!(
             warnings(&storyboard, false),
             [
@@ -7498,17 +7606,6 @@ mod tests {
                 "<refreshControl>",
             ),
             (prototypes(&[("twice", ""), ("twice", "")]), "'twice'"),
-            (
-                inside(
-                    "tableView dataMode=\"prototypes\"",
-                    "<prototypes><tableViewCell id=\"C-1\" reuseIdentifier=\"cell\">\
-                     <tableViewCellContentView key=\"contentView\" id=\"C-2\"><subviews>\
-                     <tableView id=\"T-2\"><tableViewCell id=\"H-2\" key=\"tableHeaderView\"/>\
-                     </tableView></subviews></tableViewCellContentView></tableViewCell>\
-                     </prototypes>",
-                ),
-                "inside another cell",
-            ),
             (
                 prototypes(&[("cell", CONTAINER)]),
                 "<containerView> in a cell",

@@ -3,11 +3,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{
-    Attributes, Context, Frame, Graph, PlugIn, Scene, Scope, VIEW_PARTS, at, build_view,
-    button_background, choice, collection, colour_of, connections, connections_in, from_the_last,
+    Attributes, Context, Frame, Graph, PlugIn, Scene, Scope, VIEW_PARTS, at, build_tree,
+    build_view, button_background, choice, collection, colour_of, connections, connections_in,
     has_margins, id_of, ids, inlined, inset, keyed, list_content, named_colour, number_attribute,
-    point, proxies, rect, refuse_others, scroll, settings, text_of, upstream_name, variation,
-    view_of, view_tree,
+    point, proxies, rect, refuse_others, scroll, settings, starts_cell, text_of, upstream_name,
+    variation, view_of, walk,
 };
 use crate::formats::xml::Element;
 use crate::ib::colour::{self, Components};
@@ -48,33 +48,49 @@ pub(super) fn left_out(table: &Element) -> impl Iterator<Item = &Element> {
     declared(table).filter(|cell| collection::identifier(cell).is_none())
 }
 
-fn declared(table: &Element) -> impl Iterator<Item = &Element> {
+/// The cells that are not in a section, with or without an identifier.
+pub(super) fn declared(table: &Element) -> impl Iterator<Item = &Element> {
     let prototypes = table.child("prototypes").into_iter();
     prototypes.flat_map(|prototypes| &prototypes.children)
 }
 
-/// Make a cell that is the header or the footer of a table one of its prototypes if it has no
-/// others, as `ibtool` does in a storyboard.
-pub(super) fn settle(element: &mut Element) {
-    element.children.iter_mut().for_each(settle);
-    if element.name != "tableView" || declared(element).next().is_some() {
-        return;
+/// Make a cell that is the header or the footer of a table one of its prototypes, as `ibtool`
+/// does in a storyboard. If the table has others, that depends on how many cells are around it:
+/// `is_in_cell` is whether that number is odd. See [`starts_cell`]. The sizes in the layout of a
+/// collection view depend on it too.
+pub(super) fn settle(element: &mut Element, is_in_cell: bool) {
+    let has_others = declared(element).next().is_some();
+    if element.name == "tableView" && (is_in_cell || !has_others) {
+        move_bars(element);
     }
-    let is_cell = |child: &Element| {
-        let key = child.attribute("key").unwrap_or_default();
-        child.name == "tableViewCell" && BARS.contains(&key)
-    };
-    let (cells, children) = std::mem::take(&mut element.children)
-        .into_iter()
-        .partition(is_cell);
-    element.children = children;
-    // The document can have an empty list already.
-    element.children.retain(|child| child.name != "prototypes");
-    element.children.push(Element {
-        name: "prototypes".to_string(),
-        children: cells,
-        ..Element::default()
-    });
+    if element.name == "collectionView" {
+        collection::settle(element, is_in_cell);
+    }
+    let holder = &element.name;
+    for child in &mut element.children {
+        let is_in_cell = is_in_cell != starts_cell(holder, child);
+        settle(child, is_in_cell);
+    }
+}
+
+/// Put the header and then the footer of a table, if they are cells, before its prototypes.
+fn move_bars(table: &mut Element) {
+    let mut cells = Vec::new();
+    for key in BARS {
+        let mut children = table.children.iter();
+        let is_bar = |child: &Element| child.attribute("key") == Some(key);
+        let found = children.position(|child| child.name == "tableViewCell" && is_bar(child));
+        cells.extend(found.map(|index| table.children.remove(index)));
+    }
+    let mut children = table.children.iter_mut();
+    match children.find(|child| child.name == "prototypes") {
+        Some(prototypes) => prototypes.children.splice(..0, cells).for_each(drop),
+        None => table.children.push(Element {
+            name: "prototypes".to_string(),
+            children: cells,
+            ..Element::default()
+        }),
+    }
 }
 
 /// Add a warning for each prototype cell that no program can ask for.
@@ -83,8 +99,8 @@ pub(super) fn warn_of_left_out(element: &Element, warnings: &mut Vec<String>) {
         let id = cell.attribute("id").unwrap_or_default();
         warnings.push(match cell.attribute("key") {
             Some(key) => format!(
-                "the {key} {id} is left out: a table without prototype cells cannot have a \
-                 <tableViewCell> there"
+                "the {key} {id} is left out: a <tableViewCell> there counts as a prototype cell, \
+                 and it has no reuse identifier"
             ),
             None => format!("the <tableViewCell> {id} has no reuse identifier, so it is left out"),
         });
@@ -357,17 +373,15 @@ pub(super) struct Nibs {
 fn scene_of<'a>(context: Context<'a>, scope: &Scope<'a>) -> Result<&'a Scene<'a>, String> {
     let is_around = |scene: &&Scene| {
         let mut beside = scene.beside.iter();
-        beside.any(|it| it.attribute("id") == scope.root)
+        beside.any(|it| scope.is_root(it))
     };
     let scene = scope
         .scene
+        .or(scope.around)
         .or_else(|| context.scenes.iter().find(is_around));
     scene.ok_or_else(|| {
-        let place = match context.is_xib() {
-            true => "a xib",
-            false => "a table or a collection view inside another cell",
-        };
-        format!("a prototype cell in {place} is not supported")
+        let place = if context.is_xib() { "xib" } else { "bar" };
+        format!("a prototype cell in a {place} is not supported")
     })
 }
 
@@ -380,10 +394,15 @@ pub(super) fn nibs<'e>(
     let mut nibs: BTreeMap<String, (Nib, Vec<&str>)> = BTreeMap::new();
     for (identifier, view) in views {
         let scene = scene_of(graph.context, scope)?;
-        if scope.scene.is_none() {
+        let is_beside = scope.scene.or(scope.around).is_none();
+        if is_beside {
             refuse_first_responder(scene, view)?;
         }
-        let nib = cell_nib(scene, view, graph.context)?;
+        let holders = match is_beside {
+            true => scene.parts(),
+            false => scope.root.into_iter().collect(),
+        };
+        let nib = cell_nib(scene, view, &holders, graph.context)?;
         if nibs.contains_key(&identifier) {
             return Err(format!(
                 "two prototype cells have the reuse identifier '{identifier}'"
@@ -440,10 +459,12 @@ fn refuse_first_responder(scene: &Scene, cell: &Element) -> Result<(), String> {
     }
 }
 
-/// The nib of one cell, and the identifiers of what the scene passes in.
+/// The nib of one cell that is inside `holders`, and the identifiers of what the scene passes
+/// in.
 fn cell_nib<'a>(
     scene: &Scene<'a>,
     cell: &'a Element,
+    holders: &[&'a Element],
     context: Context,
 ) -> Result<(Nib, Vec<&'a str>), String> {
     let declared = connections_in(cell);
@@ -464,7 +485,7 @@ fn cell_nib<'a>(
             }
         })
         .collect();
-    let mut upstream = scene.connected_to_cell(cell)?;
+    let mut upstream = scene.connected_to_cell(cell, holders)?;
     upstream.retain(|id| used.contains(id) && scene.first_responder != Some(*id));
 
     let mut graph = Graph::new(context);
@@ -476,9 +497,14 @@ fn cell_nib<'a>(
     let passed = names.iter().zip(&upstream);
     placeholders.extend(passed.map(|(name, id)| (name.as_str(), Some(*id))));
     let mut top_level = proxies(&mut graph, &placeholders);
-    top_level.extend(view_tree(&mut graph, cell, None)?);
-    settings(&mut graph, &from_the_last(cell))?;
-    let connections = connections(&mut graph, cell, None)?;
+    let mut scope = Scope {
+        around: Some(scene),
+        ..Scope::default()
+    };
+    top_level.push(build_tree(&mut graph, cell, &mut scope)?);
+    let sources = walk(cell, scene.is_in_cell(cell), false);
+    settings(&mut graph, &sources)?;
+    let connections = connections(&mut graph, cell, sources, None)?;
     Ok((graph.finish(&top_level, &connections)?, upstream))
 }
 

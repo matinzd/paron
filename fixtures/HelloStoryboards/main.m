@@ -29,6 +29,9 @@ static NSString *Describe(UIColor *colour) {
     return [looks componentsJoinedByString:@" / "];
 }
 
+@class CollectionSource;
+static void FillCollections(UIView *view, CollectionSource *source);
+
 // Asks a collection view for one of each cell, header and footer of Collections.storyboard.
 @interface CollectionSource : NSObject <UICollectionViewDataSource>
 @end
@@ -42,7 +45,10 @@ static NSString *Describe(UIColor *colour) {
 - (UICollectionViewCell *)collectionView:(UICollectionView *)view
                   cellForItemAtIndexPath:(NSIndexPath *)path {
     NSString *identifier = path.item == 0 ? @"Old" : @"New";
-    return [view dequeueReusableCellWithReuseIdentifier:identifier forIndexPath:path];
+    UICollectionViewCell *cell =
+        [view dequeueReusableCellWithReuseIdentifier:identifier forIndexPath:path];
+    FillCollections(cell.contentView, self);
+    return cell;
 }
 
 - (UICollectionReusableView *)collectionView:(UICollectionView *)view
@@ -690,6 +696,31 @@ static void PressButtons(UIView *view) {
     for (UIView *subview in view.subviews) PressButtons(subview);
 }
 
+// The cells of NestedCells.storyboard, also the ones of a table or a collection view that is
+// inside another cell.
+static void PrintNested(UIView *view, CollectionSource *source, UIView *screen) {
+    if ([view isKindOfClass:UITableView.class]) {
+        for (NSString *identifier in @[ @"Row", @"Head", @"Inner" ]) {
+            UITableViewCell *cell =
+                [(UITableView *)view dequeueReusableCellWithIdentifier:identifier];
+            if (!cell) continue;
+            printf("cell %s\n", identifier.UTF8String);
+            FillCollections(cell, source);
+            // Below the bar, or a collection view has space at its top and shows no cell.
+            cell.center = CGPointMake(200, 200);
+            [screen addSubview:cell];
+            [screen layoutIfNeeded];
+            PrintView(cell, 1);
+            PressButtons(cell);
+            PrintNested(cell.contentView, source, screen);
+            [cell removeFromSuperview];
+        }
+    } else if ([view isKindOfClass:UICollectionViewCell.class]) {
+        PrintView(view, 1);
+    }
+    for (UIView *subview in view.subviews) PrintNested(subview, source, screen);
+}
+
 // Shows the objects beside a controller or a view, and uses them.
 static void PrintObjects(SampleOwner *owner, UIView *inside) {
     if (owner.field) {
@@ -889,6 +920,13 @@ static void PrintSizeClasses(UIWindow *window, UIViewController *controller, con
                 printf("the outlet has the cell '%s'\n", content.text.UTF8String);
             }
             if ([name isEqualToString:@"Backgrounds"]) PrintBackgrounds(controller.view);
+            if ([name isEqualToString:@"NestedCells"]) {
+                // The static cells are only there now.
+                FillCollections(controller.view, source);
+                [controller.view layoutIfNeeded];
+                PressButtons(controller.view);
+                PrintNested(controller.view, source, controller.view);
+            }
             if ([name isEqualToString:@"Gestures"]) PrintRecognizers(controller.view);
             if ([name isEqualToString:@"Controllers"]) {
                 PrintController(controller, 0);
