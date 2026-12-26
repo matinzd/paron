@@ -704,8 +704,9 @@ A label that can shrink its text by a factor has the smallest size in quarters o
 
 * A text style has `UIIBTextStyle` in place of the descriptor and a point size of 0.
   `NSSize` is its size at the smallest setting.
-* A text style that does not exist, such as `UICTFontTextStyleSubheadline`, gives a font without a
-  name and a size, and the build prints a warning. `Missing.storyboard` in the tests has one.
+* A text style that does not exist, such as `UICTFontTextStyleSubheadline`, gives the text of a view
+  a font without a name and a size, and the build prints a warning. `Missing.storyboard` in the
+  tests has one. In the configuration of a symbol or a cell, such a style stops the build.
 * `.AppleSystemUIFont` is the system font in its regular weight.
 * A font with a name has a descriptor with that name and its size, which is 0 if the document gives
   none. For a font of iOS, the options of the descriptor are `0x80000000`, `UIFontTraits` is 1 for

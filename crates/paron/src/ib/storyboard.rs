@@ -5594,16 +5594,20 @@ fn in_resources<'a>(graph: &Graph<'a>, name: &str) -> Result<&'a Element, String
         .ok_or_else(|| format!("the document's resources lack the colour {name}"))
 }
 
-/// Name the colours and the text styles that do not exist, and that `ibtool` does not mention.
+/// Name the colours and the text styles that do not exist, and that `ibtool` does not mention. Where
+/// `ibtool` stops for one, there is an error and no warning.
 fn warn_of_missing(document: &Element, warnings: &mut Vec<String>) {
     let resources = document.children_named("resources");
     let named = resources.flat_map(|resources| resources.children_named("namedColor"));
     let named: BTreeSet<_> = named
         .filter_map(|colour| colour.attribute("name"))
         .collect();
+    let is_matched = document.attribute("colorMatched") == Some("YES");
+    let storyboard = document.child("scenes").map(|_| document);
     for element in std::iter::once(document).chain(menu::descendants(document)) {
         let id = element.attribute("id").unwrap_or("the document");
-        for colour in element.children_named("color").filter(|it| is_named(it)) {
+        let colours = element.children_named("color").filter(|it| is_named(it));
+        for colour in colours.filter(|it| is_matched && can_be_missing(storyboard, it)) {
             let name = colour.attribute("name").unwrap_or_default();
             if !named.contains(name) {
                 warnings.push(format!(
@@ -5612,7 +5616,8 @@ fn warn_of_missing(document: &Element, warnings: &mut Vec<String>) {
                 ));
             }
         }
-        let font = element.child("fontDescription");
+        let is_symbol = element.name == "preferredSymbolConfiguration";
+        let font = element.child("fontDescription").filter(|_| !is_symbol);
         let style = font.and_then(|font| font.attribute("style"));
         if let Some(style) = style.filter(|style| known_text_style(style).is_none()) {
             warnings.push(format!(
@@ -5624,9 +5629,8 @@ fn warn_of_missing(document: &Element, warnings: &mut Vec<String>) {
 
 /// Whether `ibtool` goes on when the document does not have a colour of an asset catalogue. It
 /// does for the tint of a storyboard and the background of a view, and stops for the others.
-fn can_be_missing(graph: &Graph, colour: &Element) -> bool {
-    let document = graph.context.document;
-    let tint = document.and_then(|document| keyed(document, "color", "tintColor"));
+fn can_be_missing(storyboard: Option<&Element>, colour: &Element) -> bool {
+    let tint = storyboard.and_then(|document| keyed(document, "color", "tintColor"));
     colour.attribute("key") == Some("backgroundColor")
         || tint.is_some_and(|tint| std::ptr::eq(tint, colour))
 }
@@ -5650,7 +5654,7 @@ fn describe_colour<'a>(
     }
     if let Some(name) = element.attribute("name").filter(|_| is_named(element)) {
         let described = match in_resources(graph, name) {
-            Err(_) if is_matched && can_be_missing(graph, element) => {
+            Err(_) if is_matched && can_be_missing(graph.context.document, element) => {
                 return Ok((ColourName::Catalogue(name), colour::UNKNOWN));
             }
             described => described?,
@@ -7134,8 +7138,40 @@ mod tests {
     }
 
     #[test]
+    fn what_stops_the_build_for_a_missing_name_gives_no_warning_too() {
+        let document = |colour: &str, style: &str| {
+            let text = format!(
+                "<document colorMatched=\"YES\"><objects><placeholder \
+                 placeholderIdentifier=\"IBFilesOwner\" id=\"-1\"/><label id=\"L-1\">\
+                 <color key=\"{colour}\" name=\"Missing\"/></label><imageView id=\"I-1\">\
+                 <preferredSymbolConfiguration key=\"preferredSymbolConfiguration\" \
+                 configurationType=\"font\"><fontDescription key=\"fontDescription\" \
+                 style=\"{style}\"/></preferredSymbolConfiguration></imageView></objects></document>"
+            );
+            xml::parse(&text).expect("parses")
+        };
+        let body = "UICTFontTextStyleBody";
+        let background = document("backgroundColor", body);
+        compile(&background, "Main", None).expect("compiles");
+        assert_eq!(warnings(&background, false).len(), 1);
+        for stopped in [
+            document("textColor", body),
+            document("backgroundColor", "Unknown"),
+        ] {
+            compile(&stopped, "Main", None).expect_err("is refused");
+        }
+        assert_eq!(warnings(&document("textColor", body), false), [""; 0]);
+        assert_eq!(
+            warnings(&document("backgroundColor", "Unknown"), false).len(),
+            1
+        );
+    }
+
+    #[test]
     fn a_storyboard_without_scenes_has_only_a_list_of_no_scenes() {
-        let storyboard = xml::parse("<document><scenes/></document>").expect("parses");
+        // The first controller that it names does not count.
+        let storyboard = "<document initialViewController=\"C-1\"><scenes/></document>";
+        let storyboard = xml::parse(storyboard).expect("parses");
         let compiled = compile(&storyboard, "Main", None).expect("compiles");
         let names: Vec<&str> = compiled.files.iter().map(|it| it.name.as_str()).collect();
         assert_eq!(names, ["Info.plist"]);
