@@ -108,6 +108,8 @@ more than the rest.
   ([issue 196](https://github.com/matinzd/paron/issues/196)) and three entries of an asset catalogue
   ([issue 197](https://github.com/matinzd/paron/issues/197)) are not the same as Xcode's. The apps look
   and work the same without them.
+* **More in `paron check`.** It does not know the macros that are missing, the traits of Swift
+  packages and a Core Data model in the resources of a static pod. All three stop a build.
 * **Find a matching Swift toolchain automatically.** Today its `swiftc` has to be on
   `PATH`.
 * **Metal, Core Data and Core ML compilers.** Such files stop the build today, with

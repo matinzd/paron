@@ -53,6 +53,37 @@ paron xcodebuild -workspace MyApp.xcworkspace -scheme MyApp \
     -destination 'generic/platform=iOS' build
 ```
 
+## Check a project first
+
+`paron check` reads a project and lists what `paron` does not support in it, all at once. It takes the
+options of `paron xcodebuild`, builds nothing, changes no file, and needs no SDK and no Swift Build:
+
+```sh
+paron check -project MyApp.xcodeproj -scheme MyApp
+# MyApp (Debug) with paron 0.1.0, without Xcode
+#
+# These stop the build:
+#
+# * MyApp/Main.storyboard: <arView> is not supported yet
+# * MyApp/Sleep.mlmodel needs `coremlc`, which produces a .mlmodelc (in target 'MyApp')
+```
+
+The report has two lists: what stops a build, and what gives a warning. It has no folder of your
+computer in it, so you can put it in an issue. The exit code is 65 when something stops the build, and
+0 when nothing does. The check uses the code of a build for the storyboards, the catalogues, the
+settings, the pods and the scripts, for the targets that this build needs.
+
+It does not look at everything:
+
+* **The code is not compiled.** The compilers can still find errors, such as
+  [a macro that is missing](SWIFT.md#the-macros).
+* **Swift packages are not downloaded.** The report says so when the project has some.
+* **A part of a storyboard that is not supported can hide another one** inside it. That one shows
+  after the first is gone.
+* **The computer is not checked.** `paron doctor` does that.
+
+On a Mac, the report is about a build with Swift Build, as on Linux. Xcode has none of these limits.
+
 ## On a Mac
 
 `build`, `archive` and `-showBuildSettings` call the `xcodebuild` of Xcode with the same arguments,

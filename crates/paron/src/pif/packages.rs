@@ -195,7 +195,7 @@ fn folders_in(member: &Member) -> Vec<PathBuf> {
 
 /// The manifest that names all packages: the ones of the workspace, which are in `folders`,
 /// and the ones that its projects have or refer to.
-fn manifest(members: &[Member], folders: &[PathBuf]) -> Result<String, String> {
+pub(super) fn manifest(members: &[Member], folders: &[PathBuf]) -> Result<String, String> {
     let mut local = folders.to_vec();
     let mut all = BTreeMap::new();
     for member in members {
@@ -232,6 +232,17 @@ fn manifest(members: &[Member], folders: &[PathBuf]) -> Result<String, String> {
     ))
 }
 
+/// Whether a target needs a product of a package that is no plug-in.
+pub(super) fn are_needed(members: &[Member]) -> bool {
+    members.iter().any(|it| {
+        let products = it
+            .project
+            .objects_of_type("XCSwiftPackageProductDependency");
+        let mut names = products.iter().map(|it| text(it, "productName"));
+        names.any(|it| !it.starts_with(PLUG_IN))
+    })
+}
+
 /// Get the packages of a workspace into the folder `place`, and describe them. `resolved` is
 /// the file in which Xcode keeps the versions.
 pub(super) fn read(
@@ -240,14 +251,7 @@ pub(super) fn read(
     resolved: &Path,
     place: Option<&Path>,
 ) -> Result<Packages, String> {
-    let is_needed = |it: &Member| {
-        let products = it
-            .project
-            .objects_of_type("XCSwiftPackageProductDependency");
-        let mut names = products.iter().map(|it| text(it, "productName"));
-        names.any(|it| !it.starts_with(PLUG_IN))
-    };
-    if !members.iter().any(is_needed) {
+    if !are_needed(members) {
         return Ok(Packages::default());
     }
     let place =

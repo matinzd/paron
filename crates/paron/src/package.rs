@@ -5,6 +5,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::formats::plist::Plist;
+use crate::formats::xml::Element;
 use crate::ib::storyboard;
 
 /// The file with the code of something that a target copies, when it is a framework or a
@@ -69,30 +70,57 @@ pub(crate) fn compile_storyboard(
     target: &Path,
     options: storyboard::Options,
 ) -> io::Result<()> {
-    let text = fs::read_to_string(source)?;
-    let invalid = |error: String| {
-        let message = format!("{}: {error}", source.display());
-        io::Error::new(io::ErrorKind::InvalidData, message)
-    };
-    let document = crate::formats::xml::parse(&text).map_err(invalid)?;
-    storyboard::check_target(options.minimum_os).map_err(invalid)?;
-    let stem = source
-        .file_stem()
-        .and_then(|stem| stem.to_str())
-        .unwrap_or("Main");
+    let document = read_interface(source, options)?;
     let is_base = options.is_base || storyboard::is_base(source, target);
     let options = storyboard::Options { is_base, ..options };
-    let compiled = storyboard::compile_for(&document, stem, options).map_err(|error| {
-        io::Error::new(
-            io::ErrorKind::Unsupported,
-            format!("{}: {error}", source.display()),
-        )
-    })?;
+    let compiled =
+        storyboard::compile_for(&document, stem_of(source), options).map_err(|error| {
+            io::Error::new(
+                io::ErrorKind::Unsupported,
+                format!("{}: {error}", source.display()),
+            )
+        })?;
     for warning in storyboard::warnings(&document, is_base) {
         eprintln!("paron: warning: {}: {warning}", source.display());
     }
     write_interface(&compiled, target)
 }
+
+fn read_interface(source: &Path, options: storyboard::Options) -> io::Result<Element> {
+    let text = fs::read_to_string(source)?;
+    let invalid = |error: String| {
+        let message = format!("{}: {error}", source.display());
+        io::Error::new(io::ErrorKind::InvalidData, message)
+    };
+    storyboard::check_target(options.minimum_os).map_err(invalid)?;
+    crate::formats::xml::parse(&text).map_err(invalid)
+}
+
+fn stem_of(source: &Path) -> &str {
+    let stem = source.file_stem().and_then(|stem| stem.to_str());
+    stem.unwrap_or("Main")
+}
+
+/// What [`compile_storyboard`] would say about a document: all the errors, and the warnings.
+pub(crate) fn check_storyboard(
+    source: &Path,
+    options: storyboard::Options,
+) -> io::Result<(Vec<String>, Vec<String>)> {
+    let document = read_interface(source, options)?;
+    let is_base = options.is_base || storyboard::is_base(source, source);
+    let options = storyboard::Options { is_base, ..options };
+    let errors = storyboard::refusals(&document, stem_of(source), options);
+    let warnings = storyboard::warnings(&document, is_base);
+    let with_path = |it: Vec<String>| {
+        let lines = it.iter().map(|it| format!("{}: {it}", source.display()));
+        lines.collect()
+    };
+    Ok((with_path(errors), with_path(warnings)))
+}
+
+/// What to say about a launch screen that [`write_empty_launch_screen`] replaces.
+pub(crate) const EMPTY_LAUNCH_SCREEN: &str = "the launch screen is empty, and also what code of \
+                                              the app loads from this storyboard";
 
 /// Whether a file is a storyboard that Interface Builder made for the launch screen, with
 /// the scene that it starts at.

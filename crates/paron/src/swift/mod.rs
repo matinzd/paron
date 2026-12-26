@@ -401,7 +401,7 @@ fn version_of(triple: &str) -> String {
     after.chars().take_while(is_version).collect()
 }
 
-fn is_before(version: &str, limit: (u32, u32)) -> bool {
+pub(crate) fn is_before(version: &str, limit: (u32, u32)) -> bool {
     let mut parts = version.split('.').map(|part| part.parse().unwrap_or(0));
     (parts.next().unwrap_or(0), parts.next().unwrap_or(0)) < limit
 }

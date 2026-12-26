@@ -292,6 +292,7 @@ fn help_text() -> String {
     for line in [
         "  xcodebuild <args>   the xcodebuild-compatible front end (build, clean,",
         "                      archive, -list, -showBuildSettings)",
+        "  check               list what a build of a project does not support",
         "  test                build and run a test bundle",
         "  sdk <command>       SDK inventory, diff and stub preparation",
         "  storyboard compile  compile a .storyboard into a .storyboardc",
@@ -323,6 +324,11 @@ fn main() {
     // `paron resources` lists what a target ships and what would need a compiler.
     if args.first().map(String::as_str) == Some("resources") {
         std::process::exit(run_resources_command(&args[1..]));
+    }
+
+    // `paron check` lists what a build does not support.
+    if args.first().map(String::as_str) == Some("check") {
+        std::process::exit(paron::xcodebuild::check(&args[1..]));
     }
 
     // `paron test` builds a test bundle and runs it in the simulator.

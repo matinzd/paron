@@ -7,6 +7,7 @@
 //! to keep per-environment settings (signing, endpoints, flags) out of the
 //! project file, so a build that ignores them silently uses defaults.
 
+use std::io::ErrorKind;
 use std::path::Path;
 
 use crate::settings::on_disk;
@@ -30,8 +31,15 @@ fn read_into(path: &Path, entries: &mut Vec<Entry>, depth: usize) -> Result<(), 
     if depth > 16 {
         return Err(format!("{}: includes nest too deeply", path.display()));
     }
-    let text =
-        std::fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))?;
+    let text = std::fs::read_to_string(path).map_err(|error| {
+        // CocoaPods makes this one, and few projects have it in git.
+        let is_of_pods = path.iter().any(|it| it == "Target Support Files");
+        let help = match error.kind() == ErrorKind::NotFound && is_of_pods {
+            true => ". Run `pod install` first, which makes it",
+            false => "",
+        };
+        format!("{}: {error}{help}", path.display())
+    })?;
     let mut lines = text.lines();
     while let Some(line) = lines.next() {
         let mut line = without_comment(line).to_string();
@@ -177,6 +185,18 @@ mod tests {
         std::fs::write(dir.join("App.xcconfig"), "#include \"Missing.xcconfig\"\n").unwrap();
         let error = read(&dir.join("App.xcconfig")).expect_err("a missing include is an error");
         assert!(error.contains("Missing.xcconfig"), "unhelpful: {error}");
+    }
+
+    #[test]
+    fn a_missing_file_of_cocoapods_says_how_to_make_it() {
+        let folder = temp_dir("pods");
+        let error = |path: &str| read(&folder.join(path)).expect_err("there is no such file");
+        let pods = error("Pods/Target Support Files/Pods-App/Pods-App.debug.xcconfig");
+        assert!(
+            pods.ends_with(". Run `pod install` first, which makes it"),
+            "{pods}"
+        );
+        assert!(!error("App.xcconfig").contains("pod install"));
     }
 
     #[test]

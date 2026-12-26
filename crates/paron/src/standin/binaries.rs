@@ -284,6 +284,10 @@ fn strip_options(args: &[String]) -> Result<Stripping> {
     Ok(all)
 }
 
+/// What to say about an app with App Intents.
+pub(crate) const APP_INTENTS: &str = "App Intents are not supported: Siri, Shortcuts and the \
+                                      configuration of a widget do not find the ones of this app";
+
 /// `appintentsmetadataprocessor … --source-file-list <file>`: Apple's tool describes the App
 /// Intents of a target. This only says that they are not described.
 fn look_for_intents(args: &[String]) -> Result<i32> {
@@ -295,10 +299,7 @@ fn look_for_intents(args: &[String]) -> Result<i32> {
         return Err(refused("there is no list of the files".to_string()));
     };
     if let Some(file) = file_with_intents(&fs::read_to_string(list)?) {
-        println!(
-            "{file}: warning: App Intents are not supported: Siri, Shortcuts and the \
-             configuration of a widget do not find the ones of this app"
-        );
+        println!("{file}: warning: {APP_INTENTS}");
     }
     Ok(0)
 }
@@ -532,7 +533,7 @@ fn join(args: &[String]) -> Result<i32> {
 
 /// Whether a Swift file imports `AppIntents`. Xcode then writes a description of the intents into
 /// the app, which the system reads.
-fn imports_app_intents(path: &Path) -> bool {
+pub(crate) fn imports_app_intents(path: &Path) -> bool {
     path.extension().is_some_and(|it| it == "swift")
         && fs::read_to_string(path).is_ok_and(|text| {
             text.lines().any(|line| {

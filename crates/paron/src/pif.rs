@@ -58,10 +58,25 @@ pub fn read(path: &Path, packages: Option<&Path>, scope: &Scope) -> Result<Descr
 }
 
 /// Describe a project or workspace without its Swift packages, for a look at its own files.
-pub fn read_without_packages(path: &Path) -> Result<Description, String> {
+pub fn read_without_packages(path: &Path, scope: &Scope) -> Result<Description, String> {
     let path = std::path::absolute(path).map_err(|error| error.to_string())?;
     let (members, ..) = open(&path)?;
-    workspace(&path, &members, Packages::unknown(), &Scope::default())
+    workspace(&path, &members, Packages::unknown(), scope)
+}
+
+/// Whether a project or workspace needs Swift packages. This does not get them.
+///
+/// # Errors
+///
+/// When the project asks for a package in a way that is not supported.
+pub fn needs_packages(path: &Path) -> Result<bool, String> {
+    let path = std::path::absolute(path).map_err(|error| error.to_string())?;
+    let (members, folders, _) = open(&path)?;
+    let is_needed = packages::are_needed(&members);
+    if is_needed {
+        packages::manifest(&members, &folders)?;
+    }
+    Ok(is_needed)
 }
 
 /// The projects of a project or workspace, the folders of the Swift packages that a

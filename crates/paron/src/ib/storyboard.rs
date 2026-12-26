@@ -13,6 +13,7 @@
 //! navigation, tab bar or split view controller or not.
 //! Anything else is refused rather than compiled wrong.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
@@ -90,6 +91,8 @@ struct Context<'a> {
     size_classes: SizeClasses,
     /// The views that are not where the document has them.
     frames: &'a layout::Frames<'a>,
+    /// The errors after the first one. See [`Context::try_each`].
+    others: &'a RefCell<Vec<String>>,
 }
 
 /// The version of the Interface Builder plug-in that wrote a document.
@@ -148,6 +151,21 @@ impl<'a> Context<'a> {
     /// Whether the document is a xib, which has no scenes.
     fn is_xib(&self) -> bool {
         self.scenes.is_empty()
+    }
+
+    /// Do the work for each item, also after one with an error. The first error is the result, and
+    /// the others go into the context.
+    fn try_each<T>(
+        &self,
+        items: impl IntoIterator<Item = T>,
+        mut work: impl FnMut(T) -> Result<(), String>,
+    ) -> Result<(), String> {
+        let mut errors = items.into_iter().filter_map(|item| work(item).err());
+        let first = errors.next();
+        // Not borrowed while the work goes on, which can have other errors in it.
+        let others: Vec<String> = errors.collect();
+        self.others.borrow_mut().extend(others);
+        first.map_or(Ok(()), Err)
     }
 
     fn text_source(&self) -> text::Source {
@@ -224,6 +242,25 @@ pub fn compile_for(
     name: &str,
     options: Options,
 ) -> Result<CompiledStoryboard, String> {
+    compile_with(document, name, options, &RefCell::default())
+}
+
+/// Every reason why [`compile_for`] refuses a document. A part of a view or a scene that is refused
+/// can hide more of them.
+pub fn refusals(document: &Element, name: &str, options: Options) -> Vec<String> {
+    let others = RefCell::default();
+    let first = compile_with(document, name, options, &others).err();
+    let mut seen = BTreeSet::new();
+    let all = first.into_iter().chain(others.into_inner());
+    all.filter(|error| seen.insert(error.clone())).collect()
+}
+
+fn compile_with(
+    document: &Element,
+    name: &str,
+    options: Options,
+    others: &RefCell<Vec<String>>,
+) -> Result<CompiledStoryboard, String> {
     check_target(options.minimum_os)?;
     let system = document.attribute("targetRuntime");
     if let Some(system) = system.filter(|system| !system.starts_with("iOS.")) {
@@ -256,6 +293,7 @@ pub fn compile_for(
         is_colour_matched: document.attribute("colorMatched") == Some("YES"),
         size_classes,
         frames: &layout::Frames::default(),
+        others,
     };
     if !is_storyboard {
         let nib = compile_xib(document, context)?;
@@ -294,7 +332,7 @@ fn compile_xib(document: &Element, context: Context) -> Result<Nib, String> {
         return Err("a xib declares no placeholders".to_string());
     }
 
-    refuse_uncompiled(objects)?;
+    refuse_uncompiled(objects, context)?;
     let is_object = |child: &&Element| child.name != "placeholder";
     let roots: Vec<&Element> = objects.children.iter().filter(is_object).collect();
     if roots.is_empty() {
@@ -657,9 +695,9 @@ fn compile_storyboard(document: &Element, context: Context) -> Result<CompiledSt
     let Reachable { listed, loaded } = reachable(context)?;
 
     let mut files = Vec::new();
-    for scene in &scenes {
+    context.try_each(&scenes, |scene| {
         if loaded.contains(scene.id) {
-            refuse_uncompiled(scene.element)?;
+            refuse_uncompiled(scene.element, context)?;
             scene.refuse_outlets_to_first_responder()?;
             menu::check(scene.element)?;
         }
@@ -679,7 +717,8 @@ fn compile_storyboard(document: &Element, context: Context) -> Result<CompiledSt
                 bytes: view_nib(scene, view, context)?.write(),
             });
         }
-    }
+        Ok(())
+    })?;
 
     let listed: Vec<&Scene> = scenes
         .iter()
@@ -772,6 +811,7 @@ fn without_unused_scenes(document: &Element) -> Element {
         is_colour_matched: true,
         size_classes: SizeClasses::default(),
         frames: &layout::Frames::default(),
+        others: &RefCell::default(),
     };
     let Ok(Reachable { loaded, .. }) = reachable(context) else {
         return used;
@@ -824,7 +864,7 @@ fn reachable(context: Context<'_>) -> Result<Reachable<'_>, String> {
 ///
 /// A refresh control left out gives a screen that does not respond, so the build stops
 /// instead.
-fn refuse_uncompiled(element: &Element) -> Result<(), String> {
+fn refuse_uncompiled(element: &Element, context: Context) -> Result<(), String> {
     let refused = match element.name.as_str() {
         "frame" => Some(element),
         _ if variation::refused(element).is_some() => variation::refused(element),
@@ -856,7 +896,7 @@ fn refuse_uncompiled(element: &Element) -> Result<(), String> {
     };
     match refused {
         Some(refused) => Err(format!("<{}> is not supported yet", refused.name)),
-        None => element.children.iter().try_for_each(refuse_uncompiled),
+        None => context.try_each(&element.children, |it| refuse_uncompiled(it, context)),
     }
 }
 
@@ -2864,10 +2904,9 @@ fn declare<'a>(
     let held = text_views.filter_map(|view| Some((view.attribute("id")?, element)));
     scope.text_view_holders.extend(held);
     let cells = table::sections(element).iter().flat_map(table::cells);
-    parts(element)
-        .into_iter()
-        .chain(cells)
-        .try_for_each(|child| declare(graph, child, scope))
+    let context = graph.context;
+    let children = parts(element).into_iter().chain(cells);
+    context.try_each(children, |child| declare(graph, child, scope))
 }
 
 /// The views the document has inside a view, in the order the view has them.
@@ -3058,7 +3097,8 @@ fn build_view(
         contents.push(graph.ids[id_of(menu)?]);
     }
     graph.contents.insert(object, contents);
-    parts.into_iter().try_for_each(|child| {
+    let context = graph.context;
+    context.try_each(parts, |child| {
         let frame = match element.name.as_str() {
             "tableView" => table::bar_frame(graph.context, element, child)?,
             _ => graph.context.frame_of(child),
@@ -5740,6 +5780,7 @@ mod tests {
                 is_colour_matched: true,
                 size_classes: SizeClasses::default(),
                 frames: &layout::Frames::default(),
+                others: &RefCell::default(),
             },
             objects: Vec::new(),
             ids: BTreeMap::new(),

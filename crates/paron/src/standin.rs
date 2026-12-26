@@ -6,7 +6,7 @@
 mod binaries;
 pub mod signing;
 
-pub(crate) use binaries::{LLVM_TOOLS, llvm_folders};
+pub(crate) use binaries::{APP_INTENTS, LLVM_TOOLS, imports_app_intents, llvm_folders};
 
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
@@ -20,8 +20,8 @@ use crate::formats::plist::{Plist, PlistDict};
 use crate::formats::xmlplist::to_xml;
 use crate::ib::storyboard;
 use crate::package::{
-    compile_storyboard, compiled_counterpart, copy_tree, is_launch_storyboard, kind_of,
-    write_empty_launch_screen,
+    EMPTY_LAUNCH_SCREEN, compile_storyboard, compiled_counterpart, copy_tree, is_launch_storyboard,
+    kind_of, write_empty_launch_screen,
 };
 
 /// The version of the tools in Xcode 27.2, whose output paron is compared with. Swift Build
@@ -321,10 +321,7 @@ fn interface(call: &Call<'_>) -> Result<()> {
         };
         match compile_storyboard(input, &output, options) {
             Err(error) if error.kind() == ErrorKind::Unsupported && is_launch_storyboard(input) => {
-                eprintln!(
-                    "warning: {error}: the launch screen is empty, and also what code of the app \
-                     loads from this storyboard"
-                );
+                eprintln!("warning: {error}: {EMPTY_LAUNCH_SCREEN}");
                 write_empty_launch_screen(&output, minimum_os)?;
             }
             done => done?,
@@ -453,48 +450,21 @@ fn assets(call: &Call<'_>) -> Result<()> {
         .map(Path::new)
         .ok_or_else(|| refused("there is no place for the output".to_string()))?;
     let behavior = call.value("--standalone-icon-behavior");
-    let icon_files = catalog::IconFiles::read(behavior).ok_or_else(|| {
-        let behavior = behavior.unwrap_or_default();
-        refused(format!(
-            "--standalone-icon-behavior {behavior} is not supported"
-        ))
-    })?;
-    // A script of CocoaPods names a catalogue twice, by two paths. `actool` takes it once.
-    let mut known = BTreeSet::new();
-    let mut inputs = call.inputs.clone();
-    inputs.retain(|it| known.insert(fs::canonicalize(it).unwrap_or_else(|_| it.to_path_buf())));
-    // The ones that a Mac compiled. An app reads only one `Assets.car`.
-    let (mut in_car, mut cars) = (Vec::new(), Vec::new());
-    for input in &inputs {
-        if let Some(car) = compiled_counterpart(input) {
-            in_car.push(input.to_path_buf());
-            cars.push(car);
-        }
-    }
-    cars.dedup();
-    if let [one, other, ..] = cars.as_slice() {
-        return Err(refused(format!(
-            "an app has one Assets.car, and there are {} and {}",
-            one.display(),
-            other.display()
-        )));
-    }
+    let icon_files = catalog::IconFiles::read(behavior)
+        .ok_or_else(|| refused(unknown_icon_behavior(behavior)))?;
     let options = catalog::Options {
         app_icon: call.value("--app-icon"),
         accent_color: call.value("--accent-color"),
         widget_background_color: call.value("--widget-background-color"),
         icon_files,
         minimum_os: call.value("--minimum-deployment-target"),
-        in_car: &in_car,
+        in_car: &[],
     };
-    let is_stickers = |it: &&Path| matches!(kind_of(it).as_str(), "xcstickers" | "imagecatalog");
-    if let Some(stickers) = inputs.iter().copied().find(is_stickers) {
-        let message = format!("{}: stickers are not supported yet", stickers.display());
-        return Err(refused(message));
-    }
-    let catalogs: Vec<PathBuf> = inputs.iter().map(|it| it.to_path_buf()).collect();
-    let compiled = catalog::compile(&catalogs, options)
-        .map_err(|error| Error::new(ErrorKind::InvalidData, error))?;
+    let Catalogs {
+        mut inputs,
+        cars,
+        compiled,
+    } = compile_catalogs(&call.inputs, options)?;
     for warning in &compiled.warnings {
         eprintln!("warning: {warning}");
     }
@@ -524,6 +494,64 @@ fn assets(call: &Call<'_>) -> Result<()> {
     call.write_info(info)?;
     inputs.extend(cars.iter().map(PathBuf::as_path));
     call.write_dependencies(&inputs, &outputs)
+}
+
+pub(crate) fn unknown_icon_behavior(behavior: Option<&str>) -> String {
+    let behavior = behavior.unwrap_or_default();
+    format!("--standalone-icon-behavior {behavior} is not supported")
+}
+
+/// The catalogues of a target, compiled.
+pub(crate) struct Catalogs<'a> {
+    /// Each of them once.
+    inputs: Vec<&'a Path>,
+    /// The `Assets.car` that a Mac compiled.
+    cars: Vec<PathBuf>,
+    pub(crate) compiled: Compiled,
+}
+
+/// Compile the catalogues of a target, and find what a Mac compiled of them. This writes nothing.
+pub(crate) fn compile_catalogs<'a>(
+    inputs: &[&'a Path],
+    options: catalog::Options,
+) -> Result<Catalogs<'a>> {
+    // A script of CocoaPods names a catalogue twice, by two paths. `actool` takes it once.
+    let mut known = BTreeSet::new();
+    let mut inputs = inputs.to_vec();
+    inputs.retain(|it| known.insert(fs::canonicalize(it).unwrap_or_else(|_| it.to_path_buf())));
+    // The ones that a Mac compiled. An app reads only one `Assets.car`.
+    let (mut in_car, mut cars) = (Vec::new(), Vec::new());
+    for input in &inputs {
+        if let Some(car) = compiled_counterpart(input) {
+            in_car.push(input.to_path_buf());
+            cars.push(car);
+        }
+    }
+    cars.dedup();
+    if let [one, other, ..] = cars.as_slice() {
+        return Err(refused(format!(
+            "an app has one Assets.car, and there are {} and {}",
+            one.display(),
+            other.display()
+        )));
+    }
+    let options = catalog::Options {
+        in_car: &in_car,
+        ..options
+    };
+    let is_stickers = |it: &&Path| matches!(kind_of(it).as_str(), "xcstickers" | "imagecatalog");
+    if let Some(stickers) = inputs.iter().copied().find(is_stickers) {
+        let message = format!("{}: stickers are not supported yet", stickers.display());
+        return Err(refused(message));
+    }
+    let catalogs: Vec<PathBuf> = inputs.iter().map(|it| it.to_path_buf()).collect();
+    let compiled = catalog::compile(&catalogs, options)
+        .map_err(|error| Error::new(ErrorKind::InvalidData, error))?;
+    Ok(Catalogs {
+        inputs,
+        cars,
+        compiled,
+    })
 }
 
 /// The files with the names of the assets, for Swift, for Objective-C and for Xcode.

@@ -26,4 +26,5 @@ On Linux, [Swift Build](SWIFT_BUILD.md) plans and runs the build, as in Xcode. O
 | Device install | an app that was built and signed on Linux installs and launches on an iPhone, with `devicectl` or `ideviceinstaller` |
 | Simulator | `-sdk iphonesimulator`; a Mac installs and launches the app with `simctl` |
 | Test bundles | `paron test` builds a `.xctest`, and on a Mac runs it with the platform's agent |
+| `paron check` | lists everything in a project that stops a build or gives a warning, without a build ([`USAGE.md`](USAGE.md#check-a-project-first)) |
 | `paron doctor` | says whether this machine can build, whether `swiftc` matches the SDK, where Swift Build is, and what to install |

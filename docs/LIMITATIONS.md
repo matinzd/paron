@@ -9,6 +9,9 @@ A project with a storyboard or a xib, or with an asset catalogue, also gets one 
 support for it is experimental. The line stays until that area is complete. It does not stop the
 build.
 
+`paron check` lists what your project has of this, without a build
+([`USAGE.md`](USAGE.md#check-a-project-first)).
+
 This is about Linux. On a Mac, `paron xcodebuild` calls the `xcodebuild` of Xcode, which has none of
 these limits. The ones of [Swift Build](SWIFT_BUILD.md#what-does-not-work) on Linux are in its own
 document.
@@ -265,7 +268,7 @@ its defaults too. On a Mac, it is Xcode that shows them.
   work ([`SWIFT.md`](SWIFT.md#the-macros)).
 * **Swift cannot use C++ directly** (`SWIFT_OBJC_INTEROP_MODE = objcxx`): the toolchain
   has no `Cxx` module for iOS. Swift can use C++ through Objective-C.
-* **A deployment target before iOS 15** stops the build, as in Xcode 27.
+* **A deployment target before iOS 15** stops the build, also the one of a pod.
 * **A Swift app for iOS 15.0 to 15.3** needs a library that `paron sdk prepare` copies
   from Xcode. Without it, the build stops and says so.
 * **iOS only.** watchOS and tvOS are not supported.

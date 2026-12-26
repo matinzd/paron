@@ -9,8 +9,9 @@ use std::path::{Path, PathBuf};
 use paron::assets::car::Car;
 use paron::formats::json::{self, Json};
 use paron::formats::plist::{Plist, PlistDict};
-use paron::formats::{bplist, heif, jpeg, plist, png, xmlplist};
+use paron::formats::{bplist, heif, jpeg, plist, png, xml, xmlplist};
 use paron::ib::nib::Nib;
+use paron::ib::storyboard;
 use vector::Drawing;
 
 /// Deep enough to overflow a test thread's stack in a reader that recurses
@@ -598,6 +599,42 @@ fn heic_survives_damage() {
     damaged(&whole, |bytes| {
         let _ = heif::inspect(bytes);
     });
+}
+
+// ---- Storyboards ----
+
+/// Give elements a name that nobody knows: every one whose number is `first` more than a multiple of
+/// `step`.
+fn rename(element: &mut xml::Element, first: usize, step: usize, index: &mut usize) {
+    for child in &mut element.children {
+        *index += 1;
+        if *index % step == first {
+            child.name = "unknownThing".to_string();
+        }
+        rename(child, first, step, index);
+    }
+}
+
+/// To find all problems, the compiler goes on after the first one. What it works with then is not
+/// complete.
+#[test]
+fn a_storyboard_with_several_problems_is_refused_without_a_crash() {
+    let folder = Path::new("StoryboardSample");
+    for name in ["Main", "Effects", "Bars", "SizeClasses", "Tables"] {
+        let path = folder.join(name).with_extension("storyboard");
+        let document = xml::parse(&text(fixture(path))).expect("parses");
+        for step in [3, 10] {
+            for first in 0..step {
+                let mut damaged = document.clone();
+                rename(&mut damaged, first, step, &mut 0);
+                let options = storyboard::Options::default();
+                let refusals = storyboard::refusals(&damaged, name, options);
+                let error = storyboard::compile_for(&damaged, name, options).err();
+                // A build shows the first one of the list.
+                assert_eq!(refusals.first(), error.as_ref(), "{name} {first} {step}");
+            }
+        }
+    }
 }
 
 // ---- Projects ----

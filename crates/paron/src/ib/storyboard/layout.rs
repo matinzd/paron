@@ -566,6 +566,8 @@ const PADS: [(&str, f64, f64, f64); 7] = [
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::cell::RefCell;
+
     use crate::formats::xml;
     use crate::ib::storyboard::{compile, scenes_of, subviews};
 
@@ -637,6 +639,7 @@ mod tests {
                 is_colour_matched: true,
                 size_classes: SizeClasses::default(),
                 frames: &Frames::default(),
+                others: &RefCell::default(),
             };
             let objects = document.child("objects").expect("has objects");
             let root = &objects.children[0];
@@ -706,6 +709,7 @@ mod tests {
                 is_colour_matched: true,
                 size_classes: SizeClasses::default(),
                 frames: &Frames::default(),
+                others: &RefCell::default(),
             };
             let objects = document.child("objects").expect("has objects");
             let root = &objects.children[0];
@@ -762,6 +766,7 @@ mod tests {
             is_colour_matched: true,
             size_classes: SizeClasses::default(),
             frames: &Frames::default(),
+            others: &RefCell::default(),
         };
         let frames = Frames::of_storyboard(&document, context);
         assert_eq!(frames.placed["T"], (0.0, 0.0, 414.0, 896.0));

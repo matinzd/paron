@@ -20,6 +20,22 @@ Without `-sdk`, the project chooses the platform.
 
 On Linux, the engine is [Swift Build](https://github.com/matinzd/paron/blob/master/docs/SWIFT_BUILD.md), the one inside Xcode. On a Mac, Paron calls the `xcodebuild` of your Xcode.
 
+## Check a project first
+
+See everything that Paron does not support in a project, without a build:
+
+```sh
+paron check -project MyApp.xcodeproj -scheme MyApp
+```
+
+<pre class="pn-terminal" tabindex="0">MyApp (Debug) with paron 0.1.0, without Xcode
+
+These stop the build:
+
+* MyApp/Sleep.mlmodel needs `coremlc`, which produces a .mlmodelc (in target 'MyApp')</pre>
+
+You need no iOS SDK for this, and no file changes. The code itself is not compiled, so the compilers can still find errors.
+
 ## Look at a project
 
 List the targets and the configurations:
