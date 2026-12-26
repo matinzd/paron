@@ -1,6 +1,7 @@
 //! Building with Swift Build, the engine inside Xcode. See `docs/SWIFT_BUILD.md`.
 
 mod log;
+mod mac_programs;
 mod platforms;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -14,7 +15,7 @@ use serde_json::{Value, json};
 
 use crate::filetype::{self, Rule};
 use crate::ios::IosSdk;
-use crate::settings::Scope;
+use crate::settings::{ResolvedSettings, Scope};
 use crate::sign::{SignOptions, SigningIdentity};
 use crate::standin::signing;
 use crate::swift::{BuildTarget, Toolchain};
@@ -155,7 +156,8 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     let caches = crate::swift::caches()?.join("swift-build");
     let toolchain = Toolchain::default();
     let mut settings = settings(request.settings, &caches);
-    for (name, reason) in not_possible(&description.objects, request.configuration, &scope) {
+    let mut targets = settings_of_targets(&description.objects, request.configuration, &scope);
+    for (name, reason) in not_possible(&targets) {
         if name == "ENABLE_ENHANCED_SECURITY" {
             eprintln!("paron: warning: a part of {name} is not used: {reason}");
         } else {
@@ -195,6 +197,16 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     let path = std::env::var_os("PATH").unwrap_or_default();
     check_programs_for_pods(&description.objects, &guids, &path)?;
     let used = files_of_targets(&description.objects, &guids);
+    let scripts = if cfg!(target_os = "macos") {
+        Vec::new()
+    } else {
+        let used = with_dependencies(&description.objects, &guids);
+        targets.retain(|(target, _)| used.iter().any(|it| it["guid"] == target["guid"]));
+        mac_programs::scripts(&targets, request.archive.is_some())
+    };
+    if let Some(message) = mac_programs::warning(&scripts) {
+        eprintln!("paron: warning: {message}");
+    }
     for (kinds, area) in [
         (&["storyboard", "xib"][..], "storyboards and xibs"),
         (&["xcassets"], "asset catalogues"),
@@ -301,6 +313,9 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
         if log.crashed {
             eprintln!("error: Swift Build crashed again");
         }
+    }
+    if let Some(message) = mac_programs::error(&scripts, &log.failed_scripts) {
+        eprintln!("error: {message}");
     }
     if !succeeded && let Some(message) = missing_compilers(&description.objects, &guids) {
         eprintln!("paron: note: {message}");
@@ -474,36 +489,41 @@ const NOT_POSSIBLE: [(&str, &str); 13] = [
     ("ENABLE_ENHANCED_SECURITY", ALLOCATORS),
 ];
 
-/// The settings of the projects in this build that are not possible here.
-fn not_possible(
-    objects: &Value,
+/// The targets of the projects, each with its settings. A package has no project file, so its
+/// targets are not here.
+fn settings_of_targets<'a>(
+    objects: &'a Value,
     configuration: &str,
     scope: &Scope,
-) -> Vec<(&'static str, &'static str)> {
+) -> Vec<(&'a Value, ResolvedSettings)> {
     let mut all = Vec::new();
     for project in contents(objects, "project").map(|it| &it["contents"]) {
         let text = |name: &str| Path::new(project[name].as_str().unwrap_or_default());
         let (path, folder) = (text("path"), text("projectDirectory"));
-        // The description of a package has no project file.
-        let Ok((project, _)) = crate::xcproj::open(path) else {
+        let Ok((file, _)) = crate::xcproj::open(path) else {
             continue;
         };
         let scope = Scope {
             project_dir: folder.to_path_buf(),
             ..scope.clone()
         };
-        let names = project
-            .targets()
-            .into_iter()
-            .filter_map(|it| it.string("name"));
+        let own = project["targets"].as_array().map_or(&[][..], Vec::as_slice);
+        let targets = contents(objects, "target").filter(|it| own.contains(&it["signature"]));
         // Another project can have other configurations. Swift Build reports what it cannot read.
-        all.extend(names.filter_map(|name| {
-            let settings = project.written_settings(&name, configuration, &scope);
-            settings.ok()
+        all.extend(targets.filter_map(|target| {
+            let target = &target["contents"];
+            let name = target["name"].as_str()?;
+            let settings = file.written_settings(name, configuration, &scope).ok()?;
+            Some((target, settings))
         }));
     }
+    all
+}
+
+/// The settings of the targets that are not possible here.
+fn not_possible(targets: &[(&Value, ResolvedSettings)]) -> Vec<(&'static str, &'static str)> {
     let is_on = |name: &str| {
-        let mut values = all.iter().map(|it| it.text(name));
+        let mut values = targets.iter().map(|(_, it)| it.text(name));
         values.any(|it| !["", "NO", "none", "compiler-default"].contains(&it))
     };
     NOT_POSSIBLE
@@ -981,7 +1001,7 @@ mod tests {
         }; rootObject = P; }"#;
         fs::write(project.join("project.pbxproj"), text).unwrap();
         let objects = crate::pif::read_without_packages(&project).unwrap().objects;
-        let found = not_possible(&objects, "Debug", &Scope::default());
+        let found = not_possible(&settings_of_targets(&objects, "Debug", &Scope::default()));
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].0, "LLVM_LTO");
         fs::remove_dir_all(&folder).unwrap();

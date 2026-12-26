@@ -117,6 +117,28 @@ library. Its scripts are the ones that `pod install` 1.17.0 wrote:
 Both apps show the same screen as the ones of Xcode, and Apple's `codesign --verify --deep --strict`
 accepts them. In an app for a device, the pod has the signature of the certificate too.
 
+### Programs for a Mac
+
+Some pods bring a program for a Mac, and a script of the app calls it. Linux cannot run it, and its
+own error can be hard to read: a shell can even take the program for a script. `paron` names the
+program, the script and the target:
+
+* **Before the build,** in a warning, for each program that a script names and that is there already.
+  `paron` finds it by the settings, such as `${PODS_ROOT}`, also in a shell script that the script
+  calls. It says nothing about a script that uses `uname` or `OSTYPE`, because that one knows Linux.
+* **After a script failed,** in an error, by the output of the script. This also finds a program that
+  the script downloads. The error names the programs of the other scripts too.
+
+Nothing is skipped, because a script can make code that the app needs. A script that goes on after
+the error works as before. There are two ways to repair one that does not:
+
+* Install the Linux version of the program, and let the script call it.
+* If the build does not need the result, let the script stop first on Linux:
+  `[ "$(uname)" = Darwin ] || exit 0`
+
+A program that a script finds only by a variable of its own has no warning before the build. One that
+fails without an error in the output has no name.
+
 ### An app with CocoaPods
 
 [SwiftHub](https://github.com/khoren93/SwiftHub) (commit `5f44f53`) is an open source app
@@ -144,7 +166,9 @@ app had the same files as the one of Xcode. The third build took 4 min 20 s with
 Google have hidden files of a Mac, and CocoaPods then leaves the folder of the pod empty, without an
 error. `TAR_OPTIONS="--exclude=._*"` prevents that.
 
-SwiftLint and the code generator of Apollo are programs for the Mac in their pods. They were skipped: the generated code is in the repository, and SwiftLint makes none.
+SwiftLint and the code generator of Apollo are [programs for a Mac](#programs-for-a-mac) in their pods,
+and the build stops at their scripts. For this test they were replaced by empty scripts: the generated
+code is in the repository, and SwiftLint makes none.
 
 ## Swift packages
 

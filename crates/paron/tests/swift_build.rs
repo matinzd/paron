@@ -379,6 +379,108 @@ fn a_setting_that_is_not_possible_on_linux_is_named_and_left_out() {
     std::fs::remove_dir_all(&out).unwrap();
 }
 
+/// A project with these scripts, each with its name, and a program for a Mac in `Tools`.
+#[cfg(target_os = "linux")]
+fn project_with_scripts(project: &Path, scripts: &[(&str, &str)]) {
+    use std::os::unix::fs::PermissionsExt;
+
+    copy_example("HelloIOSObjC", project);
+    let file = project.join("HelloIOSObjC.xcodeproj/project.pbxproj");
+    let mut text = std::fs::read_to_string(&file).unwrap();
+    for (index, (name, script)) in scripts.iter().enumerate() {
+        let id = format!("CC000000000000000000000{index}");
+        let script = script.replace('\\', "\\\\").replace('"', "\\\"");
+        let sources = "BB0000000000000000000009 /* Sources */,";
+        text = text.replace(sources, &format!("{id}, {sources}"));
+        let phase = format!(
+            "objects = {{ {id} = {{isa = PBXShellScriptBuildPhase; files = (); name = {name}; \
+             shellPath = /bin/sh; shellScript = \"{script}\"; }};"
+        );
+        text = text.replacen("objects = {", &phase, 1);
+    }
+    std::fs::write(&file, text).unwrap();
+    // The header of a program for macOS.
+    let numbers = [
+        0xfeed_facf_u32,
+        0x0100_000c,
+        0,
+        2,
+        1,
+        24,
+        0,
+        0,
+        0x32,
+        24,
+        1,
+        0,
+        0,
+        0,
+    ];
+    let program: Vec<u8> = numbers.into_iter().flat_map(u32::to_le_bytes).collect();
+    let tool = project.join("Tools/lint");
+    std::fs::create_dir_all(tool.parent().unwrap()).unwrap();
+    std::fs::write(&tool, program).unwrap();
+    std::fs::set_permissions(&tool, PermissionsExt::from_mode(0o755)).unwrap();
+}
+
+/// Linux cannot run it, and says so in words that do not help.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_program_for_a_mac_in_a_script_has_a_name() {
+    if !is_ready() {
+        return;
+    }
+    let out = temporary("mac_programs");
+    let run = |name: &str, scripts: &[(&str, &str)]| {
+        let project = out.join(name);
+        project_with_scripts(&project, scripts);
+        let output = build(&project, "HelloIOSObjC", &out.join("made").join(name));
+        let errors = String::from_utf8(output.stderr).unwrap();
+        (output.status.code(), errors)
+    };
+    let line = |project: &str, program: &str, script: &str| {
+        let program = out.join(project).join(program);
+        let program = program.display();
+        format!("\n  {program} (in script '{script}' of target 'HelloIOSObjC')\n")
+    };
+    let title = "these programs are for a Mac, and Linux cannot run them";
+
+    // The build goes on after a script that handles the error, and after one that looks for the
+    // system.
+    let (code, errors) = run("handled", &[("Lint", "\"$SRCROOT/Tools/lint\" || true")]);
+    assert_eq!(code, Some(0), "{errors}");
+    assert!(
+        errors.contains(&format!("paron: warning: {title}")),
+        "{errors}"
+    );
+    assert!(
+        errors.contains(&line("handled", "Tools/lint", "Lint")),
+        "{errors}"
+    );
+    assert!(!errors.contains("error: "), "{errors}");
+    let guarded = "[ \"$(uname)\" = Darwin ] || exit 0\nTools/lint";
+    let (code, errors) = run(
+        "guarded",
+        &[("Lint", guarded), ("Tools", "xcrun -f codesign")],
+    );
+    assert_eq!(code, Some(0), "{errors}");
+    assert!(!errors.contains(title), "{errors}");
+
+    // This one is not there before the build, as a program that the script downloads.
+    let generate = "mkdir -p made && cp Tools/lint made/node && cd made && env ./node";
+    let scripts = [("Generate", generate), ("Lint", "Tools/lint")];
+    let (code, errors) = run("failed", &scripts);
+    assert_eq!(code, Some(65), "{errors}");
+    let (_, error) = errors
+        .split_once(&format!("error: {title}:"))
+        .expect(&errors);
+    for (program, script) in [("made/node", "Generate"), ("Tools/lint", "Lint")] {
+        let line = line("failed", program, script);
+        assert!(error.contains(&line), "{errors}");
+    }
+    std::fs::remove_dir_all(&out).unwrap();
+}
+
 #[test]
 fn a_missing_compiler_has_a_name() {
     if !is_ready() {
