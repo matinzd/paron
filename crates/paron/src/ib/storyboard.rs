@@ -3909,17 +3909,22 @@ impl Margins {
         let Some(margins) = directional.or(keyed(element, "edgeInsets", "layoutMargins")) else {
             return Ok((element.name == "stackView").then_some(Margins::equal(0.0)));
         };
-        let (left, right) = match directional {
-            Some(_) => ("leading", "trailing"),
-            None => ("left", "right"),
+        Margins::read(margins, directional.is_some()).map(Some)
+    }
+
+    /// What an element that says the four of them has.
+    fn read(margins: &Element, is_directional: bool) -> Result<Margins, String> {
+        let (left, right) = match is_directional {
+            true => ("leading", "trailing"),
+            false => ("left", "right"),
         };
         let edge = |name| number_attribute(margins, name).map(|edge| edge.unwrap_or(0.0));
-        Ok(Some(Margins {
+        Ok(Margins {
             top: edge("top")?,
             left: edge(left)?,
             bottom: edge("bottom")?,
             right: edge(right)?,
-        }))
+        })
     }
 }
 
@@ -4039,6 +4044,7 @@ fn runtime_value(graph: &mut Graph, attribute: &Element) -> Result<Value, String
             graph,
             attribute,
             text.ok_or("it names no image")?,
+            attribute.attribute("catalog"),
             false,
         )?),
         other => return Err(format!("the type '{other}' is not supported yet")),
@@ -4245,7 +4251,8 @@ fn image_view_attributes(
 /// also says how to draw it.
 fn image_of(graph: &mut Graph, element: &Element, key: &str) -> Result<Option<usize>, String> {
     if let Some(name) = element.attribute(key) {
-        return image_object(graph, element, name, false).map(Some);
+        let catalogue = variation::catalogue(element, key);
+        return image_object(graph, element, name, catalogue, false).map(Some);
     }
     let Some(reference) = keyed(element, "imageReference", key) else {
         return Ok(None);
@@ -4253,7 +4260,8 @@ fn image_of(graph: &mut Graph, element: &Element, key: &str) -> Result<Option<us
     let name = reference
         .attribute("image")
         .ok_or_else(|| format!("the {key} names no image"))?;
-    image_object(graph, reference, name, true).map(Some)
+    let catalogue = reference.attribute("catalog");
+    image_object(graph, reference, name, catalogue, true).map(Some)
 }
 
 /// An image that `element` names, which the loader finds by that name: one of the
@@ -4262,6 +4270,7 @@ fn image_object(
     graph: &mut Graph,
     element: &Element,
     name: &str,
+    catalogue: Option<&str>,
     is_reference: bool,
 ) -> Result<usize, String> {
     // An element that names two images has one `catalog` for both, so the
@@ -4271,8 +4280,8 @@ fn image_object(
             .children_named("image")
             .find(|image| image.attribute("name") == Some(name))
     });
-    let is_in_system = |element: &Element| element.attribute("catalog") == Some("system");
-    let is_system = is_in_system(element) && described.is_none_or(is_in_system);
+    let described = described.map(|image| image.attribute("catalog"));
+    let is_system = catalogue == Some("system") && described.is_none_or(|of| of == catalogue);
     let name = at(graph.string(name));
     // The loader takes the size from the image itself.
     let size = if is_system { 0.0 } else { 1.0 };
@@ -5344,6 +5353,46 @@ mod tests {
             let nib = "SizeClasses.nib";
             assert_same_as_ibtool(&xib.expect("compiles"), nib, &format!("{folder}{nib}"));
         }
+    }
+
+    /// The values that the objects of a class have for a key, in the nib of a xib with one view.
+    fn values(view: &str, class: &str, key: &str) -> Vec<Value> {
+        let text = format!(
+            "<document><objects><placeholder placeholderIdentifier=\"IBFilesOwner\" id=\"-1\"/>\
+             {view}</objects></document>"
+        );
+        let compiled = compile(&xml::parse(&text).expect("parses"), "View", None);
+        let nib = Nib::parse(&compiled.expect("compiles").files[0].bytes).expect("parses");
+        let objects = nib.objects.iter();
+        let objects = objects.filter(|object| nib.class_of(object) == Some(class));
+        let values = objects.flat_map(|object| nib.attributes_of(object));
+        let values = values.filter(|value| nib.keys[value.key as usize] == key);
+        values.map(|value| value.value.clone()).collect()
+    }
+
+    #[test]
+    fn a_size_class_reads_the_margins_of_the_kind_it_changes() {
+        // The view has both kinds, and only the plain ones are in the view itself.
+        let view = "<view id=\"V-1\">\
+                    <edgeInsets key=\"layoutMargins\" top=\"1\" left=\"2\" bottom=\"3\" right=\"4\"/>\
+                    <directionalEdgeInsets key=\"directionalLayoutMargins\" top=\"10\" leading=\"20\" \
+                    bottom=\"30\" trailing=\"40\"/>\
+                    <variation key=\"widthClass=regular\"><directionalEdgeInsets \
+                    key=\"directionalLayoutMargins\" top=\"5\" leading=\"6\" bottom=\"7\" trailing=\"8\"/>\
+                    </variation></view>";
+        let leading = values(view, "NSValue", "NS.dirEdgeVal.leading");
+        assert_eq!(leading, [Value::Double(6.0), Value::Double(20.0)]);
+    }
+
+    #[test]
+    fn an_image_of_the_program_for_a_size_class_is_not_a_symbol() {
+        // The phone is upright, so the height is regular. Nothing says where the photo is.
+        let view = "<imageView id=\"I-1\" image=\"star\" highlightedImage=\"heart\" \
+                    catalog=\"system\"><variation key=\"heightClass=regular\" image=\"photo\"/>\
+                    </imageView>";
+        let symbols = values(view, "UIImageNibPlaceholder", "UISystemSymbolResourceName");
+        let photos = symbols.iter().filter(|symbol| **symbol == Value::Nil);
+        assert_eq!((symbols.len(), photos.count()), (3, 1));
     }
 
     #[test]

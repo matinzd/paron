@@ -86,6 +86,18 @@ pub(super) fn refused(element: &Element) -> Option<&Element> {
 /// The key of the variation that has what [`settle`] took out of a view. No document has it.
 const TAKEN: &str = "\0taken";
 
+/// The attribute that has the catalogue of one image after [`settle`]. In a document, two images
+/// have one attribute for both.
+fn catalogue_key(image: &str) -> String {
+    format!("\0catalogue of {image}")
+}
+
+/// The catalogue of the image that an element names under a key.
+pub(super) fn catalogue<'a>(element: &'a Element, key: &str) -> Option<&'a str> {
+    let settled = element.attribute(&catalogue_key(key));
+    settled.or_else(|| element.attribute("catalog"))
+}
+
 /// Give each view of a document the settings that it has for these size classes. What it had
 /// for any size class goes into a variation of its own.
 pub(super) fn settle(element: &mut Element, classes: SizeClasses) {
@@ -101,10 +113,11 @@ pub(super) fn settle(element: &mut Element, classes: SizeClasses) {
                 is_changed = true;
                 for name in *says {
                     copy(variation, name, &mut settled);
-                }
-                // Where the image is. The resources say which one of two images is not there.
-                if variation.attribute("catalog").is_some() {
-                    copy(variation, "catalog", &mut settled);
+                    if variation.attribute(name).is_some() {
+                        let catalogue = variation.attribute("catalog").unwrap_or_default();
+                        let catalogue = catalogue.to_string();
+                        settled.attributes.insert(catalogue_key(name), catalogue);
+                    }
                 }
             }
         }
@@ -671,11 +684,8 @@ fn margins(graph: &mut Graph, element: &Element, path: &str) -> Result<usize, St
         true => keyed(element, "directionalEdgeInsets", path),
         false => keyed(element, "edgeInsets", path),
     };
-    let margins = match own {
-        Some(_) => Margins::of(element)?,
-        None => None,
-    };
-    let margins = margins.unwrap_or(Margins::equal(0.0));
+    let margins = own.map(|own| Margins::read(own, is_directional));
+    let margins = margins.transpose()?.unwrap_or(Margins::equal(0.0));
     let (kind, names) = match is_directional {
         true => (
             14,
