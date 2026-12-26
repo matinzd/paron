@@ -80,11 +80,7 @@ pub(crate) fn compile_storyboard(
                 format!("{}: {error}", source.display()),
             )
         })?;
-    let unused = storyboard::unused_settings(&document);
-    for warning in storyboard::warnings(&document, is_base)
-        .iter()
-        .chain(&unused)
-    {
+    for warning in storyboard::warnings_after_compiling(&document, is_base) {
         eprintln!("paron: warning: {}: {warning}", source.display());
     }
     write_interface(&compiled, target)
@@ -114,10 +110,10 @@ pub(crate) fn check_storyboard(
     let is_base = options.is_base || storyboard::is_base(source, source);
     let options = storyboard::Options { is_base, ..options };
     let errors = storyboard::refusals(&document, stem_of(source), options);
-    let mut warnings = storyboard::warnings(&document, is_base);
-    if errors.is_empty() {
-        warnings.extend(storyboard::unused_settings(&document));
-    }
+    let warnings = match errors.is_empty() {
+        true => storyboard::warnings_after_compiling(&document, is_base),
+        false => storyboard::warnings(&document, is_base),
+    };
     let with_path = |it: Vec<String>| {
         let lines = it.iter().map(|it| format!("{}: {it}", source.display()));
         lines.collect()

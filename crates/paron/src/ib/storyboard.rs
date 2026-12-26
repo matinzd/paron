@@ -898,9 +898,17 @@ pub fn warnings(document: &Element, is_base: bool) -> Vec<String> {
     warnings
 }
 
-/// The settings that [`compile_for`] did not look at when it compiled the document. The app does not
-/// get what they say.
-pub fn unused_settings(document: &Element) -> Vec<String> {
+/// What to say about a document that [`compile_for`] has just compiled: the [`warnings`], and the
+/// settings that it did not look at, which the app does not get.
+pub fn warnings_after_compiling(document: &Element, is_base: bool) -> Vec<String> {
+    // The warnings look at settings too, and do not give them to the app.
+    let unused = unused_settings(document);
+    let mut warnings = warnings(document, is_base);
+    warnings.extend(unused);
+    warnings
+}
+
+fn unused_settings(document: &Element) -> Vec<String> {
     unused::settings(&without_unused_scenes(document))
 }
 
