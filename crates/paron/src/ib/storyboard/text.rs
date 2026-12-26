@@ -254,7 +254,14 @@ impl AttributedText<'_> {
 
     /// The text of a button, as the document has it.
     pub(super) fn object(&self, graph: &mut Graph) -> Result<usize, String> {
-        self.styled(graph, None)
+        let text = graph.string(&self.text());
+        self.styled(graph, text, None)
+    }
+
+    /// The text of a text view.
+    pub(super) fn view_object(&self, graph: &mut Graph) -> Result<usize, String> {
+        let text = long_string(graph, &self.text());
+        self.styled(graph, text, None)
     }
 
     /// The text of a text field, which gives it a `shadow`.
@@ -267,10 +274,16 @@ impl AttributedText<'_> {
             graph.push("NSShadow", shadow, false)
         });
         graph.field_shadow = Some(shadow);
-        self.styled(graph, Some(shadow))
+        let text = graph.string(&self.text());
+        self.styled(graph, text, Some(shadow))
     }
 
-    fn styled(&self, graph: &mut Graph, shadow: Option<usize>) -> Result<usize, String> {
+    fn styled(
+        &self,
+        graph: &mut Graph,
+        text: usize,
+        shadow: Option<usize>,
+    ) -> Result<usize, String> {
         let mut looks = Vec::new();
         for run in &self.runs {
             let mut objects = run.objects.clone();
@@ -283,7 +296,6 @@ impl AttributedText<'_> {
             objects.extend(shadow.map(|shadow| ("NSShadow", shadow)));
             looks.push((run.text.as_str(), look(graph, objects)));
         }
-        let text = graph.string(&self.text());
         Ok(attributed_string(graph, "NSAttributedString", text, &looks))
     }
 
@@ -370,6 +382,26 @@ fn look(graph: &mut Graph, mut objects: Vec<(&'static str, usize)>) -> usize {
         entries.extend([graph.string(name), object]);
     }
     graph.collection("NSDictionary", &entries)
+}
+
+/// A text of a text view. `ibtool` writes one that takes more than 512 bytes in memory as a
+/// text that can change.
+pub(super) fn long_string(graph: &mut Graph, text: &str) -> usize {
+    /// The characters after ASCII that macOS keeps in one byte. With any other one in a
+    /// text, each takes two.
+    const MAC_ROMAN: &str = "ÄÅÇÉÑÖÜáàâäãåçéèêëíìîïñóòôöõúùûü†°¢£§•¶ß®©™´¨≠ÆØ∞±≤≥¥µ∂∑∏π∫ªºΩæø\
+        ¿¡¬√ƒ≈∆«»…\u{a0}ÀÃÕŒœ–—“”‘’÷◊ÿŸ⁄€‹›ﬁﬂ‡·‚„‰ÂÊÁËÈÍÎÏÌÓÔ\u{f8ff}ÒÚÛÙıˆ˜¯˘˙˚¸˝˛ˇ";
+    let is_narrow = text
+        .chars()
+        .all(|character| character.is_ascii() || MAC_ROMAN.contains(character));
+    let size = match is_narrow {
+        true => text.chars().count(),
+        false => text.encode_utf16().count() * 2,
+    };
+    match size > 512 {
+        true => mutable_string(graph, text),
+        false => graph.string(text),
+    }
 }
 
 pub(super) fn mutable_string(graph: &mut Graph, text: &str) -> usize {

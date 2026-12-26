@@ -48,7 +48,15 @@ pub(super) fn fill(
 
     let (_, y, _, _) = frame_of(element);
     let frame = (0.0, y, 0.0, HEIGHT);
-    let (mut attributes, _) = view_attributes(graph, &Scope::default(), element, frame, bar, &[])?;
+    let (mut attributes, _) = view_attributes(
+        graph,
+        &Scope::default(),
+        element,
+        frame,
+        bar,
+        &[],
+        &super::guides::Built::default(),
+    )?;
     let items: Vec<usize> = tabs
         .iter()
         .filter_map(|tab| item_of(graph, *tab, "UITabBarItem"))
