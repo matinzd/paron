@@ -343,9 +343,6 @@ fn compile_xib(document: &Element, context: Context) -> Result<Nib, String> {
     refuse_uncompiled(objects, context)?;
     let is_object = |child: &&Element| child.name != "placeholder";
     let roots: Vec<&Element> = objects.children.iter().filter(is_object).collect();
-    if roots.is_empty() {
-        return Err("a xib declares no object".to_string());
-    }
     menu::check(objects)?;
 
     let frames = layout::Frames::of_xib(document, &roots, context);
@@ -3559,8 +3556,8 @@ fn custom_class(element: &Element, target_module: Option<&str>) -> Option<String
     let class = element.attribute("customClass")?;
     let named = element.attribute("customModule");
     let module = match element.attribute("customModuleProvider") {
-        Some("target") => target_module.or(named),
-        _ => named,
+        None | Some("") => named,
+        Some(_) => target_module.or(named),
     };
     Some(match module {
         Some(module) => format!("_TtC{}{module}{}{class}", module.len(), class.len()),
@@ -7223,6 +7220,31 @@ mod tests {
             let error = compile(&document, "Two", None).expect_err("it would be lost");
             assert!(error.contains(&format!("<{name}>")), "{error}");
         }
+    }
+
+    #[test]
+    fn a_xib_can_be_empty() {
+        for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
+            let options = Options {
+                minimum_os: Some(target),
+                ..Options::default()
+            };
+            let compiled = compile_for(&source("Empty.xib"), "Empty", options).expect("compiles");
+            assert_same_as_ibtool(&compiled, "Empty.nib", &format!("{folder}Empty.nib"));
+        }
+    }
+
+    #[test]
+    fn any_provider_of_a_module_stands_for_the_target() {
+        let class = |provider: &str| {
+            let view = format!(r#"<view customClass="A" customModule="Old" {provider}/>"#);
+            custom_class(&xml::parse(&view).expect("parses"), Some("App"))
+        };
+        let of = |module: &str| Some(format!("_TtC3{module}1A"));
+        assert_eq!(class(r#"customModuleProvider="target""#), of("App"));
+        assert_eq!(class(r#"customModuleProvider="other""#), of("App"));
+        assert_eq!(class(r#"customModuleProvider="""#), of("Old"));
+        assert_eq!(class(""), of("Old"));
     }
 
     #[test]
