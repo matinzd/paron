@@ -24,7 +24,7 @@ element	pongPressGestureRecognizer	UILongPressGestureRecognizer	object	98036a4a3
 element	navigationBar	UINavigationBar	view	764cdd24db8e8309		<rect key="frame" x="20" y="100" width="200" height="40"/>
 element	navigationController	UINavigationController	controller	989295a8b50e25c5		<navigationBar key="navigationBar" contentMode="scaleToFill" id="IN-{n}"><rect key="frame" x="0.0" y="100" width="393" height="54"/></navigationBar><connections><segue destination="VC2-{n}" kind="relationship" relationship="rootViewController" id="RE-{n}"/></connections>
 element	pageControl	UIPageControl	view	a1e3242b4ed781fb		<rect key="frame" x="20" y="100" width="200" height="40"/>
-element	pageViewController	UIPageViewController	controller	e75d4a938fd07e10		
+element	pageViewController	UIPageViewController	controller	d8658f3ab49f3cfa	spineLocation="none"	
 element	panGestureRecognizer	UIPanGestureRecognizer	object	ad06c7b02bf87d9a		
 element	pasteControl	UIPasteControl	view	963bc09c419f5201		<rect key="frame" x="20" y="100" width="200" height="40"/>
 element	pickerView	UIPickerView	view	13bb955162d52589		<rect key="frame" x="20" y="100" width="200" height="40"/>
@@ -320,12 +320,11 @@ setting	pageControl	defersCurrentPageDisplay	9a84a75f66c4fb28	defersCurrentPageD
 setting	pageControl	hidesForSinglePage	1e9c580d27436305	hidesForSinglePage="YES"
 setting	pageControl	numberOfPages	f564a31fce85437b	numberOfPages="3"
 setting	pageControl	pageIndicatorTintColor	c7544628650f2150	<color key="pageIndicatorTintColor" red="0.25" green="0.5" blue="0.75" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
-setting	pageViewController	doubleSided	0ebb3972a82805d8	doubleSided="YES"
-setting	pageViewController	navigationOrientation	cb824dae94637c85	navigationOrientation="vertical"
+setting	pageViewController	doubleSided	5f5f36f8a9add946	doubleSided="YES"
+setting	pageViewController	navigationOrientation	0d2af64062c78d33	navigationOrientation="vertical"
 setting	pageViewController	spineLocation	9e1d8f5a1269d503	spineLocation="max"
 setting	pageViewController	spineLocation	0e9148631c5ff555	spineLocation="min"
-setting	pageViewController	spineLocation	d8658f3ab49f3cfa	spineLocation="none"
-setting	pageViewController	transitionStyle	6f43b95cb5df1323	transitionStyle="scroll"
+setting	pageViewController	transitionStyle	d2ae2a605e80ad75	transitionStyle="scroll"
 setting	panGestureRecognizer	maximumNumberOfTouches	5811b66e11410fd7	maximumNumberOfTouches="3"
 setting	panGestureRecognizer	minimumNumberOfTouches	cb625059c1d5a2c1	minimumNumberOfTouches="3"
 setting	pongPressGestureRecognizer	allowableMovement	1db1d1d1d0889cf1	allowableMovement="0.5"

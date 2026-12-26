@@ -49,7 +49,7 @@ Swift Build applies the settings as Xcode does. Sanitizers, code coverage, profi
 This part is experimental. These stop the build:
 
 - The keyboard layout guide.
-- Popover segues, and a xib with more than one object at its top.
+- A xib with more than one object at its top.
 
 A custom font gets a slightly different description than Xcode writes, with **no message**.
 

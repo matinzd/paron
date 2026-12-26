@@ -156,7 +156,13 @@ fn switch(settings: &mut Settings) -> Result<(), String> {
     }
     settings.flag(("on", "YES"), "UISwitchOn", true);
     settings.colour("onTintColor", "UISwitchOnTintColor")?;
-    settings.colour("tintColor", "UISwitchTintColor")?;
+    // A view in the bar of a controller can have the tint of the storyboard.
+    let tint = settings
+        .attributes
+        .iter()
+        .find(|(key, _)| *key == "UITintColor");
+    let tint = tint.map(|(_, colour)| ("UISwitchTintColor", colour.clone()));
+    settings.attributes.extend(tint);
     settings.colour("thumbTintColor", "UISwitchThumbTintColor")?;
     let styles = ["automatic", "checkbox", "sliding"];
     let style = choice(settings.element, "preferredStyle", &styles)?;

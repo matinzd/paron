@@ -10,7 +10,7 @@
 //! views inside it — labels, buttons and other controls, text fields, image views,
 //! stack views, scroll views, tables, collection views — laid out with frames or Auto Layout constraints,
 //! the outlets and actions that connect them, and the segues between scenes, inside a
-//! navigation or tab bar controller or not.
+//! navigation, tab bar or split view controller or not.
 //! Anything else is refused rather than compiled wrong.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -20,11 +20,13 @@ use crate::formats::xml::{Element, escape};
 use crate::formats::xmlplist::decode_base64;
 use crate::ib::colour::{self, Colour, Components, Place};
 use crate::ib::nib::{Attribute, ClassEntry, Nib, Object, Value};
+use controller::stock_class;
 use guides::Built;
 use text::attributed_text;
 
 mod bar_items;
 mod collection;
+mod controller;
 mod controls;
 mod effect;
 mod framework;
@@ -35,6 +37,7 @@ mod layout;
 mod menu;
 mod picker;
 mod scroll;
+mod segue;
 mod stack;
 mod tab_bar;
 mod table;
@@ -224,6 +227,7 @@ pub fn compile_for(
     variation::settle(&mut document, size_classes);
     collection::name_content_views(&mut document)?;
     picker::place_refresh_controls(&mut document)?;
+    controller::add_navigation_bars(&mut document)?;
     layout::place_insets(&mut document, None);
     let document = &document;
     let context = Context {
@@ -331,11 +335,12 @@ impl<'a> Scene<'a> {
         let controller = objects
             .children
             .iter()
-            .find(|child| child.name.ends_with("Controller"))
+            .find(|child| controller::is_controller(child))
             .ok_or("a scene has no view controller")?;
         let id = id_of(controller)?;
         let name = match controller.attribute("storyboardIdentifier") {
             Some(identifier) => identifier.to_string(),
+            None if controller.name == "hostingController" => format!("UIHostingController-{id}"),
             None => format!("{}-{id}", stock_class(controller)),
         };
         let first_responder = objects
@@ -390,27 +395,44 @@ impl<'a> Scene<'a> {
             .collect()
     }
 
-    /// The scenes whose controllers this one's nib holds: what a navigation controller
-    /// starts with, or the tabs of a tab bar controller.
-    fn held(&self, context: Context<'a>) -> Result<Vec<&'a Scene<'a>>, String> {
-        let related = |name: &'static str| {
-            declared_connections(self.controller)
-                .filter(move |segue| segue.attribute("relationship") == Some(name))
-                .map(|segue| context.destination(segue))
-        };
-        if self.controller.name == "tabBarController" {
-            return related("viewControllers").collect();
+    /// The scenes whose controllers this one's nib holds, each with its relationship: what a
+    /// navigation controller starts with, the tabs of a tab bar controller, or the columns of a
+    /// split view controller.
+    fn held(&self, context: Context<'a>) -> Result<Vec<Held<'a>>, String> {
+        let known = controller::relationships(self.controller);
+        let mut held: Vec<Held> = Vec::new();
+        for segue in declared_connections(self.controller) {
+            if segue.attribute("kind") != Some("relationship") {
+                continue;
+            }
+            let name = segue.attribute("relationship").unwrap_or_default();
+            if !known.contains(&name) {
+                return Err(format!(
+                    "a <{}> with the relationship '{name}' is not supported yet",
+                    self.controller.name
+                ));
+            }
+            if name != "viewControllers" && held.iter().any(|it| it.relationship == name) {
+                return Err(format!("{} has a second {name}", self.id));
+            }
+            held.push(Held {
+                scene: context.destination(segue)?,
+                relationship: name,
+                maker: segue.attribute("destinationCreationSelector"),
+            });
         }
-        if !self.is_navigation_controller() {
-            return Ok(Vec::new());
-        }
-        let root = related("rootViewController")
-            .next()
-            .ok_or("a navigation controller has no root view controller")??;
-        if root.is_navigation_controller() {
+        let holds_another = held.iter().any(|it| it.scene.is_navigation_controller());
+        if self.is_navigation_controller() && holds_another {
             return Err("a navigation controller holds another one".to_string());
         }
-        Ok(vec![root])
+        if held.iter().any(|it| it.maker.is_some()) && held.iter().any(|it| it.maker.is_none()) {
+            return Err(format!(
+                "{} has a destinationCreationSelector for only some of its controllers, which \
+                 stops ibtool too",
+                self.id
+            ));
+        }
+        Ok(held)
     }
 
     /// Whether the nib of the controller has a connection, and not the one of its view.
@@ -443,6 +465,17 @@ impl<'a> Scene<'a> {
         controller.chain(self.recognizers.iter().copied()).collect()
     }
 
+    /// What its popovers point at, in the nib of the controller or in the one of its view.
+    fn anchors(
+        &self,
+        own: &BTreeSet<&str>,
+        in_controller: bool,
+    ) -> Vec<(&'static str, &'a str, &'a str)> {
+        let mut anchors = segue::anchors(self);
+        anchors.retain(|(_, _, to)| own.contains(to) == in_controller);
+        anchors
+    }
+
     /// What the view's nib refers to and the controller's nib holds, by
     /// identifier: the controller, what its bars show, and the segues that its views
     /// trigger. The loader passes each to the view's nib under a name that says its
@@ -457,11 +490,17 @@ impl<'a> Scene<'a> {
         let apart = views.flat_map(|view| prototypes(view).chain(collection::left_out(view)));
         let apart: Vec<Vec<&Element>> = apart.map(from_the_last).collect();
         let mut upstream = Vec::new();
+        let anchors = self.anchors(&own, false);
+        let points: BTreeSet<&str> = anchors.iter().map(|(_, segue, _)| *segue).collect();
         for sources in std::iter::once(sources).chain(apart) {
             let declared = declared_by(sources);
-            let wires = Wires::of(declared.filter(|it| !self.is_in_controller_nib(&own, *it)))?;
+            let declared = declared.filter(|it| !self.is_in_controller_nib(&own, *it));
+            let mut wires = Wires::of(declared)?;
+            if upstream.is_empty() {
+                wires.outlets.extend(&anchors);
+            }
             for id in wires.sorted_for(self).ends() {
-                if own.contains(id) && !upstream.contains(&id) {
+                if (own.contains(id) || points.contains(id)) && !upstream.contains(&id) {
                     upstream.push(id);
                 }
             }
@@ -472,10 +511,21 @@ impl<'a> Scene<'a> {
             .flat_map(declared_connections)
             .filter(|connection| connection.name == "segue");
         for segue in triggered {
-            upstream.push(id_of(segue)?);
+            let id = id_of(segue)?;
+            if !points.contains(id) {
+                upstream.push(id);
+            }
         }
         Ok(upstream)
     }
+}
+
+/// A scene whose controller is in the nib of another one.
+struct Held<'a> {
+    scene: &'a Scene<'a>,
+    relationship: &'a str,
+    /// The method of the program that makes the controller.
+    maker: Option<&'a str>,
 }
 
 /// The view a controller loads. One with `nil` has no nib for its view.
@@ -488,14 +538,6 @@ fn view_of(controller: &Element) -> Option<&Element> {
 
 fn upstream_name(position: usize) -> String {
     format!("UpstreamPlaceholder-{}", position + 1)
-}
-
-/// The class Interface Builder starts from for a controller element, whatever
-/// `customClass` says.
-fn stock_class(controller: &Element) -> String {
-    let mut name = controller.name.clone();
-    name[..1].make_ascii_uppercase();
-    format!("UI{name}")
 }
 
 fn scenes_of(document: &Element) -> Result<Vec<Scene<'_>>, String> {
@@ -561,9 +603,12 @@ fn compile_storyboard(document: &Element, context: Context) -> Result<CompiledSt
         .iter()
         .filter(|scene| listed.contains(scene.id))
         .collect();
+    let others = scenes.iter().filter(|scene| loaded.contains(scene.id));
+    let others = others.filter(|scene| scene.controller.name == controller::PLACEHOLDER);
+    let others: Vec<&Scene> = others.collect();
     files.push(CompiledFile {
         name: "Info.plist".to_string(),
-        bytes: catalogue_plist(&listed).into_bytes(),
+        bytes: catalogue_plist(&listed, &others).into_bytes(),
     });
     Ok(CompiledStoryboard { files })
 }
@@ -603,6 +648,7 @@ pub fn warnings(document: &Element, is_base: bool) -> Vec<String> {
     effect::left_out(document, &mut warnings);
     framework::left_out(document, &mut warnings);
     picker::left_out(document, &mut warnings);
+    segue::left_out(document, &mut warnings);
     collection::warn_of_left_out(document, &mut warnings);
     for constraint in menu::descendants(document) {
         let is_used =
@@ -677,7 +723,7 @@ fn reachable(context: Context<'_>) -> Result<Reachable<'_>, String> {
         if !loaded.insert(scene.id) {
             continue;
         }
-        pending.extend(scene.held(context)?);
+        pending.extend(scene.held(context)?.iter().map(|held| held.scene));
         for segue in scene.segues() {
             if segue.attribute("kind") != Some("unwind") {
                 let destination = context.destination(segue)?;
@@ -703,16 +749,8 @@ fn refuse_uncompiled(element: &Element) -> Result<(), String> {
         "gestureRecognizers" => element.children.first(),
         "objects" => element.children.iter().find(|object| {
             !gesture::is_recognizer(object)
-                && ![
-                    "placeholder",
-                    "exit",
-                    "viewController",
-                    "navigationController",
-                    "tabBarController",
-                    "tableViewController",
-                    "collectionViewController",
-                ]
-                .contains(&object.name.as_str())
+                && !controller::COMPILED.contains(&object.name.as_str())
+                && !["placeholder", "exit", controller::PLACEHOLDER].contains(&object.name.as_str())
         }),
         name if !menu::HOLDERS.contains(&name) && element.child("menu").is_some() => {
             element.child("menu")
@@ -788,8 +826,32 @@ fn refuse_others(element: &Element, known: &[&str], keys: &[&str]) -> Result<(),
 }
 
 /// The `Info.plist` that names the storyboard's entry point, and the nib of every
-/// scene a program or a segue can ask for.
-fn catalogue_plist(scenes: &[&Scene]) -> String {
+/// scene a program or a segue can ask for. `others` stand for scenes of other storyboards.
+fn catalogue_plist(scenes: &[&Scene], others: &[&Scene]) -> String {
+    let reference = |scene: &&Scene| {
+        let entries: String = [
+            ("UIReferencedBundleIdentifier", "bundleIdentifier"),
+            ("UIReferencedControllerIdentifier", "referencedIdentifier"),
+            ("UIReferencedStoryboardName", "storyboardName"),
+        ]
+        .into_iter()
+        .filter_map(|(key, name)| Some((key, scene.controller.attribute(name)?)))
+        .map(|(key, value)| {
+            let value = escape(value);
+            format!("\t\t\t<key>{key}</key>\n\t\t\t<string>{value}</string>\n")
+        })
+        .collect();
+        let name = escape(&scene.name);
+        format!("\t\t<key>{name}</key>\n\t\t<dict>\n{entries}\t\t</dict>\n")
+    };
+    let references: String = others.iter().map(reference).collect();
+    let references = match others {
+        [] => String::new(),
+        _ => format!(
+            "\t<key>UIViewControllerIdentifiersToExternalStoryboardReferences</key>\n\
+             \t<dict>\n{references}\t</dict>\n"
+        ),
+    };
     let entry_point = scenes
         .iter()
         .find(|scene| scene.is_initial)
@@ -813,7 +875,7 @@ fn catalogue_plist(scenes: &[&Scene]) -> String {
          <!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \
          \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n\
          <plist version=\"1.0\">\n<dict>\n{entry_point}\
-         \t<key>UIStoryboardVersion</key>\n\t<integer>1</integer>\n\
+         \t<key>UIStoryboardVersion</key>\n\t<integer>1</integer>\n{references}\
          \t<key>UIViewControllerIdentifiersToNibNames</key>\n\t<dict>\n{names}\
          \t</dict>\n</dict>\n</plist>\n"
     )
@@ -875,6 +937,8 @@ struct Graph<'a> {
     listed_guides: BTreeMap<usize, usize>,
     /// The empty list that the tab bars of controllers without tabs share.
     no_tabs: Option<usize>,
+    /// Whether the nib is the one of controllers, so that its bars are theirs.
+    is_of_controllers: bool,
 }
 
 impl<'a> Graph<'a> {
@@ -897,6 +961,7 @@ impl<'a> Graph<'a> {
             held: BTreeMap::new(),
             listed_guides: BTreeMap::new(),
             no_tabs: None,
+            is_of_controllers: false,
         };
         graph.reserve("NSObject");
         graph
@@ -1373,7 +1438,7 @@ fn held_views(element: &Element, is_in_cell: bool) -> Vec<&Element> {
             .collect(),
         "collectionViewCell" => collection::content_view(element).into_iter().collect(),
         "visualEffectView" => effect::content_view(element).into_iter().collect(),
-        name if name.ends_with("Controller") => view_of(element).into_iter().collect(),
+        _ if controller::is_controller(element) => view_of(element).into_iter().collect(),
         _ => {
             let mut held = bar_items::held(element);
             held.extend(subviews(element));
@@ -1466,7 +1531,7 @@ fn walk(root: &Element, is_mirrored: bool) -> Vec<&Element> {
 }
 
 /// The rank of what a nib only refers to.
-const OUTSIDE: usize = 6;
+const OUTSIDE: usize = 9;
 
 /// Where the class of an object comes among the ones a nib connects. `ibtool` sorts by the
 /// names of its own classes, which an object with a class of the app keeps.
@@ -1474,8 +1539,11 @@ fn class_rank(element: &Element) -> usize {
     [
         "arscnView",
         "arskView",
+        "avPlayerViewController",
         "glkView",
+        "glkViewController",
         "constraint",
+        "lookAroundViewController",
         "mapView",
         "mtkView",
         "", // This is `OUTSIDE`.
@@ -1498,6 +1566,7 @@ fn class_rank(element: &Element) -> usize {
         "control",
         "datePicker",
         "gestureRecognizer",
+        "imagePickerController",
         "imageView",
         "label",
         "pongPressGestureRecognizer", // `ibtool` calls it a long press.
@@ -1506,6 +1575,7 @@ fn class_rank(element: &Element) -> usize {
         "navigationController",
         "navigationItem",
         "pageControl",
+        "pageViewController",
         "panGestureRecognizer",
         "pasteControl",
         "pickerView",
@@ -1518,6 +1588,7 @@ fn class_rank(element: &Element) -> usize {
         "searchBar",
         "segmentedControl",
         "slider",
+        "splitViewController",
         "stackView",
         "stepper",
         "swipeGestureRecognizer",
@@ -1597,7 +1668,7 @@ impl<'a> Wires<'a> {
             // The controller performs its own segues.
             if connection.name != "segue" {
                 wires.add(source, connection)?;
-            } else if !source.name.ends_with("Controller") {
+            } else if !controller::is_controller(source) {
                 wires.add_segue(source, connection)?;
             }
         }
@@ -1625,7 +1696,7 @@ impl<'a> Wires<'a> {
                     return Err("a second <segue> from one control is not supported".to_string());
                 }
                 self.actions
-                    .push((segue_trigger(source)?, "perform:", from, template));
+                    .push((segue::trigger(source)?, "perform:", from, template));
             }
         }
         Ok(())
@@ -1648,7 +1719,7 @@ impl<'a> Wires<'a> {
                 let property = required("property")?;
                 let to = required("destination")?;
                 let is_of_a_view = property == "gestureRecognizers"
-                    && !source.name.ends_with("Controller")
+                    && !controller::is_controller(source)
                     && !gesture::is_recognizer(source);
                 let known = self
                     .collections
@@ -1704,8 +1775,9 @@ impl<'a> Wires<'a> {
                 to.map(|to| rank(to)),
             )
         });
-        self.outlets
-            .sort_by_key(|(property, from, to)| (*property, source(from), rank(to)));
+        self.outlets.sort_by_key(|(property, from, to)| {
+            (first != Some(*from), *property, rank(from), rank(to))
+        });
         self.actions
             .sort_by_key(|(event, selector, from, to)| (*event, *selector, source(from), rank(to)));
     }
@@ -1825,7 +1897,7 @@ impl<'a> Wires<'a> {
 /// A connection of anything else is an error.
 fn sources(element: &Element, is_xib: bool) -> Result<Vec<&Element>, String> {
     let mut sources = settings_order(element, is_xib);
-    if element.name.ends_with("Controller") {
+    if controller::is_controller(element) {
         sources.extend(bar_items::order(element));
     }
     // The nib of the controller has the connections of its bars, and the nib of a cell that a
@@ -1837,9 +1909,10 @@ fn sources(element: &Element, is_xib: bool) -> Result<Vec<&Element>, String> {
         let apart = apart.flat_map(connections_in);
         known.extend(apart.map(|(source, _)| source));
     }
-    let missed = connections_in(element)
-        .into_iter()
-        .find(|(source, _)| !known.iter().any(|known| std::ptr::eq(*known, *source)));
+    // `segue::template` has checked the ones of segues.
+    let missed = connections_in(element).into_iter().find(|(source, _)| {
+        source.name != "segue" && !known.iter().any(|known| std::ptr::eq(*known, *source))
+    });
     match missed {
         Some((source, _)) => Err(format!(
             "the connections of a <{}> are not supported yet",
@@ -1885,23 +1958,13 @@ fn connections(
     let declared = declared_by(sources)
         .filter(|declared| !scene.is_some_and(|scene| scene.is_in_controller_nib(&own, *declared)));
     wires.extend(Wires::of(declared)?);
+    wires.outlets.extend(
+        scene
+            .into_iter()
+            .flat_map(|scene| scene.anchors(&own, false)),
+    );
     let written = wires.sorted(&parts, &own).write(graph)?;
     Ok([written.collections, written.outlets, written.actions].concat())
-}
-
-/// The event of a control that performs its segue.
-fn segue_trigger(control: &Element) -> Result<i64, String> {
-    match control.name.as_str() {
-        "barButtonItem" => Ok(0),
-        _ if gesture::is_recognizer(control) => Ok(0),
-        "button" => control_event("touchUpInside"),
-        "textField" => control_event("editingDidEnd"),
-        "colorWell" | "control" | "datePicker" | "pageControl" | "pasteControl"
-        | "refreshControl" | "segmentedControl" | "slider" | "stepper" | "switch" => {
-            control_event("valueChanged")
-        }
-        other => Err(format!("a <segue> from a <{other}> is not supported yet")),
-    }
 }
 
 /// The `UIControl.Event` bit an action's event has.
@@ -1935,6 +1998,7 @@ fn boolean(value: bool) -> Value {
 /// the connections every scene needs.
 fn controller_nib<'a>(scene: &'a Scene<'a>, context: Context<'a>) -> Result<Nib, String> {
     let mut graph = Graph::new(context);
+    graph.is_of_controllers = true;
     let mut added = Added::default();
     let controller = add_controller(&mut graph, scene, None, &mut added)?;
 
@@ -1962,6 +2026,9 @@ fn controller_nib<'a>(scene: &'a Scene<'a>, context: Context<'a>) -> Result<Nib,
     let written = controller_connections(&mut graph, &added)?;
     let mut connections = written.collections;
     for position in added.storyboard_order() {
+        if added.controllers[position].scene.controller.name == controller::PLACEHOLDER {
+            continue;
+        }
         // The proxies are in reverse.
         let storyboard = storyboards[held - position];
         let object = added.controllers[position].object;
@@ -1971,10 +2038,14 @@ fn controller_nib<'a>(scene: &'a Scene<'a>, context: Context<'a>) -> Result<Nib,
     connections.extend(written.actions);
     // The recognizers are before and after the controller, by the names of the stock classes.
     let mut objects = std::mem::take(&mut added.recognizers);
-    let class = stock_class(scene.controller);
+    let class = controller::sorting_class(scene.controller);
     objects.push((&class, controller));
     objects.sort_by_key(|(class, _)| *class);
     top_level.extend(objects.into_iter().map(|(_, object)| object));
+    // A controller of another framework is before the placeholders.
+    if class_rank(scene.controller) < OUTSIDE {
+        top_level.sort_by_key(|object| *object != controller);
+    }
     Ok(graph.finish(&top_level, &connections))
 }
 
@@ -2010,6 +2081,7 @@ fn controller_connections(graph: &mut Graph, added: &Added) -> Result<Written, S
         let declared = declared_by(order.concat());
         let declared = declared.filter(|it| scene.is_in_controller_nib(&own, *it));
         wires.extend(Wires::of(declared)?);
+        wires.outlets.extend(scene.anchors(&own, true));
     }
     let first = added.controllers.first().map(|first| first.scene.id);
     let owner = first.map(|first| ("sceneViewController", OWNER, first));
@@ -2059,18 +2131,22 @@ struct Added<'a> {
 struct AddedController<'a> {
     scene: &'a Scene<'a>,
     object: usize,
-    /// The stock class, whatever the document's `customClass` says.
+    /// The name that decides its place.
     class: String,
     /// The positions of the ones it holds.
     held: Vec<usize>,
     /// How many controllers it is in.
     depth: usize,
+    /// What the bars of the ones it is in show for it.
+    navigation_item: Option<usize>,
+    tab_bar_item: Option<usize>,
 }
 
 /// The orders `ibtool` lists the connections of the controllers in, as positions.
 ///
 /// With controllers three deep, its order of the `storyboard` connections of those that
-/// hold others changes from run to run. This has one of the orders it can give.
+/// hold others changes from run to run. This has one of the orders it can give. The place of
+/// one that a split view controller has for a small screen can be another one too.
 impl Added<'_> {
     fn storyboard_order(&self) -> Vec<usize> {
         fn below(added: &Added, position: usize, order: &mut Vec<usize>) {
@@ -2115,6 +2191,8 @@ impl Added<'_> {
 struct Parent {
     controller: usize,
     depth: usize,
+    /// Whether the program sees the other one as its child.
+    is_listed: bool,
     navigation_bar: Option<usize>,
     tab_bar: Option<usize>,
 }
@@ -2128,6 +2206,7 @@ fn add_controller<'a>(
 ) -> Result<usize, String> {
     let element = scene.controller;
     refuse_controller_contents(element)?;
+    let is_placeholder = element.name == controller::PLACEHOLDER;
     if graph.ids.contains_key(scene.id) {
         return Err(format!("the controller {} is held twice", scene.id));
     }
@@ -2135,19 +2214,24 @@ fn add_controller<'a>(
     // The loader makes a stock controller directly. A swapper is what gives it
     // another class, or an identity that something outside the storyboard uses, or
     // lets the program make it.
-    let stock_class = stock_class(element);
     let custom_class = custom_class(element, graph.context.module);
     let made_by_program = graph.context.scenes.iter().any(|other| {
-        other.segues().iter().any(|segue| {
+        let relationships = declared_connections(other.controller);
+        let mut all = other.segues().into_iter().chain(relationships);
+        all.any(|segue| {
             segue.attribute("destination") == Some(scene.id)
                 && segue.attribute("destinationCreationSelector").is_some()
         })
     });
-    let is_swapped = scene.is_entry_point() || custom_class.is_some() || made_by_program;
-    let controller = graph.reserve(if is_swapped {
-        "UIClassSwapper"
-    } else {
-        &stock_class
+    let has_identity = scene.is_entry_point() || made_by_program;
+    let is_swapped = custom_class.is_some() || (has_identity && !is_placeholder);
+    let stock_class = match is_placeholder {
+        true => "UIStoryboardViewControllerPlaceholder".to_string(),
+        false => stock_class(element),
+    };
+    let controller = graph.reserve(match is_swapped {
+        true => "UIClassSwapper",
+        false => &stock_class,
     });
     graph.ids.insert(scene.id.to_string(), controller);
     runtime_attributes(graph, element, controller)?;
@@ -2157,8 +2241,12 @@ fn add_controller<'a>(
         let bar = has.then(|| bar_items::reserve(graph, element, name));
         bar.flatten()
     };
-    let navigation_bar = reserve("navigationBar", is_navigation);
-    let toolbar = reserve("toolbar", is_navigation);
+    let has_bar = is_navigation || element.name == "imagePickerController";
+    let navigation_bar = reserve("navigationBar", has_bar);
+    if is_navigation && navigation_bar.is_none() {
+        return Err("a navigation controller has no navigation bar".to_string());
+    }
+    let toolbar = reserve("toolbar", has_bar);
     let tab_bar = reserve("tabBar", element.name == "tabBarController");
     let toolbar_items = bar_items::buttons(graph, element, "toolbarItems")?;
     let bar_above = parent.and_then(|parent| parent.navigation_bar);
@@ -2167,7 +2255,7 @@ fn add_controller<'a>(
     let tab_bar_item = tab_bar::item(graph, element, is_tab)?;
     let mut templates = Vec::new();
     for segue in scene.segues() {
-        let template = segue_template(graph, segue)?;
+        let template = segue::template(graph, segue)?;
         graph.ids.insert(id_of(segue)?.to_string(), template);
         templates.push(template);
     }
@@ -2180,14 +2268,19 @@ fn add_controller<'a>(
     added.controllers.push(AddedController {
         scene,
         object: controller,
-        class: stock_class.clone(),
+        class: controller::sorting_class(element),
         held: Vec::new(),
         depth: parent.map_or(0, |parent| parent.depth + 1),
+        navigation_item,
+        tab_bar_item,
     });
 
     let declared = |name, item: Option<usize>| item.filter(|_| element.child(name).is_some());
+    // These go by the names of the properties. The columns of a split view controller come
+    // before what the controller shows, and its supplementary one is in between.
     let mut contents: Vec<usize> = navigation_bar.into_iter().collect();
     contents.extend(declared("navigationItem", navigation_item));
+    let supplementary = contents.len();
     contents.extend(tab_bar);
     contents.extend(declared("tabBarItem", tab_bar_item));
     contents.extend(toolbar);
@@ -2221,30 +2314,66 @@ fn add_controller<'a>(
             scene.id
         ));
     }
-    identifiers(graph, element, &mut attributes);
-    attributes.extend(parent.map(|parent| ("UIParentViewController", at(parent.controller))));
+    if is_placeholder {
+        attributes = vec![("UIStoryboardIdentifier", at(graph.string(&scene.name)))];
+    } else {
+        controller::identifiers(graph, element, &mut attributes);
+    }
+    let listed_by = parent.filter(|parent| parent.is_listed);
+    attributes.extend(listed_by.map(|parent| ("UIParentViewController", at(parent.controller))));
 
-    let mut held = Vec::new();
-    for scene in scene.held(graph.context)? {
+    let mut inside = Vec::new();
+    for held in scene.held(graph.context)? {
         let parent = Parent {
             controller,
             depth: added.controllers[position].depth,
+            is_listed: held.relationship != controller::COMPACT,
             navigation_bar,
             tab_bar,
         };
         let next = added.controllers.len();
         added.controllers[position].held.push(next);
-        held.push(add_controller(graph, scene, Some(parent), added)?);
+        let object = add_controller(graph, held.scene, Some(parent), added)?;
+        inside.push((held, object));
     }
-    contents.extend(&held);
-    graph.contents.insert(controller, contents);
+    // These are in the order of the document, and the children are not.
+    let makers = inside.iter().filter_map(|(held, _)| held.maker);
+    let makers: Vec<usize> = makers.map(|maker| graph.string(maker)).collect();
+    let column = |name| {
+        let found = inside.iter().find(|(held, _)| held.relationship == name);
+        found.map(|(_, object)| *object)
+    };
+    let compact = column(controller::COMPACT);
+    let has_columns = element.name == "splitViewController";
     let mut views = views;
-    views.extend(&held);
+    views.extend(inside.iter().map(|(_, object)| *object));
+    if has_columns {
+        contents.splice(
+            supplementary..supplementary,
+            column("supplementaryViewController"),
+        );
+        let first = [
+            compact,
+            column("detailViewController"),
+            column("masterViewController"),
+        ];
+        contents.splice(0..0, first.into_iter().flatten());
+    } else {
+        contents.extend(inside.iter().map(|(_, object)| *object));
+    }
+    graph.contents.insert(controller, contents);
+    inside.retain(|(held, _)| held.relationship != controller::COMPACT);
+    inside.sort_by_key(|(held, _)| controller::column(held.relationship));
+    let held: Vec<usize> = inside.iter().map(|(_, object)| *object).collect();
     let views = variation::Held::with_views(views);
     graph.held.insert(controller, views);
-    if !toolbar_items.is_empty() {
+    if !toolbar_items.is_empty() && !is_placeholder {
         let items = graph.collection("NSArray", &toolbar_items);
         attributes.push(("UIToolbarItems", at(items)));
+    }
+    if !makers.is_empty() {
+        let makers = graph.collection("NSArray", &makers);
+        attributes.push(("UIChildViewControllerSelectors", at(makers)));
     }
     if !held.is_empty() {
         let children = graph.collection("NSMutableArray", &held);
@@ -2260,24 +2389,35 @@ fn add_controller<'a>(
         let key = "UITopLevelObjectsToKeepAliveFromStoryboard";
         attributes.push((key, at(recognizers)));
     }
-    presentation(graph, element, &mut attributes)?;
+    if !is_placeholder {
+        controller::presentation(graph, element, &mut attributes)?;
+    }
     if element.attribute("clearsSelectionOnViewWillAppear") == Some("NO") {
         attributes.push(("UIClearsSelectionOnViewWillAppear", Value::Flag));
     }
     // What a bar shows for the controllers that this one holds.
-    let shown = |graph: &Graph, controllers: &[usize], item| bar_items::Shows {
-        items: controllers
+    let shown = |item: fn(&AddedController) -> Option<usize>| bar_items::Shows {
+        items: added.controllers[position]
+            .held
             .iter()
-            .filter_map(|held| item_of(graph, *held, item))
+            .filter_map(|held| item(&added.controllers[*held]))
             .collect(),
         controller: Some(controller),
     };
-    if is_navigation {
-        let bar = navigation_bar.ok_or("a navigation controller has no navigation bar")?;
-        let controllers = graph.collection("NSMutableArray", &held);
-        attributes.push(("UIViewControllers", at(controllers)));
+    controller::attributes(graph, element, &mut attributes)?;
+    if has_columns {
+        let has_supplementary = inside
+            .iter()
+            .any(|(held, _)| held.relationship == "supplementaryViewController");
+        controller::split_view(element, has_supplementary, compact, &mut attributes)?;
+    }
+    if let Some(bar) = navigation_bar {
+        if is_navigation && !held.is_empty() {
+            let controllers = graph.collection("NSMutableArray", &held);
+            attributes.push(("UIViewControllers", at(controllers)));
+        }
         attributes.push(("UINavigationBar", at(bar)));
-        let shows = shown(graph, &held, "UINavigationItem");
+        let shows = shown(|held| held.navigation_item);
         bar_items::fill_bar(graph, element, "navigationBar", bar, shows)?;
         if let Some(bar) = toolbar {
             let shows = bar_items::Shows::default();
@@ -2307,10 +2447,13 @@ fn add_controller<'a>(
         ] {
             attributes.extend(is_set.then_some((key, Value::Empty)));
         }
+        if element.attribute("allowsImageEditing") == Some("YES") {
+            attributes.push(("UIAllowsImageEditing", Value::Empty));
+        }
     }
     if element.name == "tabBarController" {
         if let Some(bar) = tab_bar {
-            let shows = shown(graph, &held, "UITabBarItem");
+            let shows = shown(|held| held.tab_bar_item);
             bar_items::fill_bar(graph, element, "tabBar", bar, shows)?;
             attributes.push(("UITabBar", at(bar)));
         }
@@ -2326,95 +2469,6 @@ fn add_controller<'a>(
     }
     graph.fill(controller, attributes);
     Ok(controller)
-}
-
-/// The item a controller has for the bar of the one that holds it.
-fn item_of(graph: &Graph, controller: usize, name: &str) -> Option<usize> {
-    graph.objects[controller]
-        .attributes
-        .iter()
-        .find_map(|(key, value)| match value {
-            Value::Integer(item) if *key == name => Some(*item as usize),
-            _ => None,
-        })
-}
-
-/// The template a segue is made from each time it is performed.
-fn segue_template(graph: &mut Graph, segue: &Element) -> Result<usize, String> {
-    let name = |key| segue.attribute(key);
-    let kind = name("kind").unwrap_or_default();
-    let class = match kind {
-        "show" | "showDetail" => "UIStoryboardShowSegueTemplate",
-        "presentation" => "UIStoryboardPresentationSegueTemplate",
-        "custom" => "UIStoryboardSegueTemplate",
-        "embed" => "UIStoryboardEmbedSegueTemplate",
-        "push" => "UIStoryboardPushSegueTemplate",
-        "modal" => "UIStoryboardModalSegueTemplate",
-        "unwind" => "UIStoryboardUnwindSegueTemplate",
-        other => return Err(format!("a <segue> of kind '{other}' is not supported yet")),
-    };
-
-    let mut attributes = Vec::new();
-    if let Some(identifier) = name("identifier") {
-        attributes.push(("UIIdentifier", at(graph.string(identifier))));
-    }
-    match (kind, custom_class(segue, graph.context.module)) {
-        ("custom", Some(class)) => {
-            attributes.push(("UISegueClassName", at(graph.string(&class))));
-        }
-        ("custom", None) => return Err("a custom <segue> has no class".to_string()),
-        (_, Some(class)) => {
-            return Err(format!(
-                "a <segue> of kind '{kind}' with the class {class} is not supported yet"
-            ));
-        }
-        (_, None) => {}
-    }
-    let destination = match kind {
-        "unwind" => Value::Nil,
-        _ => at(graph.string(&graph.context.destination(segue)?.name)),
-    };
-    attributes.push(("UIDestinationViewControllerIdentifier", destination));
-    if let Some(selector) = name("destinationCreationSelector") {
-        let selector = graph.string(selector);
-        attributes.push((
-            "UICustomPrepareForChildViewControllersSegueName",
-            at(selector),
-        ));
-    }
-    match kind {
-        "show" => {
-            let action = graph.string("showViewController:sender:");
-            attributes.push(("UIActionName", at(action)));
-        }
-        "showDetail" => {
-            let action = graph.string("showDetailViewController:sender:");
-            attributes.push(("UIActionName", at(action)));
-        }
-        "embed" => {
-            attributes.push(("UIPerformOnViewLoad", Value::Empty));
-            attributes.push(("UIContainerView", Value::Nil));
-        }
-        "push" => {
-            attributes.push(("UIDestinationContainmentContext", Value::Small(0)));
-            attributes.push(("UISplitViewControllerIndex", Value::Small(0)));
-        }
-        "unwind" => {
-            let action = name("unwindAction").ok_or("an unwind <segue> has no action")?;
-            attributes.push(("UIAction", at(graph.string(action))));
-        }
-        _ => {}
-    }
-    if name("animates") == Some("NO") {
-        attributes.push(("UIAnimates", Value::Flag));
-    }
-    if let Some(style) = name("modalPresentationStyle") {
-        attributes.push(("UIModalPresentationStyle", presentation_style(style)?));
-    }
-    if let Some(style) = name("modalTransitionStyle") {
-        attributes.push(("UIModalTransitionStyle", transition_style(style)?));
-    }
-    Ok(graph.add(class, attributes))
 }
 
 /// Refuse what a controller's element holds and this does not compile. What only
@@ -2443,101 +2497,6 @@ fn refuse_controller_contents(controller: &Element) -> Result<(), String> {
         Some(refused) => Err(format!("<{}> is not supported yet", refused.name)),
         None => Ok(()),
     }
-}
-
-/// The identifiers a controller goes by.
-fn identifiers(graph: &mut Graph, element: &Element, attributes: &mut Attributes) {
-    let identifier = element.attribute("storyboardIdentifier");
-    if let Some(identifier) = identifier {
-        attributes.push(("UIStoryboardIdentifier", at(graph.string(identifier))));
-    }
-    let shared = element.attribute("useStoryboardIdentifierAsRestorationIdentifier") == Some("YES");
-    let restoration = element
-        .attribute("restorationIdentifier")
-        .or(identifier.filter(|_| shared));
-    if let Some(identifier) = restoration {
-        attributes.push(("UIRestorationIdentifier", at(graph.string(identifier))));
-    }
-}
-
-/// How a controller is presented and laid out.
-fn presentation(
-    graph: &mut Graph,
-    element: &Element,
-    attributes: &mut Attributes,
-) -> Result<(), String> {
-    let is = |name: &str| element.attribute(name) == Some("YES");
-    if element.attribute("autoresizesArchivedViewToFullSize") == Some("NO") {
-        attributes.push(("UIAutoresizesArchivedViewToFullSize", Value::Flag));
-    }
-    if is("wantsFullScreenLayout") {
-        attributes.push(("UIWantsFullScreenLayout", Value::Empty));
-    }
-    if is("definesPresentationContext") {
-        attributes.push(("UIDefinesPresentationContext", Value::Empty));
-    }
-    if is("providesPresentationContextTransitionStyle") {
-        attributes.push(("UIProvidesPresentationContextTransitionStyle", Value::Empty));
-    }
-    match element.attribute("modalTransitionStyle") {
-        None | Some("coverVertical") => {}
-        Some(name) => attributes.push(("UIModalTransitionStyle", transition_style(name)?)),
-    }
-    match element.attribute("modalPresentationStyle") {
-        None | Some("automatic" | "none") => {}
-        Some(name) => attributes.push(("UIModalPresentationStyle", presentation_style(name)?)),
-    }
-    if is("hidesBottomBarWhenPushed") {
-        attributes.push(("UIHidesBottomBarWhenPushed", Value::Empty));
-    }
-    if is("extendedLayoutIncludesOpaqueBars") {
-        attributes.push(("UIKeyExtendedLayoutIncludesOpaqueBars", Value::Small(1)));
-    }
-    if element.attribute("automaticallyAdjustsScrollViewInsets") == Some("NO") {
-        attributes.push(("UIKeyAutomaticallyAdjustsScrollViewInsets", Value::Small(0)));
-    }
-    if let Some(name) = element.attribute("interactionActivityTrackingBaseName") {
-        let name = at(graph.string(name));
-        attributes.push(("UIViewControllerInteractionActivityTrackingBaseName", name));
-    }
-    Ok(())
-}
-
-/// The `UIModalTransitionStyle` a name stands for.
-fn transition_style(name: &str) -> Result<Value, String> {
-    Ok(Value::Small(match name {
-        "coverVertical" => 0,
-        "flipHorizontal" => 1,
-        "crossDissolve" => 2,
-        "partialCurl" => 3,
-        other => {
-            return Err(format!(
-                "the modal transition '{other}' is not supported yet"
-            ));
-        }
-    }))
-}
-
-/// The `UIModalPresentationStyle` a name stands for.
-fn presentation_style(name: &str) -> Result<Value, String> {
-    Ok(number(match name {
-        "automatic" => -2,
-        "none" => 0,
-        "fullScreen" => 0,
-        "pageSheet" => 1,
-        "formSheet" => 2,
-        "currentContext" => 3,
-        "custom" => 4,
-        "overFullScreen" => 5,
-        "overCurrentContext" => 6,
-        "popover" => 7,
-        "blurOverFullScreen" => 8,
-        other => {
-            return Err(format!(
-                "the modal presentation '{other}' is not supported yet"
-            ));
-        }
-    }))
 }
 
 /// What a navigation bar shows for a controller, if its element says or if it is
@@ -3243,10 +3202,15 @@ fn view_attributes(
     Ok((attributes, held))
 }
 
-/// The tint a view has itself. The view of a controller has the one of the storyboard,
-/// unless the document gives it one.
+/// The tint a view has itself. The view of a controller, and its bars and the views in its
+/// items, have the one of the storyboard, unless the document gives them one.
 fn tint(graph: &mut Graph, scope: &Scope, element: &Element) -> Result<Option<usize>, String> {
     let is_scene_view = scope.scene.is_some() && scope.root == element.attribute("id");
+    let is_of_bars = graph.is_of_controllers
+        && matches!(
+            element.attribute("key"),
+            Some("navigationBar" | "toolbar" | "titleView" | "customView")
+        );
     let is_own = keyed(element, "color", "tintColor").is_some();
     let id = element.attribute("id");
     let effect = id.and_then(|id| scope.effect_content.get(id));
@@ -3254,7 +3218,9 @@ fn tint(graph: &mut Graph, scope: &Scope, element: &Element) -> Result<Option<us
         return effect::tint(graph, vibrancy).map(Some);
     }
     match graph.context.document {
-        Some(document) if is_scene_view && !is_own => colour_of(graph, document, "tintColor"),
+        Some(document) if (is_scene_view || is_of_bars) && !is_own => {
+            colour_of(graph, document, "tintColor")
+        }
         _ => colour_of(graph, element, "tintColor"),
     }
 }
@@ -3627,8 +3593,8 @@ fn autoresizing(element: &Element) -> u8 {
     .filter(|(name, _)| mask.attribute(name) == Some("YES"))
     .map(|(_, bit)| bit)
     .sum();
-    match (element.attribute("key"), mask) {
-        (Some("toolbar"), 0) => 2 | 8,
+    match (element.name.as_str(), mask) {
+        ("toolbar", 0) => 2 | 8,
         (_, mask) => mask,
     }
 }
@@ -5639,6 +5605,7 @@ mod tests {
             held: BTreeMap::new(),
             listed_guides: BTreeMap::new(),
             no_tabs: None,
+            is_of_controllers: false,
         };
         for object in &nib.objects {
             let class = nib.class_of(object).expect("a class");
@@ -6748,7 +6715,11 @@ mod tests {
                 ),
                 "'odd'",
             ),
-            (segue("kind=\"popoverPresentation\""), "popoverPresentation"),
+            (segue("kind=\"popover\""), "'popover'"),
+            (
+                segue("kind=\"popoverPresentation\""),
+                "S-1 has nothing to point at",
+            ),
             (segue("kind=\"custom\""), "class"),
             (segue("kind=\"unwind\""), "action"),
             (from("label"), "<label>"),
@@ -7017,7 +6988,197 @@ mod tests {
     }
 
     #[test]
-    fn a_navigation_controller_without_a_root_is_refused() {
+    fn controllers_are_the_ones_ibtool_writes() {
+        // Every controller of UIKit and other frameworks, inside each other and alone, popovers
+        // from views and buttons, scenes of other storyboards, and ones the program makes.
+        for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
+            let options = Options {
+                minimum_os: Some(target),
+                ..Options::default()
+            };
+            let document = source("Controllers.storyboard");
+            let compiled = compile_for(&document, "Controllers", options).expect("compiles");
+            assert_same_catalogue(&compiled, &format!("{folder}Controllers.storyboardc"));
+            assert_eq!(warnings(&document, false), [""; 0]);
+        }
+    }
+
+    /// A storyboard that starts with this controller, `C-1`, and has the scenes `V-1` and `V-2`.
+    fn starting_with(controller: &str) -> Element {
+        let scenes = ["V-1", "V-2"].map(|id| {
+            format!(
+                "<scene><objects><viewController id=\"{id}\"><view key=\"view\" id=\"{id}-view\"/>\
+                 </viewController></objects></scene>"
+            )
+        });
+        let text = format!(
+            "<document initialViewController=\"C-1\"><scenes><scene><objects>{controller}\
+             </objects></scene>{}</scenes></document>",
+            scenes.concat()
+        );
+        xml::parse(&text).expect("parses")
+    }
+
+    #[test]
+    fn a_placeholder_has_only_its_class_and_its_identifier() {
+        let holding = |settings: &str| {
+            starting_with(&format!(
+                "<tabBarController id=\"C-1\"><tabBar key=\"tabBar\" id=\"B-1\"/><connections>\
+                 <segue id=\"S-1\" kind=\"relationship\" relationship=\"viewControllers\" \
+                 destination=\"P-1\"/></connections></tabBarController></objects></scene><scene>\
+                 <objects><viewControllerPlaceholder storyboardName=\"Other\" id=\"P-1\" {settings}/>"
+            ))
+        };
+        let has = |settings: &str, text: &str| {
+            let compiled = compile(&holding(settings), "M", None).expect("compiles");
+            let mut parts = compiled
+                .files
+                .iter()
+                .flat_map(|file| file.bytes.windows(text.len()));
+            parts.any(|part| part == text.as_bytes())
+        };
+        let class = "UIStoryboardViewControllerPlaceholder";
+        assert!(has("", class));
+        assert!(has("customClass=\"Mine\"", "Mine") && has("customClass=\"Mine\"", class));
+        let presented = "modalPresentationStyle=\"fullScreen\"";
+        assert!(!has(presented, "UIModalPresentationStyle"));
+    }
+
+    #[test]
+    fn what_a_controller_cannot_hold_or_be_is_refused_by_name() {
+        let split = |relationships: &[(&str, &str)]| {
+            let segues = relationships.iter().enumerate();
+            let segues = segues.map(|(index, (relationship, more))| {
+                format!(
+                    "<segue id=\"S-{index}\" kind=\"relationship\" destination=\"V-{}\" \
+                     relationship=\"{relationship}\" {more}/>",
+                    index + 1
+                )
+            });
+            format!(
+                "<splitViewController id=\"C-1\"><connections>{}</connections>\
+                 </splitViewController>",
+                segues.collect::<String>()
+            )
+        };
+        let (master, detail) = ("masterViewController", "detailViewController");
+        let complete = starting_with(&split(&[(master, ""), (detail, "")]));
+        compile(&complete, "M", None).expect("compiles");
+        let made = "destinationCreationSelector=\"make:\"";
+        for (controller, reason) in [
+            // `ibtool` leaves this one out without a message.
+            (
+                split(&[("inspectorViewController", "")]),
+                "a <splitViewController> with the relationship 'inspectorViewController'",
+            ),
+            (
+                split(&[(master, ""), (master, "")]),
+                "C-1 has a second masterViewController",
+            ),
+            (
+                split(&[(master, made), (detail, "")]),
+                "a destinationCreationSelector for only some",
+            ),
+            (
+                "<pageViewController id=\"C-1\" spineLocation=\"mid\"/>".to_string(),
+                "a spine in the middle but only one side",
+            ),
+            (
+                "<pageViewController id=\"C-1\" spineLocation=\"top\"/>".to_string(),
+                "spineLocation=\"top\"",
+            ),
+            (
+                "<splitViewController id=\"C-1\" behavior=\"push\"/>".to_string(),
+                "behavior=\"push\"",
+            ),
+            (
+                "<searchController id=\"C-1\"/>".to_string(),
+                "<searchController>",
+            ),
+        ] {
+            let error = compile(&starting_with(&controller), "M", None).expect_err(reason);
+            assert!(error.contains(reason), "{error}");
+        }
+    }
+
+    #[test]
+    fn what_a_nib_does_not_have_of_a_controller_gives_a_warning() {
+        let popover = |connection: &str| {
+            starting_with(&format!(
+                "<viewController id=\"C-1\"><view key=\"view\" id=\"W-1\"/><connections>\
+                 <segue id=\"S-1\" kind=\"popoverPresentation\" destination=\"V-1\" \
+                 popoverAnchorView=\"W-1\"><connections>{connection}</connections></segue>\
+                 </connections></viewController>"
+            ))
+        };
+        let picker = |source: &str| {
+            starting_with(&format!(
+                "<imagePickerController id=\"C-1\" sourceType=\"{source}\"/>"
+            ))
+        };
+        let segue = |settings: &str| {
+            starting_with(&format!(
+                "<viewController id=\"C-1\"><view key=\"view\" id=\"W-1\"/><connections>\
+                 <segue id=\"S-1\" destination=\"V-1\" {settings}/></connections>\
+                 </viewController>"
+            ))
+        };
+        let passthrough = "<outletCollection property=\"popoverPassthroughViews\" \
+                           destination=\"W-1\" id=\"O-1\"/>";
+        for (document, lost) in [
+            (
+                popover(passthrough),
+                "popoverPassthroughViews of the <segue> S-1",
+            ),
+            (
+                picker("camera"),
+                "sourceType of the <imagePickerController> C-1",
+            ),
+            (
+                starting_with(
+                    "<viewController id=\"C-1\"><view key=\"view\" id=\"W-1\"><subviews>\
+                     <containerView id=\"E-1\"><connections><segue id=\"S-1\" kind=\"embed\" \
+                     destination=\"V-1\" customClass=\"Mine\"/></connections></containerView>\
+                     </subviews></view></viewController>",
+                ),
+                "customClass of the <segue> S-1",
+            ),
+            (
+                segue(
+                    "kind=\"show\" modalPresentationStyle=\"fullScreen\" \
+                     popoverAnchorView=\"W-1\" splitViewControllerTargetIndex=\"1\"",
+                ),
+                "modalPresentationStyle, popoverAnchorView, splitViewControllerTargetIndex of \
+                 the <segue> S-1",
+            ),
+            (
+                starting_with(
+                    "<viewControllerPlaceholder storyboardName=\"Other\" id=\"C-1\" \
+                     modalPresentationStyle=\"fullScreen\" title=\"A\"><toolbarItems/>\
+                     </viewControllerPlaceholder>",
+                ),
+                "modalPresentationStyle, title, toolbarItems of the \
+                 <viewControllerPlaceholder> C-1",
+            ),
+        ] {
+            let expected = format!("left out, because a nib has no place for it: {lost}");
+            assert_eq!(warnings(&document, false), [expected]);
+            compile(&document, "M", None).expect("compiles");
+        }
+        for complete in [
+            picker("photoLibrary"),
+            segue("kind=\"presentation\" modalPresentationStyle=\"fullScreen\" animates=\"NO\""),
+        ] {
+            assert_eq!(warnings(&complete, false), [""; 0]);
+        }
+
+        let other = popover("<outlet property=\"other\" destination=\"W-1\" id=\"O-1\"/>");
+        let error = compile(&other, "M", None).expect_err("is refused");
+        assert!(error.contains("a <outlet> of the <segue> S-1"), "{error}");
+    }
+
+    #[test]
+    fn a_controller_that_holds_itself_is_refused() {
         let lead =
             "<connections><segue id=\"S-1\" kind=\"show\" destination=\"N-1\"/></connections>";
         let bar = "<navigationBar key=\"navigationBar\" id=\"B-1\"/>";
@@ -7027,13 +7188,16 @@ mod tests {
                  </navigationController></objects></scene>"
             )
         };
-        let error = refusal("", lead, &navigation(""));
-        assert!(error.contains("root view controller"), "{error}");
         // One that holds itself would otherwise be compiled for ever.
         let itself = "<connections><segue id=\"S-2\" kind=\"relationship\" \
                       relationship=\"rootViewController\" destination=\"N-1\"/></connections>";
         let error = refusal("", lead, &navigation(itself));
         assert!(error.contains("holds another one"), "{error}");
+        let itself = "<splitViewController id=\"C-1\"><connections><segue id=\"S-1\" \
+                      kind=\"relationship\" relationship=\"masterViewController\" \
+                      destination=\"C-1\"/></connections></splitViewController>";
+        let error = compile(&starting_with(itself), "M", None).expect_err("is refused");
+        assert!(error.contains("C-1 is held twice"), "{error}");
     }
 
     #[test]
@@ -7458,6 +7622,7 @@ mod tests {
         for name in [
             "Bars",
             "Buttons",
+            "Controllers",
             "Controls",
             "Effects",
             "Frameworks",

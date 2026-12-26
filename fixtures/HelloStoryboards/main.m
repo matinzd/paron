@@ -3,6 +3,7 @@
 // compares the output for the nibs of Paron with the output for the ones of ibtool.
 // The output goes to the file in the first argument, or to the console without one.
 #import <ARKit/ARKit.h>
+#import <AVKit/AVKit.h>
 #import <GLKit/GLKit.h>
 #import <MapKit/MapKit.h>
 #import <MetalKit/MetalKit.h>
@@ -505,6 +506,82 @@ static void PrintRecognizers(UIView *view) {
     for (UIView *subview in view.subviews) PrintRecognizers(subview);
 }
 
+// The controller with a class of its own in Controllers.storyboard.
+@interface SampleHost : UIViewController
+@end
+
+@implementation SampleHost
+@end
+
+// What a controller says about itself, and about the ones inside.
+static void PrintController(UIViewController *controller, int depth) {
+    printf("%*s%s title %s, bar title %s, tab %s\n", depth * 2, "",
+           NSStringFromClass(controller.class).UTF8String, controller.title.UTF8String ?: "none",
+           controller.navigationItem.title.UTF8String ?: "none",
+           controller.tabBarItem.title.UTF8String ?: "none");
+    if ([controller isKindOfClass:UISplitViewController.class]) {
+        UISplitViewController *split = (UISplitViewController *)controller;
+        printf("  style %ld, primary %g to %g (%g)\n", (long)split.style,
+               split.minimumPrimaryColumnWidth, split.maximumPrimaryColumnWidth,
+               split.preferredPrimaryColumnWidthFraction);
+        printf("  gesture %d edge %ld background %ld mode %ld\n", split.presentsWithGesture,
+               (long)split.primaryEdge, (long)split.primaryBackgroundStyle,
+               (long)split.preferredDisplayMode);
+        // Only one with columns can tell the rest.
+        if (split.style != UISplitViewControllerStyleUnspecified) {
+            printf("  behaviour %ld\n", (long)split.preferredSplitBehavior);
+            for (NSInteger column = 0; column < 4; column++) {
+                UIViewController *inside = [split viewControllerForColumn:column];
+                printf("  column %ld is %s\n", (long)column, inside.title.UTF8String ?: "none");
+            }
+        }
+        if (split.style == UISplitViewControllerStyleTripleColumn) {
+            printf("  supplementary %g to %g (%g)\n", split.minimumSupplementaryColumnWidth,
+                   split.maximumSupplementaryColumnWidth,
+                   split.preferredSupplementaryColumnWidthFraction);
+        }
+    }
+    if ([controller isKindOfClass:UIPageViewController.class]) {
+        UIPageViewController *pages = (UIPageViewController *)controller;
+        printf("  transition %ld orientation %ld spine %ld double %d\n",
+               (long)pages.transitionStyle, (long)pages.navigationOrientation,
+               (long)pages.spineLocation, pages.doubleSided);
+    }
+    if ([controller isKindOfClass:AVPlayerViewController.class]) {
+        AVPlayerViewController *player = (AVPlayerViewController *)controller;
+        printf("  controls %d gravity %s\n", player.showsPlaybackControls,
+               player.videoGravity.UTF8String);
+    }
+    if ([controller isKindOfClass:UIImagePickerController.class]) {
+        printf("  edits %d\n", ((UIImagePickerController *)controller).allowsEditing);
+    }
+    if ([controller isKindOfClass:MKLookAroundViewController.class]) {
+        MKLookAroundViewController *street = (MKLookAroundViewController *)controller;
+        printf("  navigation %d labels %d\n", street.navigationEnabled, street.showsRoadLabels);
+    }
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    if ([controller isKindOfClass:GLKViewController.class]) {
+        GLKViewController *frames = (GLKViewController *)controller;
+        printf("  frames %ld pauses %d resumes %d\n", (long)frames.preferredFramesPerSecond,
+               frames.pauseOnWillResignActive, frames.resumeOnDidBecomeActive);
+    }
+#pragma clang diagnostic pop
+    for (UIViewController *child in controller.childViewControllers) {
+        PrintController(child, depth + 1);
+    }
+}
+
+// Performs each segue with an identifier, from the first screen of Controllers.storyboard.
+static void PerformSegues(UIViewController *controller) {
+    for (NSString *identifier in @[ @"button", @"bar", @"view", @"both", @"other", @"first" ]) {
+        [controller performSegueWithIdentifier:identifier sender:nil];
+        UIViewController *shown = controller.presentedViewController;
+        printf("  now shows a %s\n", NSStringFromClass(shown.class).UTF8String ?: "nothing");
+        [controller dismissViewControllerAnimated:NO completion:nil];
+    }
+}
+
 static void PrintOutlet(NSString *key, id value) {
     printf("outlet %s is a %s\n", key.UTF8String,
            value ? NSStringFromClass([value class]).UTF8String : "nil");
@@ -513,6 +590,17 @@ static void PrintOutlet(NSString *key, id value) {
 // The storyboards connect outlets that a plain controller, view or recognizer does not have,
 // and send actions.
 @implementation UIViewController (Outlets)
+
+// The storyboard lets the program make a controller with these.
+- (UIViewController *)make:(NSCoder *)coder {
+    printf("made by %s\n", NSStringFromClass(self.class).UTF8String);
+    return [[UIViewController alloc] initWithCoder:coder];
+}
+
+- (UIViewController *)makeRoot:(NSCoder *)coder {
+    printf("root made by %s\n", NSStringFromClass(self.class).UTF8String);
+    return [[UIViewController alloc] initWithCoder:coder];
+}
 
 - (void)same:(id)sender {
     printf("  a %s got the action\n", NSStringFromClass(self.class).UTF8String);
@@ -572,6 +660,26 @@ static void PrintSizeClasses(UIWindow *window, UIViewController *controller, con
     }
 }
 
+// The first screen of Controllers.storyboard is a plain controller, so this is for all of them.
+@implementation UIViewController (Segues)
+
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wobjc-protocol-method-implementation"
+- (void)prepareForSegue:(UIStoryboardSegue *)segue sender:(id)sender {
+    UIViewController *shown = segue.destinationViewController;
+    printf("segue %s is a %s to %s\n", segue.identifier.UTF8String ?: "none",
+           NSStringFromClass(segue.class).UTF8String, shown.title.UTF8String ?: "none");
+    if (shown.modalPresentationStyle != UIModalPresentationPopover) return;
+    UIPopoverPresentationController *popover = shown.popoverPresentationController;
+    printf("  points at a %s and %s, arrows %lu\n",
+           NSStringFromClass(popover.sourceView.class).UTF8String ?: "nothing",
+           popover.barButtonItem.title.UTF8String ?: "nothing",
+           (unsigned long)popover.permittedArrowDirections);
+}
+#pragma clang diagnostic pop
+
+@end
+
 @interface AppDelegate : UIResponder <UIApplicationDelegate>
 @end
 
@@ -619,6 +727,10 @@ static void PrintSizeClasses(UIWindow *window, UIViewController *controller, con
             PrintView(controller.view, 0);
             if ([name isEqualToString:@"Bars"]) PrintBars(controller);
             if ([name isEqualToString:@"Gestures"]) PrintRecognizers(controller.view);
+            if ([name isEqualToString:@"Controllers"]) {
+                PrintController(controller, 0);
+                if ([identifier isEqualToString:@"Popovers"]) PerformSegues(controller);
+            }
             if ([name isEqualToString:@"SizeClasses"]) {
                 self.window.rootViewController = nil;
                 PrintSizeClasses(self.window, controller, identifier.UTF8String);
