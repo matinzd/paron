@@ -32,6 +32,7 @@ HelloResources
 HelloStoryboard
 HelloSwiftUI
 HelloiOS
+SwiftBuild/Binaries
 SwiftBuild/Packages
 SwiftBuild/TwoProjects
 "

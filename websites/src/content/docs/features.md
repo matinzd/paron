@@ -14,7 +14,7 @@ On Linux, Paron builds with [Swift Build](https://github.com/matinzd/paron/blob/
 | Build settings and build rules | The ones of Xcode, by Swift Build |
 | Libraries and frameworks | Builds, links, copies and signs them. Also takes an `.xcframework` |
 | App extensions and widgets | Builds them into the app |
-| Swift packages | Local ones and those from git, with dependencies and resources |
+| Swift packages | Local ones and those from git, with dependencies, resources and XCFrameworks (binary targets) |
 | CocoaPods | Builds pods as frameworks and as static libraries, and runs the scripts of `pod install` |
 | Shell scripts | Runs them in their place in the build, and skips one whose files did not change |
 | String catalogues | Compiles `.xcstrings` for each language |

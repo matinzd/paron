@@ -40,7 +40,7 @@ On Ubuntu 26.04 or newer, the installer does all of this except the SDK. On anot
 | Linker and its tools | In Xcode | `lld-21` and `llvm-21` |
 | iOS SDK | In Xcode | A [copy from your own Xcode](#get-the-ios-sdk) |
 | Signing for a device | In Xcode | `openssl` |
-| Swift packages from the internet | In Xcode | `git` |
+| Swift packages from the internet | In Xcode | `git`, and `unzip` for binary targets |
 
 Swift must have the same major and minor version as the compiler of the SDK. That is 6.4 for the SDK of Xcode 27. On Linux, every app needs it, also one with only Objective-C, C or C++: Swift Build is written in Swift.
 
