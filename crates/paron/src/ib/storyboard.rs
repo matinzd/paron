@@ -195,7 +195,8 @@ impl<'a> Context<'a> {
             .is_some_and(|document| document.attribute("useSafeAreas") == Some("YES"))
     }
 
-    /// Whether the document says that it is for a system without safe areas, before iOS 11.
+    /// Whether the document says that it is for a system before iOS 17. Then its views
+    /// have the old layout guides next to a safe area.
     fn is_for_old_guides(&self) -> bool {
         let dependencies = self
             .document
@@ -7341,7 +7342,7 @@ mod tests {
     }
 
     #[test]
-    fn a_storyboard_from_before_safe_areas_has_the_old_guides_too() {
+    fn a_storyboard_for_a_system_before_ios_17_has_the_old_guides_too() {
         for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
             let options = Options {
                 minimum_os: Some(target),
@@ -7351,6 +7352,18 @@ mod tests {
             let compiled = compiled.expect("compiles");
             assert_same_catalogue(&compiled, &format!("{folder}OldGuides.storyboardc"));
         }
+        // Measured with ibtool: iOS 16 has them, and iOS 17 does not.
+        let text = source_text("OldGuides.storyboard");
+        let has_guides = |version: &str| {
+            let text = text.replace("version=\"2304\"", &format!("version=\"{version}\""));
+            let document = xml::parse(&text).expect("parses");
+            let compiled = compile(&document, "", None).expect("compiles");
+            let bytes = compiled.files.iter().map(|file| file.bytes.as_slice());
+            bytes
+                .flat_map(|bytes| bytes.windows(14))
+                .any(|part| part == b"_UILayoutGuide")
+        };
+        assert_eq!(["4096", "4352"].map(has_guides), [true, false]);
     }
 
     #[test]
@@ -8902,6 +8915,26 @@ mod tests {
             let refused = settle(source, inside).expect_err("is refused");
             assert!(refused.contains(expected), "{refused}");
         }
+    }
+
+    #[test]
+    fn a_preview_in_a_list_in_a_reused_cell_is_refused_by_name() {
+        // The controller, which registers the list, is not in the nib of the cell.
+        let settle = |holder: &str| {
+            let text = format!(
+                "<tableView id=\"T-1\"><{holder}><tableViewCell id=\"C-1\"><collectionView \
+                 id=\"L-1\"><cells><collectionViewCell id=\"V-1\"><connections><segue id=\"S-1\" \
+                 kind=\"show\" destination=\"D-1\"><segue key=\"commit\" \
+                 inheritsFrom=\"parent\" id=\"C-2\"/><segue key=\"preview\" \
+                 inheritsFrom=\"commit\" id=\"P-1\"/></segue></connections>\
+                 </collectionViewCell></cells></collectionView></tableViewCell></{holder}>\
+                 </tableView>"
+            );
+            previewing::settle(&mut xml::parse(&text).expect("parses"))
+        };
+        assert_eq!(settle("cells"), Ok(()));
+        let refused = settle("prototypes").expect_err("is refused");
+        assert!(refused.contains("in the <collectionView> L-1, which is in a cell"));
     }
 
     #[test]

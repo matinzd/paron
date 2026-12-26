@@ -375,8 +375,8 @@ them before all others: the leading edges, the top or the bottom edges, and no h
   safe area and only the guides in the document. Without it, the view has both guides, also when
   the document has none, and the nib has no empty guide for the safe area. A view that declares a
   safe area itself is as with `useSafeAreas`.
-* A document that is made for a system before iOS 11 has both guides also with a safe area. Its
-  `<deployment>` has a `version` below 4352, which is `0x1100`.
+* A document that says that it is for a system before iOS 17 has both guides also with a safe area.
+  Its `<deployment>` has a `version` below `0x1100`, or 4352. `0x0900` is iOS 9.
 * Only a plain view, a scroll view and a stack view have them. A table as the view of a controller
   has none.
 * `ibtool` refuses an outlet to a guide.
@@ -701,8 +701,9 @@ its settings from the one before it (`inheritsFrom`), without `animates`.
   `UIAccessoryActionPreviewingSegueTemplateStorage` for the accessory of a cell.
 * `previewing.rs` has the order of all this. `Previews.storyboard` in the tests has the cases.
 * `ibtool` stops for a commit without a preview or the opposite, for a preview with a kind of its own,
-  and for a segue of a bar button, a gesture recognizer or a controller. `paron` refuses these. It also
-  refuses two segues with a preview on one view, because `ibtool` keeps only one of them.
+  for a segue of a bar button, a gesture recognizer or a controller, and for a list inside a cell that
+  is reused, because the controller can't see that list. `paron` refuses these. It also refuses two
+  segues with a preview on one view, because `ibtool` keeps only one of them.
 
 In the simulator, `Segues.storyboard` compiled by `paron` and by `ibtool` gives the same
 result for each kind but `push` and `modal`, which iOS 8 replaced: the same screens
