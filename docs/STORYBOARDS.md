@@ -358,6 +358,32 @@ and that has a `UITableViewRow` for each cell with the cell's height.
 vertical scroll indicator, and for a cell the accessory while editing and the indentation
 while editing.
 
+## Collection views
+
+A collection view can be the view of a controller too. `Collections.storyboard` and
+`CollectionCell.xib` in the tests have what is below.
+
+* **The layout** is an object of its own, `UICollectionLayout`, and outlets can go to it.
+  `ibtool` writes only what is not the normal value of UIKit. A line spacing or item spacing
+  that the document does not have counts as 0, not as 10. A layout that is not a flow layout
+  has only its class.
+* **The estimated size** of the cells is a runtime attribute, `estimatedItemSize`. With
+  `automaticEstimatedItemSize`, both sides are the largest `double`.
+* White and `systemBackgroundColor` as the background become `systemBackgroundColor`.
+* **Cells, headers and footers** are whole nibs by reuse identifier, like the cells of a table,
+  in `UICollectionViewCellNibDict` and `UICollectionViewSupplementaryViewNibDict`. The name of a
+  header or a footer starts with its kind: `UICollectionElementKindSectionHeader/` or
+  `UICollectionElementKindSectionFooter/`.
+* **The content view** has two forms. In the newer one, `<collectionViewCellContentView>`, it is
+  a view like others. In the older one it is a `<view>` without an identifier, and the
+  constraints and the safe area are in the cell. `ibtool` moves these to the content view, and
+  takes only the frame, the resizing mask and the views from the `<view>`.
+* A content view with constraints gets four more, with the identifier `UIIBSystemGenerated`,
+  which give it the size of the cell. In a xib for iOS 17 and later it always gets them.
+
+`ibtool` ignores some settings of the document: whether cells can be selected, edited or
+focused, headers and footers that stay on the screen, and the own size of a cell.
+
 ## Outlets and actions of a scene
 
 The connections of a scene are in the view's nib, but the controller is not. So the
@@ -616,6 +642,11 @@ keeps its fractions. These views keep their frames:
   for the view of the controller or the xib;
 * the cells of a table and what they hold;
 * without a `<device>`, the ones that constraints place.
+
+**A view with `frameInset`** has the distances to the edges of the view around it, and not a
+`<rect>`. The resizing mask says which of `minX`, `width`, `maxX`, `minY`, `height` and `maxY`
+count. If the spaces on both sides can change, `minX` is a part of all the space, from 0 to 1.
+`paron` makes a `<rect>` of it before it does anything else.
 
 **A view without a frame**, or with one that is 0 everywhere, starts with 1000×1000 points at
 0, 0, also in a xib. The views inside it are resized for that, but never with

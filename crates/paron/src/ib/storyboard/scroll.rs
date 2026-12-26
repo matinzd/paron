@@ -136,6 +136,9 @@ pub(super) fn attributes(element: &Element, attributes: &mut Attributes) -> Resu
         let scale = number_attribute(element, name)?.filter(|scale| !same(*scale, 1.0));
         attributes.extend(scale.map(|scale| (key, Value::Number(scale as f32))));
     }
+    if element.name == "collectionView" && element.attribute("dataMode") != Some("none") {
+        attributes.push(("UIDelegate", Value::Nil));
+    }
     let dismissal = choice(
         element,
         "keyboardDismissMode",

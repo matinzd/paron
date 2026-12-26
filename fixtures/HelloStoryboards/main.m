@@ -21,6 +21,70 @@ static NSString *Describe(UIColor *colour) {
     return [looks componentsJoinedByString:@" / "];
 }
 
+// Asks a collection view for one of each cell, header and footer of Collections.storyboard.
+@interface CollectionSource : NSObject <UICollectionViewDataSource>
+@end
+
+@implementation CollectionSource
+
+- (NSInteger)collectionView:(UICollectionView *)view numberOfItemsInSection:(NSInteger)section {
+    return 2;
+}
+
+- (UICollectionViewCell *)collectionView:(UICollectionView *)view
+                  cellForItemAtIndexPath:(NSIndexPath *)path {
+    NSString *identifier = path.item == 0 ? @"Old" : @"New";
+    return [view dequeueReusableCellWithReuseIdentifier:identifier forIndexPath:path];
+}
+
+- (UICollectionReusableView *)collectionView:(UICollectionView *)view
+           viewForSupplementaryElementOfKind:(NSString *)kind
+                                 atIndexPath:(NSIndexPath *)path {
+    BOOL isHeader = [kind isEqualToString:UICollectionElementKindSectionHeader];
+    return [view dequeueReusableSupplementaryViewOfKind:kind
+                                    withReuseIdentifier:isHeader ? @"Header" : @"Footer"
+                                           forIndexPath:path];
+}
+
+@end
+
+// The source of every collection view with a flow layout, which is the only one here that
+// shows something.
+static void FillCollections(UIView *view, CollectionSource *source) {
+    if ([view isKindOfClass:UICollectionView.class]) {
+        UICollectionView *collection = (UICollectionView *)view;
+        if ([collection.collectionViewLayout isKindOfClass:UICollectionViewFlowLayout.class]) {
+            collection.dataSource = source;
+        }
+        return;
+    }
+    for (UIView *subview in view.subviews) FillCollections(subview, source);
+}
+
+// The outlet of a cell of Collections.storyboard.
+@implementation UICollectionViewCell (Outlets)
+
+- (void)setTitle:(UILabel *)title {
+    title.text = [title.text stringByAppendingString:@" title"];
+}
+
+@end
+
+static void PrintLayout(UICollectionView *view, int depth) {
+    printf("%*s  layout %s, prefetches %d, springs %d\n", depth * 2, "",
+           NSStringFromClass(view.collectionViewLayout.class).UTF8String, view.prefetchingEnabled,
+           view.springLoaded);
+    if (![view.collectionViewLayout isKindOfClass:UICollectionViewFlowLayout.class]) return;
+    UICollectionViewFlowLayout *flow = (UICollectionViewFlowLayout *)view.collectionViewLayout;
+    printf("%*s  item %s estimated %s spacing %g %g header %s footer %s inset %s from %ld direction %ld\n",
+           depth * 2, "", NSStringFromCGSize(flow.itemSize).UTF8String,
+           NSStringFromCGSize(flow.estimatedItemSize).UTF8String, flow.minimumLineSpacing,
+           flow.minimumInteritemSpacing, NSStringFromCGSize(flow.headerReferenceSize).UTF8String,
+           NSStringFromCGSize(flow.footerReferenceSize).UTF8String,
+           NSStringFromUIEdgeInsets(flow.sectionInset).UTF8String, (long)flow.sectionInsetReference,
+           (long)flow.scrollDirection);
+}
+
 static void PrintView(UIView *view, int depth) {
     printf("%*s%s %s mask %lu\n", depth * 2, "", NSStringFromClass(view.class).UTF8String,
            NSStringFromCGRect(view.frame).UTF8String, (unsigned long)view.autoresizingMask);
@@ -31,6 +95,7 @@ static void PrintView(UIView *view, int depth) {
     if ([view isKindOfClass:UITableView.class]) {
         printf("%*s  separators %ld\n", depth * 2, "", (long)((UITableView *)view).separatorStyle);
     }
+    if ([view isKindOfClass:UICollectionView.class]) PrintLayout((UICollectionView *)view, depth);
     if ([view isKindOfClass:UIImageView.class]) {
         UIImage *image = ((UIImageView *)view).image;
         printf("%*s  image of %s, rendered %ld\n", depth * 2, "",
@@ -77,6 +142,7 @@ static void PrintView(UIView *view, int depth) {
     storyboards = [storyboards sortedArrayUsingComparator:^(NSURL *a, NSURL *b) {
         return [a.lastPathComponent compare:b.lastPathComponent];
     }];
+    CollectionSource *source = [CollectionSource new];
     for (NSURL *url in storyboards) {
         NSString *name = url.lastPathComponent.stringByDeletingPathExtension;
         NSDictionary *info =
@@ -93,6 +159,7 @@ static void PrintView(UIView *view, int depth) {
                 [storyboard instantiateViewControllerWithIdentifier:identifier];
             printf("== %s %s loaded\n", name.UTF8String, identifier.UTF8String);
             PrintView(controller.view, 0);
+            FillCollections(controller.view, source);
             self.window.rootViewController = controller;
             [self.window layoutIfNeeded];
             printf("== %s %s on screen\n", name.UTF8String, identifier.UTF8String);
