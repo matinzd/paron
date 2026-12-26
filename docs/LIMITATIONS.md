@@ -112,7 +112,7 @@ These give a warning. `ibtool` drops the same things, most of them without a mes
 * **In an image picker:** its `sourceType`.
 * **In a gesture recognizer:** `name`, `scale`, `rotation`, the scroll types of a pan, and the
   buttons of a mouse for anything but a tap. For `requiresExclusiveTouchType`, `ibtool` writes the
-  value of `delaysTouchesEnded`.
+  value of `delaysTouchesEnded` in a storyboard, and always true in a xib.
 * **In an effect view:** the style of a vibrancy whose blur is not a material of the system, and the
   tint of the content of a vibrancy, which is always white or, for a label, black or white.
 * **The content configuration of a cell** in Interface Builder, for a prototype cell and for a cell of

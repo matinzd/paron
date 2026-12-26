@@ -3440,7 +3440,9 @@ fn view_attributes(
     };
     attributes.extend(background.map(|colour| ("UIBackgroundColor", at(colour))));
     attributes.push(("UIDeepDrawRect", Value::Empty));
-    let is_symbol = element.child("preferredSymbolConfiguration").is_some()
+    let is_symbol = element
+        .child("preferredSymbolConfiguration")
+        .is_some_and(asks_for_a_symbol)
         && ["image", "highlightedImage"].iter().any(|key| {
             element.attribute(key).is_some() || keyed(element, "imageReference", key).is_some()
         });
@@ -5126,6 +5128,12 @@ fn image_of(graph: &mut Graph, element: &Element, key: &str) -> Result<Option<us
     image_object(graph, reference, name, catalogue, true).map(Some)
 }
 
+/// Whether the document has the image itself, as some old ones do. `ibtool` does not copy
+/// it into the nib.
+fn is_inside(image: &Element) -> bool {
+    keyed(image, "mutableData", "keyedArchiveRepresentation").is_some()
+}
+
 /// An image that `element` names, which the loader finds by that name: one of the
 /// program's, or a symbol of the system. A reference also says how to draw a symbol.
 fn image_object(
@@ -5142,6 +5150,10 @@ fn image_object(
             .children_named("image")
             .find(|image| image.attribute("name") == Some(name))
     });
+    let name = match described.is_some_and(is_inside) {
+        true => "_IBBrokenImage_",
+        false => name,
+    };
     let described = described.map(|image| image.attribute("catalog"));
     let is_system = catalogue == Some("system") && described.is_none_or(|of| of == catalogue);
     let name = at(graph.string(name));
@@ -5225,15 +5237,28 @@ fn symbol_scale(element: &Element, name: &str) -> Result<Option<Value>, String> 
     }
 }
 
+/// Whether a `<preferredSymbolConfiguration>` says anything. An empty one is not in the nib.
+fn asks_for_a_symbol(symbol: &Element) -> bool {
+    let has = |name: &str| {
+        symbol
+            .attribute(name)
+            .is_some_and(|value| value != "unspecified")
+    };
+    let kind = symbol.attribute("configurationType");
+    matches!(kind, Some("font" | "pointSize")) || has("scale") || has("weight")
+}
+
 /// The size and weight an element asks for its symbols in.
 fn symbol_configuration(
     graph: &mut Graph,
     element: &Element,
     key: &str,
 ) -> Result<Option<usize>, String> {
-    let Some(symbol) = keyed(element, "preferredSymbolConfiguration", key) else {
+    let symbol = keyed(element, "preferredSymbolConfiguration", key);
+    let Some(symbol) = symbol.filter(|symbol| asks_for_a_symbol(symbol)) else {
         return Ok(None);
     };
+    let kind = symbol.attribute("configurationType");
     let mut attributes = Vec::new();
     let scale = symbol_scale(symbol, "scale")?;
     attributes.extend(scale.map(|scale| ("UISymbolScale", scale)));
@@ -5253,7 +5278,8 @@ fn symbol_configuration(
             "black",
         ],
     )?;
-    if let Some(font) = symbol.child("fontDescription") {
+    let font = symbol.child("fontDescription");
+    if let Some(font) = font.filter(|_| kind == Some("font")) {
         let style = font
             .attribute("style")
             .ok_or("a symbol the size of a font that is not a text style is not supported yet")?;
@@ -5267,7 +5293,8 @@ fn symbol_configuration(
         attributes.push(("UITextStyle", at(graph.string(style))));
         return Ok(Some(graph.add("UIImageSymbolConfiguration", attributes)));
     }
-    if let Some(size) = number_attribute(symbol, "pointSize")? {
+    let size = number_attribute(symbol, "pointSize")?;
+    if let Some(size) = size.filter(|size| kind == Some("pointSize") && *size != 0.0) {
         attributes.push(("UIPointSize", Value::Number(size as f32)));
     }
     attributes.extend(weight.map(|weight| ("UISymbolWeight", weight)));
@@ -5718,6 +5745,15 @@ fn in_resources<'a>(graph: &Graph<'a>, name: &str) -> Result<&'a Element, String
 /// Name the colours and the text styles that do not exist, and that `ibtool` does not mention. Where
 /// `ibtool` stops for one, there is an error and no warning.
 fn warn_of_missing(document: &Element, warnings: &mut Vec<String>) {
+    let resources = document.children_named("resources");
+    let images = resources.flat_map(|resources| resources.children_named("image"));
+    for image in images.filter(|image| is_inside(image)) {
+        warnings.push(format!(
+            "the image {} is only in the document, so the app does not show it: add it to an asset \
+             catalogue",
+            image.attribute("name").unwrap_or_default()
+        ));
+    }
     let resources = document.children_named("resources");
     let named = resources.flat_map(|resources| resources.children_named("namedColor"));
     let named: BTreeSet<_> = named
@@ -7245,8 +7281,22 @@ mod tests {
     }
 
     #[test]
+    fn a_storyboard_for_the_ipad_has_the_size_of_the_ipad() {
+        for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
+            let options = Options {
+                minimum_os: Some(target),
+                ..Options::default()
+            };
+            let compiled = compile_for(&source("Pads.storyboard"), "", options);
+            let compiled = compiled.expect("compiles");
+            assert_same_catalogue(&compiled, &format!("{folder}Pads.storyboardc"));
+        }
+    }
+
+    #[test]
     fn colours_and_text_styles_that_do_not_exist_are_the_ones_ibtool_writes() {
-        // It also has a bar with two equal title settings, and an empty `<animations>`.
+        // It also has a bar with two equal title settings, an empty `<animations>`, an image that
+        // is only in the document, and symbol settings that ask for nothing.
         let storyboard = source("Missing.storyboard");
         for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
             let options = Options {
@@ -7263,6 +7313,8 @@ mod tests {
             "the document does not have the components of the colour Missing of l03-00-mis, so the \
              app needs the colour in its asset catalogue",
             "the text style Unknown of bt1-00-aaa does not exist, so its text has no font",
+            "the image inside is only in the document, so the app does not show it: add it to an \
+             asset catalogue",
         ] {
             assert!(warnings.iter().any(|it| it == expected), "{warnings:?}");
         }

@@ -91,9 +91,10 @@ pub(super) fn add(graph: &mut Graph, element: &Element) -> Result<(&'static str,
     let presses = presses(graph, element)?;
     attributes.extend(presses.map(|it| ("UIGestureRecognizer.allowedPressTypes", at(it))));
     // `ibtool` does not look at the setting with this name.
+    let is_exclusive = graph.context.is_xib() || is("delaysTouchesEnded", true);
     attributes.push((
         "UIGestureRecognizer.requiresExclusiveTouchType",
-        boolean(is("delaysTouchesEnded", true)),
+        boolean(is_exclusive),
     ));
 
     let count = |name| number_attribute(element, name).map(|count| count.map(|it| it as i64));

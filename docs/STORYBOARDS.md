@@ -480,8 +480,9 @@ recognizers, objects of the program (`<customObject>`), and buttons and items of
 the collection `gestureRecognizers`.
 
 * A tap and a long press keep their numbers of taps and touches in a `UITapRecognizer`.
-* `requiresExclusiveTouchType` in the nib follows `delaysTouchesEnded` in the document. `ibtool` does
-  not look at the setting with its own name, so `paron` gives a warning for it.
+* `requiresExclusiveTouchType` in the nib follows `delaysTouchesEnded` in a storyboard, and is always
+  true in a xib. `ibtool` does not look at the setting with its own name, so `paron` gives a warning
+  for it.
 * An action has no `UIEventMask`, and a segue is the action `perform:` of its template.
 
 If one view has recognizers of several classes, or several views of a xib share one, the order in
@@ -751,8 +752,10 @@ A label that can shrink its text by a factor has the smallest size in quarters o
 **Images** are a `UIImageNibPlaceholder`: the name, and the same name again as
 `UISystemSymbolResourceName` when the element says `catalog="system"`. The loader finds the
 image by that name and takes the size from it. `ibtool` writes a size of 1 by 1, and 0 by 0
-for a symbol. Equal images are one object. These settings of an `<imageReference>` count only
-for a symbol of the system:
+for a symbol. Equal images are one object. An image that is only in the document, as in
+some old ones, gets the name `_IBBrokenImage_`, and Paron gives a warning. A
+`<preferredSymbolConfiguration>` without a scale, a weight and a type is not in the nib. These
+settings of an `<imageReference>` count only for a symbol of the system:
 
 * `symbolScale` is `UISymbolScale` in the `UIImageSymbolConfiguration` of the image, and
   `variableValue` is `UIImageVariableValue`.
@@ -978,7 +981,8 @@ of these that exists:
    takes the first in the document.
 5. The screen: the `<device>` that is selected in Interface Builder. An iPad can have a split
    layout. A document without `useTraitCollections` is for a phone: with an iPad, it gets
-   393×852.
+   393×852. One with the target runtime `iOS.CocoaTouch.iPad` is for an iPad: with a phone, it gets
+   820×1180.
 
 This is the same for every deployment target. A controller in the header of a table gets the
 size that the header has before it becomes as wide as the table.
@@ -990,7 +994,7 @@ depends on the deployment target of the app:
 |---|---|---|
 | 17.0 and later | the frame in the document | the one in the document |
 | before 17.0, with `useTraitCollections` | the typed size, or 600×600 | 0, 0 |
-| before 17.0, without it | the typed size, or 393×852 | 0, 0 |
+| before 17.0, without it | the typed size, or 393×852, or 820×1180 for the iPad | 0, 0 |
 
 Before 17.0 the origin is 0, 0 with a `<device>` too. These are the only differences between
 the deployment targets that Xcode 27.2 supports, 15.0 to 27.2.
