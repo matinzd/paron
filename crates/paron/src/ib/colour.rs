@@ -26,12 +26,23 @@ pub enum Components {
     Rgb([f64; 3]),
 }
 
+/// What `ibtool` writes for a named colour in a text with attributes, unless a view of the same nib
+/// has it too. The app gets the real one by its name.
+pub const UNKNOWN: Colour = Colour {
+    components: Components::Rgb([0.329_f32 as f64, 0.324_f32 as f64, 0.478_f32 as f64]),
+    alpha: 0.33_f32 as f64,
+};
+
 /// Where a document has a colour, which decides how `ibtool` reads it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Place {
     /// A view of a storyboard: the numbers count to ten significant digits.
     Storyboard,
+    /// A xib: all digits count.
     Xib,
+    /// A text with attributes, without a named colour beside it: all digits count, and grey stays
+    /// grey in a document that is not `colorMatched`.
+    Attributes,
     /// The document's `<resources>`: `ibtool` converts the colour in one step, and has
     /// `deviceRGB` for the same as sRGB.
     Resources,
@@ -40,14 +51,61 @@ pub enum Place {
     Numbers,
 }
 
+impl Place {
+    /// The numbers of a converted colour as a nib stores them.
+    fn round(self, components: [f64; 3]) -> [f64; 3] {
+        match self {
+            Place::Storyboard | Place::Numbers => components.map(|part| significant(part, 10)),
+            Place::Xib | Place::Attributes | Place::Resources => components,
+        }
+    }
+}
+
+/// A colour of the `<resources>` of a document that is not `colorMatched`. `ibtool` converts
+/// it twice.
+pub fn read_unmatched_resource(element: &Element, place: Place) -> Result<Colour, String> {
+    // Grey does not stay grey here.
+    let place = match place {
+        Place::Attributes => Place::Xib,
+        place => place,
+    };
+    let colour = read(element, place, false)?;
+    let space = element.attribute("colorSpace");
+    let is_grey = matches!(space, Some("deviceWhite" | "calibratedWhite"));
+    let again = match colour.components {
+        Components::Rgb([white, ..]) if is_grey => calibrated("deviceWhite", [0.0; 3], white),
+        Components::Rgb(rgb) => calibrated("custom sRGB", rgb, 0.0),
+        _ => None,
+    };
+    let components = again.map_or(colour.components, |again| {
+        Components::Rgb(place.round(again))
+    });
+    Ok(Colour {
+        components,
+        ..colour
+    })
+}
+
 /// The colour a `<color>` element describes.
-pub fn read(element: &Element, place: Place) -> Result<Colour, String> {
+///
+/// In a document from before Xcode 8, which is not `colorMatched`, `ibtool` converts it to
+/// the calibrated RGB of macOS. The nib then says that the numbers are sRGB, so the app shows a
+/// slightly different colour.
+pub fn read(element: &Element, place: Place, is_matched: bool) -> Result<Colour, String> {
+    let is = |name, value| element.attribute(name) == Some(value);
+    if is("colorSpace", "catalog") && is("catalog", "System") && is("name", "textColor") {
+        // The colour of texts on macOS. The other colours of macOS can change with the Mac.
+        return Ok(Colour {
+            components: Components::Rgb([0.0; 3]),
+            alpha: 1.0,
+        });
+    }
     let in_resources = matches!(place, Place::Resources | Place::Numbers);
     let number = |name| -> Result<f64, String> {
         let value = number_attribute(element, name)?.unwrap_or(0.0);
         Ok(match place {
             Place::Storyboard | Place::Numbers => significant(value, 10),
-            Place::Xib | Place::Resources => value,
+            Place::Xib | Place::Attributes | Place::Resources => value,
         })
     };
     let solid = |value: f64| value.clamp(0.0, 1.0);
@@ -72,6 +130,14 @@ pub fn read(element: &Element, place: Place) -> Result<Colour, String> {
         ));
     }
     let (rgb, alpha) = (rgb.map(solid), solid(alpha));
+    if !is_matched && let Some(components) = calibrated(&space, rgb, white()?) {
+        let components = match (place, space.as_str()) {
+            (Place::Attributes, "deviceWhite") => Components::Grey(components[0]),
+            (Place::Attributes, "calibratedWhite") => Components::Grey(white()?),
+            _ => Components::Rgb(place.round(components)),
+        };
+        return Ok(Colour { components, alpha });
+    }
     let components = match space.as_str() {
         "custom sRGB" => Components::Rgb(rgb),
         "deviceRGB" if in_resources => {
@@ -85,8 +151,12 @@ pub fn read(element: &Element, place: Place) -> Result<Colour, String> {
         }
         "deviceRGB" => convert(rgb, decode, &[SRGB_TO_P3, P3_TO_SRGB]),
         "custom displayP3" => convert(rgb, decode, &[P3_TO_SRGB]),
-        "calibratedRGB" if in_resources => convert(rgb, decode_calibrated, &[CALIBRATED_TO_SRGB]),
-        "calibratedRGB" => convert(rgb, decode_calibrated, &[CALIBRATED_TO_P3, P3_TO_SRGB]),
+        "calibratedRGB" | "custom calibratedRGB" if in_resources => {
+            convert(rgb, decode_calibrated, &[CALIBRATED_TO_SRGB])
+        }
+        "calibratedRGB" | "custom calibratedRGB" => {
+            convert(rgb, decode_calibrated, &[CALIBRATED_TO_P3, P3_TO_SRGB])
+        }
         "custom adobeRGB1998" if in_resources => convert(rgb, decode_adobe, &[ADOBE_TO_SRGB]),
         "custom adobeRGB1998" => convert(rgb, decode_adobe, &[ADOBE_TO_P3, P3_TO_SRGB]),
         "custom genericGamma22GrayColorSpace" => Components::Grey(white()?),
@@ -98,7 +168,9 @@ pub fn read(element: &Element, place: Place) -> Result<Colour, String> {
                 white
             })
         }
-        "calibratedWhite" => Components::Grey(encode(decode_calibrated(white()? as f32)).into()),
+        "calibratedWhite" | "custom calibratedWhite" => {
+            Components::Grey(encode(decode_calibrated(white()? as f32)).into())
+        }
         _ => {
             let key = element.attribute("key").unwrap_or("colour");
             return Err(format!(
@@ -109,8 +181,29 @@ pub fn read(element: &Element, place: Place) -> Result<Colour, String> {
     Ok(Colour { components, alpha })
 }
 
+/// A colour in the calibrated RGB of macOS, which shows less than Display P3. `None` is for a
+/// space that is not known.
+fn calibrated(space: &str, rgb: [f64; 3], white: f64) -> Option<[f64; 3]> {
+    let through = |curve: fn(f32) -> f32, matrix| {
+        let light = multiply(matrix, rgb.map(|component| curve(component as f32)));
+        light.map(|component| encode_calibrated(component).clamp(0.0, 1.0).into())
+    };
+    Some(match space {
+        "calibratedRGB" | "custom calibratedRGB" => rgb,
+        // What is left of the curves is a power of 1, which is not exact.
+        "calibratedWhite" | "custom calibratedWhite" => [power(white as f32, 1.0).into(); 3],
+        "custom sRGB" | "deviceRGB" => through(decode, &SRGB_TO_CALIBRATED),
+        "custom displayP3" => through(decode, &P3_TO_CALIBRATED),
+        "custom adobeRGB1998" => through(decode_adobe, &ADOBE_TO_CALIBRATED),
+        "deviceWhite" | "custom genericGamma22GrayColorSpace" => {
+            [encode_calibrated(decode(white as f32)).into(); 3]
+        }
+        _ => return None,
+    })
+}
+
 /// The red, green, blue and alpha of the colour a `<color>` element describes, in sRGB.
-pub fn read_parts(element: &Element, place: Place) -> Result<[f64; 4], String> {
+pub fn read_parts(element: &Element, place: Place, is_matched: bool) -> Result<[f64; 4], String> {
     let space = element.attribute("colorSpace");
     let mut element = element.clone();
     if space == Some("deviceRGB") {
@@ -119,7 +212,7 @@ pub fn read_parts(element: &Element, place: Place) -> Result<[f64; 4], String> {
         let srgb = srgb.map(|(name, value)| (name.to_string(), value.to_string()));
         element.attributes.extend(srgb);
     }
-    let mut colour = read(&element, place)?;
+    let mut colour = read(&element, place, is_matched)?;
     if let (Some("custom" | "deviceWhite"), Components::Grey(white)) =
         (space, &mut colour.components)
     {
@@ -261,6 +354,24 @@ const ADOBE_TO_SRGB: Matrix = [
     [2.578_752_5e-5, -0.042_926_9, 1.042_901_2],
 ];
 
+const SRGB_TO_CALIBRATED: Matrix = [
+    [0.974_859_6, 0.027_293_762, -0.002_153_419],
+    [-0.020_008_111, 1.054_230_3, -0.034_222_253],
+    [0.001_683_750_5, 0.001_555_427_2, 0.996_760_85],
+];
+
+const P3_TO_CALIBRATED: Matrix = [
+    [1.193_099_1, -0.190_708_18, -0.002_390_921_3],
+    [-0.068_213_36, 1.105_774_3, -0.037_560_903],
+    [-0.017_564_224, -0.077_113_26, 1.094_677_4],
+];
+
+const ADOBE_TO_CALIBRATED: Matrix = [
+    [1.363_261_8, -0.360_982_63, -0.002_279_118_6],
+    [-0.028_027_385, 1.063_695_3, -0.035_667_818],
+    [0.002_380_220_2, -0.041_903_194, 1.039_523],
+];
+
 /// A colour in extended sRGB, where a component can be a little under 0 or over 1.
 ///
 /// The path is the matrices to the spaces on the way, and the last one to sRGB. A space
@@ -307,6 +418,12 @@ fn encode(light: f32) -> f32 {
 /// straight line near black.
 fn decode_calibrated(component: f32) -> f32 {
     power(component, 1.8).max(component * 0.0625)
+}
+
+/// The reverse of [`decode_calibrated`]. What the space cannot show is 0.
+fn encode_calibrated(light: f32) -> f32 {
+    let light = light.max(0.0);
+    power(light, (1.0 / 1.8_f64) as f32).min(light * 16.0)
 }
 
 fn decode_adobe(component: f32) -> f32 {

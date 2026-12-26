@@ -634,6 +634,7 @@ mod tests {
                 is_base: false,
                 minimum_os: Some(target),
                 plug_in: PlugIn::of(&document),
+                is_colour_matched: true,
                 size_classes: SizeClasses::default(),
                 frames: &Frames::default(),
             };
@@ -702,6 +703,7 @@ mod tests {
                 is_base: false,
                 minimum_os: Some("16.4"),
                 plug_in: PlugIn::of(&document),
+                is_colour_matched: true,
                 size_classes: SizeClasses::default(),
                 frames: &Frames::default(),
             };
@@ -757,6 +759,7 @@ mod tests {
             is_base: false,
             minimum_os: None,
             plug_in: PlugIn::default(),
+            is_colour_matched: true,
             size_classes: SizeClasses::default(),
             frames: &Frames::default(),
         };

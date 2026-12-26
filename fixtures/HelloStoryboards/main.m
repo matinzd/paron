@@ -572,6 +572,15 @@ static void PrintController(UIViewController *controller, int depth) {
     }
 }
 
+// What the controllers in Older.storyboard say about their edges and their size.
+static void PrintEdges(UIViewController *controller) {
+    printf("edges %lu, size %s\n", (unsigned long)controller.edgesForExtendedLayout,
+           NSStringFromCGSize(controller.preferredContentSize).UTF8String);
+    if (![controller isKindOfClass:UITableViewController.class]) return;
+    UIRefreshControl *refresh = ((UITableViewController *)controller).refreshControl;
+    printf("the refresh control has the tint %s\n", Describe(refresh.tintColor).UTF8String);
+}
+
 // Performs each segue with an identifier, from the first screen of Controllers.storyboard.
 static void PerformSegues(UIViewController *controller) {
     for (NSString *identifier in @[ @"button", @"bar", @"view", @"both", @"other", @"first" ]) {
@@ -815,6 +824,7 @@ static void PrintSizeClasses(UIWindow *window, UIViewController *controller, con
             printf("== %s %s on screen\n", name.UTF8String, identifier.UTF8String);
             PrintView(controller.view, 0);
             if ([name isEqualToString:@"Bars"]) PrintBars(controller);
+            if ([name isEqualToString:@"Older"]) PrintEdges(controller);
             if ([name isEqualToString:@"Gestures"]) PrintRecognizers(controller.view);
             if ([name isEqualToString:@"Controllers"]) {
                 PrintController(controller, 0);

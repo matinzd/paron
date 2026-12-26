@@ -3,8 +3,8 @@
 
 use super::controls::Settings;
 use super::{
-    Graph, at, attributed_text, id_of, keyed, number, number_attribute, point, rect, refuse_others,
-    text_of,
+    Graph, at, attributed_text, colour_of, id_of, keyed, number, number_attribute, point, rect,
+    refuse_others, text_of,
 };
 use crate::formats::xml::Element;
 use crate::ib::nib::Value;
@@ -261,7 +261,16 @@ pub(super) fn paste_control(settings: &mut Settings) -> Result<(), String> {
 
 pub(super) fn refresh_control(settings: &mut Settings) -> Result<(), String> {
     settings.push("UIRefreshControlStyle", Value::Small(2));
-    settings.colour("tintColor", "UITintColor")?;
+    let is_own = keyed(settings.element, "color", "tintColor").is_some();
+    let document = settings.graph.context.document.filter(|_| !is_own);
+    let tint = colour_of(
+        settings.graph,
+        document.unwrap_or(settings.element),
+        "tintColor",
+    )?;
+    if let Some(tint) = tint {
+        settings.push("UITintColor", at(tint));
+    }
     let title = attributed_text(settings.graph, settings.element, "attributedTitle")?;
     if let Some(title) = title {
         let title = title.refresh_object(settings.graph)?;
