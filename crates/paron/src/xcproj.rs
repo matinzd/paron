@@ -88,7 +88,7 @@ pub fn read(document: &Path, contents: &[u8]) -> Result<PbxProject, String> {
     // Xcode does not open it either: the two can say something else.
     if document.with_file_name(other).is_file() {
         return Err(format!(
-            "{} has a project.pbxproj and a {PROJECT_FILE}: remove the old one",
+            "{} has a project.pbxproj and a {PROJECT_FILE}: keep only one of them",
             document.parent().unwrap_or(document).display()
         ));
     }
@@ -457,7 +457,7 @@ mod tests {
         // Xcode does not open a project with both either.
         std::fs::write(dir.join("project.pbxproj"), "{}").unwrap();
         let error = open(&dir).err().unwrap();
-        assert!(error.ends_with("remove the old one"), "{error}");
+        assert!(error.ends_with("keep only one of them"), "{error}");
         assert!(is_xcproj(Path::new("App.xcodeproj/project.xcproj")));
         assert!(!is_xcproj(Path::new("project.pbxproj")));
         std::fs::remove_dir_all(&dir).unwrap();

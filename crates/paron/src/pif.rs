@@ -1507,6 +1507,41 @@ mod tests {
         project
     }
 
+    /// Xcode ends the last line of such a script only in the older format.
+    #[test]
+    fn the_script_of_a_rule_can_be_a_list_of_lines() {
+        let script = |project: &Path| {
+            let list = objects(project);
+            let rules = list.as_array().unwrap().iter();
+            let mut rules = rules.map(|it| it["contents"]["buildRules"][0].clone());
+            let rule = rules.find(|it| it["scriptContents"].is_string()).unwrap();
+            rule["scriptContents"].as_str().unwrap().to_string()
+        };
+        let older = changed("paron_pif_lines", r#""echo hi""#, r#"("a", "b", )"#);
+        assert_eq!(script(&older), "a\nb\n");
+        let new = r#"{
+            "default-configuration": "Release",
+            "configurations": [ "Release" ],
+            "files": [],
+            "localizations": { "development": "en" },
+            "targets": [ {
+                "name": "Rule",
+                "id": "0000000000000000000000A1",
+                "product-type": "application",
+                "build-rules": [ {
+                    "processor": "com.apple.compilers.proxy.script",
+                    "file-type": "pattern.proxy",
+                    "file-patterns": "*.foo",
+                    "script": [ "a", "b" ],
+                } ],
+            } ],
+        }"#;
+        let folder = temporary("rule_lines").join("Rule.xcodeproj");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("project.xcproj"), new).unwrap();
+        assert_eq!(script(&folder), "a\nb");
+    }
+
     /// Each value is from Xcode 27.2.
     #[test]
     fn the_folder_of_a_framework_is_in_the_search_paths_once() {

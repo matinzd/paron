@@ -253,7 +253,12 @@ pub(crate) fn in_file(name: &Path, there: Option<&Path>) -> Option<&'static str>
     if !matches!(known, None | Some("text.plist")) {
         return known;
     }
-    let start = there.and_then(|it| start_of(it, 8)).unwrap_or_default();
+    // Enough for `<?xml` in UTF-16.
+    let mut start = there.and_then(|it| start_of(it, 12)).unwrap_or_default();
+    if is_utf16(&start) {
+        start.drain(..2);
+        start.retain(|byte| *byte != 0);
+    }
     let text = start.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&start);
     if start.starts_with(b"bplist") {
         Some("file.bplist")
@@ -289,11 +294,16 @@ pub(crate) fn is_package(folder: &Path) -> bool {
 /// that it is not text, but not in UTF-16.
 #[must_use]
 pub fn without_a_name(file: &Path) -> &'static str {
-    let is_text = start_of(file, 1024).is_some_and(|start| {
-        let is_utf16 = start.starts_with(b"\xFF\xFE") || start.starts_with(b"\xFE\xFF");
-        is_utf16 || !start.contains(&0)
-    });
-    if is_text { "text" } else { "file" }
+    let start = start_of(file, 1024);
+    if start.is_some_and(|it| is_utf16(&it) || !it.contains(&0)) {
+        "text"
+    } else {
+        "file"
+    }
+}
+
+fn is_utf16(start: &[u8]) -> bool {
+    start.starts_with(b"\xFF\xFE") || start.starts_with(b"\xFE\xFF")
 }
 
 /// The first bytes of a file. A folder has none, and a device or a pipe can wait without end.
@@ -382,6 +392,11 @@ mod tests {
             let file = folder.join(name);
             std::fs::write(&file, contents).unwrap();
             assert_eq!(in_file(Path::new(name), Some(&file)), expected, "{name}");
+        }
+        for start in [b"\xFF\xFE<\0?\0x\0m\0l\0", b"\xFE\xFF\0<\0?\0x\0m\0l"] {
+            let file = folder.join("wide.plist");
+            std::fs::write(&file, start).unwrap();
+            assert_eq!(in_file(&file, Some(&file)), Some("text.plist.xml"));
         }
         let lost = in_file(Path::new("a.plist"), None);
         assert_eq!(lost, Some("text.plist"));
