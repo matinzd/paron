@@ -10,7 +10,7 @@ Measured against Xcode 27.2 (27B52).
 | Area | Xcode supports | Paron supports | Partly | Refused | Differs | Lost |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Storyboard elements | 71 | 68 | 0 | 3 | 0 | 0 |
-| Settings of those elements | 380 | 371 | 5 | 4 | 0 | 0 |
+| Settings of those elements | 380 | 372 | 5 | 3 | 0 | 0 |
 | Segues | 9 | 9 | 0 | 0 | 0 | 0 |
 | Layout attributes of a constraint | 20 | 20 | 0 | 0 | 0 | 0 |
 | Control events of an action | 15 | 15 | 0 | 0 | 0 | 0 |
@@ -73,7 +73,7 @@ has are on `view`, and those of a control are on one control.
 | `button` | Same | 15 of 16 |
 | `buttonConfiguration` | Same | 13 of 13 |
 | `collectionReusableView` | Same | 0 of 1 |
-| `collectionView` | Same | 1 of 2 |
+| `collectionView` | Same | 2 of 2 |
 | `collectionViewCell` | Same | none of its own |
 | `collectionViewController` | Same | 1 of 1 |
 | `colorWell` | Same | 3 of 3 |
@@ -174,8 +174,7 @@ has are on `view`, and those of a control are on one control.
 
 **`collectionView`** (view)
 
-* **Refused** (1): `backgroundView`
-* **Same** (1): `prefetchingEnabled`
+* **Same** (2): `backgroundView`, `prefetchingEnabled`
 * **Not tested** (22): `cornerRadius`, `customClassName`, `estimatedItemSize`, `footerReferenceSize`, `hasSectionFooterView`, `hasSectionHeaderView`, `headerReferenceSize`, `interitemSpacing`, `itemSize`, `maskAmount`, `maskInset`, `minimumInteritemSpacing`, `minimumLineSpacing`, `numberOfCells`, `parallaxFactor`, `scrollDirection`, `sectionInsetMaxX`, `sectionInsetMaxY`, `sectionInsetMinX`, `sectionInsetMinY`, `sectionInsetReference`, `springLoaded`
 
 **`collectionViewCell`** (view)

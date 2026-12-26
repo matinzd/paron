@@ -84,7 +84,7 @@ pub(super) fn held(element: &Element) -> Vec<&Element> {
 /// The place of an element among the ones beside it, for the order of the segues.
 pub(super) fn segue_rank(element: &Element) -> usize {
     match element.attribute("key").unwrap_or(&element.name) {
-        "tableHeaderView" | "backBarButtonItem" | "representativeItem" => 0,
+        "backgroundView" | "tableHeaderView" | "backBarButtonItem" | "representativeItem" => 0,
         "tableFooterView" | "leftBarButtonItem" | "leftBarButtonItems" => 1,
         "toolbarItems" | "centerItemGroups" => 3,
         "navigationItem" => 4,

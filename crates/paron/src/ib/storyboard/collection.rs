@@ -2,9 +2,9 @@
 
 use super::table::nibs;
 use super::{
-    Attributes, Built, Context, Graph, Scope, VIEW_PARTS, at, choice, declared_constraints, guides,
-    id_of, inset, keyed, layout, name_class, number_attribute, pair_text, refuse_others,
-    runtime_attributes, same, scroll, size_of, variation,
+    Attributes, Built, Context, Graph, Scope, VIEW_PARTS, at, background, choice,
+    declared_constraints, guides, id_of, inset, keyed, layout, name_class, number_attribute,
+    pair_text, refuse_others, runtime_attributes, same, scroll, size_of, variation,
 };
 use crate::formats::xml::Element;
 use crate::ib::nib::Value;
@@ -105,7 +105,8 @@ pub(super) fn attributes(
     attributes: &mut Attributes,
 ) -> Result<(), String> {
     let known = [&VIEW_PARTS[..], &LAYOUTS, &["cells"]].concat();
-    refuse_others(element, &known, &BARS.map(|(key, _)| key))?;
+    let keys = [&BARS.map(|(key, _)| key)[..], &["backgroundView"]].concat();
+    refuse_others(element, &known, &keys)?;
     scroll::attributes(graph, element, attributes)?;
 
     let layout = layout_of(element).ok_or("a collection view has no layout")?;
@@ -116,6 +117,9 @@ pub(super) fn attributes(
     name_class(graph, layout, stock_layout(layout), &mut own);
     graph.fill(object, own);
     attributes.push(("UICollectionLayout", at(object)));
+    if let Some(background) = background::of(element) {
+        attributes.push(("UIBackgroundView", at(graph.ids[id_of(background)?])));
+    }
     attributes.push(("UIAllowsUserInitiatedMultipleSelection", Value::Empty));
 
     let named = |element| Some((identifier(element)?.to_string(), element));

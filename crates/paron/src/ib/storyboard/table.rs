@@ -1,12 +1,13 @@
 //! Table views: their cells and sections, and the nibs of the cells a program asks for.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::{
     Attributes, Context, Frame, Graph, PlugIn, Scene, Scope, VIEW_PARTS, at, build_view,
     button_background, choice, colour_of, connections, connections_in, from_the_last, has_margins,
-    id_of, inlined, inset, keyed, list_content, named_colour, number_attribute, point, proxies,
-    rect, refuse_others, scroll, settings, text_of, upstream_name, variation, view_of, view_tree,
+    id_of, ids, inlined, inset, keyed, list_content, named_colour, number_attribute, point,
+    proxies, rect, refuse_others, scroll, settings, text_of, upstream_name, variation, view_of,
+    view_tree,
 };
 use crate::formats::xml::Element;
 use crate::ib::colour::{self, Components};
@@ -310,15 +311,16 @@ pub(super) fn nibs<'e>(
             let mut beside = scene.beside.iter();
             beside.any(|it| it.attribute("id") == scope.root)
         };
-        let (scene, upstream) = match scope.scene {
-            Some(scene) => (scene, scene.upstream()?),
+        let scene = match scope.scene {
+            Some(scene) => scene,
             None => {
                 let scene = scenes.find(is_around);
                 let scene = scene.ok_or("a prototype cell in a xib is not supported")?;
-                (scene, scene.upstream_of_cell(view)?)
+                refuse_first_responder(scene, view)?;
+                scene
             }
         };
-        let nib = cell_nib(scene, upstream, view, graph.context)?;
+        let nib = cell_nib(scene, view, graph.context)?;
         if nibs.contains_key(&identifier) {
             return Err(format!(
                 "two prototype cells have the reuse identifier '{identifier}'"
@@ -332,7 +334,7 @@ pub(super) fn nibs<'e>(
     let mut entries = Vec::new();
     let mut external = Vec::new();
     for (identifier, (nib, upstream)) in nibs {
-        let identifier = graph.string(&identifier);
+        let name = graph.string(&identifier);
         let data = graph.push(
             "NSData",
             vec![("NS.bytes", Value::Bytes(nib.write()))],
@@ -346,11 +348,11 @@ pub(super) fn nibs<'e>(
             ],
             false,
         );
-        entries.extend([identifier, nib]);
+        entries.extend([name, nib]);
         let objects = graph.push("NSMutableDictionary", Vec::new(), false);
         let upstream = upstream.into_iter().map(String::from).collect();
-        graph.passed_to_cells.push((objects, upstream));
-        external.extend([identifier, objects]);
+        graph.passed_to_cells.push((identifier, objects, upstream));
+        external.extend([name, objects]);
     }
     Ok(Some(Nibs {
         entries: graph.collection("NSMutableDictionary", &entries),
@@ -358,11 +360,27 @@ pub(super) fn nibs<'e>(
     }))
 }
 
+/// Refuse a connection to the first responder in a cell beside a controller, which goes
+/// straight into the nib of the controller.
+fn refuse_first_responder(scene: &Scene, cell: &Element) -> Result<(), String> {
+    let connections = connections_in(cell);
+    let mut destinations = connections
+        .iter()
+        .filter_map(|(_, connection)| connection.attribute("destination"));
+    match destinations.any(|id| scene.first_responder == Some(id)) {
+        true => Err(
+            "a connection to the first responder in a prototype cell beside a controller, which \
+             ibtool leaves out"
+                .to_string(),
+        ),
+        false => Ok(()),
+    }
+}
+
 /// The nib of one cell, and the identifiers of what the scene passes in.
 fn cell_nib<'a>(
     scene: &Scene<'a>,
-    mut upstream: Vec<&'a str>,
-    cell: &Element,
+    cell: &'a Element,
     context: Context,
 ) -> Result<(Nib, Vec<&'a str>), String> {
     let declared = connections_in(cell);
@@ -372,14 +390,19 @@ fn cell_nib<'a>(
     {
         return Err("a <containerView> in a cell that repeats".to_string());
     }
-    let used: Vec<Option<&str>> = declared
+    let inside: BTreeSet<&str> = ids(cell).collect();
+    let used: BTreeSet<&str> = declared
         .into_iter()
-        .map(|(_, connection)| match connection.name.as_str() {
+        .filter_map(|(_, connection)| match connection.name.as_str() {
             "segue" => connection.attribute("id"),
-            _ => connection.attribute("destination"),
+            _ => {
+                let destination = connection.attribute("destination");
+                destination.filter(|id| !inside.contains(id))
+            }
         })
         .collect();
-    upstream.retain(|id| used.contains(&Some(*id)));
+    let mut upstream = scene.connected_to_cell(cell)?;
+    upstream.retain(|id| used.contains(id) && scene.first_responder != Some(*id));
 
     let mut graph = Graph::new(context);
     let names: Vec<String> = (0..upstream.len()).map(upstream_name).collect();
@@ -393,7 +416,7 @@ fn cell_nib<'a>(
     top_level.extend(view_tree(&mut graph, cell, None)?);
     settings(&mut graph, &from_the_last(cell))?;
     let connections = connections(&mut graph, cell, None)?;
-    Ok((graph.finish(&top_level, &connections), upstream))
+    Ok((graph.finish(&top_level, &connections)?, upstream))
 }
 
 /// The outlet through which a cell performs its segue.
