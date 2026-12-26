@@ -112,7 +112,7 @@ pub(super) fn order(controller: &Element) -> Vec<&Element> {
         let Some(element) = pending.pop() else {
             return order;
         };
-        next = super::held_views(element, false);
+        next = super::held_views(element);
     }
 }
 

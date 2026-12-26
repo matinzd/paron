@@ -489,6 +489,15 @@ cell's own connections.
 A cell without a reuse identifier has no entry, but the table's nib still has a proxy for what its
 connections go to. A `tableViewCell` can also be the `tableHeaderView` or the `tableFooterView`. If the
 table has no prototype cells, `ibtool` takes it for one: the table then has no such header or footer.
+If the table has some, it does the same only with an odd number of cells around the table. A cell
+counts there if it is a prototype, a static cell, or a cell, a header or a footer of a collection
+view, but not if it is an ordinary header or subview. A view beside the controller counts as in one
+cell.
+
+**Cells inside a cell.** A table or a collection view inside a cell, also a static one, has the nibs
+of its own cells in the same way, so a nib can be several levels deep. Each nib passes on what the
+nibs inside it refer to: an outlet from an inner cell to the controller goes through a placeholder in
+each nib around it.
 
 **Static cells.** The table's nib also has a `UITableViewDataSource`, which the outlet
 `staticDataSource` gives to the controller. It has a `UITableViewSection` for each section,
@@ -554,6 +563,9 @@ A collection view can be the view of a controller too. `Collections.storyboard` 
   in `UICollectionViewCellNibDict` and `UICollectionViewSupplementaryViewNibDict`. The name of a
   header or a footer starts with its kind: `UICollectionElementKindSectionHeader/` or
   `UICollectionElementKindSectionFooter/`.
+* **A header or a footer without a reuse identifier** is left out, and `ibtool` can remove its size
+  from the layout too. It goes through the cells, the header and the footer until one has an
+  identifier, or the other way round with an odd number of [cells around](#table-views).
 * **The content view** has two forms. In the newer one, `<collectionViewCellContentView>`, it is
   a view like others. In the older one it is a `<view>` without an identifier, and the
   constraints and the safe area are in the cell. `ibtool` moves these to the content view, and
@@ -592,14 +604,16 @@ Connections that are equal in all of that go by the class of the object they sta
 and then of the one they lead to: constraints, what is outside the nib, and then views by
 the name of their stock class. A container view counts as `UIContainerView`.
 
-The rest go by the view they start from: the views one view holds, together and in the
-document's order, and then what each of those holds, the last of them first. Inside a cell,
-the views one view holds are in the opposite order. Accessibility settings are in that order
-too. In a xib, both are in the document's order. The segues that views
-trigger (`UpstreamPlaceholder-2` and up) go level by level instead. The other objects outside the
-nib are numbered in that order too, but with the views of each view, and the header and the footer
-of a table, the other way round. The prototype cells come after all of them, the last cell first.
-The dictionary is sorted by name as text, so `UpstreamPlaceholder-10` comes before
+The rest go by the view they start from: the views one view holds, together and in the document's
+order, and then what each of those holds, the last of them first. Inside a cell, the views one view
+holds are in the opposite order, and in a cell inside that cell in the document's order again. The
+cells count as for [the header of a table](#table-views). Accessibility settings are in that order
+too. In a xib, both are in the document's order. The segues that views trigger
+(`UpstreamPlaceholder-2` and up) go level by level instead. The other objects outside the nib are
+numbered in that order too, but with what each view holds the other way round. Here a table or a
+collection view also holds its prototype cells, and everything in them goes the same way. The nib
+of a cell counts what is outside it like that too, in the direction of its own views. The
+dictionary is sorted by name as text, so `UpstreamPlaceholder-10` comes before
 `UpstreamPlaceholder-2`. `Order.storyboard` in the tests has all of these.
 
 In the simulator, `Scenes.storyboard` compiled by `paron` and by `ibtool` gives the same

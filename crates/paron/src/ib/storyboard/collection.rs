@@ -24,12 +24,11 @@ fn cells(view: &Element) -> &[Element] {
         .map_or(&[], |cells| &cells.children)
 }
 
-/// A header or a footer of the sections, and its kind.
+/// The header and then the footer of the sections, with what UIKit calls their kinds.
 fn bars(view: &Element) -> impl Iterator<Item = (&'static str, &Element)> {
-    let bars = view.children_named("collectionReusableView");
-    bars.filter_map(|bar| {
-        let key = bar.attribute("key")?;
-        let (_, kind) = BARS.iter().find(|(name, _)| *name == key)?;
+    BARS.iter().filter_map(|(key, kind)| {
+        let mut bars = view.children_named("collectionReusableView");
+        let bar = bars.find(|bar| bar.attribute("key") == Some(key))?;
         Some((*kind, bar))
     })
 }
@@ -45,7 +44,8 @@ pub(super) fn left_out(view: &Element) -> impl Iterator<Item = &Element> {
     parts(view).filter(|part| identifier(part).is_none())
 }
 
-fn parts(view: &Element) -> impl Iterator<Item = &Element> {
+/// The cells, headers and footers, with or without an identifier.
+pub(super) fn parts(view: &Element) -> impl Iterator<Item = &Element> {
     let bars = bars(view).map(|(_, bar)| bar);
     cells(view).iter().chain(bars)
 }
@@ -54,6 +54,29 @@ pub(super) fn identifier(element: &Element) -> Option<&str> {
     element
         .attribute("reuseIdentifier")
         .filter(|identifier| !identifier.is_empty())
+}
+
+/// Remove the size of a header or a footer that is left out from the layout. `ibtool` does that
+/// for the ones that it comes to before a part with an identifier, and it goes backwards if an
+/// odd number of cells is around the view.
+pub(super) fn settle(view: &mut Element, is_in_cell: bool) {
+    let mut parts: Vec<&Element> = parts(view).collect();
+    if is_in_cell {
+        parts.reverse();
+    }
+    let unnamed = parts.iter().take_while(|part| identifier(part).is_none());
+    let sizes = unnamed.filter_map(|part| match part.attribute("key")? {
+        "sectionHeaderView" => Some("headerReferenceSize"),
+        "sectionFooterView" => Some("footerReferenceSize"),
+        _ => None,
+    });
+    let sizes: Vec<Option<&str>> = sizes.map(Some).collect();
+    for child in &mut view.children {
+        let is_kept = |size: &Element| !sizes.contains(&size.attribute("key"));
+        if LAYOUTS.contains(&child.name.as_str()) {
+            child.children.retain(is_kept);
+        }
+    }
 }
 
 /// Add a warning for each cell, header and footer that no program can ask for.
