@@ -37,6 +37,29 @@ const PARAGRAPH: &str = "NSParagraphStyle";
 /// How far the shadow of a label is from its text: the width and the height.
 const DEFAULT_OFFSET: (f64, f64) = (0.0, -1.0);
 
+/// Give every text the characters that `ibtool` writes. It takes a text of only spaces and
+/// line breaks as an empty one, but not in an attribute.
+pub(super) fn settle(element: &mut Element) {
+    for value in element.attributes.values_mut() {
+        *value = as_written(value);
+    }
+    element.text = match element.text.trim_ascii() {
+        "" => String::new(),
+        _ => as_written(&element.text),
+    };
+    element.children.iter_mut().for_each(settle);
+}
+
+/// The text with a line feed for each other kind of line break, and without a byte order mark
+/// at its start. `ibtool` does not change the line breaks of a text that has nothing else.
+pub(super) fn as_written(text: &str) -> String {
+    let text = text.trim_start_matches('\u{feff}');
+    match text.trim_ascii() {
+        "" => text.to_string(),
+        _ => text.replace("\r\n", "\n").replace('\r', "\n"),
+    }
+}
+
 /// The text an element has for `key`, if it has an attributed one.
 pub(super) fn attributed_text<'a>(
     graph: &mut Graph,

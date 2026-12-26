@@ -10,7 +10,7 @@ Measured against Xcode 27.2 (27B52).
 | Area | Xcode supports | Paron supports | Partly | Refused | Differs | Lost |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Storyboard elements | 71 | 68 | 0 | 3 | 0 | 0 |
-| Settings of those elements | 380 | 372 | 5 | 3 | 0 | 0 |
+| Settings of those elements | 380 | 373 | 4 | 3 | 0 | 0 |
 | Segues | 9 | 9 | 0 | 0 | 0 | 0 |
 | Layout attributes of a constraint | 20 | 20 | 0 | 0 | 0 | 0 |
 | Control events of an action | 15 | 15 | 0 | 0 | 0 | 0 |
@@ -129,7 +129,7 @@ has are on `view`, and those of a control are on one control.
 | `toolbar` | Same | 8 of 8 |
 | `toolbarAppearance` | Same | 2 of 2 |
 | `view` | Same | 23 of 23 |
-| `viewController` | Same | 9 of 12 |
+| `viewController` | Same | 10 of 12 |
 | `viewControllerPlaceholder` | Same | none of its own |
 | `visualEffectView` | Same | none of its own |
 | `webView` | Refused | 0 of 2 |
@@ -414,8 +414,8 @@ has are on `view`, and those of a control are on one control.
 
 **`viewController`** (controller)
 
-* **Partly** (3): `interactionActivityTrackingBaseName`, `restorationIdentifier`, `title`
-* **Same** (9): `automaticallyAdjustsScrollViewInsets`, `definesPresentationContext`, `extendedLayoutIncludesOpaqueBars`, `hidesBottomBarWhenPushed`, `modalPresentationStyle`, `modalTransitionStyle`, `providesPresentationContextTransitionStyle`, `tabBarItem`, `wantsFullScreenLayout`
+* **Partly** (2): `interactionActivityTrackingBaseName`, `restorationIdentifier`
+* **Same** (10): `automaticallyAdjustsScrollViewInsets`, `definesPresentationContext`, `extendedLayoutIncludesOpaqueBars`, `hidesBottomBarWhenPushed`, `modalPresentationStyle`, `modalTransitionStyle`, `providesPresentationContextTransitionStyle`, `tabBarItem`, `title`, `wantsFullScreenLayout`
 * **Not tested** (10): `autoresizesArchivedViewToFullSize`, `contentSizeForViewInPopover`, `explicitStoryboardIdentifier`, `extendsLayoutUnderBottomBars`, `extendsLayoutUnderTopBars`, `freeformSize`, `isDesignatedEntryPoint`, `keyCommands`, `nibName`, `useStoryboardIdentifierAsRestorationIdentifier`
 
 **`visualEffectView`** (view)

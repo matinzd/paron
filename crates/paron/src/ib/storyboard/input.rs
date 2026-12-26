@@ -2,8 +2,8 @@
 
 use super::{
     Attributes, ColourName, Graph, Scope, VIEW_PARTS, at, boolean, choice, colour_attributes,
-    colour_of, font_object, image_of, inlined, keyed, label_colour, named_colour, number_attribute,
-    read_colour, refuse_others, scroll, text, text_alignment, text_of, tint,
+    colour_of, decoded, font_object, image_of, inlined, keyed, label_colour, named_colour,
+    number_attribute, read_colour, refuse_others, scroll, text, text_alignment, text_of, tint,
 };
 use crate::formats::xml::Element;
 use crate::ib::colour::{self, Colour};
@@ -332,14 +332,14 @@ pub(super) fn search_bar(
 
     if let Some(titles) = element.child("scopeButtonTitles") {
         let titles: Vec<usize> = titles
-            .children_named("string")
+            .children
+            .iter()
             .enumerate()
             .map(|(index, title)| {
                 let property = format!("scopeButtonTitles[{index}]");
-                // `ibtool` finds no text in one that is written in another way.
-                let is_encoded = title.attribute("base64-UTF8") == Some("YES");
-                let title = if is_encoded { "" } else { &title.text };
-                graph.text(element, &property, title)
+                let title = decoded(title)
+                    .map_err(|error| format!("the {property} of a <searchBar> {error}"))?;
+                graph.text(element, &property, &title)
             })
             .collect::<Result<_, _>>()?;
         if !titles.is_empty() {
