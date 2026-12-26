@@ -376,17 +376,15 @@ fn program(file: &Path) -> Result<Facts, String> {
 
 /// The property lists in a program. For the simulator, the entitlements are in one of its sections.
 fn property_lists(data: &[u8]) -> Vec<Plist> {
-    let find = |data: &[u8], what: &[u8]| data.windows(what.len()).position(|it| it == what);
+    const END: &[u8] = b"</plist>";
     let mut all = Vec::new();
     let mut rest = data;
-    while let Some(start) = find(rest, b"<?xml") {
-        rest = &rest[start..];
-        let Some(end) = find(rest, b"</plist>") else {
-            break;
-        };
-        let end = end + b"</plist>".len();
-        all.extend(parse_any(&rest[..end]));
-        rest = &rest[end..];
+    while let Some(end) = rest.windows(END.len()).position(|it| it == END) {
+        let (list, after) = rest.split_at(end + END.len());
+        // The last start before the end, because a program can have the same text for another use.
+        let start = list.windows(5).rposition(|it| it == b"<?xml");
+        all.extend(start.and_then(|start| parse_any(&list[start..]).ok()));
+        rest = after;
     }
     all
 }

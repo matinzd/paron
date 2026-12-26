@@ -176,7 +176,7 @@ fn entitlements_are_found_in_a_program() {
     let list =
         "<?xml version=\"1.0\"?><plist version=\"1.0\"><dict><key>a</key><true/></dict></plist>";
     let data = [
-        b"\xcf\xfa\xed\xfe",
+        b"\xcf\xfa\xed\xfe<?xml ",
         list.as_bytes(),
         b"\0\0",
         list.as_bytes(),

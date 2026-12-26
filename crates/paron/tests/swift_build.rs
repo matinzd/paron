@@ -272,7 +272,6 @@ fn a_storyboard_that_a_mac_compiled_is_in_the_app() {
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
-/// A build with a script in the place of Swift Build, which is in `folder/engine`.
 /// A package once wrote an index for an editor into the folder of the project. And with the old kind
 /// of previews, each function of a program is one that another can replace.
 #[test]
@@ -301,6 +300,7 @@ fn a_build_makes_nothing_for_an_editor() {
     std::fs::remove_dir_all(&out).unwrap();
 }
 
+/// A build with a script in the place of Swift Build, which is in `folder/engine`.
 #[cfg(unix)]
 fn build_with(script: &str, folder: &Path) -> Command {
     use std::os::unix::fs::PermissionsExt;
