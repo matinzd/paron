@@ -112,7 +112,12 @@ impl Run<'_> {
 fn font_of(graph: &mut Graph, font: &Element) -> Result<usize, String> {
     let size = number_attribute(font, "size")?.filter(|size| *size > 0.0);
     if let Some(name) = font.attribute("name") {
-        return Ok(named_font(graph, name, size.unwrap_or(12.0)));
+        let size = size.unwrap_or(12.0);
+        // The names of the system's own fonts start with a point.
+        return match name.starts_with('.') {
+            true => system_font(graph, "regular", size),
+            false => Ok(named_font(graph, name, size)),
+        };
     }
     // Each with the size it has when the document gives none.
     let (kind, default) = match font.attribute("metaFont") {

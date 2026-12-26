@@ -119,7 +119,8 @@ These give a warning. `ibtool` drops the same things, most of them without a mes
 
 This compiles, but not as with Xcode, with **no message**:
 
-* **A custom font** gets other options in its font descriptor than `ibtool` writes.
+* **A font of the app in attributed text** keeps its name. `ibtool` writes the system font in its place
+  if the font is not installed on the Mac, and then the app does not show its own font.
 * **Attributed text of a label with more than one part**, and rarely of a text field, can have its
   shadow in the nib once where `ibtool` writes an equal one again. The screen is the same.
 * **A controller that more than one container view shows** gets the size of the first one in the

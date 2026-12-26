@@ -650,8 +650,15 @@ A label that can shrink its text by a factor has the smallest size in quarters o
 * A text style has `UIIBTextStyle` in place of the descriptor and a point size of 0.
   `NSSize` is its size at the smallest setting.
 * `.AppleSystemUIFont` is the system font in its regular weight.
-* A font of the program is a descriptor with its name. `ibtool` writes more when the font
-  is installed on the Mac that runs it. `paron` always writes the short form.
+* A font with a name has a descriptor with that name and its size, which is 0 if the document gives
+  none. For a font of iOS, the options of the descriptor are `0x80000000`, `UIFontTraits` is 1 for
+  italic plus 2 for bold, and it has the three keys for scaling. `ibtool` does not know the other
+  fonts, such as the ones of the program: the options and the traits are 0, and the keys for scaling
+  are not there.
+* `ib/system_fonts.txt` has the fonts of iOS that `ibtool` of Xcode 27.2 knows, with their traits.
+  `STHeitiSC-Light` becomes `PingFangSC-Light`. `Fonts.storyboard` in the tests has all of them.
+* In attributed text, `ibtool` asks the Mac that runs it for the font. If the Mac does not have it,
+  the nib has the system font. `paron` keeps the name, as `ibtool` does on a Mac with that font.
 * An element that asks for no font gets 17 points, and a text field 12. For a button, see
   [the version of the document](#the-version-of-a-document).
 * A label wants a minimum font size and a minimum scale. The document gives one, and the
