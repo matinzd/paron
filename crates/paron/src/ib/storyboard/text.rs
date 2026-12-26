@@ -108,15 +108,50 @@ impl Run<'_> {
     }
 }
 
+/// A font of the system by its own name, without the point. `ibtool` takes the weight, but not
+/// the slant, and any other name is the regular font.
+fn own_font(graph: &mut Graph, name: &str, size: f64) -> Result<usize, String> {
+    let face = name.strip_prefix("AppleSystemUIFont").unwrap_or_default();
+    if let Some(style) = name.strip_prefix("LucidaGrandeUI") {
+        return Ok(named_font(graph, &format!("LucidaGrande{style}"), size));
+    }
+    let (design, style) = face.split_once('-').unwrap_or((face, "Regular"));
+    match design {
+        // iOS has no fonts with these names, but `ibtool` writes them.
+        "Monospaced" | "Compact" | "CompactRounded" => {
+            let name = format!(".AppleSystemUIFont{design}-{style}");
+            return Ok(named_font(graph, &name, size));
+        }
+        "Rounded" | "Serif" => {
+            return Err(format!(
+                "the font .{name} in a text, which stops `ibtool` too"
+            ));
+        }
+        _ => {}
+    }
+    let weight = match face.strip_suffix("Italic").unwrap_or(face) {
+        "UltraLight" => "ultraLight",
+        "Thin" => "thin",
+        "Light" => "light",
+        "Medium" => "medium",
+        "Demi" => "semibold",
+        "Bold" | "Emphasized" => "bold",
+        "Heavy" => "heavy",
+        "Black" => "black",
+        _ => "regular",
+    };
+    system_font(graph, weight, size)
+}
+
 /// A font of the text. The document names these another way than the font of a label.
 fn font_of(graph: &mut Graph, font: &Element) -> Result<usize, String> {
     let size = number_attribute(font, "size")?.filter(|size| *size > 0.0);
     if let Some(name) = font.attribute("name") {
         let size = size.unwrap_or(12.0);
         // The names of the system's own fonts start with a point.
-        return match name.starts_with('.') {
-            true => system_font(graph, "regular", size),
-            false => Ok(named_font(graph, name, size)),
+        return match name.strip_prefix('.') {
+            Some(own) => own_font(graph, own, size),
+            None => Ok(named_font(graph, name, size)),
         };
     }
     // Each with the size it has when the document gives none.

@@ -659,6 +659,11 @@ A label that can shrink its text by a factor has the smallest size in quarters o
   `STHeitiSC-Light` becomes `PingFangSC-Light`. `Fonts.storyboard` in the tests has all of them.
 * In attributed text, `ibtool` asks the Mac that runs it for the font. If the Mac does not have it,
   the nib has the system font. `paron` keeps the name, as `ibtool` does on a Mac with that font.
+* In attributed text, a name that starts with a point is the system font. `ibtool` takes the weight
+  from names such as `.AppleSystemUIFontBold` and `.AppleSystemUIFontDemi`, but not the slant. For
+  every other name, `.SFUI-Bold` too, the weight is regular. The ones that start with
+  `.AppleSystemUIFontMonospaced` or `.AppleSystemUIFontCompact` keep their name, and
+  `.LucidaGrandeUI` is `LucidaGrande`.
 * An element that asks for no font gets 17 points, and a text field 12. For a button, see
   [the version of the document](#the-version-of-a-document).
 * A label wants a minimum font size and a minimum scale. The document gives one, and the

@@ -46,7 +46,8 @@ source is used in its place ([`ASSETS.md`](ASSETS.md)).
 * **A constraint for `lastBaseline`.** The attribute has the name `baseline` in Interface Builder.
   `ibtool` writes a constraint without an attribute for a name that it does not know.
 * **A document for tvOS, macOS or watchOS.** `ibtool` refuses it for an iOS app too.
-* **In attributed text:** a font of macOS that iOS does not have, such as `titleBar`.
+* **In attributed text:** a font of macOS that iOS does not have, such as `titleBar`, and the
+  rounded and the serif system font, which stop `ibtool` too.
 * **In a table view or a scroll view:** a refresh control. `ibtool` drops it without a message. The
   one of a table view controller works.
 * **In a segmented control or a date picker:** a segment without a title, which stops `ibtool` too, a
