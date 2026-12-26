@@ -14,7 +14,7 @@
 //! Anything else is refused rather than compiled wrong.
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::Path;
 
 use crate::formats::xml::{Element, escape};
@@ -40,6 +40,7 @@ mod input;
 mod layout;
 mod list_content;
 mod menu;
+mod outlet_collections;
 mod picker;
 mod scroll;
 mod segue;
@@ -281,6 +282,7 @@ fn compile_with(
     background::remove_left_out(&mut document);
     if is_storyboard {
         table::settle(&mut document, false);
+        outlet_collections::settle(&mut document);
     }
     collection::name_content_views(&mut document)?;
     list_content::settle(&mut document)?;
@@ -1830,12 +1832,11 @@ fn class_ranks<'a>(element: &'a Element, ranks: &mut BTreeMap<&'a str, usize>) {
 /// What stands for the file's owner of a scene, which has no identifier in the document.
 const OWNER: &str = "IBFilesOwner";
 
-/// An outlet collection being gathered: one element of the document for each
-/// object in it.
-struct Collection<'a> {
+/// One object in an outlet collection.
+struct Collected<'a> {
     source: &'a str,
     property: &'a str,
-    destinations: Vec<&'a str>,
+    destination: &'a str,
     class: &'a str,
     appends: bool,
 }
@@ -1843,7 +1844,7 @@ struct Collection<'a> {
 /// What a nib connects, each end by its identifier in the document.
 #[derive(Default)]
 struct Wires<'a> {
-    collections: Vec<Collection<'a>>,
+    collected: Vec<Collected<'a>>,
     /// The property, the source and the destination of each.
     outlets: Vec<(&'a str, &'a str, &'a str)>,
     /// The event, the selector, the source and the destination of each.
@@ -1924,20 +1925,13 @@ impl<'a> Wires<'a> {
                 let is_of_a_view = property == "gestureRecognizers"
                     && !controller::is_controller(source)
                     && !gesture::is_recognizer(source);
-                let known = self
-                    .collections
-                    .iter_mut()
-                    .find(|known| (known.source, known.property) == (from, property));
-                match known {
-                    Some(known) => known.destinations.push(to),
-                    None => self.collections.push(Collection {
-                        source: from,
-                        property,
-                        destinations: vec![to],
-                        class: connection.attribute("collectionClass").unwrap_or("NSArray"),
-                        appends: is_of_a_view || connection.attribute("appends") == Some("YES"),
-                    }),
-                }
+                self.collected.push(Collected {
+                    source: from,
+                    property,
+                    destination: to,
+                    class: connection.attribute("collectionClass").unwrap_or("NSArray"),
+                    appends: is_of_a_view || connection.attribute("appends") == Some("YES"),
+                });
             }
             "action" => {
                 let event = match source.name.as_str() {
@@ -1954,14 +1948,15 @@ impl<'a> Wires<'a> {
     }
 
     fn extend(&mut self, other: Wires<'a>) {
-        self.collections.extend(other.collections);
+        self.collected.extend(other.collected);
         self.outlets.extend(other.outlets);
         self.actions.extend(other.actions);
     }
 
     /// Bring them in the order `ibtool` lists them: collections, then outlets, each by name,
     /// then the actions by event and name. Those that are the same go by the class of the
-    /// source and then of the destination.
+    /// source and then of the destination. The collections of one object stay in the order of
+    /// the document.
     fn sort(&mut self, ranks: &BTreeMap<&str, usize>) {
         self.sort_from(None, ranks);
     }
@@ -1970,19 +1965,40 @@ impl<'a> Wires<'a> {
     fn sort_from(&mut self, first: Option<&str>, ranks: &BTreeMap<&str, usize>) {
         let rank = |id: &str| ranks.get(id).copied().unwrap_or(OUTSIDE);
         let source = |id: &str| (first != Some(id), rank(id));
-        self.collections.sort_by_key(|collection| {
-            let to = collection.destinations.first();
-            (
-                collection.property,
-                source(collection.source),
-                to.map(|to| rank(to)),
-            )
-        });
+        self.merge_collected(source, rank);
         self.outlets.sort_by_key(|(property, from, to)| {
             (first != Some(*from), *property, rank(from), rank(to))
         });
         self.actions
             .sort_by_key(|(event, selector, from, to)| (*event, *selector, source(from), rank(to)));
+    }
+
+    /// Merge the collections of all objects by name, but keep what is in those of one object in the
+    /// order of the document. When the two contradict each other, `ibtool` does not always give the
+    /// same order.
+    fn merge_collected(
+        &mut self,
+        source_rank: impl Fn(&str) -> (bool, usize),
+        rank: impl Fn(&str) -> usize,
+    ) {
+        // Each waits for those of the same object before it, so it goes by the last of their names.
+        let mut last: BTreeMap<&str, (&str, usize)> = BTreeMap::new();
+        let mut sources = BTreeMap::new();
+        let collected = std::mem::take(&mut self.collected).into_iter();
+        let mut keyed: Vec<_> = collected
+            .map(|it| {
+                let own = (it.property, rank(it.destination));
+                let name = last.entry(it.source).or_insert(own);
+                if it.property > name.0 {
+                    *name = own;
+                }
+                let next = sources.len();
+                let position = *sources.entry(it.source).or_insert(next);
+                ((name.0, source_rank(it.source), name.1, position), it)
+            })
+            .collect();
+        keyed.sort_by_key(|(key, _)| *key);
+        self.collected = keyed.into_iter().map(|(_, it)| it).collect();
     }
 
     /// Bring them in the order in which a scene numbers what the nib of its view refers to.
@@ -2011,15 +2027,14 @@ impl<'a> Wires<'a> {
 
     /// The source and the destination of each one.
     fn ends(&self) -> Vec<&'a str> {
-        let collections = self.collections.iter().flat_map(|collection| {
-            std::iter::once(collection.source).chain(collection.destinations.iter().copied())
-        });
+        let collected = self.collected.iter();
+        let collected = collected.flat_map(|it| [it.source, it.destination]);
         let outlets = self.outlets.iter().flat_map(|(_, from, to)| [*from, *to]);
         let actions = self
             .actions
             .iter()
             .flat_map(|(_, _, from, to)| [*from, *to]);
-        collections.chain(outlets).chain(actions).collect()
+        collected.chain(outlets).chain(actions).collect()
     }
 
     /// Make the objects for them.
@@ -2043,10 +2058,21 @@ impl<'a> Wires<'a> {
             outlets: Vec::new(),
             actions: Vec::new(),
         };
-        for collection in self.collections {
+        // A collection has the place of the first object in it.
+        let mut positions = BTreeMap::new();
+        let mut collections: Vec<(&Collected, Vec<&str>)> = Vec::new();
+        for it in &self.collected {
+            let next = collections.len();
+            let position = *positions.entry((it.source, it.property)).or_insert(next);
+            if position == next {
+                collections.push((it, Vec::new()));
+            }
+            collections[position].1.push(it.destination);
+        }
+        for (collection, destinations) in collections {
             let from = collection.source;
-            let destinations = collection.destinations.iter();
             let mut destinations = destinations
+                .into_iter()
                 .map(|to| Ok(ends(graph, from, to)?.1))
                 .collect::<Result<Vec<_>, String>>()?;
             // What is outside the nib is the last, in the order the nib refers to it.
@@ -2301,12 +2327,8 @@ fn controller_connections(graph: &mut Graph, added: &Added) -> Result<Written, S
         ranks.insert(template, classes.range(..class).count());
     }
     wires.sort(&ranks);
-    // The outlets of the controllers are before all others, each before the ones it holds.
-    let controllers = added.controllers.iter();
-    let position = |id: &str| controllers.clone().position(|added| added.scene.id == id);
-    wires
-        .outlets
-        .sort_by_key(|(_, from, _)| position(from).unwrap_or(usize::MAX));
+    let outlets = std::mem::take(&mut wires.outlets);
+    wires.outlets = added.outlet_order(outlets);
     wires.write(graph)
 }
 
@@ -2341,6 +2363,44 @@ struct AddedController<'a> {
 /// hold others changes from run to run. This has one of the orders it can give. The place of
 /// one that a split view controller has for a small screen can be another one too.
 impl Added<'_> {
+    /// The outlets of the controllers are before all others, by name, but those of a controller
+    /// wait for the ones of the controllers around it. When the two contradict each other, `ibtool`
+    /// does not always give the same order. `outlets` are in the order of their names.
+    fn outlet_order<'a>(
+        &self,
+        outlets: Vec<(&'a str, &'a str, &'a str)>,
+    ) -> Vec<(&'a str, &'a str, &'a str)> {
+        let controllers = self.controllers.iter().map(|added| added.scene.id);
+        let positions: BTreeMap<&str, usize> = controllers.zip(0..).collect();
+        let mut own = vec![VecDeque::new(); positions.len()];
+        let mut others = Vec::new();
+        for outlet in outlets {
+            match positions.get(outlet.1) {
+                Some(position) => own[*position].push_back(outlet),
+                None => others.push(outlet),
+            }
+        }
+        let mut order = Vec::new();
+        let mut next = BTreeSet::new();
+        let mut reached = vec![0];
+        loop {
+            while let Some(position) = reached.pop() {
+                if let Some((name, ..)) = own[position].front() {
+                    next.insert((*name, position));
+                } else {
+                    reached.extend(&self.controllers[position].held);
+                }
+            }
+            let Some((_, position)) = next.pop_first() else {
+                break;
+            };
+            order.extend(own[position].pop_front());
+            reached.push(position);
+        }
+        order.extend(others);
+        order
+    }
+
     fn storyboard_order(&self) -> Vec<usize> {
         fn below(added: &Added, position: usize, order: &mut Vec<usize>) {
             let held = &added.controllers[position].held;
@@ -6882,6 +6942,45 @@ mod tests {
         assert!(sizes(&format!("{header}{footer}"), true).is_empty());
         let footer = bar("sectionFooterView", named);
         assert_eq!(sizes(&format!("{header}{footer}"), true), both);
+    }
+
+    #[test]
+    fn connections_are_in_the_order_of_ibtool() {
+        // The outlet collections of a controller, of a view that also has the controller in some,
+        // which is outside the nib, and of a cell inside another cell. Then the outlets of two
+        // controllers in one nib.
+        let storyboard = source("OutletOrder.storyboard");
+        for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
+            let options = Options {
+                minimum_os: Some(target),
+                ..Options::default()
+            };
+            let compiled = compile_for(&storyboard, "", options).expect("compiles");
+            assert_same_catalogue(&compiled, &format!("{folder}OutletOrder.storyboardc"));
+        }
+    }
+
+    #[test]
+    fn the_outlet_collections_of_several_objects_are_merged_by_name() {
+        let order = |collections: &[(&'static str, &'static str)]| -> String {
+            let mut wires = Wires::default();
+            for (source, property) in collections {
+                wires.collected.push(Collected {
+                    source,
+                    property,
+                    destination: "to",
+                    class: "NSArray",
+                    appends: false,
+                });
+            }
+            wires.sort(&BTreeMap::from([("to", 1)]));
+            wires.collected.iter().map(|it| it.property).collect()
+        };
+        assert_eq!(order(&[("1", "b"), ("2", "a"), ("3", "c")]), "abc");
+        assert_eq!(order(&[("1", "a"), ("1", "c"), ("2", "b")]), "abc");
+        assert_eq!(order(&[("1", "c"), ("1", "a"), ("2", "d")]), "cad");
+        // Here `ibtool` does not always give the same order.
+        assert_eq!(order(&[("1", "c"), ("1", "a"), ("2", "b")]), "bca");
     }
 
     #[test]
