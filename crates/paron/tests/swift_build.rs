@@ -707,6 +707,45 @@ fn a_pod_in_an_app_for_a_device_is_signed_with_the_certificate() {
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
+/// The package has XCFrameworks. The two dynamic ones have no signature for a device, and are in the
+/// app with the certificate. The two static ones are in the program.
+#[test]
+fn the_binary_targets_of_a_package_are_in_an_app_for_a_device() {
+    if !is_ready() || paron::ios::IosSdk::discover(None).is_none() {
+        return;
+    }
+    let folder = temporary("binary_targets");
+    copy_example("SwiftBuild/Binaries", &folder);
+    let output = Command::new(env!("CARGO_BIN_EXE_paron"))
+        .args(["xcodebuild", "build", "-quiet", "-sdk", "iphoneos"])
+        .args(["-configuration", "Debug", "-target", "Binaries"])
+        .args(["-project", "Binaries.xcodeproj"])
+        .args(["-derivedDataPath", "made"])
+        .args(identity(&folder))
+        .current_dir(&folder)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let app = folder.join("made/Build/Products/Debug-iphoneos/Binaries.app");
+    let all = files_of(&app);
+    let frameworks = all.iter().filter_map(|it| it.to_str());
+    let frameworks: Vec<_> = frameworks
+        .filter(|it| it.starts_with("Frameworks/"))
+        .collect();
+    let expected = ["Motor", "Spring"].map(|name| {
+        ["Info.plist", name, "_CodeSignature/CodeResources"]
+            .map(|file| format!("Frameworks/{name}.framework/{file}"))
+    });
+    assert_eq!(frameworks, expected.concat());
+    for name in ["Motor", "Spring"] {
+        let place = format!("{name}.framework/{name}");
+        let code = std::fs::read(app.join("Frameworks").join(place)).unwrap();
+        let text = String::from_utf8_lossy(&code);
+        assert!(text.contains("Apple Development: Test Person"), "{name}");
+    }
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
 #[test]
 fn a_test_bundle_is_built_on_linux_and_runs_on_a_mac() {
     let sdk = paron::ios::IosSdk::discover_simulator(None);

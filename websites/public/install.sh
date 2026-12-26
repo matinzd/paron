@@ -9,8 +9,9 @@ set -eu
 
 version=0.1.0-alpha.3
 swift=6.4
-# The linker and its tools, the libraries of C++ that Swift needs, and what checks a download of Swift.
-packages="lld-21 llvm-21 build-essential ca-certificates git gnupg openssl"
+# The linker and its tools, the libraries of C++ that Swift needs, what checks a download of Swift, and
+# what Swift needs to get packages.
+packages="lld-21 llvm-21 build-essential ca-certificates git gnupg openssl unzip"
 guide=https://paron.dev/docs/install/
 
 say() { printf '\n%s\n' "$*"; }

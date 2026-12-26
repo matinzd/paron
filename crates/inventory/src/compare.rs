@@ -351,7 +351,9 @@ fn program(file: &Path) -> Result<Facts, String> {
             facts.insert(name.to_string(), format!(" {}", value.trim()));
         }
     }
-    for line in tool("otool", &["-L"], file)?.lines().skip(1) {
+    // The other lines have the path of the file, one for each processor.
+    let libraries = tool("otool", &["-L"], file)?;
+    for line in libraries.lines().filter(|it| it.starts_with('\t')) {
         // `<path> (compatibility version 1.0.0, current version 2.0.0, weak)`
         let (path, versions) = line.trim().split_once(" (").unwrap_or((line.trim(), ""));
         facts.insert(format!("loads {path}"), format!(" ({versions}"));

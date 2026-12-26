@@ -36,6 +36,7 @@ apps for the simulator, with `paron` in the place of the tools of Xcode:
 | `HelloFrameworks` | Five targets, one of them a static framework | Runs |
 | `HelloPods` | A pod with resources, as a framework in one app and as a static library in another | Both run |
 | `SwiftBuild/Packages` | Three Swift packages, with C code, resources and a dynamic library | Runs |
+| `SwiftBuild/Binaries` | A Swift package with four XCFrameworks: a dynamic framework, a static library in C, one in Swift, and a zip. Also built for a device | Runs |
 | `HelloExtension` | A share extension, and entitlements that name the team | Runs, with its keychain group |
 | `HelloTests` | A test bundle | Its tests run |
 
@@ -181,6 +182,26 @@ versions and describe them. It takes the versions from the `Package.resolved` of
 Two apps from other people run in the simulator: HotProspects of
 [HackingWithSwift](https://github.com/twostraws/HackingWithSwift), which gets a package with
 resources, and [Blear](https://github.com/sindresorhus/Blear), with an extension.
+
+### Binary targets
+
+A `binaryTarget` of a package is an XCFramework, in the folder of the package or from the network.
+Swift Build takes the part for the platform out of it, as in Xcode. These apps have the same files
+as the ones of Xcode, except the signatures of bundles without code. They show the same screen in the
+simulator, and also build for a device, where Apple's `codesign --verify --deep --strict` accepts them:
+
+| App | Its binary targets |
+| --- | --- |
+| `SwiftBuild/Binaries` | A dynamic framework, static libraries in C and in Swift, and an XCFramework in a zip |
+| One with [Lottie](https://github.com/airbnb/lottie-spm) 4.6.1 | A dynamic framework in Swift, from the network |
+| One with [GoogleAppMeasurement](https://github.com/google/GoogleAppMeasurement) 13.2.0, a part of Firebase | Three static frameworks in Objective-C, from the network |
+
+* **Signatures.** In many XCFrameworks, the code for a device has no signature. `paron` adds one,
+  as `codesign` does. Code with a part for a 32-bit iPhone and no signature stops the build.
+* **`unzip`.** The package manager needs it for a zip. On Ubuntu, `apt install unzip` has it. Without
+  it, the build stops and names it.
+* **Errors.** A wrong checksum stops the build, and so does an XCFramework without a part for the
+  platform, with the message of Xcode.
 
 A manifest is a program, and it runs on Linux here. One that asks for the system
 (`#if os(Linux)`) can choose other targets than on a Mac.
@@ -348,7 +369,7 @@ make test
 
 ## The comparison with Xcode
 
-[`scripts/compare-with-xcode.sh`](../scripts/compare-with-xcode.sh) builds 13 example apps on a Mac, each
+[`scripts/compare-with-xcode.sh`](../scripts/compare-with-xcode.sh) builds 14 example apps on a Mac, each
 with `paron` and with Xcode. It opens both in a simulator and compares them:
 
 * the files, and the values in the property lists and texts;
