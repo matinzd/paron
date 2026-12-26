@@ -75,11 +75,14 @@ source is used in its place ([`ASSETS.md`](ASSETS.md)).
   a direction, a button or a kind of touch that it does not know.
 * **In a bar.** `ibtool` drops these or writes something else, without a message: the groups of
   buttons at the leading and the trailing side, all but the last of the actions and segues of one
-  button, an action to an object of another scene, the size classes of a button, and a style, a system
-  item or a customization that it does not know, such as `prominent` or `close`.
+  button, the size classes of a button, and a style, a system item or a customization that it does
+  not know, such as `prominent` or `close`.
+* **The action of a menu's command to an object of another scene.** `ibtool` keeps only its name.
 
 These give a warning. `ibtool` drops the same things, most of them without a message:
 
+* **An outlet or an action that leads to another scene** or to something that is not in the document.
+  Copying a view to another scene can leave such a connection behind.
 * **A prototype cell, or a header or a footer of a collection view, without a reuse identifier**,
   because no program can ask for it.
 * **A table cell without a reuse identifier as the header or the footer of a table** where `ibtool`
