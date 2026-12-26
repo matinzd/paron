@@ -15,11 +15,11 @@ publish = false
 
 [workspace.dependencies]
 hayro = { version = "0.10", default-features = false }
-resvg = { version = "0.51", default-features = false, features = ["raster-images"] }
+resvg = { version = "0.51", default-features = false, features = ["raster-images", "text"] }
 serde = { version = "1", default-features = false, features = ["std"] }
 serde_json = { version = "1", default-features = false, features = ["std"] }
 unicode-segmentation = "1.12"
-usvg = { version = "0.51", default-features = false, features = ["writer"] }
+usvg = { version = "0.51", default-features = false, features = ["text", "writer"] }
 
 # Lint policy. Enforced with `cargo clippy -- -D warnings` in CI and
 # `make check` locally; see docs/RUST.md for the reasoning behind the opt-outs.

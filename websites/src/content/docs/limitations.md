@@ -64,7 +64,8 @@ This part is experimental. Paron leaves these out, with a warning for each:
 - Symbols, data sets and sprite atlases.
 - Dark and tinted app icons.
 - Images with slicing, and images for a size class, a display gamut or a language.
-- Text in a PDF or SVG image, when its font is not in the file.
+- Text in a PDF image, when its font is not in the file.
+- Characters in the text of an SVG image that are not in Western European languages.
 
 The result was checked in the simulator of iOS 27.2, not on a device.
 

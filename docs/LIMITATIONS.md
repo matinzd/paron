@@ -100,8 +100,20 @@ warning for each thing it leaves out. A damaged `Contents.json` stops the build.
   on iOS 26 and newer the icon does not have its layers. A layer that `paron` cannot read is left
   out, with a warning. `actool` stops the build there.
 * **A PNG that is not sRGB** ships as a loose file. The app finds it by its name.
-* **Text in a PDF or an SVG** needs its font. `paron` draws text only when the font is in the PDF.
-  For other text there is a warning, and the fix is to turn it into outlines.
+* **Text in a PDF** is drawn only when its font is in the PDF. For other text there is a warning, and
+  the fix is to turn it into outlines.
+* **Text in an SVG** is drawn with free fonts that have the widths of Helvetica, Times and Courier, so
+  its letters look a little different. These have a warning, and turning the text into outlines helps:
+  * Another font, also one that is in the SVG. `paron` takes the next name in the list that it has a
+    font for, or else the one like Helvetica. `actool` takes the font of the Mac when it is the first
+    name, or else Helvetica.
+  * A character that the fonts do not have, such as Greek, Cyrillic, Arabic, Chinese, an emoji or a
+    symbol of Apple. They have the letters of Western Europe. `paron` leaves the character out.
+  * A line with its own place (a `tspan` with `x` or `y`, as Figma and Sketch write), and text on a
+    path. `paron` draws them where the SVG says, and `actool` does not.
+* **`actool` ignores a part of the style of text in an SVG**: italic, the word `bold`, the short
+  `font` property, `textLength` and `dominant-baseline`. It also draws the weight 500 as bold. `paron`
+  follows the standard, without a warning.
 * **A PDF or an SVG that `paron` cannot read** ships as a loose file, with a warning. The app finds
   it only with its extension.
 * **A picture of a PDF or an SVG looks a little different in some cases**: print colours (CMYK), a

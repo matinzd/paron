@@ -7,6 +7,7 @@ use resvg::tiny_skia::{Pixmap, Transform};
 use usvg::roxmltree::{Document, ParsingOptions};
 use usvg::{ImageHrefResolver, ImageKind, Options, Resolvers, Tree, WriteOptions};
 
+use crate::text::Fonts;
 use crate::{Bitmap, Canvas, gradient};
 
 #[derive(Debug)]
@@ -34,10 +35,14 @@ impl Svg {
         let options = Options {
             // `actool` takes a point as the unit, so an inch has 72.
             dpi: 72.0,
+            // The size of text that has none, as in `actool` and in browsers.
+            font_size: 16.0,
             style_sheet,
             ..Options::default()
         };
+        let fonts = Fonts::default();
         let resolvers = Resolvers {
+            font: &fonts,
             image_href: ImageHrefResolver {
                 // Not a file of the computer that builds the app.
                 resolve_string: Box::new(|_, _, _| None),
@@ -58,10 +63,17 @@ impl Svg {
                 Tree::from_str(&text, &options, &resolvers).map_err(|error| error.to_string())?;
         }
 
-        let mut warnings = Vec::new();
+        let mut warnings: Vec<_> = fonts.warnings().collect();
         let elements = || document.descendants().filter(|node| node.is_element());
-        if elements().any(|node| node.tag_name().name() == "text") {
-            warnings.push("its text is not drawn: turn the text into outlines");
+        if elements().any(|node| match node.tag_name().name() {
+            "tspan" => ["x", "y", "dx", "dy"]
+                .iter()
+                .any(|it| node.has_attribute(*it)),
+            "textPath" => true,
+            _ => false,
+        }) {
+            warnings
+                .push("Xcode ignores the place of a line in its text, and may draw it elsewhere");
         }
         if elements().any(|node| {
             let is_link = |name: &str| name == "href";
@@ -90,6 +102,7 @@ impl Svg {
                 }),
                 ..ImageHrefResolver::default()
             },
+            ..Resolvers::default()
         };
         let size = format!(r#"width="{width}" height="{height}""#);
         let text = format!(
