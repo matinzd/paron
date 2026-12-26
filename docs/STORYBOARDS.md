@@ -264,8 +264,11 @@ of the view that holds it:
 * **The order** in one view comes from what the constraints say, not from the document:
   1. the ones that relate only the view itself;
   2. the others by the first item that is not the view itself. Of two such views the one comes
-     first that is nearer to the corner of the nearest view around both, by the frames of the
-     document. A layout guide has the distance 0, and for equal distances the identifier decides;
+     first that is nearer to the corner of the nearest view around both, in the frames
+     [of the nib](#where-the-views-are). A layout guide has the distance 0, and for equal distances
+     the identifier decides.
+     A view that [the size class](#size-classes) leaves out is in no view. To compare it with a view
+     outside it, `ibtool` measures from the origin and the bottom of the outermost view of each;
   3. a centre, the view itself or a size, two views inside, and two views with the same width or
      height;
   4. the first attribute and then the second, from `centerX` to `leading`, `width`, from `centerY`
@@ -372,6 +375,8 @@ them before all others: the leading edges, the top or the bottom edges, and no h
   safe area and only the guides in the document. Without it, the view has both guides, also when
   the document has none, and the nib has no empty guide for the safe area. A view that declares a
   safe area itself is as with `useSafeAreas`.
+* A document that is made for a system before iOS 11 has both guides also with a safe area. Its
+  `<deployment>` has a `version` below 4352, which is `0x1100`.
 * Only a plain view, a scroll view and a stack view have them. A table as the view of a controller
   has none.
 * `ibtool` refuses an outlet to a guide.
@@ -498,7 +503,8 @@ scene's view. `Tables.storyboard` in the tests has what is below.
   separator are the same for each, except in [an old document](#the-version-of-a-document).
 * A table without a background colour gets `systemGroupedBackgroundColor`, unless it is
   plain. For a plain table, white and `systemBackgroundColor` become
-  `tableBackgroundColor`.
+  `tableBackgroundColor`. A colour without a name that is as a float the same as
+  `systemGroupedBackgroundColor` gets this name in a grouped table, but not in an inset grouped one.
 * The place of the header and the footer does not come from the document. The header is as
   wide as the table. The footer comes after it and, in a grouped table, after one section
   footer. Without a header a grouped table starts with 35 points.
@@ -532,7 +538,8 @@ and that has a `UITableViewRow` for each cell with the cell's height.
 
 **Cells.** A cell holds a `UITableViewCellContentView` (its fallback class is `UIView`) and a
 `_UITableViewCellSeparatorView`. The labels of a cell style have the class
-`UITableViewLabel`.
+`UITableViewLabel`. They and the image of the style come before the other views in the content view,
+also when the document has them later, so a switch is above the text and gets its touches.
 
 **A cell with a content configuration** has the style "Automatic" in Interface Builder, and a
 `<listContentConfiguration>` in the document. A static cell, or a cell at the top of a xib, then has
@@ -771,7 +778,10 @@ buttons draw a symbol, so they have neither content nor a font.
 **Runtime attributes** are the `UINibKeyValuePairsKey` array of the root: a
 `UINibKeyValuePair` for each, with `UIObject`, `UIValue` and `UIKeyPath`. The ones of a
 controller are in the controller's nib. They are sorted by the position of the object in
-`UINibObjectsKey`, counted from one and compared as text: 10 comes before 2.
+`UINibObjectsKey`, counted from one and compared as text: 10 comes before 2. A view or a constraint
+that is not there because of [the size class](#size-classes) counts after the others at its level.
+Inside such a view, `ibtool` can have another number, and `paron` does not follow that. It only
+decides which of two objects gets its attributes first.
 
 **Text** with a line break or a space at its end is not an attribute but a `<string>` child,
 sometimes in base64 (`base64-UTF8="YES"`), without the `=` at its end: with one, `ibtool` finds no
@@ -899,6 +909,7 @@ different from a text field:
 * A text that takes more than 512 bytes in memory is an `NSMutableString`. A character takes one
   byte if all of them are in the Mac OS Roman encoding, and else two or four.
 * A text view that does not scroll never has `UIClipsToBounds`.
+* `UITextViewTextKitCodingFlavor` is 1 or 2 for the `layoutManager` `textKit1` or `textKit2`.
 * `UITextHighlightAttributes` has the tint of the text view, or else the one of the view that holds
   it, or else blue. `ibtool` does not look further, and not from the header or the footer of a table.
 

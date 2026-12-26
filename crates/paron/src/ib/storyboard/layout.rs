@@ -76,21 +76,35 @@ const NO_FRAME: Frame = (0.0, 0.0, 1000.0, 1000.0);
 
 /// Where the views are, by identifier. One that is missing is where the document has it.
 #[derive(Debug, Default)]
-pub(super) struct Frames<'a> {
+pub(super) struct Frames {
     /// What the nib has.
-    placed: BTreeMap<&'a str, Frame>,
+    placed: BTreeMap<String, Frame>,
     /// The views without a frame and what is inside them, before the size of the screen
     /// counts. With a screen, these are not rounded.
-    filled: BTreeMap<&'a str, Frame>,
+    filled: BTreeMap<String, Frame>,
 }
 
-impl<'a> Frames<'a> {
+impl Frames {
+    /// The frames that the views of a document get.
+    pub(super) fn of(document: &Element, context: Context) -> Result<Frames, String> {
+        if document.child("scenes").is_some() {
+            let scenes = &super::scenes_of(document)?;
+            return Ok(Frames::of_storyboard(
+                document,
+                Context { scenes, ..context },
+            ));
+        }
+        let objects = document.child("objects");
+        let objects = objects.map_or(&[][..], |objects| &objects.children);
+        let roots: Vec<_> = objects
+            .iter()
+            .filter(|child| child.name != "placeholder")
+            .collect();
+        Ok(Frames::of_xib(document, &roots, context))
+    }
+
     /// The frames that the views of a xib get.
-    pub(super) fn of_xib(
-        document: &'a Element,
-        roots: &[&'a Element],
-        context: Context<'a>,
-    ) -> Frames<'a> {
+    fn of_xib(document: &Element, roots: &[&Element], context: Context) -> Frames {
         let mut frames = Frames::default();
         for root in roots {
             let view = match controller::is_controller(root) {
@@ -107,10 +121,10 @@ impl<'a> Frames<'a> {
     /// `typed` is the size that the controller of the view has in the document.
     fn add_root(
         &mut self,
-        document: &'a Element,
-        root: &'a Element,
+        document: &Element,
+        root: &Element,
         typed: Option<Size>,
-        context: Context<'a>,
+        context: Context,
     ) {
         self.fill_empty(root);
         let with_screen = [
@@ -136,7 +150,7 @@ impl<'a> Frames<'a> {
     }
 
     /// The frames that the views of a storyboard get.
-    pub(super) fn of_storyboard(document: &'a Element, context: Context<'a>) -> Frames<'a> {
+    fn of_storyboard(document: &Element, context: Context) -> Frames {
         let is_old = is_old(context.minimum_os);
         let has_any_screen = is_old || (is_for_pads(document) && has_traits(document));
         let mut layout = Layout {
@@ -188,15 +202,15 @@ impl<'a> Frames<'a> {
     }
 
     /// Give [`NO_FRAME`] to the views that need it, in `view` and inside it.
-    fn fill_empty(&mut self, view: &'a Element) {
+    fn fill_empty(&mut self, view: &Element) {
         let rows = table::sections(view).iter().flat_map(table::cells);
         let cells = rows.chain(super::prototypes(view));
         for part in parts(view).into_iter().chain(cells) {
             self.fill_empty(part);
         }
         if let (true, Ok(id)) = (frame_of(view) == (0.0, 0.0, 0.0, 0.0), id_of(view)) {
-            self.filled.insert(id, NO_FRAME);
-            self.placed.insert(id, NO_FRAME);
+            self.filled.insert(id.to_string(), NO_FRAME);
+            self.placed.insert(id.to_string(), NO_FRAME);
             let (.., width, height) = NO_FRAME;
             if resizes_parts(view) {
                 self.resize_parts(view, (0.0, 0.0), (width, height), None, &BTreeSet::new());
@@ -205,10 +219,10 @@ impl<'a> Frames<'a> {
     }
 
     /// Give the view that all the others are in a new frame, and resize the others for it.
-    fn resize_root(&mut self, root: &'a Element, new: Frame, has_screen: bool) {
+    fn resize_root(&mut self, root: &Element, new: Frame, has_screen: bool) {
         let Ok(id) = id_of(root) else { return };
         let (.., old_width, old_height) = self.filled_frame_of(root);
-        self.placed.insert(id, new);
+        self.placed.insert(id.to_string(), new);
         // With a screen, `ibtool` also resizes the views that have constraints. Without one,
         // it does not ask the view whether it resizes the others.
         let fixed = match has_screen {
@@ -225,12 +239,12 @@ impl<'a> Frames<'a> {
     }
 
     /// Give each switch in an element the size it had in an old document.
-    fn size_switches(&mut self, element: &'a Element) {
+    fn size_switches(&mut self, element: &Element) {
         if let (true, Ok(id)) = (element.name == "switch", id_of(element)) {
             let filled = controls::old_switch_frame(self.filled_frame_of(element));
             let placed = controls::old_switch_frame(self.frame_of(element));
-            self.filled.insert(id, filled);
-            self.placed.insert(id, placed);
+            self.filled.insert(id.to_string(), filled);
+            self.placed.insert(id.to_string(), placed);
         }
         for child in &element.children {
             self.size_switches(child);
@@ -241,7 +255,7 @@ impl<'a> Frames<'a> {
     /// `origin` is where `parent` is on the screen, if it is on one.
     fn resize_parts(
         &mut self,
-        parent: &'a Element,
+        parent: &Element,
         old: Size,
         new: Size,
         origin: Option<(f64, f64)>,
@@ -266,12 +280,12 @@ impl<'a> Frames<'a> {
             let (new_x, new_width) = rounded(mask & 7, horizontal, left);
             let (new_y, new_height) = rounded(mask >> 3, vertical, bottom);
             self.placed
-                .insert(id, (new_x, new_y, new_width, new_height));
+                .insert(id.to_string(), (new_x, new_y, new_width, new_height));
             let size = if origin.is_some() {
                 (new_width, new_height)
             } else {
                 let filled = (horizontal.0, vertical.0, horizontal.1, vertical.1);
-                self.filled.insert(id, filled);
+                self.filled.insert(id.to_string(), filled);
                 (horizontal.1, vertical.1)
             };
             let origin = origin.map(|(x, y)| (x + new_x, y + new_y));
@@ -320,7 +334,7 @@ struct Layout<'a> {
     given: BTreeMap<&'a str, Option<Size>>,
     /// The scenes that have their frames, or are getting them.
     visited: BTreeSet<&'a str>,
-    frames: Frames<'a>,
+    frames: Frames,
 }
 
 impl<'a> Layout<'a> {

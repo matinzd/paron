@@ -67,7 +67,7 @@ for compiled in "$samples"/compiled/iOS16/*.storyboardc; do
     cp -R "$samples/compiled/$name.storyboardc" "$work/ibtool17/HelloStoryboards.app/"
 done
 # And the xibs that the app can load.
-for name in Objects Controllers; do
+for name in Objects Controllers Details; do
     for target in 16 17; do
         ./target/release/paron storyboard compile -in "$samples/$name.xib" \
             -out "$work/xib$target" -minimum-deployment-target "$target.0"
