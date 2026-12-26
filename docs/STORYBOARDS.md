@@ -231,7 +231,9 @@ Arrays are not shared.
 The root's `UINibObjectsKey` array lists the objects level by level: the proxies and the
 view, then what the view holds, then what each of those holds. A view holds an empty
 `UILayoutGuide` (for a scene's view, or a view that declares a safe area), its
-constraints and its subviews. The order of the constraints inside one view depends on neither the document nor the
+constraints and its subviews. A constraint holds the views it relates, so one that is
+further in is in the list before the others at its level, if a constraint further out relates it.
+In a xib, the content view of a cell comes before the empty guide. The order of the constraints inside one view depends on neither the document nor the
 identifiers. It has no effect on the layout, so the tests compare them as a set.
 
 ## Constraints
@@ -248,7 +250,7 @@ of the view that holds it:
 | `NSMultiplier` | not 1 | a double, rounded to single precision; `16:9` and `1/3` are ratios, `50%` is a half |
 | `NSSymbolicConstant` | `symbolic="YES"` | `NSSpace` |
 | `NSConstantV2` | not 0 | the constant |
-| `NSConstant` | not 0 | the constant, moved by 8 for each margin attribute |
+| `NSConstant` | not 0 | the constant, moved by the margin of the view for each margin attribute: 8 if the document gives none, and 0 for a stack view |
 | `NSPriority` | not 1000 | the priority |
 | `NSLayoutIdentifier` | `identifier` | a string |
 
@@ -310,10 +312,11 @@ same one.
 A table can be the view of a controller. Its nib then has no empty layout guide for the
 scene's view. `Tables.storyboard` in the tests has what is below.
 
-* `UITableViewStyle` is 0, 1 or 2 for plain, grouped and inset grouped. A grouped table has a
-  single line as separator, whatever the document says.
+* `UITableViewStyle` is 0, 1 or 2 for plain, grouped and inset grouped. The styles of the
+  separator are the same for each, except in [an old document](#the-version-of-a-document).
 * A table without a background colour gets `systemGroupedBackgroundColor`, unless it is
-  plain. For a plain table, `systemBackgroundColor` becomes `tableBackgroundColor`.
+  plain. For a plain table, white and `systemBackgroundColor` become
+  `tableBackgroundColor`.
 * The place of the header and the footer does not come from the document. The header is as
   wide as the table. The footer comes after it and, in a grouped table, after one section
   footer. Without a header a grouped table starts with 35 points.
@@ -418,6 +421,7 @@ of its descriptor are `0x80008404`.
 
 * A text style has `UIIBTextStyle` in place of the descriptor and a point size of 0.
   `NSSize` is its size at the smallest setting.
+* `.AppleSystemUIFont` is the system font in its regular weight.
 * A font of the program is a descriptor with its name. `ibtool` writes more when the font
   is installed on the Mac that runs it. `paron` always writes the short form.
 * An element that asks for no font gets 17 points, and a text field 12. For a button, see
@@ -428,8 +432,14 @@ of its descriptor are `0x80008404`.
 **Images** are a `UIImageNibPlaceholder`: the name, and the same name again as
 `UISystemSymbolResourceName` when the element says `catalog="system"`. The loader finds the
 image by that name and takes the size from it. `ibtool` writes a size of 1 by 1, and 0 by 0
-for a symbol. Equal images are one object. A `symbolScale` counts only for a symbol of the
-system.
+for a symbol. Equal images are one object. These settings of an `<imageReference>` count only
+for a symbol of the system:
+
+* `symbolScale` is `UISymbolScale` in the `UIImageSymbolConfiguration` of the image, and
+  `variableValue` is `UIImageVariableValue`.
+* `renderingMode` is `UIRenderingMode` 1 for `original` and 2 for `template`. With
+  `hierarchical`, the `<hierarchicalColors>` are `UIHierarchicalColors` in the configuration.
+  `ibtool` ignores that mode without colours, and every other mode.
 
 **Buttons.** `UIButtonStatefulContent` maps the number of a state (normal 0, highlighted 1,
 disabled 2, selected 4, focused 8) to a `UIButtonContent`, which has only what the document
@@ -465,6 +475,7 @@ as one that was written by hand, counts as the oldest.
 | Before version | What is different |
 |---|---|
 | 57 | the normal state of a button always has a title colour and a shadow colour, both black if the document has none |
+| 73 | a table of the style `grouped` has a single line as separator, whatever the document says |
 | 879 | in a storyboard, a switch is 79×27. Its right side and its middle stay where they are |
 | 1908 | a text field or a text view with `allowsEditingTextAttributes` has its attributed text also without `usesAttributedText` |
 | 3717 | a button without a font has 17 points. Later, a system button has 15 and the others 18 |
@@ -795,8 +806,8 @@ A nib holds a colour in extended sRGB (`NSColorSpace` 2) or in grey with a gamma
 * **The curves** are `exp2(gamma * log2(x))`, with a polynomial for each function. They are
   close to the exact value and not the nearest one, so a maths library gives another last
   digit. `paron` has the same polynomials, and that is why its numbers are the same.
-* The numbers of the document are read to ten significant digits and cut to 0…1. A
-  missing one is 0.
+* The numbers of the document are cut to 0…1. A missing one is 0. In a storyboard, they are
+  first read to ten significant digits, and in a xib they are not.
 * A component is there in single precision, and also in double (`UIRed-Double`) when that
   is not the same number. A converted one has only the first.
 * A grey that is white, black or clear gets the name of that colour.
@@ -804,7 +815,7 @@ A nib holds a colour in extended sRGB (`NSColorSpace` 2) or in grey with a gamma
   table here is the one of Xcode 27.2. A name that is not in it is refused.
 * **Named colours**, the ones of an asset catalogue, have `UIDynamicCatalogName` and the
   components the document's resources give. `ibtool` converts these in one step, without
-  Display P3, and does not round them to ten digits. The program looks the name up in its
+  Display P3, and never rounds them to ten digits. The program looks the name up in its
   `Assets.car` and takes the components when it is not there. They are the ones for light
   mode, so an app without the colour set has them in dark mode too. The build prints a
   warning when an app without an `Assets.car` uses one.

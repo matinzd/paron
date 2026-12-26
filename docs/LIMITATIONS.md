@@ -31,6 +31,7 @@ source is used in its place ([`ASSETS.md`](ASSETS.md)).
   the app. For example a segmented control, a collection view or a date picker.
 * **A view inside a control or a text view.** `ibtool` ends without a message.
 * **A xib with more than one object at its top.**
+* **A document for tvOS, macOS or watchOS.** `ibtool` refuses it for an iOS app too.
 * **In attributed text:** a font of macOS that iOS does not have, such as `titleBar`.
 * **In a table view or a scroll view:** a refresh control. `ibtool` drops it without a message.
 * **In a table view:** a cell's background view or selected background view.

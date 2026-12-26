@@ -4,9 +4,41 @@
 // The output goes to the file in the first argument, or to the console without one.
 #import <UIKit/UIKit.h>
 
+// A colour in the light and in the dark appearance.
+static NSString *Describe(UIColor *colour) {
+    if (!colour) return @"none";
+    NSMutableArray<NSString *> *looks = [NSMutableArray array];
+    for (NSNumber *style in @[ @(UIUserInterfaceStyleLight), @(UIUserInterfaceStyleDark) ]) {
+        UITraitCollection *traits =
+            [UITraitCollection traitCollectionWithUserInterfaceStyle:style.integerValue];
+        CGFloat red = 0, green = 0, blue = 0, alpha = 0;
+        [[colour resolvedColorWithTraitCollection:traits] getRed:&red
+                                                           green:&green
+                                                            blue:&blue
+                                                           alpha:&alpha];
+        [looks addObject:[NSString stringWithFormat:@"%.9g %.9g %.9g %.9g", red, green, blue, alpha]];
+    }
+    return [looks componentsJoinedByString:@" / "];
+}
+
 static void PrintView(UIView *view, int depth) {
     printf("%*s%s %s mask %lu\n", depth * 2, "", NSStringFromClass(view.class).UTF8String,
            NSStringFromCGRect(view.frame).UTF8String, (unsigned long)view.autoresizingMask);
+    printf("%*s  margins %s background %s alpha %g tag %ld corner %g border %g z %g\n", depth * 2, "",
+           NSStringFromUIEdgeInsets(view.layoutMargins).UTF8String,
+           Describe(view.backgroundColor).UTF8String, view.alpha, (long)view.tag,
+           view.layer.cornerRadius, view.layer.borderWidth, view.layer.zPosition);
+    if ([view isKindOfClass:UITableView.class]) {
+        printf("%*s  separators %ld\n", depth * 2, "", (long)((UITableView *)view).separatorStyle);
+    }
+    if ([view isKindOfClass:UIImageView.class]) {
+        UIImage *image = ((UIImageView *)view).image;
+        printf("%*s  image of %s, rendered %ld\n", depth * 2, "",
+               NSStringFromCGSize(image.size).UTF8String, (long)image.renderingMode);
+    }
+    if ([view isKindOfClass:UILabel.class]) {
+        printf("%*s  font %s\n", depth * 2, "", ((UILabel *)view).font.fontName.UTF8String);
+    }
     // What is inside a bar belongs to the system, not to the nib.
     if ([view isKindOfClass:UINavigationBar.class]) return;
     for (UIView *subview in view.subviews) PrintView(subview, depth + 1);

@@ -18,7 +18,7 @@ use std::path::Path;
 
 use crate::formats::xml::{Element, escape};
 use crate::formats::xmlplist::decode_base64;
-use crate::ib::colour::{self, Colour, Components};
+use crate::ib::colour::{self, Colour, Components, Place};
 use crate::ib::nib::{Attribute, ClassEntry, Nib, Object, Value};
 use text::attributed_text;
 
@@ -80,6 +80,8 @@ struct PlugIn(u32);
 impl PlugIn {
     /// The first one whose buttons have no colours of their own.
     const PLAIN_BUTTONS: PlugIn = PlugIn(57);
+    /// The first one whose grouped tables can have no separators, or etched ones.
+    const GROUPED_SEPARATORS: PlugIn = PlugIn(73);
     /// The first one that keeps the size of a switch.
     const SIZED_SWITCHES: PlugIn = PlugIn(879);
     /// The first one whose text fields need `usesAttributedText` for an attributed text.
@@ -186,6 +188,12 @@ pub fn compile_for(
     options: Options,
 ) -> Result<CompiledStoryboard, String> {
     check_target(options.minimum_os)?;
+    let system = document.attribute("targetRuntime");
+    if let Some(system) = system.filter(|system| !system.starts_with("iOS.")) {
+        return Err(format!(
+            "the document is for {system}, and only documents for iOS are compiled"
+        ));
+    }
     let context = Context {
         document: None,
         resources: document.child("resources"),
@@ -717,6 +725,15 @@ struct Node {
     is_shared: bool,
 }
 
+/// What an image is and how it is drawn.
+#[derive(PartialEq)]
+struct Look {
+    attributes: Attributes,
+    /// The scale and the colours of a symbol.
+    scale: Option<Value>,
+    colours: Vec<usize>,
+}
+
 /// Collects the objects of one nib.
 ///
 /// A [`Value::Integer`] refers to an object by the order it was reserved in.
@@ -729,6 +746,8 @@ struct Graph<'a> {
     ids: BTreeMap<String, usize>,
     /// What each object holds that the nib lists as objects of their own.
     contents: BTreeMap<usize, Vec<usize>>,
+    /// The margins of the views that have some of their own.
+    margins: BTreeMap<usize, Margins>,
     /// The properties the document sets by name once the objects exist, each with its
     /// object.
     runtime_attributes: Vec<(usize, usize)>,
@@ -740,6 +759,8 @@ struct Graph<'a> {
     field_shadow: Option<usize>,
     /// The paragraph styles of attributed texts, each with what else its text looks like.
     paragraphs: Vec<(Vec<(&'static str, usize)>, usize)>,
+    /// The images, each with what makes it equal to another one.
+    images: Vec<(Look, usize)>,
     /// The short texts of the text views, which are one object for each text.
     short_texts: BTreeMap<String, usize>,
 }
@@ -752,11 +773,13 @@ impl<'a> Graph<'a> {
             objects: Vec::new(),
             ids: BTreeMap::new(),
             contents: BTreeMap::new(),
+            margins: BTreeMap::new(),
             runtime_attributes: Vec::new(),
             accessibility: Vec::new(),
             plain_font: None,
             field_shadow: None,
             paragraphs: Vec::new(),
+            images: Vec::new(),
             short_texts: BTreeMap::new(),
         };
         graph.reserve("NSObject");
@@ -859,6 +882,21 @@ impl<'a> Graph<'a> {
         entries
     }
 
+    fn is_view(&self, object: usize) -> bool {
+        !self.objects[object].class.ends_with("LayoutGuide")
+    }
+
+    /// How far a margin of a view is from the edge with this `NSLayoutAttribute`.
+    fn margin(&self, view: usize, edge: u8) -> f64 {
+        let margins = self.margins.get(&view).unwrap_or(&Margins::STANDARD);
+        match edge {
+            3 => margins.top,
+            4 => margins.bottom,
+            1 | 5 => margins.left,
+            _ => margins.right,
+        }
+    }
+
     /// Have the loader set a property of an object by its name.
     fn runtime_attribute(&mut self, object: usize, path: &str, value: Value) {
         let path = self.string(path);
@@ -877,9 +915,11 @@ impl<'a> Graph<'a> {
     /// so on down.
     fn listed(&self, top_level: &[usize]) -> Vec<usize> {
         let mut listed = top_level.to_vec();
+        let mut seen: BTreeSet<usize> = top_level.iter().copied().collect();
         let mut next = 0;
         while let Some(object) = listed.get(next) {
-            listed.extend(self.contents.get(object).into_iter().flatten());
+            let contents = self.contents.get(object).into_iter().flatten();
+            listed.extend(contents.filter(|object| seen.insert(**object)));
             next += 1;
         }
         listed
@@ -1869,6 +1909,11 @@ fn fill_navigation_bar(
         ("UIViewContentHuggingPriority", at(hugging)),
         ("UIViewLayoutMargins", rect(0.0, 0.0, 0.0, 0.0)),
         ("UIViewLayoutMarginsAreDirectional", Value::Empty),
+    ]);
+    if element.attribute("insetsLayoutMarginsFromSafeArea") == Some("NO") {
+        attributes.push(("UIViewInsetsLayoutMarginsFromSafeArea", Value::Small(0)));
+    }
+    attributes.extend([
         ("UIViewSemanticContentAttribute", Value::Small(0)),
         ("UIViewLargeContentStoredProperties", Value::Nil),
     ]);
@@ -2304,6 +2349,9 @@ fn declare<'a>(
     };
     let view = graph.reserve(class);
     graph.ids.insert(id.to_string(), view);
+    if let Some(margins) = Margins::of(element)? {
+        graph.margins.insert(view, margins);
+    }
     if let Some(guide) = safe_area(element) {
         let object = graph.reserve("UILayoutGuide");
         graph.ids.insert(id_of(guide)?.to_string(), object);
@@ -2417,7 +2465,11 @@ fn build_view(
     }
     contents.extend(held);
     match element.name.as_str() {
-        "tableViewCell" => contents.extend(table::cell_contents(graph, element)?),
+        "tableViewCell" => {
+            let mut cell = table::cell_contents(graph, element)?;
+            contents.insert(0, cell.remove(0));
+            contents.append(&mut cell);
+        }
         // Its cell has them.
         "tableViewCellContentView" => {}
         _ => contents.extend(children),
@@ -2715,9 +2767,6 @@ fn layout_attribute(name: &str) -> Result<(u8, u8, f64), String> {
     })
 }
 
-/// The margin the plain form of a margin constraint assumes.
-const STANDARD_MARGIN: f64 = 8.0;
-
 /// Fill in one constraint; `owner` is the view that holds it, which is what a
 /// constraint relates when it names no first item.
 ///
@@ -2738,8 +2787,9 @@ fn constraint(graph: &mut Graph, element: &Element, owner: usize) -> Result<usiz
     };
     let attribute = name("firstAttribute")
         .ok_or_else(|| format!("the constraint {id} has no firstAttribute"))?;
-    let (attribute, plain, margin) = layout_attribute(attribute)?;
-    let mut plain_offset = -margin * STANDARD_MARGIN;
+    let (attribute, plain, side) = layout_attribute(attribute)?;
+    let mut plain_offset = -side * graph.margin(first, plain);
+    let mut related = vec![first];
     let mut attributes = vec![
         ("NSFirstItem", at(first)),
         ("NSFirstAttributeV2", Value::Small(attribute)),
@@ -2761,9 +2811,11 @@ fn constraint(graph: &mut Graph, element: &Element, owner: usize) -> Result<usiz
     if let Some(second) = name("secondItem") {
         let attribute = name("secondAttribute")
             .ok_or_else(|| format!("the constraint {id} has no secondAttribute"))?;
-        let (attribute, plain, margin) = layout_attribute(attribute)?;
-        plain_offset += margin * STANDARD_MARGIN;
-        attributes.push(("NSSecondItem", at(item(graph, second)?)));
+        let (attribute, plain, side) = layout_attribute(attribute)?;
+        let second = item(graph, second)?;
+        plain_offset += side * graph.margin(second, plain);
+        related.push(second);
+        attributes.push(("NSSecondItem", at(second)));
         attributes.push(("NSSecondAttributeV2", Value::Small(attribute)));
         attributes.push(("NSSecondAttribute", Value::Small(plain)));
     }
@@ -2801,6 +2853,9 @@ fn constraint(graph: &mut Graph, element: &Element, owner: usize) -> Result<usiz
     }
 
     let object = graph.ids[id];
+    // The nib lists a view that a constraint further out relates before its siblings.
+    related.retain(|item| graph.is_view(*item));
+    graph.contents.insert(object, related);
     graph.fill(object, attributes);
     Ok(object)
 }
@@ -3635,21 +3690,64 @@ fn keyed<'a>(element: &'a Element, kind: &'a str, key: &str) -> Option<&'a Eleme
         .find(|child| child.attribute("key") == Some(key))
 }
 
-/// The space a view keeps around what it holds.
-fn margins(element: &Element, attributes: &mut Attributes) -> Result<(), String> {
-    let directional = keyed(element, "directionalEdgeInsets", "directionalLayoutMargins");
-    let fixed = keyed(element, "edgeInsets", "layoutMargins");
-    if let Some(margins) = directional.or(fixed) {
+/// The space between the edges of a view and its margins.
+#[derive(Clone, Copy)]
+struct Margins {
+    top: f64,
+    left: f64,
+    bottom: f64,
+    right: f64,
+}
+
+impl Margins {
+    /// What the plain form of a margin constraint assumes of a view that says nothing.
+    const STANDARD: Margins = Margins::equal(8.0);
+
+    const fn equal(size: f64) -> Margins {
+        Margins {
+            top: size,
+            left: size,
+            bottom: size,
+            right: size,
+        }
+    }
+
+    /// The margins of a view that has some of its own.
+    fn of(element: &Element) -> Result<Option<Margins>, String> {
+        let directional = directional_margins(element);
+        let Some(margins) = directional.or(keyed(element, "edgeInsets", "layoutMargins")) else {
+            return Ok((element.name == "stackView").then_some(Margins::equal(0.0)));
+        };
         let (left, right) = match directional {
             Some(_) => ("leading", "trailing"),
             None => ("left", "right"),
         };
         let edge = |name| number_attribute(margins, name).map(|edge| edge.unwrap_or(0.0));
-        let margins = rect(edge("top")?, edge(left)?, edge("bottom")?, edge(right)?);
+        Ok(Some(Margins {
+            top: edge("top")?,
+            left: edge(left)?,
+            bottom: edge("bottom")?,
+            right: edge(right)?,
+        }))
+    }
+}
+
+fn directional_margins(element: &Element) -> Option<&Element> {
+    keyed(element, "directionalEdgeInsets", "directionalLayoutMargins")
+}
+
+/// Whether the document says how much space a view keeps around what it holds.
+fn has_margins(element: &Element) -> bool {
+    directional_margins(element).is_some()
+        || keyed(element, "edgeInsets", "layoutMargins").is_some()
+}
+
+/// The space a view keeps around what it holds.
+fn margins(element: &Element, attributes: &mut Attributes) -> Result<(), String> {
+    if let Some(margins) = Margins::of(element)? {
+        let margins = rect(margins.top, margins.left, margins.bottom, margins.right);
         attributes.push(("UIViewLayoutMargins", margins));
     }
-    let stock = stack::stock_margins(element);
-    attributes.extend(stock.map(|margins| ("UIViewLayoutMargins", margins)));
     if element.attribute("layoutMarginsFollowReadableWidth") == Some("YES") {
         attributes.push(("UIViewLayoutMarginsFollowReadableWidth", Value::Empty));
     }
@@ -3658,7 +3756,7 @@ fn margins(element: &Element, attributes: &mut Attributes) -> Result<(), String>
         // One bit for each edge.
         attributes.push(("UIViewPreservesSpecificSuperviewMargins", Value::Small(15)));
     }
-    if directional.is_some() {
+    if directional_margins(element).is_some() {
         attributes.push(("UIViewLayoutMarginsAreDirectional", Value::Empty));
     }
     if element.attribute("insetsLayoutMarginsFromSafeArea") == Some("NO") {
@@ -3710,10 +3808,9 @@ fn runtime_value(graph: &mut Graph, attribute: &Element) -> Result<Value, String
         }
         "number" => {
             let value = part("value")?;
-            let value = if same(value, value.trunc()) {
-                ("NS.intval", number(value as i64))
-            } else {
-                ("NS.dblval", Value::Double(value))
+            let value = match keyed(attribute, "integer", "value") {
+                Some(_) => ("NS.intval", number(value as i64)),
+                None => ("NS.dblval", Value::Double(value)),
             };
             at(graph.add("NSNumber", vec![value]))
         }
@@ -3762,8 +3859,8 @@ fn runtime_value(graph: &mut Graph, attribute: &Element) -> Result<Value, String
             graph,
             attribute,
             text.ok_or("it names no image")?,
-            None,
-        )),
+            false,
+        )?),
         other => return Err(format!("the type '{other}' is not supported yet")),
     })
 }
@@ -3968,7 +4065,7 @@ fn image_view_attributes(
 /// also says how to draw it.
 fn image_of(graph: &mut Graph, element: &Element, key: &str) -> Result<Option<usize>, String> {
     if let Some(name) = element.attribute(key) {
-        return Ok(Some(image_object(graph, element, name, None)));
+        return image_object(graph, element, name, false).map(Some);
     }
     let Some(reference) = keyed(element, "imageReference", key) else {
         return Ok(None);
@@ -3976,13 +4073,17 @@ fn image_of(graph: &mut Graph, element: &Element, key: &str) -> Result<Option<us
     let name = reference
         .attribute("image")
         .ok_or_else(|| format!("the {key} names no image"))?;
-    let scale = symbol_scale(reference, "symbolScale")?;
-    Ok(Some(image_object(graph, reference, name, scale)))
+    image_object(graph, reference, name, true).map(Some)
 }
 
 /// An image that `element` names, which the loader finds by that name: one of the
-/// program's, or a symbol of the system, which can have a scale.
-fn image_object(graph: &mut Graph, element: &Element, name: &str, scale: Option<Value>) -> usize {
+/// program's, or a symbol of the system. A reference also says how to draw a symbol.
+fn image_object(
+    graph: &mut Graph,
+    element: &Element,
+    name: &str,
+    is_reference: bool,
+) -> Result<usize, String> {
     // An element that names two images has one `catalog` for both, so the
     // document's resources can say that this one is not in it.
     let described = graph.context.resources.and_then(|resources| {
@@ -3993,45 +4094,76 @@ fn image_object(graph: &mut Graph, element: &Element, name: &str, scale: Option<
     let is_in_system = |element: &Element| element.attribute("catalog") == Some("system");
     let is_system = is_in_system(element) && described.is_none_or(is_in_system);
     let name = at(graph.string(name));
-    // Equal images are one object, with one configuration that no other object shares.
-    let scale = scale
-        .filter(|_| is_system)
-        .map(|scale| vec![("UISymbolScale", scale)]);
-    let symbol = scale.map(|scale| {
-        let equal = graph
-            .objects
-            .iter()
-            .find_map(|node| match node.attributes[..] {
-                [
-                    _,
-                    _,
-                    (_, ref image),
-                    _,
-                    ("UISymbolImageConfiguration", Value::Integer(symbol)),
-                    _,
-                ] if *image == name && graph.objects[symbol as usize].attributes == scale => {
-                    Some(symbol as usize)
-                }
-                _ => None,
-            });
-        equal.unwrap_or_else(|| graph.add("UIImageSymbolConfiguration", scale))
-    });
     // The loader takes the size from the image itself.
     let size = if is_system { 0.0 } else { 1.0 };
-    graph.add(
-        "UIImageNibPlaceholder",
-        vec![
-            ("UIImageWidth", Value::Number(size)),
-            ("UIImageHeight", Value::Number(size)),
-            ("UIResourceName", name.clone()),
-            (
-                "UISystemSymbolResourceName",
-                if is_system { name } else { Value::Nil },
-            ),
-            ("UISymbolImageConfiguration", symbol.map_or(Value::Nil, at)),
-            ("UIResourceCatalogName", Value::Nil),
-        ],
-    )
+    let mut attributes = vec![
+        ("UIImageWidth", Value::Number(size)),
+        ("UIImageHeight", Value::Number(size)),
+        ("UIResourceName", name.clone()),
+        (
+            "UISystemSymbolResourceName",
+            if is_system { name } else { Value::Nil },
+        ),
+    ];
+    let mut scale = None;
+    let mut colours = Vec::new();
+    if is_reference && is_system {
+        if let Some(value) = number_attribute(element, "variableValue")? {
+            attributes.push(("UIImageVariableValue", Value::Double(value)));
+        }
+        scale = symbol_scale(element, "symbolScale")?;
+        // `ibtool` leaves the other modes out.
+        match element.attribute("renderingMode") {
+            Some("original") => attributes.push(("UIRenderingMode", Value::Small(1))),
+            Some("template") => attributes.push(("UIRenderingMode", Value::Small(2))),
+            Some("hierarchical") => colours = hierarchical_colours(graph, element)?,
+            _ => {}
+        }
+    }
+    // Equal images are one object, with one configuration that no other object shares.
+    let look = Look {
+        attributes,
+        scale,
+        colours,
+    };
+    if let Some((_, image)) = graph.images.iter().find(|(other, _)| *other == look) {
+        return Ok(*image);
+    }
+    let mut symbol = Attributes::new();
+    symbol.extend(look.scale.clone().map(|scale| ("UISymbolScale", scale)));
+    if !look.colours.is_empty() {
+        let colours = graph.collection("NSArray", &look.colours);
+        symbol.extend([
+            ("UIHierarchicalColors", at(colours)),
+            ("UIDerivativeHierarchicalColors", Value::Flag),
+            ("UISpecifiedPrefersMulticolor", Value::Empty),
+            ("UIPrefersMulticolor", Value::Flag),
+            ("UISpecifiedPrefersMonochrome", Value::Empty),
+            ("UIPrefersMonochrome", Value::Flag),
+        ]);
+    }
+    let symbol = match symbol.is_empty() {
+        true => Value::Nil,
+        false => at(graph.add("UIImageSymbolConfiguration", symbol)),
+    };
+    let mut attributes = look.attributes.clone();
+    attributes.push(("UISymbolImageConfiguration", symbol));
+    attributes.push(("UIResourceCatalogName", Value::Nil));
+    let image = graph.add("UIImageNibPlaceholder", attributes);
+    graph.images.push((look, image));
+    Ok(image)
+}
+
+/// The colours of the layers of a symbol, the first one for the layer in front.
+fn hierarchical_colours(graph: &mut Graph, reference: &Element) -> Result<Vec<usize>, String> {
+    let colours = reference.children_named("hierarchicalColors");
+    let colours = colours.flat_map(|colours| colours.children_named("color"));
+    colours
+        .map(|colour| {
+            let (name, colour) = describe_colour(graph, colour, None)?;
+            Ok(described_colour(graph, name, &colour))
+        })
+        .collect()
 }
 
 fn symbol_scale(element: &Element, name: &str) -> Result<Option<Value>, String> {
@@ -4165,8 +4297,11 @@ fn font_object(
         return Ok(font(graph, name, first, 0.0, smallest, traits));
     }
 
-    if let Some(name) = asked("name") {
-        return Ok(named_font(graph, name, size));
+    match asked("name") {
+        // The name the system gives its own font.
+        Some(".AppleSystemUIFont") => return system_font(graph, "regular", size),
+        Some(name) => return Ok(named_font(graph, name, size)),
+        None => {}
     }
     let kind = match asked("type") {
         Some("boldSystem") => "bold",
@@ -4332,17 +4467,19 @@ enum ColourName<'a> {
 /// The colour an element gives a property, if it gives one.
 fn colour_of(graph: &mut Graph, element: &Element, key: &str) -> Result<Option<usize>, String> {
     let colour = read_colour(graph, element, key)?;
-    Ok(colour.map(|(name, colour)| {
-        let names = match name {
-            ColourName::None => Vec::new(),
-            ColourName::System(name) => vec![("UISystemColorName", at(graph.string(name)))],
-            ColourName::Catalogue(name) => vec![
-                ("UIDynamicCatalogName", at(graph.string(name))),
-                ("UIDynamicCatalogUseNibBundle", Value::Empty),
-            ],
-        };
-        colour_object(graph, names, &colour)
-    }))
+    Ok(colour.map(|(name, colour)| described_colour(graph, name, &colour)))
+}
+
+fn described_colour(graph: &mut Graph, name: ColourName, colour: &Colour) -> usize {
+    let names = match name {
+        ColourName::None => Vec::new(),
+        ColourName::System(name) => vec![("UISystemColorName", at(graph.string(name)))],
+        ColourName::Catalogue(name) => vec![
+            ("UIDynamicCatalogName", at(graph.string(name))),
+            ("UIDynamicCatalogUseNibBundle", Value::Empty),
+        ],
+    };
+    colour_object(graph, names, colour)
 }
 
 fn read_colour<'a>(
@@ -4350,22 +4487,48 @@ fn read_colour<'a>(
     element: &'a Element,
     key: &str,
 ) -> Result<Option<(ColourName<'a>, Colour)>, String> {
-    // A text view with a white background follows the light or dark appearance.
-    let adapts_white = element.name == "textView" && key == "backgroundColor";
-    let Some(element) = keyed(element, "color", key) else {
+    let Some(colour) = keyed(element, "color", key) else {
         return Ok(None);
     };
-    let system = ["systemColor", "cocoaTouchSystemColor"]
-        .iter()
-        .find_map(|attribute| element.attribute(attribute));
-    if key == "tintColor" && system == Some("tintColor") {
+    if key == "tintColor" && system_name(colour) == Some("tintColor") {
         // A tint of "the tint" is no tint: a view takes the one of the view around it.
         return Ok(None);
     }
-    if let Some(name) = system {
+    // White follows the light or dark appearance here.
+    let background = match (key, element.name.as_str()) {
+        ("backgroundColor", "textView") => Some(SYSTEM_BACKGROUND),
+        ("backgroundColor", "tableView") if !table::is_grouped(element) => {
+            Some("tableBackgroundColor")
+        }
+        _ => None,
+    };
+    describe_colour(graph, colour, background).map(Some)
+}
+
+/// What the system calls the background of its views.
+const SYSTEM_BACKGROUND: &str = "systemBackgroundColor";
+
+/// The name of a colour of the system.
+fn system_name(colour: &Element) -> Option<&str> {
+    ["systemColor", "cocoaTouchSystemColor"]
+        .iter()
+        .find_map(|attribute| colour.attribute(attribute))
+}
+
+/// What a `<color>` says. `background` is what white and the background of the system are
+/// called where it is.
+fn describe_colour<'a>(
+    graph: &Graph,
+    element: &'a Element,
+    background: Option<&'static str>,
+) -> Result<(ColourName<'a>, Colour), String> {
+    if let Some(name) = system_name(element) {
+        let name = background
+            .filter(|_| name == SYSTEM_BACKGROUND)
+            .unwrap_or(name);
         let colour = colour::system(name)
             .ok_or_else(|| format!("the system colour {name} is not one this version knows"))?;
-        return Ok(Some((ColourName::System(name), colour)));
+        return Ok((ColourName::System(name), colour));
     }
     if let (Some(name), None) = (element.attribute("name"), element.attribute("colorSpace")) {
         let described = graph.context.resources.and_then(|resources| {
@@ -4376,18 +4539,20 @@ fn read_colour<'a>(
         });
         let described =
             described.ok_or_else(|| format!("the document's resources lack the colour {name}"))?;
-        return Ok(Some((
-            ColourName::Catalogue(name),
-            colour::read(described, true)?,
-        )));
+        let colour = colour::read(described, Place::Resources)?;
+        return Ok((ColourName::Catalogue(name), colour));
     }
-    let mut colour = colour::read(element, false)?;
-    let name = match plain_name(&mut colour) {
-        Some("whiteColor") if adapts_white => "systemBackgroundColor",
-        Some(name) => name,
-        None => return Ok(Some((ColourName::None, colour))),
+    let place = match graph.context.is_xib() {
+        true => Place::Xib,
+        false => Place::Storyboard,
     };
-    Ok(Some((ColourName::System(name), colour)))
+    let mut colour = colour::read(element, place)?;
+    let name = match plain_name(&mut colour) {
+        Some("whiteColor") => ColourName::System(background.unwrap_or("whiteColor")),
+        Some(name) => ColourName::System(name),
+        None => ColourName::None,
+    };
+    Ok((name, colour))
 }
 
 /// The name of white, black and clear, which `ibtool` gives a grey that is within the
@@ -4679,11 +4844,13 @@ mod tests {
             objects: Vec::new(),
             ids: BTreeMap::new(),
             contents: BTreeMap::new(),
+            margins: BTreeMap::new(),
             runtime_attributes: Vec::new(),
             accessibility: Vec::new(),
             plain_font: None,
             field_shadow: None,
             paragraphs: Vec::new(),
+            images: Vec::new(),
             short_texts: BTreeMap::new(),
         };
         for object in &nib.objects {
@@ -4824,6 +4991,54 @@ mod tests {
             .collect();
         assert!(identifiers.contains(&"IBFilesOwner"), "{identifiers:?}");
         assert!(identifiers.contains(&"IBFirstResponder"));
+    }
+
+    #[test]
+    fn the_values_of_a_document_are_the_ones_ibtool_writes() {
+        // Colours with more than ten digits, numbers with and without a fraction, tables with
+        // a white background and other separators, the margins of a view and a stack view,
+        // symbols with colours, the system font by its name, and a constraint that relates a
+        // view further in. The numbers of a storyboard are less exact than those of a xib.
+        for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
+            let options = Options {
+                minimum_os: Some(target),
+                ..Options::default()
+            };
+            let values = source("Values.storyboard");
+            let compiled = compile_for(&values, "Values", options).expect("compiles");
+            assert_same_catalogue(&compiled, &format!("{folder}Values.storyboardc"));
+        }
+        for name in ["Values", "SafeCell"] {
+            let xib = compile(&source(&format!("{name}.xib")), name, None).expect("compiles");
+            let nib = format!("{name}.nib");
+            assert_same_as_ibtool(&xib, &nib, &nib);
+        }
+    }
+
+    #[test]
+    fn a_grouped_table_of_an_old_document_keeps_its_separators() {
+        let separators = |version: u32| {
+            let text = format!(
+                "<document><dependencies><plugIn version=\"{version}\"/></dependencies><objects>\
+                 <placeholder placeholderIdentifier=\"IBFilesOwner\" id=\"-1\"/>\
+                 <tableView id=\"T-1\" style=\"grouped\" separatorStyle=\"none\"/>\
+                 </objects></document>"
+            );
+            let compiled = compile(&xml::parse(&text).expect("parses"), "Table", None);
+            let nib = Nib::parse(&compiled.expect("compiles").files[0].bytes).expect("parses");
+            let is_line = |key: &String| key == "UISeparatorStyleIOS5AndLater";
+            nib.keys.iter().any(is_line)
+        };
+        assert!(separators(72));
+        assert!(!separators(73));
+    }
+
+    #[test]
+    fn a_document_for_another_system_is_refused() {
+        let text = "<document targetRuntime=\"AppleTV\"><objects/></document>";
+        let error = compile(&xml::parse(text).expect("parses"), "View", None);
+        let error = error.expect_err("is refused");
+        assert!(error.contains("AppleTV"), "{error}");
     }
 
     #[test]
