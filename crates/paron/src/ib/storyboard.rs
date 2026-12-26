@@ -26,6 +26,7 @@ use text::attributed_text;
 mod bar_items;
 mod collection;
 mod controls;
+mod gesture;
 mod guides;
 mod input;
 mod layout;
@@ -269,7 +270,8 @@ fn compile_xib(document: &Element, context: Context) -> Result<Nib, String> {
         return Err("a xib declares no placeholders".to_string());
     }
 
-    let is_object = |child: &&Element| child.name != "placeholder";
+    let is_object =
+        |child: &&Element| child.name != "placeholder" && !gesture::is_recognizer(child);
     let mut roots = objects.children.iter().filter(is_object);
     let root = roots.next().ok_or("a xib declares no view")?;
     if let Some(second) = roots.next() {
@@ -279,6 +281,7 @@ fn compile_xib(document: &Element, context: Context) -> Result<Nib, String> {
         ));
     }
     refuse_uncompiled(root)?;
+    gesture::beside(objects).try_for_each(refuse_uncompiled)?;
     menu::check(objects)?;
 
     let frames = layout::Frames::of_xib(document, root, context);
@@ -286,19 +289,19 @@ fn compile_xib(document: &Element, context: Context) -> Result<Nib, String> {
         frames: &frames,
         ..context
     });
-    let proxies = proxies(&mut graph, &placeholders);
-    let tree = view_tree(&mut graph, root, None)?;
-
+    let mut proxies = proxies(&mut graph, &placeholders).into_iter();
+    // The view and the recognizers can be anywhere between the placeholders.
+    let mut top_level = Vec::new();
+    for object in &objects.children {
+        if object.name == "placeholder" {
+            top_level.extend(proxies.next());
+        } else if gesture::is_recognizer(object) {
+            top_level.push(gesture::add(&mut graph, object)?.1);
+        } else {
+            top_level.extend(view_tree(&mut graph, object, None)?);
+        }
+    }
     let connections = connections(&mut graph, objects, None)?;
-
-    // The view can be anywhere between the placeholders.
-    let before = objects
-        .children
-        .iter()
-        .take_while(|child| child.name == "placeholder");
-    let before = before.count();
-    let mut top_level = proxies;
-    top_level.splice(before..before, tree);
     Ok(graph.finish(&top_level, &connections))
 }
 
@@ -308,6 +311,8 @@ struct Scene<'a> {
     /// Everything the scene holds, of which the controller is one object.
     element: &'a Element,
     controller: &'a Element,
+    /// The gesture recognizers of its views.
+    recognizers: Vec<&'a Element>,
     id: &'a str,
     /// The name of its nib, which is also what a segue calls it.
     name: String,
@@ -336,6 +341,7 @@ impl<'a> Scene<'a> {
         Ok(Scene {
             element: scene,
             controller,
+            recognizers: gesture::beside(objects).collect(),
             id,
             name,
             is_initial: initial == Some(id),
@@ -365,8 +371,10 @@ impl<'a> Scene<'a> {
     /// Every segue that starts here, first the ones the controller performs itself.
     /// A relationship is not one: its destination is part of this scene's nib.
     fn segues(&self) -> Vec<&'a Element> {
+        let recognizers = self.recognizers.iter().copied();
         let segues = connections_in(self.controller)
             .into_iter()
+            .chain(recognizers.flat_map(connections_in))
             .filter(|(_, segue)| {
                 segue.name == "segue" && segue.attribute("kind") != Some("relationship")
             });
@@ -419,7 +427,16 @@ impl<'a> Scene<'a> {
 
     /// The objects that are in the nib of the controller, by identifier.
     fn in_controller_nib(&self) -> BTreeSet<&'a str> {
-        bar_items::in_controller_nib(self.controller).collect()
+        let recognizers = self.recognizers.iter();
+        bar_items::in_controller_nib(self.controller)
+            .chain(recognizers.filter_map(|it| it.attribute("id")))
+            .collect()
+    }
+
+    /// What has a connection: the controller with everything inside, and the recognizers.
+    fn parts(&self) -> Vec<&'a Element> {
+        let controller = std::iter::once(self.controller);
+        controller.chain(self.recognizers.iter().copied()).collect()
     }
 
     /// What the view's nib refers to and the controller's nib holds, by
@@ -428,10 +445,10 @@ impl<'a> Scene<'a> {
     /// position here: the segues of a view come after the ones of the views around it.
     fn upstream(&self) -> Result<Vec<&'a str>, String> {
         let own = self.in_controller_nib();
-        // Those that are otherwise the same go from the last view to the first.
         let mut sources = sources(self.controller, false)?;
         let views = sources.len() - bar_items::order(self.controller).len();
-        sources[1..views].reverse();
+        sources.splice(..views, mirrored(self.controller));
+        sources.extend(&self.recognizers);
         let views = sources.iter().copied();
         let apart = views.flat_map(|view| prototypes(view).chain(collection::left_out(view)));
         let apart: Vec<Vec<&Element>> = apart.map(from_the_last).collect();
@@ -439,7 +456,7 @@ impl<'a> Scene<'a> {
         for sources in std::iter::once(sources).chain(apart) {
             let declared = declared_by(sources);
             let wires = Wires::of(declared.filter(|it| !self.is_in_controller_nib(&own, *it)))?;
-            for id in wires.sorted(self.controller, &BTreeSet::new()).ends() {
+            for id in wires.sorted_for(self).ends() {
                 if own.contains(id) && !upstream.contains(&id) {
                     upstream.push(id);
                 }
@@ -578,6 +595,7 @@ pub fn warnings(document: &Element, is_base: bool) -> Vec<String> {
     text::left_out(document, source, &mut warnings);
     menu::left_out(document, &mut warnings);
     bar_items::left_out(document, &mut warnings);
+    gesture::left_out(document, &mut warnings);
     collection::warn_of_left_out(document, &mut warnings);
     for constraint in menu::descendants(document) {
         let is_used =
@@ -666,7 +684,7 @@ fn reachable(context: Context<'_>) -> Result<Reachable<'_>, String> {
 
 /// Refuse a scene that uses something this does not compile.
 ///
-/// A gesture recogniser left out gives a screen that does not respond, so the build stops
+/// A refresh control left out gives a screen that does not respond, so the build stops
 /// instead.
 fn refuse_uncompiled(element: &Element) -> Result<(), String> {
     let refused = match element.name.as_str() {
@@ -675,17 +693,19 @@ fn refuse_uncompiled(element: &Element) -> Result<(), String> {
         // `menu::object` checks what is inside.
         "menu" if element.attribute("key") == Some("menu") => return Ok(()),
         "menu" => Some(element),
+        "gestureRecognizers" => element.children.first(),
         "objects" => element.children.iter().find(|object| {
-            ![
-                "placeholder",
-                "exit",
-                "viewController",
-                "navigationController",
-                "tabBarController",
-                "tableViewController",
-                "collectionViewController",
-            ]
-            .contains(&object.name.as_str())
+            !gesture::is_recognizer(object)
+                && ![
+                    "placeholder",
+                    "exit",
+                    "viewController",
+                    "navigationController",
+                    "tabBarController",
+                    "tableViewController",
+                    "collectionViewController",
+                ]
+                .contains(&object.name.as_str())
         }),
         name if !menu::HOLDERS.contains(&name) && element.child("menu").is_some() => {
             element.child("menu")
@@ -711,7 +731,7 @@ fn refuse_uncompiled(element: &Element) -> Result<(), String> {
 }
 
 /// The parts of a view that are compiled for all of them, or that `ibtool` leaves out.
-const VIEW_PARTS: [&str; 14] = [
+const VIEW_PARTS: [&str; 15] = [
     "rect",
     "autoresizingMask",
     "color",
@@ -720,6 +740,7 @@ const VIEW_PARTS: [&str; 14] = [
     "accessibility",
     "directionalEdgeInsets",
     "edgeInsets",
+    "gestureRecognizers",
     "inset",
     "size",
     "point",
@@ -1406,19 +1427,30 @@ fn in_document(root: &Element) -> Vec<&Element> {
 /// An element and the views inside it: what one holds together, and then what each of
 /// those holds, the last of them first.
 fn from_the_last(root: &Element) -> Vec<&Element> {
+    walk(root, false)
+}
+
+/// [`from_the_last`] for a document that has the views the other way round.
+fn mirrored(root: &Element) -> Vec<&Element> {
+    walk(root, true)
+}
+
+fn walk(root: &Element, is_mirrored: bool) -> Vec<&Element> {
     let mut order = vec![root];
     let mut pending = vec![(root, false)];
     while let Some((element, is_in_cell)) = pending.pop() {
         let is_in_cell = is_in_cell || element.name == "tableViewCell";
-        let held = if element.name == "tableView" {
-            order.extend(table::bars(element));
-            let sections = table::sections(element).iter().rev();
-            sections.chain(table::bars(element)).collect()
+        let mut held = if element.name == "tableView" {
+            pending.extend(table::sections(element).iter().rev().map(|it| (it, false)));
+            table::bars(element).collect()
         } else {
-            let held = held_views(element, is_in_cell);
-            order.extend(&held);
-            held
+            held_views(element, is_in_cell)
         };
+        // The sections and what is inside them are never the other way round.
+        if is_mirrored && !is_in_cell && element.name != "tableViewSection" {
+            held.reverse();
+        }
+        order.extend(&held);
         pending.extend(held.into_iter().map(|view| (view, is_in_cell)));
     }
     order
@@ -1447,19 +1479,26 @@ fn class_rank(element: &Element) -> usize {
         "command",
         "containerView",
         "control",
+        "gestureRecognizer",
         "imageView",
         "label",
+        "pongPressGestureRecognizer", // `ibtool` calls it a long press.
         "menu",
         "navigationBar",
         "navigationController",
         "navigationItem",
         "pageControl",
+        "panGestureRecognizer",
+        "pinchGestureRecognizer",
         "progressView",
+        "rotationGestureRecognizer",
+        "screenEdgePanGestureRecognizer",
         "scrollView",
         "searchBar",
         "slider",
         "stackView",
         "stepper",
+        "swipeGestureRecognizer",
         "switch",
         "tabBar",
         "tabBarController",
@@ -1468,6 +1507,7 @@ fn class_rank(element: &Element) -> usize {
         "tableViewCell",
         "tableViewCellContentView",
         "tableViewController",
+        "tapGestureRecognizer",
         "textField",
         "textView",
         "toolbar",
@@ -1583,6 +1623,9 @@ impl<'a> Wires<'a> {
             "outletCollection" => {
                 let property = required("property")?;
                 let to = required("destination")?;
+                let is_of_a_view = property == "gestureRecognizers"
+                    && !source.name.ends_with("Controller")
+                    && !gesture::is_recognizer(source);
                 let known = self
                     .collections
                     .iter_mut()
@@ -1594,13 +1637,14 @@ impl<'a> Wires<'a> {
                         property,
                         destinations: vec![to],
                         class: connection.attribute("collectionClass").unwrap_or("NSArray"),
-                        appends: connection.attribute("appends") == Some("YES"),
+                        appends: is_of_a_view || connection.attribute("appends") == Some("YES"),
                     }),
                 }
             }
             "action" => {
                 let event = match source.name.as_str() {
                     "barButtonItem" => 0,
+                    _ if gesture::is_recognizer(source) => 0,
                     _ => control_event(required("eventType")?)?,
                 };
                 let to = required("destination")?;
@@ -1621,20 +1665,46 @@ impl<'a> Wires<'a> {
     /// then the actions by event and name. Those that are the same go by the class of the
     /// source and then of the destination.
     fn sort(&mut self, ranks: &BTreeMap<&str, usize>) {
-        let rank = |id: &str| ranks.get(id).copied().unwrap_or(OUTSIDE);
-        self.collections
-            .sort_by_key(|collection| (collection.property, rank(collection.source)));
-        self.outlets
-            .sort_by_key(|(property, from, to)| (*property, rank(from), rank(to)));
-        self.actions
-            .sort_by_key(|(event, selector, from, to)| (*event, *selector, rank(from), rank(to)));
+        self.sort_from(None, ranks);
     }
 
-    /// Bring them in that order for a nib that has what is in `element`, but only refers to
-    /// what is `outside`.
-    fn sorted(mut self, element: &Element, outside: &BTreeSet<&str>) -> Wires<'a> {
+    /// The same, with the connections of `first` before the others that have the same name.
+    fn sort_from(&mut self, first: Option<&str>, ranks: &BTreeMap<&str, usize>) {
+        let rank = |id: &str| ranks.get(id).copied().unwrap_or(OUTSIDE);
+        let source = |id: &str| (first != Some(id), rank(id));
+        self.collections.sort_by_key(|collection| {
+            let to = collection.destinations.first();
+            (
+                collection.property,
+                source(collection.source),
+                to.map(|to| rank(to)),
+            )
+        });
+        self.outlets
+            .sort_by_key(|(property, from, to)| (*property, source(from), rank(to)));
+        self.actions
+            .sort_by_key(|(event, selector, from, to)| (*event, *selector, source(from), rank(to)));
+    }
+
+    /// Bring them in the order in which a scene numbers what the nib of its view refers to.
+    /// With a view that has recognizers of several classes, the order of `ibtool` follows from
+    /// the identifiers of the connections too. It only decides how the nib numbers them.
+    fn sorted_for(mut self, scene: &Scene) -> Wires<'a> {
         let mut ranks = BTreeMap::new();
-        class_ranks(element, &mut ranks);
+        for part in scene.parts() {
+            class_ranks(part, &mut ranks);
+        }
+        self.sort_from(Some(scene.id), &ranks);
+        self
+    }
+
+    /// Bring them in that order for a nib that has what is in `elements`, but only refers to
+    /// what is `outside`.
+    fn sorted(mut self, elements: &[&Element], outside: &BTreeSet<&str>) -> Wires<'a> {
+        let mut ranks = BTreeMap::new();
+        for element in elements {
+            class_ranks(element, &mut ranks);
+        }
         ranks.retain(|id, _| !outside.contains(id));
         self.sort(&ranks);
         self
@@ -1680,7 +1750,11 @@ impl<'a> Wires<'a> {
             let mut destinations = destinations
                 .map(|to| Ok(ends(graph, from, to)?.1))
                 .collect::<Result<Vec<_>, String>>()?;
-            destinations.sort_by_key(|object| graph.objects[*object].class == "UIProxyObject");
+            // What is outside the nib is the last, in the order the nib refers to it.
+            destinations.sort_by_key(|object| {
+                let is_outside = graph.objects[*object].class == "UIProxyObject";
+                is_outside.then_some(*object)
+            });
             let source = graph.ids[from];
             let name = graph.string(collection.property);
             let destinations = graph.collection("NSMutableArray", &destinations);
@@ -1712,7 +1786,7 @@ impl<'a> Wires<'a> {
                 ("UISource", at(source)),
                 ("UIDestination", at(destination)),
             ];
-            // The action of a command or of a button in a bar has none.
+            // The action of a command, a button in a bar or a recognizer has none.
             if event != 0 {
                 attributes.push(("UIEventMask", number(event)));
             }
@@ -1758,7 +1832,19 @@ fn connections(
     element: &Element,
     scene: Option<&Scene>,
 ) -> Result<Vec<usize>, String> {
-    let sources = sources(element, graph.context.is_xib())?;
+    let mut sources = sources(element, graph.context.is_xib())?;
+    let mut parts = vec![element];
+    if let Some(scene) = scene {
+        parts = scene.parts();
+        sources.extend(&scene.recognizers);
+        // What is outside the nib has the order in which the nib refers to it.
+        let upstream = scene.upstream()?;
+        sources.sort_by_key(|source| {
+            let mut outside = upstream.iter();
+            let position = outside.position(|id| source.attribute("id") == Some(id));
+            position.unwrap_or(usize::MAX)
+        });
+    }
     let mut wires = Wires::default();
     if let Some(view) = scene.and_then(Scene::view) {
         wires.outlets.push(("view", OWNER, id_of(view)?));
@@ -1775,7 +1861,7 @@ fn connections(
     let declared = declared_by(sources)
         .filter(|declared| !scene.is_some_and(|scene| scene.is_in_controller_nib(&own, *declared)));
     wires.extend(Wires::of(declared)?);
-    let written = wires.sorted(element, &own).write(graph)?;
+    let written = wires.sorted(&parts, &own).write(graph)?;
     Ok([written.collections, written.outlets, written.actions].concat())
 }
 
@@ -1783,6 +1869,7 @@ fn connections(
 fn segue_trigger(control: &Element) -> Result<i64, String> {
     match control.name.as_str() {
         "barButtonItem" => Ok(0),
+        _ if gesture::is_recognizer(control) => Ok(0),
         "button" => control_event("touchUpInside"),
         "textField" => control_event("editingDidEnd"),
         "control" | "pageControl" | "slider" | "stepper" | "switch" => {
@@ -1857,7 +1944,12 @@ fn controller_nib<'a>(scene: &'a Scene<'a>, context: Context<'a>) -> Result<Nib,
     }
     connections.extend(written.outlets);
     connections.extend(written.actions);
-    top_level.push(controller);
+    // The recognizers are before and after the controller, by the names of the stock classes.
+    let mut objects = std::mem::take(&mut added.recognizers);
+    let class = stock_class(scene.controller);
+    objects.push((&class, controller));
+    objects.sort_by_key(|(class, _)| *class);
+    top_level.extend(objects.into_iter().map(|(_, object)| object));
     Ok(graph.finish(&top_level, &connections))
 }
 
@@ -1874,17 +1966,23 @@ fn controller_connections(graph: &mut Graph, added: &Added) -> Result<Written, S
             }
         }
         let own_bars: Vec<&Element> = bar_items::bars(scene.controller).collect();
-        for source in std::iter::once(scene.controller).chain(own_bars.iter().copied()) {
-            let mut declared = declared_connections(source);
+        for part in scene.parts().into_iter().chain(own_bars.iter().copied()) {
+            let mut declared = declared_connections(part).filter(|it| it.name != "action");
             if declared.any(|it| it.attribute("destination") == scene.first_responder) {
                 return Err(format!(
                     "a connection of {} goes to the first responder, which `ibtool` leaves out",
-                    id_of(source)?
+                    id_of(part)?
                 ));
             }
         }
         let own = scene.in_controller_nib();
-        let declared = declared_by([vec![scene.controller], own_bars, bars].concat());
+        let order = [
+            vec![scene.controller],
+            own_bars,
+            bars,
+            scene.recognizers.clone(),
+        ];
+        let declared = declared_by(order.concat());
         let declared = declared.filter(|it| scene.is_in_controller_nib(&own, *it));
         wires.extend(Wires::of(declared)?);
     }
@@ -1893,7 +1991,9 @@ fn controller_connections(graph: &mut Graph, added: &Added) -> Result<Written, S
     wires.outlets.extend(owner);
     let mut ranks = BTreeMap::new();
     for AddedController { scene, .. } in &added.controllers {
-        class_ranks(scene.controller, &mut ranks);
+        for part in scene.parts() {
+            class_ranks(part, &mut ranks);
+        }
     }
     // The templates of segues go by the names of their classes.
     let mut templates = Vec::new();
@@ -1924,6 +2024,9 @@ fn controller_connections(graph: &mut Graph, added: &Added) -> Result<Written, S
 #[derive(Default)]
 struct Added<'a> {
     controllers: Vec<AddedController<'a>>,
+    /// The class and the object of each recognizer, those of one scene from the last to the
+    /// first.
+    recognizers: Vec<(&'static str, usize)>,
     /// What a controller whose view refers to nothing in the nib has for that.
     no_externals: Option<usize>,
 }
@@ -2043,6 +2146,11 @@ fn add_controller<'a>(
         graph.ids.insert(id_of(segue)?.to_string(), template);
         templates.push(template);
     }
+    let mut recognizers = Vec::new();
+    for recognizer in &scene.recognizers {
+        recognizers.push(gesture::add(graph, recognizer)?);
+    }
+    added.recognizers.extend(recognizers.iter().rev());
     let position = added.controllers.len();
     added.controllers.push(AddedController {
         scene,
@@ -2120,6 +2228,12 @@ fn add_controller<'a>(
     if !templates.is_empty() {
         let templates = graph.collection("NSArray", &templates);
         attributes.push(("UIStoryboardSegueTemplates", at(templates)));
+    }
+    if !recognizers.is_empty() {
+        let recognizers: Vec<usize> = recognizers.iter().map(|(_, object)| *object).collect();
+        let recognizers = graph.collection("NSArray", &recognizers);
+        let key = "UITopLevelObjectsToKeepAliveFromStoryboard";
+        attributes.push((key, at(recognizers)));
     }
     presentation(graph, element, &mut attributes)?;
     if element.attribute("clearsSelectionOnViewWillAppear") == Some("NO") {
@@ -2461,11 +2575,17 @@ fn view_nib(scene: &Scene, view: &Element, context: Context) -> Result<Nib, Stri
 
     let tree = view_tree(&mut graph, view, Some(scene))?;
     top_level.extend(&tree);
-    let mut connected = Vec::new();
+    let mut connected = connections(&mut graph, scene.controller, Some(scene))?;
     if let [_, source] = tree[..] {
-        connected.push(outlet(&mut graph, "staticDataSource", owner, source));
+        // The first of the outlets, which come after the collections.
+        let mut listed = connected.iter();
+        let is_collection =
+            |it: &usize| graph.objects[*it].class == "UIRuntimeOutletCollectionConnection";
+        let collections = listed.position(|it| !is_collection(it));
+        let collections = collections.unwrap_or(connected.len());
+        let outlet = outlet(&mut graph, "staticDataSource", owner, source);
+        connected.insert(collections, outlet);
     }
-    connected.extend(connections(&mut graph, scene.controller, Some(scene))?);
     Ok(graph.finish(&top_level, &connected))
 }
 
@@ -5733,6 +5853,93 @@ mod tests {
     }
 
     #[test]
+    fn gesture_recognizers_are_the_ones_ibtool_writes() {
+        // Every kind with every setting, in views, a table view and its cells; their actions,
+        // segues and outlets; and beside the view of a xib.
+        for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
+            let options = Options {
+                minimum_os: Some(target),
+                ..Options::default()
+            };
+            let document = source("Gestures.storyboard");
+            let compiled = compile_for(&document, "Gestures", options).expect("compiles");
+            assert_same_catalogue(&compiled, &format!("{folder}Gestures.storyboardc"));
+            let xib = compile_for(&source("Gestures.xib"), "Gestures", options);
+            let nib = "Gestures.nib";
+            assert_same_as_ibtool(&xib.expect("compiles"), nib, &format!("{folder}{nib}"));
+        }
+    }
+
+    #[test]
+    fn what_a_recognizer_cannot_have_is_refused_by_name() {
+        let recognizer = |element: &str| {
+            let text = format!(
+                "<document initialViewController=\"V-1\"><scenes><scene><objects>\
+                 <viewController id=\"V-1\"><view key=\"view\" id=\"W-1\"/></viewController>{element}\
+                 </objects></scene></scenes></document>"
+            );
+            let document = xml::parse(&text).expect("parses");
+            compile(&document, "Main", None).expect_err("is refused")
+        };
+        let action =
+            |id: &str| format!("<action selector=\"go:\" destination=\"V-1\" id=\"{id}\"/>");
+        let two = format!(
+            "<tapGestureRecognizer id=\"T-1\"><connections>{}{}</connections></tapGestureRecognizer>",
+            action("A-1"),
+            action("A-2")
+        );
+        for (element, reason) in [
+            (two.as_str(), "more than one action or segue"),
+            (
+                "<swipeGestureRecognizer id=\"T-1\" direction=\"diagonal\"/>",
+                "the swipe direction 'diagonal'",
+            ),
+            (
+                "<tapGestureRecognizer id=\"T-1\"><pressTypeMask key=\"allowedPressTypes\" \
+                 pageUp=\"YES\"/></tapGestureRecognizer>",
+                "'pageUp' of a <pressTypeMask>",
+            ),
+            (
+                "<tapGestureRecognizer id=\"T-1\"><touchTypeMask/></tapGestureRecognizer>",
+                "<touchTypeMask>",
+            ),
+            (
+                "<tapGestureRecognizer id=\"T-1\"><connections><outlet property=\"delegate\" \
+                 destination=\"F-1\"/></connections></tapGestureRecognizer>\
+                 <placeholder placeholderIdentifier=\"IBFirstResponder\" id=\"F-1\"/>",
+                "T-1 goes to the first responder",
+            ),
+            (
+                "<hoverGestureRecognizer id=\"T-1\"/>",
+                "<hoverGestureRecognizer>",
+            ),
+        ] {
+            let error = recognizer(element);
+            assert!(error.contains(reason), "{error}");
+        }
+    }
+
+    #[test]
+    fn a_setting_of_a_recognizer_that_ibtool_leaves_out_gives_a_warning() {
+        let of = |element: &str| {
+            let document = xml::parse(&format!("<document>{element}</document>")).expect("parses");
+            warnings(&document, false)
+        };
+        let pan = "<panGestureRecognizer id=\"P-1\" name=\"drag\" allowedScrollTypesMask=\"3\">\
+                   <eventButtonMask key=\"buttonMaskRequired\" secondary=\"YES\"/></panGestureRecognizer>";
+        assert_eq!(
+            of(pan),
+            [
+                "left out, because a nib has no place for it: allowedScrollTypesMask, name, \
+                 buttonMaskRequired of a <panGestureRecognizer> P-1"
+            ]
+        );
+        let tap = |setting: &str| of(&format!("<tapGestureRecognizer id=\"T-1\" {setting}/>"));
+        assert_eq!(tap("requiresExclusiveTouchType=\"NO\"").len(), 1);
+        assert_eq!(tap("requiresExclusiveTouchType=\"YES\""), [""; 0]);
+    }
+
+    #[test]
     fn a_setting_of_a_bar_that_ibtool_leaves_out_gives_a_warning() {
         let of = |text: &str| {
             let document = xml::parse(&format!("<document>{text}</document>")).expect("parses");
@@ -6767,6 +6974,7 @@ mod tests {
             "Bars",
             "Buttons",
             "Controls",
+            "Gestures",
             "Menus",
             "Scenes",
             "Settings",
@@ -6780,7 +6988,7 @@ mod tests {
             let compiled = compile_for(&document, name, in_base).expect("compiles");
             assert_same_catalogue(&compiled, &format!("Base.lproj/{name}.storyboardc"));
         }
-        for name in ["Bars", "Cell", "Controls", "Menu", "TextInputs"] {
+        for name in ["Bars", "Cell", "Controls", "Gestures", "Menu", "TextInputs"] {
             let document = source(&format!("{name}.xib"));
             let compiled = compile_for(&document, name, in_base).expect("compiles");
             let nib = format!("{name}.nib");

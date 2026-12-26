@@ -363,6 +363,26 @@ is all zeros is 1000 wide.
 and then all others by name, with `sceneViewController` and the `viewController` of each segue
 among them.
 
+### Gesture recognizers
+
+`Gestures.storyboard` and `Gestures.xib` in the tests have all of this. A recognizer is beside the controller in the document, and a view names it in the collection
+`gestureRecognizers`. The controller's nib holds it, and the view's nib refers to it as to a button
+of a bar. `UITopLevelObjectsToKeepAliveFromStoryboard` of the controller lists all recognizers of
+the scene, also those that no view uses.
+
+* The recognizers and the controller at the top of the nib are sorted by the name of their stock
+  class. Those of one class are in the opposite order of the document. With a navigation or a tab bar
+  controller, the ones of the scenes inside are there too.
+* A tap and a long press keep their numbers of taps and touches in a `UITapRecognizer`.
+* `requiresExclusiveTouchType` in the nib follows `delaysTouchesEnded` in the document. `ibtool` does
+  not look at the setting with its own name, so `paron` gives a warning for it.
+* An action has no `UIEventMask`, and a segue is the action `perform:` of its template.
+* In a xib the recognizers are where the document has them, among the placeholders and the view.
+
+If one view has recognizers of several classes, or several views of a xib share one, the order in
+which `ibtool` numbers them can change with the identifiers of the connections. `paron` does not
+follow that. The app gets the same recognizers with the same actions.
+
 ## Table views
 
 A table can be the view of a controller. Its nib then has no empty layout guide for the
@@ -446,7 +466,9 @@ The rest go by the view they start from: the views one view holds, together and 
 document's order, and then what each of those holds, the last of them first. Inside a cell,
 the views one view holds are in the opposite order. Accessibility settings are in that order
 too. In a xib, both are in the document's order. The segues that views
-trigger (`UpstreamPlaceholder-2` and up) go level by level instead, and the dictionary
+trigger (`UpstreamPlaceholder-2` and up) go level by level instead. The other objects outside the
+nib are numbered in that order too, but with the views of each view, and the header and the footer
+of a table, the other way round. The cells of a table are not. The dictionary
 is sorted by name as text, so `UpstreamPlaceholder-10` comes before
 `UpstreamPlaceholder-2`. `Order.storyboard` in the tests has all of these.
 

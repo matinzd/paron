@@ -938,14 +938,14 @@ mod tests {
         };
         let first = "initialViewController=\"b\"";
         let launch = &format!("launchScreen=\"YES\" {first}");
-        assert_eq!(compile(launch, "<tapGestureRecognizer/>"), 0);
+        assert_eq!(compile(launch, "<datePicker/>"), 0);
         let nib = out.join("LaunchScreen.storyboardc/ELS-VC-001-view-ELS-VW-001.nib");
         assert!(nib.is_file());
         // Any other screen has to be right, and so does the file.
-        assert_eq!(compile(first, "<tapGestureRecognizer/>"), 1);
-        assert_eq!(compile(launch, "<tapGestureRecognizer>"), 1);
+        assert_eq!(compile(first, "<datePicker/>"), 1);
+        assert_eq!(compile(launch, "<datePicker>"), 1);
         let lost = "launchScreen=\"YES\" initialViewController=\"c\"";
-        assert_eq!(compile(lost, "<tapGestureRecognizer/>"), 1);
+        assert_eq!(compile(lost, "<datePicker/>"), 1);
         assert_eq!(fs::read_dir(&out).unwrap().count(), 1);
         // One that compiles stays as it is.
         assert_eq!(compile(launch, ""), 0);

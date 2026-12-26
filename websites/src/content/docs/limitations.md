@@ -48,9 +48,8 @@ Swift Build applies the settings as Xcode does. Sanitizers, code coverage, profi
 
 This part is experimental. These stop the build:
 
-- Segmented controls, collection views, date pickers, map views and web views.
-- Gesture recognizers, bar button items and refresh controls.
-- Size classes and the keyboard layout guide.
+- Segmented controls, date pickers, map views and web views.
+- Refresh controls and the keyboard layout guide.
 - Popover segues, and a xib with more than one object at its top.
 
 A custom font gets a slightly different description than Xcode writes, with **no message**.

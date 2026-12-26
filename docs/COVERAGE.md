@@ -9,8 +9,8 @@ Measured against Xcode 27.2 (27B52).
 
 | Area | Xcode supports | Paron supports | Partly | Refused | Differs | Lost |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Storyboard elements | 71 | 39 | 0 | 32 | 0 | 0 |
-| Settings of those elements | 380 | 297 | 5 | 78 | 0 | 0 |
+| Storyboard elements | 71 | 47 | 0 | 24 | 0 | 0 |
+| Settings of those elements | 380 | 311 | 5 | 64 | 0 | 0 |
 | Segues | 9 | 8 | 0 | 1 | 0 | 0 |
 | Layout attributes of a constraint | 20 | 20 | 0 | 0 | 0 | 0 |
 | Control events of an action | 15 | 15 | 0 | 0 | 0 | 0 |
@@ -80,7 +80,7 @@ has are on `view`, and those of a control are on one control.
 | `containerView` | Same | none of its own |
 | `control` | Same | 7 of 7 |
 | `datePicker` | Refused | 0 of 4 |
-| `gestureRecognizer` | Refused | 0 of 4 |
+| `gestureRecognizer` | Same | 4 of 4 |
 | `glkView` | Refused | 0 of 4 |
 | `glkViewController` | Refused | 0 of 3 |
 | `hostingController` | Refused | none of its own |
@@ -96,16 +96,16 @@ has are on `view`, and those of a control are on one control.
 | `navigationController` | Same | 5 of 5 |
 | `pageControl` | Same | 5 of 5 |
 | `pageViewController` | Refused | 0 of 4 |
-| `panGestureRecognizer` | Refused | 0 of 2 |
+| `panGestureRecognizer` | Same | 2 of 2 |
 | `pasteControl` | Refused | none of its own |
 | `pickerView` | Refused | none of its own |
-| `pinchGestureRecognizer` | Refused | none of its own |
-| `pongPressGestureRecognizer` | Refused | 0 of 4 |
+| `pinchGestureRecognizer` | Same | none of its own |
+| `pongPressGestureRecognizer` | Same | 4 of 4 |
 | `progressView` | Same | 6 of 6 |
 | `refreshControl` | Refused | 0 of 1 |
-| `rotationGestureRecognizer` | Refused | none of its own |
+| `rotationGestureRecognizer` | Same | none of its own |
 | `sceneKitView` | Refused | 0 of 1 |
-| `screenEdgePanGestureRecognizer` | Refused | none of its own |
+| `screenEdgePanGestureRecognizer` | Same | none of its own |
 | `scrollView` | Same | 17 of 17 |
 | `searchBar` | Same | 17 of 17 |
 | `segmentedControl` | Refused | 0 of 3 |
@@ -113,7 +113,7 @@ has are on `view`, and those of a control are on one control.
 | `splitViewController` | Refused | 0 of 10 |
 | `stackView` | Same | 5 of 5 |
 | `stepper` | Same | 7 of 7 |
-| `swipeGestureRecognizer` | Refused | 0 of 1 |
+| `swipeGestureRecognizer` | Same | 1 of 1 |
 | `switch` | Same | 5 of 5 |
 | `tabBar` | Same | 11 of 11 |
 | `tabBarAppearance` | Same | 3 of 3 |
@@ -123,7 +123,7 @@ has are on `view`, and those of a control are on one control.
 | `tableView` | Same | 20 of 20 |
 | `tableViewCell` | Same | 8 of 9 |
 | `tableViewController` | Same | 1 of 2 |
-| `tapGestureRecognizer` | Refused | 0 of 3 |
+| `tapGestureRecognizer` | Same | 3 of 3 |
 | `textField` | Same | 24 of 24 |
 | `textView` | Same | 10 of 10 |
 | `toolbar` | Same | 8 of 8 |
@@ -202,7 +202,7 @@ has are on `view`, and those of a control are on one control.
 
 **`gestureRecognizer`** (object)
 
-* **Refused** (4): `cancelsTouchesInView`, `delaysTouchesBegan`, `delaysTouchesEnded`, `enabled`
+* **Same** (4): `cancelsTouchesInView`, `delaysTouchesBegan`, `delaysTouchesEnded`, `enabled`
 * **Not tested** (2): `allowedPressTypes`, `requiresExclusiveTouchType`
 
 **`glkView`** (view)
@@ -275,7 +275,7 @@ has are on `view`, and those of a control are on one control.
 
 **`panGestureRecognizer`** (object)
 
-* **Refused** (2): `maximumNumberOfTouches`, `minimumNumberOfTouches`
+* **Same** (2): `maximumNumberOfTouches`, `minimumNumberOfTouches`
 * **Not tested** (1): `allowedScrollTypesMask`
 
 **`pasteControl`** (view)
@@ -288,7 +288,7 @@ has are on `view`, and those of a control are on one control.
 
 **`pongPressGestureRecognizer`** (object)
 
-* **Refused** (4): `allowableMovement`, `minimumPressDuration`, `numberOfTapsRequired`, `numberOfTouchesRequired`
+* **Same** (4): `allowableMovement`, `minimumPressDuration`, `numberOfTapsRequired`, `numberOfTouchesRequired`
 
 **`progressView`** (view)
 
@@ -347,7 +347,7 @@ has are on `view`, and those of a control are on one control.
 
 **`swipeGestureRecognizer`** (object)
 
-* **Refused** (1): `numberOfTouchesRequired`
+* **Same** (1): `numberOfTouchesRequired`
 * **Not tested** (1): `direction`
 
 **`switch`** (view)
@@ -388,7 +388,7 @@ has are on `view`, and those of a control are on one control.
 
 **`tapGestureRecognizer`** (object)
 
-* **Refused** (3): `buttonMaskRequired`, `numberOfTapsRequired`, `numberOfTouchesRequired`
+* **Same** (3): `buttonMaskRequired`, `numberOfTapsRequired`, `numberOfTouchesRequired`
 
 **`textField`** (view)
 
