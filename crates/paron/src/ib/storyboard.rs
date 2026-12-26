@@ -82,6 +82,8 @@ struct Context<'a> {
     minimum_os: Option<&'a str>,
     /// The version of the Interface Builder plug-in that wrote the document.
     plug_in: PlugIn,
+    /// Whether the colours are the ones the document means, which they are since Xcode 8.
+    is_colour_matched: bool,
     /// The size classes whose values are where they always are, and not only in the lists of
     /// [`variation`].
     size_classes: SizeClasses,
@@ -151,6 +153,14 @@ impl<'a> Context<'a> {
         text::Source {
             plug_in: self.plug_in,
             is_xib: self.is_xib(),
+        }
+    }
+
+    /// Where the colours of the document are, apart from the ones that say so themselves.
+    fn colour_place(&self) -> Place {
+        match self.is_xib() {
+            true => Place::Xib,
+            false => Place::Storyboard,
         }
     }
 
@@ -241,6 +251,7 @@ pub fn compile_for(
         is_base: options.is_base,
         minimum_os: options.minimum_os,
         plug_in: PlugIn::of(document),
+        is_colour_matched: document.attribute("colorMatched") == Some("YES"),
         size_classes,
         frames: &layout::Frames::default(),
     };
@@ -755,6 +766,7 @@ fn without_unused_scenes(document: &Element) -> Element {
         is_base: false,
         minimum_os: None,
         plug_in: PlugIn::default(),
+        is_colour_matched: true,
         size_classes: SizeClasses::default(),
         frames: &layout::Frames::default(),
     };
@@ -2542,7 +2554,8 @@ fn add_controller<'a>(
 /// Refuse what a controller's element holds and this does not compile. What only
 /// the canvas uses is left out: a simulated bar, or a size to draw at.
 fn refuse_controller_contents(controller: &Element) -> Result<(), String> {
-    const KNOWN: [&str; 11] = [
+    const KNOWN: [&str; 12] = [
+        "extendedEdge",
         "layoutGuides",
         "userDefinedRuntimeAttributes",
         "navigationItem",
@@ -2557,7 +2570,8 @@ fn refuse_controller_contents(controller: &Element) -> Result<(), String> {
     ];
     let is_compiled = |child: &Element| {
         KNOWN.contains(&child.name.as_str())
-            || child.attribute("key") == Some("view")
+            || ["view", "contentSizeForViewInPopover"]
+                .contains(&child.attribute("key").unwrap_or_default())
             || is_for_canvas(child)
     };
     let refused = controller.children.iter().find(|child| !is_compiled(child));
@@ -4846,7 +4860,8 @@ fn hierarchical_colours(graph: &mut Graph, reference: &Element) -> Result<Vec<us
     let colours = colours.flat_map(|colours| colours.children_named("color"));
     colours
         .map(|colour| {
-            let (name, colour) = describe_colour(graph, colour, None)?;
+            let place = graph.context.colour_place();
+            let (name, colour) = describe_colour(graph, colour, None, place)?;
             Ok(described_colour(graph, name, &colour))
         })
         .collect()
@@ -5166,6 +5181,20 @@ fn described_colour(graph: &mut Graph, name: ColourName, colour: &Colour) -> usi
             ("UIDynamicCatalogUseNibBundle", Value::Empty),
         ],
     };
+    if let ColourName::Catalogue(_) = name {
+        // Two colours with one name are one object. The components of a view's colour win over
+        // the ones that a text has for every colour.
+        let is_known = *colour != colour::UNKNOWN;
+        let mut objects = graph.objects.iter();
+        let same_name =
+            |node: &Node| node.class == "UIColor" && node.attributes.starts_with(&names);
+        if let Some(index) = objects.position(same_name) {
+            if is_known {
+                graph.objects[index].attributes = colour_attributes(names, colour);
+            }
+            return index;
+        }
+    }
     colour_object(graph, names, colour)
 }
 
@@ -5195,7 +5224,26 @@ fn read_colour<'a>(
         }
         _ => None,
     };
-    describe_colour(graph, colour, background).map(Some)
+    let is_in_text = element.name == "attributes";
+    let is_matched = graph.context.is_colour_matched;
+    let place = match is_in_text && !(is_matched && has_named_colour(element)) {
+        true => Place::Attributes,
+        false => graph.context.colour_place(),
+    };
+    let mut described = describe_colour(graph, colour, background, place)?;
+    if is_in_text && is_matched && is_named(colour) && !graph.context.is_xib() {
+        described.1 = colour::UNKNOWN;
+    }
+    Ok(Some(described))
+}
+
+/// Whether one of the colours in an element is of an asset catalogue.
+fn has_named_colour(element: &Element) -> bool {
+    element.children_named("color").any(is_named)
+}
+
+fn is_named(colour: &Element) -> bool {
+    colour.attribute("name").is_some() && colour.attribute("colorSpace").is_none()
 }
 
 /// What the system calls the background of its views.
@@ -5203,30 +5251,42 @@ const SYSTEM_BACKGROUND: &str = "systemBackgroundColor";
 
 /// The name of a colour of the system.
 fn system_name(colour: &Element) -> Option<&str> {
-    ["systemColor", "cocoaTouchSystemColor"]
+    // Xcode 11 wrote its own name, and beside it the one that older versions know.
+    let attributes = [
+        "systemColor",
+        "xcode11CocoaTouchSystemColor",
+        "cocoaTouchSystemColor",
+    ];
+    attributes
         .iter()
         .find_map(|attribute| colour.attribute(attribute))
 }
 
-/// What a `<color>` says. `background` is what white and the background of the system are
-/// called where it is.
 /// The parts of a colour of an element, for a setting that is numbers and not an object.
 fn colour_parts(graph: &Graph, element: &Element, key: &str) -> Result<Option<[f64; 4]>, String> {
     let Some(described) = keyed(element, "color", key) else {
         return Ok(None);
     };
     if system_name(described).is_some() {
-        let (_, colour) = describe_colour(graph, described, None)?;
+        let (_, colour) = describe_colour(graph, described, None, graph.context.colour_place())?;
         return Ok(Some(colour::parts(&colour)));
     }
     let named = described.attribute("name");
     let named = named.filter(|_| described.attribute("colorSpace").is_none());
-    let (described, place) = match named {
-        Some(name) => (in_resources(graph, name)?, Place::Resources),
-        None if graph.context.is_xib() => (described, Place::Resources),
-        None => (described, Place::Numbers),
+    let place = match graph.context.is_xib() {
+        true => Place::Resources,
+        false => Place::Numbers,
     };
-    colour::read_parts(described, place).map(Some)
+    let (described, place) = match named {
+        Some(name) if !graph.context.is_colour_matched => {
+            let described = in_resources(graph, name)?;
+            let colour = colour::read_unmatched_resource(described, place)?;
+            return Ok(Some(colour::parts(&colour)));
+        }
+        Some(name) => (in_resources(graph, name)?, Place::Resources),
+        None => (described, place),
+    };
+    colour::read_parts(described, place, graph.context.is_colour_matched).map(Some)
 }
 
 /// The colour of an asset catalogue, as the document has it.
@@ -5239,11 +5299,15 @@ fn in_resources<'a>(graph: &Graph<'a>, name: &str) -> Result<&'a Element, String
         .ok_or_else(|| format!("the document's resources lack the colour {name}"))
 }
 
+/// What a `<color>` says. `background` is what white and the background of the system are
+/// called where it is.
 fn describe_colour<'a>(
     graph: &Graph,
     element: &'a Element,
     background: Option<&'static str>,
+    place: Place,
 ) -> Result<(ColourName<'a>, Colour), String> {
+    let is_matched = graph.context.is_colour_matched;
     if let Some(name) = system_name(element) {
         let name = background
             .filter(|_| name == SYSTEM_BACKGROUND)
@@ -5252,15 +5316,17 @@ fn describe_colour<'a>(
             .ok_or_else(|| format!("the system colour {name} is not one this version knows"))?;
         return Ok((ColourName::System(name), colour));
     }
-    if let (Some(name), None) = (element.attribute("name"), element.attribute("colorSpace")) {
-        let colour = colour::read(in_resources(graph, name)?, Place::Resources)?;
+    if let Some(name) = element.attribute("name").filter(|_| is_named(element)) {
+        let described = in_resources(graph, name)?;
+        if !is_matched {
+            // `ibtool` converts it like one without a name, and so loses the name.
+            let colour = colour::read_unmatched_resource(described, place)?;
+            return Ok((ColourName::None, colour));
+        }
+        let colour = colour::read(described, Place::Resources, true)?;
         return Ok((ColourName::Catalogue(name), colour));
     }
-    let place = match graph.context.is_xib() {
-        true => Place::Xib,
-        false => Place::Storyboard,
-    };
-    let mut colour = colour::read(element, place)?;
+    let mut colour = colour::read(element, place, is_matched)?;
     let name = match plain_name(&mut colour) {
         Some("whiteColor") => ColourName::System(background.unwrap_or("whiteColor")),
         Some(name) => ColourName::System(name),
@@ -5627,6 +5693,7 @@ mod tests {
                 is_base: false,
                 minimum_os: None,
                 plug_in: PlugIn::default(),
+                is_colour_matched: true,
                 size_classes: SizeClasses::default(),
                 frames: &layout::Frames::default(),
             },
@@ -6681,6 +6748,24 @@ mod tests {
     }
 
     #[test]
+    fn a_document_from_before_xcode_8_has_the_colours_that_ibtool_writes() {
+        // It is not `colorMatched`. It also has the edges of a controller, its size in a popover,
+        // and a refresh control in the tint of the storyboard.
+        for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
+            let options = Options {
+                minimum_os: Some(target),
+                ..Options::default()
+            };
+            let compiled = compile_for(&source("Older.storyboard"), "Older", options);
+            let catalogue = format!("{folder}Older.storyboardc");
+            assert_same_catalogue(&compiled.expect("compiles"), &catalogue);
+            let compiled = compile_for(&source("Older.xib"), "Older", options);
+            let nib = format!("{folder}Older.nib");
+            assert_same_as_ibtool(&compiled.expect("compiles"), "Older.nib", &nib);
+        }
+    }
+
+    #[test]
     fn a_scene_with_two_controllers_is_refused() {
         let text = "<document><scenes><scene><objects><viewController id=\"A-1\"/>\
                     <viewController id=\"B-1\"/></objects></scene></scenes></document>";
@@ -7463,6 +7548,9 @@ mod tests {
         // the values a conversion gives, to the last bit.
         let compiled = compile(&source("Colours.storyboard"), "Colours", None).expect("compiles");
         assert_same_catalogue(&compiled, "Colours.storyboardc");
+        // In a xib, a named colour in attributed text has its own components.
+        let compiled = compile(&source("Colours.xib"), "Colours", None).expect("compiles");
+        assert_same_as_ibtool(&compiled, "Colours.nib", "Colours.nib");
     }
 
     #[test]

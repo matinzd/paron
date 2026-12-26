@@ -131,10 +131,10 @@ All other colours have exactly the values that `ibtool` writes
 | Colour | Why | When it happens |
 | --- | --- | --- |
 | CMYK | macOS converts it with a colour profile that `paron` does not have | the colour was picked with the CMYK sliders |
-| A system colour of macOS (`colorSpace="catalog"`) | `paron` builds for iOS | the element was copied from a Mac app |
+| A system colour of macOS (`colorSpace="catalog"`) other than `textColor` | its components can change with the Mac | the element was copied from a Mac app |
 | A system colour that `paron` does not know | the table is the one of Xcode 27.2 | a newer Xcode adds a colour. Add it to `system` in `crates/paron/src/ib/colour.rs` |
 | A named colour that is not in the document's `<resources>` | its components are not known | the file was edited by hand |
-| An sRGB, Display P3 or Adobe RGB colour with an alpha over 1, or with a component over 1 when all are steps of 1/255 | `ibtool` packs these into bytes, and a number that is too large gives an unrelated colour | the file was edited by hand |
+| An sRGB, Display P3, Adobe RGB or custom calibrated RGB colour with an alpha over 1, or with a component over 1 when all are steps of 1/255 | `ibtool` packs these into bytes, and a number that is too large gives an unrelated colour | the file was edited by hand |
 
 A colour of an asset catalogue compiles. An app without an `Assets.car` shows its light mode
 look in dark mode too, and the build prints a warning.

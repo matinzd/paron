@@ -1,6 +1,6 @@
 //! What a view controller of UIKit or another framework says about itself.
 
-use super::{Attributes, Graph, at, choice, number, number_attribute, segue};
+use super::{Attributes, Graph, at, choice, keyed, number, number_attribute, point, segue};
 use crate::formats::xml::{Element, parse};
 use crate::ib::nib::Value;
 
@@ -145,6 +145,19 @@ pub(super) fn presentation(
     }
     if is("hidesBottomBarWhenPushed") {
         attributes.push(("UIHidesBottomBarWhenPushed", Value::Empty));
+    }
+    if let Some(size) = keyed(element, "value", "contentSizeForViewInPopover") {
+        let side = |name| number_attribute(size, name).map(|side| side.unwrap_or(0.0));
+        let size = point(side("width")?, side("height")?);
+        attributes.push(("UIPreferredContentSize", size));
+    }
+    if let Some(edges) = element.child("extendedEdge") {
+        let is_extended = |(_, name): &(usize, &str)| edges.attribute(name) == Some("YES");
+        let names = ["top", "left", "bottom", "right"].into_iter().enumerate();
+        let edges: i64 = names.filter(is_extended).map(|(bit, _)| 1 << bit).sum();
+        if edges != 0b1111 {
+            attributes.push(("UIKeyEdgesForExtendedLayout", number(edges)));
+        }
     }
     if is("extendedLayoutIncludesOpaqueBars") {
         attributes.push(("UIKeyExtendedLayoutIncludesOpaqueBars", Value::Small(1)));

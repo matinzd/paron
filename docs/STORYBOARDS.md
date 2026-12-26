@@ -327,6 +327,8 @@ holder has their selectors in `UIChildViewControllerSelectors`, in the order of 
 * The controllers of AVKit, GLKit and MapKit come before the proxies in the nib.
 * Among other controllers, a hosting controller has the place of the name `UIHostingController`.
 * The `sourceType` of an image picker is not in the nib. `paron` gives a warning.
+* `<extendedEdge>` is `UIKeyEdgesForExtendedLayout`: 1 for the top, 2 left, 4 bottom and 8 right. All
+  four together are not in the nib. `contentSizeForViewInPopover` is `UIPreferredContentSize`.
 
 ### Scenes of another storyboard
 
@@ -1113,12 +1115,24 @@ A nib holds a colour in extended sRGB (`NSColorSpace` 2) or in grey with a gamma
   close to the exact value and not the nearest one, so a maths library gives another last
   digit. `paron` has the same polynomials, and that is why its numbers are the same.
 * The numbers of the document are cut to 0…1. A missing one is 0. In a storyboard, they are
-  first read to ten significant digits, and in a xib they are not.
+  first read to ten significant digits. In a xib and in attributed text they are not, unless the
+  text has a named colour too.
+* In a storyboard, a named colour in attributed text has the same components for every name: 0.329,
+  0.324, 0.478 and an alpha of 0.33. The app gets the real colour by its name. If a view of the
+  same nib has the colour too, both are one object with the real components. `Colours.storyboard`
+  in the tests has both. In a xib, such a colour always has its own components (`Colours.xib`).
 * A component is there in single precision, and also in double (`UIRed-Double`) when that
   is not the same number. A converted one has only the first.
 * A grey that is white, black or clear gets the name of that colour.
+* **A document without `colorMatched="YES"`**, from before Xcode 8, has other numbers. `ibtool`
+  converts each colour to the calibrated RGB of macOS, cut to 0…1, and the nib says that it is sRGB.
+  So the app shows a slightly different colour than Interface Builder. A colour with a name is
+  converted twice, and loses its name. In a storyboard the result has ten digits, so it is there in
+  double precision too. In attributed text, `deviceWhite` stays grey, and
+  `calibratedWhite` is not converted. `Older.storyboard` in the tests has these.
 * **System colours** come from a table in `ibtool`, not from the document's resources. The
-  table here is the one of Xcode 27.2. A name that is not in it is refused.
+  table here is the one of Xcode 27.2. A name that is not in it is refused. If a document of Xcode 11
+  has two names, `xcode11CocoaTouchSystemColor` counts.
 * **Named colours**, the ones of an asset catalogue, have `UIDynamicCatalogName` and the
   components the document's resources give. `ibtool` converts these in one step, without
   Display P3, and never rounds them to ten digits. The program looks the name up in its

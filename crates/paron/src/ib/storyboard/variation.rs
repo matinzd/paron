@@ -694,7 +694,8 @@ fn value(
         "textColor" if is_attributed => None,
         _ => match (keyed(element, "color", path), view.name.as_str(), path) {
             (Some(colour), ..) => {
-                let (name, colour) = describe_colour(graph, colour, None)?;
+                let place = graph.context.colour_place();
+                let (name, colour) = describe_colour(graph, colour, None, place)?;
                 Some(described_colour(graph, name, &colour))
             }
             (None, "label", _) if is_nil(element, path) => None,
