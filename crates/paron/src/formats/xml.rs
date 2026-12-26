@@ -139,7 +139,14 @@ impl Parser<'_> {
                 break;
             }
             if self.rest().starts_with("<!--") {
-                self.skip_misc()?;
+                // The spaces after it are a part of the text.
+                self.pos += self.rest().find("-->").ok_or("unterminated comment")? + 3;
+                continue;
+            }
+            if let Some(rest) = self.rest().strip_prefix("<![CDATA[") {
+                let end = rest.find("]]>").ok_or("unterminated CDATA section")?;
+                text.push_str(&rest[..end].replace("\r\n", "\n").replace('\r', "\n"));
+                self.pos += "<![CDATA[".len() + end + "]]>".len();
                 continue;
             }
             if self.rest().starts_with('<') {
@@ -154,7 +161,8 @@ impl Parser<'_> {
             while self.pos < self.bytes.len() && self.bytes[self.pos] != b'<' {
                 self.pos += 1;
             }
-            text.push_str(&decode_entities(&self.text[start..self.pos]));
+            let read = self.text[start..self.pos].replace("\r\n", "\n");
+            text.push_str(&decode_entities(&read.replace('\r', "\n")));
         }
         Ok(Element {
             name,
@@ -196,7 +204,10 @@ impl Parser<'_> {
         if self.text[start..self.pos].contains('<') {
             return Err(format!("a '<' in the attribute value at {start}"));
         }
-        let value = decode_entities(&self.text[start..self.pos]);
+        // A line break or a tab in the file counts as a space here. One that is meant has
+        // its number, such as `&#10;`.
+        let value = self.text[start..self.pos].replace("\r\n", " ");
+        let value = decode_entities(&value.replace(['\r', '\n', '\t'], " "));
         self.pos += 1;
         Ok(value)
     }
@@ -325,6 +336,20 @@ mod tests {
         assert_eq!(root.attribute("b"), Some("x & y"));
         assert_eq!(root.text, "left < right");
         assert_eq!(parse("<a>caf&#233; &#x41;</a>").unwrap().text, "café A");
+    }
+
+    #[test]
+    fn line_breaks_and_cdata_are_read_as_xml_says() {
+        let root =
+            parse("<a b=\"1\r\n2\t3&#10;4&#13;\">1\r\n2\r3&#13;<![CDATA[<b> &amp;\r]]>.</a>");
+        let root = root.expect("parses");
+        assert_eq!(root.attribute("b"), Some("1 2 3\n4\r"));
+        assert_eq!(root.text, "1\n2\n3\r<b> &amp;\n.");
+        assert_eq!(parse("<a><!--b-->  c</a>").expect("parses").text, "  c");
+        assert!(
+            parse("<a><![CDATA[b</a>").is_err(),
+            "an open section accepted"
+        );
     }
 
     #[test]

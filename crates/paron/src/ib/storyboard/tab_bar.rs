@@ -92,8 +92,8 @@ pub(super) fn item(
             return Ok(None);
         }
         let mut attributes = vec![("UIEnabled", Value::Empty)];
-        if let Some(title) = controller.attribute("title") {
-            let title = graph.text(controller, "title", title)?;
+        if let Some(title) = text_of(controller, "title")? {
+            let title = graph.text(controller, "title", &title)?;
             attributes.push(("UITitle", at(title)));
         }
         attributes.push(("UISpringLoaded", Value::Empty));
