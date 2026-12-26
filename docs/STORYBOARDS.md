@@ -1117,10 +1117,10 @@ A nib holds a colour in extended sRGB (`NSColorSpace` 2) or in grey with a gamma
 * The numbers of the document are cut to 0…1. A missing one is 0. In a storyboard, they are
   first read to ten significant digits. In a xib and in attributed text they are not, unless the
   text has a named colour too.
-* A named colour in attributed text has the same components for every name: 0.329, 0.324, 0.478 and
-  an alpha of 0.33. The app gets the real colour by its name. If a view of the same nib has the
-  colour too, both are one object with the real components. `Colours.storyboard` in the tests has
-  both.
+* In a storyboard, a named colour in attributed text has the same components for every name: 0.329,
+  0.324, 0.478 and an alpha of 0.33. The app gets the real colour by its name. If a view of the
+  same nib has the colour too, both are one object with the real components. `Colours.storyboard`
+  in the tests has both. In a xib, such a colour always has its own components (`Colours.xib`).
 * A component is there in single precision, and also in double (`UIRed-Double`) when that
   is not the same number. A converted one has only the first.
 * A grey that is white, black or clear gets the name of that colour.

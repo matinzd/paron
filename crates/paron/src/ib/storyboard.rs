@@ -5231,7 +5231,7 @@ fn read_colour<'a>(
         false => graph.context.colour_place(),
     };
     let mut described = describe_colour(graph, colour, background, place)?;
-    if is_in_text && is_matched && is_named(colour) {
+    if is_in_text && is_matched && is_named(colour) && !graph.context.is_xib() {
         described.1 = colour::UNKNOWN;
     }
     Ok(Some(described))
@@ -7548,6 +7548,9 @@ mod tests {
         // the values a conversion gives, to the last bit.
         let compiled = compile(&source("Colours.storyboard"), "Colours", None).expect("compiles");
         assert_same_catalogue(&compiled, "Colours.storyboardc");
+        // In a xib, a named colour in attributed text has its own components.
+        let compiled = compile(&source("Colours.xib"), "Colours", None).expect("compiles");
+        assert_same_as_ibtool(&compiled, "Colours.nib", "Colours.nib");
     }
 
     #[test]
