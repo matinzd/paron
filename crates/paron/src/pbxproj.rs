@@ -315,8 +315,11 @@ impl PbxProject {
         config_name: &str,
         scope: &Scope,
     ) -> Result<ResolvedSettings, ResolveError> {
+        // CocoaPods makes an aggregate target for a pod without code to compile.
+        let mut aggregates = self.objects_of_type("PBXAggregateTarget").into_iter();
         let target = self
             .target(target_name)
+            .or_else(|| aggregates.find(|it| it.string("name").as_deref() == Some(target_name)))
             .ok_or_else(|| ResolveError::UnknownTarget(target_name.to_string()))?;
 
         let config_list_id = target
