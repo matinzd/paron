@@ -36,6 +36,7 @@ mod gesture;
 mod guides;
 mod input;
 mod layout;
+mod list_content;
 mod menu;
 mod picker;
 mod scroll;
@@ -239,6 +240,7 @@ pub fn compile_for(
     let mut document = document.clone();
     variation::settle(&mut document, size_classes);
     collection::name_content_views(&mut document)?;
+    list_content::settle(&mut document)?;
     picker::place_refresh_controls(&mut document)?;
     controller::add_navigation_bars(&mut document)?;
     layout::place_insets(&mut document, None);
@@ -728,6 +730,7 @@ pub fn warnings(document: &Element, is_base: bool) -> Vec<String> {
     effect::left_out(document, &mut warnings);
     framework::left_out(document, &mut warnings);
     picker::left_out(document, &mut warnings);
+    list_content::left_out(document, &mut warnings);
     segue::left_out(document, &mut warnings);
     view_guides::left_out(document, &mut warnings);
     collection::warn_of_left_out(document, &mut warnings);
@@ -2915,6 +2918,9 @@ fn build_view(
         .map(|child| id_of(child).map(|id| graph.ids[id]))
         .collect::<Result<Vec<_>, _>>()?;
     if element.name == "tableViewCell" {
+        if let Some(configuration) = list_content::of(element) {
+            children.push(list_content::view(graph, element, configuration, frame)?);
+        }
         children.push(table::separator(graph, element, frame)?);
     }
     let is_plain = ["view", "scrollView", "stackView", "glkView"].contains(&element.name.as_str());
@@ -2960,7 +2966,10 @@ fn build_view(
         "textField" => text_field_attributes(graph, element, &mut attributes)?,
         "imageView" => image_view_attributes(graph, element, &mut attributes)?,
         "tableView" => table::attributes(graph, scope, element, &mut attributes)?,
-        "tableViewCell" => table::cell_attributes(graph, element, frame, &mut attributes)?,
+        "tableViewCell" => {
+            let content = children[0];
+            table::cell_attributes(graph, element, content, frame, &mut attributes)?;
+        }
         "collectionView" => collection::attributes(graph, scope, element, &mut attributes)?,
         "collectionViewCell" | "collectionReusableView" => {
             collection::reusable_attributes(graph, element, &mut attributes)?;
@@ -3033,11 +3042,12 @@ fn build_view(
     contents.extend(installed);
     contents.extend(&guides.guides);
     match element.name.as_str() {
-        "tableViewCell" => {
+        "tableViewCell" if list_content::of(element).is_none() => {
             let mut cell = table::cell_contents(graph, element)?;
             contents.insert(0, cell.remove(0));
             contents.append(&mut cell);
         }
+        "tableViewCell" => {}
         "collectionView" => {
             let layout = collection::layout_of(element).map(id_of).transpose()?;
             contents.splice(..0, layout.map(|id| graph.ids[id]));
@@ -6766,6 +6776,117 @@ mod tests {
     }
 
     #[test]
+    fn cells_with_a_content_configuration_are_the_ones_ibtool_writes() {
+        // A cell in each style, and what the cell itself changes. The second table has margins.
+        for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
+            let options = Options {
+                minimum_os: Some(target),
+                ..Options::default()
+            };
+            let compiled = compile_for(&source("Rows.storyboard"), "Rows", options);
+            let catalogue = format!("{folder}Rows.storyboardc");
+            assert_same_catalogue(&compiled.expect("compiles"), &catalogue);
+            let compiled = compile_for(&source("Rows.xib"), "Rows", options);
+            let nib = format!("{folder}Rows.nib");
+            assert_same_as_ibtool(&compiled.expect("compiles"), "Rows.nib", &nib);
+        }
+    }
+
+    #[test]
+    fn a_cell_with_a_content_configuration_has_no_views_of_its_own() {
+        let refused = |style: &str, cell: &str, owner: &str, label: &str| {
+            let text = format!(
+                "<document><objects><placeholder id=\"-1\" placeholderIdentifier=\"IBFilesOwner\">\
+                 {owner}</placeholder><tableViewCell id=\"C-1\" {cell}><tableViewCellContentView \
+                 key=\"contentView\" id=\"CV-1\"><subviews><label id=\"L-1\">{label}</label></subviews>\
+                 </tableViewCellContentView><listContentConfiguration key=\"contentConfiguration\" \
+                 style=\"{style}\"/></tableViewCell></objects></document>"
+            );
+            compile(&xml::parse(&text).expect("parses"), "Main", None).err()
+        };
+        assert_eq!(refused("cell", "", "", ""), None);
+        for (style, cell, owner, label, reason) in [
+            ("other", "", "", "", "the style 'other'"),
+            ("cell", "textLabel=\"L-1\"", "", "", "textLabel=\"L-1\""),
+            (
+                "cell",
+                "",
+                "<connections><outlet property=\"a\" destination=\"CV-1\" id=\"O-1\"/>\
+                 </connections>",
+                "",
+                "CV-1",
+            ),
+            (
+                "cell",
+                "",
+                "",
+                "<connections><segue destination=\"V-1\" kind=\"show\" id=\"S-1\"/></connections>",
+                "the <connections> of the <label> L-1",
+            ),
+            (
+                "cell",
+                "",
+                "",
+                "<accessibility key=\"accessibilityConfiguration\" label=\"A\"/>",
+                "the <accessibility> of the <label> L-1",
+            ),
+        ] {
+            let error = refused(style, cell, owner, label).expect("is refused");
+            assert!(error.contains(reason), "unhelpful error: {error}");
+        }
+    }
+
+    #[test]
+    fn a_content_configuration_that_ibtool_leaves_out_gives_a_warning() {
+        const CONFIGURATION: &str =
+            "<listContentConfiguration key=\"contentConfiguration\" text=\"A\"/>";
+        let warned = |text: &str| warnings(&xml::parse(text).expect("parses"), false);
+        let only_static = |element: &str| {
+            [format!(
+                "left out, because only a table cell that is not a prototype can have it: the \
+                 content configuration of the {element}"
+            )]
+        };
+        let cell = format!("<tableViewCell id=\"C-1\">{CONFIGURATION}</tableViewCell>");
+        assert_eq!(
+            warned(&format!(
+                "<tableView><prototypes>{cell}</prototypes></tableView>"
+            )),
+            only_static("<tableViewCell> C-1")
+        );
+        assert_eq!(
+            warned(&format!(
+                "<cells><collectionViewCell id=\"C-2\" reuseIdentifier=\"used\">{CONFIGURATION}\
+                 </collectionViewCell></cells>"
+            )),
+            only_static("<collectionViewCell> C-2")
+        );
+        let with = |parts: &str| {
+            format!(
+                "<cells><tableViewCell id=\"C-3\"><tableViewCellContentView id=\"CV-3\"><rect/>\
+                 <autoresizingMask/>{parts}</tableViewCellContentView>{CONFIGURATION}\
+                 </tableViewCell></cells>"
+            )
+        };
+        assert_eq!(warned(&with("")), [""; 0]);
+        assert_eq!(
+            warned(&with("<subviews><view id=\"V-1\"/></subviews><color/>")),
+            [
+                "left out, because the cell C-3 has a content configuration: <subviews>, <color> of \
+              its content view"
+            ]
+        );
+        let image = CONFIGURATION.replace("text=", "image=\"star\" imageToTextPadding=\"8\" text=");
+        assert_eq!(
+            warned(&with("").replace(CONFIGURATION, &image)),
+            [
+                "left out, because `ibtool` ignores it too: image of the content configuration of the \
+                 cell C-3"
+            ]
+        );
+    }
+
+    #[test]
     fn a_scene_with_two_controllers_is_refused() {
         let text = "<document><scenes><scene><objects><viewController id=\"A-1\"/>\
                     <viewController id=\"B-1\"/></objects></scene></scenes></document>";
@@ -7861,6 +7982,7 @@ mod tests {
             "Menus",
             "Objects",
             "Pickers",
+            "Rows",
             "Scenes",
             "Settings",
             "Tables",
@@ -7882,6 +8004,7 @@ mod tests {
             "Menu",
             "Objects",
             "Pickers",
+            "Rows",
             "TextInputs",
         ] {
             let document = source(&format!("{name}.xib"));

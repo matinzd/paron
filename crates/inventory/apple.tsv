@@ -1049,6 +1049,7 @@ feature	other	outlet collection	8779fb81a31592b0
 feature	other	custom class of a view	a25766a90439d555
 feature	other	static table cells	2d33dba2cc824eaa
 feature	other	table cell to reuse	5cd43411fdf3da6a
+feature	other	static table cell with a content configuration	842ccd4879eecfd1
 set	appiconset
 set	arresourcegroup
 set	brandassets

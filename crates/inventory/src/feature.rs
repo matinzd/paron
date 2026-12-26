@@ -46,7 +46,7 @@ pub const BUTTONS: [&str; 11] = [
 ];
 
 /// A feature, the element that has it, and the attributes and children it needs.
-pub const OTHERS: [(&str, &str, &str, &str); 17] = [
+pub const OTHERS: [(&str, &str, &str, &str); 18] = [
     (
         "accessibility label",
         "label",
@@ -172,6 +172,17 @@ pub const OTHERS: [(&str, &str, &str, &str); 17] = [
          <tableViewCellContentView key=\"contentView\" tableViewCell=\"C-{n}\" id=\"CV-{n}\">\
          <rect key=\"frame\" width=\"100\" height=\"40\"/></tableViewCellContentView>\
          </tableViewCell></prototypes>",
+    ),
+    (
+        "static table cell with a content configuration",
+        "table",
+        "",
+        "<sections><tableViewSection id=\"TS-{n}\"><cells>\
+         <tableViewCell id=\"C-{n}\"><rect key=\"frame\" width=\"100\" height=\"40\"/>\
+         <tableViewCellContentView key=\"contentView\" tableViewCell=\"C-{n}\" id=\"CV-{n}\">\
+         <rect key=\"frame\" width=\"100\" height=\"40\"/></tableViewCellContentView>\
+         <listContentConfiguration key=\"contentConfiguration\" style=\"valueCell\" text=\"A\" \
+         secondaryText=\"B\"/></tableViewCell></cells></tableViewSection></sections>",
     ),
 ];
 
