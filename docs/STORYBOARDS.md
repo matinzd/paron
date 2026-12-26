@@ -415,7 +415,8 @@ is all zeros is 1000 wide.
 
 **The order of the outlets** in the nib of a controller: the ones of controllers first, by name,
 and then all others by name, with `sceneViewController` and the `viewController` of each segue
-among them.
+among them. But all outlets of a controller are before those of the ones it holds. When the two
+rules contradict each other, `ibtool` gives a different order from one time to the next.
 
 ### Objects beside a controller or a view
 
@@ -593,9 +594,13 @@ controller's `UIExternalObjectsTableForViewLoading` dictionary maps that name to
 controller. The connections refer to the proxy. They are listed in this order:
 
 1. In the nib of a table view controller with static cells, `staticDataSource`.
-2. `UIRuntimeOutletCollectionConnection`, by property: the objects are one
-   `NSMutableArray`, and `runtimeCollectionClassName` is `NSArray` unless the document
-   says otherwise.
+2. `UIRuntimeOutletCollectionConnection`: the objects are one `NSMutableArray`, and
+   `runtimeCollectionClassName` is `NSArray` unless the document says otherwise. Those of
+   one object are in the order of the document, by the first object in each. But what is
+   outside the nib comes after what is in it, and for a cell, the controller comes after the
+   views around the cell. Collections of different objects go by property. When the two rules
+   contradict each other, `ibtool` gives a different order from one time to the next, and
+   Paron always gives the same one.
 3. `UIRuntimeOutletConnection`, by property. The one that sets `view` is among them.
 4. `UIRuntimeEventConnection`, by event and then by selector. `UIEventMask` is the
    `UIControl.Event` bit.
