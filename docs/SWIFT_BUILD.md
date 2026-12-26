@@ -342,7 +342,7 @@ accepted are in [`known-differences.tsv`](../crates/inventory/known-differences.
 reason. Any other difference is an error. A line that nothing needs any more is one too, so that the
 list stays true.
 
-GitHub does this and runs all tests on a Mac when the code changes
+GitHub does this and runs all tests on a Mac when a pull request changes the code
 ([workflow](../.github/workflows/xcode.yml)). The page of the run has the report. This `paron` works as
 on Linux, with its own engine and tools and the linker of LLVM. Three things are only on Linux, so
 this does not test them: the Swift compiler for Linux, the macros that `paron` adds to it, and a disk

@@ -5,6 +5,9 @@ name: Xcode
 #
 # Paron builds there as on Linux, with its own engine and tools. Xcode, its SDK and the apps stay on
 # the machine. The page has only what the examples show and what is different.
+#
+# All runs together get only a few Macs at a time. So a Mac does only what needs one, and a push to
+# master only fills the cache: the run of the pull request already tested the change on top of master.
 on:
   push:
     branches: [master]
@@ -27,29 +30,44 @@ env:
   CARGO_PROFILE_DEV_DEBUG: 0
 
 jobs:
-  # It takes long and changes seldom, so the other jobs get it from the cache. The source is open,
-  # and nothing of Xcode is in it.
-  swift-build:
-    # A standard machine, which is free for a public repository.
-    runs-on: xcode-27
-    timeout-minutes: 60
+  # Whether the cache has the Swift Build. Linux can look, and does not wait for a Mac.
+  cache:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       key: ${{ steps.key.outputs.key }}
+      hit: ${{ steps.cache.outputs.cache-hit }}
     steps:
       - uses: actions/checkout@v7
       - id: key
         run: echo "key=swift-build-macos-${{ hashFiles('docker/swift-build/**', 'scripts/build-swift-build.sh') }}" >> "$GITHUB_OUTPUT"
       - id: cache
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: target/lib/paron/swift-build
           key: ${{ steps.key.outputs.key }}
           lookup-only: true
-      - if: steps.cache.outputs.cache-hit != 'true'
-        run: scripts/build-swift-build.sh target/lib/paron
+
+  # It takes long and changes seldom, so the other jobs get it from the cache. The source is open,
+  # and nothing of Xcode is in it.
+  swift-build:
+    needs: cache
+    if: needs.cache.outputs.hit != 'true'
+    # A standard machine, which is free for a public repository.
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - run: scripts/build-swift-build.sh target/lib/paron
+      - uses: actions/cache/save@v6
+        with:
+          path: target/lib/paron/swift-build
+          key: ${{ needs.cache.outputs.key }}
 
   tests:
-    needs: swift-build
+    needs: [cache, swift-build]
+    # Also when there was no Swift Build to compile.
+    if: github.event_name == 'pull_request' && !failure() && !cancelled()
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -57,7 +75,7 @@ jobs:
       - uses: actions/cache/restore@v6
         with:
           path: target/lib/paron/swift-build
-          key: ${{ needs.swift-build.outputs.key }}
+          key: ${{ needs.cache.outputs.key }}
           fail-on-cache-miss: true
       # The compiled libraries of others, which change only with their versions.
       - uses: actions/cache@v6
@@ -69,7 +87,9 @@ jobs:
       - run: . scripts/tools-of-linux.sh && make test
 
   compare:
-    needs: swift-build
+    needs: [cache, swift-build]
+    # Also when there was no Swift Build to compile.
+    if: github.event_name == 'pull_request' && !failure() && !cancelled()
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -77,7 +97,7 @@ jobs:
       - uses: actions/cache/restore@v6
         with:
           path: target/lib/paron/swift-build
-          key: ${{ needs.swift-build.outputs.key }}
+          key: ${{ needs.cache.outputs.key }}
           fail-on-cache-miss: true
       - uses: actions/cache@v6
         with:
