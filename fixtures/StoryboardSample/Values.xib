@@ -75,6 +75,8 @@
             <constraint firstItem="M1i" firstAttribute="leading" secondItem="M1" secondAttribute="leadingMargin" constant="2" id="M1c2"/>
             <constraint firstItem="M1i" firstAttribute="trailing" secondItem="M1" secondAttribute="trailingMargin" constant="3" id="M1c3"/>
             <constraint firstItem="M1i" firstAttribute="bottom" secondItem="M1" secondAttribute="bottomMargin" constant="4" id="M1c4"/>
+            <constraint firstItem="M1i" firstAttribute="centerX" secondItem="M1" secondAttribute="centerXWithinMargins" constant="5" id="M1c5"/>
+            <constraint firstItem="M1i" firstAttribute="centerY" secondItem="M1" secondAttribute="centerYWithinMargins" constant="6" id="M1c6"/>
           </constraints>
         </view>
         <view contentMode="scaleToFill" id="M2">
@@ -90,6 +92,8 @@
             <constraint firstItem="M2i" firstAttribute="leading" secondItem="M2" secondAttribute="leadingMargin" constant="2" id="M2c2"/>
             <constraint firstItem="M2i" firstAttribute="trailing" secondItem="M2" secondAttribute="trailingMargin" constant="3" id="M2c3"/>
             <constraint firstItem="M2i" firstAttribute="bottom" secondItem="M2" secondAttribute="bottomMargin" constant="4" id="M2c4"/>
+            <constraint firstItem="M2i" firstAttribute="centerX" secondItem="M2" secondAttribute="centerXWithinMargins" constant="5" id="M2c5"/>
+            <constraint firstItem="M2" firstAttribute="centerYWithinMargins" secondItem="M2i" secondAttribute="centerY" constant="6" id="M2c6"/>
           </constraints>
           <edgeInsets key="layoutMargins" top="32" left="16" bottom="33" right="17"/>
         </view>
@@ -106,6 +110,8 @@
             <constraint firstItem="M3i" firstAttribute="leading" secondItem="M3" secondAttribute="leadingMargin" constant="2" id="M3c2"/>
             <constraint firstItem="M3i" firstAttribute="trailing" secondItem="M3" secondAttribute="trailingMargin" constant="3" id="M3c3"/>
             <constraint firstItem="M3i" firstAttribute="bottom" secondItem="M3" secondAttribute="bottomMargin" constant="4" id="M3c4"/>
+            <constraint firstItem="M3" firstAttribute="centerXWithinMargins" secondItem="M3i" secondAttribute="centerX" constant="5" id="M3c5"/>
+            <constraint firstItem="M3i" firstAttribute="centerY" secondItem="M3" secondAttribute="centerYWithinMargins" constant="6" id="M3c6"/>
           </constraints>
           <directionalEdgeInsets key="directionalLayoutMargins" top="1" leading="2" bottom="3" trailing="4"/>
         </view>

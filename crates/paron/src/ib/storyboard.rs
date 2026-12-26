@@ -886,13 +886,17 @@ impl<'a> Graph<'a> {
         !self.objects[object].class.ends_with("LayoutGuide")
     }
 
-    /// How far a margin of a view is from the edge with this `NSLayoutAttribute`.
+    /// How far a margin of a view is from the edge, or the center, with this
+    /// `NSLayoutAttribute`.
     fn margin(&self, view: usize, edge: u8) -> f64 {
         let margins = self.margins.get(&view).unwrap_or(&Margins::STANDARD);
         match edge {
             3 => margins.top,
             4 => margins.bottom,
             1 | 5 => margins.left,
+            // `ibtool` rounds these to whole points.
+            9 => ((margins.left - margins.right) / 2.0).round(),
+            10 => ((margins.top - margins.bottom) / 2.0).round(),
             _ => margins.right,
         }
     }
@@ -2757,8 +2761,8 @@ fn layout_attribute(name: &str) -> Result<(u8, u8, f64), String> {
         "bottomMargin" => (16, 4, -1.0),
         "leadingMargin" => (17, 5, 1.0),
         "trailingMargin" => (18, 6, -1.0),
-        "centerXWithinMargins" => (19, 9, 0.0),
-        "centerYWithinMargins" => (20, 10, 0.0),
+        "centerXWithinMargins" => (19, 9, 1.0),
+        "centerYWithinMargins" => (20, 10, 1.0),
         other => {
             return Err(format!(
                 "the layout attribute '{other}' is not supported yet"
