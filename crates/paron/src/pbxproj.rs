@@ -140,8 +140,8 @@ impl PbxProject {
     }
 
     /// Build the object model from an already-parsed document. Both project
-    /// formats end up here: `.pbxproj` from a property list, `.xcproj` from JSON
-    /// converted to the same shape.
+    /// formats end up here: `.pbxproj` from a property list, `.xcproj` from the
+    /// objects that `xcproj` makes of it.
     pub fn from_plist(root: Plist) -> Result<Self, PlistError> {
         let root_dict = match root {
             Plist::Dict(d) => d,

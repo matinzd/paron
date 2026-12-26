@@ -120,6 +120,30 @@ impl Plist {
     }
 }
 
+impl From<&str> for Plist {
+    fn from(text: &str) -> Self {
+        Self::String(text.to_string())
+    }
+}
+
+impl From<String> for Plist {
+    fn from(text: String) -> Self {
+        Self::String(text)
+    }
+}
+
+impl From<Vec<String>> for Plist {
+    fn from(texts: Vec<String>) -> Self {
+        Self::Array(texts.into_iter().map(Self::String).collect())
+    }
+}
+
+impl From<Vec<(String, Plist)>> for Plist {
+    fn from(entries: Vec<(String, Plist)>) -> Self {
+        Self::Dict(PlistDict::from_entries(entries))
+    }
+}
+
 impl std::fmt::Display for PlistError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {

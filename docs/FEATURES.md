@@ -8,7 +8,7 @@ On Linux, [Swift Build](SWIFT_BUILD.md) plans and runs the build, as in Xcode. O
 
 | Part | On Linux |
 |---|---|
-| Projects | `.pbxproj` and `.xcproj`, `.xcconfig` files, folders that Xcode keeps in step with the disk, projects that refer to others, and workspaces |
+| Projects | `.pbxproj` and `.xcproj`, as Xcode 27.2 writes them, `.xcconfig` files, folders that Xcode keeps in step with the disk, projects that refer to others, and workspaces |
 | Build settings, build rules and scripts | the ones of Xcode, by Swift Build. A few settings need a library or a linker of Xcode: they give a warning ([`LIMITATIONS.md`](LIMITATIONS.md#build-settings)) |
 | Languages | Swift, C, Objective-C, C++, Objective-C++ and assembly |
 | `xcodebuild`-compatible front end | `-project`, `-workspace`, `-target`, `-scheme`, `-configuration`, `-sdk`, `-destination`, `-derivedDataPath`, `-archivePath`, `-list`, `-showBuildSettings`, `build`, `clean`, `archive`, build settings (`NAME=value`) |

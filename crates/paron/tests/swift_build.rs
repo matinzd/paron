@@ -3,7 +3,7 @@
 //! This needs Swift Build and the SDK of the simulator, which is not free to share. Without them
 //! the tests say so and pass. `docs/SWIFT_BUILD.md` says how to run them.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -96,6 +96,38 @@ fn an_app_has_the_files_that_xcode_gives_it() {
         assert_eq!(files.join("\n"), expected.trim_end(), "{name}");
     }
     std::fs::remove_dir_all(&out).unwrap();
+}
+
+/// Xcode wrote `HelloRealistic.xcproj`, from the project in the older format.
+#[test]
+fn both_formats_of_a_project_make_the_same_app() {
+    if !is_ready() {
+        return;
+    }
+    let folder = temporary("formats");
+    let project = folder.join("HelloRealistic");
+    copy_example("HelloRealistic", &project);
+    let out = folder.join("made");
+    let make = || {
+        let _ = std::fs::remove_dir_all(&out);
+        let output = build(&project, "HelloRealistic", &out);
+        assert!(output.status.success(), "{output:?}");
+        let app = out.join("Build/Products/Debug-iphonesimulator/HelloRealistic.app");
+        let files = files_of(&app).into_iter();
+        let files = files.map(|it| (it.clone(), std::fs::read(app.join(it)).unwrap()));
+        files.collect::<BTreeMap<_, _>>()
+    };
+    let older = make();
+    let inside = project.join("HelloRealistic.xcodeproj");
+    std::fs::remove_file(inside.join("project.pbxproj")).unwrap();
+    let new = fixtures().join("SwiftBuild/HelloRealistic.xcproj");
+    std::fs::copy(new, inside.join("project.xcproj")).unwrap();
+    let new = make();
+    assert!(new.keys().eq(older.keys()), "{:?}", new.keys());
+    let other = new.iter().filter(|(name, it)| older[*name] != **it);
+    let other: Vec<_> = other.map(|it| it.0).collect();
+    assert!(other.is_empty(), "{other:?}");
+    std::fs::remove_dir_all(&folder).unwrap();
 }
 
 fn copy_example(name: &str, project: &Path) {

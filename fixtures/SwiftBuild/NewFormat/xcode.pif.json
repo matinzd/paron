@@ -1,0 +1,1802 @@
+[
+  {
+    "contents" : {
+      "guid" : "6850deb66a5de8d44bf2ddc93576399c",
+      "name" : "NewFormat",
+      "path" : "$ROOT/NewFormat.xcodeproj/project.xcworkspace",
+      "projects" : [
+        "PROJECT@v11_mod=d8917c4dd3c14ebf515c6c9490c8f11d_hash=43f3fbbf444f1288245f6376f072d3a0plugins=1OJSG6M1FOV3XYQCBH7Z29RZ0FPR9XDE1",
+        "PROJECT@v11_mod=f7f1992003200f50bb02eba99cd26d2f_hash=5f623379b97fa42defb22d2e2d7ce662plugins=1OJSG6M1FOV3XYQCBH7Z29RZ0FPR9XDE1",
+        "PACKAGE@v12_hash=650e1b924832357eb6a51c3f8d40ba63"
+      ]
+    },
+    "signature" : "WORKSPACE@v11_hash=(null)_subobjects=a9e2e3ae562e18b2fc44c95c0e1f7864",
+    "type" : "workspace"
+  },
+  {
+    "contents" : {
+      "appPreferencesBuildSettings" : {
+
+      },
+      "buildConfigurations" : [
+        {
+          "buildSettings" : {
+            "IPHONEOS_DEPLOYMENT_TARGET" : "17.0",
+            "SDKROOT" : "iphoneos",
+            "SWIFT_VERSION" : "5.0"
+          },
+          "guid" : "43f3fbbf444f1288245f6376f072d3a07684368b79f39d6a4539be54321dc311",
+          "name" : "Debug"
+        },
+        {
+          "buildSettings" : {
+            "IPHONEOS_DEPLOYMENT_TARGET" : "17.0",
+            "SDKROOT" : "iphoneos",
+            "SWIFT_VERSION" : "5.0"
+          },
+          "guid" : "43f3fbbf444f1288245f6376f072d3a0264ed4b24238f477a82bd13b6d10321b",
+          "name" : "Release"
+        }
+      ],
+      "classPrefix" : "",
+      "defaultConfigurationName" : "Release",
+      "developmentRegion" : "en",
+      "groupTree" : {
+        "children" : [
+          {
+            "fileType" : "sourcecode.swift",
+            "guid" : "43f3fbbf444f1288245f6376f072d3a0da49f9880a395e84e334af7c71acdeed",
+            "path" : "Words.swift",
+            "sourceTree" : "<group>",
+            "type" : "file"
+          },
+          {
+            "guid" : "43f3fbbf444f1288245f6376f072d3a04457f448a2b870d32524a8a3f67701ca",
+            "name" : "Products",
+            "path" : "",
+            "sourceTree" : "<group>",
+            "type" : "group"
+          }
+        ],
+        "guid" : "43f3fbbf444f1288245f6376f072d3a0e2f677659aa198a453e18ed41206c8c3",
+        "name" : "Lib",
+        "path" : "",
+        "sourceTree" : "<group>",
+        "type" : "group"
+      },
+      "guid" : "43f3fbbf444f1288245f6376f072d3a0",
+      "knownRegions" : [
+        "Base",
+        "en"
+      ],
+      "path" : "$ROOT/Lib/Lib.xcodeproj",
+      "projectDirectory" : "$ROOT/Lib",
+      "targets" : [
+        "TARGET@v11_hash=c6a0366258c48e2583f96142c179a95c"
+      ]
+    },
+    "signature" : "PROJECT@v11_mod=d8917c4dd3c14ebf515c6c9490c8f11d_hash=43f3fbbf444f1288245f6376f072d3a0plugins=1OJSG6M1FOV3XYQCBH7Z29RZ0FPR9XDE1",
+    "type" : "project"
+  },
+  {
+    "contents" : {
+      "buildConfigurations" : [
+        {
+          "buildSettings" : {
+            "GENERATE_INFOPLIST_FILE" : "YES",
+            "PRODUCT_BUNDLE_IDENTIFIER" : "com.example.words",
+            "PRODUCT_NAME" : "$(TARGET_NAME)"
+          },
+          "guid" : "43f3fbbf444f1288245f6376f072d3a0c38af935366de9820b61ff1caaae47bb",
+          "name" : "Debug"
+        },
+        {
+          "buildSettings" : {
+            "GENERATE_INFOPLIST_FILE" : "YES",
+            "PRODUCT_BUNDLE_IDENTIFIER" : "com.example.words",
+            "PRODUCT_NAME" : "$(TARGET_NAME)"
+          },
+          "guid" : "43f3fbbf444f1288245f6376f072d3a0e62bcd75eeed64a3f8f8ce486f579c50",
+          "name" : "Release"
+        }
+      ],
+      "buildPhases" : [
+        {
+          "buildFiles" : [
+            {
+              "fileReference" : "43f3fbbf444f1288245f6376f072d3a0da49f9880a395e84e334af7c71acdeed",
+              "guid" : "43f3fbbf444f1288245f6376f072d3a0e081ae1662fb51f30c85552c6b25df5d"
+            }
+          ],
+          "guid" : "43f3fbbf444f1288245f6376f072d3a05e95d4069bd3e808561f5b5d3ef9fe1f",
+          "type" : "com.apple.buildphase.sources"
+        }
+      ],
+      "buildRules" : [
+
+      ],
+      "dependencies" : [
+
+      ],
+      "guid" : "43f3fbbf444f1288245f6376f072d3a004f02c78f71a27bb002b2500dbe548e6",
+      "name" : "Words",
+      "predominantSourceCodeLanguage" : "Xcode.SourceCodeLanguage.Swift",
+      "productReference" : {
+        "guid" : "43f3fbbf444f1288245f6376f072d3a0e8f68c5faf9d36d028e5f41fe3438136",
+        "name" : "Words.framework",
+        "type" : "product"
+      },
+      "productTypeIdentifier" : "com.apple.product-type.framework",
+      "provisioningSourceData" : [
+        {
+          "bundleIdentifierFromInfoPlist" : "$(PRODUCT_BUNDLE_IDENTIFIER)",
+          "configurationName" : "Debug",
+          "provisioningStyle" : 0
+        },
+        {
+          "bundleIdentifierFromInfoPlist" : "$(PRODUCT_BUNDLE_IDENTIFIER)",
+          "configurationName" : "Release",
+          "provisioningStyle" : 0
+        }
+      ],
+      "type" : "standard"
+    },
+    "signature" : "TARGET@v11_hash=c6a0366258c48e2583f96142c179a95c",
+    "type" : "target"
+  },
+  {
+    "contents" : {
+      "appPreferencesBuildSettings" : {
+
+      },
+      "buildConfigurations" : [
+        {
+          "baseConfigurationFileReference" : "5f623379b97fa42defb22d2e2d7ce66236038824ed05ba68963ff43fc1e47e18",
+          "buildSettings" : {
+            "IPHONEOS_DEPLOYMENT_TARGET" : "17.0",
+            "ONLY_ACTIVE_ARCH" : "YES",
+            "SDKROOT" : "iphoneos",
+            "SWIFT_VERSION" : "5.0"
+          },
+          "guid" : "5f623379b97fa42defb22d2e2d7ce66289113ff5ab30496a217d81eaeba66735",
+          "name" : "Debug"
+        },
+        {
+          "buildSettings" : {
+            "IPHONEOS_DEPLOYMENT_TARGET" : "17.0",
+            "SDKROOT" : "iphoneos",
+            "SWIFT_VERSION" : "5.0"
+          },
+          "guid" : "5f623379b97fa42defb22d2e2d7ce6627cff250235a104d6cd8bc1a43db5b0bd",
+          "name" : "Release"
+        },
+        {
+          "buildSettings" : {
+            "IPHONEOS_DEPLOYMENT_TARGET" : "17.0",
+            "SDKROOT" : "iphoneos",
+            "SWIFT_VERSION" : "5.0"
+          },
+          "guid" : "5f623379b97fa42defb22d2e2d7ce6621673041e05d3b65e402486cad7e52755",
+          "name" : "Release Beta"
+        }
+      ],
+      "classPrefix" : "",
+      "defaultConfigurationName" : "Release",
+      "developmentRegion" : "en",
+      "groupTree" : {
+        "children" : [
+          {
+            "fileType" : "sourcecode.c.h",
+            "guid" : "5f623379b97fa42defb22d2e2d7ce662de0bad4a690dfc4e036c715aa1541903",
+            "path" : "Old/Plain.h",
+            "sourceTree" : "<group>",
+            "type" : "file"
+          },
+          {
+            "fileType" : "text.xcconfig",
+            "guid" : "5f623379b97fa42defb22d2e2d7ce66236038824ed05ba68963ff43fc1e47e18",
+            "path" : "Settings/Base.xcconfig",
+            "sourceTree" : "<group>",
+            "type" : "file"
+          },
+          {
+            "children" : [
+              {
+                "fileTextEncoding" : "utf-8",
+                "fileType" : "sourcecode.c.c",
+                "guid" : "5f623379b97fa42defb22d2e2d7ce662806bc9a67bc1bc474172efb89cfe9d32",
+                "path" : "plain.c",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "fileType" : "text.plist.xml",
+                "guid" : "5f623379b97fa42defb22d2e2d7ce6622e62c4fa42548f1f3ce9c8d81ad4a4c8",
+                "path" : "Info.plist",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "fileType" : "image.jpeg",
+                "guid" : "5f623379b97fa42defb22d2e2d7ce662f9f3943a0ea25013f33c2672e4da057f",
+                "path" : "picture.jpg",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "fileType" : "text",
+                "guid" : "5f623379b97fa42defb22d2e2d7ce66229056b2ba1ee1a4928decf7d886400f8",
+                "path" : "embed.txt",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "children" : [
+                  {
+                    "fileType" : "text.plist.strings",
+                    "guid" : "5f623379b97fa42defb22d2e2d7ce6620496cd6577fb40c2b352d17a5f4d886f",
+                    "path" : "en.lproj/Texts.strings",
+                    "regionVariantName" : "en",
+                    "sourceTree" : "<group>",
+                    "type" : "file"
+                  },
+                  {
+                    "fileTextEncoding" : "utf-16be",
+                    "fileType" : "text.plist.strings",
+                    "guid" : "5f623379b97fa42defb22d2e2d7ce662c84a3284940d8cf719f61fae8c382c4e",
+                    "path" : "de.lproj/Texts.strings",
+                    "regionVariantName" : "de",
+                    "sourceTree" : "<group>",
+                    "type" : "file"
+                  }
+                ],
+                "guid" : "5f623379b97fa42defb22d2e2d7ce6624727147c2b309b4d7df4f129149dc84e",
+                "name" : "Texts.strings",
+                "path" : "",
+                "sourceTree" : "<group>",
+                "type" : "variantGroup"
+              },
+              {
+                "children" : [
+                  {
+                    "fileType" : "wrapper.xcdatamodel",
+                    "guid" : "5f623379b97fa42defb22d2e2d7ce66200585ff64c0091a7c16b9605e95136da",
+                    "path" : "Model.xcdatamodel",
+                    "sourceTree" : "<group>",
+                    "type" : "file"
+                  },
+                  {
+                    "fileType" : "wrapper.xcdatamodel",
+                    "guid" : "5f623379b97fa42defb22d2e2d7ce662dbd1b34013cb812a682f9cae4c5d0416",
+                    "path" : "Model 2.xcdatamodel",
+                    "sourceTree" : "<group>",
+                    "type" : "file"
+                  }
+                ],
+                "fileType" : "wrapper.xcdatamodeld",
+                "guid" : "5f623379b97fa42defb22d2e2d7ce662dccea9a4df1c8dac25aa04ab7785c309",
+                "name" : "Model.xcdatamodeld",
+                "path" : "Model.xcdatamodeld",
+                "sourceTree" : "<group>",
+                "type" : "versionGroup"
+              },
+              {
+                "guid" : "5f623379b97fa42defb22d2e2d7ce66203d37b9c84b6421a457c395c4a2d6807",
+                "name" : "Below",
+                "path" : "Shared/Below",
+                "sourceTree" : "SOURCE_ROOT",
+                "type" : "group"
+              }
+            ],
+            "guid" : "5f623379b97fa42defb22d2e2d7ce6627b831538f51340a63a3e45153f9e4fc2",
+            "name" : "Old files",
+            "path" : "Old",
+            "sourceTree" : "<group>",
+            "type" : "group"
+          },
+          {
+            "fileType" : "wrapper.framework",
+            "guid" : "5f623379b97fa42defb22d2e2d7ce66247accf42bae7c406305ecf8261417ad6",
+            "path" : "System/Library/Frameworks/MapKit.framework",
+            "sourceTree" : "SDKROOT",
+            "type" : "file"
+          },
+          {
+            "fileType" : "wrapper.framework",
+            "guid" : "5f623379b97fa42defb22d2e2d7ce662584775353aa084787b1b1ddec02dcb6f",
+            "path" : "Library/X.framework",
+            "sourceTree" : "DEVELOPER_DIR",
+            "type" : "file"
+          },
+          {
+            "fileType" : "archive.ar",
+            "guid" : "5f623379b97fa42defb22d2e2d7ce66203f6b07d507b698e56494c82c32af26d",
+            "path" : "lib/y.a",
+            "sourceTree" : "MY_ROOT",
+            "type" : "file"
+          },
+          {
+            "fileType" : "text",
+            "guid" : "5f623379b97fa42defb22d2e2d7ce6624299fd101ecc9346641aee7c105a5ce0",
+            "path" : "/tmp/absolute.txt",
+            "sourceTree" : "<absolute>",
+            "type" : "file"
+          },
+          {
+            "fileType" : "text",
+            "guid" : "5f623379b97fa42defb22d2e2d7ce662467ae3a7fe7710f86e589e5e4eacebd7",
+            "path" : "<odd> name.txt",
+            "sourceTree" : "<group>",
+            "type" : "file"
+          },
+          {
+            "children" : [
+              {
+                "fileType" : "sourcecode.swift",
+                "guid" : "jukQTA/iMhC7Vu04DYcqcesGRm21HIHyc9BO4QKvOVU=",
+                "path" : "App.swift",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "fileType" : "sourcecode.c.objc",
+                "guid" : "ij/jFMumPHxc7DVAvaXL/coz2UYm0RQZ+f44PCav5bI=",
+                "path" : "legacy.m",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "fileType" : "text",
+                "guid" : "arKivf1G9d60oySjuchLVF3UfxuUumSZHdoXz+qUypw=",
+                "path" : "mac.txt",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "fileType" : "text",
+                "guid" : "012cER1c3vLk307qvbXBb6c7rq5awEj4DUDrytBYico=",
+                "path" : "notes.txt",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "fileType" : "text.html",
+                "guid" : "GzpLdPoL/3m8lNMqHlXrPMa5MbZ/Jg4DxjMGXIzdmGw=",
+                "path" : "odd.data",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "fileType" : "text",
+                "guid" : "vy0guYot1XmkeTKvXQ97mRGjrEvyE0aH8wLb396clEA=",
+                "path" : "tagged.txt",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "fileType" : "sourcecode.c.objc",
+                "guid" : "I5LypXF2eULd+ty2M3k6vOtif+X6qCkGQBhKbu5pLN8=",
+                "path" : "unused.m",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "fileType" : "folder",
+                "guid" : "s5p34a2/9AQgE12g4iotSWWB1d2KXd3GoIk1nMPwqrU=",
+                "path" : "web",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              }
+            ],
+            "guid" : "5f623379b97fa42defb22d2e2d7ce662c81b834630bb27eb095f365bc64ad0bf",
+            "name" : "App",
+            "path" : "App",
+            "sourceTree" : "<group>",
+            "type" : "group"
+          },
+          {
+            "children" : [
+              {
+                "fileType" : "text",
+                "guid" : "3DhJi0fPTg4L3o61W5OCW2GW1eQsqn3Xnbunepn2vTo=",
+                "path" : "extra.txt",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "fileType" : "text",
+                "guid" : "hbVDE1MJG97oo5NYzzDEDv2i8PJzi32e9M1TFYz1gxs=",
+                "path" : "note.txt",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              }
+            ],
+            "guid" : "5f623379b97fa42defb22d2e2d7ce66280139127c0bd04dcf77a8a4173083d37",
+            "name" : "Shared",
+            "path" : "Shared",
+            "sourceTree" : "<group>",
+            "type" : "group"
+          },
+          {
+            "children" : [
+              {
+                "fileType" : "text.xcconfig",
+                "guid" : "NJ+CCjNgelPisK6Zs7WnZf3VzP6Gl6O1z6LHyfZTYYA=",
+                "path" : "Release.xcconfig",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              }
+            ],
+            "guid" : "5f623379b97fa42defb22d2e2d7ce662c04d1e51adfed80a3792dd3669505203",
+            "name" : "Deep",
+            "path" : "Settings/Deep",
+            "sourceTree" : "<group>",
+            "type" : "group"
+          },
+          {
+            "fileType" : "wrapper.pb-project",
+            "guid" : "5f623379b97fa42defb22d2e2d7ce662321d0d0b31cdf494cea0d1bdba0fa751",
+            "path" : "Lib/Lib.xcodeproj",
+            "sourceTree" : "<group>",
+            "type" : "file"
+          },
+          {
+            "fileType" : "wrapper",
+            "guid" : "5f623379b97fa42defb22d2e2d7ce6626d31448719fe2b0369cb6e4eba640992",
+            "path" : "Kit",
+            "sourceTree" : "<group>",
+            "type" : "file"
+          },
+          {
+            "guid" : "5f623379b97fa42defb22d2e2d7ce66277a91c7c04ba9fd023c8d31e855a4270",
+            "name" : "Products",
+            "path" : "",
+            "sourceTree" : "<group>",
+            "type" : "group"
+          }
+        ],
+        "guid" : "5f623379b97fa42defb22d2e2d7ce662df4e6c939c380b3917c225b59d34a19b",
+        "name" : "NewFormat",
+        "path" : "",
+        "sourceTree" : "<group>",
+        "type" : "group"
+      },
+      "guid" : "5f623379b97fa42defb22d2e2d7ce662",
+      "knownRegions" : [
+        "Base",
+        "de",
+        "en",
+        "fr"
+      ],
+      "path" : "$ROOT/NewFormat.xcodeproj",
+      "projectDirectory" : "$ROOT",
+      "targets" : [
+        "TARGET@v11_hash=729643528af4cf36d04f632b7f38dc6d",
+        "TARGET@v11_hash=0516f7d6c7c17f2aae35632ed4e51a40",
+        "TARGET@v11_hash=9c4af2066add6d318f87a8b7fe65d6a8",
+        "TARGET@v11_hash=d2965910fc7c9a7e29fbf1bc315c30e6"
+      ]
+    },
+    "signature" : "PROJECT@v11_mod=f7f1992003200f50bb02eba99cd26d2f_hash=5f623379b97fa42defb22d2e2d7ce662plugins=1OJSG6M1FOV3XYQCBH7Z29RZ0FPR9XDE1",
+    "type" : "project"
+  },
+  {
+    "contents" : {
+      "buildConfigurations" : [
+        {
+          "baseConfigurationFileReference" : "NJ+CCjNgelPisK6Zs7WnZf3VzP6Gl6O1z6LHyfZTYYA=",
+          "buildSettings" : {
+            "FLAG" : "other",
+            "GENERATE_INFOPLIST_FILE" : "YES",
+            "LIST" : "a b c",
+            "PRODUCT_BUNDLE_IDENTIFIER" : "com.example.newformat",
+            "PRODUCT_NAME" : "$(TARGET_NAME)"
+          },
+          "guid" : "5f623379b97fa42defb22d2e2d7ce662eea6fd3f146c7fcb44e03733d64a0360",
+          "name" : "Release"
+        },
+        {
+          "buildSettings" : {
+            "FLAG" : "other",
+            "GENERATE_INFOPLIST_FILE" : "YES",
+            "LIST" : "a b c",
+            "ONLY[sdk=iphoneos*]" : "device",
+            "PRODUCT_BUNDLE_IDENTIFIER" : "com.example.newformat",
+            "PRODUCT_NAME" : "$(TARGET_NAME)"
+          },
+          "guid" : "5f623379b97fa42defb22d2e2d7ce662590b91544930833e51d7fe26b222b2f1",
+          "name" : "Debug"
+        },
+        {
+          "buildSettings" : {
+            "FLAG" : "other",
+            "GENERATE_INFOPLIST_FILE" : "YES",
+            "LIST" : "a b c",
+            "PRODUCT_BUNDLE_IDENTIFIER" : "com.example.newformat",
+            "PRODUCT_NAME" : "$(TARGET_NAME)"
+          },
+          "guid" : "5f623379b97fa42defb22d2e2d7ce662b67851370162d5dbb695ef622cb74b80",
+          "name" : "Release Beta"
+        }
+      ],
+      "buildPhases" : [
+        {
+          "buildFiles" : [
+            {
+              "fileReference" : "5f623379b97fa42defb22d2e2d7ce662de0bad4a690dfc4e036c715aa1541903",
+              "guid" : "5f623379b97fa42defb22d2e2d7ce662aec1d9611181e8fbd1db5c902809e674",
+              "headerVisibility" : "public"
+            }
+          ],
+          "guid" : "5f623379b97fa42defb22d2e2d7ce66231d34ff04a40b36b068d2c3fa84c392b",
+          "type" : "com.apple.buildphase.headers"
+        },
+        {
+          "buildFiles" : [
+            {
+              "fileReference" : "jukQTA/iMhC7Vu04DYcqcesGRm21HIHyc9BO4QKvOVU=",
+              "guid" : "Jbv3bHdY61zYdMY4DNeIXYC+U8ZV4qpv5ASJxit7X4Y="
+            },
+            {
+              "additionalCompilerOptions" : "-DVALUE=1",
+              "fileReference" : "ij/jFMumPHxc7DVAvaXL/coz2UYm0RQZ+f44PCav5bI=",
+              "guid" : "Ga0BS6IX3o0lTEnl/YQdUEiCe9hQjgeSed/9ezXLUwM="
+            },
+            {
+              "additionalCompilerOptions" : "-DPLAIN=1 -Wall",
+              "fileReference" : "5f623379b97fa42defb22d2e2d7ce662806bc9a67bc1bc474172efb89cfe9d32",
+              "guid" : "5f623379b97fa42defb22d2e2d7ce6629ef2f3ef0bab504692e5a23fcfeaf410"
+            }
+          ],
+          "guid" : "5f623379b97fa42defb22d2e2d7ce662368bd419d6ac72c8f4acbb030afba794",
+          "type" : "com.apple.buildphase.sources"
+        },
+        {
+          "buildFiles" : [
+            {
+              "guid" : "5f623379b97fa42defb22d2e2d7ce662b562a8d51128a88bc76b6117476cbb0c",
+              "platformFilters" : [
+                {
+                  "platform" : "ios"
+                }
+              ],
+              "targetReference" : "PACKAGE-PRODUCT:kit_Kit.Kit"
+            },
+            {
+              "fileReference" : "5f623379b97fa42defb22d2e2d7ce66247accf42bae7c406305ecf8261417ad6",
+              "guid" : "5f623379b97fa42defb22d2e2d7ce6621f1917fb4a0509588438a925c630f3be",
+              "shouldLinkWeakly" : "true"
+            },
+            {
+              "guid" : "5f623379b97fa42defb22d2e2d7ce6627fb5f5ec62a231ba5575e05defa9f811",
+              "targetReference" : "43f3fbbf444f1288245f6376f072d3a004f02c78f71a27bb002b2500dbe548e6"
+            }
+          ],
+          "guid" : "5f623379b97fa42defb22d2e2d7ce6622ff68efb1074943c0830a96c7a3060bc",
+          "type" : "com.apple.buildphase.frameworks"
+        },
+        {
+          "buildFiles" : [
+            {
+              "fileReference" : "5f623379b97fa42defb22d2e2d7ce6624727147c2b309b4d7df4f129149dc84e",
+              "guid" : "5f623379b97fa42defb22d2e2d7ce66239c280594b4cdb3dc59f9aab5f329558"
+            },
+            {
+              "fileReference" : "arKivf1G9d60oySjuchLVF3UfxuUumSZHdoXz+qUypw=",
+              "guid" : "DJWCM9QlU6l/zqdA0hrJHVlB1sTF9zqclAEwEVF+AnI=",
+              "platformFilters" : [
+                {
+                  "platform" : "macos"
+                }
+              ]
+            },
+            {
+              "fileReference" : "012cER1c3vLk307qvbXBb6c7rq5awEj4DUDrytBYico=",
+              "guid" : "kNNh2tn3oRdpNWZueY0vFiH0f4q14eylHEkiNMrn0/s="
+            },
+            {
+              "fileReference" : "GzpLdPoL/3m8lNMqHlXrPMa5MbZ/Jg4DxjMGXIzdmGw=",
+              "guid" : "s7AsyoBRnB4RYmjVjF4uu9oHl+9ivhMzzllhJbGwufQ="
+            },
+            {
+              "fileReference" : "hbVDE1MJG97oo5NYzzDEDv2i8PJzi32e9M1TFYz1gxs=",
+              "guid" : "z9Tk5S5TPJKT5E6rnh6QJUBHK8esAMqx+lxZAFXixG0="
+            },
+            {
+              "assetTags" : [
+                "later"
+              ],
+              "fileReference" : "vy0guYot1XmkeTKvXQ97mRGjrEvyE0aH8wLb396clEA=",
+              "guid" : "xSUDdQkS5SCQ40Lsy+1J9KcKuFcqpwup0rcukEpWaSE="
+            },
+            {
+              "fileReference" : "s5p34a2/9AQgE12g4iotSWWB1d2KXd3GoIk1nMPwqrU=",
+              "guid" : "eLw7CX4/VE4dgkK8tohQzcXfY9zohW1inlVpDiAzFcA="
+            },
+            {
+              "assetTags" : [
+                "one",
+                "two"
+              ],
+              "fileReference" : "5f623379b97fa42defb22d2e2d7ce662f9f3943a0ea25013f33c2672e4da057f",
+              "guid" : "5f623379b97fa42defb22d2e2d7ce6626c591078fbb1f3fda32c0e4bf672dd3b"
+            }
+          ],
+          "guid" : "5f623379b97fa42defb22d2e2d7ce6627b7a684f5035d7aad0f47d63ce627896",
+          "type" : "com.apple.buildphase.resources"
+        },
+        {
+          "buildFiles" : [
+            {
+              "codeSignOnCopy" : "true",
+              "guid" : "5f623379b97fa42defb22d2e2d7ce662bf5295e62ae344e14ffc335d815e684d",
+              "removeHeadersOnCopy" : "true",
+              "targetReference" : "43f3fbbf444f1288245f6376f072d3a004f02c78f71a27bb002b2500dbe548e6"
+            },
+            {
+              "codeSignOnCopy" : "true",
+              "fileReference" : "5f623379b97fa42defb22d2e2d7ce66229056b2ba1ee1a4928decf7d886400f8",
+              "guid" : "5f623379b97fa42defb22d2e2d7ce662b2db39ed08e38b892e0d19edc564d756",
+              "platformFilters" : [
+                {
+                  "platform" : "ios"
+                }
+              ]
+            }
+          ],
+          "destinationSubfolder" : "$(FRAMEWORKS_FOLDER_PATH)",
+          "destinationSubpath" : "",
+          "guid" : "5f623379b97fa42defb22d2e2d7ce662faa358cc61a1faa979dc0b9386a1d2b5",
+          "type" : "com.apple.buildphase.copy-files"
+        },
+        {
+          "buildFiles" : [
+            {
+              "fileReference" : "5f623379b97fa42defb22d2e2d7ce66229056b2ba1ee1a4928decf7d886400f8",
+              "guid" : "5f623379b97fa42defb22d2e2d7ce662689c17a7179b66da75faac3fc512942a",
+              "removeHeadersOnCopy" : "true"
+            }
+          ],
+          "destinationSubfolder" : "$(UNLOCALIZED_RESOURCES_FOLDER_PATH)",
+          "destinationSubpath" : "texts",
+          "guid" : "5f623379b97fa42defb22d2e2d7ce662927900c3b3aa91f6dc25fcdcad56cdc0",
+          "runOnlyForDeploymentPostprocessing" : "true",
+          "type" : "com.apple.buildphase.copy-files"
+        },
+        {
+          "alwaysOutOfDate" : "true",
+          "alwaysRunForInstallHdrs" : "false",
+          "buildFiles" : [
+
+          ],
+          "dependencyFileFormat" : "makefile",
+          "dependencyFilePaths" : [
+            "$(DERIVED_FILE_DIR)/d"
+          ],
+          "emitEnvironment" : "true",
+          "guid" : "5f623379b97fa42defb22d2e2d7ce662faef8998efa1338c4697638052c0f713",
+          "inputFileListPaths" : [
+            "i.xcfilelist"
+          ],
+          "inputFilePaths" : [
+            "$(SRCROOT)/i"
+          ],
+          "name" : "Lists",
+          "originalObjectID" : "C9B816C4D7601F0587CF54EB",
+          "outputFileListPaths" : [
+            "o.xcfilelist"
+          ],
+          "outputFilePaths" : [
+            "$(DERIVED_FILE_DIR)/o"
+          ],
+          "runOnlyForDeploymentPostprocessing" : "true",
+          "sandboxingOverride" : "basedOnBuildSetting",
+          "scriptContents" : "echo one\necho two",
+          "shellPath" : "/bin/zsh",
+          "type" : "com.apple.buildphase.shell-script"
+        },
+        {
+          "alwaysOutOfDate" : "false",
+          "alwaysRunForInstallHdrs" : "false",
+          "buildFiles" : [
+
+          ],
+          "emitEnvironment" : "false",
+          "guid" : "5f623379b97fa42defb22d2e2d7ce662fa1373a15506d2e3a14f1c17b9167f07",
+          "inputFileListPaths" : [
+
+          ],
+          "inputFilePaths" : [
+
+          ],
+          "name" : "Run Script",
+          "originalObjectID" : "07B47340538B25C26ADDA781",
+          "outputFileListPaths" : [
+
+          ],
+          "outputFilePaths" : [
+
+          ],
+          "sandboxingOverride" : "basedOnBuildSetting",
+          "scriptContents" : "echo three\n",
+          "shellPath" : "/bin/sh",
+          "type" : "com.apple.buildphase.shell-script"
+        }
+      ],
+      "buildRules" : [
+        {
+          "compilerSpecificationIdentifier" : "com.apple.compilers.proxy.script",
+          "dependencyFileFormat" : "makefile",
+          "dependencyFilePaths" : [
+            "$(DERIVED_FILE_DIR)/r.d"
+          ],
+          "filePatterns" : "*.foo",
+          "fileTypeIdentifier" : "pattern.proxy",
+          "guid" : "5f623379b97fa42defb22d2e2d7ce662647a6a2c8d8cdfaf5597533f8be10d6d",
+          "inputFileListPaths" : [
+            "il.xcfilelist"
+          ],
+          "inputFilePaths" : [
+            "$(SRCROOT)/i"
+          ],
+          "name" : "r",
+          "outputFileListPaths" : [
+            "ol.xcfilelist"
+          ],
+          "outputFilePaths" : [
+            "$(DERIVED_FILE_DIR)/$(INPUT_FILE_BASE).c"
+          ],
+          "outputFilesCompilerFlags" : [
+            [
+              "-DFOO"
+            ]
+          ],
+          "runOncePerArchitecture" : "false",
+          "scriptContents" : "echo a\necho b\n"
+        }
+      ],
+      "dependencies" : [
+        {
+          "guid" : "5f623379b97fa42defb22d2e2d7ce662fc8995d7d0daac86801b7b3d8f220757",
+          "name" : "Generate",
+          "platformFilters" : [
+            {
+              "platform" : "ios"
+            }
+          ]
+        },
+        {
+          "guid" : "43f3fbbf444f1288245f6376f072d3a004f02c78f71a27bb002b2500dbe548e6",
+          "name" : "Words (from Lib.xcodeproj)"
+        },
+        {
+          "guid" : "PACKAGE-PRODUCT:kit_Lint.Lint",
+          "name" : "Lint"
+        },
+        {
+          "guid" : "PACKAGE-PRODUCT:kit_Kit.Kit",
+          "name" : "Kit",
+          "platformFilters" : [
+            {
+              "platform" : "ios"
+            }
+          ]
+        }
+      ],
+      "guid" : "5f623379b97fa42defb22d2e2d7ce662cb6173682b0e32fbb74c889aa5e1ae09",
+      "name" : "NewFormat",
+      "predominantSourceCodeLanguage" : "Xcode.SourceCodeLanguage.C",
+      "productReference" : {
+        "guid" : "5f623379b97fa42defb22d2e2d7ce6621d50d657a5e4eb62bd0c4c42b1b10184",
+        "name" : "NewFormat.app",
+        "type" : "product"
+      },
+      "productTypeIdentifier" : "com.apple.product-type.application",
+      "provisioningSourceData" : [
+        {
+          "bundleIdentifierFromInfoPlist" : "$(PRODUCT_BUNDLE_IDENTIFIER)",
+          "configurationName" : "Release",
+          "provisioningStyle" : 0
+        },
+        {
+          "bundleIdentifierFromInfoPlist" : "$(PRODUCT_BUNDLE_IDENTIFIER)",
+          "configurationName" : "Debug",
+          "provisioningStyle" : 0
+        },
+        {
+          "bundleIdentifierFromInfoPlist" : "$(PRODUCT_BUNDLE_IDENTIFIER)",
+          "configurationName" : "Release Beta",
+          "provisioningStyle" : 0
+        }
+      ],
+      "type" : "standard"
+    },
+    "signature" : "TARGET@v11_hash=729643528af4cf36d04f632b7f38dc6d",
+    "type" : "target"
+  },
+  {
+    "contents" : {
+      "buildConfigurations" : [
+        {
+          "buildSettings" : {
+            "PRODUCT_NAME" : "$(TARGET_NAME)"
+          },
+          "guid" : "5f623379b97fa42defb22d2e2d7ce662e5a9f92d51908d1e956fe813f5914a23",
+          "name" : "Debug"
+        },
+        {
+          "buildSettings" : {
+            "PRODUCT_NAME" : "$(TARGET_NAME)"
+          },
+          "guid" : "5f623379b97fa42defb22d2e2d7ce6623b91fd7c92120d3df803f805b0d8e421",
+          "name" : "Release"
+        },
+        {
+          "buildSettings" : {
+            "PRODUCT_NAME" : "$(TARGET_NAME)"
+          },
+          "guid" : "5f623379b97fa42defb22d2e2d7ce662a2e9133ef02420c910ca566fd33065d4",
+          "name" : "Release Beta"
+        }
+      ],
+      "buildPhases" : [
+        {
+          "buildFiles" : [
+
+          ],
+          "guid" : "5f623379b97fa42defb22d2e2d7ce662927af130410154b3f350d02d15552f97",
+          "type" : "com.apple.buildphase.sources"
+        },
+        {
+          "buildFiles" : [
+            {
+              "fileReference" : "3DhJi0fPTg4L3o61W5OCW2GW1eQsqn3Xnbunepn2vTo=",
+              "guid" : "XOqtY/rZG0BHF+4iHVcDcRWiuhGrITMzix7hdLZ4v9Y="
+            },
+            {
+              "fileReference" : "hbVDE1MJG97oo5NYzzDEDv2i8PJzi32e9M1TFYz1gxs=",
+              "guid" : "Z24htcK4AOro0O6p3iAmOFt16HHtJ0BNuiBrlytXTWs="
+            }
+          ],
+          "guid" : "5f623379b97fa42defb22d2e2d7ce662f126c64bb40ed81431d2d2dab2ebe217",
+          "type" : "com.apple.buildphase.resources"
+        }
+      ],
+      "buildRules" : [
+
+      ],
+      "dependencies" : [
+        {
+          "guid" : "5f623379b97fa42defb22d2e2d7ce662cb6173682b0e32fbb74c889aa5e1ae09",
+          "name" : "NewFormat"
+        }
+      ],
+      "guid" : "5f623379b97fa42defb22d2e2d7ce6629f04ddadbfbf7e02c5a18a4b027627c9",
+      "name" : "Tests",
+      "performanceTestsBaselinesPath" : "$ROOT/NewFormat.xcodeproj/xcshareddata/xcbaselines/000000000000000000000003.xcbaseline",
+      "productReference" : {
+        "guid" : "5f623379b97fa42defb22d2e2d7ce6629a6bd79bf0c83d6318d78cfcde0fd776",
+        "name" : "Tests.xctest",
+        "type" : "product"
+      },
+      "productTypeIdentifier" : "com.apple.product-type.bundle.unit-test",
+      "provisioningSourceData" : [
+        {
+          "bundleIdentifierFromInfoPlist" : "",
+          "configurationName" : "Debug",
+          "provisioningStyle" : 0
+        },
+        {
+          "bundleIdentifierFromInfoPlist" : "",
+          "configurationName" : "Release",
+          "provisioningStyle" : 0
+        },
+        {
+          "bundleIdentifierFromInfoPlist" : "",
+          "configurationName" : "Release Beta",
+          "provisioningStyle" : 0
+        }
+      ],
+      "type" : "standard"
+    },
+    "signature" : "TARGET@v11_hash=0516f7d6c7c17f2aae35632ed4e51a40",
+    "type" : "target"
+  },
+  {
+    "contents" : {
+      "buildConfigurations" : [
+        {
+          "buildSettings" : {
+
+          },
+          "guid" : "5f623379b97fa42defb22d2e2d7ce6629407c4fd4f0d138d0641b6201f944977",
+          "name" : "Debug"
+        },
+        {
+          "buildSettings" : {
+
+          },
+          "guid" : "5f623379b97fa42defb22d2e2d7ce66296fd53c59b1e2b42a1334762dda4110a",
+          "name" : "Release"
+        },
+        {
+          "buildSettings" : {
+
+          },
+          "guid" : "5f623379b97fa42defb22d2e2d7ce66237da6c6ad586e3cfd82a3cee1647046f",
+          "name" : "Release Beta"
+        }
+      ],
+      "buildPhases" : [
+
+      ],
+      "buildRules" : [
+
+      ],
+      "dependencies" : [
+
+      ],
+      "guid" : "5f623379b97fa42defb22d2e2d7ce662fc8995d7d0daac86801b7b3d8f220757",
+      "name" : "Generate",
+      "provisioningSourceData" : [
+        {
+          "bundleIdentifierFromInfoPlist" : "",
+          "configurationName" : "Debug",
+          "provisioningStyle" : 0
+        },
+        {
+          "bundleIdentifierFromInfoPlist" : "",
+          "configurationName" : "Release",
+          "provisioningStyle" : 0
+        },
+        {
+          "bundleIdentifierFromInfoPlist" : "",
+          "configurationName" : "Release Beta",
+          "provisioningStyle" : 0
+        }
+      ],
+      "type" : "aggregate"
+    },
+    "signature" : "TARGET@v11_hash=9c4af2066add6d318f87a8b7fe65d6a8",
+    "type" : "target"
+  },
+  {
+    "contents" : {
+      "arguments" : "$(ACTION)",
+      "buildConfigurations" : [
+        {
+          "buildSettings" : {
+
+          },
+          "guid" : "5f623379b97fa42defb22d2e2d7ce66258aa96f3418b559d0efe170c485bbf85",
+          "name" : "Debug"
+        },
+        {
+          "buildSettings" : {
+
+          },
+          "guid" : "5f623379b97fa42defb22d2e2d7ce66223ee260175f308802d47939c82902077",
+          "name" : "Release"
+        },
+        {
+          "buildSettings" : {
+
+          },
+          "guid" : "5f623379b97fa42defb22d2e2d7ce662013158d4d64dfaadc3cae625590dac69",
+          "name" : "Release Beta"
+        }
+      ],
+      "dependencies" : [
+
+      ],
+      "guid" : "5f623379b97fa42defb22d2e2d7ce6622878cdfbaa5fcb5fa30c8485a83dfb14",
+      "name" : "Make",
+      "passBuildSettingsInEnvironment" : "false",
+      "toolPath" : "/usr/bin/make",
+      "type" : "external",
+      "workingDirectory" : "sub"
+    },
+    "signature" : "TARGET@v11_hash=d2965910fc7c9a7e29fbf1bc315c30e6",
+    "type" : "target"
+  },
+  {
+    "contents" : {
+      "buildConfigurations" : [
+        {
+          "buildSettings" : {
+            "CLANG_ENABLE_MODULES[__platform_filter=driverkit]" : "YES",
+            "CLANG_ENABLE_MODULES[__platform_filter=ios-maccatalyst]" : "YES",
+            "CLANG_ENABLE_MODULES[__platform_filter=ios;ios-simulator]" : "YES",
+            "CLANG_ENABLE_MODULES[__platform_filter=macos]" : "YES",
+            "CLANG_ENABLE_MODULES[__platform_filter=tvos;tvos-simulator]" : "YES",
+            "CLANG_ENABLE_MODULES[__platform_filter=watchos;watchos-simulator]" : "YES",
+            "CLANG_ENABLE_MODULES[__platform_filter=xros;xros-simulator]" : "YES",
+            "CODE_SIGN_IDENTITY" : "",
+            "CODE_SIGNING_REQUIRED" : "NO",
+            "COMPILER_WORKING_DIRECTORY" : "$(WORKSPACE_DIR)",
+            "COPY_PHASE_STRIP" : "NO",
+            "DEBUG_INFORMATION_FORMAT" : "dwarf",
+            "DRIVERKIT_DEPLOYMENT_TARGET" : "21.0",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=driverkit]" : "@rpath",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=ios-maccatalyst]" : "@rpath",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=ios;ios-simulator]" : "@rpath",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=macos]" : "@rpath",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=tvos;tvos-simulator]" : "@rpath",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=watchos;watchos-simulator]" : "@rpath",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=xros;xros-simulator]" : "@rpath",
+            "ENABLE_NS_ASSERTIONS" : "YES",
+            "ENABLE_TESTABILITY" : "YES",
+            "ENABLE_TESTING_SEARCH_PATHS" : "YES",
+            "ENTITLEMENTS_REQUIRED" : "NO",
+            "GCC_OPTIMIZATION_LEVEL" : "0",
+            "GCC_PREPROCESSOR_DEFINITIONS" : [
+              "$(inherited)",
+              "SWIFT_PACKAGE",
+              "DEBUG=1"
+            ],
+            "INDEX_ENABLE_DATA_STORE" : "YES",
+            "IPHONEOS_DEPLOYMENT_TARGET" : "15.0",
+            "IPHONEOS_DEPLOYMENT_TARGET[__platform_filter=ios-maccatalyst]" : "15.0",
+            "KEEP_PRIVATE_EXTERNS" : "NO",
+            "LIBTOOL_NO_WARNING_FOR_NO_SYMBOLS" : "YES",
+            "LINKER_DRIVER" : "auto",
+            "MACOSX_DEPLOYMENT_TARGET" : "12.0",
+            "ONLY_ACTIVE_ARCH" : "YES",
+            "OTHER_CFLAGS" : [
+              "$(inherited)",
+              "-DXcode"
+            ],
+            "OTHER_LDRFLAGS" : [
+
+            ],
+            "OTHER_SWIFT_FLAGS" : [
+              "$(inherited)",
+              "-DXcode"
+            ],
+            "PRODUCT_NAME" : "$(TARGET_NAME)",
+            "SKIP_INSTALL" : "YES",
+            "SUPPORTED_PLATFORMS" : [
+              "$(AVAILABLE_PLATFORMS)"
+            ],
+            "SWIFT_ACTIVE_COMPILATION_CONDITIONS" : [
+              "$(inherited)",
+              "SWIFT_PACKAGE",
+              "DEBUG"
+            ],
+            "SWIFT_INSTALL_OBJC_HEADER" : "NO",
+            "SWIFT_OBJC_INTERFACE_HEADER_NAME" : "",
+            "SWIFT_OPTIMIZATION_LEVEL" : "-Onone",
+            "TARGETED_DEVICE_FAMILY" : "1,2,3,4,6,7",
+            "TVOS_DEPLOYMENT_TARGET" : "15.0",
+            "USE_HEADERMAP" : "NO",
+            "WATCHOS_DEPLOYMENT_TARGET" : "9.0",
+            "XROS_DEPLOYMENT_TARGET" : "1.0"
+          },
+          "guid" : "PACKAGE:kit::BUILDCONFIG_0",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+
+            }
+          },
+          "name" : "Debug"
+        },
+        {
+          "buildSettings" : {
+            "CLANG_ENABLE_MODULES[__platform_filter=driverkit]" : "YES",
+            "CLANG_ENABLE_MODULES[__platform_filter=ios-maccatalyst]" : "YES",
+            "CLANG_ENABLE_MODULES[__platform_filter=ios;ios-simulator]" : "YES",
+            "CLANG_ENABLE_MODULES[__platform_filter=macos]" : "YES",
+            "CLANG_ENABLE_MODULES[__platform_filter=tvos;tvos-simulator]" : "YES",
+            "CLANG_ENABLE_MODULES[__platform_filter=watchos;watchos-simulator]" : "YES",
+            "CLANG_ENABLE_MODULES[__platform_filter=xros;xros-simulator]" : "YES",
+            "CODE_SIGN_IDENTITY" : "",
+            "CODE_SIGNING_REQUIRED" : "NO",
+            "COMPILER_WORKING_DIRECTORY" : "$(WORKSPACE_DIR)",
+            "COPY_PHASE_STRIP" : "YES",
+            "DEBUG_INFORMATION_FORMAT" : "dwarf-with-dsym",
+            "DEPLOYMENT_POSTPROCESSING" : "YES",
+            "DRIVERKIT_DEPLOYMENT_TARGET" : "21.0",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=driverkit]" : "@rpath",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=ios-maccatalyst]" : "@rpath",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=ios;ios-simulator]" : "@rpath",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=macos]" : "@rpath",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=tvos;tvos-simulator]" : "@rpath",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=watchos;watchos-simulator]" : "@rpath",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=xros;xros-simulator]" : "@rpath",
+            "ENABLE_TESTING_SEARCH_PATHS" : "YES",
+            "ENTITLEMENTS_REQUIRED" : "NO",
+            "GCC_OPTIMIZATION_LEVEL" : "s",
+            "GCC_PREPROCESSOR_DEFINITIONS" : [
+              "$(inherited)",
+              "SWIFT_PACKAGE"
+            ],
+            "IPHONEOS_DEPLOYMENT_TARGET" : "15.0",
+            "IPHONEOS_DEPLOYMENT_TARGET[__platform_filter=ios-maccatalyst]" : "15.0",
+            "KEEP_PRIVATE_EXTERNS" : "NO",
+            "LIBTOOL_NO_WARNING_FOR_NO_SYMBOLS" : "YES",
+            "LINKER_DRIVER" : "auto",
+            "MACOSX_DEPLOYMENT_TARGET" : "12.0",
+            "OTHER_CFLAGS" : [
+              "$(inherited)",
+              "-DXcode"
+            ],
+            "OTHER_LDRFLAGS" : [
+
+            ],
+            "OTHER_SWIFT_FLAGS" : [
+              "$(inherited)",
+              "-DXcode"
+            ],
+            "PRODUCT_NAME" : "$(TARGET_NAME)",
+            "SKIP_INSTALL" : "YES",
+            "SUPPORTED_PLATFORMS" : [
+              "$(AVAILABLE_PLATFORMS)"
+            ],
+            "SWIFT_ACTIVE_COMPILATION_CONDITIONS" : [
+              "$(inherited)",
+              "SWIFT_PACKAGE"
+            ],
+            "SWIFT_INSTALL_OBJC_HEADER" : "NO",
+            "SWIFT_OBJC_INTERFACE_HEADER_NAME" : "",
+            "SWIFT_OPTIMIZATION_LEVEL" : "-Owholemodule",
+            "TARGETED_DEVICE_FAMILY" : "1,2,3,4,6,7",
+            "TVOS_DEPLOYMENT_TARGET" : "15.0",
+            "USE_HEADERMAP" : "NO",
+            "WATCHOS_DEPLOYMENT_TARGET" : "9.0",
+            "XROS_DEPLOYMENT_TARGET" : "1.0"
+          },
+          "guid" : "PACKAGE:kit::BUILDCONFIG_1",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+
+            }
+          },
+          "name" : "Release"
+        }
+      ],
+      "defaultConfigurationName" : "Release",
+      "groupTree" : {
+        "children" : [
+          {
+            "children" : [
+
+            ],
+            "guid" : "PACKAGE:kit::MAINGROUP::REF_0",
+            "name" : "AdditionalFiles",
+            "path" : "/",
+            "sourceTree" : "<absolute>",
+            "type" : "group"
+          },
+          {
+            "children" : [
+
+            ],
+            "guid" : "PACKAGE:kit::MAINGROUP::REF_1",
+            "name" : "Binaries",
+            "path" : "/",
+            "sourceTree" : "<absolute>",
+            "type" : "group"
+          },
+          {
+            "children" : [
+              {
+                "fileType" : "sourcecode.swift",
+                "guid" : "PACKAGE:kit::MAINGROUP::REF_2::REF_0",
+                "name" : "Kit.swift",
+                "path" : "Kit.swift",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              }
+            ],
+            "guid" : "PACKAGE:kit::MAINGROUP::REF_2",
+            "name" : "$ROOT/Kit/Sources/Kit",
+            "path" : "$ROOT/Kit/Sources/Kit",
+            "sourceTree" : "<absolute>",
+            "type" : "group"
+          },
+          {
+            "children" : [
+              {
+                "fileType" : "sourcecode.swift",
+                "guid" : "PACKAGE:kit::MAINGROUP::REF_3::REF_0",
+                "name" : "Kit.swift",
+                "path" : "Kit.swift",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              }
+            ],
+            "guid" : "PACKAGE:kit::MAINGROUP::REF_3",
+            "name" : "$ROOT/Kit/Sources/Kit",
+            "path" : "$ROOT/Kit/Sources/Kit",
+            "sourceTree" : "<absolute>",
+            "type" : "group"
+          }
+        ],
+        "guid" : "PACKAGE:kit::MAINGROUP",
+        "name" : "",
+        "path" : "",
+        "sourceTree" : "<group>",
+        "type" : "group"
+      },
+      "guid" : "PACKAGE:kit",
+      "path" : "$ROOT/Kit/Package.swift",
+      "projectDirectory" : "$ROOT/Kit",
+      "projectIsPackage" : "true",
+      "projectName" : "Kit",
+      "targets" : [
+        "TARGET@v12_hash=62e6f9b65b58a3cff9e8a475887f2a49",
+        "TARGET@v12_hash=ced484921449236dd50af2cb09fb6171",
+        "TARGET@v12_hash=b174d15db641061bd4de31ff4efe5728",
+        "TARGET@v12_hash=9f1921db60f1b8634ef89d4d3939706f",
+        "TARGET@v12_hash=1c32dc2e8218a0ff0ff6855e8d87bcc6",
+        "TARGET@v12_hash=ba4384682f2a3217e8da34fe63f9849a"
+      ]
+    },
+    "signature" : "PACKAGE@v12_hash=650e1b924832357eb6a51c3f8d40ba63",
+    "type" : "project"
+  },
+  {
+    "contents" : {
+      "approvedByUser" : "true",
+      "buildConfigurations" : [
+        {
+          "buildSettings" : {
+            "SDK_VARIANT" : "auto",
+            "SDKROOT" : "auto",
+            "USES_SWIFTPM_UNSAFE_FLAGS" : "NO"
+          },
+          "guid" : "PACKAGE-PRODUCT:kit_Kit.Kit::BUILDCONFIG_0",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+
+            }
+          },
+          "name" : "Debug"
+        },
+        {
+          "buildSettings" : {
+            "SDK_VARIANT" : "auto",
+            "SDKROOT" : "auto",
+            "USES_SWIFTPM_UNSAFE_FLAGS" : "NO"
+          },
+          "guid" : "PACKAGE-PRODUCT:kit_Kit.Kit::BUILDCONFIG_1",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+
+            }
+          },
+          "name" : "Release"
+        }
+      ],
+      "customTasks" : [
+
+      ],
+      "dependencies" : [
+        {
+          "guid" : "PACKAGE-TARGET:Kit",
+          "platformFilters" : [
+
+          ]
+        }
+      ],
+      "dynamicTargetVariantGuid" : "PACKAGE-PRODUCT:kit_Kit.Kit-1DFD5283-dynamic",
+      "frameworksBuildPhase" : {
+        "buildFiles" : [
+          {
+            "guid" : "PACKAGE-PRODUCT:kit_Kit.Kit::BUILDPHASE_0::0",
+            "platformFilters" : [
+
+            ],
+            "targetReference" : "PACKAGE-TARGET:Kit"
+          }
+        ],
+        "guid" : "PACKAGE-PRODUCT:kit_Kit.Kit::BUILDPHASE_0",
+        "type" : "com.apple.buildphase.frameworks"
+      },
+      "guid" : "PACKAGE-PRODUCT:kit_Kit.Kit",
+      "name" : "Kit-product",
+      "type" : "packageProduct"
+    },
+    "signature" : "TARGET@v12_hash=62e6f9b65b58a3cff9e8a475887f2a49",
+    "type" : "target"
+  },
+  {
+    "contents" : {
+      "buildConfigurations" : [
+        {
+          "buildSettings" : {
+            "SDK_VARIANT" : "auto",
+            "SDKROOT" : "auto"
+          },
+          "guid" : "PACKAGE-PRODUCT:kit_Lint.Lint::BUILDCONFIG_0",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+
+            }
+          },
+          "name" : "Debug"
+        },
+        {
+          "buildSettings" : {
+            "SDK_VARIANT" : "auto",
+            "SDKROOT" : "auto"
+          },
+          "guid" : "PACKAGE-PRODUCT:kit_Lint.Lint::BUILDCONFIG_1",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+
+            }
+          },
+          "name" : "Release"
+        }
+      ],
+      "buildPhases" : [
+
+      ],
+      "buildRules" : [
+
+      ],
+      "customTasks" : [
+
+      ],
+      "dependencies" : [
+        {
+          "guid" : "PACKAGE-TARGET:Lint",
+          "platformFilters" : [
+
+          ]
+        }
+      ],
+      "guid" : "PACKAGE-PRODUCT:kit_Lint.Lint",
+      "name" : "Lint-product",
+      "type" : "aggregate"
+    },
+    "signature" : "TARGET@v12_hash=b174d15db641061bd4de31ff4efe5728",
+    "type" : "target"
+  },
+  {
+    "contents" : {
+      "approvedByUser" : "true",
+      "buildConfigurations" : [
+        {
+          "buildSettings" : {
+            "DEFINES_MODULE" : "YES",
+            "GENERATE_PRELINK_OBJECT_FILE" : "NO",
+            "MODULEMAP_FILE_CONTENTS" : "module Kit {\nheader \"Kit-Swift.h\"\nexport *\n}",
+            "MODULEMAP_PATH" : "$(GENERATED_MODULEMAP_DIR)/Kit.modulemap",
+            "PACKAGE_RESOURCE_TARGET_KIND" : "regular",
+            "PRODUCT_BUNDLE_IDENTIFIER" : "kit.Kit",
+            "PRODUCT_MODULE_NAME" : "Kit",
+            "PRODUCT_NAME" : "$(TARGET_NAME)",
+            "SDK_VARIANT" : "auto",
+            "SDKROOT" : "auto",
+            "STRIP_INSTALLED_PRODUCT" : "NO",
+            "SUPPORTS_TEXT_BASED_API" : "NO",
+            "SWIFT_ACTIVE_COMPILATION_CONDITIONS" : [
+              "$(inherited)",
+              "SWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE"
+            ],
+            "SWIFT_DISABLE_PARSE_AS_LIBRARY" : "NO",
+            "SWIFT_ENABLE_BARE_SLASH_REGEX" : "NO",
+            "SWIFT_LIBRARIES_ONLY" : "YES",
+            "SWIFT_OBJC_INTERFACE_HEADER_DIR" : "$(GENERATED_MODULEMAP_DIR)",
+            "SWIFT_OBJC_INTERFACE_HEADER_NAME" : "Kit-Swift.h",
+            "SWIFT_PACKAGE_NAME" : "kit",
+            "SWIFT_VERSION" : "5",
+            "TAPI_DYLIB_INSTALL_NAME" : "Kit",
+            "TARGET_NAME" : "Kit",
+            "TARGET_TEMP_DIR_SUFFIX" : "-t"
+          },
+          "guid" : "PACKAGE-TARGET:Kit::BUILDCONFIG_0",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+              "FRAMEWORK_SEARCH_PATHS" : [
+                "$(BUILT_PRODUCTS_DIR)/PackageFrameworks",
+                "$(inherited)"
+              ],
+              "LD_RUNPATH_SEARCH_PATHS" : [
+                "$(RPATH_ORIGIN)",
+                "$(BUILT_PRODUCTS_DIR)/PackageFrameworks",
+                "$(inherited)"
+              ],
+              "LD_WARN_DUPLICATE_LIBRARIES" : "NO",
+              "OTHER_CFLAGS" : [
+                "-fmodule-map-file=$(GENERATED_MODULEMAP_DIR)/Kit.modulemap",
+                "$(inherited)"
+              ]
+            }
+          },
+          "name" : "Debug"
+        },
+        {
+          "buildSettings" : {
+            "DEFINES_MODULE" : "YES",
+            "GENERATE_PRELINK_OBJECT_FILE" : "NO",
+            "MODULEMAP_FILE_CONTENTS" : "module Kit {\nheader \"Kit-Swift.h\"\nexport *\n}",
+            "MODULEMAP_PATH" : "$(GENERATED_MODULEMAP_DIR)/Kit.modulemap",
+            "PACKAGE_RESOURCE_TARGET_KIND" : "regular",
+            "PRODUCT_BUNDLE_IDENTIFIER" : "kit.Kit",
+            "PRODUCT_MODULE_NAME" : "Kit",
+            "PRODUCT_NAME" : "$(TARGET_NAME)",
+            "SDK_VARIANT" : "auto",
+            "SDKROOT" : "auto",
+            "STRIP_INSTALLED_PRODUCT" : "NO",
+            "SUPPORTS_TEXT_BASED_API" : "NO",
+            "SWIFT_ACTIVE_COMPILATION_CONDITIONS" : [
+              "$(inherited)",
+              "SWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE"
+            ],
+            "SWIFT_DISABLE_PARSE_AS_LIBRARY" : "NO",
+            "SWIFT_ENABLE_BARE_SLASH_REGEX" : "NO",
+            "SWIFT_LIBRARIES_ONLY" : "YES",
+            "SWIFT_OBJC_INTERFACE_HEADER_DIR" : "$(GENERATED_MODULEMAP_DIR)",
+            "SWIFT_OBJC_INTERFACE_HEADER_NAME" : "Kit-Swift.h",
+            "SWIFT_PACKAGE_NAME" : "kit",
+            "SWIFT_VERSION" : "5",
+            "TAPI_DYLIB_INSTALL_NAME" : "Kit",
+            "TARGET_NAME" : "Kit",
+            "TARGET_TEMP_DIR_SUFFIX" : "-t"
+          },
+          "guid" : "PACKAGE-TARGET:Kit::BUILDCONFIG_1",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+              "FRAMEWORK_SEARCH_PATHS" : [
+                "$(BUILT_PRODUCTS_DIR)/PackageFrameworks",
+                "$(inherited)"
+              ],
+              "LD_WARN_DUPLICATE_LIBRARIES" : "NO",
+              "OTHER_CFLAGS" : [
+                "-fmodule-map-file=$(GENERATED_MODULEMAP_DIR)/Kit.modulemap",
+                "$(inherited)"
+              ]
+            }
+          },
+          "name" : "Release"
+        }
+      ],
+      "buildPhases" : [
+        {
+          "buildFiles" : [
+            {
+              "codeSignOnCopy" : "false",
+              "fileReference" : "PACKAGE:kit::MAINGROUP::REF_2::REF_0",
+              "guid" : "PACKAGE-TARGET:Kit::BUILDPHASE_0::0",
+              "platformFilters" : [
+
+              ],
+              "removeHeadersOnCopy" : "false"
+            }
+          ],
+          "guid" : "PACKAGE-TARGET:Kit::BUILDPHASE_0",
+          "type" : "com.apple.buildphase.sources"
+        }
+      ],
+      "buildRules" : [
+
+      ],
+      "customTasks" : [
+
+      ],
+      "dependencies" : [
+
+      ],
+      "dynamicTargetVariantGuid" : "PACKAGE-TARGET:Kit-1DFD5283-dynamic",
+      "guid" : "PACKAGE-TARGET:Kit",
+      "name" : "Kit",
+      "productReference" : {
+        "guid" : "PRODUCTREF-PACKAGE-TARGET:Kit",
+        "name" : "$(EXECUTABLE_NAME)",
+        "type" : "file"
+      },
+      "productTypeIdentifier" : "org.swift.product-type.library.static",
+      "type" : "standard"
+    },
+    "signature" : "TARGET@v12_hash=9f1921db60f1b8634ef89d4d3939706f",
+    "type" : "target"
+  },
+  {
+    "contents" : {
+      "approvedByUser" : "true",
+      "buildConfigurations" : [
+        {
+          "buildSettings" : {
+            "SDK_VARIANT" : "auto",
+            "SDKROOT" : "auto",
+            "SUPPORTED_PLATFORMS" : [
+              "$(HOST_PLATFORM)"
+            ]
+          },
+          "guid" : "PACKAGE-TARGET:Lint::BUILDCONFIG_0",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+
+            }
+          },
+          "name" : "Debug"
+        },
+        {
+          "buildSettings" : {
+            "SDK_VARIANT" : "auto",
+            "SDKROOT" : "auto",
+            "SUPPORTED_PLATFORMS" : [
+              "$(HOST_PLATFORM)"
+            ]
+          },
+          "guid" : "PACKAGE-TARGET:Lint::BUILDCONFIG_1",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+
+            }
+          },
+          "name" : "Release"
+        }
+      ],
+      "buildPhases" : [
+
+      ],
+      "buildRules" : [
+
+      ],
+      "customTasks" : [
+
+      ],
+      "dependencies" : [
+
+      ],
+      "guid" : "PACKAGE-TARGET:Lint",
+      "name" : "Lint",
+      "productReference" : {
+        "guid" : "PRODUCTREF-PACKAGE-TARGET:Lint",
+        "name" : "Lint",
+        "type" : "file"
+      },
+      "productTypeIdentifier" : "com.apple.product-type.tool.host-build",
+      "type" : "standard"
+    },
+    "signature" : "TARGET@v12_hash=ba4384682f2a3217e8da34fe63f9849a",
+    "type" : "target"
+  },
+  {
+    "contents" : {
+      "approvedByUser" : "true",
+      "buildConfigurations" : [
+        {
+          "buildSettings" : {
+            "CURRENT_PROJECT_VERSION" : "1",
+            "GENERATE_INFOPLIST_FILE" : "YES",
+            "MARKETING_VERSION" : "1.0",
+            "PRODUCT_BUNDLE_IDENTIFIER" : "kit.Kit",
+            "PRODUCT_MODULE_NAME" : "Kit",
+            "PRODUCT_NAME" : "Kit_1DFD5283_PackageProduct",
+            "SDK_VARIANT" : "auto",
+            "SDKROOT" : "auto",
+            "SWIFT_PACKAGE_NAME" : "kit",
+            "TARGET_BUILD_DIR" : "$(TARGET_BUILD_DIR)/PackageFrameworks",
+            "TARGET_NAME" : "Kit-product",
+            "TARGET_TEMP_DIR_SUFFIX" : "-t",
+            "USES_SWIFTPM_UNSAFE_FLAGS" : "NO"
+          },
+          "guid" : "PACKAGE-PRODUCT:kit_Kit.Kit-1DFD5283-dynamic::BUILDCONFIG_0",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+
+            }
+          },
+          "name" : "Debug"
+        },
+        {
+          "buildSettings" : {
+            "CURRENT_PROJECT_VERSION" : "1",
+            "GENERATE_INFOPLIST_FILE" : "YES",
+            "MARKETING_VERSION" : "1.0",
+            "PRODUCT_BUNDLE_IDENTIFIER" : "kit.Kit",
+            "PRODUCT_MODULE_NAME" : "Kit",
+            "PRODUCT_NAME" : "Kit_1DFD5283_PackageProduct",
+            "SDK_VARIANT" : "auto",
+            "SDKROOT" : "auto",
+            "SWIFT_PACKAGE_NAME" : "kit",
+            "TARGET_BUILD_DIR" : "$(TARGET_BUILD_DIR)/PackageFrameworks",
+            "TARGET_NAME" : "Kit-product",
+            "TARGET_TEMP_DIR_SUFFIX" : "-t",
+            "USES_SWIFTPM_UNSAFE_FLAGS" : "NO"
+          },
+          "guid" : "PACKAGE-PRODUCT:kit_Kit.Kit-1DFD5283-dynamic::BUILDCONFIG_1",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+
+            }
+          },
+          "name" : "Release"
+        }
+      ],
+      "buildPhases" : [
+        {
+          "buildFiles" : [
+            {
+              "guid" : "PACKAGE-PRODUCT:kit_Kit.Kit-1DFD5283-dynamic::BUILDPHASE_0::0",
+              "platformFilters" : [
+
+              ],
+              "targetReference" : "PACKAGE-TARGET:Kit"
+            }
+          ],
+          "guid" : "PACKAGE-PRODUCT:kit_Kit.Kit-1DFD5283-dynamic::BUILDPHASE_0",
+          "type" : "com.apple.buildphase.frameworks"
+        },
+        {
+          "buildFiles" : [
+
+          ],
+          "guid" : "PACKAGE-PRODUCT:kit_Kit.Kit-1DFD5283-dynamic::BUILDPHASE_1",
+          "type" : "com.apple.buildphase.sources"
+        }
+      ],
+      "buildRules" : [
+
+      ],
+      "customTasks" : [
+
+      ],
+      "dependencies" : [
+        {
+          "guid" : "PACKAGE-TARGET:Kit",
+          "platformFilters" : [
+
+          ]
+        }
+      ],
+      "guid" : "PACKAGE-PRODUCT:kit_Kit.Kit-1DFD5283-dynamic",
+      "name" : "Kitdynamic-product",
+      "productReference" : {
+        "guid" : "PRODUCTREF-PACKAGE-PRODUCT:kit_Kit.Kit-1DFD5283-dynamic",
+        "name" : "$(WRAPPER_NAME)",
+        "type" : "file"
+      },
+      "productTypeIdentifier" : "com.apple.product-type.framework",
+      "type" : "standard"
+    },
+    "signature" : "TARGET@v12_hash=ced484921449236dd50af2cb09fb6171",
+    "type" : "target"
+  },
+  {
+    "contents" : {
+      "approvedByUser" : "true",
+      "buildConfigurations" : [
+        {
+          "buildSettings" : {
+            "CURRENT_PROJECT_VERSION" : "1",
+            "DEFINES_MODULE" : "YES",
+            "GENERATE_INFOPLIST_FILE" : "YES",
+            "MARKETING_VERSION" : "1.0",
+            "MODULEMAP_FILE_CONTENTS" : "module Kit {\nheader \"Kit-Swift.h\"\nexport *\n}",
+            "MODULEMAP_PATH" : "$(GENERATED_MODULEMAP_DIR)/Kit.modulemap",
+            "PACKAGE_RESOURCE_TARGET_KIND" : "regular",
+            "PRODUCT_BUNDLE_IDENTIFIER" : "kit.Kit",
+            "PRODUCT_MODULE_NAME" : "Kit",
+            "PRODUCT_NAME" : "Kit",
+            "SDK_VARIANT" : "auto",
+            "SDKROOT" : "auto",
+            "SUPPORTS_TEXT_BASED_API" : "NO",
+            "SWIFT_ACTIVE_COMPILATION_CONDITIONS" : [
+              "$(inherited)",
+              "SWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE"
+            ],
+            "SWIFT_DISABLE_PARSE_AS_LIBRARY" : "NO",
+            "SWIFT_ENABLE_BARE_SLASH_REGEX" : "NO",
+            "SWIFT_LIBRARIES_ONLY" : "YES",
+            "SWIFT_OBJC_INTERFACE_HEADER_DIR" : "$(GENERATED_MODULEMAP_DIR)",
+            "SWIFT_OBJC_INTERFACE_HEADER_NAME" : "Kit-Swift.h",
+            "SWIFT_PACKAGE_NAME" : "kit",
+            "SWIFT_VERSION" : "5",
+            "TARGET_BUILD_DIR" : "$(TARGET_BUILD_DIR)/PackageFrameworks",
+            "TARGET_NAME" : "Kit",
+            "TARGET_TEMP_DIR_SUFFIX" : "-t"
+          },
+          "guid" : "PACKAGE-TARGET:Kit-1DFD5283-dynamic::BUILDCONFIG_0",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+              "FRAMEWORK_SEARCH_PATHS" : [
+                "$(BUILT_PRODUCTS_DIR)/PackageFrameworks",
+                "$(inherited)"
+              ],
+              "LD_RUNPATH_SEARCH_PATHS" : [
+                "$(RPATH_ORIGIN)",
+                "$(BUILT_PRODUCTS_DIR)/PackageFrameworks",
+                "$(inherited)"
+              ],
+              "LD_WARN_DUPLICATE_LIBRARIES" : "NO",
+              "OTHER_CFLAGS" : [
+                "-fmodule-map-file=$(GENERATED_MODULEMAP_DIR)/Kit.modulemap",
+                "$(inherited)"
+              ]
+            }
+          },
+          "name" : "Debug"
+        },
+        {
+          "buildSettings" : {
+            "CURRENT_PROJECT_VERSION" : "1",
+            "DEFINES_MODULE" : "YES",
+            "GENERATE_INFOPLIST_FILE" : "YES",
+            "MARKETING_VERSION" : "1.0",
+            "MODULEMAP_FILE_CONTENTS" : "module Kit {\nheader \"Kit-Swift.h\"\nexport *\n}",
+            "MODULEMAP_PATH" : "$(GENERATED_MODULEMAP_DIR)/Kit.modulemap",
+            "PACKAGE_RESOURCE_TARGET_KIND" : "regular",
+            "PRODUCT_BUNDLE_IDENTIFIER" : "kit.Kit",
+            "PRODUCT_MODULE_NAME" : "Kit",
+            "PRODUCT_NAME" : "Kit",
+            "SDK_VARIANT" : "auto",
+            "SDKROOT" : "auto",
+            "SUPPORTS_TEXT_BASED_API" : "NO",
+            "SWIFT_ACTIVE_COMPILATION_CONDITIONS" : [
+              "$(inherited)",
+              "SWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE"
+            ],
+            "SWIFT_DISABLE_PARSE_AS_LIBRARY" : "NO",
+            "SWIFT_ENABLE_BARE_SLASH_REGEX" : "NO",
+            "SWIFT_LIBRARIES_ONLY" : "YES",
+            "SWIFT_OBJC_INTERFACE_HEADER_DIR" : "$(GENERATED_MODULEMAP_DIR)",
+            "SWIFT_OBJC_INTERFACE_HEADER_NAME" : "Kit-Swift.h",
+            "SWIFT_PACKAGE_NAME" : "kit",
+            "SWIFT_VERSION" : "5",
+            "TARGET_BUILD_DIR" : "$(TARGET_BUILD_DIR)/PackageFrameworks",
+            "TARGET_NAME" : "Kit",
+            "TARGET_TEMP_DIR_SUFFIX" : "-t"
+          },
+          "guid" : "PACKAGE-TARGET:Kit-1DFD5283-dynamic::BUILDCONFIG_1",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+              "FRAMEWORK_SEARCH_PATHS" : [
+                "$(BUILT_PRODUCTS_DIR)/PackageFrameworks",
+                "$(inherited)"
+              ],
+              "LD_WARN_DUPLICATE_LIBRARIES" : "NO",
+              "OTHER_CFLAGS" : [
+                "-fmodule-map-file=$(GENERATED_MODULEMAP_DIR)/Kit.modulemap",
+                "$(inherited)"
+              ]
+            }
+          },
+          "name" : "Release"
+        }
+      ],
+      "buildPhases" : [
+        {
+          "buildFiles" : [
+            {
+              "codeSignOnCopy" : "false",
+              "fileReference" : "PACKAGE:kit::MAINGROUP::REF_3::REF_0",
+              "guid" : "PACKAGE-TARGET:Kit-1DFD5283-dynamic::BUILDPHASE_0::0",
+              "platformFilters" : [
+
+              ],
+              "removeHeadersOnCopy" : "false"
+            }
+          ],
+          "guid" : "PACKAGE-TARGET:Kit-1DFD5283-dynamic::BUILDPHASE_0",
+          "type" : "com.apple.buildphase.sources"
+        }
+      ],
+      "buildRules" : [
+
+      ],
+      "customTasks" : [
+
+      ],
+      "dependencies" : [
+
+      ],
+      "guid" : "PACKAGE-TARGET:Kit-1DFD5283-dynamic",
+      "name" : "Kit",
+      "productReference" : {
+        "guid" : "PRODUCTREF-PACKAGE-TARGET:Kit-1DFD5283-dynamic",
+        "name" : "$(WRAPPER_NAME)",
+        "type" : "file"
+      },
+      "productTypeIdentifier" : "com.apple.product-type.framework",
+      "type" : "standard"
+    },
+    "signature" : "TARGET@v12_hash=1c32dc2e8218a0ff0ff6855e8d87bcc6",
+    "type" : "target"
+  }
+]

@@ -35,10 +35,10 @@ settings, unless it finds Swift Build or `PARON_SWIFT_BUILD` names one.
 
 ## Project file formats
 
-Both formats are read, because they carry the same object model: `.pbxproj` is a
-NeXTSTEP or XML or binary property list, and `.xcproj` is JSON with the same keys
-([ADR 4](adr/0004-read-both-project-formats.md)); `paron project convert` writes the
-newer one.
+Both formats are read. `.pbxproj` is a NeXTSTEP or XML or binary property list of objects. `.xcproj`
+is JSON of another shape, with comments and extra commas, for which Apple has
+[a description](https://github.com/apple/xcode-project-format). `paron` turns it into the same
+objects, so everything after that is shared ([ADR 4](adr/0004-read-both-project-formats.md)).
 
 ## Architecture
 
