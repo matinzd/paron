@@ -284,6 +284,23 @@ document, only its top does. The root's view still has a nib of its own, but the
 is not in `Info.plist` unless something else leads to it. The nib has a second
 `UIStoryboardPlaceholder` proxy, so that each controller gets the storyboard.
 
+### The old layout guides
+
+Before iOS 11, a controller had a guide at the edge of the bars at its top and at its bottom. A
+document has them in `<layoutGuides>`. In the nib, each is a hidden `_UILayoutGuide` at the end of
+the subviews of the controller's view, with `_UIViewControllerTop` or `_UIViewControllerBottom` as
+its identifier. It has three constraints that UIKit removes when it adds its own, and the view has
+them before all others: the leading edges, the top or the bottom edges, and no height.
+`LayoutGuides.storyboard` in the tests has all of this.
+
+* `useSafeAreas` of the document decides what a view has that says nothing. With it, the view has a
+  safe area and only the guides in the document. Without it, the view has both guides, also when
+  the document has none, and the nib has no empty guide for the safe area. A view that declares a
+  safe area itself is as with `useSafeAreas`.
+* Only a plain view, a scroll view and a stack view have them. A table as the view of a controller
+  has none.
+* `ibtool` refuses an outlet to a guide.
+
 ### Tab bar controllers
 
 A tab bar controller's nib holds its tabs, and the ones those hold, in the same way. A tab
@@ -532,6 +549,8 @@ different from a text field:
 * UIKit starts a sentence with a capital letter in a new text view, so `ibtool` writes the setting
   0 for a document that does not say so.
 * A white background is `systemBackgroundColor`, which is black in dark mode. No other view has this.
+* A text that takes more than 512 bytes in memory is an `NSMutableString`. A character takes one
+  byte if all of them are in the Mac OS Roman encoding, and else two or four.
 * A text view that does not scroll never has `UIClipsToBounds`.
 * `UITextHighlightAttributes` has the tint of the text view, or else the one of the view that holds
   it, or else blue. `ibtool` does not look further, and not from the header or the footer of a table.

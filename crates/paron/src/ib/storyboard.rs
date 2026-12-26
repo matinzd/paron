@@ -23,6 +23,7 @@ use crate::ib::nib::{Attribute, ClassEntry, Nib, Object, Value};
 use text::attributed_text;
 
 mod controls;
+mod guides;
 mod input;
 mod layout;
 mod menu;
@@ -132,6 +133,12 @@ impl<'a> Context<'a> {
             plug_in: self.plug_in,
             is_xib: self.is_xib(),
         }
+    }
+
+    /// Whether the views of the scenes have a safe area that they don't mention.
+    fn uses_safe_areas(&self) -> bool {
+        self.document
+            .is_some_and(|document| document.attribute("useSafeAreas") == Some("YES"))
     }
 
     /// Where a view is in the nib.
@@ -594,12 +601,11 @@ fn reachable(context: Context<'_>) -> Result<Reachable<'_>, String> {
 
 /// Refuse a scene that uses something this does not compile.
 ///
-/// A size-class variation or a layout guide left out gives a screen that lays out
-/// wrong, and a gesture recogniser left out one that does not respond, so the build
-/// stops instead.
+/// A size-class variation left out gives a screen that lays out wrong, and a gesture
+/// recogniser left out one that does not respond, so the build stops instead.
 fn refuse_uncompiled(element: &Element) -> Result<(), String> {
     let refused = match element.name.as_str() {
-        "variation" | "layoutGuides" => Some(element),
+        "variation" => Some(element),
         // `menu::object` checks what is inside.
         "menu" if element.attribute("key") == Some("menu") => return Ok(()),
         "menu" => Some(element),
@@ -1470,6 +1476,11 @@ fn connections(
             })
         };
         let (from, to) = (object(source)?, object(destination)?);
+        if graph.objects[to].class == "_UILayoutGuide" {
+            return Err(format!(
+                "an <{kind}> of {source} goes to a layout guide of a controller"
+            ));
+        }
         match kind {
             "outlet" => outlets.push((required("property")?, from, to)),
             "outletCollection" => {
@@ -2023,7 +2034,8 @@ fn segue_template(graph: &mut Graph, segue: &Element) -> Result<usize, String> {
 /// Refuse what a controller's element holds and this does not compile. What only
 /// the canvas uses is left out: a simulated bar, or a size to draw at.
 fn refuse_controller_contents(controller: &Element) -> Result<(), String> {
-    const KNOWN: [&str; 8] = [
+    const KNOWN: [&str; 9] = [
+        "layoutGuides",
         "userDefinedRuntimeAttributes",
         "navigationItem",
         "navigationBar",
@@ -2264,6 +2276,9 @@ fn view_tree(
         ..Scope::default()
     };
     declare(graph, root, &mut scope)?;
+    if let Some(scene) = scene {
+        guides::declare(graph, scene)?;
+    }
     build_view(
         graph,
         &scope,
@@ -2431,7 +2446,16 @@ fn build_view(
     if element.name == "tableViewCell" {
         children.push(table::separator(graph, element, frame)?);
     }
-    let (mut attributes, held) = view_attributes(graph, scope, element, frame, object, &children)?;
+    let has_guides =
+        is_scene_view && ["view", "scrollView", "stackView"].contains(&element.name.as_str());
+    let has_safe_area =
+        safe_area(element).is_some() || (has_guides && graph.context.uses_safe_areas());
+    let guides = match scope.scene.filter(|_| has_guides) {
+        Some(scene) => guides::build(graph, scene, object, has_safe_area)?,
+        None => guides::Built::default(),
+    };
+    let (mut attributes, held) =
+        view_attributes(graph, scope, element, frame, object, &children, &guides)?;
     runtime_attributes(graph, element, object)?;
     match element.name.as_str() {
         "label" => label_attributes(graph, element, &mut attributes)?,
@@ -2449,11 +2473,9 @@ fn build_view(
     name_class(graph, element, stock_class, &mut attributes);
     graph.fill(object, attributes);
 
-    // `ibtool` lists an empty guide for a scene's view, and for each guide that any
-    // view declares, whether or not a constraint uses it.
+    // `ibtool` lists an empty guide for the view of a scene that can use the safe area, and
+    // for each guide that any view declares, whether or not a constraint uses it.
     let mut contents = Vec::new();
-    let has_safe_area = safe_area(element).is_some()
-        || (is_scene_view && ["view", "scrollView", "stackView"].contains(&element.name.as_str()));
     for _ in 0..usize::from(has_safe_area) + scroll::guides(element).count() {
         let placeholder = graph.add(
             "UILayoutGuide",
@@ -2468,6 +2490,7 @@ fn build_view(
         contents.push(placeholder);
     }
     contents.extend(held);
+    contents.extend(&guides.guides);
     match element.name.as_str() {
         "tableViewCell" => {
             let mut cell = table::cell_contents(graph, element)?;
@@ -2499,6 +2522,7 @@ fn view_attributes(
     (x, y, width, height): Frame,
     object: usize,
     children: &[usize],
+    guides: &guides::Built,
 ) -> Result<(Attributes, Vec<usize>), String> {
     let id = id_of(element)?;
     let is = |name: &str, value: &str| element.attribute(name) == Some(value);
@@ -2513,8 +2537,9 @@ fn view_attributes(
         attributes.push(("UICenter", point(centre.0, centre.1)));
     }
 
-    if !children.is_empty() {
-        let array = graph.collection("NSMutableArray", children);
+    let subviews = [children, &guides.guides].concat();
+    if !subviews.is_empty() {
+        let array = graph.collection("NSMutableArray", &subviews);
         attributes.push(("UISubviews", at(array)));
     }
     let background = match colour_of(graph, element, "backgroundColor")? {
@@ -2607,8 +2632,9 @@ fn view_attributes(
     let held = constraints(element)
         .map(|element| constraint(graph, element, object))
         .collect::<Result<Vec<_>, _>>()?;
-    if !held.is_empty() {
-        let array = graph.collection("NSMutableArray", &held);
+    let own: Vec<usize> = guides.constraints.iter().chain(&held).copied().collect();
+    if !own.is_empty() {
+        let array = graph.collection("NSMutableArray", &own);
         attributes.push(("UIViewAutolayoutConstraints", at(array)));
     }
     if let Some(guide) = safe_area(element) {
@@ -5043,6 +5069,76 @@ mod tests {
         let error = compile(&xml::parse(text).expect("parses"), "View", None);
         let error = error.expect_err("is refused");
         assert!(error.contains("AppleTV"), "{error}");
+    }
+
+    #[test]
+    fn the_old_layout_guides_are_the_ones_ibtool_writes() {
+        // Guides with constraints, none at all, one of the two, both the other way round, and
+        // views that have none: a table, and one with a safe area. The text is a long one.
+        let compiled_for = |text: &str, target| {
+            let options = Options {
+                minimum_os: Some(target),
+                ..Options::default()
+            };
+            let document = xml::parse(text).expect("parses");
+            compile_for(&document, "LayoutGuides", options).expect("compiles")
+        };
+        let text = crate::test_fixtures::fixture("StoryboardSample/LayoutGuides.storyboard");
+        let text = std::fs::read_to_string(text).expect("the storyboard");
+        for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
+            let compiled = compiled_for(&text, target);
+            assert_same_catalogue(&compiled, &format!("{folder}LayoutGuides.storyboardc"));
+        }
+        // With safe areas, only the guides that the document has.
+        let safe = text.replace(
+            "useTraitCollections=",
+            "useSafeAreas=\"YES\" useTraitCollections=",
+        );
+        let compiled = compiled_for(&safe, "17.0");
+        assert_same_catalogue(&compiled, "SafeLayoutGuides.storyboardc");
+    }
+
+    #[test]
+    fn a_long_text_of_a_text_view_can_change() {
+        let is_mutable = |text: &str| {
+            let text = format!(
+                "<document><objects>\
+                 <placeholder placeholderIdentifier=\"IBFilesOwner\" id=\"-1\"/><textView id=\"T-1\" text=\"{text}\">\
+                 <rect key=\"frame\" x=\"0\" y=\"0\" width=\"9\" height=\"9\"/></textView>\
+                 </objects></document>"
+            );
+            let document = xml::parse(&text).expect("parses");
+            let compiled = compile(&document, "Text", None).expect("compiles");
+            let class = b"NSMutableString";
+            let nib = &compiled.files[0].bytes;
+            nib.windows(class.len()).any(|bytes| bytes == class)
+        };
+        // One byte for each character of the old encoding of the Mac, or else two.
+        for (character, most) in [("a", 512), ("é", 512), ("’", 512), ("ж", 256), ("×", 256)] {
+            assert!(!is_mutable(&character.repeat(most)), "{character}");
+            assert!(is_mutable(&character.repeat(most + 1)), "{character}");
+        }
+    }
+
+    #[test]
+    fn a_layout_guide_that_ibtool_refuses_is_an_error() {
+        let compiled = |guide: &str, content: &str| {
+            let text = format!(
+                "<document><scenes><scene sceneID=\"S-1\"><objects><viewController id=\"C-1\" \
+                 storyboardIdentifier=\"One\"><layoutGuides><viewControllerLayoutGuide \
+                 type=\"{guide}\" id=\"G-1\"/></layoutGuides><view key=\"view\" id=\"V-1\">\
+                 <rect key=\"frame\" x=\"0\" y=\"0\" width=\"9\" height=\"9\"/></view>{content}\
+                 </viewController></objects></scene></scenes></document>"
+            );
+            compile(&xml::parse(&text).expect("parses"), "One", None)
+        };
+        compiled("top", "").expect("compiles");
+        let error = compiled("left", "").expect_err("is refused");
+        assert!(error.contains("'left'"), "{error}");
+        let outlet = "<connections><outlet property=\"guide\" destination=\"G-1\" id=\"O-1\"/>\
+                      </connections>";
+        let error = compiled("top", outlet).expect_err("is refused");
+        assert!(error.contains("goes to a layout guide"), "{error}");
     }
 
     #[test]

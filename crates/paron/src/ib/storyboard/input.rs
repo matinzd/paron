@@ -160,9 +160,9 @@ pub(super) fn text_view(
     let attributed = attributed.filter(|text| !text.text().is_empty());
     let (font, colour, alignment) = match (is_attributed, &attributed) {
         (true, Some(attributed)) => {
-            let text = graph.string(&attributed.text());
+            let text = text::long_string(graph, &attributed.text());
             attributes.push(("UIText", at(text)));
-            attributes.push(("UIAttributedText", at(attributed.object(graph)?)));
+            attributes.push(("UIAttributedText", at(attributed.view_object(graph)?)));
             let alignment = attributed.alignment().unwrap_or(4);
             (
                 attributed.first_font(),
@@ -242,15 +242,16 @@ fn view_text(graph: &mut Graph, element: &Element, text: &str) -> Result<(usize,
     if let (true, Some(string)) = (is_short, graph.short_texts.get(text)) {
         return Ok((*string, *string));
     }
-    let string = match element.attribute("customClass") {
-        Some(_) => graph.string(text),
-        None => graph.text(element, "text", text)?,
+    let is_translated = graph.context.is_base && element.attribute("customClass").is_none();
+    let string = match is_translated {
+        true => graph.text(element, "text", text)?,
+        false => text::long_string(graph, text),
     };
     if is_short {
         graph.short_texts.insert(text.to_string(), string);
         return Ok((string, string));
     }
-    Ok((string, graph.string(text)))
+    Ok((string, text::long_string(graph, text)))
 }
 
 /// Whether macOS keeps a text in the pointer to it, and not in memory of its own.
