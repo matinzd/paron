@@ -6,7 +6,7 @@ use super::{
     Attributes, Context, Frame, Graph, PlugIn, Scene, Scope, VIEW_PARTS, at, build_view,
     button_background, choice, colour_of, connections, connections_in, id_of, inlined, inset,
     keyed, named_colour, number_attribute, point, proxies, rect, refuse_others, scroll, text_of,
-    upstream_name, view_of, view_tree,
+    upstream_name, variation, view_of, view_tree,
 };
 use crate::formats::xml::Element;
 use crate::ib::colour::{self, Components};
@@ -484,6 +484,7 @@ pub(super) fn cell_attributes(
         "tableViewCellContentView",
         "viewLayoutGuide",
         "userDefinedRuntimeAttributes",
+        "variation",
     ];
     refuse_others(element, &known, &[])?;
     let is = |name: &str| element.attribute(name) == Some("YES");
@@ -589,17 +590,19 @@ pub(super) fn content_view(cell: &Element) -> Result<&Element, String> {
         .ok_or_else(|| "a table view cell has no content view".to_string())
 }
 
-/// What a cell holds that the nib lists: its content view, and then the views in that,
-/// with the ones the cell names first.
+/// What a cell holds that the nib lists: its content view, and then the views that are in that
+/// when no size class says otherwise, with the ones the cell names first.
 pub(super) fn cell_contents(graph: &Graph, cell: &Element) -> Result<Vec<usize>, String> {
     let content = content_view(cell)?;
     let mut contents = vec![graph.ids[id_of(content)?]];
     for name in ["detailTextLabel", "imageView", "textLabel"] {
         contents.extend(named_view(graph, cell, name)?);
     }
+    let absent = variation::absent_views(graph.context.size_classes, content)?;
     for view in super::subviews(content) {
-        let view = graph.ids[id_of(view)?];
-        if !contents.contains(&view) {
+        let id = id_of(view)?;
+        let view = graph.ids[id];
+        if !contents.contains(&view) && !absent.contains(&id) {
             contents.push(view);
         }
     }

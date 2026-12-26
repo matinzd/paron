@@ -86,8 +86,9 @@ static void PrintLayout(UICollectionView *view, int depth) {
 }
 
 static void PrintView(UIView *view, int depth) {
-    printf("%*s%s %s mask %lu\n", depth * 2, "", NSStringFromClass(view.class).UTF8String,
-           NSStringFromCGRect(view.frame).UTF8String, (unsigned long)view.autoresizingMask);
+    printf("%*s%s %s mask %lu%s\n", depth * 2, "", NSStringFromClass(view.class).UTF8String,
+           NSStringFromCGRect(view.frame).UTF8String, (unsigned long)view.autoresizingMask,
+           view.hidden ? " hidden" : "");
     printf("%*s  margins %s background %s alpha %g tag %ld corner %g border %g z %g\n", depth * 2, "",
            NSStringFromUIEdgeInsets(view.layoutMargins).UTF8String,
            Describe(view.backgroundColor).UTF8String, view.alpha, (long)view.tag,
@@ -102,7 +103,18 @@ static void PrintView(UIView *view, int depth) {
                NSStringFromCGSize(image.size).UTF8String, (long)image.renderingMode);
     }
     if ([view isKindOfClass:UILabel.class]) {
-        printf("%*s  font %s\n", depth * 2, "", ((UILabel *)view).font.fontName.UTF8String);
+        UILabel *label = (UILabel *)view;
+        printf("%*s  font %s %g colour %s\n", depth * 2, "", label.font.fontName.UTF8String,
+               label.font.pointSize, Describe(label.textColor).UTF8String);
+    }
+    if ([view isKindOfClass:UIStackView.class]) {
+        UIStackView *stack = (UIStackView *)view;
+        printf("%*s  axis %ld alignment %ld distribution %ld spacing %g holds %lu\n", depth * 2, "",
+               (long)stack.axis, (long)stack.alignment, (long)stack.distribution, stack.spacing,
+               (unsigned long)stack.arrangedSubviews.count);
+    }
+    if ([view isKindOfClass:UISwitch.class]) {
+        printf("%*s  on %s\n", depth * 2, "", Describe(((UISwitch *)view).onTintColor).UTF8String);
     }
     // What is inside a bar belongs to the system, not to the nib.
     if ([view isKindOfClass:UINavigationBar.class]) return;
@@ -118,6 +130,30 @@ static void PrintView(UIView *view, int depth) {
 }
 
 @end
+
+// Shows a controller in each pair of size classes, one after the other.
+static void PrintSizeClasses(UIWindow *window, UIViewController *controller, const char *name) {
+    UIViewController *parent = [UIViewController new];
+    window.rootViewController = parent;
+    [parent addChildViewController:controller];
+    controller.view.frame = parent.view.bounds;
+    [parent.view addSubview:controller.view];
+    [controller didMoveToParentViewController:parent];
+    NSArray<NSString *> *names = @[ @"compact", @"regular" ];
+    for (int pair = 0; pair < 5; pair++) {
+        // The first one comes back at the end.
+        NSInteger width = pair & 1, height = pair >> 1 & 1;
+        UITraitCollection *traits = [UITraitCollection traitCollectionWithTraitsFromCollections:@[
+            [UITraitCollection traitCollectionWithHorizontalSizeClass:width + 1],
+            [UITraitCollection traitCollectionWithVerticalSizeClass:height + 1],
+        ]];
+        [parent setOverrideTraitCollection:traits forChildViewController:controller];
+        [window layoutIfNeeded];
+        printf("== %s %s width, %s height\n", name, names[width].UTF8String,
+               names[height].UTF8String);
+        PrintView(controller.view, 0);
+    }
+}
 
 @interface AppDelegate : UIResponder <UIApplicationDelegate>
 @end
@@ -164,6 +200,10 @@ static void PrintView(UIView *view, int depth) {
             [self.window layoutIfNeeded];
             printf("== %s %s on screen\n", name.UTF8String, identifier.UTF8String);
             PrintView(controller.view, 0);
+            if ([name isEqualToString:@"SizeClasses"]) {
+                self.window.rootViewController = nil;
+                PrintSizeClasses(self.window, controller, identifier.UTF8String);
+            }
         }
     }
     printf("DONE\n");

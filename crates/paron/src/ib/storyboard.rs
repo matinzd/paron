@@ -34,6 +34,9 @@ mod stack;
 mod tab_bar;
 mod table;
 mod text;
+mod variation;
+
+use variation::SizeClasses;
 
 /// One compiled file: a name inside the `.storyboardc` and its bytes.
 #[derive(Debug, Clone, PartialEq)]
@@ -68,6 +71,9 @@ struct Context<'a> {
     minimum_os: Option<&'a str>,
     /// The version of the Interface Builder plug-in that wrote the document.
     plug_in: PlugIn,
+    /// The size classes whose values are where they always are, and not only in the lists of
+    /// [`variation`].
+    size_classes: SizeClasses,
     /// The views that are not where the document has them.
     frames: &'a layout::Frames<'a>,
 }
@@ -203,7 +209,14 @@ pub fn compile_for(
             "the document is for {system}, and only documents for iOS are compiled"
         ));
     }
+    let is_storyboard = document.child("scenes").is_some();
+    // A xib for iOS 17 or later has what is there for any size class.
+    let size_classes = match is_storyboard || layout::is_old(options.minimum_os) {
+        true => layout::size_classes(document),
+        false => SizeClasses::default(),
+    };
     let mut document = document.clone();
+    variation::settle(&mut document, size_classes);
     collection::name_content_views(&mut document)?;
     layout::place_insets(&mut document, None);
     let document = &document;
@@ -215,9 +228,10 @@ pub fn compile_for(
         is_base: options.is_base,
         minimum_os: options.minimum_os,
         plug_in: PlugIn::of(document),
+        size_classes,
         frames: &layout::Frames::default(),
     };
-    if document.child("scenes").is_none() {
+    if !is_storyboard {
         let nib = compile_xib(document, context)?;
         return Ok(CompiledStoryboard {
             files: vec![CompiledFile {
@@ -242,14 +256,12 @@ pub fn compile_for(
 fn compile_xib(document: &Element, context: Context) -> Result<Nib, String> {
     let objects = document.child("objects").ok_or("a xib has no <objects>")?;
 
-    // The placeholders name what the loader passes in; `IBFilesOwner` first, as
-    // the file declares them.
+    // The placeholders name what the loader passes in.
     let placeholders: Vec<(&str, Option<&str>)> = objects
         .children_named("placeholder")
-        .filter_map(|placeholder| {
-            placeholder
-                .attribute("placeholderIdentifier")
-                .map(|identifier| (identifier, placeholder.attribute("id")))
+        .map(|placeholder| {
+            let identifier = placeholder.attribute("placeholderIdentifier");
+            (identifier.unwrap_or_default(), placeholder.attribute("id"))
         })
         .collect();
     if placeholders.is_empty() {
@@ -278,8 +290,14 @@ fn compile_xib(document: &Element, context: Context) -> Result<Nib, String> {
 
     let connections = connections(&mut graph, objects, None)?;
 
+    // The view can be anywhere between the placeholders.
+    let before = objects
+        .children
+        .iter()
+        .take_while(|child| child.name == "placeholder");
+    let before = before.count();
     let mut top_level = proxies;
-    top_level.extend(tree);
+    top_level.splice(before..before, tree);
     Ok(graph.finish(&top_level, &connections))
 }
 
@@ -532,6 +550,13 @@ pub fn warnings(document: &Element, is_base: bool) -> Vec<String> {
     for constraint in menu::descendants(document) {
         let is_used =
             constraint.name == "constraint" && constraint.attribute("placeholder") != Some("YES");
+        let mut variations = constraint.children_named("variation").filter(|_| is_used);
+        if variations.any(|variation| variation.attribute("constant").is_none()) {
+            warnings.push(format!(
+                "a size class of the constraint {} has no constant, so it changes nothing",
+                constraint.attribute("id").unwrap_or_default()
+            ));
+        }
         let multiplier = constraint.attribute("multiplier").filter(|_| is_used);
         if let Some(text) = multiplier.filter(|text| ratio(text).is_none()) {
             warnings.push(format!(
@@ -557,6 +582,7 @@ fn without_unused_scenes(document: &Element) -> Element {
         is_base: false,
         minimum_os: None,
         plug_in: PlugIn::default(),
+        size_classes: SizeClasses::default(),
         frames: &layout::Frames::default(),
     };
     let Ok(Reachable { loaded, .. }) = reachable(context) else {
@@ -608,11 +634,12 @@ fn reachable(context: Context<'_>) -> Result<Reachable<'_>, String> {
 
 /// Refuse a scene that uses something this does not compile.
 ///
-/// A size-class variation left out gives a screen that lays out wrong, and a gesture
-/// recogniser left out one that does not respond, so the build stops instead.
+/// A gesture recogniser left out gives a screen that does not respond, so the build stops
+/// instead.
 fn refuse_uncompiled(element: &Element) -> Result<(), String> {
     let refused = match element.name.as_str() {
-        "variation" | "frame" => Some(element),
+        "frame" => Some(element),
+        _ if variation::refused(element).is_some() => variation::refused(element),
         // `menu::object` checks what is inside.
         "menu" if element.attribute("key") == Some("menu") => return Ok(()),
         "menu" => Some(element),
@@ -650,7 +677,7 @@ fn refuse_uncompiled(element: &Element) -> Result<(), String> {
 }
 
 /// The parts of a view that are compiled for all of them, or that `ibtool` leaves out.
-const VIEW_PARTS: [&str; 13] = [
+const VIEW_PARTS: [&str; 14] = [
     "rect",
     "autoresizingMask",
     "color",
@@ -664,6 +691,7 @@ const VIEW_PARTS: [&str; 13] = [
     "point",
     "viewLayoutGuide",
     "userDefinedRuntimeAttributes",
+    "variation",
 ];
 
 /// Whether only the canvas of Interface Builder uses a part of an element: a simulated bar,
@@ -777,6 +805,12 @@ struct Graph<'a> {
     images: Vec<(Look, usize)>,
     /// The short texts of the text views, which are one object for each text.
     short_texts: BTreeMap<String, usize>,
+    /// What changes with the size class, by the view or the constraint.
+    changes: BTreeMap<usize, Vec<variation::Change>>,
+    /// What each view holds, which decides the order of the changes.
+    held: BTreeMap<usize, variation::Held>,
+    /// The empty guide that the nib lists for each guide of a view.
+    listed_guides: BTreeMap<usize, usize>,
 }
 
 impl<'a> Graph<'a> {
@@ -795,6 +829,9 @@ impl<'a> Graph<'a> {
             paragraphs: Vec::new(),
             images: Vec::new(),
             short_texts: BTreeMap::new(),
+            changes: BTreeMap::new(),
+            held: BTreeMap::new(),
+            listed_guides: BTreeMap::new(),
         };
         graph.reserve("NSObject");
         graph
@@ -960,10 +997,18 @@ impl<'a> Graph<'a> {
             runtime_attributes.iter().map(|(_, pair)| *pair).collect();
         let runtime_attributes = self.collection("NSArray", &runtime_attributes);
 
+        let roots = top_level;
         let top_level = self.collection("NSArray", top_level);
         let objects = self.collection("NSArray", &objects);
         let connections = self.collection("NSArray", connections);
         let empty = self.collection("NSArray", &[]);
+        let lists = [
+            ("UINibTopLevelObjectsKey", at(top_level)),
+            ("UINibObjectsKey", at(objects)),
+        ];
+        self.fill(0, lists.to_vec());
+        let changes = variation::lists(&mut self, roots);
+        let changes = self.collection("NSArray", &changes);
         self.fill(
             0,
             vec![
@@ -972,7 +1017,7 @@ impl<'a> Graph<'a> {
                 ("UINibConnectionsKey", at(connections)),
                 ("UINibVisibleWindowsKey", at(empty)),
                 ("UINibAccessibilityConfigurationsKey", at(accessibility)),
-                ("UINibTraitStorageListsKey", at(empty)),
+                ("UINibTraitStorageListsKey", at(changes)),
                 ("UINibKeyValuePairsKey", at(runtime_attributes)),
                 ("IBUINibLNEVersionKey", Value::Small(1)),
             ],
@@ -1070,9 +1115,13 @@ impl<'a> Graph<'a> {
                 first_value: values.len() as u32,
                 value_count: node.attributes.len() as u32,
             });
-            for (key, value) in &node.attributes {
+            for (index, (key, value)) in node.attributes.iter().enumerate() {
+                let key = match *key {
+                    "NS.object" => intern(&mut keys, &format!("{key}.{index}")),
+                    key => intern(&mut keys, key),
+                };
                 values.push(Attribute {
-                    key: intern(&mut keys, key),
+                    key,
                     value: match value {
                         Value::Integer(index) => at(numbers[*index as usize]),
                         other => other.clone(),
@@ -2269,6 +2318,8 @@ fn view_nib(scene: &Scene, view: &Element, context: Context) -> Result<Nib, Stri
 struct Scope<'a> {
     /// Every item a constraint relates. A view that none does keeps its frame.
     constrained: BTreeSet<&'a str>,
+    /// The size classes that have or do not have a view.
+    presence: variation::Presence<'a>,
     /// The labels that UIKit fills in, in a cell of one of its styles.
     cell_labels: BTreeSet<&'a str>,
     /// The content views of the cells of a collection view.
@@ -2347,13 +2398,13 @@ fn declared_constraints(element: &Element) -> impl Iterator<Item = &Element> {
 
 /// What the constraints an element holds relate, and what a stack view arranges, by
 /// identifier.
-fn related_by_layout(element: &Element) -> impl Iterator<Item = &str> {
+fn related_by_layout(classes: SizeClasses, element: &Element) -> impl Iterator<Item = &str> {
     let constrained = declared_constraints(element).flat_map(|constraint| {
         let first = constraint.attribute("firstItem");
         let first = first.or_else(|| element.attribute("id"));
         first.into_iter().chain(constraint.attribute("secondItem"))
     });
-    constrained.chain(stack::arranged(element))
+    constrained.chain(stack::arranged(classes, element))
 }
 
 /// Whether a view has a constraint for its own width or height, which is a number.
@@ -2410,7 +2461,10 @@ fn declare<'a>(
     }
     // A constraint removed at build time still says its views do not use their
     // frames: the program replaces it with one of its own.
-    scope.constrained.extend(related_by_layout(element));
+    scope.presence.read_views(element)?;
+    scope
+        .constrained
+        .extend(related_by_layout(graph.context.size_classes, element));
     if element.name == "tableViewCell" {
         let labels = table::LABELS.iter();
         let labels = labels.filter_map(|name| element.attribute(name));
@@ -2486,8 +2540,19 @@ fn build_view(
         Some(scene) => guides::build(graph, scene, object, has_safe_area)?,
         None => collection::built(graph, element)?,
     };
-    let (mut attributes, held) =
-        view_attributes(graph, scope, element, frame, object, &children, &guides)?;
+    let absent = variation::absent_views(graph.context.size_classes, element)?;
+    let absent: Vec<_> = absent.iter().filter_map(|id| graph.ids.get(*id)).collect();
+    let mut installed_views = children.clone();
+    installed_views.retain(|view| !absent.contains(&view));
+    let (mut attributes, held) = view_attributes(
+        graph,
+        scope,
+        element,
+        frame,
+        object,
+        &installed_views,
+        &guides,
+    )?;
     runtime_attributes(graph, element, object)?;
     match element.name.as_str() {
         "label" => label_attributes(graph, element, &mut attributes)?,
@@ -2503,16 +2568,27 @@ fn build_view(
         "scrollView" => scroll::attributes(element, &mut attributes)?,
         "textView" => input::text_view(graph, scope, element, &mut attributes)?,
         "searchBar" => input::search_bar(graph, element, &mut attributes)?,
-        "stackView" => stack::attributes(graph, element, &children, &mut attributes)?,
+        "stackView" => stack::attributes(graph, element, &installed_views, &mut attributes)?,
         _ => controls::attributes(graph, element, &mut attributes)?,
     }
+    let (absent, installed) = variation::installed_constraints(graph, element, &scope.presence)?;
+    let can_hold = variation::Held {
+        views: children.clone(),
+        installed_views,
+        constraints: held,
+        installed: installed.clone(),
+        is_cell_content: element.name == "tableViewCellContentView",
+    };
+    variation::view(graph, scope, element, can_hold)?;
     name_class(graph, element, stock_class, &mut attributes);
     graph.fill(object, attributes);
 
     // `ibtool` lists an empty guide for the view of a scene that can use the safe area, and
     // for each guide that any view declares, whether or not a constraint uses it.
     let mut contents = Vec::new();
-    for _ in 0..usize::from(has_safe_area) + scroll::guides(element).count() {
+    let safe_area = has_safe_area.then(|| safe_area(element));
+    let declared = scroll::guides(element).map(|guide| Some(guide.element));
+    for guide in safe_area.into_iter().chain(declared) {
         let placeholder = graph.add(
             "UILayoutGuide",
             vec![
@@ -2524,8 +2600,14 @@ fn build_view(
             ],
         );
         contents.push(placeholder);
+        if let Some(guide) = guide {
+            graph
+                .listed_guides
+                .insert(graph.ids[id_of(guide)?], placeholder);
+        }
     }
-    contents.extend(held);
+    contents.extend(absent);
+    contents.extend(installed);
     contents.extend(&guides.guides);
     match element.name.as_str() {
         "tableViewCell" => {
@@ -2533,8 +2615,6 @@ fn build_view(
             contents.insert(0, cell.remove(0));
             contents.append(&mut cell);
         }
-        // Its cell has them.
-        "tableViewCellContentView" => {}
         "collectionView" => {
             let layout = collection::layout_of(element).map(id_of).transpose()?;
             contents.extend(layout.map(|id| graph.ids[id]));
@@ -2587,7 +2667,9 @@ fn view_attributes(
         attributes.push(("UISubviews", at(array)));
     }
     let background = match colour_of(graph, element, "backgroundColor")? {
-        None if element.name == "tableView" => table::background(graph, element),
+        None if element.name == "tableView" && !variation::changes(element, "backgroundColor") => {
+            table::background(graph, element)
+        }
         background => background,
     };
     attributes.extend(background.map(|colour| ("UIBackgroundColor", at(colour))));
@@ -2612,7 +2694,7 @@ fn view_attributes(
     if is_hidden {
         attributes.push(("UIHidden", Value::Empty));
     }
-    if let Some(tag) = number_attribute(element, "tag")? {
+    if let Some(tag) = number_attribute(element, "tag")?.filter(|tag| *tag != 0.0) {
         attributes.push(("UITag", number(tag as i64)));
     }
     if is("userInteractionEnabled", "NO") {
@@ -2639,7 +2721,8 @@ fn view_attributes(
                 && collection::fills_cell(graph.context, element))
     };
     // The mask is a bit field carried in the value itself, not an object.
-    let keeps_mask = graph.context.is_xib() && !is_root && !layout::is_old(graph.context);
+    let keeps_mask =
+        graph.context.is_xib() && !is_root && !layout::is_old(graph.context.minimum_os);
     let mask = if is_placed && !keeps_mask {
         FIXED
     } else {
@@ -2678,7 +2761,8 @@ fn view_attributes(
     let held = constraints(element)
         .map(|element| constraint(graph, element, object))
         .collect::<Result<Vec<_>, _>>()?;
-    let own: Vec<usize> = guides.constraints.iter().chain(&held).copied().collect();
+    let (_, installed) = variation::installed_constraints(graph, element, &scope.presence)?;
+    let own = [(&*guides.constraints), &installed].concat();
     if !own.is_empty() {
         let array = graph.collection("NSMutableArray", &own);
         attributes.push(("UIViewAutolayoutConstraints", at(array)));
@@ -2691,9 +2775,15 @@ fn view_attributes(
         let is_moved = element.name == "view"
             && scope.collection_content.contains(id_of(element)?)
             && !children.is_empty();
-        let is_used = constraints(element).any(|constraint| {
-            constraint.attribute("firstItem") == Some(id)
-                || constraint.attribute("secondItem") == Some(id)
+        // The view of a scene keeps the guide of a constraint that is not there now.
+        let is_root = scope.root == element.attribute("id");
+        let mut own = constraints(element).zip(&held);
+        let is_used = own.any(|(constraint, object)| {
+            let items = [
+                constraint.attribute("firstItem"),
+                constraint.attribute("secondItem"),
+            ];
+            items.contains(&Some(id)) && (is_root || installed.contains(object))
         });
         if is_used || is_moved {
             let array = graph.collection("NSMutableArray", &[guide]);
@@ -2903,7 +2993,8 @@ fn constraint(graph: &mut Graph, element: &Element, owner: usize) -> Result<usiz
 
     // Standard spacing is a name the system resolves; the number beside it is
     // only what the canvas shows.
-    let symbolic = match (name("symbolic"), name("symbolType")) {
+    let own = variation::with_constant(graph.context.size_classes, element)?;
+    let symbolic = match (own.attribute("symbolic"), own.attribute("symbolType")) {
         (None, None) => false,
         (Some("YES"), None) | (_, Some("standard")) => true,
         _ => {
@@ -2916,7 +3007,7 @@ fn constraint(graph: &mut Graph, element: &Element, owner: usize) -> Result<usiz
         attributes.push(("NSSymbolicConstant", at(graph.string("NSSpace"))));
         0.0
     } else {
-        number_attribute(element, "constant")?.unwrap_or(0.0)
+        number_attribute(own, "constant")?.unwrap_or(0.0)
     };
     if constant != 0.0 {
         attributes.push(("NSConstantV2", Value::Double(constant)));
@@ -2938,6 +3029,7 @@ fn constraint(graph: &mut Graph, element: &Element, owner: usize) -> Result<usiz
     related.retain(|item| graph.is_view(*item));
     graph.contents.insert(object, related);
     graph.fill(object, attributes);
+    variation::constraint(graph, element, object)?;
     Ok(object)
 }
 
@@ -3340,11 +3432,7 @@ fn button_attributes(
         ));
     }
     if has_title && configuration.is_none() {
-        let size = match kind {
-            _ if graph.context.plug_in < PlugIn::BUTTON_FONTS => 17.0,
-            1 => 15.0,
-            _ => 18.0,
-        };
+        let size = title_size(graph.context, element);
         let font = font_object(graph, element.child("fontDescription"), size)?;
         attributes.push(("UIFont", at(font)));
     }
@@ -3440,10 +3528,17 @@ fn button_configuration(
             }
         }
     };
-    let colour = if style == Value::Small(0) && base.is_none() && tint.is_none() {
-        clear(graph)
-    } else {
-        graph.push("UIColor", colour_attributes(Vec::new(), &colour), false)
+    // A plain button has nothing behind it, which its tint can say too.
+    let is_plain = style == Value::Small(0) && base.is_none();
+    let is_clear = matches!(tint, Some((ColourName::System("clearColor"), _)));
+    let own_clear = match is_plain && is_clear {
+        true => colour_of(graph, button, "tintColor")?,
+        false => None,
+    };
+    let colour = match own_clear {
+        Some(clear) => clear,
+        None if is_plain && tint.is_none() => clear(graph),
+        None => graph.push("UIColor", colour_attributes(Vec::new(), &colour), false),
     };
     let background = button_background(graph, Some(element), radius, colour)?;
 
@@ -3537,6 +3632,17 @@ fn button_configuration(
         ),
     ]);
     Ok(graph.add("UIButtonConfiguration", attributes))
+}
+
+/// The size of the system font of a button that has no other font.
+fn title_size(context: Context, button: &Element) -> f64 {
+    let has_configuration = keyed(button, "buttonConfiguration", "configuration").is_some();
+    match button.attribute("buttonType") {
+        _ if has_configuration => 16.0,
+        _ if context.plug_in < PlugIn::BUTTON_FONTS => 17.0,
+        Some("system" | "roundedRect") => 15.0,
+        _ => 18.0,
+    }
 }
 
 /// What is behind a button with a configuration: `colour` and corners of `radius`, unless
@@ -3817,8 +3923,11 @@ impl Margins {
     }
 }
 
+/// The margins that start and end where the text does. Plain ones win, if a view that changes
+/// with the size class has both.
 fn directional_margins(element: &Element) -> Option<&Element> {
     keyed(element, "directionalEdgeInsets", "directionalLayoutMargins")
+        .filter(|_| keyed(element, "edgeInsets", "layoutMargins").is_none())
 }
 
 /// Whether the document says how much space a view keeps around what it holds.
@@ -4567,6 +4676,12 @@ fn read_colour<'a>(
     }
     // White follows the light or dark appearance here.
     let background = match (key, element.name.as_str()) {
+        ("backgroundColor", "tableView")
+            if variation::changes(element, key)
+                && system_name(colour) == Some(SYSTEM_BACKGROUND) =>
+        {
+            None
+        }
         ("backgroundColor", "textView" | "collectionView") => Some(SYSTEM_BACKGROUND),
         ("backgroundColor", "tableView") if !table::is_grouped(element) => {
             Some("tableBackgroundColor")
@@ -4880,99 +4995,12 @@ mod tests {
     /// `ibtool` sorts a view's constraints by a rule of its own, which says nothing
     /// about the layout they describe, and the connections of a controller's segues
     /// by another. So they are sorted here by what they say,
-    /// and the objects numbered again from the root.
+    /// and the objects numbered again from the root. The order of what changes with the size
+    /// class follows the constraints, so that is sorted too, in a nib where they change.
     fn contents(nib: &Nib) -> Vec<String> {
-        let text = |index: i32| {
-            let object = &nib.objects[index as usize];
-            match (nib.class_of(object), nib.attributes_of(object).first()) {
-                (Some("NSString"), Some(attribute)) => format!("{:?}", attribute.value),
-                (Some("UILayoutGuide"), Some(owner)) => format!("guide of {:?}", owner.value),
-                _ => format!("{index}"),
-            }
-        };
-        let describe = |index: i32| -> String {
-            let object = &nib.objects[index as usize];
-            let attributes = nib.attributes_of(object).iter();
-            attributes
-                .map(|attribute| {
-                    let key = &nib.keys[attribute.key as usize];
-                    match attribute.value {
-                        Value::Integer(index) => format!("{key} {} ", text(index)),
-                        ref value => format!("{key} {value:?} "),
-                    }
-                })
-                .collect()
-        };
-        let is_unordered = |value: &Value| match value {
-            Value::Integer(index) => {
-                nib.class_of(&nib.objects[*index as usize]) == Some("NSLayoutConstraint")
-            }
-            _ => false,
-        };
-
-        let mut graph = Graph {
-            context: Context {
-                document: None,
-                resources: None,
-                module: None,
-                scenes: &[],
-                is_base: false,
-                minimum_os: None,
-                plug_in: PlugIn::default(),
-                frames: &layout::Frames::default(),
-            },
-            objects: Vec::new(),
-            ids: BTreeMap::new(),
-            contents: BTreeMap::new(),
-            margins: BTreeMap::new(),
-            runtime_attributes: Vec::new(),
-            accessibility: Vec::new(),
-            plain_font: None,
-            field_shadow: None,
-            paragraphs: Vec::new(),
-            images: Vec::new(),
-            short_texts: BTreeMap::new(),
-        };
-        for object in &nib.objects {
-            let class = nib.class_of(object).expect("a class");
-            let mut attributes: Attributes = nib
-                .attributes_of(object)
-                .iter()
-                .map(|attribute| {
-                    let key = nib.keys[attribute.key as usize].clone();
-                    let value = match &attribute.value {
-                        // The nib of a prototype cell.
-                        Value::Bytes(bytes) if bytes.starts_with(b"NIBArchive") => {
-                            let nib = Nib::parse(bytes).expect("the nib inside parses");
-                            Value::Bytes(contents(&nib).join("\n").into_bytes())
-                        }
-                        value => value.clone(),
-                    };
-                    (&*key.leak(), value)
-                })
-                .collect();
-            if class.ends_with("Array") {
-                let mut sorted: Vec<Value> = attributes
-                    .iter()
-                    .map(|(_, value)| value.clone())
-                    .filter(|value| is_unordered(value))
-                    .collect();
-                sorted.sort_by_key(|value| match value {
-                    Value::Integer(index) => describe(*index),
-                    _ => unreachable!("only objects are sorted"),
-                });
-                let mut sorted = sorted.into_iter();
-                for (_, value) in &mut attributes {
-                    if is_unordered(value) {
-                        *value = sorted.next().expect("as many as were taken out");
-                    }
-                }
-            }
-            graph.push(class, attributes, false);
-        }
-
+        // Sorting gives the objects other numbers, which the next sorting is by.
+        let sorted = in_order(&in_order(nib));
         // Only constraints that moved change the numbers, and nibs inside are now text.
-        let sorted = graph.nib();
         let is_rewritten = sorted
             .classes
             .iter()
@@ -4993,6 +5021,137 @@ mod tests {
                 line
             })
             .collect()
+    }
+
+    /// A nib with its constraints, and what follows their order, in the order of what they say.
+    fn in_order(nib: &Nib) -> Nib {
+        /// How the classes start of the objects that are values, or that say what changes.
+        const VALUES: [&str; 5] = ["NS", "_NS", "UITrait", "_UIAttribute", "_UIRelationship"];
+        /// What an object says: all of it for a value or a constraint, and the number of a view.
+        fn describe(nib: &Nib, index: i32) -> String {
+            let object = &nib.objects[index as usize];
+            let class = nib.class_of(object).expect("a class");
+            let attributes = nib.attributes_of(object);
+            match (class, attributes.first()) {
+                ("NSString", Some(attribute)) => return format!("{:?}", attribute.value),
+                ("UILayoutGuide", Some(owner)) => return format!("guide of {:?}", owner.value),
+                _ if !VALUES.iter().any(|start| class.starts_with(start)) => {
+                    return format!("{index}");
+                }
+                _ => {}
+            }
+            // In a set, the constraints have no order either.
+            let is_set = class.ends_with("Set");
+            let mut says: Vec<String> = Vec::new();
+            for attribute in attributes {
+                let key = match nib.keys[attribute.key as usize].as_str() {
+                    _ if is_set => "",
+                    key => key,
+                };
+                says.push(match attribute.value {
+                    Value::Integer(index) => format!("{key} {} ", describe(nib, index)),
+                    ref value => format!("{key} {value:?} "),
+                });
+            }
+            if is_set {
+                says.sort_unstable();
+            }
+            says.concat()
+        }
+        let describe = |index: i32| describe(nib, index);
+        let class_at = |index: i32| nib.class_of(&nib.objects[index as usize]);
+        let changes_constraints = nib.objects.iter().any(|object| {
+            let is_storage = nib
+                .class_of(object)
+                .is_some_and(|class| class.ends_with("TraitStorage"));
+            is_storage
+                && nib.attributes_of(object).iter().any(|attribute| {
+                    let key = nib.keys[attribute.key as usize].as_str();
+                    let Value::Integer(index) = attribute.value else {
+                        return false;
+                    };
+                    match key {
+                        "UIObject" => class_at(index) == Some("NSLayoutConstraint"),
+                        "UIKeyPath" => describe(index).contains("Constraints"),
+                        _ => false,
+                    }
+                })
+        });
+        let is_unordered = |class: &str, value: &Value| match value {
+            Value::Integer(index) => {
+                let entry = class_at(*index).unwrap_or_default();
+                entry == "NSLayoutConstraint"
+                    || (changes_constraints
+                        && (entry.ends_with("TraitStorage") || class == "NSSet"))
+            }
+            _ => false,
+        };
+
+        let mut graph = Graph {
+            context: Context {
+                document: None,
+                resources: None,
+                module: None,
+                scenes: &[],
+                is_base: false,
+                minimum_os: None,
+                plug_in: PlugIn::default(),
+                size_classes: SizeClasses::default(),
+                frames: &layout::Frames::default(),
+            },
+            objects: Vec::new(),
+            ids: BTreeMap::new(),
+            contents: BTreeMap::new(),
+            margins: BTreeMap::new(),
+            runtime_attributes: Vec::new(),
+            accessibility: Vec::new(),
+            plain_font: None,
+            field_shadow: None,
+            paragraphs: Vec::new(),
+            images: Vec::new(),
+            short_texts: BTreeMap::new(),
+            changes: BTreeMap::new(),
+            held: BTreeMap::new(),
+            listed_guides: BTreeMap::new(),
+        };
+        for object in &nib.objects {
+            let class = nib.class_of(object).expect("a class");
+            let mut attributes: Attributes = nib
+                .attributes_of(object)
+                .iter()
+                .map(|attribute| {
+                    let key = nib.keys[attribute.key as usize].clone();
+                    let value = match &attribute.value {
+                        // The nib of a prototype cell.
+                        Value::Bytes(bytes) if bytes.starts_with(b"NIBArchive") => {
+                            let nib = Nib::parse(bytes).expect("the nib inside parses");
+                            Value::Bytes(contents(&nib).join("\n").into_bytes())
+                        }
+                        value => value.clone(),
+                    };
+                    (&*key.leak(), value)
+                })
+                .collect();
+            if class.ends_with("Array") || class.ends_with("Set") {
+                let mut sorted: Vec<Value> = attributes
+                    .iter()
+                    .map(|(_, value)| value.clone())
+                    .filter(|value| is_unordered(class, value))
+                    .collect();
+                sorted.sort_by_key(|value| match value {
+                    Value::Integer(index) => describe(*index),
+                    _ => unreachable!("only objects are sorted"),
+                });
+                let mut sorted = sorted.into_iter();
+                for (_, value) in &mut attributes {
+                    if is_unordered(class, value) {
+                        *value = sorted.next().expect("as many as were taken out");
+                    }
+                }
+            }
+            graph.push(class, attributes, false);
+        }
+        graph.nib()
     }
 
     /// Check one compiled file against what `ibtool` wrote for the same source.
@@ -5168,6 +5327,26 @@ mod tests {
     }
 
     #[test]
+    fn size_classes_are_the_ones_ibtool_writes() {
+        // Every property that can change, views and constraints that come and go, and a cell of
+        // a table. The storyboard is for a phone on its side, so the values where a system
+        // without the lists finds them are the ones for that. A xib for iOS 17 has the ones for
+        // any size class there, and its view comes before a placeholder.
+        for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
+            let options = Options {
+                minimum_os: Some(target),
+                ..Options::default()
+            };
+            let document = source("SizeClasses.storyboard");
+            let compiled = compile_for(&document, "SizeClasses", options).expect("compiles");
+            assert_same_catalogue(&compiled, &format!("{folder}SizeClasses.storyboardc"));
+            let xib = compile_for(&source("SizeClasses.xib"), "SizeClasses", options);
+            let nib = "SizeClasses.nib";
+            assert_same_as_ibtool(&xib.expect("compiles"), nib, &format!("{folder}{nib}"));
+        }
+    }
+
+    #[test]
     fn a_collection_cell_that_no_program_can_ask_for_gives_a_warning() {
         let view = "<collectionView id=\"C-1\"><cells>\
                     <collectionViewCell id=\"E-1\"/>\
@@ -5182,6 +5361,35 @@ mod tests {
                 "the <collectionReusableView> H-1 has no reuse identifier, so it is left out",
             ]
         );
+    }
+
+    #[test]
+    fn a_placeholder_without_a_name_is_kept_as_with_ibtool() {
+        let text = "<document><objects><placeholder id=\"-1\"/><placeholder id=\"-2\" \
+                    placeholderIdentifier=\"IBFirstResponder\"/><view id=\"V-1\"/></objects></document>";
+        let compiled = compile(&xml::parse(text).expect("parses"), "Main", None).expect("compiles");
+        let nib = Nib::parse(&compiled.files[0].bytes).expect("parses");
+        let proxies = nib
+            .objects
+            .iter()
+            .filter(|object| nib.classes[object.class as usize].name == "UIProxyObject");
+        assert_eq!(proxies.count(), 2);
+    }
+
+    #[test]
+    fn a_variation_of_a_constraint_without_a_constant_gives_a_warning() {
+        let constraint = |attributes: &str| {
+            let text = format!(
+                "<document><view><constraints><constraint id=\"C-1\" {attributes}>\
+                 <variation key=\"widthClass=regular\"/></constraint></constraints></view></document>"
+            );
+            warnings(&xml::parse(&text).expect("parses"), false)
+        };
+        assert_eq!(
+            constraint(""),
+            ["a size class of the constraint C-1 has no constant, so it changes nothing"]
+        );
+        assert_eq!(constraint("placeholder=\"YES\""), [""; 0]);
     }
 
     #[test]
@@ -5404,8 +5612,8 @@ mod tests {
         };
         for (error, name) in [
             (
-                refusal("<variation key=\"default\"/>", "", ""),
-                "<variation>",
+                refusal("<variation key=\"default\" hidden=\"YES\"/>", "", ""),
+                "<variation> of the hidden",
             ),
             (
                 refusal(
@@ -5505,8 +5713,56 @@ mod tests {
                 "<subviews>",
             ),
             (
-                inside("stackView", "<variation key=\"default\"/>"),
-                "<variation>",
+                inside(
+                    "stackView",
+                    "<variation key=\"widthClass=regular\" alpha=\"0.5\"/>",
+                ),
+                "<variation> of the alpha",
+            ),
+            // An app built with `ibtool` stops when it loads this one.
+            (
+                inside(
+                    "label",
+                    "<variation key=\"widthClass=regular\"><color key=\"highlightedColor\" \
+                     systemColor=\"systemRedColor\"/></variation>",
+                ),
+                "<variation> of the highlightedColor",
+            ),
+            (
+                inside("view", "<variation key=\"theme=dark\" hidden=\"YES\"/>"),
+                "variation 'theme=dark'",
+            ),
+            (
+                inside(
+                    "imageView",
+                    "<variation key=\"widthClass=regular\"><imageReference key=\"image\" \
+                     image=\"star\"/></variation>",
+                ),
+                "<imageReference>",
+            ),
+            (
+                inside(
+                    "view",
+                    "<variation key=\"widthClass=regular\"><mask key=\"guides\"/></variation>",
+                ),
+                "guides",
+            ),
+            (
+                inside(
+                    "view",
+                    "<variation key=\"widthClass=regular\"><mask key=\"subviews\">\
+                     <toggle reference=\"X-1\"/></mask></variation>",
+                ),
+                "<toggle>",
+            ),
+            (
+                inside(
+                    "view",
+                    "<constraints><constraint firstAttribute=\"width\" id=\"X-1\">\
+                     <variation key=\"widthClass=regular\" constant=\"1\"><color/></variation>\
+                     </constraint></constraints>",
+                ),
+                "<color>",
             ),
             (inside("stackView axis=\"depth\"", ""), "axis=\"depth\""),
             (
@@ -5536,6 +5792,15 @@ mod tests {
             ),
             // `ibtool` itself ends without a message for this one.
             (inside("collectionView", "<cells/>"), "no layout"),
+            (
+                collection(
+                    "<cells><collectionViewCell id=\"E-1\" reuseIdentifier=\"cell\">\
+                     <view key=\"contentView\"><subviews><view id=\"I-1\"/></subviews></view>\
+                     <variation key=\"widthClass=regular\"><mask key=\"subviews\">\
+                     <exclude reference=\"I-1\"/></mask></variation></collectionViewCell></cells>",
+                ),
+                "for a size class",
+            ),
             (
                 collection("<view key=\"backgroundView\"/>"),
                 "backgroundView",
