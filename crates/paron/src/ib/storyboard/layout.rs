@@ -11,8 +11,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::formats::xml::Element;
 
 use super::{
-    Context, Frame, PlugIn, Scene, autoresizing, connections_in, controls, declared_connections,
-    frame_of, id_of, parts, related_by_layout, table,
+    Context, Frame, PlugIn, Scene, SizeClasses, autoresizing, connections_in, controls,
+    declared_connections, frame_of, id_of, parts, related_by_layout, table, variation,
 };
 
 /// A width and a height.
@@ -107,7 +107,7 @@ impl<'a> Frames<'a> {
                 child.attribute("key") == Some("simulatedDestinationMetrics")
                     && child.name != "simulatedScreenMetrics"
             });
-        if is_old(context) && has_screen {
+        if is_old(context.minimum_os) && has_screen {
             let (x, y, ..) = frames.filled_frame_of(root);
             let screen = screen(document);
             let (width, height) = screen.unwrap_or(any_screen(document));
@@ -118,7 +118,7 @@ impl<'a> Frames<'a> {
 
     /// The frames that the views of a storyboard get.
     pub(super) fn of_storyboard(document: &'a Element, context: Context<'a>) -> Frames<'a> {
-        let is_old = is_old(context);
+        let is_old = is_old(context.minimum_os);
         let mut layout = Layout {
             holders: holders(context.scenes),
             containers: containers(context.scenes),
@@ -223,9 +223,10 @@ impl<'a> Frames<'a> {
         if old == new || ["tableViewCell", "collectionViewCell"].contains(&parent.name.as_str()) {
             return;
         }
+        let absent = variation::left_out(parent);
         for part in parts(parent) {
             let Ok(id) = id_of(part) else { continue };
-            if fixed.contains(id) {
+            if fixed.contains(id) || absent.contains(&id) {
                 continue;
             }
             let (x, y, width, height) = self.filled_frame_of(part);
@@ -259,8 +260,8 @@ fn resizes_parts(view: &Element) -> bool {
 }
 
 /// Whether the app runs on a system before [`KEEPS_FRAMES`].
-pub(super) fn is_old(context: Context) -> bool {
-    major_version(context.minimum_os).is_some_and(|version| version < KEEPS_FRAMES)
+pub(super) fn is_old(minimum_os: Option<&str>) -> bool {
+    major_version(minimum_os).is_some_and(|version| version < KEEPS_FRAMES)
 }
 
 /// The `16` in `16.4`.
@@ -389,7 +390,8 @@ fn placed(view: &Element) -> BTreeSet<&str> {
         related: &mut BTreeSet<&'a str>,
         without_frame: &mut BTreeSet<&'a str>,
     ) {
-        related.extend(related_by_layout(element));
+        // Only a document without a known screen gets here, and that has no size class.
+        related.extend(related_by_layout(SizeClasses::default(), element));
         if element.attribute("translatesAutoresizingMaskIntoConstraints") == Some("NO") {
             without_frame.extend(element.attribute("id"));
         }
@@ -504,6 +506,16 @@ fn screen(document: &Element) -> Option<Size> {
     })
 }
 
+/// The size classes of the screen that is selected in a document, or any if there is none.
+pub(super) fn size_classes(document: &Element) -> SizeClasses {
+    match screen(document) {
+        None => SizeClasses::default(),
+        // A phone on its side. Only a large one is wide.
+        Some((_, height)) if height < 500.0 => SizeClasses::of(height > 400.0, false),
+        Some((width, _)) => SizeClasses::of(width > 650.0, true),
+    }
+}
+
 /// The phone that `ibtool` takes if it cannot take the selected device.
 const PHONE: Size = (393.0, 852.0);
 
@@ -608,6 +620,7 @@ mod tests {
                 is_base: false,
                 minimum_os: Some(target),
                 plug_in: PlugIn::of(&document),
+                size_classes: SizeClasses::default(),
                 frames: &Frames::default(),
             };
             let objects = document.child("objects").expect("has objects");
@@ -675,6 +688,7 @@ mod tests {
                 is_base: false,
                 minimum_os: Some("16.4"),
                 plug_in: PlugIn::of(&document),
+                size_classes: SizeClasses::default(),
                 frames: &Frames::default(),
             };
             let objects = document.child("objects").expect("has objects");
@@ -729,6 +743,7 @@ mod tests {
             is_base: false,
             minimum_os: None,
             plug_in: PlugIn::default(),
+            size_classes: SizeClasses::default(),
             frames: &Frames::default(),
         };
         let frames = Frames::of_storyboard(&document, context);

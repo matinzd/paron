@@ -24,7 +24,12 @@ source is used in its place ([`ASSETS.md`](ASSETS.md)).
   does not know another one either: it drops the style without a message.
 * **Popover segues, and a segue from anything but a control, a table view cell or a container
   view.**
-* **Size class variations, the keyboard layout guide and `lastBaseline`.**
+* **The keyboard layout guide and `lastBaseline`.**
+* **For a size class:** the priority or the multiplier of a constraint, the image or the title of
+  a button for a state, an image in an `<imageReference>`, the transparency of a view, and the
+  highlighted colour of a label. With the last one, an app built with Xcode stops when it loads
+  the view. Also other views or constraints in a collection view cell that has its content in a
+  `<view>`, as old versions of Xcode wrote it.
 * **Any view but a plain view, a label, an image view, a scroll view, a stack view, a table view,
   a collection view, a container view, a text view, a search bar, a progress view, an activity indicator and these
   controls:** a button, a text field, a switch, a slider, a stepper, a page control and a control of

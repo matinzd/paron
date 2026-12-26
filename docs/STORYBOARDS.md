@@ -672,6 +672,35 @@ A Mac with macOS 27 cannot install iOS 16, and GitHub's machine with macOS 15 ca
 gh workflow run simulators.yml -f ios='["16.4", "17.5"]'
 ```
 
+## Size classes
+
+`<variation>` elements say what is different for a width or a height that is compact or
+regular. `SizeClasses.storyboard` and `SizeClasses.xib` in the tests have what is below, and
+`variation.rs` compiles it.
+
+* **What the objects say** is what the document has for the size classes of its `<device>`.
+  Before iOS 17, and in every storyboard, this counts. A xib for iOS 17 and later has the
+  values for any size class.
+* **`UITraitStorageLists`**, at the root of the nib, has all that changes. It has a list for
+  each top object that changes, and one more for each cell of a static table. UIKit goes
+  through a list when the size class changes.
+* **A list says** which views and which constraints a view gets and loses, and what its settings
+  and the constant of a constraint are. The value for any size class comes last. Without one in
+  the document, it is the normal value of UIKit.
+* **A constraint** goes with each view that it relates, also when no variation names it. It comes
+  with one of them if the others, and the view that holds it, are on the screen with all that is
+  around them.
+* **A change can be there more than once.** `ibtool` writes the changes of a view again below the
+  first constraint that relates it from further out. The order in which it goes through the
+  constraints is not known, so for many nested ones the number can differ. The app looks the same.
+* **The most exact variation counts.** Of two that say only one size class, the width counts
+  before the height.
+* `UIDescendants` has everything that the changes refer to. For a guide of a view, it has the
+  empty guide of the contents list and not the guide itself.
+
+`ibtool` also writes the `highlightedColor` of a label that changes. UIKit has no property with
+that name and stops the app when it loads the view, so `paron` refuses it.
+
 ## Attributed text
 
 An `<attributedString>` has a `<fragment>` for each part of the text. It becomes an

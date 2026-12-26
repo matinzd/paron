@@ -4,7 +4,7 @@ use super::table::nibs;
 use super::{
     Attributes, Built, Context, Graph, Scope, VIEW_PARTS, at, choice, declared_constraints, guides,
     id_of, inset, keyed, layout, name_class, number_attribute, pair_text, refuse_others,
-    runtime_attributes, same, scroll, size_of,
+    runtime_attributes, same, scroll, size_of, variation,
 };
 use crate::formats::xml::Element;
 use crate::ib::nib::Value;
@@ -175,8 +175,10 @@ fn layout_attributes(layout: &Element) -> Result<Attributes, String> {
         ("UIHeaderReferenceSize", "headerReferenceSize", (0.0, 0.0)),
         ("UIFooterReferenceSize", "footerReferenceSize", (0.0, 0.0)),
     ] {
-        let size = size_of(layout, name)?.filter(|size| *size != super::point(normal.0, normal.1));
-        attributes.extend(size.map(|size| (key, size)));
+        let size = size_of(layout, name)?.unwrap_or(super::point(0.0, 0.0));
+        if size != super::point(normal.0, normal.1) {
+            attributes.push((key, size));
+        }
     }
     let insets = inset(layout, "sectionInset")?;
     let insets = insets.filter(|insets| *insets != super::rect(0.0, 0.0, 0.0, 0.0));
@@ -279,7 +281,7 @@ pub(super) fn list_contents(graph: &mut Graph, cell: &Element) -> Result<(), Str
 /// Whether `ibtool` makes the content view as large as its cell with constraints: if it has
 /// constraints of its own, and always in a xib for iOS 17 and later.
 pub(super) fn fills_cell(context: Context, content: &Element) -> bool {
-    let is_new_xib = context.is_xib() && !layout::is_old(context);
+    let is_new_xib = context.is_xib() && !layout::is_old(context.minimum_os);
     is_new_xib || declared_constraints(content).next().is_some()
 }
 
@@ -317,6 +319,7 @@ fn name_content_view(cell: &mut Element) -> Result<(), String> {
         |child: &Element| child.name == "view" && child.attribute("key") == Some("contentView");
     let is_layout =
         |part: &Element| ["constraints", "viewLayoutGuide"].contains(&part.name.as_str());
+    let has_masks = variation::has_masks(cell);
     let (mut moved, mut kept): (Vec<Element>, Vec<Element>) = std::mem::take(&mut cell.children)
         .into_iter()
         .partition(is_layout);
@@ -332,6 +335,13 @@ fn name_content_view(cell: &mut Element) -> Result<(), String> {
     if own.is_some() && (!moved.is_empty() || content.children.iter().any(holds)) {
         return Err(format!(
             "the content view of the cell {id} is a <view> with an identifier, which is not supported"
+        ));
+    }
+    // `ibtool` has the changes of the content view as changes of the cell.
+    if has_masks {
+        return Err(format!(
+            "the cell {id} has other views or constraints for a size class, which is not \
+             supported yet for a cell with a <view> as its content view"
         ));
     }
     let name = own.unwrap_or_else(|| format!("{id}-contentView"));
