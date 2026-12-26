@@ -257,8 +257,12 @@ impl<'a> Template<'a> {
 
         let mut bounds = BTreeMap::new();
         for (&variant, &(node, _)) in &drawings {
-            let area = self.bounds(node, true)?;
-            let area = area.ok_or_else(|| unsupported("a drawing without a shape"))?;
+            let area = self.bounds(node, true)?.ok_or_else(|| {
+                let name = name(variant);
+                Error::Invalid(format!(
+                    "has glyph node {name} that is zero size width || height"
+                ))
+            })?;
             bounds.insert(variant, area);
         }
         let margins = self.margins(&bounds, is_interpolatable)?;
@@ -379,7 +383,8 @@ impl<'a> Template<'a> {
         Ok(area.map(|area| place.transform_rect_bbox(area)))
     }
 
-    /// The area of an element in its own coordinates.
+    /// The area of an element in its own coordinates. With lines, a shape without a width or a
+    /// height does not count.
     fn area(&self, node: Node<'a, 'a>, with_lines: bool) -> Result<Option<Rect>, Error> {
         if node.tag_name().name() == "g" {
             let mut whole: Option<Rect> = None;
@@ -388,11 +393,16 @@ impl<'a> Template<'a> {
                     continue;
                 };
                 let area = transform(child)?.transform_rect_bbox(area);
+                if with_lines && (area.width() == 0.0 || area.height() == 0.0) {
+                    continue;
+                }
                 whole = Some(whole.map_or(area, |whole| whole.union(area)));
             }
             return Ok(whole);
         }
-        let area = shape_area(node)?;
+        let Some(area) = shape_area(node)? else {
+            return Ok(None);
+        };
         let stroke = self.inherited(node, "stroke").unwrap_or("none");
         if !with_lines || stroke == "none" {
             return Ok(Some(area));
@@ -569,6 +579,8 @@ impl Outline {
     }
 }
 
+/// `actool` stores most damaged paths as they are, and the system draws them as far as it can. So
+/// this is not a reason to stop.
 fn invalid_path(error: svgtypes::Error) -> Error {
     unsupported(format!("a damaged path ({error})"))
 }
@@ -597,8 +609,8 @@ fn path(node: Node<'_, '_>) -> Result<BezPath, Error> {
 }
 
 /// The area that the points of a shape cover. For a curve they are outside of it, and `actool`
-/// counts them.
-fn shape_area(node: Node<'_, '_>) -> Result<Rect, Error> {
+/// counts them. An empty path has none.
+fn shape_area(node: Node<'_, '_>) -> Result<Option<Rect>, Error> {
     let at = |name: &str| node.attribute(name).map_or(Ok(0.0), length);
     let around = |x: f64, y: f64| {
         Ok(Rect::new(
@@ -608,33 +620,28 @@ fn shape_area(node: Node<'_, '_>) -> Result<Rect, Error> {
             at("cy")? + y,
         ))
     };
-    match node.tag_name().name() {
+    Ok(Some(match node.tag_name().name() {
         "rect" => {
             let (x, y) = (at("x")?, at("y")?);
-            Ok(Rect::new(x, y, x + at("width")?, y + at("height")?))
+            Rect::new(x, y, x + at("width")?, y + at("height")?)
         }
-        "circle" => around(at("r")?, at("r")?),
-        "ellipse" => around(at("rx")?, at("ry")?),
-        "line" => Ok(Rect::from_points(
-            (at("x1")?, at("y1")?),
-            (at("x2")?, at("y2")?),
-        )),
+        "circle" => around(at("r")?, at("r")?)?,
+        "ellipse" => around(at("rx")?, at("ry")?)?,
+        "line" => Rect::from_points((at("x1")?, at("y1")?), (at("x2")?, at("y2")?)),
         "polygon" | "polyline" => {
             let points = PointsParser::from(node.attribute("points").unwrap_or_default());
             let areas = points.map(|point| Rect::from_points(point, point));
-            areas
-                .reduce(|a, b| a.union(b))
-                .ok_or_else(|| unsupported("a polygon without points"))
+            areas.reduce(|a, b| a.union(b)).unwrap_or_default()
         }
         "path" => {
             let path = path(node)?;
-            if path.is_empty() {
-                return Err(unsupported("a path without a shape"));
+            if path.elements().is_empty() {
+                return Ok(None);
             }
-            Ok(path.control_box())
+            path.control_box()
         }
-        name => Err(unsupported(format!("the element `{name}`"))),
-    }
+        name => return Err(unsupported(format!("the element `{name}`"))),
+    }))
 }
 
 fn length(text: &str) -> Result<f64, Error> {

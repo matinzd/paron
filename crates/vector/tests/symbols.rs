@@ -37,6 +37,9 @@ fn describe(symbol: &Symbol) -> String {
     out
 }
 
+/// A shape of the drawing in `boxes.svg`.
+const BOX: &str = "<path d=\"M12 -70h76v62h-76z\"/>";
+
 #[test]
 fn symbols_are_the_ones_of_actool() {
     for name in ["variable", "fixed", "boxes"] {
@@ -127,6 +130,12 @@ fn a_template_that_actool_refuses_is_refused() {
             "is missing margin guides: interpolatable margins on Ultralight-S, Regular-S, and \
              Black-S, or fixed margins on Regular-M or Regular-S are required.",
         ),
+        (
+            "boxes.svg",
+            BOX,
+            "<path d=\"M0 0h9\"/><path d=\"M0 0v9\"/><path/>",
+            "has glyph node Regular-M that is zero size width || height",
+        ),
         ("fixed.svg", "</svg>", "", "is not an SVG: "),
     ] {
         match changed(file, from, to) {
@@ -138,23 +147,22 @@ fn a_template_that_actool_refuses_is_refused() {
 
 #[test]
 fn what_a_symbol_here_cannot_have_is_named() {
-    let drawing = "<path d=\"M12 -70h76v62h-76z\"/>";
     for (file, from, to, what) in [
         (
             "boxes.svg",
-            drawing,
+            BOX,
             "<use href=\"#artboard\"/>",
             "the element `use`",
         ),
         (
             "boxes.svg",
-            drawing,
+            BOX,
             "<path fill=\"url(#a)\" d=\"M0 0h9v9z\"/>",
             "`url(#a)`",
         ),
         (
             "boxes.svg",
-            drawing,
+            BOX,
             "<rect width=\"50%\" height=\"4\"/>",
             "the length `50%`",
         ),
@@ -174,6 +182,45 @@ fn what_a_symbol_here_cannot_have_is_named() {
         let message = format!("{what} is not supported in a symbol");
         assert_eq!(changed(file, from, to), Err(Error::Unsupported(message)));
     }
+}
+
+/// `actool` stores most damaged paths as they are, so they are no reason to stop.
+#[test]
+fn a_damaged_path_is_not_supported() {
+    for path in ["M0 0h9v9zL5", "M0 0h9v9zX1", "0 0h9v9z", "M0 0h9v9z hello"] {
+        let result = changed("boxes.svg", BOX, &format!("<path d=\"{path}\"/>"));
+        assert!(
+            matches!(&result, Err(Error::Unsupported(why)) if why.contains("a damaged path")),
+            "{path}: {result:?}"
+        );
+    }
+}
+
+#[test]
+fn a_shape_without_a_width_or_a_height_adds_no_space() {
+    let view_box = |more: &str| {
+        let symbol = changed("boxes.svg", BOX, &format!("{BOX}{more}")).expect("a symbol");
+        let svg = &symbol.glyphs[0].svg;
+        let (_, rest) = svg.split_once("viewBox=\"").expect("a view box");
+        rest.split_once('"').expect("its end").0.to_string()
+    };
+    let without = view_box("");
+    for shape in [
+        r#"<path d="M900 5h50"/>"#,
+        r#"<path d="M900 900"/>"#,
+        r#"<path d="" stroke="black"/>"#,
+        r#"<rect x="900" height="9"/>"#,
+        r#"<polygon points="900 900"/>"#,
+    ] {
+        assert_eq!(view_box(shape), without, "{shape}");
+    }
+    // The line around it has a size, also around a point, and so has a turned one.
+    assert_ne!(view_box(r#"<path d="M900 900" stroke="black"/>"#), without);
+    assert_ne!(view_box(r#"<path d="M900 5h50" stroke="black"/>"#), without);
+    assert_ne!(
+        view_box(r#"<path d="M900 5h50" transform="rotate(5)"/>"#),
+        without
+    );
 }
 
 #[test]

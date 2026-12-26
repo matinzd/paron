@@ -174,9 +174,10 @@ warning for each thing it leaves out. A damaged `Contents.json` stops the build.
 
 * **Data sets and sprite atlases.**
 * **Some parts of a symbol**: a template with a gradient, a picture, `<use>`, `<defs>` or
-  `<clipPath>`, a style that is not for a class (`path { }`), one with `!important`, and a length
-  in per cent. The app SF Symbols does not write these. Also a template whose Ultralight-S, Regular-S and
-  Black-S have margins, and another drawing in it has none. The symbol is left out, with a warning.
+  `<clipPath>`, a damaged path, a style that is not for a class (`path { }`), one with `!important`,
+  and a length in per cent. The app SF Symbols does not write these. Also a template whose
+  Ultralight-S, Regular-S and Black-S have margins, and another drawing in it has none. The symbol is
+  left out, with a warning.
 * **A symbol for one language** (`locale`).
 * **Dark and tinted app icons**, slicing and alignment insets, images for a size class, a
   display gamut or a language, and colours for a language.
