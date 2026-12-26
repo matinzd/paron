@@ -51,6 +51,8 @@ for nibs in $all; do
 done
 xcrun --sdk iphonesimulator clang -target "$(uname -m)-apple-ios16.0-simulator" \
     -fobjc-arc -Wall -Werror -framework UIKit -framework Foundation \
+    -framework ARKit -framework GLKit -framework MapKit -framework MetalKit -framework SceneKit \
+    -framework SpriteKit -framework WebKit \
     "$sources/main.m" -o "$work/HelloStoryboards"
 
 # Every storyboard that ibtool compiled for iOS 16 too.

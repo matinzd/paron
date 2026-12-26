@@ -35,15 +35,18 @@ pub enum Place {
     /// The document's `<resources>`: `ibtool` converts the colour in one step, and has
     /// `deviceRGB` for the same as sRGB.
     Resources,
+    /// A setting of a view of a storyboard that is numbers: ten significant digits and one
+    /// step.
+    Numbers,
 }
 
 /// The colour a `<color>` element describes.
 pub fn read(element: &Element, place: Place) -> Result<Colour, String> {
-    let in_resources = place == Place::Resources;
+    let in_resources = matches!(place, Place::Resources | Place::Numbers);
     let number = |name| -> Result<f64, String> {
         let value = number_attribute(element, name)?.unwrap_or(0.0);
         Ok(match place {
-            Place::Storyboard => significant(value, 10),
+            Place::Storyboard | Place::Numbers => significant(value, 10),
             Place::Xib | Place::Resources => value,
         })
     };
@@ -104,6 +107,35 @@ pub fn read(element: &Element, place: Place) -> Result<Colour, String> {
         }
     };
     Ok(Colour { components, alpha })
+}
+
+/// The red, green, blue and alpha of the colour a `<color>` element describes, in sRGB.
+pub fn read_parts(element: &Element, place: Place) -> Result<[f64; 4], String> {
+    let space = element.attribute("colorSpace");
+    let mut element = element.clone();
+    if space == Some("deviceRGB") {
+        // Nothing is converted here, also not a packed colour.
+        let srgb = [("colorSpace", "custom"), ("customColorSpace", "sRGB")];
+        let srgb = srgb.map(|(name, value)| (name.to_string(), value.to_string()));
+        element.attributes.extend(srgb);
+    }
+    let mut colour = read(&element, place)?;
+    if let (Some("custom" | "deviceWhite"), Components::Grey(white)) =
+        (space, &mut colour.components)
+    {
+        // The curves are the same, but the way there and back is not exact.
+        *white = encode(decode(*white as f32)).into();
+    }
+    Ok(parts(&colour))
+}
+
+/// The red, green, blue and alpha of a colour, without what is outside sRGB.
+pub fn parts(colour: &Colour) -> [f64; 4] {
+    let [red, green, blue] = match colour.components {
+        Components::Grey(white) => [white; 3],
+        Components::Rgb(components) => components.map(|component| component.clamp(0.0, 1.0)),
+    };
+    [red, green, blue, colour.alpha]
 }
 
 /// Whether a number is a whole number of steps.

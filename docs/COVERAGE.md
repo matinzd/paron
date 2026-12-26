@@ -9,8 +9,8 @@ Measured against Xcode 27.2 (27B52).
 
 | Area | Xcode supports | Paron supports | Partly | Refused | Differs | Lost |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Storyboard elements | 71 | 47 | 0 | 24 | 0 | 0 |
-| Settings of those elements | 380 | 311 | 5 | 64 | 0 | 0 |
+| Storyboard elements | 71 | 54 | 0 | 17 | 0 | 0 |
+| Settings of those elements | 380 | 338 | 5 | 37 | 0 | 0 |
 | Segues | 9 | 8 | 0 | 1 | 0 | 0 |
 | Layout attributes of a constraint | 20 | 20 | 0 | 0 | 0 | 0 |
 | Control events of an action | 15 | 15 | 0 | 0 | 0 | 0 |
@@ -66,7 +66,7 @@ has are on `view`, and those of a control are on one control.
 | --- | --- | ---: |
 | `activityIndicatorView` | Same | 3 of 3 |
 | `arView` | Refused | none of its own |
-| `arscnView` | Refused | none of its own |
+| `arscnView` | Same | none of its own |
 | `avPlayerViewController` | Refused | 0 of 1 |
 | `barButtonItem` | Same | 15 of 15 |
 | `barButtonItemAppearance` | Same | none of its own |
@@ -81,16 +81,16 @@ has are on `view`, and those of a control are on one control.
 | `control` | Same | 7 of 7 |
 | `datePicker` | Refused | 0 of 4 |
 | `gestureRecognizer` | Same | 4 of 4 |
-| `glkView` | Refused | 0 of 4 |
+| `glkView` | Same | 4 of 4 |
 | `glkViewController` | Refused | 0 of 3 |
 | `hostingController` | Refused | none of its own |
 | `imagePickerController` | Refused | 0 of 1 |
 | `imageView` | Same | 6 of 6 |
 | `label` | Same | 20 of 20 |
 | `lookAroundViewController` | Refused | 0 of 2 |
-| `mapView` | Refused | 0 of 12 |
+| `mapView` | Same | 12 of 12 |
 | `menu` | Same | none of its own |
-| `mtkView` | Refused | 0 of 6 |
+| `mtkView` | Same | 6 of 6 |
 | `navigationBar` | Same | 11 of 11 |
 | `navigationBarAppearance` | Same | 4 of 4 |
 | `navigationController` | Same | 5 of 5 |
@@ -104,7 +104,7 @@ has are on `view`, and those of a control are on one control.
 | `progressView` | Same | 6 of 6 |
 | `refreshControl` | Refused | 0 of 1 |
 | `rotationGestureRecognizer` | Same | none of its own |
-| `sceneKitView` | Refused | 0 of 1 |
+| `sceneKitView` | Same | 1 of 1 |
 | `screenEdgePanGestureRecognizer` | Same | none of its own |
 | `scrollView` | Same | 17 of 17 |
 | `searchBar` | Same | 17 of 17 |
@@ -131,10 +131,10 @@ has are on `view`, and those of a control are on one control.
 | `view` | Same | 23 of 23 |
 | `viewController` | Same | 9 of 12 |
 | `viewControllerPlaceholder` | Refused | none of its own |
-| `visualEffectView` | Refused | none of its own |
+| `visualEffectView` | Same | none of its own |
 | `webView` | Refused | 0 of 2 |
 | `window` | Refused | none of its own |
-| `wkWebView` | Refused | 0 of 4 |
+| `wkWebView` | Same | 4 of 4 |
 
 ### Settings of each element
 
@@ -207,7 +207,7 @@ has are on `view`, and those of a control are on one control.
 
 **`glkView`** (view)
 
-* **Refused** (4): `drawableDepthFormat`, `drawableMultisample`, `drawableStencilFormat`, `enableSetNeedsDisplay`
+* **Same** (4): `drawableDepthFormat`, `drawableMultisample`, `drawableStencilFormat`, `enableSetNeedsDisplay`
 * **Not tested** (1): `drawableColorFormat`
 
 **`glkViewController`** (controller)
@@ -236,7 +236,7 @@ has are on `view`, and those of a control are on one control.
 
 **`mapView`** (view)
 
-* **Refused** (12): `mapType`, `pitchButtonVisibility`, `pitchEnabled`, `rotateEnabled`, `scrollEnabled`, `showsCompass`, `showsPointsOfInterest`, `showsScale`, `showsTraffic`, `showsUserLocation`, `showsUserTrackingButton`, `zoomEnabled`
+* **Same** (12): `mapType`, `pitchButtonVisibility`, `pitchEnabled`, `rotateEnabled`, `scrollEnabled`, `showsCompass`, `showsPointsOfInterest`, `showsScale`, `showsTraffic`, `showsUserLocation`, `showsUserTrackingButton`, `zoomEnabled`
 * **Not tested** (6): `hybridMapConfigurationShowsTraffic`, `preferredConfigurationElevationStyle`, `preferredConfigurationPointOfInterestFilterExcludedCategories`, `preferredConfigurationPointOfInterestFilterIncludedCategories`, `standardMapConfigurationEmphasisStyle`, `standardMapConfigurationShowsTraffic`
 
 **`menu`** (key barButtonItem menu)
@@ -245,7 +245,7 @@ has are on `view`, and those of a control are on one control.
 
 **`mtkView`** (view)
 
-* **Refused** (6): `autoResizeDrawable`, `clearDepth`, `enableSetNeedsDisplay`, `paused`, `preferredFramesPerSecond`, `sampleCount`
+* **Same** (6): `autoResizeDrawable`, `clearDepth`, `enableSetNeedsDisplay`, `paused`, `preferredFramesPerSecond`, `sampleCount`
 * **Not tested** (4): `clearColor`, `clearStencil`, `colorPixelFormat`, `depthStencilPixelFormat`
 
 **`navigationBar`** (view)
@@ -305,7 +305,7 @@ has are on `view`, and those of a control are on one control.
 
 **`sceneKitView`** (view)
 
-* **Refused** (1): `allowsCameraControl`
+* **Same** (1): `allowsCameraControl`
 * **Not tested** (7): `autoenablesDefaultLighting`, `ibPreferredRenderingAPI`, `ibSceneName`, `ibWantsMultisampling`, `jitteringEnabled`, `loops`, `playing`
 
 **`screenEdgePanGestureRecognizer`** (object)
@@ -435,7 +435,7 @@ has are on `view`, and those of a control are on one control.
 
 **`wkWebView`** (view)
 
-* **Refused** (4): `allowsBackForwardNavigationGestures`, `allowsLinkPreview`, `customUserAgent`, `findInteractionEnabled`
+* **Same** (4): `allowsBackForwardNavigationGestures`, `allowsLinkPreview`, `customUserAgent`, `findInteractionEnabled`
 * **Not tested** (11): `allowsAirPlayForMediaPlayback`, `allowsInlineMediaPlayback`, `allowsPictureInPictureMediaPlayback`, `applicationNameForUserAgent`, `dataDetectorTypes`, `javaScriptCanOpenWindowsAutomatically`, `javaScriptEnabled`, `mediaTypesRequiringUserActionForPlayback`, `minimumFontSize`, `selectionGranularity`, `supportIncrementalRendering`
 
 ## Segues
