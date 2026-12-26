@@ -36,6 +36,7 @@ mod effect;
 mod framework;
 mod gesture;
 mod guides;
+mod holders;
 mod input;
 mod layout;
 mod list_content;
@@ -278,6 +279,7 @@ fn compile_with(
     };
     let mut document = document.clone();
     text::settle(&mut document);
+    holders::settle(&mut document)?;
     variation::settle(&mut document, size_classes);
     background::remove_left_out(&mut document);
     if is_storyboard {
@@ -3014,7 +3016,7 @@ fn declare<'a>(
     view_guides::declare(graph, element, scope.unnamed)?;
     collection::declare(graph, element)?;
     for constraint in constraints(element) {
-        let object = graph.reserve("NSLayoutConstraint");
+        let object = graph.reserve(class_of(constraint, "NSLayoutConstraint"));
         graph.ids.insert(id_of(constraint)?.to_string(), object);
     }
     // A constraint removed at build time still says its views do not use their
@@ -3224,14 +3226,21 @@ fn build_view(
         contents.extend(shown);
     }
     contents.extend(first);
+    let before = contents.len();
     contents.extend(absent);
     contents.extend(installed);
+    let own_constraints = contents.len() - before;
     contents.extend(&guides.guides);
     match element.name.as_str() {
         "tableViewCell" if list_content::of(element).is_none() => {
             let mut cell = table::cell_contents(graph, element)?;
-            contents.insert(0, cell.remove(0));
-            contents.append(&mut cell);
+            // The second text comes before the guides, and its own constraints after the views.
+            let second_text = table::named_view(graph, element, "detailTextLabel")?;
+            let before_guides = 1 + usize::from(second_text.is_some());
+            let after_guides = cell.split_off(before_guides);
+            let views = contents.len() - own_constraints;
+            contents.splice(views..views, after_guides);
+            contents.splice(..0, cell);
         }
         "tableViewCell" => {}
         "collectionView" => {
@@ -3714,6 +3723,8 @@ fn constraint(graph: &mut Graph, element: &Element, owner: usize) -> Result<usiz
     if constant + plain_offset != 0.0 {
         attributes.push(("NSConstant", Value::Double(constant + plain_offset)));
     }
+
+    name_class(graph, element, "NSLayoutConstraint", &mut attributes);
 
     let object = graph.ids[id];
     // The nib lists what a constraint further out relates before its siblings.
@@ -5849,7 +5860,11 @@ mod tests {
             .classes
             .iter()
             .any(|it| ["NSLayoutConstraint", "NSData"].contains(&it.name.as_str()));
-        let nib = if is_rewritten { &sorted } else { nib };
+        lines(if is_rewritten { &sorted } else { nib })
+    }
+
+    /// Everything a nib holds, one line for each object.
+    fn lines(nib: &Nib) -> Vec<String> {
         nib.objects
             .iter()
             .enumerate()
@@ -6978,6 +6993,28 @@ mod tests {
         assert_eq!(order(&[("1", "c"), ("1", "a"), ("2", "d")]), "cad");
         // Here `ibtool` does not always give the same order.
         assert_eq!(order(&[("1", "c"), ("1", "a"), ("2", "b")]), "bca");
+    }
+
+    #[test]
+    fn a_constraint_is_in_the_view_that_ibtool_chooses() {
+        // Constraints far from the views they relate, constraints of the cells of a table, and one
+        // of a class of the app.
+        let storyboard = source("Holders.storyboard");
+        for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
+            let options = Options {
+                minimum_os: Some(target),
+                ..Options::default()
+            };
+            let compiled = compile_for(&storyboard, "", options).expect("compiles");
+            let catalogue = format!("{folder}Holders.storyboardc");
+            assert_same_catalogue(&compiled, &catalogue);
+            // Here the order of the constraints counts too.
+            let name = "one-ho-ctl-view-root-ho-vw.nib";
+            let ours = compiled.files.iter().find(|file| file.name == name);
+            let ours = Nib::parse(&ours.expect("the nib").bytes).expect("our nib parses");
+            let theirs = compiled_by_ibtool(&format!("{catalogue}/{name}"));
+            assert_eq!(lines(&ours), lines(&theirs), "{catalogue}");
+        }
     }
 
     #[test]

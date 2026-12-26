@@ -624,21 +624,7 @@ pub(super) fn cell_attributes(
     (_, _, width, height): Frame,
     attributes: &mut Attributes,
 ) -> Result<(), String> {
-    let known = [
-        "rect",
-        "autoresizingMask",
-        "color",
-        "connections",
-        "accessibility",
-        "directionalEdgeInsets",
-        "edgeInsets",
-        "inset",
-        "tableViewCellContentView",
-        "viewLayoutGuide",
-        "gestureRecognizers",
-        "userDefinedRuntimeAttributes",
-        "variation",
-    ];
+    let known = [&VIEW_PARTS[..], &["tableViewCellContentView"]].concat();
     refuse_others(element, &known, &[list_content::KEY])?;
     let is = |name: &str| element.attribute(name) == Some("YES");
 
@@ -736,7 +722,11 @@ pub(super) fn cell_attributes(
 }
 
 /// The view a cell names for one of its places.
-fn named_view(graph: &Graph, cell: &Element, name: &str) -> Result<Option<usize>, String> {
+pub(super) fn named_view(
+    graph: &Graph,
+    cell: &Element,
+    name: &str,
+) -> Result<Option<usize>, String> {
     let view = cell.attribute(name).map(|id| {
         let view = graph.ids.get(id).copied();
         view.ok_or_else(|| format!("a cell has {name}=\"{id}\", which is not in it"))

@@ -696,8 +696,8 @@ static void PressButtons(UIView *view) {
     for (UIView *subview in view.subviews) PressButtons(subview);
 }
 
-// The cells of NestedCells.storyboard, also the ones of a table or a collection view that is
-// inside another cell.
+// The cells of a table, also the ones of a table or a collection view that is inside another
+// cell.
 static void PrintNested(UIView *view, CollectionSource *source, UIView *screen) {
     if ([view isKindOfClass:UITableView.class]) {
         for (NSString *identifier in @[ @"Row", @"Head", @"Inner" ]) {
@@ -719,6 +719,39 @@ static void PrintNested(UIView *view, CollectionSource *source, UIView *screen) 
         PrintView(view, 1);
     }
     for (UIView *subview in view.subviews) PrintNested(subview, source, screen);
+}
+
+@interface SampleConstraint : NSLayoutConstraint
+@end
+
+@implementation SampleConstraint
+@end
+
+// The controller of Holders.storyboard. Its document leaves these constraints in views that are
+// not always the ones that get them in the nib.
+@interface SampleHolders : UIViewController
+@property(nonatomic) NSLayoutConstraint *moved;
+@property(nonatomic) NSLayoutConstraint *sibling;
+@property(nonatomic) NSLayoutConstraint *far;
+@end
+
+@implementation SampleHolders
+@end
+
+// Shows which view holds the constraints of the outlets, and the classes of all of them.
+static void PrintHolders(SampleHolders *controller, UIView *view) {
+    for (NSLayoutConstraint *constraint in view.constraints) {
+        for (NSString *name in @[ @"moved", @"sibling", @"far" ]) {
+            if ([controller valueForKey:name] != constraint) continue;
+            printf("%s is in the view at %s\n", name.UTF8String,
+                   NSStringFromCGRect(view.frame).UTF8String);
+        }
+        if (constraint.class != NSLayoutConstraint.class) {
+            printf("a %s has the constant %g\n", NSStringFromClass(constraint.class).UTF8String,
+                   constraint.constant);
+        }
+    }
+    for (UIView *subview in view.subviews) PrintHolders(controller, subview);
 }
 
 // Shows the objects beside a controller or a view, and uses them.
@@ -926,6 +959,12 @@ static void PrintSizeClasses(UIWindow *window, UIViewController *controller, con
                 [controller.view layoutIfNeeded];
                 PressButtons(controller.view);
                 PrintNested(controller.view, source, controller.view);
+            }
+            if ([name isEqualToString:@"Holders"]) {
+                PrintNested(controller.view, source, controller.view);
+            }
+            if ([controller isKindOfClass:SampleHolders.class]) {
+                PrintHolders((SampleHolders *)controller, controller.view);
             }
             if ([name isEqualToString:@"Gestures"]) PrintRecognizers(controller.view);
             if ([name isEqualToString:@"Controllers"]) {
