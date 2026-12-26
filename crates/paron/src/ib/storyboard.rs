@@ -5355,13 +5355,18 @@ mod tests {
         }
     }
 
-    /// The values that the objects of a class have for a key, in the nib of a xib with one view.
+    /// The values that the objects of a class have for a key, in the nib of a xib with one view,
+    /// for an upright phone with a system that does not read the changes.
     fn values(view: &str, class: &str, key: &str) -> Vec<Value> {
         let text = format!(
-            "<document><objects><placeholder placeholderIdentifier=\"IBFilesOwner\" id=\"-1\"/>\
-             {view}</objects></document>"
+            "<document><device id=\"retina6_12\"/><objects>\
+             <placeholder placeholderIdentifier=\"IBFilesOwner\" id=\"-1\"/>{view}</objects></document>"
         );
-        let compiled = compile(&xml::parse(&text).expect("parses"), "View", None);
+        let options = Options {
+            minimum_os: Some("16.4"),
+            ..Options::default()
+        };
+        let compiled = compile_for(&xml::parse(&text).expect("parses"), "View", options);
         let nib = Nib::parse(&compiled.expect("compiles").files[0].bytes).expect("parses");
         let objects = nib.objects.iter();
         let objects = objects.filter(|object| nib.class_of(object) == Some(class));
