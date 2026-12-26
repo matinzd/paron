@@ -492,6 +492,42 @@ and that has a `UITableViewRow` for each cell with the cell's height.
 `_UITableViewCellSeparatorView`. The labels of a cell style have the class
 `UITableViewLabel`.
 
+**A cell with a content configuration** has the style "Automatic" in Interface Builder, and a
+`<listContentConfiguration>` in the document. A static cell, or a cell at the top of a xib, then has
+a `UIListContentView` in place of its content view. `UIContentView` and
+`UIContentConfigurationView` of the cell are both that view, and `UIContentConfigurationIdentifier`
+is `UIListContentConfiguration`. For a prototype cell and for a cell of a collection view, `ibtool`
+leaves the configuration out without a message, and `paron` gives a warning.
+
+The view has the whole size of the cell, and a `UIListContentConfiguration` with the texts and with
+every value of its style. The number of the style is `defaultStyle`:
+
+| `style` | Number | Margins: top, leading, bottom, trailing | Look |
+| --- | --- | --- | --- |
+| `cell`, or none | 0 | 11, 16, 11, 8 | second text in `caption1` |
+| `subtitleCell` | 1 | 4, 16, 4, 8 | the same |
+| `valueCell` | 2 | 11, 16, 11, 8 | second text in `body`, in the secondary colour, as in all below |
+| `plainHeader`, `plainFooter` | 3, 4 | 4, 8, 4, 8 | text in the secondary colour, no minimum height |
+| `groupedHeader` | 5 | 17, 8, 6, 8 | the same, and the text in capitals |
+| `groupedFooter` | 6 | 6, 8, 12, 8 | as `plainHeader` |
+| `sidebarCell`, `accompaniedSidebarCell` | 7, 10 | 11, 8, 11, 8 | one line that can get smaller, to 0.9 |
+| `sidebarSubtitleCell`, `accompaniedSidebarSubtitleCell` | 8, 11 | 4, 8, 4, 8 | the same |
+| `sidebarHeader` | 9 | 11, 8, 11, 8 | the same, with the text in the secondary colour |
+
+* Every `hasCustomized-…` is false, except for the paddings and for
+  `prefersSideBySideTextAndSecondaryText`. Their values are 0 and false in every style, and the
+  document can give others: `imageToTextPadding`, `textToSecondaryTextHorizontalPadding`,
+  `textToSecondaryTextVerticalPadding` and `prefersSideBySideTextAndSecondaryText`. `ibtool` ignores
+  every other attribute, also an image, and `paron` gives a warning.
+* `ibtool` keeps the segues, connections and accessibility settings of the views in the content view,
+  but not the views. `paron` refuses these, because the app could not reach them.
+* The line under such a cell starts at the leading margin of the style, or at the directional margin
+  of the cell if that is larger. With an inset for the line, it starts 8 points after that inset, as
+  in every cell.
+* Two texts of one configuration share their font if it is the same, except in `sidebarHeader`. Two
+  configurations never do.
+* `Rows.storyboard` in the tests has a cell in each style.
+
 `ibtool` ignores some settings of the document: for a table the content inset and the
 vertical scroll indicator, and for a cell the accessory while editing and the indentation
 while editing.
@@ -1000,6 +1036,7 @@ does not show those translations, whichever tool built it.
 | A segmented control | `segmentTitles[0]` and so on |
 | A command of a menu | `title`, `discoverabilityTitle` |
 | A section of a table view | `headerTitle`, `footerTitle` |
+| A table cell with a content configuration | `contentConfiguration.text`, `contentConfiguration.secondaryText` |
 | A plain view, a label, a button, a text field, a text view, an image view, a switch, a slider, a progress view, a picker, a table view cell | `accessibilityLabel`, `accessibilityHint` |
 
 * A navigation item or a tab bar item that takes its title from the controller has the key of the

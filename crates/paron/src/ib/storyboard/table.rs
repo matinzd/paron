@@ -4,9 +4,9 @@ use std::collections::BTreeMap;
 
 use super::{
     Attributes, Context, Frame, Graph, PlugIn, Scene, Scope, VIEW_PARTS, at, build_view,
-    button_background, choice, colour_of, connections, connections_in, from_the_last, id_of,
-    inlined, inset, keyed, named_colour, number_attribute, point, proxies, rect, refuse_others,
-    scroll, settings, text_of, upstream_name, variation, view_of, view_tree,
+    button_background, choice, colour_of, connections, connections_in, from_the_last, has_margins,
+    id_of, inlined, inset, keyed, list_content, named_colour, number_attribute, point, proxies,
+    rect, refuse_others, scroll, settings, text_of, upstream_name, variation, view_of, view_tree,
 };
 use crate::formats::xml::Element;
 use crate::ib::colour::{self, Components};
@@ -212,6 +212,9 @@ pub(super) fn attributes(
             attributes.push((key, Value::Empty));
         }
     }
+    if is("layoutMarginsFollowReadableWidth", "YES") {
+        attributes.push(("UICellLayoutMarginsFollowReadableWidth", Value::Empty));
+    }
     attributes.push((
         "UIInsetsContentViewsToSafeArea",
         match is("contentViewInsetsToSafeArea", "NO") {
@@ -253,6 +256,9 @@ pub(super) fn attributes(
     attributes.push(("UISeparatorInsetReference", Value::Small(0)));
     if is("springLoaded", "YES") {
         attributes.push(("UISpringLoaded", Value::Empty));
+    }
+    if has_margins(element) {
+        attributes.push(("UIUsingCustomLayoutMargins", Value::Empty));
     }
     Ok(())
 }
@@ -472,11 +478,14 @@ pub(super) fn separator(
     cell: &Element,
     (_, _, width, height): Frame,
 ) -> Result<usize, String> {
-    let inset = match keyed(cell, "inset", "separatorInset") {
-        Some(inset) => number_attribute(inset, "minX")?.unwrap_or(0.0),
-        None => 0.0,
+    let start = match (
+        keyed(cell, "inset", "separatorInset"),
+        list_content::of(cell),
+    ) {
+        (Some(inset), _) => 8.0 + number_attribute(inset, "minX")?.unwrap_or(0.0),
+        (None, Some(configuration)) => list_content::separator_start(cell, configuration)?,
+        (None, None) => 8.0,
     };
-    let start = 8.0 + inset;
     let width = width - start;
     let attributes = decoration((start, height - 1.0, width, 1.0));
     Ok(graph.push("_UITableViewCellSeparatorView", attributes, false))
@@ -499,6 +508,7 @@ fn decoration((x, y, width, height): Frame) -> Attributes {
 pub(super) fn cell_attributes(
     graph: &mut Graph,
     element: &Element,
+    content: usize,
     (_, _, width, height): Frame,
     attributes: &mut Attributes,
 ) -> Result<(), String> {
@@ -517,7 +527,7 @@ pub(super) fn cell_attributes(
         "userDefinedRuntimeAttributes",
         "variation",
     ];
-    refuse_others(element, &known, &[])?;
+    refuse_others(element, &known, &[list_content::KEY])?;
     let is = |name: &str| element.attribute(name) == Some("YES");
 
     let selection = match element.attribute("selectionStyle") {
@@ -593,9 +603,15 @@ pub(super) fn cell_attributes(
     let focus = choice(element, "focusStyle", &["default", "custom"])?;
     attributes.extend(focus.map(|focus| ("UIFocusStyle", focus)));
     attributes.push(("UISystemBackgroundView", background));
-    attributes.push(("UIContentConfigurationView", Value::Nil));
-    let content = at(graph.ids[id_of(content_view(element)?)?]);
-    attributes.push(("UIContentView", content));
+    let has_configuration = list_content::of(element).is_some();
+    if has_configuration {
+        let identifier = at(graph.string("UIListContentConfiguration"));
+        attributes.push(("UIContentConfigurationIdentifier", identifier));
+    }
+    let configured = has_configuration.then_some(content);
+    let configured = configured.map_or(Value::Nil, at);
+    attributes.push(("UIContentConfigurationView", configured));
+    attributes.push(("UIContentView", at(content)));
     for (key, name) in [
         ("UITextLabel", "textLabel"),
         ("UIDetailTextLabel", "detailTextLabel"),

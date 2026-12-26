@@ -249,6 +249,32 @@ static void PrintPicker(UIView *view, int depth) {
     }
 }
 
+// The table of Rows.storyboard, which has an outlet to one of its cells.
+@interface SampleRows : UITableViewController
+@property(nonatomic, weak) IBOutlet UITableViewCell *row;
+@end
+
+@implementation SampleRows
+@end
+
+// The texts of a cell, and the look that their style gives them.
+static void PrintText(NSString *name, UIListContentTextProperties *look, NSString *text, int depth) {
+    printf("%*s  %s '%s' font %s %g colour %s lines %ld smallest %g transform %ld\n", depth * 2, "",
+           name.UTF8String, text.UTF8String ?: "none", look.font.fontName.UTF8String,
+           look.font.pointSize, Describe(look.color).UTF8String, (long)look.numberOfLines,
+           look.minimumScaleFactor, (long)look.transform);
+}
+
+static void PrintContent(UIListContentConfiguration *content, int depth) {
+    PrintText(@"text", content.textProperties, content.text, depth);
+    PrintText(@"second text", content.secondaryTextProperties, content.secondaryText, depth);
+    NSDirectionalEdgeInsets margins = content.directionalLayoutMargins;
+    printf("%*s  content margins %s side by side %d padding %g %g %g\n", depth * 2, "",
+           NSStringFromDirectionalEdgeInsets(margins).UTF8String,
+           content.prefersSideBySideTextAndSecondaryText, content.imageToTextPadding,
+           content.textToSecondaryTextHorizontalPadding, content.textToSecondaryTextVerticalPadding);
+}
+
 static void PrintView(UIView *view, int depth) {
     printf("%*s%s %s mask %lu%s\n", depth * 2, "", NSStringFromClass(view.class).UTF8String,
            NSStringFromCGRect(view.frame).UTF8String, (unsigned long)view.autoresizingMask,
@@ -259,6 +285,10 @@ static void PrintView(UIView *view, int depth) {
            view.layer.cornerRadius, view.layer.borderWidth, view.layer.zPosition);
     if ([view isKindOfClass:UITableView.class]) {
         printf("%*s  separators %ld\n", depth * 2, "", (long)((UITableView *)view).separatorStyle);
+    }
+    if ([view isKindOfClass:UITableViewCell.class]) {
+        id content = ((UITableViewCell *)view).contentConfiguration;
+        if ([content isKindOfClass:UIListContentConfiguration.class]) PrintContent(content, depth);
     }
     if ([view isKindOfClass:UICollectionView.class]) PrintLayout((UICollectionView *)view, depth);
     if ([view isKindOfClass:UIImageView.class]) {
@@ -825,6 +855,11 @@ static void PrintSizeClasses(UIWindow *window, UIViewController *controller, con
             PrintView(controller.view, 0);
             if ([name isEqualToString:@"Bars"]) PrintBars(controller);
             if ([name isEqualToString:@"Older"]) PrintEdges(controller);
+            if ([controller isKindOfClass:SampleRows.class]) {
+                UIListContentConfiguration *content =
+                    (UIListContentConfiguration *)((SampleRows *)controller).row.contentConfiguration;
+                printf("the outlet has the cell '%s'\n", content.text.UTF8String);
+            }
             if ([name isEqualToString:@"Gestures"]) PrintRecognizers(controller.view);
             if ([name isEqualToString:@"Controllers"]) {
                 PrintController(controller, 0);

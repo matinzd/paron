@@ -52,8 +52,9 @@ source is used in its place ([`ASSETS.md`](ASSETS.md)).
 * **In a segmented control or a date picker:** a segment without a title, which stops `ibtool` too, a
   mode or a style that `ibtool` does not know, such as `yearAndMonth`, and a date picker that does
   not use the current date and has no date. `ibtool` gives that one the time of the build.
-* **In a table view:** a cell's background view or selected background view, and a cell with a
-  `<listContentConfiguration>`.
+* **In a table view:** a cell's background view or selected background view, and an outlet to the
+  content view of a cell with a content configuration. A segue, a connection or an accessibility
+  setting inside that content view, which is not in the nib.
 * **In a collection view:** its background view, an outlet from a cell to a view outside it, and two cells with the same reuse identifier, which stop `ibtool` too.
 * **The controllers of a search or an activity**, a navigation controller inside another, and a
   controller that two others hold. In a split view controller, the relationships `primary`,
@@ -91,6 +92,9 @@ These give a warning. `ibtool` drops the same things, most of them without a mes
   value of `delaysTouchesEnded`.
 * **In an effect view:** the style of a vibrancy whose blur is not a material of the system, and the
   tint of the content of a vibrancy, which is always white or, for a label, black or white.
+* **The content configuration of a cell** in Interface Builder, for a prototype cell and for a cell of
+  a collection view. In a static cell with one, the views and the colours of its content view, and an
+  image in the configuration.
 * **In a paste control:** its colours and the radius of its corners.
 * **In a segmented control:** its alpha while it is off, and the title of a segment with an image.
 * **In a timer:** its duration. It starts with its shortest one, the value of `minuteInterval`.
