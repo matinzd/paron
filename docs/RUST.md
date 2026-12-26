@@ -91,7 +91,8 @@ same one that was tested.
 
 1. Change `version` in `Cargo.toml` and in the [installer](../websites/public/install.sh). Run
    `cargo update --workspace`. A test fails when the two are not the same.
-2. Read [the text of the release](../.github/release-notes.md): are the limits still true?
+2. In [the text of the release](../.github/release-notes.md), write what is new for users since the
+   last version. Are the limits still true?
 3. Right after the merge, push a tag with the version, such as `v0.1.0-alpha.1`. The installer on
    the website already asks for the new version then. The
    [workflow](../.github/workflows/release.yml) makes the downloads, installs each one, and publishes

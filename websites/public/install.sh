@@ -7,7 +7,7 @@
 # build needs. With `sh -s -- -y` in place of `sh`, it does not ask.
 set -eu
 
-version=0.1.0-alpha.2
+version=0.1.0-alpha.3
 swift=6.4
 # The linker and its tools, the libraries of C++ that Swift needs, and what checks a download of Swift.
 packages="lld-21 llvm-21 build-essential ca-certificates git gnupg openssl"
