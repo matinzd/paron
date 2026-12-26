@@ -46,7 +46,8 @@ source is used in its place ([`ASSETS.md`](ASSETS.md)).
 * **A constraint for `lastBaseline`.** The attribute has the name `baseline` in Interface Builder.
   `ibtool` writes a constraint without an attribute for a name that it does not know.
 * **A document for tvOS, macOS or watchOS.** `ibtool` refuses it for an iOS app too.
-* **In attributed text:** a font of macOS that iOS does not have, such as `titleBar`.
+* **In attributed text:** a font of macOS that iOS does not have, such as `titleBar`, and the
+  rounded and the serif system font, which stop `ibtool` too.
 * **In a table view or a scroll view:** a refresh control. `ibtool` drops it without a message. The
   one of a table view controller works.
 * **In a segmented control or a date picker:** a segment without a title, which stops `ibtool` too, a
@@ -119,7 +120,8 @@ These give a warning. `ibtool` drops the same things, most of them without a mes
 
 This compiles, but not as with Xcode, with **no message**:
 
-* **A custom font** gets other options in its font descriptor than `ibtool` writes.
+* **A font of the app in attributed text** keeps its name. `ibtool` writes the system font in its place
+  if the font is not installed on the Mac, and then the app does not show its own font.
 * **Attributed text of a label with more than one part**, and rarely of a text field, can have its
   shadow in the nib once where `ibtool` writes an equal one again. The screen is the same.
 * **A controller that more than one container view shows** gets the size of the first one in the

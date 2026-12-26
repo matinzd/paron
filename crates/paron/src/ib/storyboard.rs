@@ -4983,8 +4983,18 @@ fn font_size(description: Option<&Element>, default: f64) -> Result<f64, String>
     if let Some(style) = description.attribute("style") {
         return text_style(style).map(|(_, size, _)| size);
     }
-    let size = number_attribute(description, "pointSize")?.filter(|size| *size > 0.0);
-    Ok(size.unwrap_or(12.0))
+    let size = number_attribute(description, "pointSize")?;
+    if font_name(description).is_some() {
+        return Ok(size.unwrap_or(0.0));
+    }
+    Ok(size.filter(|size| *size > 0.0).unwrap_or(12.0))
+}
+
+/// The font that an element asks for by its name, if that is not the font of the system.
+fn font_name(description: &Element) -> Option<&str> {
+    let name = description.attribute("name")?;
+    let is_system = description.attribute("type").is_some() || name == ".AppleSystemUIFont";
+    (!is_system).then_some(name)
 }
 
 /// The font an element asks for: one of the program's by name, a text style, or
@@ -5009,11 +5019,8 @@ fn font_object(
         return Ok(font(graph, name, first, 0.0, smallest, traits));
     }
 
-    match asked("name") {
-        // The name the system gives its own font.
-        Some(".AppleSystemUIFont") => return system_font(graph, "regular", size),
-        Some(name) => return Ok(named_font(graph, name, size)),
-        None => {}
+    if let Some(name) = description.and_then(font_name) {
+        return Ok(named_font(graph, name, size));
     }
     let kind = match asked("type") {
         Some("boldSystem") => "bold",
@@ -5024,8 +5031,33 @@ fn font_object(
     system_font(graph, kind, size)
 }
 
-/// One of the fonts of the program.
+/// What a font has that does not follow a text style.
+const NO_SCALING: [(&str, Value); 3] = [
+    ("UIFontTextStyleForScaling", Value::Nil),
+    ("UIFontPointSizeForScaling", Value::Double(0.0)),
+    ("UIFontMaximumPointSizeAfterScaling", Value::Double(0.0)),
+];
+
+/// The fonts of iOS that a document can name, each after its `UIFontTraits`.
+const SYSTEM_FONTS: &str = include_str!("system_fonts.txt");
+
+/// The traits of a font of iOS. `ibtool` does not know the other fonts.
+fn system_font_traits(name: &str) -> Option<u8> {
+    SYSTEM_FONTS
+        .lines()
+        .filter_map(|line| line.split_once(' '))
+        .find(|(_, font)| *font == name)
+        .and_then(|(traits, _)| traits.parse().ok())
+}
+
+/// A font by its name: one of iOS, or one of the program.
 fn named_font(graph: &mut Graph, name: &str, size: f64) -> usize {
+    // The font that iOS has in place of this one.
+    let name = match name {
+        "STHeitiSC-Light" => "PingFangSC-Light",
+        name => name,
+    };
+    let known = system_font_traits(name);
     let point_size = graph.add("NSNumber", vec![("NS.dblval", Value::Double(size))]);
     let entries = [
         graph.string("NSFontNameAttribute"),
@@ -5034,26 +5066,30 @@ fn named_font(graph: &mut Graph, name: &str, size: f64) -> usize {
         point_size,
     ];
     let entries = graph.collection("NSDictionary", &entries);
+    let options = known.map_or(Value::Small(0), |_| number(0x8000_0000));
     let descriptor = graph.add(
         "UIFontDescriptor",
         vec![
             ("UIFontDescriptorAttributes", at(entries)),
-            ("UIFontDescriptorOptions", Value::Small(0)),
+            ("UIFontDescriptorOptions", options),
         ],
     );
     let name = graph.string(name);
-    graph.add(
-        "UIFont",
-        vec![
-            ("UIFontName", at(name)),
-            ("UIFontDescriptor", at(descriptor)),
-            ("UIFontPointSize", Value::Double(size)),
-            ("UIFontTraits", Value::Small(0)),
-            ("UISystemFont", Value::Flag),
-            ("NSName", at(name)),
-            ("NSSize", Value::Double(size)),
-        ],
-    )
+    let mut attributes = vec![
+        ("UIFontName", at(name)),
+        ("UIFontDescriptor", at(descriptor)),
+        ("UIFontPointSize", Value::Double(size)),
+    ];
+    if known.is_some() {
+        attributes.extend(NO_SCALING);
+    }
+    attributes.extend([
+        ("UIFontTraits", Value::Small(known.unwrap_or(0))),
+        ("UISystemFont", Value::Flag),
+        ("NSName", at(name)),
+        ("NSSize", Value::Double(size)),
+    ]);
+    graph.add("UIFont", attributes)
 }
 
 /// The font of an attributed text that gives none. It looks like the usual font, but its
@@ -5140,21 +5176,19 @@ fn font(
     traits: u8,
 ) -> usize {
     let name = graph.string(name);
-    graph.add(
-        "UIFont",
-        vec![
-            ("UIFontName", at(name)),
-            description,
-            ("UIFontPointSize", Value::Double(point_size)),
-            ("UIFontTextStyleForScaling", Value::Nil),
-            ("UIFontPointSizeForScaling", Value::Double(0.0)),
-            ("UIFontMaximumPointSizeAfterScaling", Value::Double(0.0)),
-            ("UIFontTraits", Value::Small(traits)),
-            ("UISystemFont", Value::Empty),
-            ("NSName", at(name)),
-            ("NSSize", Value::Double(size)),
-        ],
-    )
+    let mut attributes = vec![
+        ("UIFontName", at(name)),
+        description,
+        ("UIFontPointSize", Value::Double(point_size)),
+    ];
+    attributes.extend(NO_SCALING);
+    attributes.extend([
+        ("UIFontTraits", Value::Small(traits)),
+        ("UISystemFont", Value::Empty),
+        ("NSName", at(name)),
+        ("NSSize", Value::Double(size)),
+    ]);
+    graph.add("UIFont", attributes)
 }
 
 // ---- Colours ----
@@ -6755,6 +6789,40 @@ mod tests {
             let error = compile(&document, "Two", None).expect_err("it would be lost");
             assert!(error.contains(&format!("<{name}>")), "{error}");
         }
+    }
+
+    #[test]
+    fn fonts_that_have_a_name_are_the_ones_ibtool_writes() {
+        // One scene has every font of iOS. The other has fonts that iOS does not have, odd
+        // sizes, and fonts in attributed text.
+        for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
+            let options = Options {
+                minimum_os: Some(target),
+                ..Options::default()
+            };
+            let compiled = compile_for(&source("Fonts.storyboard"), "Fonts", options);
+            let catalogue = format!("{folder}Fonts.storyboardc");
+            assert_same_catalogue(&compiled.expect("compiles"), &catalogue);
+        }
+    }
+
+    #[test]
+    fn attributed_text_keeps_a_font_of_the_program() {
+        // `ibtool` has the system font in its place if the Mac does not have the font.
+        let text = "<document><objects><placeholder id=\"-1\" \
+                    placeholderIdentifier=\"IBFilesOwner\"/><view id=\"V-1\"><subviews><label id=\"L-1\" usesAttributedText=\"YES\">\
+                    <attributedString key=\"attributedText\"><fragment content=\"A\"><attributes>\
+                    <font key=\"NSFont\" size=\"17\" name=\"Example-Bold\"/></attributes></fragment>\
+                    </attributedString></label></subviews></view></objects></document>";
+        let document = xml::parse(text).expect("parses");
+        let compiled = compile(&document, "Main", None).expect("compiles");
+        let name = b"Example-Bold";
+        assert!(
+            compiled.files[0]
+                .bytes
+                .windows(name.len())
+                .any(|part| part == name)
+        );
     }
 
     #[test]

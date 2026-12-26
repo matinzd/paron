@@ -16,7 +16,7 @@ Measured against Xcode 27.2 (27B52).
 | Control events of an action | 15 | 15 | 0 | 0 | 0 | 0 |
 | Runtime attribute types | 10 | 10 | 0 | 0 | 0 | 0 |
 | Types and states of a button | 11 | 11 | 0 | 0 | 0 | 0 |
-| Other features | 18 | 17 | 0 | 0 | 1 | 0 |
+| Other features | 18 | 18 | 0 | 0 | 0 | 0 |
 | Kinds of set in an asset catalogue | 22 | 3 | 0 | 19 | 0 | 0 |
 
 Not counted: 248 fields of Interface Builder's inspectors that match no setting found here. They are in the lists as **Not tested**.
@@ -459,8 +459,7 @@ has are on `view`, and those of a control are on one control.
 
 ## Other features
 
-* **Differs** (1): custom font
-* **Same** (17): accessibility label, attributed text, font of a text style, font weight, font for a size class, system colour, menu of a button, constraint to the safe area, constraint to the keyboard, constraint with a multiplier and a priority, constraint that is an inequality, `outlet`, outlet collection, custom class of a view, static table cells, table cell to reuse, static table cell with a content configuration
+* **Same** (18): accessibility label, attributed text, custom font, font of a text style, font weight, font for a size class, system colour, menu of a button, constraint to the safe area, constraint to the keyboard, constraint with a multiplier and a priority, constraint that is an inequality, `outlet`, outlet collection, custom class of a view, static table cells, table cell to reuse, static table cell with a content configuration
 
 ## Kinds of set in an asset catalogue
 
