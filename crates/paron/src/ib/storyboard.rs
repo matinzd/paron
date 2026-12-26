@@ -8,7 +8,7 @@
 //!
 //! The subset is what a simple screen needs: a view controller with a view, and
 //! views inside it — labels, buttons and other controls, text fields, image views,
-//! stack views, scroll views, tables — laid out with frames or Auto Layout constraints,
+//! stack views, scroll views, tables, collection views — laid out with frames or Auto Layout constraints,
 //! the outlets and actions that connect them, and the segues between scenes, inside a
 //! navigation or tab bar controller or not.
 //! Anything else is refused rather than compiled wrong.
@@ -20,8 +20,10 @@ use crate::formats::xml::{Element, escape};
 use crate::formats::xmlplist::decode_base64;
 use crate::ib::colour::{self, Colour, Components, Place};
 use crate::ib::nib::{Attribute, ClassEntry, Nib, Object, Value};
+use guides::Built;
 use text::attributed_text;
 
+mod collection;
 mod controls;
 mod guides;
 mod input;
@@ -201,6 +203,10 @@ pub fn compile_for(
             "the document is for {system}, and only documents for iOS are compiled"
         ));
     }
+    let mut document = document.clone();
+    collection::name_content_views(&mut document)?;
+    layout::place_insets(&mut document, None);
+    let document = &document;
     let context = Context {
         document: None,
         resources: document.child("resources"),
@@ -522,6 +528,7 @@ pub fn warnings(document: &Element, is_base: bool) -> Vec<String> {
     };
     text::left_out(document, source, &mut warnings);
     menu::left_out(document, &mut warnings);
+    collection::warn_of_left_out(document, &mut warnings);
     for constraint in menu::descendants(document) {
         let is_used =
             constraint.name == "constraint" && constraint.attribute("placeholder") != Some("YES");
@@ -605,7 +612,7 @@ fn reachable(context: Context<'_>) -> Result<Reachable<'_>, String> {
 /// recogniser left out one that does not respond, so the build stops instead.
 fn refuse_uncompiled(element: &Element) -> Result<(), String> {
     let refused = match element.name.as_str() {
-        "variation" => Some(element),
+        "variation" | "frame" => Some(element),
         // `menu::object` checks what is inside.
         "menu" if element.attribute("key") == Some("menu") => return Ok(()),
         "menu" => Some(element),
@@ -617,6 +624,7 @@ fn refuse_uncompiled(element: &Element) -> Result<(), String> {
                 "navigationController",
                 "tabBarController",
                 "tableViewController",
+                "collectionViewController",
             ]
             .contains(&object.name.as_str())
         }),
@@ -1254,6 +1262,7 @@ fn held_views(element: &Element, is_in_cell: bool) -> Vec<&Element> {
             .child("tableViewCellContentView")
             .into_iter()
             .collect(),
+        "collectionViewCell" => collection::content_view(element).into_iter().collect(),
         name if name.ends_with("Controller") => view_of(element).into_iter().collect(),
         _ if is_in_cell => subviews(element).iter().rev().collect(),
         _ => subviews(element).iter().collect(),
@@ -1275,13 +1284,19 @@ fn by_depth(root: &Element) -> Vec<&Element> {
         order.into_iter().map(|(element, _)| element).collect()
     }
     let mut order = levels(root);
-    let tables = order.iter().filter(|element| element.name == "tableView");
-    let apart: Vec<&Element> = tables
-        .flat_map(|table| table::prototypes(table))
+    let views = order.iter();
+    let apart: Vec<&Element> = views
+        .flat_map(|view| prototypes(view))
         .flat_map(levels)
         .collect();
     order.extend(apart);
     order
+}
+
+/// The views a program asks a table or a collection view for, each of which has its own nib.
+fn prototypes(view: &Element) -> impl Iterator<Item = &Element> {
+    let cells = table::prototypes(view).iter();
+    cells.chain(collection::prototypes(view))
 }
 
 /// An element and the views inside it, in the order `ibtool` takes connections that are
@@ -1333,6 +1348,12 @@ fn class_rank(element: &Element) -> usize {
         "", // This is `OUTSIDE`.
         "activityIndicatorView",
         "button",
+        "collectionReusableView",
+        "collectionView",
+        "collectionViewCell",
+        "collectionViewCellContentView",
+        "collectionViewFlowLayout",
+        "collectionViewLayout",
         "command",
         "containerView",
         "control",
@@ -1396,8 +1417,9 @@ fn connections(
     let sources = settings_order(graph, element);
     // The nib of a cell that a program asks for has the cell's own connections.
     let mut known = sources.clone();
-    for table in sources.iter().filter(|source| source.name == "tableView") {
-        let apart = table::prototypes(table).iter().flat_map(connections_in);
+    for view in &sources {
+        let apart = prototypes(view).chain(collection::left_out(view));
+        let apart = apart.flat_map(connections_in);
         known.extend(apart.map(|(source, _)| source));
     }
     let missed = connections_in(element)
@@ -1438,7 +1460,7 @@ fn connections(
             };
             if source.name == "containerView" {
                 outlets.push(("containerView", template, view));
-            } else if source.name == "tableViewCell" {
+            } else if ["tableViewCell", "collectionViewCell"].contains(&source.name.as_str()) {
                 let property = table::segue_property(connection)?;
                 if outlets
                     .iter()
@@ -2249,6 +2271,8 @@ struct Scope<'a> {
     constrained: BTreeSet<&'a str>,
     /// The labels that UIKit fills in, in a cell of one of its styles.
     cell_labels: BTreeSet<&'a str>,
+    /// The content views of the cells of a collection view.
+    collection_content: BTreeSet<&'a str>,
     /// The view that each text view is in, which can have its tint. The bars of a table are
     /// not in here.
     text_view_holders: BTreeMap<&'a str, &'a Element>,
@@ -2379,6 +2403,7 @@ fn declare<'a>(
         let object = graph.reserve(guide.class);
         graph.ids.insert(id_of(guide.element)?.to_string(), object);
     }
+    collection::declare(graph, element)?;
     for constraint in constraints(element) {
         let object = graph.reserve("NSLayoutConstraint");
         graph.ids.insert(id_of(constraint)?.to_string(), object);
@@ -2391,6 +2416,9 @@ fn declare<'a>(
         let labels = labels.filter_map(|name| element.attribute(name));
         scope.cell_labels.extend(labels);
     }
+    let content = collection::content_view(element);
+    let content = content.and_then(|content| content.attribute("id"));
+    scope.collection_content.extend(content);
     let text_views = parts(element).into_iter();
     let text_views =
         text_views.filter(|part| part.name == "textView" && element.name != "tableView");
@@ -2411,6 +2439,7 @@ fn parts(element: &Element) -> Vec<&Element> {
             .child("tableViewCellContentView")
             .into_iter()
             .collect(),
+        "collectionViewCell" => collection::content_view(element).into_iter().collect(),
         _ => subviews(element).iter().collect(),
     }
 }
@@ -2448,11 +2477,14 @@ fn build_view(
     }
     let has_guides =
         is_scene_view && ["view", "scrollView", "stackView"].contains(&element.name.as_str());
+    // `ibtool` has it for a header or a footer of a collection view too.
+    let is_bar = element.name == "collectionReusableView" && scope.root == element.attribute("id");
+    let can_have_safe_area = has_guides || is_bar;
     let has_safe_area =
-        safe_area(element).is_some() || (has_guides && graph.context.uses_safe_areas());
+        safe_area(element).is_some() || (can_have_safe_area && graph.context.uses_safe_areas());
     let guides = match scope.scene.filter(|_| has_guides) {
         Some(scene) => guides::build(graph, scene, object, has_safe_area)?,
-        None => guides::Built::default(),
+        None => collection::built(graph, element)?,
     };
     let (mut attributes, held) =
         view_attributes(graph, scope, element, frame, object, &children, &guides)?;
@@ -2464,6 +2496,10 @@ fn build_view(
         "imageView" => image_view_attributes(graph, element, &mut attributes)?,
         "tableView" => table::attributes(graph, scope, element, &mut attributes)?,
         "tableViewCell" => table::cell_attributes(graph, element, frame, &mut attributes)?,
+        "collectionView" => collection::attributes(graph, scope, element, &mut attributes)?,
+        "collectionViewCell" | "collectionReusableView" => {
+            collection::reusable_attributes(graph, element, &mut attributes)?;
+        }
         "scrollView" => scroll::attributes(element, &mut attributes)?,
         "textView" => input::text_view(graph, scope, element, &mut attributes)?,
         "searchBar" => input::search_bar(graph, element, &mut attributes)?,
@@ -2499,6 +2535,10 @@ fn build_view(
         }
         // Its cell has them.
         "tableViewCellContentView" => {}
+        "collectionView" => {
+            let layout = collection::layout_of(element).map(id_of).transpose()?;
+            contents.extend(layout.map(|id| graph.ids[id]));
+        }
         _ => contents.extend(children),
     }
     if let Some(menu) = menu::of(element) {
@@ -2511,7 +2551,11 @@ fn build_view(
             _ => graph.context.frame_of(child),
         };
         build_view(graph, scope, child, frame, false)
-    })
+    })?;
+    if element.name == "collectionViewCell" {
+        collection::list_contents(graph, element)?;
+    }
+    Ok(())
 }
 
 /// What every kind of view carries, and the constraints this one holds.
@@ -2522,7 +2566,7 @@ fn view_attributes(
     (x, y, width, height): Frame,
     object: usize,
     children: &[usize],
-    guides: &guides::Built,
+    guides: &Built,
 ) -> Result<(Attributes, Vec<usize>), String> {
     let id = id_of(element)?;
     let is = |name: &str, value: &str| element.attribute(name) == Some(value);
@@ -2591,6 +2635,8 @@ fn view_attributes(
         has_size(element)
     } else {
         is_placed
+            || (scope.collection_content.contains(id)
+                && collection::fills_cell(graph.context, element))
     };
     // The mask is a bit field carried in the value itself, not an object.
     let keeps_mask = graph.context.is_xib() && !is_root && !layout::is_old(graph.context);
@@ -2641,10 +2687,15 @@ fn view_attributes(
         let id = id_of(guide)?;
         let guide = graph.ids[id];
         fill_safe_area(graph, guide, object);
-        if constraints(element).any(|constraint| {
+        // An old document has the guide of a content view in the cell, and `ibtool` moves it.
+        let is_moved = element.name == "view"
+            && scope.collection_content.contains(id_of(element)?)
+            && !children.is_empty();
+        let is_used = constraints(element).any(|constraint| {
             constraint.attribute("firstItem") == Some(id)
                 || constraint.attribute("secondItem") == Some(id)
-        }) {
+        });
+        if is_used || is_moved {
             let array = graph.collection("NSMutableArray", &[guide]);
             attributes.push(("UIViewLayoutGuides", at(array)));
         }
@@ -2976,6 +3027,10 @@ fn class_for_element(name: &str) -> Result<&'static str, String> {
         "textField" => "UITextField",
         "imageView" => "UIImageView",
         "tableView" => "UITableView",
+        "collectionView" => "UICollectionView",
+        "collectionReusableView" => "UICollectionReusableView",
+        "collectionViewCell" => "UICollectionViewCell",
+        "collectionViewCellContentView" => "UIView",
         "tableViewCell" => "UITableViewCell",
         "tableViewCellContentView" => "UITableViewCellContentView",
         "scrollView" => "UIScrollView",
@@ -3848,26 +3903,12 @@ fn runtime_value(graph: &mut Graph, attribute: &Element) -> Result<Value, String
             let text = text_of(attribute, "value")?.unwrap_or_default();
             at(graph.string(&text))
         }
-        "point" => boxed(
-            1,
-            "NS.pointval",
-            format!("{{{}, {}}}", part("x")?, part("y")?),
-        ),
-        "size" => boxed(
-            2,
-            "NS.sizeval",
-            format!("{{{}, {}}}", part("width")?, part("height")?),
-        ),
+        "point" => boxed(1, "NS.pointval", pair_text(part("x")?, part("y")?)),
+        "size" => boxed(2, "NS.sizeval", pair_text(part("width")?, part("height")?)),
         "rect" => boxed(
             3,
             "NS.rectval",
-            format!(
-                "{{{{{}, {}}}, {{{}, {}}}}}",
-                part("x")?,
-                part("y")?,
-                part("width")?,
-                part("height")?
-            ),
+            rect_text((part("x")?, part("y")?, part("width")?, part("height")?)),
         ),
         "range" => {
             let mut whole = |name| {
@@ -4526,7 +4567,7 @@ fn read_colour<'a>(
     }
     // White follows the light or dark appearance here.
     let background = match (key, element.name.as_str()) {
-        ("backgroundColor", "textView") => Some(SYSTEM_BACKGROUND),
+        ("backgroundColor", "textView" | "collectionView") => Some(SYSTEM_BACKGROUND),
         ("backgroundColor", "tableView") if !table::is_grouped(element) => {
             Some("tableBackgroundColor")
         }
@@ -4670,6 +4711,15 @@ fn colour_attributes(mut attributes: Attributes, colour: &Colour) -> Attributes 
 #[expect(clippy::float_cmp, reason = "the values must be exactly equal")]
 pub(super) fn same(a: f64, b: f64) -> bool {
     a == b
+}
+
+/// A point or a size as text, as the loader reads it.
+fn pair_text(first: f64, second: f64) -> String {
+    format!("{{{}, {}}}", all_digits(first), all_digits(second))
+}
+
+fn rect_text((x, y, width, height): Frame) -> String {
+    format!("{{{}, {}}}", pair_text(x, y), pair_text(width, height))
 }
 
 /// A number as text with seventeen significant digits, as `%.17g` writes it.
@@ -5099,6 +5149,97 @@ mod tests {
     }
 
     #[test]
+    fn collection_views_are_the_ones_ibtool_writes() {
+        // Cells with the old and the new form of a content view, headers and footers, flow
+        // layouts and layouts of the app, and views placed from the edges.
+        for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
+            let options = Options {
+                minimum_os: Some(target),
+                ..Options::default()
+            };
+            let document = source("Collections.storyboard");
+            let compiled = compile_for(&document, "Collections", options).expect("compiles");
+            assert_same_catalogue(&compiled, &format!("{folder}Collections.storyboardc"));
+            let cell = compile_for(&source("CollectionCell.xib"), "CollectionCell", options);
+            let cell = cell.expect("compiles");
+            let nib = "CollectionCell.nib";
+            assert_same_as_ibtool(&cell, nib, &format!("{folder}{nib}"));
+        }
+    }
+
+    #[test]
+    fn a_collection_cell_that_no_program_can_ask_for_gives_a_warning() {
+        let view = "<collectionView id=\"C-1\"><cells>\
+                    <collectionViewCell id=\"E-1\"/>\
+                    <collectionViewCell id=\"E-2\" reuseIdentifier=\"used\"/></cells>\
+                    <collectionReusableView key=\"sectionHeaderView\" id=\"H-1\" reuseIdentifier=\"\"/>\
+                    </collectionView>";
+        let document = xml::parse(view).expect("parses");
+        assert_eq!(
+            warnings(&document, false),
+            [
+                "the <collectionViewCell> E-1 has no reuse identifier, so it is left out",
+                "the <collectionReusableView> H-1 has no reuse identifier, so it is left out",
+            ]
+        );
+    }
+
+    #[test]
+    fn the_connections_of_a_cell_that_is_left_out_are_left_out() {
+        let nib = |inside: &str| {
+            let text = format!(
+                "<document><objects>\
+                 <placeholder placeholderIdentifier=\"IBFilesOwner\" id=\"-1\"/>\
+                 <collectionView id=\"C-1\">\
+                 <collectionViewFlowLayout key=\"collectionViewLayout\" id=\"L-1\"/>\
+                 <cells>{inside}</cells></collectionView>\
+                 </objects></document>"
+            );
+            let document = xml::parse(&text).expect("parses");
+            let mut compiled = compile(&document, "View", None).expect("compiles");
+            compiled.files.remove(0).bytes
+        };
+        let cell = "<collectionViewCell id=\"E-1\"><connections>\
+                    <outlet property=\"owner\" destination=\"-1\" id=\"O-1\"/>\
+                    </connections></collectionViewCell>";
+        assert_eq!(nib(cell), nib(""));
+    }
+
+    #[test]
+    fn a_view_that_scrolls_fills_the_screen_of_its_xib() {
+        // Before iOS 17, as `ibtool` has it: the view of the document is smaller.
+        for name in ["collectionView", "scrollView", "tableView", "textView"] {
+            let layout = match name {
+                "collectionView" => {
+                    "<collectionViewFlowLayout key=\"collectionViewLayout\" id=\"L-1\"/>"
+                }
+                _ => "",
+            };
+            let text = format!(
+                "<document><device id=\"retina6_12\"/><dependencies><plugIn version=\"22504\"/>\
+                 </dependencies><objects>\
+                 <placeholder placeholderIdentifier=\"IBFilesOwner\" id=\"-1\"/><{name} id=\"V-1\">\
+                 <rect key=\"frame\" x=\"0\" y=\"0\" width=\"200\" height=\"300\"/>{layout}</{name}>\
+                 </objects></document>"
+            );
+            for (target, size) in [("16.4", (393.0, 852.0)), ("17.0", (200.0, 300.0))] {
+                let options = Options {
+                    minimum_os: Some(target),
+                    ..Options::default()
+                };
+                let document = xml::parse(&text).expect("parses");
+                let compiled = compile_for(&document, "View", options).expect("compiles");
+                let nib = Nib::parse(&compiled.files[0].bytes).expect("parses back");
+                let expected = rect(0.0, 0.0, size.0, size.1);
+                assert!(
+                    nib.values.iter().any(|value| value.value == expected),
+                    "{name} for iOS {target}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn a_long_text_of_a_text_view_can_change() {
         let is_mutable = |text: &str| {
             let text = format!(
@@ -5241,6 +5382,10 @@ mod tests {
                 .collect();
             let table = "tableView dataMode=\"prototypes\"";
             inside(table, &format!("<prototypes>{cells}</prototypes>"))
+        };
+        let collection = |children: &str| {
+            let layout = "<collectionViewFlowLayout key=\"collectionViewLayout\" id=\"L-1\"/>";
+            inside("collectionView", &format!("{layout}{children}"))
         };
         let colour = |attributes: &str| {
             let colour = format!("<color key=\"backgroundColor\" {attributes}/>");
@@ -5388,6 +5533,37 @@ mod tests {
                     "<sections><tableViewSection id=\"X-1\"/></sections>",
                 ),
                 "<sections>",
+            ),
+            // `ibtool` itself ends without a message for this one.
+            (inside("collectionView", "<cells/>"), "no layout"),
+            (
+                collection("<view key=\"backgroundView\"/>"),
+                "backgroundView",
+            ),
+            (
+                collection(
+                    "<cells><collectionViewCell id=\"E-1\" reuseIdentifier=\"twice\"/>\
+                     <collectionViewCell id=\"E-2\" reuseIdentifier=\"twice\"/></cells>",
+                ),
+                "'twice'",
+            ),
+            (
+                collection(
+                    "<cells><collectionViewCell id=\"E-1\" reuseIdentifier=\"cell\">\
+                     <view key=\"contentView\" id=\"E-2\"><subviews/></view>\
+                     </collectionViewCell></cells>",
+                ),
+                "the content view of the cell E-1",
+            ),
+            // The width would be a part of the space, and not what the document says.
+            (
+                inside(
+                    "view",
+                    "<subviews><view id=\"I-1\"><frame key=\"frameInset\" minX=\"9\" maxX=\"9\"/>\
+                     <autoresizingMask key=\"autoresizingMask\" widthSizable=\"YES\" \
+                     flexibleMaxX=\"YES\"/></view></subviews>",
+                ),
+                "<frame>",
             ),
             (inside("activityIndicatorView style=\"huge\"", ""), "'huge'"),
             (

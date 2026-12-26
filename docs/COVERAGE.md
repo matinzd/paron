@@ -9,8 +9,8 @@ Measured against Xcode 27.2 (27B52).
 
 | Area | Xcode supports | Paron supports | Partly | Refused | Differs | Lost |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Storyboard elements | 71 | 24 | 0 | 47 | 0 | 0 |
-| Settings of those elements | 380 | 233 | 4 | 143 | 0 | 0 |
+| Storyboard elements | 71 | 28 | 0 | 43 | 0 | 0 |
+| Settings of those elements | 380 | 235 | 5 | 140 | 0 | 0 |
 | Segues | 9 | 8 | 0 | 1 | 0 | 0 |
 | Layout attributes of a constraint | 20 | 20 | 0 | 0 | 0 | 0 |
 | Control events of an action | 15 | 15 | 0 | 0 | 0 | 0 |
@@ -72,10 +72,10 @@ has are on `view`, and those of a control are on one control.
 | `barButtonItemAppearance` | Refused | none of its own |
 | `button` | Same | 15 of 16 |
 | `buttonConfiguration` | Same | 13 of 13 |
-| `collectionReusableView` | Refused | 0 of 1 |
-| `collectionView` | Refused | 0 of 2 |
-| `collectionViewCell` | Refused | none of its own |
-| `collectionViewController` | Refused | 0 of 1 |
+| `collectionReusableView` | Same | 0 of 1 |
+| `collectionView` | Same | 1 of 2 |
+| `collectionViewCell` | Same | none of its own |
+| `collectionViewController` | Same | 1 of 1 |
 | `colorWell` | Refused | 0 of 3 |
 | `containerView` | Same | none of its own |
 | `control` | Same | 7 of 7 |
@@ -169,12 +169,13 @@ has are on `view`, and those of a control are on one control.
 
 **`collectionReusableView`** (view)
 
-* **Refused** (1): `reuseIdentifier`
+* **Partly** (1): `reuseIdentifier`
 * **Not tested** (1): `referenceSize`
 
 **`collectionView`** (view)
 
-* **Refused** (2): `backgroundView`, `prefetchingEnabled`
+* **Refused** (1): `backgroundView`
+* **Same** (1): `prefetchingEnabled`
 * **Not tested** (22): `cornerRadius`, `customClassName`, `estimatedItemSize`, `footerReferenceSize`, `hasSectionFooterView`, `hasSectionHeaderView`, `headerReferenceSize`, `interitemSpacing`, `itemSize`, `maskAmount`, `maskInset`, `minimumInteritemSpacing`, `minimumLineSpacing`, `numberOfCells`, `parallaxFactor`, `scrollDirection`, `sectionInsetMaxX`, `sectionInsetMaxY`, `sectionInsetMinX`, `sectionInsetMinY`, `sectionInsetReference`, `springLoaded`
 
 **`collectionViewCell`** (view)
@@ -183,7 +184,7 @@ has are on `view`, and those of a control are on one control.
 
 **`collectionViewController`** (controller)
 
-* **Refused** (1): `clearsSelectionOnViewWillAppear`
+* **Same** (1): `clearsSelectionOnViewWillAppear`
 
 **`colorWell`** (view)
 

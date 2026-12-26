@@ -2,7 +2,7 @@
 
 use super::{
     Attributes, Frame, Graph, VIEW_PARTS, at, boolean, choice, colour_of, control_attributes,
-    image_of, named_colour, number, number_attribute, refuse_others, same, text_of,
+    image_of, named_colour, number, number_attribute, rect_text, refuse_others, same, text_of,
 };
 use crate::formats::xml::Element;
 use crate::ib::colour;
@@ -40,7 +40,8 @@ pub(super) fn size_attribute(graph: &mut Graph, element: &Element, object: usize
         return;
     }
     let (x, y, width, height) = graph.context.frame_of(element);
-    let frame = graph.string(&format!("{{{{{x}, {y}}}, {{{width}, {height}}}}}"));
+    let frame = rect_text((x, y, width, height));
+    let frame = graph.string(&frame);
     let frame = graph.add(
         "NSValue",
         vec![("NS.special", Value::Small(3)), ("NS.rectval", at(frame))],

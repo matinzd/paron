@@ -246,29 +246,59 @@ fn prototype_nibs(
     table: &Element,
     attributes: &mut Attributes,
 ) -> Result<(), String> {
-    let mut nibs: BTreeMap<&str, (Nib, Vec<&str>)> = BTreeMap::new();
+    let mut cells = Vec::new();
     for cell in prototypes(table) {
         let identifier = cell
             .attribute("reuseIdentifier")
             .filter(|identifier| !identifier.is_empty())
             .ok_or("a prototype cell has no reuse identifier")?;
+        cells.push((identifier.to_string(), cell));
+    }
+    if let Some(nibs) = nibs(graph, scope, cells)? {
+        attributes.extend([
+            ("UITableViewCellPrototypeNibs", at(nibs.entries)),
+            (
+                "UITableViewCellPrototypeNibExternalObjects",
+                at(nibs.external),
+            ),
+        ]);
+    }
+    Ok(())
+}
+
+/// Two dictionaries by reuse identifier: the nibs of what a program asks for, and the
+/// objects that each refers to outside itself.
+pub(super) struct Nibs {
+    pub(super) entries: usize,
+    pub(super) external: usize,
+}
+
+/// The nibs of the views a program asks for by these identifiers, if there are any.
+pub(super) fn nibs<'e>(
+    graph: &mut Graph,
+    scope: &Scope,
+    views: impl IntoIterator<Item = (String, &'e Element)>,
+) -> Result<Option<Nibs>, String> {
+    let mut nibs: BTreeMap<String, (Nib, Vec<&str>)> = BTreeMap::new();
+    for (identifier, view) in views {
         let scene = scope
             .scene
             .ok_or("a prototype cell outside a scene is not supported")?;
-        let nib = cell_nib(scene, cell, graph.context)?;
-        if nibs.insert(identifier, nib).is_some() {
+        let nib = cell_nib(scene, view, graph.context)?;
+        if nibs.contains_key(&identifier) {
             return Err(format!(
                 "two prototype cells have the reuse identifier '{identifier}'"
             ));
         }
+        nibs.insert(identifier, nib);
     }
     if nibs.is_empty() {
-        return Ok(());
+        return Ok(None);
     }
     let mut entries = Vec::new();
     let mut external = Vec::new();
     for (identifier, (nib, upstream)) in nibs {
-        let identifier = graph.string(identifier);
+        let identifier = graph.string(&identifier);
         let data = graph.push(
             "NSData",
             vec![("NS.bytes", Value::Bytes(nib.write()))],
@@ -287,11 +317,10 @@ fn prototype_nibs(
         let objects = graph.push("NSMutableDictionary", objects, false);
         external.extend([identifier, objects]);
     }
-    let entries = graph.collection("NSMutableDictionary", &entries);
-    attributes.push(("UITableViewCellPrototypeNibs", at(entries)));
-    let external = graph.collection("NSMutableDictionary", &external);
-    attributes.push(("UITableViewCellPrototypeNibExternalObjects", at(external)));
-    Ok(())
+    Ok(Some(Nibs {
+        entries: graph.collection("NSMutableDictionary", &entries),
+        external: graph.collection("NSMutableDictionary", &external),
+    }))
 }
 
 /// The nib of one cell, and the identifiers of what the scene passes in.

@@ -99,16 +99,21 @@ pub(super) fn build(
 fn equal(graph: &mut Graph, attribute: u8, first: usize, second: usize) -> usize {
     graph.add(
         "NSLayoutConstraint",
-        vec![
-            ("NSFirstItem", at(first)),
-            ("NSFirstAttributeV2", Value::Small(attribute)),
-            ("NSFirstAttribute", Value::Small(attribute)),
-            ("NSSecondItem", at(second)),
-            ("NSSecondAttributeV2", Value::Small(attribute)),
-            ("NSSecondAttribute", Value::Small(attribute)),
-            ("NSShouldBeArchived", Value::Empty),
-        ],
+        equal_attributes(attribute, first, second),
     )
+}
+
+/// What such a constraint says.
+pub(super) fn equal_attributes(attribute: u8, first: usize, second: usize) -> Attributes {
+    vec![
+        ("NSFirstItem", at(first)),
+        ("NSFirstAttributeV2", Value::Small(attribute)),
+        ("NSFirstAttribute", Value::Small(attribute)),
+        ("NSSecondItem", at(second)),
+        ("NSSecondAttributeV2", Value::Small(attribute)),
+        ("NSSecondAttribute", Value::Small(attribute)),
+        ("NSShouldBeArchived", Value::Empty),
+    ]
 }
 
 /// A constraint that makes the width or the height of a guide zero.

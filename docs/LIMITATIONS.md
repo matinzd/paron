@@ -26,21 +26,26 @@ source is used in its place ([`ASSETS.md`](ASSETS.md)).
   view.**
 * **Size class variations, the keyboard layout guide and `lastBaseline`.**
 * **Any view but a plain view, a label, an image view, a scroll view, a stack view, a table view,
-  a container view, a text view, a search bar, a progress view, an activity indicator and these
+  a collection view, a container view, a text view, a search bar, a progress view, an activity indicator and these
   controls:** a button, a text field, a switch, a slider, a stepper, a page control and a control of
-  the app. For example a segmented control, a collection view or a date picker.
+  the app. For example a segmented control or a date picker.
 * **A view inside a control or a text view.** `ibtool` ends without a message.
 * **A xib with more than one object at its top.**
 * **A document for tvOS, macOS or watchOS.** `ibtool` refuses it for an iOS app too.
 * **In attributed text:** a font of macOS that iOS does not have, such as `titleBar`.
 * **In a table view or a scroll view:** a refresh control. `ibtool` drops it without a message.
 * **In a table view:** a cell's background view or selected background view.
-* **Controllers other than a view controller, a table view controller, a navigation controller
-  and a tab bar controller**, a navigation controller inside another, a controller that two
+* **In a collection view:** its background view, the gesture recognizers of a cell, an outlet from
+  a cell to a view outside it, and two cells with the same reuse identifier, which stop `ibtool` too.
+* **Controllers other than a view controller, a table view controller, a collection view
+  controller, a navigation controller and a tab bar controller**, a navigation controller inside another, a controller that two
   others hold, the style of a navigation bar, bars that hide themselves, the appearance
   settings of a tab bar or its items, bar button items and gesture recognizers.
 
-These give a warning. `ibtool` drops the same things without a message:
+These give a warning. `ibtool` drops the same things, most of them without a message:
+
+* **A cell, a header or a footer of a collection view without a reuse identifier**, because no
+  program can ask for it.
 
 * **In a menu:** every action of a command but the last. In a xib, all of them: UIKit does not
   connect the actions of a command there, also in an app built with Xcode.

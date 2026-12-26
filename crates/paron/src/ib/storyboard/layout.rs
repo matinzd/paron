@@ -18,6 +18,56 @@ use super::{
 /// A width and a height.
 type Size = (f64, f64);
 
+/// Give a `<rect>` to each view whose place the document has as the distances to the edges
+/// of the view around it, which is `outer` for `element`. One that says it in another way
+/// than Interface Builder did keeps its `<frame>`, which is refused.
+pub(super) fn place_insets(element: &mut Element, outer: Option<Size>) {
+    let is_inset = |child: &&mut Element| {
+        child.name == "frame" && child.attribute("key") == Some("frameInset")
+    };
+    let mask = autoresizing(element);
+    if let (Some(inset), Some(outer)) = (element.children.iter_mut().find(is_inset), outer) {
+        let horizontal = ["minX", "width", "maxX"].map(|name| side(inset, name));
+        let vertical = ["minY", "height", "maxY"].map(|name| side(inset, name));
+        let horizontal = from_edges(mask & 7, horizontal, outer.0);
+        let vertical = from_edges(mask >> 3, vertical, outer.1);
+        if let (Some((x, width)), Some((y, height))) = (horizontal, vertical) {
+            let frame = [("x", x), ("y", y), ("width", width), ("height", height)];
+            inset.name = "rect".to_string();
+            inset.attributes = frame
+                .map(|(name, value)| (name.to_string(), value.to_string()))
+                .into();
+            let key = ("key".to_string(), "frame".to_string());
+            inset.attributes.extend([key]);
+        }
+    }
+    let size = element.child("rect").map(|_| match frame_of(element) {
+        (0.0, 0.0, 0.0, 0.0) => (NO_FRAME.2, NO_FRAME.3),
+        (.., width, height) => (width, height),
+    });
+    for child in &mut element.children {
+        place_insets(child, size.or(outer));
+    }
+}
+
+fn side(inset: &Element, name: &str) -> f64 {
+    let side = inset.attribute(name).and_then(|side| side.parse().ok());
+    side.unwrap_or(0.0)
+}
+
+/// The origin and the size of a view on one axis. `mask` has what resizes: the space
+/// before the view, the view, and the space after it.
+fn from_edges(mask: u8, [before, size, after]: [f64; 3], outer: f64) -> Option<Size> {
+    match mask {
+        0 | 4 => Some((before, size)),
+        1 => Some((outer - after - size, size)),
+        2 => Some((before, outer - before - after)),
+        // The space before it is a part of all the space.
+        5 => Some(((outer - size) * before, size)),
+        _ => None,
+    }
+}
+
 /// The first system for which `ibtool` keeps the frame that the document has.
 const KEEPS_FRAMES: u32 = 17;
 
@@ -43,7 +93,14 @@ impl<'a> Frames<'a> {
     ) -> Frames<'a> {
         let mut frames = Frames::default();
         frames.fill_empty(root);
-        let has_screen = ["scrollView", "tableView", "view"].contains(&root.name.as_str())
+        let with_screen = [
+            "collectionView",
+            "scrollView",
+            "tableView",
+            "textView",
+            "view",
+        ];
+        let has_screen = with_screen.contains(&root.name.as_str())
             && context.plug_in >= PlugIn::SCREENS_IN_XIBS
             // The view has a size that was typed in, or that is its own.
             && !root.children.iter().any(|child| {
@@ -106,7 +163,7 @@ impl<'a> Frames<'a> {
     /// Give [`NO_FRAME`] to the views that need it, in `view` and inside it.
     fn fill_empty(&mut self, view: &'a Element) {
         let rows = table::sections(view).iter().flat_map(table::cells);
-        let cells = rows.chain(table::prototypes(view));
+        let cells = rows.chain(super::prototypes(view));
         for part in parts(view).into_iter().chain(cells) {
             self.fill_empty(part);
         }
@@ -163,7 +220,7 @@ impl<'a> Frames<'a> {
         origin: Option<(f64, f64)>,
         fixed: &BTreeSet<&str>,
     ) {
-        if old == new || parent.name == "tableViewCell" {
+        if old == new || ["tableViewCell", "collectionViewCell"].contains(&parent.name.as_str()) {
             return;
         }
         for part in parts(parent) {
