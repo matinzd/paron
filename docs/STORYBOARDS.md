@@ -280,8 +280,8 @@ entry point, has a `storyboardIdentifier` or a custom class, or is made by the p
 (`destinationCreationSelector`), and as an object of the stock class otherwise. A swapper adds `UIClassName` and `UIOriginalClassName`.
 
 A Swift class goes by its mangled name, `_TtC<length><module><length><class>`. With
-`customModuleProvider="target"` the module is the one being built (`ibtool --module`,
-`paron storyboard compile -module`), even when the document names another.
+`customModuleProvider="target"`, or any other value that is not empty, the module is the one being
+built (`ibtool --module`, `paron storyboard compile -module`), even when the document names another.
 
 A controller with no view has no `UINibName` and no view nib.
 
