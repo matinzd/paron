@@ -4,6 +4,8 @@
 //! extension. The names of the types are Xcode's own, so a message about a file says
 //! the same as Xcode's.
 
+use std::fs::File;
+use std::io::Read;
 use std::path::Path;
 
 /// What a build does with a file.
@@ -162,21 +164,50 @@ const TYPES: &[(&str, &str, Rule)] = &[
     ("a", "archive.ar", Rule::Link),
     ("dylib", "compiled.mach-o.dylib", Rule::Link),
     ("tbd", "sourcecode.text-based-dylib-definition", Rule::Link),
-    ("o", "compiled.mach-o.objfile", Rule::Copy),
+    ("o", "compiled.object-library", Rule::Copy),
     ("txt", "text", Rule::Copy),
     ("json", "text.json", Rule::Copy),
     ("yaml yml", "text.yaml", Rule::Copy),
     ("js jscript javascript", "sourcecode.javascript", Rule::Copy),
     ("htm html", "text.html", Rule::Copy),
     ("css", "text.css", Rule::Copy),
-    ("xml", "text.xml", Rule::Copy),
+    ("xml dtd xhtml xsl xslt", "text.xml", Rule::Copy),
+    ("shtml", "text.html.other", Rule::Copy),
     ("rtf", "text.rtf", Rule::Copy),
     (
-        "md mdown markdown",
+        "md mdown markdown text",
         "net.daringfireball.markdown",
         Rule::Copy,
     ),
     ("sh", "text.script.sh", Rule::Copy),
+    ("csh", "text.script.csh", Rule::Copy),
+    ("php", "text.script.php", Rule::Copy),
+    ("pl", "text.script.perl", Rule::Copy),
+    ("py", "text.script.python", Rule::Copy),
+    ("rb", "text.script.ruby", Rule::Copy),
+    ("jpg jpeg", "image.jpeg", Rule::Copy),
+    ("gif", "image.gif", Rule::Copy),
+    ("bmp", "image.bmp", Rule::Copy),
+    ("ico", "image.ico", Rule::Copy),
+    ("icns", "image.icns", Rule::Copy),
+    ("pdf", "image.pdf", Rule::Copy),
+    ("aiff", "audio.aiff", Rule::Copy),
+    ("au", "audio.au", Rule::Copy),
+    ("mid midi", "audio.midi", Rule::Copy),
+    ("mp3", "audio.mp3", Rule::Copy),
+    ("wav", "audio.wav", Rule::Copy),
+    ("avi", "video.avi", Rule::Copy),
+    ("mpg mpeg", "video.mpeg", Rule::Copy),
+    ("mov", "video.quicktime", Rule::Copy),
+    ("bin", "archive.macbinary", Rule::Copy),
+    ("ear", "archive.ear", Rule::Copy),
+    ("gz", "archive.gzip", Rule::Copy),
+    ("jar", "archive.jar", Rule::Copy),
+    ("metallib", "archive.metal-library", Rule::Copy),
+    ("tar", "archive.tar", Rule::Copy),
+    ("war", "archive.war", Rule::Copy),
+    ("zip", "archive.zip", Rule::Copy),
+    ("class", "compiled.javaclass", Rule::Copy),
     ("xcconfig", "text.xcconfig", Rule::Copy),
     ("bundle", "wrapper.plug-in", Rule::Copy),
     ("app", "wrapper.application", Rule::Copy),
@@ -215,6 +246,29 @@ pub fn known(path: &Path) -> Option<&'static str> {
         .map(|(_, name, _)| *name)
 }
 
+/// The type of a file by its name, and by its first bytes where Xcode looks at them: for a
+/// property list, and where the name says nothing.
+pub(crate) fn in_file(name: &Path, there: Option<&Path>) -> Option<&'static str> {
+    let known = known(name);
+    if !matches!(known, None | Some("text.plist")) {
+        return known;
+    }
+    // Enough for `<?xml` in UTF-16.
+    let mut start = there.and_then(|it| start_of(it, 12)).unwrap_or_default();
+    if is_utf16(&start) {
+        start.drain(..2);
+        start.retain(|byte| *byte != 0);
+    }
+    let text = start.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(&start);
+    if start.starts_with(b"bplist") {
+        Some("file.bplist")
+    } else if text.starts_with(b"<?xml") {
+        Some(known.map_or("text.xml", |_| "text.plist.xml"))
+    } else {
+        known
+    }
+}
+
 /// What a build does with a file of this type.
 pub fn rule(file_type: &str) -> Rule {
     // A type without a rule of its own is a kind of the type that it starts with.
@@ -234,6 +288,33 @@ pub fn rule(file_type: &str) -> Rule {
 pub(crate) fn is_package(folder: &Path) -> bool {
     let name = type_of(folder);
     name.starts_with("wrapper.") || name.starts_with("folder.")
+}
+
+/// The type of a file whose name says nothing. For Xcode, a zero in the first 1024 bytes means
+/// that it is not text, but not in UTF-16.
+#[must_use]
+pub fn without_a_name(file: &Path) -> &'static str {
+    let start = start_of(file, 1024);
+    if start.is_some_and(|it| is_utf16(&it) || !it.contains(&0)) {
+        "text"
+    } else {
+        "file"
+    }
+}
+
+fn is_utf16(start: &[u8]) -> bool {
+    start.starts_with(b"\xFF\xFE") || start.starts_with(b"\xFE\xFF")
+}
+
+/// The first bytes of a file. A folder has none, and a device or a pipe can wait without end.
+fn start_of(file: &Path, count: u64) -> Option<Vec<u8>> {
+    if !file.is_file() {
+        return None;
+    }
+    let mut start = Vec::new();
+    let file = File::open(file).ok()?;
+    file.take(count).read_to_end(&mut start).ok()?;
+    Some(start)
 }
 
 #[cfg(test)]
@@ -291,5 +372,53 @@ mod tests {
     fn a_type_without_a_rule_takes_the_one_of_its_parent() {
         assert_eq!(rule("sourcecode.c.c.unheard-of"), Rule::Compile);
         assert_eq!(rule("text.unheard-of"), Rule::Copy);
+    }
+
+    #[test]
+    fn the_first_bytes_say_which_property_list_a_file_is() {
+        let folder = std::env::temp_dir().join("paron_filetype");
+        std::fs::create_dir_all(&folder).unwrap();
+        for (name, contents, expected) in [
+            ("a.plist", "<?xml version=\"1.0\"?>", Some("text.plist.xml")),
+            ("b.plist", "\u{FEFF}<?xml", Some("text.plist.xml")),
+            ("c.plist", "bplist00", Some("file.bplist")),
+            ("d.plist", "{ a = b; }", Some("text.plist")),
+            ("a.xcprivacy", "<?xml", Some("text.xml")),
+            ("b.xcprivacy", "bplist00", Some("file.bplist")),
+            ("c.xcprivacy", "{}", None),
+            // The name says enough.
+            ("a.strings", "bplist00", Some("text.plist.strings")),
+        ] {
+            let file = folder.join(name);
+            std::fs::write(&file, contents).unwrap();
+            assert_eq!(in_file(Path::new(name), Some(&file)), expected, "{name}");
+        }
+        for start in [b"\xFF\xFE<\0?\0x\0m\0l\0", b"\xFE\xFF\0<\0?\0x\0m\0l"] {
+            let file = folder.join("wide.plist");
+            std::fs::write(&file, start).unwrap();
+            assert_eq!(in_file(&file, Some(&file)), Some("text.plist.xml"));
+        }
+        let lost = in_file(Path::new("a.plist"), None);
+        assert_eq!(lost, Some("text.plist"));
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn a_zero_near_the_start_makes_a_file_binary() {
+        let file = std::env::temp_dir().join("paron_filetype_binary");
+        let late = [vec![b'a'; 1024], vec![0]].concat();
+        for (contents, expected) in [
+            (&b""[..], "text"),
+            (b"caf\xE9 \x01", "text"),
+            (b"\xFF\xFEh\0i\0", "text"),
+            (b"caff\0\x01", "file"),
+            (&late[1..], "file"),
+            (&late, "text"),
+        ] {
+            std::fs::write(&file, contents).unwrap();
+            assert_eq!(without_a_name(&file), expected, "{contents:?}");
+        }
+        std::fs::remove_file(&file).unwrap();
+        assert_eq!(without_a_name(&file), "file");
     }
 }

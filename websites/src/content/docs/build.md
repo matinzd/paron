@@ -65,7 +65,7 @@ The libraries and frameworks of the project that a target uses are built first.
 
 ## What Paron reads
 
-- Both project formats: `project.pbxproj` and the newer `project.xcproj`.
+- Both project formats: `project.pbxproj` and the newer `project.xcproj` of Xcode 27.
 - `.xcconfig` files, with `#include` and `$(inherited)`.
 - Swift, Objective-C, C, C++, Objective-C++ and assembly.
 - Swift packages in a folder or from a git address, with their dependencies and resources.

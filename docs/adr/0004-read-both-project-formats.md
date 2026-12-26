@@ -46,3 +46,21 @@ The JSON reader is now `xcp::formats::json`.
 
 `xcp` is now called Paron. The command is `paron project convert`, and the JSON reader is
 `paron::formats::json`.
+
+## Note, 2026-12-26
+
+What this record says about the shape of `.xcproj` was wrong. The files that Xcode 27.2 writes have
+no `objects`, `rootObject` or `isa`: files, targets and settings are nested, and refer to each other by
+name. Apple published [the description of the format](https://github.com/apple/xcode-project-format).
+
+The decision stays: one model. `paron` now turns the new shape into the objects of a `.pbxproj`
+(`paron::xcproj`), and these parts are different from the decision above:
+
+* a project with both files is an error, because Xcode does not open it either;
+* a key or a kind that is not known is an error. Xcode ignores such a key;
+* `paron project convert` is gone, because Xcode could not open what it wrote;
+* the tests use projects that Xcode wrote, and compare with `xcodebuild -dumpPIF`.
+
+One thing is different from Xcode. Xcode 27.2 takes the name of an app or a dynamic library from the path
+of the product in a `.xcproj`, but from the build settings for a `.pbxproj`. When the two names are
+not the same, the link step of Xcode fails. `paron` always takes the name from the build settings.

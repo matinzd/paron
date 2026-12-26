@@ -18,7 +18,6 @@ contents: true
 | `paron sdk prepare` | Copies an SDK so that the linker on Linux can read it |
 | `paron sdk inventory` | Writes the classes and methods of an SDK as JSON |
 | `paron sdk diff` | Compares two inventories. The exit code is 1 when they differ |
-| `paron project convert` | Writes a project in the newer `.xcproj` format |
 | `paron storyboard compile` | Compiles one storyboard |
 | `paron nib` | Shows a compiled nib |
 

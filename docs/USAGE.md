@@ -109,9 +109,10 @@ A different major or minor version is refused before anything compiles.
 
 ## Project formats
 
-**Both project formats** are read: `.pbxproj` and the newer `.xcproj` JSON
-(`project.xcproj` inside the `.xcodeproj`), which shares the same object model.
-`paron project convert` writes a project in the new format. `-scheme` reads the
+**Both project formats** are read: `project.pbxproj` and the newer `project.xcproj`
+of Xcode 27, inside the `.xcodeproj`. A project with both is an error, as in Xcode.
+A key or a kind that `paron` does not know stops the build with its name and its
+place in the file. `-scheme` reads the
 scheme document (shared or personal), so a scheme's name need not match a
 target's; the libraries, frameworks and extensions that a target uses are built first.
 A part of the project that `paron` cannot build stops the build or gives a warning

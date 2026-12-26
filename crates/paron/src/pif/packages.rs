@@ -132,14 +132,19 @@ pub(super) fn identity_of(reference: &PbxObject, directory: &Path) -> Result<Str
     Ok(identity(&text(reference, "repositoryURL")))
 }
 
+fn refuse_traits(reference: &PbxObject, package: &str) -> Result<(), String> {
+    if reference.get("traits").is_some() {
+        return Err(format!(
+            "{package}: the traits of a package are not supported yet"
+        ));
+    }
+    Ok(())
+}
+
 /// The versions that a project takes of a package, as a manifest has them.
 fn requirement(reference: &PbxObject) -> Result<String, String> {
     let url = text(reference, "repositoryURL");
-    if reference.get("traits").is_some() {
-        return Err(format!(
-            "{url}: the traits of a package are not supported yet"
-        ));
-    }
+    refuse_traits(reference, &url)?;
     let Some(Plist::Dict(rule)) = reference.get("requirement") else {
         return Err(format!(
             "{url}: the project has no version for this package"
@@ -202,6 +207,7 @@ pub(super) fn manifest(members: &[Member], folders: &[PathBuf]) -> Result<String
         local.extend(folders_in(member));
         let project = &member.project;
         for reference in project.objects_of_type("XCLocalSwiftPackageReference") {
+            refuse_traits(reference, &text(reference, "relativePath"))?;
             local.push(local_folder(reference, &member.directory())?);
         }
         for reference in project.objects_of_type("XCRemoteSwiftPackageReference") {

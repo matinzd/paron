@@ -20,7 +20,7 @@ use crate::pbxproj::{
     PbxObject, PbxProject, files_in_other_case, is_swift_package, list_folder, other_name,
     plist_to_setting_string, settings_of, strings_of, subfolder,
 };
-use crate::settings::on_disk;
+use crate::settings::{on_disk, split_words};
 use crate::xcproj;
 
 mod packages;
@@ -560,17 +560,17 @@ impl<'a> Writer<'a> {
 
     /// The type of a file that the project gives none.
     fn type_of(&self, file: &PbxObject, path: &str) -> String {
-        if let Some(name) = filetype::known(Path::new(path)) {
-            return name.to_string();
-        }
         let there = self.paths.get(&file.id).map(|it| on_disk(it));
         let there = there.as_deref();
-        let name = if there.is_some_and(|it| it.is_dir()) {
+        if let Some(name) = filetype::in_file(Path::new(path), there) {
+            return name.to_string();
+        }
+        let name = if there.is_some_and(is_swift_package) {
+            "wrapper"
+        } else if there.is_some_and(|it| it.is_dir()) {
             "folder"
-        } else if there.is_some_and(|it| it.is_file() && std::fs::read_to_string(it).is_ok()) {
-            "text"
         } else {
-            "file"
+            there.map_or("file", filetype::without_a_name)
         };
         name.to_string()
     }
@@ -615,8 +615,9 @@ impl<'a> Writer<'a> {
     fn synchronized_files(&self, group: &PbxObject) -> Vec<FolderFile> {
         let mut whole = group.strings("explicitFolders").unwrap_or_default();
         let mut found = Vec::new();
-        if let Some(folder) = self.paths.get(&group.id).map(|it| on_disk(it)) {
-            list_folder(&folder, "", &whole, &mut found);
+        let folder = self.paths.get(&group.id).map(|it| on_disk(it));
+        if let Some(folder) = &folder {
+            list_folder(folder, "", &whole, &mut found);
             // The targets that need a package name it.
             found.retain(|it| !is_swift_package(&folder.join(it)));
             // A link to a folder is copied as it is.
@@ -628,7 +629,7 @@ impl<'a> Writer<'a> {
         }
         found
             .into_iter()
-            .map(|path| FolderFile::new(path, &whole, group))
+            .map(|path| FolderFile::new(path, folder.as_deref(), &whole, group))
             .collect()
     }
 
@@ -677,7 +678,9 @@ impl<'a> Writer<'a> {
             for (name, folder) in &folder_files.search_paths {
                 let setting = &mut configuration["buildSettings"][name];
                 let before = setting.as_str().unwrap_or("$(inherited)");
-                *setting = json!(format!("{before} {folder}"));
+                if !format!(" {before} ").contains(&format!(" {folder} ")) {
+                    *setting = json!(format!("{before} {folder}").trim_start());
+                }
             }
         }
         let mut value = json!({
@@ -698,7 +701,16 @@ impl<'a> Writer<'a> {
         value["buildPhases"] = json!(self.phases(target, folder_files.phases)?);
         value["buildRules"] = json!(self.rules(target)?);
         if kind == "standard" {
-            value["productTypeIdentifier"] = json!(text(target, "productType"));
+            let kind = text(target, "productType");
+            if ["unit-test", "ui-testing"]
+                .map(|it| format!("com.apple.product-type.bundle.{it}"))
+                .contains(&kind)
+            {
+                let baselines = format!("xcshareddata/xcbaselines/{}.xcbaseline", target.id);
+                let project = &self.members[self.index].path;
+                value["performanceTestsBaselinesPath"] = json!(project.join(baselines));
+            }
+            value["productTypeIdentifier"] = json!(kind);
             // Not the name in the project file: Swift Build chooses `-lName` or a path by it.
             let scope = Scope {
                 project_dir: self.directory.clone(),
@@ -818,10 +830,23 @@ impl<'a> Writer<'a> {
             add_platforms(&mut value, dependency);
             all.push(value);
         }
+        let phases = self.objects(target, "buildPhases")?.into_iter();
+        let mut linked = Vec::new();
+        for phase in phases.filter(|it| it.isa == "PBXFrameworksBuildPhase") {
+            linked.extend(self.objects(phase, "files")?);
+        }
         for id in target.ids("packageProductDependencies") {
             let guid = self.package_product(id)?;
             if !all.iter().any(|it| it["guid"] == *guid) {
-                all.push(json!({ "guid": guid, "name": text(self.object(id)?, "productName") }));
+                let name = text(self.object(id)?, "productName");
+                let mut value = json!({ "guid": guid, "name": name });
+                // The platforms are the ones for which the target links it.
+                let mut files = linked.iter();
+                if let Some(file) = files.find(|it| it.string("productRef").as_deref() == Some(id))
+                {
+                    add_platforms(&mut value, file);
+                }
+                all.push(value);
             }
         }
         Ok(all)
@@ -836,19 +861,28 @@ impl<'a> Writer<'a> {
                 "compilerSpecificationIdentifier": text(rule, "compilerSpec"),
                 "fileTypeIdentifier": text(rule, "fileType"),
                 "inputFilePaths": rule.strings("inputFiles").unwrap_or_default(),
-                "inputFileListPaths": rule.strings("inputFileListPaths").unwrap_or_default(),
+                "inputFileListPaths": rule.strings("inputFileLists").unwrap_or_default(),
                 "outputFilePaths": rule.strings("outputFiles").unwrap_or_default(),
-                "outputFileListPaths": rule.strings("outputFileListPaths").unwrap_or_default(),
+                "outputFileListPaths": rule.strings("outputFileLists").unwrap_or_default(),
                 "runOncePerArchitecture": flag(text(rule, "runOncePerArchitecture") != "0"),
             });
-            for (key, name) in [
-                ("filePatterns", "filePatterns"),
-                ("script", "scriptContents"),
-            ] {
-                if let Some(text) = rule.string(key) {
-                    value[name] = json!(text);
-                }
+            if let Some(patterns) = rule.string("filePatterns") {
+                value["filePatterns"] = json!(patterns);
             }
+            if let Some(mut script) = script(rule, "script") {
+                let is_list = matches!(rule.get("script"), Some(Plist::Array(_)));
+                if is_list && !script.ends_with('\n') {
+                    // Xcode ends the last line only here, and not in a phase.
+                    script.push('\n');
+                }
+                value["scriptContents"] = json!(script);
+            }
+            // One text for each file that the rule makes.
+            if let Some(flags) = rule.strings("outputFilesCompilerFlags") {
+                let flags = flags.iter().map(|it| split_words(it));
+                value["outputFilesCompilerFlags"] = json!(flags.collect::<Vec<_>>());
+            }
+            add_dependency_file(&mut value, rule);
             all.push(value);
         }
         Ok(all)
@@ -1045,6 +1079,9 @@ impl<'a> Writer<'a> {
                 if let Some(platforms) = of_file("platformFiltersByRelativePath") {
                     value["platformFilters"] = platform_filters(&platforms);
                 }
+                if let Some(tags) = of_file("assetTagsByRelativePath") {
+                    value["assetTags"] = json!(tags);
+                }
                 if let Some(attributes) = of_file("attributesByRelativePath") {
                     add_attributes(&mut value, &attributes)?;
                 }
@@ -1101,7 +1138,7 @@ struct FolderFile {
 }
 
 impl FolderFile {
-    fn new(path: String, whole: &[String], group: &PbxObject) -> Self {
+    fn new(path: String, folder: Option<&Path>, whole: &[String], group: &PbxObject) -> Self {
         let explicit = match group.get("explicitFileTypes") {
             Some(Plist::Dict(table)) => table.get(&path).and_then(Plist::as_str_value),
             _ => None,
@@ -1109,7 +1146,12 @@ impl FolderFile {
         let file_type = match explicit {
             Some(name) => name,
             None if whole.contains(&path) => "folder",
-            None => filetype::type_of(Path::new(&path)),
+            None => {
+                let there = folder.map(|it| it.join(&path));
+                let there = there.as_deref();
+                let known = filetype::in_file(Path::new(&path), there);
+                known.unwrap_or_else(|| there.map_or("file", filetype::without_a_name))
+            }
         };
         let language = path
             .split('/')
@@ -1175,7 +1217,7 @@ fn add_script(value: &mut Value, phase: &PbxObject) {
     };
     value["name"] = or("name", "Run Script");
     value["shellPath"] = or("shellPath", "/bin/sh");
-    value["scriptContents"] = json!(text(phase, "shellScript"));
+    value["scriptContents"] = json!(script(phase, "shellScript").unwrap_or_default());
     value["originalObjectID"] = json!(phase.id);
     value["inputFilePaths"] = list("inputPaths");
     value["inputFileListPaths"] = list("inputFileListPaths");
@@ -1185,7 +1227,17 @@ fn add_script(value: &mut Value, phase: &PbxObject) {
     value["alwaysOutOfDate"] = flag(text(phase, "alwaysOutOfDate") == "1");
     value["alwaysRunForInstallHdrs"] = flag(text(phase, "alwaysRunForInstallHdrs") == "1");
     value["sandboxingOverride"] = json!("basedOnBuildSetting");
-    if let Some(file) = phase.string("dependencyFile") {
+    add_dependency_file(value, phase);
+}
+
+/// A script. The newest version of the format has its lines as a list.
+fn script(object: &PbxObject, key: &str) -> Option<String> {
+    object.strings(key).map(|it| it.join("\n"))
+}
+
+/// The file in which a script writes what it has read.
+fn add_dependency_file(value: &mut Value, object: &PbxObject) {
+    if let Some(file) = object.string("dependencyFile") {
         value["dependencyFileFormat"] = json!("makefile");
         value["dependencyFilePaths"] = json!([file]);
     }
@@ -1302,14 +1354,16 @@ mod tests {
     /// The build files of paron in the order of Xcode, which mixes the files of a
     /// synchronized folder with the other ones, and not always in the same way.
     fn in_order_of(xcode: &Value, paron: &Value, names: &Names) -> Value {
-        let mut files = paron.as_array().unwrap().clone();
-        files.sort_by_key(|file| {
-            xcode.as_array().unwrap().iter().position(|it| {
+        let files = paron.as_array().unwrap().iter().enumerate();
+        let mut files: Vec<_> = files.collect();
+        files.sort_by_key(|(index, file)| {
+            let place = xcode.as_array().unwrap().iter().position(|it| {
                 let name = it["fileReference"].as_str().and_then(|it| names.get(it));
                 name.is_some_and(|it| file["fileReference"] == **it)
-            })
+            });
+            place.unwrap_or(*index)
         });
-        json!(files)
+        files.into_iter().map(|it| it.1.clone()).collect()
     }
 
     fn compare(xcode: &Value, paron: &Value, at: &str, names: &mut Names, found: &mut Vec<String>) {
@@ -1383,6 +1437,64 @@ mod tests {
         );
     }
 
+    /// Xcode wrote this project, with each key of the format that has a meaning here.
+    #[test]
+    fn a_project_in_the_new_format_is_described_as_xcode_describes_it() {
+        let found = differences("SwiftBuild/NewFormat", "NewFormat.xcodeproj");
+        // The file has no ids for its phases, and the ones of Xcode are only its own.
+        let (ids, other): (Vec<_>, Vec<_>) = found
+            .iter()
+            .partition(|it| it.contains("].originalObjectID: "));
+        assert_eq!(ids.len(), 2, "{ids:?}");
+        assert_eq!(other.len(), 1, "{other:?}");
+        // No plug-in runs yet, and a warning says so.
+        assert!(other[0].starts_with(".targets[0].dependencies: "));
+    }
+
+    /// `older.pbxproj` is from Xcode too, which made it of the same project.
+    #[test]
+    fn both_formats_of_a_project_have_the_same_description() {
+        let original = fixture("SwiftBuild/NewFormat");
+        let packages = || {
+            let text = std::fs::read_to_string(original.join("xcode.pif.json")).unwrap();
+            let xcode: Vec<Value> = serde_json::from_str(&text).unwrap();
+            Packages::of_workspace(xcode, "")
+        };
+        let folder = temporary("both_formats");
+        copy_folder(&original, &folder);
+        let container = folder.join("NewFormat.xcodeproj");
+        let describe = || {
+            let (members, ..) = open(&container).unwrap();
+            let all = workspace(&container, &members, packages(), &Scope::default());
+            projects(&all.unwrap().objects)
+        };
+        let new = describe();
+        std::fs::remove_file(container.join("project.xcproj")).unwrap();
+        let older = folder.join("older.pbxproj");
+        std::fs::rename(older, container.join("project.pbxproj")).unwrap();
+        let older = describe();
+        assert!(new.keys().eq(older.keys()));
+        let (mut names, mut found) = (Names::new(), Vec::new());
+        for (path, project) in &older {
+            compare(project, &new[path], "", &mut names, &mut found);
+        }
+        found.retain(|it| !it.contains("].originalObjectID: "));
+        assert_eq!(found, [""; 0]);
+    }
+
+    fn copy_folder(from: &Path, to: &Path) {
+        std::fs::create_dir_all(to).unwrap();
+        for entry in std::fs::read_dir(from).unwrap() {
+            let from = entry.unwrap().path();
+            let to = to.join(from.file_name().unwrap());
+            if from.is_dir() {
+                copy_folder(&from, &to);
+            } else {
+                std::fs::copy(from, to).unwrap();
+            }
+        }
+    }
+
     /// A copy of the project `Odd` with a change in its text.
     fn changed(name: &str, from: &str, to: &str) -> PathBuf {
         let project = std::env::temp_dir().join(name).join("Odd.xcodeproj");
@@ -1393,6 +1505,70 @@ mod tests {
         assert!(text.contains(from));
         std::fs::write(project.join("project.pbxproj"), text.replace(from, to)).unwrap();
         project
+    }
+
+    /// Xcode ends the last line of such a script only in the older format.
+    #[test]
+    fn the_script_of_a_rule_can_be_a_list_of_lines() {
+        let script = |project: &Path| {
+            let list = objects(project);
+            let rules = list.as_array().unwrap().iter();
+            let mut rules = rules.map(|it| it["contents"]["buildRules"][0].clone());
+            let rule = rules.find(|it| it["scriptContents"].is_string()).unwrap();
+            rule["scriptContents"].as_str().unwrap().to_string()
+        };
+        let older = changed("paron_pif_lines", r#""echo hi""#, r#"("a", "b", )"#);
+        assert_eq!(script(&older), "a\nb\n");
+        let new = r#"{
+            "default-configuration": "Release",
+            "configurations": [ "Release" ],
+            "files": [],
+            "localizations": { "development": "en" },
+            "targets": [ {
+                "name": "Rule",
+                "id": "0000000000000000000000A1",
+                "product-type": "application",
+                "build-rules": [ {
+                    "processor": "com.apple.compilers.proxy.script",
+                    "file-type": "pattern.proxy",
+                    "file-patterns": "*.foo",
+                    "script": [ "a", "b" ],
+                } ],
+            } ],
+        }"#;
+        let folder = temporary("rule_lines").join("Rule.xcodeproj");
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("project.xcproj"), new).unwrap();
+        assert_eq!(script(&folder), "a\nb");
+    }
+
+    /// Each value is from Xcode 27.2.
+    #[test]
+    fn the_folder_of_a_framework_is_in_the_search_paths_once() {
+        let name = r#"{"PRODUCT_NAME" = "$(TARGET_NAME)"; "#;
+        for (before, expected) in [
+            (r#""""#, "$(PROJECT_DIR)/Folder"),
+            ("other", "other $(PROJECT_DIR)/Folder"),
+            (
+                r#"("$(PROJECT_DIR)/Folder", other, )"#,
+                "$(PROJECT_DIR)/Folder other",
+            ),
+            (
+                r#""$(PROJECT_DIR)/Folder/""#,
+                "$(PROJECT_DIR)/Folder/ $(PROJECT_DIR)/Folder",
+            ),
+        ] {
+            let setting = format!("{name}FRAMEWORK_SEARCH_PATHS = {before}; ");
+            let project = changed("paron_pif_search", name, &setting);
+            let framework = project.with_file_name("Folder/Tool.framework");
+            std::fs::create_dir_all(framework).unwrap();
+            let list = objects(&project);
+            let found = list.as_array().unwrap().iter().find_map(|it| {
+                let target = &it["contents"]["buildConfigurations"][0];
+                target["buildSettings"]["FRAMEWORK_SEARCH_PATHS"].as_str()
+            });
+            assert_eq!(found, Some(expected), "{before}");
+        }
     }
 
     #[test]
