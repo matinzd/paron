@@ -1138,9 +1138,9 @@ again when it draws the button.
   This colour is an object of its own, even when an equal one exists.
 
 `ibtool` ignores a menu inside the configuration, `size`, `indicator`, `titleLineBreakMode`,
-`subtitleLineBreakMode`, `automaticallyUpdateForSelection`, `contentInsetsReference`, the insets
-of the background and its `topLeft` content mode. `paron` refuses the menu and ignores the others
-too. The menu of a button is a child of the button itself.
+`subtitleLineBreakMode`, `automaticallyUpdateForSelection`, `contentInsetsReference` and the
+insets of the background. `paron` refuses the menu and ignores the others too. The menu of a
+button is a child of the button itself.
 
 **One difference.** When only the base colours of buttons use a colour of an asset
 catalogue, `ibtool` does not find its components and writes a placeholder, a grey purple.
