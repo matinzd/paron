@@ -1,0 +1,4 @@
+framework module Motor {
+  umbrella header "Motor.h"
+  export *
+}

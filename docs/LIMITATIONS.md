@@ -220,6 +220,8 @@ An `Assets.car` compiled on a Mac has none of these limits ([`ASSETS.md`](ASSETS
 | The app that a test bundle runs in | the app is built, and the tests run without it |
 | A plug-in of a Swift package | a warning: it does not run |
 | The traits of a Swift package | stop the build |
+| A framework without a signature that has a part for a 32-bit iPhone (`armv7`) | stops the build for a device |
+| An XCFramework whose files are in a group that you are not in, on Linux | the build stops: Swift Build cannot copy it (`You don’t have permission`). `chgrp -R` helps |
 | The scripts of a scheme, before and after the build | a warning: they do not run |
 | A script that calls a program of a Mac by its full path, such as `/usr/libexec/PlistBuddy` | the script fails, and the build stops. The scripts of CocoaPods work ([more](SWIFT_BUILD.md#the-scripts-of-cocoapods)) |
 | A script that calls a program for a Mac in the project, such as the `swiftlint` of a pod | the script fails, and the build stops with the names of all such programs. The ones that are there before the build are in a warning at its start ([more](SWIFT_BUILD.md#programs-for-a-mac)) |

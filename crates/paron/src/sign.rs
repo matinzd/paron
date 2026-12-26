@@ -1095,7 +1095,7 @@ pub fn sign_executable(
     };
     let Some(slices) = slices(&data)? else {
         let (signed, result) = sign(&data)?;
-        fs::write(binary, signed)?;
+        replace(binary, &signed)?;
         return Ok(result);
     };
     let mut signed = Vec::with_capacity(slices.len());
@@ -1105,8 +1105,18 @@ pub fn sign_executable(
         signed.push((slice, image));
         last = Some(result);
     }
-    fs::write(binary, universal(&signed))?;
+    replace(binary, &universal(&signed))?;
     last.ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "no code in the file"))
+}
+
+/// Write a file again, also one that is read-only, and keep its permissions.
+fn replace(file: &Path, data: &[u8]) -> io::Result<()> {
+    let mut name = file.file_name().unwrap_or_default().to_os_string();
+    name.push(".paron");
+    let new = file.with_file_name(name);
+    fs::write(&new, data)?;
+    fs::set_permissions(&new, fs::metadata(file)?.permissions())?;
+    fs::rename(&new, file)
 }
 
 /// The files of a bundle that the signature of its executable covers.
@@ -1188,6 +1198,134 @@ fn is_archive(data: &[u8]) -> bool {
     data.starts_with(b"!<arch>\n")
 }
 
+/// Make a place for a signature in code that a linker did not sign, as the frameworks for a device
+/// in many XCFrameworks. The signature gets the values that `codesign` chooses for iOS.
+fn add_signature_place(
+    data: &[u8],
+) -> io::Result<(Vec<u8>, SignatureLocation, CodeDirectoryHeader)> {
+    let refused = |reason: &str| {
+        let message = format!("this code has no signature, and cannot get one: {reason}");
+        io::Error::new(io::ErrorKind::InvalidData, message)
+    };
+    const COMMAND_SIZE: usize = 16;
+    if data.starts_with(&0xfeed_face_u32.to_le_bytes()) {
+        return Err(refused("it has a part for a 32-bit processor"));
+    }
+    let commands = load_commands(data);
+    let Some((_, last)) = commands.last() else {
+        return Err(refused("it is not a program or a library"));
+    };
+    let command_offset = last + le32(data, last + 4) as usize;
+    if commands.len() != le32(data, 16) as usize || command_offset != 32 + le32(data, 20) as usize {
+        return Err(refused("its load commands are damaged"));
+    }
+    if commands.iter().any(|(it, _)| *it == LC_CODE_SIGNATURE) {
+        return Err(refused("the place of its signature is damaged"));
+    }
+    let segments: Vec<Segment> = commands
+        .iter()
+        .filter(|(command, _)| *command == LC_SEGMENT_64)
+        .filter_map(|(_, offset)| Segment::read(data, *offset))
+        .collect();
+    let segment = |name: &[u8]| segments.iter().find(|it| it.name == name);
+    let text = segment(b"__TEXT").ok_or_else(|| refused("it has no segment __TEXT"))?;
+    let is_last =
+        |it: &&Segment| it.file_offset.checked_add(it.file_size) == Some(data.len() as u64);
+    segment(b"__LINKEDIT")
+        .filter(is_last)
+        .ok_or_else(|| refused("the segment __LINKEDIT is not at its end"))?;
+
+    let first_section = segments.iter().filter_map(|it| it.first_section).min();
+    if first_section.is_none_or(|it| (it as usize) < command_offset + COMMAND_SIZE) {
+        return Err(refused("there is no room for one more load command"));
+    }
+    let mut image = data.to_vec();
+    image.resize(data.len().next_multiple_of(16), 0);
+    let location = SignatureLocation {
+        command_offset,
+        data_offset: image.len(),
+        data_size: 0,
+    };
+    write_le32(&mut image, 16, commands.len() as u32 + 1);
+    write_le32(&mut image, 20, le32(data, 20) + COMMAND_SIZE as u32);
+    let command = [
+        LC_CODE_SIGNATURE,
+        COMMAND_SIZE as u32,
+        image.len() as u32,
+        0,
+    ];
+    for (index, value) in command.into_iter().enumerate() {
+        write_le32(&mut image, command_offset + 4 * index, value);
+    }
+    grow_linkedit(&mut image, (location.data_offset - data.len()) as i64)?;
+
+    const PROGRAM: u32 = 2;
+    let header = CodeDirectoryHeader {
+        version: 0x20400,
+        flags: CS_ADHOC,
+        hash_size: 32,
+        hash_type: CS_HASHTYPE_SHA256,
+        platform: 0,
+        page_shift: if has_large_pages(data, &commands) {
+            14
+        } else {
+            12
+        },
+        code_limit: location.data_offset as u32,
+        exec_seg_base: text.file_offset,
+        exec_seg_limit: text.file_size,
+        exec_seg_flags: u64::from(le32(data, 12) == PROGRAM),
+        runtime: 0,
+    };
+    Ok((image, location, header))
+}
+
+/// Whether `codesign` hashes 16 KB at a time, and not 4 KB: for the processors of Apple, but not for
+/// an iPhone with a system before iOS 16.
+fn has_large_pages(data: &[u8], commands: &[(u32, usize)]) -> bool {
+    const LC_VERSION_MIN_IPHONEOS: u32 = 0x25;
+    const LC_BUILD_VERSION: u32 = 0x32;
+    const IPHONE: u32 = 2;
+    let oldest_iphone = commands.iter().find_map(|(command, offset)| {
+        let value = |at: usize| Some(u32::from_le_bytes(*data.get(offset + at..)?.first_chunk()?));
+        match *command {
+            LC_VERSION_MIN_IPHONEOS => value(8),
+            LC_BUILD_VERSION if value(8)? == IPHONE => value(12),
+            _ => None,
+        }
+    });
+    le32(data, 4) == CPU_TYPE_ARM64 && oldest_iphone.is_none_or(|it| it >= 16 << 16)
+}
+
+/// What a `LC_SEGMENT_64` says.
+#[derive(Debug)]
+struct Segment<'a> {
+    name: &'a [u8],
+    file_offset: u64,
+    file_size: u64,
+    /// Where the first section with something in the file starts.
+    first_section: Option<u32>,
+}
+
+impl<'a> Segment<'a> {
+    fn read(data: &'a [u8], offset: usize) -> Option<Segment<'a>> {
+        let command = data.get(offset..offset + le32(data, offset + 4) as usize)?;
+        let (fields, sections) = command.split_at_checked(72)?;
+        let number = |at: usize| Some(u64::from_le_bytes(*fields[at..].first_chunk()?));
+        let sections = sections.as_chunks::<80>().0;
+        Some(Segment {
+            name: fields[8..24].split(|it| *it == 0).next()?,
+            file_offset: number(40)?,
+            file_size: number(48)?,
+            first_section: sections
+                .iter()
+                .map(|it| le32(it, 48))
+                .filter(|it| *it != 0)
+                .min(),
+        })
+    }
+}
+
 /// Sign the code for one architecture, and give the new file.
 fn sign_image(
     data: &[u8],
@@ -1197,21 +1335,22 @@ fn sign_image(
     identity: Option<&SigningIdentity>,
     certificate_chain: Option<&Path>,
 ) -> io::Result<(Vec<u8>, SignResult)> {
-    let location = find_signature(data).ok_or_else(|| {
-        io::Error::new(
-            io::ErrorKind::InvalidData,
-            "no LC_CODE_SIGNATURE: link with -adhoc_codesign",
-        )
-    })?;
-
-    let code_limit = location.data_offset;
-    let blob = &data[location.data_offset..location.data_offset + location.data_size];
-    // The first one of a framework for an old system has SHA-1. The new one has SHA-256.
-    let header = CodeDirectoryHeader {
-        hash_size: 32,
-        hash_type: CS_HASHTYPE_SHA256,
-        ..read_code_directory(blob)?
+    let with_place;
+    let (data, location, header) = if let Some(location) = find_signature(data) {
+        let blob = &data[location.data_offset..location.data_offset + location.data_size];
+        // The first one of a framework for an old system has SHA-1. The new one has SHA-256.
+        let header = CodeDirectoryHeader {
+            hash_size: 32,
+            hash_type: CS_HASHTYPE_SHA256,
+            ..read_code_directory(blob)?
+        };
+        (data, location, header)
+    } else {
+        let (image, location, header) = add_signature_place(data)?;
+        with_place = image;
+        (with_place.as_slice(), location, header)
     };
+    let code_limit = location.data_offset;
 
     // With an identity the signature is a real one, not ad-hoc; flagging it
     // ad-hoc makes every consumer treat the CMS as decoration.
@@ -1450,10 +1589,9 @@ fn grow_linkedit(data: &mut [u8], delta: i64) -> io::Result<()> {
                     bytes.copy_from_slice(&data[offset + field..offset + field + 8]);
                     u64::from_le_bytes(bytes) as i64
                 };
-                let vmsize = read64(32);
-                let filesize = read64(48);
-                let new_filesize = (filesize + delta).max(0) as u64;
-                let new_vmsize = (vmsize + delta).max(0) as u64;
+                let new_filesize = (read64(48) + delta).max(0) as u64;
+                // Whole pages of the largest size, as `codesign` does.
+                let new_vmsize = new_filesize.next_multiple_of(0x4000);
                 data[offset + 32..offset + 40].copy_from_slice(&new_vmsize.to_le_bytes());
                 data[offset + 48..offset + 56].copy_from_slice(&new_filesize.to_le_bytes());
                 return Ok(());
@@ -2494,13 +2632,117 @@ mod tests {
         assert!(team.starts_with(b"ABCDE12345\0"));
     }
 
+    /// Code without a signature: `__TEXT` with a section at `start`, `__LINKEDIT`, and the oldest
+    /// system.
+    fn unsigned(processor: u32, platform: u32, major: u32, start: u32) -> Vec<u8> {
+        const LINKED: u32 = 0x1000;
+        let name = |name: &[u8; 16]| -> Vec<u32> {
+            name.as_chunks::<4>()
+                .0
+                .iter()
+                .map(|it| u32::from_le_bytes(*it))
+                .collect()
+        };
+        let mut words = vec![0xfeed_facf, processor, 0, 6, 3, 152 + 72 + 24, 0, 0];
+        words.extend([LC_SEGMENT_64, 152]);
+        words.extend(name(b"__TEXT\0\0\0\0\0\0\0\0\0\0"));
+        words.extend([0, 0, LINKED, 0, 0, 0, LINKED, 0, 5, 5, 1, 0]);
+        words.extend(name(b"__text\0\0\0\0\0\0\0\0\0\0"));
+        words.extend(name(b"__TEXT\0\0\0\0\0\0\0\0\0\0"));
+        words.extend([start, 0, 4, 0, start, 2, 0, 0, 0, 0, 0, 0]);
+        words.extend([LC_SEGMENT_64, 72]);
+        words.extend(name(b"__LINKEDIT\0\0\0\0\0\0"));
+        words.extend([LINKED, 0, 0x1000, 0, LINKED, 0, 20, 0, 1, 1, 0, 0]);
+        words.extend([0x32, 24, platform, major << 16, 27 << 16, 0]);
+        let mut data: Vec<u8> = words.iter().flat_map(|it| it.to_le_bytes()).collect();
+        data.resize(LINKED as usize + 20, 0x90);
+        data
+    }
+
+    /// The values are the ones that `codesign` of Xcode 27.2 writes for such code.
     #[test]
-    fn signing_rejects_a_binary_with_no_signature_command() {
-        let dir = temp_bundle("unsigned");
-        let binary = dir.join("App");
-        fs::write(&binary, vec![0u8; 64]).unwrap();
-        let error = sign_executable(&binary, "com.acme.app", None, None, None, None).unwrap_err();
-        assert!(error.to_string().contains("no LC_CODE_SIGNATURE"));
+    fn code_without_a_signature_gets_one() {
+        use std::os::unix::fs::PermissionsExt;
+        const IPHONE: u32 = 2;
+        const SIMULATOR: u32 = 7;
+        let library = temp_bundle("unsigned").join("Kit.dylib");
+        for (processor, platform, major, page_shift) in [
+            (CPU_TYPE_ARM64, IPHONE, 15, 12),
+            (CPU_TYPE_ARM64, IPHONE, 16, 14),
+            (CPU_TYPE_ARM64, SIMULATOR, 15, 14),
+            (CPU_TYPE_X86_64, SIMULATOR, 17, 12),
+        ] {
+            let code = unsigned(processor, platform, major, 0x800);
+            let _ = fs::remove_file(&library);
+            fs::write(&library, &code).unwrap();
+            // Some frameworks have such a file, and it stays so.
+            let read_only = fs::Permissions::from_mode(0o555);
+            fs::set_permissions(&library, read_only).unwrap();
+            sign_library(&library, &SignOptions::default()).unwrap();
+
+            let signed = fs::read(&library).unwrap();
+            let place = find_signature(&signed).expect("a signature");
+            // The command is after the other ones, and the signature starts at a multiple of 16.
+            assert_eq!((place.command_offset, place.data_offset), (280, 0x1020));
+            assert_eq!(place.data_offset + place.data_size, signed.len());
+            assert_eq!((le32(&signed, 16), le32(&signed, 20)), (4, 264));
+            assert_eq!(signed[296..code.len()], code[296..]);
+            let commands = load_commands(&signed);
+            let linked = Segment::read(&signed, commands[1].1).unwrap();
+            assert_eq!(linked.file_offset + linked.file_size, signed.len() as u64);
+            assert_eq!(le32(&signed, commands[1].1 + 32), 0x4000);
+
+            let header = read_code_directory(&signed[place.data_offset..]).unwrap();
+            assert_eq!((header.version, header.flags), (0x20400, CS_ADHOC));
+            assert_eq!(
+                header.page_shift, page_shift,
+                "{processor:x} {platform} {major}"
+            );
+            assert_eq!((header.exec_seg_limit, header.exec_seg_flags), (0x1000, 0));
+            let directory = place.data_offset + be32(&signed, place.data_offset + 16) as usize;
+            assert_eq!(be32(&signed, directory + 32) as usize, place.data_offset);
+            let hashes = directory + be32(&signed, directory + 16) as usize;
+            let pages = signed[..place.data_offset].chunks(1 << page_shift);
+            for (index, page) in pages.enumerate() {
+                assert_eq!(signed[hashes + 32 * index..][..32], sha256(page));
+            }
+
+            assert_eq!(
+                fs::metadata(&library).unwrap().permissions().mode() & 0o777,
+                0o555
+            );
+
+            // It is there now, and another one takes its place.
+            sign_library(&library, &SignOptions::default()).unwrap();
+            assert_eq!(fs::read(&library).unwrap(), signed);
+        }
+    }
+
+    #[test]
+    fn code_without_a_place_for_a_signature_is_refused() {
+        let file = temp_bundle("refused").join("Kit.dylib");
+        let error = |code: &[u8]| {
+            fs::write(&file, code).unwrap();
+            let error = sign_library(&file, &SignOptions::default()).unwrap_err();
+            assert_eq!(fs::read(&file).unwrap(), code);
+            error.to_string()
+        };
+        let text = error(&[0; 64]);
+        assert!(text.contains("not a program or a library"), "{text}");
+        let text = error(&0xfeed_face_u32.to_le_bytes());
+        assert!(text.contains("a 32-bit processor"), "{text}");
+        for size in [240, 256] {
+            let mut code = unsigned(CPU_TYPE_ARM64, 2, 16, 0x800);
+            write_le32(&mut code, 20, size);
+            let text = error(&code);
+            assert!(text.contains("load commands are damaged"), "{text}");
+        }
+        let text = error(&unsigned(CPU_TYPE_ARM64, 2, 16, 290));
+        assert!(text.contains("no room for one more load command"), "{text}");
+        let mut code = unsigned(CPU_TYPE_ARM64, 2, 16, 0x800);
+        code.push(0);
+        let text = error(&code);
+        assert!(text.contains("__LINKEDIT is not at its end"), "{text}");
     }
 
     #[test]
