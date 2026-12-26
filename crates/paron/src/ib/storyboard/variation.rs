@@ -3,6 +3,7 @@
 //! The nib has the values for any size class where they always are. A list at its end has the
 //! ones for each size class, and UIKit goes through it when the size class changes.
 
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{
@@ -13,39 +14,64 @@ use super::{
 use crate::formats::xml::Element;
 use crate::ib::nib::Value;
 
-/// The size classes that a value is for: down and across, 1 for compact and 2 for regular.
-/// They are in the order of the nib.
+/// The size classes that a value is for: down and across, 1 for compact and 2 for regular. A
+/// value can also be for the range of colours of the screen, for light or dark, and for the Mac.
+/// They are in the opposite order of the nib.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) struct SizeClasses {
-    /// 0 for any size class, 1 for a height, 2 for a width, and 3 for both.
-    rank: u8,
+    /// How many of them are given, and then which ones.
+    rank: (u8, u8),
+    /// 1 for light and 2 for dark.
+    style: Option<Reverse<u8>>,
+    /// 0 for sRGB and 1 for P3.
+    gamut: Option<Reverse<u8>>,
     vertical: Option<u8>,
     horizontal: Option<u8>,
+    /// 5 for the Mac.
+    idiom: Option<u8>,
 }
 
 impl SizeClasses {
     /// The ones of a screen: whether it has much space across, and down.
     pub(super) fn of(is_wide: bool, is_high: bool) -> SizeClasses {
         let class = |is_large| Some(if is_large { 2 } else { 1 });
-        SizeClasses::new(class(is_high), class(is_wide))
+        let classes = SizeClasses {
+            vertical: class(is_high),
+            horizontal: class(is_wide),
+            ..SizeClasses::default()
+        };
+        classes.ranked()
     }
 
-    fn new(vertical: Option<u8>, horizontal: Option<u8>) -> SizeClasses {
+    fn traits(self) -> [Option<u8>; 5] {
+        [
+            self.horizontal,
+            self.vertical,
+            self.gamut.map(|Reverse(gamut)| gamut),
+            self.style.map(|Reverse(style)| style),
+            self.idiom,
+        ]
+    }
+
+    /// The same, with its place in the order: what says more comes later, and the width counts
+    /// more than the height, the height more than the range of colours, and so on.
+    fn ranked(self) -> SizeClasses {
+        let is_given = self.traits().map(|class| u8::from(class.is_some()));
+        let which = is_given.iter().rev().fold(0, |bits, bit| bits * 2 + bit);
         SizeClasses {
-            rank: u8::from(vertical.is_some()) + 2 * u8::from(horizontal.is_some()),
-            vertical,
-            horizontal,
+            rank: (is_given.iter().sum(), u8::MAX - which),
+            ..self
         }
     }
 
     fn is_any(self) -> bool {
-        self == SizeClasses::default()
+        self.traits() == [None; 5]
     }
 
     /// Whether these are the others, or say less than them.
     fn include(self, others: SizeClasses) -> bool {
-        (self.horizontal.is_none() || self.horizontal == others.horizontal)
-            && (self.vertical.is_none() || self.vertical == others.vertical)
+        let mut pairs = self.traits().into_iter().zip(others.traits());
+        pairs.all(|(own, other)| own.is_none() || own == other)
     }
 }
 
@@ -193,20 +219,25 @@ fn variations(element: &Element) -> Result<Vec<(SizeClasses, &Element)>, String>
 }
 
 fn size_classes(key: &str) -> Result<SizeClasses, String> {
-    let (mut vertical, mut horizontal) = (None, None);
+    let mut classes = SizeClasses::default();
     if key == "default" {
-        return Ok(SizeClasses::default());
+        return Ok(classes);
     }
     for part in key.split('-') {
         match part {
-            "widthClass=compact" => horizontal = Some(1),
-            "widthClass=regular" => horizontal = Some(2),
-            "heightClass=compact" => vertical = Some(1),
-            "heightClass=regular" => vertical = Some(2),
+            "widthClass=compact" => classes.horizontal = Some(1),
+            "widthClass=regular" => classes.horizontal = Some(2),
+            "heightClass=compact" => classes.vertical = Some(1),
+            "heightClass=regular" => classes.vertical = Some(2),
+            "displayGamut=sRGB" => classes.gamut = Some(Reverse(0)),
+            "displayGamut=P3" => classes.gamut = Some(Reverse(1)),
+            "userInterfaceStyle=light" => classes.style = Some(Reverse(1)),
+            "userInterfaceStyle=dark" => classes.style = Some(Reverse(2)),
+            "userInterfaceIdiom=mac" => classes.idiom = Some(5),
             _ => return Err(format!("the variation '{key}' is not supported yet")),
         }
     }
-    Ok(SizeClasses::new(vertical, horizontal))
+    Ok(classes.ranked())
 }
 
 /// What a variation includes and excludes of the `subviews` or the `constraints` of a view.
@@ -1017,15 +1048,28 @@ fn traits(graph: &mut Graph, classes: SizeClasses, any: usize) -> usize {
     if classes.is_any() {
         return any;
     }
+    let [horizontal, vertical, gamut, style, idiom] = classes.traits();
     let mut attributes = Attributes::new();
     for (key, class) in [
         (
+            "UITraitCollectionBuiltinTrait-_UITraitNameUserInterfaceIdiom",
+            idiom,
+        ),
+        (
+            "UITraitCollectionBuiltinTrait-_UITraitNameDisplayGamut",
+            gamut,
+        ),
+        (
             "UITraitCollectionBuiltinTrait-_UITraitNameHorizontalSizeClass",
-            classes.horizontal,
+            horizontal,
         ),
         (
             "UITraitCollectionBuiltinTrait-_UITraitNameVerticalSizeClass",
-            classes.vertical,
+            vertical,
+        ),
+        (
+            "UITraitCollectionBuiltinTrait-_UITraitNameUserInterfaceStyle",
+            style,
         ),
     ] {
         attributes.extend(class.map(|class| (key, Value::Small(class))));
