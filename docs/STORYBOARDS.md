@@ -233,8 +233,8 @@ view, then what the view holds, then what each of those holds. A view holds an e
 `UILayoutGuide` (for a scene's view, or a view that declares a safe area), its
 constraints and its subviews. A constraint holds the views it relates, so one that is
 further in is in the list before the others at its level, if a constraint further out relates it.
-In a xib, the content view of a cell comes before the empty guide. The order of the constraints inside one view depends on neither the document nor the
-identifiers. It has no effect on the layout, so the tests compare them as a set.
+In a xib, the content view of a cell comes before the empty guide. A table cell lists its content
+view, the second text, the empty guide, the image and the text, and then its own constraints.
 
 ## Constraints
 
@@ -255,6 +255,27 @@ of the view that holds it:
 | `NSLayoutIdentifier` | `identifier` | a string |
 
 * A constraint with `placeholder="YES"` is left out.
+* A constraint with a class of the app is a `UIClassSwapper` for an `NSLayoutConstraint`.
+* **The view that holds it** is not always the one that has it in the document. A constraint stays
+  if it relates the view that has it. Otherwise, if one of its two views is the other one or is
+  around it, that view gets it. In all other cases it stays too. So a constraint that a table cell
+  has for its content view goes to the content view. The size classes of the old view do not count
+  for a constraint that moved.
+* **The order** in one view comes from what the constraints say, not from the document:
+  1. the ones that relate only the view itself;
+  2. the others by the first item that is not the view itself. Of two such views the one comes
+     first that is nearer to the corner of the nearest view around both, by the frames of the
+     document. A layout guide has the distance 0, and for equal distances the identifier decides;
+  3. a centre, the view itself or a size, two views inside, and two views with the same width or
+     height;
+  4. the first attribute and then the second, from `centerX` to `leading`, `width`, from `centerY`
+     to `baseline`, `height`;
+  5. the lowest priority, and then "at most", "at least" and "equal".
+
+  This gives the order of `ibtool` for 98% of the 7200 views with constraints in the storyboards of
+  56 open source apps. Most of the others have constraints that are equal in all of this. `ibtool` has a
+  rule for them too, and `paron` keeps the order of the document. It has no effect on the layout, so
+  most tests compare the constraints as a set.
 * A view's safe area is a `UILayoutGuide` with four constraints of its own. It is
   written only when a constraint uses it, and `UIViewLayoutGuides` lists it only when
   that constraint belongs to the same view.
