@@ -30,6 +30,7 @@ mod background;
 mod bar_items;
 mod beside;
 mod collection;
+mod connections;
 mod controller;
 mod controls;
 mod effect;
@@ -279,6 +280,7 @@ fn compile_with(
     };
     let mut document = document.clone();
     text::settle(&mut document);
+    connections::remove_lost(&mut document);
     holders::settle(&mut document)?;
     variation::settle(&mut document, size_classes);
     background::remove_left_out(&mut document);
@@ -804,6 +806,7 @@ pub fn warnings(document: &Element, is_base: bool) -> Vec<String> {
     picker::left_out(document, &mut warnings);
     list_content::left_out(document, &mut warnings);
     segue::left_out(document, &mut warnings);
+    connections::warn_of_lost(document, &mut warnings);
     view_guides::left_out(document, &mut warnings);
     collection::warn_of_left_out(document, &mut warnings);
     table::warn_of_left_out(document, &mut warnings);
@@ -7015,6 +7018,45 @@ mod tests {
             let theirs = compiled_by_ibtool(&format!("{catalogue}/{name}"));
             assert_eq!(lines(&ours), lines(&theirs), "{catalogue}");
         }
+    }
+
+    #[test]
+    fn a_connection_that_leads_out_of_its_scene_is_left_out_with_a_warning() {
+        // Outlets, outlet collections and actions of a controller, of views, of a cell, of a bar
+        // button and of a gesture recognizer.
+        let storyboard = source("OtherScenes.storyboard");
+        for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
+            let options = Options {
+                minimum_os: Some(target),
+                ..Options::default()
+            };
+            let compiled = compile_for(&storyboard, "", options).expect("compiles");
+            assert_same_catalogue(&compiled, &format!("{folder}OtherScenes.storyboardc"));
+        }
+        let warnings = warnings(&storyboard, false);
+        let first = "the <outlet> there of one-vc-oth is left out, because two-lb-oth is not in \
+                     the same scene";
+        assert_eq!((warnings.len(), warnings[0].as_str()), (12, first));
+    }
+
+    #[test]
+    fn a_connection_to_an_object_that_a_xib_does_not_have_is_left_out_with_a_warning() {
+        let xib = |connection: &str| {
+            let text = format!(
+                "<document><objects><placeholder placeholderIdentifier=\"IBFilesOwner\" \
+                 id=\"-1\"><connections>{connection}</connections></placeholder>\
+                 <placeholder placeholderIdentifier=\"IBFirstResponder\" id=\"-2\"/>\
+                 <view id=\"V-1\"/></objects></document>"
+            );
+            xml::parse(&text).expect("parses")
+        };
+        let with = xib("<outlet property=\"panel\" destination=\"V-2\" id=\"O-1\"/>");
+        let files = |document| compile(document, "Main", None).expect("compiles").files;
+        assert_eq!(files(&with)[0].bytes, files(&xib(""))[0].bytes);
+        assert_eq!(
+            warnings(&with, false),
+            ["the <outlet> panel of -1 is left out, because V-2 is not in the document"]
+        );
     }
 
     #[test]
