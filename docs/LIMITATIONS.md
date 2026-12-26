@@ -48,9 +48,8 @@ source is used in its place ([`ASSETS.md`](ASSETS.md)).
   others hold, and gesture recognizers.
 * **In a bar.** `ibtool` drops these or writes something else, without a message: the groups of
   buttons at the leading and the trailing side, all but the last of the actions and segues of one
-  button, an action to an object of another scene, the size classes of a button, the connections
-  of the bar of a controller, and a style, a system item or a customization that it does not know,
-  such as `prominent` or `close`.
+  button, an action to an object of another scene, the size classes of a button, and a style, a system
+  item or a customization that it does not know, such as `prominent` or `close`.
 
 These give a warning. `ibtool` drops the same things, most of them without a message:
 

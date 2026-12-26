@@ -1730,8 +1730,10 @@ fn sources(element: &Element, is_xib: bool) -> Result<Vec<&Element>, String> {
     if element.name.ends_with("Controller") {
         sources.extend(bar_items::order(element));
     }
-    // The nib of a cell that a program asks for has the cell's own connections.
+    // The nib of the controller has the connections of its bars, and the nib of a cell that a
+    // program asks for has the cell's own.
     let mut known = sources.clone();
+    known.extend(bar_items::bars(element));
     for view in &sources {
         let apart = prototypes(view).chain(collection::left_out(view));
         let apart = apart.flat_map(connections_in);
@@ -1871,15 +1873,18 @@ fn controller_connections(graph: &mut Graph, added: &Added) -> Result<Written, S
                 accessibility(graph, view, *object)?;
             }
         }
-        let mut declared = declared_connections(scene.controller);
-        if declared.any(|connection| connection.attribute("destination") == scene.first_responder) {
-            return Err(format!(
-                "a connection of {} goes to the first responder, which `ibtool` leaves out",
-                id_of(scene.controller)?
-            ));
+        let own_bars: Vec<&Element> = bar_items::bars(scene.controller).collect();
+        for source in std::iter::once(scene.controller).chain(own_bars.iter().copied()) {
+            let mut declared = declared_connections(source);
+            if declared.any(|it| it.attribute("destination") == scene.first_responder) {
+                return Err(format!(
+                    "a connection of {} goes to the first responder, which `ibtool` leaves out",
+                    id_of(source)?
+                ));
+            }
         }
         let own = scene.in_controller_nib();
-        let declared = declared_by([vec![scene.controller], bars].concat());
+        let declared = declared_by([vec![scene.controller], own_bars, bars].concat());
         let declared = declared.filter(|it| scene.is_in_controller_nib(&own, *it));
         wires.extend(Wires::of(declared)?);
     }
@@ -5702,6 +5707,7 @@ mod tests {
                  <navigationController id=\"V-1\">{bar}<connections><segue \
                  id=\"S-1\" kind=\"relationship\" relationship=\"rootViewController\" \
                  destination=\"V-2\"/></connections></navigationController>\
+                 <placeholder placeholderIdentifier=\"IBFirstResponder\" id=\"R-1\"/>\
                  </objects></scene><scene><objects><viewController id=\"V-2\"/></objects></scene></scenes></document>"
             );
             compile(&xml::parse(&text).expect("parses"), "Main", None).expect_err("is refused")
@@ -5719,6 +5725,11 @@ mod tests {
             error.contains("<constraints> of the <navigationBar>"),
             "{error}"
         );
+        let to_responder = "<navigationBar key=\"navigationBar\" id=\"T-1\"><connections>\
+                            <outlet property=\"next\" destination=\"R-1\" id=\"O-1\"/></connections>\
+                            </navigationBar>";
+        let error = bar(to_responder);
+        assert!(error.contains("T-1 goes to the first responder"), "{error}");
     }
 
     #[test]

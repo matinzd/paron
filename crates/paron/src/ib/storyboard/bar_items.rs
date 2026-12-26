@@ -115,6 +115,12 @@ pub(super) fn order(controller: &Element) -> Vec<&Element> {
     }
 }
 
+/// The bars of a controller itself, which have connections of their own.
+pub(super) fn bars(controller: &Element) -> impl Iterator<Item = &Element> {
+    let children = controller.children.iter();
+    children.filter(|child| ["navigationBar", "tabBar", "toolbar"].contains(&child.name.as_str()))
+}
+
 /// The objects of a controller that are in its own nib, by identifier: itself, its bars and
 /// what they show for it.
 pub(super) fn in_controller_nib(controller: &Element) -> impl Iterator<Item = &str> {
@@ -342,7 +348,10 @@ fn button(graph: &mut Graph, element: &Element) -> Result<usize, String> {
     ];
     refuse_others(element, &known, &["customView", "menu"])?;
     // `ibtool` keeps the last one.
-    if declared_connections(element).count() > 1 {
+    let performs = |connection: &&Element| {
+        connection.name != "outlet" && connection.name != "outletCollection"
+    };
+    if declared_connections(element).filter(performs).count() > 1 {
         return Err(format!(
             "the <barButtonItem> {} has more than one action or segue, and it can only have one",
             id_of(element)?

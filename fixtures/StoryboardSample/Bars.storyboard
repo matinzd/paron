@@ -214,12 +214,20 @@
                         <imageReference key="backIndicatorImage" image="star" catalog="system"/>
                         <imageReference key="backIndicatorTransitionMaskImage" image="star" catalog="system"/>
                         <imageReference key="shadowImage" image="heart" catalog="system"/>
+                        <connections>
+                            <outlet property="owner" destination="old-vc-aaa" id="old-o1-aaa"/>
+                            <outlet property="other" destination="old-tb-aaa" id="old-o2-aaa"/>
+                        </connections>
                     </navigationBar>
                     <toolbar key="toolbar" opaque="NO" clearsContextBeforeDrawing="NO" contentMode="scaleToFill" barStyle="black" translucent="NO" id="old-tb-aaa">
                         <rect key="frame" x="0" y="769" width="393" height="49"/>
                         <autoresizingMask key="autoresizingMask"/>
                         <color key="tintColor" systemColor="systemRedColor"/>
                         <color key="barTintColor" systemColor="systemGreenColor"/>
+                        <connections>
+                            <outletCollection property="owners" destination="old-vc-aaa" id="old-o3-aaa"/>
+                            <outlet property="other" destination="old-nb-aaa" id="old-o4-aaa"/>
+                        </connections>
                     </toolbar>
                     <connections>
                         <segue destination="lst-vc-aaa" kind="relationship" relationship="rootViewController" id="old-sg-aaa"/>
@@ -243,6 +251,7 @@
                         <barButtonItem title="Tool" id="lst-b1-aaa">
                             <connections>
                                 <action selector="same:" destination="lst-vc-aaa" id="lst-a1-aaa"/>
+                                <outlet property="owner" destination="lst-vc-aaa" id="lst-o1-aaa"/>
                             </connections>
                         </barButtonItem>
                     </toolbarItems>
@@ -432,6 +441,9 @@
                             <tabBarItemAppearance key="compactInlineLayoutAppearance"/>
                         </tabBarAppearance>
                         <tabBarAppearance key="scrollEdgeAppearance"/>
+                        <connections>
+                            <outlet property="owner" destination="tab-vc-aaa" id="tab-o1-aaa"/>
+                        </connections>
                     </tabBar>
                     <connections>
                         <segue destination="tb1-vc-aaa" kind="relationship" relationship="viewControllers" id="tab-s1-aaa"/>

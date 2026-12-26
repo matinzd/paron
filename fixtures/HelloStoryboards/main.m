@@ -298,6 +298,14 @@ static void PrintOutlet(NSString *key, id value) {
 
 @end
 
+@implementation UIBarButtonItem (Outlets)
+
+- (void)setValue:(id)value forUndefinedKey:(NSString *)key {
+    PrintOutlet(key, value);
+}
+
+@end
+
 // Shows a controller in each pair of size classes, one after the other.
 static void PrintSizeClasses(UIWindow *window, UIViewController *controller, const char *name) {
     UIViewController *parent = [UIViewController new];
