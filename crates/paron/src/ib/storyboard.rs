@@ -3267,8 +3267,8 @@ fn view_attributes(
     if is("clearsContextBeforeDrawing", "NO") {
         attributes.push(("UIClearsContextBeforeDrawing", Value::Flag));
     }
-    let content_mode = content_mode(element.attribute("contentMode"));
-    if content_mode != 0 {
+    let content_mode = element.attribute("contentMode").and_then(content_mode);
+    if let Some(content_mode @ 1..) = content_mode {
         attributes.push(("UIContentMode", Value::Small(content_mode)));
     }
     // A text view that does not scroll shows all of its text.
@@ -4248,15 +4248,9 @@ fn button_background(
     };
     let own_radius = numbers("cornerRadius")?;
     let outset = numbers("strokeOutset")?;
-    // `ibtool` does not take `topLeft`.
     let mode = element
-        .filter(|element| {
-            !matches!(
-                element.attribute("imageContentMode"),
-                None | Some("topLeft")
-            )
-        })
-        .map(|element| content_mode(element.attribute("imageContentMode")));
+        .and_then(|element| element.attribute("imageContentMode"))
+        .and_then(content_mode);
     let stroke = stroke.unwrap_or_else(|| clear(graph));
     let insets = at(graph.string("{0, 0, 0, 0}"));
     let zero = || Value::Small(0);
@@ -5027,23 +5021,25 @@ fn symbol_configuration(
     Ok(Some(graph.add("UIImageSymbolConfiguration", attributes)))
 }
 
-/// `contentMode="left"` and friends, as UIRuntime's numbers.
-fn content_mode(mode: Option<&str>) -> u8 {
-    match mode {
-        Some("scaleAspectFit") => 1,
-        Some("scaleAspectFill") => 2,
-        Some("redraw") => 3,
-        Some("center") => 4,
-        Some("top") => 5,
-        Some("bottom") => 6,
-        Some("left") => 7,
-        Some("right") => 8,
-        Some("topLeft") => 9,
-        Some("topRight") => 10,
-        Some("bottomLeft") => 11,
-        Some("bottomRight") => 12,
-        _ => 0,
-    }
+/// `contentMode="left"` and friends, as UIRuntime's numbers. Xcode writes one of them with a
+/// capital letter. `ibtool` ignores a name that it does not know.
+fn content_mode(name: &str) -> Option<u8> {
+    Some(match name {
+        "scaleToFill" => 0,
+        "scaleAspectFit" => 1,
+        "scaleAspectFill" => 2,
+        "redraw" => 3,
+        "center" => 4,
+        "top" => 5,
+        "bottom" => 6,
+        "left" => 7,
+        "right" => 8,
+        "TopLeft" => 9,
+        "topRight" => 10,
+        "bottomLeft" => 11,
+        "bottomRight" => 12,
+        _ => return None,
+    })
 }
 
 /// A text style's name, its size at the user's default setting, and its size at the
@@ -6946,6 +6942,21 @@ mod tests {
             let compiled = compile_for(&source("Objects.xib"), "Objects", options);
             let compiled = compiled.expect("compiles");
             assert_same_as_ibtool(&compiled, "Objects.nib", &format!("{folder}Objects.nib"));
+        }
+    }
+
+    #[test]
+    fn content_modes_have_the_names_that_xcode_writes() {
+        // Every mode, for a view and for the image behind a button, also with a wrong name.
+        for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
+            let options = Options {
+                minimum_os: Some(target),
+                ..Options::default()
+            };
+            let xib = source("ContentModes.xib");
+            let compiled = compile_for(&xib, "ContentModes", options).expect("compiles");
+            let expected = format!("{folder}ContentModes.nib");
+            assert_same_as_ibtool(&compiled, "ContentModes.nib", &expected);
         }
     }
 
