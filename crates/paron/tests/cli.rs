@@ -497,7 +497,7 @@ fn resources_refuses_a_target_that_is_not_there() {
 }
 
 #[test]
-fn resources_reports_a_data_model_among_the_sources() {
+fn resources_reports_a_mapping_model_among_the_sources() {
     let dir = std::env::temp_dir().join("paron_cli_model/App.xcodeproj");
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(
@@ -505,7 +505,7 @@ fn resources_reports_a_data_model_among_the_sources() {
         r#"{ objects = {
             A1 = {isa = PBXProject; mainGroup = G1; targets = (T1); buildConfigurationList = L1; };
             G1 = {isa = PBXGroup; children = (V1); sourceTree = "<group>"; };
-            V1 = {isa = XCVersionGroup; path = Model.xcdatamodeld; sourceTree = "<group>"; };
+            V1 = {isa = PBXFileReference; path = Model.xcmappingmodel; sourceTree = "<group>"; };
             B1 = {isa = PBXBuildFile; fileRef = V1; };
             P1 = {isa = PBXSourcesBuildPhase; files = (B1); };
             T1 = {isa = PBXNativeTarget; name = App; buildPhases = (P1); buildConfigurationList = L1;
@@ -524,8 +524,8 @@ fn resources_reports_a_data_model_among_the_sources() {
     ];
     let (code, text, error) = paron(&arguments);
     assert_eq!(code, Some(0), "{error}");
-    assert!(text.contains("Model.xcdatamodeld"), "got {text}");
-    assert!(text.contains("needs `momc`"), "got {text}");
+    assert!(text.contains("Model.xcmappingmodel"), "got {text}");
+    assert!(text.contains("needs `mapc`"), "got {text}");
 }
 
 #[test]

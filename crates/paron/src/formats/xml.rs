@@ -91,6 +91,8 @@ impl Element {
 
 /// Parse a document and return its root element.
 pub fn parse(text: &str) -> Result<Element, String> {
+    // The mark that some editors write at the start of a file.
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let mut parser = Parser {
         bytes: text.as_bytes(),
         text,

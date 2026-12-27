@@ -1,0 +1,1076 @@
+//! The document of a model, `contents` in a `.xcdatamodel`, and the hashes of what is in it.
+
+use std::collections::BTreeSet;
+
+use unicode_normalization::UnicodeNormalization;
+use unicode_normalization::char::is_combining_mark;
+
+use super::Quiet;
+use crate::formats::xml::{self, Element};
+use crate::sign::sha256;
+
+pub(super) struct Model {
+    /// The identifier that the author gave this version.
+    pub(super) identifier: String,
+    pub(super) is_objective_c: bool,
+    pub(super) entities: Vec<Entity>,
+    /// The entities of each configuration.
+    pub(super) configurations: Vec<(String, Vec<usize>)>,
+    pub(super) warnings: Vec<Warning>,
+}
+
+pub(super) struct Warning {
+    kind: Kind,
+    pub(super) place: String,
+    pub(super) message: String,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Kind {
+    Inverse,
+    DeleteRule,
+    Other,
+}
+
+impl Warning {
+    pub(super) fn is_quiet(&self, quiet: Quiet) -> bool {
+        quiet.all
+            || (quiet.inverse_relationships && self.kind == Kind::Inverse)
+            || (quiet.delete_rules && self.kind == Kind::DeleteRule)
+    }
+}
+
+pub(super) struct Entity {
+    pub(super) name: String,
+    /// The class as the app finds it, so with the module for a class of the app.
+    pub(super) class: Option<String>,
+    pub(super) code: Code,
+    pub(super) is_abstract: bool,
+    pub(super) parent: Option<usize>,
+    pub(super) old_name: Option<String>,
+    pub(super) hash_modifier: Option<String>,
+    pub(super) properties: Vec<Property>,
+    pub(super) indexes: Vec<Index>,
+    pub(super) unique: Vec<Vec<String>>,
+    pub(super) user_info: Vec<(String, String)>,
+}
+
+/// What Xcode writes for an entity.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Code {
+    Nothing,
+    Class,
+    /// Only the properties, for a class in the project.
+    Extension,
+}
+
+pub(super) struct Property {
+    pub(super) name: String,
+    pub(super) is_optional: bool,
+    pub(super) is_transient: bool,
+    pub(super) spotlight: Spotlight,
+    pub(super) old_name: Option<String>,
+    pub(super) hash_modifier: Option<String>,
+    pub(super) user_info: Vec<(String, String)>,
+    pub(super) content: Content,
+}
+
+/// Where Spotlight finds the values.
+pub(super) struct Spotlight {
+    pub(super) is_indexed: bool,
+    /// In a file for each object, as in old systems.
+    pub(super) has_files: bool,
+}
+
+pub(super) enum Content {
+    Attribute(Attribute),
+    Relationship(Relationship),
+}
+
+pub(super) struct Attribute {
+    pub(super) kind: AttributeKind,
+    /// The class that the author chose for the value.
+    pub(super) class: Option<String>,
+    pub(super) transformer: Option<String>,
+    pub(super) default: Option<Value>,
+    pub(super) limits: Vec<Limit>,
+    /// Whether the code has a number for it and not an object. Without a choice, a number has.
+    pub(super) is_scalar: Option<bool>,
+    pub(super) is_external: bool,
+    pub(super) stays_in_history: bool,
+    pub(super) is_encrypted: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum AttributeKind {
+    Undefined,
+    Integer16,
+    Integer32,
+    Integer64,
+    Decimal,
+    Double,
+    Float,
+    String,
+    Boolean,
+    Date,
+    Binary,
+    Uuid,
+    Uri,
+    Transformable,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(super) enum Value {
+    Boolean(bool),
+    Integer(i64),
+    Real(f64),
+    Decimal(Decimal),
+    Text(String),
+    /// Seconds since the start of 2001.
+    Date(f64),
+}
+
+/// `mantissa` × 10 ^ `exponent`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Decimal {
+    pub(super) mantissa: u128,
+    pub(super) exponent: i8,
+    pub(super) is_negative: bool,
+}
+
+/// A limit for the value, for the length of a text, or for the time of a date.
+#[derive(Debug, Clone, PartialEq)]
+pub(super) enum Limit {
+    Least(Value),
+    Most(Value),
+    Pattern(String),
+}
+
+pub(super) struct Relationship {
+    pub(super) destination: usize,
+    /// The entity that has the inverse: the destination, or one above or below it.
+    inverse_entity: Option<usize>,
+    inverse_name: Option<String>,
+    /// The relationship that leads back.
+    pub(super) inverse: Option<(usize, usize)>,
+    pub(super) least: i32,
+    /// 0 is no limit.
+    pub(super) most: i32,
+    pub(super) is_to_many: bool,
+    pub(super) is_ordered: bool,
+    pub(super) delete_rule: i32,
+}
+
+pub(super) struct Index {
+    pub(super) name: String,
+    pub(super) elements: Vec<IndexElement>,
+}
+
+pub(super) struct IndexElement {
+    pub(super) property: String,
+    pub(super) is_relationship: bool,
+    pub(super) is_spatial: bool,
+    pub(super) is_ascending: bool,
+}
+
+/// What only Xcode's editor uses, or what says nothing that a compiled model has.
+const FOR_XCODE: &[&str] = &[
+    "documentVersion",
+    "lastSavedToolsVersion",
+    "minimumToolsVersion",
+    "syncable",
+    "systemVersion",
+    "type",
+    "usedWithCloudKit",
+];
+
+/// Xcode writes only `YES` and `NO`, but its tool takes the others too.
+fn yes_or_no(text: &str) -> Option<bool> {
+    match text.to_ascii_lowercase().as_str() {
+        "yes" | "y" | "true" | "1" => Some(true),
+        "no" | "n" | "false" | "0" | "" => Some(false),
+        _ => None,
+    }
+}
+
+fn choice(element: &Element, name: &str, place: &str) -> Result<Option<bool>, String> {
+    let text = element.attribute(name);
+    let choice = text.map(|text| {
+        yes_or_no(text).ok_or_else(|| format!("{place}: {name} is not YES or NO: {text}"))
+    });
+    choice.transpose()
+}
+
+fn is_yes(element: &Element, name: &str, place: &str) -> Result<bool, String> {
+    Ok(choice(element, name, place)?.unwrap_or(false))
+}
+
+/// The text in one line, as Xcode's tool reads it.
+fn in_one_line(text: &str) -> String {
+    text.replace(['\n', '\r', '\t'], " ")
+}
+
+fn text(element: &Element, name: &str) -> Option<String> {
+    element.attribute(name).map(in_one_line)
+}
+
+/// A text that says nothing when it is empty.
+fn filled(element: &Element, name: &str) -> Option<String> {
+    text(element, name).filter(|it| !it.is_empty())
+}
+
+fn name_of(element: &Element) -> Result<String, String> {
+    needed(element, "name")
+}
+
+fn needed(element: &Element, name: &str) -> Result<String, String> {
+    let found = filled(element, name);
+    found.ok_or_else(|| format!("a <{}> has no {name}", element.name))
+}
+
+fn not_supported(place: &str, what: &str) -> String {
+    format!("{place}: {what} is not supported yet")
+}
+
+fn only_children(element: &Element, place: &str, known: &[&str]) -> Result<(), String> {
+    let mut children = element.children.iter().map(|child| child.name.as_str());
+    match children.find(|name| !known.contains(name)) {
+        Some(name) => Err(not_supported(place, &format!("<{name}>"))),
+        None => Ok(()),
+    }
+}
+
+fn user_info(element: &Element, place: &str) -> Result<Vec<(String, String)>, String> {
+    let entries = element.children_named("userInfo");
+    let entries = entries.flat_map(|it| it.children_named("entry"));
+    let entries = entries.map(|entry| {
+        let get = |name| {
+            let missing = || format!("{place}: an entry of the user info has no {name}");
+            text(entry, name).ok_or_else(missing)
+        };
+        Ok((get("key")?, get("value")?))
+    });
+    let mut entries = entries.collect::<Result<Vec<_>, String>>()?;
+    // What Sync Services used. Xcode's tool leaves it out.
+    entries.retain(|(key, _)| match key.as_str() {
+        "com.apple.syncservices.Syncable" => false,
+        "com.apple.syncservices.IdentityProperties" => element.name == "entity",
+        _ => true,
+    });
+    Ok(entries)
+}
+
+fn count(element: &Element, name: &str, place: &str) -> Result<i32, String> {
+    let Some(text) = element.attribute(name) else {
+        return Ok(0);
+    };
+    let count = integer(text).and_then(|it| it.try_into().ok());
+    count.ok_or_else(|| format!("{place}: {name} is not a possible count: {text}"))
+}
+
+impl Model {
+    pub(super) fn read(text: &str, module: &str) -> Result<Self, String> {
+        let document = xml::parse(text)?;
+        if document.name != "model" {
+            return Err("this format of a data model is not supported".to_string());
+        }
+        let known = ["entity", "configuration", "elements"];
+        only_children(&document, "the model", &known)?;
+        let elements: Vec<&Element> = document.children_named("entity").collect();
+        let names = elements.iter().map(|it| name_of(it));
+        let names = names.collect::<Result<Vec<_>, _>>()?;
+        if let Some(name) = twice(&names) {
+            return Err(format!("the model has two entities with the name {name}"));
+        }
+        let mut model = Self {
+            identifier: document
+                .attribute("userDefinedModelVersionIdentifier")
+                .unwrap_or_default()
+                .to_string(),
+            is_objective_c: document.attribute("sourceLanguage") == Some("Objective-C"),
+            entities: Vec::new(),
+            configurations: Vec::new(),
+            warnings: Vec::new(),
+        };
+        for element in &elements {
+            let entity = model.entity(element, &names, module)?;
+            model.entities.push(entity);
+        }
+        model.check_parents()?;
+        model.check_inherited()?;
+        for (index, element) in elements.iter().enumerate() {
+            let entity = &model.entities[index];
+            let properties = lineage(&model.entities, entity).flat_map(|it| &it.properties);
+            let properties: Vec<&Property> = properties.collect();
+            model.entities[index].indexes = indexes(element, &entity.name, &properties)?;
+        }
+        model.connect();
+        model.check_constraints()?;
+        for element in document.children_named("configuration") {
+            let configuration = configuration(element, &names)?;
+            model.configurations.push(configuration);
+        }
+        model.warn_about_unknown(&document, "");
+        Ok(model)
+    }
+
+    fn warn(&mut self, kind: Kind, place: &str, message: String) {
+        self.warnings.push(Warning {
+            kind,
+            place: place.to_string(),
+            message,
+        });
+    }
+
+    fn entity(
+        &mut self,
+        element: &Element,
+        names: &[String],
+        module: &str,
+    ) -> Result<Entity, String> {
+        let name = name_of(element)?;
+        let known = [
+            "attribute",
+            "relationship",
+            "fetchIndex",
+            "compoundIndexes",
+            "uniquenessConstraints",
+            "userInfo",
+        ];
+        only_children(element, &name, &known)?;
+        if filled(element, "coreSpotlightDisplayNameExpression").is_some() {
+            return Err(not_supported(&name, "a display name for Spotlight"));
+        }
+        let code = match element.attribute("codeGenerationType") {
+            None => Code::Nothing,
+            Some("class") => Code::Class,
+            Some("category") => Code::Extension,
+            Some(other) => return Err(format!("{name}: unknown kind of code: {other}")),
+        };
+        let class = text(element, "representedClassName").map(|class| {
+            // A name that starts with a point is a class in the module of the app.
+            let is_own = class.starts_with('.') && !module.is_empty();
+            if is_own {
+                format!("{module}{class}")
+            } else {
+                class
+            }
+        });
+        let parent = filled(element, "parentEntity").map(|parent| {
+            let found = names.iter().position(|it| *it == parent);
+            found.ok_or_else(|| format!("{name}: there is no parent entity {parent}"))
+        });
+        let mut properties = Vec::new();
+        let is_property = |it: &&Element| matches!(&*it.name, "attribute" | "relationship");
+        for child in element.children.iter().filter(is_property) {
+            properties.push(self.property(child, &name, names)?);
+        }
+        let property_names: Vec<String> = properties.iter().map(|it| it.name.clone()).collect();
+        if let Some(property) = twice(&property_names) {
+            return Err(format!(
+                "{name} has two properties with the name {property}"
+            ));
+        }
+        let entity = Entity {
+            class,
+            code,
+            is_abstract: is_yes(element, "isAbstract", &name)?,
+            parent: parent.transpose()?,
+            old_name: text(element, "elementID"),
+            hash_modifier: text(element, "versionHashModifier"),
+            indexes: Vec::new(),
+            unique: unique(element, &name)?,
+            user_info: user_info(element, &name)?,
+            properties,
+            name,
+        };
+        Ok(entity)
+    }
+
+    fn property(
+        &mut self,
+        element: &Element,
+        entity: &str,
+        entities: &[String],
+    ) -> Result<Property, String> {
+        let name = name_of(element)?;
+        let place = format!("{entity}.{name}");
+        only_children(element, &place, &["userInfo"])?;
+        let is_transient = is_yes(element, "transient", &place)?;
+        let content = if element.name == "attribute" {
+            Content::Attribute(self.attribute(element, &place, is_transient)?)
+        } else {
+            Content::Relationship(self.relationship(element, &place, entities)?)
+        };
+        Ok(Property {
+            is_optional: is_yes(element, "optional", &place)?,
+            is_transient,
+            spotlight: Spotlight {
+                is_indexed: is_yes(element, "spotlightIndexingEnabled", &place)?,
+                has_files: is_yes(element, "storedInTruthFile", &place)?,
+            },
+            old_name: text(element, "elementID"),
+            hash_modifier: filled(element, "versionHashModifier"),
+            user_info: user_info(element, &place)?,
+            content,
+            name,
+        })
+    }
+
+    fn attribute(
+        &mut self,
+        element: &Element,
+        place: &str,
+        is_transient: bool,
+    ) -> Result<Attribute, String> {
+        if is_yes(element, "derived", place)? {
+            return Err(not_supported(place, "a derived attribute"));
+        }
+        let kind = match element.attribute("attributeType") {
+            None | Some("Undefined") if is_transient => AttributeKind::Undefined,
+            None | Some("Undefined") => return Err(format!("{place} must have a defined type")),
+            Some(name) => AttributeKind::from_name(name)
+                .ok_or_else(|| not_supported(place, &format!("the type {name}")))?,
+        };
+        let transformer = text(element, "valueTransformerName").map(|name| {
+            // The name of a constant in the code, and not its value.
+            let is_constant = name == "NSSecureUnarchiveFromDataTransformerName";
+            if is_constant {
+                "NSSecureUnarchiveFromData".to_string()
+            } else {
+                name
+            }
+        });
+        if kind == AttributeKind::Transformable && transformer.is_none() {
+            let message = format!(
+                "{place} is using a nil or insecure value transformer. Please switch to \
+                 NSSecureUnarchiveFromDataTransformerName or a custom NSValueTransformer \
+                 subclass of NSSecureUnarchiveFromDataTransformer"
+            );
+            self.warn(Kind::Other, place, message);
+        }
+        let names = ["default", "min", "max"].map(|it| format!("{it}ValueString"));
+        for name in names.iter().filter(|_| kind == AttributeKind::Date) {
+            if element.attribute(name).is_some() && time(element, name).is_none() {
+                let message =
+                    format!("{place}: {name} is not used for a date, so it is the start of 2001");
+                self.warn(Kind::Other, place, message);
+            }
+        }
+        let default = default(element, kind, place)?;
+        if default.is_none() && element.attribute("defaultValueString").is_some() {
+            let message = format!("{place}: a default value is not used for this type");
+            self.warn(Kind::Other, place, message);
+        }
+        Ok(Attribute {
+            kind,
+            class: filled(element, "customClassName"),
+            transformer,
+            default,
+            limits: limits(element, kind, place)?,
+            is_scalar: choice(element, "usesScalarValueType", place)?,
+            is_external: is_yes(element, "allowsExternalBinaryDataStorage", place)?,
+            stays_in_history: is_yes(element, "preserveAfterDeletion", place)?,
+            is_encrypted: is_yes(element, "allowsCloudEncryption", place)?,
+        })
+    }
+
+    /// The inverse is still missing: [`Self::connect`] looks for it.
+    fn relationship(
+        &mut self,
+        element: &Element,
+        place: &str,
+        entities: &[String],
+    ) -> Result<Relationship, String> {
+        let entity = |name| {
+            let name = element.attribute(name);
+            name.map(|name| entities.iter().position(|it| it == name))
+        };
+        let destination = entity("destinationEntity").flatten();
+        let destination =
+            destination.ok_or_else(|| format!("{place} must have a destination entity"))?;
+        let delete_rule = match element.attribute("deletionRule") {
+            None | Some("No Action") => 0,
+            Some("Nullify") => 1,
+            Some("Cascade") => 2,
+            Some("Deny") => 3,
+            Some(other) => return Err(format!("{place}: unknown delete rule {other}")),
+        };
+        if delete_rule == 0 {
+            let message = format!(
+                "Setting the No Action Delete Rule on {place} may result in relationships to \
+                 deleted objects"
+            );
+            self.warn(Kind::DeleteRule, place, message);
+        }
+        Ok(Relationship {
+            destination,
+            inverse_entity: entity("inverseEntity").unwrap_or(Some(destination)),
+            inverse_name: text(element, "inverseName"),
+            inverse: None,
+            least: count(element, "minCount", place)?,
+            most: count(element, "maxCount", place)?,
+            is_to_many: is_yes(element, "toMany", place)?,
+            is_ordered: is_yes(element, "ordered", place)?,
+            delete_rule,
+        })
+    }
+
+    fn check_parents(&self) -> Result<(), String> {
+        for entity in &self.entities {
+            let mut ancestor = entity.parent;
+            // More steps than there are entities come only from a circle.
+            for _ in 0..self.entities.len() {
+                ancestor = ancestor.and_then(|index| self.entities[index].parent);
+            }
+            if ancestor.is_some() {
+                return Err(format!("{} is its own ancestor", entity.name));
+            }
+        }
+        Ok(())
+    }
+
+    /// Core Data does not load a model in which an entity changes what it inherits.
+    fn check_inherited(&self) -> Result<(), String> {
+        for entity in &self.entities {
+            for ancestor in lineage(&self.entities, entity).skip(1) {
+                let is_inherited =
+                    |it: &&Property| ancestor.properties.iter().any(|own| own.name == it.name);
+                if let Some(property) = entity.properties.iter().find(is_inherited) {
+                    let place = format!("{}.{}", entity.name, property.name);
+                    let ancestor = &ancestor.name;
+                    return Err(format!(
+                        "{place} conflicts with a property inherited from {ancestor}"
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Find the inverse of each relationship.
+    fn connect(&mut self) {
+        let model = &*self;
+        let relationships = model.entities.iter().enumerate().flat_map(|(entity, it)| {
+            let properties = it.properties.iter().enumerate();
+            properties.filter_map(move |(property, it)| match &it.content {
+                Content::Relationship(it) => {
+                    let inverse = it.inverse_entity.zip(it.inverse_name.as_deref());
+                    let inverse =
+                        inverse.and_then(|(entity, name)| model.find_relationship(entity, name));
+                    Some(((entity, property), inverse, it.is_to_many))
+                }
+                Content::Attribute(_) => None,
+            })
+        });
+        let relationships: Vec<_> = relationships.collect();
+        for &((entity, property), inverse, is_to_many) in &relationships {
+            let holder = &mut self.entities[entity];
+            let found = &mut holder.properties[property];
+            let place = format!("{}.{}", holder.name, found.name);
+            if let Content::Relationship(relationship) = &mut found.content {
+                relationship.inverse = inverse;
+            }
+            let back = relationships.iter().find(|it| Some(it.0) == inverse);
+            let message = match back {
+                Some((_, Some(_), _)) => continue,
+                Some((_, None, _)) => format!(
+                    "The inverse relationship for {place} does not reciprocate an inverse \
+                     relationship"
+                ),
+                None if is_to_many => format!(
+                    "{place} does not have an inverse; this is an advanced setting (no object can \
+                     be in multiple destinations for a specific relationship)"
+                ),
+                None => format!("{place} should have an inverse"),
+            };
+            self.warn(Kind::Inverse, &place, message);
+        }
+    }
+
+    fn check_constraints(&self) -> Result<(), String> {
+        for entity in &self.entities {
+            for constraint in entity.unique.iter().flatten() {
+                // One of a parent has its constraints at the parent.
+                if !entity.properties.iter().any(|it| it.name == *constraint) {
+                    let name = &entity.name;
+                    return Err(format!(
+                        "In the Uniqueness Constraints attribute for entity {name}, {constraint} \
+                         is not a valid property"
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn find_relationship(&self, entity: usize, name: &str) -> Option<(usize, usize)> {
+        let mut properties = self.entities[entity].properties.iter();
+        let found = properties
+            .position(|it| it.name == name && matches!(it.content, Content::Relationship(_)));
+        Some((entity, found?))
+    }
+
+    /// Say which settings nothing here looked at.
+    fn warn_about_unknown(&mut self, element: &Element, place: &str) {
+        // The places of the objects in the editor.
+        if element.name == "elements" {
+            return;
+        }
+        let place = match element.attributes.get("name") {
+            Some(name) if place.is_empty() => name.clone(),
+            Some(name) => format!("{place}.{name}"),
+            None => place.to_string(),
+        };
+        let unknown = element.unasked().filter(|it| !FOR_XCODE.contains(it));
+        for name in unknown.map(str::to_string).collect::<Vec<_>>() {
+            let kind = &element.name;
+            let message = format!(
+                "Paron does not know the setting {name} of this {kind}, so the app does not get it"
+            );
+            self.warn(Kind::Other, &place, message);
+        }
+        for child in &element.children {
+            self.warn_about_unknown(child, &place);
+        }
+    }
+
+    /// The hash by which Core Data knows an entity again. It changes with what the store holds.
+    pub(super) fn entity_hash(&self, index: usize) -> [u8; 32] {
+        let entity = &self.entities[index];
+        let mut content = entity.name.clone().into_bytes();
+        content.push(entity.is_abstract.into());
+        if let Some(parent) = entity.parent {
+            content.extend(self.entity_hash(parent));
+        }
+        let properties = lineage(&self.entities, entity).enumerate();
+        let properties = properties.flat_map(|(steps, it)| {
+            let properties = it.properties.iter();
+            properties.map(move |property| (property, steps > 0))
+        });
+        let mut stored: Vec<(&Property, bool)> =
+            properties.filter(|it| !it.0.is_transient).collect();
+        stored.sort_by_cached_key(|it| in_order(&it.0.name));
+        for (property, is_inherited) in stored {
+            content.extend(self.property_hash(property, is_inherited));
+        }
+        content.extend(entity.hash_modifier.iter().flat_map(|it| it.bytes()));
+        let mut unique: Vec<String> = entity.unique.iter().map(|it| it.join(".")).collect();
+        unique.sort_by_cached_key(|it| in_order(it));
+        content.extend(unique.concat().into_bytes());
+        sha256(&content)
+    }
+
+    fn property_hash(&self, property: &Property, is_inherited: bool) -> [u8; 32] {
+        let mut name = property.name.clone().into_bytes();
+        name.extend([property.is_optional.into(), 0]);
+        name.extend(property.hash_modifier.iter().flat_map(|it| it.bytes()));
+        let mut content = sha256(&name).to_vec();
+        match &property.content {
+            Content::Attribute(attribute) => {
+                content.extend(attribute.kind.number().to_le_bytes());
+                for is_set in [attribute.is_external, attribute.stays_in_history] {
+                    content.extend(is_set.then_some(1));
+                }
+            }
+            Content::Relationship(relationship) => {
+                let destination = &self.entities[relationship.destination];
+                content.extend(destination.name.bytes());
+                // An inverse that only an entity below the destination has counts only once.
+                let counts = |entity: usize| {
+                    let mut entities = lineage(&self.entities, destination);
+                    !is_inherited || entities.any(|it| it.name == self.entities[entity].name)
+                };
+                let inverse = relationship.inverse.filter(|it| counts(it.0));
+                let inverse =
+                    inverse.map(|(entity, index)| &self.entities[entity].properties[index]);
+                // Core Data leaves out a relationship that is its own inverse.
+                if let Some(inverse) = inverse.filter(|it| !std::ptr::eq(*it, property)) {
+                    content.extend(inverse.name.bytes());
+                }
+                content.extend(relationship.most.to_le_bytes());
+                content.extend(relationship.least.to_le_bytes());
+                if relationship.is_ordered {
+                    content.extend([1, 0]);
+                }
+            }
+        }
+        sha256(&content)
+    }
+
+    /// The hash of the whole model.
+    pub(super) fn checksum(&self) -> [u8; 32] {
+        let mut entities: Vec<usize> = (0..self.entities.len()).collect();
+        entities.sort_by_cached_key(|index| in_order(&self.entities[*index].name));
+        let hashes = entities.into_iter().flat_map(|it| self.entity_hash(it));
+        sha256(&hashes.collect::<Vec<u8>>())
+    }
+}
+
+/// An entity and its ancestors.
+fn lineage<'a>(all: &'a [Entity], entity: &'a Entity) -> impl Iterator<Item = &'a Entity> {
+    std::iter::successors(Some(entity), |it| it.parent.map(|index| &all[index]))
+}
+
+/// The key by which the names are in order: `é` comes before `z`.
+fn in_order(name: &str) -> String {
+    name.nfd().collect()
+}
+
+fn twice(names: &[String]) -> Option<&String> {
+    let mut seen = BTreeSet::new();
+    names.iter().find(|name| !seen.insert(*name))
+}
+
+fn configuration(element: &Element, names: &[String]) -> Result<(String, Vec<usize>), String> {
+    let name = name_of(element)?;
+    only_children(element, &name, &["memberEntity"])?;
+    let mut members = Vec::new();
+    for member in element.children_named("memberEntity") {
+        let entity = name_of(member)?;
+        let found = names.iter().position(|it| *it == entity);
+        let found = found.ok_or_else(|| format!("{name}: there is no entity {entity}"))?;
+        if !members.contains(&found) {
+            members.push(found);
+        }
+    }
+    Ok((name, members))
+}
+
+/// What the children of `element` say in their `value`.
+fn values(element: &Element, child: &str, place: &str) -> Result<Vec<String>, String> {
+    let values = element.children_named(child);
+    let values = values.map(|it| needed(it, "value").map_err(|error| format!("{place}: {error}")));
+    values.collect()
+}
+
+fn unique(element: &Element, place: &str) -> Result<Vec<Vec<String>>, String> {
+    let constraints = element.children_named("uniquenessConstraints");
+    let constraints = constraints.flat_map(|it| it.children_named("uniquenessConstraint"));
+    let constraints = constraints.map(|it| values(it, "constraint", place));
+    let mut constraints = constraints.collect::<Result<Vec<_>, _>>()?;
+    constraints.retain(|it| !it.is_empty());
+    Ok(constraints)
+}
+
+/// The order of names in the Finder: `b2`, `B10`, `é`, `f`.
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Part {
+    Number(u128),
+    Letter(char),
+}
+
+pub(super) fn as_in_finder(name: &str) -> (Vec<Part>, String) {
+    let mut parts = Vec::new();
+    for letter in name.nfd().filter(|it| !is_combining_mark(*it)) {
+        match (letter.to_digit(10), parts.last_mut()) {
+            (Some(digit), Some(Part::Number(number))) => {
+                *number = number.saturating_mul(10).saturating_add(digit.into());
+            }
+            (Some(digit), _) => parts.push(Part::Number(digit.into())),
+            (None, _) => parts.extend(letter.to_lowercase().map(Part::Letter)),
+        }
+    }
+    (parts, in_order(name))
+}
+
+/// The indexes of an entity: the ones with a name, the ones of old documents for several
+/// properties, and the ones that a property asks for.
+fn indexes(
+    element: &Element,
+    entity: &str,
+    properties: &[&Property],
+) -> Result<Vec<Index>, String> {
+    let binary = |property: String| IndexElement {
+        is_relationship: is_relationship(&property, properties),
+        property,
+        is_spatial: false,
+        is_ascending: true,
+    };
+    let mut indexes = Vec::new();
+    for index in element.children_named("fetchIndex") {
+        let name = name_of(index)?;
+        let place = format!("{entity}|{name}");
+        only_children(index, &place, &["fetchIndexElement"])?;
+        if index.attribute("partialIndexPredicateString").is_some() {
+            return Err(not_supported(&place, "an index with a condition"));
+        }
+        let elements = index.children_named("fetchIndexElement");
+        let elements = elements.map(|it| index_element(it, &place, properties));
+        let mut elements = elements.collect::<Result<Vec<_>, _>>()?;
+        // For Xcode's tool, the first one says the type of all.
+        let is_spatial = elements.first().is_some_and(|it| it.is_spatial);
+        for element in &mut elements {
+            element.is_spatial = is_spatial;
+        }
+        let fits = |it: &IndexElement| can_be_spatial(&it.property, properties);
+        if is_spatial && !elements.iter().all(fits) {
+            return Err(format!(
+                "{place}: R-Tree elements only support the Integer 16, Integer 32, and Float \
+                 attribute types"
+            ));
+        }
+        indexes.push(Index { name, elements });
+    }
+    let compound = element.children_named("compoundIndexes");
+    let compound = compound.flat_map(|it| it.children_named("compoundIndex"));
+    for (number, index) in compound.enumerate() {
+        let names = values(index, "index", entity)?;
+        indexes.push(Index {
+            name: match number {
+                0 => "compoundIndex".to_string(),
+                _ => format!("compoundIndex{number}"),
+            },
+            elements: names.into_iter().map(binary).collect(),
+        });
+    }
+    let is_property = |it: &&Element| matches!(&*it.name, "attribute" | "relationship");
+    let mut single = Vec::new();
+    for property in element.children.iter().filter(is_property) {
+        if is_yes(property, "indexed", entity)? {
+            // The attributes come first.
+            single.push((property.name == "relationship", name_of(property)?));
+        }
+    }
+    single.sort_by_cached_key(|(is_last, name)| (*is_last, as_in_finder(name)));
+    for (_, property) in single {
+        let name = format!("by{}Index", capitalised(&property));
+        let names = (1..).map(|number| format!("{name}{number}"));
+        let mut names = std::iter::once(name.clone()).chain(names);
+        let is_free = |name: &String| !indexes.iter().any(|it: &Index| it.name == *name);
+        indexes.push(Index {
+            name: names.find(is_free).unwrap_or(name),
+            elements: vec![binary(property)],
+        });
+    }
+    for Index { name, elements } in &indexes {
+        if elements.is_empty() {
+            let message = "A fetch index should have one or more elements";
+            return Err(format!("{entity}|{name}: {message}"));
+        }
+        for IndexElement { property, .. } in elements {
+            if !properties.iter().any(|it| it.name == *property) {
+                return Err(format!("{entity}|{name}: there is no property {property}"));
+            }
+        }
+    }
+    Ok(indexes)
+}
+
+fn is_relationship(name: &str, properties: &[&Property]) -> bool {
+    let property = properties.iter().find(|it| it.name == name);
+    property.is_some_and(|it| matches!(it.content, Content::Relationship(_)))
+}
+
+fn can_be_spatial(name: &str, properties: &[&Property]) -> bool {
+    use AttributeKind::{Float, Integer16, Integer32};
+    let property = properties.iter().find(|it| it.name == name);
+    property.is_some_and(|it| match &it.content {
+        Content::Attribute(it) => matches!(it.kind, Integer16 | Integer32 | Float),
+        Content::Relationship(_) => false,
+    })
+}
+
+fn index_element(
+    element: &Element,
+    place: &str,
+    properties: &[&Property],
+) -> Result<IndexElement, String> {
+    let Some(property) = text(element, "property") else {
+        return Err(not_supported(place, "an index of an expression"));
+    };
+    let is_spatial = match element.attribute("type") {
+        None | Some("Binary") => false,
+        Some("RTree") => true,
+        Some(other) => return Err(not_supported(place, &format!("an index of type {other}"))),
+    };
+    Ok(IndexElement {
+        is_relationship: is_relationship(&property, properties),
+        property,
+        is_spatial,
+        is_ascending: element.attribute("order") != Some("descending"),
+    })
+}
+
+/// The text with a capital first letter.
+pub(super) fn capitalised(text: &str) -> String {
+    let mut characters = text.chars();
+    let first = characters.next().into_iter().flat_map(char::to_uppercase);
+    first.chain(characters).collect()
+}
+
+/// A date of the editor. Its text alone, as in documents of old versions, gives the start of 2001.
+fn time<'a>(element: &'a Element, name: &str) -> Option<&'a str> {
+    element.attribute(&name.replace("ValueString", "DateTimeInterval"))
+}
+
+fn default(element: &Element, kind: AttributeKind, place: &str) -> Result<Option<Value>, String> {
+    let name = "defaultValueString";
+    let mut text = element.attribute(name);
+    if kind == AttributeKind::Date {
+        text = time(element, name).or(text.map(|_| ""));
+    }
+    let value = text.map(|text| {
+        let value = kind.value(text);
+        value.map_err(|()| format!("{place}: the default is not a value of its type: {text}"))
+    });
+    Ok(value.transpose()?.flatten())
+}
+
+/// The least and the most that a value can be, and the pattern of a text.
+fn limits(element: &Element, kind: AttributeKind, place: &str) -> Result<Vec<Limit>, String> {
+    use AttributeKind::{
+        Date, Decimal, Double, Float, Integer16, Integer32, Integer64, String as Text,
+    };
+    if !matches!(
+        kind,
+        Date | Integer16 | Integer32 | Integer64 | Decimal | Double | Float | Text
+    ) {
+        return Ok(Vec::new());
+    }
+    let value = |name: &str| {
+        let mut text = element.attribute(name);
+        if kind == Date {
+            text = time(element, name).or(text.map(|_| ""));
+        }
+        let Some(text) = text else {
+            return Ok(None);
+        };
+        let value = match kind {
+            Date => minutes(text),
+            Double | Float => number(text).map(Value::Real),
+            // Also for a decimal number, where Xcode's tool loses the fraction.
+            _ => integer(text).map(Value::Integer),
+        };
+        value
+            .map(Some)
+            .ok_or_else(|| format!("{place}: {name} is not a number: {text}"))
+    };
+    let mut limits = Vec::new();
+    limits.extend(value("minValueString")?.map(Limit::Least));
+    limits.extend(value("maxValueString")?.map(Limit::Most));
+    if kind == Text {
+        limits.extend(text(element, "regularExpressionString").map(Limit::Pattern));
+    }
+    Ok(limits)
+}
+
+/// No text is 0.
+fn number(text: &str) -> Option<f64> {
+    let text = text.trim();
+    let number = if text.is_empty() {
+        Some(0.0)
+    } else {
+        text.parse().ok()
+    };
+    number.filter(|it: &f64| it.is_finite())
+}
+
+/// The whole number at the start of a number: 0 of `0.5`, and also 1 of `1e3`, as Xcode's tool
+/// reads it.
+fn integer(text: &str) -> Option<i64> {
+    number(text)?;
+    let text = text.trim();
+    let is_other = |it: char| !it.is_ascii_digit() && it != '-' && it != '+';
+    let end = text.find(is_other).unwrap_or(text.len());
+    let whole = &text[..end];
+    whole
+        .parse()
+        .ok()
+        .or_else(|| number(whole).map(|it| it as i64))
+}
+
+/// Dates in the editor have no seconds, and Xcode's tool leaves them out.
+fn minutes(text: &str) -> Option<Value> {
+    number(text).map(|seconds| Value::Date((seconds / 60.0).floor() * 60.0))
+}
+
+impl AttributeKind {
+    fn from_name(name: &str) -> Option<Self> {
+        Some(match name {
+            "Integer 16" => Self::Integer16,
+            "Integer 32" => Self::Integer32,
+            "Integer 64" => Self::Integer64,
+            "Decimal" => Self::Decimal,
+            "Double" => Self::Double,
+            "Float" => Self::Float,
+            "String" => Self::String,
+            "Boolean" => Self::Boolean,
+            "Date" => Self::Date,
+            "Binary" => Self::Binary,
+            "UUID" => Self::Uuid,
+            "URI" => Self::Uri,
+            "Transformable" => Self::Transformable,
+            _ => return None,
+        })
+    }
+
+    /// The number of `NSAttributeType`.
+    pub(super) fn number(self) -> i32 {
+        match self {
+            Self::Undefined => 0,
+            Self::Integer16 => 100,
+            Self::Integer32 => 200,
+            Self::Integer64 => 300,
+            Self::Decimal => 400,
+            Self::Double => 500,
+            Self::Float => 600,
+            Self::String => 700,
+            Self::Boolean => 800,
+            Self::Date => 900,
+            Self::Binary => 1000,
+            Self::Uuid => 1100,
+            Self::Uri => 1200,
+            Self::Transformable => 1800,
+        }
+    }
+
+    /// A default value. The types without one give `None`.
+    fn value(self, text: &str) -> Result<Option<Value>, ()> {
+        let value = match self {
+            Self::Integer16 | Self::Integer32 | Self::Integer64 => {
+                integer(text).map(Value::Integer)
+            }
+            Self::Decimal => Decimal::read(text).map(Value::Decimal),
+            Self::Double => number(text).map(Value::Real),
+            Self::Float => number(text).map(|it| Value::Real(f64::from(it as f32))),
+            Self::String => Some(Value::Text(in_one_line(text))),
+            Self::Boolean => yes_or_no(text).map(Value::Boolean),
+            Self::Date => minutes(text),
+            Self::Undefined | Self::Binary | Self::Uuid | Self::Uri | Self::Transformable => {
+                return Ok(None);
+            }
+        };
+        value.map(Some).ok_or(())
+    }
+}
+
+impl Decimal {
+    /// Read a number such as `-12.50` or `1.5e-3`. The mantissa has no zeros at its end.
+    fn read(text: &str) -> Option<Self> {
+        number(text)?;
+        let text = text.trim();
+        let is_negative = text.starts_with('-');
+        let digits = text.trim_start_matches(['-', '+']);
+        let (digits, power) = digits.split_once(['e', 'E']).unwrap_or((digits, "0"));
+        let (whole, fraction) = digits.split_once('.').unwrap_or((digits, ""));
+        let power = power.parse::<i64>().ok()? - fraction.len() as i64;
+        let all = format!("{whole}{fraction}");
+        let kept = all.trim_end_matches('0');
+        // A zero keeps its places, but not its sign.
+        let exponent = match (kept.is_empty(), is_negative) {
+            (true, true) => 0,
+            (true, false) => power,
+            _ => power + (all.len() - kept.len()) as i64,
+        };
+        Some(Self {
+            mantissa: if kept.is_empty() {
+                0
+            } else {
+                kept.parse().ok()?
+            },
+            exponent: exponent.try_into().ok()?,
+            is_negative: is_negative && !kept.is_empty(),
+        })
+    }
+}

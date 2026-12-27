@@ -22,6 +22,7 @@ cd "$(dirname "$0")/.."
 # it has another name.
 apps="
 HelloAssets
+HelloCoreData
 HelloExtension
 HelloFrameworks
 HelloIOSObjC

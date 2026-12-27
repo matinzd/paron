@@ -16,7 +16,7 @@ the stage table in [`FEATURES.md`](FEATURES.md).
    other elements, in the order of how many documents of open source apps each one stops.
 4. **Asset catalogues.** Icons in layers and the other kinds of set.
 5. **App Intents.** The macros on Linux, and the description that the system reads.
-6. **Ready to release.** Core Data models, a release to download, and the checks below.
+6. **Ready to release.** A release to download, and the checks below.
 
 Later, after the storyboards:
 
@@ -107,12 +107,16 @@ more than the rest.
   ([issue 196](https://github.com/matinzd/paron/issues/196)) and three entries of an asset catalogue
   ([issue 197](https://github.com/matinzd/paron/issues/197)) are not the same as Xcode's. The apps look
   and work the same without them.
-* **More in `paron check`.** It does not know the macros that are missing, the traits of Swift
-  packages and a Core Data model in the resources of a static pod. All three stop a build.
+* **More in `paron check`.** It does not know the macros that are missing and the traits of Swift
+  packages. Both stop a build.
 * **Find a matching Swift toolchain automatically.** Today its `swiftc` has to be on
   `PATH`.
-* **Metal, Core Data and Core ML compilers.** Such files stop the build today, with
+* **Metal and Core ML compilers.** Such files stop the build today, with
   the compiler they need named.
+* **Conditions and expressions in Core Data models.** They are texts such as `name BEGINSWITH "A"`,
+  and Core Data wants them as objects. Fetch request templates, fetched properties, derived attributes
+  and the conditions of indexes need a parser for them. Composite attributes and mapping models
+  (`mapc`) are missing too.
 * **Windows.** Parked for later. First test `paron` in WSL and write a guide, then look at Windows
   itself. Nothing of this is tested yet.
 * **Device families, watchOS and tvOS** — the platform abstraction is written to

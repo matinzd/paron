@@ -2,11 +2,11 @@
 //!
 //! `SDKSettings.plist` ships in this format, so reading an SDK's version means
 //! parsing it. Every type a property list can hold is read: dictionaries,
-//! arrays, strings, integers, reals, booleans, dates and data.
+//! arrays, strings, integers, reals, booleans, dates, data and the places in a keyed archive.
 
 use std::cell::Cell;
 
-use crate::formats::plist::{MAX_DEPTH, Plist, Scalar};
+use crate::formats::plist::{MAX_DEPTH, Plist, PlistDict, Scalar};
 
 const HEADER: &[u8] = b"bplist00";
 const TRAILER_LEN: usize = 32;
@@ -145,9 +145,8 @@ impl<'a> Reader<'a> {
                 _ => Err(BPlistError::Unsupported(marker)),
             },
             0x1 => {
-                // Integers are two's complement, so a negative one has to be read
-                // as signed: `-7` is eight bytes of `f9` repeated, and reading
-                // them unsigned turns it into a very large number.
+                // Only an integer of eight bytes has a sign: `-7` is `f9` after seven
+                // bytes of `ff`, and one byte of `f9` is 249.
                 let size = 1usize << info;
                 let start = offset + 1;
                 let raw = self
@@ -155,12 +154,7 @@ impl<'a> Reader<'a> {
                     .get(start..start + size)
                     .ok_or(BPlistError::Truncated)?;
                 let value = match size {
-                    1 => i8::from_be_bytes([raw[0]]) as i64,
-                    2 => i16::from_be_bytes([raw[0], raw[1]]) as i64,
-                    4 => i32::from_be_bytes([raw[0], raw[1], raw[2], raw[3]]) as i64,
-                    8 => i64::from_be_bytes([
-                        raw[0], raw[1], raw[2], raw[3], raw[4], raw[5], raw[6], raw[7],
-                    ]),
+                    1 | 2 | 4 | 8 => read_uint(raw) as i64,
                     // An unsigned integer too large for the row above.
                     16 if read_uint(&raw[..8]) == 0 => {
                         return Ok(Plist::Scalar(
@@ -235,6 +229,16 @@ impl<'a> Reader<'a> {
                     Ok(Plist::String(String::from_utf16_lossy(&units)))
                 }
             }
+            0x8 => {
+                // The place of an object in a keyed archive, as an XML property list writes it.
+                let end = offset + 2 + info as usize;
+                let raw = self.bytes.get(offset + 1..end);
+                let place = read_uint(raw.ok_or(BPlistError::Truncated)?).to_string();
+                Ok(Plist::Dict(PlistDict::from_entries(vec![(
+                    "CF$UID".to_string(),
+                    Plist::Scalar(Scalar::Integer, place),
+                )])))
+            }
             0xa => {
                 let (count, start) = self.length(offset, info)?;
                 let mut items = Vec::with_capacity(count);
@@ -269,9 +273,7 @@ impl<'a> Reader<'a> {
                     let value = self.object(read_uint(value_raw) as usize, depth + 1)?;
                     entries.push((key, value));
                 }
-                Ok(Plist::Dict(crate::formats::plist::PlistDict::from_entries(
-                    entries,
-                )))
+                Ok(Plist::Dict(PlistDict::from_entries(entries)))
             }
             _ => Err(BPlistError::Unsupported(marker)),
         }
@@ -424,6 +426,43 @@ mod coverage {
             other => panic!("not a dictionary: {other:?}"),
         };
         assert!(matches!(deeper, Plist::Dict(dict) if dict.get("Leaf").is_some()));
+    }
+
+    #[test]
+    fn the_places_of_a_keyed_archive_are_as_in_xml() {
+        let path = crate::test_fixtures::fixture("CoreData/xcode/Journal.momd/Journal.mom");
+        let archive = parse(&std::fs::read(path).unwrap()).unwrap();
+        let root = match value(&archive, "$top") {
+            Plist::Dict(top) => top.get("root").unwrap(),
+            other => panic!("not a dictionary: {other:?}"),
+        };
+        assert_eq!(value(root, "CF$UID").as_str_value(), Some("1"));
+    }
+
+    /// A file with one integer, of these bytes.
+    fn integer(marker: u8, bytes: &[u8]) -> Plist {
+        let mut file = HEADER.to_vec();
+        file.push(marker);
+        file.extend(bytes);
+        let table = file.len();
+        file.push(HEADER.len() as u8);
+        file.extend([0, 0, 0, 0, 0, 0, 1, 1]);
+        for number in [1, 0, table as u64] {
+            file.extend(number.to_be_bytes());
+        }
+        parse(&file).unwrap()
+    }
+
+    #[test]
+    fn only_an_integer_of_eight_bytes_has_a_sign() {
+        for (marker, value, expected) in [
+            (0x10, &[0xf3][..], "243"),
+            (0x11, &[0xff, 0xfe], "65534"),
+            (0x12, &[0xff, 0xff, 0xff, 0xff], "4294967295"),
+            (0x13, &[0xff; 8], "-1"),
+        ] {
+            assert_eq!(integer(marker, value).as_str_value(), Some(expected));
+        }
     }
 
     #[test]

@@ -235,10 +235,20 @@ An `Assets.car` compiled on a Mac has none of these limits ([more](ASSETS.md)).
 
 ## Other files that need a compiler of Apple
 
-* **Metal shaders, Core Data models, Core ML models, intent definitions and texture atlases**
-  stop the build, which names the compiler they need. So do `lex`, `yacc`, `mig`, `iig`,
-  DTrace and OpenCL sources. An app without its `default.metallib` or `.momd` would fail when it
-  runs.
+* **Metal shaders, Core ML models, intent definitions and texture atlases**
+  stop the build, which names the compiler they need. So do the mapping models of Core Data, and
+  `lex`, `yacc`, `mig`, `iig`, DTrace and OpenCL sources. An app without its `default.metallib`
+  would fail when it runs.
+* **A Core Data model with a condition or an expression** stops the build, which names the part:
+  a fetch request template, a fetched property, a derived attribute, the condition of an index, and
+  the text that Spotlight shows. A composite attribute does too.
+* **The warnings about a Core Data model** are the ones about inverse relationships, delete rules and
+  value transformers. Xcode has more, for example about a name that `NSObject` has too.
+* **The `.omo` file of a Core Data model with versions.** Xcode writes the current version a second
+  time, in a form that loads faster. Paron leaves it out, and Core Data reads the `.mom` instead.
+* **A resource with an accent in its name**, such as `Café.txt`, or a Core Data model with one. An app
+  from Linux has the file, but `Bundle` does not find it: it looks for a name with the accent as a
+  character of its own, which Xcode writes. Names without accents are not affected.
 * **The scenes in a `.scnassets` folder** are copied and not converted, with a warning. Xcode
   makes them load faster, and changes a `.dae` file into a form that iOS can read.
 * **A string catalogue with substitutions** (`%#@files@`) stops the build.
@@ -260,7 +270,6 @@ An `Assets.car` compiled on a Mac has none of these limits ([more](ASSETS.md)).
 | A script that calls a program of a Mac by its full path, such as `/usr/libexec/PlistBuddy` | the script fails, and the build stops. The scripts of CocoaPods work ([more](SWIFT_BUILD.md#the-scripts-of-cocoapods)) |
 | A script that calls a program for a Mac in the project, such as the `swiftlint` of a pod | the script fails, and the build stops with the names of all such programs. The ones that are there before the build are in a warning at its start ([more](SWIFT_BUILD.md#programs-for-a-mac)) |
 | A pod whose folder is empty, although its podspec names files | stops the build before it starts, and says how to download the pod again. Without a podspec to look at, it is a warning ([more](SWIFT_BUILD.md#pods-without-their-files)) |
-| A static pod with a Core Data model in its resources | its script stops the build: `momc` is only in Xcode |
 
 ## Build settings
 

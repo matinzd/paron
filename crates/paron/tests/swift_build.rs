@@ -96,7 +96,9 @@ fn an_app_has_the_files_that_xcode_gives_it() {
         assert!(output.status.success(), "{name}: {output:?}");
         let products = out.join("Build/Products/Debug-iphonesimulator");
         let files = files_of(&products.join(format!("{name}.app")));
-        let files: Vec<_> = files.iter().filter_map(|it| it.to_str()).collect();
+        let files = files.iter().filter_map(|it| it.to_str());
+        // Xcode adds a copy of a data model that loads faster (docs/LIMITATIONS.md).
+        let files: Vec<_> = files.filter(|it| !it.ends_with(".omo")).collect();
         assert_eq!(files.join("\n"), expected.trim_end(), "{name}");
     }
     std::fs::remove_dir_all(&out).unwrap();

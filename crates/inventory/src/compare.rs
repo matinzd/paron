@@ -1,7 +1,7 @@
 //! What is different between an app of `paron` and the same app of Xcode.
 //!
 //! The bytes of two builds are never the same, so each kind of file is compared by what it says:
-//! the values of a property list, the objects of a nib, the images of a catalogue and what a program
+//! the values of a property list, the objects of a nib or a data model, the images of a catalogue and what a program
 //! loads, exports and needs. `scripts/compare-with-xcode.sh` makes the apps. This needs a Mac.
 
 mod known;
@@ -11,6 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use paron::formats::keyed_archive;
 use paron::formats::plist::{Plist, parse_any};
 use paron::formats::png::{self, Png};
 use paron::ib::nib::{Nib, Value};
@@ -151,6 +152,7 @@ fn contents(theirs: &Path, ours: &Path) -> Result<Vec<String>, String> {
             values(&property_list(&one)?, ""),
             values(&property_list(&two)?, ""),
         ],
+        (_, "mom") => [archive(&one)?, archive(&two)?],
         (_, "nib") => [objects(&one)?, objects(&two)?],
         (_, "car") => [
             catalogue(&tool("assetutil", &["--info"], theirs)?)?,
@@ -207,6 +209,13 @@ fn values(value: &Plist, at: &str) -> Facts {
         Plist::String(text) => Facts::from([(at.to_string(), format!(" = {text:?}"))]),
         Plist::Scalar(_, text) => Facts::from([(at.to_string(), format!(" = {text}"))]),
     }
+}
+
+/// The objects of a Core Data model with their values.
+fn archive(data: &[u8]) -> Result<Facts, String> {
+    let archive = parse_any(data).map_err(|error| error.to_string())?;
+    let values = keyed_archive::values(&archive)?.into_iter();
+    Ok(values.map(|(way, it)| (way, format!(" = {it}"))).collect())
 }
 
 /// The files that a signature seals, and its rules. The hashes are the ones of other bytes.

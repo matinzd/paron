@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 
 use crate::assets::catalog::{self, AppIcon, Compiled};
 use crate::assets::symbols;
+use crate::core_data;
 use crate::formats::plist::{Plist, PlistDict};
 use crate::formats::xmlplist::to_xml;
 use crate::ib::storyboard;
@@ -103,7 +104,7 @@ pub fn tool(program: &str) -> Option<&'static str> {
 }
 
 fn all_tools() -> impl Iterator<Item = &'static str> {
-    let resources = ["ibtool", "actool", "xcstringstool"];
+    let resources = ["ibtool", "actool", "momc", "xcstringstool"];
     resources.into_iter().chain(binaries::TOOLS.iter().copied())
 }
 
@@ -141,6 +142,8 @@ pub fn install(folder: &Path) -> Result<()> {
 pub fn run_cli(tool: &str, args: &[String]) -> i32 {
     let done = if binaries::TOOLS.contains(&tool) {
         binaries::run(tool, args)
+    } else if tool == "momc" {
+        data_model(args).map(|()| 0)
     } else {
         let done = Call::parse(args).and_then(|call| match tool {
             "ibtool" => interface(&call),
@@ -354,6 +357,68 @@ fn link(storyboard: &Path, app: &Path) -> Result<()> {
         fs::copy(file.path(), target.join(file.file_name()))?;
     }
     Ok(())
+}
+
+/// `momc <options> <model> <output>`: compile a data model, or with `--action generate` write the
+/// code of its classes into the folder.
+fn data_model(args: &[String]) -> Result<()> {
+    let mut quiet = core_data::Quiet::default();
+    let (mut module, mut action, mut is_dry_run) = ("", "compile", false);
+    let mut paths = Vec::new();
+    let mut args = args.iter().map(String::as_str);
+    while let Some(arg) = args.next() {
+        let mut value = || {
+            let missing = || refused(format!("{arg} has no value"));
+            args.next().ok_or_else(missing)
+        };
+        match arg {
+            "--no-warnings" => quiet.all = true,
+            "--no-inverse-relationship-warnings" => quiet.inverse_relationships = true,
+            "--no-delete-rule-warnings" => quiet.delete_rules = true,
+            // There are no such messages here.
+            "--no-max-property-count-warnings" | "--suppress-inverse-transient-error" => {}
+            "--dry-run" => is_dry_run = true,
+            "--module" => module = value()?,
+            "--action" => action = value()?,
+            // Neither the archive nor the code depends on these.
+            "--sdkroot" | "--swift-version" => {
+                value()?;
+            }
+            _ if arg.starts_with("--") && arg.ends_with("-deployment-target") => {
+                value()?;
+            }
+            _ if arg.starts_with('-') => {
+                return Err(refused(format!("the option {arg} is not supported")));
+            }
+            _ => paths.push(Path::new(arg)),
+        }
+    }
+    let [source, output] = paths[..] else {
+        return Err(refused(
+            "it needs a model and a place for the output".to_string(),
+        ));
+    };
+    match action {
+        "compile" if !is_dry_run => {
+            for warning in core_data::compile(source, output, module, quiet)? {
+                eprintln!("{warning}");
+            }
+            Ok(())
+        }
+        "generate" => {
+            for (name, code) in core_data::generate(source, module)? {
+                let file = output.join(name);
+                if is_dry_run {
+                    println!("{}", file.display());
+                    continue;
+                }
+                fs::create_dir_all(output)?;
+                fs::write(file, code)?;
+            }
+            Ok(())
+        }
+        _ => Err(refused(format!("the action {action} is not supported"))),
+    }
 }
 
 /// `xcstringstool compile`: make the `.strings` files of a string catalogue, or say which
@@ -718,6 +783,48 @@ mod tests {
             run("xcstringstool", &["generate-symbols", "a.xcstrings"]),
             1
         );
+    }
+
+    #[test]
+    fn a_data_model_becomes_a_momd_and_code() {
+        let out = folder("data_model");
+        let model = fixture("HelloCoreData/HelloCoreData/Journal.xcdatamodeld");
+        let (model, to) = (model.to_str().unwrap(), out.to_str().unwrap());
+        let options = ["--sdkroot", "/sdk", "--iphonesimulator-deployment-target"];
+        let run = |arguments: &[&str]| {
+            run(
+                "momc",
+                &[&options, &["17.0", "--module", "App"], arguments].concat(),
+            )
+        };
+        assert_eq!(run(&["--no-warnings", model, to]), 0);
+        assert!(out.join("Journal.momd/Journal 2.mom").is_file());
+        // The script of a static pod names the result, and no more than that.
+        let named = out.join("Other.momd");
+        assert_eq!(
+            super::run_cli("momc", &[model, named.to_str().unwrap()].map(String::from)),
+            0
+        );
+        assert!(named.join("VersionInfo.plist").is_file());
+        // One version alone.
+        let version = Path::new(model).join("Journal.xcdatamodel");
+        assert_eq!(run(&[version.to_str().unwrap(), to]), 0);
+        assert!(out.join("Journal.mom").is_file());
+
+        let code = out.join("code");
+        let arguments = ["--action", "generate", "--swift-version", "5", model];
+        let generate = [&arguments, &[code.to_str().unwrap()][..]].concat();
+        assert_eq!(run(&[&["--dry-run"], &*generate].concat()), 0);
+        assert!(!code.exists());
+        assert_eq!(run(&generate), 0);
+        assert!(code.join("Photo+CoreDataClass.swift").is_file());
+        assert!(!code.join("Tag+CoreDataClass.swift").exists());
+
+        assert_eq!(run(&[model]), 1);
+        assert_eq!(run(&["--unknown", model, to]), 1);
+        assert_eq!(run(&["--action", "convert", model, to]), 1);
+        assert_eq!(run(&["/nowhere/Model.xcdatamodeld", to]), 1);
+        fs::remove_dir_all(out).unwrap();
     }
 
     #[test]
