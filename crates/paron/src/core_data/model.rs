@@ -194,20 +194,23 @@ const FOR_XCODE: &[&str] = &[
 fn yes_or_no(text: &str) -> Option<bool> {
     match text.to_ascii_lowercase().as_str() {
         "yes" | "y" | "true" | "1" => Some(true),
-        "no" | "n" | "false" | "0" | "" => Some(false),
-        _ => None,
+        "no" | "n" | "false" | "0" => Some(false),
+        text => text.trim().is_empty().then_some(false),
     }
 }
 
 /// A choice, as `boolValue` of a string reads it: `YES`, `true` and `2` are yes, and any text that
 /// says nothing is no.
 fn choice(element: &Element, name: &str) -> Option<bool> {
-    let text = element.attribute(name)?.trim_start();
-    let text = text.strip_prefix(['-', '+']).unwrap_or(text);
-    let text = text.trim_start_matches('0');
-    Some(text.starts_with([
-        'Y', 'y', 'T', 't', '1', '2', '3', '4', '5', '6', '7', '8', '9',
-    ]))
+    let text = element.attribute(name)?.trim_start_matches(is_space);
+    let number = text.strip_prefix(['-', '+']).unwrap_or(text);
+    let number = number.trim_start_matches('0');
+    Some(text.starts_with(['Y', 'y', 'T', 't']) || number.starts_with(|it| matches!(it, '1'..='9')))
+}
+
+/// A space in a line, and not the end of one.
+fn is_space(letter: char) -> bool {
+    letter.is_whitespace() && !matches!(letter, '\n'..='\r' | '\u{85}' | '\u{2028}' | '\u{2029}')
 }
 
 fn is_yes(element: &Element, name: &str) -> bool {
@@ -327,6 +330,7 @@ impl Model {
         }
         let is_for_cloud = is_yes(&document, "usedWithCloudKit");
         model.check_for_cloud(is_for_cloud, &for_cloud)?;
+        model.warn_about_unused_defaults(is_for_cloud || !for_cloud.is_empty());
         model.warn_about_unknown(&document, "");
         Ok(model)
     }
@@ -477,18 +481,13 @@ impl Model {
                 self.warn(Kind::Other, place, message);
             }
         }
-        let default = default(element, kind, place)?;
-        if default.is_none() && element.attribute("defaultValueString").is_some() {
-            let message = format!("{place}: a default value is not used for this type");
-            self.warn(Kind::Other, place, message);
-        }
         let written = element.attribute("defaultValueString");
         Ok(Attribute {
             kind,
             written: written.map(str::to_string),
             class: filled(element, "customClassName"),
             transformer,
-            default,
+            default: default(element, kind, place)?,
             limits: limits(element, kind, place)?,
             is_scalar: choice(element, "usesScalarValueType"),
             is_external: is_yes(element, "allowsExternalBinaryDataStorage"),
@@ -703,6 +702,26 @@ impl Model {
         Ok(())
     }
 
+    fn warn_about_unused_defaults(&mut self, is_for_cloud: bool) {
+        let mut places = Vec::new();
+        for entity in &self.entities {
+            for property in &entity.properties {
+                let Content::Attribute(it) = &property.content else {
+                    continue;
+                };
+                // CloudKit needs the text, although nothing reads it.
+                let is_needed = is_for_cloud && !property.is_optional && it.has_default_for_cloud();
+                if it.default.is_none() && it.written.is_some() && !is_needed {
+                    places.push(format!("{}.{}", entity.name, property.name));
+                }
+            }
+        }
+        for place in places {
+            let message = format!("{place}: a default value is not used for this type");
+            self.warn(Kind::Other, &place, message);
+        }
+    }
+
     fn find_relationship(&self, entity: usize, name: &str) -> Option<(usize, usize)> {
         let mut properties = self.entities[entity].properties.iter();
         let found = properties
@@ -870,7 +889,7 @@ impl Attribute {
             | (_, None) => false,
             (AttributeKind::String, Some("")) => true,
             (AttributeKind::Uuid, Some(text)) => is_uuid(text),
-            (_, Some(text)) => !text.trim().is_empty(),
+            (_, Some(text)) => !text.trim_matches(is_space).is_empty(),
         }
     }
 }
@@ -886,17 +905,16 @@ fn is_uuid(text: &str) -> bool {
 
 /// The order of names in the Finder: `a_1`, `a2`, `A2`, `a10`, `a²`, `ab`, `aB`, `äb`, `ac`.
 ///
-/// This is the order of the Unicode standard for the letters of the Latin alphabet. The ones of
-/// other alphabets come after them, by their numbers.
+/// This has the letters of the European languages in the Latin alphabet, and the common signs. The
+/// others come after them, by their numbers.
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 pub(super) struct InFinder {
     parts: Vec<Part>,
-    /// The accents after each part.
-    accents: Vec<String>,
-    /// Whether each part is a capital, or another form of a letter.
-    forms: Vec<Form>,
-    /// The number with more zeros in front of it is the last one.
-    length: usize,
+    /// The accents after each part, by their place in [`ACCENTS`].
+    accents: Vec<Vec<(usize, char)>>,
+    /// Whether each part is a capital, or another form of a letter. For a number, how many digits it
+    /// has: the one with more zeros in front of it is later.
+    forms: Vec<(usize, Form)>,
     name: String,
 }
 
@@ -906,7 +924,9 @@ enum Part {
     Number(u128),
     /// One that is no part of a number, such as `²`.
     Digit(char),
-    Letter(char),
+    /// The second one says whether the letter is another one that comes after this one, as `ŋ` after
+    /// `n`.
+    Letter(char, bool),
 }
 
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
@@ -916,24 +936,28 @@ enum Form {
     Capital,
 }
 
+const SIGNS: &str = " _-–—,;:!¡?¿.·'\"«»()[]{}§¶@*/\\&#%†•`^°©®+±÷×<=>¬|¦~¤¢$£¥€";
+const ACCENTS: &str = "\u{301}\u{300}\u{306}\u{302}\u{30c}\u{30a}\u{308}\u{30b}\u{303}\u{307}\
+                       \u{338}\u{327}\u{328}\u{304}\u{335}\u{309}\u{31b}\u{323}\u{326}";
+
 pub(super) fn as_in_finder(name: &str) -> InFinder {
     // Unicode does not take these apart.
     let apart = |letter: char| match letter {
-        'æ' | 'Æ' => Some("ae\u{338}"),
-        'œ' | 'Œ' => Some("oe\u{338}"),
+        'æ' | 'Æ' => Some("a\u{338}e"),
+        'œ' | 'Œ' => Some("o\u{334}e"),
         'ø' | 'Ø' => Some("o\u{338}"),
         'đ' | 'Đ' => Some("d\u{335}"),
+        'ð' | 'Ð' => Some("d\u{334}"),
         'ħ' | 'Ħ' => Some("h\u{335}"),
         'ł' | 'Ł' => Some("l\u{335}"),
-        'ß' => Some("ss"),
+        'ß' => Some("s\u{338}s"),
         _ => None,
     };
-    let signs = " _-,;:!?.'\"()[]{}@*/\\&#%`^+<=>|~$";
+    let place = |all: &str, sign: char| all.chars().position(|it| it == sign).unwrap_or(usize::MAX);
     let mut key = InFinder {
         parts: Vec::new(),
         accents: Vec::new(),
         forms: Vec::new(),
-        length: name.len(),
         name: name.to_string(),
     };
     for letter in name.nfd() {
@@ -944,7 +968,7 @@ pub(super) fn as_in_finder(name: &str) -> InFinder {
         for simple in simple.chars() {
             if is_combining_mark(simple) {
                 if let Some(accents) = key.accents.last_mut() {
-                    accents.push(simple);
+                    accents.push((place(ACCENTS, simple), simple));
                 }
                 continue;
             }
@@ -953,22 +977,32 @@ pub(super) fn as_in_finder(name: &str) -> InFinder {
             let part = match (simple.to_digit(10), key.parts.last_mut()) {
                 (Some(digit), Some(Part::Number(number))) if is_in_number => {
                     *number = number.saturating_mul(10).saturating_add(digit.into());
+                    if let Some((digits, _)) = key.forms.last_mut() {
+                        *digits += 1;
+                    }
                     continue;
                 }
                 (Some(digit), _) if is_in_number => Part::Number(digit.into()),
                 (Some(_), _) => Part::Digit(simple),
                 _ if simple.is_alphanumeric() => {
-                    Part::Letter(simple.to_lowercase().next().unwrap_or(simple))
+                    match simple.to_lowercase().next().unwrap_or(simple) {
+                        'ı' => Part::Letter('i', true),
+                        'ŋ' => Part::Letter('n', true),
+                        'ŧ' => Part::Letter('t', true),
+                        'þ' => Part::Letter('z', true),
+                        letter => Part::Letter(letter, false),
+                    }
                 }
-                _ => Part::Sign(signs.find(simple).unwrap_or(signs.len()), simple),
+                _ => Part::Sign(place(SIGNS, simple), simple),
             };
             key.parts.push(part);
-            key.accents.push(String::new());
-            key.forms.push(match letter {
+            key.accents.push(Vec::new());
+            let form = match letter {
                 _ if letter.is_uppercase() => Form::Capital,
                 _ if letter == simple => Form::Small,
                 _ => Form::Other,
-            });
+            };
+            key.forms.push((1, form));
         }
     }
     key
@@ -1255,8 +1289,17 @@ impl Decimal {
     /// exponent would be too large.
     fn read(text: &str) -> Option<Self> {
         let text = text.trim();
+        // This is how the system writes that it is no number.
+        let nothing = Self {
+            mantissa: 0,
+            exponent: 0,
+            is_negative: true,
+        };
+        if text.is_empty() {
+            return Some(nothing);
+        }
         let is_word = text.ends_with(|it: char| it.is_ascii_alphabetic());
-        if !text.is_empty() && (is_word || text.parse::<f64>().is_err()) {
+        if is_word || text.parse::<f64>().is_err() {
             return None;
         }
         let is_negative = text.starts_with('-');
@@ -1266,12 +1309,7 @@ impl Decimal {
         let exponent = power.parse::<i128>().ok();
         let exponent = exponent.and_then(|it| it.checked_sub(fraction.len() as i128));
         let Some(mut exponent) = exponent.and_then(|it| i8::try_from(it).ok()) else {
-            // This is how the system writes that it is no number.
-            return Some(Self {
-                mantissa: 0,
-                exponent: 0,
-                is_negative: true,
-            });
+            return Some(nothing);
         };
         let mut all = format!("{whole}{fraction}");
         if all.bytes().all(|it| it == b'0') {
@@ -1282,12 +1320,23 @@ impl Decimal {
                 is_negative: false,
             });
         }
-        while all.ends_with('0') && exponent < i8::MAX {
+        // The digits that do not fit are cut off.
+        let mut mantissa = all.parse::<u128>();
+        while mantissa.is_err() {
+            let Some(larger) = exponent.checked_add(1) else {
+                return Some(nothing);
+            };
+            exponent = larger;
             all.pop();
+            mantissa = all.parse();
+        }
+        let mut mantissa = mantissa.ok()?;
+        while mantissa % 10 == 0 && exponent < i8::MAX {
+            mantissa /= 10;
             exponent += 1;
         }
         Some(Self {
-            mantissa: all.parse().ok()?,
+            mantissa,
             exponent,
             is_negative,
         })

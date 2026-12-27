@@ -264,11 +264,14 @@ fn a_store_in_cloud_kit_needs_default_values() {
         ("Double", r#"defaultValueString="""#, false),
         ("String", r#"defaultValueString="""#, true),
         ("String", r#"defaultValueString=" ""#, false),
+        ("String", r#"defaultValueString="&#10;""#, true),
         ("Binary", r#"defaultValueString="x""#, false),
         // Any of these texts is a yes.
         ("String", r#"optional="t""#, true),
         ("String", r#"optional="-02""#, true),
         ("String", r#"optional="maybe""#, false),
+        ("String", r#"optional="0YES""#, false),
+        ("String", r#"optional="&#10;YES""#, false),
     ] {
         let source = model("cloud_default", "");
         let file = source.join("Model.xcdatamodel/contents");
@@ -282,6 +285,8 @@ fn a_store_in_cloud_kit_needs_default_values() {
         fs::write(&file, text).unwrap();
         let result = check(&source, "App", Quiet::default());
         assert_eq!(result.is_ok(), is_enough, "{kind} {more}: {result:?}");
+        // Without a warning, also for a text that only CloudKit needs.
+        assert!(result.unwrap_or_default().is_empty(), "{kind} {more}");
         fs::remove_dir_all(source.parent().unwrap()).unwrap();
     }
 }
@@ -289,9 +294,9 @@ fn a_store_in_cloud_kit_needs_default_values() {
 /// The order is the one of `localizedStandardCompare`, which `momc` uses.
 #[test]
 fn names_are_in_the_order_of_the_finder() {
-    let names = "_x a__b a_2 a_b a_B a1 a2 a02 a002 A2 A02 a2a a2b A2b a3 a4 a４ a10 A10 a① a½ a² \
+    let names = "_x a__b a_1A a_01a a_1b a_2 a_b a_B a1 a2 a02 a002 A2 A02 a2a a2b A2b a3 a4 a４ a10 A10 a① a½ a² \
                  a²a aa aA aå aÅ aae aæ aaf aaz ab aB ab_ ad ađ ae aE aé aeá aéa af afi aﬁ afj ai \
-                 al ał am ao aø aoe aœ aoz ap ass aß ast az aþ aα aд a漢 ea éa eb foo fOo Foo FOO \
+                 al ał am ao aø aoe aœ aoz ap ass aß ast az aþ aα aд a漢 ea éa eb foo fOo Foo FOO foó foò \
                  fooe fooE fooé fooÉ ha ħa hb x_";
     let names: Vec<&str> = names.split_whitespace().collect();
     let mut ours = names.clone();
@@ -312,6 +317,9 @@ fn rare_values_are_the_ones_of_xcode() {
             spotlightIndexingEnabled="YES" storedInTruthFile="YES"/>
         <attribute name="none" attributeType="Decimal" defaultValueString="0.0e-9223372036854775808"/>
         <attribute name="large" attributeType="Decimal" defaultValueString="100e126"/>
+        <attribute name="long" attributeType="Decimal"
+            defaultValueString="340282366920938463463374607431768211459"/>
+        <attribute name="empty" attributeType="Decimal" defaultValueString=""/>
         <attribute name="ß" attributeType="String" indexed="YES"/>
         <attribute name="st" attributeType="String" indexed="YES"/>
         <compoundIndexes><compoundIndex><index value="x"/><index value="st"/></compoundIndex></compoundIndexes>
@@ -338,6 +346,8 @@ fn rare_values_are_the_ones_of_xcode() {
         ("NSProperties/none/NSDefaultValue/NS.negative", "true"),
         ("NSProperties/none/NSDefaultValue/NS.exponent", "0"),
         ("NSProperties/large/NSDefaultValue/NS.exponent", "127"),
+        ("NSProperties/long/NSDefaultValue/NS.exponent", "1"),
+        ("NSProperties/empty/NSDefaultValue/NS.negative", "true"),
         ("NSProperties/nothing/NSDefaultValue/NS.string", "\"$null\""),
         ("NSProperties/passing/_P", "249"),
         ("NSFetchIndexDescriptions/0/NSIndexName", "\"bySSIndex\""),

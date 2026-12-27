@@ -245,6 +245,9 @@ An `Assets.car` compiled on a Mac has none of these limits ([more](ASSETS.md)).
 * **The warnings about a Core Data model** are the ones about inverse relationships, delete rules and
   value transformers. Xcode has more, for example about a name that `NSObject` has too. Paron also has
   one of its own, about the text of a default value that nothing uses.
+* **The order of rare names in a Core Data model.** Without a current version, the last version by its
+  name counts. Its place can be another one than in Xcode for a name with `ß`, `ﬁ`, a curly quote or a
+  letter or digit of another alphabet. The same names can change the order of two indexes.
 * **The `.omo` file of a Core Data model with versions.** Xcode writes the current version a second
   time, in a form that loads faster. Paron leaves it out, and Core Data reads the `.mom` instead.
 * **A resource with an accent in its name**, such as `Café.txt`, or a Core Data model with one. An app

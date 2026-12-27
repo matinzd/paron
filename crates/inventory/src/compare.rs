@@ -91,10 +91,10 @@ pub fn shows(picture: &Path) -> Result<(), String> {
     }
 }
 
-/// Whether a screen has one colour, without its first and last part, where the system shows
-/// something.
+/// Whether a screen has one colour, without the bar with the clock and the line at the bottom. An app
+/// can have a text directly below the bar.
 fn is_empty(screen: &Png) -> bool {
-    let part = screen.pixels.len() / 8;
+    let part = screen.pixels.len() / 14;
     let app = &screen.pixels[part..screen.pixels.len() - part];
     app.iter().all(|pixel| *pixel == app[0])
 }

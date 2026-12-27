@@ -204,13 +204,17 @@ fn one_other_pixel_is_a_difference() {
 
 #[test]
 fn a_screen_with_only_the_clock_is_empty() {
-    let screen = |rows: [u8; 8]| Png {
+    let screen = |rows: [u8; 16]| Png {
         width: 1,
-        height: 8,
+        height: 16,
         pixels: rows.map(|it| [it; 4]).to_vec(),
         gray: false,
         srgb: true,
     };
-    assert!(is_empty(&screen([1, 0, 0, 0, 0, 0, 0, 2])));
-    assert!(!is_empty(&screen([1, 0, 3, 0, 0, 0, 0, 2])));
+    let mut rows = [0; 16];
+    (rows[0], rows[15]) = (1, 2);
+    assert!(is_empty(&screen(rows)));
+    // A text directly below the clock.
+    rows[1] = 3;
+    assert!(!is_empty(&screen(rows)));
 }
