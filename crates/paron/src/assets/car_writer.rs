@@ -7,31 +7,53 @@
 //! identifier from one table to the other. Here the assets are numbered, so no two
 //! names can share one.
 
+use std::collections::BTreeMap;
+
 use unicode_normalization::UnicodeNormalization;
 
 /// An asset an app can ask for by name.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Asset {
     pub name: String,
-    /// The first one says what the asset is. An image set, a data set, a symbol set and a
-    /// colour set of the same name are one asset, in this order.
+    /// An image set, a data set, a sprite atlas, a symbol set and a colour set of the same
+    /// name are one asset. The first [`Part`] of it says what the asset is.
     pub renditions: Vec<(Variant, Vec<u8>)>,
 }
 
-/// What a rendition is, as the number it is filed under.
+/// What a rendition is.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Part {
-    /// The file of a drawing that the system may draw itself.
-    Vector = 42,
-    /// One drawing of a symbol, for one weight and size.
-    Glyph = 59,
     /// Also the file of a data set.
     #[default]
-    Image = 181,
-    Color = 217,
+    Image,
+    /// The file of a drawing that the system may draw itself.
+    Vector,
+    Icon,
     /// The sizes an icon has, beside its images.
-    IconSizes = 218,
-    Icon = 220,
+    IconSizes,
+    /// The images of a sprite atlas in one picture.
+    Atlas,
+    /// The names of the images in a sprite atlas.
+    AtlasNames,
+    /// One drawing of a symbol, for one weight and size.
+    Glyph,
+    Color,
+}
+
+impl Part {
+    /// The numbers of the element and the part that it is filed under.
+    fn numbers(self) -> [u16; 2] {
+        match self {
+            Self::Image => [85, 181],
+            Self::Vector => [85, 42],
+            Self::Icon => [85, 220],
+            Self::IconSizes => [85, 218],
+            Self::Atlas => [9, 181],
+            Self::AtlasNames => [9, 127],
+            Self::Glyph => [85, 59],
+            Self::Color => [85, 217],
+        }
+    }
 }
 
 /// The look of the system that a rendition is for, as the format numbers it.
@@ -78,6 +100,8 @@ pub struct Variant {
     pub idiom: u16,
     /// Which of an icon's sizes this is, from 1. 0 in anything else.
     pub icon_index: u16,
+    /// Which of the pictures of a sprite atlas this is, from 0.
+    pub page: u16,
     /// The weight and the size of a symbol, from 1. 0 in anything else.
     pub glyph_weight: u16,
     pub glyph_size: u16,
@@ -90,6 +114,7 @@ const SCALE: u32 = 12;
 const IDIOM: u32 = 15;
 const SUBTYPE: u32 = 16;
 const ICON_INDEX: u32 = 9;
+const PAGE: u32 = 8;
 const GAMUT: u32 = 24;
 const DEPLOYMENT_TARGET: u32 = 25;
 const GLYPH_WEIGHT: u32 = 26;
@@ -98,9 +123,6 @@ const DIRECTION: u32 = 4;
 const IDENTIFIER: u32 = 17;
 const ELEMENT: u32 = 1;
 const PART: u32 = 2;
-
-/// The element of everything here.
-const IMAGE_ELEMENT: u16 = 85;
 
 /// The oldest system that a symbol is for, which `actool` numbers the same for each one.
 const GLYPH_TARGET: u16 = 5;
@@ -111,18 +133,43 @@ const CORE_UI: (u32, &str) = (1011, "@(#)PROGRAM:CoreUI  PROJECT:CoreUI-1011.4 [
 /// Who wrote the file.
 const TOOL: &str = concat!("paron ", env!("CARGO_PKG_VERSION"));
 
+/// The identifier of each asset, by its name. The names have to differ.
+pub fn identifiers<'a>(
+    names: impl ExactSizeIterator<Item = &'a str>,
+) -> Result<BTreeMap<&'a str, u16>, String> {
+    if names.len() > usize::from(u16::MAX) {
+        return Err(format!(
+            "{} assets are more than a catalogue can hold",
+            names.len()
+        ));
+    }
+    let mut names: Vec<&str> = names.collect();
+    names.sort_unstable();
+    Ok(names.into_iter().zip(1..).collect())
+}
+
+/// The attributes that lead from one rendition to the one of the asset `identifier` for
+/// `variant`, in the order `actool` writes them, with a zero after them.
+pub fn reference(identifier: u16, variant: Variant) -> Vec<u16> {
+    let always = [ELEMENT, PART, SCALE, IDENTIFIER];
+    let mut out: Vec<u16> = [ELEMENT, PART, PAGE, SCALE, IDENTIFIER, APPEARANCE, IDIOM]
+        .into_iter()
+        .map(|id| (id, attribute(id, variant, identifier)))
+        .filter(|(id, value)| *value != 0 || always.contains(id))
+        .flat_map(|(id, value)| [id as u16, value])
+        .collect();
+    out.extend([0, 0]);
+    out
+}
+
 /// Write a catalogue holding `assets`, whose names have to differ, for an app that
 /// runs on `minimum_os` and later.
 pub fn write(assets: &[Asset], minimum_os: &str) -> Result<Vec<u8>, String> {
-    if assets.len() > usize::from(u16::MAX) {
-        return Err(format!(
-            "{} assets are more than a catalogue can hold",
-            assets.len()
-        ));
-    }
-    let mut assets: Vec<&Asset> = assets.iter().collect();
-    assets.sort_by(|a, b| a.name.cmp(&b.name));
-    let numbered = || (1u16..).zip(&assets);
+    let identifiers = identifiers(assets.iter().map(|asset| asset.name.as_str()))?;
+    let numbered = || {
+        let assets = assets.iter();
+        assets.map(|asset| (identifiers[asset.name.as_str()], asset))
+    };
     let variants: Vec<Variant> = assets
         .iter()
         .flat_map(|asset| asset.renditions.iter().map(|(variant, _)| *variant))
@@ -136,6 +183,9 @@ pub fn write(assets: &[Asset], minimum_os: &str) -> Result<Vec<u8>, String> {
     }
     if variants.iter().any(|variant| variant.icon_index > 0) {
         format.push(ICON_INDEX);
+    }
+    if variants.iter().any(|variant| variant.page > 0) {
+        format.push(PAGE);
     }
     if has_glyphs {
         format.push(DEPLOYMENT_TARGET);
@@ -165,11 +215,14 @@ pub fn write(assets: &[Asset], minimum_os: &str) -> Result<Vec<u8>, String> {
         .collect();
     let names = numbered().map(|(identifier, asset)| {
         let mut parts = asset.renditions.iter().map(|(variant, _)| variant.part);
-        let mut attributes = vec![
-            (ELEMENT, IMAGE_ELEMENT),
-            (PART, parts.clone().next().map_or(0, |part| part as u16)),
-            (IDENTIFIER, identifier),
-        ];
+        let first = parts.clone().min().unwrap_or_default();
+        let [element, part] = first.numbers();
+        let mut attributes = vec![(ELEMENT, element)];
+        // An atlas has parts of two kinds.
+        if first != Part::Atlas {
+            attributes.push((PART, part));
+        }
+        attributes.push((IDENTIFIER, identifier));
         if parts.any(|part| part == Part::Glyph) {
             attributes.push((DEPLOYMENT_TARGET, GLYPH_TARGET));
         }
@@ -239,8 +292,9 @@ fn attribute(id: u32, variant: Variant, identifier: u16) -> u16 {
         IDIOM => variant.idiom,
         ICON_INDEX => variant.icon_index,
         IDENTIFIER => identifier,
-        ELEMENT => IMAGE_ELEMENT,
-        PART => variant.part as u16,
+        ELEMENT => variant.part.numbers()[0],
+        PART => variant.part.numbers()[1],
+        PAGE => variant.page,
         GAMUT => variant.display_p3.into(),
         GLYPH_WEIGHT => variant.glyph_weight,
         GLYPH_SIZE => variant.glyph_size,
@@ -515,6 +569,7 @@ mod tests {
         scale: 1,
         idiom: 0,
         icon_index: 0,
+        page: 0,
         glyph_weight: 0,
         glyph_size: 0,
         direction: Direction::Any,
@@ -630,6 +685,38 @@ mod tests {
         assert_eq!(masks[1].1[28..32], longs(&[4]));
         let appearances = entries(&car, &data, "APPEARANCEKEYS");
         assert_eq!(appearances[1].0, b"UIAppearanceDark");
+    }
+
+    #[test]
+    fn an_atlas_is_found_by_its_element() {
+        let page = Variant {
+            part: Part::Atlas,
+            page: 1,
+            ..ONCE
+        };
+        let dark = Variant {
+            appearance: Appearance::Dark,
+            idiom: 2,
+            ..page
+        };
+        assert_eq!(
+            reference(7, dark),
+            [1, 9, 2, 181, 8, 1, 12, 1, 17, 7, 7, 1, 15, 2, 0, 0]
+        );
+        let atlas = Asset {
+            name: "Sprites".to_string(),
+            renditions: vec![(page, vec![0; 4])],
+        };
+        let mut both = image("Star", ONCE);
+        both.renditions.insert(0, (page, vec![0; 4]));
+        let data = write(&[atlas, both], "17.0").expect("writes");
+        let car = Car::parse(&data).unwrap();
+        let format = [7, 13, 12, 15, 16, 8, 17, 1, 2];
+        assert_eq!(car.chunk(&data, "KEYFORMAT").unwrap()[12..], longs(&format));
+        let names = entries(&car, &data, "FACETKEYS");
+        // An image is stronger than an atlas of the same name.
+        assert_eq!(names[0].1, shorts(&[0, 0, 2, 1, 9, 17, 1]));
+        assert_eq!(names[1].1, shorts(&[0, 0, 3, 1, 85, 2, 181, 17, 2]));
     }
 
     #[test]

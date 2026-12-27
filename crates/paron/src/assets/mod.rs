@@ -2,6 +2,7 @@
 //!
 //! These modules depend only on [`crate::formats`], never on the build.
 
+mod atlas;
 pub mod car;
 pub mod car_writer;
 pub mod catalog;

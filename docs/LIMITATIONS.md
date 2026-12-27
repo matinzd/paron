@@ -169,10 +169,12 @@ look in dark mode too, and the build prints a warning.
 
 ## Asset catalogues
 
-Image sets, data sets, symbol sets, colour sets and the app icon compile into an `Assets.car`. The build prints a
-warning for each thing it leaves out. A damaged `Contents.json` stops the build.
+Image sets, sprite atlases, data sets, symbol sets, colour sets and the app icon compile into an
+`Assets.car`. The build prints a warning for each thing it leaves out. A damaged `Contents.json` stops the build.
 
-* **Sprite atlases.**
+* **An image of a sprite atlas that is not sRGB, or a JPEG that is stored turned.** It is not a part of
+  the atlas, so `SKTextureAtlas` does not have it. `imageNamed:` finds it. There is a warning. A HEIC is
+  outside the atlas with `actool` too.
 * **A file of a data set for one amount of memory, a graphics feature set or a display gamut.** It is
   left out, with a warning.
 * **Some parts of a symbol**: a template with a gradient, a picture, `<use>`, `<defs>` or

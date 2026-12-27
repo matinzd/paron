@@ -156,6 +156,8 @@
 				PRODUCT_NAME = HelloAssets;
 				OTHER_LDFLAGS = (
 					"-framework",
+					SpriteKit,
+					"-framework",
 					UIKit,
 					"-framework",
 					Foundation,
@@ -174,6 +176,8 @@
 				PRODUCT_BUNDLE_IDENTIFIER = "com.example.hello-ios-objc";
 				PRODUCT_NAME = HelloAssets;
 				OTHER_LDFLAGS = (
+					"-framework",
+					SpriteKit,
 					"-framework",
 					UIKit,
 					"-framework",

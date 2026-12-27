@@ -149,6 +149,11 @@ fn is_srgb_profile(body: &[u8]) -> bool {
         .get(name + 4..)
         .and_then(|deflated| inflate(deflated, LARGEST).ok())
         .unwrap_or_default();
+    names_srgb(&profile)
+}
+
+/// Whether a colour profile is the one of sRGB, by its description.
+pub(super) fn names_srgb(profile: &[u8]) -> bool {
     let says = |text: &[u8]| profile.windows(text.len()).any(|window| window == text);
     says(b"sRGB") || says(b"s\0R\0G\0B")
 }

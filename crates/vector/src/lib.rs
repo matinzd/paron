@@ -34,6 +34,12 @@ pub struct Bitmap {
 }
 
 impl Drawing {
+    /// A PNG or a JPEG, with its size, to get its pixels at the scale 1.
+    pub fn image(bytes: Vec<u8>, width: u32, height: u32) -> Result<Self, String> {
+        let source = Source::Svg(Box::new(svg::Svg::of_image(bytes, width, height)?));
+        Ok(Self { source })
+    }
+
     pub fn svg(bytes: &[u8]) -> Result<Self, String> {
         let source = Source::Svg(Box::new(svg::Svg::read(bytes)?));
         Ok(Self { source })

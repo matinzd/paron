@@ -121,7 +121,7 @@ prologue included. For a 4×4 image `actool` emits:
 | `0x18` | `BGRA` | pixel order; `GEPJ` for a JPEG file, `FIEH` for a HEIC file, ` GVS` for an SVG file, ` FDP` for a PDF file |
 | `0x1c` | `1` | colour space: `1` sRGB, `0` when the payload says |
 | `0x20` | `0` | — |
-| `0x24` | `12` | layout: `9` a vector, `12` an image, `1003` a part of an atlas, `1004` an atlas, `1009` a colour, `1000` a data file, `1010` the sizes of an icon, `1017` a drawing of a symbol |
+| `0x24` | `12` | layout: `9` a vector, `12` an image, `1003` a part of an atlas, `1004` an atlas, `1005` the names in an atlas, `1009` a colour, `1000` a data file, `1010` the sizes of an icon, `1017` a drawing of a symbol |
 | `0x28` | `sample.png` | the source file name, in 128 bytes that end with a zero |
 | `0xa8` | table | the attribute table below |
 | … | `MLEC` | the pixel payload below |
@@ -231,6 +231,34 @@ does not look at an appearance, a scale or a language. Of two files for the same
 first one. A HEIC file is there twice, with `2` for attribute `25` in the second key, which is the same
 in everything else. `paron` writes it once.
 
+### A sprite atlas
+
+The images of an atlas share one picture for each scale, device and appearance. There are three kinds
+of rendition:
+
+* **The picture**: layout `1004`, element `9`, part `181`, and the name
+  `ZZZZExplicitlyPackedAsset-<scale>.0.0-gamut0`. Its payload is the one of an image. Record `1012`
+  has the number of images, `0`, and for each image six zeros, `1.0`, the length of its key in bytes,
+  and the key. A key is a list of pairs, an attribute and its value as `u16`, and ends with a pair of
+  zeros. The records `1020`, `1021` and `1022` have the number of images and the same bytes for each.
+* **The names**: layout `1005`, element `9`, part `127`, scale 1, and no payload. Record `1013` has
+  the number of names, `0`, and each name after its length. The order does not look at capital
+  letters. `actool` leaves this rendition out when an image set or a data set has the name of the
+  atlas.
+* **An image**: layout `1003` and the key of any image, but no payload. Record `1010` leads to the
+  picture: `KLNI`, `0`, the column, the row, the width and the height as `u32`, then `12` as `u16`, the
+  length of the key of the picture, and that key. **The rows count from below.** Columns and rows at
+  the edges that show nothing are not in the picture. The size in the prologue is the one that is
+  left, record `1001` has the whole size, and record `1011` has `0`, the whole size, the columns cut
+  off at the left, the rows cut off at the top, and the size that is left.
+
+When the images need more than one picture, attribute `8` numbers them from 0. It comes after `9` in
+`KEYFORMAT`. There are two empty pixels around each image. Where an image goes and when a new picture
+begins is free, and `paron` does it in its own way: rows of images, the highest ones first, and no side
+over 2048 pixels unless an image is longer itself. `actool` decodes a JPEG for the picture, and
+leaves a HEIC outside, as an image by itself. For a target before iOS 13 it writes everything twice,
+with attribute `25`, which `paron` does not.
+
 ### A symbol
 
 A symbol set has templates. A template is one SVG with a drawing for each weight and size: a group with
@@ -286,7 +314,7 @@ variables; a rewrite zero-fills it, and the result loads.
 appearance, `13` language, `12` scale, `15` device (`0` any, `1` iPhone,
 `2` iPad, `4` CarPlay, `6` the App Store), `16` screen size, `9` icon size (only when
 there is an icon), `24` gamut (`1` Display P3, only when there is such a rendition), `17`
-identifier, `1` element (`85`) and `2` part (`181` an image or a data file, `42` a vector, `59` a symbol, `217` a
+identifier, `1` element (`85`, or `9` for a sprite atlas) and `2` part (`181` an image or a data file, `42` a vector, `59` a symbol, `217` a
 colour, `220` an icon, `218` the sizes of an icon).
 
 With a symbol there are three more: `26` weight (`1` Ultralight to `9` Black) and `27` size (`1` small to
@@ -320,9 +348,9 @@ known. It does not have to be: the system finds the identifier in `FACETKEYS` an
 for it in `RENDITIONS`, and never computes it. This was checked in the simulator with
 the fixture. Changed to another value in both tables, the copy of the keys included, the
 image loads; changed in only one, `imageNamed:` returns nil. So `car_writer` numbers the
-assets from 1, and two names never share an identifier. An image set, a data set, a symbol set and a colour
-set of the same name are one name with one identifier. Its part in `FACETKEYS` is the one of the first of
-them, in this order.
+assets from 1, and two names never share an identifier. An image set, a data set, a sprite atlas, a symbol
+set and a colour set of the same name are one name with one identifier. Its part in `FACETKEYS` is the
+one of the first of them, in this order. An atlas has its element there, and no part.
 
 ### App icons
 

@@ -1,26 +1,28 @@
 //! Compiling asset catalogues, `.xcassets`, into an `Assets.car`.
 //!
-//! Image sets, data sets, symbol sets, colour sets and the app icon compile. An image this cannot
-//! encode ships as a loose file instead, because `imageNamed:` also looks for a file of the
-//! requested name in the bundle: `Photo.imageset` with a 2x image becomes `Photo@2x.png`.
-//! Content that cannot reach the app either way, such as a sprite atlas, is named in a
-//! warning.
+//! Image sets, sprite atlases, data sets, symbol sets, colour sets and the app icon compile. An
+//! image this cannot encode ships as a loose file instead, because `imageNamed:` also looks for a
+//! file of the requested name in the bundle: `Photo.imageset` with a 2x image becomes
+//! `Photo@2x.png`. Content that cannot reach the app either way, such as a texture set, is named
+//! in a warning.
 
 use std::collections::{BTreeMap, BTreeSet, btree_map};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::assets::atlas::{self, Sprite};
 use crate::assets::car_writer::{self, Appearance, Asset, Direction, Part, Variant};
 use crate::assets::color;
 use crate::assets::file_types;
 use crate::assets::icon_composer;
 use crate::assets::rendition::{
-    self, ImageFile, ImageKind, Intent, Origin, SymbolRendering, VectorKind,
+    self, ImageFile, ImageKind, Intent, Origin, Picture, SymbolRendering, VectorKind,
 };
 use crate::formats::json::{self, Json};
 use crate::formats::{heif, jpeg, png};
-use vector::Drawing;
+use unicode_normalization::UnicodeNormalization;
 use vector::symbol::{self, Symbol};
+use vector::{Bitmap, Drawing};
 
 /// The files of the app icon that are beside `Assets.car`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -97,6 +99,7 @@ pub fn compile(catalogs: &[PathBuf], options: Options<'_>) -> Result<Compiled, S
         options,
         assets: BTreeMap::new(),
         names: BTreeSet::new(),
+        atlases: BTreeMap::new(),
         data_sets: BTreeMap::new(),
         symbol_sets: BTreeMap::new(),
         color_sets: BTreeMap::new(),
@@ -117,6 +120,7 @@ pub fn compile(catalogs: &[PathBuf], options: Options<'_>) -> Result<Compiled, S
     compiler.data_sets()?;
     compiler.symbol_sets()?;
     compiler.color_sets()?;
+    compiler.sprite_atlases()?;
     if !compiler.assets.is_empty() {
         let assets: Vec<Asset> = compiler.assets.into_values().collect();
         let minimum_os = options.minimum_os.unwrap_or_default();
@@ -131,6 +135,8 @@ struct Compiler<'a> {
     assets: BTreeMap<String, Asset>,
     /// The image sets seen so far, compiled or loose.
     names: BTreeSet<String>,
+    /// The images of the sprite atlases, by the name of the atlas.
+    atlases: BTreeMap<String, Vec<Sprite>>,
     /// The data sets, by name.
     data_sets: BTreeMap<String, PathBuf>,
     /// The symbol sets, by name.
@@ -203,7 +209,10 @@ impl Compiler<'_> {
                 );
             }
             match extension.as_str() {
-                "imageset" => self.image_set(&path, format!("{prefix}{stem}"))?,
+                "imageset" => {
+                    self.image_set(&path, format!("{prefix}{stem}"), None)?;
+                }
+                "spriteatlas" => self.sprite_atlas(&path, prefix, &stem)?,
                 "appiconset" => self.icon_sets.push(path),
                 "dataset" | "symbolset" | "colorset" => {
                     let (kind, sets) = match extension.as_str() {
@@ -246,7 +255,104 @@ impl Compiler<'_> {
         Ok(())
     }
 
-    fn image_set(&mut self, set: &Path, name: String) -> Result<(), String> {
+    /// Read a sprite atlas, whose images compile together at the end.
+    fn sprite_atlas(&mut self, folder: &Path, prefix: &str, stem: &str) -> Result<(), String> {
+        let read = |error| format!("{}: {error}", folder.display());
+        let name = format!("{prefix}{stem}");
+        let contents = contents(folder)?;
+        let namespace = contents
+            .get("properties")
+            .and_then(|properties| properties.get("provides-namespace"));
+        let prefix = match namespace {
+            Some(Json::Bool(true)) => format!("{name}/"),
+            _ => prefix.to_string(),
+        };
+        let mut sprites = Vec::new();
+        let is_second = self.atlases.contains_key(&name);
+        if is_second {
+            self.warn(
+                folder,
+                &format!(
+                    "another sprite atlas is called `{name}`: the images of this one are not in \
+                     an atlas"
+                ),
+            );
+        }
+        let mut paths = fs::read_dir(folder)
+            .map_err(read)?
+            .map(|entry| entry.map(|entry| entry.path()))
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(read)?;
+        paths.sort();
+        for path in paths.into_iter().filter(|path| path.is_dir()) {
+            if extension(&path) != "imageset" {
+                self.warn(
+                    &path,
+                    "a sprite atlas has only image sets, also in Xcode: left out",
+                );
+                continue;
+            }
+            let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+            let sprites = (!is_second).then_some(&mut sprites);
+            self.image_set(&path, format!("{prefix}{stem}"), sprites)?;
+        }
+        if !sprites.is_empty() {
+            self.atlases.insert(name, sprites);
+        }
+        Ok(())
+    }
+
+    /// Compile the sprite atlases, once the names of all assets are known.
+    fn sprite_atlases(&mut self) -> Result<(), String> {
+        let atlases = std::mem::take(&mut self.atlases);
+        for (name, sprites) in &atlases {
+            for name in sprites.iter().map(|sprite| &sprite.name).chain([name]) {
+                self.asset(name.clone());
+            }
+        }
+        let identifiers = car_writer::identifiers(self.assets.keys().map(String::as_str))?;
+        let mut compiled = Vec::new();
+        for (name, sprites) in &atlases {
+            compiled.extend(atlas::compile(name, sprites, &identifiers));
+            // `actool` leaves out this list when an image or a data file has the same name.
+            let mut renditions = self.assets[name].renditions.iter();
+            if renditions.any(|(variant, _)| variant.part == Part::Image)
+                || sprites.iter().any(|sprite| sprite.name == *name)
+            {
+                continue;
+            }
+            let names = sprites.iter().map(|sprite| sprite.name.nfd().collect());
+            let mut names: Vec<String> = names.collect();
+            names.sort_by_key(|name| (name.to_lowercase(), name.clone()));
+            names.dedup();
+            let variant = Variant {
+                part: Part::AtlasNames,
+                scale: 1,
+                ..Variant::default()
+            };
+            compiled.push((name.clone(), variant, rendition::atlas_names(&names)));
+        }
+        for (name, variant, chunk) in compiled {
+            self.asset(name).renditions.push((variant, chunk));
+        }
+        Ok(())
+    }
+
+    /// The asset `name`, a new one if there is none.
+    fn asset(&mut self, name: String) -> &mut Asset {
+        self.assets.entry(name.clone()).or_insert(Asset {
+            name,
+            renditions: Vec::new(),
+        })
+    }
+
+    /// Compile an image set. The images for a sprite atlas go to `sprites`.
+    fn image_set(
+        &mut self,
+        set: &Path,
+        name: String,
+        mut sprites: Option<&mut Vec<Sprite>>,
+    ) -> Result<(), String> {
         let contents = contents(set)?;
         if !self.names.insert(name.clone()) {
             self.warn(
@@ -312,19 +418,36 @@ impl Compiler<'_> {
             _ => Intent::Automatic,
         };
         let encoded = if self.options.in_car.is_empty() {
-            encode_images(&chosen, intent, keeps_vector)
+            encode_images(&chosen, intent, keeps_vector, sprites.is_some())
         } else if chosen.is_empty() {
             return Ok(());
         } else {
             Err("the app has an Assets.car that was compiled elsewhere".to_string())
         };
         match encoded {
-            Ok((renditions, warnings)) => {
+            Ok((images, warnings)) => {
                 for warning in warnings {
                     self.warn(set, &warning);
                 }
+                if sprites.is_some() && intent != Intent::Automatic {
+                    self.warn(set, "template rendering is not supported in a sprite atlas");
+                }
+                let mut renditions = Vec::new();
+                for (variant, image) in images {
+                    match (image, sprites.as_deref_mut()) {
+                        (Image::Picture(picture), Some(sprites)) => sprites.push(Sprite {
+                            name: name.clone(),
+                            variant,
+                            picture,
+                        }),
+                        (Image::Picture(picture), None) => {
+                            renditions.push((variant, picture.chunk()));
+                        }
+                        (Image::File(chunk), _) => renditions.push((variant, chunk)),
+                    }
+                }
                 if !renditions.is_empty() {
-                    self.assets.insert(name.clone(), Asset { name, renditions });
+                    self.asset(name).renditions.extend(renditions);
                 }
             }
             Err(error) => self.loose_images(set, &name, &chosen, &error),
@@ -532,7 +655,7 @@ impl Compiler<'_> {
              and only Assets.car has it",
         );
         let side = icon_composer::SIDE;
-        let bitmap = rendition::bitmap(
+        let chunk = rendition::bitmap(
             side.into(),
             side.into(),
             &picture.pixels,
@@ -547,7 +670,7 @@ impl Compiler<'_> {
                 scale: 1,
                 ..Variant::default()
             },
-            bitmap,
+            chunk,
         };
         let renditions = icon_renditions(&name, vec![image]);
         self.add_icon(path, name.clone(), renditions);
@@ -593,10 +716,7 @@ impl Compiler<'_> {
                 );
                 continue;
             }
-            let asset = self.assets.entry(name.clone()).or_insert(Asset {
-                name,
-                renditions: Vec::new(),
-            });
+            let asset = self.asset(name);
             for (variant, entry) in chosen {
                 if asset.renditions.iter().any(|(other, _)| *other == variant) {
                     return Err(format!(
@@ -741,11 +861,7 @@ impl Compiler<'_> {
                 }));
             }
             if !renditions.is_empty() {
-                let asset = self.assets.entry(name.clone()).or_insert(Asset {
-                    name,
-                    renditions: Vec::new(),
-                });
-                asset.renditions.extend(renditions);
+                self.asset(name).renditions.extend(renditions);
             }
         }
         Ok(())
@@ -877,11 +993,7 @@ impl Compiler<'_> {
             if is_in_car {
                 continue;
             }
-            let asset = self.assets.entry(name.clone()).or_insert(Asset {
-                name,
-                renditions: Vec::new(),
-            });
-            asset.renditions.extend(colors);
+            self.asset(name).renditions.extend(colors);
         }
         Ok(())
     }
@@ -955,8 +1067,7 @@ impl Compiler<'_> {
 pub(super) fn is_other_set(extension: &str) -> bool {
     matches!(
         extension,
-        "spriteatlas"
-            | "launchimage"
+        "launchimage"
             | "brandassets"
             | "stickerpack"
             | "stickersequence"
@@ -1080,15 +1191,27 @@ fn special_case(json: &Json) -> Option<&str> {
     })
 }
 
-/// The renditions of an image set, and what to warn about.
+/// An image of a set.
+enum Image {
+    /// It can also be a part of a sprite atlas.
+    Picture(Picture),
+    /// The rendition of a file that the system decodes.
+    File(Vec<u8>),
+}
+
+type Images = Vec<(Variant, Image)>;
+
+/// The images of an image set, and what to warn about.
 fn encode_images(
     chosen: &BTreeMap<Variant, Entry<'_>>,
     intent: Intent,
     keeps_vector: bool,
-) -> Result<(Renditions, Vec<String>), String> {
-    let mut images: BTreeMap<Variant, Vec<u8>> = BTreeMap::new();
+    is_for_atlas: bool,
+) -> Result<(Images, Vec<String>), String> {
+    let mut warnings = Vec::new();
+    let mut images: BTreeMap<Variant, Image> = BTreeMap::new();
     let mut drawings: BTreeMap<Variant, (&Entry<'_>, Drawing)> = BTreeMap::new();
-    let mut vectors: BTreeMap<Variant, Vec<u8>> = BTreeMap::new();
+    let mut vectors: BTreeMap<Variant, Image> = BTreeMap::new();
     for (&variant, entry) in chosen {
         let named = |error: String| format!("{}: {error}", entry.file);
         let bytes = fs::read(&entry.path).map_err(|error| named(error.to_string()))?;
@@ -1097,7 +1220,14 @@ fn encode_images(
                 is_drawn: false,
                 keeps_vector,
             };
-            let image = encode_image(entry, &bytes, intent, origin).map_err(named)?;
+            let image = encode_image(entry, bytes, intent, origin, is_for_atlas).map_err(named)?;
+            if is_for_atlas && matches!(image, Image::File(_)) {
+                warnings.push(format!(
+                    "{} is an image by itself, not a part of the atlas: only a PNG and a JPEG that \
+                     is upright and has sRGB colours can be one",
+                    entry.file
+                ));
+            }
             images.insert(variant, image);
             continue;
         };
@@ -1113,7 +1243,8 @@ fn encode_images(
                 ..variant
             }
         };
-        vectors.insert(place, rendition::vector_file(kind, &bytes, entry.file));
+        let file = rendition::vector_file(kind, &bytes, entry.file);
+        vectors.insert(place, Image::File(file));
         let drawing = match kind {
             VectorKind::Svg => Drawing::svg(&bytes),
             VectorKind::Pdf => Drawing::pdf(bytes),
@@ -1121,7 +1252,6 @@ fn encode_images(
         drawings.insert(variant, (entry, drawing.map_err(named)?));
     }
 
-    let mut warnings = Vec::new();
     for (&variant, (entry, drawing)) in &drawings {
         let at = |scale| Variant { scale, ..variant };
         // `actool` looks in this order for the drawing of a scale that has no file.
@@ -1137,20 +1267,17 @@ fn encode_images(
             let bitmap = drawing
                 .draw(scale)
                 .map_err(|error| format!("{}: {error}", entry.file))?;
-            let origin = Origin {
-                is_drawn: true,
-                keeps_vector,
-            };
-            let image = rendition::bitmap(
-                bitmap.width,
-                bitmap.height,
-                &bitmap.pixels,
+            let picture = Picture {
+                bitmap,
                 intent,
-                origin,
-                scale.into(),
-                entry.file,
-            );
-            images.insert(at(scale), image);
+                origin: Origin {
+                    is_drawn: true,
+                    keeps_vector,
+                },
+                scale: scale.into(),
+                source: entry.file.to_string(),
+            };
+            images.insert(at(scale), Image::Picture(picture));
         }
         let turned = (keeps_vector && drawing.is_turned())
             .then_some("its page has a rotation, which the system adds when it draws the vector");
@@ -1177,45 +1304,51 @@ fn vector_kind(entry: &Entry<'_>, bytes: &[u8]) -> Option<VectorKind> {
 
 fn encode_image(
     entry: &Entry<'_>,
-    bytes: &[u8],
+    bytes: Vec<u8>,
     intent: Intent,
     origin: Origin,
-) -> Result<Vec<u8>, String> {
+    is_for_atlas: bool,
+) -> Result<Image, String> {
     let scale = entry.variant.scale.into();
-    let file = if bytes.starts_with(jpeg::SIGNATURE) {
-        let jpeg = jpeg::inspect(bytes)?;
+    let picture = |bitmap| {
+        Image::Picture(Picture {
+            bitmap,
+            intent,
+            origin,
+            scale,
+            source: entry.file.to_string(),
+        })
+    };
+    let (kind, width, height, orientation) = if bytes.starts_with(jpeg::SIGNATURE) {
+        let jpeg = jpeg::inspect(&bytes)?;
         if !matches!(jpeg.components, 1 | 3) {
             return Err("a JPEG in print colours is not supported".to_string());
         }
-        Some(ImageFile {
-            kind: ImageKind::Jpeg,
-            width: jpeg.width,
-            height: jpeg.height,
-            orientation: jpeg.orientation,
-            bytes,
-        })
-    } else if heif::is_heif(bytes) {
-        let heic = heif::inspect(bytes)?;
-        Some(ImageFile {
-            kind: ImageKind::Heic,
-            width: heic.width,
-            height: heic.height,
-            orientation: heic.orientation,
-            bytes,
-        })
+        if is_for_atlas && jpeg.srgb && jpeg.orientation == 1 {
+            let drawing = Drawing::image(bytes, jpeg.width, jpeg.height)?;
+            return Ok(picture(drawing.draw(1)?));
+        }
+        (ImageKind::Jpeg, jpeg.width, jpeg.height, jpeg.orientation)
+    } else if heif::is_heif(&bytes) {
+        let heic = heif::inspect(&bytes)?;
+        (ImageKind::Heic, heic.width, heic.height, heic.orientation)
     } else {
-        None
+        let image = decode(&bytes)?;
+        if !image.srgb {
+            return Err("colours other than sRGB are not supported".to_string());
+        }
+        return Ok(picture(bitmap(&image)));
     };
-    if let Some(file) = file {
-        return Ok(rendition::image_file(
-            &file, intent, origin, scale, entry.file,
-        ));
-    }
-    let image = decode(bytes)?;
-    if !image.srgb {
-        return Err("colours other than sRGB are not supported".to_string());
-    }
-    Ok(bitmap(&image, intent, origin, scale, entry.file))
+    let file = ImageFile {
+        kind,
+        width,
+        height,
+        orientation,
+        bytes: &bytes,
+    };
+    Ok(Image::File(rendition::image_file(
+        &file, intent, origin, scale, entry.file,
+    )))
 }
 
 fn decode(bytes: &[u8]) -> Result<png::Png, String> {
@@ -1225,8 +1358,9 @@ fn decode(bytes: &[u8]) -> Result<png::Png, String> {
     png::decode(bytes)
 }
 
-fn bitmap(image: &png::Png, intent: Intent, origin: Origin, scale: u32, source: &str) -> Vec<u8> {
-    let pixels: Vec<[u8; 4]> = image
+/// The pixels in the order of the catalogue, alpha premultiplied.
+fn bitmap(image: &png::Png) -> Bitmap {
+    let pixels = image
         .pixels
         .iter()
         .map(|&[red, green, blue, alpha]| {
@@ -1239,15 +1373,11 @@ fn bitmap(image: &png::Png, intent: Intent, origin: Origin, scale: u32, source: 
             ]
         })
         .collect();
-    rendition::bitmap(
-        image.width,
-        image.height,
-        &pixels,
-        intent,
-        origin,
-        scale,
-        source,
-    )
+    Bitmap {
+        width: image.width,
+        height: image.height,
+        pixels,
+    }
 }
 
 type Renditions = Vec<(Variant, Vec<u8>)>;
@@ -1257,7 +1387,7 @@ struct IconImage {
     /// An iPad icon has 83.5 points.
     half_points: u32,
     variant: Variant,
-    bitmap: Vec<u8>,
+    chunk: Vec<u8>,
 }
 
 /// The renditions of an app icon, and what to warn about.
@@ -1278,13 +1408,14 @@ fn encode_icon(name: &str, entries: &[Entry<'_>]) -> Result<(Renditions, Vec<Str
         images.push(IconImage {
             half_points: (points * 2.0) as u32,
             variant: entry.variant,
-            bitmap: bitmap(
-                &image,
-                Intent::Original,
-                Origin::default(),
-                entry.variant.scale.into(),
-                entry.file,
-            ),
+            chunk: Picture {
+                bitmap: bitmap(&image),
+                intent: Intent::Original,
+                origin: Origin::default(),
+                scale: entry.variant.scale.into(),
+                source: entry.file.to_string(),
+            }
+            .chunk(),
         });
     }
     Ok((icon_renditions(name, images), warnings))
@@ -1314,7 +1445,7 @@ fn icon_renditions(name: &str, images: Vec<IconImage>) -> Renditions {
                 ..image.variant
             };
             let place = renditions.entry(variant);
-            place.or_insert_with(|| image.bitmap.clone());
+            place.or_insert_with(|| image.chunk.clone());
             let list = lists.entry(idiom).or_default();
             list.insert([u32::from(index), size / 2, size / 2]);
         }
@@ -1885,6 +2016,136 @@ mod tests {
             error.contains("an image set is called `Star` too"),
             "{error}"
         );
+    }
+
+    /// The names, and what each rendition is.
+    fn parts(compiled: &Compiled) -> (Vec<String>, Vec<(u16, u16)>) {
+        let data = compiled.car.as_deref().expect("a catalogue");
+        let car = Car::parse(data).unwrap();
+        let tree = car.tree_of(data, "RENDITIONS").unwrap();
+        let leaf = car.leaf(data, tree.child as usize).unwrap();
+        let keys = leaf.indices.iter().map(|(_, key)| {
+            let key = car.block_of(data, *key as usize);
+            let last = |back: usize| {
+                let at = key.len() - back * 2;
+                u16::from_le_bytes([key[at], key[at + 1]])
+            };
+            (last(2), last(1))
+        });
+        let mut keys: Vec<(u16, u16)> = keys.collect();
+        keys.sort_unstable();
+        (summary(compiled).0, keys)
+    }
+
+    const IMAGE: (u16, u16) = (85, 181);
+    const ATLAS: (u16, u16) = (9, 181);
+    const ATLAS_NAMES: (u16, u16) = (9, 127);
+
+    #[test]
+    fn a_sprite_atlas_has_its_images_and_their_names() {
+        let catalog = catalog("sprite_atlas");
+        let one = r#"{"images":[{"filename":"a.png","idiom":"universal"}]}"#;
+        let named = r#"{"properties":{"provides-namespace":true}}"#;
+        add(&catalog, "Sprites.spriteatlas", "{}", &[]);
+        let two = r#"{"images":[{"filename":"a.png","idiom":"iphone","scale":"2x"},
+                               {"filename":"a.png","idiom":"ipad","scale":"2x"}]}"#;
+        add(
+            &catalog,
+            "Sprites.spriteatlas/Ball.imageset",
+            one,
+            &["a.png"],
+        );
+        add(
+            &catalog,
+            "Sprites.spriteatlas/Flag.imageset",
+            two,
+            &["a.png"],
+        );
+        add(&catalog, "World.spriteatlas", named, &[]);
+        add(&catalog, "World.spriteatlas/Ball.imageset", one, &["a.png"]);
+        let compiled = compile_one(&catalog, Options::default());
+        assert!(compiled.warnings.is_empty(), "{:?}", compiled.warnings);
+        let (names, parts) = parts(&compiled);
+        assert_eq!(names, ["Ball", "Flag", "Sprites", "World", "World/Ball"]);
+        // A picture for each device, and one for any of them.
+        let expected = [&[ATLAS_NAMES; 2][..], &[ATLAS; 4], &[IMAGE; 4]].concat();
+        assert_eq!(parts, expected);
+        let car = compiled.car.unwrap();
+        let has = |list: &[u8]| car.windows(list.len()).any(|bytes| bytes == list);
+        assert!(has(b"\x02\0\0\0\0\0\0\0\x04\0\0\0Ball\x04\0\0\0Flag"));
+        assert!(has(b"\x01\0\0\0\0\0\0\0\x0a\0\0\0World/Ball"));
+    }
+
+    #[test]
+    fn what_is_not_in_a_sprite_atlas_is_named() {
+        let catalog = catalog("sprite_atlas_left_out");
+        let one = r#"{"images":[{"filename":"a.png","idiom":"universal"}]}"#;
+        let template = r#"{"images":[{"filename":"a.png","idiom":"universal"}],
+                           "properties":{"template-rendering-intent":"template"}}"#;
+        let photo = r#"{"images":[{"filename":"a.jpg","idiom":"universal"}]}"#;
+        add(&catalog, "A.spriteatlas", "{}", &[]);
+        add(&catalog, "A.spriteatlas/Folder", "{}", &[]);
+        add(
+            &catalog,
+            "A.spriteatlas/Ball.imageset",
+            template,
+            &["a.png"],
+        );
+        add(&catalog, "A.spriteatlas/Photo.imageset", photo, &[]);
+        add(&catalog, "A.spriteatlas/Turned.imageset", photo, &[]);
+        let picture = fs::read(crate::test_fixtures::fixture("AssetsSample/photo.jpg")).unwrap();
+        let file = |set: &str| catalog.join("A.spriteatlas").join(set).join("a.jpg");
+        fs::write(file("Photo.imageset"), &picture).unwrap();
+        let turn = b"\xff\xe1\0\x22Exif\0\0MM\0*\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0\x06\0\0\0\0\0\0";
+        let turned = [&picture[..2], turn, &picture[2..]].concat();
+        fs::write(file("Turned.imageset"), turned).unwrap();
+        add(&catalog, "B/A.spriteatlas", "{}", &[]);
+        add(&catalog, "B/A.spriteatlas/Flag.imageset", one, &["a.png"]);
+        let compiled = compile_one(&catalog, Options::default());
+        assert_eq!(
+            warnings(&compiled),
+            [
+                "A.spriteatlas/Ball.imageset: template rendering is not supported in a sprite atlas",
+                "A.spriteatlas/Folder: a sprite atlas has only image sets, also in Xcode: left out",
+                "A.spriteatlas/Turned.imageset: a.jpg is an image by itself, not a part of the \
+                 atlas: only a PNG and a JPEG that is upright and has sRGB colours can be one",
+                "B/A.spriteatlas: another sprite atlas is called `A`: the images of this one are \
+                 not in an atlas",
+            ]
+        );
+        let (names, parts) = parts(&compiled);
+        assert_eq!(names, ["A", "Ball", "Flag", "Photo", "Turned"]);
+        assert_eq!(parts, [ATLAS_NAMES, ATLAS, IMAGE, IMAGE, IMAGE, IMAGE]);
+    }
+
+    #[test]
+    fn the_names_in_a_sprite_atlas_have_the_form_and_the_order_of_actool() {
+        let catalog = catalog("sprite_atlas_order");
+        let one = r#"{"images":[{"filename":"a.png","idiom":"universal"}]}"#;
+        add(&catalog, "S.spriteatlas", "{}", &[]);
+        for name in ["zeta", "\u{e9}", "c2", "c10", "a", "B"] {
+            let set = format!("S.spriteatlas/{name}.imageset");
+            add(&catalog, &set, one, &["a.png"]);
+        }
+        let car = compile_one(&catalog, Options::default()).car.unwrap();
+        let list = b"\x06\0\0\0\0\0\0\0\x01\0\0\0a\x01\0\0\0B\x03\0\0\0c10\x02\0\0\0c2\x03\0\0\0e\xcc\x81\x04\0\0\0zeta";
+        assert!(car.windows(list.len()).any(|bytes| bytes == list));
+    }
+
+    #[test]
+    fn a_sprite_atlas_can_have_the_name_of_an_image() {
+        let catalog = catalog("sprite_atlas_name");
+        let one = r#"{"images":[{"filename":"a.png","idiom":"universal"}]}"#;
+        for (atlas, sprite) in [("Ball", "Ball"), ("Flag", "Star")] {
+            add(&catalog, &format!("{atlas}.spriteatlas"), "{}", &[]);
+            let set = format!("{atlas}.spriteatlas/{sprite}.imageset");
+            add(&catalog, &set, one, &["a.png"]);
+        }
+        add(&catalog, "Flag.imageset", one, &["a.png"]);
+        // As with `actool`, there is no list of the names then.
+        let (names, parts) = parts(&compile_one(&catalog, Options::default()));
+        assert_eq!(names, ["Ball", "Flag", "Star"]);
+        assert_eq!(parts, [ATLAS, ATLAS, IMAGE, IMAGE, IMAGE]);
     }
 
     #[test]
