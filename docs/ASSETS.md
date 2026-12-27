@@ -129,7 +129,8 @@ takes from Xcode's atlas. The build gives a warning.
 
 Two things are not the same as in the folder that Xcode makes:
 
-* The images are at other places in the large pictures.
+* The images are at other places in the large pictures. Xcode also turns an image on its side when it fits better so.
+  `paron` does not, so a few atlases have more pictures.
 * Each picture has a number of its own, such as `Coins.1.png` and `Coins.2@2x.png`. Xcode begins again for each
   ending: `Coins.1.png` and `Coins.1@2x.png`. SpriteKit then takes the second one in the place of the first one, so an
   image that is only there for 1x shows a part of another image. With `paron` it shows the right one.

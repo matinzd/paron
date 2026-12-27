@@ -243,7 +243,7 @@ An `Assets.car` compiled on a Mac has none of these limits ([more](ASSETS.md)).
   build. An image of an atlas that is not sRGB is read as sRGB, with a warning. These images
   stop it, and Xcode takes them: a file of another format with a name that ends in `.png` or `.jpg`,
   such as a GIF or a HEIC file, and a JPEG in print colours, with arithmetic coding, or with missing
-  or extra bytes. Only the marker of its end can be missing.
+  or extra bytes. Only the marker of its end can be missing, and not in a progressive one.
 * **The scenes in a `.scnassets` folder** are copied and not converted, with a warning. Xcode
   makes them load faster, and changes a `.dae` file into a form that iOS can read.
 * **A string catalogue with substitutions** (`%#@files@`) stops the build.

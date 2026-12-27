@@ -150,9 +150,12 @@ fn decode(bytes: &[u8]) -> Result<(Bitmap, bool), String> {
             return Err("a JPEG in print colours is not supported".to_string());
         }
         // Xcode takes a file whose last marker is missing. The decoder needs one, and reads nothing
-        // after the first.
-        let whole = [bytes, b"\xff\xd9"].concat();
-        return Ok((vector::jpeg(&whole)?, facts.srgb));
+        // after the first. In a progressive file, it is the only sign that no part is missing.
+        let end: &[u8] = match facts.is_progressive {
+            true => b"",
+            false => b"\xff\xd9",
+        };
+        return Ok((vector::jpeg(&[bytes, end].concat())?, facts.srgb));
     }
     if !bytes.starts_with(png::SIGNATURE) {
         return Err("the file is neither a PNG nor a JPEG image".to_string());
@@ -462,6 +465,10 @@ mod tests {
         assert_eq!(end, b"\xff\xd9");
         assert_eq!(decode(start).unwrap().0.pixels, whole.pixels);
         decode(&photo[..photo.len() * 3 / 4]).unwrap_err();
+        // A part of this one is a whole image too, but not a sharp one.
+        let photo = fs::read(fixture("AssetsSample/progressive.jpg")).unwrap();
+        decode(&photo).unwrap();
+        decode(&photo[..photo.len() - 2]).unwrap_err();
     }
 
     /// `TextureAtlas` writes a semicolon in two ways.
