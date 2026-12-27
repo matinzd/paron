@@ -1209,20 +1209,25 @@ fn appearance(json: &Json) -> Result<Appearance, &str> {
 }
 
 /// The appearance that an app icon is for, or the one that is not supported. As with `actool`,
-/// a dark icon can also ask for a high contrast, which changes nothing.
+/// the last `luminosity` counts, and an unknown one is never ignored. Another kind next to it,
+/// such as a high contrast, changes nothing.
 fn icon_appearance(json: &Json) -> Result<Appearance, &str> {
-    let values = || {
-        list(json, "appearances")
-            .map(|appearance| text(appearance, "value").unwrap_or("appearances"))
-    };
-    let is = |wanted| values().any(|value| value == wanted);
-    if is("dark") {
-        Ok(Appearance::Dark)
-    } else if is("tinted") {
-        Ok(Appearance::Tinted)
-    } else {
-        values().next().map_or(Ok(Appearance::Any), Err)
+    let mut look = None;
+    let mut other = None;
+    for appearance in list(json, "appearances") {
+        let value = text(appearance, "value");
+        if text(appearance, "appearance") != Some("luminosity") || value.is_none() {
+            other = other.or(Some(value.unwrap_or("appearances")));
+            continue;
+        }
+        look = match value {
+            Some("dark") => Some(Ok(Appearance::Dark)),
+            Some("tinted") => Some(Ok(Appearance::Tinted)),
+            Some("light") => Some(Err("light")),
+            _ => return Err(value.unwrap_or_default()),
+        };
     }
+    look.unwrap_or(other.map_or(Ok(Appearance::Any), Err))
 }
 
 /// The images for a loose file, which the system cannot choose by an appearance.
@@ -2579,6 +2584,38 @@ mod tests {
         assert_eq!(keys, expected);
         let has = |name: &[u8]| data.windows(name.len()).any(|bytes| bytes == name);
         assert!(has(b"ISAppearanceTintable") && has(b"UIAppearanceDark"));
+    }
+
+    /// Measured with `actool`.
+    #[test]
+    fn an_icon_has_the_last_luminosity_it_names() {
+        let look = |values: &[(&str, &str)]| {
+            let values = values
+                .iter()
+                .map(|(kind, value)| format!(r#"{{"appearance":"{kind}","value":"{value}"}}"#));
+            let values = values.collect::<Vec<_>>().join(",");
+            let json = json::parse(&format!(r#"{{"appearances":[{values}]}}"#)).unwrap();
+            icon_appearance(&json).map_err(str::to_string)
+        };
+        let [dark, tinted, light, blue] =
+            ["dark", "tinted", "light", "blue"].map(|value| ("luminosity", value));
+        let high = ("contrast", "high");
+        for (values, expected) in [
+            (&[][..], Ok(Appearance::Any)),
+            (&[dark], Ok(Appearance::Dark)),
+            (&[high, dark], Ok(Appearance::Dark)),
+            (&[tinted, high], Ok(Appearance::Tinted)),
+            (&[dark, tinted], Ok(Appearance::Tinted)),
+            (&[tinted, dark], Ok(Appearance::Dark)),
+            (&[light, dark], Ok(Appearance::Dark)),
+            (&[dark, light], Err("light")),
+            (&[dark, blue], Err("blue")),
+            (&[blue, dark], Err("blue")),
+            (&[high], Err("high")),
+            (&[("contrast", "dark")], Err("dark")),
+        ] {
+            assert_eq!(look(values), expected.map_err(str::to_string), "{values:?}");
+        }
     }
 
     #[test]
