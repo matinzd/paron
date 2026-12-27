@@ -99,11 +99,6 @@ const TYPES: &[(&str, &str, Rule)] = &[
         Rule::Missing("`realitytool`, which produces a .reality"),
     ),
     (
-        "atlas",
-        "folder.skatlas",
-        Rule::Missing("`TextureAtlas`, which produces a .atlasc"),
-    ),
-    (
         "skybox",
         "file.skybox",
         Rule::Missing("`realitytool`, which produces a .skybox"),
@@ -149,6 +144,7 @@ const TYPES: &[(&str, &str, Rule)] = &[
     ("proto", "sourcecode.protobuf", Rule::Unknown),
     ("xcassets", "folder.assetcatalog", Rule::Process),
     ("icon", "folder.iconcomposer.icon", Rule::Process),
+    ("atlas", "folder.skatlas", Rule::Process),
     ("storyboard", "file.storyboard", Rule::Process),
     ("xib", "file.xib", Rule::Process),
     ("strings", "text.plist.strings", Rule::Process),

@@ -90,6 +90,20 @@
         }
     }
 
+    // A texture atlas is a folder of images by itself, not a part of the asset catalogue.
+    SKTextureAtlas *coins = [SKTextureAtlas atlasNamed:@"Coins"];
+    left = 100;
+    for (NSString *name in @[ @"coin", @"tile" ]) {
+        SKTexture *texture = [coins textureNamed:name];
+        NSLog(@"texture: %@ %@", name, NSStringFromCGSize(texture.size));
+        UIImageView *view = [[UIImageView alloc] initWithFrame:CGRectMake(left, 710, 36, 40)];
+        view.image = [UIImage imageWithCGImage:texture.CGImage];
+        view.contentMode = UIViewContentModeScaleAspectFit;
+        view.backgroundColor = UIColor.systemGray5Color;
+        [controller.view addSubview:view];
+        left += 46;
+    }
+
     UILabel *label = [[UILabel alloc] initWithFrame:CGRectMake(20, 500, 335, 40)];
     // A literal, not NSLocalizedString: without a strings table the lookup returns
     // nil and the screen stays blank.

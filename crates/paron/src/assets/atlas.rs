@@ -12,7 +12,7 @@ use vector::Bitmap;
 
 /// The columns and rows without color around each image, so that none shows a part of
 /// another one when the system draws it larger.
-const GAP: u32 = 2;
+pub(super) const GAP: u32 = 2;
 
 /// The longest side of a picture, unless one image is longer.
 const LONGEST: u32 = 2048;
@@ -72,7 +72,7 @@ fn draw(sprites: &[&Sprite]) -> Vec<(Bitmap, Vec<(usize, Place)>)> {
         .map(|sprite| visible(&sprite.picture.bitmap))
         .collect();
     let sizes: Vec<[u32; 2]> = boxes.iter().map(|[_, size]| *size).collect();
-    let drawn = pack(&sizes).into_iter().map(|page| {
+    let drawn = pack(&sizes, LONGEST).into_iter().map(|page| {
         let [width, height] = page.size;
         let mut bitmap = Bitmap {
             width,
@@ -94,7 +94,7 @@ fn draw(sprites: &[&Sprite]) -> Vec<(Bitmap, Vec<(usize, Place)>)> {
 
 /// The first column and row of the smallest area with all that shows, and its size. An image
 /// that shows nothing keeps one pixel.
-fn visible(bitmap: &Bitmap) -> [[u32; 2]; 2] {
+pub(super) fn visible(bitmap: &Bitmap) -> [[u32; 2]; 2] {
     let (mut first, mut last) = ([u32::MAX; 2], [0; 2]);
     for (y, row) in (0..).zip(bitmap.pixels.chunks(bitmap.width as usize)) {
         for (x, pixel) in (0..).zip(row) {
@@ -111,7 +111,7 @@ fn visible(bitmap: &Bitmap) -> [[u32; 2]; 2] {
 }
 
 /// Copy the area of `size` that begins at the column and the row `first` to `at`.
-fn copy(from: &Bitmap, first: [u32; 2], size: [u32; 2], to: &mut Bitmap, at: [u32; 2]) {
+pub(super) fn copy(from: &Bitmap, first: [u32; 2], size: [u32; 2], to: &mut Bitmap, at: [u32; 2]) {
     let [width, height] = size;
     for row in 0..height {
         let start = |bitmap: &Bitmap, [x, y]: [u32; 2]| {
@@ -125,15 +125,15 @@ fn copy(from: &Bitmap, first: [u32; 2], size: [u32; 2], to: &mut Bitmap, at: [u3
 
 /// One picture of an atlas.
 #[derive(Debug, Default)]
-struct Page {
-    size: [u32; 2],
+pub(super) struct Page {
+    pub(super) size: [u32; 2],
     /// The images on it, by their index, with their first column and row.
-    places: Vec<(usize, [u32; 2])>,
+    pub(super) places: Vec<(usize, [u32; 2])>,
 }
 
 /// Put images of these sizes next to each other in rows, the highest ones first, and begin a
-/// new page when one is full.
-fn pack(sizes: &[[u32; 2]]) -> Vec<Page> {
+/// new page when one has a side of `longest`.
+pub(super) fn pack(sizes: &[[u32; 2]], longest: u32) -> Vec<Page> {
     let mut order: Vec<usize> = (0..sizes.len()).collect();
     order.sort_by_key(|&index| {
         let [width, height] = sizes[index];
@@ -144,7 +144,7 @@ fn pack(sizes: &[[u32; 2]]) -> Vec<Page> {
         .iter()
         .map(|[width, height]| u64::from(width + GAP) * u64::from(height + GAP))
         .sum();
-    let side = (area.isqrt() as u32 + GAP).min(LONGEST);
+    let side = (area.isqrt() as u32 + GAP).min(longest);
 
     let mut pages = vec![Page::default()];
     // Where the next image goes, and where the next row begins.
@@ -154,7 +154,7 @@ fn pack(sizes: &[[u32; 2]]) -> Vec<Page> {
         if at[0] > GAP && at[0] + width + GAP > side {
             at = [GAP, below];
         }
-        if at[1] > GAP && at[1] + height + GAP > LONGEST {
+        if at[1] > GAP && at[1] + height + GAP > longest {
             pages.push(Page::default());
             (at, below) = ([GAP; 2], GAP);
         }
@@ -269,7 +269,7 @@ mod tests {
             .map(|number| [number * 37 % 200 + 1, number * 91 % 300 + 1])
             .chain([[3000, 20], [20, 3000]])
             .collect();
-        let pages = pack(&sizes);
+        let pages = pack(&sizes, LONGEST);
         assert!(pages.len() > 2);
         let mut seen = vec![0; sizes.len()];
         for page in &pages {

@@ -15,6 +15,7 @@ HelloAssets	Assets.car	*Image Turned turned.heic universal 2x*	Xcode adds a HEIC
 HelloAssets	Assets.car	only Xcode: Image Drop *	Xcode adds pictures of a symbol in the sizes that apps use most. Without them, iOS draws the symbol itself, as for any other size (issue 197).
 HelloAssets	Assets.car	only Xcode: PackedImage *	The same pictures, put together in one.
 HelloAssets	Assets.car	PackedImage Sprites *: Xcode (*	The pictures of a sprite atlas are at other places in the large one, so it has another size (docs/CAR.md).
+HelloAssets	Coins.atlasc/*	*	The images of a texture atlas are at other places in the large picture (docs/ASSETS.md).
 HelloAssets	Assets.car	Icon Image AppIcon icon-tinted-180.png *: Xcode (*ColorModel Monochrome*	Xcode stores a picture with only gray pixels as gray, and Paron in colour (docs/CAR.md).
 HelloAssets	Assets.car	only Paron: *Image AppIcon *pad *	The app is only for iPhones, and Paron also stores the icon for an iPad (issue 197).
 HelloResources	Assets.car	only Xcode: PackedImage *	Xcode puts small pictures together in one. Paron writes each one by itself (issue 197).

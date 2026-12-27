@@ -1,5 +1,7 @@
 HelloAssets:
 Assets.car
+Coins.atlasc/Coins.1@3x.png
+Coins.atlasc/Coins.plist
 HelloAssets
 Info.plist
 PkgInfo

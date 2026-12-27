@@ -12,3 +12,4 @@ mod icon_composer;
 mod lzvn;
 pub mod rendition;
 pub mod symbols;
+pub mod texture_atlas;

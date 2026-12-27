@@ -235,8 +235,8 @@ An `Assets.car` compiled on a Mac has none of these limits ([more](ASSETS.md)).
 
 ## Other files that need a compiler of Apple
 
-* **Metal shaders, Core ML models, intent definitions and texture atlases**
-  stop the build, which names the compiler they need. So do the mapping models of Core Data, and
+* **Metal shaders, Core ML models and intent definitions** stop the build, which names the compiler
+  they need. So do the mapping models of Core Data, and
   `lex`, `yacc`, `mig`, `iig`, DTrace and OpenCL sources. An app without its `default.metallib`
   would fail when it runs.
 * **A Core Data model with a condition or an expression** stops the build, which names the part:
@@ -253,9 +253,19 @@ An `Assets.car` compiled on a Mac has none of these limits ([more](ASSETS.md)).
 * **A resource with an accent in its name**, such as `Café.txt`, or a Core Data model with one. An app
   from Linux has the file, but `Bundle` does not find it: it looks for a name with the accent as a
   character of its own, which Xcode writes. Names without accents are not affected.
+* **A texture atlas, `.atlas`, with another `TEXTURE_ATLAS_FORMAT` than `RGBA8888_PNG`** stops the
+  build. An image of an atlas that is not sRGB is read as sRGB, with a warning. These images
+  stop it, and Xcode takes them: a file of another format with a name that ends in `.png` or `.jpg`,
+  such as a GIF or a HEIC file, and a JPEG in print colours, with arithmetic coding, or whose
+  image data is cut off. Only the marker of its end can be missing, and not in a progressive one. Some
+  other damage to the image data, and a cut after one of its parts, give a wrong picture without a
+  warning, as with Xcode.
 * **The scenes in a `.scnassets` folder** are copied and not converted, with a warning. Xcode
   makes them load faster, and changes a `.dae` file into a form that iOS can read.
-* **A string catalogue with substitutions** (`%#@files@`) stops the build.
+* **A string catalogue with substitutions** (`%#@files@`) stops the build. So does a text that varies
+  in two ways at the same place, such as by device and by plural. Xcode keeps one of them, without a
+  message. This is also true when one of the two has no texts, and for a way that Xcode does not
+  know.
 * **A launch screen with a part that `paron` does not know** is empty, with a warning that names the
   part. One that is compiled on a Mac is used as it is ([more](ASSETS.md)).
 
