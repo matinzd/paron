@@ -38,21 +38,25 @@ pub struct Bitmap {
     pub pixels: Vec<[u8; 4]>,
 }
 
-/// The pixels of a JPEG. One that is damaged or cut short is an error.
+/// The pixels of a JPEG. One that is damaged or cut short is an error, but a missing marker of its
+/// end is not.
 pub fn jpeg(bytes: &[u8]) -> Result<Bitmap, String> {
+    let bytes = [bytes, b"\xff\xd9"].concat();
+    // The library can make RGB of gray pixels and of ones that are stored as RGB, but not BGRA.
     let options = DecoderOptions::default()
         .set_strict_mode(true)
-        .jpeg_set_out_colorspace(ColorSpace::BGRA);
+        .jpeg_set_out_colorspace(ColorSpace::RGB);
     let mut decoder = JpegDecoder::new_with_options(ZCursor::new(bytes), options);
     let pixels = decoder.decode().map_err(|error| {
         // Its messages can end with a line break.
         format!("invalid JPEG: {}", error.to_string().trim_end())
     })?;
     let size = decoder.dimensions().ok_or("invalid JPEG: it has no size")?;
+    let (pixels, _) = pixels.as_chunks();
     Ok(Bitmap {
         width: size.0 as u32,
         height: size.1 as u32,
-        pixels: pixels.as_chunks().0.to_vec(),
+        pixels: pixels.iter().map(|&[r, g, b]| [b, g, r, 255]).collect(),
     })
 }
 
