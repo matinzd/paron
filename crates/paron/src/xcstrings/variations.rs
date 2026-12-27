@@ -3,15 +3,95 @@
 //! A `.stringsdict` has them. The rules and most messages are those of `xcstringstool` of
 //! Xcode 27.2.
 
-use super::specifiers::{Piece, SUBSTITUTION, pieces};
-use super::{plural, string_unit};
+use super::plural;
+use super::specifiers::{Piece, SUBSTITUTION, pieces, without_names};
 use crate::formats::json::Json;
 use crate::formats::plist::{Plist, PlistDict};
+
+/// A text of a catalogue, or the ones that it has in its place.
+pub(super) enum Text {
+    One {
+        text: String,
+        /// Whether Xcode found it in the code and nobody has looked at it.
+        is_new: bool,
+    },
+    Varied(Vec<(Kind, Vec<(String, Text)>)>),
+}
+
+/// What a text varies by.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Kind {
+    Device,
+    Plural,
+    Width,
+}
+
+impl Kind {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Device => "device",
+            Self::Plural => "plural",
+            Self::Width => "width",
+        }
+    }
+}
+
+impl Text {
+    /// Read a text. As in Xcode, a damaged one is an error wherever it is.
+    pub(super) fn read(node: &Json) -> Result<Self, String> {
+        // Xcode reads no other text of an entry that has variations.
+        if let Some(variations) = node.get("variations") {
+            let Json::Object(kinds) = variations else {
+                return Err("the variations are damaged".to_string());
+            };
+            let kinds = kinds.iter().map(|(name, cases)| {
+                let all = [Kind::Device, Kind::Plural, Kind::Width];
+                let kind = all.into_iter().find(|it| it.name() == name);
+                let kind = kind.ok_or_else(|| format!("a text cannot vary by {name}"))?;
+                let Json::Object(cases) = cases else {
+                    return Err(format!("the variations by {name} are damaged"));
+                };
+                let cases = cases.iter().map(|(case, node)| {
+                    if kind == Kind::Width && case.parse::<i64>().is_err() {
+                        return Err(format!("'{case}' is no width"));
+                    }
+                    let text = Self::read(node);
+                    let text = text.map_err(|error| format!("{name}.{case}: {error}"))?;
+                    Ok((case.clone(), text))
+                });
+                Ok((kind, cases.collect::<Result<_, String>>()?))
+            });
+            return kinds.collect::<Result<_, String>>().map(Self::Varied);
+        }
+        let unit = node.get("stringUnit").ok_or("there is no text")?;
+        let value = |name| match unit.get(name) {
+            Some(Json::String(value)) => Ok(value.as_str()),
+            _ => Err(format!("the text has no {name}")),
+        };
+        Ok(Self::One {
+            text: without_names(value("value")?),
+            is_new: value("state")? == "new",
+        })
+    }
+
+    /// Whether no case has a text.
+    fn is_empty(&self) -> bool {
+        match self {
+            Self::One { .. } => false,
+            Self::Varied(kinds) => {
+                let mut cases = kinds.iter().flat_map(|(_, cases)| cases);
+                cases.all(|(_, text)| text.is_empty())
+            }
+        }
+    }
+}
 
 /// What the texts of one key become in one language.
 pub(super) struct Variations<'a> {
     language: &'a str,
     key: &'a str,
+    /// Whether the catalogue has this key in the language.
+    is_key: &'a dyn Fn(&str) -> bool,
     /// The entries of the `.stringsdict`.
     pub(super) entries: Vec<(String, Plist)>,
     /// The text for all other devices, which belongs in the `.strings`.
@@ -23,16 +103,21 @@ impl<'a> Variations<'a> {
     pub(super) fn compile(
         language: &'a str,
         key: &'a str,
-        localization: &Json,
+        text: &Text,
+        is_key: &'a dyn Fn(&str) -> bool,
     ) -> Result<Self, String> {
         let mut made = Self {
             language,
             key,
+            is_key,
             entries: Vec::new(),
             fallback: None,
             warnings: Vec::new(),
         };
-        if let Some(entry) = made.value(localization, "")? {
+        // Xcode says nothing about an entry without any text.
+        if !text.is_empty()
+            && let Some(entry) = made.value(text, "", &[])?
+        {
             made.entries.push((key.to_string(), entry));
         }
         Ok(made)
@@ -40,22 +125,23 @@ impl<'a> Variations<'a> {
 
     /// A text or the rule for its variations, or nothing when it has no variations.
     ///
-    /// `path` says where it is, such as `device.iphone.width.20`. Xcode reads no other text of an
-    /// entry that has variations.
-    fn value(&mut self, node: &Json, path: &str) -> Result<Option<Plist>, String> {
-        let Some(variations) = node.get("variations") else {
-            return self.text(node, path).map(|text| Some(Plist::String(text)));
+    /// `path` says where it is, such as `device.iphone.width.20`, and `outer` what it varies by up
+    /// to there.
+    fn value(&mut self, text: &Text, path: &str, outer: &[Kind]) -> Result<Option<Plist>, String> {
+        let kinds = match text {
+            Text::One { text, .. } => {
+                return self
+                    .text(text, path)
+                    .map(|()| Some(Plist::String(text.clone())));
+            }
+            Text::Varied(kinds) => kinds,
         };
-        let Json::Object(kinds) = variations else {
-            return Err(self.error("The variations are damaged", path));
-        };
-        let mut all = kinds.iter();
-        let (kind, values) = match (all.next(), all.next()) {
-            (None, _) => return Ok(None),
-            (Some((kind, Json::Object(values))), None) => (kind.as_str(), values),
-            (Some(_), None) => return Err(self.error("The variations are damaged", path)),
+        let (kind, values) = match kinds.as_slice() {
+            [] => return Ok(None),
+            [(kind, values)] => (*kind, values),
             // Xcode keeps one of them, without a message.
-            (Some((one, _)), Some((other, _))) => {
+            [(one, _), (other, _), ..] => {
+                let (one, other) = (one.name(), other.name());
                 let message = format!("The text varies by {one} and by {other} at once");
                 return Err(self.error(&message, path));
             }
@@ -64,32 +150,29 @@ impl<'a> Variations<'a> {
             return Ok(None);
         }
         let rule = match kind {
-            "plural" => return self.plural(values, path).map(Some),
-            "device" => "NSStringDeviceSpecificRuleType",
-            "width" => "NSStringVariableWidthRuleType",
-            _ => return Err(self.error(&format!("Cannot vary a text by {kind}"), path)),
+            Kind::Plural => return self.plural(values, path).map(Some),
+            Kind::Device => "NSStringDeviceSpecificRuleType",
+            Kind::Width => "NSStringVariableWidthRuleType",
         };
-        if path.split('.').any(|it| it == kind) {
-            let message = format!("String cannot be varied by {kind} more than once");
+        let kind_name = kind.name();
+        if outer.contains(&kind) {
+            let message = format!("String cannot be varied by {kind_name} more than once");
             return Err(self.error(&message, ""));
         }
+        let outer = [outer, &[kind]].concat();
 
         let mut cases = Vec::new();
-        let mut has_fallback = false;
         for (case, value) in values {
             let path = match path {
-                "" => format!("{kind}.{case}"),
-                _ => format!("{path}.{kind}.{case}"),
+                "" => format!("{kind_name}.{case}"),
+                _ => format!("{path}.{kind_name}.{case}"),
             };
-            if kind == "width" && case.parse::<i64>().is_err() {
-                return Err(self.error(&format!("'{case}' is no width"), &path));
-            }
-            let Some(made) = self.value(value, &path)? else {
+            let Some(made) = self.value(value, &path, &outer)? else {
                 let warning = self.error("No variations specified", &path);
                 self.warnings.push(warning);
                 continue;
             };
-            if (kind, case.as_str()) == ("device", "other") {
+            if (kind, case.as_str()) == (Kind::Device, "other") {
                 let Plist::String(text) = made else {
                     return Err(self.error("Fallback value cannot be further varied", &path));
                 };
@@ -98,22 +181,21 @@ impl<'a> Variations<'a> {
                                    .strings file, but only one can be written";
                     return Err(self.error(message, ""));
                 }
-                has_fallback = true;
                 continue;
             }
             // A rule for the width has only texts, so another rule is an entry of its own.
             let made = match made {
-                Plist::Dict(_) if kind == "width" => {
+                Plist::Dict(_) if kind == Kind::Width => {
                     let name = format!("{}|==|{path}", self.key);
+                    let others = (2..).map(|number| format!("{name}_{number}"));
+                    let mut names = std::iter::once(name.clone()).chain(others);
+                    let name = names.find(|it| !(self.is_key)(it)).unwrap_or_default();
                     self.entries.push((name.clone(), made));
                     Plist::String(name)
                 }
                 _ => made,
             };
             cases.push((case.clone(), made));
-        }
-        if cases.is_empty() && !has_fallback {
-            return Ok(None);
         }
         let cases = Plist::Dict(PlistDict::from_entries(cases));
         Ok(Some(Plist::Dict(PlistDict::from_entries(vec![(
@@ -122,23 +204,14 @@ impl<'a> Variations<'a> {
         )]))))
     }
 
-    fn plural(
-        &mut self,
-        values: &std::collections::BTreeMap<String, Json>,
-        path: &str,
-    ) -> Result<Plist, String> {
+    fn plural(&mut self, values: &[(String, Text)], path: &str) -> Result<Plist, String> {
         let mut cases = Vec::new();
         for (case, value) in values {
-            if value.get("variations").is_some() {
+            let Text::One { text, .. } = value else {
                 let message = format!("The plural case {case} cannot be further varied");
                 return Err(self.error(&message, path));
-            }
-            let text = value
-                .get("stringUnit")
-                .and_then(|unit| unit.get("value"))
-                .and_then(Json::as_str)
-                .ok_or_else(|| self.error(&format!("The plural case {case} has no text"), path))?;
-            cases.push((case.clone(), text.to_string()));
+            };
+            cases.push((case.clone(), text.clone()));
         }
         let (entry, warning) = plural::entry(&cases).map_err(|error| self.error(&error, path))?;
         self.warnings
@@ -146,9 +219,9 @@ impl<'a> Variations<'a> {
         Ok(entry)
     }
 
-    fn text(&self, node: &Json, path: &str) -> Result<String, String> {
-        let text = string_unit(node).ok_or_else(|| self.error("There is no text", path))?;
-        let undefined = pieces(&text).into_iter().find_map(|piece| match piece {
+    /// Look whether a text needs something that the catalogue does not have.
+    fn text(&self, text: &str, path: &str) -> Result<(), String> {
+        let undefined = pieces(text).into_iter().find_map(|piece| match piece {
             Piece::Specifier(it) if it.conversion == SUBSTITUTION => it.name,
             _ => None,
         });
@@ -157,7 +230,7 @@ impl<'a> Variations<'a> {
                 &format!("Referencing undefined substitution '{name}'"),
                 path,
             )),
-            None => Ok(text),
+            None => Ok(()),
         }
     }
 
