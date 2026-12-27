@@ -714,6 +714,7 @@ impl<'a> Writer<'a> {
             // Not the name in the project file: Swift Build chooses `-lName` or a path by it.
             let scope = Scope {
                 project_dir: self.directory.clone(),
+                is_before_build: self.scope.is_before_build,
                 ..Scope::default()
             };
             let resolve = |configuration: &str| {

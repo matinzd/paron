@@ -218,6 +218,13 @@ impl PbxProject {
         self.objects_of_type("PBXNativeTarget")
     }
 
+    /// The targets, also those that make no product themselves.
+    pub(crate) fn targets_of_all_kinds(&self) -> Vec<&PbxObject> {
+        let kinds = ["PBXNativeTarget", "PBXAggregateTarget", "PBXLegacyTarget"];
+        let targets = kinds.into_iter().flat_map(|it| self.objects_of_type(it));
+        targets.collect()
+    }
+
     /// Find a target by its `name` field.
     pub fn target(&self, name: &str) -> Option<&PbxObject> {
         self.targets()
@@ -316,10 +323,10 @@ impl PbxProject {
         scope: &Scope,
     ) -> Result<ResolvedSettings, ResolveError> {
         // CocoaPods makes an aggregate target for a pod without code to compile.
-        let mut aggregates = self.objects_of_type("PBXAggregateTarget").into_iter();
         let target = self
-            .target(target_name)
-            .or_else(|| aggregates.find(|it| it.string("name").as_deref() == Some(target_name)))
+            .targets_of_all_kinds()
+            .into_iter()
+            .find(|it| it.string("name").as_deref() == Some(target_name))
             .ok_or_else(|| ResolveError::UnknownTarget(target_name.to_string()))?;
 
         let config_list_id = target

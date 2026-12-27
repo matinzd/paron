@@ -97,7 +97,12 @@ fn look(request: &Request, report: &mut Report) -> Result<(), String> {
 
     report.errors.extend(too_old(&targets));
 
-    let places = places(objects);
+    let mut places = places(objects);
+    if request.is_before_scripts {
+        for files in places.values_mut() {
+            files.retain(|it| it.exists());
+        }
+    }
     for (target, settings) in &targets {
         let target = Target {
             object: target,

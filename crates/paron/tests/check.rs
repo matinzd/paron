@@ -320,6 +320,46 @@ fn a_file_that_a_build_does_not_compile_is_no_problem() {
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
+/// A script before the build can write what is not there.
+#[test]
+fn a_file_that_is_missing_can_come_from_a_script_of_the_scheme() {
+    let folder = temporary("scheme");
+    let files = [
+        ("Texts.xcstrings", "{}"),
+        ("App.xcconfig", "#include \"Made.xcconfig\""),
+    ];
+    let project = project(&folder, &files, "");
+    let base = "C1 = {isa = XCBuildConfiguration; baseConfigurationReference = F1;";
+    change(&project, &[("C1 = {isa = XCBuildConfiguration;", base)]);
+    std::fs::remove_file(folder.join("Texts.xcstrings")).unwrap();
+    let schemes = project.join("xcshareddata/xcschemes");
+    std::fs::create_dir_all(&schemes).unwrap();
+    let action = "<ExecutionAction ActionType=\"A.ShellScriptAction\"><ActionContent \
+                  title=\"Make\" scriptText=\"\"/></ExecutionAction>";
+    let report = |list: &str| {
+        let text = format!(
+            "<Scheme><BuildAction><{list}>{action}</{list}><BuildActionEntries><BuildActionEntry>\
+             <BuildableReference BlueprintName=\"App\" ReferencedContainer=\"container:App.xcodeproj\"/>\
+             </BuildActionEntry></BuildActionEntries></BuildAction></Scheme>"
+        );
+        std::fs::write(schemes.join("App.xcscheme"), text).unwrap();
+        check(&["-project", project.to_str().unwrap(), "-scheme", "App"])
+    };
+    let (code, text, error) = report("PreActions");
+    assert_eq!(
+        (code, items(&text, STOPS)),
+        (Some(0), vec![]),
+        "{text}{error}"
+    );
+    assert!(
+        items(&text, NOT_CHECKED)[0].contains("scripts that the scheme 'App'"),
+        "{text}"
+    );
+    let (code, text, error) = report("PostActions");
+    assert_eq!(code, Some(65));
+    assert!((text + &error).contains("Made.xcconfig"));
+}
+
 #[test]
 fn a_target_that_paron_cannot_build_is_named() {
     let folder = temporary("targets");

@@ -4,21 +4,30 @@
 //! Xcode 27.2.
 
 use std::collections::BTreeMap;
-use std::fs::OpenOptions;
+use std::fs::{OpenOptions, Permissions};
 use std::hash::{BuildHasher as _, RandomState};
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
 use super::{Action, scope_of};
-use super::{EXIT_FAILED, Failure, Invocation, absolute, configuration_of, project_in_scheme};
-use crate::pbxproj::PbxProject;
+use super::{EXIT_FAILED, Failure, Invocation, absolute, configuration_of};
+use crate::pbxproj::{PbxObject, PbxProject};
 use crate::scheme::{Buildable, Script, Scripts};
 use crate::standin::signing::PrivateFile;
 
 /// A script, and the settings of the target that the scheme names for it.
 pub(super) struct Ready<'a> {
     script: &'a Script,
-    settings: Result<BTreeMap<String, String>, Failure>,
+    settings: Result<Settings, Failure>,
+}
+
+/// The settings that a script gets.
+enum Settings {
+    /// Of a target, or of none when the scheme names none.
+    Found(BTreeMap<String, String>),
+    /// As in Xcode, the script runs without the settings of a target that is not there.
+    Missing(String),
 }
 
 /// Read the settings for the scripts before and after an action. This is before the first script
@@ -33,7 +42,7 @@ pub(super) fn prepare<'a>(
         let settings = target.map(|it| settings(it, project, invocation));
         Ready {
             script,
-            settings: settings.unwrap_or_else(|| Ok(BTreeMap::new())),
+            settings: settings.unwrap_or_else(|| Ok(Settings::Found(BTreeMap::new()))),
         }
     };
     [&scripts.before, &scripts.after].map(|it| it.iter().map(ready).collect())
@@ -51,8 +60,22 @@ pub(super) fn run(
     if !scripts.is_empty() && !invocation.quiet {
         println!("Run {when}-actions\n");
     }
+    let scheme = invocation.scheme.as_deref().unwrap_or_default();
     let mut failed = Vec::new();
+    let nothing = BTreeMap::new();
     for Ready { script, settings } in scripts {
+        let settings = match settings {
+            Ok(Settings::Found(settings)) => Ok(settings),
+            Ok(Settings::Missing(what)) => {
+                eprintln!(
+                    "paron: warning: the script '{}' of the scheme '{scheme}' gets no build \
+                     settings, because there is no {what}",
+                    script.title
+                );
+                Ok(&nothing)
+            }
+            Err(error) => Err(error),
+        };
         let done = match settings {
             Ok(settings) => variables(script, invocation, archive)
                 .and_then(|it| start(script, settings, &it, invocation.quiet)),
@@ -60,9 +83,8 @@ pub(super) fn run(
         };
         if let Err(error) = done {
             failed.push(format!(
-                "the script '{}' of the scheme '{}' failed: {error}",
-                script.title,
-                invocation.scheme.as_deref().unwrap_or_default()
+                "the script '{}' of the scheme '{scheme}' failed: {error}",
+                script.title
             ));
         }
     }
@@ -85,9 +107,18 @@ fn start(
         let file = PrivateFile::write(folder.join(&name).with_extension(extension), text);
         file.map_err(|error| error.to_string())
     };
-    // Xcode writes this line too, so the numbers of the lines are the same.
+    // Xcode writes this line too, so the numbers of the lines are the same. When the name of the
+    // shell has more lines, they are a part of the script.
     let text = file("sh", &format!("#!{}\n{}", script.shell, script.text))?;
-    let mut shell = script.shell.split_whitespace();
+    // A script can start itself again.
+    std::fs::set_permissions(&text.0, Permissions::from_mode(0o700))
+        .map_err(|error| error.to_string())?;
+    let mut shell = script
+        .shell
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .split_whitespace();
     let mut command = Command::new(shell.next().unwrap_or("/bin/sh"));
     command
         .args(shell)
@@ -108,7 +139,8 @@ fn start(
         output = Some(kept);
     } else {
         println!("SchemeAction {}", script.title.replace(' ', "\\ "));
-        println!("    {} {}", script.shell, text.0.display());
+        // As Xcode prints it for each shell.
+        println!("    /bin/sh -c {}", text.0.display());
     }
     let status = command.status().map_err(|error| {
         let program = command.get_program().display();
@@ -154,31 +186,34 @@ fn variables(
     Ok(variables)
 }
 
-/// The settings of a target, as `-showBuildSettings` shows them. A target that is not there gives
-/// none, as in Xcode.
+/// The settings of a target, as `-showBuildSettings` shows them.
 fn settings(
     buildable: &Buildable,
     opened: &PbxProject,
     invocation: &Invocation,
-) -> Result<BTreeMap<String, String>, Failure> {
+) -> Result<Settings, Failure> {
     let failed = |error: String| Failure(error, EXIT_FAILED);
-    let folder = project_in_scheme(invocation.scheme_folder(), buildable.project.as_deref());
+    let folder = match &buildable.project {
+        Some(name) => invocation.scheme_folder().with_file_name(name),
+        None => invocation.scheme_folder().to_path_buf(),
+    };
+    if !crate::xcproj::document(&folder).is_file() {
+        let name = buildable.project.as_deref().unwrap_or_default();
+        return Ok(Settings::Missing(format!("project '{name}'")));
+    }
     let configuration = &configuration_of(opened, invocation);
     let (project, _) = crate::xcproj::open(&folder).map_err(|error| failed(error.to_string()))?;
-    let targets = project.targets();
-    let by_identifier = targets
+    let targets = project.targets_of_all_kinds();
+    let named =
+        |it: &&&PbxObject| buildable.target.is_some() && it.string("name") == buildable.target;
+    let target = targets
         .iter()
-        .find(|it| Some(&it.id) == buildable.identifier.as_ref());
-    let target = by_identifier.and_then(|it| it.string("name"));
-    let target = target.or_else(|| project.target(&buildable.target)?.string("name"));
-    let Some(target) = &target else {
-        eprintln!(
-            "paron: warning: a script of the scheme '{}' gets no build settings, because there is \
-             no target '{}'",
-            invocation.scheme.as_deref().unwrap_or_default(),
-            buildable.target
-        );
-        return Ok(BTreeMap::new());
+        .find(|it| Some(&it.id) == buildable.identifier.as_ref())
+        .or_else(|| targets.iter().find(named));
+    let Some(target) = &target.and_then(|it| it.string("name")) else {
+        let name = buildable.target.as_ref().or(buildable.identifier.as_ref());
+        let name = name.map_or("", String::as_str);
+        return Ok(Settings::Missing(format!("target '{name}'")));
     };
     let (mut scope, folders) =
         scope_of(&project, &folder, target, configuration, invocation, true)?;
@@ -209,5 +244,5 @@ fn settings(
         let name = "ACTION".to_string();
         settings.settings.insert(name, "clean".to_string());
     }
-    Ok(settings.settings)
+    Ok(Settings::Found(settings.settings))
 }

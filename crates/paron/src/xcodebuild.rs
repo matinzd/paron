@@ -76,6 +76,9 @@ pub struct Invocation {
     pub action: Action,
     /// What was asked for and is not done, each one line.
     pub warnings: Vec<String>,
+    /// Whether this looks at a project whose scheme has scripts that did not run. They can write
+    /// files that are not there.
+    pub is_before_scripts: bool,
 }
 
 /// The exit codes `xcodebuild` uses, measured against Xcode 27.2. They are the
@@ -222,6 +225,7 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
             settings,
             action: Action::Version,
             warnings,
+            is_before_scripts: false,
         });
     }
 
@@ -263,6 +267,7 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
         settings,
         action: action.unwrap_or(Action::Build),
         warnings,
+        is_before_scripts: false,
     })
 }
 
@@ -741,16 +746,25 @@ fn scope_of(
     };
     let settings = project.resolve_settings_in(target, configuration, &scope);
     let settings = settings.map_err(|error| Failure(error.to_string(), EXIT_FAILED))?;
-    let sdk = sdk_of_build(invocation, Some(&settings))?;
+    let sdk = match sdk_of_build(invocation, Some(&settings)) {
+        Ok(sdk) => sdk.to_string(),
+        // A script can be for a target that this cannot build, such as one for a Mac.
+        Err(_) if is_before_build => settings.text("SDKROOT").to_string(),
+        Err(error) => return Err(error),
+    };
     // Without the SDK, the settings that do not need it are still right.
     let root = invocation.sdk_root.as_deref();
-    let found = match sdk {
+    let found = match sdk.as_str() {
         "iphonesimulator" => IosSdk::discover_simulator(root),
-        _ => IosSdk::discover(root),
+        "iphoneos" => IosSdk::discover(root),
+        _ => None,
     };
     let made = absolute(&invocation.build_dir())?.join("Build");
     let folders = Folders::new(&made, invocation.archive_name(target));
-    let folder = format!("{configuration}-{sdk}");
+    let folder = match sdk.starts_with("macosx") {
+        true => configuration.to_string(),
+        false => format!("{configuration}-{sdk}"),
+    };
     let objects = folders
         .intermediates
         .join(format!("{}.build", project.name));
@@ -763,7 +777,7 @@ fn scope_of(
         ..Scope::new(
             &project_dir,
             &folders.products.join(folder),
-            sdk,
+            &sdk,
             found.as_ref(),
         )
     };
@@ -924,6 +938,7 @@ fn settings_of_build(
     let scope = Scope {
         project_dir: project.directory(&base_dir_for(&invocation.project)),
         overrides: invocation.settings.clone(),
+        is_before_build: invocation.is_before_scripts,
         ..Scope::default()
     };
     let configuration = configuration_of(project, invocation);
@@ -1017,10 +1032,11 @@ fn checked(args: &[String]) -> Result<(String, crate::swift_build::Report), Fail
         invocation.open_workspace(&workspace)?;
     }
     let (_, project) = open_project(&invocation)?;
+    let scheme = invocation.used_scheme().unwrap_or_default();
+    invocation.is_before_scripts = !scheme.build_scripts.before.is_empty();
     with_request(&project, &invocation, |request, _| {
         let names: Vec<&str> = request.targets.iter().map(|(_, it)| it.as_str()).collect();
         let title = format!("{} ({})", names.join(", "), request.configuration);
-        let scheme = invocation.used_scheme().unwrap_or_default();
         let warnings = scheme_warnings(&scheme, &invocation.action);
         let mut report = crate::swift_build::examine(request);
         for (scripts, action) in scripts_for(&scheme, &invocation.action) {
@@ -1119,6 +1135,7 @@ fn with_request<T>(
             .first()
             .and_then(|(_, target)| invocation.archive_name(target)),
         quiet: invocation.quiet,
+        is_before_scripts: invocation.is_before_scripts,
     };
     work(&request, settings.as_ref()).map_err(failed)
 }
@@ -1347,6 +1364,7 @@ mod tests {
                 settings: BTreeMap::new(),
                 action: Action::Build,
                 warnings: Vec::new(),
+                is_before_scripts: false,
             }
         );
     }

@@ -278,7 +278,11 @@ impl Scope {
             set(&["SDK_NAME"], sdk.clone());
             set(&["SDK_VERSION"], sdk[platform.len()..].to_string());
             set(&["PLATFORM_NAME"], platform.to_string());
-            set(&["EFFECTIVE_PLATFORM_NAME"], format!("-{platform}"));
+            let suffix = match platform {
+                "macosx" => String::new(),
+                _ => format!("-{platform}"),
+            };
+            set(&["EFFECTIVE_PLATFORM_NAME"], suffix);
         }
         if let Some(sdk) = &self.sdk_path {
             let sdk = sdk.to_string_lossy().into_owned();

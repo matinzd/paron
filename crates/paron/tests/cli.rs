@@ -347,16 +347,78 @@ fn a_scheme_runs_its_scripts_before_and_after() {
     assert_eq!((code, log.as_str()), (Some(65), "2 Always.\n3 high\n"));
 
     // A shell can have arguments or be empty, and its name is in the first line of the file.
-    let say = "sed 1q \"$0\" >> LOG; echo \"$-\" | tr -cd 'e\\n' >> LOG; echo quiet";
-    let shells = ["/bin/sh -e", "/usr/bin/env bash", "", "  "];
+    let say = "[ \"$1\" = again ] || \"$0\" again || exit; \
+               sed 1q \"$0\" >> LOG; echo \"$-\" | tr -cd 'e\\n' >> LOG; echo quiet";
+    let shells = [
+        "/bin/sh -e",
+        "/usr/bin/env bash",
+        "",
+        "  ",
+        "/bin/sh&#10;true",
+    ];
     let before = shells.map(|it| action_in(it, "Shell", say, "HelloiOS"));
     let bad = action("Bad", "echo out; echo err >&2; exit 1", "HelloiOS");
     write_all("Shells", &before.concat(), &bad, "");
     let (code, log, text) = run("clean", "Shells");
-    let expected = "#!/bin/sh -e\ne\n#!/usr/bin/env bash\n\n#!\n\n#!  \n\n";
-    assert_eq!((code, log.as_str()), (Some(65), expected), "{text}");
+    // Each script also starts itself once.
+    let expected = [
+        "#!/bin/sh -e\ne\n",
+        "#!/usr/bin/env bash\n\n",
+        "#!\n\n",
+        "#!  \n\n",
+        "#!/bin/sh\n\n",
+    ];
+    let expected = expected.map(|it| it.repeat(2)).concat();
+    assert_eq!(
+        (code, log.as_str()),
+        (Some(65), expected.as_str()),
+        "{text}"
+    );
     // Only what a script says that fails.
     assert!(text.starts_with("out\nerr\n"), "{text}");
+
+    // The settings are there for each kind of target, also for one that does not build here.
+    let text = std::fs::read_to_string(project.join("project.pbxproj")).expect("a project");
+    let targets: String = [
+        ("Gen", "Aggregate", "iphoneos"),
+        ("Mac", "Native", "macosx"),
+    ]
+    .map(|(name, kind, sdk)| {
+        format!(
+            "{name} = {{isa = PBX{kind}Target; name = {name}; buildConfigurationList = \
+                 {name}0; }}; {name}0 = {{isa = XCConfigurationList; buildConfigurations = \
+                 ({name}1); }}; {name}1 = {{isa = XCBuildConfiguration; name = Debug; \
+                 buildSettings = {{SDKROOT = {sdk}; }}; }};"
+        )
+    })
+    .concat();
+    let text = text.replacen("objects = {", &format!("objects = {{ {targets}"), 1);
+    std::fs::write(project.join("project.pbxproj"), text).expect("a project");
+    let say = "echo \"$TARGET_NAME ${BUILT_PRODUCTS_DIR##*/}\" >> LOG";
+    let own = "BlueprintIdentifier = \"6BFD88639D005F6C34CDE519\"";
+    let of = |old: &str, new: &str| action("Of", say, "Any").replace(old, new);
+    let before = [
+        of(own, "BlueprintIdentifier = \"Gen\""),
+        of(own, "").replace("Any", "Mac"),
+        of("BlueprintName = \"Any\"", ""),
+        of(own, ""),
+        of("HelloiOS.xcodeproj", "Gone.xcodeproj"),
+    ];
+    write_all("Targets", &before.concat(), "", "");
+    let (code, log, text) = run("clean", "Targets");
+    let expected = "Gen Debug-iphoneos\nMac Debug\nHelloiOS Debug-iphoneos\n \n \n";
+    assert_eq!((code, log.as_str()), (Some(0), expected), "{text}");
+    assert!(text.contains("there is no target 'Any'"), "{text}");
+    assert!(
+        text.contains("there is no project 'Gone.xcodeproj'"),
+        "{text}"
+    );
+    // No warning for a script that does not run.
+    let after = of("HelloiOS.xcodeproj", "Gone.xcodeproj");
+    write_all("Stopped", &action("Bad", "exit 1", ""), &after, "");
+    let (code, _, text) = run("clean", "Stopped");
+    assert_eq!(code, Some(65));
+    assert!(!text.contains("Gone.xcodeproj"), "{text}");
 
     std::fs::write(schemes.join("Cut.xcscheme"), "<Scheme><BuildAction>").expect("a scheme");
     let (code, _, errors) = run("clean", "Cut");

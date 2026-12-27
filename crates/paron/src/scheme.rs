@@ -9,6 +9,7 @@
 //! happens to work for simple projects and silently does the wrong thing for
 //! everything else.
 
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use crate::formats::xml::{self, Element};
@@ -46,7 +47,7 @@ pub struct Scripts {
 pub struct Script {
     pub title: String,
     pub text: String,
-    /// The program that reads it, with its arguments. Without one, it is `/bin/sh`.
+    /// The program that reads it, with its arguments. When this is empty, it is `/bin/sh`.
     pub shell: String,
     /// The target whose settings are in its environment.
     pub settings_from: Option<Buildable>,
@@ -55,7 +56,7 @@ pub struct Script {
 /// A target that a scheme names.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Buildable {
-    pub target: String,
+    pub target: Option<String>,
     /// The target's ID in its project. It is still right when the target has a new name.
     pub identifier: Option<String>,
     /// The project that has the target, from the folder of the project or workspace of the
@@ -81,6 +82,10 @@ pub struct BuildEntry {
 }
 
 /// Where schemes live inside an `.xcodeproj`.
+///
+/// These are the folder of this user, the shared one, and those of other users. Xcode does not read
+/// the last ones. The name of a user on Linux can be another one than on the Mac that made the
+/// scheme.
 pub fn scheme_directories(project: &Path) -> Vec<PathBuf> {
     let root = if project.is_dir() {
         project.to_path_buf()
@@ -90,47 +95,45 @@ pub fn scheme_directories(project: &Path) -> Vec<PathBuf> {
             None => return Vec::new(),
         }
     };
-    let mut dirs = vec![root.join("xcshareddata/xcschemes")];
-    if let Ok(entries) = std::fs::read_dir(root.join("xcuserdata")) {
-        for entry in entries.flatten() {
-            dirs.push(entry.path().join("xcschemes"));
-        }
-    }
-    dirs
+    let shared = root.join("xcshareddata/xcschemes");
+    let entries = std::fs::read_dir(root.join("xcuserdata"));
+    let entries = entries.into_iter().flatten().flatten();
+    let (mut own, others): (Vec<_>, Vec<_>) = entries
+        .map(|it| it.path().join("xcschemes"))
+        .partition(|it| is_own(it));
+    own.push(shared);
+    own.extend(others);
+    own
 }
 
-/// Load a scheme by name, searching shared and personal directories. A file that is damaged is an
-/// error.
+/// Whether a folder is not the one of another user.
+fn is_own(schemes: &Path) -> bool {
+    let user = std::env::var("USER").unwrap_or_default();
+    let folder = schemes.parent().and_then(Path::file_name);
+    let folder = folder.unwrap_or_default();
+    folder == "xcshareddata" || *folder == *format!("{user}.xcuserdatad")
+}
+
+/// Load a scheme by name. As in Xcode, a file that is damaged is an error, also when another folder
+/// has a good one. Only those of other users are no reason to stop.
 pub fn load(project: &Path, name: &str) -> Result<Option<Scheme>, String> {
-    let read = |path: &Path, text: &str| {
-        let scheme = parse(text, name);
-        let scheme = scheme.map_err(|error| format!("cannot read {}: {error}", path.display()));
-        scheme.map(Some)
-    };
+    let mut found = None;
     for directory in scheme_directories(project) {
-        let candidate = directory.join(format!("{name}.xcscheme"));
-        if let Ok(text) = std::fs::read_to_string(&candidate) {
-            return read(&candidate, &text);
-        }
-        // A scheme file whose name does not match its `LastUpgradeVersion`-era
-        // file name: match on the file's own name.
-        if let Ok(entries) = std::fs::read_dir(&directory) {
-            for entry in entries.flatten() {
-                let path = entry.path();
-                if path.extension().and_then(|e| e.to_str()) != Some("xcscheme") {
-                    continue;
-                }
-                let file_name = path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
-                if file_name != name {
-                    continue;
-                }
-                if let Ok(text) = std::fs::read_to_string(&path) {
-                    return read(&path, &text);
-                }
+        let path = directory.join(format!("{name}.xcscheme"));
+        let scheme = match std::fs::read_to_string(&path) {
+            Err(error) if error.kind() == ErrorKind::NotFound => continue,
+            Err(error) => Err(error.to_string()),
+            Ok(text) => parse(&text, name),
+        };
+        match scheme {
+            Ok(scheme) => found = found.or(Some(scheme)),
+            Err(error) if is_own(&directory) => {
+                return Err(format!("cannot read {}: {error}", path.display()));
             }
+            Err(_) => {}
         }
     }
-    Ok(None)
+    Ok(found)
 }
 
 /// Every scheme name a project offers.
@@ -229,7 +232,7 @@ fn entry_of(entry: &Element) -> Option<BuildEntry> {
     let is_built_for = |action| entry.attribute(action) != Some("NO");
     let buildable = buildable_in(entry)?;
     Some(BuildEntry {
-        target: buildable.target,
+        target: buildable.target?,
         project: buildable.project,
         build_for_running: is_built_for("buildForRunning"),
         build_for_archiving: is_built_for("buildForArchiving"),
@@ -244,7 +247,7 @@ fn buildable_in(element: &Element) -> Option<Buildable> {
     let project = project.and_then(|it| it.strip_prefix("container:"));
     let identifier = reference.attribute("BlueprintIdentifier");
     Some(Buildable {
-        target: reference.attribute("BlueprintName")?.to_string(),
+        target: reference.attribute("BlueprintName").map(str::to_string),
         identifier: identifier.map(str::to_string),
         project: project.map(str::to_string),
     })
@@ -267,7 +270,7 @@ fn scripts_of(action: &Element) -> Scripts {
             Some(Script {
                 title,
                 text: text("scriptText").unwrap_or_default(),
-                shell: text("shellToInvoke").unwrap_or_default(),
+                shell: text("shellToInvoke").unwrap_or("/bin/sh".to_string()),
                 settings_from: content.child("EnvironmentBuildable").and_then(buildable_in),
             })
         };
@@ -377,9 +380,9 @@ mod tests {
             title: "One".to_string(),
             // A line break that has no number is a space in XML, and in Xcode.
             text: "a && b\nc d".to_string(),
-            shell: String::new(),
+            shell: "/bin/sh".to_string(),
             settings_from: Some(Buildable {
-                target: "App".to_string(),
+                target: Some("App".to_string()),
                 identifier: Some("AAAA".to_string()),
                 project: Some("App.xcodeproj".to_string()),
             }),
@@ -498,6 +501,56 @@ mod tests {
         std::fs::write(shared.join("Cut.xcscheme"), &SAMPLE[..200]).unwrap();
         let error = load(&root, "Cut").unwrap_err();
         assert!(error.contains("Cut.xcscheme"), "{error}");
+        std::fs::write(shared.join("Wide.xcscheme"), b"\xff\xfe<\0").unwrap();
+        load(&root, "Wide").unwrap_err();
+    }
+
+    /// Xcode 27.2 does the same with the schemes of this user and the shared ones.
+    #[test]
+    fn the_scheme_of_this_user_comes_first_and_one_of_others_last() {
+        let root = std::env::temp_dir().join(format!("paron_users_{}", std::process::id()));
+        let user = std::env::var("USER").unwrap_or_default();
+        let folders = [
+            format!("xcuserdata/{user}.xcuserdatad"),
+            "xcshareddata".to_string(),
+            "xcuserdata/other.xcuserdatad".to_string(),
+        ];
+        let good = |kind: &str| {
+            let text = SAMPLE.replace("LaunchAction buildConfiguration=\"Debug\"", "LaunchAction");
+            text.replace(
+                "<LaunchAction",
+                &format!("<LaunchAction buildConfiguration=\"{kind}\""),
+            )
+        };
+        for (files, expected) in [
+            ([Some("own"), Some("shared"), Some("other")], Some("own")),
+            ([None, Some("shared"), Some("other")], Some("shared")),
+            ([None, None, Some("other")], Some("other")),
+            ([None, Some("shared"), Some("")], Some("shared")),
+            ([None, None, Some("")], None),
+        ] {
+            for (folder, kind) in folders.iter().zip(files) {
+                let folder = root.join(folder).join("xcschemes");
+                std::fs::create_dir_all(&folder).unwrap();
+                let file = folder.join("App.xcscheme");
+                match kind {
+                    Some("") => std::fs::write(file, "<Scheme>").unwrap(),
+                    Some(kind) => std::fs::write(file, good(kind)).unwrap(),
+                    None => drop(std::fs::remove_file(file)),
+                }
+            }
+            let scheme = load(&root, "App").unwrap();
+            let found = scheme.and_then(|it| it.launch_configuration);
+            assert_eq!(found.as_deref(), expected, "{files:?}");
+        }
+        // A damaged one is an error, also beside a good one.
+        for (bad, other) in [(0, 1), (1, 0)] {
+            let file = |index: usize| root.join(&folders[index]).join("xcschemes/App.xcscheme");
+            std::fs::write(file(bad), "<Scheme>").unwrap();
+            std::fs::write(file(other), good("good")).unwrap();
+            load(&root, "App").unwrap_err();
+        }
+        std::fs::remove_dir_all(&root).unwrap();
     }
 }
 

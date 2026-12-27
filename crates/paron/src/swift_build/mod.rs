@@ -88,6 +88,8 @@ pub struct Request<'a> {
     /// The name of the scheme, for a build whose products go into an archive.
     pub archive: Option<&'a str>,
     pub quiet: bool,
+    /// Whether scripts of the scheme did not run that can write files of the project.
+    pub is_before_scripts: bool,
 }
 
 /// How a build ended.
@@ -365,6 +367,7 @@ fn scope_of(request: &Request, version: &str) -> Scope {
         sdk: Some(format!("{}{version}", name_of_sdk(request))),
         arch: Some("arm64".to_string()),
         overrides: request.settings.clone(),
+        is_before_build: request.is_before_scripts,
         ..Scope::default()
     }
 }
@@ -985,6 +988,7 @@ mod tests {
                 derived_data: Path::new("/out"),
                 settings: &settings,
                 quiet: false,
+                is_before_scripts: false,
             };
             guids(&objects, &request)
         };
