@@ -7,6 +7,7 @@ use unicode_normalization::UnicodeNormalization;
 use super::archive::class_of;
 use super::model::{
     Attribute, AttributeKind, Code, Content, Entity, Model, Property, Relationship, capitalised,
+    lineage, module_of,
 };
 
 const MANAGED_OBJECT: &str = "NSManagedObject";
@@ -23,7 +24,7 @@ fn without_module(class: &str) -> &str {
 }
 
 /// The files with the code, by name.
-pub(super) fn generate(model: &Model, name: &str) -> Vec<(String, String)> {
+pub(super) fn generate(model: &Model, name: &str, has_identifiable: bool) -> Vec<(String, String)> {
     // An entity without a class gets no code.
     let has_class = |it: &Entity| it.class.as_ref().is_some_and(|it| !it.is_empty());
     let has_code = |it: &&Entity| it.code != Code::Nothing && has_class(it);
@@ -40,7 +41,10 @@ pub(super) fn generate(model: &Model, name: &str) -> Vec<(String, String)> {
                 if has_class {
                     add("Class.swift", swift_class(model, entity));
                 }
-                add("Properties.swift", swift_properties(model, entity));
+                add(
+                    "Properties.swift",
+                    swift_properties(model, entity, has_identifiable),
+                );
             }
             (true, has_class) => {
                 if has_class {
@@ -189,10 +193,13 @@ fn swift_type(attribute: &Attribute) -> String {
     format!("{class}?")
 }
 
-fn swift_properties(model: &Model, entity: &Entity) -> String {
+fn swift_properties(model: &Model, entity: &Entity, has_identifiable: bool) -> String {
     let class = class_name(entity);
-    let modules = attributes(entity).filter_map(|(_, it)| custom_class(it)?.rsplit_once('.'));
-    let modules: BTreeSet<&str> = modules.map(|it| it.0).filter(|it| !it.is_empty()).collect();
+    let modules = attributes(entity).filter_map(|(_, it)| module_of(custom_class(it)?));
+    let destinations = relationships(entity).map(|(_, it)| &model.entities[it.destination]);
+    let modules: BTreeSet<&str> = modules
+        .chain(destinations.filter_map(|it| it.module.as_deref()))
+        .collect();
     let imports: String = modules.iter().map(|it| format!("import {it}\n")).collect();
     let imports = if imports.is_empty() { "\n" } else { &imports };
     let mut code = format!(
@@ -231,7 +238,7 @@ extension {class} {{
             swift_accessors(&capitalised(name), destination, relationship.is_ordered)
         );
     }
-    if entity.parent.is_none() {
+    if entity.parent.is_none() && has_identifiable {
         code += &format!("\nextension {class} : Identifiable {{\n\n}}\n");
     }
     code
@@ -293,17 +300,24 @@ fn swift_accessors(name: &str, class: &str, is_ordered: bool) -> String {
 fn class_header(model: &Model, entity: &Entity) -> String {
     let class = class_name(entity);
     let parent = parent_class(model, entity);
-    let imports = if entity.parent.is_some() {
-        format!("#import <Foundation/Foundation.h>\n#import \"{parent}+CoreDataClass.h\"\n")
-    } else {
-        FRAMEWORKS.to_string()
+    let imports = match entity.parent.map(|index| model.entities[index].code) {
+        None => FRAMEWORKS.to_string(),
+        // Its class is in the project.
+        Some(Code::Extension) => {
+            format!("#import <Foundation/Foundation.h>\n#import \"{parent}.h\"\n")
+        }
+        Some(_) => {
+            format!("#import <Foundation/Foundation.h>\n#import \"{parent}+CoreDataClass.h\"\n")
+        }
     };
+    let known = lineage(&model.entities, entity).map(class_name);
+    let known: Vec<&str> = known.chain([MANAGED_OBJECT]).collect();
     let destinations = relationships(entity)
         .map(|(_, relationship)| class_name(&model.entities[relationship.destination]));
     let values = attributes(entity).filter(|(_, it)| class_of(it.kind).is_none());
     let others: BTreeSet<&str> = destinations
         .chain(values.map(|(_, attribute)| object_class(attribute)))
-        .filter(|it| ![class, MANAGED_OBJECT].contains(it))
+        .filter(|it| !known.contains(it))
         .collect();
     let others = if others.is_empty() {
         String::new()

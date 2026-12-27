@@ -44,6 +44,8 @@ pub(super) struct Entity {
     pub(super) name: String,
     /// The class as the app finds it, so with the module for a class of the app.
     pub(super) class: Option<String>,
+    /// The module that the author wrote before the name of the class.
+    pub(super) module: Option<String>,
     pub(super) code: Code,
     pub(super) is_abstract: bool,
     pub(super) parent: Option<usize>,
@@ -173,6 +175,9 @@ pub(super) struct IndexElement {
     pub(super) is_ascending: bool,
 }
 
+/// The delete rule that keeps an object while others need it.
+const DENY: i32 = 3;
+
 /// What only Xcode's editor uses, or what says nothing that a compiled model has.
 const FOR_XCODE: &[&str] = &[
     "documentVersion",
@@ -181,7 +186,6 @@ const FOR_XCODE: &[&str] = &[
     "syncable",
     "systemVersion",
     "type",
-    "usedWithCloudKit",
 ];
 
 /// Xcode writes only `YES` and `NO`, but its tool takes the others too.
@@ -251,6 +255,11 @@ fn user_info(element: &Element, place: &str) -> Result<Vec<(String, String)>, St
         Ok((get("key")?, get("value")?))
     });
     let mut entries = entries.collect::<Result<Vec<_>, String>>()?;
+    // The last value of a key counts.
+    let mut seen = BTreeSet::new();
+    entries.reverse();
+    entries.retain(|(key, _)| seen.insert(key.clone()));
+    entries.reverse();
     // What Sync Services used. Xcode's tool leaves it out.
     entries.retain(|(key, _)| match key.as_str() {
         "com.apple.syncservices.Syncable" => false,
@@ -269,8 +278,8 @@ fn count(element: &Element, name: &str, place: &str) -> Result<i32, String> {
 }
 
 impl Model {
-    pub(super) fn read(text: &str, module: &str) -> Result<Self, String> {
-        let document = xml::parse(text)?;
+    pub(super) fn read(contents: &str, module: &str) -> Result<Self, String> {
+        let document = xml::parse(contents)?;
         if document.name != "model" {
             return Err("this format of a data model is not supported".to_string());
         }
@@ -283,10 +292,7 @@ impl Model {
             return Err(format!("the model has two entities with the name {name}"));
         }
         let mut model = Self {
-            identifier: document
-                .attribute("userDefinedModelVersionIdentifier")
-                .unwrap_or_default()
-                .to_string(),
+            identifier: text(&document, "userDefinedModelVersionIdentifier").unwrap_or_default(),
             is_objective_c: document.attribute("sourceLanguage") == Some("Objective-C"),
             entities: Vec::new(),
             configurations: Vec::new(),
@@ -306,10 +312,16 @@ impl Model {
         }
         model.connect();
         model.check_constraints()?;
+        let mut for_cloud = Vec::new();
         for element in document.children_named("configuration") {
             let configuration = configuration(element, &names)?;
+            if is_yes(element, "usedWithCloudKit", &configuration.0)? {
+                for_cloud.push(configuration.clone());
+            }
             model.configurations.push(configuration);
         }
+        let is_for_cloud = is_yes(&document, "usedWithCloudKit", "the model")?;
+        model.check_for_cloud(is_for_cloud, &for_cloud)?;
         model.warn_about_unknown(&document, "");
         Ok(model)
     }
@@ -347,7 +359,9 @@ impl Model {
             Some("category") => Code::Extension,
             Some(other) => return Err(format!("{name}: unknown kind of code: {other}")),
         };
-        let class = text(element, "representedClassName").map(|class| {
+        let class = text(element, "representedClassName");
+        let own_module = class.as_deref().and_then(module_of).map(str::to_string);
+        let class = class.map(|class| {
             // A name that starts with a point is a class in the module of the app.
             let is_own = class.starts_with('.') && !module.is_empty();
             if is_own {
@@ -373,6 +387,7 @@ impl Model {
         }
         let entity = Entity {
             class,
+            module: own_module,
             code,
             is_abstract: is_yes(element, "isAbstract", &name)?,
             parent: parent.transpose()?,
@@ -406,8 +421,8 @@ impl Model {
             is_optional: is_yes(element, "optional", &place)?,
             is_transient,
             spotlight: Spotlight {
-                is_indexed: is_yes(element, "spotlightIndexingEnabled", &place)?,
-                has_files: is_yes(element, "storedInTruthFile", &place)?,
+                is_indexed: is_yes(element, "spotlightIndexingEnabled", &place)? && !is_transient,
+                has_files: is_yes(element, "storedInTruthFile", &place)? && !is_transient,
             },
             old_name: text(element, "elementID"),
             hash_modifier: filled(element, "versionHashModifier"),
@@ -451,7 +466,7 @@ impl Model {
         }
         let names = ["default", "min", "max"].map(|it| format!("{it}ValueString"));
         for name in names.iter().filter(|_| kind == AttributeKind::Date) {
-            if element.attribute(name).is_some() && time(element, name).is_none() {
+            if element.attribute(name).is_some() {
                 let message =
                     format!("{place}: {name} is not used for a date, so it is the start of 2001");
                 self.warn(Kind::Other, place, message);
@@ -493,7 +508,7 @@ impl Model {
             None | Some("No Action") => 0,
             Some("Nullify") => 1,
             Some("Cascade") => 2,
-            Some("Deny") => 3,
+            Some("Deny") => DENY,
             Some(other) => return Err(format!("{place}: unknown delete rule {other}")),
         };
         if delete_rule == 0 {
@@ -573,8 +588,8 @@ impl Model {
             }
             let back = relationships.iter().find(|it| Some(it.0) == inverse);
             let message = match back {
-                Some((_, Some(_), _)) => continue,
-                Some((_, None, _)) => format!(
+                Some((_, Some(it), _)) if *it == (entity, property) => continue,
+                Some(_) => format!(
                     "The inverse relationship for {place} does not reciprocate an inverse \
                      relationship"
                 ),
@@ -599,6 +614,81 @@ impl Model {
                          is not a valid property"
                     ));
                 }
+            }
+            if entity.unique.is_empty() {
+                continue;
+            }
+            for property in &entity.properties {
+                let Content::Relationship(relationship) = &property.content else {
+                    continue;
+                };
+                let Some((other, index)) = relationship.inverse else {
+                    continue;
+                };
+                let inverse = &self.entities[other].properties[index];
+                let is_to_one =
+                    matches!(&inverse.content, Content::Relationship(it) if !it.is_to_many);
+                if is_to_one && !inverse.is_optional {
+                    return Err(format!(
+                        "Entity {} cannot have uniqueness constraints and to-one mandatory \
+                         inverse relationship {}.{}",
+                        entity.name, self.entities[other].name, inverse.name
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The rules of a store that CloudKit copies: for the whole model, or for the entities in one
+    /// of `configurations`.
+    fn check_for_cloud(
+        &self,
+        is_all: bool,
+        configurations: &[(String, Vec<usize>)],
+    ) -> Result<(), String> {
+        for (index, entity) in self.entities.iter().enumerate() {
+            let own = configurations.iter().filter(|it| it.1.contains(&index));
+            let own: Vec<_> = own.collect();
+            if !is_all && own.is_empty() {
+                continue;
+            }
+            for property in &entity.properties {
+                let broken = match &property.content {
+                    Content::Attribute(it) if it.kind == AttributeKind::Undefined => {
+                        "cannot use an attribute type of “Undefined”".to_string()
+                    }
+                    Content::Attribute(it) if !property.is_optional && it.default.is_none() => {
+                        "must have a default value".to_string()
+                    }
+                    Content::Attribute(_) => continue,
+                    Content::Relationship(_) if !property.is_optional => {
+                        "must be optional".to_string()
+                    }
+                    Content::Relationship(it) if it.inverse.is_none() => {
+                        "must specify an inverse relationship".to_string()
+                    }
+                    Content::Relationship(it) if it.is_ordered => "must not be ordered".to_string(),
+                    Content::Relationship(it) if it.delete_rule == DENY => {
+                        "cannot specify the “Deny” delete rule".to_string()
+                    }
+                    Content::Relationship(it) => {
+                        let missing = own.iter().filter(|own| !own.1.contains(&it.destination));
+                        let missing: Vec<&str> = missing.map(|it| it.0.as_str()).collect();
+                        if missing.is_empty() {
+                            continue;
+                        }
+                        format!(
+                            "destination entity {} is missing from these configurations: {}",
+                            self.entities[it.destination].name,
+                            missing.join(", ")
+                        )
+                    }
+                };
+                return Err(format!(
+                    "{}.{} {broken} (the model is used with CloudKit)",
+                    entity.name, property.name
+                ));
             }
         }
         Ok(())
@@ -708,7 +798,10 @@ impl Model {
 }
 
 /// An entity and its ancestors.
-fn lineage<'a>(all: &'a [Entity], entity: &'a Entity) -> impl Iterator<Item = &'a Entity> {
+pub(super) fn lineage<'a>(
+    all: &'a [Entity],
+    entity: &'a Entity,
+) -> impl Iterator<Item = &'a Entity> {
     std::iter::successors(Some(entity), |it| it.parent.map(|index| &all[index]))
 }
 
@@ -720,6 +813,12 @@ fn in_order(name: &str) -> String {
 fn twice(names: &[String]) -> Option<&String> {
     let mut seen = BTreeSet::new();
     names.iter().find(|name| !seen.insert(*name))
+}
+
+/// The module of a class, which is the first part of its name.
+pub(super) fn module_of(class: &str) -> Option<&str> {
+    let (module, _) = class.split_once('.')?;
+    (!module.is_empty()).then_some(module)
 }
 
 fn configuration(element: &Element, names: &[String]) -> Result<(String, Vec<usize>), String> {
@@ -762,20 +861,24 @@ pub(super) enum Part {
 
 pub(super) fn as_in_finder(name: &str) -> (Vec<Part>, String) {
     let mut parts = Vec::new();
-    for letter in name.nfd().filter(|it| !is_combining_mark(*it)) {
+    for letter in name.nfkd().filter(|it| !is_combining_mark(*it)) {
         match (letter.to_digit(10), parts.last_mut()) {
             (Some(digit), Some(Part::Number(number))) => {
                 *number = number.saturating_mul(10).saturating_add(digit.into());
             }
             (Some(digit), _) => parts.push(Part::Number(digit.into())),
-            (None, _) => parts.extend(letter.to_lowercase().map(Part::Letter)),
+            (None, _) => {
+                // `ß` is in order as `ss`.
+                let capitals = letter.to_uppercase();
+                parts.extend(capitals.flat_map(char::to_lowercase).map(Part::Letter));
+            }
         }
     }
     (parts, in_order(name))
 }
 
-/// The indexes of an entity: the ones with a name, the ones of old documents for several
-/// properties, and the ones that a property asks for.
+/// The indexes of an entity: the ones with a name, the ones that a property asks for, and the ones
+/// of old documents for several properties.
 fn indexes(
     element: &Element,
     entity: &str,
@@ -812,18 +915,6 @@ fn indexes(
         }
         indexes.push(Index { name, elements });
     }
-    let compound = element.children_named("compoundIndexes");
-    let compound = compound.flat_map(|it| it.children_named("compoundIndex"));
-    for (number, index) in compound.enumerate() {
-        let names = values(index, "index", entity)?;
-        indexes.push(Index {
-            name: match number {
-                0 => "compoundIndex".to_string(),
-                _ => format!("compoundIndex{number}"),
-            },
-            elements: names.into_iter().map(binary).collect(),
-        });
-    }
     let is_property = |it: &&Element| matches!(&*it.name, "attribute" | "relationship");
     let mut single = Vec::new();
     for property in element.children.iter().filter(is_property) {
@@ -841,6 +932,18 @@ fn indexes(
         indexes.push(Index {
             name: names.find(is_free).unwrap_or(name),
             elements: vec![binary(property)],
+        });
+    }
+    let compound = element.children_named("compoundIndexes");
+    let compound = compound.flat_map(|it| it.children_named("compoundIndex"));
+    for (number, index) in compound.enumerate() {
+        let names = values(index, "index", entity)?;
+        indexes.push(Index {
+            name: match number {
+                0 => "compoundIndex".to_string(),
+                _ => format!("compoundIndex{number}"),
+            },
+            elements: names.into_iter().map(binary).collect(),
         });
     }
     for Index { name, elements } in &indexes {
@@ -899,17 +1002,18 @@ pub(super) fn capitalised(text: &str) -> String {
     first.chain(characters).collect()
 }
 
-/// A date of the editor. Its text alone, as in documents of old versions, gives the start of 2001.
+/// A date of the editor. With a text, as in documents of old versions, it is the start of 2001.
 fn time<'a>(element: &'a Element, name: &str) -> Option<&'a str> {
-    element.attribute(&name.replace("ValueString", "DateTimeInterval"))
+    let interval = element.attribute(&name.replace("ValueString", "DateTimeInterval"));
+    element.attribute(name).map(|_| "").or(interval)
 }
 
 fn default(element: &Element, kind: AttributeKind, place: &str) -> Result<Option<Value>, String> {
     let name = "defaultValueString";
-    let mut text = element.attribute(name);
-    if kind == AttributeKind::Date {
-        text = time(element, name).or(text.map(|_| ""));
-    }
+    let text = match kind {
+        AttributeKind::Date => time(element, name),
+        _ => element.attribute(name),
+    };
     let value = text.map(|text| {
         let value = kind.value(text);
         value.map_err(|()| format!("{place}: the default is not a value of its type: {text}"))
@@ -929,10 +1033,10 @@ fn limits(element: &Element, kind: AttributeKind, place: &str) -> Result<Vec<Lim
         return Ok(Vec::new());
     }
     let value = |name: &str| {
-        let mut text = element.attribute(name);
-        if kind == Date {
-            text = time(element, name).or(text.map(|_| ""));
-        }
+        let text = match kind {
+            Date => time(element, name),
+            _ => element.attribute(name),
+        };
         let Some(text) = text else {
             return Ok(None);
         };
@@ -974,6 +1078,10 @@ fn integer(text: &str) -> Option<i64> {
     let is_other = |it: char| !it.is_ascii_digit() && it != '-' && it != '+';
     let end = text.find(is_other).unwrap_or(text.len());
     let whole = &text[..end];
+    // The number is `-.5`.
+    if matches!(whole, "-" | "+") {
+        return Some(0);
+    }
     whole
         .parse()
         .ok()
@@ -1054,7 +1162,8 @@ impl Decimal {
         let digits = text.trim_start_matches(['-', '+']);
         let (digits, power) = digits.split_once(['e', 'E']).unwrap_or((digits, "0"));
         let (whole, fraction) = digits.split_once('.').unwrap_or((digits, ""));
-        let power = power.parse::<i64>().ok()? - fraction.len() as i64;
+        let power = power.parse::<i64>().ok()?;
+        let power = power.checked_sub(fraction.len() as i64)?;
         let all = format!("{whole}{fraction}");
         let kept = all.trim_end_matches('0');
         // A zero keeps its places, but not its sign.

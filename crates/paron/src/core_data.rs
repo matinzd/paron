@@ -14,8 +14,8 @@ use std::path::{Path, PathBuf};
 
 use unicode_normalization::UnicodeNormalization;
 
+use crate::formats::bplist;
 use crate::formats::plist::{Plist, PlistDict, Scalar, parse_any};
-use crate::formats::xmlplist::to_xml;
 use crate::sign::base64;
 use model::{Model, as_in_finder};
 
@@ -59,6 +59,10 @@ impl Version {
             folder: folder.to_path_buf(),
             model,
         })
+    }
+
+    fn archive(&self) -> Result<Vec<u8>> {
+        archive::write(&self.model).map_err(|error| invalid(&self.folder, error))
     }
 
     /// Each with the place of it, as `momc` writes them.
@@ -119,14 +123,18 @@ impl Versions {
         warnings
     }
 
-    /// The names of files can have their accents as letters of their own.
+    /// The names of files can have their accents as letters of their own. Capital letters are the
+    /// same as small ones for Xcode, because they are for a Mac.
     fn named_current(&self) -> Option<&Version> {
-        let current = self.current.as_ref()?;
-        let mut versions = self.all.iter();
-        versions.find(|it| {
-            let file = it.folder.file_name().unwrap_or_default();
-            file.to_string_lossy().nfc().eq(current.nfc())
-        })
+        let current: String = self.current.as_ref()?.nfc().collect();
+        let find = |is_it: &dyn Fn(&str) -> bool| {
+            self.all.iter().find(|version| {
+                let file = version.folder.file_name().unwrap_or_default();
+                is_it(&file.to_string_lossy().nfc().collect::<String>())
+            })
+        };
+        let in_small = current.to_lowercase();
+        find(&|it| it == current).or_else(|| find(&|it| it.to_lowercase() == in_small))
     }
 
     /// Without a name, it is the last one in the order of the Finder, as for Xcode.
@@ -168,7 +176,7 @@ pub fn compile(source: &Path, output: &Path, module: &str, quiet: Quiet) -> Resu
     };
     if !has_versions {
         fs::create_dir_all(output.parent().unwrap_or(Path::new("")))?;
-        fs::write(output, archive::write(&versions.all[0].model))?;
+        fs::write(output, versions.all[0].archive()?)?;
         return Ok(warnings);
     }
     // A version that is not there any more must not stay.
@@ -180,9 +188,10 @@ pub fn compile(source: &Path, output: &Path, module: &str, quiet: Quiet) -> Resu
         // Core Data finds only this form of accents, which is the one of file names on a Mac.
         let name: String = version.name.nfd().collect();
         let file = output.join(format!("{name}.mom"));
-        fs::write(file, archive::write(&version.model))?;
+        fs::write(file, version.archive()?)?;
     }
-    fs::write(output.join("VersionInfo.plist"), version_info(&versions))?;
+    let info = bplist::write(&version_info(&versions)).map_err(|error| invalid(source, error))?;
+    fs::write(output.join("VersionInfo.plist"), info)?;
     Ok(warnings)
 }
 
@@ -192,7 +201,7 @@ pub fn check(source: &Path, module: &str, quiet: Quiet) -> Result<Vec<String>> {
 }
 
 /// The list by which Core Data finds the version that a store was written with.
-fn version_info(versions: &Versions) -> String {
+fn version_info(versions: &Versions) -> Plist {
     let mut checksums = Vec::new();
     let mut hashes = Vec::new();
     for version in &versions.all {
@@ -219,14 +228,21 @@ fn version_info(versions: &Versions) -> String {
     ] {
         info.insert(key, Plist::Dict(PlistDict::from_entries(entries)));
     }
-    to_xml(&Plist::Dict(info))
+    Plist::Dict(info)
 }
 
 /// The code that Xcode writes for the current version of a model, by the names of the files.
-/// There is none when each entity has its class in the project.
-pub fn generate(source: &Path, module: &str) -> Result<Vec<(String, String)>> {
+///
+/// There is none when each entity has its class in the project. `has_identifiable` says whether
+/// the systems of the app have the protocol `Identifiable`.
+pub fn generate(
+    source: &Path,
+    module: &str,
+    has_identifiable: bool,
+) -> Result<Vec<(String, String)>> {
     let versions = Versions::read(source, module)?;
-    Ok(code::generate(&versions.current().model, &name_of(source)))
+    let model = &versions.current().model;
+    Ok(code::generate(model, &name_of(source), has_identifiable))
 }
 
 #[cfg(test)]

@@ -1,10 +1,11 @@
-//! A minimal reader for Apple's binary property lists (`bplist00`).
+//! Apple's binary property lists (`bplist00`): a reader, and a writer.
 //!
 //! `SDKSettings.plist` ships in this format, so reading an SDK's version means
 //! parsing it. Every type a property list can hold is read: dictionaries,
 //! arrays, strings, integers, reals, booleans, dates, data and the places in a keyed archive.
 
 use std::cell::Cell;
+use std::collections::HashMap;
 
 use crate::formats::plist::{MAX_DEPTH, Plist, PlistDict, Scalar};
 
@@ -19,6 +20,8 @@ pub enum BPlistError {
     /// Containers that hold themselves, or that nest or repeat far beyond what a
     /// file of this size describes.
     TooLarge,
+    /// A value that the writer cannot write.
+    NotWritable(String),
 }
 
 impl std::fmt::Display for BPlistError {
@@ -31,6 +34,9 @@ impl std::fmt::Display for BPlistError {
             }
             BPlistError::TooLarge => {
                 write!(f, "binary plist nests or repeats its objects without end")
+            }
+            BPlistError::NotWritable(value) => {
+                write!(f, "a binary plist cannot have the value {value}")
             }
         }
     }
@@ -307,6 +313,173 @@ impl<'a> Reader<'a> {
     }
 }
 
+/// Write a property list. As in the files of Apple, equal texts and numbers are there only once.
+/// It has no dates, because nothing that Paron writes has one.
+pub fn write(plist: &Plist) -> Result<Vec<u8>, BPlistError> {
+    let mut writer = Writer::default();
+    writer.add(plist)?;
+    let ref_size = bytes_for(writer.objects.len());
+    let mut file = HEADER.to_vec();
+    let mut offsets = Vec::new();
+    for Object { start, places } in &writer.objects {
+        offsets.push(file.len());
+        file.extend(start);
+        for place in places {
+            file.extend(last_bytes(*place, ref_size));
+        }
+    }
+    let table = file.len();
+    let offset_size = bytes_for(table);
+    for offset in &offsets {
+        file.extend(last_bytes(*offset, offset_size));
+    }
+    file.extend([0, 0, 0, 0, 0, 0, offset_size as u8, ref_size as u8]);
+    for number in [offsets.len(), 0, table] {
+        file.extend((number as u64).to_be_bytes());
+    }
+    Ok(file)
+}
+
+struct Object {
+    /// The kind of the object, and its value or how many others it holds.
+    start: Vec<u8>,
+    /// The others that it holds.
+    places: Vec<usize>,
+}
+
+#[derive(Default)]
+struct Writer {
+    objects: Vec<Object>,
+    values: HashMap<Vec<u8>, usize>,
+}
+
+impl Writer {
+    /// Returns the place of the value.
+    fn add(&mut self, plist: &Plist) -> Result<usize, BPlistError> {
+        let value = match plist {
+            Plist::Dict(dict) => match dict.entries() {
+                [(key, Plist::Scalar(Scalar::Integer, place))] if key == "CF$UID" => {
+                    let place = place.parse().map_err(|_error| not_writable(place))?;
+                    let size = bytes_for(place);
+                    let mut value = vec![0x80 | (size - 1) as u8];
+                    value.extend(last_bytes(place, size));
+                    value
+                }
+                entries => {
+                    let place = self.reserve(start(0xd0, entries.len()));
+                    let mut places = Vec::new();
+                    for (key, _) in entries {
+                        places.push(self.value(text(key)));
+                    }
+                    for (_, value) in entries {
+                        places.push(self.add(value)?);
+                    }
+                    self.objects[place].places = places;
+                    return Ok(place);
+                }
+            },
+            Plist::Array(items) => {
+                let place = self.reserve(start(0xa0, items.len()));
+                let places = items.iter().map(|it| self.add(it));
+                let places = places.collect::<Result<_, _>>()?;
+                self.objects[place].places = places;
+                return Ok(place);
+            }
+            Plist::String(value) => text(value),
+            Plist::Bool(value) => vec![0x08 | u8::from(*value)],
+            Plist::Scalar(kind, value) => {
+                scalar(*kind, value).ok_or_else(|| not_writable(value))?
+            }
+        };
+        Ok(self.value(value))
+    }
+
+    fn reserve(&mut self, start: Vec<u8>) -> usize {
+        let places = Vec::new();
+        self.objects.push(Object { start, places });
+        self.objects.len() - 1
+    }
+
+    fn value(&mut self, value: Vec<u8>) -> usize {
+        if let Some(place) = self.values.get(&value) {
+            return *place;
+        }
+        let place = self.reserve(value.clone());
+        self.values.insert(value, place);
+        place
+    }
+}
+
+fn not_writable(value: &str) -> BPlistError {
+    BPlistError::NotWritable(value.to_string())
+}
+
+/// How many bytes hold the number.
+fn bytes_for(number: usize) -> usize {
+    let bits = usize::BITS - number.leading_zeros();
+    (bits.div_ceil(8) as usize).max(1)
+}
+
+fn last_bytes(number: usize, count: usize) -> impl Iterator<Item = u8> {
+    let bytes = number.to_be_bytes();
+    let first = bytes.len() - count;
+    bytes.into_iter().skip(first)
+}
+
+/// The kind of an object with its length.
+fn start(kind: u8, length: usize) -> Vec<u8> {
+    if length < 0xf {
+        return vec![kind | length as u8];
+    }
+    let mut start = vec![kind | 0xf];
+    start.extend(integer(length as i64));
+    start
+}
+
+fn integer(value: i64) -> Vec<u8> {
+    // Only one of eight bytes has a sign.
+    let (kind, size) = match value {
+        0..=0xff => (0x10, 1),
+        0x100..=0xffff => (0x11, 2),
+        0x1_0000..=0xffff_ffff => (0x12, 4),
+        _ => (0x13, 8),
+    };
+    let bytes = value.to_be_bytes();
+    [&[kind], &bytes[bytes.len() - size..]].concat()
+}
+
+fn text(value: &str) -> Vec<u8> {
+    if value.is_ascii() {
+        return [&start(0x50, value.len()), value.as_bytes()].concat();
+    }
+    let units: Vec<u16> = value.encode_utf16().collect();
+    let mut text = start(0x60, units.len());
+    text.extend(units.iter().flat_map(|it| it.to_be_bytes()));
+    text
+}
+
+fn scalar(kind: Scalar, value: &str) -> Option<Vec<u8>> {
+    match kind {
+        Scalar::Integer => value.parse().ok().map(integer),
+        Scalar::Real => {
+            let value: f64 = value.parse().ok()?;
+            Some([&[0x23], &value.to_be_bytes()[..]].concat())
+        }
+        Scalar::Data => {
+            let digits = value.strip_prefix('<')?.strip_suffix('>')?;
+            let digits = digits.chars().map(|it| it.to_digit(16));
+            let digits: Vec<u32> = digits.collect::<Option<_>>()?;
+            let (pairs, []) = digits.as_chunks() else {
+                return None;
+            };
+            let mut data = start(0x40, pairs.len());
+            data.extend(pairs.iter().map(|[high, low]| (high * 16 + low) as u8));
+            Some(data)
+        }
+        Scalar::Date => None,
+    }
+}
+
 /// A date the way an XML property list writes it. The file holds seconds since
 /// the start of 2001; `None` when that is not a date with a four-digit year.
 fn date_text(seconds: f64) -> Option<String> {
@@ -437,6 +610,45 @@ mod coverage {
             other => panic!("not a dictionary: {other:?}"),
         };
         assert_eq!(value(root, "CF$UID").as_str_value(), Some("1"));
+    }
+
+    #[test]
+    fn what_is_written_is_read_again() {
+        let number = |value: &str| Plist::Scalar(Scalar::Integer, value.to_string());
+        let place = |value: &str| {
+            Plist::Dict(PlistDict::from_entries(vec![(
+                "CF$UID".to_string(),
+                number(value),
+            )]))
+        };
+        let numbers = ["0", "255", "256", "65536", "4294967296", "-1"];
+        let mut items: Vec<Plist> = numbers.iter().map(|it| number(it)).collect();
+        items.extend(["0", "255", "256", "70000"].map(place));
+        items.extend(
+            ["", "a", "a", "é 🍐", &"long ".repeat(300)].map(|it| Plist::String(it.into())),
+        );
+        items.extend([true, false].map(Plist::Bool));
+        items.push(Plist::Scalar(Scalar::Real, "-1.5".to_string()));
+        items.push(Plist::Scalar(Scalar::Data, "<00ff10>".to_string()));
+        // So many that a place needs two bytes.
+        items.extend((300..700).map(|it| number(&it.to_string())));
+        let list = Plist::Dict(PlistDict::from_entries(vec![
+            ("items".to_string(), Plist::Array(items)),
+            ("none".to_string(), Plist::Array(Vec::new())),
+        ]));
+        assert_eq!(parse(&write(&list).unwrap()).unwrap(), list);
+    }
+
+    #[test]
+    fn a_value_that_cannot_be_written_is_refused() {
+        for (kind, value) in [
+            (Scalar::Date, "2001-01-01T00:00:00Z"),
+            (Scalar::Integer, "many"),
+            (Scalar::Data, "<0>"),
+        ] {
+            let error = write(&Plist::Scalar(kind, value.to_string())).unwrap_err();
+            assert!(error.to_string().contains(value), "{error}");
+        }
     }
 
     /// A file with one integer, of these bytes.

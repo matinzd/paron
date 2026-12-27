@@ -6,8 +6,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::{Quiet, check, compile, generate};
-use crate::formats::keyed_archive;
 use crate::formats::plist::{Plist, parse_any};
+use crate::formats::{bplist, keyed_archive};
 use crate::test_fixtures::fixture;
 
 const MODELS: [&str; 5] = ["Values", "Entities", "Swift", "ObjectiveC", "Rare"];
@@ -91,7 +91,7 @@ fn a_model_has_the_objects_and_hashes_that_xcode_writes() {
 fn a_model_has_the_code_that_xcode_writes() {
     for name in MODELS {
         let source = fixture(format!("CoreData/{name}.xcdatamodeld"));
-        let ours = generate(&source, "App").unwrap();
+        let ours = generate(&source, "App", true).unwrap();
         let ours: BTreeMap<_, _> = ours.into_iter().collect();
         let folder = fixture(format!("CoreData/xcode/{name}"));
         if !folder.exists() {
@@ -166,6 +166,12 @@ fn what_a_model_cannot_say_is_refused_by_name() {
             "A|byY: R-Tree elements only support",
         ),
         (r#"<userInfo><entry key="a"/></userInfo>"#, "has no value"),
+        (
+            r#"<relationship name="b" toMany="YES" destinationEntity="B" inverseName="a"/>
+               <uniquenessConstraints><uniquenessConstraint><constraint value="x"/></uniquenessConstraint></uniquenessConstraints>
+               </entity><entity name="B"><relationship name="a" destinationEntity="A" inverseName="b"/>"#,
+            "Entity A cannot have uniqueness constraints and to-one mandatory inverse relationship B.a",
+        ),
     ];
     for (index, (contents, message)) in refused.iter().enumerate() {
         let source = model(&format!("refused_{index}"), contents);
@@ -176,6 +182,193 @@ fn what_a_model_cannot_say_is_refused_by_name() {
         assert!(reason.contains(message), "{message}: {error}");
         fs::remove_dir_all(source.parent().unwrap()).unwrap();
     }
+}
+
+/// The rules and the messages are those of `momc`.
+#[test]
+fn a_model_for_cloud_kit_has_rules_of_its_own() {
+    let relationship = |more: &str| {
+        format!(
+            r#"<relationship name="b" destinationEntity="B" {more}/></entity>
+               <entity name="B"><relationship name="a" optional="YES" destinationEntity="A" inverseName="b"/>"#
+        )
+    };
+    let inverse = r#"inverseName="a""#;
+    for (index, (contents, members, message)) in [
+        (String::new(), "AB", "A.x must have a default value"),
+        (
+            relationship(inverse),
+            "B",
+            "B.a destination entity A is missing from these configurations: Cloud",
+        ),
+        (relationship(inverse), "A", "A.b must be optional"),
+        (
+            relationship(r#"optional="YES""#),
+            "A",
+            "A.b must specify an inverse relationship",
+        ),
+        (
+            relationship(&format!(r#"optional="YES" ordered="YES" {inverse}"#)),
+            "A",
+            "A.b must not be ordered",
+        ),
+        (
+            relationship(&format!(r#"optional="YES" deletionRule="Deny" {inverse}"#)),
+            "A",
+            "A.b cannot specify the “Deny” delete rule",
+        ),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let source = model(&format!("cloud_{index}"), &contents);
+        let file = source.join("Model.xcdatamodel/contents");
+        let mut text = fs::read_to_string(&file).unwrap();
+        if index > 0 {
+            text = text.replace(r#"name="x""#, r#"name="x" optional="YES""#);
+        }
+        // Without CloudKit it is a good model.
+        fs::write(&file, &text).unwrap();
+        check(&source, "App", Quiet::default()).unwrap();
+        let members = members.chars().filter(|it| index > 0 || *it == 'A');
+        let members = members.map(|it| format!(r#"<memberEntity name="{it}"/>"#));
+        let configuration = format!(
+            r#"<configuration name="Cloud" usedWithCloudKit="YES">{}</configuration></model>"#,
+            members.collect::<String>()
+        );
+        fs::write(&file, text.replace("</model>", &configuration)).unwrap();
+        let error = check(&source, "App", Quiet::default()).unwrap_err();
+        assert!(error.to_string().contains(message), "{message}: {error}");
+        if index == 0 {
+            let all = text.replace("<model ", r#"<model usedWithCloudKit="YES" "#);
+            fs::write(&file, all).unwrap();
+            let error = check(&source, "App", Quiet::default()).unwrap_err();
+            assert!(error.to_string().contains(message), "{error}");
+        }
+        fs::remove_dir_all(source.parent().unwrap()).unwrap();
+    }
+}
+
+/// The values are those of Xcode 27.2.
+#[test]
+fn rare_values_are_the_ones_of_xcode() {
+    let contents = r#"
+        <attribute name="half" attributeType="Integer 16" defaultValueString="-.5"/>
+        <attribute name="day" attributeType="Date" defaultValueString="2020"
+            defaultDateTimeInterval="600" minValueString="5" minDateTimeInterval="60"/>
+        <attribute name="nothing" attributeType="String" defaultValueString="$null"/>
+        <attribute name="passing" attributeType="String" transient="YES"
+            spotlightIndexingEnabled="YES" storedInTruthFile="YES"/>
+        <attribute name="ß" attributeType="String" indexed="YES"/>
+        <attribute name="st" attributeType="String" indexed="YES"/>
+        <compoundIndexes><compoundIndex><index value="x"/><index value="st"/></compoundIndex></compoundIndexes>
+        <userInfo><entry key="k" value="1"/><entry key="a" value="2"/><entry key="k" value="3"/></userInfo>"#;
+    let source = model("rare", contents);
+    let file = source.join("Model.xcdatamodel/contents");
+    let text = fs::read_to_string(&file).unwrap();
+    let identifier = r#"<model userDefinedModelVersionIdentifier="a&#10;b" "#;
+    fs::write(&file, text.replace("<model ", identifier)).unwrap();
+    let output = source.with_file_name("Model.momd");
+    compile(&source, &output, "App", Quiet::default()).unwrap();
+    let data = fs::read(output.join("Model.mom")).unwrap();
+    assert!(bplist::is_binary(&data));
+    let values = objects(&data);
+    let entity = "/root/NSEntities/A";
+    for (way, expected) in [
+        ("NSProperties/half/NSDefaultValue", "0"),
+        ("NSProperties/day/NSDefaultValue/NS.time", "0"),
+        (
+            "NSProperties/day/NSValidationPredicates/0/NSRightExpression/NSConstantValue",
+            "0",
+        ),
+        ("NSProperties/nothing/NSDefaultValue/NS.string", "\"$null\""),
+        ("NSProperties/passing/_P", "249"),
+        ("NSFetchIndexDescriptions/0/NSIndexName", "\"bySSIndex\""),
+        ("NSFetchIndexDescriptions/1/NSIndexName", "\"byStIndex\""),
+        (
+            "NSFetchIndexDescriptions/2/NSIndexName",
+            "\"compoundIndex\"",
+        ),
+        ("NSUserInfo/k", "\"3\""),
+        ("NSUserInfo/a", "\"2\""),
+    ] {
+        let value = values.get(&format!("{entity}/{way}"));
+        assert_eq!(value.map(String::as_str), Some(expected), "{way}");
+    }
+    assert!(!values.contains_key(&format!("{entity}/NSProperties/passing/NSIsStoredInTruth")));
+    assert_eq!(values["/root/NSVersionIdentifiers"], "\"a b\"");
+    fs::remove_dir_all(source.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn an_inverse_must_lead_back() {
+    let contents = r#"
+        <relationship name="r1" destinationEntity="B" inverseName="r2" deletionRule="Nullify"/>
+        <relationship name="r3" destinationEntity="B" inverseName="r2" deletionRule="Nullify"/>
+        </entity><entity name="B">
+        <relationship name="r2" destinationEntity="A" inverseName="r3" deletionRule="Nullify"/>"#;
+    let source = model("inverse", contents);
+    let warnings = check(&source, "App", Quiet::default()).unwrap();
+    let [warning] = &*warnings else {
+        panic!("{warnings:?}");
+    };
+    assert!(
+        warning.contains("for A.r1 does not reciprocate"),
+        "{warning}"
+    );
+    fs::remove_dir_all(source.parent().unwrap()).unwrap();
+}
+
+/// A model whose entity `A` has a parent and a relationship to a class in another module.
+fn family(name: &str, language: &str) -> PathBuf {
+    let contents = r#"
+        <relationship name="b" toMany="YES" destinationEntity="B"/>
+        <relationship name="p" destinationEntity="P"/>
+        </entity>
+        <entity name="B" representedClassName="Other.B" codeGenerationType="class"/>
+        <entity name="P" representedClassName="P" codeGenerationType="category">
+        <attribute name="own" attributeType="Transformable" customClassName="Deep.Sea.Thing"
+            valueTransformerName="T"/>"#;
+    let source = model(name, contents);
+    let file = source.join("Model.xcdatamodel/contents");
+    let text = fs::read_to_string(&file).unwrap();
+    let text = text
+        .replace(
+            "<model ",
+            &format!(r#"<model sourceLanguage="{language}" "#),
+        )
+        .replace(
+            r#"name="A""#,
+            r#"name="A" parentEntity="P" codeGenerationType="class""#,
+        );
+    fs::write(file, text).unwrap();
+    source
+}
+
+#[test]
+fn code_imports_what_it_names() {
+    let swift = family("family_swift", "Swift");
+    let code: BTreeMap<_, _> = generate(&swift, "App", true).unwrap().into_iter().collect();
+    let own = &code["A+CoreDataProperties.swift"];
+    assert!(own.contains("CoreData\nimport Other\n"), "{own}");
+    let parent = &code["P+CoreDataProperties.swift"];
+    assert!(parent.contains("CoreData\nimport Deep\n"), "{parent}");
+    assert!(parent.contains("extension P : Identifiable {"), "{parent}");
+    let old: BTreeMap<_, _> = generate(&swift, "App", false)
+        .unwrap()
+        .into_iter()
+        .collect();
+    assert!(!old["P+CoreDataProperties.swift"].contains("Identifiable"));
+    fs::remove_dir_all(swift.parent().unwrap()).unwrap();
+
+    let objective_c = family("family_objective_c", "Objective-C");
+    let code = generate(&objective_c, "App", true).unwrap();
+    let code: BTreeMap<_, _> = code.into_iter().collect();
+    let header = &code["A+CoreDataClass.h"];
+    // The class of the parent is in the project.
+    assert!(header.contains("#import \"P.h\"\n"), "{header}");
+    assert!(header.contains("@class B;\n"), "{header}");
+    fs::remove_dir_all(objective_c.parent().unwrap()).unwrap();
 }
 
 #[test]
@@ -231,7 +424,7 @@ fn versions(name: &str, versions: &[&str]) -> PathBuf {
 
 /// The version whose code the build gets.
 fn current(source: &Path) -> String {
-    let code = generate(source, "App").unwrap();
+    let code = generate(source, "App", true).unwrap();
     let (_, code) = code.iter().find(|it| it.0.contains("Properties")).unwrap();
     let (_, name) = code.split_once("public var ").unwrap();
     name.split_once(':').unwrap().0.to_string()
@@ -247,6 +440,9 @@ fn the_current_version_is_the_one_that_xcode_takes() {
         check(&source, "App", Quiet::default()).unwrap()
     };
     assert_eq!(warnings_with("a9.xcdatamodel"), [""; 0]);
+    assert_eq!(current(&source), "a9");
+    // Files on a Mac are found by a name in other letters.
+    assert_eq!(warnings_with("A9.XCDATAMODEL"), [""; 0]);
     assert_eq!(current(&source), "a9");
     // Without one that is there, it is the last one, and a warning says so.
     let warnings = warnings_with("C.xcdatamodel");

@@ -6,8 +6,8 @@ use super::model::{
     Attribute, AttributeKind, Content, Decimal, Entity, Index, IndexElement, Limit, Model,
     Property, Relationship, Value,
 };
+use crate::formats::bplist::{self, BPlistError};
 use crate::formats::plist::{Plist, PlistDict, Scalar};
-use crate::formats::xmlplist::to_xml;
 
 /// The versions that the `momc` of Xcode 27.2 writes into a model.
 const TOOL_VERSION: &str = "25436";
@@ -90,7 +90,12 @@ impl Archive {
         if let Some(id) = self.texts.get(value) {
             return *id;
         }
-        let id = self.add(text(value));
+        // As a plain text, this one is the name of nothing.
+        let id = if value == "$null" {
+            self.object("NSString", vec![("NS.string", text(value))])
+        } else {
+            self.add(text(value))
+        };
         self.texts.insert(value.to_string(), id);
         id
     }
@@ -368,7 +373,7 @@ struct Places {
 }
 
 /// The archive of a model, as a property list.
-pub(super) fn write(model: &Model) -> String {
+pub(super) fn write(model: &Model) -> Result<Vec<u8>, BPlistError> {
     let mut archive = Archive {
         objects: vec![text("$null")],
         texts: BTreeMap::new(),
@@ -414,7 +419,7 @@ pub(super) fn write(model: &Model) -> String {
         fields.push(("NSConfigurations", configurations.into()));
     }
     archive.write(root, "NSManagedObjectModel", fields);
-    to_xml(&dictionary(vec![
+    bplist::write(&dictionary(vec![
         ("$version", integer(100_000)),
         ("$archiver", text("NSKeyedArchiver")),
         ("$top", dictionary(vec![("root", root.into())])),
