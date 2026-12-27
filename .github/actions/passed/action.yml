@@ -1,0 +1,36 @@
+name: Passed
+description: >-
+  Remembers that a workflow passed for exactly these files, and finds it again. When GitHub rebases a
+  pull request after the one below it was merged, the commits are new and the files are the same.
+inputs:
+  save:
+    description: Whether to remember it, and not to look for it
+    default: 'false'
+outputs:
+  hit:
+    description: Whether the workflow already passed for these files, in the same pull request
+    value: ${{ steps.look.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    - id: files
+      shell: bash
+      run: |
+        echo "tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+        touch .passed
+    - if: inputs.save == 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: .passed
+        key: passed-${{ github.workflow }}-${{ steps.files.outputs.tree }}
+    # Not when somebody runs the jobs again by hand, for example after an update of the machines.
+    - id: look
+      if: inputs.save != 'true' && github.run_attempt == 1
+      uses: actions/cache/restore@v6
+      with:
+        path: .passed
+        key: passed-${{ github.workflow }}-${{ steps.files.outputs.tree }}
+        lookup-only: true
+    - if: steps.look.outputs.cache-hit == 'true'
+      shell: bash
+      run: echo "An earlier run of this pull request passed with the same files." >> "$GITHUB_STEP_SUMMARY"

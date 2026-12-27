@@ -6,7 +6,7 @@ name: Xcode
 # Paron builds there as on Linux, with its own engine and tools. Xcode, its SDK and the apps stay on
 # the machine. The page has only what the examples show and what is different.
 #
-# All runs together get only a few Macs at a time. So a Mac does only what needs one, and a push to
+# All runs together get only five Macs at a time. So a Mac does only what needs one, and a push to
 # master only fills the cache: the run of the pull request already tested the change on top of master.
 on:
   push:
@@ -30,13 +30,15 @@ env:
   CARGO_PROFILE_DEV_DEBUG: 0
 
 jobs:
-  # Whether the cache has the Swift Build. Linux can look, and does not wait for a Mac.
+  # What the cache has. Linux can look, and does not wait for a Mac.
   cache:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       key: ${{ steps.key.outputs.key }}
       hit: ${{ steps.cache.outputs.cache-hit }}
+      libraries: ${{ steps.debug.outputs.hit == 'true' && steps.release.outputs.hit == 'true' }}
+      passed: ${{ steps.passed.outputs.hit }}
     steps:
       - uses: actions/checkout@v7
       - id: key
@@ -47,12 +49,26 @@ jobs:
           path: target/lib/paron/swift-build
           key: ${{ steps.key.outputs.key }}
           lookup-only: true
+      - id: debug
+        uses: ./.github/actions/rust-libraries
+        with:
+          profile: debug
+          lookup-only: true
+      - id: release
+        uses: ./.github/actions/rust-libraries
+        with:
+          profile: release
+          lookup-only: true
+      - id: passed
+        uses: ./.github/actions/passed
 
   # It takes long and changes seldom, so the other jobs get it from the cache. The source is open,
   # and nothing of Xcode is in it.
   swift-build:
     needs: cache
-    if: needs.cache.outputs.hit != 'true'
+    if: >-
+      needs.cache.outputs.hit != 'true'
+      && (github.event_name != 'pull_request' || needs.cache.outputs.passed != 'true')
     # A standard machine, which is free for a public repository.
     runs-on: xcode-27
     timeout-minutes: 60
@@ -64,10 +80,59 @@ jobs:
           path: target/lib/paron/swift-build
           key: ${{ needs.cache.outputs.key }}
 
+  # For the pull requests, which would each compile them.
+  libraries:
+    needs: cache
+    if: github.event_name == 'push' && needs.cache.outputs.libraries != 'true'
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/rust-libraries
+        with:
+          profile: debug
+      - uses: ./.github/actions/rust-libraries
+        with:
+          profile: release
+      - run: cargo test --no-run
+      - run: cargo build --release -p paron -p inventory
+
+  # Reads a real iOS SDK, which only a Mac has: it proves the SDK parser and the stub preparation
+  # against what Apple actually ships. The other jobs have a newer SDK.
+  sdk:
+    needs: cache
+    if: github.event_name == 'pull_request' && needs.cache.outputs.passed != 'true'
+    runs-on: macos-26
+    timeout-minutes: 15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/rust-libraries
+        with:
+          profile: release
+      - name: Build paron
+        run: cargo build --release -p paron
+
+      - name: Inventory the installed iOS SDK
+        shell: bash # Then an error before the pipe fails the step.
+        run: |
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          ./target/release/paron sdk inventory --sdk "$SDK" \
+            --frameworks UIKit,Foundation --out /tmp/current.json | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Prepare the SDK for linking
+        shell: bash # Then an error before the pipe fails the step.
+        run: |
+          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+          ./target/release/paron sdk prepare --sdk "$SDK" --out /tmp/prepared | tee -a "$GITHUB_STEP_SUMMARY"
+
   tests:
     needs: [cache, swift-build]
     # Also when there was no Swift Build to compile.
-    if: github.event_name == 'pull_request' && !failure() && !cancelled()
+    if: >-
+      github.event_name == 'pull_request' && needs.cache.outputs.passed != 'true'
+      && !failure() && !cancelled()
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -77,19 +142,24 @@ jobs:
           path: target/lib/paron/swift-build
           key: ${{ needs.cache.outputs.key }}
           fail-on-cache-miss: true
-      # The compiled libraries of others, which change only with their versions.
-      - uses: actions/cache@v6
+      - uses: ./.github/actions/rust-libraries
         with:
-          path: target/debug
-          key: tests-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
-      # One of the tests runs a test bundle there. It starts while the tests are compiled.
-      - run: xcrun simctl boot "$(xcrun simctl create tests "iPhone 17")"
-      - run: . scripts/tools-of-linux.sh && make test
+          profile: debug
+      # One test needs a simulator. It is the last one, because a new simulator keeps all cores busy for
+      # more than 7 minutes, and anything beside it takes many times as long. Under another name it
+      # would be in the first command, and fail there.
+      - run: |
+          . scripts/tools-of-linux.sh
+          cargo test -- --skip runs_on_a_mac
+          xcrun simctl bootstatus "$(xcrun simctl create tests "iPhone 17")" -b
+          cargo test --test swift_build runs_on_a_mac
 
   compare:
     needs: [cache, swift-build]
     # Also when there was no Swift Build to compile.
-    if: github.event_name == 'pull_request' && !failure() && !cancelled()
+    if: >-
+      github.event_name == 'pull_request' && needs.cache.outputs.passed != 'true'
+      && !failure() && !cancelled()
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
@@ -99,10 +169,9 @@ jobs:
           path: target/lib/paron/swift-build
           key: ${{ needs.cache.outputs.key }}
           fail-on-cache-miss: true
-      - uses: actions/cache@v6
+      - uses: ./.github/actions/rust-libraries
         with:
-          path: target/release
-          key: compare-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          profile: release
       - name: Build the examples with both and compare them
         run: . scripts/tools-of-linux.sh && scripts/compare-with-xcode.sh target/compare
       - if: always() && hashFiles('target/compare/summary.md') != ''
@@ -113,3 +182,17 @@ jobs:
         with:
           path: target/compare/report.html
           archive: false
+
+  passed:
+    needs: [sdk, tests, compare]
+    # Without `!cancelled()` it is skipped when there was no Swift Build to compile.
+    if: >-
+      !cancelled() && needs.sdk.result == 'success' && needs.tests.result == 'success'
+      && needs.compare.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/passed
+        with:
+          save: true

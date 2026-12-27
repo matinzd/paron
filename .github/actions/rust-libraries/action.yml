@@ -1,0 +1,43 @@
+name: Rust libraries
+description: >-
+  The compiled libraries of others, which change only with their versions. A pull request can read the
+  cache of master and its own, so the job `libraries` in xcode.yml fills the one of master.
+inputs:
+  profile:
+    description: debug or release, as the folder in target
+    required: true
+  lookup-only:
+    description: Whether to only look if the cache has them
+    default: 'false'
+outputs:
+  hit:
+    description: Whether the cache has exactly these versions
+    value: ${{ steps.look.outputs.cache-hit || steps.cache.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    # Another version of Rust can't use the libraries. Of another Cargo.lock, most are the same.
+    - id: key
+      shell: bash
+      run: |
+        echo "prefix=macos-$PROFILE-$RUST-" >> "$GITHUB_OUTPUT"
+        echo "key=macos-$PROFILE-$RUST-$LIBRARIES" >> "$GITHUB_OUTPUT"
+      env:
+        PROFILE: ${{ inputs.profile }}
+        RUST: ${{ hashFiles('rust-toolchain.toml') }}
+        LIBRARIES: ${{ hashFiles('Cargo.lock') }}
+    # Not the action below, which would also try to save them after the job.
+    - id: look
+      if: inputs.lookup-only == 'true'
+      uses: actions/cache/restore@v6
+      with:
+        path: target/${{ inputs.profile }}
+        key: ${{ steps.key.outputs.key }}
+        lookup-only: true
+    - id: cache
+      if: inputs.lookup-only != 'true'
+      uses: actions/cache@v6
+      with:
+        path: target/${{ inputs.profile }}
+        key: ${{ steps.key.outputs.key }}
+        restore-keys: ${{ steps.key.outputs.prefix }}

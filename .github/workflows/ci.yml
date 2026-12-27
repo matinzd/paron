@@ -67,27 +67,6 @@ jobs:
       - name: Test
         run: make test
 
-  # Reads a real iOS SDK, which only a macOS runner has: it proves the SDK
-  # parser and the stub preparation against what Apple actually ships.
-  sdk:
-    runs-on: macos-26
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Build paron
-        run: cargo build --release -p paron
-
-      - name: Inventory the installed iOS SDK
-        run: |
-          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
-          ./target/release/paron sdk inventory --sdk "$SDK" \
-            --frameworks UIKit,Foundation --out /tmp/current.json | tee -a "$GITHUB_STEP_SUMMARY"
-
-      - name: Prepare the SDK for linking
-        run: |
-          SDK=$(xcrun --sdk iphoneos --show-sdk-path)
-          ./target/release/paron sdk prepare --sdk "$SDK" --out /tmp/prepared | tee -a "$GITHUB_STEP_SUMMARY"
-
   # Fails when a dependency (or a transitive one) has a published advisory.
   audit:
     runs-on: ubuntu-26.04
