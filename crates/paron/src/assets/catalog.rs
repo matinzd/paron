@@ -590,6 +590,20 @@ impl Compiler<'_> {
             matches!(text(entry.json, "platform"), None | Some("ios"))
                 && text(entry.json, "subtype") != Some("mac-catalyst")
         });
+        entries.retain(|entry| {
+            let is_used = entry.json.get("platform").is_some() == (entry.variant.idiom == 0);
+            if !is_used {
+                self.warn(
+                    set,
+                    &format!(
+                        "an icon for `universal` needs the platform `ios`, and one for a device has \
+                         no platform, also in Xcode: {} is left out",
+                        entry.file
+                    ),
+                );
+            }
+            is_used
+        });
         // Of two images for the same case, `actool` takes the first by the decomposed name of the
         // file. When only one has a scale, the image in its catalogue changes from run to run, but
         // the files for the home screen are always made of the one without a scale: take that one.
@@ -2558,7 +2572,7 @@ mod tests {
             });
             let looks = looks.collect::<Vec<_>>().join(",");
             format!(
-                r#"{{"filename":"{file}","idiom":"universal","scale":"2x","size":"{size}",
+                r#"{{"filename":"{file}","idiom":"universal","platform":"ios","scale":"2x","size":"{size}",
                      "appearances":[{looks}]}}"#
             )
         };
@@ -2620,8 +2634,8 @@ mod tests {
         let catalog = catalog("large_icon");
         let contents = r#"{"images":[
             {"filename":"a.png","idiom":"universal","platform":"ios","size":"1024x1024"},
-            {"filename":"b.png","idiom":"universal","scale":"2x","size":"60x60"},
-            {"filename":"c.png","idiom":"universal","scale":"2x","size":"60x60",
+            {"filename":"b.png","idiom":"universal","platform":"ios","scale":"2x","size":"60x60"},
+            {"filename":"c.png","idiom":"universal","platform":"ios","scale":"2x","size":"60x60",
              "appearances":[{"appearance":"luminosity","value":"dark"}]}]}"#;
         add(
             &catalog,
@@ -2644,7 +2658,7 @@ mod tests {
             let contents = format!(
                 r#"{{"images":[
                     {{"filename":"a.png","size":"1024x1024",{large}}},
-                    {{"filename":"b.png","idiom":"universal","scale":"2x","size":"60x60"}}]}}"#
+                    {{"filename":"b.png","idiom":"universal","platform":"ios","scale":"2x","size":"60x60"}}]}}"#
             );
             add(
                 &catalog,
@@ -2685,12 +2699,52 @@ mod tests {
         }
     }
 
+    /// Measured with `actool`.
+    #[test]
+    fn the_platform_of_an_icon_fits_its_device() {
+        let catalog = catalog("icon_platform");
+        let large = r#"{"filename":"l.png","idiom":"universal","platform":"ios",
+                        "size":"1024x1024"}"#;
+        for (idiom, platform, is_used) in [
+            ("universal", "", false),
+            ("universal", r#","platform":"ios""#, true),
+            ("iphone", "", true),
+            ("iphone", r#","platform":"ios""#, false),
+        ] {
+            let image = format!(
+                r#"{{"filename":"a.png","idiom":"{idiom}","scale":"2x","size":"60x60"{platform}}}"#
+            );
+            let left_out = "AppIcon.appiconset: an icon for `universal` needs the platform `ios`, \
+                            and one for a device has no platform, also in Xcode: a.png is left out";
+            for images in [image.clone(), format!("{image},{large}")] {
+                let contents = format!(r#"{{"images":[{images}]}}"#);
+                add(
+                    &catalog,
+                    "AppIcon.appiconset",
+                    &contents,
+                    &["a.png", "l.png"],
+                );
+                let compiled = compile_one(&catalog, ICON);
+                let is_named = warnings(&compiled).contains(&left_out);
+                assert_eq!(is_named, !is_used, "{contents}");
+                let has = |name: &[u8]| {
+                    let car = compiled.car.as_deref().unwrap_or_default();
+                    car.windows(name.len()).any(|bytes| bytes == name)
+                };
+                assert_eq!(has(b"a.png"), is_used, "{contents}");
+                assert_eq!(has(b"l.png"), images.contains("l.png"), "{contents}");
+            }
+        }
+    }
+
     #[test]
     fn the_name_of_an_icon_is_compared_in_its_decomposed_form() {
         let catalog = catalog("icon_accent");
         for (first, second) in [("\u{e9}.png", "f.png"), ("ez.png", "\u{e9}.png")] {
             let image = |file: &str| {
-                format!(r#"{{"filename":"{file}","idiom":"universal","size":"1024x1024"}}"#)
+                format!(
+                    r#"{{"filename":"{file}","idiom":"universal","platform":"ios","size":"1024x1024"}}"#
+                )
             };
             let images = [image(second), image(first)].join(",");
             let contents = format!(r#"{{"images":[{images}]}}"#);
@@ -2803,8 +2857,8 @@ mod tests {
     fn a_loose_icon_has_one_appearance() {
         let catalog = catalog("loose_icon_appearances");
         let contents = r#"{"images":[
-            {"filename":"a.png","idiom":"universal","scale":"2x","size":"60x60"},
-            {"filename":"b.png","idiom":"universal","scale":"2x","size":"60x60",
+            {"filename":"a.png","idiom":"universal","platform":"ios","scale":"2x","size":"60x60"},
+            {"filename":"b.png","idiom":"universal","platform":"ios","scale":"2x","size":"60x60",
              "appearances":[{"appearance":"luminosity","value":"dark"}]}]}"#;
         add(&catalog, "AppIcon.appiconset", contents, &["a.png"]);
         fs::write(catalog.join("AppIcon.appiconset/b.png"), "no picture").unwrap();
@@ -2825,7 +2879,7 @@ mod tests {
         let catalog = catalog("composed");
         let icon = crate::test_fixtures::fixture("IconComposer/AppIcon.icon");
         // An icon set of the same name is not used.
-        let set = r#"{"images":[{"filename":"i.png","idiom":"universal","size":"1024x1024"}]}"#;
+        let set = r#"{"images":[{"filename":"i.png","idiom":"universal","platform":"ios","size":"1024x1024"}]}"#;
         add(&catalog, "AppIcon.appiconset", set, &["i.png"]);
         let both = [catalog, icon.clone()];
         let compiled = compile(&both, ICON).unwrap();

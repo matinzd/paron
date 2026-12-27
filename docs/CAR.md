@@ -362,7 +362,8 @@ the width, height and number of each size. An icon for any device, such as a sin
 1024×1024 one, is there once for iPhone and once for iPad.
 
 A dark picture has `1` for attribute `7`, and a tinted one has `10`, which is `ISAppearanceTintable`
-in `APPEARANCEKEYS`. Their sizes are in the same list. For an icon, `actool` looks only at
+in `APPEARANCEKEYS`. Their sizes are in the same list. `actool` uses a picture for `universal` only
+with `"platform": "ios"`, and one for a device only without a `platform`. For an icon, `actool` looks only at
 `luminosity`: the last one counts, and an image with an unknown one is left out. A picture with only
 other appearances, such as a high contrast, is a light one. Of two pictures for the same case, the one
 whose decomposed file name is first by its bytes is used. When only one of the two has a `scale`, the
