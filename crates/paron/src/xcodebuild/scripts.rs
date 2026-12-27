@@ -7,12 +7,12 @@ use std::collections::BTreeMap;
 use std::fs::{OpenOptions, Permissions};
 use std::hash::{BuildHasher as _, RandomState};
 use std::os::unix::fs::PermissionsExt as _;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use super::{Action, scope_of};
+use super::{Action, projects_of, scope_of};
 use super::{EXIT_FAILED, Failure, Invocation, absolute, configuration_of};
-use crate::pbxproj::{PbxObject, PbxProject};
+use crate::pbxproj::PbxProject;
 use crate::scheme::{Buildable, Script, Scripts};
 use crate::standin::signing::PrivateFile;
 
@@ -37,9 +37,15 @@ pub(super) fn prepare<'a>(
     project: &PbxProject,
     invocation: &Invocation,
 ) -> [Vec<Ready<'a>>; 2] {
+    let mut all = scripts.before.iter().chain(&scripts.after);
+    let opened = match all.any(|it| it.settings_from.is_some()) {
+        true => opened_projects(invocation),
+        false => BTreeMap::new(),
+    };
+    let configuration = configuration_of(project, invocation);
     let ready = |script: &'a Script| {
         let target = script.settings_from.as_ref();
-        let settings = target.map(|it| settings(it, project, invocation));
+        let settings = target.map(|it| settings(it, &opened, &configuration, invocation));
         Ready {
             script,
             settings: settings.unwrap_or_else(|| Ok(Settings::Found(BTreeMap::new()))),
@@ -108,18 +114,15 @@ fn start(
         file.map_err(|error| error.to_string())
     };
     // Xcode writes this line too, so the numbers of the lines are the same. When the name of the
-    // shell has more lines, they are a part of the script.
+    // shell has more lines, they are a part of the script. The kernel of a Mac reads the first one:
+    // it stops at a `#`, and a name without a folder is from the folder of the script.
     let text = file("sh", &format!("#!{}\n{}", script.shell, script.text))?;
     // A script can start itself again.
     std::fs::set_permissions(&text.0, Permissions::from_mode(0o700))
         .map_err(|error| error.to_string())?;
-    let mut shell = script
-        .shell
-        .lines()
-        .next()
-        .unwrap_or_default()
-        .split_whitespace();
-    let mut command = Command::new(shell.next().unwrap_or("/bin/sh"));
+    let line = script.shell.split(['\n', '#']).next().unwrap_or_default();
+    let mut shell = line.split([' ', '\t']).filter(|it| !it.is_empty());
+    let mut command = Command::new(folder.join(shell.next().unwrap_or("/bin/sh")));
     command
         .args(shell)
         .arg(&text.0)
@@ -186,37 +189,56 @@ fn variables(
     Ok(variables)
 }
 
+/// The projects that Xcode opens, by their real path: those of the invocation, and each one that a
+/// file of them names.
+fn opened_projects(invocation: &Invocation) -> BTreeMap<PathBuf, PbxProject> {
+    let of_workspace = invocation.workspace.as_deref().map(projects_of);
+    let mut waiting = match of_workspace {
+        Some(Ok((_, projects))) => projects,
+        _ => vec![invocation.project_folder().to_path_buf()],
+    };
+    let mut opened = BTreeMap::new();
+    while let Some(path) = waiting.pop() {
+        let Ok(real) = path.canonicalize() else {
+            continue;
+        };
+        if opened.contains_key(&real) {
+            continue;
+        }
+        // The build says it when it needs one that is damaged.
+        if let Ok((project, base)) = crate::xcproj::open(&path) {
+            let files = project.resolve_all_file_paths(&project.directory(&base));
+            let is_project = |it: &PathBuf| it.extension().is_some_and(|it| it == "xcodeproj");
+            waiting.extend(files.into_values().filter(is_project));
+            opened.insert(real, project);
+        }
+    }
+    opened
+}
+
 /// The settings of a target, as `-showBuildSettings` shows them.
 fn settings(
     buildable: &Buildable,
-    opened: &PbxProject,
+    opened: &BTreeMap<PathBuf, PbxProject>,
+    configuration: &str,
     invocation: &Invocation,
 ) -> Result<Settings, Failure> {
     let failed = |error: String| Failure(error, EXIT_FAILED);
-    let folder = match &buildable.project {
-        Some(name) => invocation.scheme_folder().with_file_name(name),
-        None => invocation.scheme_folder().to_path_buf(),
+    let Some(name) = &buildable.project else {
+        return Ok(Settings::Missing("name of a project".to_string()));
     };
-    if !crate::xcproj::document(&folder).is_file() {
-        let name = buildable.project.as_deref().unwrap_or_default();
-        return Ok(Settings::Missing(format!("project '{name}'")));
-    }
-    let configuration = &configuration_of(opened, invocation);
-    let (project, _) = crate::xcproj::open(&folder).map_err(|error| failed(error.to_string()))?;
-    let targets = project.targets_of_all_kinds();
-    let named =
-        |it: &&&PbxObject| buildable.target.is_some() && it.string("name") == buildable.target;
-    let target = targets
-        .iter()
-        .find(|it| Some(&it.id) == buildable.identifier.as_ref())
-        .or_else(|| targets.iter().find(named));
-    let Some(target) = &target.and_then(|it| it.string("name")) else {
-        let name = buildable.target.as_ref().or(buildable.identifier.as_ref());
-        let name = name.map_or("", String::as_str);
+    let folder = invocation.scheme_folder().with_file_name(name);
+    let real = folder.canonicalize().ok();
+    let Some(project) = real.and_then(|it| opened.get(&it)) else {
+        return Ok(Settings::Missing(format!(
+            "project '{name}' in this project or workspace"
+        )));
+    };
+    let Some(target) = &buildable.target_in(project) else {
+        let name = buildable.written_name();
         return Ok(Settings::Missing(format!("target '{name}'")));
     };
-    let (mut scope, folders) =
-        scope_of(&project, &folder, target, configuration, invocation, true)?;
+    let (mut scope, folders) = scope_of(project, &folder, target, configuration, invocation, true)?;
     let resolve = |scope: &_| {
         let settings = project.resolve_settings_in(target, configuration, scope);
         settings.map_err(|error| failed(error.to_string()))

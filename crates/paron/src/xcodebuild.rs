@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 
 use crate::ios::IosSdk;
 use crate::pbxproj::PbxProject;
-use crate::scheme::{Scheme, Scripts};
+use crate::scheme::{BuildEntry, Buildable, Scheme, Scripts};
 use crate::settings::{ResolvedSettings, Scope};
 use crate::swift_build::Folders;
 
@@ -321,7 +321,7 @@ impl Invocation {
         let mut folders = std::iter::once(&workspace).chain(&projects);
         let folder = folders.find(|it| !matches!(crate::scheme::load(it, name), Ok(None)));
         if let Some(folder) = folder {
-            crate::scheme::load(folder, name).map_err(|it| Failure(it, EXIT_NO_PROJECT))?;
+            crate::scheme::load(folder, name).map_err(unreadable_scheme)?;
         }
         let project = match folder {
             Some(folder) => {
@@ -457,7 +457,7 @@ fn base_dir_for(project: &Path) -> PathBuf {
 }
 
 /// Whether the action builds an entry of a scheme.
-fn is_for_action(invocation: &Invocation, entry: &crate::scheme::BuildEntry) -> bool {
+fn is_for_action(invocation: &Invocation, entry: &BuildEntry) -> bool {
     match invocation.action {
         Action::Archive => entry.build_for_archiving,
         _ => entry.build_for_running,
@@ -473,7 +473,7 @@ fn resolve_target(project: &PbxProject, invocation: &Invocation) -> Result<Strin
             .iter()
             .find(|entry| is_for_action(invocation, entry))
             .or_else(|| scheme.build_entries.first())
-            .map(|entry| entry.target.clone())
+            .map(|entry| name_in(&entry.buildable, project))
     });
     let requested = invocation
         .target
@@ -535,13 +535,20 @@ fn configuration_of(project: &PbxProject, invocation: &Invocation) -> String {
         .unwrap_or_else(|| "Debug".to_string())
 }
 
+/// The codes are the ones of Xcode.
+fn unreadable_scheme(error: std::io::Error) -> Failure {
+    let code = match error.kind() {
+        std::io::ErrorKind::InvalidData => EXIT_NO_PROJECT,
+        _ => EXIT_FAILED,
+    };
+    Failure(error.to_string(), code)
+}
+
 /// Read the project of the invocation, and look whether its scheme can be read. Returns the file of
 /// the project too.
 fn open_project(invocation: &Invocation) -> Result<(PathBuf, PbxProject), Failure> {
     if let Some(name) = &invocation.scheme {
-        let scheme = crate::scheme::load(invocation.scheme_folder(), name);
-        // Xcode has this code too.
-        scheme.map_err(|error| Failure(error, EXIT_NO_PROJECT))?;
+        crate::scheme::load(invocation.scheme_folder(), name).map_err(unreadable_scheme)?;
     }
     // Either project format: `.pbxproj` is the plist one, `.xcproj` the JSON one,
     // and a project directory may hold either.
@@ -848,7 +855,7 @@ fn sign_options(
 /// The targets of the scheme that are `wanted`, each with its project.
 fn targets_of_scheme(
     invocation: &Invocation,
-    wanted: impl Fn(&crate::scheme::BuildEntry) -> bool,
+    wanted: impl Fn(&BuildEntry) -> bool,
 ) -> Vec<(PathBuf, String)> {
     let folder = invocation.scheme_folder();
     let entries = invocation
@@ -856,8 +863,22 @@ fn targets_of_scheme(
         .into_iter()
         .flat_map(|it| it.build_entries);
     let entries = entries.filter(|it| wanted(it));
-    let targets = entries.map(|it| (project_in_scheme(folder, it.project.as_deref()), it.target));
+    let targets = entries.map(|BuildEntry { buildable, .. }| {
+        let project = project_in_scheme(folder, buildable.project.as_deref());
+        let name = match crate::xcproj::open(&project) {
+            Ok((opened, _)) => name_in(&buildable, &opened),
+            // The build stops at this project, and says why.
+            Err(_) => buildable.written_name().to_string(),
+        };
+        (project, name)
+    });
     targets.collect()
+}
+
+/// The name of a target that a scheme names. One that is not there has the name of the scheme.
+fn name_in(buildable: &Buildable, project: &PbxProject) -> String {
+    let name = buildable.target_in(project);
+    name.unwrap_or_else(|| buildable.written_name().to_string())
 }
 
 /// The project that a scheme names. The scheme is in the project or workspace `folder`.

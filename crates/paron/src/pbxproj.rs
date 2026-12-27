@@ -370,8 +370,8 @@ impl PbxProject {
         for (key, value) in crate::settings::defaults(&product_type) {
             assignments.push(key, value, config_name, scope);
         }
-        if let Some((key, folder)) = scope.default_folder() {
-            assignments.push(key, &folder, config_name, scope);
+        for (key, value) in scope.defaults() {
+            assignments.push(key, &value, config_name, scope);
         }
         if let Some(language) = project.string("developmentRegion") {
             assignments.push("DEVELOPMENT_LANGUAGE", &language, config_name, scope);

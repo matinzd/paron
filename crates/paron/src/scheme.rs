@@ -9,9 +9,10 @@
 //! happens to work for simple projects and silently does the wrong thing for
 //! everything else.
 
-use std::io::ErrorKind;
+use std::io::{Error, ErrorKind};
 use std::path::{Path, PathBuf};
 
+use crate::formats::plist::{Plist, Scalar, parse_any};
 use crate::formats::xml::{self, Element};
 use crate::pbxproj::{PbxObject, PbxProject};
 
@@ -64,14 +65,29 @@ pub struct Buildable {
     pub project: Option<String>,
 }
 
+impl Buildable {
+    /// The name that the target has in its project now.
+    pub fn target_in(&self, project: &PbxProject) -> Option<String> {
+        let targets = project.targets_of_all_kinds();
+        let named = |it: &&&PbxObject| self.target.is_some() && it.string("name") == self.target;
+        let target = targets
+            .iter()
+            .find(|it| Some(&it.id) == self.identifier.as_ref())
+            .or_else(|| targets.iter().find(named));
+        target?.string("name")
+    }
+
+    /// What the scheme calls the target, for a message.
+    pub fn written_name(&self) -> &str {
+        let name = self.target.as_ref().or(self.identifier.as_ref());
+        name.map_or("", String::as_str)
+    }
+}
+
 /// One `<BuildActionEntry>` of a scheme.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BuildEntry {
-    /// The target's name as the entry refers to it (`BlueprintName`).
-    pub target: String,
-    /// The project that has the target, from the folder of the project or workspace of the
-    /// scheme.
-    pub project: Option<String>,
+    pub buildable: Buildable,
     /// Whether the entry is built for running (the ones `xcodebuild build`
     /// builds).
     pub build_for_running: bool,
@@ -98,42 +114,90 @@ pub fn scheme_directories(project: &Path) -> Vec<PathBuf> {
     let shared = root.join("xcshareddata/xcschemes");
     let entries = std::fs::read_dir(root.join("xcuserdata"));
     let entries = entries.into_iter().flatten().flatten();
-    let (mut own, others): (Vec<_>, Vec<_>) = entries
-        .map(|it| it.path().join("xcschemes"))
-        .partition(|it| is_own(it));
-    own.push(shared);
-    own.extend(others);
-    own
+    let mut all: Vec<_> = entries.map(|it| it.path().join("xcschemes")).collect();
+    all.push(shared);
+    all.sort_by_key(|it| owner_of(it));
+    all
 }
 
-/// Whether a folder is not the one of another user.
-fn is_own(schemes: &Path) -> bool {
+/// Whose schemes a folder has.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Owner {
+    User,
+    Shared,
+    OtherUser,
+}
+
+fn owner_of(schemes: &Path) -> Owner {
     let user = std::env::var("USER").unwrap_or_default();
     let folder = schemes.parent().and_then(Path::file_name);
     let folder = folder.unwrap_or_default();
-    folder == "xcshareddata" || *folder == *format!("{user}.xcuserdatad")
+    if folder == "xcshareddata" {
+        Owner::Shared
+    } else if *folder == *format!("{user}.xcuserdatad") {
+        Owner::User
+    } else {
+        Owner::OtherUser
+    }
 }
 
-/// Load a scheme by name. As in Xcode, a file that is damaged is an error, also when another folder
-/// has a good one. Only those of other users are no reason to stop.
-pub fn load(project: &Path, name: &str) -> Result<Option<Scheme>, String> {
-    let mut found = None;
-    for directory in scheme_directories(project) {
+/// Load a scheme by name.
+///
+/// When this user has one and there is a shared one too, Xcode takes the one that is first in the
+/// list of this user. When this one is damaged, that is an error of the kind
+/// [`ErrorKind::InvalidData`]. A file that nobody can read is as one that is not there, but the
+/// error has another kind then, to say why.
+pub fn load(project: &Path, name: &str) -> Result<Option<Scheme>, Error> {
+    let directories = scheme_directories(project);
+    let failed = |path: &Path, kind: ErrorKind, error: String| {
+        Error::new(kind, format!("cannot read {}: {error}", path.display()))
+    };
+    let mut files = Vec::new();
+    let mut unreadable = None;
+    for directory in &directories {
         let path = directory.join(format!("{name}.xcscheme"));
-        let scheme = match std::fs::read_to_string(&path) {
-            Err(error) if error.kind() == ErrorKind::NotFound => continue,
-            Err(error) => Err(error.to_string()),
-            Ok(text) => parse(&text, name),
-        };
-        match scheme {
-            Ok(scheme) => found = found.or(Some(scheme)),
-            Err(error) if is_own(&directory) => {
-                return Err(format!("cannot read {}: {error}", path.display()));
-            }
-            Err(_) => {}
+        let owner = owner_of(directory);
+        match std::fs::read(&path) {
+            Ok(text) => files.push((owner, path, text)),
+            Err(error) if error.kind() == ErrorKind::NotFound || owner == Owner::OtherUser => {}
+            Err(error) => unreadable = Some(failed(&path, error.kind(), error.to_string())),
         }
     }
-    Ok(found)
+    let user = directories
+        .iter()
+        .find(|it| owner_of(it) == Owner::User)
+        .and_then(|it| std::fs::read(it.join("xcschememanagement.plist")).ok())
+        .and_then(|it| parse_any(&it).ok());
+    files.sort_by_key(|(owner, ..)| {
+        let place = user.as_ref().and_then(|it| place_in(it, name, *owner));
+        (*owner == Owner::OtherUser, place.unwrap_or(u64::MAX))
+    });
+    for (owner, path, text) in files {
+        let text = std::str::from_utf8(&text).map_err(|error| error.to_string());
+        match text.and_then(|it| parse(it, name)) {
+            Ok(scheme) => return Ok(Some(scheme)),
+            Err(_) if owner == Owner::OtherUser => {}
+            Err(error) => return Err(failed(&path, ErrorKind::InvalidData, error)),
+        }
+    }
+    unreadable.map_or(Ok(None), Err)
+}
+
+/// The place of a scheme in the list of a user, `xcschememanagement.plist`.
+fn place_in(list: &Plist, name: &str, owner: Owner) -> Option<u64> {
+    let key = match owner {
+        Owner::User => format!("{name}.xcscheme"),
+        Owner::Shared => format!("{name}.xcscheme_^#shared#^_"),
+        Owner::OtherUser => return None,
+    };
+    let get = |of: &Plist, key: &str| match of {
+        Plist::Dict(entries) => entries.get(key).cloned(),
+        _ => None,
+    };
+    match get(&get(&get(list, "SchemeUserState")?, &key)?, "orderHint")? {
+        Plist::Scalar(Scalar::Integer, place) => place.parse().ok(),
+        _ => None,
+    }
 }
 
 /// Every scheme name a project offers.
@@ -168,13 +232,13 @@ pub fn names_with_targets(folder: &Path, project: &PbxProject) -> Vec<String> {
     let file = |it: &&Path| it.extension().is_some_and(|it| it == "xcodeproj");
     let own = folder.ancestors().find(file).unwrap_or(folder);
     let is_own = |entry: &BuildEntry| {
-        let project = entry.project.as_deref();
+        let project = entry.buildable.project.as_deref();
         project.is_none_or(|it| own.with_file_name(it) == own)
     };
     let built: Vec<String> = schemes
         .flat_map(|it| it.build_entries)
         .filter(is_own)
-        .map(|it| it.target)
+        .filter_map(|it| it.buildable.target_in(project))
         .collect();
     let is = |target: &PbxObject, kinds: &[&str]| {
         let kind = target.string("productType").unwrap_or_default();
@@ -230,10 +294,8 @@ pub fn parse(text: &str, name: &str) -> Result<Scheme, String> {
 
 fn entry_of(entry: &Element) -> Option<BuildEntry> {
     let is_built_for = |action| entry.attribute(action) != Some("NO");
-    let buildable = buildable_in(entry)?;
     Some(BuildEntry {
-        target: buildable.target?,
-        project: buildable.project,
+        buildable: buildable_in(entry)?,
         build_for_running: is_built_for("buildForRunning"),
         build_for_archiving: is_built_for("buildForArchiving"),
         configuration: entry.attribute("buildConfiguration").map(str::to_string),
@@ -244,12 +306,12 @@ fn entry_of(entry: &Element) -> Option<BuildEntry> {
 fn buildable_in(element: &Element) -> Option<Buildable> {
     let reference = element.child("BuildableReference")?;
     let project = reference.attribute("ReferencedContainer");
-    let project = project.and_then(|it| it.strip_prefix("container:"));
+    let project = project.and_then(|it| it.split_once(':'));
     let identifier = reference.attribute("BlueprintIdentifier");
     Some(Buildable {
         target: reference.attribute("BlueprintName").map(str::to_string),
         identifier: identifier.map(str::to_string),
-        project: project.map(str::to_string),
+        project: project.map(|(_, path)| path.to_string()),
     })
 }
 
@@ -332,11 +394,11 @@ mod tests {
         let scheme = parse(SAMPLE, "App").expect("parses");
         assert_eq!(scheme.name, "App");
         assert_eq!(scheme.build_entries.len(), 2);
-        assert_eq!(scheme.build_entries[0].target, "App");
+        assert_eq!(scheme.build_entries[0].buildable.written_name(), "App");
         assert!(scheme.build_entries[0].build_for_running);
-        let project = scheme.build_entries[0].project.as_deref();
+        let project = scheme.build_entries[0].buildable.project.as_deref();
         assert_eq!(project, Some("App.xcodeproj"));
-        assert_eq!(scheme.build_entries[1].target, "Helper");
+        assert_eq!(scheme.build_entries[1].buildable.written_name(), "Helper");
         assert!(!scheme.build_entries[1].build_for_running);
         assert!(scheme.build_entries[1].build_for_archiving);
         let text = SAMPLE.replacen("buildForArchiving=\"YES\"", "buildForArchiving=\"NO\"", 1);
@@ -420,7 +482,7 @@ mod tests {
                 &format!("BlueprintName=\"{name}\""),
             );
             let scheme = parse(&text, "App").expect("parses");
-            assert_eq!(scheme.build_entries[0].target, name);
+            assert_eq!(scheme.build_entries[0].buildable.written_name(), name);
         }
     }
 
@@ -494,18 +556,17 @@ mod tests {
         assert_eq!(names(&root), vec!["App".to_string()]);
         let scheme = load(&root, "App").expect("loads").expect("is there");
         assert_eq!(scheme.build_entries.len(), 2);
-        assert_eq!(load(&root, "Missing"), Ok(None));
+        assert_eq!(load(&root, "Missing").unwrap(), None);
 
         std::fs::write(shared.join("Marked.xcscheme"), format!("\u{feff}{SAMPLE}")).unwrap();
         assert!(load(&root, "Marked").expect("loads").is_some());
         std::fs::write(shared.join("Cut.xcscheme"), &SAMPLE[..200]).unwrap();
         let error = load(&root, "Cut").unwrap_err();
-        assert!(error.contains("Cut.xcscheme"), "{error}");
+        assert!(error.to_string().contains("Cut.xcscheme"), "{error}");
         std::fs::write(shared.join("Wide.xcscheme"), b"\xff\xfe<\0").unwrap();
         load(&root, "Wide").unwrap_err();
     }
 
-    /// Xcode 27.2 does the same with the schemes of this user and the shared ones.
     #[test]
     fn the_scheme_of_this_user_comes_first_and_one_of_others_last() {
         let root = std::env::temp_dir().join(format!("paron_users_{}", std::process::id()));
@@ -543,13 +604,81 @@ mod tests {
             let found = scheme.and_then(|it| it.launch_configuration);
             assert_eq!(found.as_deref(), expected, "{files:?}");
         }
-        // A damaged one is an error, also beside a good one.
-        for (bad, other) in [(0, 1), (1, 0)] {
-            let file = |index: usize| root.join(&folders[index]).join("xcschemes/App.xcscheme");
-            std::fs::write(file(bad), "<Scheme>").unwrap();
-            std::fs::write(file(other), good("good")).unwrap();
-            load(&root, "App").unwrap_err();
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// As in Xcode 27.2. Without two different places, Xcode takes the one of the user for most
+    /// names, and the shared one for others.
+    #[test]
+    fn the_list_of_the_user_decides_between_two_schemes() {
+        let root = std::env::temp_dir().join(format!("paron_list_{}", std::process::id()));
+        let user = std::env::var("USER").unwrap_or_default();
+        let own = root.join(format!("xcuserdata/{user}.xcuserdatad/xcschemes"));
+        let shared = root.join("xcshareddata/xcschemes");
+        let list = own.join("xcschememanagement.plist");
+        let file = |folder: &Path| folder.join("App.xcscheme");
+        for folder in [&own, &shared] {
+            std::fs::create_dir_all(folder).unwrap();
         }
+        let good = |kind: &str| SAMPLE.replace("Debug", kind);
+        let found = || {
+            let scheme = load(&root, "App").map_err(|error| error.kind())?;
+            Ok(scheme.and_then(|it| it.launch_configuration))
+        };
+        let hint = |place: &str| format!("<key>orderHint</key>{place}");
+        for (of_user, of_shared, expected) in [
+            (None, None, "own"),
+            (
+                Some("<integer>0</integer>"),
+                Some("<integer>1</integer>"),
+                "own",
+            ),
+            (
+                Some("<integer>1</integer>"),
+                Some("<integer>0</integer>"),
+                "shared",
+            ),
+            (Some("<integer>5</integer>"), None, "own"),
+            (None, Some("<integer>5</integer>"), "shared"),
+            (
+                Some("<integer>-1</integer>"),
+                Some("<integer>0</integer>"),
+                "shared",
+            ),
+            (
+                Some("<string>0</string>"),
+                Some("<integer>1</integer>"),
+                "shared",
+            ),
+        ] {
+            let text = format!(
+                "<plist version=\"1.0\"><dict><key>SchemeUserState</key><dict>\
+                 <key>App.xcscheme</key><dict>{}</dict>\
+                 <key>App.xcscheme_^#shared#^_</key><dict>{}</dict></dict></dict></plist>",
+                of_user.map(hint).unwrap_or_default(),
+                of_shared.map(hint).unwrap_or_default(),
+            );
+            std::fs::write(&list, text).unwrap();
+            std::fs::write(file(&own), good("own")).unwrap();
+            std::fs::write(file(&shared), good("shared")).unwrap();
+            assert_eq!(found(), Ok(Some(expected.to_string())));
+            // Only a damaged file that this takes is an error.
+            let (taken, other) = match expected {
+                "own" => (&own, &shared),
+                _ => (&shared, &own),
+            };
+            std::fs::write(file(other), "<Scheme>").unwrap();
+            assert_eq!(found(), Ok(Some(expected.to_string())));
+            std::fs::write(file(taken), "<Scheme>").unwrap();
+            assert_eq!(found(), Err(ErrorKind::InvalidData));
+        }
+        // Nobody can read a folder as a file. The other one is taken, if there is one.
+        std::fs::remove_file(file(&own)).unwrap();
+        std::fs::create_dir(file(&own)).unwrap();
+        std::fs::write(file(&shared), good("shared")).unwrap();
+        assert_eq!(found(), Ok(Some("shared".to_string())));
+        std::fs::remove_file(file(&shared)).unwrap();
+        assert_eq!(found(), Err(ErrorKind::IsADirectory));
         std::fs::remove_dir_all(&root).unwrap();
     }
 }
@@ -584,7 +713,7 @@ mod coverage {
         let targets: Vec<&str> = scheme
             .build_entries
             .iter()
-            .map(|entry| entry.target.as_str())
+            .map(|entry| entry.buildable.written_name())
             .collect();
         assert!(
             !targets.iter().any(|target| target.contains("Commented")),
@@ -599,7 +728,7 @@ mod coverage {
             scheme
                 .build_entries
                 .iter()
-                .any(|entry| entry.target == "A & B"),
+                .any(|entry| entry.buildable.written_name() == "A & B"),
             "entity not decoded: {:?}",
             scheme.build_entries
         );
@@ -612,7 +741,7 @@ mod coverage {
         let helper = scheme
             .build_entries
             .iter()
-            .find(|entry| entry.target == "Helper")
+            .find(|entry| entry.buildable.written_name() == "Helper")
             .expect("Helper");
         assert!(
             !helper.build_for_running,
@@ -621,7 +750,7 @@ mod coverage {
         let main = scheme
             .build_entries
             .iter()
-            .find(|entry| entry.target == "A & B")
+            .find(|entry| entry.buildable.written_name() == "A & B")
             .expect("main");
         assert!(main.build_for_running);
     }

@@ -34,22 +34,16 @@ const DEFAULTS: &[(&str, &str)] = &[
         "SWIFT_OBJC_INTERFACE_HEADER_NAME",
         "$(SWIFT_MODULE_NAME)-Swift.h",
     ),
-    (
-        "EXECUTABLE_NAME",
-        "$(EXECUTABLE_PREFIX)$(PRODUCT_NAME)$(EXECUTABLE_SUFFIX)",
-    ),
     ("PROJECT", "$(PROJECT_NAME)"),
     ("PROJECT_FILE_PATH", "$(SRCROOT)/$(PROJECT_NAME).xcodeproj"),
     ("TARGETNAME", "$(TARGET_NAME)"),
     ("DEVELOPMENT_LANGUAGE", "en"),
-    ("TARGETED_DEVICE_FAMILY", "1"),
     ("OTHER_CPLUSPLUSFLAGS", "$(OTHER_CFLAGS)"),
     (
         "TOOLCHAIN_DIR",
         "$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain",
     ),
     ("DT_TOOLCHAIN_DIR", "$(TOOLCHAIN_DIR)"),
-    ("PLATFORM_DIR", "$(SDKROOT)/../../.."),
     ("ALWAYS_SEARCH_USER_PATHS", "YES"),
     ("CLANG_LINK_OBJC_RUNTIME", "YES"),
     (
@@ -131,7 +125,15 @@ pub fn defaults(product_type: &str) -> Vec<(&'static str, &'static str)> {
         _ => ("", "mh_execute", ""),
     };
     let mut all = DEFAULTS.to_vec();
+    // A target without a type, such as one that only runs scripts, makes no program.
+    if kind.is_empty() {
+        return all;
+    }
     all.push(("MACH_O_TYPE", binary));
+    all.push((
+        "EXECUTABLE_NAME",
+        "$(EXECUTABLE_PREFIX)$(PRODUCT_NAME)$(EXECUTABLE_SUFFIX)",
+    ));
     if extension.is_empty() {
         all.push(("FULL_PRODUCT_NAME", "$(EXECUTABLE_NAME)"));
         all.push(("EXECUTABLE_PATH", "$(EXECUTABLE_NAME)"));
@@ -235,10 +237,23 @@ impl Scope {
         }
     }
 
-    /// Where the products go, unless the project names another folder.
-    pub fn default_folder(&self) -> Option<(&'static str, String)> {
-        let folder = self.products_dir.as_ref()?.to_string_lossy();
-        Some(("CONFIGURATION_BUILD_DIR", folder.into_owned()))
+    /// The assignments of this build that a project can change.
+    pub fn defaults(&self) -> impl Iterator<Item = (&'static str, String)> {
+        let text = |it: &Path| it.to_string_lossy().into_owned();
+        let sdk = self.sdk.as_deref().unwrap_or_default();
+        let family = (!sdk.starts_with("macosx")).then(|| "1".to_string());
+        // `iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk`.
+        let platform = self.sdk_path.as_ref().and_then(|it| it.ancestors().nth(3));
+        let all = [
+            (
+                "CONFIGURATION_BUILD_DIR",
+                self.products_dir.as_deref().map(text),
+            ),
+            ("PLATFORM_DIR", platform.map(text)),
+            ("TARGETED_DEVICE_FAMILY", family),
+        ];
+        all.into_iter()
+            .filter_map(|(name, value)| Some((name, value?)))
     }
 
     /// The assignments that a project cannot change, because this build has decided
@@ -275,8 +290,12 @@ impl Scope {
         }
         if let Some(sdk) = &self.sdk {
             let platform = sdk.trim_end_matches(|c: char| c.is_ascii_digit() || c == '.');
-            set(&["SDK_NAME"], sdk.clone());
-            set(&["SDK_VERSION"], sdk[platform.len()..].to_string());
+            let version = &sdk[platform.len()..];
+            // Nobody knows the version of an SDK that is not there.
+            if !version.is_empty() {
+                set(&["SDK_NAME"], sdk.clone());
+                set(&["SDK_VERSION"], version.to_string());
+            }
             set(&["PLATFORM_NAME"], platform.to_string());
             let suffix = match platform {
                 "macosx" => String::new(),

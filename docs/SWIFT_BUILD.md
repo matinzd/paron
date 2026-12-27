@@ -205,7 +205,8 @@ A scheme can have scripts before and after its build and its archive. `paron` ru
 * **Environment.** A script gets the settings of the target that the scheme names for it, as
   `-showBuildSettings` shows them, so fewer than with Xcode: `PROJECT_DERIVED_FILE_DIR` is not there,
   and the tools of Xcode are not at the front of `PATH`. They are read one time, before the first
-  script. A target or a project that is not there gives no settings, with a warning. `SCHEME_NAME`,
+  script. A target that is not there gives no settings, with a warning. So does a project that is not
+  in the project or workspace that this opens. `SCHEME_NAME`,
   `SCHEME_ACTION_NAME`, `WORKSPACE_PATH` and, after an archive, `ARCHIVE_PATH` and its folders are
   there too. The variables about the device, such as `DEVICE_NAME`, are not.
 * **Shell.** `/bin/sh`, or the one that the scheme names, also with arguments. A first line such as
@@ -215,9 +216,11 @@ A script can write a file that the build needs, such as an `.xcconfig` or one th
 `paron check` does not count a missing file as an error when the scheme has a script before the build.
 The scripts of the other actions, such as Run and Test, do not run.
 
-The scheme of your own user comes before a shared one with the same name. If one of the two is
-damaged, the build stops, as with Xcode. If both are missing, `paron` also takes a scheme of another
-user, because the user on Linux can have another name than on the Mac. A scheme must be in UTF-8.
+If your own user has a scheme with the same name as a shared one, the first one in the list of your
+user (`xcschememanagement.plist`) counts, as with Xcode. If the list does not say it, `paron` takes
+the one of your user, and Xcode takes one of the two by its name. If the scheme that counts is damaged,
+the build stops. If both are missing, `paron` also takes a scheme of another user, because the user on
+Linux can have another name than on the Mac. A scheme must be in UTF-8.
 
 ## Swift packages
 

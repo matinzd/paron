@@ -376,6 +376,17 @@ fn a_scheme_runs_its_scripts_before_and_after() {
     );
     // Only what a script says that fails.
     assert!(text.starts_with("out\nerr\n"), "{text}");
+    // The line is read as the kernel of a Mac does it.
+    for (shell, expected) in [
+        ("/bin/sh # no", (Some(0), "ran\n")),
+        ("sh", (Some(65), "")),
+        ("/bin/sh&#13;", (Some(65), "")),
+    ] {
+        let script = action_in(shell, "Shell", "echo ran >> LOG", "");
+        write_all("Line", &script, "", "");
+        let (code, log, text) = run("clean", "Line");
+        assert_eq!((code, log.as_str()), expected, "{shell}: {text}");
+    }
 
     // The settings are there for each kind of target, also for one that does not build here.
     let text = std::fs::read_to_string(project.join("project.pbxproj")).expect("a project");
@@ -392,27 +403,61 @@ fn a_scheme_runs_its_scripts_before_and_after() {
         )
     })
     .concat();
-    let text = text.replacen("objects = {", &format!("objects = {{ {targets}"), 1);
+    // Xcode opens this project too, and not the damaged one, which no file names.
+    let copy = |name: &str, text: &str| {
+        let project = project.with_file_name(name);
+        std::fs::create_dir_all(&project).expect("a folder");
+        std::fs::write(project.join("project.pbxproj"), text).expect("a project");
+    };
+    copy("Other.xcodeproj", &text);
+    copy("Alone.xcodeproj", "{");
+    let other = "OTHER = {isa = PBXFileReference; path = Other.xcodeproj; sourceTree = \
+                 SOURCE_ROOT; };";
+    let text = text.replacen("objects = {", &format!("objects = {{ {other} {targets}"), 1);
+    let text = text.replacen("children = (", "children = ( OTHER,", 1);
     std::fs::write(project.join("project.pbxproj"), text).expect("a project");
-    let say = "echo \"$TARGET_NAME ${BUILT_PRODUCTS_DIR##*/}\" >> LOG";
+    let say = "echo \"$TARGET_NAME ${BUILT_PRODUCTS_DIR##*/}$MACH_O_TYPE$EXECUTABLE_NAME\" >> LOG";
     let own = "BlueprintIdentifier = \"6BFD88639D005F6C34CDE519\"";
     let of = |old: &str, new: &str| action("Of", say, "Any").replace(old, new);
+    let project_of = action("Of", "echo \"$PROJECT_NAME\" >> LOG", "HelloiOS");
+    let sdk_of = action(
+        "Of",
+        "echo \"$PLATFORM_NAME.$SDK_NAME$PLATFORM_DIR$TARGETED_DEVICE_FAMILY\" >> LOG",
+        "Mac",
+    );
     let before = [
         of(own, "BlueprintIdentifier = \"Gen\""),
         of(own, "").replace("Any", "Mac"),
         of("BlueprintName = \"Any\"", ""),
         of(own, ""),
         of("HelloiOS.xcodeproj", "Gone.xcodeproj"),
+        of("HelloiOS.xcodeproj", "Alone.xcodeproj"),
+        of("ReferencedContainer", "Other"),
+        project_of.replace("HelloiOS.xcodeproj", "Other.xcodeproj"),
+        sdk_of.replace(own, ""),
     ];
     write_all("Targets", &before.concat(), "", "");
     let (code, log, text) = run("clean", "Targets");
-    let expected = "Gen Debug-iphoneos\nMac Debug\nHelloiOS Debug-iphoneos\n \n \n";
+    let expected = "Gen Debug-iphoneos\nMac Debug\nHelloiOS Debug-iphoneosmh_executeHelloiOS\n \n \n \n \n\
+                    Other\nmacosx.\n";
     assert_eq!((code, log.as_str()), (Some(0), expected), "{text}");
     assert!(text.contains("there is no target 'Any'"), "{text}");
     assert!(
         text.contains("there is no project 'Gone.xcodeproj'"),
         "{text}"
     );
+
+    // The ID also finds the target to build.
+    let scheme = schemes.join("Good.xcscheme");
+    let text = std::fs::read_to_string(&scheme).expect("a scheme");
+    let name = "<BuildActionEntry><BuildableReference BlueprintName = \"HelloiOS\"";
+    for new in [own.to_string(), format!("{own} BlueprintName = \"Old\"")] {
+        let new = format!("<BuildActionEntry><BuildableReference {new}");
+        std::fs::write(&scheme, text.replace(name, &new)).expect("a scheme");
+        let (code, _, text) = run("-showBuildSettings", "Good");
+        assert_eq!(code, Some(0), "{text}");
+        assert!(text.contains(" TARGET_NAME = HelloiOS\n"), "{text}");
+    }
     // No warning for a script that does not run.
     let after = of("HelloiOS.xcodeproj", "Gone.xcodeproj");
     write_all("Stopped", &action("Bad", "exit 1", ""), &after, "");
