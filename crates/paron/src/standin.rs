@@ -408,7 +408,8 @@ fn data_model(args: &[String]) -> Result<()> {
         ));
     };
     match action {
-        "compile" if !is_dry_run => {
+        // Xcode's tool has a dry run only for the code.
+        "compile" => {
             for warning in core_data::compile(source, output, module, quiet)? {
                 eprintln!("{warning}");
             }
@@ -822,7 +823,8 @@ mod tests {
                 &[&options, &["17.0", "--module", "App"], arguments].concat(),
             )
         };
-        assert_eq!(run(&["--no-warnings", model, to]), 0);
+        // Xcode's tool has no dry run for this action.
+        assert_eq!(run(&["--dry-run", "--no-warnings", model, to]), 0);
         assert!(out.join("Journal.momd/Journal 2.mom").is_file());
         // The script of a static pod names the result, and no more than that.
         let named = out.join("Other.momd");

@@ -243,7 +243,8 @@ An `Assets.car` compiled on a Mac has none of these limits ([more](ASSETS.md)).
   a fetch request template, a fetched property, a derived attribute, the condition of an index, and
   the text that Spotlight shows. A composite attribute does too.
 * **The warnings about a Core Data model** are the ones about inverse relationships, delete rules and
-  value transformers. Xcode has more, for example about a name that `NSObject` has too.
+  value transformers. Xcode has more, for example about a name that `NSObject` has too. Paron also has
+  one of its own, about the text of a default value that nothing uses.
 * **The `.omo` file of a Core Data model with versions.** Xcode writes the current version a second
   time, in a form that loads faster. Paron leaves it out, and Core Data reads the `.mom` instead.
 * **A resource with an accent in its name**, such as `Café.txt`, or a Core Data model with one. An app

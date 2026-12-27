@@ -97,7 +97,9 @@ impl Versions {
                 folders.push(path);
             }
         }
-        folders.sort_by_cached_key(|it| as_in_finder(&it.to_string_lossy()));
+        folders.sort_by_cached_key(|it| {
+            as_in_finder(&it.file_name().unwrap_or_default().to_string_lossy())
+        });
         if folders.is_empty() {
             return Err(invalid(source, "the model has no version"));
         }

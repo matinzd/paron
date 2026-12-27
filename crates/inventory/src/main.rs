@@ -6,7 +6,8 @@
 //! `report` compiles the same small files with `paron` and writes
 //! `docs/COVERAGE.md`; it needs nothing of Apple's. `summary` prints only the tables
 //! of that file, for a CI run.
-//! `compare` says what is different between the apps that `scripts/compare-with-xcode.sh` made.
+//! `compare` says what is different between the apps that `scripts/compare-with-xcode.sh` made, and
+//! `shows` whether an app shows something in a picture of the screen.
 
 mod apple;
 mod compare;
@@ -33,9 +34,10 @@ fn main() -> ExitCode {
             .and_then(|table| write(&types_path(), &table)),
         ["report"] => overview(report::render).and_then(|text| write(&report_path(), &text)),
         ["summary"] => overview(report::summary).map(|text| print!("{text}")),
+        ["shows", picture] => compare::shows(Path::new(picture)),
         ["compare", folder, ref names @ ..] => compare::run(Path::new(folder), names),
         _ => Err(
-            "usage: inventory record | types | report | summary | compare <folder> <apps>"
+            "usage: inventory record | types | report | summary | shows <picture> | compare <folder> <apps>"
                 .to_string(),
         ),
     };

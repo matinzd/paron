@@ -95,6 +95,8 @@ pub(super) struct Attribute {
     pub(super) class: Option<String>,
     pub(super) transformer: Option<String>,
     pub(super) default: Option<Value>,
+    /// The default value in the document, also when nothing uses it.
+    written: Option<String>,
     pub(super) limits: Vec<Limit>,
     /// Whether the code has a number for it and not an object. Without a choice, a number has.
     pub(super) is_scalar: Option<bool>,
@@ -197,16 +199,19 @@ fn yes_or_no(text: &str) -> Option<bool> {
     }
 }
 
-fn choice(element: &Element, name: &str, place: &str) -> Result<Option<bool>, String> {
-    let text = element.attribute(name);
-    let choice = text.map(|text| {
-        yes_or_no(text).ok_or_else(|| format!("{place}: {name} is not YES or NO: {text}"))
-    });
-    choice.transpose()
+/// A choice, as `boolValue` of a string reads it: `YES`, `true` and `2` are yes, and any text that
+/// says nothing is no.
+fn choice(element: &Element, name: &str) -> Option<bool> {
+    let text = element.attribute(name)?.trim_start();
+    let text = text.strip_prefix(['-', '+']).unwrap_or(text);
+    let text = text.trim_start_matches('0');
+    Some(text.starts_with([
+        'Y', 'y', 'T', 't', '1', '2', '3', '4', '5', '6', '7', '8', '9',
+    ]))
 }
 
-fn is_yes(element: &Element, name: &str, place: &str) -> Result<bool, String> {
-    Ok(choice(element, name, place)?.unwrap_or(false))
+fn is_yes(element: &Element, name: &str) -> bool {
+    choice(element, name).unwrap_or(false)
 }
 
 /// The text in one line, as Xcode's tool reads it.
@@ -315,12 +320,12 @@ impl Model {
         let mut for_cloud = Vec::new();
         for element in document.children_named("configuration") {
             let configuration = configuration(element, &names)?;
-            if is_yes(element, "usedWithCloudKit", &configuration.0)? {
+            if is_yes(element, "usedWithCloudKit") {
                 for_cloud.push(configuration.clone());
             }
             model.configurations.push(configuration);
         }
-        let is_for_cloud = is_yes(&document, "usedWithCloudKit", "the model")?;
+        let is_for_cloud = is_yes(&document, "usedWithCloudKit");
         model.check_for_cloud(is_for_cloud, &for_cloud)?;
         model.warn_about_unknown(&document, "");
         Ok(model)
@@ -389,7 +394,7 @@ impl Model {
             class,
             module: own_module,
             code,
-            is_abstract: is_yes(element, "isAbstract", &name)?,
+            is_abstract: is_yes(element, "isAbstract"),
             parent: parent.transpose()?,
             old_name: text(element, "elementID"),
             hash_modifier: text(element, "versionHashModifier"),
@@ -411,18 +416,18 @@ impl Model {
         let name = name_of(element)?;
         let place = format!("{entity}.{name}");
         only_children(element, &place, &["userInfo"])?;
-        let is_transient = is_yes(element, "transient", &place)?;
+        let is_transient = is_yes(element, "transient");
         let content = if element.name == "attribute" {
             Content::Attribute(self.attribute(element, &place, is_transient)?)
         } else {
             Content::Relationship(self.relationship(element, &place, entities)?)
         };
         Ok(Property {
-            is_optional: is_yes(element, "optional", &place)?,
+            is_optional: is_yes(element, "optional"),
             is_transient,
             spotlight: Spotlight {
-                is_indexed: is_yes(element, "spotlightIndexingEnabled", &place)? && !is_transient,
-                has_files: is_yes(element, "storedInTruthFile", &place)? && !is_transient,
+                is_indexed: is_yes(element, "spotlightIndexingEnabled") && !is_transient,
+                has_files: is_yes(element, "storedInTruthFile") && !is_transient,
             },
             old_name: text(element, "elementID"),
             hash_modifier: filled(element, "versionHashModifier"),
@@ -438,7 +443,7 @@ impl Model {
         place: &str,
         is_transient: bool,
     ) -> Result<Attribute, String> {
-        if is_yes(element, "derived", place)? {
+        if is_yes(element, "derived") {
             return Err(not_supported(place, "a derived attribute"));
         }
         let kind = match element.attribute("attributeType") {
@@ -477,16 +482,18 @@ impl Model {
             let message = format!("{place}: a default value is not used for this type");
             self.warn(Kind::Other, place, message);
         }
+        let written = element.attribute("defaultValueString");
         Ok(Attribute {
             kind,
+            written: written.map(str::to_string),
             class: filled(element, "customClassName"),
             transformer,
             default,
             limits: limits(element, kind, place)?,
-            is_scalar: choice(element, "usesScalarValueType", place)?,
-            is_external: is_yes(element, "allowsExternalBinaryDataStorage", place)?,
-            stays_in_history: is_yes(element, "preserveAfterDeletion", place)?,
-            is_encrypted: is_yes(element, "allowsCloudEncryption", place)?,
+            is_scalar: choice(element, "usesScalarValueType"),
+            is_external: is_yes(element, "allowsExternalBinaryDataStorage"),
+            stays_in_history: is_yes(element, "preserveAfterDeletion"),
+            is_encrypted: is_yes(element, "allowsCloudEncryption"),
         })
     }
 
@@ -525,8 +532,8 @@ impl Model {
             inverse: None,
             least: count(element, "minCount", place)?,
             most: count(element, "maxCount", place)?,
-            is_to_many: is_yes(element, "toMany", place)?,
-            is_ordered: is_yes(element, "ordered", place)?,
+            is_to_many: is_yes(element, "toMany"),
+            is_ordered: is_yes(element, "ordered"),
             delete_rule,
         })
     }
@@ -658,7 +665,9 @@ impl Model {
                     Content::Attribute(it) if it.kind == AttributeKind::Undefined => {
                         "cannot use an attribute type of “Undefined”".to_string()
                     }
-                    Content::Attribute(it) if !property.is_optional && it.default.is_none() => {
+                    Content::Attribute(it)
+                        if !property.is_optional && !it.has_default_for_cloud() =>
+                    {
                         "must have a default value".to_string()
                     }
                     Content::Attribute(_) => continue,
@@ -852,29 +861,117 @@ fn unique(element: &Element, place: &str) -> Result<Vec<Vec<String>>, String> {
     Ok(constraints)
 }
 
-/// The order of names in the Finder: `b2`, `B10`, `é`, `f`.
+impl Attribute {
+    /// For a store in CloudKit, an empty number is no value, and the text of a `UUID` is one.
+    fn has_default_for_cloud(&self) -> bool {
+        match (self.kind, self.written.as_deref()) {
+            (AttributeKind::Date, None) => self.default.is_some(),
+            (AttributeKind::Date | AttributeKind::Binary | AttributeKind::Transformable, _)
+            | (_, None) => false,
+            (AttributeKind::String, Some("")) => true,
+            (AttributeKind::Uuid, Some(text)) => is_uuid(text),
+            (_, Some(text)) => !text.trim().is_empty(),
+        }
+    }
+}
+
+/// Whether a text is like `E621E1F8-C36C-495A-93FC-0C247A3E6E5F`.
+fn is_uuid(text: &str) -> bool {
+    let parts = text.split('-').map(|part| {
+        let is_hex = part.bytes().all(|it| it.is_ascii_hexdigit());
+        is_hex.then_some(part.len())
+    });
+    parts.eq([8, 4, 4, 4, 12].map(Some))
+}
+
+/// The order of names in the Finder: `a_1`, `a2`, `A2`, `a10`, `a²`, `ab`, `aB`, `äb`, `ac`.
+///
+/// This is the order of the Unicode standard for the letters of the Latin alphabet. The ones of
+/// other alphabets come after them, by their numbers.
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
-pub(super) enum Part {
+pub(super) struct InFinder {
+    parts: Vec<Part>,
+    /// The accents after each part.
+    accents: Vec<String>,
+    /// Whether each part is a capital, or another form of a letter.
+    forms: Vec<Form>,
+    /// The number with more zeros in front of it is the last one.
+    length: usize,
+    name: String,
+}
+
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+enum Part {
+    Sign(usize, char),
     Number(u128),
+    /// One that is no part of a number, such as `²`.
+    Digit(char),
     Letter(char),
 }
 
-pub(super) fn as_in_finder(name: &str) -> (Vec<Part>, String) {
-    let mut parts = Vec::new();
-    for letter in name.nfkd().filter(|it| !is_combining_mark(*it)) {
-        match (letter.to_digit(10), parts.last_mut()) {
-            (Some(digit), Some(Part::Number(number))) => {
-                *number = number.saturating_mul(10).saturating_add(digit.into());
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+enum Form {
+    Small,
+    Other,
+    Capital,
+}
+
+pub(super) fn as_in_finder(name: &str) -> InFinder {
+    // Unicode does not take these apart.
+    let apart = |letter: char| match letter {
+        'æ' | 'Æ' => Some("ae\u{338}"),
+        'œ' | 'Œ' => Some("oe\u{338}"),
+        'ø' | 'Ø' => Some("o\u{338}"),
+        'đ' | 'Đ' => Some("d\u{335}"),
+        'ħ' | 'Ħ' => Some("h\u{335}"),
+        'ł' | 'Ł' => Some("l\u{335}"),
+        'ß' => Some("ss"),
+        _ => None,
+    };
+    let signs = " _-,;:!?.'\"()[]{}@*/\\&#%`^+<=>|~$";
+    let mut key = InFinder {
+        parts: Vec::new(),
+        accents: Vec::new(),
+        forms: Vec::new(),
+        length: name.len(),
+        name: name.to_string(),
+    };
+    for letter in name.nfd() {
+        let simple: String = match apart(letter) {
+            Some(text) => text.to_string(),
+            None => letter.nfkd().collect(),
+        };
+        for simple in simple.chars() {
+            if is_combining_mark(simple) {
+                if let Some(accents) = key.accents.last_mut() {
+                    accents.push(simple);
+                }
+                continue;
             }
-            (Some(digit), _) => parts.push(Part::Number(digit.into())),
-            (None, _) => {
-                // `ß` is in order as `ss`.
-                let capitals = letter.to_uppercase();
-                parts.extend(capitals.flat_map(char::to_lowercase).map(Part::Letter));
-            }
+            // `４` is a digit of a number too.
+            let is_in_number = matches!(letter, '0'..='9' | '０'..='９');
+            let part = match (simple.to_digit(10), key.parts.last_mut()) {
+                (Some(digit), Some(Part::Number(number))) if is_in_number => {
+                    *number = number.saturating_mul(10).saturating_add(digit.into());
+                    continue;
+                }
+                (Some(digit), _) if is_in_number => Part::Number(digit.into()),
+                (Some(_), _) => Part::Digit(simple),
+                _ if simple.is_alphanumeric() => {
+                    Part::Letter(simple.to_lowercase().next().unwrap_or(simple))
+                }
+                _ => Part::Sign(signs.find(simple).unwrap_or(signs.len()), simple),
+            };
+            key.parts.push(part);
+            key.accents.push(String::new());
+            key.forms.push(match letter {
+                _ if letter.is_uppercase() => Form::Capital,
+                _ if letter == simple => Form::Small,
+                _ => Form::Other,
+            });
         }
     }
-    (parts, in_order(name))
+    key
 }
 
 /// The indexes of an entity: the ones with a name, the ones that a property asks for, and the ones
@@ -918,7 +1015,7 @@ fn indexes(
     let is_property = |it: &&Element| matches!(&*it.name, "attribute" | "relationship");
     let mut single = Vec::new();
     for property in element.children.iter().filter(is_property) {
-        if is_yes(property, "indexed", entity)? {
+        if is_yes(property, "indexed") {
             // The attributes come first.
             single.push((property.name == "relationship", name_of(property)?));
         }
@@ -1154,32 +1251,45 @@ impl AttributeKind {
 }
 
 impl Decimal {
-    /// Read a number such as `-12.50` or `1.5e-3`. The mantissa has no zeros at its end.
+    /// Read a number such as `-12.50` or `1.5e-3`. The mantissa has no zeros at its end, unless the
+    /// exponent would be too large.
     fn read(text: &str) -> Option<Self> {
-        number(text)?;
         let text = text.trim();
+        let is_word = text.ends_with(|it: char| it.is_ascii_alphabetic());
+        if !text.is_empty() && (is_word || text.parse::<f64>().is_err()) {
+            return None;
+        }
         let is_negative = text.starts_with('-');
         let digits = text.trim_start_matches(['-', '+']);
         let (digits, power) = digits.split_once(['e', 'E']).unwrap_or((digits, "0"));
         let (whole, fraction) = digits.split_once('.').unwrap_or((digits, ""));
-        let power = power.parse::<i64>().ok()?;
-        let power = power.checked_sub(fraction.len() as i64)?;
-        let all = format!("{whole}{fraction}");
-        let kept = all.trim_end_matches('0');
-        // A zero keeps its places, but not its sign.
-        let exponent = match (kept.is_empty(), is_negative) {
-            (true, true) => 0,
-            (true, false) => power,
-            _ => power + (all.len() - kept.len()) as i64,
+        let exponent = power.parse::<i128>().ok();
+        let exponent = exponent.and_then(|it| it.checked_sub(fraction.len() as i128));
+        let Some(mut exponent) = exponent.and_then(|it| i8::try_from(it).ok()) else {
+            // This is how the system writes that it is no number.
+            return Some(Self {
+                mantissa: 0,
+                exponent: 0,
+                is_negative: true,
+            });
         };
+        let mut all = format!("{whole}{fraction}");
+        if all.bytes().all(|it| it == b'0') {
+            // A zero keeps its places, but not its sign.
+            return Some(Self {
+                mantissa: 0,
+                exponent: if is_negative { 0 } else { exponent },
+                is_negative: false,
+            });
+        }
+        while all.ends_with('0') && exponent < i8::MAX {
+            all.pop();
+            exponent += 1;
+        }
         Some(Self {
-            mantissa: if kept.is_empty() {
-                0
-            } else {
-                kept.parse().ok()?
-            },
-            exponent: exponent.try_into().ok()?,
-            is_negative: is_negative && !kept.is_empty(),
+            mantissa: all.parse().ok()?,
+            exponent,
+            is_negative,
         })
     }
 }

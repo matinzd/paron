@@ -67,8 +67,11 @@ fn compare(folder: &Path, name: &str) -> Result<App, String> {
         let file = String::new();
         differences.push(Difference { file, text });
     };
-    if let Some(text) = compare_screens(&png::decode(&screens[0])?, &png::decode(&screens[1])?) {
+    let pictures = [png::decode(&screens[0])?, png::decode(&screens[1])?];
+    if let Some(text) = compare_screens(&pictures[0], &pictures[1]) {
         add(text);
+    } else if is_empty(&pictures[0]) {
+        add("the app shows nothing".to_string());
     }
     if let Err(error) = tool("codesign", &["--verify", "--deep", "--strict"], &ours) {
         add(format!("the signature is not valid: {error}"));
@@ -78,6 +81,22 @@ fn compare(folder: &Path, name: &str) -> Result<App, String> {
         differences,
         screens,
     })
+}
+
+/// An error when the screen in a PNG file is still empty.
+pub fn shows(picture: &Path) -> Result<(), String> {
+    match is_empty(&png::decode(&read(picture)?)?) {
+        true => Err(format!("{}: the screen is empty", picture.display())),
+        false => Ok(()),
+    }
+}
+
+/// Whether a screen has one colour, without its first and last part, where the system shows
+/// something.
+fn is_empty(screen: &Png) -> bool {
+    let part = screen.pixels.len() / 8;
+    let app = &screen.pixels[part..screen.pixels.len() - part];
+    app.iter().all(|pixel| *pixel == app[0])
 }
 
 fn read(path: &Path) -> Result<Vec<u8>, String> {

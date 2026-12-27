@@ -201,3 +201,16 @@ fn one_other_pixel_is_a_difference() {
     assert!(text.starts_with("1 of 2 pixels"), "{text}");
     assert!(compare(&[1, 2, 3]).unwrap().contains("size"));
 }
+
+#[test]
+fn a_screen_with_only_the_clock_is_empty() {
+    let screen = |rows: [u8; 8]| Png {
+        width: 1,
+        height: 8,
+        pixels: rows.map(|it| [it; 4]).to_vec(),
+        gray: false,
+        srgb: true,
+    };
+    assert!(is_empty(&screen([1, 0, 0, 0, 0, 0, 0, 2])));
+    assert!(!is_empty(&screen([1, 0, 3, 0, 0, 0, 0, 2])));
+}

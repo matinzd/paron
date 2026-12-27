@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::{Quiet, check, compile, generate};
+use super::{Quiet, as_in_finder, check, compile, generate};
 use crate::formats::plist::{Plist, parse_any};
 use crate::formats::{bplist, keyed_archive};
 use crate::test_fixtures::fixture;
@@ -150,10 +150,6 @@ fn what_a_model_cannot_say_is_refused_by_name() {
             "many",
         ),
         (
-            r#"<attribute name="y" attributeType="String" optional="maybe"/>"#,
-            "A.y: optional is not YES or NO: maybe",
-        ),
-        (
             r#"</entity><entity name="B" parentEntity="A"><attribute name="x" attributeType="Date"/>"#,
             "B.x conflicts with a property inherited from A",
         ),
@@ -249,6 +245,61 @@ fn a_model_for_cloud_kit_has_rules_of_its_own() {
     }
 }
 
+/// Each is what `momc` says about it.
+#[test]
+fn a_store_in_cloud_kit_needs_default_values() {
+    let uuid = "E621E1F8-C36C-495A-93FC-0C247A3E6E5F";
+    for (kind, more, is_enough) in [
+        ("UUID", &*format!(r#"defaultValueString="{uuid}""#), true),
+        ("UUID", r#"defaultValueString="E621E1F8""#, false),
+        ("URI", r#"defaultValueString="a b""#, true),
+        ("URI", r#"defaultValueString="""#, false),
+        ("Date", r#"defaultDateTimeInterval="5""#, true),
+        (
+            "Date",
+            r#"defaultDateTimeInterval="5" defaultValueString="2020""#,
+            false,
+        ),
+        ("Double", r#"defaultValueString="0""#, true),
+        ("Double", r#"defaultValueString="""#, false),
+        ("String", r#"defaultValueString="""#, true),
+        ("String", r#"defaultValueString=" ""#, false),
+        ("Binary", r#"defaultValueString="x""#, false),
+        // Any of these texts is a yes.
+        ("String", r#"optional="t""#, true),
+        ("String", r#"optional="-02""#, true),
+        ("String", r#"optional="maybe""#, false),
+    ] {
+        let source = model("cloud_default", "");
+        let file = source.join("Model.xcdatamodel/contents");
+        let text = fs::read_to_string(&file).unwrap();
+        let text = text
+            .replace("<model ", r#"<model usedWithCloudKit="YES" "#)
+            .replace(
+                r#"attributeType="String""#,
+                &format!(r#"attributeType="{kind}" {more}"#),
+            );
+        fs::write(&file, text).unwrap();
+        let result = check(&source, "App", Quiet::default());
+        assert_eq!(result.is_ok(), is_enough, "{kind} {more}: {result:?}");
+        fs::remove_dir_all(source.parent().unwrap()).unwrap();
+    }
+}
+
+/// The order is the one of `localizedStandardCompare`, which `momc` uses.
+#[test]
+fn names_are_in_the_order_of_the_finder() {
+    let names = "_x a__b a_2 a_b a_B a1 a2 a02 a002 A2 A02 a2a a2b A2b a3 a4 a４ a10 A10 a① a½ a² \
+                 a²a aa aA aå aÅ aae aæ aaf aaz ab aB ab_ ad ađ ae aE aé aeá aéa af afi aﬁ afj ai \
+                 al ał am ao aø aoe aœ aoz ap ass aß ast az aþ aα aд a漢 ea éa eb foo fOo Foo FOO \
+                 fooe fooE fooé fooÉ ha ħa hb x_";
+    let names: Vec<&str> = names.split_whitespace().collect();
+    let mut ours = names.clone();
+    ours.reverse();
+    ours.sort_by_cached_key(|it| as_in_finder(it));
+    assert_eq!(ours, names);
+}
+
 /// The values are those of Xcode 27.2.
 #[test]
 fn rare_values_are_the_ones_of_xcode() {
@@ -259,6 +310,8 @@ fn rare_values_are_the_ones_of_xcode() {
         <attribute name="nothing" attributeType="String" defaultValueString="$null"/>
         <attribute name="passing" attributeType="String" transient="YES"
             spotlightIndexingEnabled="YES" storedInTruthFile="YES"/>
+        <attribute name="none" attributeType="Decimal" defaultValueString="0.0e-9223372036854775808"/>
+        <attribute name="large" attributeType="Decimal" defaultValueString="100e126"/>
         <attribute name="ß" attributeType="String" indexed="YES"/>
         <attribute name="st" attributeType="String" indexed="YES"/>
         <compoundIndexes><compoundIndex><index value="x"/><index value="st"/></compoundIndex></compoundIndexes>
@@ -281,6 +334,10 @@ fn rare_values_are_the_ones_of_xcode() {
             "NSProperties/day/NSValidationPredicates/0/NSRightExpression/NSConstantValue",
             "0",
         ),
+        // This is no number.
+        ("NSProperties/none/NSDefaultValue/NS.negative", "true"),
+        ("NSProperties/none/NSDefaultValue/NS.exponent", "0"),
+        ("NSProperties/large/NSDefaultValue/NS.exponent", "127"),
         ("NSProperties/nothing/NSDefaultValue/NS.string", "\"$null\""),
         ("NSProperties/passing/_P", "249"),
         ("NSFetchIndexDescriptions/0/NSIndexName", "\"bySSIndex\""),
@@ -448,6 +505,11 @@ fn the_current_version_is_the_one_that_xcode_takes() {
     let warnings = warnings_with("C.xcdatamodel");
     assert!(warnings[0].contains("there is no version C.xcdatamodel"));
     assert_eq!(current(&source), "B");
+    fs::remove_dir_all(source.parent().unwrap()).unwrap();
+
+    // A sign and a space come before a dot, which is in the name of the folder.
+    let source = versions("spaces", &["App", "App 2"]);
+    assert_eq!(current(&source), "App");
     fs::remove_dir_all(source.parent().unwrap()).unwrap();
 
     let source = versions("unnamed", &["a10", "A9"]);
