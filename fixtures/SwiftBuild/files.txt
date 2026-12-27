@@ -1,5 +1,4 @@
 HelloAssets:
-AppIcon60x60@2x.png
 Assets.car
 HelloAssets
 Info.plist

@@ -363,11 +363,13 @@ the width, height and number of each size. An icon for any device, such as a sin
 
 A dark picture has `1` for attribute `7`, and a tinted one has `10`, which is `ISAppearanceTintable`
 in `APPEARANCEKEYS`. Their sizes are in the same list. For an icon, `actool` looks only at
-`luminosity`: the last one counts, and an image with an unknown one is left out. It stores a picture
+`luminosity`: the last one counts, and an image with an unknown one is left out. It takes a dark and
+a tinted picture only from an image for `universal`, not for `iphone` or `ipad`. It stores a picture
 with only gray pixels as gray (` 8AG`, colour space `2`), and `paron` stores it in colour.
 
 `actool` also leaves two loose files for the home screen, `AppIcon60x60@2x.png` and
-`AppIcon76x76@2x~ipad.png`. The iOS 27.2 simulator shows the icon without them.
+`AppIcon76x76@2x~ipad.png`. It makes them of the 1024×1024 picture, and pictures of other sizes for
+`universal` give none. The iOS 27.2 simulator shows the icon without them.
 
 ### Colours
 

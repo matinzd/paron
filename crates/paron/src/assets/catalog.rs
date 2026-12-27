@@ -603,6 +603,16 @@ impl Compiler<'_> {
                 return false;
             }
             entry.variant.appearance = looks.unwrap_or_default();
+            if entry.variant.appearance != Appearance::Any && entry.variant.idiom != 0 {
+                self.warn(
+                    set,
+                    &format!(
+                        "a dark or a tinted icon is only for `universal`, also in Xcode: {file} is \
+                         left out"
+                    ),
+                );
+                return false;
+            }
             let is_new = cases.insert((entry.variant, size(entry.json)));
             if !is_new {
                 self.warn(
@@ -637,6 +647,7 @@ impl Compiler<'_> {
                 self.add_icon(set, name.clone(), renditions);
                 let icon = self.icon_files(name, &entries);
                 if self.options.icon_files != IconFiles::None
+                    && has_large(&entries)
                     && icon.files.is_empty()
                     && icon.pad_files.is_empty()
                 {
@@ -1035,6 +1046,7 @@ impl Compiler<'_> {
     /// Ship the files `actool` leaves beside the catalogue.
     fn icon_files(&mut self, name: String, entries: &[Entry<'_>]) -> AppIcon {
         let mut icon = AppIcon::default();
+        let has_large = has_large(entries);
         for entry in without_appearance(entries) {
             let Some(size) = size(entry.json) else {
                 continue;
@@ -1051,6 +1063,8 @@ impl Compiler<'_> {
             match self.options.icon_files {
                 IconFiles::None => continue,
                 IconFiles::HomeScreen if !is_home_screen => continue,
+                // `actool` makes these files of the large picture, and none without it.
+                IconFiles::HomeScreen if entry.variant.idiom == 0 && !has_large => continue,
                 _ => {}
             }
             let (device, files) = if is_pad {
@@ -1147,6 +1161,12 @@ pub(super) fn list<'a>(contents: &'a Json, key: &str) -> impl Iterator<Item = &'
         _ => &[],
     };
     items.iter()
+}
+
+/// `actool` makes the files for the home screen of this picture.
+fn has_large(entries: &[Entry<'_>]) -> bool {
+    let mut sizes = entries.iter().map(|entry| size(entry.json));
+    sizes.any(|size| size == Some("1024x1024"))
 }
 
 fn size(json: &Json) -> Option<&str> {
@@ -2550,11 +2570,8 @@ mod tests {
                 "AppIcon.appiconset: a `high` icon is not supported: f.png is left out",
             ]
         );
-        // Only the one for any appearance is a file too.
-        assert_eq!(
-            Vec::from_iter(compiled.loose.keys()),
-            ["AppIcon60x60@2x.png"]
-        );
+        // Measured with `actool`: there is no file for the home screen without a large picture.
+        assert_eq!(loose(&compiled), [""; 0]);
 
         let data = compiled.car.as_deref().unwrap();
         let car = Car::parse(data).unwrap();
@@ -2584,6 +2601,52 @@ mod tests {
         assert_eq!(keys, expected);
         let has = |name: &[u8]| data.windows(name.len()).any(|bytes| bytes == name);
         assert!(has(b"ISAppearanceTintable") && has(b"UIAppearanceDark"));
+    }
+
+    #[test]
+    fn a_large_icon_gives_a_file_for_the_home_screen() {
+        let catalog = catalog("large_icon");
+        let contents = r#"{"images":[
+            {"filename":"a.png","idiom":"universal","platform":"ios","size":"1024x1024"},
+            {"filename":"b.png","idiom":"universal","scale":"2x","size":"60x60"},
+            {"filename":"c.png","idiom":"universal","scale":"2x","size":"60x60",
+             "appearances":[{"appearance":"luminosity","value":"dark"}]}]}"#;
+        add(
+            &catalog,
+            "AppIcon.appiconset",
+            contents,
+            &["a.png", "b.png", "c.png"],
+        );
+        let compiled = compile_one(&catalog, ICON);
+        assert_eq!(loose(&compiled), ["AppIcon60x60@2x.png"]);
+        // Not the dark one.
+        assert!(compiled.loose["AppIcon60x60@2x.png"].ends_with("b.png"));
+    }
+
+    /// Measured with `actool`, which leaves it out for an iPhone, an iPad and the App Store.
+    #[test]
+    fn a_dark_icon_is_not_for_one_device() {
+        let catalog = catalog("dark_icon_for_one_device");
+        let contents = r#"{"images":[
+            {"filename":"a.png","idiom":"iphone","scale":"2x","size":"60x60"},
+            {"filename":"b.png","idiom":"iphone","scale":"2x","size":"60x60",
+             "appearances":[{"appearance":"luminosity","value":"dark"}]}]}"#;
+        add(
+            &catalog,
+            "AppIcon.appiconset",
+            contents,
+            &["a.png", "b.png"],
+        );
+        let compiled = compile_one(&catalog, ICON);
+        assert_eq!(
+            warnings(&compiled),
+            [
+                "AppIcon.appiconset: a dark or a tinted icon is only for `universal`, also in Xcode: \
+              b.png is left out"
+            ]
+        );
+        // The light one and the list of sizes.
+        assert_eq!(summary(&compiled), (vec!["AppIcon".to_string()], 2));
     }
 
     /// Measured with `actool`.
@@ -2622,8 +2685,8 @@ mod tests {
     fn a_loose_icon_has_one_appearance() {
         let catalog = catalog("loose_icon_appearances");
         let contents = r#"{"images":[
-            {"filename":"a.png","idiom":"iphone","scale":"2x","size":"60x60"},
-            {"filename":"b.png","idiom":"iphone","scale":"2x","size":"60x60",
+            {"filename":"a.png","idiom":"universal","scale":"2x","size":"60x60"},
+            {"filename":"b.png","idiom":"universal","scale":"2x","size":"60x60",
              "appearances":[{"appearance":"luminosity","value":"dark"}]}]}"#;
         add(&catalog, "AppIcon.appiconset", contents, &["a.png"]);
         fs::write(catalog.join("AppIcon.appiconset/b.png"), "no picture").unwrap();
