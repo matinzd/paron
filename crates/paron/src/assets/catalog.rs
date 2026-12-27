@@ -590,6 +590,13 @@ impl Compiler<'_> {
             matches!(text(entry.json, "platform"), None | Some("ios"))
                 && text(entry.json, "subtype") != Some("mac-catalyst")
         });
+        // Of two images for the same case, `actool` takes the one that says less.
+        entries.sort_by_key(|entry| {
+            (
+                has_other_appearance(entry.json),
+                entry.json.get("scale").is_some(),
+            )
+        });
         let mut cases = BTreeSet::new();
         entries.retain_mut(|entry| {
             let file = entry.file;
@@ -1232,25 +1239,29 @@ fn appearance(json: &Json) -> Result<Appearance, &str> {
 }
 
 /// The appearance that an app icon is for, or the one that is not supported. As with `actool`,
-/// the last `luminosity` counts, and an unknown one is never ignored. Another kind next to it,
-/// such as a high contrast, changes nothing.
+/// the last `luminosity` counts, and an unknown one is never ignored. Another kind, such as a high
+/// contrast, changes nothing.
 fn icon_appearance(json: &Json) -> Result<Appearance, &str> {
-    let mut look = None;
-    let mut other = None;
-    for appearance in list(json, "appearances") {
-        let value = text(appearance, "value");
-        if text(appearance, "appearance") != Some("luminosity") || value.is_none() {
-            other = other.or(Some(value.unwrap_or("appearances")));
-            continue;
-        }
+    let mut look = Ok(Appearance::Any);
+    for value in list(json, "appearances").filter_map(luminosity) {
         look = match value {
-            Some("dark") => Some(Ok(Appearance::Dark)),
-            Some("tinted") => Some(Ok(Appearance::Tinted)),
-            Some("light") => Some(Err("light")),
-            _ => return Err(value.unwrap_or_default()),
+            "dark" => Ok(Appearance::Dark),
+            "tinted" => Ok(Appearance::Tinted),
+            "light" => Err("light"),
+            _ => return Err(value),
         };
     }
-    look.unwrap_or(other.map_or(Ok(Appearance::Any), Err))
+    look
+}
+
+fn luminosity(appearance: &Json) -> Option<&str> {
+    let is_luminosity = text(appearance, "appearance") == Some("luminosity");
+    text(appearance, "value").filter(|_| is_luminosity)
+}
+
+/// Whether an icon names an appearance that does not count.
+fn has_other_appearance(json: &Json) -> bool {
+    list(json, "appearances").any(|appearance| luminosity(appearance).is_none())
 }
 
 /// The images for a loose file, which the system cannot choose by an appearance.
@@ -2569,8 +2580,8 @@ mod tests {
         assert_eq!(
             warnings(&compiled),
             [
-                "AppIcon.appiconset: e.png is for the same case as another image: left out",
-                "AppIcon.appiconset: a `high` icon is not supported: f.png is left out",
+                "AppIcon.appiconset: b.png is for the same case as another image: left out",
+                "AppIcon.appiconset: f.png is for the same case as another image: left out",
             ]
         );
         // Measured with `actool`: there is no file for the home screen without a large picture.
@@ -2649,6 +2660,37 @@ mod tests {
         }
     }
 
+    /// Measured with `actool`.
+    #[test]
+    fn an_icon_that_says_less_goes_first() {
+        let catalog = catalog("icon_order");
+        let high = r#""appearances":[{"appearance":"contrast","value":"high"}]"#;
+        for (first, second, used) in [
+            (r#""scale":"1x""#, r#""platform":"ios""#, "b.png"),
+            (r#""platform":"ios""#, r#""scale":"1x""#, "a.png"),
+            (high, r#""platform":"ios""#, "b.png"),
+            (r#""platform":"ios""#, high, "a.png"),
+            (high, high, "a.png"),
+        ] {
+            let contents = format!(
+                r#"{{"images":[
+                    {{"filename":"a.png","idiom":"universal","size":"1024x1024",{first}}},
+                    {{"filename":"b.png","idiom":"universal","size":"1024x1024",{second}}},
+                    {{"filename":"c.png","idiom":"universal","size":"60x60","scale":"2x"}}]}}"#
+            );
+            let files = ["a.png", "b.png", "c.png"];
+            add(&catalog, "AppIcon.appiconset", &contents, &files);
+            let compiled = compile_one(&catalog, ICON);
+            let left_out = if used == "a.png" { "b.png" } else { "a.png" };
+            let warning = format!(
+                "AppIcon.appiconset: {left_out} is for the same case as another image: left out"
+            );
+            assert_eq!(warnings(&compiled), [warning], "{first} {second}");
+            // The one that is used has no scale, so there is a file for the home screen.
+            assert_eq!(loose(&compiled), ["AppIcon60x60@2x.png"]);
+        }
+    }
+
     /// Measured with `actool`, which leaves it out for an iPhone, an iPad and the App Store.
     #[test]
     fn a_dark_icon_is_not_for_one_device() {
@@ -2700,8 +2742,8 @@ mod tests {
             (&[dark, light], Err("light")),
             (&[dark, blue], Err("blue")),
             (&[blue, dark], Err("blue")),
-            (&[high], Err("high")),
-            (&[("contrast", "dark")], Err("dark")),
+            (&[high], Ok(Appearance::Any)),
+            (&[("contrast", "dark")], Ok(Appearance::Any)),
         ] {
             assert_eq!(look(values), expected.map_err(str::to_string), "{values:?}");
         }
