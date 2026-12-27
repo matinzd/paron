@@ -273,7 +273,8 @@ direction, `4` comes after `24`: `5` left to right, `4` right to left.
 
 * `RENDITIONS`: from a key, one 16-bit value for each attribute, to an `ISTC` chunk.
 * `FACETKEYS`: from a name to its element, part and identifier, and to `5` for attribute `25` when it
-  has a symbol.
+  has a symbol. An accent is a character of its own (`é` is `e` and U+0301), also when the folder
+  has the other form. iOS looks only for this form, whatever the app writes.
 * `APPEARANCEKEYS`: from the names of the appearances to their numbers. `UIAppearanceAny`
   is 0 and always there. The others are there when a rendition has them:
   `UIAppearanceDark` 1, `UIAppearanceHighContrastAny` 2, `UIAppearanceHighContrastDark`
