@@ -365,9 +365,9 @@ A dark picture has `1` for attribute `7`, and a tinted one has `10`, which is `I
 in `APPEARANCEKEYS`. Their sizes are in the same list. For an icon, `actool` looks only at
 `luminosity`: the last one counts, and an image with an unknown one is left out. A picture with only
 other appearances, such as a high contrast, is a light one. Of two pictures for the same case, the one
-whose file name is first by its bytes is used. When only one of the two has a `scale`, the picture in the
-catalogue changes from run to run, and `paron` uses the one without it. `actool` takes a dark and
-a tinted picture only from an image for `universal`, not for `iphone` or `ipad`. It stores a picture
+whose decomposed file name is first by its bytes is used. When only one of the two has a `scale`, the
+picture in the catalogue changes from run to run, and `paron` uses the one without it. `actool` takes a
+dark and a tinted picture only from an image for `universal`, not for `iphone` or `ipad`. It stores a picture
 with only gray pixels as gray (` 8AG`, colour space `2`), and `paron` stores it in colour.
 
 `actool` also leaves two loose files for the home screen, `AppIcon60x60@2x.png` and

@@ -590,10 +590,16 @@ impl Compiler<'_> {
             matches!(text(entry.json, "platform"), None | Some("ios"))
                 && text(entry.json, "subtype") != Some("mac-catalyst")
         });
-        // Of two images for the same case, `actool` takes the first by the name of the file. When
-        // only one has a scale, the image in its catalogue changes from run to run, but the files
-        // for the home screen are always made of the one without a scale: take that one.
-        entries.sort_by_key(|entry| (entry.json.get("scale").is_some(), entry.file));
+        // Of two images for the same case, `actool` takes the first by the decomposed name of the
+        // file. When only one has a scale, the image in its catalogue changes from run to run, but
+        // the files for the home screen are always made of the one without a scale: take that one.
+        // An image for one device goes last: the catalogue has the one for `universal`, and the
+        // file for the home screen, where the last one stays, is the one for the device.
+        entries.sort_by_cached_key(|entry| {
+            let name: String = entry.file.nfd().collect();
+            let has_scale = entry.json.get("scale").is_some();
+            (entry.variant.idiom != 0, has_scale, name)
+        });
         let mut cases = BTreeSet::new();
         entries.retain_mut(|entry| {
             let file = entry.file;
@@ -2649,6 +2655,50 @@ mod tests {
             let compiled = compile_one(&catalog, ICON);
             assert_eq!(loose(&compiled), [""; 0], "{large}");
             assert_eq!(warnings(&compiled), [""; 0], "{large}");
+        }
+    }
+
+    /// Measured with `actool`. The image in its catalogue changes from run to run.
+    #[test]
+    fn an_icon_for_one_device_gives_the_file_for_the_home_screen() {
+        let catalog = catalog("icon_for_all_and_one");
+        for (all, phone) in [("a.png", "z.png"), ("z.png", "a.png")] {
+            let all_entry = format!(
+                r#"{{"filename":"{all}","idiom":"universal","platform":"ios","scale":"2x",
+                     "size":"60x60"}}"#
+            );
+            let phone_entry =
+                format!(r#"{{"filename":"{phone}","idiom":"iphone","scale":"2x","size":"60x60"}}"#);
+            let large = r#"{"filename":"l.png","idiom":"universal","platform":"ios",
+                            "size":"1024x1024"}"#;
+            for images in [[&*all_entry, &phone_entry], [&phone_entry, &all_entry]] {
+                let contents = format!(r#"{{"images":[{},{large}]}}"#, images.join(","));
+                let files = [all, phone, "l.png"];
+                add(&catalog, "AppIcon.appiconset", &contents, &files);
+                let compiled = compile_one(&catalog, ICON);
+                let file = &compiled.loose["AppIcon60x60@2x.png"];
+                assert!(file.ends_with(phone), "{}", file.display());
+                let car = compiled.car.unwrap();
+                let has = |name: &str| car.windows(5).any(|bytes| bytes == name.as_bytes());
+                assert_eq!((has(all), has(phone)), (true, false), "{contents}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_name_of_an_icon_is_compared_in_its_decomposed_form() {
+        let catalog = catalog("icon_accent");
+        for (first, second) in [("\u{e9}.png", "f.png"), ("ez.png", "\u{e9}.png")] {
+            let image = |file: &str| {
+                format!(r#"{{"filename":"{file}","idiom":"universal","size":"1024x1024"}}"#)
+            };
+            let images = [image(second), image(first)].join(",");
+            let contents = format!(r#"{{"images":[{images}]}}"#);
+            add(&catalog, "AppIcon.appiconset", &contents, &[first, second]);
+            let warning = format!(
+                "AppIcon.appiconset: {second} is for the same case as another image: left out"
+            );
+            assert_eq!(warnings(&compile_one(&catalog, ICON))[0], warning);
         }
     }
 
