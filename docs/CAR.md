@@ -328,7 +328,8 @@ direction, `4` comes after `24`: `5` left to right, `4` right to left.
 * `APPEARANCEKEYS`: from the names of the appearances to their numbers. `UIAppearanceAny`
   is 0 and always there. The others are there when a rendition has them:
   `UIAppearanceDark` 1, `UIAppearanceHighContrastAny` 2, `UIAppearanceHighContrastDark`
-  3, `UIAppearanceLight` 4, `UIAppearanceHighContrastLight` 5.
+  3, `UIAppearanceLight` 4, `UIAppearanceHighContrastLight` 5, and for an app icon
+  `ISAppearanceTintable` 10.
 * `BITMAPKEYS`: from an identifier to a mask, for each attribute, of the values it has
   among the renditions. The keys are in the entries themselves, not in blocks.
 
@@ -359,6 +360,11 @@ size among all the sizes in the set, from 1. For each device there is also a ren
 of part `218`, scale 1 and icon size 0, with layout `1010`: `SISM`, `1`, a count, and
 the width, height and number of each size. An icon for any device, such as a single
 1024×1024 one, is there once for iPhone and once for iPad.
+
+A dark picture has `1` for attribute `7`, and a tinted one has `10`, which is `ISAppearanceTintable`
+in `APPEARANCEKEYS`. Their sizes are in the same list. `actool` takes no other appearance for an icon,
+and does not look at a high contrast next to the dark one. It stores a picture with only gray pixels
+as gray (` 8AG`, colour space `2`), and `paron` stores it in colour.
 
 `actool` also leaves two loose files for the home screen, `AppIcon60x60@2x.png` and
 `AppIcon76x76@2x~ipad.png`. The iOS 27.2 simulator shows the icon without them.

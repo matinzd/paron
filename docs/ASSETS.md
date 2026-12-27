@@ -56,7 +56,7 @@ Image sets, sprite atlases, data sets, symbol sets, colour sets and the app icon
 * Colours, with the same variants and with one for Display P3, and system colours. The
   accent colour of the target becomes the app's tint, and a widget gets its background colour.
 * The app icon that `ASSETCATALOG_COMPILER_APPICON_NAME` names, from one 1024×1024 image or one
-  image for each size. `Info.plist` gets
+  image for each size, with a dark and a tinted picture. `Info.plist` gets
   the `CFBundleIcons` entries that `actool` would give. With
   `ASSETCATALOG_COMPILER_STANDALONE_ICON_BEHAVIOR = none`, only `Assets.car` has the icon,
   and with `all` there is a file for each size too.

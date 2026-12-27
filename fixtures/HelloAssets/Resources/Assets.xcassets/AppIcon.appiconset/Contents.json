@@ -11,6 +11,30 @@
    "idiom": "iphone",
    "scale": "3x",
    "size": "60x60"
+  },
+  {
+   "appearances": [
+    {
+     "appearance": "luminosity",
+     "value": "dark"
+    }
+   ],
+   "filename": "icon-dark-180.png",
+   "idiom": "iphone",
+   "scale": "3x",
+   "size": "60x60"
+  },
+  {
+   "appearances": [
+    {
+     "appearance": "luminosity",
+     "value": "tinted"
+    }
+   ],
+   "filename": "icon-tinted-180.png",
+   "idiom": "iphone",
+   "scale": "3x",
+   "size": "60x60"
   }
  ],
  "info": {

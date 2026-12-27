@@ -590,19 +590,27 @@ impl Compiler<'_> {
             matches!(text(entry.json, "platform"), None | Some("ios"))
                 && text(entry.json, "subtype") != Some("mac-catalyst")
         });
-        entries.retain(|entry| {
-            let special = special_case(entry.json).or_else(|| {
-                let mut appearances = list(entry.json, "appearances");
-                appearances.next()?.get("value").and_then(Json::as_str)
-            });
+        let mut cases = BTreeSet::new();
+        entries.retain_mut(|entry| {
+            let file = entry.file;
+            let looks = icon_appearance(entry.json);
+            let special = looks.err().or_else(|| special_key(entry.json));
             if let Some(case) = special {
-                let file = entry.file;
                 self.warn(
                     set,
                     &format!("a `{case}` icon is not supported: {file} is left out"),
                 );
+                return false;
             }
-            special.is_none()
+            entry.variant.appearance = looks.unwrap_or_default();
+            let is_new = cases.insert((entry.variant, size(entry.json)));
+            if !is_new {
+                self.warn(
+                    set,
+                    &format!("{file} is for the same case as another image: left out"),
+                );
+            }
+            is_new
         });
         if entries.is_empty() {
             // The one of a new project has no images yet.
@@ -641,6 +649,15 @@ impl Compiler<'_> {
             }
             Err(error) => {
                 self.warn(set, &format!("{error}: shipped as loose files"));
+                for entry in &entries {
+                    if entry.variant.appearance != Appearance::Any {
+                        let file = entry.file;
+                        self.warn(
+                            set,
+                            &format!("a loose file is not for one appearance: {file} is left out"),
+                        );
+                    }
+                }
                 self.loose_icon(&name(set), &entries)
             }
         };
@@ -1018,7 +1035,7 @@ impl Compiler<'_> {
     /// Ship the files `actool` leaves beside the catalogue.
     fn icon_files(&mut self, name: String, entries: &[Entry<'_>]) -> AppIcon {
         let mut icon = AppIcon::default();
-        for entry in entries {
+        for entry in without_appearance(entries) {
             let Some(size) = size(entry.json) else {
                 continue;
             };
@@ -1057,7 +1074,7 @@ impl Compiler<'_> {
 
     fn loose_icon(&mut self, name: &str, entries: &[Entry<'_>]) -> AppIcon {
         let mut icon = AppIcon::default();
-        for entry in entries {
+        for entry in without_appearance(entries) {
             let Some(size) = size(entry.json) else {
                 continue;
             };
@@ -1191,11 +1208,36 @@ fn appearance(json: &Json) -> Result<Appearance, &str> {
     })
 }
 
+/// The appearance that an app icon is for, or the one that is not supported. As with `actool`,
+/// a dark icon can also ask for a high contrast, which changes nothing.
+fn icon_appearance(json: &Json) -> Result<Appearance, &str> {
+    let values = || {
+        list(json, "appearances")
+            .map(|appearance| text(appearance, "value").unwrap_or("appearances"))
+    };
+    let is = |wanted| values().any(|value| value == wanted);
+    if is("dark") {
+        Ok(Appearance::Dark)
+    } else if is("tinted") {
+        Ok(Appearance::Tinted)
+    } else {
+        values().next().map_or(Ok(Appearance::Any), Err)
+    }
+}
+
+/// The images for a loose file, which the system cannot choose by an appearance.
+fn without_appearance<'a, 'b>(entries: &'a [Entry<'b>]) -> impl Iterator<Item = &'a Entry<'b>> {
+    entries
+        .iter()
+        .filter(|entry| entry.variant.appearance == Appearance::Any)
+}
+
 /// What an entry depends on beyond the device, the scale and the appearance.
 fn special_case(json: &Json) -> Option<&str> {
-    if let Err(value) = appearance(json) {
-        return Some(value);
-    }
+    appearance(json).err().or_else(|| special_key(json))
+}
+
+fn special_key(json: &Json) -> Option<&str> {
     let Json::Object(fields) = json else {
         return None;
     };
@@ -2439,7 +2481,7 @@ mod tests {
         let one = r#"{"images":[
              {"filename":"i.png","idiom":"universal","platform":"ios","size":"1024x1024"},
              {"filename":"i.png","idiom":"universal","platform":"ios","size":"1024x1024",
-              "appearances":[{"appearance":"luminosity","value":"tinted"}]}]}"#;
+              "appearances":[{"appearance":"luminosity","value":"light"}]}]}"#;
         add(&catalog, "AppIcon.appiconset", one, &["i.png"]);
         add(&catalog, "Beta.appiconset", one, &["i.png"]);
         let options = Options {
@@ -2460,10 +2502,103 @@ mod tests {
             warnings(&compiled),
             [
                 "AppIcon.appiconset: this is not the app's icon: left out",
-                "Beta.appiconset: a `tinted` icon is not supported: i.png is left out",
+                "Beta.appiconset: a `light` icon is not supported: i.png is left out",
                 "Beta.appiconset: no smaller files are made of it: only Assets.car has it",
             ]
         );
+    }
+
+    #[test]
+    fn an_icon_can_have_a_dark_and_a_tinted_picture() {
+        let image = |file: &str, size: &str, looks: &str| {
+            let looks = looks.split_whitespace().map(|value| {
+                let kind = if value == "high" {
+                    "contrast"
+                } else {
+                    "luminosity"
+                };
+                format!(r#"{{"appearance":"{kind}","value":"{value}"}}"#)
+            });
+            let looks = looks.collect::<Vec<_>>().join(",");
+            format!(
+                r#"{{"filename":"{file}","idiom":"universal","scale":"2x","size":"{size}",
+                     "appearances":[{looks}]}}"#
+            )
+        };
+        let images = [
+            image("a.png", "60x60", ""),
+            image("b.png", "60x60", "dark high"),
+            image("c.png", "60x60", "tinted"),
+            image("d.png", "40x40", "dark"),
+            image("e.png", "60x60", "dark"),
+            image("f.png", "60x60", "high"),
+        ];
+        let contents = format!(r#"{{"images":[{}]}}"#, images.join(","));
+        let files = ["a.png", "b.png", "c.png", "d.png", "e.png", "f.png"];
+        let catalog = catalog("icon_appearances");
+        add(&catalog, "AppIcon.appiconset", &contents, &files);
+        let compiled = compile_one(&catalog, ICON);
+        assert_eq!(
+            warnings(&compiled),
+            [
+                "AppIcon.appiconset: e.png is for the same case as another image: left out",
+                "AppIcon.appiconset: a `high` icon is not supported: f.png is left out",
+            ]
+        );
+        // Only the one for any appearance is a file too.
+        assert_eq!(
+            Vec::from_iter(compiled.loose.keys()),
+            ["AppIcon60x60@2x.png"]
+        );
+
+        let data = compiled.car.as_deref().unwrap();
+        let car = Car::parse(data).unwrap();
+        let tree = car.tree_of(data, "RENDITIONS").unwrap();
+        let leaf = car.leaf(data, tree.child as usize).unwrap();
+        let mut keys = Vec::new();
+        for (_, key) in &leaf.indices {
+            let key = car.block_of(data, *key as usize);
+            let number = |at: usize| u16::from_le_bytes([key[at * 2], key[at * 2 + 1]]);
+            // The attributes 7, 15, 9 and 2: the appearance, the device, the size and the part.
+            keys.push([number(0), number(3), number(5), number(8)]);
+        }
+        keys.sort_unstable();
+        // The numbers of `actool` for the same set.
+        let expected = [
+            [0, 1, 0, 218],
+            [0, 1, 2, 220],
+            [0, 2, 0, 218],
+            [0, 2, 2, 220],
+            [1, 1, 1, 220],
+            [1, 1, 2, 220],
+            [1, 2, 1, 220],
+            [1, 2, 2, 220],
+            [10, 1, 2, 220],
+            [10, 2, 2, 220],
+        ];
+        assert_eq!(keys, expected);
+        let has = |name: &[u8]| data.windows(name.len()).any(|bytes| bytes == name);
+        assert!(has(b"ISAppearanceTintable") && has(b"UIAppearanceDark"));
+    }
+
+    #[test]
+    fn a_loose_icon_has_one_appearance() {
+        let catalog = catalog("loose_icon_appearances");
+        let contents = r#"{"images":[
+            {"filename":"a.png","idiom":"iphone","scale":"2x","size":"60x60"},
+            {"filename":"b.png","idiom":"iphone","scale":"2x","size":"60x60",
+             "appearances":[{"appearance":"luminosity","value":"dark"}]}]}"#;
+        add(&catalog, "AppIcon.appiconset", contents, &["a.png"]);
+        fs::write(catalog.join("AppIcon.appiconset/b.png"), "no picture").unwrap();
+        let compiled = compile_one(&catalog, ICON);
+        assert!(compiled.warnings[0].ends_with("shipped as loose files"));
+        assert!(
+            compiled.warnings[1]
+                .ends_with("a loose file is not for one appearance: b.png is left out")
+        );
+        let file = compiled.loose.get("AppIcon60x60@2x.png").unwrap();
+        assert!(file.ends_with("a.png"), "{}", file.display());
+        assert_eq!(compiled.loose.len(), 1);
     }
 
     /// Measured with `actool`: the icon is not in the catalogue, and there is no message.

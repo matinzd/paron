@@ -187,7 +187,7 @@ Image sets, sprite atlases, data sets, symbol sets, colour sets and the app icon
   Ultralight-S, Regular-S and Black-S have margins, and another drawing in it has none. The symbol is
   left out, with a warning.
 * **A symbol for one language** (`locale`).
-* **Dark and tinted app icons**, slicing and alignment insets, images for a size class, a
+* **Slicing and alignment insets**, images for a size class, a
   display gamut or a language, and colours for a language.
 * **Images and colours for Mac Catalyst.**
 * **Six rare kinds of set**: `.glyphset`, `.iconbadgeset`, `.iconstack`, `.iconstackgroup`,
