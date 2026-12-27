@@ -19,6 +19,7 @@ use std::collections::BTreeMap;
 use crate::formats::json::Json;
 use crate::formats::plist::{Plist, PlistDict};
 use crate::formats::xmlplist::to_xml;
+use specifiers::without_names;
 use variations::{Text, Variations};
 
 /// A key's text per language: `(key, text)` pairs, grouped by language.
@@ -57,15 +58,18 @@ pub fn compile(text: &str, table: &str, languages: &[&str]) -> Result<Compiled, 
         .and_then(|value| value.as_str())
         .unwrap_or("en");
 
+    let is_source = |language: &str| language.eq_ignore_ascii_case(source_language);
+    let is_made_by_a_person = |entry: &Json| {
+        matches!(entry.get("extractionState"),
+            Some(Json::String(state)) if state == "manual" || state == "migrated")
+    };
     // The app already has such a text: it is in the code. A key that a person made is not there.
     let is_in_code = |entry: &Json, language: &str, localization: &Json| {
-        let is_made = matches!(entry.get("extractionState"),
-            Some(Json::String(state)) if state == "manual" || state == "migrated");
         let state = localization
             .get("stringUnit")
             .and_then(|it| it.get("state"));
-        language.eq_ignore_ascii_case(source_language)
-            && !is_made
+        is_source(language)
+            && !is_made_by_a_person(entry)
             && localization.get("variations").is_none()
             && state.and_then(|it| it.as_str()) == Some("new")
     };
@@ -79,11 +83,6 @@ pub fn compile(text: &str, table: &str, languages: &[&str]) -> Result<Compiled, 
         let Json::Object(_) = entry else {
             return Err(wrong("it"));
         };
-        let localizations = match entry.get("localizations") {
-            None => continue,
-            Some(Json::Object(localizations)) => localizations,
-            Some(_) => return Err(wrong("`localizations`")),
-        };
         if !matches!(
             entry.get("extractionState"),
             None | Some(Json::Null | Json::String(_))
@@ -92,14 +91,31 @@ pub fn compile(text: &str, table: &str, languages: &[&str]) -> Result<Compiled, 
                 "the '{key}' entry is damaged: `extractionState` is no text"
             ));
         }
-        for (language, localization) in localizations {
-            if !languages.is_empty() && !languages.contains(&language.as_str()) {
+        let localizations = match entry.get("localizations") {
+            None => &BTreeMap::new(),
+            Some(Json::Object(localizations)) => localizations,
+            Some(_) => return Err(wrong("`localizations`")),
+        };
+        let texts = localizations
+            .iter()
+            .map(|(language, it)| (language.as_str(), Some(it)));
+        // Without a text in the source language, a key that a person made is its own text.
+        let is_own_text =
+            is_made_by_a_person(entry) && !localizations.keys().any(|it| is_source(it));
+        let own_text = is_own_text.then_some((source_language, None));
+        for (language, localization) in texts.chain(own_text) {
+            if !languages.is_empty() && !languages.contains(&language) {
                 continue;
             }
             // It is the name of a folder.
             if language.contains('/') {
                 return Err(format!("the '{key}' entry has the language {language}"));
             }
+            let Some(localization) = localization else {
+                let entries = plain.entry(language.to_string()).or_default();
+                entries.push((key.clone(), without_names(key)));
+                continue;
+            };
             if localization.get("substitutions").is_some() {
                 return Err(format!(
                     "the '{key}' entry in {language} has substitutions, which this cannot compile"
@@ -109,7 +125,7 @@ pub fn compile(text: &str, table: &str, languages: &[&str]) -> Result<Compiled, 
             let text = text.map_err(|error| format!("the '{key}' entry in {language}: {error}"))?;
             if let Text::One(text) = text {
                 if !is_in_code(entry, language, localization) {
-                    let entries = plain.entry(language.clone()).or_default();
+                    let entries = plain.entry(language.to_string()).or_default();
                     entries.push((key.clone(), text));
                 }
                 continue;
@@ -118,8 +134,10 @@ pub fn compile(text: &str, table: &str, languages: &[&str]) -> Result<Compiled, 
             let is_taken = |name: &str| {
                 let is_key = strings.get(name).is_some_and(|entry| {
                     let localizations = entry.get("localizations");
-                    let localization = localizations.and_then(|it| it.get(language));
-                    localization.is_some_and(|it| !is_in_code(entry, language, it))
+                    match localizations.and_then(|it| it.get(language)) {
+                        Some(localization) => !is_in_code(entry, language, localization),
+                        None => is_source(language) && is_made_by_a_person(entry),
+                    }
                 });
                 is_key || earlier.iter().any(|(earlier, _)| earlier == name)
             };
@@ -131,11 +149,11 @@ pub fn compile(text: &str, table: &str, languages: &[&str]) -> Result<Compiled, 
             } = Variations::compile(language, key, &text, &is_taken)?;
             warnings.extend(new_warnings);
             if let Some(text) = fallback {
-                let entries = plain.entry(language.clone()).or_default();
+                let entries = plain.entry(language.to_string()).or_default();
                 entries.push((key.clone(), text));
             }
             if !rules.is_empty() {
-                let entries = varied.entry(language.clone()).or_default();
+                let entries = varied.entry(language.to_string()).or_default();
                 entries.extend(rules);
             }
         }
@@ -472,6 +490,21 @@ mod tests {
             assert_eq!(dict.matches(&name).count(), 1, "{name} {dict}");
         }
 
+        // A key that a person made has a text, also when the catalogue has none.
+        let keys = format!(
+            r#""k":{{"localizations":{{"en":{rule}}}}},
+            "k|==|width.20":{{"extractionState":"manual"}}"#
+        );
+        let files = compile(&format!(r#"{{"strings":{{{keys}}}}}"#), "T", &[])
+            .unwrap()
+            .files;
+        assert!(
+            files[0]
+                .contents
+                .contains(r#""k|==|width.20" = "k|==|width.20";"#)
+        );
+        assert!(files[1].contents.contains("k|==|width.20_2"));
+
         let wide = by("width", &[("20", &text("a"))]);
         let (dict, _) = compiled(&[("k", &by("device", &[("width", &wide)]))]);
         assert!(dict.contains("NSStringVariableWidthRuleType"), "{dict}");
@@ -517,6 +550,16 @@ mod tests {
             let expected = ["en.lproj/T.strings", "fr.lproj/T.strings"];
             assert_eq!(paths("en", state), expected, "{state}");
         }
+        let text = r#"{"strings":{"%(n)d a":{"extractionState":"migrated","localizations":{
+            "fr":{"stringUnit":{"state":"new","value":"c"}}}},"b":{"extractionState":"stale"}}}"#;
+        let files = compile(text, "T", &[]).unwrap().files;
+        assert_eq!(files.len(), 2);
+        assert_eq!(files[0].path, "en.lproj/T.strings");
+        assert!(files[0].contents.ends_with("*/\n\"%(n)d a\" = \"%d a\";\n"));
+        assert_eq!(compile(text, "T", &["fr"]).unwrap().files.len(), 1);
+
+        let error = compile(r#"{"strings":{"a":{"extractionState":5}}}"#, "T", &[]).unwrap_err();
+        assert!(error.contains("`extractionState` is no text"), "{error}");
         let error = compiled("en", "5").unwrap_err();
         assert!(error.contains("`extractionState` is no text"), "{error}");
     }
