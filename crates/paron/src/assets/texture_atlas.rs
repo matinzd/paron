@@ -1,18 +1,18 @@
-//! Texture atlases, `.atlas`: folders of PNG images that SpriteKit reads from a few large ones.
+//! Texture atlases, `.atlas`: folders of PNG and JPEG images that SpriteKit reads from a few large ones.
 //!
 //! `TextureAtlas` makes a `.atlasc` of one: the large pictures, and a property list with the place
 //! of each image. Where it puts an image is its own choice, and the one here is another.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::atlas::{copy, pack, visible};
+use super::atlas::{GAP, Page, copy, pack, visible};
 use super::catalog;
 use crate::formats::plist::{Plist, PlistDict, Scalar};
-use crate::formats::png;
 use crate::formats::xmlplist::to_xml;
+use crate::formats::{jpeg, png};
 use vector::Bitmap;
 
 /// The longest side of a picture, by the option `-s` of `TextureAtlas`.
@@ -20,7 +20,15 @@ pub const SIZES: [u32; 2] = [2048, 4096];
 
 /// What the names of the images for one kind of device end with, and those of their pictures. An
 /// image with another ending, such as `@3x~ipad`, goes to the last one here that fits.
-const ENDINGS: [&str; 6] = ["@2x", "@3x", "~ipad", "~iphone", "@2x~ipad", "@2x~iphone"];
+const ENDINGS: [&str; 7] = [
+    "@2x",
+    "@3x",
+    "~ipad",
+    "~iphone",
+    "@2x~ipad",
+    "@2x~iphone",
+    "@3x~iphone",
+];
 
 /// A compiled atlas.
 #[derive(Debug)]
@@ -45,22 +53,28 @@ pub fn compile(source: &Path, longest: u32) -> Result<TextureAtlas, String> {
     let atlas = encoded(&source.file_stem().unwrap_or_default().to_string_lossy());
     let mut warnings = Vec::new();
     let mut groups: BTreeMap<&str, Vec<Texture>> = BTreeMap::new();
+    let mut names = BTreeSet::new();
     for path in files_in(source)? {
         let shown = path.strip_prefix(source).unwrap_or(&path).display();
         let name = path.file_name().unwrap_or_default().to_string_lossy();
         let small = name.to_ascii_lowercase();
-        let Some(stem) = small.strip_suffix(".png") else {
+        let stem = small.strip_suffix(".png");
+        let Some(stem) = stem.or_else(|| small.strip_suffix(".jpg")) else {
             warnings.push(format!(
-                "{shown} is not in the texture atlas, which has only PNG images, also in Xcode"
+                "{shown} is not in the texture atlas, which has only .png and .jpg files, also in Xcode"
             ));
             continue;
         };
         let bytes = fs::read(&path).map_err(|error| format!("{shown}: {error}"))?;
-        let image = png::decode(&bytes).map_err(|error| format!("{shown}: {error}"))?;
-        if !image.srgb {
+        let (bitmap, is_srgb) = decode(&bytes).map_err(|error| format!("{shown}: {error}"))?;
+        if !is_srgb {
             warnings.push(format!("the colours of {shown} are read as sRGB"));
         }
-        let bitmap = catalog::bitmap(&image);
+        if !names.insert(name.to_string()) {
+            warnings.push(format!(
+                "{shown} has the name of another image in the texture atlas, and an app finds only one of them"
+            ));
+        }
         let [cut, size] = visible(&bitmap);
         let largest = size[0].max(size[1]);
         if largest > longest {
@@ -84,7 +98,7 @@ pub fn compile(source: &Path, longest: u32) -> Result<TextureAtlas, String> {
     let mut images = Vec::new();
     for (ending, textures) in groups {
         let sizes: Vec<[u32; 2]> = textures.iter().map(|it| it.size).collect();
-        for page in pack(&sizes, longest) {
+        for page in pages(&sizes, longest) {
             let [width, height] = page.size;
             let pixels = vec![[0; 4]; width as usize * height as usize];
             let mut picture = Bitmap {
@@ -96,7 +110,8 @@ pub fn compile(source: &Path, longest: u32) -> Result<TextureAtlas, String> {
             for (index, at) in page.places {
                 let texture = &textures[index];
                 copy(&texture.bitmap, texture.cut, texture.size, &mut picture, at);
-                if texture.size == [texture.bitmap.width, texture.bitmap.height] {
+                let is_whole = texture.size == [texture.bitmap.width, texture.bitmap.height];
+                if is_whole && at != [0, 0] {
                     repeat_edges(&mut picture, at, texture.size);
                 }
                 places.push(place(texture, at));
@@ -123,6 +138,40 @@ pub fn compile(source: &Path, longest: u32) -> Result<TextureAtlas, String> {
         files,
         warnings,
     })
+}
+
+/// The pixels of an image, and whether its colours are sRGB. What the file is does not depend on
+/// its name, and a JPEG that is stored turned stays so, as in Xcode.
+fn decode(bytes: &[u8]) -> Result<(Bitmap, bool), String> {
+    if bytes.starts_with(jpeg::SIGNATURE) {
+        let facts = jpeg::inspect(bytes)?;
+        if !matches!(facts.components, 1 | 3) {
+            return Err("a JPEG in print colours is not supported".to_string());
+        }
+        return Ok((vector::jpeg(bytes)?, facts.srgb));
+    }
+    let image = png::decode(bytes)?;
+    Ok((catalog::bitmap(&image), image.srgb))
+}
+
+/// The pictures for images of these sizes. One that leaves no room for a border has a picture of
+/// its own without it, so that none is larger than `longest`.
+fn pages(sizes: &[[u32; 2]], longest: u32) -> Vec<Page> {
+    let is_small = |&index: &usize| sizes[index].iter().all(|side| side + 2 * GAP <= longest);
+    let (small, large): (Vec<usize>, Vec<usize>) = (0..sizes.len()).partition(is_small);
+    let mut pages = Vec::new();
+    if !small.is_empty() {
+        let own: Vec<[u32; 2]> = small.iter().map(|&index| sizes[index]).collect();
+        pages = pack(&own, longest);
+    }
+    for (index, _) in pages.iter_mut().flat_map(|page| &mut page.places) {
+        *index = small[*index];
+    }
+    pages.extend(large.into_iter().map(|index| Page {
+        size: sizes[index],
+        places: vec![(index, [0, 0])],
+    }));
+    pages
 }
 
 /// The files in a folder and in the ones below it, without the hidden ones.
@@ -344,6 +393,8 @@ mod tests {
             "a@2X~iPad.png",
             "a~iphone.png",
             "a@2x~iphone.png",
+            "a@3x~iphone.png",
+            "a@3x~ipad.png",
             "sub/b c.PNG",
         ];
         let folder = atlas("My game", &names.map(|name| (name, size, 0)));
@@ -361,8 +412,9 @@ mod tests {
                 "My%20game.3@2x~ipad.png",
                 "My%20game.4@2x~iphone.png",
                 "My%20game.5@3x.png",
-                "My%20game.6~ipad.png",
-                "My%20game.7~iphone.png",
+                "My%20game.6@3x~iphone.png",
+                "My%20game.7~ipad.png",
+                "My%20game.8~iphone.png",
                 "My%20game.plist",
             ]
         );
@@ -372,6 +424,64 @@ mod tests {
             panic!("{:?}", compiled.warnings);
         };
         assert!(warning.contains("notes.txt"), "{warning}");
+    }
+
+    /// `TextureAtlas` takes these files too, and looks at what they are and not at their names.
+    #[test]
+    fn a_jpeg_is_an_image_of_an_atlas() {
+        let photo = fs::read(fixture("AssetsSample/photo.jpg")).unwrap();
+        let folder = atlas("Photos", &[("drawn.jpg", [3, 2], 0)]);
+        for name in ["photo.JPG", "photo@2x.png", "left out.jpeg"] {
+            fs::write(folder.join(name), &photo).unwrap();
+        }
+        let compiled = compile(&folder, SIZES[0]).unwrap();
+        assert_eq!(
+            pairs(&values(&compiled, "textureRect")),
+            [
+                ("drawn.jpg", "{{2, 12}, {3, 2}}"),
+                ("photo.JPG", "{{2, 2}, {16, 8}}"),
+                ("photo@2x.png", "{{2, 2}, {16, 8}}"),
+            ]
+        );
+        let picture = png::decode(&compiled.files[0].1).unwrap();
+        let expected = png::decode(&vector::png(&vector::jpeg(&photo).unwrap()).unwrap()).unwrap();
+        let start = (2 * picture.width + 2) as usize;
+        assert_eq!(picture.pixels[start..start + 16], expected.pixels[..16]);
+        let [warning] = compiled.warnings.as_slice() else {
+            panic!("{:?}", compiled.warnings);
+        };
+        assert!(warning.contains("left out.jpeg"), "{warning}");
+    }
+
+    #[test]
+    fn two_images_with_one_name_give_a_warning() {
+        let folder = atlas("Twice", &[("a.png", [4, 4], 0), ("sub/a.png", [8, 8], 0)]);
+        let compiled = compile(&folder, SIZES[0]).unwrap();
+        let [warning] = compiled.warnings.as_slice() else {
+            panic!("{:?}", compiled.warnings);
+        };
+        assert!(warning.contains("sub/a.png"), "{warning}");
+    }
+
+    #[test]
+    fn a_picture_is_not_larger_than_the_maximum() {
+        let images = [
+            ("fits.png", [2044, 3], 0),
+            ("full.png", [2048, 3], 0),
+            ("tight.png", [2045, 3], 0),
+        ];
+        let compiled = compile(&atlas("Full", &images), SIZES[0]).unwrap();
+        assert_eq!(
+            pairs(&values(&compiled, "textureRect")),
+            [
+                ("fits.png", "{{2, 2}, {2044, 3}}"),
+                ("full.png", "{{0, 0}, {2048, 3}}"),
+                ("tight.png", "{{0, 0}, {2045, 3}}"),
+            ]
+        );
+        for (name, file) in &compiled.files[..3] {
+            assert!(png::decode(file).unwrap().width <= 2048, "{name}");
+        }
     }
 
     #[test]

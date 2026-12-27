@@ -12,7 +12,7 @@ use vector::Bitmap;
 
 /// The columns and rows without color around each image, so that none shows a part of
 /// another one when the system draws it larger.
-const GAP: u32 = 2;
+pub(super) const GAP: u32 = 2;
 
 /// The longest side of a picture, unless one image is longer.
 const LONGEST: u32 = 2048;

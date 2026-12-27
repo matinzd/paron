@@ -119,10 +119,13 @@ The format of a compiled storyboard is in [its own document](STORYBOARDS.md) too
 
 ## Texture atlases
 
-A folder `Coins.atlas` with PNG images is a texture atlas of SpriteKit. It is not a part of an asset catalogue.
+A folder `Coins.atlas` with `.png` and `.jpg` images is a texture atlas of SpriteKit. It is not a part of an asset catalogue.
 The app gets a folder `Coins.atlasc` with a few large pictures, and a property list with the place of each
-image. There is a picture for each ending of a name: none, `@2x`, `@3x`, `~ipad`, `~iphone`, `@2x~ipad` and
-`@2x~iphone`.
+image. There is a picture for each ending of a name: none, `@2x`, `@3x`, `~ipad`, `~iphone`, `@2x~ipad`,
+`@2x~iphone` and `@3x~iphone`.
+
+When two images in different sub-folders have the same name, SpriteKit takes one of them, and not always the one that it
+takes from Xcode's atlas. The build gives a warning.
 
 Two things are not the same as in the folder that Xcode makes:
 

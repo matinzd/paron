@@ -240,7 +240,8 @@ An `Assets.car` compiled on a Mac has none of these limits ([more](ASSETS.md)).
   DTrace and OpenCL sources. An app without its `default.metallib` or `.momd` would fail when it
   runs.
 * **A texture atlas, `.atlas`, with another `TEXTURE_ATLAS_FORMAT` than `RGBA8888_PNG`** stops the
-  build. An image of an atlas that is not sRGB is read as sRGB, with a warning.
+  build. An image of an atlas that is not sRGB is read as sRGB, with a warning. A JPEG in
+  print colours stops the build.
 * **The scenes in a `.scnassets` folder** are copied and not converted, with a warning. Xcode
   makes them load faster, and changes a `.dae` file into a form that iOS can read.
 * **A string catalogue with substitutions** (`%#@files@`) stops the build.
