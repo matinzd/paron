@@ -260,9 +260,11 @@ fn objects(data: &[u8]) -> Result<Facts, String> {
 /// What `assetutil --info` says about each image, colour and icon.
 fn catalogue(info: &str) -> Result<Facts, String> {
     /// How the file was made, and how small it is. `docs/CAR.md` says what they mean.
-    const MADE: [&str; 10] = [
+    const MADE: [&str; 11] = [
         "AssetStorageVersion",
         "Authoring Tool",
+        // The pictures of a symbol, which have entries of their own.
+        "Available Sizes",
         "Compression",
         "CoreUIVersion",
         "DumpToolVersion",
@@ -272,7 +274,7 @@ fn catalogue(info: &str) -> Result<Facts, String> {
         "SizeOnDisk",
         "Timestamp",
     ];
-    const NAMES: [&str; 11] = [
+    const NAMES: [&str; 13] = [
         "AssetType",
         "Name",
         "RenditionName",
@@ -282,6 +284,8 @@ fn catalogue(info: &str) -> Result<Facts, String> {
         "Appearance",
         "Display Gamut",
         "Localization",
+        "Glyph Weight",
+        "Glyph Size",
         "SizeClass Horizontal",
         "SizeClass Vertical",
     ];

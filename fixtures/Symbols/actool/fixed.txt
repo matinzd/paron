@@ -1,0 +1,17 @@
+version 3, interpolatable false, multicolor false, hierarchical false
+
+Regular-Small: baseline 0.068, capline 11.97803, margins 1.87 2.04
+<?xml version="1.0" encoding="UTF-8"?>
+<svg version="1.1" viewBox="0 0 12.24 11.628"><g id="s" transform="matrix(0.17 0 0 0.17 -2.04 11.56)"><path d="M50-80L61.5-48.2L95-47L68.5-26.5L77.6 5.5L50-13L22.4 5.5L31.5-26.5L5-47L38.5-48.2Z" transform="translate(8 -4) scale(.8)"/></g></svg>
+
+Regular-Medium: baseline 0.935, capline 11.97803, margins 1.87 2.04
+<?xml version="1.0" encoding="UTF-8"?>
+<svg version="1.1" viewBox="0 0 15.3 14.535"><g id="s" transform="matrix(0.17 0 0 0.17 -0.85 13.6)"><path d="M50-80L61.5-48.2L95-47L68.5-26.5L77.6 5.5L50-13L22.4 5.5L31.5-26.5L5-47L38.5-48.2Z"/></g></svg>
+
+Regular-Large: baseline 3.256693, capline 11.97803, margins 1.87 2.04
+<?xml version="1.0" encoding="UTF-8"?>
+<svg version="1.1" viewBox="0 0 21.7363 21.589"><g id="s" transform="matrix(0.17 0 0 0.17 0.47334 18.3323)"><g fill-rule="evenodd" style="fill-rule:evenodd" transform="rotate(12 50 -40)"><path d="M50-80L61.5-48.2L95-47L68.5-26.5L77.6 5.5L50-13L22.4 5.5L31.5-26.5L5-47L38.5-48.2Zm20 15l0 5h5v-5z" transform="scale(1.2 1.25)"/></g></g></svg>
+
+Black-Medium: baseline 2.89, capline 11.97803, margins 1.87 2.04
+<?xml version="1.0" encoding="UTF-8"?>
+<svg version="1.1" viewBox="0 0 18.7 18.19"><g id="s" transform="matrix(0.17 0 0 0.17 0.85 15.3)"><path d="M10-40a40 40 0 1 1 80 0A40 40-30 0 1 10-40zm15 0Q50-90 75-40T25-40z"/><path d="M-2 6S20 14 50 4s40 6 52 0" fill="none" stroke-linecap="round" stroke="#000" stroke-width="1.02"/></g></svg>

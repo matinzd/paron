@@ -13,6 +13,7 @@ use paron::formats::{bplist, heif, jpeg, plist, png, xml, xmlplist};
 use paron::ib::nib::Nib;
 use paron::ib::storyboard;
 use vector::Drawing;
+use vector::symbol::Symbol;
 
 /// Deep enough to overflow a test thread's stack in a reader that recurses
 /// without a limit.
@@ -674,4 +675,24 @@ fn a_deep_svg_drawing_is_refused() {
     let (open, close) = ("<g>".repeat(DEEP), "</g>".repeat(DEEP));
     let text = format!(r#"<svg xmlns="http://www.w3.org/2000/svg">{open}{close}</svg>"#);
     Drawing::svg(text.as_bytes()).unwrap_err();
+}
+
+#[test]
+fn symbol_templates_survive_damage() {
+    for file in ["variable.svg", "fixed.svg", "boxes.svg"] {
+        let whole = fixture(Path::new("Symbols").join(file));
+        Symbol::read(&whole).expect("the whole file is read");
+        damaged(&whole, |bytes| {
+            let _ = Symbol::read(bytes);
+        });
+    }
+}
+
+#[test]
+fn a_deep_symbol_template_is_refused() {
+    let whole = text(fixture("Symbols/variable.svg"));
+    let (open, close) = ("<g>".repeat(DEEP), "</g>".repeat(DEEP));
+    let deep = whole.replacen("<path", &format!("{open}{close}<path"), 1);
+    assert_ne!(deep, whole);
+    Symbol::read(deep.as_bytes()).unwrap_err();
 }

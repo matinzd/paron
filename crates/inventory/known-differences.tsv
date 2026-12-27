@@ -10,6 +10,8 @@
 *	Frameworks/*	only Paron: entitlements / application-identifier = *	A framework has the identifier of an app in its entitlements. The system reads only the ones of the app (issue 196).
 *	Assets.car	only Xcode: *subtype 1792*	Xcode adds the icon once more for iPhones with a screen of 1792 pixels. They use the other one (issue 197).
 HelloAssets	Assets.car	*Image Turned turned.heic universal 2x*	Xcode adds a HEIC picture once more, with fewer colours, for older systems (issue 197).
+HelloAssets	Assets.car	only Xcode: Image Drop *	Xcode adds pictures of a symbol in the sizes that apps use most. Without them, iOS draws the symbol itself, as for any other size (issue 197).
+HelloAssets	Assets.car	only Xcode: PackedImage *	The same pictures, put together in one.
 HelloResources	Assets.car	only Xcode: PackedImage *	Xcode puts small pictures together in one. Paron writes each one by itself (issue 197).
 Packages	Kit_Kit.bundle/_CodeSignature/*	only Xcode has this file	Paron does not sign a bundle without code. The signature of the app has its files.
 Packages	_CodeSignature/CodeResources	only Xcode: files* / Kit_Kit.bundle/_CodeSignature/*	The same signature, in the list of the app.

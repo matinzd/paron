@@ -1,0 +1,9 @@
+version 1, interpolatable false, multicolor false, hierarchical false
+
+Regular-Medium: baseline -1.36, capline 11.97803, margins 2.116704 1.5725
+<?xml version="1.0" encoding="UTF-8"?>
+<svg version="1.1" viewBox="0 0 12.92 10.54"><g id="s" transform="matrix(0.17 0 0 0.17 -2.04 11.9)"><g class="outer"><g><path class="outer" d="M12-70h76v62h-76z"/></g></g></g></svg>
+
+Medium-Medium: baseline 2.38, capline 11.97803, margins 2.116704 1.5725
+<?xml version="1.0" encoding="UTF-8"?>
+<svg version="1.1" viewBox="0 0 17.085 15.3"><g id="s" transform="matrix(0.17 0 0 0.17 -0.34 12.92)"><rect height="44" rx="9" width="60" x="4" y="-76"/><circle cx="86" cy="-58" r="16.5"/><ellipse cx="22" cy="-10" opacity="0.4" rx="18" ry="11"/><polygon points="50 2 74 2 62 -22"/><polyline fill="none" stroke-linejoin="round" points="82 -30 98 -8.5 82 -2" stroke="black" stroke-width="0.85"/><line stroke="black" stroke-width="0.68" x1="4" x2="98" y1="12" y2="12"/></g></svg>
