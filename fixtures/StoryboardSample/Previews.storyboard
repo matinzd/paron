@@ -300,6 +300,31 @@
                                             </segue>
                                         </connections>
                                     </collectionViewCell>
+                                    <collectionViewCell opaque="NO" clipsSubviews="YES" multipleTouchEnabled="YES" contentMode="center" tag="3" reuseIdentifier="Plain" id="cl3-00-pvg">
+                                        <rect key="frame" x="0" y="0" width="50" height="50"/>
+                                        <autoresizingMask key="autoresizingMask"/>
+                                        <view key="contentView" opaque="NO" clipsSubviews="YES" multipleTouchEnabled="YES" contentMode="center">
+                                            <rect key="frame" x="0" y="0" width="50" height="50"/>
+                                            <autoresizingMask key="autoresizingMask"/>
+                                            <subviews>
+                                                <button opaque="NO" contentMode="scaleToFill" buttonType="system" translatesAutoresizingMaskIntoConstraints="NO" tag="6" id="bt6-00-pvg">
+                                                    <rect key="frame" x="0" y="0" width="50" height="30"/>
+                                                    <state key="normal" title="B"/>
+                                                </button>
+                                            </subviews>
+                                        </view>
+                                        <viewLayoutGuide key="safeArea" id="sa3-00-pvg"/>
+                                        <constraints>
+                                            <constraint firstItem="bt6-00-pvg" firstAttribute="leading" secondItem="sa3-00-pvg" secondAttribute="leading" id="co1-00-pvg"/>
+                                            <constraint firstItem="bt6-00-pvg" firstAttribute="top" secondItem="sa3-00-pvg" secondAttribute="top" id="co2-00-pvg"/>
+                                        </constraints>
+                                        <connections>
+                                            <segue destination="bbb-vc" kind="show" id="sg6-00-pvg">
+                                                <segue key="commit" inheritsFrom="parent" id="cm6-00-pvg"/>
+                                                <segue key="preview" inheritsFrom="commit" id="pv6-00-pvg"/>
+                                            </segue>
+                                        </connections>
+                                    </collectionViewCell>
                                 </cells>
                             </collectionView>
                             <button opaque="NO" contentMode="scaleToFill" fixedFrame="YES" buttonType="system" translatesAutoresizingMaskIntoConstraints="NO" tag="5" id="bt5-00-pvg">
