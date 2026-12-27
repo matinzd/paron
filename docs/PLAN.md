@@ -73,7 +73,7 @@ more than the rest.
   without its font, print colours, blurs, masks and lines without a width
   ([issue 179](https://github.com/matinzd/paron/issues/179)).
 * **The rest of asset catalogues.** Image sets, sprite atlases, data sets, symbol sets, colour sets and the
-  app icon compile ([`CAR.md`](CAR.md)). Left out with a warning: dark and tinted icons, slicing, and images for a size class or a display gamut. The
+  app icon compile ([`CAR.md`](CAR.md)). Left out with a warning: slicing, and images for a size class or a display gamut. The
   pixel predictor of `dmp2` would make the file smaller.
 * **The layered icon of an Icon Composer file.** `paron` compiles a flat picture of it.
   `actool` also writes the layers, gradients, shadow and translucency, from which iOS 26 draws the

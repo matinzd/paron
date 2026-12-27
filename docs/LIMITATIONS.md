@@ -187,7 +187,7 @@ Image sets, sprite atlases, data sets, symbol sets, colour sets and the app icon
   Ultralight-S, Regular-S and Black-S have margins, and another drawing in it has none. The symbol is
   left out, with a warning.
 * **A symbol for one language** (`locale`).
-* **Dark and tinted app icons**, slicing and alignment insets, images for a size class, a
+* **Slicing and alignment insets**, images for a size class, a
   display gamut or a language, and colours for a language.
 * **Images and colours for Mac Catalyst.**
 * **Six rare kinds of set**: `.glyphset`, `.iconbadgeset`, `.iconstack`, `.iconstackgroup`,
@@ -225,6 +225,7 @@ Image sets, sprite atlases, data sets, symbol sets, colour sets and the app icon
 * **Three entries that `actool` adds are not there**, with **no message**: the icon once more for
   iPhones with a screen of 1792 pixels, a second form of a HEIC picture with fewer colours, and small
   pictures together in one. The app looks the same in the iOS 27.2 simulator.
+* **An app that is only for iPhones also has its icon for iPads** in the file, with **no message**.
 * **A single 1024×1024 icon is not resized into loose files**, with a warning. The home
   screen takes it from `Assets.car`.
 * **Not tested: a real device and an App Store upload.** The iOS 27.2 simulator is where the

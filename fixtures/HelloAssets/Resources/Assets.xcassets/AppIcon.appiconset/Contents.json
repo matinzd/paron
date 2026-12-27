@@ -2,15 +2,43 @@
  "images": [
   {
    "filename": "icon-120.png",
-   "idiom": "iphone",
+   "idiom": "universal",
    "scale": "2x",
-   "size": "60x60"
+   "size": "60x60",
+   "platform": "ios"
   },
   {
    "filename": "icon-180.png",
-   "idiom": "iphone",
+   "idiom": "universal",
    "scale": "3x",
-   "size": "60x60"
+   "size": "60x60",
+   "platform": "ios"
+  },
+  {
+   "appearances": [
+    {
+     "appearance": "luminosity",
+     "value": "dark"
+    }
+   ],
+   "filename": "icon-dark-180.png",
+   "idiom": "universal",
+   "scale": "3x",
+   "size": "60x60",
+   "platform": "ios"
+  },
+  {
+   "appearances": [
+    {
+     "appearance": "luminosity",
+     "value": "tinted"
+    }
+   ],
+   "filename": "icon-tinted-180.png",
+   "idiom": "universal",
+   "scale": "3x",
+   "size": "60x60",
+   "platform": "ios"
   }
  ],
  "info": {

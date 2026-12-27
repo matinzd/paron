@@ -328,7 +328,8 @@ direction, `4` comes after `24`: `5` left to right, `4` right to left.
 * `APPEARANCEKEYS`: from the names of the appearances to their numbers. `UIAppearanceAny`
   is 0 and always there. The others are there when a rendition has them:
   `UIAppearanceDark` 1, `UIAppearanceHighContrastAny` 2, `UIAppearanceHighContrastDark`
-  3, `UIAppearanceLight` 4, `UIAppearanceHighContrastLight` 5.
+  3, `UIAppearanceLight` 4, `UIAppearanceHighContrastLight` 5, and for an app icon
+  `ISAppearanceTintable` 10.
 * `BITMAPKEYS`: from an identifier to a mask, for each attribute, of the values it has
   among the renditions. The keys are in the entries themselves, not in blocks.
 
@@ -360,8 +361,19 @@ of part `218`, scale 1 and icon size 0, with layout `1010`: `SISM`, `1`, a count
 the width, height and number of each size. An icon for any device, such as a single
 1024×1024 one, is there once for iPhone and once for iPad.
 
+A dark picture has `1` for attribute `7`, and a tinted one has `10`, which is `ISAppearanceTintable`
+in `APPEARANCEKEYS`. Their sizes are in the same list. `actool` uses a picture for `universal` only
+with `"platform": "ios"`, and one for a device only without a `platform`. For an icon, `actool` looks only at
+`luminosity`: the last one counts, and an image with an unknown one is left out. A picture with only
+other appearances, such as a high contrast, is a light one. Of two pictures for the same case, the one
+whose decomposed file name is first by its bytes is used. When only one of the two has a `scale`, the
+picture in the catalogue changes from run to run, and `paron` uses the one without it. `actool` takes a
+dark and a tinted picture only from an image for `universal`, not for `iphone` or `ipad`. It stores a picture
+with only gray pixels as gray (` 8AG`, colour space `2`), and `paron` stores it in colour.
+
 `actool` also leaves two loose files for the home screen, `AppIcon60x60@2x.png` and
-`AppIcon76x76@2x~ipad.png`. The iOS 27.2 simulator shows the icon without them.
+`AppIcon76x76@2x~ipad.png`. It makes them of the 1024×1024 picture, and pictures of other sizes for
+`universal` give none. The iOS 27.2 simulator shows the icon without them.
 
 ### Colours
 

@@ -73,16 +73,19 @@ pub enum Appearance {
     HighContrastDark = 3,
     Light = 4,
     HighContrastLight = 5,
+    /// Only for an app icon.
+    Tinted = 10,
 }
 
 impl Appearance {
-    const ALL: [(Self, &str); 6] = [
+    const ALL: [(Self, &str); 7] = [
         (Self::Any, "UIAppearanceAny"),
         (Self::Dark, "UIAppearanceDark"),
         (Self::HighContrast, "UIAppearanceHighContrastAny"),
         (Self::HighContrastDark, "UIAppearanceHighContrastDark"),
         (Self::Light, "UIAppearanceLight"),
         (Self::HighContrastLight, "UIAppearanceHighContrastLight"),
+        (Self::Tinted, "ISAppearanceTintable"),
     ];
 }
 
