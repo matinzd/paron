@@ -147,10 +147,12 @@ jobs:
           profile: debug
       # One test needs a simulator. It is the last one, because a new simulator keeps all cores busy for
       # more than 7 minutes, and anything beside it takes many times as long. Under another name it
-      # would be in the first step, and fail there.
-      - run: . scripts/tools-of-linux.sh && cargo test -- --skip runs_on_a_mac
-      - run: xcrun simctl bootstatus "$(xcrun simctl create tests "iPhone 17")" -b
-      - run: . scripts/tools-of-linux.sh && cargo test --test swift_build runs_on_a_mac
+      # would be in the first command, and fail there.
+      - run: |
+          . scripts/tools-of-linux.sh
+          cargo test -- --skip runs_on_a_mac
+          xcrun simctl bootstatus "$(xcrun simctl create tests "iPhone 17")" -b
+          cargo test --test swift_build runs_on_a_mac
 
   compare:
     needs: [cache, swift-build]
