@@ -10,11 +10,7 @@ use crate::formats::plist::{Plist, PlistDict};
 
 /// A text of a catalogue, or the ones that it has in its place.
 pub(super) enum Text {
-    One {
-        text: String,
-        /// Whether Xcode found it in the code and nobody has looked at it.
-        is_new: bool,
-    },
+    One(String),
     Varied(Vec<(Kind, Vec<(String, Text)>)>),
 }
 
@@ -68,16 +64,14 @@ impl Text {
             Some(Json::String(value)) => Ok(value.as_str()),
             _ => Err(format!("the text has no {name}")),
         };
-        Ok(Self::One {
-            text: without_names(value("value")?),
-            is_new: value("state")? == "new",
-        })
+        value("state")?;
+        Ok(Self::One(without_names(value("value")?)))
     }
 
     /// Whether no case has a text.
     fn is_empty(&self) -> bool {
         match self {
-            Self::One { .. } => false,
+            Self::One(_) => false,
             Self::Varied(kinds) => {
                 let mut cases = kinds.iter().flat_map(|(_, cases)| cases);
                 cases.all(|(_, text)| text.is_empty())
@@ -90,8 +84,8 @@ impl Text {
 pub(super) struct Variations<'a> {
     language: &'a str,
     key: &'a str,
-    /// Whether the catalogue has this key in the language.
-    is_key: &'a dyn Fn(&str) -> bool,
+    /// Whether the files of the language have this name already.
+    is_taken: &'a dyn Fn(&str) -> bool,
     /// The entries of the `.stringsdict`.
     pub(super) entries: Vec<(String, Plist)>,
     /// The text for all other devices, which belongs in the `.strings`.
@@ -104,12 +98,12 @@ impl<'a> Variations<'a> {
         language: &'a str,
         key: &'a str,
         text: &Text,
-        is_key: &'a dyn Fn(&str) -> bool,
+        is_taken: &'a dyn Fn(&str) -> bool,
     ) -> Result<Self, String> {
         let mut made = Self {
             language,
             key,
-            is_key,
+            is_taken,
             entries: Vec::new(),
             fallback: None,
             warnings: Vec::new(),
@@ -129,7 +123,7 @@ impl<'a> Variations<'a> {
     /// to there.
     fn value(&mut self, text: &Text, path: &str, outer: &[Kind]) -> Result<Option<Plist>, String> {
         let kinds = match text {
-            Text::One { text, .. } => {
+            Text::One(text) => {
                 return self
                     .text(text, path)
                     .map(|()| Some(Plist::String(text.clone())));
@@ -189,7 +183,7 @@ impl<'a> Variations<'a> {
                     let name = format!("{}|==|{path}", self.key);
                     let others = (2..).map(|number| format!("{name}_{number}"));
                     let mut names = std::iter::once(name.clone()).chain(others);
-                    let name = names.find(|it| !(self.is_key)(it)).unwrap_or_default();
+                    let name = names.find(|it| !(self.is_taken)(it)).unwrap_or_default();
                     self.entries.push((name.clone(), made));
                     Plist::String(name)
                 }
@@ -207,9 +201,12 @@ impl<'a> Variations<'a> {
     fn plural(&mut self, values: &[(String, Text)], path: &str) -> Result<Plist, String> {
         let mut cases = Vec::new();
         for (case, value) in values {
-            let Text::One { text, .. } = value else {
-                let message = format!("The plural case {case} cannot be further varied");
-                return Err(self.error(&message, path));
+            let Text::One(text) = value else {
+                let place = match path {
+                    "" => format!("plural.{case}"),
+                    _ => format!("{path}.plural.{case}"),
+                };
+                return Err(self.error("Plural case cannot be further varied", &place));
             };
             cases.push((case.clone(), text.clone()));
         }

@@ -57,6 +57,19 @@ pub fn compile(text: &str, table: &str, languages: &[&str]) -> Result<Compiled, 
         .and_then(|value| value.as_str())
         .unwrap_or("en");
 
+    // The app already has such a text: it is in the code. A key that a person made is not there.
+    let is_in_code = |entry: &Json, language: &str, localization: &Json| {
+        let is_made = matches!(entry.get("extractionState"),
+            Some(Json::String(state)) if state == "manual" || state == "migrated");
+        let state = localization
+            .get("stringUnit")
+            .and_then(|it| it.get("state"));
+        language.eq_ignore_ascii_case(source_language)
+            && !is_made
+            && localization.get("variations").is_none()
+            && state.and_then(|it| it.as_str()) == Some("new")
+    };
+
     let mut plain: Entries = BTreeMap::new();
     let mut varied: VariedEntries = BTreeMap::new();
     let mut warnings = Vec::new();
@@ -71,6 +84,14 @@ pub fn compile(text: &str, table: &str, languages: &[&str]) -> Result<Compiled, 
             Some(Json::Object(localizations)) => localizations,
             Some(_) => return Err(wrong("`localizations`")),
         };
+        if !matches!(
+            entry.get("extractionState"),
+            None | Some(Json::Null | Json::String(_))
+        ) {
+            return Err(format!(
+                "the '{key}' entry is damaged: `extractionState` is no text"
+            ));
+        }
         for (language, localization) in localizations {
             if !languages.is_empty() && !languages.contains(&language.as_str()) {
                 continue;
@@ -86,27 +107,36 @@ pub fn compile(text: &str, table: &str, languages: &[&str]) -> Result<Compiled, 
             }
             let text = Text::read(localization);
             let text = text.map_err(|error| format!("the '{key}' entry in {language}: {error}"))?;
-            if let Text::One { text, is_new } = text {
-                // The app already has it: it is in the code.
-                if !(is_new && language == source_language) {
+            if let Text::One(text) = text {
+                if !is_in_code(entry, language, localization) {
                     let entries = plain.entry(language.clone()).or_default();
                     entries.push((key.clone(), text));
                 }
                 continue;
             }
-            let is_key = |name: &str| {
-                let localizations = strings.get(name).and_then(|it| it.get("localizations"));
-                localizations.is_some_and(|it| it.get(language).is_some())
+            let earlier = varied.get(language).map_or(&[][..], Vec::as_slice);
+            let is_taken = |name: &str| {
+                let is_key = strings.get(name).is_some_and(|entry| {
+                    let localizations = entry.get("localizations");
+                    let localization = localizations.and_then(|it| it.get(language));
+                    localization.is_some_and(|it| !is_in_code(entry, language, it))
+                });
+                is_key || earlier.iter().any(|(earlier, _)| earlier == name)
             };
-            let made = Variations::compile(language, key, &text, &is_key)?;
-            warnings.extend(made.warnings);
-            if let Some(text) = made.fallback {
+            let Variations {
+                entries: rules,
+                fallback,
+                warnings: new_warnings,
+                ..
+            } = Variations::compile(language, key, &text, &is_taken)?;
+            warnings.extend(new_warnings);
+            if let Some(text) = fallback {
                 let entries = plain.entry(language.clone()).or_default();
                 entries.push((key.clone(), text));
             }
-            if !made.entries.is_empty() {
+            if !rules.is_empty() {
                 let entries = varied.entry(language.clone()).or_default();
-                entries.extend(made.entries);
+                entries.extend(rules);
             }
         }
     }
@@ -335,7 +365,7 @@ mod tests {
             ),
             (
                 format!(r#"{{"plural":{{"one":{{"variations":{{}}}},"other":{x}}}}}"#),
-                "plural case one cannot be further varied (en: k)",
+                "Plural case cannot be further varied (en: k|==|plural.one)",
             ),
             (
                 format!(r#"{{"device":{{"iphone":{x},"other":{empty_width}}}}}"#),
@@ -369,6 +399,12 @@ mod tests {
             (
                 format!(r#"{{"colour":{{"red":{x}}}}}"#),
                 "cannot vary by colour",
+            ),
+            (
+                format!(
+                    r#"{{"device":{{"ipad":{{"variations":{{"plural":{{"one":{device}}}}}}}}}}}"#
+                ),
+                "Plural case cannot be further varied (en: k|==|device.ipad.plural.one)",
             ),
             (r#"{"device":[]}"#.to_string(), "damaged"),
             ("[]".to_string(), "damaged"),
@@ -419,6 +455,23 @@ mod tests {
         assert!(dict.contains(r#""k|==|width.20_3""#), "{dict}");
         assert!(!dict.contains(r#""k|==|width.20""#), "{dict}");
 
+        // A new text of the source language is not in the files, so its name is free.
+        let new = r#"{"stringUnit":{"state":"new","value":"n"}}"#;
+        let (dict, _) = compiled(&[("k", &rule), ("k|==|width.20", new)]);
+        assert!(!dict.contains("_2"), "{dict}");
+
+        // The rules of two keys can have the same name.
+        let plural = by("plural", &[("other", &text("%d"))]);
+        let wide = by("width", &[("20", &plural)]);
+        let (dict, _) = compiled(&[
+            ("k", &by("device", &[("x|==|device.a", &wide)])),
+            ("k|==|device.x", &by("device", &[("a", &wide)])),
+        ]);
+        for name in ["a.width.20", "a.width.20_2"] {
+            let name = format!(r#"("k|==|device.x|==|device.{name}", "#);
+            assert_eq!(dict.matches(&name).count(), 1, "{name} {dict}");
+        }
+
         let wide = by("width", &[("20", &text("a"))]);
         let (dict, _) = compiled(&[("k", &by("device", &[("width", &wide)]))]);
         assert!(dict.contains("NSStringVariableWidthRuleType"), "{dict}");
@@ -439,12 +492,33 @@ mod tests {
     /// The app has the text of its own code for such a key, as with Xcode 27.2.
     #[test]
     fn a_new_text_of_the_source_language_is_left_out() {
-        let text = r#"{"sourceLanguage":"en","strings":{"a":{"localizations":{
-            "en":{"stringUnit":{"state":"new","value":"b"}},
-            "fr":{"stringUnit":{"state":"new","value":"c"}}}}}}"#;
-        let files = compile(text, "Localizable", &[]).unwrap().files;
-        let paths: Vec<&str> = files.iter().map(|it| it.path.as_str()).collect();
-        assert_eq!(paths, ["fr.lproj/Localizable.strings"]);
+        let compiled = |source: &str, state: &str| {
+            let text = format!(
+                r#"{{"sourceLanguage":"{source}","strings":{{"a":{{"extractionState":{state},
+                "localizations":{{
+                "en":{{"stringUnit":{{"state":"new","value":"b"}}}},
+                "fr":{{"stringUnit":{{"state":"new","value":"c"}}}}}}}}}}}}"#
+            );
+            compile(&text, "T", &[])
+        };
+        let paths = |source: &str, state: &str| {
+            let files = compiled(source, state).unwrap().files;
+            files.into_iter().map(|it| it.path).collect::<Vec<_>>()
+        };
+        for (source, state) in [("en", "null"), ("en", r#""stale""#), ("EN", "null")] {
+            assert_eq!(
+                paths(source, state),
+                ["fr.lproj/T.strings"],
+                "{source} {state}"
+            );
+        }
+        // A person made these keys, so they are not in the code.
+        for state in [r#""manual""#, r#""migrated""#] {
+            let expected = ["en.lproj/T.strings", "fr.lproj/T.strings"];
+            assert_eq!(paths("en", state), expected, "{state}");
+        }
+        let error = compiled("en", "5").unwrap_err();
+        assert!(error.contains("`extractionState` is no text"), "{error}");
     }
 
     #[test]
