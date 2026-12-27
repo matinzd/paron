@@ -11,6 +11,7 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::formats::xml::{self, Element};
 use crate::pbxproj::{PbxObject, PbxProject};
 
 /// What a scheme asks for.
@@ -21,12 +22,34 @@ pub struct Scheme {
     /// Targets the build action lists, in order, with the configuration each
     /// entry asks for.
     pub build_entries: Vec<BuildEntry>,
-    /// Whether scripts run before or after the build.
-    pub has_build_scripts: bool,
+    pub build_scripts: Scripts,
+    pub archive_scripts: Scripts,
+    /// Whether the scripts after the build also run after one that failed.
+    pub runs_scripts_after_failure: bool,
     /// The configuration the run action uses, if it says.
     pub launch_configuration: Option<String>,
     /// The configuration the archive action uses, if it says.
     pub archive_configuration: Option<String>,
+}
+
+/// What runs before and after an action.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Scripts {
+    pub before: Vec<Script>,
+    pub after: Vec<Script>,
+    /// The titles of what is not a script, such as an email.
+    pub others: Vec<String>,
+}
+
+/// One script of a scheme.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Script {
+    pub title: String,
+    pub text: String,
+    /// The program that reads it.
+    pub shell: String,
+    /// The target whose settings are in its environment, with the project as in [`BuildEntry`].
+    pub settings_from: Option<(Option<String>, String)>,
 }
 
 /// One `<BuildActionEntry>` of a scheme.
@@ -156,145 +179,86 @@ pub fn sort(names: &mut Vec<String>) {
 }
 
 /// Parse a scheme document.
-///
-/// A small reader is enough: schemes are well-formed XML written by one tool,
-/// and the parts that matter are `<BuildActionEntry>` elements with a
-/// `BlueprintName`, and the `<LaunchAction>`'s `buildConfiguration`.
 pub fn parse(text: &str, name: &str) -> Result<Scheme, String> {
-    // A commented-out `<BuildActionEntry>` is what Xcode leaves behind when a
-    // target is disabled in a scheme. Reading it as a target asks for a build of
-    // something the project may no longer have.
-    let text = &strip_comments(text);
-    let mut scheme = Scheme {
+    let root = xml::parse(text)?;
+    let attribute = |action: &str, name: &str| {
+        let value = root.child(action)?.attribute(name)?;
+        Some(value.to_string())
+    };
+    let scripts = |action| root.child(action).map(scripts_of).unwrap_or_default();
+    let build = root.child("BuildAction");
+    let entries = build.and_then(|it| it.child("BuildActionEntries"));
+    let entries = entries.into_iter();
+    let scheme = Scheme {
         name: name.to_string(),
-        ..Scheme::default()
+        build_entries: entries
+            .flat_map(|it| it.children_named("BuildActionEntry"))
+            .filter_map(entry_of)
+            .collect(),
+        build_scripts: scripts("BuildAction"),
+        archive_scripts: scripts("ArchiveAction"),
+        runs_scripts_after_failure: attribute("BuildAction", "runPostActionsOnFailure").as_deref()
+            == Some("YES"),
+        launch_configuration: attribute("LaunchAction", "buildConfiguration"),
+        archive_configuration: attribute("ArchiveAction", "buildConfiguration"),
     };
-
-    // The configuration of an action is an attribute on its tag.
-    let configuration_of = |action: &str| {
-        let Some(position) = text.find(&format!("<{action}")) else {
-            return Ok(None);
-        };
-        let tag = &text[position..];
-        let end = tag
-            .find('>')
-            .ok_or_else(|| format!("unterminated <{action}>"))?;
-        Ok::<_, String>(attribute(&tag[..end], "buildConfiguration"))
-    };
-    scheme.launch_configuration = configuration_of("LaunchAction")?;
-    scheme.archive_configuration = configuration_of("ArchiveAction")?;
-
-    let build_action = text.split_once("<BuildAction").map_or("", |(_, rest)| rest);
-    let build_action = build_action.split("</BuildAction>").next().unwrap_or("");
-    scheme.has_build_scripts = build_action.contains("<ExecutionAction");
-
-    // Build action entries.
-    let mut rest: &str = text;
-    while let Some(position) = rest.find("<BuildActionEntry") {
-        let entry = &rest[position..];
-        let end = entry.find('>').ok_or("unterminated <BuildActionEntry>")?;
-        let tag = &entry[..end];
-        let is_built_for = |action| attribute(tag, action).is_none_or(|value| value != "NO");
-        let configuration = attribute(tag, "buildConfiguration");
-
-        // The target is named by the entry's <BuildableReference>.
-        let body_end = entry.find("</BuildActionEntry>").unwrap_or(entry.len());
-        let body = &entry[end..body_end];
-        let target = attribute(body, "BlueprintName");
-
-        if let Some(target) = target {
-            scheme.build_entries.push(BuildEntry {
-                target,
-                project: attribute(body, "ReferencedContainer")
-                    .and_then(|it| it.strip_prefix("container:").map(str::to_string)),
-                build_for_running: is_built_for("buildForRunning"),
-                build_for_archiving: is_built_for("buildForArchiving"),
-                configuration,
-            });
-        }
-        rest = &entry[end..];
-    }
-
     if scheme.build_entries.is_empty() && scheme.launch_configuration.is_none() {
         return Err("no build entries and no launch action".to_string());
     }
     Ok(scheme)
 }
 
-/// The value of `name = "..."` in an XML tag or attribute list, with entities
-/// decoded: a target called `A & B` is written `A &amp; B`. Xcode writes the
-/// spaces around the `=`, and other tools leave them out.
-fn attribute(text: &str, name: &str) -> Option<String> {
-    let value = |(start, _)| {
-        let before: &str = &text[..start];
-        if !before.is_empty() && !before.ends_with(char::is_whitespace) {
-            return None;
-        }
-        let rest = text[start + name.len()..].trim_start();
-        let rest = rest.strip_prefix('=')?.trim_start().strip_prefix('"')?;
-        Some(decode_entities(&rest[..rest.find('"')?]))
+fn entry_of(entry: &Element) -> Option<BuildEntry> {
+    let is_built_for = |action| entry.attribute(action) != Some("NO");
+    let (project, target) = target_in(entry)?;
+    Some(BuildEntry {
+        target,
+        project,
+        build_for_running: is_built_for("buildForRunning"),
+        build_for_archiving: is_built_for("buildForArchiving"),
+        configuration: entry.attribute("buildConfiguration").map(str::to_string),
+    })
+}
+
+/// The project and the target that the `<BuildableReference>` in an element names.
+fn target_in(element: &Element) -> Option<(Option<String>, String)> {
+    let reference = element.child("BuildableReference")?;
+    let project = reference.attribute("ReferencedContainer");
+    let project = project.and_then(|it| it.strip_prefix("container:"));
+    let target = reference.attribute("BlueprintName")?;
+    Some((project.map(str::to_string), target.to_string()))
+}
+
+fn scripts_of(action: &Element) -> Scripts {
+    let mut others = Vec::new();
+    let mut scripts = |list| {
+        let list = action.child(list).into_iter();
+        let actions = list.flat_map(|it| it.children_named("ExecutionAction"));
+        let script = |action: &Element| {
+            let kind = action.attribute("ActionType").unwrap_or_default();
+            let content = action.child("ActionContent")?;
+            let text = |name| content.attribute(name).map(str::to_string);
+            let title = text("title").unwrap_or_default();
+            if !kind.ends_with(".ShellScriptAction") {
+                others.push(title);
+                return None;
+            }
+            Some(Script {
+                title,
+                text: text("scriptText").unwrap_or_default(),
+                shell: text("shellToInvoke").unwrap_or_else(|| "/bin/sh".to_string()),
+                settings_from: content.child("EnvironmentBuildable").and_then(target_in),
+            })
+        };
+        actions.filter_map(script).collect()
     };
-    text.match_indices(name).find_map(value)
-}
-
-/// Remove `<!-- ... -->`, which may hold elements that look like the real ones.
-fn strip_comments(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some(start) = rest.find("<!--") {
-        out.push_str(&rest[..start]);
-        match rest[start..].find("-->") {
-            Some(end) => rest = &rest[start + end + 3..],
-            None => return out, // an unterminated comment swallows the rest
-        }
+    let before = scripts("PreActions");
+    let after = scripts("PostActions");
+    Scripts {
+        before,
+        after,
+        others,
     }
-    out.push_str(rest);
-    out
-}
-
-fn decode_entities(text: &str) -> String {
-    if !text.contains('&') {
-        return text.to_string();
-    }
-    let mut out = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some(start) = rest.find('&') {
-        out.push_str(&rest[..start]);
-        let tail = &rest[start..];
-        match tail.find(';') {
-            Some(end) => {
-                let entity = &tail[1..end];
-                let decoded = match entity {
-                    "amp" => Some('&'),
-                    "lt" => Some('<'),
-                    "gt" => Some('>'),
-                    "quot" => Some('"'),
-                    "apos" => Some('\''),
-                    other => other
-                        .strip_prefix("#x")
-                        .and_then(|hex| u32::from_str_radix(hex, 16).ok())
-                        .or_else(|| other.strip_prefix('#').and_then(|dec| dec.parse().ok()))
-                        .and_then(char::from_u32),
-                };
-                match decoded {
-                    Some(character) => {
-                        out.push(character);
-                        rest = &tail[end + 1..];
-                    }
-                    None => {
-                        out.push('&');
-                        rest = &tail[1..];
-                    }
-                }
-            }
-            None => {
-                out.push('&');
-                rest = &tail[1..];
-            }
-        }
-    }
-    out.push_str(rest);
-    out
 }
 
 #[cfg(test)]
@@ -361,24 +325,55 @@ mod tests {
         let text = SAMPLE.replace('=', " = ");
         let spaced = parse(&text, "App").unwrap();
         assert_eq!(spaced, parse(SAMPLE, "App").unwrap());
-        assert_eq!(
-            attribute("aName = \"1\" Name = \"2\"", "Name").unwrap(),
-            "2"
-        );
     }
 
     #[test]
-    fn scripts_around_the_build_are_seen() {
-        let of = |action: &str, script: &str| {
-            let text = format!(
-                "<Scheme><BuildAction>{action}</BuildAction>\
-                 <LaunchAction buildConfiguration=\"Debug\">{script}</LaunchAction></Scheme>"
-            );
-            parse(&text, "All").expect("parses").has_build_scripts
+    fn the_scripts_of_an_action_are_read() {
+        let action = |kind: &str, content: &str| {
+            let kind = format!("Xcode.IDEStandardExecutionActionsCore.ExecutionActionType.{kind}");
+            format!("<ExecutionAction ActionType = \"{kind}\">{content}</ExecutionAction>")
         };
-        let script = "<PreActions><ExecutionAction></ExecutionAction></PreActions>";
-        assert!(of(script, ""));
-        assert!(!of("", script));
+        let one = action(
+            "ShellScriptAction",
+            "<ActionContent title = \"One\" scriptText = \"a &amp;&amp; b&#10;c\nd\">\
+             <EnvironmentBuildable><BuildableReference BlueprintName = \"App\" \
+             ReferencedContainer = \"container:App.xcodeproj\"/></EnvironmentBuildable>\
+             </ActionContent>",
+        );
+        let two = action(
+            "ShellScriptAction",
+            "<ActionContent title = \"Two\" scriptText = \"\" shellToInvoke = \"/bin/zsh\"/>",
+        );
+        let email = action("SendEmailAction", "<ActionContent title = \"Tell all\"/>");
+        let text = format!(
+            "<Scheme><BuildAction runPostActionsOnFailure = \"YES\"><PreActions>{one}</PreActions>\
+             <PostActions>{two}{email}</PostActions></BuildAction>\
+             <LaunchAction buildConfiguration = \"Debug\"><PreActions>{two}</PreActions>\
+             </LaunchAction></Scheme>"
+        );
+        let scheme = parse(&text, "All").expect("parses");
+        let one = Script {
+            title: "One".to_string(),
+            // A line break that has no number is a space in XML, and in Xcode.
+            text: "a && b\nc d".to_string(),
+            shell: "/bin/sh".to_string(),
+            settings_from: Some((Some("App.xcodeproj".to_string()), "App".to_string())),
+        };
+        let two = Script {
+            title: "Two".to_string(),
+            text: String::new(),
+            shell: "/bin/zsh".to_string(),
+            settings_from: None,
+        };
+        let expected = Scripts {
+            before: vec![one],
+            after: vec![two],
+            others: vec!["Tell all".to_string()],
+        };
+        assert_eq!(scheme.build_scripts, expected);
+        assert_eq!(scheme.archive_scripts, Scripts::default());
+        assert!(scheme.runs_scripts_after_failure);
+        assert!(!parse(SAMPLE, "App").unwrap().runs_scripts_after_failure);
     }
 
     #[test]
@@ -479,8 +474,7 @@ mod tests {
 mod coverage {
     use super::*;
 
-    /// A scheme with the shapes Xcode writes, including the ones a string search
-    /// can get wrong.
+    /// A scheme with the shapes Xcode writes, including a comment and entities.
     const TRICKY: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <Scheme LastUpgradeVersion="2700" version="1.7">
    <!-- <BuildActionEntry buildForRunning="YES"><BuildableReference BlueprintName="Commented" /></BuildActionEntry> -->
@@ -500,9 +494,8 @@ mod coverage {
 
     #[test]
     fn an_entry_inside_a_comment_is_not_a_target() {
-        // The reader searches for text, so a commented-out entry is the mistake it
-        // is most likely to make: Xcode keeps commented entries when a target is
-        // disabled, and building one that is not in the project fails the build.
+        // Xcode keeps commented entries when a target is disabled, and building one
+        // that is not in the project fails the build.
         let scheme = parse(TRICKY, "App").expect("parses");
         let targets: Vec<&str> = scheme
             .build_entries

@@ -833,14 +833,14 @@ fn guids(objects: &Value, request: &Request) -> Result<Vec<Value>, String> {
 }
 
 /// Where the results go, in the folders that Xcode has too.
-struct Folders {
-    products: PathBuf,
-    intermediates: PathBuf,
-    installed: PathBuf,
+pub(crate) struct Folders {
+    pub(crate) products: PathBuf,
+    pub(crate) intermediates: PathBuf,
+    pub(crate) installed: PathBuf,
 }
 
 impl Folders {
-    fn new(made: &Path, archive: Option<&str>) -> Self {
+    pub(crate) fn new(made: &Path, archive: Option<&str>) -> Self {
         let intermediates = made.join("Intermediates.noindex");
         match archive {
             None => Self {

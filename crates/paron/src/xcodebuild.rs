@@ -17,7 +17,9 @@ use crate::ios::IosSdk;
 use crate::pbxproj::PbxProject;
 use crate::scheme::Scheme;
 use crate::settings::{ResolvedSettings, Scope};
+use crate::swift_build::Folders;
 
+mod scripts;
 mod xcode;
 
 /// What the user asked `xcodebuild` to do.
@@ -267,12 +269,24 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
 impl Invocation {
     /// The project or workspace that the scheme is in.
     fn scheme_folder(&self) -> &Path {
-        self.scheme_folder.as_deref().unwrap_or(&self.project)
+        let folder = self.scheme_folder.as_deref();
+        folder.unwrap_or_else(|| self.project_folder())
     }
 
     /// What the file of the scheme says. Without a file, the scheme is a target with its name.
     fn scheme(&self) -> Option<Scheme> {
         crate::scheme::load(self.scheme_folder(), self.scheme.as_deref()?)
+    }
+
+    /// The scheme, when it says what to build.
+    fn used_scheme(&self) -> Option<Scheme> {
+        self.scheme().filter(|_| self.target.is_none())
+    }
+
+    /// The name for the files of an archive, if this makes one.
+    fn archive_name<'a>(&'a self, target: &'a str) -> Option<&'a str> {
+        let is_archive = self.action == Action::Archive;
+        is_archive.then(|| self.scheme.as_deref().unwrap_or(target))
     }
 
     /// The folder `App.xcodeproj`, which gives the project its name, not the file in it.
@@ -648,32 +662,34 @@ pub fn run(args: &[String]) -> i32 {
             }
             0
         }
-        Action::Clean => {
-            // The folder can have more in it, such as an archive.
-            let build_dir = invocation.build_dir().join("Build");
-            match std::fs::remove_dir_all(&build_dir) {
-                Ok(()) => {
-                    if !invocation.quiet {
-                        println!("** CLEAN SUCCEEDED **");
-                    }
-                    0
+        Action::Clean => match clean(&project, &invocation) {
+            Ok(()) => {
+                if !invocation.quiet {
+                    println!("** CLEAN SUCCEEDED **");
                 }
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                    if !invocation.quiet {
-                        println!("** CLEAN SUCCEEDED **");
-                    }
-                    0
-                }
-                Err(e) => {
-                    eprintln!(
-                        "xcodebuild: error: cannot clean {}: {e}",
-                        build_dir.display()
-                    );
-                    EXIT_FAILED
-                }
+                0
             }
-        }
+            Err(e) => {
+                eprintln!("xcodebuild: error: {e}");
+                e.1
+            }
+        },
     }
+}
+
+fn clean(project: &PbxProject, invocation: &Invocation) -> Result<(), Failure> {
+    let scripts = invocation.used_scheme().unwrap_or_default().build_scripts;
+    scripts::run(&scripts.before, "pre", project, invocation, None)?;
+    // The folder can have more in it, such as an archive.
+    let folder = invocation.build_dir().join("Build");
+    match std::fs::remove_dir_all(&folder) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+            let message = format!("cannot clean {}: {error}", folder.display());
+            return Err(Failure(message, EXIT_FAILED));
+        }
+        _ => {}
+    }
+    scripts::run(&scripts.after, "post", project, invocation, None)
 }
 
 /// The target of the invocation, and the settings of its build.
@@ -681,36 +697,62 @@ fn settings_to_show(
     project: &PbxProject,
     invocation: &Invocation,
 ) -> Result<(String, ResolvedSettings), Failure> {
-    let failed = |message: String| Failure(message, EXIT_FAILED);
-    let target = resolve_target(project, invocation).map_err(failed)?;
+    let target = resolve_target(project, invocation);
+    let target = target.map_err(|message| Failure(message, EXIT_FAILED))?;
     let configuration = &configuration_of(project, invocation);
-    let build_dir = invocation.build_dir();
-    let named = [(PathBuf::new(), target.clone())];
-    let settings = settings_of_build(project, invocation, &named)?;
-    let sdk = sdk_of_build(invocation, settings.as_ref())?;
+    let folder = invocation.project_folder();
+    let (scope, _) = scope_of(project, folder, &target, configuration, invocation, false)?;
+    let settings = project.resolve_settings_in(&target, configuration, &scope);
+    let settings = settings.map_err(|error| Failure(error.to_string(), EXIT_FAILED))?;
+    Ok((target, settings))
+}
+
+/// What the settings of a target depend on, and the folders of its build. `folder` is the
+/// `.xcodeproj` with the target.
+fn scope_of(
+    project: &PbxProject,
+    folder: &Path,
+    target: &str,
+    configuration: &str,
+    invocation: &Invocation,
+    is_before_build: bool,
+) -> Result<(Scope, Folders), Failure> {
+    let project_dir = absolute(&project.directory(&base_dir_for(folder)))?;
+    let scope = Scope {
+        project_dir: project_dir.clone(),
+        overrides: invocation.settings.clone(),
+        is_before_build,
+        ..Scope::default()
+    };
+    let settings = project.resolve_settings_in(target, configuration, &scope);
+    let settings = settings.map_err(|error| Failure(error.to_string(), EXIT_FAILED))?;
+    let sdk = sdk_of_build(invocation, Some(&settings))?;
     // Without the SDK, the settings that do not need it are still right.
     let root = invocation.sdk_root.as_deref();
     let found = match sdk {
         "iphonesimulator" => IosSdk::discover_simulator(root),
         _ => IosSdk::discover(root),
     };
+    let made = absolute(&invocation.build_dir())?.join("Build");
+    let folders = Folders::new(&made, invocation.archive_name(target));
     let folder = format!("{configuration}-{sdk}");
-    let made = absolute(&build_dir)?.join("Build");
-    let objects = made.join("Intermediates.noindex");
-    let objects = objects.join(format!("{}.build", project.name));
+    let objects = folders
+        .intermediates
+        .join(format!("{}.build", project.name));
+    let temporary_dir = objects.join(&folder).join(format!("{target}.build"));
     let scope = Scope {
         is_install: invocation.action == Action::Archive,
-        overrides: invocation.settings.clone(),
-        temporary_dir: Some(objects.join(&folder).join(format!("{target}.build"))),
+        temporary_dir: Some(temporary_dir),
+        overrides: scope.overrides,
+        is_before_build,
         ..Scope::new(
-            &absolute(&project.directory(&base_dir_for(&invocation.project)))?,
-            &made.join("Products").join(folder),
+            &project_dir,
+            &folders.products.join(folder),
             sdk,
             found.as_ref(),
         )
     };
-    let settings = project.resolve_settings_in(&target, configuration, &scope);
-    Ok((target, settings.map_err(|error| failed(error.to_string()))?))
+    Ok((scope, folders))
 }
 
 /// The bundle of tests that `xcodebuild build` makes with these arguments. The frameworks that it
@@ -780,25 +822,21 @@ fn targets_of_scheme(
     wanted: impl Fn(&crate::scheme::BuildEntry) -> bool,
 ) -> Vec<(PathBuf, String)> {
     let folder = invocation.scheme_folder();
-    let folder = match folder.is_dir() {
-        true => folder,
-        false => invocation.project_folder(),
-    };
     let entries = invocation
         .scheme()
         .into_iter()
         .flat_map(|it| it.build_entries);
     let entries = entries.filter(|it| wanted(it));
-    let targets = entries.map(|entry| {
-        let project = entry.project.map(|it| folder.with_file_name(it));
-        // A project that has a new name can have the old one in its schemes.
-        let project = project.filter(|it| it.is_dir());
-        (
-            project.unwrap_or_else(|| folder.to_path_buf()),
-            entry.target,
-        )
-    });
+    let targets = entries.map(|it| (project_in_scheme(folder, it.project.as_deref()), it.target));
     targets.collect()
+}
+
+/// The project that a scheme names. The scheme is in the project or workspace `folder`.
+fn project_in_scheme(folder: &Path, project: Option<&str>) -> PathBuf {
+    let project = project.map(|it| folder.with_file_name(it));
+    // A project that has a new name can have the old one in its schemes.
+    let project = project.filter(|it| it.is_dir());
+    project.unwrap_or_else(|| folder.to_path_buf())
 }
 
 /// The targets to build, each with its project: those of the scheme, or the one that is named.
@@ -904,10 +942,14 @@ fn perform_build(
     project: &PbxProject,
     invocation: &Invocation,
 ) -> Result<crate::swift_build::Outcome, Failure> {
-    with_request(project, invocation, |request, settings| {
-        if let Some(warning) = scheme_warning(invocation) {
-            eprintln!("paron: warning: {warning}");
-        }
+    let scheme = invocation.used_scheme().unwrap_or_default();
+    for warning in scheme_warnings(&scheme) {
+        eprintln!("paron: warning: {warning}");
+    }
+    let scripts = &scheme.build_scripts;
+    // They can write files that the build needs, also its settings.
+    scripts::run(&scripts.before, "pre", project, invocation, None)?;
+    let outcome = with_request(project, invocation, |request, settings| {
         let is_signed = settings.and_then(|it| it.non_empty("CODE_SIGNING_ALLOWED")) != Some("NO");
         if !request.simulator && request.signing.identity.is_none() && is_signed {
             eprintln!(
@@ -916,7 +958,17 @@ fn perform_build(
             );
         }
         crate::swift_build::build(request)
-    })
+    });
+    let succeeded = outcome.as_ref().is_ok_and(|it| it.succeeded);
+    if succeeded || scheme.runs_scripts_after_failure {
+        let done = scripts::run(&scripts.after, "post", project, invocation, None);
+        match done {
+            // The build has the first error.
+            Err(error) if !succeeded => eprintln!("xcodebuild: error: {error}"),
+            done => done?,
+        }
+    }
+    outcome
 }
 
 /// `paron check`: say what a build would stop at and what it would leave out, without a build. It
@@ -953,8 +1005,16 @@ fn checked(args: &[String]) -> Result<(String, crate::swift_build::Report), Fail
     with_request(&project, &invocation, |request, _| {
         let names: Vec<&str> = request.targets.iter().map(|(_, it)| it.as_str()).collect();
         let title = format!("{} ({})", names.join(", "), request.configuration);
-        let warnings = scheme_warning(&invocation);
+        let scheme = invocation.used_scheme().unwrap_or_default();
+        let warnings = scheme_warnings(&scheme);
         let mut report = crate::swift_build::examine(request);
+        let scripts = &scheme.build_scripts;
+        if !scripts.before.is_empty() || !scripts.after.is_empty() {
+            report.not_checked.push(format!(
+                "the scripts that the scheme '{}' runs before and after a build",
+                scheme.name
+            ));
+        }
         report
             .warnings
             .splice(..0, invocation.warnings.iter().cloned().chain(warnings));
@@ -990,12 +1050,14 @@ fn to_text(title: &str, report: &crate::swift_build::Report) -> String {
 }
 
 /// What a build leaves out of the scheme.
-fn scheme_warning(invocation: &Invocation) -> Option<String> {
-    let scheme = invocation.scheme().filter(|it| it.has_build_scripts)?;
-    Some(format!(
-        "the scripts before and after the build do not run (in scheme '{}')",
-        scheme.name
-    ))
+fn scheme_warnings(scheme: &Scheme) -> Vec<String> {
+    let others = scheme.build_scripts.others.iter();
+    let others = others.chain(&scheme.archive_scripts.others);
+    let warning = |title: &String| {
+        let name = &scheme.name;
+        format!("'{title}' is not done: only the scripts of a scheme run (in scheme '{name}')")
+    };
+    others.map(warning).collect()
 }
 
 /// Find out what to build, and do `work` with it and with the settings of the target.
@@ -1028,14 +1090,9 @@ fn with_request<T>(
         derived_data: &absolute(&invocation.build_dir())?,
         settings: &invocation.settings,
         signing: &signing,
-        archive: (invocation.action == Action::Archive)
-            .then(|| {
-                invocation
-                    .scheme
-                    .as_deref()
-                    .or(targets.first().map(|(_, name)| name.as_str()))
-            })
-            .flatten(),
+        archive: targets
+            .first()
+            .and_then(|(_, target)| invocation.archive_name(target)),
         quiet: invocation.quiet,
     };
     work(&request, settings.as_ref()).map_err(failed)
@@ -1100,9 +1157,19 @@ fn perform_archive(project: &PbxProject, invocation: &Invocation) -> Result<(), 
         architectures: program.map_or_else(Vec::new, |it| crate::sign::architectures_of(&it)),
         debug_symbols: archived.debug_symbols,
     };
+    let scheme = invocation.used_scheme().unwrap_or_default();
+    let run = |scripts, when, archive| {
+        if let Err(error) = scripts::run(scripts, when, project, invocation, archive) {
+            // Xcode makes the archive all the same, and says nothing.
+            eprintln!("paron: warning: {error}");
+        }
+    };
+    run(&scheme.archive_scripts.before, "pre", None);
     crate::archive::write_archive(app, &archive_path, &properties)
         .map_err(|e| failed(e.to_string()))?;
     println!("    Archive {}", archive_path.display());
+    let archive = absolute(&archive_path)?;
+    run(&scheme.archive_scripts.after, "post", Some(&archive));
 
     if let Some(ipa) = &invocation.ipa_path {
         crate::archive::write_ipa(app, ipa).map_err(|e| failed(e.to_string()))?;

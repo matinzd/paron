@@ -256,7 +256,7 @@ An `Assets.car` compiled on a Mac has none of these limits ([more](ASSETS.md)).
 | The traits of a Swift package | stop the build |
 | A framework without a signature that has a part for a 32-bit iPhone (`armv7`) | stops the build for a device |
 | An XCFramework whose files are in a group that you are not in, on Linux | the build stops: Swift Build cannot copy it (`You don’t have permission`). `chgrp -R` helps |
-| The scripts of a scheme, before and after the build | a warning: they do not run |
+| A scheme that sends an email before or after the build | a warning: only the scripts of a scheme run ([more](SWIFT_BUILD.md#the-scripts-of-a-scheme)) |
 | A script that calls a program of a Mac by its full path, such as `/usr/libexec/PlistBuddy` | the script fails, and the build stops. The scripts of CocoaPods work ([more](SWIFT_BUILD.md#the-scripts-of-cocoapods)) |
 | A script that calls a program for a Mac in the project, such as the `swiftlint` of a pod | the script fails, and the build stops with the names of all such programs. The ones that are there before the build are in a warning at its start ([more](SWIFT_BUILD.md#programs-for-a-mac)) |
 | A pod whose folder is empty, although its podspec names files | stops the build before it starts, and says how to download the pod again. Without a podspec to look at, it is a warning ([more](SWIFT_BUILD.md#pods-without-their-files)) |

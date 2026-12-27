@@ -383,6 +383,7 @@ impl PbxProject {
                     let folder = paths.get(&anchor?)?;
                     Some(on_disk(folder).join(relative?))
                 });
+            let file = file.filter(|it| !scope.is_before_build || it.exists());
             if let Some(path) = file {
                 for (key, value) in crate::xcconfig::read(&path).map_err(ResolveError::Xcconfig)? {
                     assignments.push(&key, &value, config_name, scope);

@@ -194,6 +194,8 @@ pub struct Scope {
     /// The settings of the command line. They are stronger than those of the project, in
     /// each of its targets.
     pub overrides: BTreeMap<String, String>,
+    /// Whether an `.xcconfig` file can be missing: a script before the build can write it.
+    pub is_before_build: bool,
 }
 
 impl Default for Scope {
@@ -207,6 +209,7 @@ impl Default for Scope {
             arch: None,
             is_install: false,
             overrides: BTreeMap::new(),
+            is_before_build: false,
         }
     }
 }

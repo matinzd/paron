@@ -239,6 +239,99 @@ fn a_workspace_has_the_schemes_of_its_projects() {
     }
 }
 
+/// The order, the environment and the exit codes are the ones of Xcode 27.2 for the same schemes.
+#[test]
+fn a_scheme_runs_its_scripts_before_and_after() {
+    let folder = std::env::temp_dir().join(format!("paron_scripts_{}", std::process::id()));
+    let project = folder.join("HelloiOS.xcodeproj");
+    let schemes = project.join("xcshareddata/xcschemes");
+    std::fs::create_dir_all(&schemes).expect("a folder");
+    let from = fixtures().join("HelloiOS/HelloiOS.xcodeproj/project.pbxproj");
+    // One of the scripts writes this file.
+    let text = std::fs::read_to_string(from).expect("a project");
+    let text = text.replace(
+        "isa = XCBuildConfiguration;",
+        "isa = XCBuildConfiguration; baseConfigurationReference = FEEDFACE;",
+    );
+    let file = "objects = { FEEDFACE = {isa = PBXFileReference; path = Made.xcconfig; \
+                sourceTree = SOURCE_ROOT; };";
+    let text = text.replacen("objects = {", file, 1);
+    std::fs::write(project.join("project.pbxproj"), text).expect("a project");
+
+    let action = |title: &str, script: &str, target: &str| {
+        let target = match target {
+            "" => String::new(),
+            _ => format!(
+                "<EnvironmentBuildable><BuildableReference BlueprintName = \"{target}\" \
+                 ReferencedContainer = \"container:HelloiOS.xcodeproj\"/></EnvironmentBuildable>"
+            ),
+        };
+        let log = folder.join("log").display().to_string();
+        let script = script.replace("LOG", &log).replace('"', "&quot;");
+        format!(
+            "<ExecutionAction ActionType = \"Any.ShellScriptAction\"><ActionContent \
+             title = \"{title}\" scriptText = \"{script}\">{target}</ActionContent>\
+             </ExecutionAction>"
+        )
+    };
+    let write = |name: &str, first: &str, options: &str| {
+        let before = [
+            action("Make it", first, "HelloiOS"),
+            action(
+                "No target",
+                "echo \"2 $SCHEME_NAME.$TARGET_NAME\" >> LOG",
+                "",
+            ),
+        ];
+        let after = action("Then", "echo \"3 $LEVEL\" >> LOG", "HelloiOS");
+        let text = format!(
+            "<Scheme><BuildAction {options}><PreActions>{}</PreActions><PostActions>{after}\
+             </PostActions><BuildActionEntries><BuildActionEntry><BuildableReference \
+             BlueprintName = \"HelloiOS\" ReferencedContainer = \"container:HelloiOS.xcodeproj\"/>\
+             </BuildActionEntry></BuildActionEntries></BuildAction></Scheme>",
+            before.concat()
+        );
+        std::fs::write(schemes.join(format!("{name}.xcscheme")), text).expect("a scheme");
+    };
+    let make = "echo \"1 $ACTION $PRODUCT_NAME $SCHEME_ACTION_NAME.\" >> LOG; \
+                echo 'LEVEL = high' > \"$PROJECT_DIR/Made.xcconfig\"";
+    write("Good", make, "");
+    write("Bad", "echo 1 >> LOG; exit 3", "");
+    write("Always", "true", "runPostActionsOnFailure = \"YES\"");
+    let run = |action: &str, scheme: &str| {
+        let output = Command::new(binary())
+            .args(["xcodebuild", action, "-quiet", "-scheme", scheme])
+            .arg("-project")
+            .arg(&project)
+            // No build gets further than this.
+            .env("PARON_SWIFT_BUILD", "/nowhere")
+            .output()
+            .expect("runs");
+        let log = std::fs::read_to_string(folder.join("log")).unwrap_or_default();
+        let _ = std::fs::remove_file(folder.join("log"));
+        let errors = String::from_utf8_lossy(&output.stderr).into_owned();
+        (output.status.code(), log, errors)
+    };
+
+    let (code, log, errors) = run("clean", "Good");
+    let expected = "1 clean HelloiOS Make it.\n2 Good.\n3 high\n";
+    assert_eq!((code, log.as_str()), (Some(0), expected), "{errors}");
+    // The next script also runs, and then nothing does.
+    for action in ["clean", "build"] {
+        let (code, log, errors) = run(action, "Bad");
+        assert_eq!((code, log.as_str()), (Some(65), "1\n2 Bad.\n"));
+        let message = "the script 'Make it' of the scheme 'Bad' failed: exit status: 3";
+        assert!(errors.contains(message), "{errors}");
+        assert!(!errors.contains("Swift Build"), "{errors}");
+    }
+    let (code, log, _) = run("build", "Good");
+    let expected = "1 build HelloiOS Make it.\n2 Good.\n";
+    assert_eq!((code, log.as_str()), (Some(65), expected));
+    let (code, log, _) = run("build", "Always");
+    assert_eq!((code, log.as_str()), (Some(65), "2 Always.\n3 high\n"));
+    std::fs::remove_dir_all(&folder).expect("it is there");
+}
+
 /// Nothing else builds, so the message says what is missing.
 #[test]
 fn a_build_without_swift_build_says_what_is_missing() {

@@ -191,6 +191,26 @@ SwiftLint and the code generator of Apollo are [programs for a Mac](#programs-fo
 and the build stops at their scripts. For this test they were replaced by empty scripts: the generated
 code is in the repository, and SwiftLint makes none.
 
+## The scripts of a scheme
+
+A scheme can have scripts before and after its build and its archive. `paron` runs them as
+`xcodebuild` does:
+
+* **When.** With `-scheme`, for `build`, `archive` and `clean`. An archive first has the scripts of the
+  build, and then its own.
+* **Failures.** All scripts before the build run, and if one of them fails, the build does not start.
+  The scripts after it run if the build is good, or if the scheme has `runPostActionsOnFailure`. A
+  script of the archive that fails changes nothing, but `paron` shows a warning.
+* **Environment.** A script gets the settings of the target that the scheme names for it, as
+  `-showBuildSettings` shows them, so fewer than with Xcode. `SCHEME_NAME`, `SCHEME_ACTION_NAME`,
+  `WORKSPACE_PATH` and, after an archive, `ARCHIVE_PATH` and its folders are there too. The variables
+  about the device, such as `DEVICE_NAME`, are not.
+* **Shell.** `/bin/sh`, or the one that the scheme names. A first line such as `#!/usr/bin/python3` has
+  no effect. The script starts in the temporary folder.
+
+A script can write a file that the build needs, such as an `.xcconfig`. The scripts of the other actions,
+such as Run and Test, do not run.
+
 ## Swift packages
 
 `swift package dump-pif` of the package manager describes packages for Swift Build. For
@@ -234,7 +254,6 @@ A manifest is a program, and it runs on Linux here. One that asks for the system
   a widget do not find them.
 * **`-showBuildSettings` shows fewer settings than Xcode.** `paron` reads them from the project
   itself, and leaves out most defaults of Xcode.
-* **The scripts of a scheme**, before and after the build, do not run, with a warning.
 * **Projects for a Mac**, and command line tools. The build stops.
 * **Texts without a named encoding.** Swift Build finds the encoding only on a Mac, and stops on
   Linux. Our change takes UTF-8, or UTF-16 and UTF-32 with a byte-order mark. The texts of a string
