@@ -16,6 +16,8 @@ pub struct Jpeg {
     pub orientation: u32,
     /// Whether the colours are sRGB, which is also what an image without a profile has.
     pub srgb: bool,
+    /// Whether each part of the file makes the whole image sharper.
+    pub is_progressive: bool,
 }
 
 /// Read the size and the orientation of a JPEG `file`.
@@ -61,6 +63,7 @@ pub fn inspect(file: &[u8]) -> Result<Jpeg, String> {
                     components,
                     orientation,
                     srgb,
+                    is_progressive: matches!(marker, 0xc2 | 0xc6 | 0xca | 0xce),
                 });
             }
             _ => {}
@@ -127,6 +130,7 @@ mod tests {
                 components: 3,
                 orientation,
                 srgb: true,
+                is_progressive: true,
             })
         };
         assert_eq!(inspect(&file(big)), expected(6));
@@ -148,7 +152,12 @@ mod tests {
             // A long profile has more parts, without its name.
             file.extend(segment(0xe2, b"ICC_PROFILE\0\x02\x02table"));
             file.extend(segment(0xc0, &[8, 0, 200, 1, 44, 3, 1, 0x11, 0]));
-            assert_eq!(inspect(&file).expect("a header").srgb, srgb, "{profile}");
+            let facts = inspect(&file).expect("a header");
+            assert_eq!(
+                (facts.srgb, facts.is_progressive),
+                (srgb, false),
+                "{profile}"
+            );
         }
     }
 

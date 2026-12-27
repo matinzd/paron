@@ -1476,7 +1476,7 @@ fn decode(bytes: &[u8]) -> Result<png::Png, String> {
 }
 
 /// The pixels in the order of the catalogue, alpha premultiplied.
-fn bitmap(image: &png::Png) -> Bitmap {
+pub(super) fn bitmap(image: &png::Png) -> Bitmap {
     let pixels = image
         .pixels
         .iter()

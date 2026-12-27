@@ -968,6 +968,7 @@ version = "0.1.0-alpha.4"
 dependencies = [
  "hayro",
  "kurbo",
+ "png",
  "resvg",
  "svgtypes",
  "usvg",
