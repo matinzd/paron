@@ -12,6 +12,7 @@
 HelloAssets	Assets.car	*Image Turned turned.heic universal 2x*	Xcode adds a HEIC picture once more, with fewer colours, for older systems (issue 197).
 HelloAssets	Assets.car	only Xcode: Image Drop *	Xcode adds pictures of a symbol in the sizes that apps use most. Without them, iOS draws the symbol itself, as for any other size (issue 197).
 HelloAssets	Assets.car	only Xcode: PackedImage *	The same pictures, put together in one.
+HelloAssets	Assets.car	PackedImage Sprites *: Xcode (*	The pictures of a sprite atlas are at other places in the large one, so it has another size (docs/CAR.md).
 HelloResources	Assets.car	only Xcode: PackedImage *	Xcode puts small pictures together in one. Paron writes each one by itself (issue 197).
 Packages	Kit_Kit.bundle/_CodeSignature/*	only Xcode has this file	Paron does not sign a bundle without code. The signature of the app has its files.
 Packages	_CodeSignature/CodeResources	only Xcode: files* / Kit_Kit.bundle/_CodeSignature/*	The same signature, in the list of the app.
