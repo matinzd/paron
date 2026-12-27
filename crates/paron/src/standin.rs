@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 
 use crate::assets::catalog::{self, AppIcon, Compiled};
 use crate::assets::symbols;
+use crate::assets::texture_atlas;
 use crate::formats::plist::{Plist, PlistDict};
 use crate::formats::xmlplist::to_xml;
 use crate::ib::storyboard;
@@ -103,7 +104,7 @@ pub fn tool(program: &str) -> Option<&'static str> {
 }
 
 fn all_tools() -> impl Iterator<Item = &'static str> {
-    let resources = ["ibtool", "actool", "xcstringstool"];
+    let resources = ["ibtool", "actool", "xcstringstool", "TextureAtlas"];
     resources.into_iter().chain(binaries::TOOLS.iter().copied())
 }
 
@@ -141,6 +142,8 @@ pub fn install(folder: &Path) -> Result<()> {
 pub fn run_cli(tool: &str, args: &[String]) -> i32 {
     let done = if binaries::TOOLS.contains(&tool) {
         binaries::run(tool, args)
+    } else if tool == "TextureAtlas" {
+        texture_atlas(args).map(|()| 0)
     } else {
         let done = Call::parse(args).and_then(|call| match tool {
             "ibtool" => interface(&call),
@@ -352,6 +355,45 @@ fn link(storyboard: &Path, app: &Path) -> Result<()> {
     for file in files {
         let file = file?;
         fs::copy(file.path(), target.join(file.file_name()))?;
+    }
+    Ok(())
+}
+
+/// `TextureAtlas <options> <atlas> <folder>`: compile a `.atlas` into the folder.
+fn texture_atlas(args: &[String]) -> Result<()> {
+    let is_option = |arg: &&String| arg.starts_with('-');
+    let (options, files): (Vec<&String>, Vec<&String>) = args.iter().partition(is_option);
+    let [source, folder] = files.as_slice() else {
+        return Err(refused(format!("this call is not supported: {args:?}")));
+    };
+    let mut shows_warnings = true;
+    let [mut longest, largest] = texture_atlas::SIZES;
+    for option in options {
+        match option.as_str() {
+            "-g" => shows_warnings = false,
+            // Swift Build gives an option and its value in one argument.
+            "-s 2" => longest = largest,
+            format if format.starts_with("-f ") => {
+                return Err(refused(
+                    "only the TEXTURE_ATLAS_FORMAT RGBA8888_PNG is supported".to_string(),
+                ));
+            }
+            _ => return Err(refused(format!("the option {option} is not supported"))),
+        }
+    }
+    let atlas = texture_atlas::compile(Path::new(source), longest)
+        .map_err(|error| Error::new(ErrorKind::InvalidData, format!("{source}: {error}")))?;
+    for warning in atlas.warnings.iter().filter(|_| shows_warnings) {
+        eprintln!("{source}: warning: {warning}");
+    }
+    let folder = Path::new(folder).join(atlas.folder);
+    // It can have more pictures from the last time.
+    if folder.is_dir() {
+        fs::remove_dir_all(&folder)?;
+    }
+    fs::create_dir_all(&folder)?;
+    for (name, contents) in atlas.files {
+        fs::write(folder.join(name), contents)?;
     }
     Ok(())
 }
@@ -718,6 +760,23 @@ mod tests {
             run("xcstringstool", &["generate-symbols", "a.xcstrings"]),
             1
         );
+    }
+
+    #[test]
+    fn a_texture_atlas_replaces_the_last_one() {
+        let out = folder("texture_atlas");
+        let source = fixture("HelloAssets/Resources/Coins.atlas");
+        let (source, folder) = (source.to_str().unwrap(), out.to_str().unwrap());
+        let old = out.join("Coins.atlasc/Coins.9.png");
+        fs::create_dir_all(old.parent().unwrap()).unwrap();
+        fs::write(&old, "").unwrap();
+        assert_eq!(run("TextureAtlas", &["-s 2", "-g", source, folder]), 0);
+        assert!(out.join("Coins.atlasc/Coins.plist").is_file());
+        assert!(!old.exists());
+        // The formats with fewer colours, and calls that Swift Build does not make.
+        assert_eq!(run("TextureAtlas", &["-f 5", source, folder]), 1);
+        assert_eq!(run("TextureAtlas", &["-p", source, folder]), 1);
+        assert_eq!(run("TextureAtlas", &[source]), 1);
     }
 
     #[test]

@@ -117,6 +117,26 @@ compares [`fixtures/IconComposer`](../fixtures/IconComposer) with the picture of
 
 The format of a compiled storyboard is in [its own document](STORYBOARDS.md) too.
 
+## Texture atlases
+
+A folder `Coins.atlas` with PNG images is a texture atlas of SpriteKit. It is not a part of an asset catalogue.
+The app gets a folder `Coins.atlasc` with a few large pictures, and a property list with the place of each
+image. There is a picture for each ending of a name: none, `@2x`, `@3x`, `~ipad`, `~iphone`, `@2x~ipad` and
+`@2x~iphone`.
+
+Two things are not the same as in the folder that Xcode makes:
+
+* The images are at other places in the large pictures.
+* Each picture has a number of its own, such as `Coins.1.png` and `Coins.2@2x.png`. Xcode begins again for each
+  ending: `Coins.1.png` and `Coins.1@2x.png`. SpriteKit then takes the second one in the place of the first one, so an
+  image that is only there for 1x shows a part of another image. With `paron` it shows the right one.
+
+The pixels, the sizes and the names were compared in the iOS 27.2 simulator, on an iPhone and on an iPad. They are the
+same for all images that Xcode's atlas shows right.
+
+A build makes the atlas again when a file is new, gone or replaced. As with Xcode, it does not notice an image whose
+bytes were changed in the same file. Most editors and `git` replace the file.
+
 ## Names in code
 
 Xcode writes code for a catalogue, so that an app can say `Image(.photo)`, `Color(.brand)` and

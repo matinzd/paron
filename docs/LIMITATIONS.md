@@ -235,10 +235,12 @@ An `Assets.car` compiled on a Mac has none of these limits ([more](ASSETS.md)).
 
 ## Other files that need a compiler of Apple
 
-* **Metal shaders, Core Data models, Core ML models, intent definitions and texture atlases**
-  stop the build, which names the compiler they need. So do `lex`, `yacc`, `mig`, `iig`,
+* **Metal shaders, Core Data models, Core ML models and intent definitions** stop the build, which
+  names the compiler they need. So do `lex`, `yacc`, `mig`, `iig`,
   DTrace and OpenCL sources. An app without its `default.metallib` or `.momd` would fail when it
   runs.
+* **A texture atlas, `.atlas`, with another `TEXTURE_ATLAS_FORMAT` than `RGBA8888_PNG`** stops the
+  build. An image of an atlas that is not sRGB is read as sRGB, with a warning.
 * **The scenes in a `.scnassets` folder** are copied and not converted, with a warning. Xcode
   makes them load faster, and changes a `.dae` file into a form that iOS can read.
 * **A string catalogue with substitutions** (`%#@files@`) stops the build.

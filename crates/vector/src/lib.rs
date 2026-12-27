@@ -58,6 +58,26 @@ pub fn jpeg(bytes: &[u8]) -> Result<Bitmap, String> {
     })
 }
 
+/// The PNG file of a picture in sRGB.
+pub fn png(bitmap: &Bitmap) -> Result<Vec<u8>, String> {
+    let colors = bitmap.pixels.iter().flat_map(|&[blue, green, red, alpha]| {
+        let full = u16::from(alpha.max(1));
+        let straight = |color: u8| ((u16::from(color) * 255 + full / 2) / full).min(255) as u8;
+        [straight(red), straight(green), straight(blue), alpha]
+    });
+    let colors: Vec<u8> = colors.collect();
+    let mut file = Vec::new();
+    let mut encoder = png::Encoder::new(&mut file, bitmap.width, bitmap.height);
+    encoder.set_color(png::ColorType::Rgba);
+    encoder.set_depth(png::BitDepth::Eight);
+    encoder.set_source_srgb(png::SrgbRenderingIntent::Perceptual);
+    let written = encoder
+        .write_header()
+        .and_then(|mut writer| writer.write_image_data(&colors));
+    written.map_err(|error| error.to_string())?;
+    Ok(file)
+}
+
 impl Drawing {
     pub fn svg(bytes: &[u8]) -> Result<Self, String> {
         let source = Source::Svg(Box::new(svg::Svg::read(bytes)?));
