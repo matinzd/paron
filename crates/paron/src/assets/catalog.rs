@@ -2174,18 +2174,23 @@ mod tests {
         let size = jpeg::inspect(&picture).unwrap();
         assert_eq!((whole.width, whole.height), (size.width, size.height));
 
-        // Only the marker of its end is missing.
-        assert_eq!(
-            vector::jpeg(picture.strip_suffix(b"\xff\xd9").unwrap()),
-            Ok(whole)
-        );
+        let read = |file: &str| {
+            fs::read(crate::test_fixtures::fixture(format!(
+                "AssetsSample/{file}"
+            )))
+            .unwrap()
+        };
         for (file, pixel) in [
             ("gray.jpg", [100, 100, 100, 255]),
             ("stored-as-rgb.jpg", [60, 30, 200, 255]),
         ] {
-            let file = crate::test_fixtures::fixture(format!("AssetsSample/{file}"));
-            let photo = vector::jpeg(&fs::read(file).unwrap()).unwrap();
-            assert_eq!(photo.pixels, [pixel; 64]);
+            assert_eq!(vector::jpeg(&read(file)).unwrap().pixels, [pixel; 64]);
+        }
+        // Each scan of a progressive file has a part of the whole picture.
+        let progressive = read("progressive.jpg");
+        vector::jpeg(&progressive).unwrap();
+        for cut in 0..progressive.len() {
+            vector::jpeg(&progressive[..cut]).unwrap_err();
         }
 
         let half = &picture[..picture.len() / 2];

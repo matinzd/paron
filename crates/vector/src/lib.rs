@@ -38,10 +38,8 @@ pub struct Bitmap {
     pub pixels: Vec<[u8; 4]>,
 }
 
-/// The pixels of a JPEG. One that is damaged or cut short is an error, but a missing marker of its
-/// end is not.
+/// The pixels of a JPEG. One that is damaged or cut short is an error.
 pub fn jpeg(bytes: &[u8]) -> Result<Bitmap, String> {
-    let bytes = [bytes, b"\xff\xd9"].concat();
     // The library can make RGB of gray pixels and of ones that are stored as RGB, but not BGRA.
     let options = DecoderOptions::default()
         .set_strict_mode(true)

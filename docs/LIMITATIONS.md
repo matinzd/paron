@@ -176,8 +176,9 @@ Image sets, sprite atlases, data sets, symbol sets, colour sets and the app icon
   the others share. `imageNamed:` finds it, and `SKTextureAtlas` finds it when the atlas has another
   image that is in the picture. There is a warning. A HEIC is by itself with `actool` too.
 * **A PNG of a sprite atlas that is not sRGB, and a JPEG that is cut short.** The app has it as a loose
-  file, so only `imageNamed:` finds it. There is a warning. `actool` puts the PNG in `Assets.car`, and also
-  a JPEG that has only few bytes less.
+  file, so only `imageNamed:` finds it. There is a warning. A JPEG that only lacks the marker of its end
+  counts as cut short too. `actool` puts the PNG in `Assets.car`, and a JPEG when the header of its first
+  scan is complete. It stops the build when that is cut.
 * **A file of a data set for one amount of memory, a graphics feature set or a display gamut.** It is
   left out, with a warning.
 * **Some parts of a symbol**: a template with a gradient, a picture, `<use>`, `<defs>` or
