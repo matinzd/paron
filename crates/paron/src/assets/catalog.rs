@@ -1163,10 +1163,13 @@ pub(super) fn list<'a>(contents: &'a Json, key: &str) -> impl Iterator<Item = &'
     items.iter()
 }
 
-/// `actool` makes the files for the home screen of this picture.
+/// `actool` makes the files for the home screen of this picture, which has no scale.
 fn has_large(entries: &[Entry<'_>]) -> bool {
-    let mut sizes = entries.iter().map(|entry| size(entry.json));
-    sizes.any(|size| size == Some("1024x1024"))
+    without_appearance(entries).any(|entry| {
+        entry.variant.idiom == 0
+            && size(entry.json) == Some("1024x1024")
+            && entry.json.get("scale").is_none()
+    })
 }
 
 fn size(json: &Json) -> Option<&str> {
@@ -2621,6 +2624,29 @@ mod tests {
         assert_eq!(loose(&compiled), ["AppIcon60x60@2x.png"]);
         // Not the dark one.
         assert!(compiled.loose["AppIcon60x60@2x.png"].ends_with("b.png"));
+
+        // Measured with `actool`: these large ones give no file.
+        for large in [
+            r#""idiom":"universal","platform":"ios","scale":"1x""#,
+            r#""idiom":"ios-marketing","scale":"1x""#,
+            r#""idiom":"universal","platform":"ios",
+               "appearances":[{"appearance":"luminosity","value":"dark"}]"#,
+        ] {
+            let contents = format!(
+                r#"{{"images":[
+                    {{"filename":"a.png","size":"1024x1024",{large}}},
+                    {{"filename":"b.png","idiom":"universal","scale":"2x","size":"60x60"}}]}}"#
+            );
+            add(
+                &catalog,
+                "AppIcon.appiconset",
+                &contents,
+                &["a.png", "b.png"],
+            );
+            let compiled = compile_one(&catalog, ICON);
+            assert_eq!(loose(&compiled), [""; 0], "{large}");
+            assert_eq!(warnings(&compiled), [""; 0], "{large}");
+        }
     }
 
     /// Measured with `actool`, which leaves it out for an iPhone, an iPad and the App Store.
