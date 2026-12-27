@@ -296,11 +296,9 @@ pub(super) fn place_refresh_controls(element: &mut Element) -> Result<(), String
     if element.name != "tableViewController" {
         return Ok(());
     }
-    let is_refresh = |child: &Element| {
-        child.name == "refreshControl" && child.attribute("key") == Some("refreshControl")
-    };
-    let is_table =
-        |child: &Element| child.name == "tableView" && child.attribute("key") == Some("view");
+    let is_refresh =
+        |child: &Element| child.name == "refreshControl" && child.is_for("refreshControl");
+    let is_table = |child: &Element| child.name == "tableView" && child.is_for("view");
     let control = element.children.iter().position(is_refresh);
     // The controller refuses one that has no table to go to.
     if let Some(control) = control.filter(|_| element.children.iter().any(is_table)) {

@@ -82,7 +82,7 @@ fn take_previews(source: &mut Element) -> Result<bool, String> {
     let mut take = |key: &str| {
         let position = inside
             .iter()
-            .position(|it| it.name == "segue" && it.attribute("key") == Some(key))?;
+            .position(|it| it.name == "segue" && it.is_for(key))?;
         Some(inside.remove(position))
     };
     let (Some(commit), Some(preview)) = (take("commit"), take("preview")) else {

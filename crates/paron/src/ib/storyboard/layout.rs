@@ -22,9 +22,7 @@ type Size = (f64, f64);
 /// of the view around it, which is `outer` for `element`. One that says it in another way
 /// than Interface Builder did keeps its `<frame>`, which is refused.
 pub(super) fn place_insets(element: &mut Element, outer: Option<Size>) {
-    let is_inset = |child: &&mut Element| {
-        child.name == "frame" && child.attribute("key") == Some("frameInset")
-    };
+    let is_inset = |child: &&mut Element| child.name == "frame" && child.is_for("frameInset");
     let mask = autoresizing(element);
     if let (Some(inset), Some(outer)) = (element.children.iter_mut().find(is_inset), outer) {
         let horizontal = ["minX", "width", "maxX"].map(|name| side(inset, name));
@@ -138,7 +136,7 @@ impl Frames {
             && context.plug_in >= PlugIn::SCREENS_IN_XIBS
             // The view has a size that was typed in, or that is its own.
             && !root.children.iter().any(|child| {
-                child.attribute("key") == Some("simulatedDestinationMetrics")
+                child.is_for("simulatedDestinationMetrics")
                     && child.name != "simulatedScreenMetrics"
             });
         if is_old(context.minimum_os) && has_screen {
@@ -457,7 +455,7 @@ fn presenters<'a>(scenes: &'a [Scene<'a>]) -> BTreeMap<&'a str, &'a Scene<'a>> {
 fn freeform_size(controller: &Element) -> Option<Size> {
     let size = controller
         .children_named("size")
-        .find(|size| size.attribute("key") == Some("freeformSize"))?;
+        .find(|size| size.is_for("freeformSize"))?;
     let side = |name: &str| size.attribute(name)?.parse().ok();
     Some((side("width")?, side("height")?))
 }

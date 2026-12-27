@@ -78,7 +78,7 @@ pub fn run_cli(args: &[String]) -> i32 {
     if let Some(warning) = storyboard::target_warning(minimum_os) {
         eprintln!("storyboard: warning: {warning}");
     }
-    for warning in storyboard::warnings(&document, is_base) {
+    for warning in storyboard::warnings_after_compiling(&document, is_base) {
         eprintln!("storyboard: warning: {}: {warning}", input.display());
     }
 

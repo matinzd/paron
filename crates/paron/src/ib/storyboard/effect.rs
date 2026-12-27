@@ -52,7 +52,7 @@ const VIBRANCIES: [&str; 8] = [
 pub(super) fn content_view(view: &Element) -> Option<&Element> {
     let mut children = view.children.iter();
     children
-        .find(|child| child.attribute("key") == Some("contentView"))
+        .find(|child| child.is_for("contentView"))
         .filter(|_| view.name == "visualEffectView")
 }
 

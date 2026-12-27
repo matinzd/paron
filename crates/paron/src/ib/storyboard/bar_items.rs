@@ -42,7 +42,7 @@ fn side<'a>(item: &'a Element, name: &str) -> Vec<&'a Element> {
 /// The view that a part of a bar has under a key.
 fn view_in<'a>(part: &'a Element, key: &str) -> Option<&'a Element> {
     let mut children = part.children.iter();
-    children.find(|child| child.attribute("key") == Some(key))
+    children.find(|child| child.is_for(key))
 }
 
 /// Refuse another element in a place that takes one kind.
@@ -955,8 +955,7 @@ pub(super) fn left_out(element: &Element, warnings: &mut Vec<String>) {
             };
             let value = element.attribute(name).unwrap_or_default();
             let mut children = element.children.iter();
-            !["", stock].contains(&value)
-                || children.any(|child| child.attribute("key") == Some(*name))
+            !["", stock].contains(&value) || children.any(|child| child.is_for(name))
         })
         .collect();
     if element.name.ends_with("Appearance") {

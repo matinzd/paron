@@ -1316,6 +1316,12 @@ because a nib without it would load and then lay out wrong, or lack a screen.
 A `.storyboardc` compiled elsewhere and placed beside the `.storyboard` is shipped
 as it is, so a storyboard that `paron` refuses can still be built that way.
 
+A **setting** that `paron` does not know, such as an attribute of a new version of Xcode, gives a
+warning with its name and the element, because the app works without it. The reader of the document
+notes what the compiler asks each kind of element for (`Element::attribute` and `Element::is_for`),
+and what is left at the end is unknown. So a new setting needs no list: the code that reads it is
+enough. Only the settings that `ibtool` leaves out too are in a list, in `storyboard/unused.rs`.
+
 A launch storyboard is a separate case: one with a part that `paron` does not know becomes an empty
 screen, with a warning.
 

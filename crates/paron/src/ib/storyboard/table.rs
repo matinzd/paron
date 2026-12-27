@@ -15,7 +15,7 @@ use crate::ib::nib::{Nib, Value};
 
 /// A header or a footer of the whole table.
 fn bar<'a>(table: &'a Element, key: &str) -> Option<&'a Element> {
-    let is_bar = |child: &&Element| child.attribute("key") == Some(key);
+    let is_bar = |child: &&Element| child.is_for(key);
     table.children.iter().find(is_bar)
 }
 
@@ -97,7 +97,7 @@ fn move_bars(table: &mut Element) {
     let mut cells = Vec::new();
     for key in BARS {
         let mut children = table.children.iter();
-        let is_bar = |child: &Element| child.attribute("key") == Some(key);
+        let is_bar = |child: &Element| child.is_for(key);
         let found = children.position(|child| child.name == "tableViewCell" && is_bar(child));
         cells.extend(found.map(|index| table.children.remove(index)));
     }
@@ -187,7 +187,7 @@ pub(super) fn bar_frame(
     } else {
         0.0
     };
-    if element.attribute("key") == Some("tableHeaderView") {
+    if element.is_for("tableHeaderView") {
         let (.., table_width, _) = context.frame_of(table);
         let width = match super::picker::has_wheels(element) {
             true => width,

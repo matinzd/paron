@@ -619,7 +619,7 @@ pub(super) fn left_out(element: &Element, source: Source, warnings: &mut Vec<Str
         }
     }
     for child in &element.children {
-        if child.name == "attributedString" && child.attribute("key") != Some("userComments") {
+        if child.name == "attributedString" && !child.is_for("userComments") {
             let has_one_style = matches!(element.name.as_str(), "label" | "refreshControl");
             warnings.extend(lost_attributes(child, has_one_style));
         }
