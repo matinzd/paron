@@ -135,8 +135,8 @@ struct Compiler<'a> {
     assets: BTreeMap<String, Asset>,
     /// The image sets seen so far, compiled or loose.
     names: BTreeSet<String>,
-    /// The images of the sprite atlases, by the name of the atlas.
-    atlases: BTreeMap<String, Vec<Sprite>>,
+    /// The sprite atlases, by name.
+    atlases: BTreeMap<String, Atlas>,
     /// The data sets, by name.
     data_sets: BTreeMap<String, PathBuf>,
     /// The symbol sets, by name.
@@ -145,6 +145,15 @@ struct Compiler<'a> {
     color_sets: BTreeMap<String, PathBuf>,
     icon_sets: Vec<PathBuf>,
     out: Compiled,
+}
+
+/// What a sprite atlas has.
+#[derive(Default)]
+struct Atlas {
+    /// The images that share a picture.
+    sprites: Vec<Sprite>,
+    /// The names of the images that are by themselves.
+    others: Vec<String>,
 }
 
 /// One image a set lists.
@@ -267,7 +276,7 @@ impl Compiler<'_> {
             Some(Json::Bool(true)) => format!("{name}/"),
             _ => prefix.to_string(),
         };
-        let mut sprites = Vec::new();
+        let mut atlas = Atlas::default();
         let is_second = self.atlases.contains_key(&name);
         if is_second {
             self.warn(
@@ -293,11 +302,11 @@ impl Compiler<'_> {
                 continue;
             }
             let stem = path.file_stem().unwrap_or_default().to_string_lossy();
-            let sprites = (!is_second).then_some(&mut sprites);
-            self.image_set(&path, format!("{prefix}{stem}"), sprites)?;
+            let atlas = (!is_second).then_some(&mut atlas);
+            self.image_set(&path, format!("{prefix}{stem}"), atlas)?;
         }
-        if !sprites.is_empty() {
-            self.atlases.insert(name, sprites);
+        if !atlas.sprites.is_empty() {
+            self.atlases.insert(name, atlas);
         }
         Ok(())
     }
@@ -305,24 +314,28 @@ impl Compiler<'_> {
     /// Compile the sprite atlases, once the names of all assets are known.
     fn sprite_atlases(&mut self) -> Result<(), String> {
         let atlases = std::mem::take(&mut self.atlases);
-        for (name, sprites) in &atlases {
-            for name in sprites.iter().map(|sprite| &sprite.name).chain([name]) {
-                self.asset(name.clone());
-            }
+        let sprites = || atlases.values().flat_map(|atlas| &atlas.sprites);
+        let images: BTreeSet<&str> = sprites().map(|sprite| sprite.name.as_str()).collect();
+        for name in images
+            .iter()
+            .copied()
+            .chain(atlases.keys().map(String::as_str))
+        {
+            self.asset(name.to_string());
         }
         let identifiers = car_writer::identifiers(self.assets.keys().map(String::as_str))?;
         let mut compiled = Vec::new();
-        for (name, sprites) in &atlases {
+        for (name, Atlas { sprites, others }) in &atlases {
             compiled.extend(atlas::compile(name, sprites, &identifiers));
             // `actool` leaves out this list when an image or a data file has the same name.
             let mut renditions = self.assets[name].renditions.iter();
             if renditions.any(|(variant, _)| variant.part == Part::Image)
-                || sprites.iter().any(|sprite| sprite.name == *name)
+                || images.contains(name.as_str())
             {
                 continue;
             }
-            let names = sprites.iter().map(|sprite| sprite.name.nfd().collect());
-            let mut names: Vec<String> = names.collect();
+            let names = sprites.iter().map(|sprite| &sprite.name).chain(others);
+            let mut names: Vec<String> = names.map(|name| name.nfd().collect()).collect();
             names.sort_by_key(|name| (name.to_lowercase(), name.clone()));
             names.dedup();
             let variant = Variant {
@@ -333,7 +346,11 @@ impl Compiler<'_> {
             compiled.push((name.clone(), variant, rendition::atlas_names(&names)));
         }
         for (name, variant, chunk) in compiled {
-            self.asset(name).renditions.push((variant, chunk));
+            let asset = self.asset(name);
+            if asset.has(variant) {
+                return Err(same_case(&asset.name));
+            }
+            asset.renditions.push((variant, chunk));
         }
         Ok(())
     }
@@ -346,12 +363,12 @@ impl Compiler<'_> {
         })
     }
 
-    /// Compile an image set. The images for a sprite atlas go to `sprites`.
+    /// Compile an image set, which can be in a sprite atlas.
     fn image_set(
         &mut self,
         set: &Path,
         name: String,
-        mut sprites: Option<&mut Vec<Sprite>>,
+        mut atlas: Option<&mut Atlas>,
     ) -> Result<(), String> {
         let contents = contents(set)?;
         if !self.names.insert(name.clone()) {
@@ -418,7 +435,7 @@ impl Compiler<'_> {
             _ => Intent::Automatic,
         };
         let encoded = if self.options.in_car.is_empty() {
-            encode_images(&chosen, intent, keeps_vector, sprites.is_some())
+            encode_images(&chosen, intent, keeps_vector, atlas.is_some())
         } else if chosen.is_empty() {
             return Ok(());
         } else {
@@ -429,13 +446,13 @@ impl Compiler<'_> {
                 for warning in warnings {
                     self.warn(set, &warning);
                 }
-                if sprites.is_some() && intent != Intent::Automatic {
+                if atlas.is_some() && intent != Intent::Automatic {
                     self.warn(set, "template rendering is not supported in a sprite atlas");
                 }
                 let mut renditions = Vec::new();
                 for (variant, image) in images {
-                    match (image, sprites.as_deref_mut()) {
-                        (Image::Picture(picture), Some(sprites)) => sprites.push(Sprite {
+                    match (image, atlas.as_deref_mut()) {
+                        (Image::Picture(picture), Some(atlas)) => atlas.sprites.push(Sprite {
                             name: name.clone(),
                             variant,
                             picture,
@@ -443,7 +460,12 @@ impl Compiler<'_> {
                         (Image::Picture(picture), None) => {
                             renditions.push((variant, picture.chunk()));
                         }
-                        (Image::File(chunk), _) => renditions.push((variant, chunk)),
+                        (Image::File(chunk), atlas) => {
+                            renditions.push((variant, chunk));
+                            if let Some(atlas) = atlas {
+                                atlas.others.push(name.clone());
+                            }
+                        }
                     }
                 }
                 if !renditions.is_empty() {
@@ -718,13 +740,8 @@ impl Compiler<'_> {
             }
             let asset = self.asset(name);
             for (variant, entry) in chosen {
-                if asset.renditions.iter().any(|(other, _)| *other == variant) {
-                    return Err(format!(
-                        "{}: an image set is called `{}` too, and has an image at 1x for the same \
-                         device: give one of them another name",
-                        set.display(),
-                        asset.name
-                    ));
+                if asset.has(variant) {
+                    return Err(same_case(&asset.name));
                 }
                 let bytes = fs::read(&entry.path)
                     .map_err(|error| format!("{}: {error}", entry.path.display()))?;
@@ -1287,6 +1304,14 @@ fn encode_images(
     Ok((images.into_iter().chain(vectors).collect(), warnings))
 }
 
+/// `actool` stops the build here too, because both would have the same key.
+fn same_case(name: &str) -> String {
+    format!(
+        "an image set and a data set are called `{name}`, and both have a file for the same device \
+         and the scale 1x: give one of them another name"
+    )
+}
+
 fn vector_kind(entry: &Entry<'_>, bytes: &[u8]) -> Option<VectorKind> {
     let is_raster = bytes.starts_with(png::SIGNATURE)
         || bytes.starts_with(jpeg::SIGNATURE)
@@ -1325,8 +1350,7 @@ fn encode_image(
             return Err("a JPEG in print colours is not supported".to_string());
         }
         if is_for_atlas && jpeg.srgb && jpeg.orientation == 1 {
-            let drawing = Drawing::image(bytes, jpeg.width, jpeg.height)?;
-            return Ok(picture(drawing.draw(1)?));
+            return Ok(picture(vector::jpeg(&bytes)?));
         }
         (ImageKind::Jpeg, jpeg.width, jpeg.height, jpeg.orientation)
     } else if heif::is_heif(&bytes) {
@@ -2013,9 +2037,26 @@ mod tests {
         fs::write(catalog.join("Star.imageset/Contents.json"), image("1x")).unwrap();
         let error = compile(&[catalog], Options::default()).unwrap_err();
         assert!(
-            error.contains("an image set is called `Star` too"),
+            error.contains("an image set and a data set are called `Star`"),
             "{error}"
         );
+    }
+
+    #[test]
+    fn a_data_set_and_an_image_of_a_sprite_atlas_cannot_have_one_key() {
+        let catalog = catalog("data_name_in_atlas");
+        let image = |scale| format!(r#"{{"images":[{{"filename":"a.png","scale":"{scale}"}}]}}"#);
+        let data = r#"{"data":[{"filename":"a.txt"}]}"#;
+        add_data(&catalog, "Star.dataset", data, &[("a.txt", "a")]);
+        add(&catalog, "S.spriteatlas", "{}", &[]);
+        let set = "S.spriteatlas/Star.imageset";
+        add(&catalog, set, &image("2x"), &["a.png"]);
+        let (names, _) = parts(&compile_one(&catalog, Options::default()));
+        assert_eq!(names, ["S", "Star"]);
+
+        add(&catalog, set, &image("1x"), &["a.png"]);
+        let error = compile(&[catalog], Options::default()).unwrap_err();
+        assert!(error.contains("are called `Star`"), "{error}");
     }
 
     /// The names, and what each rendition is.
@@ -2116,6 +2157,31 @@ mod tests {
         let (names, parts) = parts(&compiled);
         assert_eq!(names, ["A", "Ball", "Flag", "Photo", "Turned"]);
         assert_eq!(parts, [ATLAS_NAMES, ATLAS, IMAGE, IMAGE, IMAGE, IMAGE]);
+        // The list of names also has the image that is by itself, as with `actool`.
+        let car = compiled.car.unwrap();
+        let list = b"\x03\0\0\0\0\0\0\0\x04\0\0\0Ball\x05\0\0\0Photo\x06\0\0\0Turned";
+        assert!(car.windows(list.len()).any(|bytes| bytes == list));
+    }
+
+    #[test]
+    fn a_photo_in_a_sprite_atlas_keeps_its_pixels() {
+        let catalog = catalog("sprite_atlas_photo");
+        let photo = r#"{"images":[{"filename":"a.jpg","idiom":"universal"}]}"#;
+        add(&catalog, "A.spriteatlas", "{}", &[]);
+        add(&catalog, "A.spriteatlas/Cut.imageset", photo, &[]);
+        let picture = fs::read(crate::test_fixtures::fixture("AssetsSample/photo.jpg")).unwrap();
+        let whole = vector::jpeg(&picture).unwrap();
+        let size = jpeg::inspect(&picture).unwrap();
+        assert_eq!((whole.width, whole.height), (size.width, size.height));
+
+        let half = &picture[..picture.len() / 2];
+        fs::write(catalog.join("A.spriteatlas/Cut.imageset/a.jpg"), half).unwrap();
+        let compiled = compile_one(&catalog, Options::default());
+        let [first, ..] = &*warnings(&compiled) else {
+            panic!("a photo that is cut short has a warning");
+        };
+        assert!(first.contains("invalid JPEG"), "{first}");
+        assert!(compiled.car.is_none());
     }
 
     #[test]
@@ -2142,10 +2208,13 @@ mod tests {
             add(&catalog, &set, one, &["a.png"]);
         }
         add(&catalog, "Flag.imageset", one, &["a.png"]);
+        // The name of this one is the one of an image in another atlas.
+        add(&catalog, "Star.spriteatlas", "{}", &[]);
+        add(&catalog, "Star.spriteatlas/Moon.imageset", one, &["a.png"]);
         // As with `actool`, there is no list of the names then.
         let (names, parts) = parts(&compile_one(&catalog, Options::default()));
-        assert_eq!(names, ["Ball", "Flag", "Star"]);
-        assert_eq!(parts, [ATLAS, ATLAS, IMAGE, IMAGE, IMAGE]);
+        assert_eq!(names, ["Ball", "Flag", "Moon", "Star"]);
+        assert_eq!(parts, [&[ATLAS; 3][..], &[IMAGE; 4]].concat());
     }
 
     #[test]

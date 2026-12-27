@@ -20,6 +20,13 @@ pub struct Asset {
     pub renditions: Vec<(Variant, Vec<u8>)>,
 }
 
+impl Asset {
+    /// Whether there is one for this case.
+    pub fn has(&self, variant: Variant) -> bool {
+        self.renditions.iter().any(|(own, _)| *own == variant)
+    }
+}
+
 /// What a rendition is.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Part {
@@ -258,7 +265,8 @@ pub fn write(assets: &[Asset], minimum_os: &str) -> Result<Vec<u8>, String> {
         words.extend(format.iter().map(|&id| match id {
             APPEARANCE | IDENTIFIER | ELEMENT | PART => u32::MAX,
             _ => asset.renditions.iter().fold(0, |mask, (variant, _)| {
-                mask | 1 << attribute(id, *variant, identifier)
+                let bit = 1u32.checked_shl(attribute(id, *variant, identifier).into());
+                bit.map_or(u32::MAX, |bit| mask | bit)
             }),
         }));
         Entry {
@@ -574,6 +582,18 @@ mod tests {
         glyph_size: 0,
         direction: Direction::Any,
     };
+
+    /// The mask of the values an attribute has is a word of 32 bits.
+    #[test]
+    fn an_atlas_can_have_many_pages() {
+        let mut atlas = image("Sprites", ONCE);
+        let chunk = atlas.renditions[0].1.clone();
+        let page = |page| Variant { page, ..ONCE };
+        atlas.renditions = (0..40).map(|it| (page(it), chunk.clone())).collect();
+        let data = write(&[atlas], "17.0").unwrap();
+        let car = Car::parse(&data).unwrap();
+        assert_eq!(entries(&car, &data, "RENDITIONS").len(), 40);
+    }
 
     /// Follow a tree from its head to every entry: the key and value of each, with
     /// an inline key as its four bytes.

@@ -43,7 +43,8 @@ pub fn inspect(file: &[u8]) -> Result<Jpeg, String> {
         let body = tail.get(2..length).ok_or("the file is cut short")?;
         match marker {
             0xe1 => orientation = exif_orientation(body).unwrap_or(orientation),
-            0xe2 if body.starts_with(b"ICC_PROFILE\0") => srgb = png::names_srgb(body),
+            // The first part of a profile has its name. The number of the part follows the marker.
+            0xe2 if body.starts_with(b"ICC_PROFILE\0\x01") => srgb = png::names_srgb(body),
             // A frame header, in any of the ways to code one. The three numbers
             // left out are tables.
             0xc0..=0xcf if !matches!(marker, 0xc4 | 0xc8 | 0xcc) => {
@@ -142,8 +143,10 @@ mod tests {
             let mut file = b"\xff\xd8".to_vec();
             file.extend(segment(
                 0xe2,
-                format!("ICC_PROFILE\0\x01\x01{profile}").as_bytes(),
+                format!("ICC_PROFILE\0\x01\x02{profile}").as_bytes(),
             ));
+            // A long profile has more parts, without its name.
+            file.extend(segment(0xe2, b"ICC_PROFILE\0\x02\x02table"));
             file.extend(segment(0xc0, &[8, 0, 200, 1, 44, 3, 1, 0x11, 0]));
             assert_eq!(inspect(&file).expect("a header").srgb, srgb, "{profile}");
         }

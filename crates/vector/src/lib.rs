@@ -13,6 +13,11 @@ mod text;
 
 use std::ops::Range;
 
+use zune_jpeg::JpegDecoder;
+use zune_jpeg::zune_core::bytestream::ZCursor;
+use zune_jpeg::zune_core::colorspace::ColorSpace;
+use zune_jpeg::zune_core::options::DecoderOptions;
+
 /// A drawing that was read, and can be drawn at any scale.
 #[derive(Debug)]
 pub struct Drawing {
@@ -33,13 +38,25 @@ pub struct Bitmap {
     pub pixels: Vec<[u8; 4]>,
 }
 
-impl Drawing {
-    /// A PNG or a JPEG, with its size, to get its pixels at the scale 1.
-    pub fn image(bytes: Vec<u8>, width: u32, height: u32) -> Result<Self, String> {
-        let source = Source::Svg(Box::new(svg::Svg::of_image(bytes, width, height)?));
-        Ok(Self { source })
-    }
+/// The pixels of a JPEG. One that is damaged or cut short is an error.
+pub fn jpeg(bytes: &[u8]) -> Result<Bitmap, String> {
+    let options = DecoderOptions::default()
+        .set_strict_mode(true)
+        .jpeg_set_out_colorspace(ColorSpace::BGRA);
+    let mut decoder = JpegDecoder::new_with_options(ZCursor::new(bytes), options);
+    let pixels = decoder.decode().map_err(|error| {
+        // Its messages can end with a line break.
+        format!("invalid JPEG: {}", error.to_string().trim_end())
+    })?;
+    let size = decoder.dimensions().ok_or("invalid JPEG: it has no size")?;
+    Ok(Bitmap {
+        width: size.0 as u32,
+        height: size.1 as u32,
+        pixels: pixels.as_chunks().0.to_vec(),
+    })
+}
 
+impl Drawing {
     pub fn svg(bytes: &[u8]) -> Result<Self, String> {
         let source = Source::Svg(Box::new(svg::Svg::read(bytes)?));
         Ok(Self { source })

@@ -971,6 +971,7 @@ dependencies = [
  "resvg",
  "svgtypes",
  "usvg",
+ "zune-jpeg",
 ]
 
 [[package]]

@@ -243,13 +243,13 @@ of rendition:
   zeros. The records `1020`, `1021` and `1022` have the number of images and the same bytes for each.
 * **The names**: layout `1005`, element `9`, part `127`, scale 1, and no payload. Record `1013` has
   the number of names, `0`, and each name after its length. The order does not look at capital
-  letters. `actool` leaves this rendition out when an image set or a data set has the name of the
-  atlas.
+  letters. An image of the atlas that is not in the picture, such as a HEIC, has its name here too.
+  `actool` leaves this rendition out when an image set or a data set has the name of the atlas.
 * **An image**: layout `1003` and the key of any image, but no payload. Record `1010` leads to the
   picture: `KLNI`, `0`, the column, the row, the width and the height as `u32`, then `12` as `u16`, the
   length of the key of the picture, and that key. **The rows count from below.** Columns and rows at
   the edges that show nothing are not in the picture. The size in the prologue is the one that is
-  left, record `1001` has the whole size, and record `1011` has `0`, the whole size, the columns cut
+  left, record `1001` has the whole size, and record `1011` has `1011`, `0`, the whole size, the columns cut
   off at the left, the rows cut off at the top, and the size that is left.
 
 When the images need more than one picture, attribute `8` numbers them from 0. It comes after `9` in
