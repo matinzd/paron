@@ -124,7 +124,7 @@ The app gets a folder `Coins.atlasc` with a few large pictures, and a property l
 image. There is a picture for each ending of a name: none, `@2x`, `@3x`, `~ipad`, `~iphone`, `@2x~ipad`,
 `@2x~iphone` and `@3x~iphone`.
 
-When two images in different sub-folders have the same name, SpriteKit takes one of them, and not always the one that it
+When two images have the same name, such as `coin.png` and `sub/Coin.jpg`, SpriteKit takes one of them, and not always the one that it
 takes from Xcode's atlas. The build gives a warning.
 
 Two things are not the same as in the folder that Xcode makes:
@@ -135,7 +135,8 @@ Two things are not the same as in the folder that Xcode makes:
   image that is only there for 1x shows a part of another image. With `paron` it shows the right one.
 
 The pixels, the sizes and the names were compared in the iOS 27.2 simulator, on an iPhone and on an iPad. They are the
-same for all images that Xcode's atlas shows right.
+same for all images that Xcode's atlas shows right. Only the pixels of a `.jpg` can differ a little, most of all at sharp
+edges between colours, because Apple has another decoder.
 
 A build makes the atlas again when a file is new, gone or replaced. As with Xcode, it does not notice an image whose
 bytes were changed in the same file. Most editors and `git` replace the file.

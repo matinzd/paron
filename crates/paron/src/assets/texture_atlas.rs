@@ -70,7 +70,8 @@ pub fn compile(source: &Path, longest: u32) -> Result<TextureAtlas, String> {
         if !is_srgb {
             warnings.push(format!("the colours of {shown} are read as sRGB"));
         }
-        if !names.insert(name.to_string()) {
+        // SpriteKit finds an image by its name without the ending, in capital or small letters.
+        if !names.insert(stem.to_string()) {
             warnings.push(format!(
                 "{shown} has the name of another image in the texture atlas, and an app finds only one of them"
             ));
@@ -84,7 +85,7 @@ pub fn compile(source: &Path, longest: u32) -> Result<TextureAtlas, String> {
             ));
         }
         let fitting = ENDINGS.into_iter().rfind(|ending| stem.ends_with(ending));
-        let name = encoded(&name);
+        let name = encoded(&name).replace(';', "%3B");
         let group = groups.entry(fitting.unwrap_or_default()).or_default();
         group.push(Texture {
             name,
@@ -111,7 +112,7 @@ pub fn compile(source: &Path, longest: u32) -> Result<TextureAtlas, String> {
                 let texture = &textures[index];
                 copy(&texture.bitmap, texture.cut, texture.size, &mut picture, at);
                 let is_whole = texture.size == [texture.bitmap.width, texture.bitmap.height];
-                if is_whole && at != [0, 0] {
+                if is_whole {
                     repeat_edges(&mut picture, at, texture.size);
                 }
                 places.push(place(texture, at));
@@ -148,29 +149,32 @@ fn decode(bytes: &[u8]) -> Result<(Bitmap, bool), String> {
         if !matches!(facts.components, 1 | 3) {
             return Err("a JPEG in print colours is not supported".to_string());
         }
-        return Ok((vector::jpeg(bytes)?, facts.srgb));
+        // Xcode takes a file whose last marker is missing. The decoder needs one, and reads nothing
+        // after the first.
+        let whole = [bytes, b"\xff\xd9"].concat();
+        return Ok((vector::jpeg(&whole)?, facts.srgb));
+    }
+    if !bytes.starts_with(png::SIGNATURE) {
+        return Err("the file is neither a PNG nor a JPEG image".to_string());
     }
     let image = png::decode(bytes)?;
     Ok((catalog::bitmap(&image), image.srgb))
 }
 
-/// The pictures for images of these sizes. One that leaves no room for a border has a picture of
-/// its own without it, so that none is larger than `longest`.
+/// The pictures for images of these sizes. When one leaves no room for a border, the pictures have
+/// none, so that they are not larger than `longest`.
 fn pages(sizes: &[[u32; 2]], longest: u32) -> Vec<Page> {
-    let is_small = |&index: &usize| sizes[index].iter().all(|side| side + 2 * GAP <= longest);
-    let (small, large): (Vec<usize>, Vec<usize>) = (0..sizes.len()).partition(is_small);
-    let mut pages = Vec::new();
-    if !small.is_empty() {
-        let own: Vec<[u32; 2]> = small.iter().map(|&index| sizes[index]).collect();
-        pages = pack(&own, longest);
+    let border = 2 * GAP;
+    if sizes.iter().flatten().all(|side| side + border <= longest) {
+        return pack(sizes, longest);
     }
-    for (index, _) in pages.iter_mut().flat_map(|page| &mut page.places) {
-        *index = small[*index];
+    let mut pages = pack(sizes, longest + border);
+    for page in &mut pages {
+        page.size = page.size.map(|side| side - border);
+        for (_, at) in &mut page.places {
+            *at = at.map(|start| start - GAP);
+        }
     }
-    pages.extend(large.into_iter().map(|index| Page {
-        size: sizes[index],
-        places: vec![(index, [0, 0])],
-    }));
     pages
 }
 
@@ -225,28 +229,25 @@ fn place(texture: &Texture, at: [u32; 2]) -> Plist {
 /// Draw the pixels at the edges of an image once more around it, so that images without a border
 /// have no gap between them when the system draws them larger.
 fn repeat_edges(picture: &mut Bitmap, [left, top]: [u32; 2], [width, height]: [u32; 2]) {
-    let line = picture.width as usize;
-    let (left, width) = (left as usize, width as usize);
-    let (first, last) = (top as usize, (top + height - 1) as usize);
-    let columns = |row: usize| row * line + left..row * line + left + width;
-    picture
-        .pixels
-        .copy_within(columns(first), columns(first - 1).start);
-    picture
-        .pixels
-        .copy_within(columns(last), columns(last + 1).start);
-    for row in first - 1..=last + 1 {
-        let columns = columns(row);
-        picture.pixels[columns.start - 1] = picture.pixels[columns.start];
-        picture.pixels[columns.end] = picture.pixels[columns.end - 1];
+    let line = picture.width;
+    let place = |x: u32, y: u32| (y * line + x) as usize;
+    for y in top.saturating_sub(1)..(top + height + 1).min(picture.height) {
+        for x in left.saturating_sub(1)..(left + width + 1).min(line) {
+            let nearest = place(
+                x.clamp(left, left + width - 1),
+                y.clamp(top, top + height - 1),
+            );
+            picture.pixels[place(x, y)] = picture.pixels[nearest];
+        }
     }
 }
 
-/// A name as `TextureAtlas` writes it, which is a part of a URL.
+/// A name as `TextureAtlas` writes it, which is a part of a URL. In the names of the images, a
+/// semicolon is encoded too.
 fn encoded(name: &str) -> String {
     let mut out = String::new();
     for byte in name.bytes() {
-        if byte.is_ascii_alphanumeric() || b"-._~!$&'()*+,=:@".contains(&byte) {
+        if byte.is_ascii_alphanumeric() || b"-._~!$&'()*+,;=:@".contains(&byte) {
             out.push(char::from(byte));
         } else {
             let _ = write!(out, "%{byte:02X}");
@@ -454,13 +455,38 @@ mod tests {
     }
 
     #[test]
+    fn a_jpeg_without_its_last_marker_is_whole() {
+        let photo = fs::read(fixture("AssetsSample/photo.jpg")).unwrap();
+        let whole = decode(&photo).unwrap().0;
+        let (start, end) = photo.split_at(photo.len() - 2);
+        assert_eq!(end, b"\xff\xd9");
+        assert_eq!(decode(start).unwrap().0.pixels, whole.pixels);
+        decode(&photo[..photo.len() * 3 / 4]).unwrap_err();
+    }
+
+    /// `TextureAtlas` writes a semicolon in two ways.
+    #[test]
+    fn a_semicolon_is_encoded_only_in_the_name_of_an_image() {
+        let compiled = compile(&atlas("A;B", &[("a;b.png", [4, 4], 0)]), SIZES[0]).unwrap();
+        assert_eq!(compiled.folder, "A;B.atlasc");
+        assert_eq!(compiled.files[0].0, "A;B.1.png");
+        assert_eq!(values(&compiled, "name")[0].0, "a%3Bb.png");
+    }
+
+    #[test]
     fn two_images_with_one_name_give_a_warning() {
-        let folder = atlas("Twice", &[("a.png", [4, 4], 0), ("sub/a.png", [8, 8], 0)]);
-        let compiled = compile(&folder, SIZES[0]).unwrap();
-        let [warning] = compiled.warnings.as_slice() else {
-            panic!("{:?}", compiled.warnings);
-        };
-        assert!(warning.contains("sub/a.png"), "{warning}");
+        for other in ["sub/a.png", "sub/A.png", "a.jpg"] {
+            let images = [
+                ("a.png", [4, 4], 0),
+                (other, [8, 8], 0),
+                ("a@2x.png", [8, 8], 0),
+            ];
+            let compiled = compile(&atlas("Twice", &images), SIZES[0]).unwrap();
+            let [warning] = compiled.warnings.as_slice() else {
+                panic!("{:?}", compiled.warnings);
+            };
+            assert!(warning.contains("the name of another image"), "{warning}");
+        }
     }
 
     #[test]
@@ -474,14 +500,29 @@ mod tests {
         assert_eq!(
             pairs(&values(&compiled, "textureRect")),
             [
-                ("fits.png", "{{2, 2}, {2044, 3}}"),
+                ("fits.png", "{{0, 10}, {2044, 3}}"),
                 ("full.png", "{{0, 0}, {2048, 3}}"),
-                ("tight.png", "{{0, 0}, {2045, 3}}"),
+                ("tight.png", "{{0, 5}, {2045, 3}}"),
             ]
         );
-        for (name, file) in &compiled.files[..3] {
-            assert!(png::decode(file).unwrap().width <= 2048, "{name}");
-        }
+        let [(_, picture), _] = compiled.files.as_slice() else {
+            panic!("more than one picture");
+        };
+        let picture = png::decode(picture).unwrap();
+        assert_eq!([picture.width, picture.height], [2048, 13]);
+        // The edges are there once more between the images: rows 3 and 4 belong to two of them.
+        let shows = |x: u32, y: u32| picture.pixels[(y * picture.width + x) as usize][3] == 255;
+        assert!((0..13).all(|y| shows(0, y)));
+        assert!(!shows(2046, 6) && shows(2045, 6));
+        // Xcode also makes two pictures of these.
+        let sizes = [
+            [2046, 100],
+            [2046, 100],
+            [2046, 100],
+            [2045, 2045],
+            [10, 10],
+        ];
+        assert_eq!(pages(&sizes, 2048).len(), 2);
     }
 
     #[test]
@@ -499,6 +540,9 @@ mod tests {
 
         fs::write(tall.join("damaged.png"), "no picture").unwrap();
         let error = compile(&tall, SIZES[0]).unwrap_err();
-        assert!(error.contains("damaged.png"), "{error}");
+        assert!(
+            error.contains("damaged.png: the file is neither a PNG nor a JPEG"),
+            "{error}"
+        );
     }
 }
