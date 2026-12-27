@@ -590,13 +590,10 @@ impl Compiler<'_> {
             matches!(text(entry.json, "platform"), None | Some("ios"))
                 && text(entry.json, "subtype") != Some("mac-catalyst")
         });
-        // Of two images for the same case, `actool` takes the one that says less.
-        entries.sort_by_key(|entry| {
-            (
-                has_other_appearance(entry.json),
-                entry.json.get("scale").is_some(),
-            )
-        });
+        // Of two images for the same case, `actool` takes the first by the name of the file. When
+        // only one has a scale, the image in its catalogue changes from run to run, but the files
+        // for the home screen are always made of the one without a scale: take that one.
+        entries.sort_by_key(|entry| (entry.json.get("scale").is_some(), entry.file));
         let mut cases = BTreeSet::new();
         entries.retain_mut(|entry| {
             let file = entry.file;
@@ -1257,11 +1254,6 @@ fn icon_appearance(json: &Json) -> Result<Appearance, &str> {
 fn luminosity(appearance: &Json) -> Option<&str> {
     let is_luminosity = text(appearance, "appearance") == Some("luminosity");
     text(appearance, "value").filter(|_| is_luminosity)
-}
-
-/// Whether an icon names an appearance that does not count.
-fn has_other_appearance(json: &Json) -> bool {
-    list(json, "appearances").any(|appearance| luminosity(appearance).is_none())
 }
 
 /// The images for a loose file, which the system cannot choose by an appearance.
@@ -2580,7 +2572,7 @@ mod tests {
         assert_eq!(
             warnings(&compiled),
             [
-                "AppIcon.appiconset: b.png is for the same case as another image: left out",
+                "AppIcon.appiconset: e.png is for the same case as another image: left out",
                 "AppIcon.appiconset: f.png is for the same case as another image: left out",
             ]
         );
@@ -2660,34 +2652,42 @@ mod tests {
         }
     }
 
-    /// Measured with `actool`.
+    /// Measured with `actool`, apart from the image in the catalogue when only one has a scale.
     #[test]
-    fn an_icon_that_says_less_goes_first() {
+    fn one_of_two_icons_for_the_same_case_is_used() {
         let catalog = catalog("icon_order");
-        let high = r#""appearances":[{"appearance":"contrast","value":"high"}]"#;
-        for (first, second, used) in [
-            (r#""scale":"1x""#, r#""platform":"ios""#, "b.png"),
-            (r#""platform":"ios""#, r#""scale":"1x""#, "a.png"),
-            (high, r#""platform":"ios""#, "b.png"),
-            (r#""platform":"ios""#, high, "a.png"),
-            (high, high, "a.png"),
+        let high = r#","appearances":[{"appearance":"contrast","value":"high"}]"#;
+        let once = r#","scale":"1x""#;
+        for (m, a, used, has_files) in [
+            ("", "", "a.png", true),
+            ("", high, "a.png", true),
+            (high, "", "a.png", true),
+            (high, high, "a.png", true),
+            (once, once, "a.png", false),
+            (once, "", "a.png", true),
+            ("", once, "m.png", true),
+            (high, once, "m.png", true),
         ] {
-            let contents = format!(
-                r#"{{"images":[
-                    {{"filename":"a.png","idiom":"universal","size":"1024x1024",{first}}},
-                    {{"filename":"b.png","idiom":"universal","size":"1024x1024",{second}}},
-                    {{"filename":"c.png","idiom":"universal","size":"60x60","scale":"2x"}}]}}"#
-            );
-            let files = ["a.png", "b.png", "c.png"];
+            let image = |file: &str, more: &str| {
+                format!(
+                    r#"{{"filename":"{file}","idiom":"universal","platform":"ios",
+                         "size":"1024x1024"{more}}}"#
+                )
+            };
+            let small = r#"{"filename":"s.png","idiom":"universal","platform":"ios",
+                            "size":"60x60","scale":"2x"}"#;
+            let images = [image("m.png", m), image("a.png", a), small.to_string()];
+            let contents = format!(r#"{{"images":[{}]}}"#, images.join(","));
+            let files = ["m.png", "a.png", "s.png"];
             add(&catalog, "AppIcon.appiconset", &contents, &files);
             let compiled = compile_one(&catalog, ICON);
-            let left_out = if used == "a.png" { "b.png" } else { "a.png" };
+            let left_out = if used == "a.png" { "m.png" } else { "a.png" };
             let warning = format!(
                 "AppIcon.appiconset: {left_out} is for the same case as another image: left out"
             );
-            assert_eq!(warnings(&compiled), [warning], "{first} {second}");
-            // The one that is used has no scale, so there is a file for the home screen.
-            assert_eq!(loose(&compiled), ["AppIcon60x60@2x.png"]);
+            assert_eq!(warnings(&compiled), [warning], "{m} {a}");
+            let files = has_files.then_some("AppIcon60x60@2x.png");
+            assert_eq!(loose(&compiled), Vec::from_iter(files), "{m} {a}");
         }
     }
 
