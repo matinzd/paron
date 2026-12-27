@@ -1,0 +1,26 @@
+name: Rust libraries
+description: >-
+  The compiled libraries of others, which change only with their versions. A pull request can read the
+  cache of master and its own, so the job `libraries` in xcode.yml fills the one of master.
+inputs:
+  profile:
+    description: debug or release, as the folder in target
+    required: true
+  lookup-only:
+    description: Whether to only look if the cache has them
+    default: 'false'
+outputs:
+  hit:
+    description: Whether the cache has exactly these versions
+    value: ${{ steps.cache.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    - id: cache
+      uses: actions/cache@v6
+      with:
+        path: target/${{ inputs.profile }}
+        key: macos-${{ inputs.profile }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+        # Most libraries stay the same when one changes.
+        restore-keys: macos-${{ inputs.profile }}-
+        lookup-only: ${{ inputs.lookup-only }}

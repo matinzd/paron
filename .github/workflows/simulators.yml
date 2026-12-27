@@ -31,7 +31,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  earlier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      passed: ${{ steps.passed.outputs.hit }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: passed
+        if: github.event_name == 'pull_request'
+        uses: ./.github/actions/passed
+
   storyboards:
+    needs: earlier
+    if: needs.earlier.outputs.passed != 'true'
     name: storyboards (iOS ${{ matrix.ios }})
     strategy:
       fail-fast: false
@@ -44,6 +57,10 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/rust-libraries
+        with:
+          profile: release
 
       # Before the download, so that an error here is found early.
       - name: Build paron
@@ -60,3 +77,14 @@ jobs:
         env:
           IOS: ${{ matrix.ios }}
         run: scripts/check-storyboards.sh "$IOS"
+
+  passed:
+    needs: storyboards
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/passed
+        with:
+          save: true
