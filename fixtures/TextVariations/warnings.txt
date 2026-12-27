@@ -1,0 +1,5 @@
+Cannot reliably infer argument number for plural variation because %d is used in multiple positions. Use an explicit substitution instead. (en: plural of two|==|device.ipad)
+Cannot reliably infer argument number for plural variation because %d is used in multiple positions. Use an explicit substitution instead. (en: plural of two|==|device.iphone)
+No variations specified (en: nothing for iphone|==|device.iphone)
+No variations specified (en: nothing for other|==|device.other)
+No variations specified (en: width with nothing|==|width.20)

@@ -1,0 +1,608 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "account.name": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "iphone": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "On My iPhone"
+                }
+              },
+              "ipad": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "On My iPad"
+                }
+              },
+              "ipod": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "On My iPod"
+                }
+              },
+              "mac": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "On My Mac"
+                }
+              },
+              "appletv": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "On My Apple TV"
+                }
+              },
+              "applewatch": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "On My Apple Watch"
+                }
+              },
+              "applevision": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "On My Apple Vision"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "On My Device"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "device": {
+              "iphone": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Auf meinem iPhone"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Auf meinem Gerät"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sur mon appareil"
+          }
+        }
+      }
+    },
+    "arguments": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "iphone": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "P %(name)@ %d"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "X %(name)@ %d"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "empty text": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "iphone": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": ""
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "X"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "escaped": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "iphone": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "100%"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "100%% \"q\"\nline"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "no other device": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "iphone": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "P"
+                }
+              },
+              "ipad": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "A"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "only other": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "X"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "no variations": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "device": {}
+          }
+        }
+      }
+    },
+    "nothing for iphone": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "iphone": {
+                "variations": {}
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "X"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "nothing for other": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "iphone": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "P"
+                }
+              },
+              "other": {
+                "variations": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "new device": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "iphone": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "P"
+                }
+              },
+              "toaster": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Q"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "X"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "text beside": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "plain"
+          },
+          "variations": {
+            "device": {
+              "iphone": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "P"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "X"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "plural": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "iphone": {
+                "variations": {
+                  "plural": {
+                    "one": {
+                      "stringUnit": {
+                        "state": "translated",
+                        "value": "%d tap"
+                      }
+                    },
+                    "other": {
+                      "stringUnit": {
+                        "state": "translated",
+                        "value": "%d taps"
+                      }
+                    }
+                  }
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "clicks %d"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "plural of the second": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "iphone": {
+                "variations": {
+                  "plural": {
+                    "one": {
+                      "stringUnit": {
+                        "state": "translated",
+                        "value": "%@ %d tap"
+                      }
+                    },
+                    "other": {
+                      "stringUnit": {
+                        "state": "translated",
+                        "value": "%@ %d taps"
+                      }
+                    }
+                  }
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%@ %d clicks"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "plural of two": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "iphone": {
+                "variations": {
+                  "plural": {
+                    "one": {
+                      "stringUnit": {
+                        "state": "translated",
+                        "value": "%d %d tap"
+                      }
+                    },
+                    "other": {
+                      "stringUnit": {
+                        "state": "translated",
+                        "value": "%d %d taps"
+                      }
+                    }
+                  }
+                }
+              },
+              "ipad": {
+                "variations": {
+                  "plural": {
+                    "one": {
+                      "stringUnit": {
+                        "state": "translated",
+                        "value": "%d %d tap"
+                      }
+                    },
+                    "other": {
+                      "stringUnit": {
+                        "state": "translated",
+                        "value": "%d %d taps"
+                      }
+                    }
+                  }
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d %d"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "width": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "width": {
+              "20": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "a"
+                }
+              },
+              "40": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "ab"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "width with plurals": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "width": {
+              "20": {
+                "variations": {
+                  "plural": {
+                    "one": {
+                      "stringUnit": {
+                        "state": "translated",
+                        "value": "%d a"
+                      }
+                    },
+                    "other": {
+                      "stringUnit": {
+                        "state": "translated",
+                        "value": "%d as"
+                      }
+                    }
+                  }
+                }
+              },
+              "40": {
+                "variations": {
+                  "plural": {
+                    "one": {
+                      "stringUnit": {
+                        "state": "translated",
+                        "value": "%d ab"
+                      }
+                    },
+                    "other": {
+                      "stringUnit": {
+                        "state": "translated",
+                        "value": "%d abs"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "width by device": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "width": {
+              "20": {
+                "variations": {
+                  "device": {
+                    "iphone": {
+                      "stringUnit": {
+                        "state": "translated",
+                        "value": "p"
+                      }
+                    },
+                    "other": {
+                      "stringUnit": {
+                        "state": "translated",
+                        "value": "x"
+                      }
+                    }
+                  }
+                }
+              },
+              "40": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "ab"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "width by other device": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "width": {
+              "20": {
+                "variations": {
+                  "device": {
+                    "other": {
+                      "stringUnit": {
+                        "state": "translated",
+                        "value": "x"
+                      }
+                    }
+                  }
+                }
+              },
+              "40": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "ab"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "width with nothing": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "width": {
+              "20": {
+                "variations": {}
+              },
+              "40": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "a"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "device by width": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "device": {
+              "iphone": {
+                "variations": {
+                  "width": {
+                    "20": {
+                      "variations": {
+                        "plural": {
+                          "one": {
+                            "stringUnit": {
+                              "state": "translated",
+                              "value": "%d a"
+                            }
+                          },
+                          "other": {
+                            "stringUnit": {
+                              "state": "translated",
+                              "value": "%d as"
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "40": {
+                      "stringUnit": {
+                        "state": "translated",
+                        "value": "ab %d"
+                      }
+                    }
+                  }
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "X %d"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

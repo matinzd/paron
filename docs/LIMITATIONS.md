@@ -241,7 +241,10 @@ An `Assets.car` compiled on a Mac has none of these limits ([more](ASSETS.md)).
   runs.
 * **The scenes in a `.scnassets` folder** are copied and not converted, with a warning. Xcode
   makes them load faster, and changes a `.dae` file into a form that iOS can read.
-* **A string catalogue with substitutions** (`%#@files@`) stops the build.
+* **A string catalogue with substitutions** (`%#@files@`) stops the build. So does a text that varies
+  in two ways at the same place, such as by device and by plural. Xcode keeps one of them, without a
+  message. This is also true when one of the two has no texts, and for a way that Xcode does not
+  know.
 * **A launch screen with a part that `paron` does not know** is empty, with a warning that names the
   part. One that is compiled on a Mac is used as it is ([more](ASSETS.md)).
 
