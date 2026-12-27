@@ -39,6 +39,31 @@ impl Origin {
 /// The attribute that repeats an image's scale and says it is drawn whole.
 const OPACITY: (u32, [u32; 2]) = (1004, [0, 1.0f32.to_bits()]);
 
+/// An image with all that its rendition says about it.
+#[derive(Debug)]
+pub struct Picture {
+    pub bitmap: vector::Bitmap,
+    pub intent: Intent,
+    pub origin: Origin,
+    pub scale: u32,
+    /// The name of its file.
+    pub source: String,
+}
+
+impl Picture {
+    pub fn chunk(&self) -> Vec<u8> {
+        bitmap(
+            self.bitmap.width,
+            self.bitmap.height,
+            &self.bitmap.pixels,
+            self.intent,
+            self.origin,
+            self.scale,
+            &self.source,
+        )
+    }
+}
+
 /// Encode a bitmap whose `pixels` are row-major BGRA, alpha premultiplied.
 pub fn bitmap(
     width: u32,
@@ -66,6 +91,126 @@ pub fn bitmap(
         },
         &table,
         &pixel_payload(width, height, stride as usize, pixels),
+    )
+}
+
+/// A picture that holds the images of a sprite atlas. For each of them, `keys` leads to its
+/// rendition.
+pub fn atlas(bitmap: &vector::Bitmap, scale: u32, keys: &[Vec<u16>]) -> Vec<u8> {
+    let count = keys.len() as u32;
+    let stride = (bitmap.width * 4).next_multiple_of(32);
+    let mut table = Vec::new();
+    record(&mut table, 1001, &[1, 0, 0, 0, 0]);
+    let mut links = [count, 0].map(u32::to_le_bytes).concat();
+    for key in keys {
+        for number in [0, 0, 0, 0, 0, 0, 1.0f32.to_bits(), key.len() as u32 * 2] {
+            links.extend_from_slice(&number.to_le_bytes());
+        }
+        links.extend(key.iter().flat_map(|number| number.to_le_bytes()));
+    }
+    byte_record(&mut table, 1012, &links);
+    // What `actool` writes for each image, the same in every catalogue.
+    let mut kinds = [count, 0].map(u32::to_le_bytes).concat();
+    kinds.extend([0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0].repeat(keys.len()));
+    byte_record(&mut table, 1020, &kinds);
+    for (id, numbers) in [(1021, 5), (1022, 3)] {
+        let mut values = vec![0; 2 + numbers * keys.len()];
+        values[0] = count;
+        record(&mut table, id, &values);
+    }
+    record(&mut table, OPACITY.0, &OPACITY.1);
+    record(&mut table, 1006, &[1]);
+    record(&mut table, 1007, &[stride]);
+    chunk(
+        &Prologue {
+            flags: 0,
+            width: bitmap.width,
+            height: bitmap.height,
+            scale: scale * 100,
+            format: *b"BGRA",
+            color_space: 1,
+            layout: 1004,
+            name: &format!("ZZZZExplicitlyPackedAsset-{scale}.0.0-gamut0"),
+        },
+        &table,
+        &pixel_payload(bitmap.width, bitmap.height, stride as usize, &bitmap.pixels),
+    )
+}
+
+/// The names of the images in a sprite atlas.
+pub fn atlas_names(names: &[String]) -> Vec<u8> {
+    let mut list = [names.len() as u32, 0].map(u32::to_le_bytes).concat();
+    for name in names {
+        list.extend_from_slice(&(name.len() as u32).to_le_bytes());
+        list.extend_from_slice(name.as_bytes());
+    }
+    let mut table = Vec::new();
+    record(&mut table, OPACITY.0, &[0, 0]);
+    record(&mut table, 1006, &[1]);
+    byte_record(&mut table, 1013, &list);
+    chunk(
+        &Prologue {
+            flags: 0,
+            width: 0,
+            height: 0,
+            scale: 100,
+            format: [0; 4],
+            color_space: 0,
+            layout: 1005,
+            name: "CoreStructuredImage",
+        },
+        &table,
+        &[],
+    )
+}
+
+/// Where an image is in the picture of a sprite atlas.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Place {
+    /// The columns and the rows without any color around the image, which are not in the atlas.
+    pub cut: [u32; 2],
+    pub size: [u32; 2],
+    /// The number of columns to the left of it in the atlas, and of the rows below it.
+    pub at: [u32; 2],
+}
+
+/// An image that is a part of a sprite atlas, to which `atlas` leads.
+pub fn sprite(picture: &Picture, place: Place, atlas: &[u16]) -> Vec<u8> {
+    let [x, y] = place.at;
+    let [width, height] = place.size;
+    let whole = [picture.bitmap.width, picture.bitmap.height];
+    let mut table = Vec::new();
+    record(&mut table, 1001, &[1, 0, 0, whole[0], whole[1]]);
+    record(&mut table, 1003, &[1, 0, 0, 0, 0, width, height]);
+    let mut link = b"KLNI".to_vec();
+    for number in [0, x, y, width, height] {
+        link.extend_from_slice(&number.to_le_bytes());
+    }
+    // The layout of an image, and the length of the key.
+    link.extend_from_slice(&12u16.to_le_bytes());
+    link.extend_from_slice(&(atlas.len() as u32 * 2).to_le_bytes());
+    link.extend(atlas.iter().flat_map(|number| number.to_le_bytes()));
+    byte_record(&mut table, 1010, &link);
+    record(&mut table, OPACITY.0, &OPACITY.1);
+    record(&mut table, 1006, &[1]);
+    if place.size != whole {
+        let [left, top] = place.cut;
+        let cut = [1011, 0, whole[0], whole[1], left, top, width, height];
+        record(&mut table, 1011, &cut);
+    }
+    chunk(
+        &Prologue {
+            flags: picture.intent as u32 | picture.origin.flags(),
+            width,
+            height,
+            scale: picture.scale * 100,
+            format: *b"BGRA",
+            color_space: 1,
+            layout: 1003,
+            name: &picture.source,
+        },
+        &table,
+        &[],
     )
 }
 
@@ -225,12 +370,12 @@ pub fn data(type_identifier: &str, bytes: &[u8]) -> Vec<u8> {
     let mut table = Vec::new();
     record(&mut table, OPACITY.0, &OPACITY.1);
     // The type with the zero that ends it, after its length.
-    let length = type_identifier.len() as u32 + 1;
-    for number in [1005, 8 + length, length, 0] {
-        table.extend_from_slice(&number.to_le_bytes());
-    }
-    table.extend_from_slice(type_identifier.as_bytes());
-    table.push(0);
+    let mut kind = [type_identifier.len() as u32 + 1, 0]
+        .map(u32::to_le_bytes)
+        .concat();
+    kind.extend_from_slice(type_identifier.as_bytes());
+    kind.push(0);
+    byte_record(&mut table, 1005, &kind);
     record(&mut table, 1006, &[1]);
     chunk(
         &Prologue {
@@ -360,11 +505,18 @@ fn chunk(prologue: &Prologue<'_>, table: &[u8], payload: &[u8]) -> Vec<u8> {
 
 /// Append a record: an identifier, a length in bytes, and the values.
 fn record(table: &mut Vec<u8>, id: u32, values: &[u32]) {
+    let bytes: Vec<u8> = values
+        .iter()
+        .flat_map(|value| value.to_le_bytes())
+        .collect();
+    byte_record(table, id, &bytes);
+}
+
+/// Append a record whose values are not all numbers of four bytes.
+fn byte_record(table: &mut Vec<u8>, id: u32, values: &[u8]) {
     table.extend_from_slice(&id.to_le_bytes());
-    table.extend_from_slice(&((values.len() * 4) as u32).to_le_bytes());
-    for value in values {
-        table.extend_from_slice(&value.to_le_bytes());
-    }
+    table.extend_from_slice(&(values.len() as u32).to_le_bytes());
+    table.extend_from_slice(values);
 }
 
 /// The part of the table every image has: one slice, covering all of it.
@@ -578,6 +730,50 @@ mod tests {
             frame(2, 2, &[RED, green, blue, [0xff; 4]]),
             b"dmp2\x01\x01\x0a\x04\x02\0\x02\0\0\0\xff\xff\0\xff\0\xff\xff\0\0\xff\xff\xff\xff\xff"
         );
+    }
+
+    /// The keys of `actool` for the first image, the second one and the atlas.
+    const KEYS: [[u16; 10]; 3] = [
+        [1, 85, 2, 181, 12, 1, 17, 12075, 0, 0],
+        [1, 85, 2, 181, 12, 1, 17, 41674, 0, 0],
+        [1, 9, 2, 181, 12, 1, 17, 62844, 0, 0],
+    ];
+
+    #[test]
+    fn a_part_of_an_atlas_is_the_one_the_compiler_wrote() {
+        let picture = Picture {
+            bitmap: vector::Bitmap {
+                width: 20,
+                height: 20,
+                pixels: vec![RED; 400],
+            },
+            intent: Intent::Automatic,
+            origin: Origin::default(),
+            scale: 1,
+            source: "a.png".to_string(),
+        };
+        let place = Place {
+            cut: [5, 5],
+            size: [10, 10],
+            at: [2, 2],
+        };
+        assert_eq!(sprite(&picture, place, &KEYS[2]), compiled("sprite.istc"));
+        let names = ["a".to_string(), "b".to_string()];
+        assert_eq!(atlas_names(&names), compiled("atlas-names.istc"));
+    }
+
+    #[test]
+    fn an_atlas_differs_from_the_compiler_s_only_in_its_payload() {
+        let bitmap = vector::Bitmap {
+            width: 28,
+            height: 14,
+            pixels: vec![RED; 28 * 14],
+        };
+        let ours = atlas(&bitmap, 1, &[KEYS[0].to_vec(), KEYS[1].to_vec()]);
+        let theirs = compiled("atlas.istc");
+        let table_end = 184 + word(&theirs, 168);
+        assert_eq!(ours[..180], theirs[..180]);
+        assert_eq!(ours[184..table_end], theirs[184..table_end]);
     }
 
     #[test]

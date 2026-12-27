@@ -3,6 +3,8 @@
 /// The bytes every JPEG file starts with.
 pub const SIGNATURE: &[u8] = b"\xff\xd8\xff";
 
+use crate::formats::png;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Jpeg {
     /// The size the pixels are stored at, before `orientation` turns them.
@@ -12,6 +14,8 @@ pub struct Jpeg {
     pub components: u8,
     /// Which way up to show the image, as EXIF numbers it: 1 is as stored.
     pub orientation: u32,
+    /// Whether the colours are sRGB, which is also what an image without a profile has.
+    pub srgb: bool,
 }
 
 /// Read the size and the orientation of a JPEG `file`.
@@ -20,6 +24,7 @@ pub fn inspect(file: &[u8]) -> Result<Jpeg, String> {
         .strip_prefix(b"\xff\xd8")
         .ok_or("this is not a JPEG file")?;
     let mut orientation = 1;
+    let mut srgb = true;
     loop {
         // Any number of 0xff may come before a marker.
         let [0xff, tail @ ..] = rest else {
@@ -38,6 +43,8 @@ pub fn inspect(file: &[u8]) -> Result<Jpeg, String> {
         let body = tail.get(2..length).ok_or("the file is cut short")?;
         match marker {
             0xe1 => orientation = exif_orientation(body).unwrap_or(orientation),
+            // The first part of a profile has its name. The number of the part follows the marker.
+            0xe2 if body.starts_with(b"ICC_PROFILE\0\x01") => srgb = png::names_srgb(body),
             // A frame header, in any of the ways to code one. The three numbers
             // left out are tables.
             0xc0..=0xcf if !matches!(marker, 0xc4 | 0xc8 | 0xcc) => {
@@ -53,6 +60,7 @@ pub fn inspect(file: &[u8]) -> Result<Jpeg, String> {
                     height: height.into(),
                     components,
                     orientation,
+                    srgb,
                 });
             }
             _ => {}
@@ -118,6 +126,7 @@ mod tests {
                 height: 200,
                 components: 3,
                 orientation,
+                srgb: true,
             })
         };
         assert_eq!(inspect(&file(big)), expected(6));
@@ -126,6 +135,21 @@ mod tests {
             inspect(&file(b"http://ns.adobe.com/xap/1.0/\0")),
             expected(1)
         );
+    }
+
+    #[test]
+    fn a_profile_says_whether_the_colours_are_srgb() {
+        for (profile, srgb) in [("desc sRGB IEC61966-2.1", true), ("desc Display P3", false)] {
+            let mut file = b"\xff\xd8".to_vec();
+            file.extend(segment(
+                0xe2,
+                format!("ICC_PROFILE\0\x01\x02{profile}").as_bytes(),
+            ));
+            // A long profile has more parts, without its name.
+            file.extend(segment(0xe2, b"ICC_PROFILE\0\x02\x02table"));
+            file.extend(segment(0xc0, &[8, 0, 200, 1, 44, 3, 1, 0x11, 0]));
+            assert_eq!(inspect(&file).expect("a header").srgb, srgb, "{profile}");
+        }
     }
 
     #[test]

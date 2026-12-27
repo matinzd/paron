@@ -168,8 +168,8 @@ fn features(record: &Record) -> Result<Vec<(String, Vec<Row>)>, String> {
     Ok(groups)
 }
 
-/// Compile a catalogue with one set of each kind. The set holds another one, and a
-/// warning about that one means that the outer one was taken for a plain folder.
+/// Compile a catalogue with one set of each kind. The set holds one that is not supported. When
+/// that one gets the same warning as in a plain folder, the outer one was taken for a plain folder.
 fn sets(record: &Record) -> Result<Vec<Row>, String> {
     let text = |error: std::io::Error| error.to_string();
     let scratch = std::env::temp_dir().join(format!(
@@ -177,30 +177,33 @@ fn sets(record: &Record) -> Result<Vec<Row>, String> {
         std::process::id(),
         std::thread::current().id()
     ));
-    let mut rows = Vec::new();
-    for name in &record.sets {
-        let catalog = scratch.join(format!("{name}.xcassets"));
-        let child = catalog.join(format!("A.{name}/Child.dataset"));
+    let compile = |outer: &str| -> Result<_, String> {
+        let catalog = scratch.join(format!("{outer}.xcassets"));
+        let set = catalog.join(outer);
+        let child = set.join("Child.modelset");
         std::fs::create_dir_all(&child).map_err(text)?;
-        for folder in [catalog.as_path(), child.as_path()]
-            .iter()
-            .chain([&&*catalog.join(format!("A.{name}"))])
-        {
+        for folder in [&catalog, &set, &child] {
             std::fs::write(folder.join("Contents.json"), "{}").map_err(text)?;
         }
         let options = paron::assets::catalog::Options {
             minimum_os: Some("17.0"),
             ..Default::default()
         };
-        let compiled = paron::assets::catalog::compile(&[catalog], options);
-        let status = match compiled {
+        Ok(paron::assets::catalog::compile(&[catalog], options).map(|compiled| compiled.warnings))
+    };
+    let about_child = |warnings: &[String]| -> Option<String> {
+        let mut parts = warnings.iter().filter_map(|it| it.split_once("Child."));
+        parts.next().map(|(_, message)| message.to_string())
+    };
+    let in_a_folder = about_child(&compile("A")??)
+        .ok_or("a model set is supported now: try another kind here")?;
+    let mut rows = Vec::new();
+    for name in &record.sets {
+        let status = match compile(&format!("A.{name}"))? {
             Err(_) => Status::Refused,
-            Ok(compiled) if compiled.warnings.iter().any(|it| it.contains("Child.")) => {
-                Status::Lost
-            }
-            Ok(compiled)
-                if compiled
-                    .warnings
+            Ok(warnings) if about_child(&warnings).as_ref() == Some(&in_a_folder) => Status::Lost,
+            Ok(warnings)
+                if warnings
                     .iter()
                     .any(|it| it.contains(&format!("a `.{name}` is not supported"))) =>
             {

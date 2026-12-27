@@ -13,6 +13,11 @@ mod text;
 
 use std::ops::Range;
 
+use zune_jpeg::JpegDecoder;
+use zune_jpeg::zune_core::bytestream::ZCursor;
+use zune_jpeg::zune_core::colorspace::ColorSpace;
+use zune_jpeg::zune_core::options::DecoderOptions;
+
 /// A drawing that was read, and can be drawn at any scale.
 #[derive(Debug)]
 pub struct Drawing {
@@ -31,6 +36,26 @@ pub struct Bitmap {
     pub width: u32,
     pub height: u32,
     pub pixels: Vec<[u8; 4]>,
+}
+
+/// The pixels of a JPEG. One that is damaged or cut short is an error.
+pub fn jpeg(bytes: &[u8]) -> Result<Bitmap, String> {
+    // The library can make RGB of gray pixels and of ones that are stored as RGB, but not BGRA.
+    let options = DecoderOptions::default()
+        .set_strict_mode(true)
+        .jpeg_set_out_colorspace(ColorSpace::RGB);
+    let mut decoder = JpegDecoder::new_with_options(ZCursor::new(bytes), options);
+    let pixels = decoder.decode().map_err(|error| {
+        // Its messages can end with a line break.
+        format!("invalid JPEG: {}", error.to_string().trim_end())
+    })?;
+    let size = decoder.dimensions().ok_or("invalid JPEG: it has no size")?;
+    let (pixels, _) = pixels.as_chunks();
+    Ok(Bitmap {
+        width: size.0 as u32,
+        height: size.1 as u32,
+        pixels: pixels.iter().map(|&[r, g, b]| [b, g, r, 255]).collect(),
+    })
 }
 
 impl Drawing {
