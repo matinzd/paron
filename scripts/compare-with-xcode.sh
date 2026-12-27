@@ -85,6 +85,13 @@ for name in $names; do
     echo "Opening $name"
     show xcode "$name"
     show paron "$name"
+    # On a busy Mac, an app can show nothing for so long that two pictures of that are the same. A
+    # real difference is there again.
+    if ! cmp -s "$out/$name/xcode.png" "$out/$name/paron.png"; then
+        echo "Opening $name again, because the screens are different"
+        show xcode "$name"
+        show paron "$name"
+    fi
 done
 
 # shellcheck disable=SC2086 # One argument for each app.
