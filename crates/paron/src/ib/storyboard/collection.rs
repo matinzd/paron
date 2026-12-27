@@ -289,7 +289,8 @@ pub(super) fn content_view(cell: &Element) -> Option<&Element> {
 }
 
 /// List what is in a cell. The content view that a document has as a plain `<view>`, which is
-/// older than `<collectionViewCellContentView>`, is not listed, and its constraints come last.
+/// older than `<collectionViewCellContentView>`, is not listed, and its constraints come last. What
+/// the cell has beside it, such as the preview of a segue, comes after the guides.
 pub(super) fn list_contents(graph: &mut Graph, cell: &Element) -> Result<(), String> {
     if let Some(content) = content_view(cell).filter(|content| content.name == "view") {
         let content = graph.ids[id_of(content)?];
@@ -300,7 +301,12 @@ pub(super) fn list_contents(graph: &mut Graph, cell: &Element) -> Result<(), Str
                 related.retain(|object| *object != content);
             }
         }
-        graph.contents.insert(graph.ids[id_of(cell)?], contents);
+        let own = graph.contents.entry(graph.ids[id_of(cell)?]).or_default();
+        let is_guide = |object: &&usize| graph.objects[**object].class == "UILayoutGuide";
+        let guides = contents.iter().take_while(is_guide).count();
+        let others = own.iter().copied().filter(|object| *object != content);
+        contents.splice(guides..guides, others);
+        *own = contents;
     }
     Ok(())
 }

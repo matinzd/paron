@@ -1328,3 +1328,15 @@ screen, with a warning.
 ## What is still unknown
 
 The trailing `LNE`/`LSE` records.
+
+Some documents of real apps still give a nib that differs from the one of `ibtool`. None of these
+differences should change what the app shows, but only the values are compared, not the apps:
+
+* **The order of outlets** in the nib of a split view or tab bar controller with several controllers
+  that name each other.
+* **The order of views and constraints** that only some size classes have, where views are deep in
+  others.
+* **The centre of a tab bar** in a document that has the bar at an odd place. A tab bar controller
+  places its bar itself.
+* **Two files for one xib.** For one xib, `ibtool` writes a folder with a nib for iOS 11 and later and
+  one for older systems, also when the app does not run on these.
