@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="3300" height="2200">
+<g id="Notes">
+ <rect id="artboard" x="0" y="0" width="3300" height="2200" style="fill:white"/>
+ <text id="template-version" transform="matrix(1 0 0 1 3036 1933)">Template v.3.0</text>
+</g>
+<g id="Guides">
+ <line id="Baseline-S" x1="263" x2="3036" y1="696" y2="696" style="fill:none;stroke:#27AAE1;stroke-width:0.5"/>
+ <line id="Capline-S" x1="263" x2="3036" y1="625.5409999999999" y2="625.5409999999999" style="fill:none;stroke:#27AAE1;stroke-width:0.5"/>
+ <line id="Baseline-M" x1="263" x2="3036" y1="1126" y2="1126" style="fill:none;stroke:#27AAE1;stroke-width:0.5"/>
+ <line id="Capline-M" x1="263" x2="3036" y1="1055.541" y2="1055.541" style="fill:none;stroke:#27AAE1;stroke-width:0.5"/>
+ <line id="Baseline-L" x1="263" x2="3036" y1="1556" y2="1556" style="fill:none;stroke:#27AAE1;stroke-width:0.5"/>
+ <line id="Capline-L" x1="263" x2="3036" y1="1485.541" y2="1485.541" style="fill:none;stroke:#27AAE1;stroke-width:0.5"/>
+ <line id="left-margin-Regular-M" x1="1454" x2="1454" y1="1031" y2="1151" style="fill:none;stroke:#00AEEF;stroke-width:0.5;opacity:1.0"/>
+ <line id="right-margin-Regular-M" x1="1567" x2="1567" y1="1031" y2="1151" style="fill:none;stroke:#00AEEF;stroke-width:0.5;opacity:1.0"/>
+</g>
+<g id="Symbols">
+ <g id="Regular-S" transform="translate(1460 696)">
+  <path transform="translate(8 -4) scale(.8)" d="M50 -80L61.5 -48.2L95 -47L68.5 -26.5L77.6 5.5L50 -13L22.4 5.5L31.5 -26.5L5 -47L38.5 -48.2Z"/>
+ </g>
+ <g id="Regular-M" transform="translate(1460 1126)">
+  <path d="M50 -80L61.5 -48.2L95 -47L68.5 -26.5L77.6 5.5L50 -13L22.4 5.5L31.5 -26.5L5 -47L38.5 -48.2Z"/>
+ </g>
+ <g id="Regular-L" transform="translate(1460 1556)">
+  <g transform="rotate(12 50 -40)" style="fill-rule:evenodd">
+   <path transform="scale(1.2 1.25)" d="M50 -80L61.5 -48.2L95 -47L68.5 -26.5L77.6 5.5L50 -13L22.4 5.5L31.5 -26.5L5 -47L38.5 -48.2Zm20 15l0 5 h5v-5 z"/>
+  </g>
+ </g>
+ <g id="Black-M" transform="translate(2960 1126)">
+  <path d="M10 -40a40,40 0 1 1 80 0A40 40 -30 0 1 10 -40zm15 0Q50 -90 75 -40T25 -40z"/>
+  <path fill="none" stroke="#000" stroke-width="6" stroke-linecap="round" d="M-2 6S20 14 50 4s40 6 52 0"/>
+ </g>
+</g>
+</svg>

@@ -11,8 +11,8 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Asset {
     pub name: String,
-    /// The first one says what the asset is. An image set and a colour set of the same
-    /// name are one asset, the image first.
+    /// The first one says what the asset is. An image set, a data set, a symbol set and a
+    /// colour set of the same name are one asset, in this order.
     pub renditions: Vec<(Variant, Vec<u8>)>,
 }
 
@@ -21,6 +21,9 @@ pub struct Asset {
 pub enum Part {
     /// The file of a drawing that the system may draw itself.
     Vector = 42,
+    /// One drawing of a symbol, for one weight and size.
+    Glyph = 59,
+    /// Also the file of a data set.
     #[default]
     Image = 181,
     Color = 217,
@@ -52,6 +55,15 @@ impl Appearance {
     ];
 }
 
+/// The direction of the language that a drawing is for, as the format numbers it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Direction {
+    #[default]
+    Any = 0,
+    RightToLeft = 4,
+    LeftToRight = 5,
+}
+
 /// Which case a rendition is for.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Variant {
@@ -64,6 +76,10 @@ pub struct Variant {
     pub idiom: u16,
     /// Which of an icon's sizes this is, from 1. 0 in anything else.
     pub icon_index: u16,
+    /// The weight and the size of a symbol, from 1. 0 in anything else.
+    pub glyph_weight: u16,
+    pub glyph_size: u16,
+    pub direction: Direction,
 }
 
 const APPEARANCE: u32 = 7;
@@ -73,12 +89,19 @@ const IDIOM: u32 = 15;
 const SUBTYPE: u32 = 16;
 const ICON_INDEX: u32 = 9;
 const GAMUT: u32 = 24;
+const DEPLOYMENT_TARGET: u32 = 25;
+const GLYPH_WEIGHT: u32 = 26;
+const GLYPH_SIZE: u32 = 27;
+const DIRECTION: u32 = 4;
 const IDENTIFIER: u32 = 17;
 const ELEMENT: u32 = 1;
 const PART: u32 = 2;
 
 /// The element of everything here.
 const IMAGE_ELEMENT: u16 = 85;
+
+/// The oldest system that a symbol is for, which `actool` numbers the same for each one.
+const GLYPH_TARGET: u16 = 5;
 
 /// The version of the format, as the tool that defines it numbers itself.
 const CORE_UI: (u32, &str) = (1011, "@(#)PROGRAM:CoreUI  PROJECT:CoreUI-1011.4 [LAR]");
@@ -104,12 +127,25 @@ pub fn write(assets: &[Asset], minimum_os: &str) -> Result<Vec<u8>, String> {
         .collect();
 
     // The attributes a key is made of, in the order it lists them.
+    let has_glyphs = variants.iter().any(|variant| variant.part == Part::Glyph);
     let mut format = vec![APPEARANCE, LOCALIZATION, SCALE, IDIOM, SUBTYPE];
+    if has_glyphs {
+        format.extend([GLYPH_WEIGHT, GLYPH_SIZE]);
+    }
     if variants.iter().any(|variant| variant.icon_index > 0) {
         format.push(ICON_INDEX);
     }
+    if has_glyphs {
+        format.push(DEPLOYMENT_TARGET);
+    }
     if variants.iter().any(|variant| variant.display_p3) {
         format.push(GAMUT);
+    }
+    if variants
+        .iter()
+        .any(|variant| variant.direction != Direction::Any)
+    {
+        format.push(DIRECTION);
     }
     format.extend([IDENTIFIER, ELEMENT, PART]);
 
@@ -125,22 +161,26 @@ pub fn write(assets: &[Asset], minimum_os: &str) -> Result<Vec<u8>, String> {
             })
         })
         .collect();
-    let names = numbered().map(|(identifier, asset)| Entry {
-        key: asset.name.as_bytes().to_vec(),
-        value: shorts(&[
-            0,
-            0,
-            3,
-            ELEMENT as u16,
-            IMAGE_ELEMENT,
-            PART as u16,
-            asset
-                .renditions
-                .first()
-                .map_or(0, |(first, _)| first.part as u16),
-            IDENTIFIER as u16,
-            identifier,
-        ]),
+    let names = numbered().map(|(identifier, asset)| {
+        let mut parts = asset.renditions.iter().map(|(variant, _)| variant.part);
+        let mut attributes = vec![
+            (ELEMENT, IMAGE_ELEMENT),
+            (PART, parts.clone().next().map_or(0, |part| part as u16)),
+            (IDENTIFIER, identifier),
+        ];
+        if parts.any(|part| part == Part::Glyph) {
+            attributes.push((DEPLOYMENT_TARGET, GLYPH_TARGET));
+        }
+        let mut value = vec![0, 0, attributes.len() as u16];
+        value.extend(
+            attributes
+                .iter()
+                .flat_map(|&(id, value)| [id as u16, value]),
+        );
+        Entry {
+            key: asset.name.as_bytes().to_vec(),
+            value: shorts(&value),
+        }
     });
     let appearances = Appearance::ALL
         .into_iter()
@@ -199,6 +239,10 @@ fn attribute(id: u32, variant: Variant, identifier: u16) -> u16 {
         ELEMENT => IMAGE_ELEMENT,
         PART => variant.part as u16,
         GAMUT => variant.display_p3.into(),
+        GLYPH_WEIGHT => variant.glyph_weight,
+        GLYPH_SIZE => variant.glyph_size,
+        DEPLOYMENT_TARGET if variant.part == Part::Glyph => GLYPH_TARGET,
+        DIRECTION => variant.direction as u16,
         // Language and screen size, which nothing here depends on.
         _ => 0,
     }
@@ -468,6 +512,9 @@ mod tests {
         scale: 1,
         idiom: 0,
         icon_index: 0,
+        glyph_weight: 0,
+        glyph_size: 0,
+        direction: Direction::Any,
     };
 
     /// Follow a tree from its head to every entry: the key and value of each, with
@@ -580,6 +627,58 @@ mod tests {
         assert_eq!(masks[1].1[28..32], longs(&[4]));
         let appearances = entries(&car, &data, "APPEARANCEKEYS");
         assert_eq!(appearances[1].0, b"UIAppearanceDark");
+    }
+
+    #[test]
+    fn a_symbol_has_its_weight_and_size_in_its_key() {
+        let glyph = Variant {
+            part: Part::Glyph,
+            glyph_weight: 4,
+            glyph_size: 2,
+            ..ONCE
+        };
+        let mut both = image("Star", ONCE);
+        both.renditions.push((glyph, vec![0; 4]));
+        let turned = Variant {
+            direction: Direction::RightToLeft,
+            ..glyph
+        };
+        let assets = [
+            Asset {
+                name: "Leaf".to_string(),
+                renditions: vec![(turned, vec![0; 4])],
+            },
+            both,
+        ];
+        let data = write(&assets, "17.0").expect("writes");
+        let car = Car::parse(&data).unwrap();
+        // The order and the numbers are the ones of `actool`.
+        let format = [7, 13, 12, 15, 16, 26, 27, 25, 4, 17, 1, 2];
+        assert_eq!(car.chunk(&data, "KEYFORMAT").unwrap()[12..], longs(&format));
+        let renditions: Vec<_> = entries(&car, &data, "RENDITIONS")
+            .into_iter()
+            .map(|(key, _)| key)
+            .collect();
+        let expected = [
+            [0, 0, 1, 0, 0, 0, 0, 0, 0, 2, 85, 181],
+            [0, 0, 1, 0, 0, 4, 2, 5, 0, 2, 85, 59],
+            [0, 0, 1, 0, 0, 4, 2, 5, 4, 1, 85, 59],
+        ];
+        for key in expected {
+            assert!(renditions.contains(&shorts(&key)), "{key:?}");
+        }
+        assert_eq!(renditions.len(), expected.len());
+        let names: Vec<_> = entries(&car, &data, "FACETKEYS")
+            .into_iter()
+            .map(|(_, value)| value)
+            .collect();
+        assert_eq!(
+            names,
+            [
+                shorts(&[0, 0, 4, 1, 85, 2, 59, 17, 1, 25, 5]),
+                shorts(&[0, 0, 4, 1, 85, 2, 181, 17, 2, 25, 5]),
+            ]
+        );
     }
 
     #[test]

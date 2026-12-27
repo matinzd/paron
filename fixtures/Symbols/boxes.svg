@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="3300" height="2200">
+<g id="Notes">
+ <rect id="artboard" x="0" y="0" width="3300" height="2200" style="fill:white"/>
+ <text id="template-version" transform="matrix(1 0 0 1 3036 1933)">Template v.1.0</text>
+</g>
+<g id="Guides">
+ <line id="Baseline-S" x1="263" x2="3036" y1="696" y2="696" style="fill:none;stroke:#27AAE1;stroke-width:0.5"/>
+ <line id="Capline-S" x1="263" x2="3036" y1="625.5409999999999" y2="625.5409999999999" style="fill:none;stroke:#27AAE1;stroke-width:0.5"/>
+ <line id="Baseline-M" x1="263" x2="3036" y1="1126" y2="1126" style="fill:none;stroke:#27AAE1;stroke-width:0.5"/>
+ <line id="Capline-M" x1="263" x2="3036" y1="1055.541" y2="1055.541" style="fill:none;stroke:#27AAE1;stroke-width:0.5"/>
+ <line id="Baseline-L" x1="263" x2="3036" y1="1556" y2="1556" style="fill:none;stroke:#27AAE1;stroke-width:0.5"/>
+ <line id="Capline-L" x1="263" x2="3036" y1="1485.541" y2="1485.541" style="fill:none;stroke:#27AAE1;stroke-width:0.5"/>
+ <rect id="left-margin" x="1460" y="1031" width="12.4512" height="119.336" style="fill:#00AEEF;stroke:none;opacity:0.4"/>
+ <rect id="right-margin" x="1548" y="1031" width="9.25" height="119.336" style="fill:#00AEEF;stroke:none;opacity:0.4"/>
+</g>
+<g id="Symbols">
+ <g id="Medium-M" transform="translate(1760 1126)">
+  <rect x="4" y="-76" width="60" height="44" rx="9"/>
+  <circle cx="86" cy="-58" r="16.5"/>
+  <ellipse cx="22" cy="-10" rx="18" ry="11" opacity="0.4"/>
+  <polygon points="50,2 74,2 62,-22"/>
+  <polyline points="82 -30 98 -8.5 82 -2" fill="none" stroke="black" stroke-width="5" stroke-linejoin="round"/>
+  <line x1="4" y1="12" x2="98" y2="12" stroke="black" stroke-width="4"/>
+ </g>
+ <g id="Regular-M" transform="translate(1460 1126)">
+  <g class="outer"><g><path d="M12 -70h76v62h-76z"/></g></g>
+ </g>
+</g>
+</svg>

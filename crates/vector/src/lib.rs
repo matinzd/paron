@@ -1,4 +1,5 @@
-//! Draws the first page of a PDF, or an SVG, as `actool` does for an asset catalogue.
+//! Draws the first page of a PDF, or an SVG, as `actool` does for an asset catalogue, and
+//! reads the SVG of a custom symbol.
 //!
 //! `resvg` and `hayro` do the drawing. What is here makes the result the one of `actool`:
 //! the size of the bitmap, the place of the drawing in it, the colours of a gradient, and
@@ -7,6 +8,7 @@
 mod gradient;
 mod pdf;
 mod svg;
+pub mod symbol;
 mod text;
 
 use std::ops::Range;

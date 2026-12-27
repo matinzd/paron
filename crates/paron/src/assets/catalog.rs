@@ -1,22 +1,26 @@
 //! Compiling asset catalogues, `.xcassets`, into an `Assets.car`.
 //!
-//! Image sets, colour sets and the app icon compile. An image this cannot encode ships
-//! as a loose file instead, because `imageNamed:` also looks for a file of the requested
-//! name in the bundle: `Photo.imageset` with a 2x image becomes `Photo@2x.png`.
-//! Content that cannot reach the app either way, such as a symbol, is named in a
+//! Image sets, data sets, symbol sets, colour sets and the app icon compile. An image this cannot
+//! encode ships as a loose file instead, because `imageNamed:` also looks for a file of the
+//! requested name in the bundle: `Photo.imageset` with a 2x image becomes `Photo@2x.png`.
+//! Content that cannot reach the app either way, such as a sprite atlas, is named in a
 //! warning.
 
 use std::collections::{BTreeMap, BTreeSet, btree_map};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::assets::car_writer::{self, Appearance, Asset, Part, Variant};
+use crate::assets::car_writer::{self, Appearance, Asset, Direction, Part, Variant};
 use crate::assets::color;
+use crate::assets::file_types;
 use crate::assets::icon_composer;
-use crate::assets::rendition::{self, ImageFile, ImageKind, Intent, Origin, VectorKind};
+use crate::assets::rendition::{
+    self, ImageFile, ImageKind, Intent, Origin, SymbolRendering, VectorKind,
+};
 use crate::formats::json::{self, Json};
 use crate::formats::{heif, jpeg, png};
 use vector::Drawing;
+use vector::symbol::{self, Symbol};
 
 /// The files of the app icon that are beside `Assets.car`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -93,6 +97,8 @@ pub fn compile(catalogs: &[PathBuf], options: Options<'_>) -> Result<Compiled, S
         options,
         assets: BTreeMap::new(),
         names: BTreeSet::new(),
+        data_sets: BTreeMap::new(),
+        symbol_sets: BTreeMap::new(),
         color_sets: BTreeMap::new(),
         icon_sets: Vec::new(),
         out: Compiled::default(),
@@ -108,6 +114,8 @@ pub fn compile(catalogs: &[PathBuf], options: Options<'_>) -> Result<Compiled, S
     if !catalogs.is_empty() {
         compiler.missing_colors();
     }
+    compiler.data_sets()?;
+    compiler.symbol_sets()?;
     compiler.color_sets()?;
     if !compiler.assets.is_empty() {
         let assets: Vec<Asset> = compiler.assets.into_values().collect();
@@ -123,6 +131,10 @@ struct Compiler<'a> {
     assets: BTreeMap<String, Asset>,
     /// The image sets seen so far, compiled or loose.
     names: BTreeSet<String>,
+    /// The data sets, by name.
+    data_sets: BTreeMap<String, PathBuf>,
+    /// The symbol sets, by name.
+    symbol_sets: BTreeMap<String, PathBuf>,
     /// The colour sets, by name.
     color_sets: BTreeMap<String, PathBuf>,
     icon_sets: Vec<PathBuf>,
@@ -193,16 +205,20 @@ impl Compiler<'_> {
             match extension.as_str() {
                 "imageset" => self.image_set(&path, format!("{prefix}{stem}"))?,
                 "appiconset" => self.icon_sets.push(path),
-                "colorset" => {
-                    let name = format!("{prefix}{stem}");
-                    match self.color_sets.entry(name) {
+                "dataset" | "symbolset" | "colorset" => {
+                    let (kind, sets) = match extension.as_str() {
+                        "dataset" => ("data", &mut self.data_sets),
+                        "symbolset" => ("symbol", &mut self.symbol_sets),
+                        _ => ("colour", &mut self.color_sets),
+                    };
+                    match sets.entry(format!("{prefix}{stem}")) {
                         btree_map::Entry::Vacant(place) => {
                             place.insert(path);
                         }
                         btree_map::Entry::Occupied(other) => {
                             let name = other.key();
                             let message = format!(
-                                "another colour set is called `{name}`: this one is left out"
+                                "another {kind} set is called `{name}`: this one is left out"
                             );
                             self.warn(&path, &message);
                         }
@@ -242,7 +258,7 @@ impl Compiler<'_> {
         if self.is_in_car(set) {
             return Ok(());
         }
-        let mut entries = self.entries(set, &contents);
+        let mut entries = self.entries(set, &contents, "images");
         entries.retain(|entry| {
             let catalyst = text(entry.json, "subtype") == Some("mac-catalyst");
             if catalyst {
@@ -357,10 +373,10 @@ impl Compiler<'_> {
         }
     }
 
-    /// The images of a set that have a file and are for iOS.
-    fn entries<'a>(&mut self, set: &Path, contents: &'a Json) -> Vec<Entry<'a>> {
+    /// The images or the symbols of a set, by `key`, that have a file and are for iOS.
+    fn entries<'a>(&mut self, set: &Path, contents: &'a Json, key: &str) -> Vec<Entry<'a>> {
         let mut entries = Vec::new();
-        for json in list(contents, "images") {
+        for json in list(contents, key) {
             // An empty well, or a file Xcode found no place for.
             let Some(file) = text(json, "filename").filter(|_| json.get("unassigned").is_none())
             else {
@@ -423,7 +439,7 @@ impl Compiler<'_> {
             return self.composed_icon(set, name(set));
         }
         let contents = contents(set)?;
-        let mut entries = self.entries(set, &contents);
+        let mut entries = self.entries(set, &contents, "images");
         // `actool` leaves an icon for another platform out too, and says nothing.
         entries.retain(|entry| {
             matches!(text(entry.json, "platform"), None | Some("ios"))
@@ -557,6 +573,248 @@ impl Compiler<'_> {
         }
     }
 
+    /// Compile the data sets, after the images: a set of the same name as an image set becomes
+    /// a part of that asset.
+    fn data_sets(&mut self) -> Result<(), String> {
+        for (name, set) in std::mem::take(&mut self.data_sets) {
+            if self.is_in_car(&set) {
+                continue;
+            }
+            let contents = contents(&set)?;
+            let chosen = self.data_files(&set, &contents);
+            if chosen.is_empty() {
+                self.unlisted(&set, &contents, "data")?;
+                continue;
+            }
+            if !self.options.in_car.is_empty() {
+                self.warn(
+                    &set,
+                    "the app has an Assets.car that was compiled elsewhere: left out",
+                );
+                continue;
+            }
+            let asset = self.assets.entry(name.clone()).or_insert(Asset {
+                name,
+                renditions: Vec::new(),
+            });
+            for (variant, entry) in chosen {
+                if asset.renditions.iter().any(|(other, _)| *other == variant) {
+                    return Err(format!(
+                        "{}: an image set is called `{}` too, and has an image at 1x for the same \
+                         device: give one of them another name",
+                        set.display(),
+                        asset.name
+                    ));
+                }
+                let bytes = fs::read(&entry.path)
+                    .map_err(|error| format!("{}: {error}", entry.path.display()))?;
+                let own = text(entry.json, "universal-type-identifier").filter(|it| !it.is_empty());
+                let identifier =
+                    own.map_or_else(|| file_types::identifier(entry.file), str::to_string);
+                asset
+                    .renditions
+                    .push((variant, rendition::data(&identifier, &bytes)));
+            }
+        }
+        Ok(())
+    }
+
+    /// The files of a data set, by the case that each is for.
+    fn data_files<'a>(&mut self, set: &Path, contents: &'a Json) -> BTreeMap<Variant, Entry<'a>> {
+        let mut chosen = BTreeMap::new();
+        for entry in self.entries(set, contents, "data") {
+            let file = entry.file;
+            let idiom = entry.variant.idiom;
+            if idiom > PAD {
+                self.warn(
+                    set,
+                    &format!("a data set has no files for the device of {file}: left out"),
+                );
+                continue;
+            }
+            // `actool` does not look at the others, such as a language or an appearance.
+            let case = special_case(entry.json).filter(|case| {
+                matches!(
+                    *case,
+                    "memory" | "graphics-feature-set" | "display-gamut" | "subtype"
+                )
+            });
+            if let Some(case) = case {
+                self.warn(
+                    set,
+                    &format!("`{case}` is not supported: {file} is left out"),
+                );
+                continue;
+            }
+            let variant = Variant {
+                scale: 1,
+                idiom,
+                ..Variant::default()
+            };
+            match chosen.entry(variant) {
+                btree_map::Entry::Vacant(place) => {
+                    place.insert(entry);
+                }
+                btree_map::Entry::Occupied(_) => self.warn(
+                    set,
+                    &format!("{file} is for the same case as another file: left out"),
+                ),
+            }
+        }
+        chosen
+    }
+
+    /// Warn about a set that has files, when its description lists none.
+    fn unlisted(&mut self, set: &Path, contents: &Json, key: &str) -> Result<(), String> {
+        let read = |error| format!("{}: {error}", set.display());
+        if list(contents, key).any(|json| json.get("filename").is_some()) {
+            return Ok(());
+        }
+        for entry in fs::read_dir(set).map_err(read)? {
+            let name = entry.map_err(read)?.file_name();
+            if name != "Contents.json" && !name.to_string_lossy().starts_with('.') {
+                self.warn(set, "its Contents.json lists no file: left out");
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    /// Compile the symbol sets, after the images and the data and before the colours: a set of
+    /// the same name as an image set becomes a part of that asset.
+    fn symbol_sets(&mut self) -> Result<(), String> {
+        for (name, set) in std::mem::take(&mut self.symbol_sets) {
+            if self.is_in_car(&set) {
+                continue;
+            }
+            let contents = contents(&set)?;
+            let chosen = self.symbols(&set, &contents)?;
+            if chosen.is_empty() {
+                self.unlisted(&set, &contents, "symbols")?;
+                continue;
+            }
+            if !self.options.in_car.is_empty() {
+                self.warn(
+                    &set,
+                    "the app has an Assets.car that was compiled elsewhere: left out",
+                );
+                continue;
+            }
+            let rendering = contents.get("properties");
+            let rendering = rendering.and_then(|it| text(it, "symbol-rendering-intent"));
+            let rendering = match rendering {
+                Some("template") => SymbolRendering::Template,
+                Some("multicolor") => SymbolRendering::Multicolor,
+                Some("hierarchical") => SymbolRendering::Hierarchical,
+                Some("palette") => SymbolRendering::Palette,
+                _ => SymbolRendering::Automatic,
+            };
+            // A drawing for one direction is for both, turned around.
+            let directions = [Direction::LeftToRight, Direction::RightToLeft]
+                .map(|direction| chosen.keys().any(|it| it.direction == direction));
+            let is_mirrored = directions[0] != directions[1];
+            let mut renditions = Vec::new();
+            for (variant, entry) in chosen {
+                let file = entry.file;
+                let bytes = fs::read(&entry.path)
+                    .map_err(|error| format!("{}: {error}", entry.path.display()))?;
+                let symbol = match Symbol::read(&bytes) {
+                    Ok(symbol) => symbol,
+                    Err(symbol::Error::Invalid(why)) => {
+                        return Err(format!("{}: {file} {why}", set.display()));
+                    }
+                    Err(symbol::Error::Unsupported(why)) => {
+                        self.warn(&set, &format!("{file} is left out: {why}"));
+                        continue;
+                    }
+                };
+                renditions.extend(symbol.glyphs.iter().map(|glyph| {
+                    let variant = Variant {
+                        glyph_weight: glyph.weight as u16,
+                        glyph_size: glyph.size as u16,
+                        ..variant
+                    };
+                    (
+                        variant,
+                        rendition::glyph(&symbol, glyph, rendering, is_mirrored, file),
+                    )
+                }));
+            }
+            if !renditions.is_empty() {
+                let asset = self.assets.entry(name.clone()).or_insert(Asset {
+                    name,
+                    renditions: Vec::new(),
+                });
+                asset.renditions.extend(renditions);
+            }
+        }
+        Ok(())
+    }
+
+    /// The templates of a symbol set, by the case that each is for.
+    fn symbols<'a>(
+        &mut self,
+        set: &Path,
+        contents: &'a Json,
+    ) -> Result<BTreeMap<Variant, Entry<'a>>, String> {
+        let mut entries = self.entries(set, contents, "symbols");
+        entries.retain(|entry| {
+            let case = special_case(entry.json).filter(|key| *key != "language-direction");
+            if let Some(case) = case {
+                let file = entry.file;
+                self.warn(
+                    set,
+                    &format!("`{case}` is not supported: {file} is left out"),
+                );
+            }
+            case.is_none()
+        });
+        let direction = |entry: &Entry<'_>| match text(entry.json, "language-direction") {
+            Some("left-to-right") => Direction::LeftToRight,
+            Some("right-to-left") => Direction::RightToLeft,
+            _ => Direction::Any,
+        };
+        // Beside a drawing for any direction, the others are for any direction too.
+        let has_directions = entries
+            .iter()
+            .all(|entry| direction(entry) != Direction::Any);
+        let mut chosen: BTreeMap<Variant, Entry> = BTreeMap::new();
+        for entry in entries {
+            let variant = Variant {
+                part: Part::Glyph,
+                scale: 1,
+                direction: if has_directions {
+                    direction(&entry)
+                } else {
+                    Direction::Any
+                },
+                ..entry.variant
+            };
+            let own_direction = direction(&entry);
+            let file = entry.file;
+            // `actool` uses the last one.
+            let Some(other) = chosen.insert(variant, entry) else {
+                continue;
+            };
+            if direction(&other) != own_direction {
+                return Err(format!(
+                    "{}: {} and {file} are for the same case, because one of the symbols has no \
+                     direction",
+                    set.display(),
+                    other.file
+                ));
+            }
+            self.warn(
+                set,
+                &format!(
+                    "{} is for the same case as another symbol: left out",
+                    other.file
+                ),
+            );
+        }
+        Ok(chosen)
+    }
+
     /// Compile the colour sets, after the images: a set of the same name as an image set
     /// becomes a part of that asset.
     fn color_sets(&mut self) -> Result<(), String> {
@@ -587,7 +845,7 @@ impl Compiler<'_> {
                     display_p3: text(json, "display-gamut") == Some("display-P3"),
                     scale: 1,
                     idiom,
-                    icon_index: 0,
+                    ..Variant::default()
                 };
                 match color::read(color) {
                     _ if colors.contains_key(&variant) => {
@@ -697,9 +955,7 @@ impl Compiler<'_> {
 pub(super) fn is_other_set(extension: &str) -> bool {
     matches!(
         extension,
-        "symbolset"
-            | "dataset"
-            | "spriteatlas"
+        "spriteatlas"
             | "launchimage"
             | "brandassets"
             | "stickerpack"
@@ -1375,6 +1631,262 @@ mod tests {
         );
     }
 
+    /// Add a symbol set with a template of the fixtures under each of the names in `files`.
+    fn add_symbol(catalog: &Path, set: &str, contents: &str, files: &[&str]) {
+        add(catalog, set, contents, &[]);
+        for file in files {
+            let template = crate::test_fixtures::fixture("Symbols/fixed.svg");
+            fs::copy(template, catalog.join(set).join(file)).unwrap();
+        }
+    }
+
+    /// The files of the symbols in a catalogue, with the numbers of the device, the appearance
+    /// and the direction, and with the flags.
+    fn symbols(compiled: &Compiled) -> Vec<(String, [u16; 3], u32)> {
+        let data = compiled.car.as_deref().expect("a catalogue");
+        let car = Car::parse(data).unwrap();
+        let format = &car.chunk(data, "KEYFORMAT").unwrap()[12..];
+        let place = |id: u8| format.chunks(4).position(|it| it == [id, 0, 0, 0]);
+        let tree = car.tree_of(data, "RENDITIONS").unwrap();
+        let leaf = car.leaf(data, tree.child as usize).unwrap();
+        let mut found: Vec<_> = leaf
+            .indices
+            .iter()
+            .filter_map(|&(value, key)| {
+                let key = car.block_of(data, key as usize);
+                let attribute = |id| {
+                    let at = place(id)? * 2;
+                    Some(u16::from_le_bytes([key[at], key[at + 1]]))
+                };
+                // One of the four drawings in the template: the regular medium one.
+                if (attribute(2), attribute(26), attribute(27)) != (Some(59), Some(4), Some(2)) {
+                    return None;
+                }
+                let chunk = car.block_of(data, value as usize);
+                let flags = u32::from_le_bytes(*chunk[8..].first_chunk().unwrap());
+                let name = chunk[40..168].split(|&byte| byte == 0).next().unwrap();
+                let name = String::from_utf8(name.to_vec()).unwrap();
+                let case = [15, 7, 4].map(|id| attribute(id).unwrap_or(0));
+                Some((name, case, flags))
+            })
+            .collect();
+        found.sort();
+        found
+    }
+
+    #[test]
+    fn symbol_sets_compile_by_device_appearance_and_direction() {
+        let entry = |file: &str, more: &str| format!(r#"{{"filename":"{file}"{more}}}"#);
+        let left = r#","language-direction":"left-to-right""#;
+        let right = r#","language-direction":"right-to-left""#;
+        let pad = r#","idiom":"ipad""#;
+        let dark = r#","appearances":[{"appearance":"luminosity","value":"dark"}]"#;
+        let compile = |entries: &[String]| {
+            let catalog = catalog("symbols");
+            let contents = format!(r#"{{"symbols":[{}]}}"#, entries.join(","));
+            add_symbol(&catalog, "Star.symbolset", &contents, &["a.svg", "b.svg"]);
+            compile(&[catalog], Options::default())
+        };
+        // Each one was compiled with `actool` too.
+        for (entries, expected) in [
+            (
+                [entry("a.svg", ""), entry("b.svg", dark)],
+                [([0, 0, 0], 4), ([0, 1, 0], 4)],
+            ),
+            // One direction: the system turns it around for the other one.
+            (
+                [
+                    entry("a.svg", left),
+                    entry("b.svg", &format!("{left}{dark}")),
+                ],
+                [([0, 0, 5], 68), ([0, 1, 5], 68)],
+            ),
+            (
+                [entry("a.svg", left), entry("b.svg", right)],
+                [([0, 0, 5], 4), ([0, 0, 4], 4)],
+            ),
+            // Beside one for any direction, the direction does not count.
+            (
+                [entry("a.svg", ""), entry("b.svg", &format!("{left}{pad}"))],
+                [([0, 0, 0], 4), ([2, 0, 0], 4)],
+            ),
+        ] {
+            let compiled = compile(&entries).expect("compiles");
+            assert_eq!(compiled.warnings, Vec::<String>::new());
+            let names = ["a.svg", "b.svg"].map(str::to_string);
+            let expected: Vec<_> = (names.into_iter().zip(expected))
+                .map(|(name, (case, flags))| (name, case, flags))
+                .collect();
+            assert_eq!(symbols(&compiled), expected, "{entries:?}");
+        }
+
+        let error = compile(&[entry("a.svg", ""), entry("b.svg", right)]).unwrap_err();
+        assert!(error.contains("a.svg and b.svg are for the same case"));
+        let compiled = compile(&[entry("a.svg", ""), entry("b.svg", "")]).expect("compiles");
+        assert_eq!(symbols(&compiled), [("b.svg".to_string(), [0; 3], 4)]);
+        assert_eq!(
+            warnings(&compiled),
+            ["Star.symbolset: a.svg is for the same case as another symbol: left out"]
+        );
+    }
+
+    #[test]
+    fn a_symbol_an_image_and_a_colour_can_have_one_name() {
+        let catalog = catalog("symbol_names");
+        let symbol = r#"{"symbols":[{"filename":"a.svg","idiom":"universal"}]}"#;
+        let image = r#"{"images":[{"filename":"a.png","idiom":"universal"}]}"#;
+        let color = r#"{"colors":[{"color":{"reference":"systemRedColor"}}]}"#;
+        add_symbol(&catalog, "Star.symbolset", symbol, &["a.svg"]);
+        add(&catalog, "Star.imageset", image, &["a.png"]);
+        add(&catalog, "Star.colorset", color, &[]);
+        let namespace = r#"{"properties":{"provides-namespace":true}}"#;
+        add(&catalog, "Group", namespace, &[]);
+        add_symbol(&catalog, "Group/Star.symbolset", symbol, &["a.svg"]);
+        add_symbol(&catalog, "Other/Star.symbolset", symbol, &["a.svg"]);
+        let compiled = compile_one(&catalog, Options::default());
+        let names = ["Group/Star", "Star"].map(str::to_string);
+        assert_eq!(summary(&compiled), (names.to_vec(), 4 + 4 + 2));
+        assert_eq!(
+            warnings(&compiled),
+            ["Star.symbolset: another symbol set is called `Star`: this one is left out"]
+        );
+    }
+
+    #[test]
+    fn a_symbol_that_does_not_compile_is_named() {
+        let catalog = catalog("symbols_left_out");
+        let symbol = r#"{"symbols":[
+            {"filename":"a.svg","idiom":"universal","locale":"de"},
+            {"filename":"gone.svg","idiom":"universal"},
+            {"idiom":"ipad"}]}"#;
+        add_symbol(&catalog, "Language.symbolset", symbol, &["a.svg"]);
+        add_symbol(&catalog, "Empty.symbolset", r#"{"symbols":[{}]}"#, &[]);
+        add_symbol(&catalog, "Unlisted.symbolset", "{}", &["a.svg"]);
+        let one = r#"{"symbols":[{"filename":"a.svg"}]}"#;
+        let template = crate::test_fixtures::fixture("Symbols/fixed.svg");
+        let template = fs::read_to_string(template).unwrap();
+        add(&catalog, "Use.symbolset", one, &[]);
+        let use_ = template.replacen("<path", "<use/><path", 1);
+        fs::write(catalog.join("Use.symbolset/a.svg"), use_).unwrap();
+        let compiled = compile_one(&catalog, Options::default());
+        assert_eq!(compiled.car, None);
+        assert_eq!(
+            warnings(&compiled),
+            [
+                "Language.symbolset: gone.svg is missing",
+                "Language.symbolset: `locale` is not supported: a.svg is left out",
+                "Unlisted.symbolset: its Contents.json lists no file: left out",
+                "Use.symbolset: a.svg is left out: the element `use` is not supported in a symbol",
+            ]
+        );
+
+        // `actool` stops the build too.
+        fs::write(catalog.join("Use.symbolset/a.svg"), "<svg/>").unwrap();
+        let error = compile(&[catalog], Options::default()).unwrap_err();
+        let why = "Use.symbolset: a.svg must have a glyph for Regular weight Medium size";
+        assert!(error.ends_with(why), "{error}");
+    }
+
+    /// The type and the bytes of each file of a data set, by the device.
+    fn data_files(compiled: &Compiled) -> Vec<(u16, String, String)> {
+        let data = compiled.car.as_deref().expect("a catalogue");
+        let car = Car::parse(data).unwrap();
+        let tree = car.tree_of(data, "RENDITIONS").unwrap();
+        let leaf = car.leaf(data, tree.child as usize).unwrap();
+        let number = |bytes: &[u8]| u32::from_le_bytes(*bytes.first_chunk().unwrap()) as usize;
+        let text = |bytes: &[u8]| String::from_utf8(bytes.to_vec()).unwrap();
+        let files = leaf.indices.iter().filter_map(|&(value, key)| {
+            let chunk = car.block_of(data, value as usize);
+            if number(&chunk[36..]) != 1000 {
+                return None;
+            }
+            // The type is in the second record of the table, after one of 16 bytes.
+            let identifier = &chunk[184 + 16 + 16..][..number(&chunk[184 + 16 + 8..]) - 1];
+            let file = &chunk[184 + number(&chunk[168..]) + 12..];
+            let idiom = car.block_of(data, key as usize)[6];
+            Some((idiom.into(), text(identifier), text(file)))
+        });
+        files.collect()
+    }
+
+    fn add_data(catalog: &Path, set: &str, contents: &str, files: &[(&str, &str)]) {
+        add(catalog, set, contents, &[]);
+        for (file, text) in files {
+            fs::write(catalog.join(set).join(file), text).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_data_set_compiles_by_device() {
+        let catalog = catalog("data_sets");
+        let levels = r#"{"data":[
+            {"filename":"all.json","idiom":"universal","appearances":[{"value":"tinted"}]},
+            {"filename":"pad.zzz","idiom":"ipad","scale":"2x",
+             "universal-type-identifier":"com.example.levels"},
+            {"filename":"all.json","idiom":"tv"},
+            {"idiom":"iphone"}]}"#;
+        let files = [("all.json", "[1]"), ("pad.zzz", "[2]")];
+        add_data(&catalog, "Levels.dataset", levels, &files);
+        let compiled = compile_one(&catalog, Options::default());
+        assert_eq!(warnings(&compiled), Vec::<&str>::new());
+        assert_eq!(summary(&compiled), (vec!["Levels".to_string()], 2));
+        let expected = [(0, "public.json", "[1]"), (2, "com.example.levels", "[2]")];
+        let expected = expected.map(|(idiom, kind, file)| (idiom, kind.into(), file.into()));
+        assert_eq!(data_files(&compiled), expected);
+    }
+
+    #[test]
+    fn what_is_left_out_of_a_data_set_is_named() {
+        let catalog = catalog("data_left_out");
+        let data = r#"{"data":[
+            {"filename":"a.txt","idiom":"universal"},
+            {"filename":"b.txt","idiom":"universal","locale":"de"},
+            {"filename":"b.txt","idiom":"universal","memory":"4GB"},
+            {"filename":"b.txt","idiom":"car"},
+            {"filename":"gone.txt","idiom":"ipad"}]}"#;
+        let files = [("a.txt", "a"), ("b.txt", "b")];
+        add_data(&catalog, "Text.dataset", data, &files);
+        add_data(&catalog, "Unlisted.dataset", "{}", &files);
+        add_data(&catalog, "Empty.dataset", r#"{"data":[{}]}"#, &[]);
+        let compiled = compile_one(&catalog, Options::default());
+        assert_eq!(
+            data_files(&compiled),
+            [(0, "public.plain-text".to_string(), "a".to_string())]
+        );
+        assert_eq!(
+            warnings(&compiled),
+            [
+                "Text.dataset: gone.txt is missing",
+                "Text.dataset: b.txt is for the same case as another file: left out",
+                "Text.dataset: `memory` is not supported: b.txt is left out",
+                "Text.dataset: a data set has no files for the device of b.txt: left out",
+                "Unlisted.dataset: its Contents.json lists no file: left out",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_data_set_can_have_the_name_of_another_set() {
+        let catalog = catalog("data_names");
+        let data = r#"{"data":[{"filename":"a.txt"}]}"#;
+        let color = r#"{"colors":[{"color":{"reference":"systemRedColor"}}]}"#;
+        let image = |scale| format!(r#"{{"images":[{{"filename":"a.png","scale":"{scale}"}}]}}"#);
+        add_data(&catalog, "Star.dataset", data, &[("a.txt", "a")]);
+        add(&catalog, "Star.colorset", color, &[]);
+        add(&catalog, "Star.imageset", &image("2x"), &["a.png"]);
+        let compiled = compile_one(&catalog, Options::default());
+        assert_eq!(warnings(&compiled), Vec::<&str>::new());
+        assert_eq!(summary(&compiled), (vec!["Star".to_string()], 3));
+
+        // `actool` stops the build too: both would have the same key.
+        fs::write(catalog.join("Star.imageset/Contents.json"), image("1x")).unwrap();
+        let error = compile(&[catalog], Options::default()).unwrap_err();
+        assert!(
+            error.contains("an image set is called `Star` too"),
+            "{error}"
+        );
+    }
+
     #[test]
     fn what_is_left_out_is_named() {
         let catalog = catalog("left_out");
@@ -1390,7 +1902,7 @@ mod tests {
                                   {"color":{"reference":"systemBlueColor"}}]}"#;
         add(&catalog, "Twice.colorset", twice, &[]);
         add(&catalog, "Again/Twice.colorset", twice, &[]);
-        add(&catalog, "Star.symbolset", "{", &[]);
+        add(&catalog, "Star.textureset", "{", &[]);
         let tagged = r#"{"properties":{"on-demand-resource-tags":["level"]}}"#;
         add(&catalog, "Tagged", tagged, &[]);
         let untagged = r#"{"properties":{"on-demand-resource-tags":[]}}"#;
@@ -1413,7 +1925,7 @@ mod tests {
         assert_eq!(
             warnings(&compiled),
             [
-                "Star.symbolset: a `.symbolset` is not supported: left out",
+                "Star.textureset: a `.textureset` is not supported: left out",
                 "Tagged: on-demand resources are not supported: it is in the app itself, without \
                  its tags",
                 "Twice.colorset: another colour set is called `Twice`: this one is left out",
