@@ -73,7 +73,8 @@ show() { # <xcode or paron> <name of the app>
 # One build seldom keeps all cores busy. Three at a time were the fastest on the Macs of GitHub, which
 # have three cores.
 # shellcheck disable=SC2086 # One argument for each app.
-printf '%s\n' $apps | xargs -n 1 -P 3 scripts/build-to-compare.sh "$out"
+# With 255, xargs starts no other build after an error.
+printf '%s\n' $apps | xargs -n 1 -P 3 sh -c 'scripts/build-to-compare.sh "$@" || exit 255' sh "$out"
 rm -rf "$out/modules"
 names=$(for example in $apps; do basename "${example#*:}"; done)
 

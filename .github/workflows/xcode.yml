@@ -66,7 +66,9 @@ jobs:
   # and nothing of Xcode is in it.
   swift-build:
     needs: cache
-    if: needs.cache.outputs.hit != 'true'
+    if: >-
+      needs.cache.outputs.hit != 'true'
+      && (github.event_name != 'pull_request' || needs.cache.outputs.passed != 'true')
     # A standard machine, which is free for a public repository.
     runs-on: xcode-27
     timeout-minutes: 60
@@ -113,12 +115,14 @@ jobs:
         run: cargo build --release -p paron
 
       - name: Inventory the installed iOS SDK
+        shell: bash # Then an error before the pipe fails the step.
         run: |
           SDK=$(xcrun --sdk iphoneos --show-sdk-path)
           ./target/release/paron sdk inventory --sdk "$SDK" \
             --frameworks UIKit,Foundation --out /tmp/current.json | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Prepare the SDK for linking
+        shell: bash # Then an error before the pipe fails the step.
         run: |
           SDK=$(xcrun --sdk iphoneos --show-sdk-path)
           ./target/release/paron sdk prepare --sdk "$SDK" --out /tmp/prepared | tee -a "$GITHUB_STEP_SUMMARY"
@@ -141,12 +145,12 @@ jobs:
       - uses: ./.github/actions/rust-libraries
         with:
           profile: debug
-      # Before the simulator starts: that keeps all cores busy for minutes, and a compiler beside it
-      # takes many times as long.
-      - run: . scripts/tools-of-linux.sh && cargo test --no-run
-      # One of the tests runs a test bundle there.
-      - run: xcrun simctl boot "$(xcrun simctl create tests "iPhone 17")"
-      - run: . scripts/tools-of-linux.sh && make test
+      # One test needs a simulator. It is the last one, because a new simulator keeps all cores busy for
+      # more than 7 minutes, and anything beside it takes many times as long. Under another name it
+      # would be in the first step, and fail there.
+      - run: . scripts/tools-of-linux.sh && cargo test -- --skip runs_on_a_mac
+      - run: xcrun simctl bootstatus "$(xcrun simctl create tests "iPhone 17")" -b
+      - run: . scripts/tools-of-linux.sh && cargo test --test swift_build runs_on_a_mac
 
   compare:
     needs: [cache, swift-build]

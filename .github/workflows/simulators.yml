@@ -8,6 +8,7 @@ name: Simulators
 on:
   pull_request:
     paths:
+      - .github/actions/**
       - .github/workflows/simulators.yml
       - crates/paron/src/formats/**
       - crates/paron/src/ib/**

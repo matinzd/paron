@@ -23,8 +23,9 @@ runs:
       with:
         path: .passed
         key: passed-${{ github.workflow }}-${{ steps.files.outputs.tree }}
+    # Not when somebody runs the jobs again by hand, for example after an update of the machines.
     - id: look
-      if: inputs.save != 'true'
+      if: inputs.save != 'true' && github.run_attempt == 1
       uses: actions/cache/restore@v6
       with:
         path: .passed
