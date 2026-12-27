@@ -4,22 +4,47 @@
 //! Xcode 27.2.
 
 use std::collections::BTreeMap;
+use std::fs::OpenOptions;
+use std::hash::{BuildHasher as _, RandomState};
 use std::path::Path;
 use std::process::{Command, Stdio};
 
 use super::{Action, scope_of};
 use super::{EXIT_FAILED, Failure, Invocation, absolute, configuration_of, project_in_scheme};
 use crate::pbxproj::PbxProject;
-use crate::scheme::Script;
+use crate::scheme::{Buildable, Script, Scripts};
 use crate::standin::signing::PrivateFile;
+
+/// A script, and the settings of the target that the scheme names for it.
+pub(super) struct Ready<'a> {
+    script: &'a Script,
+    settings: Result<BTreeMap<String, String>, Failure>,
+}
+
+/// Read the settings for the scripts before and after an action. This is before the first script
+/// runs, so none sees what another one writes in an `.xcconfig`.
+pub(super) fn prepare<'a>(
+    scripts: &'a Scripts,
+    project: &PbxProject,
+    invocation: &Invocation,
+) -> [Vec<Ready<'a>>; 2] {
+    let ready = |script: &'a Script| {
+        let target = script.settings_from.as_ref();
+        let settings = target.map(|it| settings(it, project, invocation));
+        Ready {
+            script,
+            settings: settings.unwrap_or_else(|| Ok(BTreeMap::new())),
+        }
+    };
+    [&scripts.before, &scripts.after].map(|it| it.iter().map(ready).collect())
+}
 
 /// Run all scripts in their order. One that fails does not stop the next ones.
 ///
 /// `when` is `pre` or `post`, and `archive` is the archive that is there now.
 pub(super) fn run(
-    scripts: &[Script],
+    scripts: &[Ready<'_>],
     when: &str,
-    project: &PbxProject,
     invocation: &Invocation,
     archive: Option<&Path>,
 ) -> Result<(), Failure> {
@@ -27,10 +52,13 @@ pub(super) fn run(
         println!("Run {when}-actions\n");
     }
     let mut failed = Vec::new();
-    for script in scripts {
-        let done = environment(script, project, invocation, archive)
-            .and_then(|it| start(script, &it, invocation.quiet));
-        if let Err(Failure(error, _)) = done {
+    for Ready { script, settings } in scripts {
+        let done = match settings {
+            Ok(settings) => variables(script, invocation, archive)
+                .and_then(|it| start(script, settings, &it, invocation.quiet)),
+            Err(error) => Err(error.to_string()),
+        };
+        if let Err(error) = done {
             failed.push(format!(
                 "the script '{}' of the scheme '{}' failed: {error}",
                 script.title,
@@ -46,86 +74,114 @@ pub(super) fn run(
 
 fn start(
     script: &Script,
-    environment: &BTreeMap<String, String>,
+    settings: &BTreeMap<String, String>,
+    variables: &BTreeMap<&str, String>,
     quiet: bool,
-) -> Result<(), Failure> {
+) -> Result<(), String> {
     let folder = std::env::temp_dir();
-    let file = folder.join(format!("SchemeScriptAction-{}.sh", std::process::id()));
-    let failed = |error: std::io::Error| Failure(error.to_string(), EXIT_FAILED);
-    let file = PrivateFile::write(file, &script.text).map_err(failed)?;
-    if !quiet {
-        println!("SchemeAction {}", script.title.replace(' ', "\\ "));
-        println!("    {} {}", script.shell, file.0.display());
-    }
-    let status = Command::new(&script.shell)
-        .arg(&file.0)
+    // On Linux, the folder is for all users, so nobody can know the name before.
+    let name = format!("SchemeScriptAction-{:016x}", RandomState::new().hash_one(0));
+    let file = |extension, text: &str| {
+        let file = PrivateFile::write(folder.join(&name).with_extension(extension), text);
+        file.map_err(|error| error.to_string())
+    };
+    // Xcode writes this line too, so the numbers of the lines are the same.
+    let text = file("sh", &format!("#!{}\n{}", script.shell, script.text))?;
+    let mut shell = script.shell.split_whitespace();
+    let mut command = Command::new(shell.next().unwrap_or("/bin/sh"));
+    command
+        .args(shell)
+        .arg(&text.0)
         .current_dir(&folder)
-        .envs(environment)
+        .envs(settings)
+        .envs(variables)
         // This can have a password.
         .env_remove("PARON_IDENTITY")
         .stdin(Stdio::null())
-        .status()
-        .map_err(|error| {
-            let message = format!("cannot start {}: {error}", script.shell);
-            Failure(message, EXIT_FAILED)
-        })?;
+        .stderr(std::io::stdout());
+    let mut output = None;
+    if quiet {
+        let kept = file("log", "")?;
+        let open = || OpenOptions::new().append(true).open(&kept.0);
+        let open = || open().map_err(|error| error.to_string());
+        command.stdout(open()?).stderr(open()?);
+        output = Some(kept);
+    } else {
+        println!("SchemeAction {}", script.title.replace(' ', "\\ "));
+        println!("    {} {}", script.shell, text.0.display());
+    }
+    let status = command.status().map_err(|error| {
+        let program = command.get_program().display();
+        format!("cannot start {program}: {error}")
+    })?;
     if !quiet {
         println!();
     }
-    match status.success() {
-        true => Ok(()),
-        false => Err(Failure(status.to_string(), EXIT_FAILED)),
+    if status.success() {
+        return Ok(());
     }
+    if let Some(output) = output {
+        let output = std::fs::read(&output.0).map_err(|error| error.to_string())?;
+        print!("{}", String::from_utf8_lossy(&output));
+    }
+    Err(status.to_string())
 }
 
-/// What a script gets beside the environment of this process.
-fn environment(
+/// What a script gets beside the settings and the environment of this process.
+fn variables(
     script: &Script,
-    project: &PbxProject,
     invocation: &Invocation,
     archive: Option<&Path>,
-) -> Result<BTreeMap<String, String>, Failure> {
+) -> Result<BTreeMap<&'static str, String>, String> {
     let text = |path: &Path| path.to_string_lossy().into_owned();
-    let mut environment = match &script.settings_from {
-        Some((container, target)) => {
-            let folder = project_in_scheme(invocation.scheme_folder(), container.as_deref());
-            let configuration = configuration_of(project, invocation);
-            settings(&folder, target, &configuration, invocation)?
-        }
-        None => BTreeMap::new(),
-    };
     let workspace = match &invocation.workspace {
         Some(workspace) => workspace.clone(),
         None => invocation.project_folder().join("project.xcworkspace"),
     };
-    let scheme = invocation.scheme.clone().unwrap_or_default();
-    environment.extend([
-        ("SCHEME_NAME".to_string(), scheme),
-        ("SCHEME_ACTION_NAME".to_string(), script.title.clone()),
-        ("WORKSPACE_PATH".to_string(), text(&absolute(&workspace)?)),
+    let workspace = absolute(&workspace).map_err(|error| error.to_string())?;
+    let mut variables = BTreeMap::from([
+        ("SCHEME_NAME", invocation.scheme.clone().unwrap_or_default()),
+        ("SCHEME_ACTION_NAME", script.title.clone()),
+        ("WORKSPACE_PATH", text(&workspace)),
     ]);
     if let Some(archive) = archive {
-        for (name, path) in [
-            ("ARCHIVE_PATH", archive.to_path_buf()),
-            ("ARCHIVE_PRODUCTS_PATH", archive.join("Products")),
-            ("ARCHIVE_DSYMS_PATH", archive.join("dSYMs")),
-        ] {
-            environment.insert(name.to_string(), text(&path));
-        }
+        variables.extend([
+            ("ARCHIVE_PATH", text(archive)),
+            ("ARCHIVE_PRODUCTS_PATH", text(&archive.join("Products"))),
+            ("ARCHIVE_DSYMS_PATH", text(&archive.join("dSYMs"))),
+        ]);
     }
-    Ok(environment)
+    Ok(variables)
 }
 
-/// The settings of a target, as `-showBuildSettings` shows them.
+/// The settings of a target, as `-showBuildSettings` shows them. A target that is not there gives
+/// none, as in Xcode.
 fn settings(
-    folder: &Path,
-    target: &str,
-    configuration: &str,
+    buildable: &Buildable,
+    opened: &PbxProject,
     invocation: &Invocation,
 ) -> Result<BTreeMap<String, String>, Failure> {
     let failed = |error: String| Failure(error, EXIT_FAILED);
-    let (project, _) = crate::xcproj::open(folder).map_err(|error| failed(error.to_string()))?;
-    let (mut scope, folders) = scope_of(&project, folder, target, configuration, invocation, true)?;
+    let folder = project_in_scheme(invocation.scheme_folder(), buildable.project.as_deref());
+    let configuration = &configuration_of(opened, invocation);
+    let (project, _) = crate::xcproj::open(&folder).map_err(|error| failed(error.to_string()))?;
+    let targets = project.targets();
+    let by_identifier = targets
+        .iter()
+        .find(|it| Some(&it.id) == buildable.identifier.as_ref());
+    let target = by_identifier.and_then(|it| it.string("name"));
+    let target = target.or_else(|| project.target(&buildable.target)?.string("name"));
+    let Some(target) = &target else {
+        eprintln!(
+            "paron: warning: a script of the scheme '{}' gets no build settings, because there is \
+             no target '{}'",
+            invocation.scheme.as_deref().unwrap_or_default(),
+            buildable.target
+        );
+        return Ok(BTreeMap::new());
+    };
+    let (mut scope, folders) =
+        scope_of(&project, &folder, target, configuration, invocation, true)?;
     let resolve = |scope: &_| {
         let settings = project.resolve_settings_in(target, configuration, scope);
         settings.map_err(|error| failed(error.to_string()))

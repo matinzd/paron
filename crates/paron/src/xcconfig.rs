@@ -20,14 +20,20 @@ pub type Entry = (String, String);
 ///
 /// `#include?` is the optional form and stays silent, which is what it is for; a
 /// required one that is missing means the file is not what it claims, and a build
-/// that carries on would silently lose every setting in it.
-pub fn read(path: &Path) -> Result<Vec<Entry>, String> {
+/// that carries on would silently lose every setting in it. Only before the scripts of a scheme can
+/// it be missing (`is_before_build`), because one of them can write it.
+pub fn read(path: &Path, is_before_build: bool) -> Result<Vec<Entry>, String> {
     let mut entries = Vec::new();
-    read_into(path, &mut entries, 0)?;
+    read_into(path, is_before_build, &mut entries, 0)?;
     Ok(entries)
 }
 
-fn read_into(path: &Path, entries: &mut Vec<Entry>, depth: usize) -> Result<(), String> {
+fn read_into(
+    path: &Path,
+    is_before_build: bool,
+    entries: &mut Vec<Entry>,
+    depth: usize,
+) -> Result<(), String> {
     if depth > 16 {
         return Err(format!("{}: includes nest too deeply", path.display()));
     }
@@ -59,8 +65,8 @@ fn read_into(path: &Path, entries: &mut Vec<Entry>, depth: usize) -> Result<(), 
             let name = rest.trim().trim_matches('"').trim();
             let included = on_disk(&path.with_file_name(name));
             if included.is_file() {
-                read_into(&included, entries, depth + 1)?;
-            } else if !optional {
+                read_into(&included, is_before_build, entries, depth + 1)?;
+            } else if !optional && !is_before_build {
                 return Err(format!(
                     "{}: #include \"{name}\" was not found",
                     path.display()
@@ -117,7 +123,7 @@ mod tests {
     fn entries(name: &str, text: &str) -> Vec<Entry> {
         let path = temp_dir(name).join("App.xcconfig");
         std::fs::write(&path, text).unwrap();
-        read(&path).expect("reads")
+        read(&path, false).expect("reads")
     }
 
     fn pairs(entries: &[Entry]) -> Vec<(&str, &str)> {
@@ -163,7 +169,7 @@ mod tests {
             "BEFORE = 1\n#include \"Base.xcconfig\"\nAFTER = 2\n",
         )
         .unwrap();
-        let entries = read(&dir.join("App.xcconfig")).expect("reads");
+        let entries = read(&dir.join("App.xcconfig"), false).expect("reads");
         assert_eq!(
             pairs(&entries),
             [("BEFORE", "1"), ("SHARED", "base"), ("AFTER", "2")]
@@ -175,7 +181,7 @@ mod tests {
         let dir = temp_dir("cycle");
         std::fs::write(dir.join("a.xcconfig"), "#include \"b.xcconfig\"\n").unwrap();
         std::fs::write(dir.join("b.xcconfig"), "#include \"a.xcconfig\"\n").unwrap();
-        let error = read(&dir.join("a.xcconfig")).expect_err("a cycle has no end");
+        let error = read(&dir.join("a.xcconfig"), false).expect_err("a cycle has no end");
         assert!(error.contains("nest too deeply"), "{error}");
     }
 
@@ -183,14 +189,17 @@ mod tests {
     fn a_required_include_that_is_missing_is_reported() {
         let dir = temp_dir("required");
         std::fs::write(dir.join("App.xcconfig"), "#include \"Missing.xcconfig\"\n").unwrap();
-        let error = read(&dir.join("App.xcconfig")).expect_err("a missing include is an error");
+        let error =
+            read(&dir.join("App.xcconfig"), false).expect_err("a missing include is an error");
+        read(&dir.join("App.xcconfig"), true).expect("a script can write it");
         assert!(error.contains("Missing.xcconfig"), "unhelpful: {error}");
     }
 
     #[test]
     fn a_missing_file_of_cocoapods_says_how_to_make_it() {
         let folder = temp_dir("pods");
-        let error = |path: &str| read(&folder.join(path)).expect_err("there is no such file");
+        let error =
+            |path: &str| read(&folder.join(path), false).expect_err("there is no such file");
         let pods = error("Pods/Target Support Files/Pods-App/Pods-App.debug.xcconfig");
         assert!(
             pods.ends_with(". Run `pod install` first, which makes it"),

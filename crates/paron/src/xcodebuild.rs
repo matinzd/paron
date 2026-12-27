@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 
 use crate::ios::IosSdk;
 use crate::pbxproj::PbxProject;
-use crate::scheme::Scheme;
+use crate::scheme::{Scheme, Scripts};
 use crate::settings::{ResolvedSettings, Scope};
 use crate::swift_build::Folders;
 
@@ -274,8 +274,9 @@ impl Invocation {
     }
 
     /// What the file of the scheme says. Without a file, the scheme is a target with its name.
+    /// [`open_project`] has refused a file that is damaged.
     fn scheme(&self) -> Option<Scheme> {
-        crate::scheme::load(self.scheme_folder(), self.scheme.as_deref()?)
+        crate::scheme::load(self.scheme_folder(), self.scheme.as_deref()?).ok()?
     }
 
     /// The scheme, when it says what to build.
@@ -313,7 +314,10 @@ impl Invocation {
         let name = self.scheme.as_deref().unwrap_or_default();
         let workspace = absolute(workspace)?;
         let mut folders = std::iter::once(&workspace).chain(&projects);
-        let folder = folders.find(|it| crate::scheme::load(it, name).is_some());
+        let folder = folders.find(|it| !matches!(crate::scheme::load(it, name), Ok(None)));
+        if let Some(folder) = folder {
+            crate::scheme::load(folder, name).map_err(|it| Failure(it, EXIT_NO_PROJECT))?;
+        }
         let project = match folder {
             Some(folder) => {
                 self.scheme_folder = Some(folder.clone());
@@ -526,8 +530,14 @@ fn configuration_of(project: &PbxProject, invocation: &Invocation) -> String {
         .unwrap_or_else(|| "Debug".to_string())
 }
 
-/// Read the project of the invocation. Returns its file too.
+/// Read the project of the invocation, and look whether its scheme can be read. Returns the file of
+/// the project too.
 fn open_project(invocation: &Invocation) -> Result<(PathBuf, PbxProject), Failure> {
+    if let Some(name) = &invocation.scheme {
+        let scheme = crate::scheme::load(invocation.scheme_folder(), name);
+        // Xcode has this code too.
+        scheme.map_err(|error| Failure(error, EXIT_NO_PROJECT))?;
+    }
     // Either project format: `.pbxproj` is the plist one, `.xcproj` the JSON one,
     // and a project directory may hold either.
     let path = crate::xcproj::locate(&invocation.project);
@@ -671,6 +681,7 @@ pub fn run(args: &[String]) -> i32 {
             }
             Err(e) => {
                 eprintln!("xcodebuild: error: {e}");
+                eprintln!("** CLEAN FAILED **");
                 e.1
             }
         },
@@ -678,8 +689,12 @@ pub fn run(args: &[String]) -> i32 {
 }
 
 fn clean(project: &PbxProject, invocation: &Invocation) -> Result<(), Failure> {
-    let scripts = invocation.used_scheme().unwrap_or_default().build_scripts;
-    scripts::run(&scripts.before, "pre", project, invocation, None)?;
+    let scheme = invocation.used_scheme().unwrap_or_default();
+    for warning in scheme_warnings(&scheme, &invocation.action) {
+        eprintln!("paron: warning: {warning}");
+    }
+    let [before, after] = scripts::prepare(&scheme.build_scripts, project, invocation);
+    scripts::run(&before, "pre", invocation, None)?;
     // The folder can have more in it, such as an archive.
     let folder = invocation.build_dir().join("Build");
     match std::fs::remove_dir_all(&folder) {
@@ -689,7 +704,7 @@ fn clean(project: &PbxProject, invocation: &Invocation) -> Result<(), Failure> {
         }
         _ => {}
     }
-    scripts::run(&scripts.after, "post", project, invocation, None)
+    scripts::run(&after, "post", invocation, None)
 }
 
 /// The target of the invocation, and the settings of its build.
@@ -943,12 +958,12 @@ fn perform_build(
     invocation: &Invocation,
 ) -> Result<crate::swift_build::Outcome, Failure> {
     let scheme = invocation.used_scheme().unwrap_or_default();
-    for warning in scheme_warnings(&scheme) {
+    for warning in scheme_warnings(&scheme, &invocation.action) {
         eprintln!("paron: warning: {warning}");
     }
-    let scripts = &scheme.build_scripts;
+    let [before, after] = scripts::prepare(&scheme.build_scripts, project, invocation);
     // They can write files that the build needs, also its settings.
-    scripts::run(&scripts.before, "pre", project, invocation, None)?;
+    scripts::run(&before, "pre", invocation, None)?;
     let outcome = with_request(project, invocation, |request, settings| {
         let is_signed = settings.and_then(|it| it.non_empty("CODE_SIGNING_ALLOWED")) != Some("NO");
         if !request.simulator && request.signing.identity.is_none() && is_signed {
@@ -961,7 +976,7 @@ fn perform_build(
     });
     let succeeded = outcome.as_ref().is_ok_and(|it| it.succeeded);
     if succeeded || scheme.runs_scripts_after_failure {
-        let done = scripts::run(&scripts.after, "post", project, invocation, None);
+        let done = scripts::run(&after, "post", invocation, None);
         match done {
             // The build has the first error.
             Err(error) if !succeeded => eprintln!("xcodebuild: error: {error}"),
@@ -1006,14 +1021,15 @@ fn checked(args: &[String]) -> Result<(String, crate::swift_build::Report), Fail
         let names: Vec<&str> = request.targets.iter().map(|(_, it)| it.as_str()).collect();
         let title = format!("{} ({})", names.join(", "), request.configuration);
         let scheme = invocation.used_scheme().unwrap_or_default();
-        let warnings = scheme_warnings(&scheme);
+        let warnings = scheme_warnings(&scheme, &invocation.action);
         let mut report = crate::swift_build::examine(request);
-        let scripts = &scheme.build_scripts;
-        if !scripts.before.is_empty() || !scripts.after.is_empty() {
-            report.not_checked.push(format!(
-                "the scripts that the scheme '{}' runs before and after a build",
-                scheme.name
-            ));
+        for (scripts, action) in scripts_for(&scheme, &invocation.action) {
+            if !scripts.before.is_empty() || !scripts.after.is_empty() {
+                report.not_checked.push(format!(
+                    "the scripts that the scheme '{}' runs before and after {action}",
+                    scheme.name
+                ));
+            }
         }
         report
             .warnings
@@ -1049,10 +1065,19 @@ fn to_text(title: &str, report: &crate::swift_build::Report) -> String {
     text
 }
 
-/// What a build leaves out of the scheme.
-fn scheme_warnings(scheme: &Scheme) -> Vec<String> {
-    let others = scheme.build_scripts.others.iter();
-    let others = others.chain(&scheme.archive_scripts.others);
+/// The scripts that an action runs. An archive also has those of the build.
+fn scripts_for<'a>(scheme: &'a Scheme, action: &Action) -> Vec<(&'a Scripts, &'static str)> {
+    let mut scripts = vec![(&scheme.build_scripts, "a build")];
+    if *action == Action::Archive {
+        scripts.push((&scheme.archive_scripts, "an archive"));
+    }
+    scripts
+}
+
+/// What an action leaves out of the scheme.
+fn scheme_warnings(scheme: &Scheme, action: &Action) -> Vec<String> {
+    let scripts = scripts_for(scheme, action);
+    let others = scripts.into_iter().flat_map(|(it, _)| &it.others);
     let warning = |title: &String| {
         let name = &scheme.name;
         format!("'{title}' is not done: only the scripts of a scheme run (in scheme '{name}')")
@@ -1126,7 +1151,17 @@ fn archive(project: &PbxProject, invocation: &Invocation) -> i32 {
 
 fn perform_archive(project: &PbxProject, invocation: &Invocation) -> Result<(), Failure> {
     let failed = |message: String| Failure(message, EXIT_FAILED);
+    let scheme = invocation.used_scheme().unwrap_or_default();
+    let [before, after] = scripts::prepare(&scheme.archive_scripts, project, invocation);
+    let run = |scripts, when, archive| {
+        if let Err(error) = scripts::run(scripts, when, invocation, archive) {
+            // Xcode makes the archive all the same, and says nothing.
+            eprintln!("paron: warning: {error}");
+        }
+    };
     let archived = build_for_archive(project, invocation)?;
+    // They can change the app.
+    run(&before, "pre", None);
     let app = &archived.app;
     let name = app.file_stem().map(|it| it.to_string_lossy().into_owned());
     let archive_path = invocation.archive_path.clone();
@@ -1157,19 +1192,11 @@ fn perform_archive(project: &PbxProject, invocation: &Invocation) -> Result<(), 
         architectures: program.map_or_else(Vec::new, |it| crate::sign::architectures_of(&it)),
         debug_symbols: archived.debug_symbols,
     };
-    let scheme = invocation.used_scheme().unwrap_or_default();
-    let run = |scripts, when, archive| {
-        if let Err(error) = scripts::run(scripts, when, project, invocation, archive) {
-            // Xcode makes the archive all the same, and says nothing.
-            eprintln!("paron: warning: {error}");
-        }
-    };
-    run(&scheme.archive_scripts.before, "pre", None);
     crate::archive::write_archive(app, &archive_path, &properties)
         .map_err(|e| failed(e.to_string()))?;
     println!("    Archive {}", archive_path.display());
     let archive = absolute(&archive_path)?;
-    run(&scheme.archive_scripts.after, "post", Some(&archive));
+    run(&after, "post", Some(&archive));
 
     if let Some(ipa) = &invocation.ipa_path {
         crate::archive::write_ipa(app, ipa).map_err(|e| failed(e.to_string()))?;

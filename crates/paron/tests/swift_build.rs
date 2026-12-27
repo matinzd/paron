@@ -667,6 +667,47 @@ fn entitlements(program: &Path) -> String {
     all.entries().iter().map(line).collect()
 }
 
+/// Xcode 27.2 also reads the app after the scripts.
+#[test]
+fn a_script_before_an_archive_can_change_the_app() {
+    if !is_ready() {
+        return;
+    }
+    let out = temporary("archive_script");
+    let project = out.join("HelloiOS/HelloiOS.xcodeproj");
+    copy_example("HelloiOS", &out.join("HelloiOS"));
+    let schemes = project.join("xcshareddata/xcschemes");
+    std::fs::create_dir_all(&schemes).unwrap();
+    let target = "<BuildableReference BlueprintName = \"HelloiOS\" \
+                  ReferencedContainer = \"container:HelloiOS.xcodeproj\"/>";
+    let script = "echo '&lt;plist&gt;&lt;dict&gt;&lt;key&gt;CFBundleShortVersionString&lt;/key&gt;\
+                  &lt;string&gt;9.8.7&lt;/string&gt;&lt;/dict&gt;&lt;/plist&gt;' \
+                  &gt; &quot;$TARGET_BUILD_DIR/HelloiOS.app/Info.plist&quot;";
+    let scheme = format!(
+        "<Scheme><BuildAction><BuildActionEntries><BuildActionEntry>{target}</BuildActionEntry>\
+         </BuildActionEntries></BuildAction><ArchiveAction buildConfiguration = \"Debug\">\
+         <PreActions><ExecutionAction ActionType = \"Any.ShellScriptAction\"><ActionContent \
+         title = \"Change\" scriptText = \"{script}\"><EnvironmentBuildable>{target}\
+         </EnvironmentBuildable></ActionContent></ExecutionAction></PreActions></ArchiveAction>\
+         </Scheme>"
+    );
+    std::fs::write(schemes.join("App.xcscheme"), scheme).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_paron"))
+        .args(["xcodebuild", "archive", "-scheme", "App", "-project"])
+        .arg(&project)
+        .args(["-sdk", "iphonesimulator", "-derivedDataPath"])
+        .arg(out.join("made"))
+        .arg("-archivePath")
+        .arg(out.join("App.xcarchive"))
+        .output()
+        .unwrap();
+    let errors = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{errors}");
+    let info = std::fs::read_to_string(out.join("App.xcarchive/Info.plist")).unwrap();
+    assert!(info.contains("9.8.7"), "{info}\n{errors}");
+    std::fs::remove_dir_all(out).unwrap();
+}
+
 #[test]
 fn an_archive_has_an_extension_with_its_own_entitlements() {
     if !is_ready() || paron::ios::IosSdk::discover(None).is_none() {

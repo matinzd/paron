@@ -258,25 +258,41 @@ fn a_scheme_runs_its_scripts_before_and_after() {
     let text = text.replacen("objects = {", file, 1);
     std::fs::write(project.join("project.pbxproj"), text).expect("a project");
 
-    let action = |title: &str, script: &str, target: &str| {
+    // The file includes one that is not there before the scripts run.
+    let made = project.with_file_name("Made.xcconfig");
+    let include = "#include \"Later.xcconfig\"\nLEVEL = low\n";
+
+    let action_in = |shell: &str, title: &str, script: &str, target: &str| {
         let target = match target {
             "" => String::new(),
             _ => format!(
                 "<EnvironmentBuildable><BuildableReference BlueprintName = \"{target}\" \
-                 ReferencedContainer = \"container:HelloiOS.xcodeproj\"/></EnvironmentBuildable>"
+                 BlueprintIdentifier = \"6BFD88639D005F6C34CDE519\" ReferencedContainer = \"container:HelloiOS.xcodeproj\"/></EnvironmentBuildable>"
             ),
         };
         let log = folder.join("log").display().to_string();
         let script = script.replace("LOG", &log).replace('"', "&quot;");
         format!(
             "<ExecutionAction ActionType = \"Any.ShellScriptAction\"><ActionContent \
-             title = \"{title}\" scriptText = \"{script}\">{target}</ActionContent>\
-             </ExecutionAction>"
+             title = \"{title}\" scriptText = \"{script}\" shellToInvoke = \"{shell}\">{target}\
+             </ActionContent></ExecutionAction>"
         )
+    };
+    let action =
+        |title: &str, script: &str, target: &str| action_in("/bin/sh", title, script, target);
+    let write_all = |name: &str, before: &str, after: &str, options: &str| {
+        let text = format!(
+            "<Scheme><BuildAction {options}><PreActions>{before}</PreActions><PostActions>{after}\
+             </PostActions><BuildActionEntries><BuildActionEntry><BuildableReference \
+             BlueprintName = \"HelloiOS\" ReferencedContainer = \"container:HelloiOS.xcodeproj\"/>\
+             </BuildActionEntry></BuildActionEntries></BuildAction></Scheme>"
+        );
+        std::fs::write(schemes.join(format!("{name}.xcscheme")), text).expect("a scheme");
     };
     let write = |name: &str, first: &str, options: &str| {
         let before = [
-            action("Make it", first, "HelloiOS"),
+            // The ID finds the target, because this name is an old one.
+            action("Make it", first, "Before"),
             action(
                 "No target",
                 "echo \"2 $SCHEME_NAME.$TARGET_NAME\" >> LOG",
@@ -284,14 +300,7 @@ fn a_scheme_runs_its_scripts_before_and_after() {
             ),
         ];
         let after = action("Then", "echo \"3 $LEVEL\" >> LOG", "HelloiOS");
-        let text = format!(
-            "<Scheme><BuildAction {options}><PreActions>{}</PreActions><PostActions>{after}\
-             </PostActions><BuildActionEntries><BuildActionEntry><BuildableReference \
-             BlueprintName = \"HelloiOS\" ReferencedContainer = \"container:HelloiOS.xcodeproj\"/>\
-             </BuildActionEntry></BuildActionEntries></BuildAction></Scheme>",
-            before.concat()
-        );
-        std::fs::write(schemes.join(format!("{name}.xcscheme")), text).expect("a scheme");
+        write_all(name, &before.concat(), &after, options);
     };
     let make = "echo \"1 $ACTION $PRODUCT_NAME $SCHEME_ACTION_NAME.\" >> LOG; \
                 echo 'LEVEL = high' > \"$PROJECT_DIR/Made.xcconfig\"";
@@ -309,12 +318,17 @@ fn a_scheme_runs_its_scripts_before_and_after() {
             .expect("runs");
         let log = std::fs::read_to_string(folder.join("log")).unwrap_or_default();
         let _ = std::fs::remove_file(folder.join("log"));
-        let errors = String::from_utf8_lossy(&output.stderr).into_owned();
-        (output.status.code(), log, errors)
+        let text = [output.stdout, output.stderr].map(|it| String::from_utf8(it).expect("text"));
+        (output.status.code(), log, text.concat())
     };
 
     let (code, log, errors) = run("clean", "Good");
-    let expected = "1 clean HelloiOS Make it.\n2 Good.\n3 high\n";
+    // The settings are read one time, before the first script.
+    let expected = "1 clean HelloiOS Make it.\n2 Good.\n3 \n";
+    assert_eq!((code, log.as_str()), (Some(0), expected), "{errors}");
+    std::fs::write(&made, include).expect("a file");
+    let (code, log, errors) = run("clean", "Good");
+    let expected = "1 clean HelloiOS Make it.\n2 Good.\n3 low\n";
     assert_eq!((code, log.as_str()), (Some(0), expected), "{errors}");
     // The next script also runs, and then nothing does.
     for action in ["clean", "build"] {
@@ -323,12 +337,32 @@ fn a_scheme_runs_its_scripts_before_and_after() {
         let message = "the script 'Make it' of the scheme 'Bad' failed: exit status: 3";
         assert!(errors.contains(message), "{errors}");
         assert!(!errors.contains("Swift Build"), "{errors}");
+        let end = format!("** {} FAILED **\n", action.to_uppercase());
+        assert!(errors.ends_with(&end), "{errors}");
     }
     let (code, log, _) = run("build", "Good");
     let expected = "1 build HelloiOS Make it.\n2 Good.\n";
     assert_eq!((code, log.as_str()), (Some(65), expected));
     let (code, log, _) = run("build", "Always");
     assert_eq!((code, log.as_str()), (Some(65), "2 Always.\n3 high\n"));
+
+    // A shell can have arguments or be empty, and its name is in the first line of the file.
+    let say = "sed 1q \"$0\" >> LOG; echo \"$-\" | tr -cd 'e\\n' >> LOG; echo quiet";
+    let shells = ["/bin/sh -e", "/usr/bin/env bash", "", "  "];
+    let before = shells.map(|it| action_in(it, "Shell", say, "HelloiOS"));
+    let bad = action("Bad", "echo out; echo err >&2; exit 1", "HelloiOS");
+    write_all("Shells", &before.concat(), &bad, "");
+    let (code, log, text) = run("clean", "Shells");
+    let expected = "#!/bin/sh -e\ne\n#!/usr/bin/env bash\n\n#!\n\n#!  \n\n";
+    assert_eq!((code, log.as_str()), (Some(65), expected), "{text}");
+    // Only what a script says that fails.
+    assert!(text.starts_with("out\nerr\n"), "{text}");
+
+    std::fs::write(schemes.join("Cut.xcscheme"), "<Scheme><BuildAction>").expect("a scheme");
+    let (code, _, errors) = run("clean", "Cut");
+    assert_eq!(code, Some(66));
+    assert!(errors.contains("Cut.xcscheme"), "{errors}");
+
     std::fs::remove_dir_all(&folder).expect("it is there");
 }
 

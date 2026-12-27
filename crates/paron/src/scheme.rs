@@ -46,10 +46,21 @@ pub struct Scripts {
 pub struct Script {
     pub title: String,
     pub text: String,
-    /// The program that reads it.
+    /// The program that reads it, with its arguments. Without one, it is `/bin/sh`.
     pub shell: String,
-    /// The target whose settings are in its environment, with the project as in [`BuildEntry`].
-    pub settings_from: Option<(Option<String>, String)>,
+    /// The target whose settings are in its environment.
+    pub settings_from: Option<Buildable>,
+}
+
+/// A target that a scheme names.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Buildable {
+    pub target: String,
+    /// The target's ID in its project. It is still right when the target has a new name.
+    pub identifier: Option<String>,
+    /// The project that has the target, from the folder of the project or workspace of the
+    /// scheme.
+    pub project: Option<String>,
 }
 
 /// One `<BuildActionEntry>` of a scheme.
@@ -88,12 +99,18 @@ pub fn scheme_directories(project: &Path) -> Vec<PathBuf> {
     dirs
 }
 
-/// Load a scheme by name, searching shared and personal directories.
-pub fn load(project: &Path, name: &str) -> Option<Scheme> {
+/// Load a scheme by name, searching shared and personal directories. A file that is damaged is an
+/// error.
+pub fn load(project: &Path, name: &str) -> Result<Option<Scheme>, String> {
+    let read = |path: &Path, text: &str| {
+        let scheme = parse(text, name);
+        let scheme = scheme.map_err(|error| format!("cannot read {}: {error}", path.display()));
+        scheme.map(Some)
+    };
     for directory in scheme_directories(project) {
         let candidate = directory.join(format!("{name}.xcscheme"));
         if let Ok(text) = std::fs::read_to_string(&candidate) {
-            return parse(&text, name).ok();
+            return read(&candidate, &text);
         }
         // A scheme file whose name does not match its `LastUpgradeVersion`-era
         // file name: match on the file's own name.
@@ -108,12 +125,12 @@ pub fn load(project: &Path, name: &str) -> Option<Scheme> {
                     continue;
                 }
                 if let Ok(text) = std::fs::read_to_string(&path) {
-                    return parse(&text, name).ok();
+                    return read(&path, &text);
                 }
             }
         }
     }
-    None
+    Ok(None)
 }
 
 /// Every scheme name a project offers.
@@ -143,7 +160,7 @@ pub fn names(project: &Path) -> Vec<String> {
 /// something else and for the extension that is the code of a watch app.
 pub fn names_with_targets(folder: &Path, project: &PbxProject) -> Vec<String> {
     let mut names = names(folder);
-    let schemes = names.iter().filter_map(|it| load(folder, it));
+    let schemes = names.iter().filter_map(|it| load(folder, it).ok()?);
     // A scheme can also build a target of another project, with the same name.
     let file = |it: &&Path| it.extension().is_some_and(|it| it == "xcodeproj");
     let own = folder.ancestors().find(file).unwrap_or(folder);
@@ -210,23 +227,27 @@ pub fn parse(text: &str, name: &str) -> Result<Scheme, String> {
 
 fn entry_of(entry: &Element) -> Option<BuildEntry> {
     let is_built_for = |action| entry.attribute(action) != Some("NO");
-    let (project, target) = target_in(entry)?;
+    let buildable = buildable_in(entry)?;
     Some(BuildEntry {
-        target,
-        project,
+        target: buildable.target,
+        project: buildable.project,
         build_for_running: is_built_for("buildForRunning"),
         build_for_archiving: is_built_for("buildForArchiving"),
         configuration: entry.attribute("buildConfiguration").map(str::to_string),
     })
 }
 
-/// The project and the target that the `<BuildableReference>` in an element names.
-fn target_in(element: &Element) -> Option<(Option<String>, String)> {
+/// The target that the `<BuildableReference>` in an element names.
+fn buildable_in(element: &Element) -> Option<Buildable> {
     let reference = element.child("BuildableReference")?;
     let project = reference.attribute("ReferencedContainer");
     let project = project.and_then(|it| it.strip_prefix("container:"));
-    let target = reference.attribute("BlueprintName")?;
-    Some((project.map(str::to_string), target.to_string()))
+    let identifier = reference.attribute("BlueprintIdentifier");
+    Some(Buildable {
+        target: reference.attribute("BlueprintName")?.to_string(),
+        identifier: identifier.map(str::to_string),
+        project: project.map(str::to_string),
+    })
 }
 
 fn scripts_of(action: &Element) -> Scripts {
@@ -246,8 +267,8 @@ fn scripts_of(action: &Element) -> Scripts {
             Some(Script {
                 title,
                 text: text("scriptText").unwrap_or_default(),
-                shell: text("shellToInvoke").unwrap_or_else(|| "/bin/sh".to_string()),
-                settings_from: content.child("EnvironmentBuildable").and_then(target_in),
+                shell: text("shellToInvoke").unwrap_or_default(),
+                settings_from: content.child("EnvironmentBuildable").and_then(buildable_in),
             })
         };
         actions.filter_map(script).collect()
@@ -337,7 +358,7 @@ mod tests {
             "ShellScriptAction",
             "<ActionContent title = \"One\" scriptText = \"a &amp;&amp; b&#10;c\nd\">\
              <EnvironmentBuildable><BuildableReference BlueprintName = \"App\" \
-             ReferencedContainer = \"container:App.xcodeproj\"/></EnvironmentBuildable>\
+             BlueprintIdentifier = \"AAAA\" ReferencedContainer = \"container:App.xcodeproj\"/></EnvironmentBuildable>\
              </ActionContent>",
         );
         let two = action(
@@ -356,8 +377,12 @@ mod tests {
             title: "One".to_string(),
             // A line break that has no number is a space in XML, and in Xcode.
             text: "a && b\nc d".to_string(),
-            shell: "/bin/sh".to_string(),
-            settings_from: Some((Some("App.xcodeproj".to_string()), "App".to_string())),
+            shell: String::new(),
+            settings_from: Some(Buildable {
+                target: "App".to_string(),
+                identifier: Some("AAAA".to_string()),
+                project: Some("App.xcodeproj".to_string()),
+            }),
         };
         let two = Script {
             title: "Two".to_string(),
@@ -464,9 +489,15 @@ mod tests {
         std::fs::create_dir_all(&shared).unwrap();
         std::fs::write(shared.join("App.xcscheme"), SAMPLE).unwrap();
         assert_eq!(names(&root), vec!["App".to_string()]);
-        let scheme = load(&root, "App").expect("loads");
+        let scheme = load(&root, "App").expect("loads").expect("is there");
         assert_eq!(scheme.build_entries.len(), 2);
-        assert!(load(&root, "Missing").is_none());
+        assert_eq!(load(&root, "Missing"), Ok(None));
+
+        std::fs::write(shared.join("Marked.xcscheme"), format!("\u{feff}{SAMPLE}")).unwrap();
+        assert!(load(&root, "Marked").expect("loads").is_some());
+        std::fs::write(shared.join("Cut.xcscheme"), &SAMPLE[..200]).unwrap();
+        let error = load(&root, "Cut").unwrap_err();
+        assert!(error.contains("Cut.xcscheme"), "{error}");
     }
 }
 
@@ -569,11 +600,11 @@ mod coverage {
         found.sort();
         assert_eq!(found, vec!["Personal".to_string(), "Shared".to_string()]);
         assert!(
-            load(&project, "Shared").is_some(),
+            load(&project, "Shared").expect("loads").is_some(),
             "shared scheme not found"
         );
         assert!(
-            load(&project, "Personal").is_some(),
+            load(&project, "Personal").expect("loads").is_some(),
             "personal scheme not found"
         );
     }

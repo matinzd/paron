@@ -194,22 +194,25 @@ code is in the repository, and SwiftLint makes none.
 ## The scripts of a scheme
 
 A scheme can have scripts before and after its build and its archive. `paron` runs them as
-`xcodebuild` does:
+`xcodebuild` does, but with fewer variables:
 
 * **When.** With `-scheme`, for `build`, `archive` and `clean`. An archive first has the scripts of the
   build, and then its own.
 * **Failures.** All scripts before the build run, and if one of them fails, the build does not start.
   The scripts after it run if the build is good, or if the scheme has `runPostActionsOnFailure`. A
-  script of the archive that fails changes nothing, but `paron` shows a warning.
+  script of the archive that fails changes nothing, but `paron` shows a warning. With `-quiet`, only
+  the output of a script that fails shows.
 * **Environment.** A script gets the settings of the target that the scheme names for it, as
-  `-showBuildSettings` shows them, so fewer than with Xcode. `SCHEME_NAME`, `SCHEME_ACTION_NAME`,
-  `WORKSPACE_PATH` and, after an archive, `ARCHIVE_PATH` and its folders are there too. The variables
-  about the device, such as `DEVICE_NAME`, are not.
-* **Shell.** `/bin/sh`, or the one that the scheme names. A first line such as `#!/usr/bin/python3` has
-  no effect. The script starts in the temporary folder.
+  `-showBuildSettings` shows them, so fewer than with Xcode: `PROJECT_DERIVED_FILE_DIR` is not there,
+  and the tools of Xcode are not at the front of `PATH`. They are read one time, before the first
+  script. A target that is not in the project gives no settings, with a warning. `SCHEME_NAME`,
+  `SCHEME_ACTION_NAME`, `WORKSPACE_PATH` and, after an archive, `ARCHIVE_PATH` and its folders are
+  there too. The variables about the device, such as `DEVICE_NAME`, are not.
+* **Shell.** `/bin/sh`, or the one that the scheme names, also with arguments. A first line such as
+  `#!/usr/bin/python3` has no effect. The script starts in the temporary folder.
 
-A script can write a file that the build needs, such as an `.xcconfig`. The scripts of the other actions,
-such as Run and Test, do not run.
+A script can write a file that the build needs, such as an `.xcconfig` or one that it includes. The
+scripts of the other actions, such as Run and Test, do not run.
 
 ## Swift packages
 

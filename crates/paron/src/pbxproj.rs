@@ -385,7 +385,8 @@ impl PbxProject {
                 });
             let file = file.filter(|it| !scope.is_before_build || it.exists());
             if let Some(path) = file {
-                for (key, value) in crate::xcconfig::read(&path).map_err(ResolveError::Xcconfig)? {
+                let entries = crate::xcconfig::read(&path, scope.is_before_build);
+                for (key, value) in entries.map_err(ResolveError::Xcconfig)? {
                     assignments.push(&key, &value, config_name, scope);
                 }
             }
