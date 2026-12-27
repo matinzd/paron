@@ -7,6 +7,8 @@
 //! identifier from one table to the other. Here the assets are numbered, so no two
 //! names can share one.
 
+use unicode_normalization::UnicodeNormalization;
+
 /// An asset an app can ask for by name.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Asset {
@@ -178,7 +180,8 @@ pub fn write(assets: &[Asset], minimum_os: &str) -> Result<Vec<u8>, String> {
                 .flat_map(|&(id, value)| [id as u16, value]),
         );
         Entry {
-            key: asset.name.as_bytes().to_vec(),
+            // iOS looks for the name in this form, whatever the app writes.
+            key: asset.name.nfd().collect::<String>().into_bytes(),
             value: shorts(&value),
         }
     });
@@ -679,6 +682,14 @@ mod tests {
                 shorts(&[0, 0, 4, 1, 85, 2, 181, 17, 2, 25, 5]),
             ]
         );
+    }
+
+    #[test]
+    fn an_accent_in_a_name_is_a_character_of_its_own() {
+        let data = write(&[image("caf\u{e9}", ONCE)], "17.0").expect("writes");
+        let car = Car::parse(&data).unwrap();
+        let names = entries(&car, &data, "FACETKEYS");
+        assert_eq!(names[0].0, "cafe\u{301}".as_bytes());
     }
 
     #[test]
