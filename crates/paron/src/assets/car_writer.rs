@@ -11,8 +11,8 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Asset {
     pub name: String,
-    /// The first one says what the asset is. An image set, a symbol set and a colour set of
-    /// the same name are one asset, in this order.
+    /// The first one says what the asset is. An image set, a data set, a symbol set and a
+    /// colour set of the same name are one asset, in this order.
     pub renditions: Vec<(Variant, Vec<u8>)>,
 }
 
@@ -23,6 +23,7 @@ pub enum Part {
     Vector = 42,
     /// One drawing of a symbol, for one weight and size.
     Glyph = 59,
+    /// Also the file of a data set.
     #[default]
     Image = 181,
     Color = 217,

@@ -121,7 +121,7 @@ prologue included. For a 4×4 image `actool` emits:
 | `0x18` | `BGRA` | pixel order; `GEPJ` for a JPEG file, `FIEH` for a HEIC file, ` GVS` for an SVG file, ` FDP` for a PDF file |
 | `0x1c` | `1` | colour space: `1` sRGB, `0` when the payload says |
 | `0x20` | `0` | — |
-| `0x24` | `12` | layout: `9` a vector, `12` an image, `1003` a part of an atlas, `1004` an atlas, `1009` a colour, `1010` the sizes of an icon, `1017` a drawing of a symbol |
+| `0x24` | `12` | layout: `9` a vector, `12` an image, `1003` a part of an atlas, `1004` an atlas, `1009` a colour, `1000` a data file, `1010` the sizes of an icon, `1017` a drawing of a symbol |
 | `0x28` | `sample.png` | the source file name, in 128 bytes that end with a zero |
 | `0xa8` | table | the attribute table below |
 | … | `MLEC` | the pixel payload below |
@@ -209,6 +209,28 @@ length in an SVG is in points, so `1in` is 72. The size of a PDF is its crop box
 not look at `Rotate` and `UserUnit`. The colours of a gradient in an SVG are mixed in the profile
 "Generic RGB", as `crates/vector/src/gradient.rs` explains.
 
+### A data file
+
+A data set has files for the app to read. Each one is a rendition with layout `1000`, format `DATA`
+(`ATAD` in the file), no size, the scale `100` and the colour space `0`. The name is
+`CoreStructuredImage` for each one, and the payload is `DWAR`, not compressed. Its key is the one of
+an image at 1x, so an image set of the same name must not have one: `actool` stops, and so does
+`paron`.
+
+Between the records `1004` and `1006` is `1005`, the type of the file: its length with a zero at the
+end, `0`, the text, and the zero. The type is `universal-type-identifier` in `Contents.json`, whatever
+it says. Without one it comes from the extension. The table
+[`file-types.tsv`](../crates/paron/src/assets/file-types.tsv) has what `actool` answers for the 795
+extensions that macOS and Xcode know, and `inventory types` writes it. For another extension, macOS
+makes a type from the text `1=<extension>`: `dyn.a`, and then a letter for every five bits. The letters
+are `abcdefghkmnpqrstuvwxyz0123456789`. `actool` also asks the other apps of the Mac for their types,
+which `paron` cannot know.
+
+Only the device, the memory, the graphics feature set and the display gamut choose a file. `actool`
+does not look at an appearance, a scale or a language. Of two files for the same case it takes the
+first one. A HEIC file is there twice, with `2` for attribute `25` in the second key, which is the same
+in everything else. `paron` writes it once.
+
 ### A symbol
 
 A symbol set has templates. A template is one SVG with a drawing for each weight and size: a group with
@@ -264,7 +286,7 @@ variables; a rewrite zero-fills it, and the result loads.
 appearance, `13` language, `12` scale, `15` device (`0` any, `1` iPhone,
 `2` iPad, `4` CarPlay, `6` the App Store), `16` screen size, `9` icon size (only when
 there is an icon), `24` gamut (`1` Display P3, only when there is such a rendition), `17`
-identifier, `1` element (`85`) and `2` part (`181` an image, `42` a vector, `59` a symbol, `217` a
+identifier, `1` element (`85`) and `2` part (`181` an image or a data file, `42` a vector, `59` a symbol, `217` a
 colour, `220` an icon, `218` the sizes of an icon).
 
 With a symbol there are three more: `26` weight (`1` Ultralight to `9` Black) and `27` size (`1` small to
@@ -297,8 +319,8 @@ known. It does not have to be: the system finds the identifier in `FACETKEYS` an
 for it in `RENDITIONS`, and never computes it. This was checked in the simulator with
 the fixture. Changed to another value in both tables, the copy of the keys included, the
 image loads; changed in only one, `imageNamed:` returns nil. So `car_writer` numbers the
-assets from 1, and two names never share an identifier. An image set, a symbol set and a colour set of
-the same name are one name with one identifier. Its part in `FACETKEYS` is the one of the first of
+assets from 1, and two names never share an identifier. An image set, a data set, a symbol set and a colour
+set of the same name are one name with one identifier. Its part in `FACETKEYS` is the one of the first of
 them, in this order.
 
 ### App icons

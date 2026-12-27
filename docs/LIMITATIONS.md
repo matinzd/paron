@@ -169,10 +169,12 @@ look in dark mode too, and the build prints a warning.
 
 ## Asset catalogues
 
-Image sets, symbol sets, colour sets and the app icon compile into an `Assets.car`. The build prints a
+Image sets, data sets, symbol sets, colour sets and the app icon compile into an `Assets.car`. The build prints a
 warning for each thing it leaves out. A damaged `Contents.json` stops the build.
 
-* **Data sets and sprite atlases.**
+* **Sprite atlases.**
+* **A file of a data set for one amount of memory, a graphics feature set or a display gamut.** It is
+  left out, with a warning.
 * **Some parts of a symbol**: a template with a gradient, a picture, `<use>`, `<defs>` or
   `<clipPath>`, a damaged path, a style that is not for a class (`path { }`), one with `!important`,
   and a length in per cent. The app SF Symbols does not write these. Also a template whose

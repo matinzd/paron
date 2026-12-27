@@ -63,6 +63,11 @@
     drop.contentMode = UIViewContentModeCenter;
     [controller.view addSubview:drop];
 
+    // And the data file, with its type.
+    NSDataAsset *levels = [[NSDataAsset alloc] initWithName:@"Levels"];
+    NSLog(@"data: %@ %@", levels.typeIdentifier,
+          levels ? [NSJSONSerialization JSONObjectWithData:levels.data options:0 error:nil] : nil);
+
     UILabel *label = [[UILabel alloc] initWithFrame:CGRectMake(20, 500, 335, 40)];
     // A literal, not NSLocalizedString: without a strings table the lookup returns
     // nil and the screen stays blank.

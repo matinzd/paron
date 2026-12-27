@@ -1,6 +1,8 @@
 //! `inventory`: what Apple's tools accept, and how much of it `paron` covers.
 //!
 //! `record` asks the installed Xcode and writes `apple.tsv`; it needs a Mac.
+//! `types` asks it for the type of each file extension, which `paron` writes into an
+//! `Assets.car`; it needs a Mac too, best one without other apps that declare types.
 //! `report` compiles the same small files with `paron` and writes
 //! `docs/COVERAGE.md`; it needs nothing of Apple's. `summary` prints only the tables
 //! of that file, for a CI run.
@@ -26,12 +28,16 @@ fn main() -> ExitCode {
     let words: Vec<&str> = arguments.iter().map(String::as_str).collect();
     let result = match words[..] {
         ["record"] => apple::record().and_then(|record| write(&recorded(), &record.write())),
+        ["types"] => read(&types_path())
+            .and_then(|table| apple::file_types(&table))
+            .and_then(|table| write(&types_path(), &table)),
         ["report"] => overview(report::render).and_then(|text| write(&report_path(), &text)),
         ["summary"] => overview(report::summary).map(|text| print!("{text}")),
         ["compare", folder, ref names @ ..] => compare::run(Path::new(folder), names),
-        _ => {
-            Err("usage: inventory record | report | summary | compare <folder> <apps>".to_string())
-        }
+        _ => Err(
+            "usage: inventory record | types | report | summary | compare <folder> <apps>"
+                .to_string(),
+        ),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -44,9 +50,7 @@ fn main() -> ExitCode {
 
 /// A text about what was recorded and what `paron` does now.
 fn overview(render: impl Fn(&Record, &Coverage) -> String) -> Result<String, String> {
-    let path = recorded();
-    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let record = Record::read(&text)?;
+    let record = Record::read(&read(&recorded())?)?;
     let coverage = Coverage::of(&record)?;
     Ok(render(&record, &coverage))
 }
@@ -57,6 +61,14 @@ fn recorded() -> PathBuf {
 
 fn report_path() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/COVERAGE.md")
+}
+
+fn types_path() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../paron/src/assets/file-types.tsv")
+}
+
+fn read(path: &Path) -> Result<String, String> {
+    std::fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))
 }
 
 fn write(path: &Path, text: &str) -> Result<(), String> {

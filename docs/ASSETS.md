@@ -37,7 +37,7 @@ A script phase of the project can do this too: it runs any command, so it can ge
 
 ## What an asset catalogue can have
 
-Image sets, symbol sets, colour sets and the app icon compile into an `Assets.car`:
+Image sets, data sets, symbol sets, colour sets and the app icon compile into an `Assets.car`:
 
 * PNG, JPEG and HEIC images, by scale and by device (iPhone, iPad, CarPlay), with
   rendering intents and with variants for light, dark and high contrast, in folders with
@@ -45,6 +45,8 @@ Image sets, symbol sets, colour sets and the app icon compile into an `Assets.ca
 * PDF and SVG images, which many apps use for icons. `paron` draws them at 1x, 2x and 3x, and
   stores the file too, as `actool` does. With `preserves-vector-representation`, the system can
   draw the file itself at a larger size.
+* Data files of any kind, which an app reads with `NSDataAsset`, by device. A file gets the type in
+  `Contents.json`, or else the one that macOS has for its extension, such as `public.json`.
 * Custom symbols: the templates that the app SF Symbols exports, of the versions 1 to 7. They have
   their weights and sizes, layers with colours, margins and rendering mode, and variants by device,
   appearance and direction of the language. The system makes the weights that a template does not
