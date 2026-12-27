@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>account.name</key>
+	<string>On My Device</string>
+	<key>arguments</key>
+	<string>X %@ %d</string>
+	<key>device by width</key>
+	<string>X %d</string>
+	<key>empty text</key>
+	<string>X</string>
+	<key>escaped</key>
+	<string>100%% "q"
+line</string>
+	<key>new device</key>
+	<string>X</string>
+	<key>nothing for iphone</key>
+	<string>X</string>
+	<key>only other</key>
+	<string>X</string>
+	<key>plural</key>
+	<string>clicks %d</string>
+	<key>plural of the second</key>
+	<string>%@ %d clicks</string>
+	<key>plural of two</key>
+	<string>%d %d</string>
+	<key>text beside</key>
+	<string>X</string>
+	<key>width by device</key>
+	<string>x</string>
+	<key>width by other device</key>
+	<string>x</string>
+</dict>
+</plist>

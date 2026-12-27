@@ -3,7 +3,7 @@
 //! A catalogue is JSON: a source language, and for each key the localisations it
 //! has, each holding either a string unit or a set of variations (plurals and
 //! device variants). What the system reads is the `.strings` file per language
-//! that `xcstrings` compiles it into — and plurals, which need more than
+//! that `xcstrings` compiles it into — and variations, which need more than
 //! key/value pairs, become `.stringsdict`.
 //!
 //! Only what can be compiled faithfully is compiled: a catalogue using something
@@ -12,18 +12,20 @@
 mod plural;
 mod specifiers;
 pub mod symbols;
+mod variations;
 
 use std::collections::BTreeMap;
 
 use crate::formats::json::Json;
 use crate::formats::plist::{Plist, PlistDict};
 use crate::formats::xmlplist::to_xml;
+use variations::Variations;
 
 /// A key's text per language: `(key, text)` pairs, grouped by language.
 type Entries = BTreeMap<String, Vec<(String, String)>>;
 
 /// The entries of the `.stringsdict` files, grouped by language.
-type PluralEntries = BTreeMap<String, Vec<(String, Plist)>>;
+type VariedEntries = BTreeMap<String, Vec<(String, Plist)>>;
 
 /// One compiled file: where it goes inside the bundle and its contents.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -60,7 +62,7 @@ pub fn compile(text: &str, table: &str, languages: &[&str]) -> Result<Compiled, 
     let _ = source_language;
 
     let mut plain: Entries = BTreeMap::new();
-    let mut plurals: PluralEntries = BTreeMap::new();
+    let mut varied: VariedEntries = BTreeMap::new();
     let mut warnings = Vec::new();
 
     for (key, entry) in strings {
@@ -86,18 +88,17 @@ pub fn compile(text: &str, table: &str, languages: &[&str]) -> Result<Compiled, 
                     "the '{key}' entry in {language} has substitutions, which this cannot compile"
                 ));
             }
-            if let Some(variations) = localization.get("variations") {
-                let cases = plural_cases(variations)
-                    .map_err(|error| format!("the '{key}' entry in {language} {error}"))?;
-                if cases.is_empty() {
-                    continue;
+            if localization.get("variations").is_some() {
+                let made = Variations::compile(language, key, localization)?;
+                warnings.extend(made.warnings);
+                if let Some(text) = made.fallback {
+                    let entries = plain.entry(language.clone()).or_default();
+                    entries.push((key.clone(), text));
                 }
-                let place = format!("({language}: {key})");
-                let (entry, warning) =
-                    plural::entry(&cases).map_err(|error| format!("{error} {place}"))?;
-                warnings.extend(warning.map(|it| format!("{it} {place}")));
-                let entries = plurals.entry(language.clone()).or_default();
-                entries.push((key.clone(), entry));
+                if !made.entries.is_empty() {
+                    let entries = varied.entry(language.clone()).or_default();
+                    entries.extend(made.entries);
+                }
                 continue;
             }
             if let Some(unit) = string_unit(localization) {
@@ -107,9 +108,7 @@ pub fn compile(text: &str, table: &str, languages: &[&str]) -> Result<Compiled, 
                     .push((key.clone(), unit));
                 continue;
             }
-            return Err(format!(
-                "the '{key}' entry in {language} is not a string or a plural this can compile"
-            ));
+            return Err(format!("the '{key}' entry in {language} has no text"));
         }
     }
 
@@ -125,7 +124,7 @@ pub fn compile(text: &str, table: &str, languages: &[&str]) -> Result<Compiled, 
             contents: text,
         });
     }
-    for (language, entries) in plurals {
+    for (language, entries) in varied {
         files.push(CompiledStrings {
             path: format!("{language}.lproj/{table}.stringsdict"),
             contents: to_xml(&Plist::Dict(PlistDict::from_entries(entries))),
@@ -140,30 +139,6 @@ fn string_unit(localization: &Json) -> Option<String> {
     unit.get("value")
         .and_then(|value| value.as_str())
         .map(specifiers::without_names)
-}
-
-/// The text for each case of a plural, such as `one` and `other`.
-///
-/// Xcode reads no other text of an entry that has variations.
-fn plural_cases(variations: &Json) -> Result<Vec<(String, String)>, String> {
-    let Json::Object(kinds) = variations else {
-        return Err("has damaged variations".to_string());
-    };
-    let mut cases = Vec::new();
-    for (kind, values) in kinds {
-        let ("plural", Json::Object(values)) = (kind.as_str(), values) else {
-            return Err(format!("varies by {kind}, which this cannot compile"));
-        };
-        for (case, value) in values {
-            let text = value
-                .get("stringUnit")
-                .and_then(|unit| unit.get("value"))
-                .and_then(Json::as_str)
-                .ok_or_else(|| format!("has no text for the plural case {case}"))?;
-            cases.push((case.clone(), text.to_string()));
-        }
-    }
-    Ok(cases)
 }
 
 /// Quote a `.strings` key or value. `.strings` accepts quoted strings, which is
@@ -272,37 +247,62 @@ mod tests {
         assert!(french.contents.contains("\"Hello\" = \"Bonjour\";"));
     }
 
-    /// `Plurals.xcstrings` and the files of Xcode 27.2 for it.
+    /// The catalogues and the files of Xcode 27.2 for them.
     #[test]
-    fn plurals_have_the_values_of_xcode() {
-        let folder = fixture("Plurals");
-        let read = |name: &str| std::fs::read(folder.join(name)).unwrap();
-        let text = String::from_utf8(read("Plurals.xcstrings")).unwrap();
-        let compiled = compile(&text, "Plurals", &[]).expect("compiles");
-        let paths: Vec<_> = compiled.files.iter().map(|it| it.path.as_str()).collect();
-        assert_eq!(
-            paths,
-            [
-                "de.lproj/Plurals.strings",
-                "de.lproj/Plurals.stringsdict",
-                "en.lproj/Plurals.stringsdict"
-            ]
-        );
-        for file in &compiled.files[1..] {
-            let made = parse_any(file.contents.as_bytes()).unwrap();
-            let expected = parse_any(&read(&file.path)).unwrap();
-            let (Plist::Dict(made), Plist::Dict(expected)) = (made, expected) else {
-                panic!("no dictionaries");
-            };
-            assert_eq!(made.keys(), expected.keys());
-            for (key, value) in expected.entries() {
-                assert_eq!(made.get(key), Some(value), "{key}");
+    fn variations_have_the_values_of_xcode() {
+        for (table, expected_paths) in [
+            (
+                "Plurals",
+                vec![
+                    "de.lproj/Plurals.strings",
+                    "de.lproj/Plurals.stringsdict",
+                    "en.lproj/Plurals.stringsdict",
+                ],
+            ),
+            (
+                "TextVariations",
+                vec![
+                    "de.lproj/TextVariations.strings",
+                    "en.lproj/TextVariations.strings",
+                    "fr.lproj/TextVariations.strings",
+                    "de.lproj/TextVariations.stringsdict",
+                    "en.lproj/TextVariations.stringsdict",
+                ],
+            ),
+        ] {
+            let folder = fixture(table);
+            let read = |name: &str| std::fs::read(folder.join(name)).unwrap();
+            let text = String::from_utf8(read(&format!("{table}.xcstrings"))).unwrap();
+            let compiled = compile(&text, table, &[]).expect("compiles");
+            let paths: Vec<_> = compiled.files.iter().map(|it| it.path.as_str()).collect();
+            assert_eq!(paths, expected_paths);
+            for file in &compiled.files {
+                // Ours is a list of pairs, and the one of Xcode a property list.
+                let made = match file.path.ends_with(".strings") {
+                    true => format!("{{{}}}", file.contents),
+                    false => file.contents.clone(),
+                };
+                let made = parse_any(made.as_bytes()).unwrap();
+                let expected = parse_any(&read(&file.path)).unwrap();
+                let (Plist::Dict(made), Plist::Dict(expected)) = (made, expected) else {
+                    panic!("no dictionaries");
+                };
+                let sorted = |it: &PlistDict| {
+                    let mut keys: Vec<_> =
+                        it.entries().iter().map(|(key, _)| key.clone()).collect();
+                    keys.sort();
+                    keys
+                };
+                assert_eq!(sorted(&made), sorted(&expected), "{}", file.path);
+                for (key, value) in expected.entries() {
+                    assert_eq!(made.get(key), Some(value), "{key}");
+                }
             }
+            let warnings = String::from_utf8(read("warnings.txt")).unwrap();
+            let mut made = compiled.warnings;
+            made.sort();
+            assert_eq!(made, warnings.lines().collect::<Vec<_>>());
         }
-        let warnings = String::from_utf8(read("warnings.txt")).unwrap();
-        let mut made = compiled.warnings;
-        made.sort();
-        assert_eq!(made, warnings.lines().collect::<Vec<_>>());
     }
 
     #[test]
@@ -333,21 +333,54 @@ mod tests {
             );
             compile(&text, "Localizable", &[])
         };
+        let x = r#"{"stringUnit":{"value":"%d x"}}"#;
+        let plural = format!(r#"{{"variations":{{"plural":{{"other":{x}}}}}}}"#);
+        let device = format!(r#"{{"variations":{{"device":{{"ipad":{x},"other":{x}}}}}}}"#);
         for (variations, expected) in [
             (
-                r#"{"plural":{"other":{"stringUnit":{"value":"%d"}}},"device":{}}"#,
-                "varies by device",
+                format!(r#"{{"plural":{{"other":{x}}},"device":{{"other":{x}}}}}"#),
+                "varies by device and by plural at once (en: k)",
             ),
-            (r#"{"width":{}}"#, "varies by width"),
             (
-                r#"{"plural":{"one":{"variations":{}}}}"#,
-                "no text for the plural case one",
+                r#"{"plural":{"one":{"variations":{}}}}"#.to_string(),
+                "plural case one cannot be further varied (en: k)",
             ),
+            (
+                format!(r#"{{"device":{{"other":{plural}}}}}"#),
+                "Fallback value cannot be further varied (en: k|==|device.other)",
+            ),
+            (
+                format!(r#"{{"device":{{"iphone":{device}}}}}"#),
+                "cannot be varied by device more than once (en: k)",
+            ),
+            (
+                format!(r#"{{"width":{{"20":{device},"40":{device}}}}}"#),
+                "multiple fallback values",
+            ),
+            (
+                r#"{"device":{"iphone":{}}}"#.to_string(),
+                "no text (en: k|==|device.iphone)",
+            ),
+            (
+                r##"{"device":{"iphone":{"stringUnit":{"value":"%#@b@"}}}}"##.to_string(),
+                "undefined substitution 'b' (en: k|==|device.iphone)",
+            ),
+            (
+                format!(r#"{{"width":{{"wide":{x}}}}}"#),
+                "'wide' is no width",
+            ),
+            (
+                format!(r#"{{"colour":{{"red":{x}}}}}"#),
+                "by colour (en: k)",
+            ),
+            (r#"{"device":[]}"#.to_string(), "damaged"),
+            ("[]".to_string(), "damaged"),
         ] {
-            let error = compiled(variations).expect_err("refused");
+            let error = compiled(&variations).expect_err("refused");
             assert!(error.contains(expected), "{error}");
         }
         assert_eq!(compiled("{}"), Ok(Compiled::default()));
+        assert_eq!(compiled(r#"{"width":{}}"#), Ok(Compiled::default()));
     }
 
     #[test]
@@ -361,18 +394,9 @@ mod tests {
     }
 
     #[test]
-    fn an_entry_this_cannot_compile_is_refused() {
-        let text = r#"{
-          "strings" : {
-            "Width" : {
-              "localizations" : {
-                "en" : { "variations" : { "device" : { "iphone" : { "stringUnit" : { "value" : "Narrow" } } } } }
-              }
-            }
-          }
-        }"#;
-        let error =
-            compile(text, "Localizable", &[]).expect_err("device variations are not compiled");
-        assert!(error.contains("Width"), "unhelpful error: {error}");
+    fn an_entry_without_a_text_is_refused() {
+        let text = r#"{"strings":{"Empty":{"localizations":{"en":{}}}}}"#;
+        let error = compile(text, "Localizable", &[]).expect_err("no text");
+        assert!(error.contains("'Empty' entry in en has no text"), "{error}");
     }
 }

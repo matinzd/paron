@@ -1,0 +1,303 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>account.name</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>appletv</key>
+			<string>On My Apple TV</string>
+			<key>applevision</key>
+			<string>On My Apple Vision</string>
+			<key>applewatch</key>
+			<string>On My Apple Watch</string>
+			<key>ipad</key>
+			<string>On My iPad</string>
+			<key>iphone</key>
+			<string>On My iPhone</string>
+			<key>ipod</key>
+			<string>On My iPod</string>
+			<key>mac</key>
+			<string>On My Mac</string>
+		</dict>
+	</dict>
+	<key>arguments</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<string>P %@ %d</string>
+		</dict>
+	</dict>
+	<key>device by width</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<dict>
+				<key>NSStringVariableWidthRuleType</key>
+				<dict>
+					<key>20</key>
+					<string>device by width|==|device.iphone.width.20</string>
+					<key>40</key>
+					<string>ab %d</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>device by width|==|device.iphone.width.20</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d a</string>
+			<key>other</key>
+			<string>%d as</string>
+		</dict>
+	</dict>
+	<key>empty text</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<string></string>
+		</dict>
+	</dict>
+	<key>escaped</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<string>100%</string>
+		</dict>
+	</dict>
+	<key>new device</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<string>P</string>
+			<key>toaster</key>
+			<string>Q</string>
+		</dict>
+	</dict>
+	<key>no other device</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<string>A</string>
+			<key>iphone</key>
+			<string>P</string>
+		</dict>
+	</dict>
+	<key>nothing for iphone</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict/>
+	</dict>
+	<key>nothing for other</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<string>P</string>
+		</dict>
+	</dict>
+	<key>only other</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict/>
+	</dict>
+	<key>plural</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>d</string>
+					<key>one</key>
+					<string>%d tap</string>
+					<key>other</key>
+					<string>%d taps</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>plural of the second</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%2$#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>d</string>
+					<key>one</key>
+					<string>%1$@ %2$d tap</string>
+					<key>other</key>
+					<string>%1$@ %2$d taps</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>plural of two</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>d</string>
+					<key>one</key>
+					<string>%d %d tap</string>
+					<key>other</key>
+					<string>%d %d taps</string>
+				</dict>
+			</dict>
+			<key>iphone</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>d</string>
+					<key>one</key>
+					<string>%d %d tap</string>
+					<key>other</key>
+					<string>%d %d taps</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>text beside</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<string>P</string>
+		</dict>
+	</dict>
+	<key>width</key>
+	<dict>
+		<key>NSStringVariableWidthRuleType</key>
+		<dict>
+			<key>20</key>
+			<string>a</string>
+			<key>40</key>
+			<string>ab</string>
+		</dict>
+	</dict>
+	<key>width by device</key>
+	<dict>
+		<key>NSStringVariableWidthRuleType</key>
+		<dict>
+			<key>20</key>
+			<string>width by device|==|width.20</string>
+			<key>40</key>
+			<string>ab</string>
+		</dict>
+	</dict>
+	<key>width by device|==|width.20</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<string>p</string>
+		</dict>
+	</dict>
+	<key>width by other device</key>
+	<dict>
+		<key>NSStringVariableWidthRuleType</key>
+		<dict>
+			<key>20</key>
+			<string>width by other device|==|width.20</string>
+			<key>40</key>
+			<string>ab</string>
+		</dict>
+	</dict>
+	<key>width by other device|==|width.20</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict/>
+	</dict>
+	<key>width with nothing</key>
+	<dict>
+		<key>NSStringVariableWidthRuleType</key>
+		<dict>
+			<key>40</key>
+			<string>a</string>
+		</dict>
+	</dict>
+	<key>width with plurals</key>
+	<dict>
+		<key>NSStringVariableWidthRuleType</key>
+		<dict>
+			<key>20</key>
+			<string>width with plurals|==|width.20</string>
+			<key>40</key>
+			<string>width with plurals|==|width.40</string>
+		</dict>
+	</dict>
+	<key>width with plurals|==|width.20</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d a</string>
+			<key>other</key>
+			<string>%d as</string>
+		</dict>
+	</dict>
+	<key>width with plurals|==|width.40</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d ab</string>
+			<key>other</key>
+			<string>%d abs</string>
+		</dict>
+	</dict>
+</dict>
+</plist>
