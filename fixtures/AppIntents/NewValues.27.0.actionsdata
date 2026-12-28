@@ -1,0 +1,2817 @@
+{
+  "actions" : {
+    "Attach" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.Attach",
+      "identifier" : "Attach",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "1m6AttachV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "1m6AttachV",
+      "openAppWhenRun" : false,
+      "outputFlags" : 0,
+      "parameters" : [
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "attachment",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Attachment"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "alternative" : {
+              "wrapper" : {
+                "appEnumIdentifier" : "AttachmentCases",
+                "memberValueTypes" : [
+                  {
+                    "intents" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 12
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 12
+                      }
+                    }
+                  },
+                  {
+                    "intents" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 3
+                      }
+                    }
+                  },
+                  {
+                    "entity" : {
+                      "wrapper" : {
+                        "codable" : {
+                          "availabilityAnnotations" : {
+                            "LNPlatformNameIOS" : {
+                              "introducedVersion" : "26.0"
+                            },
+                            "LNPlatformNameMACOS" : {
+                              "introducedVersion" : "26.0"
+                            },
+                            "LNPlatformNameTVOS" : {
+                              "introducedVersion" : "26.0"
+                            },
+                            "LNPlatformNameVISIONOS" : {
+                              "introducedVersion" : "26.0"
+                            },
+                            "LNPlatformNameWATCHOS" : {
+                              "introducedVersion" : "26.0"
+                            }
+                          },
+                          "contentTypeIdentifier" : "com.apple.Foundation.Duration",
+                          "mangledTypeName" : "s8DurationV"
+                        },
+                        "typeName" : "Swift.Duration"
+                      }
+                    }
+                  },
+                  {
+                    "array" : {
+                      "wrapper" : {
+                        "capabilities" : 3,
+                        "memberValueType" : {
+                          "intents" : {
+                            "wrapper" : {
+                              "typeIdentifier" : 12
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "array" : {
+                      "wrapper" : {
+                        "capabilities" : 0,
+                        "memberValueType" : {
+                          "primitive" : {
+                            "wrapper" : {
+                              "typeIdentifier" : 0
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "entity" : {
+                      "wrapper" : {
+                        "typeName" : "Document"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 1,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "document",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Document"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyFileSupportedTypes",
+            {
+              "array" : {
+                "elements" : [
+                  {
+                    "string" : {
+                      "wrapper" : "com.adobe.pdf"
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "valueType" : {
+            "entity" : {
+              "wrapper" : {
+                "typeName" : "Document"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 1,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "documents",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Documents"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "entity" : {
+                    "wrapper" : {
+                      "typeName" : "Document"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 1,
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "systemProtocols" : [
+
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Attach"
+      },
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "Lengths" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.Lengths",
+      "identifier" : "Lengths",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "1m7LengthsV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "1m7LengthsV",
+      "openAppWhenRun" : false,
+      "outputFlags" : 0,
+      "outputType" : {
+        "array" : {
+          "wrapper" : {
+            "capabilities" : 3,
+            "memberValueType" : {
+              "entity" : {
+                "wrapper" : {
+                  "codable" : {
+                    "availabilityAnnotations" : {
+                      "LNPlatformNameIOS" : {
+                        "introducedVersion" : "26.0"
+                      },
+                      "LNPlatformNameMACOS" : {
+                        "introducedVersion" : "26.0"
+                      },
+                      "LNPlatformNameTVOS" : {
+                        "introducedVersion" : "26.0"
+                      },
+                      "LNPlatformNameVISIONOS" : {
+                        "introducedVersion" : "26.0"
+                      },
+                      "LNPlatformNameWATCHOS" : {
+                        "introducedVersion" : "26.0"
+                      }
+                    },
+                    "contentTypeIdentifier" : "com.apple.Foundation.Duration",
+                    "mangledTypeName" : "s8DurationV"
+                  },
+                  "typeName" : "Swift.Duration"
+                }
+              }
+            }
+          }
+        }
+      },
+      "parameters" : [
+
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 1,
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "systemProtocols" : [
+
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Lengths"
+      },
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "Plan" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.Plan",
+      "identifier" : "Plan",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "1m4PlanV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "1m4PlanV",
+      "openAppWhenRun" : false,
+      "outputFlags" : 0,
+      "parameters" : [
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "name",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Name"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "entity" : {
+              "wrapper" : {
+                "codable" : {
+                  "availabilityAnnotations" : {
+                    "LNPlatformNameIOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameMACOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameTVOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameVISIONOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameWATCHOS" : {
+                      "introducedVersion" : "26.0"
+                    }
+                  },
+                  "contentTypeIdentifier" : "com.apple.Foundation.PersonNameComponents",
+                  "mangledTypeName" : "10Foundation20PersonNameComponentsV"
+                },
+                "typeName" : "Foundation.PersonNameComponents"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 2,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "author",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Author"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "entity" : {
+              "wrapper" : {
+                "codable" : {
+                  "availabilityAnnotations" : {
+                    "LNPlatformNameIOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameMACOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameTVOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameVISIONOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameWATCHOS" : {
+                      "introducedVersion" : "26.0"
+                    }
+                  },
+                  "contentTypeIdentifier" : "com.apple.Foundation.PersonNameComponents",
+                  "mangledTypeName" : "10Foundation20PersonNameComponentsV"
+                },
+                "typeName" : "Foundation.PersonNameComponents"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "rule",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Rule"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "foundation" : {
+              "wrapper" : {
+                "typeIdentifier" : 0
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 2,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "daily",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Daily"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "foundation" : {
+              "wrapper" : {
+                "typeIdentifier" : 0
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 2,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "rules",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Rules"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "foundation" : {
+                    "wrapper" : {
+                      "typeIdentifier" : 0
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "place",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Place"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "entity" : {
+              "wrapper" : {
+                "system" : {
+                  "bundleIdentifier" : "com.apple.-GeoToolbox-AppIntents",
+                  "contentTypeIdentifier" : "com.apple.GeoToolbox.PlaceDescriptor"
+                },
+                "typeName" : "GeoToolbox.PlaceDescriptorEntity"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "places",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Places"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "array" : {
+                "elements" : [
+
+                ]
+              }
+            }
+          ],
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "entity" : {
+                    "wrapper" : {
+                      "system" : {
+                        "bundleIdentifier" : "com.apple.-GeoToolbox-AppIntents",
+                        "contentTypeIdentifier" : "com.apple.GeoToolbox.PlaceDescriptor"
+                      },
+                      "typeName" : "GeoToolbox.PlaceDescriptorEntity"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 2,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "home",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Home"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "entity" : {
+              "wrapper" : {
+                "system" : {
+                  "bundleIdentifier" : "com.apple.-GeoToolbox-AppIntents",
+                  "contentTypeIdentifier" : "com.apple.GeoToolbox.PlaceDescriptor"
+                },
+                "typeName" : "GeoToolbox.PlaceDescriptorEntity"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "link",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Link"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "entity" : {
+              "wrapper" : {
+                "system" : {
+                  "bundleIdentifier" : "com.apple.LinkPresentation.-LinkPresentation-AppIntents",
+                  "contentTypeIdentifier" : "com.apple.LinkPresentation.LinkMetadata"
+                },
+                "typeName" : "LinkPresentation.LinkMetadataEntity"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : true,
+          "name" : "links",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Links"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "entity" : {
+                    "wrapper" : {
+                      "system" : {
+                        "bundleIdentifier" : "com.apple.LinkPresentation.-LinkPresentation-AppIntents",
+                        "contentTypeIdentifier" : "com.apple.LinkPresentation.LinkMetadata"
+                      },
+                      "typeName" : "LinkPresentation.LinkMetadataEntity"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 1,
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "systemProtocols" : [
+
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Plan"
+      },
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "ReadNotes" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.ReadNotes",
+      "identifier" : "ReadNotes",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "1m9ReadNotesV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "1m9ReadNotesV",
+      "openAppWhenRun" : false,
+      "outputFlags" : 0,
+      "parameters" : [
+        {
+          "capabilities" : 2,
+          "dynamicOptionsSupport" : 1,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "note",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Note"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "entity" : {
+              "wrapper" : {
+                "typeName" : "Note"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 2,
+          "dynamicOptionsSupport" : 1,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "some",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Some"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "entity" : {
+                    "wrapper" : {
+                      "typeName" : "Note"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 1,
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "systemProtocols" : [
+
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "ReadNotes"
+      },
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "Share" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.Share",
+      "identifier" : "Share",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "1m5ShareV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "1m5ShareV",
+      "openAppWhenRun" : false,
+      "outputFlags" : 0,
+      "parameters" : [
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "image",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "intents" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 12
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Image"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyFileSupportedTypes",
+            {
+              "array" : {
+                "elements" : [
+                  {
+                    "string" : {
+                      "wrapper" : "public.image"
+                    }
+                  },
+                  {
+                    "string" : {
+                      "wrapper" : "com.adobe.pdf"
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "valueType" : {
+            "intents" : {
+              "wrapper" : {
+                "typeIdentifier" : 12
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "own",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Own"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyFileSupportedTypes",
+            {
+              "array" : {
+                "elements" : [
+                  {
+                    "string" : {
+                      "wrapper" : "com.example.note"
+                    }
+                  },
+                  {
+                    "string" : {
+                      "wrapper" : "com.example.a"
+                    }
+                  },
+                  {
+                    "string" : {
+                      "wrapper" : "com.example.b"
+                    }
+                  }
+                ]
+              }
+            },
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "array" : {
+                "elements" : [
+
+                ]
+              }
+            }
+          ],
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "intents" : {
+                    "wrapper" : {
+                      "typeIdentifier" : 12
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : true,
+          "name" : "other",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "intents" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 12
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Other"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyFileSupportedTypes",
+            {
+              "array" : {
+                "elements" : [
+                  {
+                    "string" : {
+                      "wrapper" : "txt"
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "valueType" : {
+            "intents" : {
+              "wrapper" : {
+                "typeIdentifier" : 12
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "anything",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "intents" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 12
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Anything"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "intents" : {
+              "wrapper" : {
+                "typeIdentifier" : 12
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "mail",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Mail"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyPersonParameterMode",
+            {
+              "string" : {
+                "wrapper" : "email"
+              }
+            }
+          ],
+          "valueType" : {
+            "intents" : {
+              "wrapper" : {
+                "typeIdentifier" : 3
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : true,
+          "name" : "group",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Group"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyCollectionSizes",
+            {
+              "collectionSizes" : {
+                "sizes" : {
+                  "*" : {
+                    "max" : 3,
+                    "min" : 3
+                  }
+                }
+              }
+            },
+            "LNValueTypeMetadataKeyPersonParameterMode",
+            {
+              "string" : {
+                "wrapper" : "emailOrPhone"
+              }
+            }
+          ],
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "intents" : {
+                    "wrapper" : {
+                      "typeIdentifier" : 3
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "nobody",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Nobody"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "array" : {
+                "elements" : [
+
+                ]
+              }
+            }
+          ],
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "intents" : {
+                    "wrapper" : {
+                      "typeIdentifier" : 3
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 2,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "someone",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Someone"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyPersonParameterMode",
+            {
+              "string" : {
+                "wrapper" : "contact"
+              }
+            }
+          ],
+          "valueType" : {
+            "intents" : {
+              "wrapper" : {
+                "typeIdentifier" : 3
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "phone",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Phone"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyPersonParameterMode",
+            {
+              "string" : {
+                "wrapper" : "phone"
+              }
+            }
+          ],
+          "valueType" : {
+            "intents" : {
+              "wrapper" : {
+                "typeIdentifier" : 3
+              }
+            }
+          }
+        }
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 1,
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "systemProtocols" : [
+
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Share"
+      },
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "Wait" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.Wait",
+      "identifier" : "Wait",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "1m4WaitV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "1m4WaitV",
+      "openAppWhenRun" : false,
+      "outputFlags" : 0,
+      "parameters" : [
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "time",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Time"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "entity" : {
+              "wrapper" : {
+                "codable" : {
+                  "availabilityAnnotations" : {
+                    "LNPlatformNameIOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameMACOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameTVOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameVISIONOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameWATCHOS" : {
+                      "introducedVersion" : "26.0"
+                    }
+                  },
+                  "contentTypeIdentifier" : "com.apple.Foundation.Duration",
+                  "mangledTypeName" : "s8DurationV"
+                },
+                "typeName" : "Swift.Duration"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : true,
+          "name" : "times",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Times"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyMeasurementDefaultUnitSymbol",
+            {
+              "string" : {
+                "wrapper" : "hours"
+              }
+            }
+          ],
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "entity" : {
+                    "wrapper" : {
+                      "codable" : {
+                        "availabilityAnnotations" : {
+                          "LNPlatformNameIOS" : {
+                            "introducedVersion" : "26.0"
+                          },
+                          "LNPlatformNameMACOS" : {
+                            "introducedVersion" : "26.0"
+                          },
+                          "LNPlatformNameTVOS" : {
+                            "introducedVersion" : "26.0"
+                          },
+                          "LNPlatformNameVISIONOS" : {
+                            "introducedVersion" : "26.0"
+                          },
+                          "LNPlatformNameWATCHOS" : {
+                            "introducedVersion" : "26.0"
+                          }
+                        },
+                        "contentTypeIdentifier" : "com.apple.Foundation.Duration",
+                        "mangledTypeName" : "s8DurationV"
+                      },
+                      "typeName" : "Swift.Duration"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "unit",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Unit"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyMeasurementDefaultUnitSymbol",
+            {
+              "string" : {
+                "wrapper" : "picoseconds"
+              }
+            }
+          ],
+          "valueType" : {
+            "entity" : {
+              "wrapper" : {
+                "codable" : {
+                  "availabilityAnnotations" : {
+                    "LNPlatformNameIOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameMACOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameTVOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameVISIONOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameWATCHOS" : {
+                      "introducedVersion" : "26.0"
+                    }
+                  },
+                  "contentTypeIdentifier" : "com.apple.Foundation.Duration",
+                  "mangledTypeName" : "s8DurationV"
+                },
+                "typeName" : "Swift.Duration"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "seconds",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Seconds"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyMeasurementUnitType",
+            {
+              "string" : {
+                "wrapper" : "seconds"
+              }
+            },
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "double" : {
+                "wrapper" : 5
+              }
+            },
+            "LNValueTypeMetadataKeyMeasurementDefaultUnitSymbol",
+            {
+              "string" : {
+                "wrapper" : "seconds"
+              }
+            }
+          ],
+          "valueType" : {
+            "entity" : {
+              "wrapper" : {
+                "codable" : {
+                  "availabilityAnnotations" : {
+                    "LNPlatformNameIOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameMACOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameTVOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameVISIONOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameWATCHOS" : {
+                      "introducedVersion" : "26.0"
+                    }
+                  },
+                  "contentTypeIdentifier" : "com.apple.Foundation.Duration",
+                  "mangledTypeName" : "s8DurationV"
+                },
+                "typeName" : "Swift.Duration"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "milli",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Milli"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyMeasurementUnitType",
+            {
+              "string" : {
+                "wrapper" : "milliseconds"
+              }
+            },
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "double" : {
+                "wrapper" : 1.5
+              }
+            }
+          ],
+          "valueType" : {
+            "entity" : {
+              "wrapper" : {
+                "codable" : {
+                  "availabilityAnnotations" : {
+                    "LNPlatformNameIOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameMACOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameTVOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameVISIONOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameWATCHOS" : {
+                      "introducedVersion" : "26.0"
+                    }
+                  },
+                  "contentTypeIdentifier" : "com.apple.Foundation.Duration",
+                  "mangledTypeName" : "s8DurationV"
+                },
+                "typeName" : "Swift.Duration"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : true,
+          "name" : "micro",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Micro"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyMeasurementUnitType",
+            {
+              "string" : {
+                "wrapper" : "microseconds"
+              }
+            },
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "double" : {
+                "wrapper" : -16
+              }
+            }
+          ],
+          "valueType" : {
+            "entity" : {
+              "wrapper" : {
+                "codable" : {
+                  "availabilityAnnotations" : {
+                    "LNPlatformNameIOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameMACOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameTVOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameVISIONOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameWATCHOS" : {
+                      "introducedVersion" : "26.0"
+                    }
+                  },
+                  "contentTypeIdentifier" : "com.apple.Foundation.Duration",
+                  "mangledTypeName" : "s8DurationV"
+                },
+                "typeName" : "Swift.Duration"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 2,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "nano",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Nano"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "entity" : {
+              "wrapper" : {
+                "codable" : {
+                  "availabilityAnnotations" : {
+                    "LNPlatformNameIOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameMACOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameTVOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameVISIONOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameWATCHOS" : {
+                      "introducedVersion" : "26.0"
+                    }
+                  },
+                  "contentTypeIdentifier" : "com.apple.Foundation.Duration",
+                  "mangledTypeName" : "s8DurationV"
+                },
+                "typeName" : "Swift.Duration"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "parts",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Parts"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyMeasurementUnitType",
+            {
+              "array" : {
+                "elements" : [
+                  {
+                    "string" : {
+                      "wrapper" : "seconds"
+                    }
+                  },
+                  {
+                    "string" : {
+                      "wrapper" : "attoseconds"
+                    }
+                  }
+                ]
+              }
+            },
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "array" : {
+                "elements" : [
+                  {
+                    "double" : {
+                      "wrapper" : 5
+                    }
+                  },
+                  {
+                    "double" : {
+                      "wrapper" : 7
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "valueType" : {
+            "entity" : {
+              "wrapper" : {
+                "codable" : {
+                  "availabilityAnnotations" : {
+                    "LNPlatformNameIOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameMACOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameTVOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameVISIONOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameWATCHOS" : {
+                      "introducedVersion" : "26.0"
+                    }
+                  },
+                  "contentTypeIdentifier" : "com.apple.Foundation.Duration",
+                  "mangledTypeName" : "s8DurationV"
+                },
+                "typeName" : "Swift.Duration"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 2,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "zero",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Zero"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "entity" : {
+              "wrapper" : {
+                "codable" : {
+                  "availabilityAnnotations" : {
+                    "LNPlatformNameIOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameMACOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameTVOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameVISIONOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameWATCHOS" : {
+                      "introducedVersion" : "26.0"
+                    }
+                  },
+                  "contentTypeIdentifier" : "com.apple.Foundation.Duration",
+                  "mangledTypeName" : "s8DurationV"
+                },
+                "typeName" : "Swift.Duration"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 2,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "own",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Own"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "entity" : {
+              "wrapper" : {
+                "codable" : {
+                  "availabilityAnnotations" : {
+                    "LNPlatformNameIOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameMACOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameTVOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameVISIONOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameWATCHOS" : {
+                      "introducedVersion" : "26.0"
+                    }
+                  },
+                  "contentTypeIdentifier" : "com.apple.Foundation.Duration",
+                  "mangledTypeName" : "s8DurationV"
+                },
+                "typeName" : "Swift.Duration"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 2,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "hours",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Hours"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "entity" : {
+              "wrapper" : {
+                "codable" : {
+                  "availabilityAnnotations" : {
+                    "LNPlatformNameIOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameMACOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameTVOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameVISIONOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameWATCHOS" : {
+                      "introducedVersion" : "26.0"
+                    }
+                  },
+                  "contentTypeIdentifier" : "com.apple.Foundation.Duration",
+                  "mangledTypeName" : "s8DurationV"
+                },
+                "typeName" : "Swift.Duration"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 2,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "made",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Made"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "entity" : {
+              "wrapper" : {
+                "codable" : {
+                  "availabilityAnnotations" : {
+                    "LNPlatformNameIOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameMACOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameTVOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameVISIONOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameWATCHOS" : {
+                      "introducedVersion" : "26.0"
+                    }
+                  },
+                  "contentTypeIdentifier" : "com.apple.Foundation.Duration",
+                  "mangledTypeName" : "s8DurationV"
+                },
+                "typeName" : "Swift.Duration"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "known",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Known"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "entity" : {
+              "wrapper" : {
+                "codable" : {
+                  "availabilityAnnotations" : {
+                    "LNPlatformNameIOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameMACOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameTVOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameVISIONOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameWATCHOS" : {
+                      "introducedVersion" : "26.0"
+                    }
+                  },
+                  "contentTypeIdentifier" : "com.apple.Foundation.Duration",
+                  "mangledTypeName" : "s8DurationV"
+                },
+                "typeName" : "Swift.Duration"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 2,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "list",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "List"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "entity" : {
+                    "wrapper" : {
+                      "codable" : {
+                        "availabilityAnnotations" : {
+                          "LNPlatformNameIOS" : {
+                            "introducedVersion" : "26.0"
+                          },
+                          "LNPlatformNameMACOS" : {
+                            "introducedVersion" : "26.0"
+                          },
+                          "LNPlatformNameTVOS" : {
+                            "introducedVersion" : "26.0"
+                          },
+                          "LNPlatformNameVISIONOS" : {
+                            "introducedVersion" : "26.0"
+                          },
+                          "LNPlatformNameWATCHOS" : {
+                            "introducedVersion" : "26.0"
+                          }
+                        },
+                        "contentTypeIdentifier" : "com.apple.Foundation.Duration",
+                        "mangledTypeName" : "s8DurationV"
+                      },
+                      "typeName" : "Swift.Duration"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 2,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "none",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "None"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "entity" : {
+                    "wrapper" : {
+                      "codable" : {
+                        "availabilityAnnotations" : {
+                          "LNPlatformNameIOS" : {
+                            "introducedVersion" : "26.0"
+                          },
+                          "LNPlatformNameMACOS" : {
+                            "introducedVersion" : "26.0"
+                          },
+                          "LNPlatformNameTVOS" : {
+                            "introducedVersion" : "26.0"
+                          },
+                          "LNPlatformNameVISIONOS" : {
+                            "introducedVersion" : "26.0"
+                          },
+                          "LNPlatformNameWATCHOS" : {
+                            "introducedVersion" : "26.0"
+                          }
+                        },
+                        "contentTypeIdentifier" : "com.apple.Foundation.Duration",
+                        "mangledTypeName" : "s8DurationV"
+                      },
+                      "typeName" : "Swift.Duration"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 1,
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "systemProtocols" : [
+
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Wait"
+      },
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    }
+  },
+  "assistantEntities" : [
+
+  ],
+  "assistantIntentNegativePhrases" : [
+
+  ],
+  "assistantIntents" : [
+
+  ],
+  "autoShortcuts" : [
+
+  ],
+  "entities" : {
+    "Document" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "m.Documents",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Document"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.Document",
+      "mangledTypeName" : "1m8DocumentV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+        {
+          "capabilities" : 0,
+          "identifier" : "file",
+          "isOptional" : false,
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "File"
+          },
+          "valueType" : {
+            "intents" : {
+              "wrapper" : {
+                "typeIdentifier" : 12
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "identifier" : "text",
+          "isOptional" : true,
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Text"
+          },
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 12
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "identifier" : "people",
+          "isOptional" : false,
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "People"
+          },
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "intents" : {
+                    "wrapper" : {
+                      "typeIdentifier" : 3
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "identifier" : "length",
+          "isOptional" : false,
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Length"
+          },
+          "valueType" : {
+            "entity" : {
+              "wrapper" : {
+                "codable" : {
+                  "availabilityAnnotations" : {
+                    "LNPlatformNameIOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameMACOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameTVOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameVISIONOS" : {
+                      "introducedVersion" : "26.0"
+                    },
+                    "LNPlatformNameWATCHOS" : {
+                      "introducedVersion" : "26.0"
+                    }
+                  },
+                  "contentTypeIdentifier" : "com.apple.Foundation.Duration",
+                  "mangledTypeName" : "s8DurationV"
+                },
+                "typeName" : "Swift.Duration"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "identifier" : "tags",
+          "isOptional" : false,
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Tags"
+          },
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 0,
+                "memberValueType" : {
+                  "primitive" : {
+                    "wrapper" : {
+                      "typeIdentifier" : 0
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "identifier" : "place",
+          "isOptional" : true,
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Place"
+          },
+          "valueType" : {
+            "entity" : {
+              "wrapper" : {
+                "system" : {
+                  "bundleIdentifier" : "com.apple.-GeoToolbox-AppIntents",
+                  "contentTypeIdentifier" : "com.apple.GeoToolbox.PlaceDescriptor"
+                },
+                "typeName" : "GeoToolbox.PlaceDescriptorEntity"
+              }
+            }
+          }
+        }
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+        "com.apple.appintents.entity.PersistentFileIdentifiable",
+        {
+          "empty" : {
+
+          }
+        },
+        "com.apple.appintents.entity.URLRepresentable",
+        {
+          "empty" : {
+
+          }
+        },
+        "com.apple.appintents.entity.Indexed",
+        {
+          "empty" : {
+
+          }
+        }
+      ],
+      "systemProtocolMetadataV2" : [
+        "com.apple.appintents.entity.PersistentFileIdentifiable",
+        {
+          "persistentFileIdentifiableEntity" : {
+            "supportedContentTypes" : [
+              {
+                "constantIndex" : 53,
+                "identifier" : "com.adobe.pdf"
+              },
+              {
+                "constantIndex" : 57,
+                "identifier" : "public.image"
+              },
+              "com.example.note",
+              {
+                "constantIndex" : 57,
+                "identifier" : "public.image"
+              }
+            ]
+          }
+        },
+        "com.apple.appintents.entity.URLRepresentable",
+        {
+          "empty" : {
+
+          }
+        },
+        "com.apple.appintents.entity.Indexed",
+        {
+          "empty" : {
+
+          }
+        }
+      ],
+      "transient" : false,
+      "typeName" : "Document",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "Note" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "m.Notes",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Note"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.Note",
+      "mangledTypeName" : "1m4NoteV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "transient" : false,
+      "typeName" : "Note",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "Nothing" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "m.Nothings",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Nothing"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.Nothing",
+      "mangledTypeName" : "1m7NothingV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+        "com.apple.appintents.entity.PersistentFileIdentifiable",
+        {
+          "empty" : {
+
+          }
+        }
+      ],
+      "systemProtocolMetadataV2" : [
+        "com.apple.appintents.entity.PersistentFileIdentifiable",
+        {
+          "persistentFileIdentifiableEntity" : {
+            "supportedContentTypes" : [
+
+            ]
+          }
+        }
+      ],
+      "transient" : false,
+      "typeName" : "Nothing",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    }
+  },
+  "enums" : [
+    {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "cases" : [
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "File"
+            }
+          },
+          "identifier" : "file"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Text"
+            }
+          },
+          "identifier" : "text"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Person"
+            }
+          },
+          "identifier" : "person"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Length"
+            }
+          },
+          "identifier" : "length"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Files"
+            }
+          },
+          "identifier" : "files"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Names"
+            }
+          },
+          "identifier" : "names"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Document"
+            }
+          },
+          "identifier" : "document"
+        }
+      ],
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "AttachmentCases"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.Attachment.AttachmentCases",
+      "identifier" : "AttachmentCases",
+      "isSystem" : false,
+      "mangledTypeName" : "1m10AttachmentO0A5CasesO",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "systemProtocolMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    }
+  ],
+  "generator" : {
+    "name" : "xcode-tools",
+    "version" : "27B52"
+  },
+  "negativePhrases" : [
+
+  ],
+  "queries" : {
+    "Documents" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 66,
+      "defaultQueryForEntity" : true,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "Document",
+      "fullyQualifiedIdentifier" : "m.Documents",
+      "identifier" : "Documents",
+      "mangledTypeName" : "1m9DocumentsV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "Documents",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Document"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "Notes" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 66,
+      "defaultQueryForEntity" : true,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "Note",
+      "fullyQualifiedIdentifier" : "m.Notes",
+      "identifier" : "Notes",
+      "mangledTypeName" : "1m5NotesV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "Notes",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Note"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "Nothings" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 66,
+      "defaultQueryForEntity" : true,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "Nothing",
+      "fullyQualifiedIdentifier" : "m.Nothings",
+      "identifier" : "Nothings",
+      "mangledTypeName" : "1m8NothingsV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "Nothings",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Nothing"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    }
+  },
+  "shortcutTileColor" : 14,
+  "version" : 1
+}

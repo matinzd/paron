@@ -9,7 +9,8 @@ use super::known::{Known, OPTIONS};
 use super::schemas::{self, Schema};
 use super::types::{Kind, ValueType, decimal, integer, is_nested, metadata};
 use super::{
-    Problem, Target, display, names, not_generic, protocols, summary, unions, unsupported, wrong,
+    Problem, Target, content_types, defaults, display, names, not_generic, protocols, summary,
+    unsupported, wrong,
 };
 
 /// The sentence with the parameters, if the code has one.
@@ -228,13 +229,10 @@ fn add_result(out: &mut Value, it: Type<'_>, known: &Known<'_>) -> Result<(), Pr
     Ok(())
 }
 
-const HAS_DEFAULT: u8 = 1;
-/// There is a default value, and the description does not say which.
-const HAS_OTHER_DEFAULT: u8 = 2;
 const HAS_QUERY: u8 = 4;
 const HAS_OPTIONS: u8 = 8;
 
-const DEFAULT: &str = "LNValueTypeSpecificMetadataKeyDefaultValue";
+const FILE_TYPES: &str = "LNValueTypeMetadataKeyFileSupportedTypes";
 
 /// `@Parameter(title: "Name", default: "x") var name: String`.
 fn parameter(
@@ -269,35 +267,16 @@ fn parameter(
         );
     }
     let mut capabilities = 0;
-    if schema.is_some_and(|it| it.has_default(name)) {
-        capabilities |= HAS_DEFAULT;
-    }
     let mut details = Map::new();
+    if schema.is_some_and(|it| it.has_default(name)) {
+        capabilities |= defaults::HAS_DEFAULT;
+        defaults::add_of_schema(&mut details, of);
+    }
     for (label, value) in wrapper.arguments() {
         match label {
             "title" => out["title"] = value.localized()?,
             "description" => out["parameterDescription"] = value.localized()?,
-            "default" if let Kind::Union { .. } = of.kind => {
-                if value.case().is_none() && value.elements().is_none() {
-                    return wrong(format!(
-                        "Expected a @UnionValue case or an array of @UnionValue cases for the \
-                         default value of parameter 'default' of type '{}'",
-                        value.own_type()
-                    ));
-                }
-                if let Some(value) = unions::default_value(value, of.kind, known) {
-                    capabilities |= HAS_DEFAULT;
-                    details.insert(DEFAULT.into(), value);
-                } else {
-                    capabilities |= HAS_OTHER_DEFAULT;
-                }
-            }
-            "default" => {
-                capabilities |= HAS_DEFAULT;
-                if let Some(value) = metadata(value, of.kind)? {
-                    details.insert(DEFAULT.into(), value);
-                }
-            }
+            "default" => capabilities |= defaults::add(&mut details, value, of, known)?,
             "inclusiveRange" => add_range(&mut details, value)?,
             "size" => {
                 let sizes = json!({ "collectionSizes": { "sizes": sizes(value)? } });
@@ -313,6 +292,47 @@ fn parameter(
             "kind" => {
                 let kind = number_of(value, &["date", "time", "dateTime"], label)?;
                 details.insert("LNValueTypeMetadataKeyDateFormat".into(), integer(kind));
+            }
+            "displayStyle" => {
+                let style = number_of(value, &["name", "address", "city"], label)?;
+                details.insert(
+                    "LNValueTypeMetadataKeyCLPlacemarkDisplayStyle".into(),
+                    integer(style),
+                );
+            }
+            "defaultUnit" if let (Kind::System(_), Some(unit)) = (of.kind, value.case()) => {
+                details.insert(
+                    "LNValueTypeMetadataKeyMeasurementDefaultUnitSymbol".into(),
+                    json!({ "string": { "wrapper": unit } }),
+                );
+            }
+            "mode" if let Some(mode) = value.case() => {
+                details.insert(
+                    "LNValueTypeMetadataKeyPersonParameterMode".into(),
+                    json!({ "string": { "wrapper": mode } }),
+                );
+            }
+            "currencyCodes" => {
+                let codes = metadata(value, Kind::Text)?;
+                let key = "LNValueTypeMetadataKeyCurrencyAmountCurrencyCodes";
+                details.extend(codes.map(|it| (key.into(), it)));
+            }
+            "supportedTypeIdentifiers" => {
+                let types = metadata(value, Kind::Text)?;
+                details.extend(types.map(|it| (FILE_TYPES.into(), it)));
+            }
+            "supportedContentTypes" => {
+                let mut types = Vec::new();
+                for it in content_types::identifiers(value)? {
+                    let it = json!({ "string": { "wrapper": it } });
+                    if !types.contains(&it) {
+                        types.push(it);
+                    }
+                }
+                if !types.is_empty() {
+                    let types = json!({ "array": { "elements": types } });
+                    details.insert(FILE_TYPES.into(), types);
+                }
             }
             "displayName" => {
                 for (label, value) in value.arguments() {

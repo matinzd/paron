@@ -1,6 +1,7 @@
 import AppIntents
 import Moods
 import Quotes
+import UniformTypeIdentifiers
 
 enum Tone: String, AppEnum {
     case plain, loud
@@ -256,6 +257,43 @@ struct OpenFolder {
     func perform() async throws -> some IntentResult {
         UserDefaults.standard.set(target.name, forKey: "opened")
         return .result()
+    }
+}
+
+// MARK: - Values that other apps have too: a file, a day and a duration
+
+@available(iOS 27.0, *)
+struct ExportNotes: AppIntent {
+    static let title: LocalizedStringResource = "Export the Notes"
+
+    func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> {
+        let text = Store.lines.joined(separator: "\n")
+        return .result(value: IntentFile(data: Data(text.utf8), filename: "Notes.txt", type: .plainText))
+    }
+}
+
+@available(iOS 27.0, *)
+struct ImportNotes: AppIntent {
+    static let title: LocalizedStringResource = "Import Notes"
+
+    @Parameter(
+        title: "File", supportedContentTypes: [.plainText],
+        inputConnectionBehavior: .connectToPreviousIntentResult)
+    var file: IntentFile
+    @Parameter(title: "Day", kind: .date) var day: DateComponents?
+    @Parameter(title: "Reading Time", default: .seconds(30), defaultUnit: .seconds) var time: Duration
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Import \(\.$file) to read in \(\.$time)") { \.$day }
+    }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<String> {
+        let lines = String(decoding: file.data, as: UTF8.self).split(separator: "\n").map(String.init)
+        Store.lines += lines
+        let year = day?.year.map { " from \($0)" } ?? ""
+        let text = "\(lines.count) notes\(year) to read in \(time.formatted(.units()))"
+        UserDefaults.standard.set(text, forKey: "opened")
+        return .result(value: text)
     }
 }
 

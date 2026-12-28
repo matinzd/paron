@@ -9,7 +9,7 @@ use unicode_normalization::char::is_combining_mark;
 
 use super::constants::{Constant, Type};
 use super::known::Known;
-use super::types::{Kind, ValueType, metadata};
+use super::types::{Kind, Shape, ValueType, metadata};
 
 #[derive(Debug)]
 pub(super) struct Union<'a> {
@@ -96,7 +96,7 @@ enum Content {
 /// What a default value of this type is in the description.
 fn content(it: ValueType<'_>) -> Option<Content> {
     match it.kind {
-        _ if it.is_array => None,
+        _ if it.shape != Shape::One => None,
         Kind::Text | Kind::Enum(_) => Some(Content::Text),
         Kind::Boolean | Kind::Integer | Kind::Decimal => Some(Content::Number),
         _ => None,

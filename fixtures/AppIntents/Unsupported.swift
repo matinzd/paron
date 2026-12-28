@@ -1,7 +1,7 @@
 // What is not in the description yet, each with a warning.
 import AppIntents
 import CoreTransferable
-import UniformTypeIdentifiers
+import Foundation
 import WidgetKit
 
 struct Known: AppIntent {
@@ -9,16 +9,16 @@ struct Known: AppIntent {
     func perform() async throws -> some IntentResult { .result() }
 }
 
-struct Document: FileEntity {
+struct Document: SyncableEntity {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Document"
-    static let supportedContentTypes: [UTType] = [.pdf]
     static let defaultQuery = Documents()
-    let id: FileEntityIdentifier
+    let id: String
+    let text = ""
     var displayRepresentation: DisplayRepresentation { "Document" }
 }
 
 struct Documents: EntityQuery {
-    func entities(for identifiers: [FileEntityIdentifier]) async throws -> [Document] { [] }
+    func entities(for identifiers: [String]) async throws -> [Document] { [] }
 }
 
 struct Trip: AppEntity {
@@ -64,10 +64,10 @@ struct WithSummary: AppIntent {
     func perform() async throws -> some IntentResult { .result() }
 }
 
-struct WithFile: AppIntent {
-    static let title: LocalizedStringResource = "With a file"
-    func perform() async throws -> some ReturnsValue<IntentFile> {
-        .result(value: IntentFile(data: Data(), filename: "a"))
+struct WithSize: AppIntent {
+    static let title: LocalizedStringResource = "With a size"
+    func perform() async throws -> some ReturnsValue<IntentWidgetFamily> {
+        .result(value: .systemSmall)
     }
 }
 
@@ -97,6 +97,6 @@ struct SomeShared<T: Sendable>: EntityQuery {
 struct SomeShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: Known(), phrases: ["Known in \(.applicationName)"], shortTitle: "Known", systemImageName: "a")
-        AppShortcut(intent: WithFile(), phrases: ["File in \(.applicationName)"], shortTitle: "File", systemImageName: "b")
+        AppShortcut(intent: WithSize(), phrases: ["Size in \(.applicationName)"], shortTitle: "Size", systemImageName: "b")
     }
 }

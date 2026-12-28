@@ -245,7 +245,8 @@ fn compared(value: Constant<'_>, kind: Kind<'_>) -> Result<Option<Value>, Proble
         | Kind::Date
         | Kind::Link
         | Kind::Search
-        | Kind::Union { .. } => {
+        | Kind::Union { .. }
+        | Kind::System(_) => {
             return Ok(None);
         }
     };

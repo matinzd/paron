@@ -353,6 +353,22 @@ impl<'a> Constant<'a> {
         (self.kind() == "InitCall").then(|| text(&self.0["value"], "type"))
     }
 
+    /// Whether this is a call such as `.seconds(5)`.
+    pub(super) fn is_call_of_static_function(self) -> bool {
+        self.kind() == "StaticFunctionCall"
+    }
+
+    /// Whether this is a call such as `makeAddress()`.
+    pub(super) fn is_call_of_function(self) -> bool {
+        self.kind() == "FunctionCall"
+    }
+
+    /// Whether each argument of the call is a literal or a list.
+    pub(super) fn has_plain_arguments(self) -> bool {
+        let mut all = list(&self.0["value"], "arguments").iter().map(Constant);
+        all.all(|it| it.literal().is_some() || it.elements().is_some())
+    }
+
     /// Whether this is the name of a constant.
     pub(super) fn is_reference(self) -> bool {
         self.kind() == "MemberReference"

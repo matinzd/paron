@@ -209,7 +209,7 @@
         "isDiscoverable" : true
       }
     },
-    "WithFile" : {
+    "WithSize" : {
       "assistantDefinedSchemas" : [
 
       ],
@@ -225,27 +225,20 @@
       "effectiveBundleIdentifiers" : [
 
       ],
-      "fullyQualifiedTypeName" : "m.WithFile",
-      "identifier" : "WithFile",
+      "fullyQualifiedTypeName" : "m.WithSize",
+      "identifier" : "WithSize",
       "isAuthPolExplicit" : false,
       "isDiscoverable" : true,
-      "mangledTypeName" : "1m8WithFileV",
+      "mangledTypeName" : "1m8WithSizeV",
       "mangledTypeNameByBundleIdentifier" : {
 
       },
       "mangledTypeNameByBundleIdentifierV2" : {
 
       },
-      "mangledTypeNameV2" : "1m8WithFileV",
+      "mangledTypeNameV2" : "1m8WithSizeV",
       "openAppWhenRun" : false,
       "outputFlags" : 0,
-      "outputType" : {
-        "intents" : {
-          "wrapper" : {
-            "typeIdentifier" : 12
-          }
-        }
-      },
       "parameters" : [
 
       ],
@@ -267,7 +260,7 @@
         "alternatives" : [
 
         ],
-        "key" : "With a file"
+        "key" : "With a size"
       },
       "typeSpecificMetadata" : [
 
@@ -436,7 +429,7 @@
       "systemImageName" : "a"
     },
     {
-      "actionIdentifier" : "WithFile",
+      "actionIdentifier" : "WithSize",
       "availabilityAnnotations" : {
         "LNPlatformNameWildcard" : {
           "introducedVersion" : "*"
@@ -447,14 +440,14 @@
           "alternatives" : [
 
           ],
-          "key" : "File in ${applicationName}"
+          "key" : "Size in ${applicationName}"
         }
       ],
       "shortTitle" : {
         "alternatives" : [
 
         ],
-        "key" : "File"
+        "key" : "Size"
       },
       "systemImageName" : "b"
     }
@@ -480,7 +473,7 @@
 
       ],
       "entitySyncMetadata" : {
-        "entitySyncType" : 0
+        "entitySyncType" : 1
       },
       "fullyQualifiedTypeName" : "m.Document",
       "mangledTypeName" : "1m8DocumentV",
@@ -494,7 +487,7 @@
 
       ],
       "systemProtocolMetadata" : [
-        "com.apple.appintents.entity.PersistentFileIdentifiable",
+        "com.apple.appintents.entity.Syncable",
         {
           "empty" : {
 
@@ -502,15 +495,10 @@
         }
       ],
       "systemProtocolMetadataV2" : [
-        "com.apple.appintents.entity.PersistentFileIdentifiable",
+        "com.apple.appintents.entity.Syncable",
         {
-          "persistentFileIdentifiableEntity" : {
-            "supportedContentTypes" : [
-              {
-                "constantIndex" : 53,
-                "identifier" : "com.adobe.pdf"
-              }
-            ]
+          "empty" : {
+
           }
         }
       ],

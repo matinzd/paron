@@ -61,13 +61,6 @@
                         "typeIdentifier" : 0
                       }
                     }
-                  },
-                  {
-                    "intents" : {
-                      "wrapper" : {
-                        "typeIdentifier" : 12
-                      }
-                    }
                   }
                 ]
               }
@@ -208,10 +201,10 @@
               "alternatives" : [
 
               ],
-              "key" : "File"
+              "key" : "Size"
             }
           },
-          "identifier" : "file"
+          "identifier" : "size"
         }
       ],
       "displayTypeName" : {
