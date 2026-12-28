@@ -144,16 +144,29 @@ fn a_target_can_use_the_intents_of_other_modules() {
 }
 
 #[test]
-fn the_first_of_two_libraries_with_one_identifier_counts() {
-    let mut modules = modules_of("App");
-    let other = modules.libraries[0].to_string();
-    let other = other.replace("Library.FindFilm", "Other.FindFilm");
-    modules
-        .libraries
-        .insert(0, serde_json::from_str(&other).unwrap());
+fn one_of_two_libraries_with_one_identifier_counts() {
+    let library = |name: &str| {
+        json!({
+            "actions": { "Find": { "identifier": "Find", "title": name } },
+            "entities": { "Film": { "typeName": "Film", "title": name } },
+            "enums": [{ "identifier": "Kind", "title": name }],
+            "queries": { "Films": { "identifier": "Films", "title": name } },
+        })
+    };
+    let modules = Modules {
+        libraries: ["First", "Middle", "Last"].map(library).into(),
+        frameworks: vec![],
+    };
     let ours = describe(&[], &modules, target("17.0")).actions.unwrap();
-    let film = &ours["actions"]["FindFilm"];
-    assert_eq!(film["fullyQualifiedTypeName"], "Other.FindFilm");
+    let titles = [
+        &ours["actions"]["Find"],
+        &ours["queries"]["Films"],
+        &ours["entities"]["Film"],
+        &ours["enums"][0],
+    ];
+    let titles = titles.map(|it| it["title"].as_str().unwrap());
+    // Apple's tool gave the same answer for real libraries.
+    assert_eq!(titles, ["First", "First", "Last", "Last"]);
 }
 
 #[test]

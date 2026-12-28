@@ -258,10 +258,11 @@ fn description(path: &Path) -> Result<Option<Value>> {
     Ok(description.transpose()?)
 }
 
-/// The descriptions of other modules, whose paths are in a file. The list also has the modules
-/// without intents.
+/// The descriptions of other modules. Each line of the list is a path, and Swift Build writes a space
+/// in it as it is. The list also has the modules without intents.
 fn listed(list: &str) -> Result<Vec<Value>> {
-    let paths = split_words(&fs::read_to_string(list)?).into_iter();
+    let list = fs::read_to_string(list)?;
+    let paths = list.lines().map(|it| it.replace("\\ ", " "));
     let all = paths.map(|it| description(Path::new(&it)));
     all.filter_map(Result::transpose).collect()
 }
@@ -337,11 +338,17 @@ mod tests {
         fs::create_dir_all(&folder).unwrap();
         let path = |name: &str| folder.join(name).to_str().unwrap().to_string();
         let modules = fixture("AppIntents/Modules");
-        for name in ["Library", "Framework"] {
-            let description = modules.join(format!("{name}.17.0.actionsdata"));
+        // Swift Build writes a space as it is, and Apple's tool also takes one with a backslash.
+        for (name, space) in [("Library", " "), ("Framework", "\\ ")] {
+            let description = format!("description of {name}");
+            fs::copy(
+                modules.join(format!("{name}.17.0.actionsdata")),
+                path(&description),
+            )
+            .unwrap();
+            let description = path(&description).replace(' ', space);
             // A module without intents has no description.
-            let list = format!("/no/such/file\n{}\n", description.display());
-            fs::write(path(name), list).unwrap();
+            fs::write(path(name), format!("/no/such/file\n{description}\n")).unwrap();
         }
         let values = modules.join("App.swiftconstvalues");
         fs::write(path("list"), format!("{}\n", values.display())).unwrap();

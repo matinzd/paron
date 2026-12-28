@@ -42,8 +42,9 @@ impl Modules {
         all.filter_map(|it| Some((it[key].as_str()?, it))).collect()
     }
 
-    /// Add the types of the libraries. With the same identifier in two libraries, the first counts.
-    /// The answer has the identifiers that the target has too.
+    /// Add the types of the libraries. With the same identifier in two libraries, Apple's tool takes
+    /// the last enum and the last entity, but the first intent and the first query. The answer has
+    /// the identifiers that the target has too.
     pub(super) fn add_libraries(
         &self,
         out: &mut BTreeMap<String, Value>,
@@ -52,13 +53,14 @@ impl Modules {
     ) -> Vec<String> {
         let own: Vec<_> = out.keys().cloned().collect();
         let all = self.libraries.iter().flat_map(|it| members(it, kind));
+        let last_counts = matches!(kind, "enums" | "entities");
         let mut twice = Vec::new();
         for it in all {
             let name = it[identifier].as_str().unwrap_or_default().to_string();
             if own.contains(&name) {
                 twice.push(name);
-            } else {
-                out.entry(name).or_insert_with(|| it.clone());
+            } else if last_counts || !out.contains_key(&name) {
+                out.insert(name, it.clone());
             }
         }
         twice.sort();
