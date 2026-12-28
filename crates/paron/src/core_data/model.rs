@@ -1321,10 +1321,11 @@ impl Decimal {
             mantissa = all.parse();
         }
         let mut mantissa = mantissa.ok()?;
-        // As in Xcode, the exponent must fit without the power too.
+        // As in Xcode, the power has a limit, and the exponent must fit without it too.
         let places = i8::try_from((count - all.len()) as i64 - fraction.len() as i64);
-        let exponent = places.ok().zip(power.parse::<i16>().ok());
-        let exponent = exponent.and_then(|(places, power)| power.checked_add(places.into()));
+        let power = power.parse().ok().filter(|it| (-254..=254).contains(it));
+        let exponent = places.ok().zip(power);
+        let exponent = exponent.map(|(places, power): (i8, i16)| power + i16::from(places));
         let Some(mut exponent) = exponent.and_then(|it| i8::try_from(it).ok()) else {
             return Some(nothing);
         };

@@ -326,6 +326,7 @@ fn a_decimal_with_many_digits_is_cut() {
         ),
         (format!("0.{}", &zeros[2..]), 0, -128),
         (format!("0.{}1e100", &zeros[3..]), 1, -28),
+        (format!("0.{}1e254", &zeros[3..]), 1, 126),
         (
             format!("{}e-200", "1".repeat(166)),
             10_u128.pow(38) / 9 * 10 + 1,
@@ -341,6 +342,8 @@ fn a_decimal_with_many_digits_is_cut() {
         format!("1{zeros}{zeros}"),
         "1.0e-128".to_string(),
         format!("0.{}1e100", &zeros[2..]),
+        format!("0.{}1e255", &zeros[3..]),
+        format!("{}e-255", "1".repeat(166)),
         format!("{}e-200", "1".repeat(167)),
         format!("{}e{}", "1".repeat(40), i128::MAX),
     ] {

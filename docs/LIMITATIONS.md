@@ -246,8 +246,9 @@ An `Assets.car` compiled on a Mac has none of these limits ([more](ASSETS.md)).
   value transformers. Xcode has more, for example about a name that `NSObject` has too. Paron also has
   one of its own, about the text of a default value that nothing uses.
 * **The order of rare names in a Core Data model.** Without a current version, the last version by its
-  name counts. The order is the one of Xcode for names with only ASCII letters, digits and signs. With
-  any other character, a name can have another place. The same is true for the order of indexes.
+  name counts. The order is the one of Xcode for names with only ASCII letters, digits and signs, and
+  with numbers below 2^64. Any other name can have another place. The same is true for the order of
+  indexes.
 * **A default value that is not a URL**, such as `http://[`, for a `URI` that must have one, because its
   model is for CloudKit. Xcode stops at it. Paron takes it, and nothing reads this text.
 * **The `.omo` file of a Core Data model with versions.** Xcode writes the current version a second
