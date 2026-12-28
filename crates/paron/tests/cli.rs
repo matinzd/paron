@@ -485,17 +485,40 @@ fn a_scheme_runs_its_scripts_before_and_after() {
             "{text}"
         );
     }
-    let new = text.replace(
-        name,
-        "<BuildActionEntry><BuildableReference BlueprintName = \"Gone\"",
-    );
-    std::fs::write(&scheme, new).expect("a scheme");
-    for action in ["-showBuildSettings", "build"] {
-        let (code, _, text) = run(action, "Good");
-        assert_eq!(code, Some(66), "{text}");
-        let message = "Scheme Good is not currently configured for the build action.";
-        assert!(text.contains(message), "{text}");
+    // The target or its project is not there, or nothing is for an archive. No script runs.
+    let gone = "<BuildActionEntry><BuildableReference BlueprintName = \"Gone\"";
+    let entry_of =
+        |project| format!("{name} ReferencedContainer = \"container:{project}.xcodeproj\"");
+    for (old, new, action, called) in [
+        (name, gone, "-showBuildSettings", "build"),
+        (name, gone, "build", "build"),
+        (name, gone, "clean", "clean"),
+        (
+            &entry_of("HelloiOS"),
+            &entry_of("Nowhere"),
+            "build",
+            "build",
+        ),
+        (
+            "<BuildActionEntry>",
+            "<BuildActionEntry buildForArchiving = \"NO\">",
+            "archive",
+            "archive",
+        ),
+    ] {
+        assert!(text.contains(old), "{old}");
+        std::fs::write(&scheme, text.replace(old, new)).expect("a scheme");
+        let (code, log, text) = run(action, "Good");
+        assert_eq!((code, log.as_str()), (Some(66), ""), "{text}");
+        let message = format!("Scheme Good is not currently configured for the {called} action.");
+        assert!(text.contains(&message), "{text}");
     }
+    // Another project can have other configurations.
+    let other = text.replace(&entry_of("HelloiOS"), &entry_of("Other"));
+    std::fs::write(&scheme, other).expect("a scheme");
+    let (code, _, text) = run("-showBuildSettings", "Good");
+    assert_eq!(code, Some(0), "{text}");
+    assert!(text.contains(" CONFIGURATION = Release\n"), "{text}");
     // No warning for a script that does not run.
     let after = of("HelloiOS.xcodeproj", "Gone.xcodeproj");
     write_all("Stopped", &action("Bad", "exit 1", ""), &after, "");

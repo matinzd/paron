@@ -199,14 +199,14 @@ fn place_in(list: &Plist, name: &str, owner: Owner) -> Option<u64> {
         Plist::Dict(entries) => entries.get(key).cloned(),
         _ => None,
     };
-    match get(&get(&get(list, "SchemeUserState")?, &key)?, "orderHint")? {
-        Plist::Scalar(Scalar::Integer | Scalar::Real, place) => {
-            let place: f64 = place.parse().ok()?;
-            // A negative one is after all others, because Xcode reads it without its sign bit.
-            Some(place as i64 as u64)
-        }
-        _ => None,
-    }
+    let place = match get(&get(&get(list, "SchemeUserState")?, &key)?, "orderHint")? {
+        Plist::Bool(is_second) => i128::from(is_second),
+        Plist::Scalar(Scalar::Integer, place) => place.parse().ok()?,
+        Plist::Scalar(Scalar::Real, place) => place.parse::<f64>().ok()?.floor() as i128,
+        _ => return None,
+    };
+    // A negative one is after all others, because Xcode reads it as a number without a sign.
+    Some(place as u64)
 }
 
 /// Every scheme name a project offers.
@@ -643,6 +643,17 @@ mod tests {
                 "shared",
             ),
             (Some("<integer>-1</integer>"), None, "shared"),
+            (
+                Some("<real>-0.5</real>"),
+                Some("<integer>1</integer>"),
+                "shared",
+            ),
+            (Some("<true/>"), Some("<integer>2</integer>"), "own"),
+            (
+                Some("<integer>9223372036854775806</integer>"),
+                Some("<integer>9223372036854775807</integer>"),
+                "own",
+            ),
             (None, Some("<integer>-1</integer>"), "own"),
             (
                 Some("<integer>0</integer>"),

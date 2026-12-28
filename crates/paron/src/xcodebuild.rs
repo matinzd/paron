@@ -50,7 +50,12 @@ pub struct Invocation {
     pub scheme_folder: Option<PathBuf>,
     pub target: Option<String>,
     pub configuration: Option<String>,
+    /// The SDK to build for: from `-destination`, `-sdk` or `SDKROOT=`, the first one counts.
     pub sdk: Option<String>,
+    /// What `-sdk` says.
+    pub sdk_option: Option<String>,
+    /// The SDK for the platform of `-destination`.
+    pub destination_sdk: Option<String>,
     /// An explicit iOS SDK directory (otherwise $IPHONEOS_SDK or Xcode).
     pub sdk_root: Option<std::path::PathBuf>,
     /// `--identity <p12>[:password]` to sign with, instead of ad-hoc.
@@ -142,7 +147,15 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
             "-workspace" => workspace = Some(value()?.into()),
             "-target" => target = Some(value()?),
             "-configuration" => configuration = Some(value()?),
-            "-sdk" => sdk = Some(value()?),
+            "-sdk" => {
+                let name = value()?;
+                let is_known = SDKS.iter().flatten().any(|it| *it == platform_of(&name));
+                if !is_known && !name.is_empty() && !name.contains('/') {
+                    let message = format!("SDK \"{name}\" cannot be located.");
+                    return Err(Failure(message, EXIT_USAGE));
+                }
+                sdk = Some(name);
+            }
             "--sdk-root" => sdk_root = Some(value()?.into()),
             "--identity" => identity = Some(value()?),
             "--profile" => profile = Some(value()?.into()),
@@ -186,13 +199,16 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
     }
 
     // As in Xcode, `-sdk` is stronger than `SDKROOT=`.
+    let sdk_option = sdk.clone();
     let mut sdk = sdk.or(settings.remove("SDKROOT"));
+    let mut destination_sdk = None;
     let mut warnings = Vec::new();
     let mut destinations = destinations.iter();
     if let Some(destination) = destinations.next() {
         // As in Xcode, it is stronger than `-sdk`, and does nothing without a scheme.
         if scheme.is_some() && target.is_none() {
-            sdk = sdk_of_destination(destination, &mut warnings)?.or(sdk);
+            destination_sdk = sdk_of_destination(destination, &mut warnings)?;
+            sdk = destination_sdk.clone().or(sdk);
         } else {
             warnings.push("-destination does nothing without -scheme".to_string());
         }
@@ -212,6 +228,8 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
             target,
             configuration,
             sdk,
+            sdk_option,
+            destination_sdk,
             sdk_root,
             identity: None,
             profile: None,
@@ -254,6 +272,8 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
         target,
         configuration,
         sdk,
+        sdk_option,
+        destination_sdk,
         sdk_root,
         identity,
         profile,
@@ -471,34 +491,19 @@ fn not_configured(invocation: &Invocation) -> Failure {
     let scheme = invocation.scheme.as_deref().unwrap_or_default();
     let action = match invocation.action {
         Action::Archive => "archive",
+        Action::Clean => "clean",
         _ => "build",
     };
     let message = format!("Scheme {scheme} is not currently configured for the {action} action.");
     Failure(message, EXIT_NO_PROJECT)
 }
 
-/// Pick the target: `-target`, else the target a scheme builds, else the
-/// project's single target. A scheme's name need not match its target's.
+/// Pick the target without the file of a scheme: `-target`, else the one with the name of the
+/// scheme, else the project's single target.
 fn resolve_target(project: &PbxProject, invocation: &Invocation) -> Result<String, Failure> {
     let failed = |message: String| Failure(message, EXIT_FAILED);
-    let scheme = invocation.scheme().filter(|_| invocation.target.is_none());
-    let from_scheme = scheme.map(|scheme| {
-        let entries = scheme.build_entries.iter();
-        let mut there: Vec<_> = entries
-            .filter_map(|it| Some((it, it.buildable.target_in(project)?)))
-            .collect();
-        there.sort_by_key(|(entry, _)| !is_for_action(invocation, entry));
-        let first = there.into_iter().next();
-        first
-            .map(|(_, name)| name)
-            .ok_or_else(|| not_configured(invocation))
-    });
-    let from_scheme = from_scheme.transpose()?;
-    let requested = invocation
-        .target
-        .as_deref()
-        .or(from_scheme.as_deref())
-        .or(invocation.scheme.as_deref());
+    let requested = invocation.target.as_deref();
+    let requested = requested.or(invocation.scheme.as_deref());
     match requested {
         Some(name) => {
             let targets = project.targets_of_all_kinds();
@@ -545,6 +550,14 @@ fn configuration_of(project: &PbxProject, invocation: &Invocation) -> String {
         .filter(|name| project.configuration_names().contains(name))
         .or_else(|| project.default_configuration())
         .unwrap_or_else(|| "Debug".to_string())
+}
+
+/// The configuration for a project that is not the one of the invocation. It can have other ones.
+fn configuration_of_other(project: &PbxProject, invocation: &Invocation) -> String {
+    let names = project.configuration_names();
+    let wanted = Some(configuration_of(project, invocation)).filter(|it| names.contains(it));
+    let configuration = wanted.or_else(|| project.default_configuration());
+    configuration.unwrap_or_default()
 }
 
 /// The codes are the ones of Xcode.
@@ -696,7 +709,7 @@ pub fn run(args: &[String]) -> i32 {
             }
             0
         }
-        Action::Clean => match clean(&invocation) {
+        Action::Clean => match clean(&project, &invocation) {
             Ok(()) => {
                 if !invocation.quiet {
                     println!("** CLEAN SUCCEEDED **");
@@ -712,8 +725,14 @@ pub fn run(args: &[String]) -> i32 {
     }
 }
 
-fn clean(invocation: &Invocation) -> Result<(), Failure> {
-    let scheme = invocation.used_scheme().unwrap_or_default();
+fn clean(project: &PbxProject, invocation: &Invocation) -> Result<(), Failure> {
+    let scheme = match invocation.used_scheme() {
+        Some(scheme) => {
+            targets_of(project, invocation)?;
+            scheme
+        }
+        None => Scheme::default(),
+    };
     for warning in scheme_warnings(&scheme, &invocation.action) {
         eprintln!("paron: warning: {warning}");
     }
@@ -739,12 +758,14 @@ fn settings_to_show(
     let (folder, target) = targets_of(project, invocation)?.swap_remove(0);
     let other;
     let mut project = project;
+    let mut configuration = configuration_of(project, invocation);
     if folder != invocation.project_folder() {
         other = crate::xcproj::open(&folder)
             .map_err(|error| Failure(error.to_string(), EXIT_FAILED))?;
         project = &other.0;
+        configuration = configuration_of_other(project, invocation);
     }
-    let configuration = &configuration_of(project, invocation);
+    let configuration = &configuration;
     let (scope, _) = scope_of(project, &folder, &target, configuration, invocation, false)?;
     let settings = project.resolve_settings_in(&target, configuration, &scope);
     let settings = settings.map_err(|error| Failure(error.to_string(), EXIT_FAILED))?;
@@ -770,11 +791,9 @@ fn scope_of(
     };
     let settings = project.resolve_settings_in(target, configuration, &scope);
     let settings = settings.map_err(|error| Failure(error.to_string(), EXIT_FAILED))?;
-    let sdk = match sdk_of_build(invocation, Some(&settings)) {
-        Ok(sdk) => sdk.to_string(),
-        // A script can be for a target that this cannot build.
-        Err(_) if is_before_build => other_sdk(invocation, &settings),
-        Err(error) => return Err(error),
+    let sdk = match is_before_build {
+        true => sdk_of_script(invocation, &settings),
+        false => sdk_of_build(invocation, Some(&settings))?.to_string(),
     };
     // Without the SDK, the settings that do not need it are still right.
     let root = invocation.sdk_root.as_deref();
@@ -784,7 +803,7 @@ fn scope_of(
         _ => None,
     };
     let mut overrides = scope.overrides;
-    if let (None, Some(sdk)) = (&found, &invocation.sdk) {
+    if is_before_build && invocation.sdk.is_some() && found.is_none() {
         overrides.insert("SDKROOT".to_string(), sdk.clone());
     }
     let made = absolute(&invocation.build_dir())?.join("Build");
@@ -885,9 +904,12 @@ fn targets_of_scheme(
         .flat_map(|it| it.build_entries);
     let entries = entries.filter(|it| wanted(it));
     let targets = entries.filter_map(|BuildEntry { buildable, .. }| {
-        let project = project_in_scheme(folder, buildable.project.as_deref());
+        // As in Xcode, an entry is not in the scheme when its project or its target is not there.
+        let project = match &buildable.project {
+            Some(project) => Some(folder.with_file_name(project)).filter(|it| it.is_dir())?,
+            None => folder.to_path_buf(),
+        };
         let name = match crate::xcproj::open(&project) {
-            // As in Xcode, a target that is not there is not in the scheme.
             Ok((opened, _)) => buildable.target_in(&opened)?,
             // The build stops at this project, and says why.
             Err(_) => buildable.written_name().to_string(),
@@ -897,28 +919,25 @@ fn targets_of_scheme(
     targets.collect()
 }
 
-/// The project that a scheme names. The scheme is in the project or workspace `folder`.
-fn project_in_scheme(folder: &Path, project: Option<&str>) -> PathBuf {
-    let project = project.map(|it| folder.with_file_name(it));
-    // A project that has a new name can have the old one in its schemes.
-    let project = project.filter(|it| it.is_dir());
-    project.unwrap_or_else(|| folder.to_path_buf())
-}
-
 /// The targets to build, each with its project: those of the scheme, or the one that is named.
 fn targets_of(
     project: &PbxProject,
     invocation: &Invocation,
 ) -> Result<Vec<(PathBuf, String)>, Failure> {
-    let targets = match invocation.target {
-        Some(_) => Vec::new(),
-        None => targets_of_scheme(invocation, |entry| is_for_action(invocation, entry)),
-    };
-    if targets.is_empty() {
+    if invocation.used_scheme().is_none() {
         let target = resolve_target(project, invocation)?;
         return Ok(vec![(invocation.project_folder().to_path_buf(), target)]);
     }
-    Ok(targets)
+    let mut targets = targets_of_scheme(invocation, |entry| is_for_action(invocation, entry));
+    if targets.is_empty() && invocation.action != Action::Archive {
+        // A scheme for tests has nothing to run.
+        targets = targets_of_scheme(invocation, |_| true);
+        targets.truncate(1);
+    }
+    match targets.is_empty() {
+        true => Err(not_configured(invocation)),
+        false => Ok(targets),
+    }
 }
 
 /// `build`.
@@ -1005,15 +1024,38 @@ fn sdk_of_build(
     Err(Failure(message, EXIT_USAGE))
 }
 
-/// The SDK of a target that is not for iOS. A name that Xcode does not know is the Mac to it.
-fn other_sdk(invocation: &Invocation, settings: &ResolvedSettings) -> String {
-    let sdk = invocation.sdk.as_deref();
+/// The names of the SDKs, first the one for a device.
+const SDKS: [[&str; 2]; 5] = [
+    ["iphoneos", "iphonesimulator"],
+    ["appletvos", "appletvsimulator"],
+    ["watchos", "watchsimulator"],
+    ["xros", "xrsimulator"],
+    ["macosx", "macosx"],
+];
+
+/// The SDK for the settings that a script gets. Its target can be for another system than the app.
+fn sdk_of_script(invocation: &Invocation, settings: &ResolvedSettings) -> String {
+    let from_command_line = match &invocation.destination_sdk {
+        Some(_) => &invocation.sdk_option,
+        None => &invocation.sdk,
+    };
+    let sdk = from_command_line.as_deref();
     let sdk = sdk.unwrap_or(settings.text("SDKROOT"));
-    match platform_of(sdk) {
-        "appletvos" | "appletvsimulator" | "watchos" | "watchsimulator" | "xros"
-        | "xrsimulator" | "macosx" => sdk.to_string(),
-        _ => "macosx".to_string(),
+    let platform = platform_of(sdk);
+    // A name that Xcode does not know is the Mac to it.
+    let Some([device, simulator]) = SDKS.iter().find(|it| it.contains(&platform)) else {
+        return "macosx".to_string();
+    };
+    let is_ios = *device == "iphoneos";
+    let destination = invocation.destination_sdk.as_deref();
+    match destination.filter(|_| is_ios || invocation.sdk_option.is_none()) {
+        Some("iphoneos") => device,
+        Some("iphonesimulator") => simulator,
+        // The version is the one of the SDK that is found.
+        _ if is_ios => platform,
+        _ => sdk,
     }
+    .to_string()
 }
 
 fn perform_build(
@@ -1024,6 +1066,9 @@ fn perform_build(
     for warning in scheme_warnings(&scheme, &invocation.action) {
         eprintln!("paron: warning: {warning}");
     }
+    // Nothing runs for what does not build.
+    targets_of(project, invocation)?;
+    sdk_of_build(invocation, None)?;
     let [before, after] = scripts::prepare(&scheme.build_scripts, invocation);
     // They can write files that the build needs, also its settings.
     scripts::run(&before, "pre", invocation, None)?;
@@ -1399,6 +1444,8 @@ mod tests {
                 target: Some("App".into()),
                 configuration: Some("Release".into()),
                 sdk: Some("iphoneos".into()),
+                sdk_option: Some("iphoneos".into()),
+                destination_sdk: None,
                 sdk_root: None,
                 identity: None,
                 profile: None,
@@ -1568,6 +1615,52 @@ mod tests {
             );
             assert_eq!(chosen(&["-configuration", "Own"]), "Own");
         }
+    }
+
+    /// As with Xcode 27.2.
+    #[test]
+    fn a_script_has_the_platform_of_its_target() {
+        for (of_project, option, destination, expected) in [
+            ("iphoneos", None, None, "iphoneos"),
+            ("appletvos27.2", None, None, "appletvos27.2"),
+            ("MacOSX", None, None, "macosx"),
+            ("iphoneos", Some("macosx"), None, "macosx"),
+            ("iphoneos", None, Some("macOS"), "iphoneos"),
+            ("macosx", None, Some("iOS Simulator"), "macosx"),
+            ("watchos", None, Some("iOS Simulator"), "watchsimulator"),
+            ("xrsimulator", None, Some("iOS"), "xros"),
+            (
+                "macosx",
+                Some("iphoneos"),
+                Some("iOS Simulator"),
+                "iphonesimulator",
+            ),
+            (
+                "iphoneos",
+                Some("appletvos"),
+                Some("iOS Simulator"),
+                "appletvos",
+            ),
+        ] {
+            let mut list = args(&["-project", "A", "-scheme", "S"]);
+            list.extend(option.into_iter().flat_map(|it| args(&["-sdk", it])));
+            let platform = destination.map(|it| format!("generic/platform={it}"));
+            list.extend(
+                platform
+                    .into_iter()
+                    .flat_map(|it| args(&["-destination", &it])),
+            );
+            let settings = BTreeMap::from([("SDKROOT".to_string(), of_project.to_string())]);
+            let settings = ResolvedSettings {
+                settings,
+                ..ResolvedSettings::default()
+            };
+            let sdk = sdk_of_script(&parse(&list).unwrap(), &settings);
+            assert_eq!(sdk, expected, "{of_project} {option:?} {destination:?}");
+        }
+        let error = parse(&args(&["-project", "A", "-sdk", "MacOSX"])).unwrap_err();
+        let message = "SDK \"MacOSX\" cannot be located.";
+        assert_eq!((error.0.as_str(), error.1), (message, EXIT_USAGE));
     }
 
     #[test]

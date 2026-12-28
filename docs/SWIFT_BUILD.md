@@ -205,8 +205,8 @@ A scheme can have scripts before and after its build and its archive. `paron` ru
 * **Environment.** A script gets the settings of the target that the scheme names for it, as
   `-showBuildSettings` shows them, so fewer than with Xcode: `PROJECT_DERIVED_FILE_DIR` is not there,
   and the tools of Xcode are not at the front of `PATH`. They are read one time, before the first
-  script. For a target that is not for iOS, `SDK_NAME`, `SDK_VERSION` and `PLATFORM_DIR` are not
-  there. A target that is not there gives no settings, with a warning. So does a project that is not
+  script. For a target that is not for iOS, `PLATFORM_DIR` is not there, and `SDK_NAME` and
+  `SDK_VERSION` are there only if the project says the version. A target that is not there gives no settings, with a warning. So does a project that is not
   in the project or workspace that this opens. `SCHEME_NAME`,
   `SCHEME_ACTION_NAME`, `WORKSPACE_PATH` and, after an archive, `ARCHIVE_PATH` and its folders are
   there too. The variables about the device, such as `DEVICE_NAME`, are not.
@@ -216,6 +216,9 @@ A scheme can have scripts before and after its build and its archive. `paron` ru
 A script can write a file that the build needs, such as an `.xcconfig` or one that it includes. So
 `paron check` does not count a missing file as an error when the scheme has a script before the build.
 The scripts of the other actions, such as Run and Test, do not run.
+
+If no target of a scheme is for running, such as in a scheme for tests, `paron` builds the first one of
+its targets. Xcode stops.
 
 If your own user has a scheme with the same name as a shared one, the first one in the list of your
 user (`xcschememanagement.plist`) counts, as with Xcode. If the list does not say it, `paron` takes

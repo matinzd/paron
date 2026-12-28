@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use super::{Action, projects_of, scope_of};
-use super::{EXIT_FAILED, Failure, Invocation, absolute, configuration_of};
+use super::{EXIT_FAILED, Failure, Invocation, absolute, configuration_of_other};
 use crate::pbxproj::PbxProject;
 use crate::scheme::{Buildable, Script, Scripts};
 use crate::standin::signing::PrivateFile;
@@ -232,11 +232,7 @@ fn settings(
         let name = buildable.written_name();
         return Ok(Settings::Missing(format!("target '{name}'")));
     };
-    // Each project has its own configurations.
-    let names = project.configuration_names();
-    let wanted = Some(configuration_of(project, invocation)).filter(|it| names.contains(it));
-    let configuration = wanted.or_else(|| project.default_configuration());
-    let configuration = &configuration.unwrap_or_default();
+    let configuration = &configuration_of_other(project, invocation);
     let (mut scope, folders) = scope_of(project, &folder, target, configuration, invocation, true)?;
     let resolve = |scope: &_| {
         let settings = project.resolve_settings_in(target, configuration, scope);
