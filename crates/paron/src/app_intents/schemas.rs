@@ -115,18 +115,6 @@ pub(super) fn have_names(target: Target<'_>) -> bool {
     is_at_least(target.minimum_os, (18, 0))
 }
 
-/// The warning about a name in the code that the system does not use.
-pub(super) fn unused_name(it: Type<'_>) -> Option<String> {
-    let mut kinds = [Kind::Entity, Kind::Enum].into_iter();
-    let kind = kinds.find(|kind| it.conforms_to(&format!("AssistantSchema{kind}")))?;
-    let property = it.property("typeDisplayRepresentation")?;
-    Some(format!(
-        "{}: warning: The property 'typeDisplayRepresentation' should not be overridden in an \
-         App{kind} that conforms to a schema",
-        property.place()
-    ))
-}
-
 /// Put the names of the schemas into the values of the compiler for the macros from before iOS 27,
 /// such as `@AssistantIntent(schema: .photos.openAsset)`. The compiler does not know the value of
 /// their constant, so the name is only in the code.
@@ -142,7 +130,7 @@ pub(crate) fn read_old_schemas(types: &mut Value, read: impl Fn(&str) -> Option<
             let kind = property["label"]
                 .as_str()?
                 .strip_prefix("__assistantSchema")?;
-            Some((index, code(&format!("@Assistant{kind}("))?))
+            Some((index, code(&format!("Assistant{kind}("))?))
         });
         if let Some((index, name)) = found {
             it["properties"][index]["valueKind"] = json!("RawLiteral");
@@ -153,23 +141,132 @@ pub(crate) fn read_old_schemas(types: &mut Value, read: impl Fn(&str) -> Option<
 
 /// The name of the schema in the attribute of a type, which has its name in this line.
 fn schema_in_code(code: &str, (line, name): (usize, &str), macro_name: &str) -> Option<String> {
-    let mut lines = code
-        .lines()
-        .map(|it| it.split("//").next().unwrap_or_default());
-    let before: Vec<_> = lines.by_ref().take(line.checked_sub(1)?).collect();
-    let last = lines.next()?;
-    let mut keywords = ["struct", "enum", "class"].into_iter();
-    let end = keywords.find_map(|it| last.find(&format!("{it} {name}")))?;
-    let before = before.join("\n") + "\n" + &last[..end];
-    let (_, after) = before.rsplit_once(macro_name)?;
-    let (argument, after) = after.split_once(')')?;
+    let code = OnlyCode::of(code);
+    let mut lines = code.split_inclusive('\n');
+    let start: usize = lines
+        .by_ref()
+        .take(line.checked_sub(1)?)
+        .map(str::len)
+        .sum();
+    let is_in_name = |it: char| it.is_alphanumeric() || it == '_';
+    let mut names = lines.next()?.match_indices(name).filter_map(|(at, _)| {
+        let (before, after) = code.split_at(start + at);
+        if after[name.len()..].starts_with(is_in_name) {
+            return None;
+        }
+        let mut keywords = ["struct", "enum", "class"].into_iter();
+        let before = keywords.find_map(|it| before.trim_end().strip_suffix(it))?;
+        (!before.ends_with(is_in_name)).then_some(before)
+    });
+    let before = names.next()?;
+    let mut attributes = before.rmatch_indices(macro_name).filter(|(at, _)| {
+        let before = &before[..*at];
+        before.ends_with('@') || before.ends_with("@AppIntents.")
+    });
+    let (at, _) = attributes.next()?;
+    let (argument, after) = before[at + macro_name.len()..].split_once(')')?;
     // With a brace, the attribute is the one of another type.
     if after.contains(['{', '}']) {
         return None;
     }
-    let mut names = argument.rsplit('.').map(|it| it.trim().trim_matches('`'));
+    let mut names = argument.rsplit('.').map(str::trim);
     let (member, domain) = (names.next()?, names.next()?);
     Some(format!("{domain}.{member}"))
+}
+
+/// Swift code with spaces in the place of the comments, the texts and the marks around a name such
+/// as `` `default` ``. The lines are the same ones.
+struct OnlyCode<'a> {
+    rest: &'a str,
+    out: String,
+}
+
+impl OnlyCode<'_> {
+    fn of(code: &str) -> String {
+        let mut it = OnlyCode {
+            rest: code,
+            out: String::with_capacity(code.len()),
+        };
+        while !it.rest.is_empty() {
+            it.code();
+        }
+        it.out
+    }
+
+    /// Read up to the bracket that closes a value in a text, or up to the end.
+    fn code(&mut self) {
+        let mut open = 0_usize;
+        while let Some(next) = self.rest.chars().next() {
+            let hashes = self.rest.len() - self.rest.trim_start_matches('#').len();
+            if self.rest.starts_with("//") {
+                self.blank(self.rest.find('\n').unwrap_or(self.rest.len()));
+            } else if self.rest.starts_with("/*") {
+                self.comment();
+            } else if self.rest[hashes..].starts_with('"') {
+                self.text(hashes);
+            } else if next == '`' {
+                self.blank(1);
+            } else {
+                self.out.push(next);
+                self.rest = &self.rest[next.len_utf8()..];
+                match next {
+                    '(' => open += 1,
+                    ')' if open == 0 => return,
+                    ')' => open -= 1,
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    /// A comment can have others in it.
+    fn comment(&mut self) {
+        self.blank(2);
+        while !self.rest.is_empty() && !self.rest.starts_with("*/") {
+            if self.rest.starts_with("/*") {
+                self.comment();
+            } else {
+                self.blank_one();
+            }
+        }
+        self.blank(2);
+    }
+
+    /// `"a"`, `#"a"#` or a text of several lines, with values such as `\(name)` in it.
+    fn text(&mut self, hashes: usize) {
+        let hash = "#".repeat(hashes);
+        let has_lines = self.rest[hashes..].starts_with("\"\"\"");
+        let quote = if has_lines { "\"\"\"" } else { "\"" };
+        let (end, escape) = (format!("{quote}{hash}"), format!("\\{hash}"));
+        self.blank(end.len());
+        while !self.rest.is_empty() && !self.rest.starts_with(&end) {
+            if !has_lines && self.rest.starts_with('\n') {
+                return;
+            }
+            if self.rest.starts_with(&escape) {
+                self.blank(escape.len());
+                if self.rest.starts_with('(') {
+                    self.blank(1);
+                    self.code();
+                    continue;
+                }
+            }
+            self.blank_one();
+        }
+        self.blank(end.len());
+    }
+
+    fn blank_one(&mut self) {
+        self.blank(self.rest.chars().next().map_or(0, char::len_utf8));
+    }
+
+    /// Write spaces for this number of bytes.
+    fn blank(&mut self, length: usize) {
+        let (blank, rest) = self.rest.split_at(length.min(self.rest.len()));
+        let blank = blank.chars().map(|it| if it == '\n' { it } else { ' ' });
+        self.out.extend(blank);
+        self.rest = rest;
+    }
 }
 
 #[test]
@@ -183,15 +280,36 @@ fn the_schema_of_an_old_macro_is_read_from_the_code() {
 @available(iOS 18, *) // @AssistantIntent(schema: .photos.search)
 struct Second: AppIntent { @AssistantIntent(schema: .mail.a) struct Third {} }
 struct Fourth {}
+@AssistantEnum(schema: .photos.albumType)
+/* not @AssistantEnum(schema: .photos.filterType) /* or .photos */ any more */
+enum Fifth { case a }
+@AssistantEntity(schema: .photos.album)
+@available(*, deprecated, message: \"see https://a.b) \\(\"{\") \\\" {\") struct Sixth {}
+struct SeventhMore {}; @AssistantIntent(schema: .photos.search) struct Seventh {}
+@AssistantIntent(schema: .mail.b) struct EighthMore {}; @AssistantIntent(schema: .mail.c) struct Eighth {}
+@AppIntents.AssistantIntent(schema: .mail.d) struct\n`Ninth` {}
+let text = #\"\"\"
+    @AssistantIntent(schema: .mail.e) \"#\"
+    \"\"\"#
+let one = \"not closed
+struct Tenth {}
 ";
-    let read = |line, name, kind| schema_in_code(code, (line, name), &format!("@Assistant{kind}("));
+    let read = |line, name, kind| schema_in_code(code, (line, name), &format!("Assistant{kind}("));
     for (line, name, kind, schema) in [
         (1, "First", "Enum", Some("photos.filterType")),
         (1, "First", "Intent", None),
         (7, "Second", "Intent", Some("photos.openAsset")),
         (7, "Third", "Intent", Some("mail.a")),
         (8, "Fourth", "Intent", None),
-        (9, "Fifth", "Intent", None),
+        (11, "Fifth", "Enum", Some("photos.albumType")),
+        (13, "Sixth", "Entity", Some("photos.album")),
+        (14, "Seventh", "Intent", Some("photos.search")),
+        (14, "SeventhMore", "Intent", None),
+        (15, "Eighth", "Intent", Some("mail.c")),
+        (15, "EighthMore", "Intent", Some("mail.b")),
+        (17, "Ninth", "Intent", Some("mail.d")),
+        (22, "Tenth", "Intent", None),
+        (23, "Eleventh", "Intent", None),
     ] {
         assert_eq!(read(line, name, kind).as_deref(), schema, "{name}");
     }

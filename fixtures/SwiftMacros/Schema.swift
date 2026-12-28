@@ -124,3 +124,26 @@ public nonisolated enum OldKind: String, AppEnum {
     case noir
     public static let caseDisplayRepresentations: [OldKind: DisplayRepresentation] = [.noir: "Noir"]
 }
+
+// The macros make nothing for these, without a message.
+
+@AppIntent(schema: .photos.openAsset.self)
+struct IntentItself { var target: String }
+
+@AppEntity(schema: .photos.album.self)
+struct EntityItself { var name: String }
+
+@AppEnum(schema: .photos.albumType.self)
+enum EnumItself: String { case custom }
+
+@AssistantIntent(schema: .photos.`openAsset`)
+struct OldTicks { var target: String }
+
+@AssistantEntity(schema: .`photos`.album)
+struct OldDomainTicks { var name: String }
+
+@AssistantEnum(schema: .photos.albumType.self)
+enum OldItself: String { case custom }
+
+@AssistantEntity(schema: (.photos.album))
+struct OldBrackets { var name: String }

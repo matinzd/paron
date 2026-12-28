@@ -108,12 +108,7 @@ fn a_description_has_the_content_that_apples_tool_writes() {
         if source.starts_with("Unsupported") {
             continue;
         }
-        let mut ours = description_of(source, minimum_os);
-        if name == "Schemas.18.0" {
-            let warning = "Schemas.swift:92: warning: The property 'typeDisplayRepresentation' \
-                           should not be overridden in an AppEntity that conforms to a schema";
-            assert_eq!(ours.warnings.remove(0), warning);
-        }
+        let ours = description_of(source, minimum_os);
         assert_eq!((ours.warnings, ours.errors), (vec![], vec![]), "{name}");
         let apples = record(&format!("{name}.actionsdata"));
         assert_same(&sorted(ours.actions.unwrap()), &sorted(apples), name);

@@ -139,10 +139,6 @@ pub(crate) fn describe(files: &[Value], modules: &Modules, target: Target<'_>) -
     if !out.errors.is_empty() {
         return out;
     }
-    if schemas::have_names(target) {
-        out.warnings
-            .extend(types.iter().copied().filter_map(schemas::unused_name));
-    }
     // An intent can have an enum from another file.
     let (all_enums, others): (Vec<_>, Vec<_>) =
         types.into_iter().partition(|it| it.conforms_to("AppEnum"));

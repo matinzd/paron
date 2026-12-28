@@ -388,18 +388,26 @@ public protocol SchemaMacro: ExtensionMacro {
 extension SchemaMacro {
     public static var isOld: Bool { false }
 
-    /// The value of `schema:`, and its name, such as `photos.openAsset`.
+    /// The value of `schema:`, and its name, such as `photos.openAsset`. There is none for the
+    /// values for which Apple's macros make nothing.
     fileprivate static func schema(
         of node: AttributeSyntax
-    ) throws -> (value: ExprSyntax, name: String, known: Schema) {
+    ) throws -> (value: ExprSyntax, name: String, known: Schema)? {
         guard case .argumentList(let list) = node.arguments, let value = list.first?.expression,
             let member = value.as(MemberAccessExprSyntax.self),
             let domain = member.base?.as(MemberAccessExprSyntax.self)
         else {
+            if isOld && kind == "Entity" { return nil }
             let name = isOld ? "AssistantSchema \(kind)" : "App\(kind)Schema"
             throw Failure("Missing \(name) name")
         }
+        // Such as `.photos.openAsset.self`.
+        if domain.base != nil { return nil }
         let name = domain.declName.baseName.text + "." + member.declName.baseName.text
+        if name.contains("`") {
+            if isOld { return nil }
+            throw Failure(name.hasPrefix("`") ? "unknownDomain" : "unknownSchema")
+        }
         guard let known = Schema.all["\(kind.lowercased()) \(name)"] else {
             throw Failure("Paron does not know the schema '\(name)'")
         }
@@ -411,7 +419,7 @@ extension SchemaMacro {
         providingExtensionsOf type: some TypeSyntaxProtocol, conformingTo protocols: [TypeSyntax],
         in context: some MacroExpansionContext
     ) throws -> [ExtensionDeclSyntax] {
-        let (value, name, schema) = try schema(of: node)
+        guard let (value, name, schema) = try schema(of: node) else { return [] }
         let own = declaration.attributes.compactMap { $0.as(AttributeSyntax.self) }
             .filter { $0.attributeName.trimmedDescription == "available" }
             .map(\.trimmedDescription).joined(separator: " ")
@@ -451,7 +459,7 @@ extension SchemaMemberMacro {
         guard let variable = member.as(VariableDeclSyntax.self),
             let name = variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self),
             // The macro says what is wrong with a schema when it makes the extensions.
-            let schema = try? schema(of: node).known,
+            let schema = try? schema(of: node)?.known,
             schema.properties.contains(Substring(name.identifier.text)),
             !variable.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) })
         else { return [] }
