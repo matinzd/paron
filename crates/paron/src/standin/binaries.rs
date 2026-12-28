@@ -175,9 +175,11 @@ fn strip(args: &[String]) -> Result<i32> {
         copy,
         swift,
     } = strip_options(args)?;
-    if files.is_empty() || copy.is_some() && files.len() != 1 {
-        let message = format!("there is not one file to change: {args:?}");
-        return Err(refused(message));
+    if files.is_empty() {
+        return Err(refused("there is no file to change".to_string()));
+    }
+    if copy.is_some() && files.len() != 1 {
+        return Err(refused("-o is for one file".to_string()));
     }
     // Apple's tool also looks at `-T` only together with another option.
     let swift = swift && !options.is_empty();
@@ -216,11 +218,17 @@ fn remove_with_llvm(
     }
     // The name of the file goes into its signature, so it is the right one from the start.
     let name = Path::new(to).file_name().unwrap_or_default();
-    let folder = Path::new(to).with_file_name(format!(".paron-{}", std::process::id()));
+    let folder = format!(".{}.paron", name.to_string_lossy());
+    let folder = Path::new(to).with_file_name(folder);
     let new = folder.join(name);
+    // A run that was stopped can have left one.
+    match fs::remove_dir_all(&folder) {
+        Err(error) if error.kind() != ErrorKind::NotFound => return Err(named(to, error)),
+        _ => {}
+    }
+    fs::create_dir(&folder).map_err(|it| named(to, it))?;
     let work = || {
-        let written = fs::create_dir(&folder).and_then(|()| fs::write(&new, &data));
-        written.map_err(|it| named(to, it))?;
+        fs::write(&new, &data).map_err(|it| named(to, it))?;
         let path = new.to_string_lossy().into_owned();
         let output = ["-o".to_string(), path.clone(), path];
         let status = run_llvm(tool, &[options, &output].concat())?;
@@ -259,8 +267,8 @@ struct Commands {
     symbols: usize,
     /// For the table of the linker.
     linked: Option<usize>,
-    /// For the version of the system and of the SDK. An old program has another command.
-    version: Option<usize>,
+    /// The version of the SDK in one of them, and not a command.
+    sdk: Option<usize>,
 }
 
 /// For a file that is not a linked program, this is `None`.
@@ -269,13 +277,15 @@ fn commands(data: &[u8]) -> Option<Commands> {
     if number(data, 0)? != 0xfeed_facf || number(data, 24)? & LINKED == 0 {
         return None;
     }
-    let (mut symbols, mut linked, mut version) = (None, None, None);
+    let (mut symbols, mut linked, mut sdk) = (None, None, None);
     let mut command = 32;
     for _ in 0..number(data, 16)? {
         match number(data, command)? {
             0x2 => symbols = Some(command),
             0xb => linked = Some(command),
-            0x32 => version = Some(command),
+            0x32 => sdk = Some(command + 16),
+            // One for each system, in programs for older ones.
+            0x24 | 0x25 | 0x2f | 0x30 => sdk = Some(command + 12),
             _ => {}
         }
         command += number(data, command + 4).filter(|size| *size >= 8)?;
@@ -283,7 +293,7 @@ fn commands(data: &[u8]) -> Option<Commands> {
     Some(Commands {
         symbols: symbols?,
         linked,
-        version,
+        sdk,
     })
 }
 
@@ -292,7 +302,7 @@ fn commands(data: &[u8]) -> Option<Commands> {
 fn has_names_out_of_place(data: &[u8]) -> bool {
     let numbers = || {
         let commands = commands(data)?;
-        let sdk = number(data, commands.version? + 16)?;
+        let sdk = number(data, commands.sdk?)?;
         Some((number(data, commands.symbols + 16)?, sdk >> 16))
     };
     numbers().is_some_and(|(names, sdk)| names % 8 != 0 && sdk >= 27)
@@ -865,6 +875,10 @@ mod tests {
         permissions.set_readonly(true);
         fs::set_permissions(&both, permissions).unwrap();
         let (stripped, copy) = (path("stripped.dylib"), path("copy.dylib"));
+        // Of a run that was stopped.
+        let left = out.join(".stripped.dylib.paron");
+        fs::create_dir(&left).unwrap();
+        fs::write(left.join("stripped.dylib"), "a part").unwrap();
         for (tool, args) in [
             ("strip", ["-Sx", &both, "-o", &stripped]),
             ("bitcode_strip", [&both, "-r", "-o", &copy]),
@@ -874,8 +888,8 @@ mod tests {
             assert!(fs::metadata(args[3]).unwrap().permissions().readonly());
             // The signature has the name of the file.
             let data = String::from_utf8_lossy(&fs::read(args[3]).unwrap()).into_owned();
-            let name = Path::new(args[3]).file_name().unwrap();
-            assert!(data.contains(name.to_str().unwrap()) && !data.contains(".paron-"));
+            let name = Path::new(args[3]).file_name().unwrap().to_str().unwrap();
+            assert!(data.contains(&format!("\0{name}\0")), "{tool}");
         }
 
         // Without the empty bytes, there is no place for the entry, and nothing is written.
@@ -884,7 +898,7 @@ mod tests {
             let mut files = fs::read_dir(&out)
                 .unwrap()
                 .map(|it| it.unwrap().file_name());
-            files.any(|it| it.to_string_lossy().starts_with(".paron-"))
+            files.any(|it| it.to_string_lossy().ends_with(".paron"))
         };
         let mut full = fs::read(&one).unwrap();
         let linked = commands(&full).unwrap().linked.unwrap();
@@ -892,13 +906,22 @@ mod tests {
         full[end..end + 4].copy_from_slice(b"full");
         assert_eq!(run_llvm("llvm-strip", &strings(&["-S", &one])).unwrap(), 0);
         let without_place = fs::read(&one).unwrap();
+        // LLVM from version 23 puts the names in place itself, so there it does not fail.
+        let is_new_llvm = read(&one) == [(1, 0)];
         for data in [full, without_place] {
             fs::write(&one, &data).unwrap();
             for (tool, args) in [
                 ("strip", &["-Sx", &one][..]),
                 ("bitcode_strip", &[&one, "-r", "-o", &copy]),
             ] {
-                let error = run(tool, &strings(args)).unwrap_err().to_string();
+                let result = run(tool, &strings(args));
+                if is_new_llvm {
+                    assert_eq!(result.unwrap(), 0);
+                    assert_eq!(read(args.last().unwrap())[0].1, 0);
+                    let _ = fs::remove_file(&copy);
+                    continue;
+                }
+                let error = result.unwrap_err().to_string();
                 assert!(error.starts_with(&one), "{error}");
                 assert!(error.contains("not at a multiple of 8"), "{error}");
                 assert!(fs::read(&one).unwrap() == data);
@@ -907,14 +930,10 @@ mod tests {
         }
         // iOS 27 loads such a program if it is for an older SDK.
         let older = library("arm64", "26.0", text);
-        for _ in 0..2 {
-            assert_eq!(
-                run_llvm("llvm-strip", &strings(&["-S", &older])).unwrap(),
-                0
-            );
-            assert_eq!(read(&older), [(1, 4)]);
-            assert_eq!(strip(&strings(&["-Sx", &older])).unwrap(), 0);
-        }
+        let call = strings(&["-S", &older]);
+        assert_eq!(run_llvm("llvm-strip", &call).unwrap(), 0);
+        assert_eq!(read(&older), [(1, if is_new_llvm { 0 } else { 4 })]);
+        assert_eq!(strip(&strings(&["-Sx", &older])).unwrap(), 0);
 
         // LLVM refuses the first file, and the second one still changes.
         let bad = path("bad.dylib");
@@ -930,6 +949,32 @@ mod tests {
         let call = strings(&["-Sx", &good, "-o", &missing]);
         let error = strip(&call).unwrap_err().to_string();
         assert!(error.starts_with(&missing), "{error}");
+    }
+
+    #[test]
+    fn ios_27_refuses_names_out_of_place_for_its_own_sdk() {
+        let (version_27, version_26) = (27 << 16, 26 << 16 | 0x500);
+        for (command, sdk, names, is_refused) in [
+            (0x32, version_27, 4, true),
+            (0x32, version_27, 8, false),
+            (0x32, version_26, 4, false),
+            (0x24, version_27, 4, true),
+            (0x25, version_27, 4, true),
+            (0x25, version_26, 4, false),
+            // Another command.
+            (0x1b, version_27, 4, false),
+        ] {
+            let mut numbers = vec![0xfeed_facf_u32, 0, 0, 6, 2, 48, 0x4, 0];
+            numbers.extend([0x2, 24, 0, 0, names, 0]);
+            // The version of the system comes before the one of the SDK.
+            numbers.extend(match command {
+                0x32 => [command, 24, 2, 17 << 16, sdk, 0],
+                _ => [command, 24, 17 << 16, sdk, 0, 0],
+            });
+            let program: Vec<u8> = numbers.iter().flat_map(|it| it.to_le_bytes()).collect();
+            let found = has_names_out_of_place(&program);
+            assert_eq!(found, is_refused, "{command:#x} {sdk:#x} {names}");
+        }
     }
 
     #[test]
