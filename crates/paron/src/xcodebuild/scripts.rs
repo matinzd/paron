@@ -142,7 +142,7 @@ fn environment(
             return Err(another);
         }
         let (settings, own_platform) =
-            settings_of_target(project, invocation, name).map_err(|error| error.0)?;
+            settings_of_target(project, invocation, name, true).map_err(|error| error.0)?;
         if own_platform != platform {
             return Err(another);
         }

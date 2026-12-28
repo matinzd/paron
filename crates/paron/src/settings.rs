@@ -199,8 +199,8 @@ impl Install {
     /// The same for the product of a target with these settings.
     #[must_use]
     pub fn for_target(mut self, settings: &ResolvedSettings) -> Self {
-        if settings.text("SKIP_INSTALL") != "YES" {
-            let path = settings.text("INSTALL_PATH");
+        let path = settings.text("INSTALL_PATH");
+        if !path.is_empty() && settings.text("SKIP_INSTALL") != "YES" {
             self.folder = self.root.join(path.trim_start_matches('/'));
         }
         self
@@ -225,6 +225,9 @@ pub struct Scope {
     pub arch: Option<String>,
     /// The folders of a build for an archive.
     pub install: Option<Install>,
+    /// Whether these are the settings for the scripts of a scheme. Without an `INSTALL_PATH`,
+    /// Xcode gives a build `SKIP_INSTALL=YES`, but such a script gets what the project says.
+    pub is_for_scheme: bool,
     /// The settings of the command line. They are stronger than those of the project, in
     /// each of its targets.
     pub overrides: BTreeMap<String, String>,
@@ -240,6 +243,7 @@ impl Default for Scope {
             sdk_path: None,
             arch: None,
             install: None,
+            is_for_scheme: false,
             overrides: BTreeMap::new(),
         }
     }
@@ -364,6 +368,11 @@ pub struct Assignments {
 }
 
 impl Assignments {
+    /// How many assignments a setting has.
+    pub fn count(&self, name: &str) -> usize {
+        self.values.get(name).map_or(0, Vec::len)
+    }
+
     /// Add a stronger assignment. `key` may carry conditions; when one does not
     /// match, the assignment is not for this build.
     pub fn push(&mut self, key: &str, value: &str, configuration: &str, scope: &Scope) {

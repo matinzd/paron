@@ -814,6 +814,7 @@ fn the_scripts_of_an_archive_change_the_app_and_get_the_archive() {
         errors.contains("project.pbxproj/App.xcarchive/Products/Applications: "),
         "{errors}"
     );
+    assert_eq!(errors.matches("App.xcarchive").count(), 1, "{errors}");
     assert!(!errors.contains("** ARCHIVE"), "{errors}");
     std::fs::remove_dir_all(out).unwrap();
 }

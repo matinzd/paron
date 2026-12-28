@@ -720,15 +720,17 @@ fn settings_to_show(
 ) -> Result<(String, ResolvedSettings), Failure> {
     let target = resolve_target(project, invocation);
     let target = target.map_err(|message| Failure(message, EXIT_FAILED))?;
-    let (settings, _) = settings_of_target(project, invocation, &target)?;
+    let (settings, _) = settings_of_target(project, invocation, &target, false)?;
     Ok((target, settings))
 }
 
 /// The settings of a target in the project of the invocation, and its platform.
+/// `is_for_scheme` is whether they are for the scripts of a scheme.
 fn settings_of_target(
     project: &PbxProject,
     invocation: &Invocation,
     target: &str,
+    is_for_scheme: bool,
 ) -> Result<(ResolvedSettings, &'static str), Failure> {
     let configuration = &configuration_of(project, invocation);
     let build_dir = invocation.build_dir();
@@ -750,6 +752,7 @@ fn settings_of_target(
     let mut scope = Scope {
         overrides: invocation.settings.clone(),
         temporary_dir: Some(temporary),
+        is_for_scheme,
         ..Scope::new(
             &absolute(&project.directory(&base_dir_for(&invocation.project)))?,
             &folders.products.join(folder),
