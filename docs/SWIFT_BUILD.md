@@ -279,7 +279,8 @@ place of that tool, `paron` does the work (`crates/paron/src/app_intents`).
   that Shortcuts shows the parameters in a list, a property of an entity, and the
   `transferRepresentation` of an entity.
 * **What Apple's tool refuses** stops the build, with the same message. A title that is not a literal
-  is an example.
+  is an example. Two private types with the same name in two files stop it too. Apple's tool mixes
+  them up, and then one of them does not work.
 
 `scripts/record-app-intents.sh` calls Apple's tools for the examples in `fixtures/AppIntents`. The
 tests compare the description of `paron` with that record.

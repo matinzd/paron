@@ -99,11 +99,27 @@ pub(crate) fn version(target: Target<'_>) -> String {
 pub(crate) fn describe(files: &[Value], target: Target<'_>) -> Description {
     let mut out = Description::default();
     let parts = files.iter().filter_map(Value::as_array).flatten();
-    let all_types = constants::with_all_parts(parts);
-    let types = all_types.values().map(Type);
-    let types = types.filter(|it| it.is_for_app_intents());
+    let all_types: Vec<_> = constants::with_all_parts(parts).collect();
+    let types = all_types.iter().map(Type);
+    let types: Vec<_> = types.filter(|it| it.is_for_app_intents()).collect();
+    for same in types.chunk_by(|a, b| a.name() == b.name()) {
+        if same.len() > 1 {
+            out.errors.extend(same.iter().map(|it| {
+                format!(
+                    "{}: error: More than one file has a type with the name '{}', and App Intents \
+                     cannot tell them apart. Give each type its own name",
+                    it.place(),
+                    it.name()
+                )
+            }));
+        }
+    }
+    if !out.errors.is_empty() {
+        return out;
+    }
     // An intent can have an enum from another file.
-    let (all_enums, others): (Vec<_>, Vec<_>) = types.partition(|it| it.conforms_to("AppEnum"));
+    let (all_enums, others): (Vec<_>, Vec<_>) =
+        types.into_iter().partition(|it| it.conforms_to("AppEnum"));
     let mut known = Known::default();
     let mut described_enums = Described::new();
     for it in all_enums {

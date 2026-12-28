@@ -19,15 +19,16 @@ fn place(object: &Value) -> String {
     format!("{}:{}", text(object, "file"), object["line"])
 }
 
-/// The types by their full names. The compiler writes one entry for each file that has a part of a
-/// type, such as an extension, and only what is in that file is in it.
+/// The types in the order of their full names. The compiler writes one entry for each file that has
+/// a part of a type, such as an extension, and only what is in that file is in it. Two files can
+/// each have a private type with the same name, but the mangled names are different.
 pub(super) fn with_all_parts<'a>(
     entries: impl Iterator<Item = &'a Value>,
-) -> BTreeMap<&'a str, Value> {
+) -> impl Iterator<Item = Value> {
     let mut all = BTreeMap::<_, Value>::new();
     for entry in entries {
-        let name = text(entry, "typeName");
-        let Some(first) = all.get_mut(name) else {
+        let name = (text(entry, "typeName"), text(entry, "mangledTypeName"));
+        let Some(first) = all.get_mut(&name) else {
             all.insert(name, entry.clone());
             continue;
         };
@@ -36,7 +37,7 @@ pub(super) fn with_all_parts<'a>(
             first[key] = Value::from(parts);
         }
     }
-    all
+    all.into_values()
 }
 
 /// A type that conforms to a protocol the compiler was asked about.

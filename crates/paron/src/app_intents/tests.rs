@@ -232,6 +232,27 @@ fn two_intents_with_one_identifier_are_an_error() {
 }
 
 #[test]
+fn private_types_with_one_name_are_an_error() {
+    let values = record("Modes.swiftconstvalues");
+    let private = values.to_string().replace("Modes1V", "Modes1V_private");
+    let private = private.replace("Modes.swift", "Other.swift");
+    let target = Target {
+        minimum_os: "26.0",
+        xcode: "27B52",
+    };
+    let private = serde_json::from_str(&private).unwrap();
+    let ours = describe(&[values, private], target);
+    assert!(ours.actions.is_none());
+    let expected = ["Modes.swift:4", "Other.swift:4"].map(|place| {
+        format!(
+            "{place}: error: More than one file has a type with the name 'm.Modes1', and App \
+             Intents cannot tell them apart. Give each type its own name"
+        )
+    });
+    assert_eq!(ours.errors, expected);
+}
+
+#[test]
 fn a_target_without_intents_has_no_description() {
     let target = Target {
         minimum_os: "17.0",
