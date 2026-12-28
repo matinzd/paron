@@ -139,8 +139,17 @@ fn json_is_compared_by_its_values() {
             "only Xcode: none = []",
         ]
     );
+    let protocols = facts(r#"{"systemProtocols": ["a", "b", "c"]}"#);
+    let same = facts(r#"{"systemProtocols": ["c", "a", "b"]}"#);
+    assert_eq!(compare_facts(&protocols, &same), [""; 0]);
+    let other = facts(r#"{"systemProtocols": ["c", "a"]}"#);
+    assert_eq!(compare_facts(&protocols, &other).len(), 1);
     // The pairs of a key and its value have no order, and the two of a pair have.
-    for name in ["typeSpecificMetadata", "systemProtocolMetadataV2"] {
+    for name in [
+        "systemProtocolMetadata",
+        "systemProtocolMetadataV2",
+        "typeSpecificMetadata",
+    ] {
         let list = |values: &str| facts(&format!(r#"{{"{name}": [{values}]}}"#));
         let pairs = list(r#""low", 1, "high", 9"#);
         let same = list(r#""high", 9, "low", 1"#);
