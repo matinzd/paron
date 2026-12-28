@@ -237,7 +237,21 @@ struct Place: Codable { var x = 1 }
         let output = dump(&modules, &source).output().unwrap();
         let output = String::from_utf8_lossy(&output.stderr);
         for path in ["\\.place?.x", "\\.place!.x"] {
-            let message = format!("An unsupported keypath got past compilation for '{path}'");
+            let message = format!("#Unique takes only names of properties, and not '{path}'");
+            assert!(output.contains(&message), "{output}");
+        }
+    }
+
+    #[test]
+    fn the_macros_behind_animatable_are_refused_in_code() {
+        let modules = stubs("macro-animatable-data", &[]);
+        let source = modules.join("main.swift");
+        for name in ["_AnimatableData", "_AnimatablePairData"] {
+            let code = format!("import SwiftUI\nstruct A {{ @{name} var x = 1 }}");
+            fs::write(&source, code).unwrap();
+            let output = dump(&modules, &source).output().unwrap();
+            let output = String::from_utf8_lossy(&output.stderr);
+            let message = format!("'@{name}' is only for the use of '@Animatable'");
             assert!(output.contains(&message), "{output}");
         }
     }
