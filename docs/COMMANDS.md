@@ -61,8 +61,9 @@ They are the codes of `xcodebuild`.
 | 64 | An option is wrong or not supported |
 | 65 | The build failed, or `paron check` found something that stops it |
 | 66 | No project |
-| 70 | Paron does not build for the platform of `-destination` |
+| 70 | Paron does not build for the platform of `-destination`, or an archive cannot be written |
 | 74 | The project cannot be read |
+| 75 | A script of the scheme, before or after the build, stopped an archive |
 
 ## Environment variables
 

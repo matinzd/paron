@@ -153,7 +153,10 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
             "--team" => team = Some(value()?),
             "-scheme" => scheme = Some(value()?),
             "-derivedDataPath" => derived_data = Some(value()?.into()),
-            "-archivePath" | "--archive-path" => archive_path = Some(value()?.into()),
+            "-archivePath" | "--archive-path" => {
+                // An empty one counts as none.
+                archive_path = Some(value()?).filter(|it| !it.is_empty()).map(Into::into);
+            }
             "--ipa" => ipa_path = Some(value()?.into()),
             "-destination" => destinations.push(value()?),
             "-quiet" => quiet = true,
@@ -759,10 +762,10 @@ fn settings_of_target(
         settings.map_err(|error| Failure(error.to_string(), EXIT_FAILED))
     };
     if invocation.action == Action::Archive {
-        // The folder can be another one for each SDK.
-        let settings = resolve(&scope)?;
-        let install = Install::new(folders.installed, &objects, sdk, &settings);
-        scope.install = Some(install);
+        // The settings that choose the folder can use the others of an archive.
+        let install = Install::new(folders.installed, &objects, sdk);
+        scope.install = Some(install.clone());
+        scope.install = Some(install.for_target(&resolve(&scope)?));
     }
     Ok((resolve(&scope)?, sdk))
 }
@@ -1143,11 +1146,11 @@ fn archive(project: &PbxProject, invocation: &Invocation) -> i32 {
             if !e.0.is_empty() {
                 eprintln!("xcodebuild: error: {e}");
             }
-            let how = match e.1 {
-                EXIT_INTERRUPTED => "INTERRUPTED",
-                _ => "FAILED",
-            };
-            eprintln!("** ARCHIVE {how} **");
+            match e.1 {
+                EXIT_INTERRUPTED => eprintln!("** ARCHIVE INTERRUPTED **"),
+                EXIT_NO_ARCHIVE => {}
+                _ => eprintln!("** ARCHIVE FAILED **"),
+            }
             e.1
         }
     }
@@ -1172,6 +1175,7 @@ fn perform_archive(project: &PbxProject, invocation: &Invocation) -> Result<(), 
             .join(name.as_deref().unwrap_or("App"))
             .with_extension("xcarchive")
     });
+    let archive_path = absolute(&archive_path)?;
     // `CODE_SIGNING_ALLOWED = NO` leaves the app without a signature.
     let identity = archived.identity;
     let identity = identity.filter(|_| app.join("_CodeSignature").exists());
@@ -1197,10 +1201,12 @@ fn perform_archive(project: &PbxProject, invocation: &Invocation) -> Result<(), 
         println!("    Archive {}", archive_path.display());
     }
     // They run without an archive too, and then get no place of one.
-    let place = absolute(&archive_path)?;
-    let place = written.is_ok().then_some(place.as_path());
+    let place = written.is_ok().then_some(archive_path.as_path());
     scripts::run_for_archive(&scripts.after, "post", place, invocation);
-    written.map_err(|e| Failure(e.to_string(), EXIT_NO_ARCHIVE))?;
+    written.map_err(|error| {
+        let message = format!("cannot write {}: {error}", archive_path.display());
+        Failure(message, EXIT_NO_ARCHIVE)
+    })?;
 
     if let Some(ipa) = &invocation.ipa_path {
         crate::archive::write_ipa(app, ipa).map_err(|e| failed(e.to_string()))?;
@@ -1381,7 +1387,9 @@ mod tests {
 
         // An archive without -archivePath still parses; the action names the
         // default location when it runs.
-        let bare = parse(&args(&["archive", "-project", "App.xcodeproj"])).expect("parse");
+        let bare = ["archive", "-project", "App.xcodeproj", "-archivePath", ""];
+        assert_eq!(parse(&args(&bare)).expect("parse").archive_path, None);
+        let bare = parse(&args(&bare[..3])).expect("parse");
         assert_eq!(bare.archive_path, None);
         assert_eq!(bare.ipa_path, None);
     }

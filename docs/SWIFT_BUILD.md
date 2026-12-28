@@ -206,7 +206,8 @@ or `archive` and `-scheme` runs them as Xcode does:
 * An archive has the scripts of the build too. If one of them fails, there is no archive. The scripts
   before the archive run after the build, and can change the app. Those after it get `ARCHIVE_PATH`,
   `ARCHIVE_PRODUCTS_PATH` and `ARCHIVE_DSYMS_PATH`. If one of the archive fails, the archive is still
-  good, and `paron` shows a warning.
+  good, and `paron` shows a warning. If the archive cannot be written, the ones after it still run,
+  without these three values.
 * A script can write a file that the build needs. `paron check` runs no script, and says so.
 
 These do not run, with a warning:

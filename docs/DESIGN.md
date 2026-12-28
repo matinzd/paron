@@ -85,8 +85,9 @@ It exits with `xcodebuild`'s own codes, measured against Xcode 27.2:
 | 64 | a bad option, an option with no value, or an SDK that `paron` does not build for |
 | 65 | an unknown action, target or scheme, or a build that failed |
 | 66 | no project given, or one that does not exist |
-| 70 | a platform in `-destination` that `paron` does not build for |
+| 70 | a platform in `-destination` that `paron` does not build for, or an archive that cannot be written |
 | 74 | a project that cannot be read or parsed |
+| 75 | an archive that a script before or after the build stopped |
 
 ## What is next
 

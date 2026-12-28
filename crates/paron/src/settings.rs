@@ -190,13 +190,20 @@ pub struct Install {
 }
 
 impl Install {
-    /// `settings` are those of the target, and `objects` is `OBJROOT`.
-    pub fn new(root: PathBuf, objects: &Path, platform: &str, settings: &ResolvedSettings) -> Self {
-        let folder = match settings.text("SKIP_INSTALL") {
-            "YES" => objects.join("UninstalledProducts").join(platform),
-            _ => root.join(settings.text("INSTALL_PATH").trim_start_matches('/')),
-        };
+    /// For a product that the archive does not get. `objects` is `OBJROOT`.
+    pub fn new(root: PathBuf, objects: &Path, platform: &str) -> Self {
+        let folder = objects.join("UninstalledProducts").join(platform);
         Self { root, folder }
+    }
+
+    /// The same for the product of a target with these settings.
+    #[must_use]
+    pub fn for_target(mut self, settings: &ResolvedSettings) -> Self {
+        let path = settings.text("INSTALL_PATH");
+        if !path.is_empty() && settings.text("SKIP_INSTALL") != "YES" {
+            self.folder = self.root.join(path.trim_start_matches('/'));
+        }
+        self
     }
 }
 
@@ -687,7 +694,6 @@ mod tests {
                 "/out".into(),
                 Path::new("/objects"),
                 "iphoneos",
-                &ResolvedSettings::default(),
             )),
             ..Scope::default()
         };
@@ -698,28 +704,27 @@ mod tests {
 
     #[test]
     fn an_archive_has_the_app_and_not_what_is_in_it() {
-        for (kind, own, expected) in [
-            ("application", "", "/out/Applications"),
-            (
-                "application",
-                "YES",
-                "/objects/UninstalledProducts/iphoneos",
-            ),
-            ("app-extension", "", "/objects/UninstalledProducts/iphoneos"),
-            ("framework", "", "/out/Library/Frameworks"),
-            ("library.static", "", "/out/usr/local/lib"),
+        let nowhere = "/objects/UninstalledProducts/iphoneos";
+        for (kind, name, value, expected) in [
+            ("application", "", "", "/out/Applications"),
+            ("application", "SKIP_INSTALL", "YES", nowhere),
+            ("application", "INSTALL_PATH", "", nowhere),
+            ("app-extension", "", "", nowhere),
+            ("framework", "", "", "/out/Library/Frameworks"),
+            ("library.static", "", "", "/out/usr/local/lib"),
         ] {
             let kind = format!("com.apple.product-type.{kind}");
             let mut pairs = defaults(&kind);
-            if !own.is_empty() {
-                pairs.push(("SKIP_INSTALL", own));
+            if !name.is_empty() {
+                pairs.push((name, value));
             }
             let settings = ResolvedSettings {
                 settings: resolve(&pairs),
                 ..ResolvedSettings::default()
             };
-            let install = Install::new("/out".into(), "/objects".as_ref(), "iphoneos", &settings);
-            assert_eq!(install.folder, Path::new(expected), "{kind} {own}");
+            let install = Install::new("/out".into(), "/objects".as_ref(), "iphoneos");
+            let folder = install.for_target(&settings).folder;
+            assert_eq!(folder, Path::new(expected), "{kind} {name}");
         }
     }
 
