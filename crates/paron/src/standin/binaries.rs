@@ -217,11 +217,15 @@ fn remove_with_llvm(
         }
     }
     // The name of the file goes into its signature, so it is the right one from the start.
-    let name = Path::new(to).file_name().unwrap_or_default();
-    let folder = format!(".{}.paron", name.to_string_lossy());
-    let folder = Path::new(to).with_file_name(folder);
+    let name = Path::new(to).file_name().and_then(|it| it.to_str());
+    // Not for `folder/` or `..`.
+    let Some(name) = name.filter(|it| to.ends_with(it)) else {
+        return Err(refused(format!("'{to}' is not the path of a file")));
+    };
+    let folder = Path::new(to).with_file_name(format!(".{name}.paron"));
     let new = folder.join(name);
-    // A run that was stopped can have left one.
+    // A run that was stopped can have left one. A build has one call at a time for an output, so
+    // it is not of another run.
     match fs::remove_dir_all(&folder) {
         Err(error) if error.kind() != ErrorKind::NotFound => return Err(named(to, error)),
         _ => {}
@@ -949,6 +953,16 @@ mod tests {
         let call = strings(&["-Sx", &good, "-o", &missing]);
         let error = strip(&call).unwrap_err().to_string();
         assert!(error.starts_with(&missing), "{error}");
+        // For a path without the name of a file, there is no folder to work in.
+        let below = out.join("below");
+        fs::create_dir_all(below.join("..paron")).unwrap();
+        fs::create_dir_all(out.join(".below.paron")).unwrap();
+        for output in [".", "..", ""].map(|it| below.join(it)) {
+            let call = strings(&["-Sx", &good, "-o", output.to_str().unwrap()]);
+            let error = strip(&call).unwrap_err().to_string();
+            assert!(error.contains("is not the path of a file"), "{error}");
+        }
+        assert!(has_folder_left() && below.join("..paron").exists());
     }
 
     #[test]
@@ -961,6 +975,8 @@ mod tests {
             (0x24, version_27, 4, true),
             (0x25, version_27, 4, true),
             (0x25, version_26, 4, false),
+            (0x2f, version_27, 4, true),
+            (0x30, version_27, 4, true),
             // Another command.
             (0x1b, version_27, 4, false),
         ] {
