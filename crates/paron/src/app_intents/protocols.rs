@@ -100,8 +100,11 @@ pub(super) fn only_one(all: &[Type<'_>]) -> Vec<String> {
 /// Whether the values that the system gives to an intent are parameters.
 pub(super) fn check_properties(it: Type<'_>) -> Result<(), Problem> {
     for (protocol, name) in PARAMETERS {
-        let mut plain = it.properties().filter(|it| it.wrapper().is_none());
-        let property = plain.find(|it| it.name() == name);
+        let mut others = it.properties().filter(|it| {
+            it.wrapper()
+                .is_none_or(|wrapper| wrapper.name() != "IntentParameter")
+        });
+        let property = others.find(|it| it.name() == name);
         let Some(property) = property.filter(|_| it.conforms_to(protocol)) else {
             continue;
         };
@@ -272,6 +275,10 @@ pub(super) fn deprecation(it: Type<'_>, known: &Known<'_>) -> Result<Value, Prob
             } else {
                 let name = value.type_name();
                 let Some(other) = known.intents.get(name) else {
+                    let module = |name: &str| name.split('.').next() == it.name().split('.').next();
+                    if !module(name) && !name.starts_with("AppIntents.") {
+                        return unsupported(format!("the intent {name} is not in this target"));
+                    }
                     return wrong(format!(
                         "'IntentDeprecation' specifies a replacement type of '{name}', but no \
                          identifier by that class can be found"

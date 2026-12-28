@@ -205,6 +205,13 @@ struct PlainEntities: DeleteIntent {
     func perform() async throws -> some IntentResult { .result() }
 }
 
+struct OtherWrapper: SetValueIntent {
+    static let title: LocalizedStringResource = "OtherWrapper"
+    @AppDependency var value: Bool
+    init() {}
+    func perform() async throws -> some IntentResult { .result() }
+}
+
 struct PlainValue: SetValueIntent {
     static let title: LocalizedStringResource = "PlainValue"
     var value: Bool

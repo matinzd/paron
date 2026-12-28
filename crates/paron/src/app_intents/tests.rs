@@ -236,6 +236,21 @@ fn two_intents_with_one_identifier_are_an_error() {
 }
 
 #[test]
+fn an_intent_that_another_module_replaces_is_left_out() {
+    let values = record("SystemErrors.swiftconstvalues").to_string();
+    let values = values.replace("AppIntents.OpenURLIntent", "Other.OpenURLIntent");
+    let target = Target {
+        minimum_os: "18.0",
+        xcode: "27B52",
+    };
+    let ours = describe(&[serde_json::from_str(&values).unwrap()], target);
+    let expected = "'m.ReplacedByOther' is not in the description of App Intents, so the system \
+                    does not find it: the intent Other.OpenURLIntent is not in this target";
+    assert!(ours.warnings.iter().any(|it| it.contains(expected)));
+    assert!(!ours.errors.iter().any(|it| it.contains("replacement type")));
+}
+
+#[test]
 fn private_types_with_one_name_are_an_error() {
     let values = record("Modes.swiftconstvalues");
     let private = values.to_string().replace("Modes1V", "Modes1V_private");
