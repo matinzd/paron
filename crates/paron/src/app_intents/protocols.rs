@@ -66,6 +66,55 @@ const IN_APP: [&str; 4] = [
     "StartWorkoutIntent",
 ];
 
+/// The intents of which an app can only have one.
+const ONLY_ONE: [&str; 2] = ["CameraCaptureIntent", "SetFocusFilterIntent"];
+
+/// The properties that must be a parameter.
+const PARAMETERS: [(&str, &str); 3] = [
+    ("DeleteIntent", "entities"),
+    ("OpenIntent", "target"),
+    ("SetValueIntent", "value"),
+];
+
+/// The mistakes of an app with two intents of a kind that it can only have once.
+pub(super) fn only_one(all: &[Type<'_>]) -> Vec<String> {
+    let of_kind = |protocol| -> Vec<_> {
+        let all = all.iter().filter(|it| it.conforms_to(protocol));
+        all.collect()
+    };
+    let mistakes = ONLY_ONE.iter().flat_map(|protocol| {
+        let all = of_kind(protocol);
+        let is_wrong = all.len() > 1;
+        let all = all.into_iter().filter(move |_| is_wrong);
+        all.map(move |it| {
+            format!(
+                "{}: error: Only 1 'AppIntents.{protocol}' conformance is allowed, but found: '{}'",
+                it.place(),
+                it.name()
+            )
+        })
+    });
+    mistakes.collect()
+}
+
+/// Whether the values that the system gives to an intent are parameters.
+pub(super) fn check_properties(it: Type<'_>) -> Result<(), Problem> {
+    for (protocol, name) in PARAMETERS {
+        let mut plain = it.properties().filter(|it| it.wrapper().is_none());
+        let property = plain.find(|it| it.name() == name);
+        let Some(property) = property.filter(|_| it.conforms_to(protocol)) else {
+            continue;
+        };
+        return property.read(|_| {
+            wrong(format!(
+                "The property '{name}' must be wrapped by @Parameter, as required by conformance \
+                 to '(key: \"AppIntents.{protocol}\", value: Set([\"{name}\"]))'"
+            ))
+        });
+    }
+    Ok(())
+}
+
 /// Add what the protocols of an intent say.
 pub(super) fn add(
     out: &mut Value,
@@ -223,7 +272,10 @@ pub(super) fn deprecation(it: Type<'_>, known: &Known<'_>) -> Result<Value, Prob
             } else {
                 let name = value.type_name();
                 let Some(other) = known.intents.get(name) else {
-                    return unsupported(format!("the intent {name} is not in this target"));
+                    return wrong(format!(
+                        "'IntentDeprecation' specifies a replacement type of '{name}', but no \
+                         identifier by that class can be found"
+                    ));
                 };
                 out["replacedByIntentIdentifier"] = json!(other.identifier_of_intent()?);
             }

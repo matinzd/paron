@@ -141,7 +141,8 @@ fn what_is_not_supported_is_left_out_with_a_warning() {
         )
     };
     let summary = "the parameterSummary of 'm.WithSummary' is left out, so Shortcuts shows the \
-                   parameters in a list: a comparison with an empty list is not supported";
+                   parameters in a list: a comparison without a family of iOS is not \
+                   supported";
     let property = "this property of 'm.Trip' is left out, so Shortcuts does not show it or search \
                     by it: the type Foundation.Measurement<Foundation.UnitLength> is not supported";
     let transfer = "the transferRepresentation of 'm.Shared' is left out, so Shortcuts cannot give \

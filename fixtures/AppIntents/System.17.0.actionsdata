@@ -1144,6 +1144,47 @@
 
                       ],
                       "summaryString" : {
+                        "formatString" : "Circular",
+                        "parameterIdentifiers" : [
+
+                        ]
+                      }
+                    }
+                  }
+                },
+                "isDefaultCase" : false,
+                "value" : {
+                  "string" : {
+                    "value" : "accessoryCircular"
+                  }
+                }
+              },
+              {
+                "configuration" : {
+                  "actionSummary" : {
+                    "wrapper" : {
+                      "otherParameterIdentifiers" : [
+
+                      ],
+                      "summaryString" : {
+                        "formatString" : "Corner",
+                        "parameterIdentifiers" : [
+
+                        ]
+                      }
+                    }
+                  }
+                },
+                "isDefaultCase" : true
+              },
+              {
+                "configuration" : {
+                  "actionSummary" : {
+                    "wrapper" : {
+                      "otherParameterIdentifiers" : [
+
+                      ],
+                      "summaryString" : {
                         "formatString" : "Large",
                         "parameterIdentifiers" : [
 
@@ -2314,6 +2355,142 @@
         "isDiscoverable" : true
       }
     },
+    "LinkOnly" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameIOS" : {
+          "introducedVersion" : "18"
+        },
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.LinkOnly",
+      "identifier" : "LinkOnly",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "1m8LinkOnlyV",
+      "openAppWhenRun" : false,
+      "outputFlags" : 8,
+      "parameters" : [
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "name",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 2
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "array" : {
+                  "wrapper" : {
+                    "capabilities" : 3,
+                    "memberValueType" : {
+                      "primitive" : {
+                        "wrapper" : {
+                          "typeIdentifier" : 2
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Name"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 0
+              }
+            }
+          }
+        }
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 1,
+      "systemProtocolMetadata" : [
+        "com.apple.link.systemProtocol.URLRepresentable",
+        {
+          "empty" : {
+
+          }
+        }
+      ],
+      "systemProtocolMetadataV2" : [
+        "com.apple.link.systemProtocol.URLRepresentable",
+        {
+          "empty" : {
+
+          }
+        }
+      ],
+      "systemProtocols" : [
+        "com.apple.link.systemProtocol.URLRepresentable"
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Link Only"
+      },
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
     "Long" : {
       "assistantDefinedSchemas" : [
 
@@ -2453,6 +2630,67 @@
 
         ],
         "key" : "NeverEnds"
+      },
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "NoMigration" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.NoMigration",
+      "identifier" : "NoMigration",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "1m11NoMigrationV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "1m11NoMigrationV",
+      "openAppWhenRun" : false,
+      "outputFlags" : 0,
+      "parameters" : [
+
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 1,
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "systemProtocols" : [
+
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "No Migration"
       },
       "typeSpecificMetadata" : [
 
@@ -3083,6 +3321,175 @@
         {
           "string" : {
             "wrapper" : "Folder"
+          }
+        }
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "OpenLink" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameIOS" : {
+          "introducedVersion" : "18"
+        },
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.OpenLink",
+      "identifier" : "OpenLink",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "1m8OpenLinkV",
+      "openAppWhenRun" : true,
+      "outputFlags" : 8,
+      "parameters" : [
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "target",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Size"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "linkEnumeration" : {
+              "wrapper" : {
+                "identifier" : "Door"
+              }
+            }
+          }
+        }
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 2,
+      "systemProtocolMetadata" : [
+        "com.apple.link.systemProtocol.OpenEntity",
+        {
+          "empty" : {
+
+          }
+        },
+        "com.apple.link.systemProtocol.URLRepresentable",
+        {
+          "empty" : {
+
+          }
+        }
+      ],
+      "systemProtocolMetadataV2" : [
+        "com.apple.link.systemProtocol.OpenEntity",
+        {
+          "empty" : {
+
+          }
+        },
+        "com.apple.link.systemProtocol.URLRepresentable",
+        {
+          "empty" : {
+
+          }
+        }
+      ],
+      "systemProtocols" : [
+        "com.apple.link.systemProtocol.OpenEntity",
+        "com.apple.link.systemProtocol.URLRepresentable"
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Open Link"
+      },
+      "typeSpecificMetadata" : [
+        "LNActionTypeMetadataKeyEntityMetadata",
+        {
+          "enumMetadata" : {
+            "wrapper" : {
+              "assistantDefinedSchemas" : [
+
+              ],
+              "availabilityAnnotations" : {
+                "LNPlatformNameWildcard" : {
+                  "introducedVersion" : "*"
+                }
+              },
+              "cases" : [
+                {
+                  "displayRepresentation" : {
+                    "title" : {
+                      "alternatives" : [
+
+                      ],
+                      "key" : "Front"
+                    }
+                  },
+                  "identifier" : "front"
+                }
+              ],
+              "displayTypeName" : {
+                "alternatives" : [
+
+                ],
+                "key" : "Door"
+              },
+              "effectiveBundleIdentifiers" : [
+
+              ],
+              "fullyQualifiedTypeName" : "m.Door",
+              "identifier" : "Door",
+              "isSystem" : false,
+              "mangledTypeName" : "1m4DoorO",
+              "mangledTypeNameByBundleIdentifier" : {
+
+              },
+              "systemProtocolMetadata" : [
+
+              ],
+              "visibilityMetadata" : {
+                "assistantOnly" : false,
+                "isDiscoverable" : true
+              }
+            }
+          }
+        },
+        "LNActionTypeMetadataKeyEntityType",
+        {
+          "string" : {
+            "wrapper" : "Door"
           }
         }
       ],
@@ -4972,6 +5379,52 @@
     }
   },
   "enums" : [
+    {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "cases" : [
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Front"
+            }
+          },
+          "identifier" : "front"
+        }
+      ],
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Door"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.Door",
+      "identifier" : "Door",
+      "isSystem" : false,
+      "mangledTypeName" : "1m4DoorO",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "systemProtocolMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
     {
       "assistantDefinedSchemas" : [
 

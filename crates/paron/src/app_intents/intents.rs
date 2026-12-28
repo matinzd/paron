@@ -174,7 +174,10 @@ fn add_result(out: &mut Value, it: Type<'_>, known: &Known<'_>) -> Result<(), Pr
     // The system never runs an intent that is only the settings of a widget.
     if result.name() == "Swift.Never" {
         out["outputFlags"] = json!(8);
-        out["isDiscoverable"] = json!(false);
+        // The system opens the address of such an intent, so it needs no perform().
+        if !it.conforms_to("URLRepresentableIntent") {
+            out["isDiscoverable"] = json!(false);
+        }
         return Ok(());
     }
     let mut flags = 0;

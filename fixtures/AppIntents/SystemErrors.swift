@@ -190,3 +190,42 @@ struct DeprecatedWithTable: DeprecatedAppIntent {
     }
     func perform() async throws -> some IntentResult { .result() }
 }
+
+struct PlainTarget: OpenIntent {
+    static let title: LocalizedStringResource = "PlainTarget"
+    var target: Folder
+    init() { fatalError() }
+    func perform() async throws -> some IntentResult { .result() }
+}
+
+struct PlainEntities: DeleteIntent {
+    static let title: LocalizedStringResource = "PlainEntities"
+    var entities: [Page]
+    init() { fatalError() }
+    func perform() async throws -> some IntentResult { .result() }
+}
+
+struct PlainValue: SetValueIntent {
+    static let title: LocalizedStringResource = "PlainValue"
+    var value: Bool
+    init() { fatalError() }
+    func perform() async throws -> some IntentResult { .result() }
+}
+
+struct FirstFocus: SetFocusFilterIntent {
+    static let title: LocalizedStringResource = "FirstFocus"
+    var displayRepresentation: DisplayRepresentation { "Focus" }
+    func perform() async throws -> some IntentResult { .result() }
+}
+
+struct SecondFocus: SetFocusFilterIntent {
+    static let title: LocalizedStringResource = "SecondFocus"
+    var displayRepresentation: DisplayRepresentation { "Focus" }
+    func perform() async throws -> some IntentResult { .result() }
+}
+
+struct ReplacedByOther: DeprecatedAppIntent {
+    static let title: LocalizedStringResource = "ReplacedByOther"
+    static let deprecation = IntentDeprecation(replacedBy: OpenURLIntent.self)
+    func perform() async throws -> some IntentResult { .result() }
+}

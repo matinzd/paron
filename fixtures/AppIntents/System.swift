@@ -41,7 +41,7 @@ struct Clock: WidgetConfigurationIntent {
         When(widgetFamily: .equalTo, .systemSmall) {
             Summary("Small \(\.$zone)")
         } otherwise: {
-            When(widgetFamily: .oneOf, [.systemMedium, .systemLarge]) {
+            When(widgetFamily: .oneOf, [.systemMedium, .accessoryCorner, .systemLarge]) {
                 Summary("Large \(\.$zone)")
             } otherwise: {
                 When(widgetFamily: .oneOf, [.accessoryInline]) {
@@ -61,6 +61,8 @@ struct Families: WidgetConfigurationIntent {
     static var parameterSummary: some ParameterSummary {
         Switch(.widgetFamily) {
             Case(.systemSmall) { Summary("Small") }
+            Case([.accessoryCorner, .accessoryCircular]) { Summary("Circular") }
+            Case(.accessoryCorner) { Summary("Corner") }
             Case([.systemMedium, .systemLarge]) { Summary("Large") }
             Case([.accessoryInline]) { Summary("Inline") }
             Case(unknown) { Summary("Unknown") }
@@ -245,6 +247,33 @@ struct Link: URLRepresentableIntent {
     static let title: LocalizedStringResource = "Link"
     static var urlRepresentation: URLRepresentation { "https://example.com/\(\.$name)" }
     @Parameter(title: "Name") var name: String
+    func perform() async throws -> some IntentResult { .result() }
+}
+
+@available(iOS 18, *)
+struct LinkOnly: URLRepresentableIntent {
+    static let title: LocalizedStringResource = "Link Only"
+    static var urlRepresentation: URLRepresentation { "https://example.com/\(\.$name)" }
+    @Parameter(title: "Name") var name: String
+}
+
+@available(iOS 18, *)
+struct OpenLink: OpenIntent, URLRepresentableIntent {
+    static let title: LocalizedStringResource = "Open Link"
+    static let isDiscoverable = true
+    static var urlRepresentation: URLRepresentation { "https://example.com/a" }
+    @Parameter(title: "Size") var target: Door
+}
+
+enum Door: String, AppEnum {
+    case front
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Door"
+    static let caseDisplayRepresentations: [Door: DisplayRepresentation] = [.front: "Front"]
+}
+
+struct NoMigration: AppIntent {
+    static let title: LocalizedStringResource = "No Migration"
+    static let intentClassName = "SomeOldIntent"
     func perform() async throws -> some IntentResult { .result() }
 }
 

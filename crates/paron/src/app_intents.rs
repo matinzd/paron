@@ -139,6 +139,7 @@ pub(crate) fn describe(files: &[Value], target: Target<'_>) -> Description {
     let (entities, queries) = out.add_entities(parts, target, &mut known);
     let intents = others.iter().filter(|it| it.conforms_to("AppIntent"));
     known.intents = intents.map(|it| (it.name(), *it)).collect();
+    out.errors.extend(protocols::only_one(&others));
     let mut actions = Described::new();
     let mut open_intents = OpenIntents::new();
     for it in others {
@@ -146,6 +147,7 @@ pub(crate) fn describe(files: &[Value], target: Target<'_>) -> Description {
             intents::describe(it, target, &known).and_then(|(identifier, mut intent)| {
                 let targets = [&entities, &described_enums];
                 protocols::add_target((identifier, &mut intent), it, targets, &mut open_intents)?;
+                protocols::check_properties(it)?;
                 Ok((identifier, intent))
             })
         } else if it.conforms_to("DynamicOptionsProvider") {

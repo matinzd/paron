@@ -110,6 +110,9 @@ impl<'a> Type<'a> {
 
     /// The name of the class in an intent definition file that an intent takes the place of.
     pub(super) fn old_class(self) -> Result<Option<&'a str>, Problem> {
+        if !self.conforms_to("CustomIntentMigratedAppIntent") {
+            return Ok(None);
+        }
         let property = self.property("intentClassName");
         let Some(property) = property.filter(|it| it.value().is_text()) else {
             return Ok(None);

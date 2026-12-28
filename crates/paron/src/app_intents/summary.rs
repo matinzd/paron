@@ -109,7 +109,7 @@ fn switch(value: Constant<'_>, known: &Known<'_>) -> Result<Value, Problem> {
             } else if let Some(value) = subject.compared_in_case(value)? {
                 out["value"] = value;
                 is_known = true;
-            } else if value.elements().is_some() {
+            } else if value.elements().is_some() || value.case() == Some(FAMILY_OF_WATCH) {
                 // Apple's tool does this with a list that has a value it does not know.
                 is_default = true;
                 is_known = true;
@@ -152,29 +152,39 @@ impl<'a> Subject<'a> {
     fn compared(&self, value: Constant<'_>) -> Result<Option<Value>, Problem> {
         match self {
             Self::Parameter { kind, .. } => compared(value, *kind),
-            Self::WidgetFamily if value.elements().is_some_and(|mut it| it.next().is_none()) => {
-                unsupported("a comparison with an empty list is not supported")
-            }
-            Self::WidgetFamily => Ok(families(value)),
+            Self::WidgetFamily => match families(value) {
+                Some(names) if names.is_empty() => {
+                    unsupported("a comparison without a family of iOS is not supported")
+                }
+                names => Ok(names.and_then(|it| one_or_more(&it))),
+            },
         }
     }
 
     fn compared_in_case(&self, value: Constant<'_>) -> Result<Option<Value>, Problem> {
         match self {
             Self::Parameter { kind, .. } => compared_with_list(value, *kind),
-            Self::WidgetFamily => Ok(families(value)),
+            Self::WidgetFamily => Ok(families(value).and_then(|it| one_or_more(&it))),
         }
     }
 }
 
+/// Only a watch has it, and Apple's tool leaves it out.
+const FAMILY_OF_WATCH: &str = "accessoryCorner";
+
 /// `.systemSmall`, or `[.systemSmall, .systemLarge]`.
-fn families(value: Constant<'_>) -> Option<Value> {
-    let names: Option<Vec<_>> = match value.elements() {
-        Some(elements) => elements.map(Constant::case).collect(),
-        None => Some(vec![value.case()?]),
+fn families(value: Constant<'_>) -> Option<Vec<&str>> {
+    let mut names: Vec<_> = match value.elements() {
+        Some(elements) => elements.map(Constant::case).collect::<Option<_>>()?,
+        None => vec![value.case()?],
     };
+    names.retain(|it| *it != FAMILY_OF_WATCH);
+    Some(names)
+}
+
+fn one_or_more(names: &[&str]) -> Option<Value> {
     let text = |name: &&str| json!({ "string": { "value": name } });
-    match &*names? {
+    match names {
         [] => None,
         [only] => Some(text(only)),
         all => Some(array_of(

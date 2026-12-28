@@ -6,8 +6,15 @@ SystemErrors.swift:163: error: Expected 'min' and 'max' parameters, or 'exactly'
 SystemErrors.swift:169: error: Unable to parse values from 'When(_:values:)'
 SystemErrors.swift:180: error: 'IntentDeprecation' must be initialized with a call to its initializer or a string literal
 SystemErrors.swift:188: error: Expected a literal, but got unrecognized value instead
+SystemErrors.swift:196: error: The property 'target' must be wrapped by @Parameter, as required by conformance to '(key: "AppIntents.OpenIntent", value: Set(["target"]))'
+SystemErrors.swift:203: error: The property 'entities' must be wrapped by @Parameter, as required by conformance to '(key: "AppIntents.DeleteIntent", value: Set(["entities"]))'
+SystemErrors.swift:210: error: The property 'value' must be wrapped by @Parameter, as required by conformance to '(key: "AppIntents.SetValueIntent", value: Set(["value"]))'
+SystemErrors.swift:215: error: Only 1 'AppIntents.SetFocusFilterIntent' conformance is allowed, but found: 'm.FirstFocus'
+SystemErrors.swift:221: error: Only 1 'AppIntents.SetFocusFilterIntent' conformance is allowed, but found: 'm.SecondFocus'
+SystemErrors.swift:229: error: 'IntentDeprecation' specifies a replacement type of 'AppIntents.OpenURLIntent', but no identifier by that class can be found
 SystemErrors.swift:49: error: Encountered a non-optional type for parameter 'place', but all parameter types must be optional for the following protocols: AppIntents.SetFocusFilterIntent, AppIntents.ControlConfigurationIntent, and AppIntents.WidgetConfigurationIntent
 SystemErrors.swift:54: error: Encountered a non-optional type for parameter 'count', but all parameter types must be optional for the following protocols: AppIntents.SetFocusFilterIntent, AppIntents.ControlConfigurationIntent, and AppIntents.WidgetConfigurationIntent
+SystemErrors.swift:57: error: Only 1 'AppIntents.SetFocusFilterIntent' conformance is allowed, but found: 'm.AskingFocus'
 SystemErrors.swift:59: error: Encountered a non-optional type for parameter 'isOn', but all parameter types must be optional for the following protocols: AppIntents.SetFocusFilterIntent, AppIntents.ControlConfigurationIntent, and AppIntents.WidgetConfigurationIntent
 SystemErrors.swift:66: error: 'AppIntents.CameraCaptureIntent' requires that 'openAppWhenRun' be true
 SystemErrors.swift:72: error: 'AppIntents.PlayVideoIntent' requires that 'openAppWhenRun' be true
