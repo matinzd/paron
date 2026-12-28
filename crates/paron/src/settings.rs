@@ -58,6 +58,8 @@ const DEFAULTS: &[(&str, &str)] = &[
     ),
     ("DT_TOOLCHAIN_DIR", "$(TOOLCHAIN_DIR)"),
     ("PLATFORM_DIR", "$(SDKROOT)/../../.."),
+    // It is `YES` for a product without an `INSTALL_PATH`.
+    ("SKIP_INSTALL", "NO"),
     ("ALWAYS_SEARCH_USER_PATHS", "YES"),
     ("CLANG_LINK_OBJC_RUNTIME", "YES"),
     (
@@ -175,8 +177,6 @@ pub fn defaults(product_type: &str) -> Vec<(&'static str, &'static str)> {
         }
         _ => {}
     }
-    let is_installed = all.iter().any(|(name, _)| *name == "INSTALL_PATH");
-    all.push(("SKIP_INSTALL", if is_installed { "NO" } else { "YES" }));
     all
 }
 
@@ -199,8 +199,8 @@ impl Install {
     /// The same for the product of a target with these settings.
     #[must_use]
     pub fn for_target(mut self, settings: &ResolvedSettings) -> Self {
-        let path = settings.text("INSTALL_PATH");
-        if !path.is_empty() && settings.text("SKIP_INSTALL") != "YES" {
+        if settings.text("SKIP_INSTALL") != "YES" {
+            let path = settings.text("INSTALL_PATH");
             self.folder = self.root.join(path.trim_start_matches('/'));
         }
         self
@@ -708,8 +708,6 @@ mod tests {
         for (kind, name, value, expected) in [
             ("application", "", "", "/out/Applications"),
             ("application", "SKIP_INSTALL", "YES", nowhere),
-            ("application", "INSTALL_PATH", "", nowhere),
-            ("app-extension", "", "", nowhere),
             ("framework", "", "", "/out/Library/Frameworks"),
             ("library.static", "", "", "/out/usr/local/lib"),
         ] {

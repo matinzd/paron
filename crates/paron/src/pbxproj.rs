@@ -408,10 +408,16 @@ impl PbxProject {
         for (key, value) in &scope.overrides {
             assignments.push(key, value, config_name, scope);
         }
+        let mut settings = assignments.resolve();
+        // This is stronger than what the project or the command line says.
+        if settings.get("INSTALL_PATH").is_none_or(String::is_empty) {
+            assignments.push("SKIP_INSTALL", "YES", config_name, scope);
+            settings = assignments.resolve();
+        }
         Ok(ResolvedSettings {
             target: target_name.to_string(),
             configuration: config_name.to_string(),
-            settings: assignments.resolve(),
+            settings,
         })
     }
 }
@@ -774,6 +780,40 @@ mod resolver_coverage {
             .resolve_settings_in("App", "Debug", &in_repo())
             .unwrap();
         assert_eq!(settings.text("OTHER_LDFLAGS"), " -lz ");
+    }
+
+    #[test]
+    fn a_product_without_a_place_is_not_installed() {
+        let fixture = "../../fixtures/HelloExtension/HelloExtension.xcodeproj/project.pbxproj";
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join(fixture);
+        let other = PbxProject::parse(&std::fs::read(fixture).unwrap()).unwrap();
+        let app = project("");
+        let install = crate::settings::Install::new("/out".into(), "/objects".as_ref(), "it");
+        let nowhere = "/objects/UninstalledProducts/it";
+        for (project, target, path, skip, expected) in [
+            (&app, "App", None, "NO", "/out/Applications"),
+            (&app, "App", Some(""), "YES", nowhere),
+            (&app, "App", Some("$(NOTHING)"), "YES", nowhere),
+            (&other, "Share", None, "YES", nowhere),
+            (&other, "Share", Some("/X"), "NO", "/out/X"),
+        ] {
+            let mut scope = in_repo();
+            let mut set = |key: &str, value: &str| {
+                scope.overrides.insert(key.to_string(), value.to_string());
+            };
+            set("SKIP_INSTALL", "NO");
+            set("OTHER", "$(SKIP_INSTALL)");
+            if let Some(path) = path {
+                set("INSTALL_PATH", path);
+            }
+            let settings = project
+                .resolve_settings_in(target, "Debug", &scope)
+                .unwrap();
+            assert_eq!(settings.text("SKIP_INSTALL"), skip, "{target} {path:?}");
+            assert_eq!(settings.text("OTHER"), skip, "{target} {path:?}");
+            let folder = install.clone().for_target(&settings).folder;
+            assert_eq!(folder, Path::new(expected), "{target} {path:?}");
+        }
     }
 
     #[test]

@@ -811,7 +811,7 @@ fn the_scripts_of_an_archive_change_the_app_and_get_the_archive() {
     let expected = format!("{before}\n1 1 .\n");
     assert_eq!((code, found), (Some(70), expected), "{errors}");
     assert!(
-        errors.contains("project.pbxproj/App.xcarchive: "),
+        errors.contains("project.pbxproj/App.xcarchive/Products/Applications: "),
         "{errors}"
     );
     assert!(!errors.contains("** ARCHIVE"), "{errors}");

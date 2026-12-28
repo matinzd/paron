@@ -1203,10 +1203,7 @@ fn perform_archive(project: &PbxProject, invocation: &Invocation) -> Result<(), 
     // They run without an archive too, and then get no place of one.
     let place = written.is_ok().then_some(archive_path.as_path());
     scripts::run_for_archive(&scripts.after, "post", place, invocation);
-    written.map_err(|error| {
-        let message = format!("cannot write {}: {error}", archive_path.display());
-        Failure(message, EXIT_NO_ARCHIVE)
-    })?;
+    written.map_err(|e| Failure(e.to_string(), EXIT_NO_ARCHIVE))?;
 
     if let Some(ipa) = &invocation.ipa_path {
         crate::archive::write_ipa(app, ipa).map_err(|e| failed(e.to_string()))?;

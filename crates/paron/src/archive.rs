@@ -13,6 +13,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use crate::formats::plist::{Plist, PlistDict, Scalar};
+use crate::package::{copy_tree, named};
 
 /// What an archive's `Info.plist` says about the app inside it.
 #[derive(Debug, Clone, Default)]
@@ -33,7 +34,7 @@ pub struct ArchiveProperties {
 /// Copy a built app into an `.xcarchive`, with the plist that describes it.
 ///
 /// The app keeps its own bundle identifier and signature: an archive is a
-/// record of a build, not a new one.
+/// record of a build, not a new one. An error has the path that it is about.
 pub fn write_archive(
     app: &Path,
     archive_path: &Path,
@@ -46,31 +47,35 @@ pub fn write_archive(
     // that path, such as a mistyped `-archivePath`, is not ours to delete.
     if archive_path.exists() {
         let is_archive = archive_path.join("Products").is_dir();
-        let is_empty = archive_path.is_dir() && fs::read_dir(archive_path)?.next().is_none();
+        let is_empty = archive_path.is_dir()
+            && fs::read_dir(archive_path)
+                .map_err(|it| named(archive_path, &it))?
+                .next()
+                .is_none();
         if !is_archive && !is_empty {
             return Err(io::Error::new(
                 io::ErrorKind::AlreadyExists,
                 format!("{} exists and is not an archive", archive_path.display()),
             ));
         }
-        fs::remove_dir_all(archive_path)?;
+        fs::remove_dir_all(archive_path).map_err(|it| named(archive_path, &it))?;
     }
     let products = archive_path.join("Products/Applications");
-    fs::create_dir_all(&products)?;
+    fs::create_dir_all(&products).map_err(|it| named(&products, &it))?;
 
     // dSYMs is part of the shape even when the build produced none: tooling
     // looks for it rather than for its absence.
     let symbols = archive_path.join("dSYMs");
-    fs::create_dir_all(&symbols)?;
+    fs::create_dir_all(&symbols).map_err(|it| named(&symbols, &it))?;
     for folder in &properties.debug_symbols {
         let name = folder.file_name().unwrap_or_default();
-        crate::package::copy_tree(folder, &symbols.join(name))?;
+        copy_tree(folder, &symbols.join(name))?;
     }
     // The signature is of every file, so nothing is left out.
-    crate::package::copy_tree(app, &products.join(app_name))?;
+    copy_tree(app, &products.join(app_name))?;
 
-    let info = archive_info(app_name, properties);
-    fs::write(archive_path.join("Info.plist"), info)?;
+    let info = archive_path.join("Info.plist");
+    fs::write(&info, archive_info(app_name, properties)).map_err(|it| named(&info, &it))?;
     Ok(archive_path.to_path_buf())
 }
 
@@ -489,8 +494,15 @@ mod tests {
         write_archive(&app, &archive, &properties).expect("the second");
 
         // `-archivePath .` would otherwise delete the project, and the app.
-        write_archive(&app, &dir, &properties).unwrap_err();
+        let error = write_archive(&app, &dir, &properties).unwrap_err();
         assert!(app.join("Sample").is_file(), "the app was deleted");
+        let expected = format!("{} exists and is not an archive", dir.display());
+        assert_eq!(error.to_string(), expected);
+
+        let below = app.join("Sample/Sample.xcarchive");
+        let error = write_archive(&app, &below, &properties).unwrap_err();
+        let expected = below.join("Products/Applications").display().to_string();
+        assert!(error.to_string().starts_with(&expected), "{error}");
     }
 
     #[test]
