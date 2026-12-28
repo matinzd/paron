@@ -774,8 +774,8 @@ fn the_scripts_of_an_archive_change_the_app_and_get_the_archive() {
          echo $ACTION ${TARGET_BUILD_DIR##*/S/} .$ARCHIVE_PATH",
     );
     let after = action(
-        "cd $ARCHIVE_PATH; ls $ARCHIVE_PRODUCTS_PATH/Applications/HelloiOS.app/added.txt; \
-         ls -d $ARCHIVE_DSYMS_PATH/$DWARF_DSYM_FILE_NAME; echo $PWD",
+        "test -f $ARCHIVE_PRODUCTS_PATH/Applications/HelloiOS.app/added.txt; added=$?; \
+         test -d $ARCHIVE_DSYMS_PATH/$DWARF_DSYM_FILE_NAME; echo $added $? .$ARCHIVE_PATH",
     );
     let scheme = format!(
         "<Scheme><BuildAction><BuildActionEntries><BuildActionEntry>{target}</BuildActionEntry>\
@@ -783,34 +783,33 @@ fn the_scripts_of_an_archive_change_the_app_and_get_the_archive() {
          <PreActions>{before}</PreActions><PostActions>{after}</PostActions></ArchiveAction></Scheme>"
     );
     std::fs::write(schemes.join("S.xcscheme"), scheme).unwrap();
+    let run = |archive: &Path| {
+        let output = Command::new(env!("CARGO_BIN_EXE_paron"))
+            .args(["xcodebuild", "archive", "-scheme", "S", "-project"])
+            .arg(&project)
+            .args(["-sdk", "iphonesimulator", "-derivedDataPath"])
+            .arg(out.join("made"))
+            .arg("-archivePath")
+            .arg(archive)
+            .output()
+            .unwrap();
+        let errors = String::from_utf8_lossy(&output.stderr).into_owned();
+        let failed = "warning: the script 'It' of the scheme failed: exit status: 3";
+        assert_eq!(errors.matches(failed).count(), 2, "{errors}");
+        let found = std::fs::read_to_string(&log).unwrap();
+        std::fs::remove_file(&log).unwrap();
+        (output.status.code(), found, errors)
+    };
+    let before = "install InstallationBuildProductsLocation/Applications .";
     let archive = out.join("App.xcarchive");
-    let output = Command::new(env!("CARGO_BIN_EXE_paron"))
-        .args(["xcodebuild", "archive", "-scheme", "S", "-project"])
-        .arg(&project)
-        .args(["-sdk", "iphonesimulator", "-derivedDataPath"])
-        .arg(out.join("made"))
-        .arg("-archivePath")
-        .arg(&archive)
-        .output()
-        .unwrap();
-    let errors = String::from_utf8_lossy(&output.stderr);
-    assert!(output.status.success(), "{errors}");
-    let failed = "warning: the script 'It' of the scheme failed: exit status: 3";
-    assert_eq!(errors.matches(failed).count(), 2, "{errors}");
-    let found = std::fs::read_to_string(&log).unwrap();
-    let expected = format!(
-        "install InstallationBuildProductsLocation/Applications .\n{}\n",
-        archive.display()
-    );
-    assert_eq!(found, expected, "{output:?}");
-    let shown = String::from_utf8_lossy(&output.stdout);
-    for file in [
-        "Products/Applications/HelloiOS.app/added.txt",
-        "dSYMs/HelloiOS.app.dSYM",
-    ] {
-        let file = archive.join(file);
-        assert!(shown.contains(file.to_str().unwrap()), "{output:?}");
-    }
+    let (code, found, errors) = run(&archive);
+    let expected = format!("{before}\n0 0 .{}\n", archive.display());
+    assert_eq!((code, found), (Some(0), expected), "{errors}");
+
+    // An archive cannot be in a file.
+    let (code, found, errors) = run(&project.join("project.pbxproj/App.xcarchive"));
+    let expected = format!("{before}\n1 1 .\n");
+    assert_eq!((code, found), (Some(70), expected), "{errors}");
     std::fs::remove_dir_all(out).unwrap();
 }
 

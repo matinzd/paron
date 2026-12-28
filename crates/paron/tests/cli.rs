@@ -598,7 +598,11 @@ fn a_scheme_runs_its_scripts_before_and_after_a_build() {
     let schemes = project.join("xcshareddata/xcschemes");
     std::fs::create_dir_all(&schemes).expect("a folder");
     let from = fixtures().join("HelloiOS/HelloiOS.xcodeproj/project.pbxproj");
-    std::fs::copy(from, project.join("project.pbxproj")).expect("a project");
+    let text = std::fs::read_to_string(from).expect("a project");
+    // Another folder in an archive for the simulator.
+    let condition = "buildSettings = { \"INSTALL_PATH[sdk=iphonesimulator*]\" = /Other;";
+    let text = text.replace("buildSettings = {", condition);
+    std::fs::write(project.join("project.pbxproj"), text).expect("a project");
 
     let reference = |target: &str| {
         format!(
@@ -648,6 +652,11 @@ fn a_scheme_runs_its_scripts_before_and_after_a_build() {
     write("Bad", "echo 1 >> LOG; echo why; exit 3", "");
     write("Always", "true", "runPostActionsOnFailure = \"YES\"");
     write("Mac", first, "");
+    write(
+        "Place",
+        "echo ${TARGET_BUILD_DIR##*ProductsLocation} $INSTALL_PATH >> LOG",
+        "",
+    );
     let run = |command: &[&str], scheme: &str| {
         let sdk = if scheme == "Mac" {
             "macosx"
@@ -715,6 +724,8 @@ fn a_scheme_runs_its_scripts_before_and_after_a_build() {
     let (code, log, output) = run(&archive, "Bad");
     assert_eq!((code, log.as_str()), (Some(75), "1\n2 Bad.\n"), "{output}");
     assert!(output.contains("** ARCHIVE INTERRUPTED **"), "{output}");
+    let (_, log, output) = run(&archive, "Place");
+    assert_eq!(log, "/Other /Other\n2 Place.\n", "{output}");
     std::fs::remove_dir_all(&folder).expect("it is there");
 }
 

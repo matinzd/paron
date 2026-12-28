@@ -38,6 +38,8 @@ const DEFAULTS: &[(&str, &str)] = &[
         "EXECUTABLE_NAME",
         "$(EXECUTABLE_PREFIX)$(PRODUCT_NAME)$(EXECUTABLE_SUFFIX)",
     ),
+    ("LOCAL_APPS_DIR", "/Applications"),
+    ("LOCAL_LIBRARY_DIR", "/Library"),
     ("DWARF_DSYM_FOLDER_PATH", "$(CONFIGURATION_BUILD_DIR)"),
     ("DWARF_DSYM_FILE_NAME", "$(FULL_PRODUCT_NAME).dSYM"),
     (
@@ -67,7 +69,6 @@ const DEFAULTS: &[(&str, &str)] = &[
 
 /// The same for a library that is loaded when the program starts.
 const DYNAMIC_DEFAULTS: &[(&str, &str)] = &[
-    ("LOCAL_LIBRARY_DIR", "/Library"),
     ("DYLIB_INSTALL_NAME_BASE", "$(INSTALL_PATH)"),
     (
         "LD_DYLIB_INSTALL_NAME",
@@ -150,7 +151,7 @@ pub fn defaults(product_type: &str) -> Vec<(&'static str, &'static str)> {
     }
     if kind == "application" {
         all.push(("GENERATE_PKGINFO_FILE", "YES"));
-        all.push(("INSTALL_PATH", "/Applications"));
+        all.push(("INSTALL_PATH", "$(LOCAL_APPS_DIR)"));
     }
     if kind == "bundle.unit-test" {
         all.push(("LD_RUNPATH_SEARCH_PATHS", "@loader_path/Frameworks"));

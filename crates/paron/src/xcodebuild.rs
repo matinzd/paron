@@ -93,6 +93,8 @@ const EXIT_NO_PROJECT: i32 = 66;
 const EXIT_DESTINATION: i32 = 70;
 /// A project that is there and cannot be read.
 const EXIT_UNREADABLE: i32 = 74;
+/// An archive that cannot be written.
+const EXIT_NO_ARCHIVE: i32 = 70;
 /// A script of the scheme stopped an archive.
 const EXIT_INTERRUPTED: i32 = 75;
 
@@ -740,14 +742,11 @@ fn settings_of_target(
     let made = absolute(&build_dir)?.join("Build");
     let folders = Folders::new(&made, invocation.archive_name(target));
     let objects = folders.intermediates;
-    let install = |it| Install::new(folders.installed, &objects, sdk, it);
-    let is_archive = invocation.action == Action::Archive;
-    let install = settings.as_ref().filter(|_| is_archive).map(install);
-    let objects = objects.join(format!("{}.build", project.name));
-    let scope = Scope {
-        install,
+    let temporary = objects.join(format!("{}.build", project.name));
+    let temporary = temporary.join(&folder).join(format!("{target}.build"));
+    let mut scope = Scope {
         overrides: invocation.settings.clone(),
-        temporary_dir: Some(objects.join(&folder).join(format!("{target}.build"))),
+        temporary_dir: Some(temporary),
         ..Scope::new(
             &absolute(&project.directory(&base_dir_for(&invocation.project)))?,
             &folders.products.join(folder),
@@ -755,9 +754,17 @@ fn settings_of_target(
             found.as_ref(),
         )
     };
-    let settings = project.resolve_settings_in(target, configuration, &scope);
-    let settings = settings.map_err(|error| Failure(error.to_string(), EXIT_FAILED))?;
-    Ok((settings, sdk))
+    let resolve = |scope: &Scope| {
+        let settings = project.resolve_settings_in(target, configuration, scope);
+        settings.map_err(|error| Failure(error.to_string(), EXIT_FAILED))
+    };
+    if invocation.action == Action::Archive {
+        // The folder can be another one for each SDK.
+        let settings = resolve(&scope)?;
+        let install = Install::new(folders.installed, &objects, sdk, &settings);
+        scope.install = Some(install);
+    }
+    Ok((resolve(&scope)?, sdk))
 }
 
 /// The bundle of tests that `xcodebuild build` makes with these arguments. The frameworks that it
@@ -1154,7 +1161,7 @@ fn perform_archive(project: &PbxProject, invocation: &Invocation) -> Result<(), 
     }
     let archived = build_for_archive(project, invocation)?;
     // They can change the app.
-    scripts::run_for_archive(&scripts.before, None, invocation);
+    scripts::run_for_archive(&scripts.before, "pre", None, invocation);
     let app = &archived.app;
     let name = app.file_stem().map(|it| it.to_string_lossy().into_owned());
     let archive_path = invocation.archive_path.clone();
@@ -1185,10 +1192,15 @@ fn perform_archive(project: &PbxProject, invocation: &Invocation) -> Result<(), 
         architectures: program.map_or_else(Vec::new, |it| crate::sign::architectures_of(&it)),
         debug_symbols: archived.debug_symbols,
     };
-    crate::archive::write_archive(app, &archive_path, &properties)
-        .map_err(|e| failed(e.to_string()))?;
-    println!("    Archive {}", archive_path.display());
-    scripts::run_for_archive(&scripts.after, Some(&absolute(&archive_path)?), invocation);
+    let written = crate::archive::write_archive(app, &archive_path, &properties);
+    if written.is_ok() {
+        println!("    Archive {}", archive_path.display());
+    }
+    // They run without an archive too, and then get no place of one.
+    let place = absolute(&archive_path)?;
+    let place = written.is_ok().then_some(place.as_path());
+    scripts::run_for_archive(&scripts.after, "post", place, invocation);
+    written.map_err(|e| Failure(e.to_string(), EXIT_NO_ARCHIVE))?;
 
     if let Some(ipa) = &invocation.ipa_path {
         crate::archive::write_ipa(app, ipa).map_err(|e| failed(e.to_string()))?;

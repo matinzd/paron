@@ -200,7 +200,12 @@ pub(super) fn run_after(
 
 /// Run the scripts before an archive, or those after it with the place of the archive. As in Xcode,
 /// one that fails changes nothing.
-pub(super) fn run_for_archive(scripts: &[Ready], archive: Option<&Path>, invocation: &Invocation) {
+pub(super) fn run_for_archive(
+    scripts: &[Ready],
+    when: &str,
+    archive: Option<&Path>,
+    invocation: &Invocation,
+) {
     let text = |path: PathBuf| path.to_string_lossy().into_owned();
     let more = archive.map(|it| {
         [
@@ -209,7 +214,6 @@ pub(super) fn run_for_archive(scripts: &[Ready], archive: Option<&Path>, invocat
             ("ARCHIVE_DSYMS_PATH", text(it.join("dSYMs"))),
         ]
     });
-    let when = if archive.is_some() { "post" } else { "pre" };
     if let Err(error) = run(
         scripts,
         when,
