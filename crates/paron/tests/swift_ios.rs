@@ -102,6 +102,8 @@ mod linux {
             "UIKit",
             "SwiftData",
             "_SwiftData_SwiftUI",
+            "CoreSpotlight",
+            "AppIntents",
         ] {
             run(swiftc_with_plugins(&modules)
                 .args(options)
@@ -171,7 +173,16 @@ mod linux {
     #[test]
     fn the_macros_make_the_code_that_apple_s_make() {
         let modules = stubs("macros", &[]);
-        for name in ["State", "Entry", "Preview", "Predicate", "Model", "Query"] {
+        for name in [
+            "State",
+            "Entry",
+            "Preview",
+            "Predicate",
+            "Model",
+            "Query",
+            "EntityProperty",
+            "UnionValue",
+        ] {
             let source = format!("{name}.swift");
             assert_same_expansions(&run(&mut dump(&modules, Path::new(&source))), name);
         }
@@ -208,7 +219,14 @@ mod linux {
     #[test]
     fn the_macros_refuse_what_apple_s_refuse() {
         let modules = stubs("macro-errors", &[]);
-        for name in ["Model", "Query", "Animatable", "Predicate"] {
+        for name in [
+            "Model",
+            "Query",
+            "Animatable",
+            "Predicate",
+            "EntityProperty",
+            "UnionValue",
+        ] {
             let record = fixtures().join(format!("{name}Errors.messages"));
             let apple = fs::read_to_string(record).unwrap();
             let apple: BTreeSet<_> = apple.lines().map(String::from).collect();

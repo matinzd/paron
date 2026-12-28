@@ -171,7 +171,7 @@ fn contents(theirs: &Path, ours: &Path) -> Result<Vec<String>, String> {
             values(&property_list(&one)?, ""),
             values(&property_list(&two)?, ""),
         ],
-        (_, "actionsdata" | "json") => [json(&one)?, json(&two)?],
+        (_, "actionsdata" | "packagedata" | "json") => [json(&one)?, json(&two)?],
         (_, "mom") => [archive(&one)?, archive(&two)?],
         (_, "nib") => [objects(&one)?, objects(&two)?],
         (_, "car") => [

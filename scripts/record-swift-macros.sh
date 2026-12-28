@@ -34,8 +34,9 @@ record() {
 for source in *.swift; do
     name=${source%.swift}
     case $name in
-    # Previews with arguments are new in iOS 26, and sections in a query in iOS 27.
-    Preview | Query*) record "$name" 27.0 "$name" ;;
+    # Previews with arguments and the properties of an entity are new in iOS 26, and sections in
+    # a query in iOS 27.
+    Preview | Query* | EntityProperty*) record "$name" 27.0 "$name" ;;
     # iOS 26 and later have another type for the values.
     Animatable)
         record "$name" 18.0 AnimatablePairs

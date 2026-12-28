@@ -316,8 +316,8 @@ its defaults too. On a Mac, it is Xcode that shows them.
 ## Projects and toolchain
 
 * **Only a part of the App Intents is in `Metadata.appintents`**, which Siri, Shortcuts and Spotlight
-  read. They find an intent whose parameters are texts, numbers, dates, URLs, switches, enums or
-  entities. A warning names each thing that they do not find: a file or a measurement as a value, and
+  read. They find an intent whose parameters are texts, numbers, dates, URLs, switches, enums,
+  entities or a `@UnionValue` of them. A warning names each thing that they do not find: a file or a measurement as a value, and
   an entity as a text or a file for another app ([more](SWIFT_BUILD.md#app-intents)).
 * **Siri only knows the exact phrases of an App Shortcut.** Xcode also makes a model for phrases that
   are nearly the same. A warning says so, and `APP_SHORTCUTS_ENABLE_FLEXIBLE_MATCHING = NO` takes it
@@ -338,9 +338,9 @@ its defaults too. On a Mac, it is Xcode that shows them.
 * **Swift must have the major and minor version of the SDK's compiler**. Another version is refused
   ([more](INSTALL.md#what-else-you-need)).
 * **Some macros of Apple's frameworks are missing**, and a file that uses one stops the
-  build with the name of the macro: `@Generable` and the others of FoundationModels, and the
-  macros of AppIntents and TipKit. The ones of SwiftUI, SwiftData, Foundation and Observation
-  work ([more](SWIFT.md#the-macros)).
+  build with the name of the macro: `@Generable` and the others of FoundationModels, the macros of
+  TipKit, and the ones for Apple's schemas in AppIntents, such as `@AppIntent(schema:)`. These
+  macros work: [the table](SWIFT.md#the-macros).
 * **Swift cannot use C++ directly** (`SWIFT_OBJC_INTEROP_MODE = objcxx`): the toolchain
   has no `Cxx` module for iOS. Swift can use C++ through Objective-C.
 * **A deployment target before iOS 15** stops the build, also the one of a pod.

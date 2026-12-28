@@ -1,0 +1,2072 @@
+{
+  "actions" : {
+    "Defaults" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameIOS" : {
+          "introducedVersion" : "27.2"
+        },
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.Defaults",
+      "identifier" : "Defaults",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "1m8DefaultsV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "1m8DefaultsV",
+      "openAppWhenRun" : false,
+      "outputFlags" : 0,
+      "parameters" : [
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "text",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Text"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "string" : {
+                "wrapper" : "Hello"
+              }
+            }
+          ],
+          "valueType" : {
+            "alternative" : {
+              "wrapper" : {
+                "appEnumIdentifier" : "AnswerCases",
+                "memberValueTypes" : [
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 0
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 1
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : true,
+          "name" : "yes",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Yes"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "int" : {
+                "wrapper" : 1
+              }
+            }
+          ],
+          "valueType" : {
+            "alternative" : {
+              "wrapper" : {
+                "appEnumIdentifier" : "AnswerCases",
+                "memberValueTypes" : [
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 0
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 1
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "genre",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Genre"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "string" : {
+                "wrapper" : "comedy"
+              }
+            }
+          ],
+          "valueType" : {
+            "alternative" : {
+              "wrapper" : {
+                "appEnumIdentifier" : "ChoiceCases",
+                "memberValueTypes" : [
+                  {
+                    "linkEnumeration" : {
+                      "wrapper" : {
+                        "identifier" : "Genre"
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 7
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 11
+                      }
+                    }
+                  },
+                  {
+                    "array" : {
+                      "wrapper" : {
+                        "capabilities" : 3,
+                        "memberValueType" : {
+                          "primitive" : {
+                            "wrapper" : {
+                              "typeIdentifier" : 2
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "part",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Part"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "double" : {
+                "wrapper" : 1.5
+              }
+            }
+          ],
+          "valueType" : {
+            "alternative" : {
+              "wrapper" : {
+                "appEnumIdentifier" : "ChoiceCases",
+                "memberValueTypes" : [
+                  {
+                    "linkEnumeration" : {
+                      "wrapper" : {
+                        "identifier" : "Genre"
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 7
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 11
+                      }
+                    }
+                  },
+                  {
+                    "array" : {
+                      "wrapper" : {
+                        "capabilities" : 3,
+                        "memberValueType" : {
+                          "primitive" : {
+                            "wrapper" : {
+                              "typeIdentifier" : 2
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "list",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "List"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "array" : {
+                "elements" : [
+                  {
+                    "string" : {
+                      "wrapper" : "a"
+                    }
+                  },
+                  {
+                    "int" : {
+                      "wrapper" : 0
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "alternative" : {
+                    "wrapper" : {
+                      "appEnumIdentifier" : "AnswerCases",
+                      "memberValueTypes" : [
+                        {
+                          "primitive" : {
+                            "wrapper" : {
+                              "typeIdentifier" : 0
+                            }
+                          }
+                        },
+                        {
+                          "primitive" : {
+                            "wrapper" : {
+                              "typeIdentifier" : 1
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : true,
+          "name" : "nothing",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Nothing"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "array" : {
+                "elements" : [
+
+                ]
+              }
+            }
+          ],
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "alternative" : {
+                    "wrapper" : {
+                      "appEnumIdentifier" : "AnswerCases",
+                      "memberValueTypes" : [
+                        {
+                          "primitive" : {
+                            "wrapper" : {
+                              "typeIdentifier" : 0
+                            }
+                          }
+                        },
+                        {
+                          "primitive" : {
+                            "wrapper" : {
+                              "typeIdentifier" : 1
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 2,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "item",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Item"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "alternative" : {
+              "wrapper" : {
+                "appEnumIdentifier" : "AnswerCases",
+                "memberValueTypes" : [
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 0
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 1
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 2,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "made",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Made"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "alternative" : {
+              "wrapper" : {
+                "appEnumIdentifier" : "AnswerCases",
+                "memberValueTypes" : [
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 0
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 1
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 2,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "madeInList",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Made in a List"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "alternative" : {
+                    "wrapper" : {
+                      "appEnumIdentifier" : "AnswerCases",
+                      "memberValueTypes" : [
+                        {
+                          "primitive" : {
+                            "wrapper" : {
+                              "typeIdentifier" : 0
+                            }
+                          }
+                        },
+                        {
+                          "primitive" : {
+                            "wrapper" : {
+                              "typeIdentifier" : 1
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 2,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "whole",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Whole"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "alternative" : {
+              "wrapper" : {
+                "appEnumIdentifier" : "AmountCases",
+                "memberValueTypes" : [
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 2
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 7
+                      }
+                    }
+                  },
+                  {
+                    "linkEnumeration" : {
+                      "wrapper" : {
+                        "identifier" : "Genre"
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 0
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 2,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "sameKind",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Same Kind"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "alternative" : {
+              "wrapper" : {
+                "appEnumIdentifier" : "AmountCases",
+                "memberValueTypes" : [
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 2
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 7
+                      }
+                    }
+                  },
+                  {
+                    "linkEnumeration" : {
+                      "wrapper" : {
+                        "identifier" : "Genre"
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 0
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 2,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "maybe",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Optional"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "alternative" : {
+              "wrapper" : {
+                "appEnumIdentifier" : "ChoiceCases",
+                "memberValueTypes" : [
+                  {
+                    "linkEnumeration" : {
+                      "wrapper" : {
+                        "identifier" : "Genre"
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 7
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 11
+                      }
+                    }
+                  },
+                  {
+                    "array" : {
+                      "wrapper" : {
+                        "capabilities" : 3,
+                        "memberValueType" : {
+                          "primitive" : {
+                            "wrapper" : {
+                              "typeIdentifier" : 2
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 2,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "all",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Numbers"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "alternative" : {
+              "wrapper" : {
+                "appEnumIdentifier" : "ChoiceCases",
+                "memberValueTypes" : [
+                  {
+                    "linkEnumeration" : {
+                      "wrapper" : {
+                        "identifier" : "Genre"
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 7
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 11
+                      }
+                    }
+                  },
+                  {
+                    "array" : {
+                      "wrapper" : {
+                        "capabilities" : 3,
+                        "memberValueType" : {
+                          "primitive" : {
+                            "wrapper" : {
+                              "typeIdentifier" : 2
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 1,
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "systemProtocols" : [
+
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Default Values"
+      },
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "Find" : {
+      "actionConfiguration" : {
+        "whenClause" : {
+          "wrapper" : {
+            "condition" : {
+              "comparisonOperator" : 2,
+              "parameterIdentifier" : "item",
+              "value" : {
+                "enumeration" : {
+                  "identifier" : "ItemCases",
+                  "value" : "freeText"
+                }
+              }
+            },
+            "otherwise" : {
+              "actionSummary" : {
+                "wrapper" : {
+                  "otherParameterIdentifiers" : [
+
+                  ],
+                  "summaryString" : {
+                    "formatString" : "Find ${item}",
+                    "parameterIdentifiers" : [
+                      "item"
+                    ]
+                  }
+                }
+              }
+            },
+            "when" : {
+              "actionSummary" : {
+                "wrapper" : {
+                  "otherParameterIdentifiers" : [
+
+                  ],
+                  "summaryString" : {
+                    "formatString" : "Find ${item.type} ${item.value}",
+                    "parameterIdentifiers" : [
+                      "item.type",
+                      "item.value"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.Find",
+      "identifier" : "Find",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "1m4FindV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "1m4FindV",
+      "openAppWhenRun" : false,
+      "outputFlags" : 0,
+      "outputType" : {
+        "alternative" : {
+          "wrapper" : {
+            "appEnumIdentifier" : "ItemCases",
+            "memberValueTypes" : [
+              {
+                "entity" : {
+                  "wrapper" : {
+                    "typeName" : "Film"
+                  }
+                }
+              },
+              {
+                "linkEnumeration" : {
+                  "wrapper" : {
+                    "identifier" : "Genre"
+                  }
+                }
+              },
+              {
+                "array" : {
+                  "wrapper" : {
+                    "capabilities" : 3,
+                    "memberValueType" : {
+                      "entity" : {
+                        "wrapper" : {
+                          "typeName" : "Film"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "parameters" : [
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "item",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Item"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "alternative" : {
+              "wrapper" : {
+                "appEnumIdentifier" : "ItemCases",
+                "memberValueTypes" : [
+                  {
+                    "entity" : {
+                      "wrapper" : {
+                        "typeName" : "Film"
+                      }
+                    }
+                  },
+                  {
+                    "linkEnumeration" : {
+                      "wrapper" : {
+                        "identifier" : "Genre"
+                      }
+                    }
+                  },
+                  {
+                    "array" : {
+                      "wrapper" : {
+                        "capabilities" : 3,
+                        "memberValueType" : {
+                          "entity" : {
+                            "wrapper" : {
+                              "typeName" : "Film"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 0
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 1,
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "systemProtocols" : [
+
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Find"
+      },
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "Look" : {
+      "actionConfiguration" : {
+        "switchStatement" : {
+          "wrapper" : {
+            "cases" : [
+              {
+                "configuration" : {
+                  "actionSummary" : {
+                    "wrapper" : {
+                      "otherParameterIdentifiers" : [
+                        "others"
+                      ],
+                      "summaryString" : {
+                        "formatString" : "Look at the film ${item}",
+                        "parameterIdentifiers" : [
+                          "item"
+                        ]
+                      }
+                    }
+                  }
+                },
+                "isDefaultCase" : false,
+                "value" : {
+                  "array" : {
+                    "values" : [
+                      {
+                        "enumeration" : {
+                          "identifier" : "ItemCases",
+                          "value" : "film"
+                        }
+                      }
+                    ],
+                    "valueType" : {
+                      "linkEnumeration" : {
+                        "wrapper" : {
+                          "identifier" : "ItemCases"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "configuration" : {
+                  "actionSummary" : {
+                    "wrapper" : {
+                      "otherParameterIdentifiers" : [
+
+                      ],
+                      "summaryString" : {
+                        "formatString" : "Look at ${item.value}",
+                        "parameterIdentifiers" : [
+                          "item.value"
+                        ]
+                      }
+                    }
+                  }
+                },
+                "isDefaultCase" : false,
+                "value" : {
+                  "array" : {
+                    "values" : [
+                      {
+                        "enumeration" : {
+                          "identifier" : "ItemCases",
+                          "value" : "films"
+                        }
+                      },
+                      {
+                        "enumeration" : {
+                          "identifier" : "ItemCases",
+                          "value" : "genre"
+                        }
+                      }
+                    ],
+                    "valueType" : {
+                      "linkEnumeration" : {
+                        "wrapper" : {
+                          "identifier" : "ItemCases"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "configuration" : {
+                  "actionSummary" : {
+                    "wrapper" : {
+                      "otherParameterIdentifiers" : [
+
+                      ],
+                      "summaryString" : {
+                        "formatString" : "Look for ${item}",
+                        "parameterIdentifiers" : [
+                          "item"
+                        ]
+                      }
+                    }
+                  }
+                },
+                "isDefaultCase" : true
+              }
+            ],
+            "parameterIdentifier" : "item"
+          }
+        }
+      },
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.Look",
+      "identifier" : "Look",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "1m4LookV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "1m4LookV",
+      "openAppWhenRun" : false,
+      "outputFlags" : 0,
+      "outputType" : {
+        "array" : {
+          "wrapper" : {
+            "capabilities" : 3,
+            "memberValueType" : {
+              "alternative" : {
+                "wrapper" : {
+                  "appEnumIdentifier" : "ItemCases",
+                  "memberValueTypes" : [
+                    {
+                      "entity" : {
+                        "wrapper" : {
+                          "typeName" : "Film"
+                        }
+                      }
+                    },
+                    {
+                      "linkEnumeration" : {
+                        "wrapper" : {
+                          "identifier" : "Genre"
+                        }
+                      }
+                    },
+                    {
+                      "array" : {
+                        "wrapper" : {
+                          "capabilities" : 3,
+                          "memberValueType" : {
+                            "entity" : {
+                              "wrapper" : {
+                                "typeName" : "Film"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "primitive" : {
+                        "wrapper" : {
+                          "typeIdentifier" : 0
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "parameters" : [
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "item",
+          "parameterDescription" : {
+            "alternatives" : [
+
+            ],
+            "key" : "What to look at"
+          },
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Item"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "alternative" : {
+              "wrapper" : {
+                "appEnumIdentifier" : "ItemCases",
+                "memberValueTypes" : [
+                  {
+                    "entity" : {
+                      "wrapper" : {
+                        "typeName" : "Film"
+                      }
+                    }
+                  },
+                  {
+                    "linkEnumeration" : {
+                      "wrapper" : {
+                        "identifier" : "Genre"
+                      }
+                    }
+                  },
+                  {
+                    "array" : {
+                      "wrapper" : {
+                        "capabilities" : 3,
+                        "memberValueType" : {
+                          "entity" : {
+                            "wrapper" : {
+                              "typeName" : "Film"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 0
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : true,
+          "name" : "others",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Others"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "alternative" : {
+                    "wrapper" : {
+                      "appEnumIdentifier" : "ItemCases",
+                      "memberValueTypes" : [
+                        {
+                          "entity" : {
+                            "wrapper" : {
+                              "typeName" : "Film"
+                            }
+                          }
+                        },
+                        {
+                          "linkEnumeration" : {
+                            "wrapper" : {
+                              "identifier" : "Genre"
+                            }
+                          }
+                        },
+                        {
+                          "array" : {
+                            "wrapper" : {
+                              "capabilities" : 3,
+                              "memberValueType" : {
+                                "entity" : {
+                                  "wrapper" : {
+                                    "typeName" : "Film"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        {
+                          "primitive" : {
+                            "wrapper" : {
+                              "typeIdentifier" : 0
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 1,
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "systemProtocols" : [
+
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Look"
+      },
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    }
+  },
+  "assistantEntities" : [
+
+  ],
+  "assistantIntentNegativePhrases" : [
+
+  ],
+  "assistantIntents" : [
+
+  ],
+  "autoShortcuts" : [
+
+  ],
+  "entities" : {
+    "Film" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "m.Films",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Film"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.Film",
+      "mangledTypeName" : "1m4FilmV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+        {
+          "capabilities" : 0,
+          "identifier" : "extra",
+          "isOptional" : false,
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Extra"
+          },
+          "valueType" : {
+            "alternative" : {
+              "wrapper" : {
+                "appEnumIdentifier" : "ExtraCases",
+                "memberValueTypes" : [
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 11
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 1
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 7
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 8
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "transient" : false,
+      "typeName" : "Film",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    }
+  },
+  "enums" : [
+    {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "cases" : [
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Whole"
+            }
+          },
+          "identifier" : "whole"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Part"
+            }
+          },
+          "identifier" : "part"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Genre"
+            }
+          },
+          "identifier" : "genre"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Word"
+            }
+          },
+          "identifier" : "word"
+        }
+      ],
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "AmountCases"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.Amount.AmountCases",
+      "identifier" : "AmountCases",
+      "isSystem" : false,
+      "mangledTypeName" : "1m6AmountO0A5CasesO",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "systemProtocolMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "cases" : [
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Text"
+            }
+          },
+          "identifier" : "text"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Yes"
+            }
+          },
+          "identifier" : "yes"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Item"
+            }
+          },
+          "identifier" : "item"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Choice"
+            }
+          },
+          "identifier" : "choice"
+        }
+      ],
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "AnswerCases"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.Answer.AnswerCases",
+      "identifier" : "AnswerCases",
+      "isSystem" : false,
+      "mangledTypeName" : "1m6AnswerO0A5CasesO",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "systemProtocolMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "cases" : [
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Genre"
+            }
+          },
+          "identifier" : "genre"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Part"
+            }
+          },
+          "identifier" : "part"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Maybe"
+            }
+          },
+          "identifier" : "maybe"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "All"
+            }
+          },
+          "identifier" : "all"
+        }
+      ],
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "ChoiceCases"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.Choice.ChoiceCases",
+      "identifier" : "ChoiceCases",
+      "isSystem" : false,
+      "mangledTypeName" : "1m6ChoiceO0A5CasesO",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "systemProtocolMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "cases" : [
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Url 2 Go"
+            }
+          },
+          "identifier" : "url2Go"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "A BC"
+            }
+          },
+          "identifier" : "aBC"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Snake Case"
+            }
+          },
+          "identifier" : "snake_case"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Class"
+            }
+          },
+          "identifier" : "class"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Item"
+            }
+          },
+          "identifier" : "item"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "More"
+            }
+          },
+          "identifier" : "more"
+        }
+      ],
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "ExtraCases"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.Extra.ExtraCases",
+      "identifier" : "ExtraCases",
+      "isSystem" : false,
+      "mangledTypeName" : "1m5ExtraO0A5CasesO",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "systemProtocolMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "cases" : [
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Comedy"
+            }
+          },
+          "identifier" : "comedy"
+        }
+      ],
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Genre"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.Genre",
+      "identifier" : "Genre",
+      "isSystem" : false,
+      "mangledTypeName" : "1m5GenreO",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "systemProtocolMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "cases" : [
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "One Film"
+            }
+          },
+          "identifier" : "film"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Genre"
+            }
+          },
+          "identifier" : "genre"
+        },
+        {
+          "displayRepresentation" : {
+            "image" : {
+              "systemImageName" : {
+                "_0" : "film"
+              }
+            },
+            "imageV2" : {
+              "systemImageName" : {
+                "_0" : "film"
+              }
+            },
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Films"
+            }
+          },
+          "identifier" : "films"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Text"
+            }
+          },
+          "identifier" : "freeText"
+        }
+      ],
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "A Thing"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.Item.ItemCases",
+      "identifier" : "ItemCases",
+      "isSystem" : false,
+      "mangledTypeName" : "1m4ItemO0A5CasesO",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "systemProtocolMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "cases" : [
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "A"
+            }
+          },
+          "identifier" : "a"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "B"
+            }
+          },
+          "identifier" : "b"
+        }
+      ],
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Thing"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.Outer.Unused.UnusedCases",
+      "identifier" : "UnusedCases",
+      "isSystem" : false,
+      "mangledTypeName" : "1m5OuterO6UnusedO0B5CasesO",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "numericFormatTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "${int} things"
+      },
+      "systemProtocolMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    }
+  ],
+  "generator" : {
+    "name" : "xcode-tools",
+    "version" : "27B52"
+  },
+  "negativePhrases" : [
+
+  ],
+  "queries" : {
+    "Films" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 66,
+      "defaultQueryForEntity" : true,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "Film",
+      "fullyQualifiedIdentifier" : "m.Films",
+      "identifier" : "Films",
+      "mangledTypeName" : "1m5FilmsV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "Films",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Film"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    }
+  },
+  "shortcutTileColor" : 14,
+  "version" : 1
+}

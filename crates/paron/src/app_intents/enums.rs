@@ -7,11 +7,12 @@ use serde_json::{Value, json};
 use super::availability::availability;
 use super::constants::{Constant, Type};
 use super::display::{add_type_name, representation};
-use super::{Problem, Target, not_constant, unsupported, wrong};
+use super::{Problem, Target, names, unsupported, wrong};
 
 /// The protocols that each `AppEnum` has.
-const PLAIN_PROTOCOLS: [&str; 7] = [
+const PLAIN_PROTOCOLS: [&str; 8] = [
     "AppEnum",
+    "AppUnionValueCasesProviding",
     "AppValue",
     "CaseDisplayRepresentable",
     "PersistentlyIdentifiable",
@@ -51,6 +52,10 @@ impl<'a> Enum<'a> {
         }
     }
 
+    pub(super) fn position(&self, case: &str) -> Option<usize> {
+        self.cases.iter().position(|it| it.0 == case)
+    }
+
     /// The name and the value of a case such as `.small`. Another static member has none.
     pub(super) fn case<'b>(&'b self, value: Constant<'b>) -> Option<(&'b str, &'b str)> {
         let name = value.member()?;
@@ -59,41 +64,54 @@ impl<'a> Enum<'a> {
     }
 }
 
-/// What the system reads about an enum.
-pub(super) fn describe<'a>(it: Type<'a>, target: Target<'_>) -> Result<(Enum<'a>, Value), Problem> {
+/// What the system reads about an enum. When it has the cases of a union, the union has the titles in
+/// the code, and it can have none.
+pub(super) fn describe<'a>(
+    it: Type<'a>,
+    union: Option<Type<'a>>,
+    target: Target<'_>,
+) -> Result<(Enum<'a>, Value), Problem> {
     if let Some(other) = it.protocols().find(|it| !PLAIN_PROTOCOLS.contains(it)) {
         return unsupported(format!("the protocol {other} is not supported"));
     }
     let identifier = it.identifier()?;
-    let (Some(name), Some(titles)) = (
-        it.property("typeDisplayRepresentation"),
-        it.property("caseDisplayRepresentations"),
-    ) else {
+    let shown = union.unwrap_or(it);
+    let name = shown.property("typeDisplayRepresentation");
+    let titles = shown.property("caseDisplayRepresentations");
+    if union.is_none() && (name.is_none() || titles.is_none()) {
         return unsupported("the compiler does not say how it is displayed");
-    };
+    }
     let cases: Vec<_> = it.cases().collect();
-    let titles = titles.read(|value| {
-        let Some(entries) = value.entries() else {
-            return not_constant(titles.name());
-        };
-        let titles: BTreeMap<_, _> = entries
-            .filter_map(|(case, title)| Some((case.member()?, title)))
-            .collect();
+    let describe_cases = |titles: BTreeMap<&str, Constant<'_>>| {
         let described = cases.iter().map(|(case, raw_value)| {
-            let Some(title) = titles.get(case) else {
-                return wrong(
-                    "Protocol 'AppEnum' requires 'caseDisplayRepresentations' to be exhaustive",
-                );
+            let title = match titles.get(case) {
+                Some(title) => representation(*title, case)?,
+                None if union.is_some() => json!({ "title": plain_text(&names::title(case)) }),
+                None => {
+                    return wrong(
+                        "Protocol 'AppEnum' requires 'caseDisplayRepresentations' to be exhaustive",
+                    );
+                }
             };
-            let title = representation(*title, case)?;
             Ok(json!({ "displayRepresentation": title, "identifier": raw_value }))
         });
         described.collect::<Result<Vec<_>, _>>()
-    })?;
+    };
+    let titles = match titles {
+        Some(titles) => titles.read(|value| {
+            let Some(entries) = value.known(titles.name())?.entries() else {
+                return wrong(format!("Value of '{}' must be a dictionary", titles.name()));
+            };
+            let entries = entries.filter_map(|(case, title)| Some((case.member()?, title)));
+            describe_cases(entries.collect())
+        })?,
+        None => describe_cases(BTreeMap::new())?,
+    };
     let mut out = json!({
         "assistantDefinedSchemas": [],
         "availabilityAnnotations": availability(it, target.minimum_os).0,
         "cases": titles,
+        "displayTypeName": plain_text(identifier),
         "effectiveBundleIdentifiers": [],
         "fullyQualifiedTypeName": it.name(),
         "identifier": identifier,
@@ -103,7 +121,9 @@ pub(super) fn describe<'a>(it: Type<'a>, target: Target<'_>) -> Result<(Enum<'a>
         "systemProtocolMetadata": [],
         "visibilityMetadata": { "assistantOnly": false, "isDiscoverable": true },
     });
-    name.read(|value| add_type_name(&mut out, value))?;
+    if let Some(name) = name {
+        name.read(|value| add_type_name(&mut out, value))?;
+    }
     Ok((
         Enum {
             identifier,
@@ -112,4 +132,8 @@ pub(super) fn describe<'a>(it: Type<'a>, target: Target<'_>) -> Result<(Enum<'a>
         },
         out,
     ))
+}
+
+fn plain_text(key: &str) -> Value {
+    json!({ "alternatives": [], "key": key })
 }

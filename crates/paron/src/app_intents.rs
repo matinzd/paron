@@ -22,6 +22,7 @@ mod summary;
 #[cfg(test)]
 mod tests;
 mod types;
+mod unions;
 
 use std::collections::BTreeMap;
 
@@ -139,10 +140,15 @@ pub(crate) fn describe(files: &[Value], modules: &Modules, target: Target<'_>) -
     // An intent can have an enum from another file.
     let (all_enums, others): (Vec<_>, Vec<_>) =
         types.into_iter().partition(|it| it.conforms_to("AppEnum"));
+    let (all_unions, others): (Vec<_>, Vec<_>) = others
+        .into_iter()
+        .partition(|it| it.conforms_to("AppUnionValue"));
     let mut known = Known::new(modules);
     let mut described_enums = Described::new();
     for it in all_enums {
-        match enums::describe(it, target) {
+        let mut unions = all_unions.iter().copied();
+        let union = unions.find(|union| unions::cases(*union) == Some(it.name()));
+        match enums::describe(it, union, target) {
             Ok((one, value)) => {
                 out.add(&mut described_enums, "AppEnum", one.identifier, it, value);
                 known.enums.insert(it.name(), one);
@@ -153,7 +159,7 @@ pub(crate) fn describe(files: &[Value], modules: &Modules, target: Target<'_>) -
     let (parts, others): (Vec<_>, Vec<_>) = others
         .into_iter()
         .partition(|it| is_entity(*it) || is_query(*it));
-    let (entities, queries) = out.add_entities(parts, target, &mut known);
+    let (entities, queries) = out.add_entities(parts, &all_unions, target, &mut known);
     let intents = others.iter().filter(|it| it.conforms_to("AppIntent"));
     known.intents = intents.map(|it| (it.name(), *it)).collect();
     out.errors.extend(protocols::only_one(&others));
@@ -175,7 +181,10 @@ pub(crate) fn describe(files: &[Value], modules: &Modules, target: Target<'_>) -
                 Err(problem) => out.leave_out(it, problem),
             }
             continue;
-        } else if it.conforms_to("DynamicOptionsProvider") || it.conforms_to(SHORTCUTS_PROVIDER) {
+        } else if it.conforms_to("DynamicOptionsProvider")
+            || it.conforms_to(SHORTCUTS_PROVIDER)
+            || all_unions.iter().any(|union| it.is_inside(*union))
+        {
             // Another part of the description is about it.
             continue;
         } else {
@@ -250,11 +259,13 @@ impl Description {
     fn add_entities<'a>(
         &mut self,
         mut types: Vec<Type<'a>>,
+        all_unions: &[Type<'a>],
         target: Target<'_>,
         known: &mut Known<'a>,
     ) -> (Described<'a>, Described<'a>) {
         loop {
             known.types = types.iter().map(|it| (it.name(), *it)).collect();
+            unions::describe(all_unions, known);
             let count = types.len();
             let mut described = Vec::new();
             types.retain(|&it| {

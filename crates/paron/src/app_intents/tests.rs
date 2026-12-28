@@ -101,7 +101,7 @@ fn a_description_has_the_content_that_apples_tool_writes() {
             continue;
         };
         let (source, minimum_os) = name.split_once('.').unwrap();
-        if source == "Unsupported" {
+        if source.starts_with("Unsupported") {
             continue;
         }
         let ours = description_of(source, minimum_os);
@@ -255,6 +255,23 @@ fn what_is_not_supported_is_left_out_with_a_warning() {
 }
 
 #[test]
+fn a_union_with_a_type_that_is_not_supported_is_left_out_of_an_intent() {
+    let ours = description_of("UnsupportedUnions", "27.0");
+    let actions = sorted(ours.actions.unwrap());
+    let mut apples = sorted(record("UnsupportedUnions.27.0.actionsdata"));
+    apples["actions"].as_object_mut().unwrap().remove("Attach");
+    assert_same(&actions, &apples, "UnsupportedUnions");
+    assert_eq!(
+        ours.warnings,
+        [
+            "UnsupportedUnions.swift:7: warning: 'm.Attach' is not in the description of App \
+             Intents, so the system does not find it: the union m.Attachment has a type that is not \
+             supported"
+        ]
+    );
+}
+
+#[test]
 fn a_mistake_has_the_message_of_apples_tool() {
     for (source, minimum_os) in [
         ("BuilderErrors", "18.0"),
@@ -268,6 +285,7 @@ fn a_mistake_has_the_message_of_apples_tool() {
         ("ProviderErrors", "18.0"),
         ("ShortcutErrors", "18.0"),
         ("SystemErrors", "18.0"),
+        ("UnionErrors", "27.0"),
         ("Modules/NameErrors", "17.0"),
         ("Modules/PackageErrors", "17.0"),
     ] {

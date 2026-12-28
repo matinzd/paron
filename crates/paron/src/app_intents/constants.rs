@@ -54,6 +54,12 @@ impl<'a> Type<'a> {
         text(self.0, "mangledTypeName")
     }
 
+    /// Whether the type is in the braces of another one.
+    pub(super) fn is_inside(self, other: Type<'_>) -> bool {
+        let rest = self.name().strip_prefix(other.name());
+        rest.is_some_and(|it| it.starts_with('.'))
+    }
+
     /// The place in the code, for a message.
     pub(super) fn place(self) -> String {
         place(self.0)
@@ -327,6 +333,11 @@ impl<'a> Constant<'a> {
             .then(|| (text(value, "baseType"), text(value, "memberLabel")))
     }
 
+    /// The type of an argument, such as `Swift.Optional<Swift.Int>`.
+    pub(super) fn own_type(self) -> &'a str {
+        text(self.0, "type")
+    }
+
     /// The name of the type in `OpenNote.self`.
     pub(super) fn type_name(self) -> &'a str {
         text(&self.0["value"], "type")
@@ -415,6 +426,18 @@ impl<'a> Constant<'a> {
         self.path_to("IntentParameter")
     }
 
+    /// The name in `\.$name`, or in `\.$name.type` for a part of a union.
+    pub(super) fn name_of_parameter(self) -> Option<&'a str> {
+        let is_part = list(&self.0["value"], "components")
+            .last()
+            .is_some_and(|it| text(it, "type").ends_with(".AppUnionValueComponent"));
+        if is_part {
+            self.path().strip_prefix('$')
+        } else {
+            self.key_path().map(|it| it.0)
+        }
+    }
+
     /// The same for a property with another wrapper.
     pub(super) fn path_to(self, wrapper: &str) -> Option<(&'a str, &'a str)> {
         let [parameter] = list(&self.0["value"], "components") else {
@@ -456,7 +479,7 @@ impl<'a> Constant<'a> {
             return wrong(NOT_A_TEXT);
         }
         let words = self.segments().map(|it| {
-            let name = it.key_path().map(|it| it.0).or_else(|| it.member());
+            let name = it.name_of_parameter().or_else(|| it.member());
             match (it.literal(), name) {
                 (Some(text), _) => Ok(text.to_string()),
                 (None, Some(name)) => Ok(format!("${{{name}}}")),

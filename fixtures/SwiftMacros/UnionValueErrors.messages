@@ -1,0 +1,7 @@
+4:1: error: @UnionValue requires that each enum case have exactly one associated value
+5:1: error: @UnionValue requires that each enum case have exactly one associated value
+6:1: error: @UnionValue requires that each enum case have exactly one associated value
+7:1: error: @UnionValue requires at least one enum case
+8:1: error: @UnionValue requires that the associated values all have distinct types
+9:1: error: @UnionValue can only be applied to enums
+10:1: error: @UnionValue can only be applied to enums

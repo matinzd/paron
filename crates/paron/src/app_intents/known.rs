@@ -8,12 +8,14 @@ use super::Problem;
 use super::constants::{Associated, Type};
 use super::enums::{Enum, Enums};
 use super::modules::Modules;
+use super::unions::Unions;
 use super::{entities, queries};
 
 #[derive(Debug)]
 pub(super) struct Known<'a> {
     /// Also the ones of other modules.
     pub(super) enums: Enums<'a>,
+    pub(super) unions: Unions<'a>,
     /// The entities and their queries, with their full names.
     pub(super) types: BTreeMap<&'a str, Type<'a>>,
     /// The intents, with their full names.
@@ -48,6 +50,7 @@ impl<'a> Known<'a> {
         let others = enums.iter().map(|(name, it)| (*name, Enum::other(it)));
         Self {
             enums: others.collect(),
+            unions: Unions::new(),
             types: BTreeMap::new(),
             intents: BTreeMap::new(),
             others: Others {

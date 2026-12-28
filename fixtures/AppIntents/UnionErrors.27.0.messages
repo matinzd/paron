@@ -1,0 +1,4 @@
+UnionErrors.swift:13: error: The property 'typeDisplayRepresentation' must be static, have a compile-time constant value, and cannot be computed or dynamic
+UnionErrors.swift:25: error: Expected a @UnionValue case or an array of @UnionValue cases for the default value of parameter 'default' of type 'Swift.Optional<m.Right>'
+UnionErrors.swift:32: error: Expected a @UnionValue case or an array of @UnionValue cases for the default value of parameter 'default' of type 'Swift.Optional<m.Right>'
+UnionErrors.swift:8: error: Value of 'caseDisplayRepresentations' must be a dictionary

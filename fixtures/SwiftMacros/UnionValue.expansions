@@ -1,0 +1,394 @@
+@__swiftmacro_1m4Item10UnionValuefMe_.swift
+------------------------------
+nonisolated extension Item: _IntentValueRepresentable {
+    static var allIntentValueTypes: [any _IntentValue.Type] {
+        [String.self, Int.self, Date.self]
+    }
+    var asIntentValue: any _IntentValue {
+        switch self {
+        case let .text(_1):
+            return _1
+        case let .number(_1):
+            return _1
+        case let .date(_1):
+            return _1
+        }
+    }
+    @ResolverSpecificationBuilder<Self> static var defaultResolverSpecification: some ResolverSpecification {
+        StringResolver()
+        IntResolver()
+        DateResolver()
+    }
+    struct StringResolver: AppIntents.Resolver {
+        func resolve(from input: String, context: IntentParameterContext<Item>) async throws -> Item? {
+            .text(input)
+        }
+    }
+    struct IntResolver: AppIntents.Resolver {
+        func resolve(from input: Int, context: IntentParameterContext<Item>) async throws -> Item? {
+            .number(input)
+        }
+    }
+    struct DateResolver: AppIntents.Resolver {
+        func resolve(from input: Date, context: IntentParameterContext<Item>) async throws -> Item? {
+            .date(input)
+        }
+    }
+}
+
+@available(macOS 27.0, *) @available(iOS 27.0, *) @available(watchOS 27.0, *) @available(tvOS 27.0, *) @available(visionOS 27.0, *) nonisolated extension Item: AppUnionValue {
+    typealias Cases = ItemCases
+    enum ItemCases: String, AppUnionValueCasesProviding {
+        typealias UnionValue = Item
+        case `text`
+        case `number`
+        case `date`
+    }
+}
+------------------------------
+@__swiftmacro_1m4Open10UnionValuefMe_.swift
+------------------------------
+nonisolated extension Open: _IntentValueRepresentable {
+    public static var allIntentValueTypes: [any _IntentValue.Type] {
+        [URL.self]
+    }
+    public var asIntentValue: any _IntentValue {
+        switch self {
+        case let .link(_1):
+            return _1
+        }
+    }
+    @ResolverSpecificationBuilder<Self> public static var defaultResolverSpecification: some ResolverSpecification {
+        URLResolver()
+    }
+    struct URLResolver: AppIntents.Resolver {
+        func resolve(from input: URL, context: IntentParameterContext<Open>) async throws -> Open? {
+            .link(input)
+        }
+    }
+}
+
+@available(macOS 27.0, *) @available(iOS 27.0, *) @available(watchOS 27.0, *) @available(tvOS 27.0, *) @available(visionOS 27.0, *) nonisolated extension Open: AppUnionValue {
+    public typealias Cases = OpenCases
+    public enum OpenCases: String, AppUnionValueCasesProviding {
+        public typealias UnionValue = Open
+        case `link`
+    }
+}
+------------------------------
+@__swiftmacro_1m5Plain10UnionValuefMe_.swift
+------------------------------
+nonisolated extension Plain: _IntentValueRepresentable {
+    internal static var allIntentValueTypes: [any _IntentValue.Type] {
+        [String.self]
+    }
+    internal var asIntentValue: any _IntentValue {
+        switch self {
+        case let .text(_1):
+            return _1
+        }
+    }
+    @ResolverSpecificationBuilder<Self> internal static var defaultResolverSpecification: some ResolverSpecification {
+        StringResolver()
+    }
+    struct StringResolver: AppIntents.Resolver {
+        func resolve(from input: String, context: IntentParameterContext<Plain>) async throws -> Plain? {
+            .text(input)
+        }
+    }
+}
+
+@available(macOS 27.0, *) @available(iOS 27.0, *) @available(watchOS 27.0, *) @available(tvOS 27.0, *) @available(visionOS 27.0, *) nonisolated extension Plain: AppUnionValue {
+    internal typealias Cases = PlainCases
+    internal enum PlainCases: String, AppUnionValueCasesProviding {
+        typealias UnionValue = Plain
+        case `text`
+    }
+}
+------------------------------
+@__swiftmacro_1m6Hidden33_1EA17A39CFE23C3B8887DD77B1A3925BLL10UnionValuefMe_.swift
+------------------------------
+nonisolated extension Hidden: _IntentValueRepresentable {
+    static var allIntentValueTypes: [any _IntentValue.Type] {
+        [String.self]
+    }
+    var asIntentValue: any _IntentValue {
+        switch self {
+        case let .text(_1):
+            return _1
+        }
+    }
+    @ResolverSpecificationBuilder<Self> static var defaultResolverSpecification: some ResolverSpecification {
+        StringResolver()
+    }
+    struct StringResolver: AppIntents.Resolver {
+        func resolve(from input: String, context: IntentParameterContext<Hidden>) async throws -> Hidden? {
+            .text(input)
+        }
+    }
+}
+
+@available(macOS 27.0, *) @available(iOS 27.0, *) @available(watchOS 27.0, *) @available(tvOS 27.0, *) @available(visionOS 27.0, *) nonisolated extension Hidden: AppUnionValue {
+    typealias Cases = HiddenCases
+    enum HiddenCases: String, AppUnionValueCasesProviding {
+        typealias UnionValue = Hidden
+        case `text`
+    }
+}
+------------------------------
+@__swiftmacro_1m5OuterO5Names10UnionValuefMe_.swift
+------------------------------
+nonisolated extension Outer.Names: _IntentValueRepresentable {
+    static var allIntentValueTypes: [any _IntentValue.Type] {
+        [Int.self, String.self, Double.self, Outer.Size.self, Foundation.URL.self, [String].self, Array<Int>.self, Date?.self, Optional<Bool>.self, [Int]?.self, [Foundation.URL]?.self]
+    }
+    var asIntentValue: any _IntentValue {
+        switch self {
+        case let .`default`(_1):
+            return _1
+        case let .labelled(value: _1):
+            return _1
+        case let .unnamed(_: _1):
+            return _1
+        case let .member(_1):
+            return _1
+        case let .other(_1):
+            return _1
+        case let .all(_1):
+            return _1
+        case let .several(_1):
+            return _1
+        case let .maybe(_1):
+            return _1
+        case let .perhaps(_1):
+            return _1
+        case let .both(_1):
+            return _1
+        case let .nested(_1):
+            return _1
+        }
+    }
+    @ResolverSpecificationBuilder<Self> static var defaultResolverSpecification: some ResolverSpecification {
+        IntResolver()
+        StringResolver()
+        DoubleResolver()
+        Outer_SizeResolver()
+        Foundation_URLResolver()
+        StringArrayResolver()
+        IntArrayResolver()
+        DateOptionalResolver()
+        BoolOptionalResolver()
+        IntArrayOptionalResolver()
+        Foundation_URLArrayOptionalResolver()
+    }
+    struct IntResolver: AppIntents.Resolver {
+        func resolve(from input: Int, context: IntentParameterContext<Outer.Names>) async throws -> Outer.Names? {
+            .`default`(input)
+        }
+    }
+    struct StringResolver: AppIntents.Resolver {
+        func resolve(from input: String, context: IntentParameterContext<Outer.Names>) async throws -> Outer.Names? {
+            .labelled(value: input)
+        }
+    }
+    struct DoubleResolver: AppIntents.Resolver {
+        func resolve(from input: Double, context: IntentParameterContext<Outer.Names>) async throws -> Outer.Names? {
+            .unnamed(_: input)
+        }
+    }
+    struct Outer_SizeResolver: AppIntents.Resolver {
+        func resolve(from input: Outer.Size, context: IntentParameterContext<Outer.Names>) async throws -> Outer.Names? {
+            .member(input)
+        }
+    }
+    struct Foundation_URLResolver: AppIntents.Resolver {
+        func resolve(from input: Foundation.URL, context: IntentParameterContext<Outer.Names>) async throws -> Outer.Names? {
+            .other(input)
+        }
+    }
+    struct StringArrayResolver: AppIntents.Resolver {
+        func resolve(from input: [String], context: IntentParameterContext<Outer.Names>) async throws -> Outer.Names? {
+            .all(input)
+        }
+    }
+    struct IntArrayResolver: AppIntents.Resolver {
+        func resolve(from input: Array<Int>, context: IntentParameterContext<Outer.Names>) async throws -> Outer.Names? {
+            .several(input)
+        }
+    }
+    struct DateOptionalResolver: AppIntents.Resolver {
+        func resolve(from input: Date?, context: IntentParameterContext<Outer.Names>) async throws -> Outer.Names? {
+            .maybe(input)
+        }
+    }
+    struct BoolOptionalResolver: AppIntents.Resolver {
+        func resolve(from input: Optional<Bool>, context: IntentParameterContext<Outer.Names>) async throws -> Outer.Names? {
+            .perhaps(input)
+        }
+    }
+    struct IntArrayOptionalResolver: AppIntents.Resolver {
+        func resolve(from input: [Int]?, context: IntentParameterContext<Outer.Names>) async throws -> Outer.Names? {
+            .both(input)
+        }
+    }
+    struct Foundation_URLArrayOptionalResolver: AppIntents.Resolver {
+        func resolve(from input: [Foundation.URL]?, context: IntentParameterContext<Outer.Names>) async throws -> Outer.Names? {
+            .nested(input)
+        }
+    }
+}
+
+@available(macOS 27.0, *) @available(iOS 27.0, *) @available(watchOS 27.0, *) @available(tvOS 27.0, *) @available(visionOS 27.0, *) nonisolated extension Outer.Names: AppUnionValue {
+    typealias Cases = NamesCases
+    enum NamesCases: String, AppUnionValueCasesProviding {
+        typealias UnionValue = Outer.Names
+        case `default`
+        case `labelled`
+        case `unnamed`
+        case `member`
+        case `other`
+        case `all`
+        case `several`
+        case `maybe`
+        case `perhaps`
+        case `both`
+        case `nested`
+    }
+}
+------------------------------
+@__swiftmacro_1m5Small10UnionValuefMe_.swift
+------------------------------
+nonisolated extension Small: _IntentValueRepresentable {
+    static var allIntentValueTypes: [any _IntentValue.Type] {
+        [lower.self, [lower].self]
+    }
+    var asIntentValue: any _IntentValue {
+        switch self {
+        case let .one(_1):
+            return _1
+        case let .all(_1):
+            return _1
+        }
+    }
+    @ResolverSpecificationBuilder<Self> static var defaultResolverSpecification: some ResolverSpecification {
+        LowerResolver()
+        LowerArrayResolver()
+    }
+    struct LowerResolver: AppIntents.Resolver {
+        func resolve(from input: lower, context: IntentParameterContext<Small>) async throws -> Small? {
+            .one(input)
+        }
+    }
+    struct LowerArrayResolver: AppIntents.Resolver {
+        func resolve(from input: [lower], context: IntentParameterContext<Small>) async throws -> Small? {
+            .all(input)
+        }
+    }
+}
+
+@available(macOS 27.0, *) @available(iOS 27.0, *) @available(watchOS 27.0, *) @available(tvOS 27.0, *) @available(visionOS 27.0, *) nonisolated extension Small: AppUnionValue {
+    typealias Cases = SmallCases
+    enum SmallCases: String, AppUnionValueCasesProviding {
+        typealias UnionValue = Small
+        case `one`
+        case `all`
+    }
+}
+------------------------------
+@__swiftmacro_1m5Newer10UnionValuefMe_.swift
+------------------------------
+@available(iOS 18, *)
+@available(watchOS, unavailable)
+@available(macOS, unavailable, message: "Not yet")
+nonisolated extension Newer: _IntentValueRepresentable {
+    static var allIntentValueTypes: [any _IntentValue.Type] {
+        [String.self]
+    }
+    var asIntentValue: any _IntentValue {
+        switch self {
+        case let .text(_1):
+            return _1
+        }
+    }
+    @ResolverSpecificationBuilder<Self> static var defaultResolverSpecification: some ResolverSpecification {
+        StringResolver()
+    }
+    struct StringResolver: AppIntents.Resolver {
+        func resolve(from input: String, context: IntentParameterContext<Newer>) async throws -> Newer? {
+            .text(input)
+        }
+    }
+}
+
+@available(iOS 27.0, *) @available(tvOS 27.0, *) @available(visionOS 27.0, *) @available(macOS, unavailable) @available(watchOS, unavailable) nonisolated extension Newer: AppUnionValue {
+    typealias Cases = NewerCases
+    enum NewerCases: String, AppUnionValueCasesProviding {
+        typealias UnionValue = Newer
+        case `text`
+    }
+}
+------------------------------
+@__swiftmacro_1m5Later10UnionValuefMe_.swift
+------------------------------
+@available(*, deprecated, message: "Use Newer")
+@available(iOS 28.1, macOS 26.4, watchOS 27.0.1, tvOS 28, *)
+nonisolated extension Later: _IntentValueRepresentable {
+    static var allIntentValueTypes: [any _IntentValue.Type] {
+        [String.self]
+    }
+    var asIntentValue: any _IntentValue {
+        switch self {
+        case let .text(_1):
+            return _1
+        }
+    }
+    @ResolverSpecificationBuilder<Self> static var defaultResolverSpecification: some ResolverSpecification {
+        StringResolver()
+    }
+    struct StringResolver: AppIntents.Resolver {
+        func resolve(from input: String, context: IntentParameterContext<Later>) async throws -> Later? {
+            .text(input)
+        }
+    }
+}
+
+@available(*, deprecated, message: "Use Newer") @available(macOS 27.0, *) @available(iOS 28.1, *) @available(watchOS 27.0, *) @available(tvOS 28.0, *) @available(visionOS 27.0, *) nonisolated extension Later: AppUnionValue {
+    typealias Cases = LaterCases
+    enum LaterCases: String, AppUnionValueCasesProviding {
+        typealias UnionValue = Later
+        case `text`
+    }
+}
+------------------------------
+@__swiftmacro_1m5Never10UnionValuefMe_.swift
+------------------------------
+@available(*, unavailable)
+@available(iOS, introduced: 29.0)
+nonisolated extension Never: _IntentValueRepresentable {
+    static var allIntentValueTypes: [any _IntentValue.Type] {
+        [String.self]
+    }
+    var asIntentValue: any _IntentValue {
+        switch self {
+        case let .text(_1):
+            return _1
+        }
+    }
+    @ResolverSpecificationBuilder<Self> static var defaultResolverSpecification: some ResolverSpecification {
+        StringResolver()
+    }
+    struct StringResolver: AppIntents.Resolver {
+        func resolve(from input: String, context: IntentParameterContext<Never>) async throws -> Never? {
+            .text(input)
+        }
+    }
+}
+
+@available(*, unavailable) @available(macOS 27.0, *) @available(iOS 27.0, *) @available(watchOS 27.0, *) @available(tvOS 27.0, *) @available(visionOS 27.0, *) @available(*, unavailable) nonisolated extension Never: AppUnionValue {
+    typealias Cases = NeverCases
+    enum NeverCases: String, AppUnionValueCasesProviding {
+        typealias UnionValue = Never
+        case `text`
+    }
+}
+------------------------------

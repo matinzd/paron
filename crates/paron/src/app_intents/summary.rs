@@ -32,10 +32,10 @@ fn sentence(value: Constant<'_>) -> Result<Value, Problem> {
             let names = members.map(|it| parameter(it?).map(|it| it.0));
             out["otherParameterIdentifiers"] = names.collect::<Result<_, _>>()?;
         } else {
-            let names = value.segments().filter_map(Constant::key_path);
+            let names = value.segments().filter_map(Constant::name_of_parameter);
             out["summaryString"] = json!({
                 "formatString": value.words()?,
-                "parameterIdentifiers": names.map(|it| it.0).collect::<Vec<_>>(),
+                "parameterIdentifiers": names.collect::<Vec<_>>(),
             });
         }
     }
@@ -138,7 +138,10 @@ enum Subject<'a> {
 impl<'a> Subject<'a> {
     fn parameter(value: Option<Constant<'a>>, known: &'a Known<'a>) -> Result<Self, Problem> {
         let (name, of) = parameter(value)?;
-        let kind = ValueType::of(of, known)?.kind;
+        let kind = match ValueType::of(of, known)?.kind {
+            Kind::Union { cases, .. } => Kind::Enum(cases),
+            kind => kind,
+        };
         Ok(Self::Parameter { name, kind })
     }
 
@@ -237,7 +240,12 @@ fn compared(value: Constant<'_>, kind: Kind<'_>) -> Result<Option<Value>, Proble
         Kind::Boolean => ("bool", "Bool", value.boolean().ok().map(Value::from)),
         Kind::Integer => ("int", "Int", text.parse::<i64>().ok().map(Value::from)),
         Kind::Decimal => ("double", "Double", decimal(value)),
-        Kind::Enum(_) | Kind::Entity { .. } | Kind::Date | Kind::Link | Kind::Search => {
+        Kind::Enum(_)
+        | Kind::Entity { .. }
+        | Kind::Date
+        | Kind::Link
+        | Kind::Search
+        | Kind::Union { .. } => {
             return Ok(None);
         }
     };
