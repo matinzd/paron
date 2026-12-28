@@ -197,7 +197,8 @@ Xcode does:
 
 * All scripts before the build run, and if one of them fails, the build does not start. The scripts
   after it run if the build is good. If the build fails, they run only if the scheme has
-  `runPostActionsOnFailure`. `IDE_BUILD_OPERATION_RESULT` then says how the build ended.
+  `runPostActionsOnFailure`. Only with this attribute, they get `IDE_BUILD_OPERATION_RESULT`, which is
+  `Succeeded` or `Failed`.
 * A script gets the settings of the target that the scheme names for it, as `-showBuildSettings` shows
   them, so fewer than with Xcode. They are read one time, before the first script. `SCHEME_NAME`,
   `SCHEME_ACTION_NAME` and `WORKSPACE_PATH` are there too.
@@ -207,8 +208,12 @@ These do not run, with a warning:
 
 * The scripts around an archive, and those of a build in `archive` and `clean`.
 * All of them when the command has `-target` too. Xcode refuses such a command.
-* A script with the settings of a target that is not an entry of the scheme, that is in another project
-  than the first entry, or whose `SDKROOT` is not for iOS.
+* A script with the settings of a target that is not an entry of the scheme, or that is in another
+  project than the first entry.
+* A script with the settings of a target for another system. Its `SDKROOT` is for that system, such as
+  `macosx`, whatever the command says. Or its `SDKROOT` and `SUPPORTED_PLATFORMS` do not name iOS, and
+  there is no `-sdk` or `SDKROOT=` in the command. Xcode runs such a script with the settings of the
+  other system, or with those of iOS if there is one of these two options.
 * A script for a shell that is not on this computer, such as `/bin/zsh` on some Linux systems, or for
   a shell with arguments. Also an email.
 

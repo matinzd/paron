@@ -14,6 +14,7 @@ use crate::pbxproj::PbxProject;
 use crate::scheme::{Script, Scripts};
 use crate::settings::ResolvedSettings;
 use crate::standin::signing::PrivateFile;
+use crate::swift_build::{other_system, sdk_name};
 
 /// A script, and what it gets beside the environment of this process.
 pub(super) struct Ready {
@@ -61,7 +62,7 @@ pub(super) fn prepare(project: &PbxProject, invocation: &Invocation) -> Result<A
     let mut ready = |scripts: Vec<Script>| {
         let mut all = Vec::new();
         for script in scripts {
-            match environment(&script, project, invocation, &targets, platform)? {
+            match environment(&script, project, invocation, &targets, platform) {
                 Ok(environment) => all.push(Ready {
                     script,
                     environment,
@@ -72,11 +73,11 @@ pub(super) fn prepare(project: &PbxProject, invocation: &Invocation) -> Result<A
                 )),
             }
         }
-        Ok::<_, Failure>(all)
+        all
     };
     Ok(AllReady {
-        before: ready(scripts.before)?,
-        after: ready(scripts.after)?,
+        before: ready(scripts.before),
+        after: ready(scripts.after),
         run_after_failure: scripts.run_after_failure,
         warnings,
     })
@@ -89,14 +90,14 @@ fn environment(
     invocation: &Invocation,
     targets: &[(PathBuf, String)],
     platform: &str,
-) -> Result<Result<BTreeMap<String, String>, String>, Failure> {
+) -> Result<BTreeMap<String, String>, String> {
     if !script.is_script {
-        return Ok(Err("it is not a script".to_string()));
+        return Err("it is not a script".to_string());
     }
     if !Path::new(&script.shell).is_file() {
         let shell = &script.shell;
         let reason = format!("its shell '{shell}' is not on this computer, or has arguments");
-        return Ok(Err(reason));
+        return Err(reason);
     }
     let mut environment = BTreeMap::new();
     if let Some(target) = &script.settings_from {
@@ -109,19 +110,20 @@ fn environment(
         if !is_own || !targets.iter().any(|(_, it)| it == name) {
             let project = &project.name;
             let reason = format!(
-                "its target '{name}' is not one that the scheme builds in the project '{project}'"
+                "its target '{name}' is not an entry of the scheme in the project '{project}'"
             );
-            return Ok(Err(reason));
+            return Err(reason);
         }
         let another = format!("its target '{name}' has another platform than the build");
         let named = [(PathBuf::new(), name.clone())];
-        let own = settings_of_build(project, invocation, &named)?;
-        if !own.is_some_and(|it| is_for_ios(&it)) {
-            return Ok(Err(another));
+        let own = settings_of_build(project, invocation, &named).map_err(|error| error.0)?;
+        if !own.is_some_and(|it| is_for_ios(&it, invocation)) {
+            return Err(another);
         }
-        let (settings, own_platform) = settings_of_target(project, invocation, name)?;
+        let (settings, own_platform) =
+            settings_of_target(project, invocation, name).map_err(|error| error.0)?;
         if own_platform != platform {
-            return Ok(Err(another));
+            return Err(another);
         }
         environment = settings.settings;
     }
@@ -129,25 +131,28 @@ fn environment(
         Some(workspace) => workspace.clone(),
         None => invocation.project_folder().join("project.xcworkspace"),
     };
-    let workspace = absolute(&workspace)?.to_string_lossy().into_owned();
+    let workspace = absolute(&workspace)
+        .map_err(|error| error.0)?
+        .to_string_lossy()
+        .into_owned();
     let scheme = invocation.scheme.clone().unwrap_or_default();
     environment.extend([
         ("SCHEME_NAME".to_string(), scheme),
         ("SCHEME_ACTION_NAME".to_string(), script.title.clone()),
         ("WORKSPACE_PATH".to_string(), workspace),
     ]);
-    Ok(Ok(environment))
+    Ok(environment)
 }
 
-/// Whether the project says that a target is for iOS, whatever `-sdk` and `-destination` say.
-fn is_for_ios(settings: &ResolvedSettings) -> bool {
-    match settings.text("SDKROOT").to_ascii_lowercase().as_str() {
-        "auto" => settings
-            .text("SUPPORTED_PLATFORMS")
-            .split_whitespace()
-            .any(|it| it.starts_with("iphone")),
-        sdk => sdk.starts_with("iphone"),
+/// Whether Xcode gives a script the settings for iOS of this target.
+fn is_for_ios(settings: &ResolvedSettings, invocation: &Invocation) -> bool {
+    if other_system(settings).is_some() {
+        return false;
     }
+    let supported = settings.list("SUPPORTED_PLATFORMS");
+    invocation.has_sdk_option
+        || supported.iter().any(|it| it.starts_with("iphone"))
+        || sdk_name(settings.text("SDKROOT")).starts_with("iphone")
 }
 
 /// Run the scripts before the build in their order. One that fails does not stop the next ones.

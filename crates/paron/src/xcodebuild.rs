@@ -17,6 +17,7 @@ use crate::ios::IosSdk;
 use crate::pbxproj::PbxProject;
 use crate::scheme::Scheme;
 use crate::settings::{ResolvedSettings, Scope};
+use crate::swift_build::sdk_name;
 
 mod scripts;
 mod xcode;
@@ -50,6 +51,8 @@ pub struct Invocation {
     pub target: Option<String>,
     pub configuration: Option<String>,
     pub sdk: Option<String>,
+    /// Whether `-sdk` or `SDKROOT=` is there, which count for each target.
+    pub has_sdk_option: bool,
     /// An explicit iOS SDK directory (otherwise $IPHONEOS_SDK or Xcode).
     pub sdk_root: Option<std::path::PathBuf>,
     /// `--identity <p12>[:password]` to sign with, instead of ad-hoc.
@@ -183,6 +186,7 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
 
     // As in Xcode, `-sdk` is stronger than `SDKROOT=`.
     let mut sdk = sdk.or(settings.remove("SDKROOT"));
+    let has_sdk_option = sdk.is_some();
     let mut warnings = Vec::new();
     let mut destinations = destinations.iter();
     if let Some(destination) = destinations.next() {
@@ -208,6 +212,7 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
             target,
             configuration,
             sdk,
+            has_sdk_option,
             sdk_root,
             identity: None,
             profile: None,
@@ -249,6 +254,7 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
         target,
         configuration,
         sdk,
+        has_sdk_option,
         sdk_root,
         identity,
         profile,
@@ -913,12 +919,13 @@ fn sdk_of_build(
 ) -> Result<&'static str, Failure> {
     let from_project = settings.and_then(|it| it.non_empty("SDKROOT"));
     let sdk = invocation.sdk.as_deref().or(from_project);
-    let sdk = sdk.unwrap_or("iphoneos").to_ascii_lowercase();
-    if sdk.starts_with("iphonesimulator") {
+    let sdk = sdk.unwrap_or("iphoneos");
+    let name = sdk_name(sdk);
+    if name.starts_with("iphonesimulator") {
         return Ok("iphonesimulator");
     }
     // `auto` is what a project for more than one platform has.
-    if sdk.starts_with("iphoneos") || sdk == "auto" {
+    if name.starts_with("iphoneos") || name == "auto" {
         return Ok("iphoneos");
     }
     let message = format!("paron builds only for iOS, not for the SDK '{sdk}'");
@@ -1295,6 +1302,7 @@ mod tests {
                 target: Some("App".into()),
                 configuration: Some("Release".into()),
                 sdk: Some("iphoneos".into()),
+                has_sdk_option: true,
                 sdk_root: None,
                 identity: None,
                 profile: None,

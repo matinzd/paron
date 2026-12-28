@@ -172,6 +172,25 @@ struct Target<'a> {
     minimum_os: Option<&'a str>,
 }
 
+/// The name of an SDK in lower case. It can also be a folder, such as `/SDKs/MacOSX.sdk`.
+pub fn sdk_name(sdk: &str) -> String {
+    let name = Path::new(sdk).file_name().unwrap_or_default();
+    name.to_string_lossy().to_ascii_lowercase()
+}
+
+/// The system in the `SDKROOT` of a target that is not for iOS.
+pub fn other_system(settings: &ResolvedSettings) -> Option<&'static str> {
+    let sdk = sdk_name(settings.text("SDKROOT"));
+    let others = [
+        ("macosx", "macOS"),
+        ("watch", "watchOS"),
+        ("appletv", "tvOS"),
+        ("xr", "visionOS"),
+    ];
+    let other = others.into_iter().find(|(start, _)| sdk.starts_with(start));
+    other.map(|(_, system)| system)
+}
+
 impl Target<'_> {
     fn check(&self, places: &Places, report: &mut Report) {
         if let Some(platform) = self.other_platform() {
@@ -217,15 +236,7 @@ impl Target<'_> {
         if kind == Some("com.apple.product-type.tool") {
             return Some("the command line");
         }
-        let sdk = self.settings.text("SDKROOT");
-        let others = [
-            ("macosx", "macOS"),
-            ("watch", "watchOS"),
-            ("appletv", "tvOS"),
-            ("xr", "visionOS"),
-        ];
-        let other = others.into_iter().find(|(start, _)| sdk.starts_with(start));
-        other.map(|(_, platform)| platform)
+        other_system(self.settings)
     }
 
     /// The files that a tool reads, or that are copied.
@@ -355,4 +366,28 @@ fn with_path(file: &Path, message: &str) -> String {
 fn is_for_ios(filters: &Value) -> bool {
     let is_ios = |it: &Value| it["platform"] == "ios" && it["environment"].is_null();
     filters.as_array().is_none_or(|it| it.iter().any(is_ios))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_name_or_the_folder_of_an_sdk_says_the_system() {
+        for (sdk, expected) in [
+            ("macosx", Some("macOS")),
+            ("MacOSX", Some("macOS")),
+            ("/SDKs/MacOSX27.2.sdk", Some("macOS")),
+            ("/SDKs/MacOSX.sdk/", Some("macOS")),
+            ("appletvsimulator", Some("tvOS")),
+            ("/macosx/iPhoneOS.sdk", None),
+            ("iphoneos", None),
+            ("auto", None),
+            ("", None),
+        ] {
+            let mut settings = ResolvedSettings::default();
+            settings.settings.insert("SDKROOT".into(), sdk.into());
+            assert_eq!(other_system(&settings), expected, "{sdk}");
+        }
+    }
 }
