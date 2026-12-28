@@ -52,6 +52,10 @@ impl<'a> Enum<'a> {
         }
     }
 
+    pub(super) fn position(&self, case: &str) -> Option<usize> {
+        self.cases.iter().position(|it| it.0 == case)
+    }
+
     /// The name and the value of a case such as `.small`. Another static member has none.
     pub(super) fn case<'b>(&'b self, value: Constant<'b>) -> Option<(&'b str, &'b str)> {
         let name = value.member()?;

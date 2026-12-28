@@ -7,7 +7,9 @@ use super::constants::{Constant, Property, Type, Wrapper};
 use super::entities::query;
 use super::known::{Known, OPTIONS};
 use super::types::{Kind, ValueType, decimal, integer, is_nested, metadata};
-use super::{Problem, Target, display, names, not_generic, protocols, summary, unsupported, wrong};
+use super::{
+    Problem, Target, display, names, not_generic, protocols, summary, unions, unsupported, wrong,
+};
 
 /// The sentence with the parameters, if the code has one.
 pub(super) fn add_summary(out: &mut Value, it: Type<'_>, known: &Known<'_>) -> Result<(), Problem> {
@@ -212,8 +214,12 @@ fn add_result(out: &mut Value, it: Type<'_>, known: &Known<'_>) -> Result<(), Pr
 }
 
 const HAS_DEFAULT: u8 = 1;
+/// There is a default value, and the description does not say which.
+const HAS_OTHER_DEFAULT: u8 = 2;
 const HAS_QUERY: u8 = 4;
 const HAS_OPTIONS: u8 = 8;
+
+const DEFAULT: &str = "LNValueTypeSpecificMetadataKeyDefaultValue";
 
 /// `@Parameter(title: "Name", default: "x") var name: String`.
 fn parameter(
@@ -249,10 +255,25 @@ fn parameter(
         match label {
             "title" => out["title"] = value.localized()?,
             "description" => out["parameterDescription"] = value.localized()?,
+            "default" if let Kind::Union { .. } = of.kind => {
+                if value.case().is_none() && value.elements().is_none() {
+                    return wrong(format!(
+                        "Expected a @UnionValue case or an array of @UnionValue cases for the \
+                         default value of parameter 'default' of type '{}'",
+                        value.own_type()
+                    ));
+                }
+                if let Some(value) = unions::default_value(value, of.kind, known) {
+                    capabilities |= HAS_DEFAULT;
+                    details.insert(DEFAULT.into(), value);
+                } else {
+                    capabilities |= HAS_OTHER_DEFAULT;
+                }
+            }
             "default" => {
                 capabilities |= HAS_DEFAULT;
                 if let Some(value) = metadata(value, of.kind)? {
-                    details.insert("LNValueTypeSpecificMetadataKeyDefaultValue".into(), value);
+                    details.insert(DEFAULT.into(), value);
                 }
             }
             "inclusiveRange" => add_range(&mut details, value)?,

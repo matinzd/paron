@@ -22,6 +22,10 @@ struct Film {
     @DeferredProperty var quick: String { "" }
     @DeferredProperty var alsoQuick: String { get { "" } }
     @DeferredProperty var laterFailing: String { get throws { "" } }
+
+    @available(iOS 27, *) @ComputedProperty var new: String { "" }
+    @available(*, deprecated) @DeferredProperty var old: String { "" }
+    @available(iOS 27, *) @ComputedProperty let newConstant: String
 }
 
 @ComputedProperty var global: String { "" }
@@ -31,5 +35,6 @@ enum Kind {
 }
 
 extension Film {
+    @available(iOS 27, *) @ComputedProperty var newExtra: String { "" }
     @ComputedProperty var extra: String { "" }
 }

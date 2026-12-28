@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 use super::constants::Constant;
 use super::enums::Enum;
 use super::known::Known;
+use super::unions::Union;
 use super::{Problem, unsupported};
 
 /// A type without `Optional` and `Array`.
@@ -26,7 +27,7 @@ pub(super) enum Kind<'a> {
     },
     /// One of several types.
     Union {
-        value_type: &'a Value,
+        union: &'a Union<'a>,
         cases: &'a Enum<'a>,
     },
 }
@@ -131,10 +132,7 @@ impl<'a> Kind<'a> {
                             "the union {name} has a type that is not supported"
                         ));
                     };
-                    Self::Union {
-                        value_type: &it.value_type,
-                        cases,
-                    }
+                    Self::Union { union: it, cases }
                 } else {
                     return unsupported(format!("the type {name} is not supported"));
                 }
@@ -159,7 +157,7 @@ impl<'a> Kind<'a> {
             Self::Entity { identifier, .. } => {
                 return json!({ "entity": { "wrapper": { "typeName": identifier } } });
             }
-            Self::Union { value_type, .. } => return value_type.clone(),
+            Self::Union { union, .. } => return union.value_type.clone(),
         };
         json!({ "primitive": { "wrapper": { "typeIdentifier": number } } })
     }

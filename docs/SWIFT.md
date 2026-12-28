@@ -55,8 +55,12 @@ things are different on purpose:
 * `#Unique<A>([\.b?.x])`, with a `?` or a `!` in the path, stops Apple's plugin with `failed to
   receive result from plugin`. Here it is an error with the path in it.
 * `@Query` on a name in backticks makes code that does not compile with Apple's. Here it works.
-* `@ComputedProperty` on a name in backticks, and `@UnionValue` on a `package` enum, make code that
-  does not compile with Apple's. Here they work.
+* `@ComputedProperty` on a name in backticks, and `@UnionValue` on a `package` or `indirect` enum, or
+  with a type such as `[Int].Element` or one in backticks, make code that does not compile with
+  Apple's. Here they work.
+* `@AppIntents.ComputedProperty`, with the name of the module, is an error with Apple's. Here it works.
+* With `@UnionValue`, the type `A<Int>.B` has an `A_Int_BResolver`. Apple's calls it `A_IntResolver`,
+  as the one of another type in `A<Int>`.
 * Apple's copies some comments into the code that it makes.
 
 ### How they are tested

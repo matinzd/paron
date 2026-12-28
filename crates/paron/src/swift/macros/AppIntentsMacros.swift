@@ -32,7 +32,7 @@ private struct ComputedVariable {
 
     init(
         _ node: AttributeSyntax, _ declaration: some DeclSyntaxProtocol,
-        in context: some MacroExpansionContext
+        in context: some MacroExpansionContext, isForStorage: Bool
     ) throws {
         let macro = node.attributeName.trimmedDescription
         guard let variable = declaration.as(VariableDeclSyntax.self) else {
@@ -52,13 +52,21 @@ private struct ComputedVariable {
         name = pattern.identifier
         self.type = type
 
-        let accessors = Accessors(binding.accessorBlock)
-        guard accessors.isComputed else {
-            throw Failure("Stored properties are not supported for @\(macro), use @Property")
-        }
         let owner = context.lexicalContext.first.flatMap { outer in
             outer.as(StructDeclSyntax.self).map { (false, $0.name.text) }
                 ?? outer.as(ClassDeclSyntax.self).map { (true, $0.name.text) }
+        }
+        let isLimited = variable.attributes.contains {
+            $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription == "available"
+        }
+        if let owner, isLimited, isForStorage {
+            throw Failure(
+                "Stored properties cannot be marked potentially unavailable with '@available', "
+                    + "move '@available' to \(owner.1)")
+        }
+        let accessors = Accessors(binding.accessorBlock)
+        guard accessors.isComputed else {
+            throw Failure("Stored properties are not supported for @\(macro), use @Property")
         }
         if macro.hasSuffix("DeferredProperty") {
             guard accessors.isAsync else {
@@ -119,34 +127,52 @@ private struct Accessors {
     }
 }
 
+extension MacroExpansionContext {
+    /// What `work` makes, or a message where the declaration starts, and not at the macro.
+    fileprivate func reporting<Made>(
+        at declaration: some DeclSyntaxProtocol, _ work: () throws -> [Made]
+    ) -> [Made] {
+        do {
+            return try work()
+        } catch {
+            addDiagnostics(from: error, node: declaration)
+            return []
+        }
+    }
+}
+
 /// `@ComputedProperty` and `@DeferredProperty`: Shortcuts reads the value from the getter.
 public struct EntityPropertyMacro: PeerMacro, AccessorMacro {
     public static func expansion(
         of node: AttributeSyntax, providingPeersOf declaration: some DeclSyntaxProtocol,
         in context: some MacroExpansionContext
-    ) throws -> [DeclSyntax] {
-        let property = try ComputedVariable(node, declaration, in: context)
-        var arguments = ["identifier: \"\(property.name.plain)\""]
-        if case .argumentList(let list) = node.arguments {
-            arguments += list.map { $0.with(\.trailingComma, nil).trimmedDescription }
+    ) -> [DeclSyntax] {
+        context.reporting(at: declaration) {
+            let property = try ComputedVariable(node, declaration, in: context, isForStorage: true)
+            var arguments = ["identifier: \"\(property.name.plain)\""]
+            if case .argumentList(let list) = node.arguments {
+                arguments += list.map { $0.with(\.trailingComma, nil).trimmedDescription }
+            }
+            arguments.append(property.access)
+            let storage = property.prefixed("_")
+            let keyword = property.owner.isClass ? "let" : "var"
+            let type = "EntityProperty<\(property.type)>"
+            return [
+                "\(raw: keyword) \(raw: storage) = \(raw: type)(\(raw: arguments.joined(separator: ", ")))",
+                "var \(raw: property.prefixed("$")): \(raw: type) { \(raw: storage) }",
+            ]
         }
-        arguments.append(property.access)
-        let storage = property.prefixed("_")
-        let keyword = property.owner.isClass ? "let" : "var"
-        let type = "EntityProperty<\(property.type)>"
-        return [
-            "\(raw: keyword) \(raw: storage) = \(raw: type)(\(raw: arguments.joined(separator: ", ")))",
-            "var \(raw: property.prefixed("$")): \(raw: type) { \(raw: storage) }",
-        ]
     }
 
     /// The property has its accessors already. Only its mistakes count here.
     public static func expansion(
         of node: AttributeSyntax, providingAccessorsOf declaration: some DeclSyntaxProtocol,
         in context: some MacroExpansionContext
-    ) throws -> [AccessorDeclSyntax] {
-        _ = try ComputedVariable(node, declaration, in: context)
-        return []
+    ) -> [AccessorDeclSyntax] {
+        context.reporting(at: declaration) {
+            _ = try ComputedVariable(node, declaration, in: context, isForStorage: false)
+            return []
+        }
     }
 }
 
@@ -169,7 +195,10 @@ private struct UnionCase {
         type = value.type.trimmed
     }
 
-    var resolver: String { UnionCase.name(of: type) + "Resolver" }
+    var resolver: String {
+        let name = UnionCase.name(of: type)
+        return name.prefix(1).uppercased() + name.dropFirst() + "Resolver"
+    }
 
     /// The name of a type in the name of its resolver: `[Int]` is `IntArray`.
     private static func name(of type: TypeSyntax) -> String {
@@ -203,9 +232,6 @@ private struct UnionCase {
 
 /// `@UnionValue`: a parameter that takes a value of one of some types.
 public struct _UnionValueMacro: ExtensionMacro {
-    /// The systems whose version 27 has `AppUnionValue`.
-    private static let systems = ["macOS", "iOS", "watchOS", "tvOS", "visionOS"]
-
     public static func expansion(
         of node: AttributeSyntax, attachedTo declaration: some DeclGroupSyntax,
         providingExtensionsOf type: some TypeSyntaxProtocol, conformingTo protocols: [TypeSyntax],
@@ -262,14 +288,12 @@ public struct _UnionValueMacro: ExtensionMacro {
             }
             """
 
-        let unavailable = Set(available.compactMap(unavailableSystem))
-        let versions = systems.filter { !unavailable.contains($0) }.map { "@available(\($0) 27.0, *)" }
-        let not = unavailable.sorted().map { "@available(\($0), unavailable)" }
+        let systems = Systems(available)
         let names = union.name.plain + "Cases"
         // Apple's plugin leaves out `package`, and its code does not compile.
         let exported = ["public ", "package "].contains(access) ? access : ""
         let provider: DeclSyntax = """
-            \(raw: (versions + not).joined(separator: " ")) nonisolated extension \(raw: type): \
+            \(raw: systems.attributes.joined(separator: " ")) nonisolated extension \(raw: type): \
             AppUnionValue {
                 \(raw: access)typealias Cases = \(raw: names)
                 \(raw: access)enum \(raw: names): String, AppUnionValueCasesProviding {
@@ -280,11 +304,40 @@ public struct _UnionValueMacro: ExtensionMacro {
             """
         return [value, provider].compactMap { $0.as(ExtensionDeclSyntax.self) }
     }
+}
 
-    /// `macOS` in `@available(macOS, unavailable)`.
-    private static func unavailableSystem(_ attribute: AttributeSyntax) -> String? {
-        guard case .availability(let list) = attribute.arguments else { return nil }
-        let parts = list.map { $0.argument.trimmedDescription }
-        return parts.count > 1 && parts[0] != "*" && parts[1] == "unavailable" ? parts[0] : nil
+/// The systems that have `AppUnionValue`: version 27 of each one, or a later one that the enum needs.
+private struct Systems {
+    private static let all = ["macOS", "iOS", "watchOS", "tvOS", "visionOS"]
+
+    /// Such as `@available(*, deprecated)`, as it is in the code.
+    private var general: [String] = []
+    private var versions: [String: (Int, Int)] = [:]
+    /// Those in `@available(macOS, unavailable)`.
+    private var unavailable: Set<String> = []
+
+    init(_ attributes: [AttributeSyntax]) {
+        for attribute in attributes {
+            guard case .availability(let list) = attribute.arguments else { continue }
+            let parts = list.map { $0.argument.trimmedDescription }
+            if parts[0] == "*" { general.append(attribute.trimmedDescription) }
+            if parts.count > 1, parts[1] == "unavailable" { unavailable.insert(parts[0]) }
+            for part in list {
+                guard case .availabilityVersionRestriction(let it) = part.argument,
+                    let version = it.version, let major = Int(version.major.text)
+                else { continue }
+                let minor = version.components.first.flatMap { Int($0.number.text) } ?? 0
+                let known = versions[it.platform.text] ?? (27, 0)
+                versions[it.platform.text] = known < (major, minor) ? (major, minor) : known
+            }
+        }
+    }
+
+    var attributes: [String] {
+        let available = Systems.all.filter { !unavailable.contains($0) }.map {
+            let (major, minor) = versions[$0] ?? (27, 0)
+            return "@available(\($0) \(major).\(minor), *)"
+        }
+        return general + available + unavailable.sorted().map { "@available(\($0), unavailable)" }
     }
 }

@@ -1,5 +1,803 @@
 {
   "actions" : {
+    "Defaults" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameIOS" : {
+          "introducedVersion" : "27.2"
+        },
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.Defaults",
+      "identifier" : "Defaults",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "1m8DefaultsV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "1m8DefaultsV",
+      "openAppWhenRun" : false,
+      "outputFlags" : 0,
+      "parameters" : [
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "text",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Text"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "string" : {
+                "wrapper" : "Hello"
+              }
+            }
+          ],
+          "valueType" : {
+            "alternative" : {
+              "wrapper" : {
+                "appEnumIdentifier" : "AnswerCases",
+                "memberValueTypes" : [
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 0
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 1
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : true,
+          "name" : "yes",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Yes"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "int" : {
+                "wrapper" : 1
+              }
+            }
+          ],
+          "valueType" : {
+            "alternative" : {
+              "wrapper" : {
+                "appEnumIdentifier" : "AnswerCases",
+                "memberValueTypes" : [
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 0
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 1
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "genre",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Genre"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "string" : {
+                "wrapper" : "comedy"
+              }
+            }
+          ],
+          "valueType" : {
+            "alternative" : {
+              "wrapper" : {
+                "appEnumIdentifier" : "ChoiceCases",
+                "memberValueTypes" : [
+                  {
+                    "linkEnumeration" : {
+                      "wrapper" : {
+                        "identifier" : "Genre"
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 7
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 11
+                      }
+                    }
+                  },
+                  {
+                    "array" : {
+                      "wrapper" : {
+                        "capabilities" : 3,
+                        "memberValueType" : {
+                          "primitive" : {
+                            "wrapper" : {
+                              "typeIdentifier" : 2
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "part",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Part"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "double" : {
+                "wrapper" : 1.5
+              }
+            }
+          ],
+          "valueType" : {
+            "alternative" : {
+              "wrapper" : {
+                "appEnumIdentifier" : "ChoiceCases",
+                "memberValueTypes" : [
+                  {
+                    "linkEnumeration" : {
+                      "wrapper" : {
+                        "identifier" : "Genre"
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 7
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 11
+                      }
+                    }
+                  },
+                  {
+                    "array" : {
+                      "wrapper" : {
+                        "capabilities" : 3,
+                        "memberValueType" : {
+                          "primitive" : {
+                            "wrapper" : {
+                              "typeIdentifier" : 2
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "list",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "List"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "array" : {
+                "elements" : [
+                  {
+                    "string" : {
+                      "wrapper" : "a"
+                    }
+                  },
+                  {
+                    "int" : {
+                      "wrapper" : 0
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "alternative" : {
+                    "wrapper" : {
+                      "appEnumIdentifier" : "AnswerCases",
+                      "memberValueTypes" : [
+                        {
+                          "primitive" : {
+                            "wrapper" : {
+                              "typeIdentifier" : 0
+                            }
+                          }
+                        },
+                        {
+                          "primitive" : {
+                            "wrapper" : {
+                              "typeIdentifier" : 1
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : true,
+          "name" : "nothing",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Nothing"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "array" : {
+                "elements" : [
+
+                ]
+              }
+            }
+          ],
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "alternative" : {
+                    "wrapper" : {
+                      "appEnumIdentifier" : "AnswerCases",
+                      "memberValueTypes" : [
+                        {
+                          "primitive" : {
+                            "wrapper" : {
+                              "typeIdentifier" : 0
+                            }
+                          }
+                        },
+                        {
+                          "primitive" : {
+                            "wrapper" : {
+                              "typeIdentifier" : 1
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 2,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "item",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Item"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "alternative" : {
+              "wrapper" : {
+                "appEnumIdentifier" : "AnswerCases",
+                "memberValueTypes" : [
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 0
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 1
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 2,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "made",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Made"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "alternative" : {
+              "wrapper" : {
+                "appEnumIdentifier" : "AnswerCases",
+                "memberValueTypes" : [
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 0
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 1
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 2,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "madeInList",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Made in a List"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "alternative" : {
+                    "wrapper" : {
+                      "appEnumIdentifier" : "AnswerCases",
+                      "memberValueTypes" : [
+                        {
+                          "primitive" : {
+                            "wrapper" : {
+                              "typeIdentifier" : 0
+                            }
+                          }
+                        },
+                        {
+                          "primitive" : {
+                            "wrapper" : {
+                              "typeIdentifier" : 1
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 2,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "whole",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Whole"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "alternative" : {
+              "wrapper" : {
+                "appEnumIdentifier" : "AmountCases",
+                "memberValueTypes" : [
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 2
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 7
+                      }
+                    }
+                  },
+                  {
+                    "linkEnumeration" : {
+                      "wrapper" : {
+                        "identifier" : "Genre"
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 0
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 2,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "sameKind",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Same Kind"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "alternative" : {
+              "wrapper" : {
+                "appEnumIdentifier" : "AmountCases",
+                "memberValueTypes" : [
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 2
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 7
+                      }
+                    }
+                  },
+                  {
+                    "linkEnumeration" : {
+                      "wrapper" : {
+                        "identifier" : "Genre"
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 0
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 2,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "maybe",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Optional"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "alternative" : {
+              "wrapper" : {
+                "appEnumIdentifier" : "ChoiceCases",
+                "memberValueTypes" : [
+                  {
+                    "linkEnumeration" : {
+                      "wrapper" : {
+                        "identifier" : "Genre"
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 7
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 11
+                      }
+                    }
+                  },
+                  {
+                    "array" : {
+                      "wrapper" : {
+                        "capabilities" : 3,
+                        "memberValueType" : {
+                          "primitive" : {
+                            "wrapper" : {
+                              "typeIdentifier" : 2
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 2,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "all",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Numbers"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "alternative" : {
+              "wrapper" : {
+                "appEnumIdentifier" : "ChoiceCases",
+                "memberValueTypes" : [
+                  {
+                    "linkEnumeration" : {
+                      "wrapper" : {
+                        "identifier" : "Genre"
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 7
+                      }
+                    }
+                  },
+                  {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 11
+                      }
+                    }
+                  },
+                  {
+                    "array" : {
+                      "wrapper" : {
+                        "capabilities" : 3,
+                        "memberValueType" : {
+                          "primitive" : {
+                            "wrapper" : {
+                              "typeIdentifier" : 2
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 1,
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "systemProtocols" : [
+
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Default Values"
+      },
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
     "Find" : {
       "actionConfiguration" : {
         "whenClause" : {
@@ -686,6 +1484,243 @@
     }
   },
   "enums" : [
+    {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "cases" : [
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Whole"
+            }
+          },
+          "identifier" : "whole"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Part"
+            }
+          },
+          "identifier" : "part"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Genre"
+            }
+          },
+          "identifier" : "genre"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Word"
+            }
+          },
+          "identifier" : "word"
+        }
+      ],
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "AmountCases"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.Amount.AmountCases",
+      "identifier" : "AmountCases",
+      "isSystem" : false,
+      "mangledTypeName" : "1m6AmountO0A5CasesO",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "systemProtocolMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "cases" : [
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Text"
+            }
+          },
+          "identifier" : "text"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Yes"
+            }
+          },
+          "identifier" : "yes"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Item"
+            }
+          },
+          "identifier" : "item"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Choice"
+            }
+          },
+          "identifier" : "choice"
+        }
+      ],
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "AnswerCases"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.Answer.AnswerCases",
+      "identifier" : "AnswerCases",
+      "isSystem" : false,
+      "mangledTypeName" : "1m6AnswerO0A5CasesO",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "systemProtocolMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "cases" : [
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Genre"
+            }
+          },
+          "identifier" : "genre"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Part"
+            }
+          },
+          "identifier" : "part"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Maybe"
+            }
+          },
+          "identifier" : "maybe"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "All"
+            }
+          },
+          "identifier" : "all"
+        }
+      ],
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "ChoiceCases"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.Choice.ChoiceCases",
+      "identifier" : "ChoiceCases",
+      "isSystem" : false,
+      "mangledTypeName" : "1m6ChoiceO0A5CasesO",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "systemProtocolMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
     {
       "assistantDefinedSchemas" : [
 

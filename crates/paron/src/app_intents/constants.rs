@@ -333,6 +333,11 @@ impl<'a> Constant<'a> {
             .then(|| (text(value, "baseType"), text(value, "memberLabel")))
     }
 
+    /// The type of an argument, such as `Swift.Optional<Swift.Int>`.
+    pub(super) fn own_type(self) -> &'a str {
+        text(self.0, "type")
+    }
+
     /// The name of the type in `OpenNote.self`.
     pub(super) fn type_name(self) -> &'a str {
         text(&self.0["value"], "type")

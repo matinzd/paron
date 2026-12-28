@@ -70,3 +70,29 @@ struct Find: AppIntent {
     }
     func perform() async throws -> some IntentResult & ReturnsValue<Item> { .result(value: item) }
 }
+
+// MARK: - Default values
+
+@UnionValue enum Answer { case text(String), yes(Bool), item(Item), choice(Extra?) }
+@UnionValue enum Amount { case whole(Int), part(Double), genre(Genre), word(value: String?) }
+@UnionValue enum Choice { case genre(Genre), part(Double), maybe(URL?), all([Int]) }
+
+@available(iOS 27.2, *)
+struct Defaults: AppIntent {
+    static let title: LocalizedStringResource = "Default Values"
+    @Parameter(title: "Text", default: .text("Hello")) var text: Answer
+    @Parameter(title: "Yes", default: .yes(true)) var yes: Answer?
+    @Parameter(title: "Genre", default: .genre(.comedy)) var genre: Choice
+    @Parameter(title: "Part", default: Choice.part(1.5)) var part: Choice
+    @Parameter(title: "List", default: [.text("a"), .yes(false)]) var list: [Answer]
+    @Parameter(title: "Nothing", default: []) var nothing: [Answer]?
+    // The description of these has no value.
+    @Parameter(title: "Item", default: .item(.freeText("a"))) var item: Answer
+    @Parameter(title: "Made", default: .text("\(1)")) var made: Answer
+    @Parameter(title: "Made in a List", default: [.yes(true), .text("\(1)")]) var madeInList: [Answer]
+    @Parameter(title: "Whole", default: .whole(1)) var whole: Amount
+    @Parameter(title: "Same Kind", default: .genre(.comedy)) var sameKind: Amount
+    @Parameter(title: "Optional", default: .maybe(nil)) var maybe: Choice
+    @Parameter(title: "Numbers", default: .all([1])) var all: Choice
+    func perform() async throws -> some IntentResult { .result() }
+}

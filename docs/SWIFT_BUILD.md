@@ -272,7 +272,8 @@ place of that tool, `paron` does the work (`crates/paron/src/app_intents`).
   opens, deletes, sets, finds or plays something; and one that starts a Live Activity, a sound or a
   workout. The system then offers it in that place.
 * **An enum** has its name, and the titles and pictures of its cases.
-* **A `@UnionValue`** has the types that its value can have, and the names of its cases.
+* **A `@UnionValue`** has the types that its value can have, and the names of its cases. A default
+  value is there when it is a literal that only one case can have, as in Apple's description.
 * **An entity** has its name and its properties, and says if the system can index it or open it by
   its address.
 * **A query** has the entity that it finds, and the properties to search and sort by. Shortcuts makes
