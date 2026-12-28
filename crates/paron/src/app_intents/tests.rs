@@ -34,9 +34,15 @@ fn sorted(mut value: Value) -> Value {
             for (key, value) in object {
                 let mut child = sorted(value.take());
                 if let Some(list) = child.as_array_mut() {
-                    // Keys and values follow each other in this one.
-                    let size = if key == "typeSpecificMetadata" { 2 } else { 1 };
-                    if size == 2 || key == "resolvableInputTypes" {
+                    // Keys and values follow each other in some.
+                    let size = match key.as_str() {
+                        "resolvableInputTypes" | "systemProtocols" => 1,
+                        "systemProtocolMetadata"
+                        | "systemProtocolMetadataV2"
+                        | "typeSpecificMetadata" => 2,
+                        _ => 0,
+                    };
+                    if size > 0 {
                         let mut parts: Vec<_> = list.chunks(size).map(<[_]>::to_vec).collect();
                         parts.sort_by_cached_key(|it| Value::from(it.clone()).to_string());
                         *list = parts.concat();
@@ -135,7 +141,7 @@ fn what_is_not_supported_is_left_out_with_a_warning() {
         )
     };
     let summary = "the parameterSummary of 'm.WithSummary' is left out, so Shortcuts shows the \
-                   parameters in a list: a condition without a parameter is not supported";
+                   parameters in a list: a comparison with an empty list is not supported";
     let property = "this property of 'm.Trip' is left out, so Shortcuts does not show it or search \
                     by it: the type Foundation.Measurement<Foundation.UnitLength> is not supported";
     let transfer = "the transferRepresentation of 'm.Shared' is left out, so Shortcuts cannot give \
@@ -157,22 +163,18 @@ fn what_is_not_supported_is_left_out_with_a_warning() {
         ),
         (
             "Unsupported.swift:67",
-            left_out("Plays", "the protocol AudioPlaybackIntent is not supported"),
-        ),
-        (
-            "Unsupported.swift:72",
             left_out(
                 "WithFile",
                 "the type AppIntents.IntentFile is not supported",
             ),
         ),
         (
-            "Unsupported.swift:79",
+            "Unsupported.swift:74",
             left_out("Generic<T>", "a generic type is not supported"),
         ),
-        ("Unsupported.swift:84", transfer.to_string()),
+        ("Unsupported.swift:79", transfer.to_string()),
         (
-            "Unsupported.swift:98",
+            "Unsupported.swift:93",
             left_out("SomeShared<T>", "a generic type is not supported"),
         ),
     ];
@@ -187,6 +189,7 @@ fn a_mistake_has_the_message_of_apples_tool() {
         ("Errors", "17.0"),
         ("EntityErrors", "17.0"),
         ("ModeErrors", "26.0"),
+        ("SystemErrors", "18.0"),
     ] {
         let ours = description_of(source, minimum_os);
         let messages = fixture("AppIntents").join(format!("{source}.{minimum_os}.messages"));

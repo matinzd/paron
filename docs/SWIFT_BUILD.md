@@ -38,7 +38,7 @@ apps for the simulator, with `paron` in the place of the tools of Xcode:
 | `HelloPods` | A pod with resources, as a framework in one app and as a static library in another | Both run |
 | `SwiftBuild/Packages` | Three Swift packages, with C code, resources and a dynamic library | Runs |
 | `SwiftBuild/Binaries` | A Swift package with four XCFrameworks: a dynamic framework, a static library in C, one in Swift, and a zip. Also built for a device | Runs |
-| `HelloIntents` | Three App Intents with parameters, an enum, an entity with its query, and summaries | Runs, and Shortcuts runs its intents |
+| `HelloIntents` | Five App Intents with parameters, an enum, an entity with its query, summaries, and a widget with settings | Runs, Shortcuts runs its intents, and the widget has its settings |
 | `HelloExtension` | A share extension, and entitlements that name the team | Runs, with its keychain group |
 | `HelloTests` | A test bundle | Its tests run |
 
@@ -268,6 +268,9 @@ place of that tool, `paron` does the work (`crates/paron/src/app_intents`).
 
 * **An intent** has its title, description, modes, authentication and result, and the parameters with
   their default values, ranges and options. The `parameterSummary` is there too, with its conditions.
+* **An intent with a special use** says so: the settings of a widget, a control or a Focus; one that
+  opens, deletes, sets, finds or plays something; and one that starts a Live Activity, a sound or a
+  workout. The system then offers it in that place.
 * **An enum** has its name, and the titles and pictures of its cases.
 * **An entity** has its name and its properties, and says if the system can index it or open it by
   its address.

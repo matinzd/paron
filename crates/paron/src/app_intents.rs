@@ -13,6 +13,7 @@ mod enums;
 mod intents;
 mod known;
 mod names;
+mod protocols;
 mod queries;
 mod summary;
 #[cfg(test)]
@@ -25,6 +26,7 @@ use serde_json::{Map, Value, json};
 
 use constants::Type;
 use known::{Known, is_entity, is_query};
+use protocols::OpenIntents;
 
 /// What the build says about the target of the intents.
 #[derive(Debug, Clone, Copy)]
@@ -135,10 +137,17 @@ pub(crate) fn describe(files: &[Value], target: Target<'_>) -> Description {
         .into_iter()
         .partition(|it| is_entity(*it) || is_query(*it));
     let (entities, queries) = out.add_entities(parts, target, &mut known);
+    let intents = others.iter().filter(|it| it.conforms_to("AppIntent"));
+    known.intents = intents.map(|it| (it.name(), *it)).collect();
     let mut actions = Described::new();
+    let mut open_intents = OpenIntents::new();
     for it in others {
         let done = if it.conforms_to("AppIntent") {
-            intents::describe(it, target, &known)
+            intents::describe(it, target, &known).and_then(|(identifier, mut intent)| {
+                let targets = [&entities, &described_enums];
+                protocols::add_target((identifier, &mut intent), it, targets, &mut open_intents)?;
+                Ok((identifier, intent))
+            })
         } else if it.conforms_to("DynamicOptionsProvider") {
             // The parameter that has it says so.
             continue;
@@ -155,6 +164,7 @@ pub(crate) fn describe(files: &[Value], target: Target<'_>) -> Description {
             Err(problem) => out.leave_out(it, problem),
         }
     }
+    out.errors.extend(protocols::duplicates(&open_intents));
     let is_empty = [&actions, &described_enums, &entities, &queries]
         .iter()
         .all(|it| it.is_empty());

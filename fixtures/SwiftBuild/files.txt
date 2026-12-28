@@ -58,6 +58,11 @@ Info.plist
 Metadata.appintents/extract.actionsdata
 Metadata.appintents/version.json
 PkgInfo
+PlugIns/HelloWidget.appex/HelloWidget
+PlugIns/HelloWidget.appex/Info.plist
+PlugIns/HelloWidget.appex/Metadata.appintents/extract.actionsdata
+PlugIns/HelloWidget.appex/Metadata.appintents/version.json
+PlugIns/HelloWidget.appex/_CodeSignature/CodeResources
 _CodeSignature/CodeResources
 
 HelloRealistic:

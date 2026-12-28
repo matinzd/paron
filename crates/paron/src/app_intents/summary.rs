@@ -55,20 +55,29 @@ fn when(value: Constant<'_>, known: &Known<'_>) -> Result<Value, Problem> {
         "oneOf",
         "hasNoValue",
     ];
-    let mut arguments = value.arguments().map(|it| it.1);
-    let (name, of) = parameter(arguments.next())?;
+    let mut arguments = value.arguments().peekable();
+    let subject = if arguments.peek().is_some_and(|it| it.0 == "widgetFamily") {
+        Subject::WidgetFamily
+    } else {
+        Subject::parameter(arguments.next().map(|it| it.1), known)?
+    };
+    let mut arguments = arguments.map(|it| it.1);
     let operator = arguments.next().and_then(Constant::member);
     let Some(operator) = OPERATORS.iter().position(|it| Some(*it) == operator) else {
         return unsupported("its comparison is not supported");
     };
-    let mut condition = json!({ "comparisonOperator": operator, "parameterIdentifier": name });
+    let mut condition =
+        json!({ "comparisonOperator": operator, "parameterIdentifier": subject.name() });
     let mut summaries = Vec::new();
     for value in arguments {
         if value.members().is_some() {
             summaries.push(only_summary(value, known)?);
-        } else if let Some(value) = compared(value, ValueType::of(of, known)?.kind)? {
+        } else if let Some(value) = subject.compared(value)? {
             condition["value"] = value;
         }
+    }
+    if matches!(subject, Subject::WidgetFamily) && condition.get("value").is_none() {
+        return wrong("Unable to parse values from 'When(_:values:)'");
     }
     let [when, otherwise] = &*summaries else {
         return unsupported("a condition without two summaries is not supported");
@@ -80,7 +89,10 @@ fn when(value: Constant<'_>, known: &Known<'_>) -> Result<Value, Problem> {
 /// `Switch(\.$size) { Case(.small) { … } DefaultCase { … } }`.
 fn switch(value: Constant<'_>, known: &Known<'_>) -> Result<Value, Problem> {
     let mut arguments = value.arguments().map(|it| it.1);
-    let (name, of) = parameter(arguments.next())?;
+    let subject = match arguments.next() {
+        Some(value) if value.case() == Some("widgetFamily") => Subject::WidgetFamily,
+        value => Subject::parameter(value, known)?,
+    };
     let Some(cases) = arguments.next().and_then(Constant::members) else {
         return unsupported("its cases are not supported");
     };
@@ -94,7 +106,7 @@ fn switch(value: Constant<'_>, known: &Known<'_>) -> Result<Value, Problem> {
         for (_, value) in case.arguments() {
             if value.members().is_some() {
                 out["configuration"] = only_summary(value, known)?;
-            } else if let Some(value) = compared_with_list(value, ValueType::of(of, known)?.kind)? {
+            } else if let Some(value) = subject.compared_in_case(value)? {
                 out["value"] = value;
                 is_known = true;
             } else if value.elements().is_some() {
@@ -109,8 +121,67 @@ fn switch(value: Constant<'_>, known: &Known<'_>) -> Result<Value, Problem> {
             described.push(out);
         }
     }
-    let all = json!({ "cases": described, "parameterIdentifier": name });
+    let all = json!({ "cases": described, "parameterIdentifier": subject.name() });
     Ok(json!({ "switchStatement": { "wrapper": all } }))
+}
+
+/// What a condition is about.
+enum Subject<'a> {
+    Parameter {
+        name: &'a str,
+        kind: Kind<'a>,
+    },
+    /// The size of the widget that the intent is for.
+    WidgetFamily,
+}
+
+impl<'a> Subject<'a> {
+    fn parameter(value: Option<Constant<'a>>, known: &'a Known<'a>) -> Result<Self, Problem> {
+        let (name, of) = parameter(value)?;
+        let kind = ValueType::of(of, known)?.kind;
+        Ok(Self::Parameter { name, kind })
+    }
+
+    fn name(&self) -> &'a str {
+        match self {
+            Self::Parameter { name, .. } => name,
+            Self::WidgetFamily => "system.widgetFamily",
+        }
+    }
+
+    fn compared(&self, value: Constant<'_>) -> Result<Option<Value>, Problem> {
+        match self {
+            Self::Parameter { kind, .. } => compared(value, *kind),
+            Self::WidgetFamily if value.elements().is_some_and(|mut it| it.next().is_none()) => {
+                unsupported("a comparison with an empty list is not supported")
+            }
+            Self::WidgetFamily => Ok(families(value)),
+        }
+    }
+
+    fn compared_in_case(&self, value: Constant<'_>) -> Result<Option<Value>, Problem> {
+        match self {
+            Self::Parameter { kind, .. } => compared_with_list(value, *kind),
+            Self::WidgetFamily => Ok(families(value)),
+        }
+    }
+}
+
+/// `.systemSmall`, or `[.systemSmall, .systemLarge]`.
+fn families(value: Constant<'_>) -> Option<Value> {
+    let names: Option<Vec<_>> = match value.elements() {
+        Some(elements) => elements.map(Constant::case).collect(),
+        None => Some(vec![value.case()?]),
+    };
+    let text = |name: &&str| json!({ "string": { "value": name } });
+    match &*names? {
+        [] => None,
+        [only] => Some(text(only)),
+        all => Some(array_of(
+            Kind::Text,
+            &all.iter().map(text).collect::<Vec<_>>(),
+        )),
+    }
 }
 
 /// The summary in the braces of a condition.
@@ -156,7 +227,9 @@ fn compared(value: Constant<'_>, kind: Kind<'_>) -> Result<Option<Value>, Proble
         Kind::Boolean => ("bool", "Bool", value.boolean().ok().map(Value::from)),
         Kind::Integer => ("int", "Int", text.parse::<i64>().ok().map(Value::from)),
         Kind::Decimal => ("double", "Double", decimal(value)),
-        Kind::Enum(_) | Kind::Entity { .. } | Kind::Date | Kind::Link => return Ok(None),
+        Kind::Enum(_) | Kind::Entity { .. } | Kind::Date | Kind::Link | Kind::Search => {
+            return Ok(None);
+        }
     };
     match value {
         Some(value) => Ok(Some(json!({ name: { "value": value } }))),

@@ -61,77 +61,6 @@
         "isDiscoverable" : true
       }
     },
-    "Plays" : {
-      "assistantDefinedSchemas" : [
-
-      ],
-      "assistantDefinedSchemaTraits" : [
-
-      ],
-      "authenticationPolicy" : 0,
-      "availabilityAnnotations" : {
-        "LNPlatformNameWildcard" : {
-          "introducedVersion" : "*"
-        }
-      },
-      "effectiveBundleIdentifiers" : [
-
-      ],
-      "fullyQualifiedTypeName" : "m.Plays",
-      "identifier" : "Plays",
-      "isAuthPolExplicit" : false,
-      "isDiscoverable" : true,
-      "mangledTypeName" : "1m5PlaysV",
-      "mangledTypeNameByBundleIdentifier" : {
-
-      },
-      "mangledTypeNameByBundleIdentifierV2" : {
-
-      },
-      "mangledTypeNameV2" : "1m5PlaysV",
-      "openAppWhenRun" : false,
-      "outputFlags" : 0,
-      "parameters" : [
-
-      ],
-      "presentationStyle" : 0,
-      "requiredCapabilities" : [
-
-      ],
-      "supportedModes" : 1,
-      "systemProtocolMetadata" : [
-        "com.apple.link.systemProtocol.AudioStarting",
-        {
-          "empty" : {
-
-          }
-        }
-      ],
-      "systemProtocolMetadataV2" : [
-        "com.apple.link.systemProtocol.AudioStarting",
-        {
-          "empty" : {
-
-          }
-        }
-      ],
-      "systemProtocols" : [
-        "com.apple.link.systemProtocol.AudioStarting"
-      ],
-      "title" : {
-        "alternatives" : [
-
-        ],
-        "key" : "Plays"
-      },
-      "typeSpecificMetadata" : [
-
-      ],
-      "visibilityMetadata" : {
-        "assistantOnly" : false,
-        "isDiscoverable" : true
-      }
-    },
     "T" : {
       "assistantDefinedSchemas" : [
 
@@ -349,51 +278,6 @@
       }
     },
     "WithSummary" : {
-      "actionConfiguration" : {
-        "whenClause" : {
-          "wrapper" : {
-            "condition" : {
-              "comparisonOperator" : 2,
-              "parameterIdentifier" : "system.widgetFamily",
-              "value" : {
-                "string" : {
-                  "value" : "systemSmall"
-                }
-              }
-            },
-            "otherwise" : {
-              "actionSummary" : {
-                "wrapper" : {
-                  "otherParameterIdentifiers" : [
-
-                  ],
-                  "summaryString" : {
-                    "formatString" : "Large ${text}",
-                    "parameterIdentifiers" : [
-                      "text"
-                    ]
-                  }
-                }
-              }
-            },
-            "when" : {
-              "actionSummary" : {
-                "wrapper" : {
-                  "otherParameterIdentifiers" : [
-
-                  ],
-                  "summaryString" : {
-                    "formatString" : "Small ${text}",
-                    "parameterIdentifiers" : [
-                      "text"
-                    ]
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
       "assistantDefinedSchemas" : [
 
       ],

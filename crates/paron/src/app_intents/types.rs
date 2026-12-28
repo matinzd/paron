@@ -16,6 +16,8 @@ pub(super) enum Kind<'a> {
     Decimal,
     Date,
     Link,
+    /// What the user looks for in the app.
+    Search,
     Enum(&'a Enum<'a>),
     Entity {
         identifier: &'a str,
@@ -59,6 +61,11 @@ impl<'a> ValueType<'a> {
         })
     }
 
+    /// Whether a value of the type with this name can be `nil`.
+    pub(super) fn is_optional(name: &str) -> bool {
+        inside(name, OPTIONAL).is_some()
+    }
+
     pub(super) fn describe(self) -> Value {
         if self.is_array {
             array_of(&self.kind.describe())
@@ -81,7 +88,7 @@ impl<'a> ValueType<'a> {
                 .to_vec(),
             Kind::Link => [Kind::Link, Kind::Text].map(Kind::describe).to_vec(),
             Kind::Boolean | Kind::Date => vec![self.kind.describe()],
-            Kind::Enum(_) | Kind::Entity { .. } => vec![],
+            Kind::Search | Kind::Enum(_) | Kind::Entity { .. } => vec![],
         };
         let all = all.into_iter();
         all.map(|it| json!({ "kindValue": 0, "valueType": it }))
@@ -98,6 +105,7 @@ impl<'a> Kind<'a> {
             "Swift.Double" => Self::Decimal,
             "Foundation.Date" => Self::Date,
             "Foundation.URL" => Self::Link,
+            "AppIntents.StringSearchCriteria" => Self::Search,
             _ => {
                 if let Some(it) = known.enums.get(name) {
                     Self::Enum(it)
@@ -121,6 +129,9 @@ impl<'a> Kind<'a> {
             Self::Decimal => 7,
             Self::Date => 8,
             Self::Link => 11,
+            Self::Search => {
+                return json!({ "searchCriteria": { "wrapper": { "typeIdentifier": 0 } } });
+            }
             Self::Enum(it) => {
                 return json!({ "linkEnumeration": { "wrapper": { "identifier": it.identifier } } });
             }

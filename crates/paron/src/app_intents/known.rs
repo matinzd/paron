@@ -10,6 +10,8 @@ pub(super) struct Known<'a> {
     pub(super) enums: Enums<'a>,
     /// The entities and their queries, with their full names.
     pub(super) types: BTreeMap<&'a str, Type<'a>>,
+    /// The intents, with their full names.
+    pub(super) intents: BTreeMap<&'a str, Type<'a>>,
 }
 
 /// The app gives the values that the user can choose.

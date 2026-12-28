@@ -108,9 +108,24 @@ impl<'a> Type<'a> {
         })
     }
 
+    /// The name of the class in an intent definition file that an intent takes the place of.
+    pub(super) fn old_class(self) -> Result<Option<&'a str>, Problem> {
+        let property = self.property("intentClassName");
+        let Some(property) = property.filter(|it| it.value().is_text()) else {
+            return Ok(None);
+        };
+        property.read(|value| match value.literal() {
+            Some(name) => Ok(Some(name)),
+            None => unsupported("an intentClassName with a value in it is not supported"),
+        })
+    }
+
     /// The same for an intent. Apple's tool takes the name of the type when the other one is not a
     /// text in the code.
     pub(super) fn identifier_of_intent(self) -> Result<&'a str, Problem> {
+        if let Some(name) = self.old_class()? {
+            return Ok(name);
+        }
         let given = self.property("persistentIdentifier");
         if given.is_some_and(|it| it.value().is_text()) {
             return self.identifier();
@@ -191,6 +206,12 @@ impl<'a> Wrapper<'a> {
 
     pub(super) fn arguments(self) -> impl Iterator<Item = (&'a str, Constant<'a>)> {
         arguments(self.0)
+    }
+
+    /// Whether the compiler does not know the value of an argument in the code.
+    pub(super) fn has_unknown(self, label: &str) -> bool {
+        let mut all = list(self.0, "arguments").iter();
+        all.any(|it| text(it, "label") == label && Constant(it).kind() == "Runtime")
     }
 }
 
@@ -284,6 +305,23 @@ impl<'a> Constant<'a> {
             "MemberReference" | "StaticFunctionCall" => Some(text(value, "memberLabel")),
             _ => None,
         }
+    }
+
+    /// The name of the case of an enum.
+    pub(super) fn case(self) -> Option<&'a str> {
+        (self.kind() == "Enum").then(|| text(&self.0["value"], "name"))
+    }
+
+    /// The type and the name of a constant, such as `Color` and `red` in `Color.red`.
+    pub(super) fn reference(self) -> Option<(&'a str, &'a str)> {
+        let value = &self.0["value"];
+        self.is_reference()
+            .then(|| (text(value, "baseType"), text(value, "memberLabel")))
+    }
+
+    /// The name of the type in `OpenNote.self`.
+    pub(super) fn type_name(self) -> &'a str {
+        text(&self.0["value"], "type")
     }
 
     /// The type of the value that an initializer makes.
