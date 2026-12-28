@@ -115,31 +115,35 @@ fn what_is_not_supported_is_left_out_with_a_warning() {
              {what}"
         )
     };
-    let summary = "the parameterSummary of 'm.WithSummary' is not supported, so Shortcuts shows \
-                   the parameters in a list";
+    let summary = "the parameterSummary of 'm.WithSummary' is left out, so Shortcuts shows the \
+                   parameters in a list: a condition without a parameter is not supported";
     let expected = [
-        ("Unsupported.swift:9", summary.to_string()),
+        ("Unsupported.swift:30", summary.to_string()),
         (
-            "Unsupported.swift:16",
-            left_out("Size", "only intents are supported yet"),
+            "Unsupported.swift:10",
+            left_out("Note", "only intents and enums are supported yet"),
         ),
         (
-            "Unsupported.swift:24",
-            left_out("WithEnum", "the type m.Size is not supported"),
+            "Unsupported.swift:17",
+            left_out("Notes", "only intents and enums are supported yet"),
         ),
         (
-            "Unsupported.swift:28",
+            "Unsupported.swift:23",
+            left_out("WithEntity", "the type m.Note is not supported"),
+        ),
+        (
+            "Unsupported.swift:40",
             left_out("Plays", "the protocol AudioPlaybackIntent is not supported"),
         ),
         (
-            "Unsupported.swift:33",
+            "Unsupported.swift:45",
             left_out(
                 "WithFile",
                 "the type AppIntents.IntentFile is not supported",
             ),
         ),
         (
-            "Unsupported.swift:40",
+            "Unsupported.swift:52",
             left_out("Generic<T>", "a generic type is not supported"),
         ),
     ];

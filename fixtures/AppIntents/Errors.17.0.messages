@@ -9,4 +9,8 @@ Errors.swift:54: error: 'IntentDescription' must be initialized with a call to i
 Errors.swift:60: error: 'IntentDescription' must be initialized with a call to its initializer or a string literal
 Errors.swift:66: error: 'IntentDescription' must be initialized with a call to its initializer or a string literal
 Errors.swift:72: error: 'IntentDescription' must be initialized with a call to its initializer
+Errors.swift:47: error: 'TypeDisplayRepresentation' must be initialized with a call to its initializer
+Errors.swift:55: error: The property 'typeDisplayRepresentation' must be static, have a compile-time constant value, and cannot be computed or dynamic
+Errors.swift:62: error: Protocol 'AppEnum' requires 'caseDisplayRepresentations' to be exhaustive
+Errors.swift:68: error: The property 'parameterSummary' must be static, have a compile-time constant value, and cannot be computed or dynamic
 Errors.swift:7: error: 'LocalizedStringResource' must be initialized with a call to its initializer or a string literal

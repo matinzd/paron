@@ -5,17 +5,23 @@
 //! `.swiftconstvalues` files. This makes the description of them, with the content that Apple's
 //! `appintentsmetadataprocessor` gives it. What is not supported here is left out with a warning.
 
+mod availability;
 mod constants;
+mod display;
+mod enums;
 mod intents;
 mod names;
+mod summary;
 #[cfg(test)]
 mod tests;
+mod types;
 
 use std::collections::BTreeMap;
 
 use serde_json::{Map, Value, json};
 
 use constants::Type;
+use enums::Enums;
 
 /// What the build says about the target of the intents.
 #[derive(Debug, Clone, Copy)]
@@ -82,46 +88,43 @@ pub(crate) fn version(target: Target<'_>) -> String {
 /// Describe the types in the `.swiftconstvalues` files of a target.
 pub(crate) fn describe(files: &[Value], target: Target<'_>) -> Description {
     let mut out = Description::default();
-    let mut actions = Map::new();
-    let mut known: BTreeMap<String, &str> = BTreeMap::new();
     let types = files.iter().filter_map(Value::as_array).flatten().map(Type);
-    for it in types.filter(|it| it.is_for_app_intents()) {
-        let done = if it.conforms_to("AppIntent") {
-            intents::describe(it, target)
-        } else {
-            unsupported("only intents are supported yet")
-        };
-        match done {
-            Ok((identifier, intent)) => {
-                if let Some(warning) = intents::left_out(it) {
-                    out.warnings
-                        .push(format!("{}: warning: {warning}", it.place()));
-                }
-                if let Some(other) = known.insert(identifier.clone(), it.name()) {
-                    out.errors.push(format!(
-                        "{}: error: Duplicate AppIntent identifier '{identifier}' already exists in \
-                         '{other}', add a unique persistentIdentifier to avoid this conflict",
-                        it.place()
-                    ));
-                }
-                actions.insert(identifier, intent);
+    let types = types.filter(|it| it.is_for_app_intents());
+    // An intent can have an enum from another file.
+    let (all_enums, others): (Vec<_>, Vec<_>) = types.partition(|it| it.conforms_to("AppEnum"));
+    let mut enums = Enums::new();
+    let mut described_enums = Described::new();
+    for it in all_enums {
+        match enums::describe(it, target) {
+            Ok((known, value)) => {
+                out.add(&mut described_enums, "AppEnum", known.identifier, it, value);
+                enums.insert(it.name(), known);
             }
-            Err(problem) => {
-                let place = problem.place.unwrap_or_else(|| it.place());
-                let what = problem.message;
-                if problem.is_error {
-                    out.errors.push(format!("{place}: error: {what}"));
-                } else {
-                    out.warnings.push(format!(
-                        "{place}: warning: '{}' is not in the description of App Intents, so the \
-                         system does not find it: {what}",
-                        it.name()
-                    ));
-                }
-            }
+            Err(problem) => out.leave_out(it, problem),
         }
     }
-    if out.errors.is_empty() && !actions.is_empty() {
+    let mut actions = Described::new();
+    for it in others {
+        let done = if it.conforms_to("AppIntent") {
+            intents::describe(it, target, &enums)
+        } else {
+            unsupported("only intents and enums are supported yet")
+        };
+        match done {
+            Ok((identifier, mut intent)) => {
+                if let Err(problem) = intents::add_summary(&mut intent, it, &enums) {
+                    out.leave_out_summary(it, problem);
+                }
+                out.add(&mut actions, "AppIntent", identifier, it, intent);
+            }
+            Err(problem) => out.leave_out(it, problem),
+        }
+    }
+    if out.errors.is_empty() && !(actions.is_empty() && described_enums.is_empty()) {
+        let actions = actions.into_iter();
+        let actions: Map<_, _> = actions.map(|(name, (_, it))| (name.into(), it)).collect();
+        // They are in the order of their identifiers.
+        let enums: Vec<_> = described_enums.into_values().map(|(_, it)| it).collect();
         out.actions = Some(json!({
             "actions": actions,
             "assistantEntities": [],
@@ -129,7 +132,7 @@ pub(crate) fn describe(files: &[Value], target: Target<'_>) -> Description {
             "assistantIntents": [],
             "autoShortcuts": [],
             "entities": {},
-            "enums": [],
+            "enums": enums,
             "generator": { "name": "xcode-tools", "version": target.xcode },
             "negativePhrases": [],
             "queries": {},
@@ -139,4 +142,53 @@ pub(crate) fn describe(files: &[Value], target: Target<'_>) -> Description {
         }));
     }
     out
+}
+
+/// The types of one kind by their identifier, each with its full name and its description.
+type Described<'a> = BTreeMap<&'a str, (&'a str, Value)>;
+
+impl Description {
+    fn add<'a>(
+        &mut self,
+        all: &mut Described<'a>,
+        kind: &str,
+        identifier: &'a str,
+        it: Type<'a>,
+        value: Value,
+    ) {
+        if let Some((other, _)) = all.insert(identifier, (it.name(), value)) {
+            self.errors.push(format!(
+                "{}: error: Duplicate {kind} identifier '{identifier}' already exists in \
+                 '{other}', add a unique persistentIdentifier to avoid this conflict",
+                it.place()
+            ));
+        }
+    }
+
+    fn leave_out(&mut self, it: Type<'_>, problem: Problem) {
+        let without = format!(
+            "'{}' is not in the description of App Intents, so the system does not find it",
+            it.name()
+        );
+        self.report(it, problem, &without);
+    }
+
+    fn leave_out_summary(&mut self, it: Type<'_>, problem: Problem) {
+        let without = format!(
+            "the parameterSummary of '{}' is left out, so Shortcuts shows the parameters in a list",
+            it.name()
+        );
+        self.report(it, problem, &without);
+    }
+
+    fn report(&mut self, it: Type<'_>, problem: Problem, without: &str) {
+        let place = problem.place.unwrap_or_else(|| it.place());
+        let what = problem.message;
+        if problem.is_error {
+            self.errors.push(format!("{place}: error: {what}"));
+        } else {
+            self.warnings
+                .push(format!("{place}: warning: {without}: {what}"));
+        }
+    }
 }

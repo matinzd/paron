@@ -1,4 +1,4 @@
-// Each intent has a mistake that Apple's tool finds.
+// Each type has a mistake that Apple's tool finds.
 import AppIntents
 
 func name() -> String { "a" }
@@ -75,4 +75,34 @@ struct ShortDescription: AppIntent {
 
 extension IntentDescription {
     static func make() -> IntentDescription { "Text" }
+}
+
+enum NoName: String, AppEnum {
+    case a
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(stringLiteral: name())
+    static let caseDisplayRepresentations: [Self: DisplayRepresentation] = [.a: "A"]
+}
+
+func typeName() -> TypeDisplayRepresentation { "Name" }
+
+enum UnknownName: String, AppEnum {
+    case a
+    static let typeDisplayRepresentation = typeName()
+    static let caseDisplayRepresentations: [Self: DisplayRepresentation] = [.a: "A"]
+}
+
+enum MissingCase: String, AppEnum {
+    case a, b
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Missing case"
+    static let caseDisplayRepresentations: [Self: DisplayRepresentation] = [.a: "A"]
+}
+
+struct UnknownSummary: AppIntent {
+    static let title: LocalizedStringResource = "Unknown summary"
+    @Parameter(title: "Text") var text: String
+    static var parameterSummary: some ParameterSummary {
+        let isLong = name().count > 1
+        if isLong { return Summary("Long") } else { return Summary("Short") }
+    }
+    func perform() async throws -> some IntentResult { .result() }
 }
