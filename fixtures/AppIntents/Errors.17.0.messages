@@ -1,0 +1,4 @@
+Errors.swift:12: error: Unsupported value for interpolated string segment: functionCall(AppIntentsExtraction.FunctionCall(name: "name", arguments: []))
+Errors.swift:18: error: Expected a boolean true/false literal value
+Errors.swift:23: error: AppIntents only supports 'bundle: .main' or 'bundle: Bundle(for: SomeClass.self)' where 'SomeClass' is declared in the framework that owns the strings
+Errors.swift:7: error: 'LocalizedStringResource' must be initialized with a call to its initializer or a string literal

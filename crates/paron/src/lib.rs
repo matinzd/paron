@@ -5,6 +5,7 @@
 //! project model, resolves build settings, drives the clang/swift/lld toolchain,
 //! and packages and signs the app that comes out.
 
+mod app_intents;
 pub mod archive;
 pub mod assets;
 pub mod cms;

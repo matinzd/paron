@@ -1,0 +1,2874 @@
+{
+  "actions" : {
+    "Defaults" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.Defaults",
+      "identifier" : "Defaults",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "1m8DefaultsV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "1m8DefaultsV",
+      "openAppWhenRun" : false,
+      "outputFlags" : 0,
+      "parameters" : [
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "text",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 2
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "array" : {
+                  "wrapper" : {
+                    "capabilities" : 3,
+                    "memberValueType" : {
+                      "primitive" : {
+                        "wrapper" : {
+                          "typeIdentifier" : 2
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Text"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "string" : {
+                "wrapper" : "q\"\\\n"
+              }
+            }
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 0
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "empty",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 2
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "array" : {
+                  "wrapper" : {
+                    "capabilities" : 3,
+                    "memberValueType" : {
+                      "primitive" : {
+                        "wrapper" : {
+                          "typeIdentifier" : 2
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Text"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "string" : {
+                "wrapper" : ""
+              }
+            }
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 0
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "texts",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Texts"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "array" : {
+                "elements" : [
+                  {
+                    "string" : {
+                      "wrapper" : "a"
+                    }
+                  },
+                  {
+                    "string" : {
+                      "wrapper" : "b"
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "primitive" : {
+                    "wrapper" : {
+                      "typeIdentifier" : 0
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "negative",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 2
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 7
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Number"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "int" : {
+                "wrapper" : -5
+              }
+            }
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 2
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "separated",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 2
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 7
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Number"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "int" : {
+                "wrapper" : 1000
+              }
+            }
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 2
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "hexadecimal",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 2
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 7
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Number"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 2
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "large",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 2
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 7
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Number"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "int" : {
+                "wrapper" : 9007199254740993
+              }
+            }
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 2
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "numbers",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Numbers"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "array" : {
+                "elements" : [
+                  {
+                    "int" : {
+                      "wrapper" : 1
+                    }
+                  },
+                  {
+                    "int" : {
+                      "wrapper" : 2
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "primitive" : {
+                    "wrapper" : {
+                      "typeIdentifier" : 2
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "whole",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 2
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 7
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Decimal"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "double" : {
+                "wrapper" : 1
+              }
+            }
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 7
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "decimal",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 2
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 7
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Decimal"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "double" : {
+                "wrapper" : -1.25
+              }
+            }
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 7
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "huge",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 2
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 7
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Decimal"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "double" : {
+                "wrapper" : 1e+30
+              }
+            }
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 7
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "tiny",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 2
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 7
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Decimal"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "double" : {
+                "wrapper" : 9.9999999999999995e-08
+              }
+            }
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 7
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "decimals",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Decimals"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "array" : {
+                "elements" : [
+                  {
+                    "double" : {
+                      "wrapper" : 1.5
+                    }
+                  },
+                  {
+                    "double" : {
+                      "wrapper" : 2
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "primitive" : {
+                    "wrapper" : {
+                      "typeIdentifier" : 7
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : true,
+          "name" : "isOn",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 1
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Switch"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "int" : {
+                "wrapper" : 1
+              }
+            }
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 1
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "isOff",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 1
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Switch"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "int" : {
+                "wrapper" : 0
+              }
+            }
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 1
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "switches",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Switches"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "array" : {
+                "elements" : [
+                  {
+                    "int" : {
+                      "wrapper" : 1
+                    }
+                  },
+                  {
+                    "int" : {
+                      "wrapper" : 0
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "primitive" : {
+                    "wrapper" : {
+                      "typeIdentifier" : 1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 1,
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "systemProtocols" : [
+
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Defaults"
+      },
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "Options" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.Options",
+      "identifier" : "Options",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "1m7OptionsV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "1m7OptionsV",
+      "openAppWhenRun" : false,
+      "outputFlags" : 0,
+      "parameters" : [
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "stepper",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 2
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 7
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Number"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyNumberUpperBound",
+            {
+              "double" : {
+                "wrapper" : 9
+              }
+            },
+            "LNValueTypeMetadataKeyNumberLowerBound",
+            {
+              "double" : {
+                "wrapper" : -1
+              }
+            },
+            "LNValueTypeMetadataKeyNumberRangeType",
+            {
+              "int" : {
+                "wrapper" : 0
+              }
+            },
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "int" : {
+                "wrapper" : 3
+              }
+            },
+            "LNValueTypeMetadataKeyNumberControlStyle",
+            {
+              "int" : {
+                "wrapper" : 0
+              }
+            }
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 2
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "field",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 2
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 7
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Number"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyNumberControlStyle",
+            {
+              "int" : {
+                "wrapper" : 1
+              }
+            }
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 2
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "slider",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 2
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 7
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Decimal"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyNumberUpperBound",
+            {
+              "double" : {
+                "wrapper" : 2
+              }
+            },
+            "LNValueTypeMetadataKeyNumberLowerBound",
+            {
+              "double" : {
+                "wrapper" : 0.5
+              }
+            },
+            "LNValueTypeMetadataKeyNumberRangeType",
+            {
+              "int" : {
+                "wrapper" : 0
+              }
+            },
+            "LNValueTypeMetadataKeyNumberControlStyle",
+            {
+              "int" : {
+                "wrapper" : 2
+              }
+            }
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 7
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "date",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 8
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Date"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyDateFormat",
+            {
+              "int" : {
+                "wrapper" : 0
+              }
+            }
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 8
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "time",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 8
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Date"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyDateFormat",
+            {
+              "int" : {
+                "wrapper" : 1
+              }
+            }
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 8
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : true,
+          "name" : "dateAndTime",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 8
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Date"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyDateFormat",
+            {
+              "int" : {
+                "wrapper" : 2
+              }
+            }
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 8
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "isOn",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 1
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Switch"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyBoolFalseDisplayName",
+            {
+              "staticDeferredLocalizedString" : {
+                "wrapper" : {
+                  "alternatives" : [
+
+                  ],
+                  "key" : "Off"
+                }
+              }
+            },
+            "LNValueTypeMetadataKeyBoolTrueDisplayName",
+            {
+              "staticDeferredLocalizedString" : {
+                "wrapper" : {
+                  "alternatives" : [
+
+                  ],
+                  "key" : "On"
+                }
+              }
+            }
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 1
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "noOptions",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 2
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "array" : {
+                  "wrapper" : {
+                    "capabilities" : 3,
+                    "memberValueType" : {
+                      "primitive" : {
+                        "wrapper" : {
+                          "typeIdentifier" : 2
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Text"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 0
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "allOptions",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 2
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "array" : {
+                  "wrapper" : {
+                    "capabilities" : 3,
+                    "memberValueType" : {
+                      "primitive" : {
+                        "wrapper" : {
+                          "typeIdentifier" : 2
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Text"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyStringMultiline",
+            {
+              "int" : {
+                "wrapper" : 1
+              }
+            },
+            "LNValueTypeMetadataKeyStringAutocorrect",
+            {
+              "int" : {
+                "wrapper" : 0
+              }
+            },
+            "LNValueTypeMetadataKeyStringSmartDashes",
+            {
+              "int" : {
+                "wrapper" : 0
+              }
+            },
+            "LNValueTypeMetadataKeyStringCapitalizationType",
+            {
+              "int" : {
+                "wrapper" : 0
+              }
+            },
+            "LNValueTypeMetadataKeyStringSmartQuotes",
+            {
+              "int" : {
+                "wrapper" : 1
+              }
+            },
+            "LNValueTypeMetadataKeyStringKeyboardType",
+            {
+              "int" : {
+                "wrapper" : 2
+              }
+            }
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 0
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "standard",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 2
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "array" : {
+                  "wrapper" : {
+                    "capabilities" : 3,
+                    "memberValueType" : {
+                      "primitive" : {
+                        "wrapper" : {
+                          "typeIdentifier" : 2
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Text"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyStringKeyboardType",
+            {
+              "int" : {
+                "wrapper" : 4
+              }
+            }
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 0
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "ascii",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 2
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "array" : {
+                  "wrapper" : {
+                    "capabilities" : 3,
+                    "memberValueType" : {
+                      "primitive" : {
+                        "wrapper" : {
+                          "typeIdentifier" : 2
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Text"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyStringKeyboardType",
+            {
+              "int" : {
+                "wrapper" : 0
+              }
+            }
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 0
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "punctuation",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 2
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "array" : {
+                  "wrapper" : {
+                    "capabilities" : 3,
+                    "memberValueType" : {
+                      "primitive" : {
+                        "wrapper" : {
+                          "typeIdentifier" : 2
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Text"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyStringKeyboardType",
+            {
+              "int" : {
+                "wrapper" : 1
+              }
+            }
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 0
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "pad",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 2
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "array" : {
+                  "wrapper" : {
+                    "capabilities" : 3,
+                    "memberValueType" : {
+                      "primitive" : {
+                        "wrapper" : {
+                          "typeIdentifier" : 2
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Text"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyStringKeyboardType",
+            {
+              "int" : {
+                "wrapper" : 3
+              }
+            }
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 0
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "words",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 2
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "array" : {
+                  "wrapper" : {
+                    "capabilities" : 3,
+                    "memberValueType" : {
+                      "primitive" : {
+                        "wrapper" : {
+                          "typeIdentifier" : 2
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Text"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyStringCapitalizationType",
+            {
+              "int" : {
+                "wrapper" : 1
+              }
+            }
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 0
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "sentences",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 2
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "array" : {
+                  "wrapper" : {
+                    "capabilities" : 3,
+                    "memberValueType" : {
+                      "primitive" : {
+                        "wrapper" : {
+                          "typeIdentifier" : 2
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Text"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyStringCapitalizationType",
+            {
+              "int" : {
+                "wrapper" : 2
+              }
+            }
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 0
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "capitals",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 2
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "array" : {
+                  "wrapper" : {
+                    "capabilities" : 3,
+                    "memberValueType" : {
+                      "primitive" : {
+                        "wrapper" : {
+                          "typeIdentifier" : 2
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Text"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyStringCapitalizationType",
+            {
+              "int" : {
+                "wrapper" : 3
+              }
+            }
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 0
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 2,
+          "isInput" : true,
+          "isOptional" : false,
+          "name" : "connected",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 2
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "array" : {
+                  "wrapper" : {
+                    "capabilities" : 3,
+                    "memberValueType" : {
+                      "primitive" : {
+                        "wrapper" : {
+                          "typeIdentifier" : 2
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Text"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 0
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 1,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "separate",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 2
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "array" : {
+                  "wrapper" : {
+                    "capabilities" : 3,
+                    "memberValueType" : {
+                      "primitive" : {
+                        "wrapper" : {
+                          "typeIdentifier" : 2
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Text"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 0
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "usual",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 2
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "array" : {
+                  "wrapper" : {
+                    "capabilities" : 3,
+                    "memberValueType" : {
+                      "primitive" : {
+                        "wrapper" : {
+                          "typeIdentifier" : 2
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Text"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 0
+              }
+            }
+          }
+        }
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 1,
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "systemProtocols" : [
+
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Options"
+      },
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "Types" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.Types",
+      "identifier" : "Types",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "1m5TypesV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "1m5TypesV",
+      "openAppWhenRun" : false,
+      "outputFlags" : 0,
+      "parameters" : [
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "text",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 2
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "array" : {
+                  "wrapper" : {
+                    "capabilities" : 3,
+                    "memberValueType" : {
+                      "primitive" : {
+                        "wrapper" : {
+                          "typeIdentifier" : 2
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Text"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 0
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : true,
+          "name" : "textOrNone",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 2
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "array" : {
+                  "wrapper" : {
+                    "capabilities" : 3,
+                    "memberValueType" : {
+                      "primitive" : {
+                        "wrapper" : {
+                          "typeIdentifier" : 2
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Text"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 0
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "texts",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Texts"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "primitive" : {
+                    "wrapper" : {
+                      "typeIdentifier" : 0
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : true,
+          "name" : "textsOrNone",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Texts"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "primitive" : {
+                    "wrapper" : {
+                      "typeIdentifier" : 0
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "number",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 2
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 7
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Number"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 2
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "numbers",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Numbers"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "primitive" : {
+                    "wrapper" : {
+                      "typeIdentifier" : 2
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "decimal",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 2
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 7
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Decimal"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 7
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "isOn",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 1
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Switch"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 1
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "date",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 8
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Date"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 8
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "link",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 11
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Link"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 11
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "described",
+          "parameterDescription" : {
+            "alternatives" : [
+
+            ],
+            "key" : "More about it"
+          },
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 2
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "array" : {
+                  "wrapper" : {
+                    "capabilities" : 3,
+                    "memberValueType" : {
+                      "primitive" : {
+                        "wrapper" : {
+                          "typeIdentifier" : 2
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "key",
+            "table" : "Table"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 0
+              }
+            }
+          }
+        }
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 1,
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "systemProtocols" : [
+
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Types"
+      },
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    }
+  },
+  "assistantEntities" : [
+
+  ],
+  "assistantIntentNegativePhrases" : [
+
+  ],
+  "assistantIntents" : [
+
+  ],
+  "autoShortcuts" : [
+
+  ],
+  "entities" : {
+
+  },
+  "enums" : [
+
+  ],
+  "generator" : {
+    "name" : "xcode-tools",
+    "version" : "27B52"
+  },
+  "negativePhrases" : [
+
+  ],
+  "queries" : {
+
+  },
+  "shortcutTileColor" : 14,
+  "version" : 1
+}

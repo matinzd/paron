@@ -111,6 +111,29 @@ fn property_lists_are_compared_by_their_values() {
 }
 
 #[test]
+fn json_is_compared_by_its_values() {
+    let facts = |text: &str| json(text.as_bytes()).unwrap();
+    let theirs = facts(
+        r#"{"a": {"resolvableInputTypes": [1, {"b": 2}]}, "list": [1, 2], "none": [], "c": "x"}"#,
+    );
+    let same =
+        r#"{"c": "x", "list": [1, 2], "a": {"resolvableInputTypes": [{"b": 2}, 1]}, "none": []}"#;
+    assert_eq!(compare_facts(&theirs, &facts(same)), [""; 0]);
+    let other = same
+        .replace("[1, 2]", "[2, 1]")
+        .replace(r#""none": []"#, r#""d": true"#);
+    assert_eq!(
+        compare_facts(&theirs, &facts(&other)),
+        [
+            "only Paron: d = true",
+            "list / 0: Xcode = 1, Paron = 2",
+            "list / 1: Xcode = 2, Paron = 1",
+            "only Xcode: none = []",
+        ]
+    );
+}
+
+#[test]
 fn a_signature_is_compared_without_its_hashes() {
     let list = |file: &str, hash: &str| {
         sealed(plist(&format!(

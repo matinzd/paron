@@ -52,6 +52,14 @@ PkgInfo
 _CodeSignature/CodeResources
 greeting.txt
 
+HelloIntents:
+HelloIntents
+Info.plist
+Metadata.appintents/extract.actionsdata
+Metadata.appintents/version.json
+PkgInfo
+_CodeSignature/CodeResources
+
 HelloRealistic:
 Frameworks/payload.txt
 Generated.txt

@@ -1,0 +1,59 @@
+#!/bin/sh
+# Record what the compiler and Apple's appintentsmetadataprocessor make of the files in
+# fixtures/AppIntents, on a Mac with Xcode. The tests compare the description of App Intents that
+# Paron writes with this.
+#
+# A file with a name that ends in `Errors` is wrong on purpose: for it, the messages are recorded,
+# and not the description. The oldest iOS of the app is in the name of each record.
+set -eu
+cd "$(dirname "$0")/../fixtures/AppIntents"
+
+sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
+toolchain=$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+plutil -extract constValueProtocols json -o "$work/protocols" \
+    "$toolchain/usr/share/swift/SwiftConstantValues/AppIntents.json"
+
+# record <source> <oldest iOS>...
+record() {
+    source=$1
+    shift
+    out=$work/$source
+    mkdir "$out"
+    # The names of the files in the result are the ones of this command.
+    xcrun swiftc -parse-as-library -target "arm64-apple-ios$1-simulator" -sdk "$sdk" \
+        -module-name m -suppress-warnings -emit-const-values \
+        -Xfrontend -const-gather-protocols-file -Xfrontend "$work/protocols" \
+        -c "$source.swift" -o "$out/$source.o"
+    plutil -convert json -o "$source.swiftconstvalues" "$out/$source.swiftconstvalues"
+    echo "$PWD/$source.swift" >"$out/sources"
+    echo "$PWD/$source.swiftconstvalues" >"$out/values"
+    for minimum; do
+        # This variable gives the sets in the result the same order each time.
+        SWIFT_DETERMINISTIC_HASHING=1 xcrun appintentsmetadataprocessor --output "$out" \
+            --toolchain-dir "$toolchain" --module-name m --sdk-root "$sdk" --xcode-version 27B52 \
+            --platform-family iOS --deployment-target "$minimum" \
+            --target-triple "arm64-apple-ios$minimum-simulator" \
+            --source-file-list "$out/sources" --swift-const-vals-list "$out/values" \
+            --compile-time-extraction --deployment-aware-processing --force >"$out/log" 2>&1 || true
+        case $source in
+        *Errors) sed -n "s|^$PWD/||; /^$source.*error: /p" "$out/log" | sort >"$source.$minimum.messages" ;;
+        *)
+            plutil -convert json -r -o "$source.$minimum.actionsdata" \
+                "$out/Metadata.appintents/extract.actionsdata"
+            ;;
+        esac
+    done
+    echo "$source"
+}
+
+rm -f ./*.swiftconstvalues ./*.actionsdata ./*.messages
+record Errors 17.0 &
+record Intents 17.0 &
+record Modes 26.0 &
+record Parameters 17.0 &
+record Unsupported 17.0 &
+# Something is newer than the first one, and nothing than the last one.
+record Versions 16.0 17.0 26.0 &
+wait

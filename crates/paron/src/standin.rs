@@ -4,9 +4,11 @@
 //! a folder of them. It knows the calls that Swift Build makes, and stops at any other option.
 
 mod binaries;
+mod intents;
 pub mod signing;
 
-pub(crate) use binaries::{APP_INTENTS, LLVM_TOOLS, imports_app_intents, llvm_folders};
+pub(crate) use binaries::{LLVM_TOOLS, llvm_folders};
+pub(crate) use intents::{APP_INTENTS, imports_app_intents};
 
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;

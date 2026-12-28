@@ -308,12 +308,16 @@ its defaults too. On a Mac, it is Xcode that shows them.
 
 ## Projects and toolchain
 
-* **App Intents have no `Metadata.appintents`**, with a warning: Siri, Shortcuts and Spotlight do
-  not find the intents of the app.
+* **Only a part of the App Intents is in `Metadata.appintents`**, which Siri, Shortcuts and Spotlight
+  read. They find an intent whose parameters are texts, numbers, dates, URLs or switches. A warning
+  names each thing that they do not find: an enum, an entity, a query, an App Shortcut, an intent for
+  a widget, and an intent in a package or a static library. An intent with a `parameterSummary` is
+  there, but without that text ([more](SWIFT_BUILD.md#app-intents)).
 * **On-demand resources of a catalogue** are in the app itself, without their tags, with a warning.
 * **A PNG that is not in a catalogue** is copied as it is. Xcode makes it smaller. iOS reads both.
 * **The `Info.plist` has no version of Xcode**: `DTXcode`, `DTXcodeBuild` and
-  `BuildMachineOSBuild` are left out, because Linux has none. The App Store may ask for them.
+  `BuildMachineOSBuild` are left out, because Linux has none. The App Store may ask for them. The description of App
+  Intents must name one, and has the `99T999` of Swift Build.
 * **In a build for the simulator, a framework has the identifier of an app** in its entitlements, and
   the signature of an app can have an empty list of them. Xcode writes neither. The simulator does
   not look at them.

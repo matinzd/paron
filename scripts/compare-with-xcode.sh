@@ -26,6 +26,7 @@ HelloCoreData
 HelloExtension
 HelloFrameworks
 HelloIOSObjC
+HelloIntents
 HelloPods
 HelloPods:HelloStaticPods
 HelloRealistic

@@ -37,6 +37,7 @@ crates/
       ib/             storyboards, xibs and nibs
       assets/         asset catalogues and `Assets.car`
       swift_build/    starts Swift Build and prints its messages
+      app_intents/    describes App Intents for Siri and Shortcuts
       standin/        does the work of Apple's tools that Swift Build calls
       swift/          what a Swift toolchain for Linux does not have for iOS
     tests/            integration tests against the public API

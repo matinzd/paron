@@ -1,8 +1,8 @@
 //! What is different between an app of `paron` and the same app of Xcode.
 //!
 //! The bytes of two builds are never the same, so each kind of file is compared by what it says:
-//! the values of a property list, the objects of a nib or a data model, the images of a catalogue and what a program
-//! loads, exports and needs. `scripts/compare-with-xcode.sh` makes the apps. This needs a Mac.
+//! the values of a property list or of JSON, the objects of a nib or a data model, the images of a
+//! catalogue and what a program loads, exports and needs. `scripts/compare-with-xcode.sh` makes the apps. This needs a Mac.
 
 mod known;
 mod report;
@@ -171,6 +171,7 @@ fn contents(theirs: &Path, ours: &Path) -> Result<Vec<String>, String> {
             values(&property_list(&one)?, ""),
             values(&property_list(&two)?, ""),
         ],
+        (_, "actionsdata" | "json") => [json(&one)?, json(&two)?],
         (_, "mom") => [archive(&one)?, archive(&two)?],
         (_, "nib") => [objects(&one)?, objects(&two)?],
         (_, "car") => [
@@ -228,6 +229,45 @@ fn values(value: &Plist, at: &str) -> Facts {
         Plist::String(text) => Facts::from([(at.to_string(), format!(" = {text:?}"))]),
         Plist::Scalar(_, text) => Facts::from([(at.to_string(), format!(" = {text}"))]),
     }
+}
+
+/// The values of JSON, each with the keys that lead to it.
+fn json(data: &[u8]) -> Result<Facts, String> {
+    fn add(value: &serde_json::Value, at: &str, facts: &mut Facts) {
+        let below = |key: &str| match at {
+            "" => key.to_string(),
+            _ => format!("{at} / {key}"),
+        };
+        match value {
+            serde_json::Value::Object(all) if !all.is_empty() => {
+                for (key, value) in all {
+                    add(value, &below(key), facts);
+                }
+            }
+            // `appintentsmetadataprocessor` writes these lists in another order each time.
+            serde_json::Value::Array(all)
+                if ["resolvableInputTypes", "typeSpecificMetadata"]
+                    .iter()
+                    .any(|it| at.ends_with(it)) =>
+            {
+                let mut all: Vec<String> = all.iter().map(ToString::to_string).collect();
+                all.sort();
+                facts.insert(at.to_string(), format!(" = {}", all.join(", ")));
+            }
+            serde_json::Value::Array(all) if !all.is_empty() => {
+                for (index, value) in all.iter().enumerate() {
+                    add(value, &below(&index.to_string()), facts);
+                }
+            }
+            value => {
+                facts.insert(at.to_string(), format!(" = {value}"));
+            }
+        }
+    }
+    let value = serde_json::from_slice(data).map_err(|error| error.to_string())?;
+    let mut facts = Facts::new();
+    add(&value, "", &mut facts);
+    Ok(facts)
 }
 
 /// The objects of a Core Data model with their values.

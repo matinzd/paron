@@ -1,0 +1,3 @@
+# What Apple's tools wrote, so that GitHub folds it in a pull request.
+fixtures/AppIntents/*.actionsdata linguist-generated
+fixtures/AppIntents/*.swiftconstvalues linguist-generated

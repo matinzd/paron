@@ -36,7 +36,7 @@ pub(super) const TOOLS: &[&str] = &[
 /// Do what the tool does, and return the exit status.
 pub(super) fn run(tool: &str, args: &[String]) -> Result<i32> {
     match tool {
-        "appintentsmetadataprocessor" => look_for_intents(args),
+        "appintentsmetadataprocessor" => super::intents::describe(args),
         // These two read what the one above writes, so its warning is enough.
         "appintentsnltrainingprocessor" | "appshortcutstringsprocessor" => Ok(0),
         // Swift Build writes the file first, which LLVM does not take.
@@ -404,33 +404,6 @@ fn strip_options(args: &[String]) -> Result<Stripping> {
     Ok(all)
 }
 
-/// What to say about an app with App Intents.
-pub(crate) const APP_INTENTS: &str = "App Intents are not supported: Siri, Shortcuts and the \
-                                      configuration of a widget do not find the ones of this app";
-
-/// `appintentsmetadataprocessor … --source-file-list <file>`: Apple's tool describes the App
-/// Intents of a target. This only says that they are not described.
-fn look_for_intents(args: &[String]) -> Result<i32> {
-    let mut args = args.iter();
-    let Some(list) = args
-        .find(|arg| *arg == "--source-file-list")
-        .and_then(|_| args.next())
-    else {
-        return Err(refused("there is no list of the files".to_string()));
-    };
-    if let Some(file) = file_with_intents(&fs::read_to_string(list)?) {
-        println!("{file}: warning: {APP_INTENTS}");
-    }
-    Ok(0)
-}
-
-/// The first file in a list that imports `AppIntents`. A path in the list can have quotes and
-/// backslashes, as in a shell.
-fn file_with_intents(list: &str) -> Option<String> {
-    let mut files = crate::settings::split_words(list).into_iter();
-    files.find(|file| imports_app_intents(Path::new(file)))
-}
-
 /// `embeddedBinaryValidationUtility <extension> -signing-cert - -info-plist-path <of the app>`:
 /// compare the identifiers and the versions, with the words of Apple's tool. The certificate is
 /// the same for both.
@@ -519,7 +492,10 @@ fn with_response_files(args: &[String]) -> Result<Vec<String>> {
 }
 
 /// The value after an option.
-fn value<'a>(option: &str, args: &mut impl Iterator<Item = &'a String>) -> Result<&'a String> {
+pub(super) fn value<'a>(
+    option: &str,
+    args: &mut impl Iterator<Item = &'a String>,
+) -> Result<&'a String> {
     args.next()
         .ok_or_else(|| refused(format!("{option} has no value")))
 }
@@ -651,21 +627,6 @@ fn join(args: &[String]) -> Result<i32> {
     Ok(status)
 }
 
-/// Whether a Swift file imports `AppIntents`. Xcode then writes a description of the intents into
-/// the app, which the system reads.
-pub(crate) fn imports_app_intents(path: &Path) -> bool {
-    path.extension().is_some_and(|it| it == "swift")
-        && fs::read_to_string(path).is_ok_and(|text| {
-            text.lines().any(|line| {
-                let code = line.split("//").next().unwrap_or_default();
-                let words = code.split([' ', '\t', ';', '.']);
-                let mut words = words.filter(|word| !word.is_empty());
-                // `import struct AppIntents.IntentParameter` is one too.
-                words.any(|word| word == "import") && words.any(|word| word == "AppIntents")
-            })
-        })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -736,15 +697,6 @@ mod tests {
             with_response_files(&args).unwrap(),
             ["-v", "-o", r#"a "b" \c"#, "", "-r", "@rpath/x"]
         );
-    }
-
-    #[test]
-    fn intents_are_found_below_a_folder_with_a_space() {
-        let file = folder("my app").join("A.swift");
-        fs::write(&file, "import AppIntents\n").unwrap();
-        let file = file.to_str().unwrap().to_string();
-        let list = format!("/gone/B.swift\n{}\n", file.replace(' ', "\\ "));
-        assert_eq!(file_with_intents(&list), Some(file));
     }
 
     #[test]
