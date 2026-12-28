@@ -714,12 +714,15 @@ private final class KeyPaths: SyntaxVisitor {
 
 /// The names of the properties, from the key paths in the closure of the variable.
 private func animatedNames(
-    in declaration: some DeclSyntaxProtocol, for node: AttributeSyntax
-) throws -> [String] {
+    in declaration: some DeclSyntaxProtocol, _ context: some MacroExpansionContext
+) -> [String]? {
     let visitor = KeyPaths(viewMode: .sourceAccurate)
     visitor.walk(declaration)
     if visitor.names.isEmpty {
-        throw Failure("'@\(node.attributeName.trimmed)' is only for the use of '@Animatable'")
+        let text = "'@_AnimatableData' macro did not discover any key paths to animated properties."
+        context.diagnose(
+            Diagnostic(node: declaration, message: Message(message: text, severity: .error)))
+        return nil
     }
     return visitor.names
 }
@@ -755,7 +758,7 @@ public struct AnimatableValuesDataMacro: AccessorMacro {
         providingAccessorsOf declaration: some DeclSyntaxProtocol,
         in context: some MacroExpansionContext
     ) throws -> [AccessorDeclSyntax] {
-        let names = try animatedNames(in: declaration, for: node)
+        guard let names = animatedNames(in: declaration, context) else { return [] }
         let places = names.count == 1 ? [".value"] : names.indices.map { ".value.\($0)" }
         return animatableAccessors(names, value: values(names), places: places)
     }
@@ -796,7 +799,7 @@ public struct AnimatablePairDataMacro: AccessorMacro {
         providingAccessorsOf declaration: some DeclSyntaxProtocol,
         in context: some MacroExpansionContext
     ) throws -> [AccessorDeclSyntax] {
-        let names = try animatedNames(in: declaration, for: node)
+        guard let names = animatedNames(in: declaration, context) else { return [] }
         return animatableAccessors(
             names, value: pairs(names[...], alone: ""), places: pairPlaces(names.count))
     }
