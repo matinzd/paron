@@ -12,13 +12,19 @@ fn record(name: &str) -> Value {
     serde_json::from_slice(&fs::read(path).unwrap()).unwrap()
 }
 
-/// The description of a file in `fixtures/AppIntents`.
+/// The description of a file in `fixtures/AppIntents`, with the other files of the same app.
 fn description_of(source: &str, minimum_os: &str) -> Description {
     let target = Target {
         minimum_os,
         xcode: "27B52",
     };
-    describe(&[record(&format!("{source}.swiftconstvalues"))], target)
+    let files = fs::read_dir(fixture("AppIntents")).unwrap();
+    let names = files.map(|it| it.unwrap().file_name().into_string().unwrap());
+    let names = names.filter(|name| {
+        let source_of = name.strip_suffix(".swiftconstvalues");
+        source_of.is_some_and(|it| it.split('+').next() == Some(source))
+    });
+    describe(&names.map(|it| record(&it)).collect::<Vec<_>>(), target)
 }
 
 /// Give the lists that have no order the same one.
@@ -210,11 +216,13 @@ fn a_mistake_has_the_message_of_apples_tool() {
 #[test]
 fn two_intents_with_one_identifier_are_an_error() {
     let values = record("Modes.swiftconstvalues");
+    let of_other_types = values.to_string().replace("\"m.", "\"m.Other.");
+    let of_other_types = serde_json::from_str(&of_other_types).unwrap();
     let target = Target {
         minimum_os: "26.0",
         xcode: "27B52",
     };
-    let ours = describe(&[values.clone(), values], target);
+    let ours = describe(&[values, of_other_types], target);
     assert!(ours.actions.is_none());
     assert_eq!(
         ours.errors[0],

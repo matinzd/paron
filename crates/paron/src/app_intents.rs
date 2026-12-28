@@ -98,7 +98,9 @@ pub(crate) fn version(target: Target<'_>) -> String {
 /// Describe the types in the `.swiftconstvalues` files of a target.
 pub(crate) fn describe(files: &[Value], target: Target<'_>) -> Description {
     let mut out = Description::default();
-    let types = files.iter().filter_map(Value::as_array).flatten().map(Type);
+    let parts = files.iter().filter_map(Value::as_array).flatten();
+    let all_types = constants::with_all_parts(parts);
+    let types = all_types.values().map(Type);
     let types = types.filter(|it| it.is_for_app_intents());
     // An intent can have an enum from another file.
     let (all_enums, others): (Vec<_>, Vec<_>) = types.partition(|it| it.conforms_to("AppEnum"));

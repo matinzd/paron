@@ -1,6 +1,8 @@
 //! What the Swift compiler writes into a `.swiftconstvalues` file: types, their properties, and the
 //! values that it knows without running the code.
 
+use std::collections::BTreeMap;
+
 use serde_json::{Map, Value, json};
 
 use super::{Problem, not_constant, unsupported, wrong};
@@ -15,6 +17,26 @@ fn list<'a>(object: &'a Value, key: &str) -> &'a [Value] {
 
 fn place(object: &Value) -> String {
     format!("{}:{}", text(object, "file"), object["line"])
+}
+
+/// The types by their full names. The compiler writes one entry for each file that has a part of a
+/// type, such as an extension, and only what is in that file is in it.
+pub(super) fn with_all_parts<'a>(
+    entries: impl Iterator<Item = &'a Value>,
+) -> BTreeMap<&'a str, Value> {
+    let mut all = BTreeMap::<_, Value>::new();
+    for entry in entries {
+        let name = text(entry, "typeName");
+        let Some(first) = all.get_mut(name) else {
+            all.insert(name, entry.clone());
+            continue;
+        };
+        for key in ["associatedTypeAliases", "cases", "properties"] {
+            let parts = [list(first, key), list(entry, key)].concat();
+            first[key] = Value::from(parts);
+        }
+    }
+    all
 }
 
 /// A type that conforms to a protocol the compiler was asked about.
