@@ -8,9 +8,13 @@ use std::path::Path;
 use unicode_normalization::UnicodeNormalization;
 
 /// The name with accents of their own, as a Mac writes it. It leaves out the characters that a Mac
-/// leaves out: symbols such as `≠`, and the Chinese characters that are there twice.
+/// leaves out: symbols such as `≠`, the Chinese characters that are there twice, and two letters of
+/// Todhri. Xcode 27.2 gave a name to every other character that has two forms, and they are the same.
 pub(crate) fn decomposed(name: &str) -> String {
-    let stays = |it: &char| matches!(it, '\u{2000}'..='\u{2fff}' | '\u{f900}'..='\u{faff}' | '\u{2f800}'..='\u{2faff}');
+    let stays = |it: &char| {
+        matches!(it, '\u{2000}'..='\u{2fff}' | '\u{f900}'..='\u{faff}' | '\u{2f800}'..='\u{2faff}')
+            || matches!(it, '\u{105c9}' | '\u{105e4}')
+    };
     let mut all = String::with_capacity(name.len());
     for part in name.split_inclusive(|it| stays(&it)) {
         let (rest, last) = match part.chars().next_back().filter(stays) {
@@ -43,6 +47,8 @@ mod tests {
             ("a\u{2260}b.txt", "a\u{2260}b.txt"),
             ("\u{212b}ngstrom.txt", "\u{212b}ngstrom.txt"),
             ("\u{f900}.txt", "\u{f900}.txt"),
+            ("\u{105c9}\u{105e4}.txt", "\u{105c9}\u{105e4}.txt"),
+            ("\u{16d68}.txt", "\u{16d67}\u{16d67}.txt"),
         ] {
             assert_eq!(decomposed(name), from_xcode);
         }

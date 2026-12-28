@@ -327,6 +327,8 @@ place of that tool, `paron` does the work (`crates/paron/src/app_intents`).
   the name on the disk, and Xcode with the one in the project. A warning names the file.
 * **A folder with an accent in its name, inside a folder that the app gets as a whole.** It has the
   form of the disk in the app ([more](#names-with-accents)). An app opens it by both forms.
+* **A folder with an accent in its name that a Swift package copies.** It has the form of the disk
+  too. When `é` is one character there, `Bundle` does not find the folder by its name.
 
 ## Names with accents
 
@@ -343,9 +345,12 @@ with accents of their own. So `paron` gives each resource the name that Xcode 27
 `Bundle` then does not find a file from the last row whose name in the project has the accent and the
 letter as one character. This is so in an app from Xcode too.
 
-Swift Build names a result after its source. Where the name on the disk is another one, `paron pif`
+Swift Build names a result after its source. Where the disk of Linux has another name, `paron pif`
 finds the file, and a build gives Swift Build a link to it with the name for the app, in the folder
 `names` of the build.
+
+Linux can have two files in one folder whose names differ only in this form. A Mac cannot, so they stop
+the build when they are in a synchronized folder.
 
 ## Apps of other people
 

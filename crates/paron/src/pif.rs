@@ -546,7 +546,7 @@ impl<'a> Writer<'a> {
         }
         self.correct_case(group, &mut value);
         let children = if group.isa == "PBXFileSystemSynchronizedRootGroup" {
-            self.synchronized_children(group)
+            self.synchronized_children(group)?
         } else {
             let mut children = Vec::new();
             for child in self.objects(group, "children")? {
@@ -623,11 +623,11 @@ impl<'a> Writer<'a> {
     }
 
     /// The files of a folder that the project names as a whole.
-    fn synchronized_children(&self, group: &PbxObject) -> Vec<Value> {
+    fn synchronized_children(&self, group: &PbxObject) -> Result<Vec<Value>, String> {
         let mut children = Vec::new();
         let mut localised: BTreeMap<String, Vec<Value>> = BTreeMap::new();
         let folder = self.paths.get(&group.id).map(|it| on_disk(it));
-        for file in self.synchronized_files(group) {
+        for file in self.synchronized_files(group)? {
             let mut value = json!({
                 "guid": self.guid(&format!("{}/{}", group.id, file.path)),
                 "type": "file",
@@ -663,10 +663,10 @@ impl<'a> Writer<'a> {
                 "children": variants,
             }));
         }
-        children
+        Ok(children)
     }
 
-    fn synchronized_files(&self, group: &PbxObject) -> Vec<FolderFile> {
+    fn synchronized_files(&self, group: &PbxObject) -> Result<Vec<FolderFile>, String> {
         let whole = group.strings("explicitFolders").unwrap_or_default();
         let mut whole: Vec<String> = whole.iter().map(|it| decomposed(it)).collect();
         let mut found = Vec::new();
@@ -682,10 +682,20 @@ impl<'a> Writer<'a> {
                     .then(|| decomposed(it))
             }));
         }
-        found
+        let files = found
             .into_iter()
-            .map(|path| FolderFile::new(path, folder.as_deref(), &whole, group))
-            .collect()
+            .map(|path| FolderFile::new(path, folder.as_deref(), &whole, group));
+        let files: Vec<FolderFile> = files.collect();
+        let mut names = BTreeSet::new();
+        // Only a disk of Linux can have both.
+        if let Some(file) = files.iter().find(|it| !names.insert(&it.path)) {
+            let folder = folder.unwrap_or_default();
+            return Err(format!(
+                "{} is there twice, with two forms of an accent in its name, and an app can only have one",
+                folder.join(&file.path).display()
+            ));
+        }
+        Ok(files)
     }
 
     /// The target that makes a file, in this project or in another one.
@@ -1100,7 +1110,7 @@ impl<'a> Writer<'a> {
             };
             let folder = self.paths.get(&group.id).map(|it| on_disk(it));
             let folder = folder.unwrap_or_default();
-            let files = self.synchronized_files(group).into_iter().filter(is_in);
+            let files = self.synchronized_files(group)?.into_iter().filter(is_in);
             let mut files: Vec<FolderFile> = files.collect();
             // Beside its source, the tools take what a Mac compiled in the place of that.
             let paths = files.iter().map(|it| folder.join(&it.on_disk));
@@ -1933,6 +1943,32 @@ mod tests {
         assert_eq!(resources.len(), 2, "{resources:?}");
         for name in ["Y/E\u{301}te\u{301}/Bonte\u{301}.txt", "Y/Noe\u{308}l"] {
             assert!(resources.iter().any(|it| it.ends_with(name)), "{name}");
+        }
+    }
+
+    /// Linux keeps the two names apart, and a Mac has one file for them.
+    #[test]
+    fn two_forms_of_a_name_in_a_folder_stop_the_build() {
+        let project = project_with(
+            "two_forms",
+            "P = {isa = PBXProject; mainGroup = G; targets = (); buildConfigurationList = L; };
+            G = {isa = PBXGroup; children = (Y); sourceTree = \"<group>\"; };
+            Y = {isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = \"<group>\"; };
+            L = {isa = XCConfigurationList; buildConfigurations = (C); };
+            C = {isa = XCBuildConfiguration; name = Debug; buildSettings = {}; };",
+            &[
+                "App/\u{e9}/a.txt",
+                "App/e\u{301}/a.txt",
+                "App/e\u{301}/b.txt",
+            ],
+        );
+        let result = read(&project, None, &Scope::default());
+        let app = project.parent().unwrap().join("App");
+        if std::fs::read_dir(app).unwrap().count() == 1 {
+            assert!(result.is_ok(), "{result:?}");
+        } else {
+            let error = result.unwrap_err();
+            assert!(error.contains("e\u{301}/a.txt is there twice"), "{error}");
         }
     }
 

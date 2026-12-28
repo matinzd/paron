@@ -1,24 +1,30 @@
 //! The names that files have in the app, where they are not the ones on this disk.
 //!
 //! Swift Build names a result after its source. A Mac finds a file by both forms of its accents, so
-//! Xcode can pass on the one for the app. On Linux only one of them is there, so the file gets a link
-//! with the other one.
+//! the description names the one for the app. On Linux only one of them is there, so the file gets a
+//! link with the other one.
 
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{ErrorKind, Result};
-use std::os::unix::fs::symlink;
+use std::os::unix::fs::{MetadataExt, symlink};
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
 use crate::pif::OtherName;
 
-/// Make the links in `folder`, and put them into the description in the place of the files.
+/// Put the names for the app into the description, with links in `folder` where the disk needs them.
 pub fn link(objects: &mut Value, names: &BTreeMap<String, OtherName>, folder: &Path) -> Result<()> {
     let mut links = BTreeMap::new();
     for (guid, OtherName { path, name }) in names {
-        links.insert(guid.as_str(), make(path, name, folder)?);
+        let beside = path.with_file_name(name);
+        let link = if is_same(path, &beside) {
+            beside
+        } else {
+            make(path, name, folder)?
+        };
+        links.insert(guid.as_str(), link);
     }
     let projects = objects.as_array_mut().into_iter().flatten();
     let mut nodes: Vec<&mut Value> = projects
@@ -33,6 +39,12 @@ pub fn link(objects: &mut Value, names: &BTreeMap<String, OtherName>, folder: &P
         nodes.extend(children.into_iter().flatten());
     }
     Ok(())
+}
+
+/// Whether both names lead to one file. Two files can have them on Linux.
+fn is_same(one: &Path, other: &Path) -> bool {
+    let file = |path| fs::metadata(path).map(|it| (it.dev(), it.ino()));
+    matches!((file(one), file(other)), (Ok(one), Ok(other)) if one == other)
 }
 
 /// A link with `name` to `path`. Files with the same name can be in several folders.
@@ -88,7 +100,8 @@ mod tests {
         }
         let children = &objects[1]["contents"]["groupTree"]["children"][0]["children"];
         let link = Path::new(children[0]["path"].as_str().unwrap());
-        assert!(link.starts_with(&folder), "{link:?}");
+        let is_link = !folder.join("de.lproj/Cafe\u{301}.txt").exists();
+        assert_eq!(link.starts_with(folder.join("names")), is_link, "{link:?}");
         assert!(link.ends_with("de.lproj/Cafe\u{301}.txt"), "{link:?}");
         assert_eq!(fs::read_to_string(link).unwrap(), "x");
         assert_eq!(children[0]["sourceTree"], "<absolute>");
