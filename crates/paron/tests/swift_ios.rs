@@ -237,7 +237,7 @@ struct Place: Codable { var x = 1 }
         let output = dump(&modules, &source).output().unwrap();
         let output = String::from_utf8_lossy(&output.stderr);
         for path in ["\\.place?.x", "\\.place!.x"] {
-            let message = format!("An unsupported keypath got past compilation for '{path}'");
+            let message = format!("#Unique takes only names of properties, and not '{path}'");
             assert!(output.contains(&message), "{output}");
         }
     }

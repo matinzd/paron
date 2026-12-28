@@ -37,3 +37,7 @@ extension Outside {
     struct Nested { @AnimatableIgnored var a: Double }
     var b: Double
 }
+struct ByHand {
+    @available(iOS 26, *) @_AnimatableData var values = 1
+    @_AnimatablePairData var pairs = 1
+}

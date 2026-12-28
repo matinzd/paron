@@ -16,3 +16,5 @@
 31:5: warning: '@AnimatableIgnored' macro has no effect outside of an '@Animatable' type.
 34:21: warning: '@AnimatableIgnored' macro has no effect outside of an '@Animatable' type.
 37:21: warning: '@AnimatableIgnored' macro has no effect outside of an '@Animatable' type.
+41:5: error: '@_AnimatableData' macro did not discover any key paths to animated properties.
+42:5: error: '@_AnimatableData' macro did not discover any key paths to animated properties.

@@ -378,7 +378,7 @@ public struct PersistentModelMacro: MemberMacro, MemberAttributeMacro, Extension
                         // Apple's plugin crashes here.
                         context.error(
                             component,
-                            "An unsupported keypath got past compilation for '\(path.trimmed)'")
+                            "#\(kind) takes only names of properties, and not '\(path.trimmed)'")
                         break
                     }
                     let name = property.declName.baseName.text.filter { $0 != "`" }
