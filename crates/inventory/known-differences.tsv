@@ -4,7 +4,6 @@
 #
 # app, file, difference and reason, with a tab between them. `*` stands for any text. The first line
 # that fits counts.
-*	*Info.plist	only Xcode: DTXcode*	The version of Xcode, which Paron does not have (docs/LIMITATIONS.md).
 *	*	only Paron: needs dyld_stub_binder	The linker of LLVM always asks for this function of the system. Nothing calls it.
 *	*	only Paron: entitlements = {}	The signature has an empty list of entitlements, where Xcode writes none. It means the same (issue 196).
 *	Frameworks/*	only Paron: entitlements / application-identifier = *	A framework has the identifier of an app in its entitlements. The system reads only the ones of the app (issue 196).
