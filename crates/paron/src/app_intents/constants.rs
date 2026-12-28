@@ -213,6 +213,11 @@ impl<'a> Constant<'a> {
         (self.kind() == "InitCall").then(|| text(&self.0["value"], "type"))
     }
 
+    /// Whether this is the name of a constant.
+    pub(super) fn is_reference(self) -> bool {
+        self.kind() == "MemberReference"
+    }
+
     /// Whether the value comes from an initializer or from a method of another value.
     pub(super) fn is_made(self) -> bool {
         matches!(self.kind(), "InitCall" | "MemberFunctionCall")
@@ -221,6 +226,11 @@ impl<'a> Constant<'a> {
     /// The arguments of a call that the code gives a value.
     pub(super) fn arguments(self) -> impl Iterator<Item = (&'a str, Self)> {
         arguments(&self.0["value"])
+    }
+
+    /// Whether this is a text without a call around it.
+    pub(super) fn is_text(self) -> bool {
+        matches!(self.kind(), "RawLiteral" | "InterpolatedStringLiteral")
     }
 
     /// A text, which can have `\(…)` in it with a value that the compiler knows.

@@ -53,6 +53,7 @@ struct Names: AppIntent {
     @Parameter var ǆaǇb: Int
     @Parameter var ŉame: Int
     @Parameter var a_ŉ: Int
+    @Parameter var ǅa: Int
     func perform() async throws -> some IntentResult { .result() }
 }
 

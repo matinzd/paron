@@ -115,8 +115,8 @@ pub(super) fn describe(it: Type<'_>, target: Target<'_>) -> Result<(String, Valu
     }
     let description = it.property("description");
     // Apple's tool leaves out a description that is the name of a constant, too.
-    let is_there = |it: &Property<'_>| !it.value().is_nil() && it.value().member().is_none();
-    if let Some(description) = description.filter(is_there) {
+    let is_left_out = |it: &Property<'_>| it.value().is_nil() || it.value().is_reference();
+    if let Some(description) = description.filter(|it| !is_left_out(it)) {
         out["descriptionMetadata"] = description.read(description_of_intent)?;
     }
     add_result(&mut out, it)?;
@@ -183,8 +183,20 @@ fn number_of(value: Constant<'_>, cases: &[&str], what: &str) -> Result<usize, P
 /// An `IntentDescription`, or a text in its place.
 fn description_of_intent(value: Constant<'_>) -> Result<Value, Problem> {
     let value = value.known("description")?;
-    if value.made_type() != Some("AppIntents.IntentDescription") {
+    if value.is_text() {
         return Ok(json!({ "descriptionText": value.localized()?, "searchKeywords": [] }));
+    }
+    match value.made_type() {
+        Some("AppIntents.IntentDescription") => {}
+        Some(_) => {
+            return wrong("'IntentDescription' must be initialized with a call to its initializer");
+        }
+        None => {
+            return wrong(
+                "'IntentDescription' must be initialized with a call to its initializer or a \
+                 string literal",
+            );
+        }
     }
     let mut out = json!({ "searchKeywords": [] });
     for (label, value) in value.arguments() {

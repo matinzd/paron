@@ -50,7 +50,8 @@ fn capitalized(word: &str) -> String {
     for letter in word.chars() {
         match letter {
             _ if !is_first => out.extend(letter.to_lowercase()),
-            _ if letter.is_uppercase() => out.push(letter),
+            // A capital, or a letter such as `ǅ`.
+            _ if !letter.to_lowercase().eq([letter]) => out.push(letter),
             'ǆ' => out.push('ǅ'),
             'ǉ' => out.push('ǈ'),
             'ǌ' => out.push('ǋ'),

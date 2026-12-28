@@ -48,3 +48,31 @@ struct ConstantInDescription: AppIntent {
     static let description: IntentDescription? = IntentDescription(stringLiteral: base)
     func perform() async throws -> some IntentResult { .result() }
 }
+
+struct CaseInDescription: AppIntent {
+    static let title: LocalizedStringResource = "CaseInDescription"
+    static let description: IntentDescription? = .some("Text")
+    func perform() async throws -> some IntentResult { .result() }
+}
+
+struct NoneInDescription: AppIntent {
+    static let title: LocalizedStringResource = "NoneInDescription"
+    static let description: IntentDescription? = .none
+    func perform() async throws -> some IntentResult { .result() }
+}
+
+struct FunctionInDescription: AppIntent {
+    static let title: LocalizedStringResource = "FunctionInDescription"
+    static let description: IntentDescription? = IntentDescription.make()
+    func perform() async throws -> some IntentResult { .result() }
+}
+
+struct ShortDescription: AppIntent {
+    static let title: LocalizedStringResource = "ShortDescription"
+    static let description: IntentDescription? = .init("Text")
+    func perform() async throws -> some IntentResult { .result() }
+}
+
+extension IntentDescription {
+    static func make() -> IntentDescription { "Text" }
+}
