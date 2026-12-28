@@ -196,7 +196,8 @@ A scheme can have scripts before and after its build. `paron xcodebuild build -s
 Xcode does:
 
 * All scripts before the build run, and if one of them fails, the build does not start. The scripts
-  after it run if the build is good, or if the scheme has `runPostActionsOnFailure`.
+  after it run if the build is good. If the build fails, they run only if the scheme has
+  `runPostActionsOnFailure`. `IDE_BUILD_OPERATION_RESULT` then says how the build ended.
 * A script gets the settings of the target that the scheme names for it, as `-showBuildSettings` shows
   them, so fewer than with Xcode. They are read one time, before the first script. `SCHEME_NAME`,
   `SCHEME_ACTION_NAME` and `WORKSPACE_PATH` are there too.
@@ -205,8 +206,9 @@ Xcode does:
 These do not run, with a warning:
 
 * The scripts around an archive, and those of a build in `archive` and `clean`.
-* A script with the settings of a target that this command does not build, that is in another project
-  than the first target, or that is for another platform.
+* All of them when the command has `-target` too. Xcode refuses such a command.
+* A script with the settings of a target that is not an entry of the scheme, that is in another project
+  than the first entry, or whose `SDKROOT` is not for iOS.
 * A script for a shell that is not on this computer, such as `/bin/zsh` on some Linux systems, or for
   a shell with arguments. Also an email.
 

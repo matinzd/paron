@@ -263,6 +263,10 @@ pub fn parse(text: &str, name: &str) -> Result<Scheme, String> {
     Ok(scheme)
 }
 
+/// The kind of an action that is a script.
+const SHELL_SCRIPT: &str =
+    "Xcode.IDEStandardExecutionActionsCore.ExecutionActionType.ShellScriptAction";
+
 fn scripts_of(action: &Element) -> Scripts {
     let scripts = |list| {
         let list = action.child(list).into_iter();
@@ -280,13 +284,12 @@ fn script_of(action: &Element) -> Script {
     let content = action.child("ActionContent");
     let text = |name| Some(content?.attribute(name)?.to_string());
     let target = content.and_then(|it| it.child("EnvironmentBuildable"));
-    let kind = action.attribute("ActionType").unwrap_or_default();
     Script {
         title: text("title").unwrap_or_default(),
         text: text("scriptText").unwrap_or_default(),
         shell: text("shellToInvoke").unwrap_or_else(|| "/bin/sh".to_string()),
         settings_from: target.map(|it| target_of(it).unwrap_or_default()),
-        is_script: kind.ends_with(".ShellScriptAction"),
+        is_script: action.attribute("ActionType") == Some(SHELL_SCRIPT),
     }
 }
 
