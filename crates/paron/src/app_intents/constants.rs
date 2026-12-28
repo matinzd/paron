@@ -287,13 +287,30 @@ impl<'a> Constant<'a> {
         (self.kind() == "Builder").then_some(all)
     }
 
+    /// Whether the code gives the call this argument, also when the compiler does not know its value.
+    pub(super) fn has_argument(self, label: &str) -> bool {
+        let mut all = list(&self.0["value"], "arguments").iter();
+        all.any(|it| text(it, "label") == label)
+    }
+
+    /// The names in `\.title`.
+    pub(super) fn path(self) -> &'a str {
+        text(&self.0["value"], "path")
+    }
+
     /// The name and the type of the parameter in `\.$name`.
     pub(super) fn key_path(self) -> Option<(&'a str, &'a str)> {
+        self.path_to("IntentParameter")
+    }
+
+    /// The same for a property with another wrapper.
+    pub(super) fn path_to(self, wrapper: &str) -> Option<(&'a str, &'a str)> {
         let [parameter] = list(&self.0["value"], "components") else {
             return None;
         };
         let name = text(parameter, "label").strip_prefix('$')?;
-        let of = text(parameter, "type").strip_prefix("AppIntents.IntentParameter<")?;
+        let of = text(parameter, "type").strip_prefix("AppIntents.")?;
+        let of = of.strip_prefix(wrapper)?.strip_prefix('<')?;
         Some((name, of.strip_suffix('>')?))
     }
 

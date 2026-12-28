@@ -309,9 +309,10 @@ its defaults too. On a Mac, it is Xcode that shows them.
 ## Projects and toolchain
 
 * **Only a part of the App Intents is in `Metadata.appintents`**, which Siri, Shortcuts and Spotlight
-  read. They find an intent whose parameters are texts, numbers, dates, URLs, switches or enums. A
-  warning names each thing that they do not find: an entity, a query, an App Shortcut, an intent for
-  a widget, and an intent in a package or a static library ([more](SWIFT_BUILD.md#app-intents)).
+  read. They find an intent whose parameters are texts, numbers, dates, URLs, switches, enums or
+  entities. A warning names each thing that they do not find: an App Shortcut, an intent for a
+  widget, a file or a measurement as a value, and an intent in a package or a static library
+  ([more](SWIFT_BUILD.md#app-intents)).
 * **On-demand resources of a catalogue** are in the app itself, without their tags, with a warning.
 * **A PNG that is not in a catalogue** is copied as it is. Xcode makes it smaller. iOS reads both.
 * **The `Info.plist` has no version of Xcode**: `DTXcode`, `DTXcodeBuild` and

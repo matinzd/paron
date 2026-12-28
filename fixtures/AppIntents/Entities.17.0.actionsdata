@@ -1,0 +1,909 @@
+{
+  "actions" : {
+    "MakesDraft" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.MakesDraft",
+      "identifier" : "MakesDraft",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "1m10MakesDraftV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "1m10MakesDraftV",
+      "openAppWhenRun" : false,
+      "outputFlags" : 0,
+      "outputType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Draft"
+          }
+        }
+      },
+      "parameters" : [
+
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 1,
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "systemProtocols" : [
+
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Makes a draft"
+      },
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "Uses" : {
+      "actionConfiguration" : {
+        "whenClause" : {
+          "wrapper" : {
+            "condition" : {
+              "comparisonOperator" : 0,
+              "parameterIdentifier" : "maybe"
+            },
+            "otherwise" : {
+              "actionSummary" : {
+                "wrapper" : {
+                  "otherParameterIdentifiers" : [
+
+                  ],
+                  "summaryString" : {
+                    "formatString" : "Use ${note} in ${folder}",
+                    "parameterIdentifiers" : [
+                      "note",
+                      "folder"
+                    ]
+                  }
+                }
+              }
+            },
+            "when" : {
+              "actionSummary" : {
+                "wrapper" : {
+                  "otherParameterIdentifiers" : [
+
+                  ],
+                  "summaryString" : {
+                    "formatString" : "Use ${note}",
+                    "parameterIdentifiers" : [
+                      "note"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.Uses",
+      "identifier" : "Uses",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "1m4UsesV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "1m4UsesV",
+      "openAppWhenRun" : false,
+      "outputFlags" : 0,
+      "outputType" : {
+        "array" : {
+          "wrapper" : {
+            "capabilities" : 3,
+            "memberValueType" : {
+              "entity" : {
+                "wrapper" : {
+                  "typeName" : "Note"
+                }
+              }
+            }
+          }
+        }
+      },
+      "parameters" : [
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 1,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "note",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Note"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "entity" : {
+              "wrapper" : {
+                "typeName" : "Note"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 1,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : true,
+          "name" : "maybe",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Maybe"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "entity" : {
+              "wrapper" : {
+                "typeName" : "Note"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 1,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "notes",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Notes"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "entity" : {
+                    "wrapper" : {
+                      "typeName" : "Note"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 4,
+          "dynamicOptionsSupport" : 1,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "old",
+          "queryIdentifier" : "m.OldNotes",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Old"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "entity" : {
+              "wrapper" : {
+                "typeName" : "Note"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 4,
+          "dynamicOptionsSupport" : 1,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : true,
+          "name" : "olds",
+          "queryIdentifier" : "m.OldNotes",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Olds"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "entity" : {
+                    "wrapper" : {
+                      "typeName" : "Note"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 1,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "folder",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Folder"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "entity" : {
+              "wrapper" : {
+                "typeName" : "notes.folder"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 8,
+          "dynamicOptionsSupport" : 1,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "word",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 2
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "array" : {
+                  "wrapper" : {
+                    "capabilities" : 3,
+                    "memberValueType" : {
+                      "primitive" : {
+                        "wrapper" : {
+                          "typeIdentifier" : 2
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Word"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 0
+              }
+            }
+          }
+        }
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 1,
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "systemProtocols" : [
+
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Uses"
+      },
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    }
+  },
+  "assistantEntities" : [
+
+  ],
+  "assistantIntentNegativePhrases" : [
+
+  ],
+  "assistantIntents" : [
+
+  ],
+  "autoShortcuts" : [
+
+  ],
+  "entities" : {
+    "Draft" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Draft"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.Draft",
+      "mangledTypeName" : "1m5DraftV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+        {
+          "capabilities" : 0,
+          "identifier" : "text",
+          "isOptional" : false,
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Text"
+          },
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 0
+              }
+            }
+          }
+        }
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "transient" : true,
+      "typeName" : "Draft",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "Note" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "m.Notes",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Note"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.Note",
+      "mangledTypeName" : "1m4NoteV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "numericFormatTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "${int} notes"
+      },
+      "properties" : [
+        {
+          "capabilities" : 0,
+          "identifier" : "text",
+          "isOptional" : false,
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Text"
+          },
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 0
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "identifier" : "isDone",
+          "isOptional" : true,
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Is done"
+          },
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 1
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "identifier" : "size",
+          "isOptional" : false,
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Size"
+          },
+          "valueType" : {
+            "linkEnumeration" : {
+              "wrapper" : {
+                "identifier" : "Size"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "identifier" : "folder",
+          "isOptional" : true,
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Folder"
+          },
+          "valueType" : {
+            "entity" : {
+              "wrapper" : {
+                "typeName" : "notes.folder"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "identifier" : "related",
+          "isOptional" : false,
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Related"
+          },
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "entity" : {
+                    "wrapper" : {
+                      "typeName" : "Note"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "synonyms" : [
+        {
+          "alternatives" : [
+
+          ],
+          "key" : "Memo"
+        }
+      ],
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "transient" : false,
+      "typeName" : "Note",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "notes.folder" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "m.Folders",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Folder"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.Folder",
+      "mangledTypeName" : "1m6FolderV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "transient" : false,
+      "typeName" : "notes.folder",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    }
+  },
+  "enums" : [
+    {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "cases" : [
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Small"
+            }
+          },
+          "identifier" : "small"
+        }
+      ],
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Size"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.Size",
+      "identifier" : "Size",
+      "isSystem" : false,
+      "mangledTypeName" : "1m4SizeO",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "systemProtocolMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    }
+  ],
+  "generator" : {
+    "name" : "xcode-tools",
+    "version" : "27B52"
+  },
+  "negativePhrases" : [
+
+  ],
+  "queries" : {
+    "Folders" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 66,
+      "defaultQueryForEntity" : true,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "notes.folder",
+      "fullyQualifiedIdentifier" : "m.Folders",
+      "identifier" : "Folders",
+      "mangledTypeName" : "1m7FoldersV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "Folders",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "notes.folder"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "Notes" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 66,
+      "defaultQueryForEntity" : true,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "Note",
+      "fullyQualifiedIdentifier" : "m.Notes",
+      "identifier" : "Notes",
+      "mangledTypeName" : "1m5NotesV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "Notes",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Note"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "old.notes" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 66,
+      "defaultQueryForEntity" : false,
+      "descriptionMetadata" : {
+        "categoryName" : {
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Notes"
+          }
+        },
+        "descriptionText" : {
+          "alternatives" : [
+
+          ],
+          "key" : "Finds old notes."
+        },
+        "searchKeywords" : [
+          {
+            "alternatives" : [
+
+            ],
+            "key" : "old"
+          }
+        ]
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "Note",
+      "fullyQualifiedIdentifier" : "m.OldNotes",
+      "identifier" : "old.notes",
+      "mangledTypeName" : "1m8OldNotesV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "old.notes",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Note"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    }
+  },
+  "shortcutTileColor" : 14,
+  "version" : 1
+}

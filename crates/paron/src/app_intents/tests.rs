@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::{Description, Target, describe, version};
 use crate::test_fixtures::fixture;
@@ -94,9 +94,9 @@ fn a_description_has_the_content_that_apples_tool_writes() {
 
 #[test]
 fn what_is_not_supported_is_left_out_with_a_warning() {
-    let ours = description_of("Unsupported", "17.0");
+    let ours = description_of("Unsupported", "18.0");
     let actions = sorted(ours.actions.unwrap());
-    let apples = sorted(record("Unsupported.17.0.actionsdata"));
+    let apples = sorted(record("Unsupported.18.0.actionsdata"));
     let names: Vec<_> = actions["actions"].as_object().unwrap().keys().collect();
     assert_eq!(names, ["Known", "WithSummary"]);
     assert_same(
@@ -104,6 +104,14 @@ fn what_is_not_supported_is_left_out_with_a_warning() {
         &apples["actions"]["Known"],
         "Known",
     );
+    // The other property, and the query, are there without the one that is left out.
+    let mut trip = apples["entities"]["Trip"].clone();
+    trip["properties"].as_array_mut().unwrap().pop();
+    assert_same(&actions["entities"], &json!({ "Trip": trip }), "entities");
+    let mut trips = apples["queries"]["Trips"].clone();
+    trips["parameters"].as_array_mut().unwrap().pop();
+    trips["sortingOptions"].as_array_mut().unwrap().pop();
+    assert_same(&actions["queries"], &json!({ "Trips": trips }), "queries");
     let warnings: BTreeMap<_, _> = ours
         .warnings
         .iter()
@@ -117,33 +125,36 @@ fn what_is_not_supported_is_left_out_with_a_warning() {
     };
     let summary = "the parameterSummary of 'm.WithSummary' is left out, so Shortcuts shows the \
                    parameters in a list: a condition without a parameter is not supported";
+    let property = "this property of 'm.Trip' is left out, so Shortcuts does not show it or search \
+                    by it: the type Foundation.Measurement<Foundation.UnitLength> is not supported";
     let expected = [
-        ("Unsupported.swift:30", summary.to_string()),
+        ("Unsupported.swift:28", property.to_string()),
+        ("Unsupported.swift:56", summary.to_string()),
         (
-            "Unsupported.swift:10",
-            left_out("Note", "only intents and enums are supported yet"),
+            "Unsupported.swift:11",
+            left_out("Document", "the protocol FileEntity is not supported"),
         ),
         (
-            "Unsupported.swift:17",
-            left_out("Notes", "only intents and enums are supported yet"),
+            "Unsupported.swift:19",
+            left_out("Documents", "the type m.Document is not supported"),
         ),
         (
-            "Unsupported.swift:23",
-            left_out("WithEntity", "the type m.Note is not supported"),
+            "Unsupported.swift:49",
+            left_out("WithEntity", "the type m.Document is not supported"),
         ),
         (
-            "Unsupported.swift:40",
+            "Unsupported.swift:66",
             left_out("Plays", "the protocol AudioPlaybackIntent is not supported"),
         ),
         (
-            "Unsupported.swift:45",
+            "Unsupported.swift:71",
             left_out(
                 "WithFile",
                 "the type AppIntents.IntentFile is not supported",
             ),
         ),
         (
-            "Unsupported.swift:52",
+            "Unsupported.swift:78",
             left_out("Generic<T>", "a generic type is not supported"),
         ),
     ];
@@ -154,7 +165,11 @@ fn what_is_not_supported_is_left_out_with_a_warning() {
 
 #[test]
 fn a_mistake_has_the_message_of_apples_tool() {
-    for (source, minimum_os) in [("Errors", "17.0"), ("ModeErrors", "26.0")] {
+    for (source, minimum_os) in [
+        ("Errors", "17.0"),
+        ("EntityErrors", "17.0"),
+        ("ModeErrors", "26.0"),
+    ] {
         let ours = description_of(source, minimum_os);
         let messages = fixture("AppIntents").join(format!("{source}.{minimum_os}.messages"));
         let messages = fs::read_to_string(messages).unwrap();
@@ -196,7 +211,7 @@ fn a_target_without_intents_has_no_description() {
         minimum_os: "17.0",
         xcode: "27B52",
     };
-    let ours = describe(&[serde_json::json!([])], target);
+    let ours = describe(&[json!([])], target);
     assert!(ours.actions.is_none() && ours.warnings.is_empty() && ours.errors.is_empty());
     let expected = "{\n  \"toolsVersion\" : \"27B52\",\n  \"version\" : \"3.0\"\n}";
     assert_eq!(version(target), expected);

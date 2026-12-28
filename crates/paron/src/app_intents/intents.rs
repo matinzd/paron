@@ -4,9 +4,10 @@ use serde_json::{Map, Value, json};
 
 use super::availability::availability;
 use super::constants::{Constant, Property, Type, Wrapper};
-use super::enums::Enums;
+use super::entities::query;
+use super::known::{Known, OPTIONS};
 use super::types::{Kind, ValueType, decimal, integer, is_nested, metadata};
-use super::{Problem, Target, names, summary, unsupported, wrong};
+use super::{Problem, Target, display, names, summary, unsupported, wrong};
 
 /// The protocols that add nothing to the description.
 const PLAIN_PROTOCOLS: [&str; 4] = [
@@ -20,9 +21,9 @@ const PLAIN_PROTOCOLS: [&str; 4] = [
 const CONTINUES_IN_APP: &str = "com.apple.link.systemProtocol.ForegroundContinuable";
 
 /// The sentence with the parameters, if the code has one.
-pub(super) fn add_summary(out: &mut Value, it: Type<'_>, enums: &Enums<'_>) -> Result<(), Problem> {
+pub(super) fn add_summary(out: &mut Value, it: Type<'_>, known: &Known<'_>) -> Result<(), Problem> {
     if let Some(property) = it.property("parameterSummary") {
-        out["actionConfiguration"] = property.read(|value| summary::describe(value, enums))?;
+        out["actionConfiguration"] = property.read(|value| summary::describe(value, known))?;
     }
     Ok(())
 }
@@ -31,7 +32,7 @@ pub(super) fn add_summary(out: &mut Value, it: Type<'_>, enums: &Enums<'_>) -> R
 pub(super) fn describe<'a>(
     it: Type<'a>,
     target: Target<'_>,
-    enums: &Enums<'_>,
+    known: &Known<'_>,
 ) -> Result<(&'a str, Value), Problem> {
     if let Some(other) = it.protocols().find(|it| !PLAIN_PROTOCOLS.contains(it)) {
         return unsupported(format!("the protocol {other} is not supported"));
@@ -60,7 +61,7 @@ pub(super) fn describe<'a>(
         };
         match wrapper.name() {
             "IntentParameter" => {
-                parameters.push(property.read(|_| parameter(property, wrapper, enums))?);
+                parameters.push(property.read(|_| parameter(property, wrapper, known))?);
             }
             // The app gives itself the value.
             "AppDependency" => {}
@@ -111,13 +112,10 @@ pub(super) fn describe<'a>(
         out["systemProtocolMetadataV2"] = metadata;
         out["systemProtocols"] = json!([CONTINUES_IN_APP]);
     }
-    let description = it.property("description");
-    // Apple's tool leaves out a description that is the name of a constant, too.
-    let is_left_out = |it: &Property<'_>| it.value().is_nil() || it.value().is_reference();
-    if let Some(description) = description.filter(|it| !is_left_out(it)) {
-        out["descriptionMetadata"] = description.read(description_of_intent)?;
+    if let Some(text) = display::description(it, "description")? {
+        out["descriptionMetadata"] = text;
     }
-    add_result(&mut out, it, enums)?;
+    add_result(&mut out, it, known)?;
     Ok((identifier, out))
 }
 
@@ -178,45 +176,8 @@ fn number_of(value: Constant<'_>, cases: &[&str], what: &str) -> Result<usize, P
     )
 }
 
-/// An `IntentDescription`, or a text in its place.
-fn description_of_intent(value: Constant<'_>) -> Result<Value, Problem> {
-    let value = value.known("description")?;
-    if value.is_text() {
-        return Ok(json!({ "descriptionText": value.localized()?, "searchKeywords": [] }));
-    }
-    match value.made_type() {
-        Some("AppIntents.IntentDescription") => {}
-        Some(_) => {
-            return wrong("'IntentDescription' must be initialized with a call to its initializer");
-        }
-        None => {
-            return wrong(
-                "'IntentDescription' must be initialized with a call to its initializer or a \
-                 string literal",
-            );
-        }
-    }
-    let mut out = json!({ "searchKeywords": [] });
-    for (label, value) in value.arguments() {
-        match label {
-            "" | "stringLiteral" => out["descriptionText"] = value.localized()?,
-            "categoryName" => out["categoryName"] = json!({ "title": value.localized()? }),
-            "resultValueName" => out["resultValueName"] = value.localized()?,
-            "searchKeywords" => {
-                out[label] = value.texts(label)?;
-            }
-            _ => {
-                return unsupported(format!(
-                    "the argument '{label}' of its description is not supported"
-                ));
-            }
-        }
-    }
-    Ok(out)
-}
-
 /// What `perform()` gives back.
-fn add_result(out: &mut Value, it: Type<'_>, enums: &Enums<'_>) -> Result<(), Problem> {
+fn add_result(out: &mut Value, it: Type<'_>, known: &Known<'_>) -> Result<(), Problem> {
     const NOTHING: &str = "AppIntents.IntentResultContainer<Swift.Never, Swift.Never, \
                            Swift.Never, Swift.Never>";
     let Some(result) = it.associated("PerformResult") else {
@@ -247,23 +208,26 @@ fn add_result(out: &mut Value, it: Type<'_>, enums: &Enums<'_>) -> Result<(), Pr
         if is_nested(value) {
             return wrong("Nested collections cannot be used in ReturnsValue");
         }
-        out["outputType"] = ValueType::of(value, enums)?.describe();
+        out["outputType"] = ValueType::of(value, known)?.describe();
     }
     Ok(())
 }
+
+const HAS_DEFAULT: u8 = 1;
+const HAS_QUERY: u8 = 4;
+const HAS_OPTIONS: u8 = 8;
 
 /// `@Parameter(title: "Name", default: "x") var name: String`.
 fn parameter(
     property: Property<'_>,
     wrapper: Wrapper<'_>,
-    enums: &Enums<'_>,
+    known: &Known<'_>,
 ) -> Result<Value, Problem> {
     let name = property.name();
     let refuse =
         |what: &str| unsupported(format!("{what} of the parameter '{name}' is not supported"));
-    let of = ValueType::of(property.type_name(), enums)?;
+    let of = ValueType::of(property.type_name(), known)?;
     let mut out = json!({
-        "capabilities": 0,
         "dynamicOptionsSupport": 0,
         "inputConnectionBehavior": 0,
         "isInput": false,
@@ -273,13 +237,17 @@ fn parameter(
         "valueType": of.describe(),
         "title": { "alternatives": [], "key": names::title(name) },
     });
+    if let Kind::Entity { query, .. } = of.kind {
+        out["dynamicOptionsSupport"] = json!(known.options(query));
+    }
+    let mut capabilities = 0;
     let mut details = Map::new();
     for (label, value) in wrapper.arguments() {
         match label {
             "title" => out["title"] = value.localized()?,
             "description" => out["parameterDescription"] = value.localized()?,
             "default" => {
-                out["capabilities"] = json!(1);
+                capabilities |= HAS_DEFAULT;
                 if let Some(value) = metadata(value, of.kind)? {
                     details.insert("LNValueTypeSpecificMetadataKeyDefaultValue".into(), value);
                 }
@@ -326,16 +294,36 @@ fn parameter(
                     details.insert(key.into(), values);
                 }
             }
+            "query" => {
+                capabilities |= HAS_QUERY;
+                let query = find_query(value, known)?;
+                out["queryIdentifier"] = json!(query);
+                out["dynamicOptionsSupport"] = json!(known.options(query));
+            }
+            "optionsProvider" => {
+                capabilities |= HAS_OPTIONS;
+                out["dynamicOptionsSupport"] = json!(OPTIONS);
+            }
             // The app itself asks with these texts.
             "requestValueDialog" | "requestDisambiguationDialog" => {}
             _ => return refuse(&format!("the argument '{label}'")),
         }
     }
+    out["capabilities"] = json!(capabilities);
     let details = details.into_iter();
     out["typeSpecificMetadata"] = details
         .flat_map(|(key, value)| [json!(key), value])
         .collect();
     Ok(out)
+}
+
+/// The query in `query: OldNotes()`.
+fn find_query<'a>(value: Constant<'a>, known: &Known<'_>) -> Result<&'a str, Problem> {
+    let name = query(value)?;
+    if known.has_query(name) {
+        return Ok(name);
+    }
+    unsupported(format!("the query {name} is not supported"))
 }
 
 /// `inclusiveRange: (1, 9)`.

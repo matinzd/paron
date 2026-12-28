@@ -1,5 +1,6 @@
 // What is not in the description yet, each with a warning.
 import AppIntents
+import UniformTypeIdentifiers
 import WidgetKit
 
 struct Known: AppIntent {
@@ -7,20 +8,45 @@ struct Known: AppIntent {
     func perform() async throws -> some IntentResult { .result() }
 }
 
-struct Note: AppEntity {
-    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Note"
-    static let defaultQuery = Notes()
-    let id: String
-    var displayRepresentation: DisplayRepresentation { "Note" }
+struct Document: FileEntity {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Document"
+    static let supportedContentTypes: [UTType] = [.pdf]
+    static let defaultQuery = Documents()
+    let id: FileEntityIdentifier
+    var displayRepresentation: DisplayRepresentation { "Document" }
 }
 
-struct Notes: EntityQuery {
-    func entities(for identifiers: [String]) async throws -> [Note] { [] }
+struct Documents: EntityQuery {
+    func entities(for identifiers: [FileEntityIdentifier]) async throws -> [Document] { [] }
+}
+
+struct Trip: AppEntity {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Trip"
+    static let defaultQuery = Trips()
+    let id: String
+    @Property(title: "Name") var name: String
+    @Property(title: "Length") var length: Measurement<UnitLength>
+    var displayRepresentation: DisplayRepresentation { "Trip" }
+}
+
+struct Trips: EntityPropertyQuery {
+    static let properties = QueryProperties {
+        Property(\Trip.$name) { EqualToComparator { $0 } }
+        Property(\Trip.$length) { EqualToComparator { "\($0)" } }
+    }
+    static let sortingOptions = SortingOptions {
+        SortableBy(\Trip.$name)
+        SortableBy(\Trip.$length)
+    }
+    func entities(for identifiers: [String]) async throws -> [Trip] { [] }
+    func entities(
+        matching comparators: [String], mode: ComparatorMode, sortedBy: [Sort<Trip>], limit: Int?
+    ) async throws -> [Trip] { [] }
 }
 
 struct WithEntity: AppIntent {
     static let title: LocalizedStringResource = "With an entity"
-    @Parameter(title: "Note") var note: Note
+    @Parameter(title: "Document") var document: Document
     func perform() async throws -> some IntentResult { .result() }
 }
 
