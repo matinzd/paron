@@ -589,3 +589,115 @@ fn a_wrong_use_of_the_sdk_commands_shows_how_to_use_them() {
         assert!(error.starts_with("usage: paron sdk"), "{error}");
     }
 }
+
+/// The order, the environment and the exit codes are the ones of Xcode 27.2 for the same schemes.
+#[test]
+fn a_scheme_runs_its_scripts_before_and_after_a_build() {
+    let folder = std::env::temp_dir().join(format!("paron_scripts_{}", std::process::id()));
+    let project = folder.join("HelloiOS.xcodeproj");
+    let schemes = project.join("xcshareddata/xcschemes");
+    std::fs::create_dir_all(&schemes).expect("a folder");
+    let from = fixtures().join("HelloiOS/HelloiOS.xcodeproj/project.pbxproj");
+    std::fs::copy(from, project.join("project.pbxproj")).expect("a project");
+
+    let reference = |target: &str| {
+        format!(
+            "<BuildableReference BuildableIdentifier = \"primary\" BlueprintName = \"{target}\" \
+             ReferencedContainer = \"container:HelloiOS.xcodeproj\"/>"
+        )
+    };
+    let action = |title: &str, script: &str, target: &str| {
+        let target = match target {
+            "" => String::new(),
+            _ => format!(
+                "<EnvironmentBuildable>{}</EnvironmentBuildable>",
+                reference(target)
+            ),
+        };
+        let log = folder.join("log").display().to_string();
+        let script = script.replace("LOG", &log).replace('"', "&quot;");
+        format!(
+            "<ExecutionAction ActionType = \"Any.ShellScriptAction\"><ActionContent \
+             title = \"{title}\" scriptText = \"{script}\">{target}</ActionContent>\
+             </ExecutionAction>"
+        )
+    };
+    let write = |name: &str, first: &str, options: &str| {
+        let no_target = "echo \"2 $SCHEME_NAME.$TARGET_NAME\" >> LOG";
+        let before = [
+            action("Make it", first, "HelloiOS"),
+            action("No target", no_target, ""),
+            action("Other", "echo other >> LOG", "Other"),
+        ];
+        let after = action("Then", "echo \"3 $PLATFORM_NAME\" >> LOG", "HelloiOS");
+        let text = format!(
+            "<Scheme><BuildAction {options}><PreActions>{}</PreActions><PostActions>{after}\
+             </PostActions><BuildActionEntries><BuildActionEntry>{}</BuildActionEntry>\
+             </BuildActionEntries></BuildAction></Scheme>",
+            before.concat(),
+            reference("HelloiOS"),
+        );
+        std::fs::write(schemes.join(format!("{name}.xcscheme")), text).expect("a scheme");
+    };
+    let first = "echo \"1 $ACTION $PRODUCT_NAME $SCHEME_ACTION_NAME.\" >> LOG";
+    write("Good", first, "");
+    write("Bad", "echo 1 >> LOG; echo why; exit 3", "");
+    write("Always", "true", "runPostActionsOnFailure = \"YES\"");
+    write("Mac", first, "");
+    let run = |command: &[&str], scheme: &str| {
+        let sdk = if scheme == "Mac" {
+            "macosx"
+        } else {
+            "iphonesimulator"
+        };
+        let output = Command::new(binary())
+            .args(command)
+            .args(["-scheme", scheme, "-sdk", sdk, "-project"])
+            .arg(&project)
+            // No build gets further than this.
+            .env("PARON_SWIFT_BUILD", "/nowhere")
+            .output()
+            .expect("runs");
+        let log = std::fs::read_to_string(folder.join("log")).unwrap_or_default();
+        let _ = std::fs::remove_file(folder.join("log"));
+        let text = |it: &[u8]| String::from_utf8_lossy(it).into_owned();
+        let all = text(&output.stdout) + &text(&output.stderr);
+        (output.status.code(), log, all)
+    };
+    let build = ["xcodebuild", "build", "-quiet"];
+
+    let (code, log, output) = run(&build, "Good");
+    let expected = "1 build HelloiOS Make it.\n2 Good.\n";
+    assert_eq!((code, log.as_str()), (Some(65), expected), "{output}");
+    let other = "the script 'Other' of the scheme does not run: its target 'Other' is not one that";
+    assert!(output.contains(other), "{output}");
+    // The next script also runs, and then nothing does.
+    let (code, log, output) = run(&build, "Bad");
+    assert_eq!((code, log.as_str()), (Some(65), "1\n2 Bad.\n"), "{output}");
+    let message = "the script 'Make it' of the scheme failed: exit status: 3";
+    assert!(output.starts_with("why\n"), "{output}");
+    assert!(output.contains(message), "{output}");
+    assert!(!output.contains("Swift Build"), "{output}");
+    let (_, log, output) = run(&build, "Always");
+    assert_eq!(log, "2 Always.\n3 iphonesimulator\n", "{output}");
+
+    // No script runs for a build that cannot start.
+    let (code, log, output) = run(&["xcodebuild", "build"], "Mac");
+    assert_eq!((code, log.as_str()), (Some(64), ""), "{output}");
+
+    // What does not run is said.
+    let (_, log, output) = run(&["check"], "Good");
+    assert_eq!(log, "", "{output}");
+    assert!(output.contains("did not run"), "{output}");
+    let derived = folder.join("made").display().to_string();
+    for action in ["clean", "archive"] {
+        let (_, log, output) = run(
+            &["xcodebuild", action, "-derivedDataPath", &derived],
+            "Good",
+        );
+        assert_eq!(log, "", "{output}");
+        let message = "the scripts before and after the build do not run (in scheme 'Good')";
+        assert!(output.contains(message), "{output}");
+    }
+    std::fs::remove_dir_all(&folder).expect("it is there");
+}
