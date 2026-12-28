@@ -474,6 +474,129 @@
           "inputConnectionBehavior" : 0,
           "isInput" : false,
           "isOptional" : false,
+          "name" : "encoded",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Encoded"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "array" : {
+                "elements" : [
+                  {
+                    "url" : {
+                      "wrapper" : "https:\/\/example.com\/a%20b?100%25#a%23%C3%A9"
+                    }
+                  },
+                  {
+                    "url" : {
+                      "wrapper" : "https:\/\/a:b%3Ac@example.com\/%2541%20b"
+                    }
+                  },
+                  {
+                    "url" : {
+                      "wrapper" : "https:\/\/[::1]:80\/%41"
+                    }
+                  },
+                  {
+                    "url" : {
+                      "wrapper" : "mailto:a%3Ab\/c:%5Bd%5D"
+                    }
+                  },
+                  {
+                    "url" : {
+                      "wrapper" : "\/a%20b"
+                    }
+                  },
+                  {
+                    "url" : {
+                      "wrapper" : "a%20b"
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "primitive" : {
+                    "wrapper" : {
+                      "typeIdentifier" : 11
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 2,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "invalid",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 11
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Invalid"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "array" : {
+                "elements" : [
+
+                ]
+              }
+            }
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 11
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 2,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
           "name" : "now",
           "resolvableInputTypes" : [
             {

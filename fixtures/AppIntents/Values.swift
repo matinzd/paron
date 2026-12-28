@@ -83,6 +83,13 @@ struct DefaultValues: AppIntent {
     @Parameter(title: "One", default: [address, URL(string: "https://example.com/1")!, .temporaryDirectory]) var one: [URL]
     @Parameter(title: "Two", default: [URL(string: "https://example.com/1")!, URL(string: "https://example.com/2")!]) var two: [URL]
     @Parameter(title: "Long", default: URL(string: "https://example.com")!.appending(path: "a")) var long: URL
+    @Parameter(title: "Encoded", default: [
+        URL(string: "https://example.com/a b?100%#a#é")!, URL(string: "https://a:b:c@example.com:/%41 b")!,
+        URL(string: "https://[::1]:80/%41")!, URL(string: "mailto:a:b/c:[d]")!, URL(fileURLWithPath: "/a b"),
+        URL(string: "a b", encodingInvalidCharacters: false)!, URL(string: "https://exa mple.com")!,
+        URL(string: "https://example.com:a")!, URL(string: "1:b")!,
+    ]) var encoded: [URL]
+    @Parameter(title: "Invalid", default: URL(string: "")!) var invalid: URL
     @Parameter(title: "Now", default: .now, kind: .time) var now: Date
     @Parameter(title: "Days", default: []) var days: [Date]
     @Parameter(title: "Nothing", default: nil) var nothing: Date?

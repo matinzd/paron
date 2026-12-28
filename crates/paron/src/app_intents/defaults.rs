@@ -2,6 +2,7 @@
 
 use serde_json::{Map, Value, json};
 
+use super::addresses;
 use super::constants::Constant;
 use super::known::Known;
 use super::system_types::SystemType;
@@ -113,7 +114,10 @@ fn link(value: Constant<'_>) -> Result<Option<Value>, Problem> {
         return Ok(None);
     }
     match value.arguments().next().and_then(|it| it.1.literal()) {
-        Some(text) => Ok(Some(json!({ "url": { "wrapper": text } }))),
+        Some(text) => {
+            let address = addresses::address(text)?;
+            Ok(address.map(|it| json!({ "url": { "wrapper": it } })))
+        }
         None => wrong("Expected a literal string to initialize 'URL' object"),
     }
 }

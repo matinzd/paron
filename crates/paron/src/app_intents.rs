@@ -5,6 +5,7 @@
 //! `.swiftconstvalues` files. This makes the description of them, with the content that Apple's
 //! `appintentsmetadataprocessor` gives it. What is not supported here is left out with a warning.
 
+mod addresses;
 mod availability;
 mod constants;
 mod content_types;
