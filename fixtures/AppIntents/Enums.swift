@@ -65,3 +65,32 @@ struct ChooseMany: AppIntent {
     static let title: LocalizedStringResource = "Choose many"
     func perform() async throws -> some ReturnsValue<[Count]?> { .result(value: nil) }
 }
+
+enum WithoutRawType: AppEnum {
+    case first, second
+    init?(rawValue: String) { self = .first }
+    var rawValue: String { "raw" }
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Without a raw type"
+    static let caseDisplayRepresentations: [Self: DisplayRepresentation] = [
+        .first: "First", .second: DisplayRepresentation(title: "Second", synonyms: []),
+    ]
+}
+
+enum NamedByConstant: String, AppEnum {
+    case only
+    static let name = "constant"
+    static let persistentIdentifier = name
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Constant"
+    static let caseDisplayRepresentations: [Self: DisplayRepresentation] = [.only: "Only"]
+}
+
+func identifier() -> String { "function" }
+
+struct NamedByFunction: AppIntent {
+    static let title: LocalizedStringResource = "Named by a function"
+    static let persistentIdentifier = identifier()
+    @Parameter(title: "Value", default: .second) var value: WithoutRawType
+    @Parameter(title: "Value", supportedValues: [.first]) var supported: WithoutRawType
+    @Parameter(title: "Value") var constant: NamedByConstant
+    func perform() async throws -> some IntentResult { .result() }
+}

@@ -1,5 +1,232 @@
 {
   "actions" : {
+    "Hexadecimal" : {
+      "actionConfiguration" : {
+        "whenClause" : {
+          "wrapper" : {
+            "condition" : {
+              "comparisonOperator" : 7,
+              "parameterIdentifier" : "decimal",
+              "value" : {
+                "array" : {
+                  "values" : [
+                    {
+                      "double" : {
+                        "value" : 1
+                      }
+                    },
+                    {
+                      "double" : {
+                        "value" : 8
+                      }
+                    }
+                  ],
+                  "valueType" : {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 7
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "otherwise" : {
+              "switchStatement" : {
+                "wrapper" : {
+                  "cases" : [
+                    {
+                      "configuration" : {
+                        "actionSummary" : {
+                          "wrapper" : {
+                            "otherParameterIdentifiers" : [
+
+                            ],
+                            "summaryString" : {
+                              "formatString" : "Two",
+                              "parameterIdentifiers" : [
+
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      "isDefaultCase" : false,
+                      "value" : {
+                        "array" : {
+                          "values" : [
+                            {
+                              "double" : {
+                                "value" : 16
+                              }
+                            }
+                          ],
+                          "valueType" : {
+                            "primitive" : {
+                              "wrapper" : {
+                                "typeIdentifier" : 7
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "configuration" : {
+                        "actionSummary" : {
+                          "wrapper" : {
+                            "otherParameterIdentifiers" : [
+
+                            ],
+                            "summaryString" : {
+                              "formatString" : "Three",
+                              "parameterIdentifiers" : [
+
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      "isDefaultCase" : true
+                    }
+                  ],
+                  "parameterIdentifier" : "decimal"
+                }
+              }
+            },
+            "when" : {
+              "actionSummary" : {
+                "wrapper" : {
+                  "otherParameterIdentifiers" : [
+
+                  ],
+                  "summaryString" : {
+                    "formatString" : "One",
+                    "parameterIdentifiers" : [
+
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.Hexadecimal",
+      "identifier" : "Hexadecimal",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "1m11HexadecimalV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "1m11HexadecimalV",
+      "openAppWhenRun" : false,
+      "outputFlags" : 0,
+      "parameters" : [
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "decimal",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 2
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 7
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Decimal"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 7
+              }
+            }
+          }
+        }
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 1,
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "systemProtocols" : [
+
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Hexadecimal"
+      },
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
     "Summary1" : {
       "actionConfiguration" : {
         "actionSummary" : {

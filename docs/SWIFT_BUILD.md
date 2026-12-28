@@ -271,7 +271,8 @@ place of that tool, `paron` does the work (`crates/paron/src/app_intents`).
 * **An enum** has its name, and the titles and pictures of its cases.
 * **What `paron` does not know yet** gets a warning with its place in the code, and the app works
   without it. An intent that needs it is not in the description at all, so that Shortcuts never
-  shows an intent that is only half right.
+  shows an intent that is only half right. Only a `parameterSummary` is left out alone: Shortcuts
+  then shows the parameters in a list.
 * **What Apple's tool refuses** stops the build, with the same message. A title that is not a literal
   is an example.
 

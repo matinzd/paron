@@ -60,12 +60,7 @@ pub(super) fn representation(value: Constant<'_>, name: &str) -> Result<Value, P
         match label {
             "title" | "" | "stringLiteral" => out["title"] = value.localized()?,
             "subtitle" => out[label] = value.localized()?,
-            "synonyms" => {
-                let texts = value.texts(label)?;
-                if texts != json!([]) {
-                    out[label] = texts;
-                }
-            }
+            "synonyms" => out[label] = value.texts(label)?,
             "image" => {
                 if let Some(image) = image(value) {
                     out["image"] = image.clone();

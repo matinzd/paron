@@ -159,10 +159,14 @@ fn a_mistake_has_the_message_of_apples_tool() {
         let messages = fixture("AppIntents").join(format!("{source}.{minimum_os}.messages"));
         let messages = fs::read_to_string(messages).unwrap();
         // The names of parts of Apple's tool follow in one message.
-        let apples: Vec<_> = messages
+        let mut apples: Vec<_> = messages
             .lines()
             .map(|it| it.split(": functionCall").next().unwrap())
+            // The line before says what is wrong with the values.
+            .filter(|it| !it.contains("Unable to extract default enum case values"))
             .collect();
+        // It says the same twice about some properties.
+        apples.dedup();
         let mut errors = ours.errors;
         errors.sort();
         assert_eq!(errors, apples);

@@ -50,21 +50,46 @@ impl<'a> Type<'a> {
         self.protocols().next().is_some()
     }
 
-    /// The name that the system knows the type by.
-    pub(super) fn identifier(self) -> Result<&'a str, Problem> {
-        match self.property("persistentIdentifier") {
-            Some(property) => match property.value().literal() {
-                Some(text) => Ok(text),
-                None => unsupported("its persistentIdentifier is not a literal"),
-            },
-            None => Ok(self.name().rsplit('.').next().unwrap_or_default()),
-        }
+    /// The name without the types and the module that it is in.
+    fn own_name(self) -> &'a str {
+        self.name().rsplit('.').next().unwrap_or_default()
     }
 
-    /// The name of each case of an enum, and its `rawValue`.
+    /// The name that the system knows the type by.
+    pub(super) fn identifier(self) -> Result<&'a str, Problem> {
+        let own = self.own_name();
+        let Some(property) = self.property("persistentIdentifier") else {
+            return Ok(own);
+        };
+        property.read(|value| match value.known(property.name())?.kind() {
+            "RawLiteral" => Ok(text(value.0, "value")),
+            // Apple's tool does not say that it did not follow the name of a constant.
+            "MemberReference" => Ok(own),
+            "InterpolatedStringLiteral" => {
+                unsupported("a persistentIdentifier with a value in it is not supported")
+            }
+            _ => wrong("Expected a literal, but got unrecognized value instead"),
+        })
+    }
+
+    /// The same for an intent. Apple's tool takes the name of the type when the other one is not a
+    /// text in the code.
+    pub(super) fn identifier_of_intent(self) -> Result<&'a str, Problem> {
+        let given = self.property("persistentIdentifier");
+        if given.is_some_and(|it| it.value().is_text()) {
+            return self.identifier();
+        }
+        Ok(self.own_name())
+    }
+
+    /// The name of each case of an enum, and its `rawValue`. An enum without a raw type has the name
+    /// for both.
     pub(super) fn cases(self) -> impl Iterator<Item = (&'a str, &'a str)> {
         let all = list(self.0, "cases").iter();
-        all.map(|it| (text(it, "name"), text(it, "rawValue")))
+        all.map(|it| {
+            let name = text(it, "name");
+            (name, it["rawValue"].as_str().unwrap_or(name))
+        })
     }
 
     /// The type that the code gives an associated type of a protocol.

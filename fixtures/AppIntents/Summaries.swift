@@ -232,3 +232,21 @@ struct Summary24: AppIntent {
     }
     func perform() async throws -> some IntentResult { .result() }
 }
+
+func tableName() -> String { "Table" }
+
+struct Hexadecimal: AppIntent {
+    static let title: LocalizedStringResource = "Hexadecimal"
+    @Parameter(title: "Decimal") var decimal: Double
+    static var parameterSummary: some ParameterSummary {
+        When(\.$decimal, .oneOf, [1, 0x1p3]) {
+            Summary("One", table: tableName())
+        } otherwise: {
+            Switch(\.$decimal) {
+                Case(0x10) { Summary("Two") }
+                DefaultCase { Summary("Three") }
+            }
+        }
+    }
+    func perform() async throws -> some IntentResult { .result() }
+}

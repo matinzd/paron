@@ -39,7 +39,7 @@ pub(super) fn describe<'a>(
     if it.name().contains('<') {
         return unsupported("a generic type is not supported");
     }
-    let identifier = it.identifier()?;
+    let identifier = it.identifier_of_intent()?;
     let flag = |name: &str| match it.property(name) {
         Some(property) => property.read(Constant::boolean).map(Some),
         None => Ok(None),
@@ -316,7 +316,11 @@ fn parameter(
                 out["inputConnectionBehavior"] = json!(behavior);
                 out["isInput"] = json!(behavior == 2);
             }
-            "supportedValues" if matches!(of.kind, Kind::Enum(_)) => {
+            "supportedValues" if let Kind::Enum(of_enum) = of.kind => {
+                let mut values = value.elements().into_iter().flatten();
+                if values.any(|it| of_enum.case(it).is_none()) {
+                    return wrong("Expected an enum, but got unrecognized value instead");
+                }
                 if let Some(values) = metadata(value, of.kind)? {
                     let key = "LNValueTypeMetadataKeyLinkEnumerationSupportedValues";
                     details.insert(key.into(), values);

@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use super::constants::Constant;
 use super::enums::Enums;
 use super::types::{Kind, ValueType, decimal};
-use super::{Problem, not_constant, unsupported};
+use super::{Problem, not_constant, unsupported, wrong};
 
 /// A `Summary`, or the choice between several with `When` or `Switch`.
 pub(super) fn describe(value: Constant<'_>, enums: &Enums<'_>) -> Result<Value, Problem> {
@@ -25,7 +25,9 @@ fn sentence(value: Constant<'_>) -> Result<Value, Problem> {
     let mut out = json!({ "otherParameterIdentifiers": [] });
     for (label, value) in value.arguments() {
         if label == "table" {
-            out["table"] = json!(value.literal());
+            if let Some(name) = value.literal() {
+                out["table"] = json!(name);
+            }
         } else if let Some(members) = value.members() {
             let names = members.map(|it| parameter(it?).map(|it| it.0));
             out["otherParameterIdentifiers"] = names.collect::<Result<_, _>>()?;
@@ -64,7 +66,7 @@ fn when(value: Constant<'_>, enums: &Enums<'_>) -> Result<Value, Problem> {
     for value in arguments {
         if value.members().is_some() {
             summaries.push(only_summary(value, enums)?);
-        } else if let Some(value) = compared(value, ValueType::of(of, enums)?.kind) {
+        } else if let Some(value) = compared(value, ValueType::of(of, enums)?.kind)? {
             condition["value"] = value;
         }
     }
@@ -92,7 +94,7 @@ fn switch(value: Constant<'_>, enums: &Enums<'_>) -> Result<Value, Problem> {
         for (_, value) in case.arguments() {
             if value.members().is_some() {
                 out["configuration"] = only_summary(value, enums)?;
-            } else if let Some(value) = compared_with_list(value, ValueType::of(of, enums)?.kind) {
+            } else if let Some(value) = compared_with_list(value, ValueType::of(of, enums)?.kind)? {
                 out["value"] = value;
                 is_known = true;
             } else if value.elements().is_some() {
@@ -130,28 +132,39 @@ fn parameter<'a>(value: impl Into<Option<Constant<'a>>>) -> Result<(&'a str, &'a
 }
 
 /// The value that a parameter is compared with. Apple's tool leaves out one that is not a literal.
-fn compared(value: Constant<'_>, kind: Kind<'_>) -> Option<Value> {
+fn compared(value: Constant<'_>, kind: Kind<'_>) -> Result<Option<Value>, Problem> {
     if value.elements().is_some() {
         return compared_with_list(value, kind);
     }
-    let (name, value) = match kind {
-        Kind::Text => ("string", json!(value.literal()?)),
-        Kind::Boolean => ("bool", json!(value.boolean().ok()?)),
-        Kind::Integer => ("int", json!(value.literal()?.parse::<i64>().ok()?)),
-        Kind::Decimal => ("double", decimal(value)?),
-        Kind::Enum(it) => {
-            let value = json!({ "identifier": it.identifier, "value": it.case(value)?.0 });
-            return Some(json!({ "enumeration": value }));
-        }
-        Kind::Date | Kind::Link => return None,
+    if let Kind::Enum(it) = kind {
+        return Ok(it.case(value).map(
+            |(name, _)| json!({ "enumeration": { "identifier": it.identifier, "value": name } }),
+        ));
+    }
+    let Some(text) = value.literal() else {
+        return Ok(None);
     };
-    Some(json!({ name: { "value": value } }))
+    let (name, of, value) = match kind {
+        Kind::Text => ("string", "String", Some(json!(text))),
+        Kind::Boolean => ("bool", "Bool", value.boolean().ok().map(Value::from)),
+        Kind::Integer => ("int", "Int", text.parse::<i64>().ok().map(Value::from)),
+        Kind::Decimal => ("double", "Double", decimal(value)),
+        Kind::Enum(_) | Kind::Date | Kind::Link => return Ok(None),
+    };
+    match value {
+        Some(value) => Ok(Some(json!({ name: { "value": value } }))),
+        None => wrong(format!(
+            "Unable to encode value for string '{text}' with type '{of}'"
+        )),
+    }
 }
 
-fn compared_with_list(value: Constant<'_>, kind: Kind<'_>) -> Option<Value> {
-    let values: Option<Vec<_>> = match value.elements() {
+fn compared_with_list(value: Constant<'_>, kind: Kind<'_>) -> Result<Option<Value>, Problem> {
+    let values = match value.elements() {
         Some(elements) => elements.map(|it| compared(it, kind)).collect(),
-        None => Some(vec![compared(value, kind)?]),
+        None => compared(value, kind).map(|it| Some(vec![it?])),
     };
-    Some(json!({ "array": { "valueType": kind.describe(), "values": values? } }))
+    let array =
+        |values: Vec<_>| json!({ "array": { "valueType": kind.describe(), "values": values } });
+    Ok(values?.map(array))
 }

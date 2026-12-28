@@ -328,6 +328,163 @@
         "assistantOnly" : false,
         "isDiscoverable" : true
       }
+    },
+    "NamedByFunction" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.NamedByFunction",
+      "identifier" : "NamedByFunction",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "1m15NamedByFunctionV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "1m15NamedByFunctionV",
+      "openAppWhenRun" : false,
+      "outputFlags" : 0,
+      "parameters" : [
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "value",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Value"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "string" : {
+                "wrapper" : "second"
+              }
+            }
+          ],
+          "valueType" : {
+            "linkEnumeration" : {
+              "wrapper" : {
+                "identifier" : "WithoutRawType"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "supported",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Value"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyLinkEnumerationSupportedValues",
+            {
+              "array" : {
+                "elements" : [
+                  {
+                    "string" : {
+                      "wrapper" : "first"
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "valueType" : {
+            "linkEnumeration" : {
+              "wrapper" : {
+                "identifier" : "WithoutRawType"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "constant",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Value"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "linkEnumeration" : {
+              "wrapper" : {
+                "identifier" : "NamedByConstant"
+              }
+            }
+          }
+        }
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 1,
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "systemProtocols" : [
+
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Named by a function"
+      },
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
     }
   },
   "assistantEntities" : [
@@ -392,6 +549,52 @@
 
         ],
         "key" : "Inner"
+      },
+      "systemProtocolMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "cases" : [
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Only"
+            }
+          },
+          "identifier" : "only"
+        }
+      ],
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Constant"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.NamedByConstant",
+      "identifier" : "NamedByConstant",
+      "isSystem" : false,
+      "mangledTypeName" : "1m15NamedByConstantO",
+      "mangledTypeNameByBundleIdentifier" : {
+
       },
       "systemProtocolMetadata" : [
 
@@ -555,6 +758,66 @@
       "identifier" : "Texts",
       "isSystem" : false,
       "mangledTypeName" : "1m5TextsO",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "systemProtocolMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "cases" : [
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "First"
+            }
+          },
+          "identifier" : "first"
+        },
+        {
+          "displayRepresentation" : {
+            "synonyms" : [
+
+            ],
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Second"
+            }
+          },
+          "identifier" : "second"
+        }
+      ],
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Without a raw type"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.WithoutRawType",
+      "identifier" : "WithoutRawType",
+      "isSystem" : false,
+      "mangledTypeName" : "1m14WithoutRawTypeO",
       "mangledTypeNameByBundleIdentifier" : {
 
       },
