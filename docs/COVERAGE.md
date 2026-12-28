@@ -20,7 +20,7 @@ Measured against Xcode 27.2 (27B52).
 | Runtime attribute types | 10 | 10 | 0 | 0 | 0 | 0 |
 | Types and states of a button | 11 | 11 | 0 | 0 | 0 | 0 |
 | Other features | 18 | 18 | 0 | 0 | 0 | 0 |
-| Kinds of set in an asset catalogue | 22 | 6 | 0 | 16 | 0 | 0 |
+| Kinds of set in an asset catalogue | 26 | 6 | 0 | 20 | 0 | 0 |
 
 Not counted: 248 fields of Interface Builder's inspectors that match no setting found here. They are in the lists as **Not tested**.
 
@@ -46,8 +46,9 @@ How each is measured:
   the two results are compared. A setting is tried on one element that has it, with one
   value for a number, a text or a colour, and with every value of an enumeration.
 * **Asset catalogues.** The kinds of set are the ones that `actool` tells from a plain
-  folder. Here, **Same** only means that `paron` compiles the set without a warning. What
-  it leaves out of a set is in [`LIMITATIONS.md`](LIMITATIONS.md#asset-catalogues).
+  folder, of those that `paron` has a name for. Here, **Same** only means that `paron`
+  compiles the set without a warning. What it leaves out of a set is in
+  [`LIMITATIONS.md`](LIMITATIONS.md#asset-catalogues).
 
 For the files of a project and the options of `xcodebuild` there is no small file to compare,
 so the second table counts names. They come from the specification files of Xcode and from
@@ -465,7 +466,7 @@ has are on `view`, and those of a control are on one control.
 
 ## Kinds of set in an asset catalogue
 
-* **Refused** (16): `arresourcegroup`, `brandassets`, `cubetextureset`, `glyphset`, `iconbadgeset`, `iconset`, `iconstack`, `iconstackgroup`, `imagestack`, `launchimage`, `modelset`, `sidebariconset`, `solidimagestack`, `stickerpack`, `stickersiconset`, `textureset`
+* **Refused** (20): `arresourcegroup`, `brandassets`, `complicationset`, `cubetextureset`, `gcdashboardimage`, `gcleaderboard`, `gcleaderboardset`, `glyphset`, `iconbadgeset`, `iconset`, `iconstack`, `iconstackgroup`, `imagestack`, `launchimage`, `modelset`, `sidebariconset`, `solidimagestack`, `stickerpack`, `stickersiconset`, `textureset`
 * **Same** (6): `appiconset`, `colorset`, `dataset`, `imageset`, `spriteatlas`, `symbolset`
 
 ## Files that a compiler of Xcode reads

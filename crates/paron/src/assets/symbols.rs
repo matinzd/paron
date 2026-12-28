@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::assets::catalog::{contents, is_other_set, list, text};
+use crate::assets::catalog::{Set, contents, list, set_of, text};
 use crate::formats::json::Json;
 use crate::formats::plist::{Plist, PlistDict};
 use crate::formats::swift_text;
@@ -113,14 +113,13 @@ impl Found<'_> {
                 part.unwrap_or_default().to_string_lossy().into_owned()
             };
             let extension = part(path.extension());
-            let (kind, name) = match extension.as_str() {
-                "colorset" => (Some(Kind::Color), part(path.file_stem())),
-                "imageset" => (Some(Kind::Image), part(path.file_stem())),
-                "symbolset" => (Some(Kind::Symbol), part(path.file_stem())),
-                "spriteatlas" => (None, part(path.file_stem())),
-                "appiconset" => continue,
-                other if is_other_set(other) => continue,
-                _ => (None, part(path.file_name())),
+            let (kind, name) = match set_of(&extension) {
+                Some(Set::Color) => (Some(Kind::Color), part(path.file_stem())),
+                Some(Set::Image) => (Some(Kind::Image), part(path.file_stem())),
+                Some(Set::Symbol) => (Some(Kind::Symbol), part(path.file_stem())),
+                Some(Set::SpriteAtlas) => (None, part(path.file_stem())),
+                Some(Set::AppIcon | Set::Unsupported) => continue,
+                Some(Set::Data) | None => (None, part(path.file_name())),
             };
             let contents = contents(&path)?;
             let property = |name| contents.get("properties").and_then(|it| it.get(name));

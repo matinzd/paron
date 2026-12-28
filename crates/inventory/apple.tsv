@@ -1054,8 +1054,12 @@ set	appiconset
 set	arresourcegroup
 set	brandassets
 set	colorset
+set	complicationset
 set	cubetextureset
 set	dataset
+set	gcdashboardimage
+set	gcleaderboard
+set	gcleaderboardset
 set	glyphset
 set	iconbadgeset
 set	iconset
