@@ -368,9 +368,10 @@ pub struct Assignments {
 }
 
 impl Assignments {
-    /// How many assignments a setting has.
-    pub fn count(&self, name: &str) -> usize {
-        self.values.get(name).map_or(0, Vec::len)
+    /// Put another value in the place of the weakest assignment, the one of [`defaults`].
+    pub fn change_default(&mut self, name: &str, value: &str) {
+        let all = self.values.entry(name.to_string()).or_default();
+        all.splice(..all.len().min(1), [value.to_string()]);
     }
 
     /// Add a stronger assignment. `key` may carry conditions; when one does not

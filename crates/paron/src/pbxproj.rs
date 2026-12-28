@@ -409,12 +409,13 @@ impl PbxProject {
             assignments.push(key, value, config_name, scope);
         }
         let mut settings = assignments.resolve();
-        // For a build, this is stronger than what the project or the command line says.
-        let is_only_default = assignments.count("SKIP_INSTALL") == 1;
-        if (is_only_default || !scope.is_for_scheme)
-            && settings.get("INSTALL_PATH").is_none_or(String::is_empty)
-        {
-            assignments.push("SKIP_INSTALL", "YES", config_name, scope);
+        if settings.get("INSTALL_PATH").is_none_or(String::is_empty) {
+            if scope.is_for_scheme {
+                assignments.change_default("SKIP_INSTALL", "YES");
+            } else {
+                // For a build, this is stronger than what the project or the command line says.
+                assignments.push("SKIP_INSTALL", "YES", config_name, scope);
+            }
             settings = assignments.resolve();
         }
         Ok(ResolvedSettings {
@@ -805,6 +806,7 @@ mod resolver_coverage {
                 (false, None, skip),
                 (false, Some("NO"), skip),
                 (true, None, skip),
+                (true, Some("$(inherited)"), skip),
                 (true, Some("NO"), "NO"),
                 (true, Some("$(NOTHING)"), ""),
             ] {
