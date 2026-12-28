@@ -339,6 +339,11 @@ fn a_schema_has_what_the_table_says() {
     assert_eq!(it.trait_of_target(), Some("entityUpdating"));
     assert!(it.has_property("name") && !it.has_property("nam"));
     assert!(!it.has_default("name") && !it.has_default("target"));
+    // The table has the kinds of files of both parameters.
+    let it = Schema::find(Kind::Intent, "reminders.createReminder").unwrap();
+    assert!(it.has_default("images"));
+    let it = Schema::find(Kind::Intent, "notes.updateNote").unwrap();
+    assert!(it.has_property("attachments") && !it.has_default("attachments"));
     let it = Schema::find(Kind::Entity, "audio.song").unwrap();
     assert_eq!(it.spotlight_key("albumTitle"), Some("album"));
     assert_eq!(it.spotlight_key("artists"), None);
