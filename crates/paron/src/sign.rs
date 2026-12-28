@@ -21,6 +21,7 @@
 
 use std::fs;
 use std::io;
+use std::ops::Range;
 use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -1133,6 +1134,7 @@ struct FatSlice<'a> {
     processor: &'a [u8],
     /// The slice starts at a multiple of two to this power.
     alignment: u32,
+    start: usize,
     image: &'a [u8],
 }
 
@@ -1154,6 +1156,7 @@ fn slices(data: &[u8]) -> io::Result<Option<Vec<FatSlice<'_>>>> {
         Some(FatSlice {
             processor: &entry[..8],
             alignment: be32(entry, 16).min(20),
+            start,
             image: image?,
         })
     });
@@ -1161,6 +1164,20 @@ fn slices(data: &[u8]) -> io::Result<Option<Vec<FatSlice<'_>>>> {
     let slices = slices.filter(|it| !it.is_empty() && it.len() == be32(data, 4) as usize);
     let damaged = || io::Error::new(io::ErrorKind::InvalidData, "a damaged universal binary");
     slices.ok_or_else(damaged).map(Some)
+}
+
+/// Where the slices of a universal binary are, or the whole of another file.
+pub(crate) fn places_of_slices(data: &[u8]) -> io::Result<Vec<Range<usize>>> {
+    const WITH_64_BIT_HEADER: u32 = 0xcafe_babf;
+    if data.len() >= 4 && be32(data, 0) == WITH_64_BIT_HEADER {
+        let message = "a universal binary with a 64-bit header is not supported";
+        return Err(io::Error::new(io::ErrorKind::InvalidData, message));
+    }
+    let place = |it: &FatSlice<'_>| it.start..it.start + it.image.len();
+    Ok(match slices(data)? {
+        Some(slices) => slices.iter().map(place).collect(),
+        None => std::iter::once(0..data.len()).collect(),
+    })
 }
 
 /// Put slices together again, each with its new image.
@@ -2487,6 +2504,7 @@ mod tests {
                 let slice = FatSlice {
                     processor,
                     alignment: 14,
+                    start: 0,
                     image,
                 };
                 (slice, image.clone())
@@ -2497,6 +2515,8 @@ mod tests {
 
         let program = fs::read(&library).unwrap();
         assert_eq!(architectures_of(&program), ["x86_64", "arm64"]);
+        assert_eq!(places_of_slices(&program).unwrap().len(), 2);
+        places_of_slices(&0xcafe_babf_u32.to_be_bytes()).unwrap_err();
         assert_eq!(architectures_of(&code(CPU_TYPE_ARM64)), ["arm64"]);
         assert!(architectures_of(b"\x7fELF and more").is_empty());
 

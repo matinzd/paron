@@ -7,10 +7,12 @@ use std::fs;
 use std::io::{Error, ErrorKind, Read, Result};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::slice;
 
 use super::{dependencies, refused};
 use crate::formats::plist::{Plist, parse_any};
 use crate::ios;
+use crate::sign::places_of_slices;
 
 /// The tools, by the names that Swift Build calls them.
 pub(super) const TOOLS: &[&str] = &[
@@ -39,9 +41,9 @@ pub(super) fn run(tool: &str, args: &[String]) -> Result<i32> {
         "appintentsnltrainingprocessor" | "appshortcutstringsprocessor" => Ok(0),
         // Swift Build writes the file first, which LLVM does not take.
         "bitcode_strip" => match args {
-            [file, remove, output @ ..] if remove == "-r" => {
-                let args = [&[remove.clone(), file.clone()], output].concat();
-                run_llvm("llvm-bitcode-strip", &args)
+            [file, remove, option, copy] if remove == "-r" && option == "-o" => {
+                let options = slice::from_ref(remove);
+                remove_with_llvm("llvm-bitcode-strip", options, file, copy, false)
             }
             _ => Err(refused(format!("this call is not supported: {args:?}"))),
         },
@@ -168,32 +170,167 @@ fn copy_with_folders(args: &[String]) -> Result<i32> {
 /// `strip <options> <files>`, or `strip <options> <file> -o <copy>`.
 fn strip(args: &[String]) -> Result<i32> {
     let Stripping {
-        mut options,
+        options,
         files,
         copy,
         swift,
     } = strip_options(args)?;
-    let files = match (copy, files.as_slice()) {
-        (None, _) => files,
-        (Some(copy), [file]) => {
-            if *file != copy {
-                fs::copy(file, &copy)?;
-            }
-            vec![copy]
-        }
-        _ => return Err(refused("-o is for one file".to_string())),
-    };
+    if files.is_empty() {
+        return Err(refused("there is no file to change".to_string()));
+    }
+    if copy.is_some() && files.len() != 1 {
+        return Err(refused("-o is for one file".to_string()));
+    }
     // Apple's tool also looks at `-T` only together with another option.
-    if swift && !options.is_empty() {
-        for file in &files {
-            let mut data = fs::read(file)?;
-            if mark_swift_symbols(&mut data).is_some() {
-                fs::write(file, data)?;
-            }
+    let swift = swift && !options.is_empty();
+    // As with Apple's tool, a file that fails does not stop the next ones.
+    let mut result = Ok(0);
+    for file in &files {
+        let to = copy.as_ref().unwrap_or(file);
+        let status = remove_with_llvm("llvm-strip", &options, file, to, swift);
+        if matches!(status, Ok(0)) {
+            continue;
+        }
+        if let Err(error) = std::mem::replace(&mut result, status) {
+            eprintln!("error: strip: {error}");
         }
     }
-    options.extend(files);
-    run_llvm("llvm-strip", &options)
+    result
+}
+
+/// Remove things from a file with a tool of LLVM, and write the result to `to`, which can be the
+/// same file. If this fails, nothing is written. `swift` is whether the symbols of Swift go.
+fn remove_with_llvm(
+    tool: &str,
+    options: &[String],
+    from: &str,
+    to: &str,
+    swift: bool,
+) -> Result<i32> {
+    let named = |path: &str, error: Error| Error::new(error.kind(), format!("{path}: {error}"));
+    let mut data = fs::read(from).map_err(|it| named(from, it))?;
+    for place in places_of_slices(&data).map_err(|it| named(from, it))? {
+        let program = &mut data[place];
+        pad_table_for_linker(program);
+        if swift {
+            mark_swift_symbols(program);
+        }
+    }
+    // The name of the file goes into its signature, so it is the right one from the start.
+    let name = Path::new(to).file_name().and_then(|it| it.to_str());
+    // Not for `folder/` or `..`.
+    let Some(name) = name.filter(|it| to.ends_with(it)) else {
+        return Err(refused(format!("'{to}' is not the path of a file")));
+    };
+    let folder = Path::new(to).with_file_name(format!(".{name}.paron"));
+    let new = folder.join(name);
+    // A run that was stopped can have left one. A build has one call at a time for an output, so
+    // it is not of another run.
+    match fs::remove_dir_all(&folder) {
+        Err(error) if error.kind() != ErrorKind::NotFound => return Err(named(to, error)),
+        _ => {}
+    }
+    fs::create_dir(&folder).map_err(|it| named(to, it))?;
+    let work = || {
+        fs::write(&new, &data).map_err(|it| named(to, it))?;
+        let path = new.to_string_lossy().into_owned();
+        let output = ["-o".to_string(), path.clone(), path];
+        let status = run_llvm(tool, &[options, &output].concat())?;
+        if status != 0 {
+            return Ok(status);
+        }
+        let result = fs::read(&new)?;
+        let mut places = places_of_slices(&result)?.into_iter();
+        if places.any(|place| has_names_out_of_place(&result[place])) {
+            let message = "iOS 27 would not load the result, because the names of its symbols are \
+                           not at a multiple of 8";
+            return Err(named(from, Error::new(ErrorKind::InvalidData, message)));
+        }
+        // A library from elsewhere can be read-only.
+        fs::set_permissions(&new, fs::metadata(from)?.permissions())?;
+        fs::rename(&new, to).map_err(|it| named(to, it))?;
+        Ok(0)
+    };
+    let result = work();
+    let _ = fs::remove_dir_all(&folder);
+    result
+}
+
+/// What the table for the linker has in place of a symbol without a name: "local" and "absolute".
+const NO_SYMBOL: u32 = 0xc000_0000;
+
+/// The number of 4 bytes at a place in a file.
+fn number(data: &[u8], at: usize) -> Option<usize> {
+    let bytes = data.get(at..at + 4)?;
+    Some(u32::from_le_bytes(bytes.try_into().ok()?) as usize)
+}
+
+/// Where a linked program has some of its commands.
+#[derive(Debug, PartialEq)]
+struct Commands {
+    symbols: usize,
+    /// For the table of the linker.
+    linked: Option<usize>,
+    /// The version of the SDK in one of them, and not a command.
+    sdk: Option<usize>,
+}
+
+/// For a file that is not a linked program, this is `None`.
+fn commands(data: &[u8]) -> Option<Commands> {
+    const LINKED: usize = 0x4;
+    if number(data, 0)? != 0xfeed_facf || number(data, 24)? & LINKED == 0 {
+        return None;
+    }
+    let (mut symbols, mut linked, mut sdk) = (None, None, None);
+    let mut command = 32;
+    for _ in 0..number(data, 16)? {
+        match number(data, command)? {
+            0x2 => symbols = Some(command),
+            0xb => linked = Some(command),
+            0x32 => sdk = Some(command + 16),
+            // One for each system, in programs for older ones.
+            0x24 | 0x25 | 0x2f | 0x30 => sdk = Some(command + 12),
+            _ => {}
+        }
+        command += number(data, command + 4).filter(|size| *size >= 8)?;
+    }
+    Some(Commands {
+        symbols: symbols?,
+        linked,
+        sdk,
+    })
+}
+
+/// Whether iOS 27 refuses a program for the place of the names of its symbols. It must be a
+/// multiple of 8 in a program for the SDK of iOS 27 or later.
+fn has_names_out_of_place(data: &[u8]) -> bool {
+    let numbers = || {
+        let commands = commands(data)?;
+        let sdk = number(data, commands.sdk?)?;
+        Some((number(data, commands.symbols + 16)?, sdk >> 16))
+    };
+    numbers().is_some_and(|(names, sdk)| names % 8 != 0 && sdk >= 27)
+}
+
+/// Give the table for the linker an even number of entries, with one that nothing uses.
+///
+/// The names of the symbols come after this table. LLVM before 23 puts them directly after it, and
+/// not at the next multiple of 8, although an entry has 4 bytes. The linker left 4 empty bytes
+/// there, which are the place for the new entry. `None` if there is nothing to do.
+fn pad_table_for_linker(data: &mut [u8]) -> Option<()> {
+    let Commands {
+        symbols, linked, ..
+    } = commands(data)?;
+    let linked = linked?;
+    let count = number(data, linked + 60)?;
+    let end = number(data, linked + 56)? + count * 4;
+    if count % 2 == 0 || end + 4 != number(data, symbols + 16)? {
+        return None;
+    }
+    let empty = data.get_mut(end..end + 4).filter(|it| *it == [0; 4])?;
+    empty.copy_from_slice(&NO_SYMBOL.to_le_bytes());
+    data[linked + 60..linked + 64].copy_from_slice(&(count as u32 + 1).to_le_bytes());
+    Some(())
 }
 
 /// Mark the symbols that `-T` removes as symbols for a debugger, which `-S` and `-x` remove.
@@ -203,31 +340,15 @@ fn strip(args: &[String]) -> Result<i32> {
 /// Only a linked program has such symbols to remove. For another file this is `None`.
 fn mark_swift_symbols(data: &mut [u8]) -> Option<()> {
     const FOR_DEBUGGER: u8 = 0x20;
-    let read = |data: &[u8], at: usize| {
-        let bytes = data.get(at..at + 4)?;
-        Some(u32::from_le_bytes(bytes.try_into().ok()?) as usize)
-    };
-    const LINKED: usize = 0x4;
-    if read(data, 0)? != 0xfeed_facf || read(data, 24)? & LINKED == 0 {
-        return None;
-    }
-    let (mut symbols, mut linked) = (None, None);
-    let mut command = 32;
-    for _ in 0..read(data, 16)? {
-        match read(data, command)? {
-            0x2 => symbols = Some(command),
-            0xb => linked = Some(command),
-            _ => {}
-        }
-        command += read(data, command + 4)?;
-    }
-    let symbols = symbols?;
-    let names = read(data, symbols + 16)?;
-    let first = read(data, symbols + 8)?;
+    let Commands {
+        symbols, linked, ..
+    } = commands(data)?;
+    let names = number(data, symbols + 16)?;
+    let first = number(data, symbols + 8)?;
     let mut removed = Vec::new();
-    for index in 0..read(data, symbols + 12)? {
+    for index in 0..number(data, symbols + 12)? {
         let symbol = first + index * 16;
-        let name = data.get(names + read(data, symbol)?..)?;
+        let name = data.get(names + number(data, symbol)?..)?;
         let kind = *data.get(symbol + 4)?;
         let (is_exported, is_undefined) = (kind & 0x1 != 0, kind & 0xe == 0);
         let is_swift = name.starts_with(b"_$s") || name.starts_with(b"_$S");
@@ -238,12 +359,11 @@ fn mark_swift_symbols(data: &mut [u8]) -> Option<()> {
         removed.push(is_removed);
     }
     if let Some(linked) = linked {
-        let table = read(data, linked + 56)?;
-        for entry in 0..read(data, linked + 60)? {
+        let table = number(data, linked + 56)?;
+        for entry in 0..number(data, linked + 60)? {
             let at = table + entry * 4;
-            if removed.get(read(data, at)?) == Some(&true) {
-                // Neither has a name: "local" and "absolute".
-                data[at..at + 4].copy_from_slice(&0xc000_0000_u32.to_le_bytes());
+            if removed.get(number(data, at)?) == Some(&true) {
+                data[at..at + 4].copy_from_slice(&NO_SYMBOL.to_le_bytes());
             }
         }
     }
@@ -709,6 +829,174 @@ mod tests {
         strip_options(&strings(&["-s", "symbols", "in"])).unwrap_err();
     }
 
+    /// Needs the tools of LLVM, which every machine that builds on Linux has.
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn the_names_of_the_symbols_stay_at_a_multiple_of_8() {
+        let out = folder("aligned");
+        let path = |name: &str| out.join(name).to_str().unwrap().to_string();
+        let library = |arch: &str, sdk: &str, text: &str| {
+            let [source, object, library] =
+                ["c", "o", "dylib"].map(|it| path(&format!("{arch}.{it}")));
+            fs::write(&source, text).unwrap();
+            let target = format!("{arch}-apple-ios17.0-simulator");
+            let status = Command::new("clang")
+                .args(["-target", &target, "-c", &source, "-o", &object])
+                .status();
+            assert!(status.unwrap().success());
+            let call = ["-dylib", "-arch", arch, "-undefined", "dynamic_lookup"];
+            let version = ["-platform_version", "ios-simulator", "17.0", sdk];
+            let call = [&call[..], &version, &["-o", &library, &object]].concat();
+            assert_eq!(link(&strings(&call)).unwrap(), 0);
+            library
+        };
+        // For each part: the number of entries in the table for the linker, and where the names are.
+        let read = |file: &str| {
+            let data = fs::read(file).unwrap();
+            let places = places_of_slices(&data).unwrap().into_iter();
+            let read = |place| {
+                let part = &data[place];
+                let commands = commands(part).unwrap();
+                let entries = number(part, commands.linked.unwrap() + 60).unwrap();
+                (entries, number(part, commands.symbols + 16).unwrap() % 8)
+            };
+            places.map(read).collect::<Vec<_>>()
+        };
+        // Each variable of another library is one entry.
+        let text = "extern int a; int *get(void) { return &a; }";
+        let one = library("arm64", "27.0", text);
+        let two = library(
+            "x86_64",
+            "27.0",
+            "extern int a, b; int *get(int c) { return c ? &a : &b; }",
+        );
+        let both = path("both.dylib");
+        let call = strings(&["-create", &one, &two, "-output", &both]);
+        assert_eq!(run_llvm("llvm-lipo", &call).unwrap(), 0);
+        assert_eq!(read(&both), [(2, 0), (1, 0)]);
+
+        let mut permissions = fs::metadata(&both).unwrap().permissions();
+        permissions.set_readonly(true);
+        fs::set_permissions(&both, permissions).unwrap();
+        let (stripped, copy) = (path("stripped.dylib"), path("copy.dylib"));
+        // Of a run that was stopped.
+        let left = out.join(".stripped.dylib.paron");
+        fs::create_dir(&left).unwrap();
+        fs::write(left.join("stripped.dylib"), "a part").unwrap();
+        for (tool, args) in [
+            ("strip", ["-Sx", &both, "-o", &stripped]),
+            ("bitcode_strip", [&both, "-r", "-o", &copy]),
+        ] {
+            assert_eq!(run(tool, &strings(&args)).unwrap(), 0, "{tool}");
+            assert_eq!(read(args[3]), [(2, 0), (2, 0)], "{tool}");
+            assert!(fs::metadata(args[3]).unwrap().permissions().readonly());
+            // The signature has the name of the file.
+            let data = String::from_utf8_lossy(&fs::read(args[3]).unwrap()).into_owned();
+            let name = Path::new(args[3]).file_name().unwrap().to_str().unwrap();
+            assert!(data.contains(&format!("\0{name}\0")), "{tool}");
+        }
+
+        // Without the empty bytes, there is no place for the entry, and nothing is written.
+        fs::remove_file(&copy).unwrap();
+        let has_folder_left = || {
+            let mut files = fs::read_dir(&out)
+                .unwrap()
+                .map(|it| it.unwrap().file_name());
+            files.any(|it| it.to_string_lossy().ends_with(".paron"))
+        };
+        let mut full = fs::read(&one).unwrap();
+        let linked = commands(&full).unwrap().linked.unwrap();
+        let end = number(&full, linked + 56).unwrap() + 4;
+        full[end..end + 4].copy_from_slice(b"full");
+        assert_eq!(run_llvm("llvm-strip", &strings(&["-S", &one])).unwrap(), 0);
+        let without_place = fs::read(&one).unwrap();
+        // LLVM from version 23 puts the names in place itself, so there it does not fail.
+        let is_new_llvm = read(&one) == [(1, 0)];
+        for data in [full, without_place] {
+            fs::write(&one, &data).unwrap();
+            for (tool, args) in [
+                ("strip", &["-Sx", &one][..]),
+                ("bitcode_strip", &[&one, "-r", "-o", &copy]),
+            ] {
+                let result = run(tool, &strings(args));
+                if is_new_llvm {
+                    assert_eq!(result.unwrap(), 0);
+                    assert_eq!(read(args.last().unwrap())[0].1, 0);
+                    let _ = fs::remove_file(&copy);
+                    continue;
+                }
+                let error = result.unwrap_err().to_string();
+                assert!(error.starts_with(&one), "{error}");
+                assert!(error.contains("not at a multiple of 8"), "{error}");
+                assert!(fs::read(&one).unwrap() == data);
+                assert!(!Path::new(&copy).exists() && !has_folder_left());
+            }
+        }
+        // iOS 27 loads such a program if it is for an older SDK.
+        let older = library("arm64", "26.0", text);
+        let call = strings(&["-S", &older]);
+        assert_eq!(run_llvm("llvm-strip", &call).unwrap(), 0);
+        assert_eq!(read(&older), [(1, if is_new_llvm { 0 } else { 4 })]);
+        assert_eq!(strip(&strings(&["-Sx", &older])).unwrap(), 0);
+
+        // LLVM refuses the first file, and the second one still changes.
+        let bad = path("bad.dylib");
+        fs::write(&bad, "no program").unwrap();
+        let call = strings(&[&bad, "-r", "-o", &copy]);
+        assert_ne!(run("bitcode_strip", &call).unwrap(), 0);
+        assert!(!Path::new(&copy).exists() && !has_folder_left());
+        let good = library("arm64", "27.0", text);
+        assert_ne!(strip(&strings(&["-Sx", &bad, &good])).unwrap(), 0);
+        assert_eq!(read(&good), [(2, 0)]);
+        strip(&strings(&["-Sx"])).unwrap_err();
+        let missing = path("missing/out.dylib");
+        let call = strings(&["-Sx", &good, "-o", &missing]);
+        let error = strip(&call).unwrap_err().to_string();
+        assert!(error.starts_with(&missing), "{error}");
+        // For a path without the name of a file, there is no folder to work in.
+        let below = out.join("below");
+        fs::create_dir(&below).unwrap();
+        // What the name would be for these paths.
+        let folders = [".below.paron", "..paron"].map(|it| out.join(it));
+        for folder in &folders {
+            fs::create_dir(folder).unwrap();
+        }
+        for output in [".", "..", ""].map(|it| below.join(it)) {
+            let call = strings(&["-Sx", &good, "-o", output.to_str().unwrap()]);
+            let error = strip(&call).unwrap_err().to_string();
+            assert!(error.contains("is not the path of a file"), "{error}");
+        }
+        assert!(folders.iter().all(|it| it.exists()));
+    }
+
+    #[test]
+    fn ios_27_refuses_names_out_of_place_for_its_own_sdk() {
+        let (version_27, version_26) = (27 << 16, 26 << 16 | 0x500);
+        for (command, sdk, names, is_refused) in [
+            (0x32, version_27, 4, true),
+            (0x32, version_27, 8, false),
+            (0x32, version_26, 4, false),
+            (0x24, version_27, 4, true),
+            (0x25, version_27, 4, true),
+            (0x25, version_26, 4, false),
+            (0x2f, version_27, 4, true),
+            (0x30, version_27, 4, true),
+            // Another command.
+            (0x1b, version_27, 4, false),
+        ] {
+            let mut numbers = vec![0xfeed_facf_u32, 0, 0, 6, 2, 48, 0x4, 0];
+            numbers.extend([0x2, 24, 0, 0, names, 0]);
+            // The version of the system comes before the one of the SDK.
+            numbers.extend(match command {
+                0x32 => [command, 24, 2, 17 << 16, sdk, 0],
+                _ => [command, 24, 17 << 16, sdk, 0, 0],
+            });
+            let program: Vec<u8> = numbers.iter().flat_map(|it| it.to_le_bytes()).collect();
+            let found = has_names_out_of_place(&program);
+            assert_eq!(found, is_refused, "{command:#x} {sdk:#x} {names}");
+        }
+    }
+
     #[test]
     fn only_the_swift_symbols_of_a_library_itself_go() {
         let numbers = |all: &[u32]| {
@@ -737,6 +1025,11 @@ mod tests {
         }
         program.extend(numbers(&[2, 1, 0, 3]));
         program.extend(names);
+
+        let mut damaged = program.clone();
+        // A command without a size.
+        damaged[36] = 0;
+        assert_eq!(commands(&damaged), None);
 
         let mut object = program.clone();
         object[24] = 0;
