@@ -346,19 +346,18 @@ impl PbxProject {
             .get(&config_list_id)
             .ok_or(ResolveError::MissingObject(config_list_id))?;
 
-        // As in Xcode, a target without this configuration has its default one.
-        let target_config_id = find_config(&self.objects, config_list, config_name)
-            .or_else(|| {
-                let default = self.default_in(config_list)?;
-                find_config(&self.objects, config_list, &default)
+        // As in Xcode, a target without this configuration, and without the one of the project, has
+        // no settings of its own.
+        let wanted = config_name;
+        let config_name = &self.configuration_or_default(wanted);
+        let mut names = [wanted, config_name].into_iter();
+        let target_config = names.find_map(|it| find_config(&self.objects, config_list, it));
+        let target_config = target_config
+            .map(|id| {
+                let configuration = self.objects.get(id);
+                configuration.ok_or_else(|| ResolveError::MissingObject(id.to_string()))
             })
-            .ok_or_else(|| {
-                ResolveError::UnknownConfiguration(format!("{target_name}/{config_name}"))
-            })?;
-        let target_config = self
-            .objects
-            .get(target_config_id)
-            .ok_or_else(|| ResolveError::MissingObject(target_config_id.to_string()))?;
+            .transpose()?;
 
         // Project-level configuration.
         let project = self.project().ok_or(ResolveError::NoProjectObject)?;
@@ -393,7 +392,7 @@ impl PbxProject {
         // Each level is stronger than the one before: the project, then the
         // target, and for both the `.xcconfig` file under the settings of its own.
         let paths = self.resolve_all_file_paths(&scope.project_dir);
-        for configuration in [project_config, target_config] {
+        for configuration in [Some(project_config), target_config].into_iter().flatten() {
             let reference = configuration.string("baseConfigurationReference");
             // In a synchronized folder, the project names the folder and the file in it.
             let anchor = configuration.string("baseConfigurationReferenceAnchor");
@@ -890,11 +889,14 @@ mod resolver_coverage {
 
     /// As with Xcode 27.2.
     #[test]
-    fn a_target_without_the_configuration_has_its_default_one() {
+    fn a_target_without_the_configuration_has_the_settings_of_the_project() {
         let text = r#"{ objects = {
             A1 = {isa = PBXProject; targets = (T1); buildConfigurationList = L1; };
             L1 = {isa = XCConfigurationList; buildConfigurations = (C1); };
-            C1 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {}; };
+            C1 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {V = project; }; };
+            T2 = {isa = PBXNativeTarget; name = Kit; buildConfigurationList = L3; };
+            L3 = {isa = XCConfigurationList; buildConfigurations = (C4); };
+            C4 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {V = kit; }; };
             T1 = {isa = PBXNativeTarget; name = App; buildConfigurationList = L2; };
             L2 = {isa = XCConfigurationList; buildConfigurations = (C2, C3);
                   defaultConfigurationName = Second; };
@@ -902,11 +904,19 @@ mod resolver_coverage {
             C3 = {isa = XCBuildConfiguration; name = Second; buildSettings = {V = second; }; };
         }; rootObject = A1; }"#;
         let project = PbxProject::parse(text.as_bytes()).expect("parses");
-        let settings = project
-            .resolve_settings_in("App", "Debug", &Scope::default())
-            .expect("resolves");
-        assert_eq!(settings.text("V"), "second");
-        assert_eq!(settings.text("CONFIGURATION"), "Debug");
+        // The project does not have `First`, so this is a build of its default one.
+        for (target, wanted, expected) in [
+            ("App", "Debug", "project"),
+            ("App", "First", "first"),
+            ("App", "Nope", "project"),
+            ("Kit", "Nope", "kit"),
+        ] {
+            let settings = project
+                .resolve_settings_in(target, wanted, &Scope::default())
+                .expect("resolves");
+            assert_eq!(settings.text("V"), expected);
+            assert_eq!(settings.text("CONFIGURATION"), "Debug");
+        }
     }
 
     #[test]

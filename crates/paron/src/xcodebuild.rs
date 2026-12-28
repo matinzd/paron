@@ -495,6 +495,11 @@ fn is_for_action(invocation: &Invocation, target: &SchemeTarget) -> bool {
     }
 }
 
+/// Whether no target that is there is in the scheme.
+fn has_empty_scheme(invocation: &Invocation) -> bool {
+    invocation.scheme().is_some() && targets_of_scheme(invocation).is_empty()
+}
+
 /// The message and the code are the ones of Xcode.
 fn not_configured(invocation: &Invocation) -> Failure {
     let scheme = invocation.scheme.as_deref().unwrap_or_default();
@@ -603,22 +608,15 @@ fn name_of_sdk(written: &str, root: Option<&Path>) -> Option<String> {
     // As in Xcode, a link counts only when it is beside the SDK, such as `iPhoneOS27.2.sdk`.
     let folder = |path: &Path| path.parent()?.canonicalize().ok();
     let is_beside = |(_, sdk): &(_, IosSdk)| folder(&sdk.root) == folder(path);
-    let is_ios = SDKS[0].contains(&platform_of(&name));
-    (!is_ios || sdks.iter().any(is_beside)).then_some(name)
+    sdks.iter().any(is_beside).then_some(name)
 }
 
-/// The name of the SDK in a folder: one of those for iOS that are found, or one for another system.
+/// The name of the SDK in a folder, when it is one of those that are found.
 fn sdk_in(folder: &Path, sdks: &[(&str, IosSdk)]) -> Option<String> {
     let real = folder.canonicalize().ok()?;
     let is_this = |sdk: &IosSdk| sdk.root.canonicalize().is_ok_and(|it| it == real);
-    if let Some((platform, sdk)) = sdks.iter().find(|(_, it)| is_this(it)) {
-        return Some(format!("{platform}{}", sdk.version));
-    }
-    let settings = std::fs::read(real.join("SDKSettings.json")).ok()?;
-    let settings: serde_json::Value = serde_json::from_slice(&settings).ok()?;
-    let name = settings["CanonicalName"].as_str()?;
-    let is_other = family_of(platform_of(name)).is_some_and(|it| it != SDKS[0]);
-    is_other.then(|| name.to_string())
+    let (platform, sdk) = sdks.iter().find(|(_, it)| is_this(it))?;
+    Some(format!("{platform}{}", sdk.version))
 }
 
 /// Read the project of the invocation, and look whether its scheme can be read. Returns the file of
@@ -718,6 +716,11 @@ pub fn run(args: &[String]) -> i32 {
         Action::Version => 0,
         Action::Archive => archive(&project, &invocation),
         Action::Build => build(&project, &invocation),
+        Action::List if has_empty_scheme(&invocation) => {
+            let error = not_configured(&invocation);
+            eprintln!("xcodebuild: error: {error}");
+            error.1
+        }
         Action::List => {
             let mut targets = Vec::new();
             for t in project.targets() {
@@ -821,8 +824,7 @@ fn settings_to_show(
             .map_err(|error| Failure(error.to_string(), EXIT_FAILED))?;
         project = &other.0;
     }
-    let configuration = configuration_of(project, invocation);
-    let configuration = &project.configuration_or_default(&configuration);
+    let configuration = &configuration_of(project, invocation);
     let purpose = Purpose::Build(destination);
     let (scope, _) = scope_of(
         project,
@@ -864,6 +866,7 @@ fn scope_of(
     };
     let settings = project.resolve_settings_in(target, configuration, &scope);
     let settings = settings.map_err(|error| Failure(error.to_string(), EXIT_FAILED))?;
+    let configuration = &settings.configuration;
     let sdk = match purpose {
         Purpose::Build(destination) => {
             sdk_of_build(invocation, &settings, destination)?.to_string()
@@ -979,24 +982,26 @@ struct SchemeTarget {
     is_built: bool,
 }
 
+/// The project and the name of a target that the scheme names. As in Xcode, it is not in the scheme
+/// when it is not there, or when nothing that is open names its project.
+fn find_target(invocation: &Invocation, buildable: &Buildable) -> Option<(PathBuf, String)> {
+    let folder = invocation.scheme_folder();
+    let project = folder.with_file_name(buildable.project.as_ref()?);
+    if !scripts::is_opened(&project, invocation) {
+        return None;
+    }
+    let name = match crate::xcproj::open(&project) {
+        Ok((opened, _)) => buildable.target_in(&opened)?,
+        // The build stops at this project, and says why.
+        Err(_) => buildable.written_name().to_string(),
+    };
+    Some((project, name))
+}
+
 /// The targets of the scheme that are there.
 fn targets_of_scheme(invocation: &Invocation) -> Vec<SchemeTarget> {
-    let folder = invocation.scheme_folder();
     let scheme = invocation.scheme().unwrap_or_default();
-    // As in Xcode, an entry is not in the scheme when its target is not there, or when nothing
-    // that is open names its project.
-    let find = |buildable: &Buildable| {
-        let project = folder.with_file_name(buildable.project.as_ref()?);
-        if !scripts::is_opened(&project, invocation) {
-            return None;
-        }
-        let name = match crate::xcproj::open(&project) {
-            Ok((opened, _)) => buildable.target_in(&opened)?,
-            // The build stops at this project, and says why.
-            Err(_) => buildable.written_name().to_string(),
-        };
-        Some((project, name))
-    };
+    let find = |buildable: &Buildable| find_target(invocation, buildable);
     let targets = scheme.build_entries.iter().filter_map(|entry| {
         let (project, name) = find(&entry.buildable)?;
         Some(SchemeTarget {
@@ -1008,14 +1013,18 @@ fn targets_of_scheme(invocation: &Invocation) -> Vec<SchemeTarget> {
         })
     });
     let mut targets: Vec<_> = targets.collect();
-    if let Some((project, name)) = scheme.launched.as_ref().and_then(find) {
+    // An archive also has the app of the Profile action.
+    for (buildable, is_started) in [(&scheme.launched, true), (&scheme.profiled, false)] {
+        let Some((project, name)) = buildable.as_ref().and_then(find) else {
+            continue;
+        };
         let is_this = |it: &&mut SchemeTarget| it.name == name && it.project == project;
         match targets.iter_mut().find(is_this) {
-            Some(entry) => entry.is_for_running = true,
+            Some(entry) => entry.is_for_running |= is_started,
             None => targets.push(SchemeTarget {
                 project,
                 name,
-                is_for_running: true,
+                is_for_running: is_started,
                 is_for_archiving: true,
                 is_built: true,
             }),
@@ -1120,7 +1129,6 @@ fn settings_of_build(
             ..Scope::default()
         };
         let configuration = configuration_of(project, invocation);
-        let configuration = project.configuration_or_default(&configuration);
         let settings = project.resolve_settings_in(target, &configuration, &scope);
         settings.map_err(|error| failed(error.to_string()))
     };
@@ -1128,14 +1136,23 @@ fn settings_of_build(
     targets.map(|(folder, it)| settings(folder, it)).collect()
 }
 
-/// The platform that Swift Build builds a target for.
+/// The platform that Swift Build builds a target for. One that makes no product, such as an
+/// aggregate target, needs none.
 fn sdk_of_build(
     invocation: &Invocation,
     settings: &ResolvedSettings,
     destination: Destination,
 ) -> Result<&'static str, Failure> {
     let sdk = sdk_of(invocation, settings, destination);
-    let sdk = SDKS[0].into_iter().find(|it| *it == sdk).ok_or(sdk);
+    let [device, simulator] = SDKS[0];
+    let needs_none = ["", "auto"].contains(&settings.text("SDKROOT"))
+        && settings.text("PRODUCT_TYPE").is_empty()
+        && invocation.sdk().is_none();
+    let sdk = match SDKS[0].into_iter().find(|it| *it == sdk) {
+        None if !needs_none => Err(sdk),
+        None if destination == Destination::Platform(simulator) => Ok(simulator),
+        found => Ok(found.unwrap_or(device)),
+    };
     sdk.map_err(|sdk| {
         let target = &settings.target;
         let message =
@@ -1150,10 +1167,6 @@ fn check_systems(
     invocation: &Invocation,
     targets: &[(PathBuf, String)],
 ) -> Result<Destination, Failure> {
-    if invocation.destination_sdk.as_deref() == Some("macosx") {
-        let message = "paron builds only for iOS, not for the platform 'macOS' of -destination";
-        return Err(Failure(message.to_string(), EXIT_DESTINATION));
-    }
     let destination = Destination::of(project, invocation, targets)?;
     // The build reports settings that cannot be read, because a script can still write them.
     let settings = settings_before_scripts(project, invocation, targets);
@@ -1206,7 +1219,7 @@ fn is_simulator(platform: &str) -> bool {
     family_of(platform).is_some_and(|it| it[0] != platform)
 }
 
-/// What a build is for. `-destination` says it, or the first target.
+/// What a build is for. `-destination` says it, or the targets.
 ///
 /// These rules and those of [`sdk_of`] are the ones of Xcode 27.2, except that a target for iOS and
 /// for macOS is for iOS here. `fixtures/Schemes/platforms-of-xcode.txt` has what Xcode does.
@@ -1218,18 +1231,27 @@ enum Destination {
 }
 
 impl Destination {
-    /// Fails when no target can have the `-destination`.
+    /// As in Xcode, the target that the Run action of the scheme starts decides alone. Fails when
+    /// no target can have the `-destination`.
     fn of(
         project: &PbxProject,
         invocation: &Invocation,
         targets: &[(PathBuf, String)],
     ) -> Result<Destination, Failure> {
-        let Some(destination) = invocation.destination_for_ios() else {
-            let first = settings_before_scripts(project, invocation, &targets[..1]).swap_remove(0);
-            let of_first = first.map(|it| Destination::of_target(invocation, &it));
-            return Ok(of_first.unwrap_or(Destination::DeviceOrMac));
-        };
+        if invocation.destination_sdk.as_deref() == Some("macosx")
+            && invocation.action != Action::Clean
+        {
+            let message = "paron builds only for iOS, not for the platform 'macOS' of -destination";
+            return Err(Failure(message.to_string(), EXIT_DESTINATION));
+        }
+        let started = invocation.used_scheme().and_then(|it| it.launched);
+        let started = started.and_then(|it| find_target(invocation, &it));
+        let targets = started.as_ref().map_or(targets, std::slice::from_ref);
         let settings = settings_before_scripts(project, invocation, targets);
+        let Some(destination) = invocation.destination_for_ios() else {
+            let settings = settings.iter().flatten();
+            return Ok(Destination::of_targets(invocation, settings));
+        };
         // One that cannot be read could have it.
         let can_have = |it: &Result<_, _>| {
             it.as_ref()
@@ -1256,12 +1278,29 @@ impl Destination {
         }
     }
 
-    /// Without a `-destination`.
+    /// Without a `-destination`. One target for a device is enough for a device.
+    fn of_targets<'a>(
+        invocation: &Invocation,
+        targets: impl Iterator<Item = &'a ResolvedSettings>,
+    ) -> Destination {
+        let [device, simulator] = SDKS[0].map(Destination::Platform);
+        let own: Vec<_> = targets
+            .map(|it| Destination::of_target(invocation, it))
+            .collect();
+        let mut for_ios = [Destination::DeviceOrMac, device, simulator].into_iter();
+        let found = for_ios.find(|it| own.contains(it));
+        let found = found.or_else(|| own.first().copied());
+        found.unwrap_or(Destination::DeviceOrMac)
+    }
+
     fn of_target(invocation: &Invocation, settings: &ResolvedSettings) -> Destination {
         let [written, named] = written_sdks(invocation, settings);
         let platforms = platforms_of(settings, &written);
         let has = |it: &[&str; 2]| it.iter().any(|it| platforms.contains(it));
-        let [device, simulator] = SDKS.into_iter().find(has).unwrap_or(["macosx", "macosx"]);
+        let family = SDKS.into_iter().find(has);
+        // Nothing starts a driver, so it is for the Mac here.
+        let family = family.filter(|it| it[0] != "driverkit");
+        let [device, simulator] = family.unwrap_or(["macosx", "macosx"]);
         if [&written, &named]
             .map(|it| platform_of(it))
             .contains(&simulator)
@@ -1321,6 +1360,12 @@ fn sdk_of(
         // What Xcode does not know is the Mac to it.
         None => "macosx",
     };
+    // The one that the project says for a device is also the one of the simulator.
+    let with_version = |platform: &str| {
+        let is_same = family_of(platform) == family_of(platform_of(own));
+        let version = &own[platform_of(own).len()..];
+        format!("{platform}{}", if is_same { version } else { "" })
+    };
     let platform = match destination {
         Destination::DeviceOrMac if platforms.contains(&SDKS[0][0]) => {
             return SDKS[0][0].to_string();
@@ -1333,7 +1378,10 @@ fn sdk_of(
         let is_own = platform == platform_of(&named);
         let is_refused = is_simulator(platform_of(&written))
             && family_of(platform) == Some([platform, platform_of(&written)]);
-        return if is_own || is_refused { own } else { platform }.to_string();
+        return match is_own || is_refused {
+            true => own.to_string(),
+            false => with_version(platform),
+        };
     }
     if platform == "macosx" || invocation.sdk().is_some() {
         return own.to_string();
@@ -1348,7 +1396,7 @@ fn sdk_of(
     } else {
         same.next()
     };
-    same.unwrap_or(&own).to_string()
+    same.map_or_else(|| own.to_string(), |it| with_version(it))
 }
 
 fn perform_build(
@@ -1917,7 +1965,11 @@ mod tests {
     }
 
     fn target_with(sdk: &str, platforms: &str) -> ResolvedSettings {
-        let settings = [("SDKROOT", sdk), ("SUPPORTED_PLATFORMS", platforms)];
+        let settings = [
+            ("SDKROOT", sdk),
+            ("SUPPORTED_PLATFORMS", platforms),
+            ("PRODUCT_TYPE", "com.apple.product-type.application"),
+        ];
         let settings = settings.map(|(name, value)| (name.to_string(), value.to_string()));
         ResolvedSettings {
             settings: BTreeMap::from(settings),
@@ -1993,6 +2045,32 @@ mod tests {
         assert!(count > 25_000, "{count}");
     }
 
+    /// As in Xcode 27.2, except that it takes the Mac when a target can be for it.
+    #[test]
+    fn one_target_for_a_device_is_enough() {
+        let invocation = parse(&args(&["-project", "A", "-scheme", "S"])).unwrap();
+        let [device, simulator] = SDKS[0].map(Destination::Platform);
+        let app = ("iphoneos", "");
+        let for_simulator = ("iphonesimulator", "");
+        let auto = ("auto", "iphoneos iphonesimulator");
+        let tv = ("appletvos", "");
+        let nothing = ("", "");
+        for (targets, expected) in [
+            (&[for_simulator, app][..], Destination::DeviceOrMac),
+            (&[auto, app], Destination::DeviceOrMac),
+            (&[for_simulator, auto], device),
+            (&[tv, for_simulator], simulator),
+            (&[nothing, for_simulator], simulator),
+            (&[nothing, app], Destination::DeviceOrMac),
+            (&[tv], Destination::Platform("appletvos")),
+            (&[("driverkit", "")], Destination::Platform("macosx")),
+        ] {
+            let settings: Vec<_> = targets.iter().map(|(a, b)| target_with(a, b)).collect();
+            let found = Destination::of_targets(&invocation, settings.iter());
+            assert_eq!(found, expected, "{targets:?}");
+        }
+    }
+
     #[test]
     fn a_target_for_more_systems_is_for_ios() {
         let invocation = parse(&args(&["-project", "A", "-scheme", "S"])).unwrap();
@@ -2022,6 +2100,9 @@ mod tests {
             let sdk = sdk_of(&invocation, &target_with("auto", platforms), device);
             assert_eq!(sdk, expected, "{platforms}");
         }
+        let simulator = Destination::Platform("iphonesimulator");
+        let sdk = sdk_of(&invocation, &target_with("appletvos27.2", ""), simulator);
+        assert_eq!(sdk, "appletvsimulator27.2");
         assert_eq!(of("MacOSX", ""), "macosx");
     }
 
@@ -2060,6 +2141,17 @@ mod tests {
             );
             assert_eq!(error, Failure(message, EXIT_USAGE), "{written} {options:?}");
         }
+        // A target without a product does not need a system.
+        let mut target = target_with("", "");
+        target.settings.remove("PRODUCT_TYPE");
+        let invocation = parse(&args(&["-project", "A", "-scheme", "S"])).unwrap();
+        for (destination, expected) in [
+            (Destination::Platform("iphonesimulator"), "iphonesimulator"),
+            (Destination::DeviceOrMac, "iphoneos"),
+        ] {
+            let sdk = sdk_of_build(&invocation, &target, destination);
+            assert_eq!(sdk, Ok(expected));
+        }
     }
 
     #[test]
@@ -2067,7 +2159,7 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("paron_sdk_{}", std::process::id()));
         let sdk = folder.join("iPhoneOS.sdk");
         std::fs::create_dir_all(&sdk).unwrap();
-        std::fs::create_dir_all(folder.join("other/MacOSX.sdk")).unwrap();
+        std::fs::create_dir_all(folder.join("other")).unwrap();
         let name = |of: &Path| name_of_sdk(&of.display().to_string(), Some(&sdk));
         assert_eq!(name(&sdk), None);
         let settings = r#"{"CanonicalName": "iphoneos27.2", "DisplayName": "iOS 27.2"}"#;
@@ -2087,13 +2179,6 @@ mod tests {
         // A folder that is not the SDK that is found is not one for iOS.
         std::fs::write(folder.join("other/SDKSettings.json"), settings).unwrap();
         assert_eq!(name(&folder.join("other")), None);
-        let mac = folder.join("other/MacOSX.sdk");
-        std::fs::write(
-            mac.join("SDKSettings.json"),
-            r#"{"CanonicalName": "macosx27.2"}"#,
-        )
-        .unwrap();
-        assert_eq!(name(&mac).as_deref(), Some("macosx27.2"));
         std::fs::remove_dir_all(&folder).unwrap();
         for (written, expected) in [
             ("", Some("macosx")),
@@ -2114,10 +2199,10 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("paron_launched_{}", std::process::id()));
         let schemes = folder.join("App.xcodeproj/xcshareddata/xcschemes");
         std::fs::create_dir_all(&schemes).unwrap();
-        let text = |entries: &[(&str, &str)], launched: &str| {
+        let text = |entries: &[(&str, &str)], launched: &str, profiled: &str| {
             let reference = |target: &str| {
                 format!(
-                    "<BuildableReference BlueprintName=\"{target}\" \
+                    "<BuildableReference BuildableIdentifier=\"primary\" BlueprintName=\"{target}\" \
                      ReferencedContainer=\"container:App.xcodeproj\"/>"
                 )
             };
@@ -2129,17 +2214,17 @@ mod tests {
                 format!("<BuildActionEntry {actions}>{target}</BuildActionEntry>")
             });
             let entries: String = entries.collect();
-            let launched = match launched {
+            let [launched, profiled] = [launched, profiled].map(|name| match name {
                 "" => String::new(),
                 name => {
                     let target = reference(name);
                     format!("<BuildableProductRunnable>{target}</BuildableProductRunnable>")
                 }
-            };
+            });
             format!(
                 "<Scheme><BuildAction><BuildActionEntries>{entries}</BuildActionEntries>\
                  </BuildAction><LaunchAction buildConfiguration=\"Debug\">{launched}\
-                 </LaunchAction></Scheme>"
+                 </LaunchAction><ProfileAction>{profiled}</ProfileAction></Scheme>"
             )
         };
         let path = folder.join("App.xcodeproj");
@@ -2151,22 +2236,30 @@ mod tests {
         std::fs::write(path.join("project.pbxproj"), project).unwrap();
         let (project, _) = crate::xcproj::open(&path).unwrap();
         let path = path.to_str().unwrap();
-        for (entries, launched, build, archive) in [
-            (&[][..], "App", &["App"][..], &["App"][..]),
-            (&[], "", &[], &[]),
+        for (entries, launched, profiled, build, archive) in [
+            (&[][..], "App", "", &["App"][..], &["App"][..]),
+            (&[], "", "", &[], &[]),
+            // Only an archive has the app of the Profile action.
+            (&[("Tool", "YES")], "", "App", &["Tool"], &["Tool", "App"]),
+            (&[("App", "NO")], "Tool", "App", &["Tool"], &["Tool"]),
             (
                 &[("Tool", "YES")],
                 "App",
+                "",
                 &["Tool", "App"],
                 &["Tool", "App"],
             ),
-            (&[("Tool", "NO")], "App", &["App"], &["App"]),
-            (&[("App", "NO")], "App", &["App"], &[]),
-            (&[("App", "NO")], "", &[], &[]),
-            (&[("Gone", "YES")], "App", &["App"], &["App"]),
-            (&[("Tool", "NO")], "Gone", &[], &[]),
+            (&[("Tool", "NO")], "App", "", &["App"], &["App"]),
+            (&[("App", "NO")], "App", "", &["App"], &[]),
+            (&[("App", "NO")], "", "", &[], &[]),
+            (&[("Gone", "YES")], "App", "", &["App"], &["App"]),
+            (&[("Tool", "NO")], "Gone", "", &[], &[]),
         ] {
-            std::fs::write(schemes.join("S.xcscheme"), text(entries, launched)).unwrap();
+            std::fs::write(
+                schemes.join("S.xcscheme"),
+                text(entries, launched, profiled),
+            )
+            .unwrap();
             for (action, expected) in [("build", build), ("clean", build), ("archive", archive)] {
                 let list = args(&[action, "-project", path, "-scheme", "S"]);
                 let targets = targets_of(&project, &parse(&list).unwrap());
@@ -2177,7 +2270,10 @@ mod tests {
                         Vec::new()
                     }
                 };
-                assert_eq!(targets, expected, "{entries:?} {launched} {action}");
+                assert_eq!(
+                    targets, expected,
+                    "{entries:?} {launched} {profiled} {action}"
+                );
             }
         }
         std::fs::remove_dir_all(&folder).unwrap();
@@ -2257,7 +2353,7 @@ mod tests {
         let entry = |target: &str, running: &str, archiving: &str| {
             format!(
                 "<BuildActionEntry buildForRunning=\"{running}\" buildForArchiving=\"{archiving}\">\
-                 <BuildableReference BlueprintName=\"{target}\" \
+                 <BuildableReference BuildableIdentifier=\"primary\" BlueprintName=\"{target}\" \
                  ReferencedContainer=\"container:App.xcodeproj\"/></BuildActionEntry>"
             )
         };

@@ -678,7 +678,7 @@ fn a_script_before_an_archive_can_change_the_app() {
     copy_example("HelloiOS", &out.join("HelloiOS"));
     let schemes = project.join("xcshareddata/xcschemes");
     std::fs::create_dir_all(&schemes).unwrap();
-    let target = "<BuildableReference BlueprintName = \"HelloiOS\" \
+    let target = "<BuildableReference BuildableIdentifier=\"primary\" BlueprintName = \"HelloiOS\" \
                   ReferencedContainer = \"container:HelloiOS.xcodeproj\"/>";
     let script = "echo '&lt;plist&gt;&lt;dict&gt;&lt;key&gt;CFBundleShortVersionString&lt;/key&gt;\
                   &lt;string&gt;9.8.7&lt;/string&gt;&lt;/dict&gt;&lt;/plist&gt;' \

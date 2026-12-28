@@ -339,7 +339,8 @@ fn a_file_that_is_missing_can_come_from_a_script_of_the_scheme() {
     let report = |list: &str| {
         let text = format!(
             "<Scheme><BuildAction><{list}>{action}</{list}><BuildActionEntries><BuildActionEntry>\
-             <BuildableReference BlueprintName=\"App\" ReferencedContainer=\"container:App.xcodeproj\"/>\
+             <BuildableReference BuildableIdentifier=\"primary\" BlueprintName=\"App\" \
+             ReferencedContainer=\"container:App.xcodeproj\"/>\
              </BuildActionEntry></BuildActionEntries></BuildAction></Scheme>"
         );
         std::fs::write(schemes.join("App.xcscheme"), text).unwrap();
@@ -358,6 +359,18 @@ fn a_file_that_is_missing_can_come_from_a_script_of_the_scheme() {
     let (code, text, error) = report("PostActions");
     assert_eq!(code, Some(65));
     assert!((text + &error).contains("Made.xcconfig"));
+}
+
+/// The same code as a build.
+#[test]
+fn a_check_for_a_mac_stops() {
+    let folder = temporary("destination");
+    let project = project(&folder, &[], "");
+    let of_mac = ["-destination", "platform=macOS"];
+    let arguments = ["-project", project.to_str().unwrap(), "-scheme", "App"];
+    let (code, _, error) = check(&[&arguments[..], &of_mac].concat());
+    assert_eq!(code, Some(70), "{error}");
+    assert!(error.contains("not for the platform 'macOS'"), "{error}");
 }
 
 #[test]

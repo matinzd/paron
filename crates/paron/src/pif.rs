@@ -670,6 +670,17 @@ impl<'a> Writer<'a> {
             }
         };
         let (mut configurations, default) = self.configurations(target)?;
+        // Swift Build takes another one of the target when it does not have the one of the build.
+        // With Xcode, such a target has only the settings of the project.
+        for missing in self.project().configuration_names() {
+            if !configurations.iter().any(|it| it["name"] == *missing) {
+                configurations.push(json!({
+                    "guid": self.guid(&format!("{}/{missing}", target.id)),
+                    "name": missing,
+                    "buildSettings": {},
+                }));
+            }
+        }
         let folder_files = self.folder_files(target)?;
         for configuration in &mut configurations {
             if kind == "standard" {
@@ -1783,6 +1794,33 @@ mod tests {
             assert_eq!(warnings.len(), 1, "{warnings:?}");
             assert!(warnings[0].contains("Src/Note.txt: the project calls this file note.txt"));
         }
+    }
+
+    /// Each target has the configurations of its project, also without settings.
+    #[test]
+    fn a_target_without_a_configuration_has_an_empty_one() {
+        let project = project_with(
+            "no_configuration",
+            r#"P = {isa = PBXProject; mainGroup = G; targets = (T); buildConfigurationList = L0; };
+            G = {isa = PBXGroup; children = (); sourceTree = "<group>"; };
+            T = {isa = PBXAggregateTarget; name = All; buildConfigurationList = L; };
+            L0 = {isa = XCConfigurationList; buildConfigurations = (C0); };
+            C0 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {}; };
+            L = {isa = XCConfigurationList; buildConfigurations = (C); };
+            C = {isa = XCBuildConfiguration; name = Own; buildSettings = {V = own; }; };"#,
+            &[],
+        );
+        let list = read(&project, None, &Scope::default()).unwrap().objects;
+        let described = projects(&list).into_values().next().unwrap();
+        let all = &described["targets"][0]["buildConfigurations"];
+        let all = all.as_array().unwrap().iter();
+        let all: Vec<_> = all.map(|it| (&it["name"], &it["buildSettings"])).collect();
+        let expected = [
+            (&json!("Own"), &json!({"V": "own"})),
+            (&json!("Debug"), &json!({})),
+        ];
+        assert_eq!(all, expected);
+        std::fs::remove_dir_all(project.parent().unwrap()).unwrap();
     }
 
     #[test]

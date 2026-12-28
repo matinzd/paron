@@ -347,9 +347,13 @@ fn started_by(action: &Element) -> Option<Buildable> {
     buildable_in(runnable).filter(|_| is_target)
 }
 
-/// The target that the `<BuildableReference>` in an element names.
+/// The target that the `<BuildableReference>` in an element names. Xcode uses only one that is
+/// `primary`, and writes no other.
 fn buildable_in(element: &Element) -> Option<Buildable> {
     let reference = element.child("BuildableReference")?;
+    if reference.attribute("BuildableIdentifier") != Some("primary") {
+        return None;
+    }
     let project = reference.attribute("ReferencedContainer");
     let project = project.and_then(|it| it.split_once(':'));
     let identifier = reference.attribute("BlueprintIdentifier");
@@ -468,7 +472,8 @@ mod tests {
         let one = action(
             "ShellScriptAction",
             "<ActionContent title = \"One\" scriptText = \"a &amp;&amp; b&#10;c\nd\">\
-             <EnvironmentBuildable><BuildableReference BlueprintName = \"App\" \
+             <EnvironmentBuildable><BuildableReference \
+             BuildableIdentifier=\"primary\" BlueprintName = \"App\" \
              BlueprintIdentifier = \"AAAA\" ReferencedContainer = \"container:App.xcodeproj\"/></EnvironmentBuildable>\
              </ActionContent>",
         );
@@ -593,13 +598,15 @@ mod tests {
         let project = PbxProject::parse(text.as_bytes()).unwrap();
         let entries = ["App", "Clip", "Tool", "Kit"].map(|name| {
             format!(
-                "<BuildActionEntry><BuildableReference BlueprintName=\"{name}\" \
+                "<BuildActionEntry><BuildableReference BuildableIdentifier=\"primary\" \
+                 BlueprintName=\"{name}\" \
                  ReferencedContainer=\"container:App.xcodeproj\"/></BuildActionEntry>"
             )
         });
         let starts = |action: &str, name: &str| {
             format!(
-                "<{action}><BuildableProductRunnable><BuildableReference BlueprintName=\"{name}\" \
+                "<{action}><BuildableProductRunnable><BuildableReference \
+                 BuildableIdentifier=\"primary\" BlueprintName=\"{name}\" \
                  ReferencedContainer=\"container:App.xcodeproj\"/></BuildableProductRunnable></{action}>"
             )
         };
@@ -909,10 +916,21 @@ mod coverage {
 
     /// As with Xcode 27.2.
     #[test]
+    fn only_a_primary_reference_names_a_target() {
+        let other = TRICKY.replace("primary", "secondary");
+        assert!(!parse(TRICKY, "Tricky").unwrap().build_entries.is_empty());
+        assert!(parse(&other, "Tricky").unwrap().build_entries.is_empty());
+    }
+
+    /// As with Xcode 27.2.
+    #[test]
     fn the_last_runnable_counts() {
         let started = |runnables: &[(&str, &str)]| {
             let runnable = |(kind, target): &(&str, &str)| {
-                format!("<{kind}><BuildableReference BlueprintName=\"{target}\"/></{kind}>")
+                format!(
+                    "<{kind}><BuildableReference BuildableIdentifier=\"primary\" \
+                     BlueprintName=\"{target}\"/></{kind}>"
+                )
             };
             let runnables: String = runnables.iter().map(runnable).collect();
             let text = format!("<Scheme><LaunchAction>{runnables}</LaunchAction></Scheme>");

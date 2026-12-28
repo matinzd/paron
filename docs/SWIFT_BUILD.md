@@ -205,9 +205,11 @@ A scheme can have scripts before and after its build and its archive. `paron` ru
 * **Environment.** A script gets the settings of the target that the scheme names for it, as
   `-showBuildSettings` shows them, so fewer than with Xcode: `PROJECT_DERIVED_FILE_DIR` is not there,
   and the tools of Xcode are not at the front of `PATH`. They are read one time, before the first
-  script. For a target that is not for iOS, `PLATFORM_DIR` is not there, and `SDK_NAME` and
-  `SDK_VERSION` are there only if the project or `-sdk` says the version. A target that is not there
-  gives no settings, with a warning. So does a project that is not in the project or workspace that
+  script. When the project does not have the configuration, they are those of its default one, as in
+  the build. In Xcode, a script then gets those of the configuration that its target has. For a
+  target that is not for iOS, `PLATFORM_DIR` is not there, and `SDK_NAME` and `SDK_VERSION` are there
+  only if the project or `-sdk` says the version. A target that is not there gives no settings, with
+  a warning. So does a project that is not in the project or workspace that
   this opens. `SCHEME_NAME`, `SCHEME_ACTION_NAME`, `WORKSPACE_PATH` and, after an archive,
   `ARCHIVE_PATH` and its folders are there too. The variables about the device, such as
   `DEVICE_NAME`, are not.
@@ -221,17 +223,21 @@ The scripts of the other actions, such as Run and Test, do not run.
 A build has the targets of the scheme that are for running, and the app that its Run action starts. If
 there is none, such as in a scheme for tests, `paron` builds the first target. Xcode stops.
 
-A target has the platform that Xcode chooses for it, with these differences:
+As with Xcode, the app that the Run action starts decides the platform alone. Each target has the
+platform that Xcode chooses for it, with these differences:
 
-* **More than one system.** When iOS is one of them, `paron` builds for iOS, and the scripts get the
-  settings for it. Without `-destination`, Xcode can choose the Mac.
-* **Not for iOS.** `paron build` stops before the scripts when a target or `-sdk` is for another
-  system. It also stops with `-destination 'platform=macOS'`, where Xcode builds an app for iOS that can
-  run on a Mac.
+* **Without `-destination`**, Xcode takes the Mac when a target can be for it: an app that is also for
+  macOS, a framework, or a target without a product. `paron` takes a device, or the simulator when no
+  target is for a device, and the scripts get the settings for it.
+* **Not for iOS.** `paron build` stops before the scripts when a target or `-sdk` is for another system.
+  It also stops with `-destination 'platform=macOS'`, where Xcode builds an app for iOS that can run on
+  a Mac. `clean` does not stop for these. When the scheme has a target for another
+  system, or with this destination, the scripts of a `clean` can get another platform than with Xcode.
 * **For a script** of a target that is not for iOS, but for more than one other system, `paron` takes
-  the Mac or the first of them. Xcode takes one by an order of its own.
-* **`-sdk`** for another system is checked only by its name, not by its version. A folder for iOS must
-  be the SDK that `paron` uses.
+  the Mac or the first of them. Xcode takes one by an order of its own. When `SUPPORTED_PLATFORMS`
+  has only names that are not platforms, Xcode takes the Mac, and `paron` takes `SDKROOT`.
+* **`-sdk`** for another system is checked only by its name, not by its version. A folder must be the
+  SDK for iOS that `paron` uses. In `SDKROOT`, another folder counts as the SDK for the Mac.
 * **No target has the platform of `-destination`.** The build stops, as in Xcode, but the message has
   no list of the devices.
 

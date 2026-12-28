@@ -266,7 +266,8 @@ fn a_scheme_runs_its_scripts_before_and_after() {
         let target = match target {
             "" => String::new(),
             _ => format!(
-                "<EnvironmentBuildable><BuildableReference BlueprintName = \"{target}\" \
+                "<EnvironmentBuildable><BuildableReference \
+                 BuildableIdentifier=\"primary\" BlueprintName = \"{target}\" \
                  BlueprintIdentifier = \"6BFD88639D005F6C34CDE519\" ReferencedContainer = \"container:HelloiOS.xcodeproj\"/></EnvironmentBuildable>"
             ),
         };
@@ -283,8 +284,8 @@ fn a_scheme_runs_its_scripts_before_and_after() {
     let write_all = |name: &str, before: &str, after: &str, options: &str| {
         let text = format!(
             "<Scheme><BuildAction {options}><PreActions>{before}</PreActions><PostActions>{after}\
-             </PostActions><BuildActionEntries><BuildActionEntry><BuildableReference \
-             BlueprintName = \"HelloiOS\" ReferencedContainer = \"container:HelloiOS.xcodeproj\"/>\
+             </PostActions><BuildActionEntries><BuildActionEntry>\
+             <BuildableReference BuildableIdentifier=\"primary\" BlueprintName = \"HelloiOS\" ReferencedContainer = \"container:HelloiOS.xcodeproj\"/>\
              </BuildActionEntry></BuildActionEntries></BuildAction></Scheme>"
         );
         std::fs::write(schemes.join(format!("{name}.xcscheme")), text).expect("a scheme");
@@ -392,12 +393,17 @@ fn a_scheme_runs_its_scripts_before_and_after() {
     let text = std::fs::read_to_string(project.join("project.pbxproj")).expect("a project");
     let targets: String = [
         ("Gen", "Aggregate", "iphoneos"),
+        ("Agg", "Aggregate", "auto"),
         ("Mac", "Native", "MacOSX"),
         ("TV", "Native", "appletvos"),
     ]
     .map(|(name, kind, sdk)| {
+        let product = match kind {
+            "Native" => "productType = \"com.apple.product-type.tool\";",
+            _ => "",
+        };
         format!(
-            "{name} = {{isa = PBX{kind}Target; name = {name}; buildConfigurationList = \
+            "{name} = {{isa = PBX{kind}Target; name = {name}; {product} buildConfigurationList = \
                  {name}0; }}; {name}0 = {{isa = XCConfigurationList; buildConfigurations = \
                  ({name}1); }}; {name}1 = {{isa = XCBuildConfiguration; name = Debug; \
                  buildSettings = {{SDKROOT = {sdk}; }}; }};"
@@ -448,7 +454,7 @@ fn a_scheme_runs_its_scripts_before_and_after() {
     ];
     write_all("Targets", &before.concat(), "", "");
     let (code, log, text) = run("clean", "Targets");
-    let expected = "Gen Debug-iphoneos\nMac Debug\nHelloiOS Debug-iphoneosmh_executeHelloiOS\n \n \n \n \n\
+    let expected = "Gen Debug-iphoneos\nMac Debugmh_executeMac\nHelloiOS Debug-iphoneosmh_executeHelloiOS\n \n \n \n \n\
                     Other Release\nmacosx.\nappletvos.3\n";
     assert_eq!((code, log.as_str()), (Some(0), expected), "{text}");
     assert!(text.contains("there is no target 'Any'"), "{text}");
@@ -460,9 +466,11 @@ fn a_scheme_runs_its_scripts_before_and_after() {
     // The ID also finds the target to build.
     let scheme = schemes.join("Good.xcscheme");
     let text = std::fs::read_to_string(&scheme).expect("a scheme");
-    let name = "<BuildActionEntry><BuildableReference BlueprintName = \"HelloiOS\"";
+    let name = "<BuildActionEntry><BuildableReference BuildableIdentifier=\"primary\" \
+                BlueprintName = \"HelloiOS\"";
     for new in [own.to_string(), format!("{own} BlueprintName = \"Old\"")] {
-        let new = format!("<BuildActionEntry><BuildableReference {new}");
+        let new =
+            format!("<BuildActionEntry><BuildableReference BuildableIdentifier=\"primary\" {new}");
         std::fs::write(&scheme, text.replace(name, &new)).expect("a scheme");
         let (code, _, text) = run("-showBuildSettings", "Good");
         assert_eq!(code, Some(0), "{text}");
@@ -476,7 +484,7 @@ fn a_scheme_runs_its_scripts_before_and_after() {
         (made, "Gen"),
     ] {
         let new = format!(
-            "<BuildActionEntry><BuildableReference {before} \
+            "<BuildActionEntry><BuildableReference BuildableIdentifier=\"primary\" {before} \
              ReferencedContainer = \"container:HelloiOS.xcodeproj\"/></BuildActionEntry>"
         );
         let new = text.replace("<BuildActionEntry>", &format!("{new}<BuildActionEntry>"));
@@ -492,7 +500,8 @@ fn a_scheme_runs_its_scripts_before_and_after() {
     let for_nothing = "<BuildActionEntry buildForRunning = \"NO\" buildForTesting = \"NO\" \
                        buildForProfiling = \"NO\" buildForArchiving = \"NO\" \
                        buildForAnalyzing = \"NO\">";
-    let gone = "<BuildActionEntry><BuildableReference BlueprintName = \"Gone\"";
+    let gone = "<BuildActionEntry><BuildableReference BuildableIdentifier=\"primary\" \
+                BlueprintName = \"Gone\"";
     let entry_of =
         |project| format!("{name} ReferencedContainer = \"container:{project}.xcodeproj\"");
     for (old, new, action, called) in [
@@ -530,7 +539,8 @@ fn a_scheme_runs_its_scripts_before_and_after() {
     let (_, _, errors) = run("build", "Good");
     assert!(errors.contains("/nowhere has no Swift Build"), "{errors}");
     // Each target counts, not only the first one. No script runs.
-    let mac = "<BuildActionEntry><BuildableReference BlueprintName = \"Mac\" \
+    let mac = "<BuildActionEntry><BuildableReference BuildableIdentifier=\"primary\" \
+               BlueprintName = \"Mac\" \
                ReferencedContainer = \"container:HelloiOS.xcodeproj\"/></BuildActionEntry>\
                </BuildActionEntries>";
     let more = text_of_good.replace("</BuildActionEntries>", mac);
@@ -565,6 +575,27 @@ fn a_scheme_runs_its_scripts_before_and_after() {
     std::fs::write(&scheme, only_mac).expect("a scheme");
     let (code, errors) = clean();
     assert_eq!(code, Some(70), "{errors}");
+    // The app of the Run action decides alone.
+    let run_mac = format!(
+        "</BuildAction><LaunchAction><BuildableProductRunnable>{}</BuildableProductRunnable>\
+         </LaunchAction>",
+        "<BuildableReference BuildableIdentifier=\"primary\" BlueprintName = \"Mac\" \
+         ReferencedContainer = \"container:HelloiOS.xcodeproj\"/>"
+    );
+    let started = text_of_good.replace("</BuildAction>", &run_mac);
+    std::fs::write(&scheme, started).expect("a scheme");
+    let (code, errors) = clean();
+    assert_eq!(code, Some(70), "{errors}");
+    // A target that makes no product stops nothing
+    let aggregate = mac.replace("\"Mac\"", "\"Agg\"");
+    let more = text_of_good.replace("</BuildActionEntries>", &aggregate);
+    std::fs::write(&scheme, more).expect("a scheme");
+    let (_, log, errors) = run("build", "Good");
+    assert!(errors.contains("/nowhere has no Swift Build"), "{errors}");
+    assert!(log.starts_with("1 "), "{log}");
+    std::fs::write(&scheme, "<Scheme></Scheme>").expect("a scheme");
+    let (code, _, errors) = run("-list", "Good");
+    assert_eq!(code, Some(66), "{errors}");
     // No warning for a script that does not run.
     let after = of("HelloiOS.xcodeproj", "Gone.xcodeproj");
     write_all("Stopped", &action("Bad", "exit 1", ""), &after, "");

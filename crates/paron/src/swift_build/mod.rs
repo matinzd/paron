@@ -553,12 +553,11 @@ fn settings_of_targets<'a>(
         };
         let own = project["targets"].as_array().map_or(&[][..], Vec::as_slice);
         let targets = contents(objects, "target").filter(|it| own.contains(&it["signature"]));
-        let configuration = file.configuration_or_default(configuration);
         // Swift Build reports what it cannot read.
         all.extend(targets.filter_map(|target| {
             let target = &target["contents"];
             let name = target["name"].as_str()?;
-            let settings = file.written_settings(name, &configuration, &scope).ok()?;
+            let settings = file.written_settings(name, configuration, &scope).ok()?;
             Some((target, settings))
         }));
     }

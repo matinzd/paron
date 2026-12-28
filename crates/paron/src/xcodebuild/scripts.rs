@@ -252,8 +252,7 @@ fn settings(
         let name = buildable.written_name();
         return Ok(Settings::Missing(format!("target '{name}'")));
     };
-    let configuration = configuration_of(project, invocation);
-    let configuration = &project.configuration_or_default(&configuration);
+    let configuration = &configuration_of(project, invocation);
     let purpose = Purpose::Script(destination);
     let (mut scope, folders) =
         scope_of(project, &folder, target, configuration, invocation, purpose)?;
