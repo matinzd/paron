@@ -32,20 +32,15 @@ enum Settings {
 
 /// Read the settings for the scripts before and after an action. This is before the first script
 /// runs, so none sees what another one writes in an `.xcconfig`.
-pub(super) fn prepare<'a>(
-    scripts: &'a Scripts,
-    project: &PbxProject,
-    invocation: &Invocation,
-) -> [Vec<Ready<'a>>; 2] {
+pub(super) fn prepare<'a>(scripts: &'a Scripts, invocation: &Invocation) -> [Vec<Ready<'a>>; 2] {
     let mut all = scripts.before.iter().chain(&scripts.after);
     let opened = match all.any(|it| it.settings_from.is_some()) {
         true => opened_projects(invocation),
         false => BTreeMap::new(),
     };
-    let configuration = configuration_of(project, invocation);
     let ready = |script: &'a Script| {
         let target = script.settings_from.as_ref();
-        let settings = target.map(|it| settings(it, &opened, &configuration, invocation));
+        let settings = target.map(|it| settings(it, &opened, invocation));
         Ready {
             script,
             settings: settings.unwrap_or_else(|| Ok(Settings::Found(BTreeMap::new()))),
@@ -220,7 +215,6 @@ fn opened_projects(invocation: &Invocation) -> BTreeMap<PathBuf, PbxProject> {
 fn settings(
     buildable: &Buildable,
     opened: &BTreeMap<PathBuf, PbxProject>,
-    configuration: &str,
     invocation: &Invocation,
 ) -> Result<Settings, Failure> {
     let failed = |error: String| Failure(error, EXIT_FAILED);
@@ -238,6 +232,11 @@ fn settings(
         let name = buildable.written_name();
         return Ok(Settings::Missing(format!("target '{name}'")));
     };
+    // Each project has its own configurations.
+    let names = project.configuration_names();
+    let wanted = Some(configuration_of(project, invocation)).filter(|it| names.contains(it));
+    let configuration = wanted.or_else(|| project.default_configuration());
+    let configuration = &configuration.unwrap_or_default();
     let (mut scope, folders) = scope_of(project, &folder, target, configuration, invocation, true)?;
     let resolve = |scope: &_| {
         let settings = project.resolve_settings_in(target, configuration, scope);

@@ -241,7 +241,13 @@ impl Scope {
     pub fn defaults(&self) -> impl Iterator<Item = (&'static str, String)> {
         let text = |it: &Path| it.to_string_lossy().into_owned();
         let sdk = self.sdk.as_deref().unwrap_or_default();
-        let family = (!sdk.starts_with("macosx")).then(|| "1".to_string());
+        let family = match platform_of(sdk) {
+            "macosx" => None,
+            "appletvos" | "appletvsimulator" => Some("3"),
+            "watchos" | "watchsimulator" => Some("4"),
+            "xros" | "xrsimulator" => Some("7"),
+            _ => Some("1"),
+        };
         // `iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk`.
         let platform = self.sdk_path.as_ref().and_then(|it| it.ancestors().nth(3));
         let all = [
@@ -250,7 +256,7 @@ impl Scope {
                 self.products_dir.as_deref().map(text),
             ),
             ("PLATFORM_DIR", platform.map(text)),
-            ("TARGETED_DEVICE_FAMILY", family),
+            ("TARGETED_DEVICE_FAMILY", family.map(str::to_string)),
         ];
         all.into_iter()
             .filter_map(|(name, value)| Some((name, value?)))
@@ -289,7 +295,7 @@ impl Scope {
             }
         }
         if let Some(sdk) = &self.sdk {
-            let platform = sdk.trim_end_matches(|c: char| c.is_ascii_digit() || c == '.');
+            let platform = platform_of(sdk);
             let version = &sdk[platform.len()..];
             // Nobody knows the version of an SDK that is not there.
             if !version.is_empty() {
@@ -316,6 +322,11 @@ impl Scope {
         }
         facts
     }
+}
+
+/// The name of an SDK without its version: `iphoneos` for `iphoneos27.2`.
+pub fn platform_of(sdk: &str) -> &str {
+    sdk.trim_end_matches(|it: char| it.is_ascii_digit() || it == '.')
 }
 
 /// The settings of one target in one configuration, with every reference replaced.

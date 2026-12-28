@@ -99,7 +99,7 @@ pub struct BuildEntry {
 
 /// Where schemes live inside an `.xcodeproj`.
 ///
-/// These are the folder of this user, the shared one, and those of other users. Xcode does not read
+/// These are the shared folder, the one of this user, and those of other users. Xcode does not read
 /// the last ones. The name of a user on Linux can be another one than on the Mac that made the
 /// scheme.
 pub fn scheme_directories(project: &Path) -> Vec<PathBuf> {
@@ -123,8 +123,8 @@ pub fn scheme_directories(project: &Path) -> Vec<PathBuf> {
 /// Whose schemes a folder has.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Owner {
-    User,
     Shared,
+    User,
     OtherUser,
 }
 
@@ -145,8 +145,8 @@ fn owner_of(schemes: &Path) -> Owner {
 ///
 /// When this user has one and there is a shared one too, Xcode takes the one that is first in the
 /// list of this user. When this one is damaged, that is an error of the kind
-/// [`ErrorKind::InvalidData`]. A file that nobody can read is as one that is not there, but the
-/// error has another kind then, to say why.
+/// [`ErrorKind::InvalidData`]. When only one of the two can be read, it is that one. A scheme of
+/// another user is for a user who has none.
 pub fn load(project: &Path, name: &str) -> Result<Option<Scheme>, Error> {
     let directories = scheme_directories(project);
     let failed = |path: &Path, kind: ErrorKind, error: String| {
@@ -170,8 +170,13 @@ pub fn load(project: &Path, name: &str) -> Result<Option<Scheme>, Error> {
         .and_then(|it| parse_any(&it).ok());
     files.sort_by_key(|(owner, ..)| {
         let place = user.as_ref().and_then(|it| place_in(it, name, *owner));
-        (*owner == Owner::OtherUser, place.unwrap_or(u64::MAX))
+        // Xcode takes this place for a scheme without one.
+        let place = place.unwrap_or(i32::MAX as u64);
+        (*owner == Owner::OtherUser, place)
     });
+    if unreadable.is_some() {
+        files.retain(|(owner, ..)| *owner != Owner::OtherUser);
+    }
     for (owner, path, text) in files {
         let text = std::str::from_utf8(&text).map_err(|error| error.to_string());
         match text.and_then(|it| parse(it, name)) {
@@ -195,7 +200,11 @@ fn place_in(list: &Plist, name: &str, owner: Owner) -> Option<u64> {
         _ => None,
     };
     match get(&get(&get(list, "SchemeUserState")?, &key)?, "orderHint")? {
-        Plist::Scalar(Scalar::Integer, place) => place.parse().ok(),
+        Plist::Scalar(Scalar::Integer | Scalar::Real, place) => {
+            let place: f64 = place.parse().ok()?;
+            // A negative one is after all others, because Xcode reads it without its sign bit.
+            Some(place as i64 as u64)
+        }
         _ => None,
     }
 }
@@ -568,12 +577,12 @@ mod tests {
     }
 
     #[test]
-    fn the_scheme_of_this_user_comes_first_and_one_of_others_last() {
+    fn the_shared_scheme_comes_first_and_one_of_others_last() {
         let root = std::env::temp_dir().join(format!("paron_users_{}", std::process::id()));
         let user = std::env::var("USER").unwrap_or_default();
         let folders = [
-            format!("xcuserdata/{user}.xcuserdatad"),
             "xcshareddata".to_string(),
+            format!("xcuserdata/{user}.xcuserdatad"),
             "xcuserdata/other.xcuserdatad".to_string(),
         ];
         let good = |kind: &str| {
@@ -584,10 +593,10 @@ mod tests {
             )
         };
         for (files, expected) in [
-            ([Some("own"), Some("shared"), Some("other")], Some("own")),
-            ([None, Some("shared"), Some("other")], Some("shared")),
+            ([Some("shared"), Some("own"), Some("other")], Some("shared")),
+            ([None, Some("own"), Some("other")], Some("own")),
             ([None, None, Some("other")], Some("other")),
-            ([None, Some("shared"), Some("")], Some("shared")),
+            ([None, Some("own"), Some("")], Some("own")),
             ([None, None, Some("")], None),
         ] {
             for (folder, kind) in folders.iter().zip(files) {
@@ -607,8 +616,7 @@ mod tests {
         std::fs::remove_dir_all(&root).unwrap();
     }
 
-    /// As in Xcode 27.2. Without two different places, Xcode takes the one of the user for most
-    /// names, and the shared one for others.
+    /// As in Xcode 27.2. Without two different places, the name of the scheme decides there.
     #[test]
     fn the_list_of_the_user_decides_between_two_schemes() {
         let root = std::env::temp_dir().join(format!("paron_list_{}", std::process::id()));
@@ -627,7 +635,15 @@ mod tests {
         };
         let hint = |place: &str| format!("<key>orderHint</key>{place}");
         for (of_user, of_shared, expected) in [
-            (None, None, "own"),
+            (None, None, "shared"),
+            (Some("<real>0</real>"), Some("<integer>1</integer>"), "own"),
+            (
+                Some("<integer>-1</integer>"),
+                Some("<integer>-5</integer>"),
+                "shared",
+            ),
+            (Some("<integer>-1</integer>"), None, "shared"),
+            (None, Some("<integer>-1</integer>"), "own"),
             (
                 Some("<integer>0</integer>"),
                 Some("<integer>1</integer>"),
@@ -678,6 +694,9 @@ mod tests {
         std::fs::write(file(&shared), good("shared")).unwrap();
         assert_eq!(found(), Ok(Some("shared".to_string())));
         std::fs::remove_file(file(&shared)).unwrap();
+        let other = root.join("xcuserdata/other.xcuserdatad/xcschemes");
+        std::fs::create_dir_all(&other).unwrap();
+        std::fs::write(file(&other), good("other")).unwrap();
         assert_eq!(found(), Err(ErrorKind::IsADirectory));
         std::fs::remove_dir_all(&root).unwrap();
     }

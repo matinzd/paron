@@ -392,7 +392,8 @@ fn a_scheme_runs_its_scripts_before_and_after() {
     let text = std::fs::read_to_string(project.join("project.pbxproj")).expect("a project");
     let targets: String = [
         ("Gen", "Aggregate", "iphoneos"),
-        ("Mac", "Native", "macosx"),
+        ("Mac", "Native", "MacOSX"),
+        ("TV", "Native", "appletvos"),
     ]
     .map(|(name, kind, sdk)| {
         format!(
@@ -409,7 +410,11 @@ fn a_scheme_runs_its_scripts_before_and_after() {
         std::fs::create_dir_all(&project).expect("a folder");
         std::fs::write(project.join("project.pbxproj"), text).expect("a project");
     };
-    copy("Other.xcodeproj", &text);
+    // Its configurations have other names.
+    copy(
+        "Other.xcodeproj",
+        &text.replace("name = Debug;", "name = Custom;"),
+    );
     copy("Alone.xcodeproj", "{");
     let other = "OTHER = {isa = PBXFileReference; path = Other.xcodeproj; sourceTree = \
                  SOURCE_ROOT; };";
@@ -419,7 +424,11 @@ fn a_scheme_runs_its_scripts_before_and_after() {
     let say = "echo \"$TARGET_NAME ${BUILT_PRODUCTS_DIR##*/}$MACH_O_TYPE$EXECUTABLE_NAME\" >> LOG";
     let own = "BlueprintIdentifier = \"6BFD88639D005F6C34CDE519\"";
     let of = |old: &str, new: &str| action("Of", say, "Any").replace(old, new);
-    let project_of = action("Of", "echo \"$PROJECT_NAME\" >> LOG", "HelloiOS");
+    let project_of = action(
+        "Of",
+        "echo \"$PROJECT_NAME $CONFIGURATION\" >> LOG",
+        "HelloiOS",
+    );
     let sdk_of = action(
         "Of",
         "echo \"$PLATFORM_NAME.$SDK_NAME$PLATFORM_DIR$TARGETED_DEVICE_FAMILY\" >> LOG",
@@ -435,11 +444,12 @@ fn a_scheme_runs_its_scripts_before_and_after() {
         of("ReferencedContainer", "Other"),
         project_of.replace("HelloiOS.xcodeproj", "Other.xcodeproj"),
         sdk_of.replace(own, ""),
+        sdk_of.replace(own, "").replace("Mac", "TV"),
     ];
     write_all("Targets", &before.concat(), "", "");
     let (code, log, text) = run("clean", "Targets");
     let expected = "Gen Debug-iphoneos\nMac Debug\nHelloiOS Debug-iphoneosmh_executeHelloiOS\n \n \n \n \n\
-                    Other\nmacosx.\n";
+                    Other Release\nmacosx.\nappletvos.3\n";
     assert_eq!((code, log.as_str()), (Some(0), expected), "{text}");
     assert!(text.contains("there is no target 'Any'"), "{text}");
     assert!(
@@ -457,6 +467,34 @@ fn a_scheme_runs_its_scripts_before_and_after() {
         let (code, _, text) = run("-showBuildSettings", "Good");
         assert_eq!(code, Some(0), "{text}");
         assert!(text.contains(" TARGET_NAME = HelloiOS\n"), "{text}");
+    }
+    // As in Xcode, an entry without its target is as one that is not there, and one can name a
+    // target that has no product.
+    let made = "BlueprintIdentifier = \"Gen\"";
+    for (before, target) in [
+        ("BlueprintIdentifier = \"GONE\"", "HelloiOS"),
+        (made, "Gen"),
+    ] {
+        let new = format!("<BuildActionEntry><BuildableReference {before}/></BuildActionEntry>");
+        let new = text.replace("<BuildActionEntry>", &format!("{new}<BuildActionEntry>"));
+        std::fs::write(&scheme, new).expect("a scheme");
+        let (code, _, text) = run("-showBuildSettings", "Good");
+        assert_eq!(code, Some(0), "{text}");
+        assert!(
+            text.contains(&format!(" TARGET_NAME = {target}\n")),
+            "{text}"
+        );
+    }
+    let new = text.replace(
+        name,
+        "<BuildActionEntry><BuildableReference BlueprintName = \"Gone\"",
+    );
+    std::fs::write(&scheme, new).expect("a scheme");
+    for action in ["-showBuildSettings", "build"] {
+        let (code, _, text) = run(action, "Good");
+        assert_eq!(code, Some(66), "{text}");
+        let message = "Scheme Good is not currently configured for the build action.";
+        assert!(text.contains(message), "{text}");
     }
     // No warning for a script that does not run.
     let after = of("HelloiOS.xcodeproj", "Gone.xcodeproj");

@@ -205,7 +205,8 @@ A scheme can have scripts before and after its build and its archive. `paron` ru
 * **Environment.** A script gets the settings of the target that the scheme names for it, as
   `-showBuildSettings` shows them, so fewer than with Xcode: `PROJECT_DERIVED_FILE_DIR` is not there,
   and the tools of Xcode are not at the front of `PATH`. They are read one time, before the first
-  script. A target that is not there gives no settings, with a warning. So does a project that is not
+  script. For a target that is not for iOS, `SDK_NAME`, `SDK_VERSION` and `PLATFORM_DIR` are not
+  there. A target that is not there gives no settings, with a warning. So does a project that is not
   in the project or workspace that this opens. `SCHEME_NAME`,
   `SCHEME_ACTION_NAME`, `WORKSPACE_PATH` and, after an archive, `ARCHIVE_PATH` and its folders are
   there too. The variables about the device, such as `DEVICE_NAME`, are not.
@@ -218,8 +219,8 @@ The scripts of the other actions, such as Run and Test, do not run.
 
 If your own user has a scheme with the same name as a shared one, the first one in the list of your
 user (`xcschememanagement.plist`) counts, as with Xcode. If the list does not say it, `paron` takes
-the one of your user, and Xcode takes one of the two by its name. If the scheme that counts is damaged,
-the build stops. If both are missing, `paron` also takes a scheme of another user, because the user on
+the shared one, and Xcode takes one of the two by its name. If the scheme that counts is damaged, the
+build stops. If both are missing, `paron` also takes a scheme of another user, because the user on
 Linux can have another name than on the Mac. A scheme must be in UTF-8.
 
 ## Swift packages
