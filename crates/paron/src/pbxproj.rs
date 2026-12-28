@@ -116,6 +116,15 @@ impl PbxProject {
         self.default_in(self.configuration_list()?)
     }
 
+    /// The configuration that a build of `wanted` has for this project. As in Xcode, this is the
+    /// default one when the project does not have `wanted`.
+    pub fn configuration_or_default(&self, wanted: &str) -> String {
+        if self.configuration_names().iter().any(|it| it == wanted) {
+            return wanted.to_string();
+        }
+        self.default_configuration().unwrap_or_default()
+    }
+
     /// The default of a list of configurations: the one it names, or `Release`, or the first one.
     /// Xcode 27.2 has these rules.
     pub fn default_in(&self, list: &PbxObject) -> Option<String> {

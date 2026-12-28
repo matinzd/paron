@@ -10,8 +10,8 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use super::{Action, projects_of, scope_of};
-use super::{EXIT_FAILED, Failure, Invocation, absolute, configuration_in};
+use super::{Action, Purpose, configuration_of, projects_of, scope_of, sdk_of_first};
+use super::{EXIT_FAILED, Failure, Invocation, absolute};
 use crate::pbxproj::PbxProject;
 use crate::scheme::{Buildable, Script, Scripts};
 use crate::standin::signing::PrivateFile;
@@ -32,15 +32,22 @@ enum Settings {
 
 /// Read the settings for the scripts before and after an action. This is before the first script
 /// runs, so none sees what another one writes in an `.xcconfig`.
-pub(super) fn prepare<'a>(scripts: &'a Scripts, invocation: &Invocation) -> [Vec<Ready<'a>>; 2] {
+pub(super) fn prepare<'a>(
+    scripts: &'a Scripts,
+    project: &PbxProject,
+    invocation: &Invocation,
+) -> [Vec<Ready<'a>>; 2] {
     let mut all = scripts.before.iter().chain(&scripts.after);
-    let opened = match all.any(|it| it.settings_from.is_some()) {
-        true => opened_projects(invocation),
-        false => BTreeMap::new(),
+    let (opened, built) = match all.any(|it| it.settings_from.is_some()) {
+        true => (
+            opened_projects(invocation),
+            sdk_of_first(project, invocation),
+        ),
+        false => (BTreeMap::new(), None),
     };
     let ready = |script: &'a Script| {
         let target = script.settings_from.as_ref();
-        let settings = target.map(|it| settings(it, &opened, invocation));
+        let settings = target.map(|it| settings(it, &opened, invocation, built));
         Ready {
             script,
             settings: settings.unwrap_or_else(|| Ok(Settings::Found(BTreeMap::new()))),
@@ -231,6 +238,7 @@ fn settings(
     buildable: &Buildable,
     opened: &BTreeMap<PathBuf, PbxProject>,
     invocation: &Invocation,
+    built: Option<&str>,
 ) -> Result<Settings, Failure> {
     let failed = |error: String| Failure(error, EXIT_FAILED);
     let Some(name) = &buildable.project else {
@@ -247,8 +255,11 @@ fn settings(
         let name = buildable.written_name();
         return Ok(Settings::Missing(format!("target '{name}'")));
     };
-    let configuration = &configuration_in(project, invocation);
-    let (mut scope, folders) = scope_of(project, &folder, target, configuration, invocation, true)?;
+    let configuration = configuration_of(project, invocation);
+    let configuration = &project.configuration_or_default(&configuration);
+    let purpose = Purpose::Script { built };
+    let (mut scope, folders) =
+        scope_of(project, &folder, target, configuration, invocation, purpose)?;
     let resolve = |scope: &_| {
         let settings = project.resolve_settings_in(target, configuration, scope);
         settings.map_err(|error| failed(error.to_string()))

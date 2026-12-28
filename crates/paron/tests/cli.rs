@@ -521,11 +521,24 @@ fn a_scheme_runs_its_scripts_before_and_after() {
         assert!(text.contains(&message), "{text}");
     }
     // Another project can have other configurations.
-    let other = text.replace(&entry_of("HelloiOS"), &entry_of("Other"));
+    let text_of_good = text;
+    let other = text_of_good.replace(&entry_of("HelloiOS"), &entry_of("Other"));
     std::fs::write(&scheme, other).expect("a scheme");
     let (code, _, text) = run("-showBuildSettings", "Good");
     assert_eq!(code, Some(0), "{text}");
     assert!(text.contains(" CONFIGURATION = Release\n"), "{text}");
+    let (_, _, errors) = run("build", "Good");
+    assert!(errors.contains("/nowhere has no Swift Build"), "{errors}");
+    // Each target counts, not only the first one. No script runs.
+    let mac = "<BuildActionEntry><BuildableReference BlueprintName = \"Mac\" \
+               ReferencedContainer = \"container:HelloiOS.xcodeproj\"/></BuildActionEntry>\
+               </BuildActionEntries>";
+    let more = text_of_good.replace("</BuildActionEntries>", mac);
+    std::fs::write(&scheme, more).expect("a scheme");
+    let (code, log, errors) = run("build", "Good");
+    assert_eq!((code, log.as_str()), (Some(64), ""), "{errors}");
+    let message = "not for the SDK 'macosx' (in target 'Mac')";
+    assert!(errors.contains(message), "{errors}");
     // No warning for a script that does not run.
     let after = of("HelloiOS.xcodeproj", "Gone.xcodeproj");
     write_all("Stopped", &action("Bad", "exit 1", ""), &after, "");

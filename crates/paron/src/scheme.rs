@@ -24,6 +24,8 @@ pub struct Scheme {
     /// Targets the build action lists, in order, with the configuration each
     /// entry asks for.
     pub build_entries: Vec<BuildEntry>,
+    /// The target that the run action starts. It is built too, also without an entry.
+    pub launched: Option<Buildable>,
     pub build_scripts: Scripts,
     pub archive_scripts: Scripts,
     /// Whether the scripts after the build also run after one that failed.
@@ -205,8 +207,8 @@ fn place_in(list: &Plist, name: &str, owner: Owner) -> Option<u64> {
         Plist::Bool(is_second) => i128::from(is_second),
         Plist::Scalar(Scalar::Integer, place) => place.parse().ok()?,
         Plist::Scalar(Scalar::Real, place) => match place.parse::<f64>().ok()? {
-            // Each one is -1 to Xcode.
-            place if place < 0.0 => -1,
+            // To Xcode, each one with a fraction is -1.
+            place if place < 0.0 && place.fract() != 0.0 => -1,
             place => place as i128,
         },
         _ => return None,
@@ -246,14 +248,17 @@ pub fn names_with_targets(folder: &Path, project: &PbxProject) -> Vec<String> {
     // A scheme can also build a target of another project, with the same name.
     let file = |it: &&Path| it.extension().is_some_and(|it| it == "xcodeproj");
     let own = folder.ancestors().find(file).unwrap_or(folder);
-    let is_own = |entry: &BuildEntry| {
-        let project = entry.buildable.project.as_deref();
+    let is_own = |buildable: &Buildable| {
+        let project = buildable.project.as_deref();
         project.is_none_or(|it| own.with_file_name(it) == own)
     };
     let built: Vec<String> = schemes
-        .flat_map(|it| it.build_entries)
+        .flat_map(|it| {
+            let entries = it.build_entries.into_iter().filter(|it| it.is_built);
+            entries.map(|it| it.buildable).chain(it.launched)
+        })
         .filter(is_own)
-        .filter_map(|it| it.buildable.target_in(project))
+        .filter_map(|it| it.target_in(project))
         .collect();
     let is = |target: &PbxObject, kinds: &[&str]| {
         let kind = target.string("productType").unwrap_or_default();
@@ -294,6 +299,7 @@ pub fn parse(text: &str, name: &str) -> Result<Scheme, String> {
             .flat_map(|it| it.children_named("BuildActionEntry"))
             .filter_map(entry_of)
             .collect(),
+        launched: root.child("LaunchAction").and_then(launched_in),
         build_scripts: scripts("BuildAction"),
         archive_scripts: scripts("ArchiveAction"),
         runs_scripts_after_failure: attribute("BuildAction", "runPostActionsOnFailure").as_deref()
@@ -323,6 +329,13 @@ fn entry_of(entry: &Element) -> Option<BuildEntry> {
         is_built: actions.into_iter().any(is_built_for),
         configuration: entry.attribute("buildConfiguration").map(str::to_string),
     })
+}
+
+/// The target that an action starts, such as in a `<BuildableProductRunnable>`.
+fn launched_in(action: &Element) -> Option<Buildable> {
+    let mut children = action.children.iter();
+    let runnable = children.find(|it| it.name.ends_with("Runnable"))?;
+    buildable_in(runnable)
 }
 
 /// The target that the `<BuildableReference>` in an element names.
@@ -417,6 +430,7 @@ mod tests {
         let scheme = parse(SAMPLE, "App").expect("parses");
         assert_eq!(scheme.name, "App");
         assert_eq!(scheme.build_entries.len(), 2);
+        assert_eq!(scheme.launched.unwrap().written_name(), "App");
         assert_eq!(scheme.build_entries[0].buildable.written_name(), "App");
         assert!(scheme.build_entries[0].build_for_running);
         let project = scheme.build_entries[0].buildable.project.as_deref();
@@ -665,6 +679,16 @@ mod tests {
             (
                 Some("<real>-2.5</real>"),
                 Some("<integer>-2</integer>"),
+                "shared",
+            ),
+            (
+                Some("<real>-3.0</real>"),
+                Some("<integer>-2</integer>"),
+                "own",
+            ),
+            (
+                Some("<integer>-2</integer>"),
+                Some("<real>-3e0</real>"),
                 "shared",
             ),
             (Some("<true/>"), Some("<integer>2</integer>"), "own"),

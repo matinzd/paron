@@ -75,6 +75,8 @@ pub struct Request<'a> {
     /// The targets, each with its project.
     pub targets: &'a [(PathBuf, String)],
     pub configuration: &'a str,
+    /// The one that the target has for it, which is in the names of its folders.
+    pub own_configuration: &'a str,
     pub simulator: bool,
     /// The SDK that `--sdk-root` names.
     pub sdk_root: Option<&'a Path>,
@@ -341,7 +343,7 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
         failed: log.failed,
         products: folders.products.join(format!(
             "{}-{}",
-            request.configuration,
+            request.own_configuration,
             name_of_sdk(request)
         )),
         installed: folders.installed,
@@ -551,11 +553,12 @@ fn settings_of_targets<'a>(
         };
         let own = project["targets"].as_array().map_or(&[][..], Vec::as_slice);
         let targets = contents(objects, "target").filter(|it| own.contains(&it["signature"]));
-        // Another project can have other configurations. Swift Build reports what it cannot read.
+        let configuration = file.configuration_or_default(configuration);
+        // Swift Build reports what it cannot read.
         all.extend(targets.filter_map(|target| {
             let target = &target["contents"];
             let name = target["name"].as_str()?;
-            let settings = file.written_settings(name, configuration, &scope).ok()?;
+            let settings = file.written_settings(name, &configuration, &scope).ok()?;
             Some((target, settings))
         }));
     }
@@ -982,6 +985,7 @@ mod tests {
                 project: Path::new("/a/App.xcodeproj"),
                 targets: &[("/a/App.xcodeproj".into(), name.to_string())],
                 configuration: "Debug",
+                own_configuration: "Debug",
                 simulator: true,
                 sdk_root: None,
                 deployment_target: None,
