@@ -46,7 +46,9 @@ fn build_command(project: &Path, name: &str, out: &Path) -> Command {
         .arg("-project")
         .arg(project.join(format!("{name}.xcodeproj")))
         .arg("-derivedDataPath")
-        .arg(out);
+        .arg(out)
+        // Without a scheme, Xcode writes the index of a package into the project.
+        .arg("COMPILER_INDEX_STORE_ENABLE=NO");
     command
 }
 

@@ -5,8 +5,8 @@ use serde_json::{Value, json};
 use super::availability::availability;
 use super::constants::{Constant, Type};
 use super::display::description;
-use super::known::Known;
-use super::{Problem, Target, entities, not_generic, unsupported, wrong};
+use super::known::{Entity, Known};
+use super::{Problem, Target, not_generic, unsupported, wrong};
 
 /// The protocols that add nothing to the description.
 const PLAIN_PROTOCOLS: [&str; 5] = [
@@ -24,6 +24,13 @@ const CAPABILITIES: [(&str, u16); 4] = [
     ("EntityPropertyQuery", 8),
     ("IndexedEntityQuery", 256),
 ];
+
+/// Whether the query with this description, of another module, searches for a text.
+pub(super) fn can_search(description: &Value) -> bool {
+    let bits = description["capabilities"].as_u64().unwrap_or_default();
+    let mut all = CAPABILITIES.iter();
+    all.any(|(name, bit)| *name == "EntityStringQuery" && bits & u64::from(*bit) != 0)
+}
 
 /// The bits that each query has.
 const ANY_QUERY: u16 = 2 + 64;
@@ -62,9 +69,7 @@ pub(super) fn describe(
     };
     let entity_type = entity.identifier()?;
     let capabilities = CAPABILITIES.iter().filter(|(name, _)| it.conforms_to(name));
-    let is_default = entity
-        .default_query()
-        .is_some_and(|query| query.name() == it.name());
+    let is_default = entity.default_query() == Some(it.name());
     let identifier = it.identifier()?;
     let mut out = json!({
         "availabilityAnnotations": availability(it, target.minimum_os).0,
@@ -115,7 +120,11 @@ fn property_name(value: Constant<'_>) -> Result<&str, Problem> {
 }
 
 /// `QueryProperties { Property(\.$text) { EqualToComparator { … } } }`.
-fn parameters(value: Constant<'_>, entity: Type<'_>, known: &Known<'_>) -> Result<Value, Problem> {
+fn parameters(
+    value: Constant<'_>,
+    entity: Entity<'_>,
+    known: &Known<'_>,
+) -> Result<Value, Problem> {
     let mut out = Vec::new();
     let all = in_braces(value)?;
     if all.is_empty() {
@@ -127,7 +136,7 @@ fn parameters(value: Constant<'_>, entity: Type<'_>, known: &Known<'_>) -> Resul
         if comparators.is_empty() {
             return wrong("Expected nested comparators with 'Property' declaration");
         }
-        if !entities::has_property(entity, name) {
+        if !entity.has_property(name) {
             return wrong(format!(
                 "Entity '{}' does not contain a property named '{name}', ensure that the property \
                  has an `@Property` property wrapper",
@@ -135,7 +144,7 @@ fn parameters(value: Constant<'_>, entity: Type<'_>, known: &Known<'_>) -> Resul
             ));
         }
         // The warning of the entity names a property that is not in the description.
-        let Some(property) = entities::property(entity, name, known) else {
+        let Some(property) = entity.property(name, known) else {
             continue;
         };
         let comparators = comparators.into_iter().map(|it| {
@@ -164,7 +173,7 @@ fn parameters(value: Constant<'_>, entity: Type<'_>, known: &Known<'_>) -> Resul
 /// `SortingOptions { SortableBy(\.$text) }`.
 fn sorting(
     value: Constant<'_>,
-    entity: Type<'_>,
+    entity: Entity<'_>,
     entity_type: &str,
     known: &Known<'_>,
 ) -> Result<Value, Problem> {
@@ -175,7 +184,7 @@ fn sorting(
     let names = names.collect::<Result<Vec<_>, _>>()?;
     let names = names
         .into_iter()
-        .filter(|name| entities::property(entity, name, known).is_some());
+        .filter(|name| entity.property(name, known).is_some());
     Ok(names
         .map(|name| {
             json!({

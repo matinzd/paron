@@ -3,7 +3,7 @@ use std::fs;
 
 use serde_json::{Value, json};
 
-use super::{Description, NameRule, Target, describe, version};
+use super::{Description, Modules, NameRule, Target, describe, version};
 use crate::test_fixtures::fixture;
 
 /// A record of `scripts/record-app-intents.sh`.
@@ -31,6 +31,7 @@ fn description_of(source: &str, minimum_os: &str) -> Description {
     });
     describe(
         &names.map(|it| record(&it)).collect::<Vec<_>>(),
+        &Modules::default(),
         target(minimum_os),
     )
 }
@@ -112,6 +113,62 @@ fn a_description_has_the_content_that_apples_tool_writes() {
     assert!(count > 10);
 }
 
+/// The other modules that a module in `fixtures/AppIntents/Modules` uses.
+fn modules_of(name: &str) -> Modules {
+    let record = |name: &str| vec![record(&format!("Modules/{name}.17.0.actionsdata"))];
+    Modules {
+        libraries: if name == "Library" {
+            vec![]
+        } else {
+            record("Library")
+        },
+        frameworks: if name == "App" {
+            record("Framework")
+        } else {
+            vec![]
+        },
+    }
+}
+
+#[test]
+fn a_target_can_use_the_intents_of_other_modules() {
+    for name in ["Library", "Framework", "App"] {
+        let values = [record(&format!("Modules/{name}.swiftconstvalues"))];
+        let ours = describe(&values, &modules_of(name), target("17.0"));
+        assert_eq!((ours.warnings, ours.errors), (vec![], vec![]), "{name}");
+        let apples = record(&format!("Modules/{name}.17.0.actionsdata"));
+        assert_same(&sorted(ours.actions.unwrap()), &sorted(apples), name);
+        let package = record(&format!("Modules/{name}.packagedata"));
+        assert_eq!(ours.package, Some(package), "{name}");
+    }
+}
+
+#[test]
+fn one_of_two_libraries_with_one_identifier_counts() {
+    let library = |name: &str| {
+        json!({
+            "actions": { "Find": { "identifier": "Find", "title": name } },
+            "entities": { "Film": { "typeName": "Film", "title": name } },
+            "enums": [{ "identifier": "Kind", "title": name }],
+            "queries": { "Films": { "identifier": "Films", "title": name } },
+        })
+    };
+    let modules = Modules {
+        libraries: ["First", "Middle", "Last"].map(library).into(),
+        frameworks: vec![],
+    };
+    let ours = describe(&[], &modules, target("17.0")).actions.unwrap();
+    let titles = [
+        &ours["actions"]["Find"],
+        &ours["queries"]["Films"],
+        &ours["entities"]["Film"],
+        &ours["enums"][0],
+    ];
+    let titles = titles.map(|it| it["title"].as_str().unwrap());
+    // Apple's tool gave the same answer for real libraries.
+    assert_eq!(titles, ["First", "First", "Last", "Last"]);
+}
+
 #[test]
 fn what_is_not_supported_is_left_out_with_a_warning() {
     let ours = description_of("Unsupported", "18.0");
@@ -158,7 +215,7 @@ fn what_is_not_supported_is_left_out_with_a_warning() {
     let transfer = "the transferRepresentation of 'm.Shared' is left out, so Shortcuts cannot give \
                     it to other apps as a text or a file: Transferable is not supported";
     let shortcut = "an App Shortcut of 'm.SomeShortcuts' is left out, so Siri and Spotlight do not \
-                    have it: the intent m.WithFile is not in the description";
+                    have it: the intent m.WithFile is not in a description of App Intents";
     let expected = [
         ("Unsupported.swift:29", property.to_string()),
         ("Unsupported.swift:57", summary.to_string()),
@@ -211,8 +268,15 @@ fn a_mistake_has_the_message_of_apples_tool() {
         ("ProviderErrors", "18.0"),
         ("ShortcutErrors", "18.0"),
         ("SystemErrors", "18.0"),
+        ("Modules/NameErrors", "17.0"),
+        ("Modules/PackageErrors", "17.0"),
     ] {
-        let ours = description_of(source, minimum_os);
+        let ours = if source.starts_with("Modules/") {
+            let values = [record(&format!("{source}.swiftconstvalues"))];
+            describe(&values, &modules_of("App"), target(minimum_os))
+        } else {
+            description_of(source, minimum_os)
+        };
         let messages = fixture("AppIntents").join(format!("{source}.{minimum_os}.messages"));
         let messages = fs::read_to_string(messages).unwrap();
         // The names of parts of Apple's tool follow in one message.
@@ -243,7 +307,7 @@ fn two_intents_with_one_identifier_are_an_error() {
     let of_other_types = values.to_string().replace("\"m.", "\"m.Other.");
     let of_other_types = serde_json::from_str(&of_other_types).unwrap();
     let target = target("26.0");
-    let ours = describe(&[values, of_other_types], target);
+    let ours = describe(&[values, of_other_types], &Modules::default(), target);
     assert!(ours.actions.is_none());
     assert_eq!(
         ours.errors[0],
@@ -257,9 +321,14 @@ fn an_intent_that_another_module_replaces_is_left_out() {
     let values = record("SystemErrors.swiftconstvalues").to_string();
     let values = values.replace("AppIntents.OpenURLIntent", "Other.OpenURLIntent");
     let target = target("18.0");
-    let ours = describe(&[serde_json::from_str(&values).unwrap()], target);
+    let ours = describe(
+        &[serde_json::from_str(&values).unwrap()],
+        &Modules::default(),
+        target,
+    );
     let expected = "'m.ReplacedByOther' is not in the description of App Intents, so the system \
-                    does not find it: the intent Other.OpenURLIntent is not in this target";
+                    does not find it: the intent Other.OpenURLIntent is not in a description of App \
+                    Intents";
     assert!(ours.warnings.iter().any(|it| it.contains(expected)));
     assert!(!ours.errors.iter().any(|it| it.contains("replacement type")));
 }
@@ -271,7 +340,7 @@ fn private_types_with_one_name_are_an_error() {
     let private = private.replace("Modes.swift", "Other.swift");
     let target = target("26.0");
     let private = serde_json::from_str(&private).unwrap();
-    let ours = describe(&[values, private], target);
+    let ours = describe(&[values, private], &Modules::default(), target);
     assert!(ours.actions.is_none());
     let expected = ["Modes.swift:4", "Other.swift:4"].map(|place| {
         format!(
@@ -285,7 +354,7 @@ fn private_types_with_one_name_are_an_error() {
 #[test]
 fn a_target_without_intents_has_no_description() {
     let target = target("17.0");
-    let ours = describe(&[json!([])], target);
+    let ours = describe(&[json!([])], &Modules::default(), target);
     assert!(ours.actions.is_none() && ours.warnings.is_empty() && ours.errors.is_empty());
     let expected = "{\n  \"toolsVersion\" : \"27B52\",\n  \"version\" : \"3.0\"\n}";
     assert_eq!(version(target), expected);

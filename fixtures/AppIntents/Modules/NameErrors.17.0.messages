@@ -1,0 +1,5 @@
+NameErrors.swift:16: error: Only 1 'AppIntents.AppIntentsPackage' conformance is allowed, but found: 'App.One'
+NameErrors.swift:17: error: Only 1 'AppIntents.AppIntentsPackage' conformance is allowed, but found: 'App.Two'
+error: AppEnum names from dependencies must not conflict with enums in the module being built, but a static dependency conflicts with: Kind
+error: AppIntent names from dependencies must not conflict with actions in the module being built, but a static dependency conflicts with: FindFilm
+error: Each target must have only one symbol conforming to 'AppIntentsPackage', but found 'App.One' and 'App.Two'

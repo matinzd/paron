@@ -332,6 +332,11 @@ impl<'a> Constant<'a> {
         text(&self.0["value"], "type")
     }
 
+    /// The mangled name of the type in `Notes.self`.
+    pub(super) fn mangled_type(self) -> Option<&'a str> {
+        (self.kind() == "Type").then(|| text(&self.0["value"], "mangledName"))
+    }
+
     /// The type of the value that an initializer makes.
     pub(super) fn made_type(self) -> Option<&'a str> {
         (self.kind() == "InitCall").then(|| text(&self.0["value"], "type"))

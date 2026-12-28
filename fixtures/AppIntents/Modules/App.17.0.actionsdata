@@ -1,0 +1,1278 @@
+{
+  "actions" : {
+    "FindFilm" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "Library.FindFilm",
+      "identifier" : "FindFilm",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "7Library8FindFilmV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "7Library8FindFilmV",
+      "openAppWhenRun" : false,
+      "outputFlags" : 0,
+      "parameters" : [
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "kind",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Kind"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "string" : {
+                "wrapper" : "s"
+              }
+            }
+          ],
+          "valueType" : {
+            "linkEnumeration" : {
+              "wrapper" : {
+                "identifier" : "Kind"
+              }
+            }
+          }
+        }
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 1,
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "systemProtocols" : [
+
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Find a Film"
+      },
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "LendBook" : {
+      "actionConfiguration" : {
+        "switchStatement" : {
+          "wrapper" : {
+            "cases" : [
+              {
+                "configuration" : {
+                  "actionSummary" : {
+                    "wrapper" : {
+                      "otherParameterIdentifiers" : [
+
+                      ],
+                      "summaryString" : {
+                        "formatString" : "Lend ${book} for long",
+                        "parameterIdentifiers" : [
+                          "book"
+                        ]
+                      }
+                    }
+                  }
+                },
+                "isDefaultCase" : false,
+                "value" : {
+                  "array" : {
+                    "values" : [
+                      {
+                        "enumeration" : {
+                          "identifier" : "Kind",
+                          "value" : "long"
+                        }
+                      }
+                    ],
+                    "valueType" : {
+                      "linkEnumeration" : {
+                        "wrapper" : {
+                          "identifier" : "Kind"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "configuration" : {
+                  "actionSummary" : {
+                    "wrapper" : {
+                      "otherParameterIdentifiers" : [
+
+                      ],
+                      "summaryString" : {
+                        "formatString" : "Lend ${book} for some time",
+                        "parameterIdentifiers" : [
+                          "book"
+                        ]
+                      }
+                    }
+                  }
+                },
+                "isDefaultCase" : false,
+                "value" : {
+                  "array" : {
+                    "values" : [
+                      {
+                        "enumeration" : {
+                          "identifier" : "Kind",
+                          "value" : "any"
+                        }
+                      }
+                    ],
+                    "valueType" : {
+                      "linkEnumeration" : {
+                        "wrapper" : {
+                          "identifier" : "Kind"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "configuration" : {
+                  "actionSummary" : {
+                    "wrapper" : {
+                      "otherParameterIdentifiers" : [
+
+                      ],
+                      "summaryString" : {
+                        "formatString" : "Lend ${book}",
+                        "parameterIdentifiers" : [
+                          "book"
+                        ]
+                      }
+                    }
+                  }
+                },
+                "isDefaultCase" : true
+              }
+            ],
+            "parameterIdentifier" : "kind"
+          }
+        }
+      },
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "App.LendBook",
+      "identifier" : "LendBook",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "3App8LendBookV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "3App8LendBookV",
+      "openAppWhenRun" : false,
+      "outputFlags" : 0,
+      "outputType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Book"
+          }
+        }
+      },
+      "parameters" : [
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 2,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "book",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Book"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "entity" : {
+              "wrapper" : {
+                "typeName" : "Book"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 2,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "books",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Books"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "entity" : {
+                    "wrapper" : {
+                      "typeName" : "Book"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 1,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : true,
+          "name" : "shelf",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Shelf"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "entity" : {
+              "wrapper" : {
+                "typeName" : "Shelf"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 4,
+          "dynamicOptionsSupport" : 2,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "other",
+          "queryIdentifier" : "Framework.Books",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Other"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "entity" : {
+              "wrapper" : {
+                "typeName" : "Book"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "kind",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Kind"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "string" : {
+                "wrapper" : "long"
+              }
+            }
+          ],
+          "valueType" : {
+            "linkEnumeration" : {
+              "wrapper" : {
+                "identifier" : "Kind"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "otherKind",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Other"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyLinkEnumerationSupportedValues",
+            {
+              "array" : {
+                "elements" : [
+                  {
+                    "string" : {
+                      "wrapper" : "short"
+                    }
+                  },
+                  {
+                    "string" : {
+                      "wrapper" : "Any Length"
+                    }
+                  }
+                ]
+              }
+            },
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "string" : {
+                "wrapper" : "Any Length"
+              }
+            }
+          ],
+          "valueType" : {
+            "linkEnumeration" : {
+              "wrapper" : {
+                "identifier" : "Kind"
+              }
+            }
+          }
+        }
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 1,
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "systemProtocols" : [
+
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Lend a Book"
+      },
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "OpenBook" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "App.OpenBook",
+      "identifier" : "OpenBook",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "3App8OpenBookV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "3App8OpenBookV",
+      "openAppWhenRun" : true,
+      "outputFlags" : 0,
+      "parameters" : [
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 2,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "target",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Book"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "entity" : {
+              "wrapper" : {
+                "typeName" : "Book"
+              }
+            }
+          }
+        }
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 2,
+      "systemProtocolMetadata" : [
+        "com.apple.link.systemProtocol.OpenEntity",
+        {
+          "empty" : {
+
+          }
+        }
+      ],
+      "systemProtocolMetadataV2" : [
+        "com.apple.link.systemProtocol.OpenEntity",
+        {
+          "empty" : {
+
+          }
+        }
+      ],
+      "systemProtocols" : [
+        "com.apple.link.systemProtocol.OpenEntity"
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Open a Book"
+      },
+      "typeSpecificMetadata" : [
+        "LNActionTypeMetadataKeyEntityMetadata",
+        {
+          "entityMetadata" : {
+            "wrapper" : {
+              "assistantDefinedSchemas" : [
+
+              ],
+              "availabilityAnnotations" : {
+                "LNPlatformNameWildcard" : {
+                  "introducedVersion" : "*"
+                }
+              },
+              "defaultQueryIdentifier" : "Framework.Books",
+              "displayTypeName" : {
+                "alternatives" : [
+
+                ],
+                "key" : "Book"
+              },
+              "effectiveBundleIdentifiers" : [
+
+              ],
+              "entitySyncMetadata" : {
+                "entitySyncType" : 0
+              },
+              "fullyQualifiedTypeName" : "Framework.Book",
+              "mangledTypeName" : "9Framework4BookV",
+              "mangledTypeNameByBundleIdentifier" : {
+
+              },
+              "properties" : [
+                {
+                  "capabilities" : 0,
+                  "identifier" : "name",
+                  "isOptional" : false,
+                  "title" : {
+                    "alternatives" : [
+
+                    ],
+                    "key" : "Name"
+                  },
+                  "valueType" : {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 0
+                      }
+                    }
+                  }
+                }
+              ],
+              "requiredCapabilities" : [
+
+              ],
+              "systemProtocolMetadata" : [
+
+              ],
+              "systemProtocolMetadataV2" : [
+
+              ],
+              "transient" : false,
+              "typeName" : "Book",
+              "typeSpecificMetadata" : [
+
+              ],
+              "visibilityMetadata" : {
+                "assistantOnly" : false,
+                "isDiscoverable" : true
+              }
+            }
+          }
+        },
+        "LNActionTypeMetadataKeyEntityType",
+        {
+          "string" : {
+            "wrapper" : "Book"
+          }
+        }
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "OpenKind" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "App.OpenKind",
+      "identifier" : "OpenKind",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "3App8OpenKindV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "3App8OpenKindV",
+      "openAppWhenRun" : true,
+      "outputFlags" : 0,
+      "parameters" : [
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "target",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Kind"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "linkEnumeration" : {
+              "wrapper" : {
+                "identifier" : "Kind"
+              }
+            }
+          }
+        }
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 2,
+      "systemProtocolMetadata" : [
+        "com.apple.link.systemProtocol.OpenEntity",
+        {
+          "empty" : {
+
+          }
+        }
+      ],
+      "systemProtocolMetadataV2" : [
+        "com.apple.link.systemProtocol.OpenEntity",
+        {
+          "empty" : {
+
+          }
+        }
+      ],
+      "systemProtocols" : [
+        "com.apple.link.systemProtocol.OpenEntity"
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Open a Kind"
+      },
+      "typeSpecificMetadata" : [
+        "LNActionTypeMetadataKeyEntityMetadata",
+        {
+          "enumMetadata" : {
+            "wrapper" : {
+              "assistantDefinedSchemas" : [
+
+              ],
+              "availabilityAnnotations" : {
+                "LNPlatformNameWildcard" : {
+                  "introducedVersion" : "*"
+                }
+              },
+              "cases" : [
+                {
+                  "displayRepresentation" : {
+                    "title" : {
+                      "alternatives" : [
+
+                      ],
+                      "key" : "Short"
+                    }
+                  },
+                  "identifier" : "s"
+                },
+                {
+                  "displayRepresentation" : {
+                    "title" : {
+                      "alternatives" : [
+
+                      ],
+                      "key" : "Long"
+                    }
+                  },
+                  "identifier" : "l"
+                },
+                {
+                  "displayRepresentation" : {
+                    "title" : {
+                      "alternatives" : [
+
+                      ],
+                      "key" : "Any Length"
+                    }
+                  },
+                  "identifier" : "any"
+                }
+              ],
+              "displayTypeName" : {
+                "alternatives" : [
+
+                ],
+                "key" : "Kind"
+              },
+              "effectiveBundleIdentifiers" : [
+
+              ],
+              "fullyQualifiedTypeName" : "Library.Kind",
+              "identifier" : "Kind",
+              "isSystem" : false,
+              "mangledTypeName" : "7Library4KindO",
+              "mangledTypeNameByBundleIdentifier" : {
+
+              },
+              "systemProtocolMetadata" : [
+
+              ],
+              "visibilityMetadata" : {
+                "assistantOnly" : false,
+                "isDiscoverable" : true
+              }
+            }
+          }
+        },
+        "LNActionTypeMetadataKeyEntityType",
+        {
+          "string" : {
+            "wrapper" : "Kind"
+          }
+        }
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "ReadOldBook" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "deprecationMetadata" : {
+        "messageText" : {
+          "alternatives" : [
+
+          ],
+          "key" : "Use the other"
+        },
+        "replacedByIntentIdentifier" : "ReadBook"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "App.ReadOldBook",
+      "identifier" : "ReadOldBook",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "3App11ReadOldBookV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "3App11ReadOldBookV",
+      "openAppWhenRun" : false,
+      "outputFlags" : 0,
+      "parameters" : [
+
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 1,
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "systemProtocols" : [
+
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Read an Old Book"
+      },
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "Same" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "App.Same",
+      "identifier" : "Same",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "3App4SameV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "3App4SameV",
+      "openAppWhenRun" : false,
+      "outputFlags" : 0,
+      "parameters" : [
+
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 1,
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "systemProtocols" : [
+
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Same in the App"
+      },
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    }
+  },
+  "assistantEntities" : [
+
+  ],
+  "assistantIntentNegativePhrases" : [
+
+  ],
+  "assistantIntents" : [
+
+  ],
+  "autoShortcutProviderMangledName" : "3App0A9ShortcutsV",
+  "autoShortcuts" : [
+    {
+      "actionIdentifier" : "FindFilm",
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "phraseTemplates" : [
+        {
+          "alternatives" : [
+
+          ],
+          "key" : "Find a ${kind} film in ${applicationName}"
+        }
+      ],
+      "shortTitle" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Find a Film"
+      },
+      "systemImageName" : "film"
+    },
+    {
+      "actionIdentifier" : "ReadBook",
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "phraseTemplates" : [
+        {
+          "alternatives" : [
+
+          ],
+          "key" : "Read ${book} in ${applicationName}"
+        }
+      ],
+      "shortTitle" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Read a Book"
+      },
+      "systemImageName" : "book"
+    }
+  ],
+  "entities" : {
+    "Room" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "App.Rooms",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Room"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "App.Room",
+      "mangledTypeName" : "3App4RoomV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+        {
+          "capabilities" : 0,
+          "identifier" : "kind",
+          "isOptional" : false,
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Kind"
+          },
+          "valueType" : {
+            "linkEnumeration" : {
+              "wrapper" : {
+                "identifier" : "Kind"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "identifier" : "shelves",
+          "isOptional" : false,
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Shelves"
+          },
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "entity" : {
+                    "wrapper" : {
+                      "typeName" : "Shelf"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "transient" : false,
+      "typeName" : "Room",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    }
+  },
+  "enums" : [
+    {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "cases" : [
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Short"
+            }
+          },
+          "identifier" : "s"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Long"
+            }
+          },
+          "identifier" : "l"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Any Length"
+            }
+          },
+          "identifier" : "any"
+        }
+      ],
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Kind"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "Library.Kind",
+      "identifier" : "Kind",
+      "isSystem" : false,
+      "mangledTypeName" : "7Library4KindO",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "systemProtocolMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    }
+  ],
+  "generator" : {
+    "name" : "xcode-tools",
+    "version" : "27B52"
+  },
+  "negativePhrases" : [
+
+  ],
+  "queries" : {
+    "OldBooks" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 74,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "Book",
+      "fullyQualifiedIdentifier" : "App.OldBooks",
+      "identifier" : "OldBooks",
+      "mangledTypeName" : "3App8OldBooksV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+        {
+          "comparators" : [
+            {
+              "comparatorTypeValue" : 0,
+              "resolvableInputTypes" : [
+
+              ],
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "localizedTitle" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Name"
+          },
+          "propertyIdentifier" : "name"
+        }
+      ],
+      "queryType" : "OldBooks",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Book"
+          }
+        }
+      },
+      "sortingOptions" : [
+        {
+          "entityType" : "Book",
+          "propertyIdentifier" : "name",
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : ""
+          }
+        }
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "Rooms" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 66,
+      "defaultQueryForEntity" : true,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "Room",
+      "fullyQualifiedIdentifier" : "App.Rooms",
+      "identifier" : "Rooms",
+      "mangledTypeName" : "3App5RoomsV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "Rooms",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Room"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    }
+  },
+  "shortcutTileColor" : 14,
+  "version" : 1
+}

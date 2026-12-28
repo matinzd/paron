@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use super::binaries::value;
 use super::refused;
-use crate::app_intents::{self, NameRule, Target, Translation};
+use crate::app_intents::{self, Modules, NameRule, Target, Translation};
 use crate::formats::json::Json;
 use crate::formats::plist::parse_strings;
 use crate::settings::split_words;
@@ -23,8 +23,8 @@ pub(crate) const APP_INTENTS: &str = "Paron describes only a part of App Intents
 /// `appintentsmetadataprocessor --output <resources of the app> --swift-const-vals-list <file> …`:
 /// describe the App Intents for the system, in `Metadata.appintents`.
 pub(super) fn describe(args: &[String]) -> Result<i32> {
-    let (mut output, mut minimum_os, mut xcode, mut values, mut libraries) =
-        (None, None, None, None, None);
+    let (mut output, mut minimum_os, mut xcode, mut values) = (None, None, None, None);
+    let mut modules = Modules::default();
     let mut is_off = false;
     let mut has_translated_phrases = true;
     let mut app_name = NameRule::Needed;
@@ -36,14 +36,14 @@ pub(super) fn describe(args: &[String]) -> Result<i32> {
             "--xcode-version" => xcode = Some(value(arg, &mut args)?),
             // There is one for each architecture, with the same files in it.
             "--swift-const-vals-list" => values = Some(value(arg, &mut args)?),
-            "--static-metadata-file-list" => libraries = Some(value(arg, &mut args)?),
+            "--static-metadata-file-list" => modules.libraries = listed(value(arg, &mut args)?)?,
+            "--metadata-file-list" => modules.frameworks = listed(value(arg, &mut args)?)?,
             "-d" => is_off = true,
             "--app-shortcuts-app-name-override" => app_name = NameRule::Optional,
             "--no-app-shortcuts-localization" => has_translated_phrases = false,
             "--binary-file"
             | "--bundle-identifier"
             | "--dependency-file"
-            | "--metadata-file-list"
             | "--module-name"
             | "--platform-family"
             | "--sdk-root"
@@ -80,19 +80,10 @@ pub(super) fn describe(args: &[String]) -> Result<i32> {
     // A path in the list can have quotes and backslashes, as in a shell.
     let files = split_words(&list).into_iter();
     let files = files.map(|file| Ok(serde_json::from_slice(&fs::read(file)?)?));
-    let description = app_intents::describe(&files.collect::<Result<Vec<_>>>()?, target);
+    let files = files.collect::<Result<Vec<_>>>()?;
+    let description = app_intents::describe(&files, &modules, target);
     for message in description.warnings.iter().chain(&description.errors) {
         println!("{message}");
-    }
-    if let Some(list) = libraries {
-        for library in split_words(&fs::read_to_string(list)?) {
-            if Path::new(&library).exists() {
-                println!(
-                    "warning: the App Intents of a static library are not in the description of \
-                     the app, so the system does not find them: {library}"
-                );
-            }
-        }
     }
     if !description.errors.is_empty() {
         return Ok(1);
@@ -101,6 +92,9 @@ pub(super) fn describe(args: &[String]) -> Result<i32> {
         fs::create_dir_all(&folder)?;
         fs::write(folder.join("extract.actionsdata"), actions.to_string())?;
         fs::write(folder.join("version.json"), app_intents::version(target))?;
+        if let Some(package) = description.package {
+            fs::write(folder.join("extract.packagedata"), package.to_string())?;
+        }
     }
     Ok(0)
 }
@@ -109,6 +103,7 @@ pub(super) fn describe(args: &[String]) -> Result<i32> {
 /// check the translations of the phrases of App Shortcuts. Swift Build reads the answer as JSON.
 pub(super) fn check_phrases(args: &[String]) -> Result<i32> {
     let (mut source, mut metadata) = (None, None);
+    let mut frameworks = Vec::new();
     let mut is_off = false;
     let mut app_name = NameRule::Needed;
     let mut args = args.iter();
@@ -118,7 +113,8 @@ pub(super) fn check_phrases(args: &[String]) -> Result<i32> {
             "--input-data-path" => metadata = Some(value(arg, &mut args)?),
             "--disable" => is_off = true,
             "--app-name-override" => app_name = NameRule::Optional,
-            "--deployment-target" | "--metadata-file-list" | "--platform-family" => {
+            "--metadata-file-list" => frameworks = listed(value(arg, &mut args)?)?,
+            "--deployment-target" | "--platform-family" => {
                 value(arg, &mut args)?;
             }
             _ => return Err(refused(format!("the option {arg} is not supported"))),
@@ -130,12 +126,11 @@ pub(super) fn check_phrases(args: &[String]) -> Result<i32> {
     let answer = if is_off {
         vec![]
     } else {
-        // There is none when the target has no intents.
-        let description = fs::read(Path::new(metadata).join("extract.actionsdata")).ok();
-        let description = description.map(|it| serde_json::from_slice(&it));
+        let description = description_in(Path::new(metadata))?;
         check_file(
             Path::new(source),
-            description.transpose()?.as_ref(),
+            description.as_ref(),
+            &frameworks,
             app_name,
         )?
     };
@@ -145,7 +140,12 @@ pub(super) fn check_phrases(args: &[String]) -> Result<i32> {
 }
 
 /// What there is to say about the translations in a file.
-fn check_file(source: &Path, description: Option<&Value>, rule: NameRule) -> Result<Vec<Value>> {
+fn check_file(
+    source: &Path,
+    description: Option<&Value>,
+    frameworks: &[Value],
+    rule: NameRule,
+) -> Result<Vec<Value>> {
     let text = fs::read(source)?;
     let text = String::from_utf8(text).ok();
     let translations = text.as_deref().and_then(|text| {
@@ -167,7 +167,7 @@ fn check_file(source: &Path, description: Option<&Value>, rule: NameRule) -> Res
             json!({ "message": message, "path": source, "status": "warning" }),
         ]);
     };
-    let mut answer = app_intents::check_translations(&translations, description, rule);
+    let mut answer = app_intents::check_translations(&translations, description, frameworks, rule);
     // Apple's tool finds the line by the key, and says nothing about a key that is not in the file as
     // it is, such as one with a `\"`.
     answer.retain_mut(|one| {
@@ -249,9 +249,22 @@ fn has_shortcuts(metadata: &Path) -> Result<bool> {
 
 /// The description that an earlier tool made. There is none when the target has no intents.
 fn description_in(metadata: &Path) -> Result<Option<Value>> {
-    let description = fs::read(metadata.join("extract.actionsdata")).ok();
+    description(&metadata.join("extract.actionsdata"))
+}
+
+fn description(path: &Path) -> Result<Option<Value>> {
+    let description = fs::read(path).ok();
     let description = description.map(|it| serde_json::from_slice(&it));
     Ok(description.transpose()?)
+}
+
+/// The descriptions of other modules. Each line of the list is a path, and Swift Build writes a space
+/// in it as it is. The list also has the modules without intents.
+fn listed(list: &str) -> Result<Vec<Value>> {
+    let list = fs::read_to_string(list)?;
+    let paths = list.lines().map(|it| it.replace("\\ ", " "));
+    let all = paths.map(|it| description(Path::new(&it)));
+    all.filter_map(Result::transpose).collect()
 }
 
 /// Whether a Swift file imports `AppIntents`. A build then describes the intents
@@ -319,6 +332,57 @@ mod tests {
     }
 
     #[test]
+    fn the_lists_of_other_modules_are_read() {
+        let folder = std::env::temp_dir().join("paron_intents_modules");
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(&folder).unwrap();
+        let path = |name: &str| folder.join(name).to_str().unwrap().to_string();
+        let modules = fixture("AppIntents/Modules");
+        // Swift Build writes a space as it is, and Apple's tool also takes one with a backslash.
+        for (name, space) in [("Library", " "), ("Framework", "\\ ")] {
+            let description = format!("description of {name}");
+            fs::copy(
+                modules.join(format!("{name}.17.0.actionsdata")),
+                path(&description),
+            )
+            .unwrap();
+            let description = path(&description).replace(' ', space);
+            // A module without intents has no description.
+            fs::write(path(name), format!("/no/such/file\n{description}\n")).unwrap();
+        }
+        let values = modules.join("App.swiftconstvalues");
+        fs::write(path("list"), format!("{}\n", values.display())).unwrap();
+        let args = [
+            "--xcode-version",
+            "27B52",
+            "--deployment-target",
+            "17.0",
+            "--output",
+            &path("App.app"),
+            "--swift-const-vals-list",
+            &path("list"),
+            "--static-metadata-file-list",
+            &path("Library"),
+            "--metadata-file-list",
+            &path("Framework"),
+        ];
+        assert_eq!(describe(&args.map(str::to_string)).unwrap(), 0);
+        let read =
+            |path: &Path| -> Value { serde_json::from_slice(&fs::read(path).unwrap()).unwrap() };
+        let metadata = folder.join("App.app/Metadata.appintents");
+        let ours = read(&metadata.join("extract.actionsdata"));
+        let apples = read(&modules.join("App.17.0.actionsdata"));
+        let names = |it: &Value| {
+            let names = it["actions"].as_object().unwrap().keys().cloned();
+            names.collect::<std::collections::BTreeSet<_>>()
+        };
+        assert_eq!(names(&ours), names(&apples));
+        let ours = read(&metadata.join("extract.packagedata"));
+        assert_eq!(ours, read(&modules.join("App.packagedata")));
+        fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
     fn an_option_that_is_not_known_is_an_error() {
         for tool in [describe, check_phrases] {
             tool(&["--new-option".to_string()]).unwrap_err();
@@ -337,7 +401,7 @@ mod tests {
             let line = |it: &Value| (it["key"].to_string(), it["line"].as_u64());
             apples.sort_by_key(line);
             apples.dedup_by_key(|it| (it["key"].clone(), it["message"].clone()));
-            let ours = check_file(&source, Some(&description), NameRule::Needed).unwrap();
+            let ours = check_file(&source, Some(&description), &[], NameRule::Needed).unwrap();
             let ours = ours.into_iter().map(|mut it| {
                 it["path"] = json!(name);
                 it
@@ -355,7 +419,7 @@ mod tests {
         let check = |name: &str, text: &str, description: Option<&Value>| {
             let source = folder.join(name);
             fs::write(&source, text).unwrap();
-            let answer = check_file(&source, description, NameRule::Needed).unwrap();
+            let answer = check_file(&source, description, &[], NameRule::Needed).unwrap();
             let status = answer.iter().map(|it| it["status"].as_str().unwrap());
             status.collect::<Vec<_>>().join(" ")
         };

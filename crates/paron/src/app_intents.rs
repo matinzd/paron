@@ -12,6 +12,7 @@ mod entities;
 mod enums;
 mod intents;
 mod known;
+mod modules;
 mod names;
 mod phrases;
 mod protocols;
@@ -28,6 +29,7 @@ use serde_json::{Map, Value, json};
 
 use constants::Type;
 use known::{Known, is_entity, is_query};
+pub(crate) use modules::Modules;
 pub(crate) use phrases::{Translation, check_translations};
 use protocols::OpenIntents;
 
@@ -55,6 +57,8 @@ pub(crate) enum NameRule {
 pub(crate) struct Description {
     /// The content of `extract.actionsdata`. It is `None` when the target has no intents.
     pub(crate) actions: Option<Value>,
+    /// The content of `extract.packagedata`, for a target with an `AppIntentsPackage`.
+    pub(crate) package: Option<Value>,
     /// What is left out, each with its place in the code.
     pub(crate) warnings: Vec<String>,
     /// What Apple's tool refuses too. There is no description then.
@@ -111,7 +115,7 @@ pub(crate) fn version(target: Target<'_>) -> String {
 }
 
 /// Describe the types in the `.swiftconstvalues` files of a target.
-pub(crate) fn describe(files: &[Value], target: Target<'_>) -> Description {
+pub(crate) fn describe(files: &[Value], modules: &Modules, target: Target<'_>) -> Description {
     let mut out = Description::default();
     let parts = files.iter().filter_map(Value::as_array).flatten();
     let all_types: Vec<_> = constants::with_all_parts(parts).collect();
@@ -135,7 +139,7 @@ pub(crate) fn describe(files: &[Value], target: Target<'_>) -> Description {
     // An intent can have an enum from another file.
     let (all_enums, others): (Vec<_>, Vec<_>) =
         types.into_iter().partition(|it| it.conforms_to("AppEnum"));
-    let mut known = Known::default();
+    let mut known = Known::new(modules);
     let mut described_enums = Described::new();
     for it in all_enums {
         match enums::describe(it, target) {
@@ -160,10 +164,17 @@ pub(crate) fn describe(files: &[Value], target: Target<'_>) -> Description {
         let done = if it.conforms_to("AppIntent") {
             intents::describe(it, target, &known).and_then(|(identifier, mut intent)| {
                 let targets = [&entities, &described_enums];
-                protocols::add_target((identifier, &mut intent), it, targets, &mut open_intents)?;
+                let intent_of = (identifier, &mut intent);
+                protocols::add_target(intent_of, it, targets, &known.others, &mut open_intents)?;
                 protocols::check_properties(it)?;
                 Ok((identifier, intent))
             })
+        } else if it.conforms_to(PACKAGE) {
+            match modules::package(it) {
+                Ok(package) => out.package = Some(package),
+                Err(problem) => out.leave_out(it, problem),
+            }
+            continue;
         } else if it.conforms_to("DynamicOptionsProvider") || it.conforms_to(SHORTCUTS_PROVIDER) {
             // Another part of the description is about it.
             continue;
@@ -182,25 +193,41 @@ pub(crate) fn describe(files: &[Value], target: Target<'_>) -> Description {
     }
     out.errors.extend(protocols::duplicates(&open_intents));
     let shortcuts = out.add_shortcuts(provider.copied(), &actions, &known, target);
-    let is_empty = [&actions, &described_enums, &entities, &queries]
+    let [actions, enums, entities, queries] = [
+        (actions, "AppIntent", "actions", "identifier"),
+        (described_enums, "AppEnum", "enums", "identifier"),
+        (entities, "AppEntity", "entities", "typeName"),
+        (queries, "", "queries", "identifier"),
+    ]
+    .map(|(own, protocol, kind, identifier)| {
+        let own = own.into_iter();
+        let mut all = own.map(|(name, (_, it))| (name.into(), it)).collect();
+        let twice = modules.add_libraries(&mut all, kind, identifier);
+        // Apple's tool does not look at the queries.
+        if !twice.is_empty() && !protocol.is_empty() {
+            out.errors.push(format!(
+                "error: {protocol} names from dependencies must not conflict with {kind} in the \
+                 module being built, but a static dependency conflicts with: {}",
+                protocols::in_words(&twice)
+            ));
+        }
+        all
+    });
+    let is_empty = [&actions, &enums, &entities, &queries]
         .iter()
         .all(|it| it.is_empty());
-    if out.errors.is_empty() && !is_empty {
-        let by_identifier = |all: Described<'_>| -> Map<_, _> {
-            let all = all.into_iter();
-            all.map(|(name, (_, it))| (name.into(), it)).collect()
-        };
+    if out.errors.is_empty() && !(is_empty && out.package.is_none()) {
         // They are in the order of their identifiers.
-        let enums: Vec<_> = described_enums.into_values().map(|(_, it)| it).collect();
+        let enums: Vec<_> = enums.into_values().collect();
         let mut description = json!({
-            "actions": by_identifier(actions),
+            "actions": actions,
             "assistantEntities": [],
             "assistantIntentNegativePhrases": [],
             "assistantIntents": [],
-            "entities": by_identifier(entities),
+            "entities": entities,
             "enums": enums,
             "generator": { "name": "xcode-tools", "version": target.xcode },
-            "queries": by_identifier(queries),
+            "queries": queries,
             "version": 1,
         });
         for (key, value) in shortcuts {
@@ -211,6 +238,7 @@ pub(crate) fn describe(files: &[Value], target: Target<'_>) -> Description {
     out
 }
 
+const PACKAGE: &str = "AppIntentsPackage";
 const SHORTCUTS_PROVIDER: &str = "AppShortcutsProvider";
 
 /// The types of one kind by their identifier, each with its full name and its description.

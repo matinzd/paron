@@ -24,18 +24,38 @@ const PLAIN_PROTOCOLS: [&str; 7] = [
 #[derive(Debug)]
 pub(super) struct Enum<'a> {
     pub(super) identifier: &'a str,
-    /// The name of each case, and its `rawValue`.
+    /// The name of each case, and its value for a default. For an enum of this target, it is the
+    /// `rawValue`.
     cases: Vec<(&'a str, &'a str)>,
+    /// The enum is from the description of another module, which has the `rawValue` of each case and
+    /// not its name.
+    is_other: bool,
 }
 
 /// The enums in the description, with their full names.
 pub(super) type Enums<'a> = BTreeMap<&'a str, Enum<'a>>;
 
 impl<'a> Enum<'a> {
-    /// The name and the `rawValue` of a case such as `.small`. Another static member has none.
-    pub(super) fn case(&self, value: Constant<'_>) -> Option<(&'a str, &'a str)> {
+    /// An enum of another module, from its description. As in Apple's tool, the value of a case is
+    /// its title when the `rawValue` is also the name, and else the name.
+    pub(super) fn other(description: &'a Value) -> Self {
+        let cases = description["cases"].as_array().into_iter().flatten();
+        let cases = cases.filter_map(|it| {
+            let title = &it["displayRepresentation"]["title"]["key"];
+            Some((it["identifier"].as_str()?, title.as_str()?))
+        });
+        Self {
+            identifier: description["identifier"].as_str().unwrap_or_default(),
+            cases: cases.collect(),
+            is_other: true,
+        }
+    }
+
+    /// The name and the value of a case such as `.small`. Another static member has none.
+    pub(super) fn case<'b>(&'b self, value: Constant<'b>) -> Option<(&'b str, &'b str)> {
         let name = value.member()?;
-        self.cases.iter().find(|it| it.0 == name).copied()
+        let known = self.cases.iter().find(|it| it.0 == name).copied();
+        known.or_else(|| self.is_other.then_some((name, name)))
     }
 }
 
@@ -84,5 +104,12 @@ pub(super) fn describe<'a>(it: Type<'a>, target: Target<'_>) -> Result<(Enum<'a>
         "visibilityMetadata": { "assistantOnly": false, "isDiscoverable": true },
     });
     name.read(|value| add_type_name(&mut out, value))?;
-    Ok((Enum { identifier, cases }, out))
+    Ok((
+        Enum {
+            identifier,
+            cases,
+            is_other: false,
+        },
+        out,
+    ))
 }

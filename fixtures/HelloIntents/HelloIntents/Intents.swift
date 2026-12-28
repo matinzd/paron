@@ -1,4 +1,6 @@
 import AppIntents
+import Moods
+import Quotes
 
 enum Tone: String, AppEnum {
     case plain, loud
@@ -131,6 +133,24 @@ struct ShowNotes: AppIntent {
     func perform() async throws -> some IntentResult { .result() }
 }
 
+/// It names the other modules with intents.
+struct NotesPackage: AppIntentsPackage {
+    static var includedPackages: [any AppIntentsPackage.Type] { [MoodsPackage.self, QuotesPackage.self] }
+}
+
+/// A parameter with a type of each other module.
+struct AddQuote: AppIntent {
+    static let title: LocalizedStringResource = "Add a Quote"
+
+    @Parameter(title: "Topic", default: .work) var topic: Topic
+    @Parameter(title: "Mood") var mood: Mood
+
+    func perform() async throws -> some IntentResult {
+        Store.lines.append("\(mood.id): \(topic.rawValue)")
+        return .result()
+    }
+}
+
 struct NotesShortcuts: AppShortcutsProvider {
     static let shortcutTileColor = ShortcutTileColor.teal
 
@@ -143,5 +163,8 @@ struct NotesShortcuts: AppShortcutsProvider {
             intent: AddNote(),
             phrases: ["Add a note to \(.applicationName)", "Add a \(\.$tone) note to \(.applicationName)"],
             shortTitle: "Add a Note", systemImageName: "plus.bubble")
+        AppShortcut(
+            intent: GetQuote(), phrases: ["Get a quote in \(.applicationName)"],
+            shortTitle: "Get a Quote", systemImageName: "quote.bubble")
     }
 }

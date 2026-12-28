@@ -7,6 +7,8 @@
 # and not the description. The oldest iOS of the app is in the name of each record. A name with a `+`
 # is another file of the same app, which has extensions of the types in the first one.
 #
+# Modules has a library and a framework with intents, and an app that uses both.
+#
 # fixtures/AppShortcuts has translations of the phrases in Shortcuts.swift, with mistakes. The answer
 # of Apple's appshortcutstringsprocessor for each file and the texts that xcstringstool makes are
 # next to them.
@@ -21,11 +23,14 @@ plutil -extract constValueProtocols json -o "$work/protocols" \
     "$toolchain/usr/share/swift/SwiftConstantValues/AppIntents.json"
 
 # record <source> <oldest iOS>...
+# `module`, `libraries` and `frameworks` are for Modules, where a file is a module that others use.
 record() {
     source=$1
     shift
     out=$work/$source
     mkdir "$out"
+    for it in $libraries; do echo "$work/$it/Metadata.appintents/extract.actionsdata"; done >"$out/libraries"
+    for it in $frameworks; do echo "$work/$it/Metadata.appintents/extract.actionsdata"; done >"$out/frameworks"
     for file in "$source.swift" "$source"+*.swift; do
         [ -e "$file" ] || continue
         cp "$file" "$out"
@@ -36,7 +41,8 @@ record() {
     (
         cd "$out"
         xcrun swiftc -parse-as-library -target "arm64-apple-ios$1-simulator" -sdk "$sdk" \
-            -module-name m -suppress-warnings -emit-const-values \
+            -module-name "$module" -suppress-warnings -emit-const-values \
+            -emit-module -emit-module-path "$module.swiftmodule" -I ../Library -I ../Framework \
             -Xfrontend -const-gather-protocols-file -Xfrontend "$work/protocols" -c ./*.swift
     )
     for file in "$out"/*.swiftconstvalues; do
@@ -45,10 +51,11 @@ record() {
     for minimum; do
         # This variable gives the sets in the result the same order each time.
         SWIFT_DETERMINISTIC_HASHING=1 xcrun appintentsmetadataprocessor --output "$out" \
-            --toolchain-dir "$toolchain" --module-name m --sdk-root "$sdk" --xcode-version 27B52 \
+            --toolchain-dir "$toolchain" --module-name "$module" --sdk-root "$sdk" --xcode-version 27B52 \
             --platform-family iOS --deployment-target "$minimum" \
             --target-triple "arm64-apple-ios$minimum-simulator" \
             --source-file-list "$out/sources" --swift-const-vals-list "$out/values" \
+            --static-metadata-file-list "$out/libraries" --metadata-file-list "$out/frameworks" \
             --compile-time-extraction --deployment-aware-processing \
             --no-app-shortcuts-localization --force >"$out/log" 2>&1 || true
         case $source in
@@ -56,12 +63,17 @@ record() {
         *)
             plutil -convert json -r -o "$source.$minimum.actionsdata" \
                 "$out/Metadata.appintents/extract.actionsdata"
+            package=$out/Metadata.appintents/extract.packagedata
+            [ ! -e "$package" ] || jq -S . "$package" >"$source.packagedata"
             ;;
         esac
     done
     echo "$source"
 }
 
+module=m
+libraries=
+frameworks=
 rm -f ./*.swiftconstvalues ./*.actionsdata ./*.messages
 record BuilderErrors 18.0 &
 record ColorErrors 18.0 &
@@ -92,7 +104,20 @@ record Unsupported 18.0 &
 record Versions 16.0 15.6 15.6.1 16.6.1 17.0 17.1 17.4 17.10 26.0 &
 wait
 
-cd ../AppShortcuts
+cd Modules
+rm -f ./*.swiftconstvalues ./*.actionsdata ./*.messages ./*.packagedata
+module=Library
+record Library 17.0
+libraries=Library
+module=Framework
+record Framework 17.0
+module=App
+frameworks=Framework
+record App 17.0
+record NameErrors 17.0
+record PackageErrors 17.0
+
+cd ../../AppShortcuts
 # A phrase of the code is wrong too, and two App Shortcuts have the same one. Apple's tool for the
 # description only finds the first of these without translations.
 jq '.autoShortcuts[0].phraseTemplates += [{ "alternatives": [], "key": "Without a name" }]
