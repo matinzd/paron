@@ -589,3 +589,276 @@ fn a_wrong_use_of_the_sdk_commands_shows_how_to_use_them() {
         assert!(error.starts_with("usage: paron sdk"), "{error}");
     }
 }
+
+/// The order, the environment and the exit codes are the ones of Xcode 27.2 for the same schemes.
+#[test]
+fn a_scheme_runs_its_scripts_before_and_after_a_build() {
+    let folder = std::env::temp_dir().join(format!("paron_scripts_{}", std::process::id()));
+    let project = folder.join("HelloiOS.xcodeproj");
+    let schemes = project.join("xcshareddata/xcschemes");
+    std::fs::create_dir_all(&schemes).expect("a folder");
+    let from = fixtures().join("HelloiOS/HelloiOS.xcodeproj/project.pbxproj");
+    std::fs::copy(from, project.join("project.pbxproj")).expect("a project");
+
+    let reference = |target: &str| {
+        format!(
+            "<BuildableReference BuildableIdentifier = \"primary\" BlueprintName = \"{target}\" \
+             ReferencedContainer = \"container:HelloiOS.xcodeproj\"/>"
+        )
+    };
+    let action = |title: &str, script: &str, target: &str| {
+        let target = match target {
+            "" => String::new(),
+            _ => format!(
+                "<EnvironmentBuildable>{}</EnvironmentBuildable>",
+                reference(target)
+            ),
+        };
+        let log = folder.join("log").display().to_string();
+        let script = script.replace("LOG", &log).replace('"', "&quot;");
+        format!(
+            "<ExecutionAction ActionType = \"Xcode.IDEStandardExecutionActionsCore.\
+             ExecutionActionType.ShellScriptAction\"><ActionContent title = \"{title}\" scriptText = \"{script}\">{target}</ActionContent>\
+             </ExecutionAction>"
+        )
+    };
+    let write = |name: &str, first: &str, options: &str| {
+        let no_target = "echo \"2 $SCHEME_NAME.$TARGET_NAME\" >> LOG";
+        let before = [
+            action("Make it", first, "HelloiOS"),
+            action("No target", no_target, ""),
+            action("Other", "echo other >> LOG", "Other"),
+        ];
+        let after = action(
+            "Then",
+            "echo \"3 $PLATFORM_NAME $IDE_BUILD_OPERATION_RESULT\" >> LOG",
+            "HelloiOS",
+        );
+        let text = format!(
+            "<Scheme><BuildAction {options}><PreActions>{}</PreActions><PostActions>{after}\
+             </PostActions><BuildActionEntries><BuildActionEntry>{}</BuildActionEntry>\
+             </BuildActionEntries></BuildAction></Scheme>",
+            before.concat(),
+            reference("HelloiOS"),
+        );
+        std::fs::write(schemes.join(format!("{name}.xcscheme")), text).expect("a scheme");
+    };
+    let first = "echo \"1 $ACTION $PRODUCT_NAME $SCHEME_ACTION_NAME.\" >> LOG";
+    write("Good", first, "");
+    write("Bad", "echo 1 >> LOG; echo why; exit 3", "");
+    write("Always", "true", "runPostActionsOnFailure = \"YES\"");
+    write("Mac", first, "");
+    let run = |command: &[&str], scheme: &str| {
+        let sdk = if scheme == "Mac" {
+            "macosx"
+        } else {
+            "iphonesimulator"
+        };
+        let output = Command::new(binary())
+            .args(command)
+            .args(["-scheme", scheme, "-sdk", sdk, "-project"])
+            .arg(&project)
+            // No build gets further than this.
+            .env("PARON_SWIFT_BUILD", "/nowhere")
+            .output()
+            .expect("runs");
+        let log = std::fs::read_to_string(folder.join("log")).unwrap_or_default();
+        let _ = std::fs::remove_file(folder.join("log"));
+        let text = |it: &[u8]| String::from_utf8_lossy(it).into_owned();
+        let all = text(&output.stdout) + &text(&output.stderr);
+        (output.status.code(), log, all)
+    };
+    let build = ["xcodebuild", "build", "-quiet"];
+
+    let (code, log, output) = run(&build, "Good");
+    let expected = "1 build HelloiOS Make it.\n2 Good.\n";
+    assert_eq!((code, log.as_str()), (Some(65), expected), "{output}");
+    let other = "the script 'Other' of the scheme does not run: its target 'Other' is not an entry";
+    assert!(output.contains(other), "{output}");
+    // The next script also runs, and then nothing does.
+    let (code, log, output) = run(&build, "Bad");
+    assert_eq!((code, log.as_str()), (Some(65), "1\n2 Bad.\n"), "{output}");
+    let message = "the script 'Make it' of the scheme failed: exit status: 3";
+    assert!(output.starts_with("why\n"), "{output}");
+    assert!(output.contains(message), "{output}");
+    assert!(!output.contains("Swift Build"), "{output}");
+    let (_, log, output) = run(&build, "Always");
+    assert_eq!(log, "2 Always.\n3 iphonesimulator Failed\n", "{output}");
+
+    // No script runs for a build that cannot start.
+    let (code, log, output) = run(&["xcodebuild", "build"], "Mac");
+    assert_eq!((code, log.as_str()), (Some(64), ""), "{output}");
+
+    // What does not run is said.
+    let not_run = "the scripts before and after the build do not run (in scheme 'Good')";
+    let (_, log, output) = run(&["check"], "Good");
+    assert_eq!(log, "", "{output}");
+    assert!(output.contains("runs no script of the scheme"), "{output}");
+    assert!(output.contains(other), "{output}");
+    let (_, log, output) = run(&["xcodebuild", "build", "-target", "HelloiOS"], "Good");
+    assert_eq!(log, "", "{output}");
+    assert!(output.contains(not_run), "{output}");
+    let derived = folder.join("made").display().to_string();
+    for action in ["clean", "archive"] {
+        let (_, log, output) = run(
+            &["xcodebuild", action, "-derivedDataPath", &derived],
+            "Good",
+        );
+        assert_eq!(log, "", "{output}");
+        assert!(output.contains(not_run), "{output}");
+    }
+    std::fs::remove_dir_all(&folder).expect("it is there");
+}
+
+/// The scripts that run do so in Xcode 27.2 too, with the same platform. For `Folder`, Xcode needs an
+/// SDK at that path.
+#[test]
+fn a_script_with_the_settings_of_a_target_for_another_system_does_not_run() {
+    let folder = std::env::temp_dir().join(format!("paron_mac_script_{}", std::process::id()));
+    let project = folder.join("Mixed.xcodeproj");
+    let schemes = project.join("xcshareddata/xcschemes");
+    std::fs::create_dir_all(&schemes).expect("a folder");
+    let target = |name: &str, settings: &str| {
+        format!(
+            "{name} = {{isa = PBXNativeTarget; name = {name}; buildConfigurationList = L{name}; \
+             productType = \"com.apple.product-type.framework\"; }}; \
+             L{name} = {{isa = XCConfigurationList; buildConfigurations = (C{name}); }}; \
+             C{name} = {{isa = XCBuildConfiguration; name = Debug; buildSettings = {{{settings}}}; }};"
+        )
+    };
+    let conditions = "\"SDKROOT[sdk=iphoneos*]\" = iphoneos; \
+                      \"SDKROOT[sdk=iphonesimulator*]\" = iphonesimulator;";
+    let targets = [
+        ("Phone", "SDKROOT = iphoneos;"),
+        ("Folder", "SDKROOT = \"/SDKs/iPhoneOS27.2.sdk\";"),
+        ("Auto", "SDKROOT = auto;"),
+        ("Driver", "SDKROOT = driverkit;"),
+        ("Mac", "SDKROOT = macosx;"),
+        (
+            "Many",
+            "SDKROOT = auto; SUPPORTED_PLATFORMS = \"macosx appletvos\";",
+        ),
+        ("None", ""),
+        (
+            "Listed",
+            "SUPPORTED_PLATFORMS = \"iphoneos iphonesimulator\";",
+        ),
+        ("Conditions", conditions),
+    ];
+    let text = format!(
+        "{{ objects = {{ P = {{isa = PBXProject; mainGroup = G; targets = (Phone, Folder, Auto, Driver, Mac, Many, None, Listed, Conditions); \
+         buildConfigurationList = LP; }}; G = {{isa = PBXGroup; children = (); }}; \
+         LP = {{isa = XCConfigurationList; buildConfigurations = (CP); }}; \
+         CP = {{isa = XCBuildConfiguration; name = Debug; buildSettings = {{}}; }}; {} }}; \
+         rootObject = P; }}",
+        targets
+            .map(|(name, settings)| target(name, settings))
+            .concat()
+    );
+    std::fs::write(project.join("project.pbxproj"), text).expect("a project");
+    let reference = |target: &str| {
+        format!(
+            "<BuildableReference BuildableIdentifier = \"primary\" BlueprintName = \"{target}\" \
+             ReferencedContainer = \"container:Mixed.xcodeproj\"/>"
+        )
+    };
+    let targets = targets.map(|(name, _)| name);
+    let log = folder.join("log");
+    let script = |target: &str| {
+        format!(
+            "<ExecutionAction ActionType = \"Xcode.IDEStandardExecutionActionsCore.\
+             ExecutionActionType.ShellScriptAction\"><ActionContent title = \"{target}\" \
+             scriptText = \"echo $TARGET_NAME $PLATFORM_NAME &gt;&gt; {}\"><EnvironmentBuildable>\
+             {}</EnvironmentBuildable></ActionContent></ExecutionAction>",
+            log.display(),
+            reference(target)
+        )
+    };
+    let entry = |target| format!("<BuildActionEntry>{}</BuildActionEntry>", reference(target));
+    let text = format!(
+        "<Scheme><BuildAction><PreActions>{}</PreActions><BuildActionEntries>{}\
+         </BuildActionEntries></BuildAction></Scheme>",
+        targets.map(script).concat(),
+        targets.map(entry).concat()
+    );
+    std::fs::write(schemes.join("Mixed.xcscheme"), text).expect("a scheme");
+    for (options, expected) in [
+        (&[][..], &["Phone", "Folder", "Listed"][..]),
+        (
+            &["-destination", "generic/platform=iOS Simulator"],
+            &["Phone", "Folder", "Listed"],
+        ),
+        (
+            &["-destination", "generic/platform=iOS"],
+            &["Phone", "Folder", "Listed"],
+        ),
+        (
+            &["-sdk", "iphonesimulator"],
+            &[
+                "Phone",
+                "Folder",
+                "Auto",
+                "Driver",
+                "Many",
+                "None",
+                "Listed",
+                "Conditions",
+            ],
+        ),
+        (
+            &["SDKROOT=iphoneos"],
+            &[
+                "Phone",
+                "Folder",
+                "Auto",
+                "Driver",
+                "Many",
+                "None",
+                "Listed",
+                "Conditions",
+            ],
+        ),
+    ] {
+        let is_simulator = options
+            .iter()
+            .any(|it| it.to_lowercase().contains("simulator"));
+        let platform = if is_simulator {
+            "iphonesimulator"
+        } else {
+            "iphoneos"
+        };
+        let lines = |it: &&str| format!("{it} {platform}\n");
+        let expected = expected.iter().map(lines).collect::<String>();
+        let output = Command::new(binary())
+            .args(["xcodebuild", "build", "-scheme", "Mixed", "-project"])
+            .arg(&project)
+            .args(options)
+            .env("PARON_SWIFT_BUILD", "/nowhere")
+            .output()
+            .expect("runs");
+        let errors = String::from_utf8_lossy(&output.stderr);
+        let found = std::fs::read_to_string(&log).unwrap_or_default();
+        assert_eq!(found, expected, "{errors}");
+        std::fs::remove_file(&log).expect("it is there");
+        for target in targets.iter().filter(|it| !expected.contains(**it)) {
+            let warning = format!(
+                "the script '{target}' of the scheme does not run: its target '{target}' has \
+                 another platform than the build"
+            );
+            assert!(errors.contains(&warning), "{errors}");
+        }
+    }
+    std::fs::remove_dir_all(&folder).expect("it is there");
+}
+
+#[test]
+fn the_error_for_an_sdk_that_is_not_for_ios_has_the_words_of_the_user() {
+    let project = fixtures().join("HelloiOS/HelloiOS.xcodeproj");
+    for sdk in ["MacOSX", "/SDKs/MacOSX.sdk", "/"] {
+        let (code, _, error) =
+            paron(&["check", "-project", project.to_str().unwrap(), "-sdk", sdk]);
+        assert_eq!(code, Some(64), "{error}");
+        let message = format!("paron builds only for iOS, not for the SDK '{sdk}'");
+        assert!(error.contains(&message), "{error}");
+    }
+}

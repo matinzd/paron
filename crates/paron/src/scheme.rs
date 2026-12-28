@@ -11,6 +11,7 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::formats::xml::{self, Element};
 use crate::pbxproj::{PbxObject, PbxProject};
 
 /// What a scheme asks for.
@@ -21,12 +22,44 @@ pub struct Scheme {
     /// Targets the build action lists, in order, with the configuration each
     /// entry asks for.
     pub build_entries: Vec<BuildEntry>,
-    /// Whether scripts run before or after the build.
-    pub has_build_scripts: bool,
+    /// What runs before and after the build, or why this cannot be read.
+    pub build_scripts: Option<Result<Scripts, String>>,
+    /// Whether scripts run before or after an archive.
+    pub has_archive_scripts: bool,
     /// The configuration the run action uses, if it says.
     pub launch_configuration: Option<String>,
     /// The configuration the archive action uses, if it says.
     pub archive_configuration: Option<String>,
+}
+
+/// What runs before and after an action.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Scripts {
+    pub before: Vec<Script>,
+    pub after: Vec<Script>,
+    /// Whether the ones after the action also run when it fails.
+    pub run_after_failure: bool,
+}
+
+/// One script of a scheme.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Script {
+    pub title: String,
+    pub text: String,
+    /// The program that reads it.
+    pub shell: String,
+    /// The target whose settings are in its environment.
+    pub settings_from: Option<ScriptTarget>,
+    /// Whether this is a script, and not an email.
+    pub is_script: bool,
+}
+
+/// A target that a script names. Both are empty when Xcode would not find it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ScriptTarget {
+    /// As in [`BuildEntry`].
+    pub project: String,
+    pub name: String,
 }
 
 /// One `<BuildActionEntry>` of a scheme.
@@ -184,9 +217,18 @@ pub fn parse(text: &str, name: &str) -> Result<Scheme, String> {
     scheme.launch_configuration = configuration_of("LaunchAction")?;
     scheme.archive_configuration = configuration_of("ArchiveAction")?;
 
-    let build_action = text.split_once("<BuildAction").map_or("", |(_, rest)| rest);
-    let build_action = build_action.split("</BuildAction>").next().unwrap_or("");
-    scheme.has_build_scripts = build_action.contains("<ExecutionAction");
+    let has_scripts = |action: &str| {
+        let action_text = text.split_once(&format!("<{action}"));
+        let action_text =
+            action_text.and_then(|(_, rest)| rest.split(&format!("</{action}>")).next());
+        action_text.is_some_and(|it| it.contains("<ExecutionAction"))
+    };
+    scheme.has_archive_scripts = has_scripts("ArchiveAction");
+    scheme.build_scripts = has_scripts("BuildAction").then(|| {
+        let root = xml::parse(text)?;
+        let action = root.child("BuildAction");
+        action.map(scripts_of).ok_or("no <BuildAction>".to_string())
+    });
 
     // Build action entries.
     let mut rest: &str = text;
@@ -219,6 +261,47 @@ pub fn parse(text: &str, name: &str) -> Result<Scheme, String> {
         return Err("no build entries and no launch action".to_string());
     }
     Ok(scheme)
+}
+
+/// The kind of an action that is a script.
+const SHELL_SCRIPT: &str =
+    "Xcode.IDEStandardExecutionActionsCore.ExecutionActionType.ShellScriptAction";
+
+fn scripts_of(action: &Element) -> Scripts {
+    let scripts = |list| {
+        let list = action.child(list).into_iter();
+        let actions = list.flat_map(|it| it.children_named("ExecutionAction"));
+        actions.map(script_of).collect()
+    };
+    Scripts {
+        before: scripts("PreActions"),
+        after: scripts("PostActions"),
+        run_after_failure: action.attribute("runPostActionsOnFailure") == Some("YES"),
+    }
+}
+
+fn script_of(action: &Element) -> Script {
+    let content = action.child("ActionContent");
+    let text = |name| Some(content?.attribute(name)?.to_string());
+    let target = content.and_then(|it| it.child("EnvironmentBuildable"));
+    Script {
+        title: text("title").unwrap_or_default(),
+        text: text("scriptText").unwrap_or_default(),
+        shell: text("shellToInvoke").unwrap_or_else(|| "/bin/sh".to_string()),
+        settings_from: target.map(|it| target_of(it).unwrap_or_default()),
+        is_script: action.attribute("ActionType") == Some(SHELL_SCRIPT),
+    }
+}
+
+fn target_of(element: &Element) -> Option<ScriptTarget> {
+    let mut references = element.children_named("BuildableReference");
+    let is_primary = |it: &&Element| it.attribute("BuildableIdentifier") == Some("primary");
+    let reference = references.find(is_primary)?;
+    let project = reference.attribute("ReferencedContainer")?;
+    Some(ScriptTarget {
+        project: project.strip_prefix("container:")?.to_string(),
+        name: reference.attribute("BlueprintName")?.to_string(),
+    })
 }
 
 /// The value of `name = "..."` in an XML tag or attribute list, with entities
@@ -368,17 +451,72 @@ mod tests {
     }
 
     #[test]
-    fn scripts_around_the_build_are_seen() {
-        let of = |action: &str, script: &str| {
-            let text = format!(
-                "<Scheme><BuildAction>{action}</BuildAction>\
-                 <LaunchAction buildConfiguration=\"Debug\">{script}</LaunchAction></Scheme>"
-            );
-            parse(&text, "All").expect("parses").has_build_scripts
+    fn the_scripts_of_the_build_are_read() {
+        let action = |kind: &str, content: &str| {
+            let kind = format!("Xcode.IDEStandardExecutionActionsCore.ExecutionActionType.{kind}");
+            format!("<ExecutionAction ActionType = \"{kind}\">{content}</ExecutionAction>")
         };
-        let script = "<PreActions><ExecutionAction></ExecutionAction></PreActions>";
-        assert!(of(script, ""));
-        assert!(!of("", script));
+        let from = |identifier: &str| {
+            format!(
+                "<EnvironmentBuildable><BuildableReference BuildableIdentifier = \"{identifier}\" \
+                 BlueprintName = \"App\" ReferencedContainer = \"container:App.xcodeproj\"/>\
+                 </EnvironmentBuildable></ActionContent>"
+            )
+        };
+        let one = "<ActionContent title = \"One\" scriptText = \"a &amp;&amp; b&#10;c\nd\">";
+        let one = action("ShellScriptAction", &format!("{one}{}", from("primary")));
+        let two = "<ActionContent title = \"Two\" shellToInvoke = \"/bin/zsh\">";
+        let two = action("ShellScriptAction", &format!("{two}{}", from("other")));
+        let email = action("SendEmailAction", "<ActionContent title = \"Tell all\"/>");
+        let scheme = |build: &str, archive: &str| {
+            let text = format!(
+                "<Scheme><BuildAction runPostActionsOnFailure = \"YES\">{build}</BuildAction>\
+                 <LaunchAction buildConfiguration = \"Debug\"><PreActions>{one}</PreActions>\
+                 </LaunchAction><ArchiveAction>{archive}</ArchiveAction></Scheme>"
+            );
+            parse(&text, "All").expect("parses")
+        };
+        let before = format!("<PreActions>{one}</PreActions>");
+        let after = format!("<PostActions>{two}{email}</PostActions>");
+        let found = scheme(&format!("{before}{after}"), "");
+        assert!(!found.has_archive_scripts);
+        let script = |title: &str, settings_from| Script {
+            title: title.to_string(),
+            text: String::new(),
+            shell: "/bin/sh".to_string(),
+            settings_from,
+            is_script: true,
+        };
+        let app = ScriptTarget {
+            project: "App.xcodeproj".to_string(),
+            name: "App".to_string(),
+        };
+        let expected = Scripts {
+            before: vec![Script {
+                // A line break that has no number is a space in XML, and in Xcode.
+                text: "a && b\nc d".to_string(),
+                ..script("One", Some(app))
+            }],
+            after: vec![
+                Script {
+                    shell: "/bin/zsh".to_string(),
+                    // Xcode finds only a primary reference.
+                    ..script("Two", Some(ScriptTarget::default()))
+                },
+                Script {
+                    is_script: false,
+                    ..script("Tell all", None)
+                },
+            ],
+            run_after_failure: true,
+        };
+        assert_eq!(found.build_scripts, Some(Ok(expected)));
+
+        let found = scheme("", &before);
+        assert_eq!(found.build_scripts, None);
+        assert!(found.has_archive_scripts);
+        let damaged = scheme("<PreActions><ExecutionAction></PreActions>", "");
+        assert!(matches!(damaged.build_scripts, Some(Err(_))));
     }
 
     #[test]

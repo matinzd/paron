@@ -22,7 +22,7 @@ use crate::sign::{SignOptions, SigningIdentity};
 use crate::standin::signing;
 use crate::swift::{BuildTarget, Toolchain};
 
-pub use check::{Report, examine};
+pub use check::{Report, examine, other_system, sdk_name};
 use empty_pods::EmptyPods;
 
 /// The version that `scripts/build-swift-build.sh` makes, and that `paron` is tested with.
