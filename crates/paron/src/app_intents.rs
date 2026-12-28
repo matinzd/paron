@@ -106,7 +106,7 @@ pub(crate) fn describe(files: &[Value], target: Target<'_>) -> Description {
         if same.len() > 1 {
             out.errors.extend(same.iter().map(|it| {
                 format!(
-                    "{}: error: More than one file has a type with the name '{}', and App Intents \
+                    "{}: error: More than one type has the name '{}', and App Intents \
                      cannot tell them apart. Give each type its own name",
                     it.place(),
                     it.name()

@@ -245,7 +245,7 @@ fn private_types_with_one_name_are_an_error() {
     assert!(ours.actions.is_none());
     let expected = ["Modes.swift:4", "Other.swift:4"].map(|place| {
         format!(
-            "{place}: error: More than one file has a type with the name 'm.Modes1', and App \
+            "{place}: error: More than one type has the name 'm.Modes1', and App \
              Intents cannot tell them apart. Give each type its own name"
         )
     });
