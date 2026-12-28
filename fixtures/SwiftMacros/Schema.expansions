@@ -347,6 +347,47 @@ extension OldKind: AssistantSchemaEnum {
     public nonisolated static let __assistantSchemaEnum = AssistantSchema(.photos.filterType)
 }
 ------------------------------
+@__swiftmacro_1m4SendV11attachments9AppIntentfMr_.swift
+------------------------------
+@Parameter(supportedContentTypes: [.image, .audio, .item])
+------------------------------
+@__swiftmacro_1m4SendV12audioMessage9AppIntentfMr0_.swift
+------------------------------
+@Parameter(supportedContentTypes: [.audio])
+------------------------------
+@__swiftmacro_1m4SendV7content9AppIntentfMr1_.swift
+------------------------------
+@Parameter()
+------------------------------
+@__swiftmacro_1m4SendV7perform9AppIntentfMr2_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m4Send9AppIntentfMe_.swift
+------------------------------
+@available(iOS 27.0, macOS 27.0, tvOS 27.0, watchOS 27.0, visionOS 27.0, *)
+extension Send: AssistantSchemaIntent {
+    static let __appSchemaIntent = "messages.sendMessage"
+}
+
+extension Send: AppIntent {
+}
+------------------------------
+@__swiftmacro_1m8OldImageV5image15AssistantIntentfMr_.swift
+------------------------------
+@Parameter()
+------------------------------
+@__swiftmacro_1m8OldImageV7perform15AssistantIntentfMr0_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m8OldImage15AssistantIntentfMe_.swift
+------------------------------
+@available(iOS 18.0, macOS 15.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+extension OldImage: AssistantSchemaIntent {
+    static let __assistantSchemaIntent = AssistantSchema(.wordProcessor.addImageToPage)
+}
+------------------------------
 @__swiftmacro_1m9TypedKind7AppEnumfMe_.swift
 ------------------------------
 @available(iOS 18.0, macOS 15.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)

@@ -125,6 +125,22 @@ public nonisolated enum OldKind: String, AppEnum {
     public static let caseDisplayRepresentations: [OldKind: DisplayRepresentation] = [.noir: "Noir"]
 }
 
+// MARK: - With files
+
+@AppIntent(schema: .messages.sendMessage)
+struct Send {
+    var attachments: [IntentFile]
+    var audioMessage: IntentFile?
+    var content: String?
+    func perform() async throws -> some IntentResult { .result() }
+}
+
+@AssistantIntent(schema: .wordProcessor.addImageToPage)
+struct OldImage {
+    var image: IntentFile
+    func perform() async throws -> some IntentResult { .result() }
+}
+
 // MARK: - With the type of the schema
 
 @AppEnum(schema: AppSchema.Enum.photos.albumType)

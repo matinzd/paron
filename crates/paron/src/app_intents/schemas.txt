@@ -2,8 +2,9 @@
 #
 # The systems of the schemas that follow are in front of them. Each line has the kind, the schema, its
 # name for the system, and the protocols that a type gets from it. After a colon are the names of its
-# parameters or properties. A property has its attribute for Spotlight. A parameter has the trait that
-# the intent gets for the entity in it, or `default` when it does not need a value.
+# parameters or properties. In brackets are the kinds of files that a parameter can have. After `=`, a
+# property has its attribute for Spotlight, and a parameter has the trait that the intent gets for the
+# entity in it, or `default` when it does not need a value.
 
 @available(iOS 26.2, *)
 @available(macOS, unavailable)
@@ -99,9 +100,9 @@ enum maps.transportType MapsTransportTypeEnum
 enum maps.ratingDescriptor MapsRatingDescriptor
 enum maps.amenity MapsAmenityTypeEnum
 intent messages.editSentMessage EditSentMessageIntent : content message
-intent messages.sendMessage SendMessageIntent : attachments=default audioMessage content destination links=default locations=default scheduledDate subject
+intent messages.sendMessage SendMessageIntent : attachments(image,audio,item)=default audioMessage(audio) content destination links=default locations=default scheduledDate subject
 intent messages.setMessageReadStatus SetMessageReadStatusIntent : isRead message
-intent messages.draftMessage DraftMessageIntent : attachments=default audioMessage content destination links=default locations=default scheduledDate subject
+intent messages.draftMessage DraftMessageIntent : attachments(image,audio,item)=default audioMessage(audio) content destination links=default locations=default scheduledDate subject
 intent messages.unsendMessage UnsendMessageIntent : message
 entity messages.conversation ConversationEntity : attributes conversationName=contentCatalog dateLastActive=contentModificationDate displayName=displayName isRead=read previewText=contentDescription recipients=primaryRecipients
 entity messages.customAttachment CustomAttachment : description=contentDescription sourceName=contentSources
@@ -112,8 +113,8 @@ enum messages.messageAttribute MessageAttribute
 enum messages.messageEffect MessageEffect
 enum messages.messageType MessageType
 enum messages.customReaction CustomReaction
-intent notes.createNote CreateNoteIntent : attachments=default content folder isPinned=default name
-intent notes.updateNote UpdateNoteIntent : attachments folder isPinned name target
+intent notes.createNote CreateNoteIntent : attachments(item)=default content folder isPinned=default name
+intent notes.updateNote UpdateNoteIntent : attachments(item) folder isPinned name target
 intent notes.appendText NoteAppendTextIntent : content target
 entity notes.note NoteEntity : attachments content=textContent creationDate=contentCreationDate folder isPinned modificationDate=contentModificationDate name=displayName
 entity notes.account AccountEntity : name=displayName
@@ -124,7 +125,7 @@ enum phone.audioVisualMode CallAVMode
 intent photos.editAsset EditAsset : asset
 entity photos.asset PhotoEntity : aperture assetType=kind creationDate=contentCreationDate exposure filter hasSuggestedEdits=suggestedEdits isFavorite=favorited isHidden=userHidden isPortraitModeEnabled location=place saturation warmth
 intent reminders.createList CreateListIntent : name type
-intent reminders.createReminder CreateReminderIntent : dueDate images=default isFlagged list locationTrigger note recurrence section tags=default title urls=default
+intent reminders.createReminder CreateReminderIntent : dueDate images(image)=default isFlagged list locationTrigger note recurrence section tags=default title urls=default
 intent reminders.createSection CreateSectionIntent : list name
 intent reminders.deleteReminders DeleteRemindersIntent DeleteIntent : entities
 intent reminders.updateReminder UpdateReminderIntent : dueDate isCompleted isFlagged list locationTrigger note recurrence tags target title urls
@@ -254,9 +255,9 @@ intent presentation.stopPlayback StopPlaybackPresentationIntent : presentation
 intent presentation.createSlide CreatePresentationSlideIntent : presentation slideLayout
 intent presentation.openSlide OpenPresentationSlideIntent OpenIntent : target
 intent presentation.setSlideTitle UpdatePresentationSlideIntent : target=entityUpdating title
-intent presentation.addImageToSlide AddImageToPresentationSlideIntent : image target
-intent presentation.addVideoToSlide AddVideoToPresentationSlideIntent : target video
-intent presentation.addAudioToSlide AddAudioToPresentationSlideIntent : audio target
+intent presentation.addImageToSlide AddImageToPresentationSlideIntent : image(image) target
+intent presentation.addVideoToSlide AddVideoToPresentationSlideIntent : target video(movie)
+intent presentation.addAudioToSlide AddAudioToPresentationSlideIntent : audio(audio) target
 intent presentation.addTextBoxToSlide AddTextBoxToPresentationSlideIntent : target text
 intent presentation.addCommentToSlide AddCommentToPresentationSlideIntent : comment target
 intent presentation.addWebVideoToSlide AddWebVideoToPresentationSlideIntent : target url
@@ -283,9 +284,9 @@ intent spreadsheet.delete DeleteSpreadsheetIntent DeleteIntent : entities
 intent spreadsheet.createSheet CreateSheetIntent : spreadsheet
 intent spreadsheet.openSheet OpenSheetIntent OpenIntent : target
 intent spreadsheet.updateSheet UpdateSheetIntent : name position target=entityUpdating
-intent spreadsheet.addImageToSheet AddImageToSheetIntent : image target
-intent spreadsheet.addVideoToSheet AddVideoToSheetIntent : target video
-intent spreadsheet.addAudioToSheet AddAudioToSheetIntent : audio target
+intent spreadsheet.addImageToSheet AddImageToSheetIntent : image(image) target
+intent spreadsheet.addVideoToSheet AddVideoToSheetIntent : target video(movie)
+intent spreadsheet.addAudioToSheet AddAudioToSheetIntent : audio(audio) target
 intent spreadsheet.addTextBoxToSheet AddTextboxToSheetIntent : target text
 intent spreadsheet.addCommentToSheet AddCommentToSheetIntent : comment target
 intent spreadsheet.addWebVideoToSheet AddWebVideoToSheetIntent : target url
@@ -310,9 +311,9 @@ intent wordProcessor.open OpenWordProcessorDocumentIntent OpenIntent : target
 intent wordProcessor.createPage CreateWordProcessorPageIntent : target template
 intent wordProcessor.openPage OpenWordProcessorPageIntent OpenIntent : target
 intent wordProcessor.addTextBoxToPage AddTextBoxToWordProcessorPageIntent : target text
-intent wordProcessor.addVideoToPage AddVideoToWordProcessorPageIntent : target video
-intent wordProcessor.addImageToPage AddImageToWordProcessorPageIntent : image target
-intent wordProcessor.addAudioToPage AddAudioToWordProcessorPageIntent : audio target
+intent wordProcessor.addVideoToPage AddVideoToWordProcessorPageIntent : target video(movie)
+intent wordProcessor.addImageToPage AddImageToWordProcessorPageIntent : image(image) target
+intent wordProcessor.addAudioToPage AddAudioToWordProcessorPageIntent : audio(audio) target
 intent wordProcessor.addWebVideoToPage AddWebVideoToWordProcessorPageIntent : target url
 entity wordProcessor.document WordProcessorDocumentEntity : creationDate=contentCreationDate modificationDate=contentModificationDate name=displayName
 entity wordProcessor.template WordProcessorDocumentTemplateEntity : name=displayName

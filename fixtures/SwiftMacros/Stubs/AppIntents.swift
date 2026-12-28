@@ -22,6 +22,12 @@ extension URL: _IntentValue {}
 extension Array: _IntentValue where Element: _IntentValue {}
 extension Optional: _IntentValue where Wrapped: _IntentValue {}
 
+public struct IntentFile: _IntentValue, Sendable {}
+/// The real one is `UTType`.
+public enum FileType: Sendable {
+    case audio, image, item
+}
+
 public struct DisplayRepresentation: ExpressibleByStringLiteral, Sendable {
     public init(title: LocalizedStringResource) {}
     public init(stringLiteral value: String) {}
@@ -155,6 +161,7 @@ public protocol AppIntent {
 @propertyWrapper
 public struct IntentParameter<Value>: @unchecked Sendable {
     public init() {}
+    public init(supportedContentTypes: [FileType]) {}
     public var wrappedValue: Value {
         get { fatalError() }
         nonmutating set {}
@@ -223,12 +230,14 @@ public struct AssistantSchema: Sendable {
 
 /// Each domain, with the schemas that the examples use.
 public struct IntentDomain: AppSchemaIntent, AssistantSchemas.Intent {
+    public var addImageToPage: Self { self }
     public var createAlbum: Self { self }
     public var deleteAlbum: Self { self }
     public var openAlbum: Self { self }
     public var openAsset: Self { self }
     public var search: Self { self }
     public var playAudio: Self { self }
+    public var sendMessage: Self { self }
     public var updateAsset: Self { self }
 }
 public struct EntityDomain: AppSchemaEntity, AssistantSchemas.Entity {
@@ -255,6 +264,7 @@ extension EnumDomain {
 }
 extension AppSchemaIntent where Self == IntentDomain {
     public static var audio: Self { Self() }
+    public static var messages: Self { Self() }
     public static var photos: Self { Self() }
 }
 extension AppSchemaEntity where Self == EntityDomain {
@@ -266,6 +276,7 @@ extension AppSchemaEnum where Self == EnumDomain {
 }
 extension AssistantSchemas.Intent where Self == IntentDomain {
     public static var photos: Self { Self() }
+    public static var wordProcessor: Self { Self() }
 }
 extension AssistantSchemas.Entity where Self == EntityDomain {
     public static var photos: Self { Self() }

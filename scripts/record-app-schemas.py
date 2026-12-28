@@ -6,7 +6,8 @@ Intents both read it. Run this again for a new version of Xcode.
 
 Everything is from the public interface of the SDK and from the output of Apple's tools:
 - the interface has the schemas and their names,
-- the expansions of Apple's macros have the systems and the protocols of each schema,
+- the expansions of Apple's macros have the systems and the protocols of each schema, and the kinds of files
+  that a parameter can have,
 - the messages of appintentsmetadataprocessor for empty types have the properties,
 - its messages for wrong types have the right type of each parameter,
 - its description of right types has the Spotlight attribute of each property, and the trait of an intent.
@@ -86,6 +87,8 @@ class Schema:
         self.properties, self.cases = {}, []
         # The types of the parameters of an intent and of its result.
         self.types, self.result = {}, None
+        # The kinds of files of a parameter, such as `image`.
+        self.files = {}
         # What the description says about a property or a parameter.
         self.about = {}
 
@@ -137,9 +140,19 @@ class Schema:
 
     def row(self):
         names = {**self.given(), **self.properties}
-        names = sorted(f"{it}={self.about[it]}" if it in self.about else it for it in names)
+        parts = []
+        for it in sorted(names):
+            files = f"({self.files[it]})" if it in self.files else ""
+            parts.append(it + files + (f"={self.about[it]}" if it in self.about else ""))
         row = [self.kind.lower(), self.schema, self.name, *self.protocols]
-        return " ".join(row + ([":", *names] if names else []))
+        return " ".join(row + ([":", *parts] if parts else []))
+
+
+def expansions(file):
+    command = ["xcrun", "swiftc", *TARGET, "-typecheck", "-Xfrontend", "-dump-macro-expansions", str(file)]
+    # The types miss what their protocols need, so this ends with errors.
+    dump = subprocess.run(command, capture_output=True, text=True)
+    return dump.stdout + dump.stderr
 
 
 def read_expansions(all_schemas, folder):
@@ -147,11 +160,8 @@ def read_expansions(all_schemas, folder):
     file = folder / "empty.swift"
     types = [f"@App{it.kind}(schema: .{it.schema}) struct {it.type} {{}}" for it in all_schemas]
     file.write_text("\n".join(["import AppIntents", *types]))
-    command = ["xcrun", "swiftc", *TARGET, "-typecheck", "-Xfrontend", "-dump-macro-expansions", str(file)]
-    # The types miss what their protocols need, so this ends with errors.
-    dump = subprocess.run(command, capture_output=True, text=True)
     by_type = {it.type: it for it in all_schemas}
-    for body in re.findall(r"\n@__swiftmacro_1m\S*fMe_\.swift\n-+\n(.*?)\n-{30}", "\n" + dump.stdout + dump.stderr, re.S):
+    for body in re.findall(r"\n@__swiftmacro_1m\S*fMe_\.swift\n-+\n(.*?)\n-{30}", "\n" + expansions(file), re.S):
         one = by_type[re.search(r"extension (T\d+):", body)[1]]
         one.availability = body.split("extension", 1)[0].strip()
         protocols = re.findall(r"extension T\d+: (\w+) \{", body)
@@ -159,6 +169,22 @@ def read_expansions(all_schemas, folder):
         # macros write the others in another order each time.
         one.protocols = sorted(protocols[2:])
     assert all(it.availability for it in all_schemas)
+
+
+def read_files(intents, folder):
+    """The kinds of files of each parameter, from the attributes that Apple's macros make."""
+    names = {f"{one.type}_{at}": (one, it) for one in intents for at, it in enumerate({**one.given(), **one.properties})}
+    file = folder / "files.swift"
+    # Each parameter is in a type of its own, whose name is in the dump.
+    types = [f"@AppIntent(schema: .{one.schema}) struct {type} {{ var {it}: Int }}" for type, (one, it) in names.items()]
+    file.write_text("\n".join(["import AppIntents", *types]))
+    for type, attribute in re.findall(r"\n@__swiftmacro_1m\d+?(T\d+_\d+)V\S+\.swift\n-+\n(.*)", "\n" + expansions(file)):
+        one, it = names.pop(type)
+        if files := re.fullmatch(r"@Parameter\(supportedContentTypes: \[(.*)\]\)", attribute):
+            one.files[it] = files[1].replace(".", "").replace(" ", "")
+        else:
+            assert attribute == "@Parameter()", attribute
+    assert not names
 
 
 def process(code, folder):
@@ -262,6 +288,7 @@ struct Things: EntityQuery {{ func entities(for identifiers: [String]) async thr
         for name, schema in re.findall(r"is missing case '(\w+)' required by AppSchemaEnum '([\w.]+)'", messages):
             by_name[schema + "Enum"].cases.append(name)
         (folder / "Metadata.appintents").exists() and exit("empty types must be wrong")
+        read_files([it for it in all_schemas if it.kind == "Intent"], folder)
         entities = [it for it in all_schemas if it.kind != "Intent"]
         # The module VisualIntelligence is not in the SDK of the simulator.
         intents = [it for it in all_schemas if it.kind == "Intent" and not it.schema.startswith("visualIntelligence.")]
@@ -292,8 +319,9 @@ struct Things: EntityQuery {{ func entities(for identifiers: [String]) async thr
         "#",
         "# The systems of the schemas that follow are in front of them. Each line has the kind, the schema, its",
         "# name for the system, and the protocols that a type gets from it. After a colon are the names of its",
-        "# parameters or properties. A property has its attribute for Spotlight. A parameter has the trait that",
-        "# the intent gets for the entity in it, or `default` when it does not need a value.",
+        "# parameters or properties. In brackets are the kinds of files that a parameter can have. After `=`, a",
+        "# property has its attribute for Spotlight, and a parameter has the trait that the intent gets for the",
+        "# entity in it, or `default` when it does not need a value.",
     ]
     for availability in dict.fromkeys(it.availability for it in all_schemas):
         lines += ["", availability]

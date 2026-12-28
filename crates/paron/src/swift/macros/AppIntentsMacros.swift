@@ -352,8 +352,8 @@ private struct Schema {
     let availability: String
     /// Such as `OpenIntent`, for a schema that opens something.
     let protocols: [String]
-    /// The names of its parameters or properties.
-    let properties: Set<Substring>
+    /// The names of its parameters or properties, each with the kinds of files that it can have.
+    let properties: [Substring: [Substring]]
 
     /// By the kind and the name, such as `intent photos.openAsset`.
     static let all: [String: Schema] = {
@@ -370,7 +370,11 @@ private struct Schema {
                 all["\(words[0]) \(words[1])"] = Schema(
                     availability: availability.joined(separator: "\n"),
                     protocols: words[3..<start].map(String.init),
-                    properties: Set(words[start...].map { $0.prefix { $0 != "=" } }))
+                    properties: Dictionary(uniqueKeysWithValues: words[start...].map {
+                        // Such as `images(image)=default`.
+                        let parts = $0.prefix { $0 != "=" }.split { "(,)".contains($0) }
+                        return (parts[0], Array(parts.dropFirst()))
+                    }))
             }
         }
         return all
@@ -450,7 +454,7 @@ extension SchemaMacro {
 public protocol SchemaMemberMacro: SchemaMacro, MemberAttributeMacro {
     /// The attributes of a property that needs no other one.
     static var wrappers: [String] { get }
-    static func attribute(for variable: VariableDeclSyntax) -> AttributeSyntax
+    static func attribute(for variable: VariableDeclSyntax, files: [Substring]) -> AttributeSyntax
 }
 
 extension SchemaMemberMacro {
@@ -462,20 +466,24 @@ extension SchemaMemberMacro {
             let name = variable.bindings.first?.pattern.as(IdentifierPatternSyntax.self),
             // The macro says what is wrong with a schema when it makes the extensions.
             let schema = try? schema(of: node)?.known,
-            schema.properties.contains(Substring(name.identifier.text)),
+            let files = schema.properties[Substring(name.identifier.text)],
             !variable.modifiers.contains(where: { $0.name.tokenKind == .keyword(.static) })
         else { return [] }
         let own = variable.attributes.compactMap {
             $0.as(AttributeSyntax.self)?.attributeName.as(IdentifierTypeSyntax.self)?.name.text
         }
-        return own.contains(where: wrappers.contains) ? [] : [attribute(for: variable)]
+        return own.contains(where: wrappers.contains) ? [] : [attribute(for: variable, files: files)]
     }
 }
 
 public struct AppIntentMacro: SchemaMemberMacro {
     public static let kind = "Intent"
     public static let wrappers = ["Parameter", "IntentParameter"]
-    public static func attribute(for _: VariableDeclSyntax) -> AttributeSyntax { "@Parameter()" }
+    public static func attribute(for _: VariableDeclSyntax, files: [Substring]) -> AttributeSyntax {
+        if files.isEmpty { return "@Parameter()" }
+        let files = files.map { "." + $0 }.joined(separator: ", ")
+        return "@Parameter(supportedContentTypes: [\(raw: files)])"
+    }
 }
 
 public struct AppEntityMacro: SchemaMemberMacro {
@@ -483,7 +491,7 @@ public struct AppEntityMacro: SchemaMemberMacro {
     public static let wrappers = [
         "Property", "EntityProperty", "ComputedProperty", "DeferredProperty",
     ]
-    public static func attribute(for variable: VariableDeclSyntax) -> AttributeSyntax {
+    public static func attribute(for variable: VariableDeclSyntax, files _: [Substring]) -> AttributeSyntax {
         let accessors = Accessors(variable.bindings.first!.accessorBlock)
         if accessors.isAsync { return "@DeferredProperty" }
         return accessors.isComputed ? "@ComputedProperty" : "@Property"
@@ -498,14 +506,18 @@ public struct AssistantIntentMacros: SchemaMemberMacro {
     public static let kind = "Intent"
     public static let isOld = true
     public static let wrappers = AppIntentMacro.wrappers
-    public static func attribute(for _: VariableDeclSyntax) -> AttributeSyntax { "@Parameter()" }
+    public static func attribute(for _: VariableDeclSyntax, files _: [Substring]) -> AttributeSyntax {
+        "@Parameter()"
+    }
 }
 
 public struct AssistantEntityMacros: SchemaMemberMacro {
     public static let kind = "Entity"
     public static let isOld = true
     public static let wrappers = ["Property", "EntityProperty"]
-    public static func attribute(for _: VariableDeclSyntax) -> AttributeSyntax { "@Property()" }
+    public static func attribute(for _: VariableDeclSyntax, files _: [Substring]) -> AttributeSyntax {
+        "@Property()"
+    }
 }
 
 public struct AssistantEnumMacros: SchemaMacro {

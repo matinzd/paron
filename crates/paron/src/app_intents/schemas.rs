@@ -80,7 +80,8 @@ impl Schema {
         let mut all = self.properties.split(' ');
         all.find_map(|it| {
             let (its_name, about) = it.split_once('=').unwrap_or((it, ""));
-            (its_name == name).then_some(about)
+            // Only the macros need the kinds of files in the brackets.
+            (its_name.split('(').next() == Some(name)).then_some(about)
         })
     }
 
