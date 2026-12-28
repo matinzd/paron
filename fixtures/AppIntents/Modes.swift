@@ -50,3 +50,14 @@ struct Modes8: AppIntent {
     func perform() async throws -> some IntentResult { .result() }
 }
 
+struct Modes9: AppIntent {
+    static let title: LocalizedStringResource = "Modes"
+    static let supportedModes: IntentModes = []
+    func perform() async throws -> some IntentResult { .result() }
+}
+
+struct Modes10: AppIntent {
+    static let title: LocalizedStringResource = "Modes"
+    static let supportedModes: IntentModes = [.foreground, .foreground(.immediate)]
+    func perform() async throws -> some IntentResult { .result() }
+}

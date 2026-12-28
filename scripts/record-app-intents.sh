@@ -51,10 +51,11 @@ record() {
 rm -f ./*.swiftconstvalues ./*.actionsdata ./*.messages
 record Errors 17.0 &
 record Intents 17.0 &
+record ModeErrors 26.0 &
 record Modes 26.0 &
 record Names 18.0 &
 record Parameters 17.0 &
 record Unsupported 17.0 &
-# Something is newer than the first one, and nothing than the last one.
-record Versions 16.0 17.0 26.0 &
+# Apple's tool has another rule below 16.0, from 17.2 on, and with a third number.
+record Versions 16.0 15.6 15.6.1 16.6.1 17.0 17.1 17.4 26.0 &
 wait

@@ -65,6 +65,14 @@ fn unsupported<T>(what: impl Into<String>) -> Result<T, Problem> {
     problem(false, what)
 }
 
+/// Apple's tool only takes a property whose value it can read in the code.
+fn not_constant<T>(property: &str) -> Result<T, Problem> {
+    wrong(format!(
+        "The property '{property}' must be static, have a compile-time constant value, and cannot \
+         be computed or dynamic"
+    ))
+}
+
 /// The content of `version.json`, as Apple's tool writes it.
 pub(crate) fn version(target: Target<'_>) -> String {
     let xcode = json!(target.xcode);

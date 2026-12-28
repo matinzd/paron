@@ -3,7 +3,7 @@
 use serde_json::{Map, Value, json};
 
 use super::constants::{Constant, Property, Type, Wrapper};
-use super::{Problem, Target, names, unsupported};
+use super::{Problem, Target, names, unsupported, wrong};
 
 /// The protocols that add nothing to the description.
 const PLAIN_PROTOCOLS: [&str; 4] = [
@@ -47,9 +47,10 @@ pub(super) fn describe(it: Type<'_>, target: Target<'_>) -> Result<(String, Valu
         None => Ok(None),
     };
     let is_discoverable = flag("isDiscoverable")?.unwrap_or(true);
+    let opens_app = flag("openAppWhenRun")?;
     let modes = match it.property("supportedModes") {
         Some(property) => property.read(modes)?,
-        None if flag("openAppWhenRun")? == Some(true) => FOREGROUND,
+        None if opens_app == Some(true) => FOREGROUND,
         None => BACKGROUND,
     };
     let policy = it.property("authenticationPolicy");
@@ -113,7 +114,7 @@ pub(super) fn describe(it: Type<'_>, target: Target<'_>) -> Result<(String, Valu
         out["systemProtocols"] = json!([CONTINUES_IN_APP]);
     }
     let description = it.property("description");
-    if let Some(description) = description.filter(|it| it.value().given().is_some()) {
+    if let Some(description) = description.filter(|it| !it.value().is_nil()) {
         out["descriptionMetadata"] = description.read(description_of_intent)?;
     }
     add_result(&mut out, it)?;
@@ -127,9 +128,25 @@ const FOREGROUND_IF_NEEDED: u8 = 8;
 
 /// The bits of `supportedModes`, such as `[.background, .foreground(.dynamic)]`.
 fn modes(value: Constant<'_>) -> Result<u8, Problem> {
-    if let Some(mut elements) = value.elements() {
-        return elements.try_fold(0, |all, it| Ok(all | modes(it)?));
+    if let Some(elements) = value.elements() {
+        let mut all = 0;
+        for one in elements {
+            if one.made_type().is_some() {
+                return wrong("Unknown value in 'supportedModes'");
+            }
+            let mode = modes(one)?;
+            let foreground = (all | mode) & !BACKGROUND;
+            if foreground.count_ones() > 1 {
+                return wrong("Distinct foreground values cannot be combined in 'supportedModes'");
+            }
+            all |= mode;
+        }
+        return Ok(if all == 0 { BACKGROUND } else { all });
     }
+    if value.made_type().is_some() {
+        return wrong("Property 'supportedModes' requires an 'IntentModes' literal");
+    }
+    let value = value.known("supportedModes")?;
     let argument = value.arguments().next().and_then(|(_, it)| it.member());
     match (value.member(), argument) {
         (Some("background"), None) => Ok(BACKGROUND),
@@ -146,7 +163,8 @@ fn authentication(value: Constant<'_>) -> Result<usize, Problem> {
         "requiresAuthentication",
         "requiresLocalDeviceAuthentication",
     ];
-    number_of(value, &POLICIES, "authenticationPolicy")
+    let name = "authenticationPolicy";
+    number_of(value.known(name)?, &POLICIES, name)
 }
 
 /// The place of a case in the list of all cases, which is its number in the description.
@@ -162,6 +180,7 @@ fn number_of(value: Constant<'_>, cases: &[&str], what: &str) -> Result<usize, P
 
 /// An `IntentDescription`, or a text in its place.
 fn description_of_intent(value: Constant<'_>) -> Result<Value, Problem> {
+    let value = value.known("description")?;
     if value.made_type() != Some("AppIntents.IntentDescription") {
         return Ok(json!({ "descriptionText": value.localized()?, "searchKeywords": [] }));
     }
@@ -219,6 +238,9 @@ fn add_result(out: &mut Value, it: Type<'_>) -> Result<(), Problem> {
     if let Some(value) = result.argument("AppIntents.IntentResult.Value") {
         let value = optional(value).unwrap_or(value);
         let member = array(value).map(|it| optional(it).unwrap_or(it));
+        if member.and_then(array).is_some() {
+            return wrong("Nested collections cannot be used in ReturnsValue");
+        }
         out["outputType"] = match member {
             Some(member) => array_type(&simple_type(member)?),
             None => simple_type(value)?,
@@ -370,7 +392,8 @@ fn integer(value: usize) -> Value {
 /// A number with a fraction. Apple's tool writes a whole one without `.0`.
 fn decimal(value: Constant<'_>) -> Option<Value> {
     const EXACT: f64 = 9_007_199_254_740_992.0;
-    let value: f64 = value.literal()?.parse().ok()?;
+    let text = value.literal()?;
+    let value: f64 = text.parse().ok().or_else(|| hexadecimal(text))?;
     let number = if value.fract() == 0.0 && value.abs() < EXACT {
         json!(value as i64)
     } else {
@@ -379,13 +402,31 @@ fn decimal(value: Constant<'_>) -> Option<Value> {
     Some(json!({ "double": { "wrapper": number } }))
 }
 
-/// The value of `default:`. Apple's tool leaves out a number in a form such as `0x10`.
+/// The value of a text such as `-0x1.8p3`.
+fn hexadecimal(text: &str) -> Option<f64> {
+    let (sign, digits) = match text.strip_prefix('-') {
+        Some(digits) => (-1.0, digits),
+        None => (1.0, text),
+    };
+    let digits = digits.strip_prefix("0x")?;
+    let (digits, power) = digits.split_once(['p', 'P']).unwrap_or((digits, "0"));
+    let (whole, fraction) = digits.split_once('.').unwrap_or((digits, ""));
+    let digits = whole.chars().chain(fraction.chars());
+    let digits = digits.map(|it| it.to_digit(16).map(f64::from));
+    let digits = digits.reduce(|all, it| Some(all? * 16.0 + it?))??;
+    let power = power.parse::<i32>().ok()? - 4 * i32::try_from(fraction.len()).ok()?;
+    Some(sign * digits * 2f64.powi(power))
+}
+
+/// The value of `default:`. Apple's tool leaves out an `Int` in a form such as `0x10`, also in a
+/// list.
 fn default_value(value: Constant<'_>, number: u8) -> Result<Option<Value>, Problem> {
     if let Some(elements) = value.elements() {
         let elements = elements.map(|it| default_value(it, number));
-        let elements: Result<Vec<_>, _> = elements.collect();
-        let elements: Option<Vec<_>> = elements?.into_iter().collect();
-        return Ok(elements.map(|it| json!({ "array": { "elements": it } })));
+        let elements: Vec<_> = elements
+            .filter_map(Result::transpose)
+            .collect::<Result<_, _>>()?;
+        return Ok(Some(json!({ "array": { "elements": elements } })));
     }
     let Some(text) = value.literal() else {
         return unsupported("a default value that is not a literal is not supported");
@@ -456,34 +497,61 @@ fn major_and_minor(version: &str) -> Option<(u32, u32)> {
     parts.next().is_none().then_some((major, minor))
 }
 
+/// Whether the oldest iOS of the app does not have a type.
+fn is_newer(introduced: Option<&str>, minimum_os: &str) -> bool {
+    // Apple's tool compares versions as decimal numbers: 17.10 is 17.1, and with 16.6.1 no type is
+    // newer.
+    let number = |it: &str| it.parse::<f64>().ok();
+    let major = minimum_os.split('.').next().and_then(number);
+    // It counts from iOS 16, the first one with App Intents.
+    let minimum = if major < Some(16.0) {
+        Some(16.0)
+    } else {
+        number(minimum_os)
+    };
+    match (introduced.and_then(number), minimum) {
+        (Some(introduced), Some(minimum)) => minimum < 17.2 && introduced > minimum,
+        _ => false,
+    }
+}
+
+/// The lowest version for a system, when the type has more than one `@available` for it.
+fn introduced<'a>(it: Type<'a>, platform: &str) -> Option<&'a str> {
+    let all = it.availability().iter();
+    all.filter(|it| it["platform"] == platform)
+        .filter_map(|it| it["introducedVersion"].as_str())
+        .min_by_key(|it| {
+            let parts = it.split('.').map(|it| it.parse().unwrap_or(0));
+            parts.collect::<Vec<u32>>()
+        })
+}
+
 /// The versions in the `@available` of a type, and whether the type is newer than the oldest iOS of
 /// the app.
 fn availability(it: Type<'_>, minimum_os: &str) -> (Value, bool) {
     let version = |it: &Value, key: &str| it[key].as_str().map(str::to_string);
-    let minimum = major_and_minor(minimum_os);
-    let is_newer = it.availability().iter().any(|it| {
-        let introduced = version(it, "introducedVersion");
-        it["platform"] == "iOS" && introduced.and_then(|it| major_and_minor(&it)) > minimum
-    });
+    let is_newer = is_newer(introduced(it, "iOS"), minimum_os);
     let mut out = json!({ "LNPlatformNameWildcard": { "introducedVersion": "*" } });
-    for it in it.availability() {
+    for line in it.availability() {
+        let platform = line["platform"].as_str().unwrap_or_default();
         // The version of each system from which on it finds a type that an older one does not have.
-        let (name, first) = match it["platform"].as_str() {
-            Some("iOS") => ("IOS", Some((17, 2))),
-            Some("macOS") => ("MACOS", Some((14, 2))),
-            Some("tvOS") => ("TVOS", Some((17, 2))),
-            Some("watchOS") => ("WATCHOS", Some((10, 2))),
-            Some("visionOS") => ("VISIONOS", None),
-            Some("*") => ("Wildcard", None),
+        let (name, first) = match platform {
+            "iOS" => ("IOS", Some((17, 2))),
+            "macOS" => ("MACOS", Some((14, 2))),
+            "tvOS" => ("TVOS", Some((17, 2))),
+            "watchOS" => ("WATCHOS", Some((10, 2))),
+            "visionOS" => ("VISIONOS", None),
+            "*" => ("Wildcard", None),
             _ => continue,
         };
         let mut versions = Map::new();
-        if let Some(introduced) = version(it, "introducedVersion") {
+        if let Some(introduced) = introduced(it, platform) {
             let raised = first.filter(|first| {
-                let given = major_and_minor(&introduced);
+                let given = major_and_minor(introduced);
                 is_newer && given.is_some_and(|it| it.0 == first.0 && it < *first)
             });
-            let introduced = raised.map_or(introduced, |it| format!("{}.{}", it.0, it.1));
+            let introduced =
+                raised.map_or(introduced.to_string(), |it| format!("{}.{}", it.0, it.1));
             versions.insert("introducedVersion".into(), json!(introduced));
         }
         let ends = [
@@ -491,8 +559,8 @@ fn availability(it: Type<'_>, minimum_os: &str) -> (Value, bool) {
             ("obsoletedVersion", "isUnavailable"),
         ];
         for (key, always) in ends {
-            let from_the_start = || (it[always] == true).then(|| "*".to_string());
-            if let Some(version) = version(it, key).or_else(from_the_start) {
+            let from_the_start = || (line[always] == true).then(|| "*".to_string());
+            if let Some(version) = version(line, key).or_else(from_the_start) {
                 versions.insert(key.into(), json!(version));
             }
         }

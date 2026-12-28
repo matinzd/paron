@@ -89,7 +89,7 @@ fn a_description_has_the_content_that_apples_tool_writes() {
         assert_same(&sorted(ours.actions.unwrap()), &sorted(apples), name);
         count += 1;
     }
-    assert_eq!(count, 7);
+    assert_eq!(count, 12);
 }
 
 #[test]
@@ -150,18 +150,20 @@ fn what_is_not_supported_is_left_out_with_a_warning() {
 
 #[test]
 fn a_mistake_has_the_message_of_apples_tool() {
-    let ours = description_of("Errors", "17.0");
-    let messages = fixture("AppIntents/Errors.17.0.messages");
-    let messages = fs::read_to_string(messages).unwrap();
-    // The names of parts of Apple's tool follow in one message.
-    let apples: Vec<_> = messages
-        .lines()
-        .map(|it| it.split(": functionCall").next().unwrap())
-        .collect();
-    let mut errors = ours.errors;
-    errors.sort();
-    assert_eq!(errors, apples);
-    assert!(ours.actions.is_none());
+    for (source, minimum_os) in [("Errors", "17.0"), ("ModeErrors", "26.0")] {
+        let ours = description_of(source, minimum_os);
+        let messages = fixture("AppIntents").join(format!("{source}.{minimum_os}.messages"));
+        let messages = fs::read_to_string(messages).unwrap();
+        // The names of parts of Apple's tool follow in one message.
+        let apples: Vec<_> = messages
+            .lines()
+            .map(|it| it.split(": functionCall").next().unwrap())
+            .collect();
+        let mut errors = ours.errors;
+        errors.sort();
+        assert_eq!(errors, apples);
+        assert!(ours.actions.is_none());
+    }
 }
 
 #[test]

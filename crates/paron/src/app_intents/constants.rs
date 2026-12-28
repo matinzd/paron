@@ -3,7 +3,7 @@
 
 use serde_json::{Map, Value, json};
 
-use super::{Problem, unsupported, wrong};
+use super::{Problem, not_constant, unsupported, wrong};
 
 fn text<'a>(object: &'a Value, key: &str) -> &'a str {
     object[key].as_str().unwrap_or_default()
@@ -165,6 +165,18 @@ impl<'a> Constant<'a> {
     /// The value, unless it is `nil` or an argument that the code leaves out.
     pub(super) fn given(self) -> Option<Self> {
         (!matches!(self.kind(), "NilLiteral" | "Runtime")).then_some(self)
+    }
+
+    pub(super) fn is_nil(self) -> bool {
+        self.kind() == "NilLiteral"
+    }
+
+    /// Refuse the value of a property that the compiler does not know.
+    pub(super) fn known(self, property: &str) -> Result<Self, Problem> {
+        if self.kind() == "Runtime" {
+            return not_constant(property);
+        }
+        Ok(self)
     }
 
     /// A literal, as text. A number has no `_` in it, and is decimal unless the code says otherwise.

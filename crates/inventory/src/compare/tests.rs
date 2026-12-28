@@ -131,6 +131,12 @@ fn json_is_compared_by_its_values() {
             "only Xcode: none = []",
         ]
     );
+    // The pairs of a key and its value have no order, and the two of a pair have.
+    let pairs = facts(r#"{"typeSpecificMetadata": ["low", 1, "high", 9]}"#);
+    let same = facts(r#"{"typeSpecificMetadata": ["high", 9, "low", 1]}"#);
+    assert_eq!(compare_facts(&pairs, &same), [""; 0]);
+    let other = facts(r#"{"typeSpecificMetadata": ["low", 9, "high", 1]}"#);
+    assert_eq!(compare_facts(&pairs, &other).len(), 1);
 }
 
 #[test]

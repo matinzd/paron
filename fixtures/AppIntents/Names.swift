@@ -45,5 +45,9 @@ struct Names: AppIntent {
     @Parameter var éCole: Int
     @Parameter var aÉb: Int
     @Parameter var straßeWeg: Int
+    @Parameter var ßa: Int
+    @Parameter var ﬁrstName: Int
+    @Parameter var ǆa: Int
+    @Parameter var __: Int
     func perform() async throws -> some IntentResult { .result() }
 }

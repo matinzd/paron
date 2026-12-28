@@ -246,11 +246,19 @@ fn json(data: &[u8]) -> Result<Facts, String> {
             }
             // `appintentsmetadataprocessor` writes these lists in another order each time.
             serde_json::Value::Array(all)
-                if ["resolvableInputTypes", "typeSpecificMetadata"]
-                    .iter()
-                    .any(|it| at.ends_with(it)) =>
+                if at.ends_with("resolvableInputTypes") || at.ends_with("typeSpecificMetadata") =>
             {
-                let mut all: Vec<String> = all.iter().map(ToString::to_string).collect();
+                // A key and its value follow each other in the second one.
+                let size = if at.ends_with("typeSpecificMetadata") {
+                    2
+                } else {
+                    1
+                };
+                let all = all.chunks(size).map(|it| {
+                    let it: Vec<_> = it.iter().map(ToString::to_string).collect();
+                    it.join(": ")
+                });
+                let mut all: Vec<String> = all.collect();
                 all.sort();
                 facts.insert(at.to_string(), format!(" = {}", all.join(", ")));
             }

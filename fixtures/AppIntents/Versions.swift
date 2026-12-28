@@ -110,3 +110,38 @@ struct Intent18: AppIntent {
     static let title: LocalizedStringResource = "Intent"
     func perform() async throws -> some IntentResult { .result() }
 }
+
+@available(iOS 18, macOS 15, *)
+@available(iOS 17.1, macOS 14.1, *)
+struct Intent19: AppIntent {
+    static let title: LocalizedStringResource = "Intent"
+    func perform() async throws -> some IntentResult { .result() }
+}
+
+@available(iOS 17.1, macOS 14.1, *)
+@available(iOS 18, macOS 15, *)
+struct Intent20: AppIntent {
+    static let title: LocalizedStringResource = "Intent"
+    func perform() async throws -> some IntentResult { .result() }
+}
+
+@available(iOS 17.1, macOS 15, *)
+@available(iOS, introduced: 17.4, deprecated: 18)
+struct Intent21: AppIntent {
+    static let title: LocalizedStringResource = "Intent"
+    func perform() async throws -> some IntentResult { .result() }
+}
+
+@available(iOS 17.10, *)
+@available(iOS 17.2, *)
+struct Intent22: AppIntent {
+    static let title: LocalizedStringResource = "Intent"
+    func perform() async throws -> some IntentResult { .result() }
+}
+
+@available(iOS 17.0.1, *)
+@available(iOS 18, *)
+struct Intent23: AppIntent {
+    static let title: LocalizedStringResource = "Intent"
+    func perform() async throws -> some IntentResult { .result() }
+}

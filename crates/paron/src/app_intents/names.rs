@@ -6,6 +6,7 @@ pub(super) fn title(name: &str) -> String {
     if name.contains('_') {
         let words: Vec<_> = name.split('_').filter(|it| !it.is_empty()).collect();
         return match words[..] {
+            [] => name.to_string(),
             [only] => only.to_string(),
             _ => join(words.into_iter().map(capitalized)),
         };
@@ -48,7 +49,16 @@ fn capitalized(word: &str) -> String {
     let mut is_first = true;
     for letter in word.chars() {
         if is_first {
-            out.extend(letter.to_uppercase());
+            // The capital of `ß` is `Ss` here, and the one of `ǆ` is `ǅ`.
+            let mut capital = letter.to_uppercase();
+            out.extend(capital.next().map(|it| match it {
+                'Ǆ' => 'ǅ',
+                'Ǉ' => 'ǈ',
+                'Ǌ' => 'ǋ',
+                'Ǳ' => 'ǲ',
+                other => other,
+            }));
+            out.extend(capital.flat_map(char::to_lowercase));
         } else {
             out.extend(letter.to_lowercase());
         }

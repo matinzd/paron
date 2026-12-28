@@ -34,6 +34,11 @@ struct Defaults: AppIntent {
     @Parameter(title: "Decimal", default: 1e30) var huge: Double
     @Parameter(title: "Decimal", default: 1e-7) var tiny: Double
     @Parameter(title: "Decimals", default: [1.5, 2]) var decimals: [Double]
+    @Parameter(title: "Decimal", default: 0x10) var hexadecimals: Double
+    @Parameter(title: "Decimal", default: -0x1.8p3) var power: Double
+    @Parameter(title: "Decimal", default: 0b11) var binary: Double
+    @Parameter(title: "Numbers", default: [-1, 0x10, 7]) var mixed: [Int]
+    @Parameter(title: "Numbers", default: [0x10]) var none: [Int]
     @Parameter(title: "Switch", default: true) var isOn: Bool?
     @Parameter(title: "Switch", default: false) var isOff: Bool
     @Parameter(title: "Switches", default: [true, false]) var switches: [Bool]
