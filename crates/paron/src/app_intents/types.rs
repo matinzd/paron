@@ -128,6 +128,10 @@ pub(super) fn decimal(value: Constant<'_>) -> Option<Value> {
     const EXACT: f64 = 9_007_199_254_740_992.0;
     let text = value.literal()?;
     let value: f64 = text.parse().ok().or_else(|| hexadecimal(text))?;
+    // A number that is too large, such as `1e400`, has no place in JSON.
+    if value.is_infinite() {
+        return None;
+    }
     Some(if value.fract() == 0.0 && value.abs() < EXACT {
         json!(value as i64)
     } else {

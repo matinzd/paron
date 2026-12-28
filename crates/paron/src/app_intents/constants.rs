@@ -308,6 +308,15 @@ impl<'a> Constant<'a> {
         matches!(self.kind(), "RawLiteral" | "InterpolatedStringLiteral")
     }
 
+    /// A text with nothing but literals in it, such as `"a\(1)"`.
+    pub(super) fn plain_text(self) -> Option<String> {
+        let words = self.literal().map(str::to_string);
+        words.or_else(|| {
+            let segments = self.is_text().then(|| self.segments());
+            segments?.map(Self::literal).collect()
+        })
+    }
+
     /// A text, which can have `\(…)` in it with a value that the compiler knows. A parameter and the
     /// case of an enum are in it as `${name}`.
     pub(super) fn words(self) -> Result<String, Problem> {

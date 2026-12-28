@@ -133,6 +133,13 @@ fn parameter<'a>(value: impl Into<Option<Constant<'a>>>) -> Result<(&'a str, &'a
 
 /// The value that a parameter is compared with. Apple's tool leaves out one that is not a literal.
 fn compared(value: Constant<'_>, kind: Kind<'_>) -> Result<Option<Value>, Problem> {
+    if let (Kind::Text, Some(texts)) = (kind, value.elements()) {
+        // Only here, a text can have a literal in `\(…)`.
+        let texts: Option<Vec<_>> = texts
+            .map(|it| Some(json!({ "string": { "value": it.plain_text()? } })))
+            .collect();
+        return Ok(texts.map(|it| array_of(kind, &it)));
+    }
     if value.elements().is_some() {
         return compared_with_list(value, kind);
     }
@@ -164,7 +171,9 @@ fn compared_with_list(value: Constant<'_>, kind: Kind<'_>) -> Result<Option<Valu
         Some(elements) => elements.map(|it| compared(it, kind)).collect(),
         None => compared(value, kind).map(|it| Some(vec![it?])),
     };
-    let array =
-        |values: Vec<_>| json!({ "array": { "valueType": kind.describe(), "values": values } });
-    Ok(values?.map(array))
+    Ok(values?.map(|it: Vec<_>| array_of(kind, &it)))
+}
+
+fn array_of(kind: Kind<'_>, values: &[Value]) -> Value {
+    json!({ "array": { "valueType": kind.describe(), "values": values } })
 }

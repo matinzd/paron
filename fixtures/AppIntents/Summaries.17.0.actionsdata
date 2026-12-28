@@ -3974,6 +3974,272 @@
         "assistantOnly" : false,
         "isDiscoverable" : true
       }
+    },
+    "TextsWithLiterals" : {
+      "actionConfiguration" : {
+        "whenClause" : {
+          "wrapper" : {
+            "condition" : {
+              "comparisonOperator" : 7,
+              "parameterIdentifier" : "text",
+              "value" : {
+                "array" : {
+                  "values" : [
+                    {
+                      "string" : {
+                        "value" : "b"
+                      }
+                    },
+                    {
+                      "string" : {
+                        "value" : "a1"
+                      }
+                    }
+                  ],
+                  "valueType" : {
+                    "primitive" : {
+                      "wrapper" : {
+                        "typeIdentifier" : 0
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "otherwise" : {
+              "whenClause" : {
+                "wrapper" : {
+                  "condition" : {
+                    "comparisonOperator" : 7,
+                    "parameterIdentifier" : "text"
+                  },
+                  "otherwise" : {
+                    "whenClause" : {
+                      "wrapper" : {
+                        "condition" : {
+                          "comparisonOperator" : 2,
+                          "parameterIdentifier" : "text"
+                        },
+                        "otherwise" : {
+                          "switchStatement" : {
+                            "wrapper" : {
+                              "cases" : [
+                                {
+                                  "configuration" : {
+                                    "actionSummary" : {
+                                      "wrapper" : {
+                                        "otherParameterIdentifiers" : [
+
+                                        ],
+                                        "summaryString" : {
+                                          "formatString" : "Four",
+                                          "parameterIdentifiers" : [
+
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "isDefaultCase" : true
+                                },
+                                {
+                                  "configuration" : {
+                                    "actionSummary" : {
+                                      "wrapper" : {
+                                        "otherParameterIdentifiers" : [
+
+                                        ],
+                                        "summaryString" : {
+                                          "formatString" : "Five",
+                                          "parameterIdentifiers" : [
+
+                                          ]
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "isDefaultCase" : true
+                                }
+                              ],
+                              "parameterIdentifier" : "text"
+                            }
+                          }
+                        },
+                        "when" : {
+                          "actionSummary" : {
+                            "wrapper" : {
+                              "otherParameterIdentifiers" : [
+
+                              ],
+                              "summaryString" : {
+                                "formatString" : "Three",
+                                "parameterIdentifiers" : [
+
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "when" : {
+                    "actionSummary" : {
+                      "wrapper" : {
+                        "otherParameterIdentifiers" : [
+
+                        ],
+                        "summaryString" : {
+                          "formatString" : "Two",
+                          "parameterIdentifiers" : [
+
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "when" : {
+              "actionSummary" : {
+                "wrapper" : {
+                  "otherParameterIdentifiers" : [
+
+                  ],
+                  "summaryString" : {
+                    "formatString" : "One",
+                    "parameterIdentifiers" : [
+
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.TextsWithLiterals",
+      "identifier" : "TextsWithLiterals",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "1m17TextsWithLiteralsV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "1m17TextsWithLiteralsV",
+      "openAppWhenRun" : false,
+      "outputFlags" : 0,
+      "parameters" : [
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "text",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 2
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "array" : {
+                  "wrapper" : {
+                    "capabilities" : 3,
+                    "memberValueType" : {
+                      "primitive" : {
+                        "wrapper" : {
+                          "typeIdentifier" : 2
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Text"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 0
+              }
+            }
+          }
+        }
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 1,
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "systemProtocols" : [
+
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Texts with literals"
+      },
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
     }
   },
   "assistantEntities" : [

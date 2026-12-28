@@ -250,3 +250,28 @@ struct Hexadecimal: AppIntent {
     }
     func perform() async throws -> some IntentResult { .result() }
 }
+
+struct TextsWithLiterals: AppIntent {
+    static let title: LocalizedStringResource = "Texts with literals"
+    static let constant = "constant"
+    @Parameter(title: "Text") var text: String
+    static var parameterSummary: some ParameterSummary {
+        When(\.$text, .oneOf, ["b", "a\(1)"]) {
+            Summary("One")
+        } otherwise: {
+            When(\.$text, .oneOf, ["b", "a\(constant)"]) {
+                Summary("Two")
+            } otherwise: {
+                When(\.$text, .equalTo, "a\(1)") {
+                    Summary("Three")
+                } otherwise: {
+                    Switch(\.$text) {
+                        Case(["b", "a\(1)"]) { Summary("Four") }
+                        DefaultCase { Summary("Five") }
+                    }
+                }
+            }
+        }
+    }
+    func perform() async throws -> some IntentResult { .result() }
+}
