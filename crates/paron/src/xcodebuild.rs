@@ -933,8 +933,11 @@ fn perform_build(
         eprintln!("paron: warning: {warning}");
     }
     let scripts = scripts::prepare(project, invocation)?;
+    for warning in &scripts.warnings {
+        eprintln!("paron: warning: {warning}");
+    }
     // They can write files that the build needs, also its settings.
-    scripts::run(&scripts.before, "pre", invocation)?;
+    scripts::run_before(&scripts, invocation)?;
     let outcome = with_request(project, invocation, |request, settings| {
         let is_signed = settings.and_then(|it| it.non_empty("CODE_SIGNING_ALLOWED")) != Some("NO");
         if !request.simulator && request.signing.identity.is_none() && is_signed {
@@ -946,13 +949,10 @@ fn perform_build(
         crate::swift_build::build(request)
     });
     let is_good = outcome.as_ref().is_ok_and(|it| it.succeeded);
-    if is_good {
-        scripts::run(&scripts.after, "post", invocation)?;
-    } else if scripts.run_after_failure
-        && let Err(error) = scripts::run(&scripts.after, "post", invocation)
-    {
+    match scripts::run_after(&scripts, is_good, invocation) {
         // The build has the first error.
-        eprintln!("xcodebuild: error: {error}");
+        Err(error) if !is_good => eprintln!("xcodebuild: error: {error}"),
+        done => done?,
     }
     outcome
 }
@@ -989,10 +989,12 @@ fn checked(args: &[String]) -> Result<(String, crate::swift_build::Report), Fail
     }
     let (_, project) = open_project(&invocation)?;
     let mut warnings = scheme_warnings(&invocation);
-    if !scripts::of(&invocation)?.before.is_empty() {
-        let warning = "the scripts of the scheme did not run, so a file that they make is missing";
+    let scripts = scripts::prepare(&project, &invocation)?;
+    if !scripts.before.is_empty() || !scripts.after.is_empty() {
+        let warning = "this check runs no script of the scheme, so a file of one can be missing";
         warnings.push(warning.to_string());
     }
+    warnings.extend(scripts.warnings);
     with_request(&project, &invocation, |request, _| {
         let names: Vec<&str> = request.targets.iter().map(|(_, it)| it.as_str()).collect();
         let title = format!("{} ({})", names.join(", "), request.configuration);
@@ -1033,13 +1035,13 @@ fn to_text(title: &str, report: &crate::swift_build::Report) -> String {
 
 /// What this action leaves out of the scheme.
 fn scheme_warnings(invocation: &Invocation) -> Vec<String> {
-    let Some(scheme) = invocation.used_scheme() else {
+    let Some(scheme) = invocation.scheme() else {
         return Vec::new();
     };
     let is_archive = invocation.action == Action::Archive;
-    let has_build_scripts = scheme.build_scripts.is_some() && invocation.action != Action::Build;
+    let is_build = invocation.action == Action::Build && invocation.target.is_none();
     let left_out = [
-        ("build", has_build_scripts),
+        ("build", scheme.build_scripts.is_some() && !is_build),
         ("archive", is_archive && scheme.has_archive_scripts),
     ];
     let left_out = left_out.into_iter().filter(|(_, is_there)| *is_there);

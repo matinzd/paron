@@ -617,8 +617,8 @@ fn a_scheme_runs_its_scripts_before_and_after_a_build() {
         let log = folder.join("log").display().to_string();
         let script = script.replace("LOG", &log).replace('"', "&quot;");
         format!(
-            "<ExecutionAction ActionType = \"Any.ShellScriptAction\"><ActionContent \
-             title = \"{title}\" scriptText = \"{script}\">{target}</ActionContent>\
+            "<ExecutionAction ActionType = \"Xcode.IDEStandardExecutionActionsCore.\
+             ExecutionActionType.ShellScriptAction\"><ActionContent title = \"{title}\" scriptText = \"{script}\">{target}</ActionContent>\
              </ExecutionAction>"
         )
     };
@@ -629,7 +629,11 @@ fn a_scheme_runs_its_scripts_before_and_after_a_build() {
             action("No target", no_target, ""),
             action("Other", "echo other >> LOG", "Other"),
         ];
-        let after = action("Then", "echo \"3 $PLATFORM_NAME\" >> LOG", "HelloiOS");
+        let after = action(
+            "Then",
+            "echo \"3 $PLATFORM_NAME $IDE_BUILD_OPERATION_RESULT\" >> LOG",
+            "HelloiOS",
+        );
         let text = format!(
             "<Scheme><BuildAction {options}><PreActions>{}</PreActions><PostActions>{after}\
              </PostActions><BuildActionEntries><BuildActionEntry>{}</BuildActionEntry>\
@@ -679,16 +683,21 @@ fn a_scheme_runs_its_scripts_before_and_after_a_build() {
     assert!(output.contains(message), "{output}");
     assert!(!output.contains("Swift Build"), "{output}");
     let (_, log, output) = run(&build, "Always");
-    assert_eq!(log, "2 Always.\n3 iphonesimulator\n", "{output}");
+    assert_eq!(log, "2 Always.\n3 iphonesimulator Failed\n", "{output}");
 
     // No script runs for a build that cannot start.
     let (code, log, output) = run(&["xcodebuild", "build"], "Mac");
     assert_eq!((code, log.as_str()), (Some(64), ""), "{output}");
 
     // What does not run is said.
+    let not_run = "the scripts before and after the build do not run (in scheme 'Good')";
     let (_, log, output) = run(&["check"], "Good");
     assert_eq!(log, "", "{output}");
-    assert!(output.contains("did not run"), "{output}");
+    assert!(output.contains("runs no script of the scheme"), "{output}");
+    assert!(output.contains(other), "{output}");
+    let (_, log, output) = run(&["xcodebuild", "build", "-target", "HelloiOS"], "Good");
+    assert_eq!(log, "", "{output}");
+    assert!(output.contains(not_run), "{output}");
     let derived = folder.join("made").display().to_string();
     for action in ["clean", "archive"] {
         let (_, log, output) = run(
@@ -696,8 +705,94 @@ fn a_scheme_runs_its_scripts_before_and_after_a_build() {
             "Good",
         );
         assert_eq!(log, "", "{output}");
-        let message = "the scripts before and after the build do not run (in scheme 'Good')";
-        assert!(output.contains(message), "{output}");
+        assert!(output.contains(not_run), "{output}");
+    }
+    std::fs::remove_dir_all(&folder).expect("it is there");
+}
+
+#[test]
+fn a_script_with_the_settings_of_a_target_for_a_mac_does_not_run() {
+    let folder = std::env::temp_dir().join(format!("paron_mac_script_{}", std::process::id()));
+    let project = folder.join("Mixed.xcodeproj");
+    let schemes = project.join("xcshareddata/xcschemes");
+    std::fs::create_dir_all(&schemes).expect("a folder");
+    let target = |name: &str, settings: &str| {
+        format!(
+            "{name} = {{isa = PBXNativeTarget; name = {name}; buildConfigurationList = L{name}; \
+             productType = \"com.apple.product-type.framework\"; }}; \
+             L{name} = {{isa = XCConfigurationList; buildConfigurations = (C{name}); }}; \
+             C{name} = {{isa = XCBuildConfiguration; name = Debug; buildSettings = {{{settings}}}; }};"
+        )
+    };
+    let text = format!(
+        "{{ objects = {{ P = {{isa = PBXProject; mainGroup = G; targets = (Phone, Mac, Many); \
+         buildConfigurationList = LP; }}; G = {{isa = PBXGroup; children = (); }}; \
+         LP = {{isa = XCConfigurationList; buildConfigurations = (CP); }}; \
+         CP = {{isa = XCBuildConfiguration; name = Debug; buildSettings = {{}}; }}; {}{}{} }}; \
+         rootObject = P; }}",
+        target("Phone", "SDKROOT = iphoneos;"),
+        target("Mac", "SDKROOT = macosx;"),
+        target(
+            "Many",
+            "SDKROOT = auto; SUPPORTED_PLATFORMS = \"macosx appletvos\";"
+        ),
+    );
+    std::fs::write(project.join("project.pbxproj"), text).expect("a project");
+    let reference = |target: &str| {
+        format!(
+            "<BuildableReference BuildableIdentifier = \"primary\" BlueprintName = \"{target}\" \
+             ReferencedContainer = \"container:Mixed.xcodeproj\"/>"
+        )
+    };
+    let targets = ["Phone", "Mac", "Many"];
+    let log = folder.join("log");
+    let script = |target: &str| {
+        format!(
+            "<ExecutionAction ActionType = \"Xcode.IDEStandardExecutionActionsCore.\
+             ExecutionActionType.ShellScriptAction\"><ActionContent title = \"{target}\" \
+             scriptText = \"echo $TARGET_NAME $PLATFORM_NAME &gt;&gt; {}\"><EnvironmentBuildable>\
+             {}</EnvironmentBuildable></ActionContent></ExecutionAction>",
+            log.display(),
+            reference(target)
+        )
+    };
+    let entry = |target| format!("<BuildActionEntry>{}</BuildActionEntry>", reference(target));
+    let text = format!(
+        "<Scheme><BuildAction><PreActions>{}</PreActions><BuildActionEntries>{}\
+         </BuildActionEntries></BuildAction></Scheme>",
+        targets.map(script).concat(),
+        targets.map(entry).concat()
+    );
+    std::fs::write(schemes.join("Mixed.xcscheme"), text).expect("a scheme");
+    for (options, expected) in [
+        (&[][..], "Phone iphoneos\n"),
+        (
+            &["-destination", "generic/platform=iOS Simulator"],
+            "Phone iphonesimulator\n",
+        ),
+        (
+            &["-destination", "generic/platform=iOS"],
+            "Phone iphoneos\n",
+        ),
+    ] {
+        let output = Command::new(binary())
+            .args(["xcodebuild", "build", "-scheme", "Mixed", "-project"])
+            .arg(&project)
+            .args(options)
+            .env("PARON_SWIFT_BUILD", "/nowhere")
+            .output()
+            .expect("runs");
+        let errors = String::from_utf8_lossy(&output.stderr);
+        let found = std::fs::read_to_string(&log).unwrap_or_default();
+        assert_eq!(found, expected, "{errors}");
+        std::fs::remove_file(&log).expect("it is there");
+        for target in ["Mac", "Many"] {
+            let warning = format!(
+                "the script '{target}' of the scheme does not run: its target '{target}' has \
+                 another platform than the build"
+            );
+            assert!(errors.contains(&warning), "{errors}");
+        }
     }
     std::fs::remove_dir_all(&folder).expect("it is there");
 }

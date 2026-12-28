@@ -12,6 +12,7 @@ use super::{Action, EXIT_FAILED, Failure, Invocation, absolute};
 use super::{sdk_of_build, settings_of_build, settings_of_target, targets_of};
 use crate::pbxproj::PbxProject;
 use crate::scheme::{Script, Scripts};
+use crate::settings::ResolvedSettings;
 use crate::standin::signing::PrivateFile;
 
 /// A script, and what it gets beside the environment of this process.
@@ -26,10 +27,12 @@ pub(super) struct AllReady {
     pub(super) before: Vec<Ready>,
     pub(super) after: Vec<Ready>,
     pub(super) run_after_failure: bool,
+    /// Why the other ones do not run.
+    pub(super) warnings: Vec<String>,
 }
 
 /// The scripts that the scheme has for this action. Only a build has some.
-pub(super) fn of(invocation: &Invocation) -> Result<Scripts, Failure> {
+fn of(invocation: &Invocation) -> Result<Scripts, Failure> {
     if invocation.action != Action::Build {
         return Ok(Scripts::default());
     }
@@ -54,7 +57,8 @@ pub(super) fn prepare(project: &PbxProject, invocation: &Invocation) -> Result<A
     let targets = targets_of(project, invocation).map_err(failed)?;
     let settings = settings_of_build(project, invocation, &targets)?;
     let platform = sdk_of_build(invocation, settings.as_ref())?;
-    let ready = |scripts: Vec<Script>| {
+    let mut warnings = Vec::new();
+    let mut ready = |scripts: Vec<Script>| {
         let mut all = Vec::new();
         for script in scripts {
             match environment(&script, project, invocation, &targets, platform)? {
@@ -62,10 +66,10 @@ pub(super) fn prepare(project: &PbxProject, invocation: &Invocation) -> Result<A
                     script,
                     environment,
                 }),
-                Err(reason) => eprintln!(
-                    "paron: warning: the script '{}' of the scheme does not run: {reason}",
+                Err(reason) => warnings.push(format!(
+                    "the script '{}' of the scheme does not run: {reason}",
                     script.title
-                ),
+                )),
             }
         }
         Ok::<_, Failure>(all)
@@ -74,6 +78,7 @@ pub(super) fn prepare(project: &PbxProject, invocation: &Invocation) -> Result<A
         before: ready(scripts.before)?,
         after: ready(scripts.after)?,
         run_after_failure: scripts.run_after_failure,
+        warnings,
     })
 }
 
@@ -89,7 +94,9 @@ fn environment(
         return Ok(Err("it is not a script".to_string()));
     }
     if !Path::new(&script.shell).is_file() {
-        return Ok(Err(format!("there is no program '{}'", script.shell)));
+        let shell = &script.shell;
+        let reason = format!("its shell '{shell}' is not on this computer, or has arguments");
+        return Ok(Err(reason));
     }
     let mut environment = BTreeMap::new();
     if let Some(target) = &script.settings_from {
@@ -100,13 +107,21 @@ fn environment(
         let own = invocation.project_folder().canonicalize().ok();
         let is_own = own.is_some() && folder.canonicalize().ok() == own;
         if !is_own || !targets.iter().any(|(_, it)| it == name) {
-            let reason = format!("its target '{name}' is not one that this builds in the project");
+            let project = &project.name;
+            let reason = format!(
+                "its target '{name}' is not one that the scheme builds in the project '{project}'"
+            );
             return Ok(Err(reason));
+        }
+        let another = format!("its target '{name}' has another platform than the build");
+        let named = [(PathBuf::new(), name.clone())];
+        let own = settings_of_build(project, invocation, &named)?;
+        if !own.is_some_and(|it| is_for_ios(&it)) {
+            return Ok(Err(another));
         }
         let (settings, own_platform) = settings_of_target(project, invocation, name)?;
         if own_platform != platform {
-            let reason = format!("its target '{name}' has another platform than the build");
-            return Ok(Err(reason));
+            return Ok(Err(another));
         }
         environment = settings.settings;
     }
@@ -124,16 +139,50 @@ fn environment(
     Ok(Ok(environment))
 }
 
-/// Run all scripts in their order. One that fails does not stop the next ones.
-///
-/// `when` is `pre` or `post`.
-pub(super) fn run(scripts: &[Ready], when: &str, invocation: &Invocation) -> Result<(), Failure> {
+/// Whether the project says that a target is for iOS, whatever `-sdk` and `-destination` say.
+fn is_for_ios(settings: &ResolvedSettings) -> bool {
+    match settings.text("SDKROOT").to_ascii_lowercase().as_str() {
+        "auto" => settings
+            .text("SUPPORTED_PLATFORMS")
+            .split_whitespace()
+            .any(|it| it.starts_with("iphone")),
+        sdk => sdk.starts_with("iphone"),
+    }
+}
+
+/// Run the scripts before the build in their order. One that fails does not stop the next ones.
+pub(super) fn run_before(scripts: &AllReady, invocation: &Invocation) -> Result<(), Failure> {
+    run(&scripts.before, "pre", None, invocation)
+}
+
+/// Run the scripts after a build, if they run after this one.
+pub(super) fn run_after(
+    scripts: &AllReady,
+    is_good: bool,
+    invocation: &Invocation,
+) -> Result<(), Failure> {
+    // Xcode gives this only to the scripts that run after each build.
+    let result = match (is_good, scripts.run_after_failure) {
+        (false, false) => return Ok(()),
+        (true, false) => None,
+        (true, true) => Some("Succeeded"),
+        (false, true) => Some("Failed"),
+    };
+    run(&scripts.after, "post", result, invocation)
+}
+
+fn run(
+    scripts: &[Ready],
+    when: &str,
+    result: Option<&str>,
+    invocation: &Invocation,
+) -> Result<(), Failure> {
     if !scripts.is_empty() && !invocation.quiet {
         println!("Run {when}-actions\n");
     }
     let mut failed = Vec::new();
     for ready in scripts {
-        if let Err(error) = start(ready, invocation.quiet) {
+        if let Err(error) = start(ready, result, invocation.quiet) {
             let title = &ready.script.title;
             failed.push(format!(
                 "the script '{title}' of the scheme failed: {error}"
@@ -146,8 +195,12 @@ pub(super) fn run(scripts: &[Ready], when: &str, invocation: &Invocation) -> Res
     }
 }
 
-fn start(ready: &Ready, is_quiet: bool) -> Result<(), String> {
+fn start(ready: &Ready, result: Option<&str>, is_quiet: bool) -> Result<(), String> {
     let script = &ready.script;
+    // It fails in Xcode too.
+    if script.text.is_empty() {
+        return Err("it has no text".to_string());
+    }
     let folder = std::env::temp_dir();
     // On Linux, the folder is for all users, so nobody can know the name before.
     let name = format!(
@@ -162,9 +215,10 @@ fn start(ready: &Ready, is_quiet: bool) -> Result<(), String> {
         .arg(&file.0)
         .current_dir(&folder)
         .envs(&ready.environment)
+        .envs(result.map(|it| ("IDE_BUILD_OPERATION_RESULT", it)))
         // This can have a password.
         .env_remove("PARON_IDENTITY")
-        .stdin(Stdio::null());
+        .stdin(Stdio::inherit());
     let cannot_start = |error| format!("cannot start {}: {error}", script.shell);
     let status = if is_quiet {
         let output = command.output().map_err(cannot_start)?;
