@@ -193,27 +193,42 @@ pub fn compiled_counterpart(source: &Path) -> Option<PathBuf> {
 /// Copy a directory, keeping the symbolic links inside it as links. A file or a link that is there
 /// is replaced.
 pub(crate) fn copy_tree(source: &Path, destination: &Path) -> io::Result<()> {
-    fs::create_dir_all(destination)?;
-    for entry in fs::read_dir(source)? {
-        let entry = entry?;
+    fs::create_dir_all(destination).map_err(|it| named(destination, &it))?;
+    for entry in fs::read_dir(source).map_err(|it| named(source, &it))? {
+        let entry = entry.map_err(|it| named(source, &it))?;
         let path = entry.path();
         let target = destination.join(entry.file_name());
-        let kind = entry.file_type()?;
+        let kind = entry.file_type().map_err(|it| named(&path, &it))?;
         if kind.is_dir() {
             copy_tree(&path, &target)?;
             continue;
         }
         match fs::remove_file(&target) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            Err(error) if error.kind() != io::ErrorKind::NotFound => {
+                return Err(named(&target, &error));
+            }
             _ => {}
         }
-        if kind.is_symlink() {
-            symlink(&fs::read_link(&path)?, &target)?;
+        let copied = if kind.is_symlink() {
+            fs::read_link(&path).and_then(|to| symlink(&to, &target))
         } else {
-            fs::copy(&path, &target)?;
-        }
+            fs::copy(&path, &target).map(|_| ())
+        };
+        copied.map_err(|error| {
+            let message = format!(
+                "cannot copy {} to {}: {error}",
+                path.display(),
+                target.display()
+            );
+            io::Error::new(error.kind(), message)
+        })?;
     }
     Ok(())
+}
+
+/// The error with the path of the file or folder that it is about.
+pub(crate) fn named(path: &Path, error: &io::Error) -> io::Error {
+    io::Error::new(error.kind(), format!("{}: {error}", path.display()))
 }
 
 #[cfg(unix)]

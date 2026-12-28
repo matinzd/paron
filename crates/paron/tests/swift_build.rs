@@ -746,6 +746,79 @@ fn entitlements(program: &Path) -> String {
     all.entries().iter().map(line).collect()
 }
 
+/// The scripts see the same as in Xcode 27.2, and one that fails changes nothing.
+#[test]
+fn the_scripts_of_an_archive_change_the_app_and_get_the_archive() {
+    if !is_ready() {
+        return;
+    }
+    let out = temporary("archive_scripts");
+    let project = out.join("HelloiOS/HelloiOS.xcodeproj");
+    copy_example("HelloiOS", &out.join("HelloiOS"));
+    let schemes = project.join("xcshareddata/xcschemes");
+    std::fs::create_dir_all(&schemes).unwrap();
+    let target = "<BuildableReference BuildableIdentifier = \"primary\" \
+                  BlueprintName = \"HelloiOS\" ReferencedContainer = \"container:HelloiOS.xcodeproj\"/>";
+    let log = out.join("log");
+    let action = |script: &str| {
+        format!(
+            "<ExecutionAction ActionType = \"Xcode.IDEStandardExecutionActionsCore.\
+             ExecutionActionType.ShellScriptAction\"><ActionContent title = \"It\" \
+             scriptText = \"{script} &gt;&gt; {}; exit 3\"><EnvironmentBuildable>{target}\
+             </EnvironmentBuildable></ActionContent></ExecutionAction>",
+            log.display()
+        )
+    };
+    let before = action(
+        "echo new &gt; $CODESIGNING_FOLDER_PATH/added.txt; \
+         echo $ACTION ${TARGET_BUILD_DIR##*/S/} .$ARCHIVE_PATH",
+    );
+    let after = action(
+        "test -f $ARCHIVE_PRODUCTS_PATH/Applications/HelloiOS.app/added.txt; added=$?; \
+         test -d $ARCHIVE_DSYMS_PATH/$DWARF_DSYM_FILE_NAME; echo $added $? .$ARCHIVE_PATH",
+    );
+    let scheme = format!(
+        "<Scheme><BuildAction><BuildActionEntries><BuildActionEntry>{target}</BuildActionEntry>\
+         </BuildActionEntries></BuildAction><ArchiveAction buildConfiguration = \"Release\">\
+         <PreActions>{before}</PreActions><PostActions>{after}</PostActions></ArchiveAction></Scheme>"
+    );
+    std::fs::write(schemes.join("S.xcscheme"), scheme).unwrap();
+    let run = |archive: &Path| {
+        let output = Command::new(env!("CARGO_BIN_EXE_paron"))
+            .args(["xcodebuild", "archive", "-scheme", "S", "-project"])
+            .arg(&project)
+            .args(["-sdk", "iphonesimulator", "-derivedDataPath"])
+            .arg(out.join("made"))
+            .arg("-archivePath")
+            .arg(archive)
+            .output()
+            .unwrap();
+        let errors = String::from_utf8_lossy(&output.stderr).into_owned();
+        let failed = "warning: the script 'It' of the scheme failed: exit status: 3";
+        assert_eq!(errors.matches(failed).count(), 2, "{errors}");
+        let found = std::fs::read_to_string(&log).unwrap();
+        std::fs::remove_file(&log).unwrap();
+        (output.status.code(), found, errors)
+    };
+    let before = "install InstallationBuildProductsLocation/Applications .";
+    let archive = out.join("App.xcarchive");
+    let (code, found, errors) = run(&archive);
+    let expected = format!("{before}\n0 0 .{}\n", archive.display());
+    assert_eq!((code, found), (Some(0), expected), "{errors}");
+
+    // An archive cannot be in a file.
+    let (code, found, errors) = run(&project.join("project.pbxproj/App.xcarchive"));
+    let expected = format!("{before}\n1 1 .\n");
+    assert_eq!((code, found), (Some(70), expected), "{errors}");
+    assert!(
+        errors.contains("project.pbxproj/App.xcarchive/Products/Applications: "),
+        "{errors}"
+    );
+    assert_eq!(errors.matches("App.xcarchive").count(), 1, "{errors}");
+    assert!(!errors.contains("** ARCHIVE"), "{errors}");
+    std::fs::remove_dir_all(out).unwrap();
+}
+
 #[test]
 fn an_archive_has_an_extension_with_its_own_entitlements() {
     if !is_ready() || paron::ios::IosSdk::discover(None).is_none() {

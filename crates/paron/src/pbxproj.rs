@@ -408,10 +408,20 @@ impl PbxProject {
         for (key, value) in &scope.overrides {
             assignments.push(key, value, config_name, scope);
         }
+        let mut settings = assignments.resolve();
+        if settings.get("INSTALL_PATH").is_none_or(String::is_empty) {
+            if scope.is_for_scheme {
+                assignments.change_default("SKIP_INSTALL", "YES");
+            } else {
+                // For a build, this is stronger than what the project or the command line says.
+                assignments.push("SKIP_INSTALL", "YES", config_name, scope);
+            }
+            settings = assignments.resolve();
+        }
         Ok(ResolvedSettings {
             target: target_name.to_string(),
             configuration: config_name.to_string(),
-            settings: assignments.resolve(),
+            settings,
         })
     }
 }
@@ -774,6 +784,51 @@ mod resolver_coverage {
             .resolve_settings_in("App", "Debug", &in_repo())
             .unwrap();
         assert_eq!(settings.text("OTHER_LDFLAGS"), " -lz ");
+    }
+
+    #[test]
+    fn a_product_without_a_place_is_not_installed() {
+        let fixture = "../../fixtures/HelloTests/HelloTests.xcodeproj/project.pbxproj";
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join(fixture);
+        let other = PbxProject::parse(&std::fs::read(fixture).unwrap()).unwrap();
+        let app = project("");
+        let install = crate::settings::Install::new("/out".into(), "/objects".as_ref(), "it");
+        let nowhere = "/objects/UninstalledProducts/it";
+        for (project, target, path, skip, expected) in [
+            (&app, "App", None, "NO", "/out/Applications"),
+            (&app, "App", Some(""), "YES", nowhere),
+            (&app, "App", Some("$(NOTHING)"), "YES", nowhere),
+            (&other, "HelloTests", None, "YES", nowhere),
+            (&other, "HelloTests", Some("/X"), "NO", "/out/X"),
+        ] {
+            // The scripts of a scheme get the value of the project, if there is one.
+            for (is_for_scheme, own, skip) in [
+                (false, None, skip),
+                (false, Some("NO"), skip),
+                (true, None, skip),
+                (true, Some("$(inherited)"), skip),
+                (true, Some("NO"), "NO"),
+                (true, Some("$(NOTHING)"), ""),
+            ] {
+                let mut scope = in_repo();
+                scope.is_for_scheme = is_for_scheme;
+                let all = [
+                    ("OTHER", Some("$(SKIP_INSTALL)")),
+                    ("INSTALL_PATH", path),
+                    ("SKIP_INSTALL", own),
+                ];
+                let set = all.iter().filter_map(|(key, value)| Some((key, (*value)?)));
+                let set = set.map(|(key, value)| (key.to_string(), value.to_string()));
+                scope.overrides.extend(set);
+                let settings = project.resolve_settings_in(target, "Debug", &scope);
+                let settings = settings.unwrap();
+                let what = format!("{target} {path:?} {own:?} {is_for_scheme}");
+                assert_eq!(settings.text("SKIP_INSTALL"), skip, "{what}");
+                assert_eq!(settings.text("OTHER"), skip, "{what}");
+                let folder = install.clone().for_target(&settings).folder;
+                assert_eq!(folder, Path::new(expected), "{what}");
+            }
+        }
     }
 
     #[test]

@@ -192,21 +192,27 @@ code is in the repository, and SwiftLint makes none.
 
 ## The scripts of a scheme
 
-A scheme can have scripts before and after its build. `paron xcodebuild build -scheme` runs them as
-Xcode does:
+A scheme can have scripts before and after its build and its archive. `paron xcodebuild` with `build`
+or `archive` and `-scheme` runs them as Xcode does:
 
 * All scripts before the build run, and if one of them fails, the build does not start. The scripts
   after it run if the build is good. If the build fails, they run only if the scheme has
   `runPostActionsOnFailure`. Only with this attribute, they get `IDE_BUILD_OPERATION_RESULT`, which is
   `Succeeded` or `Failed`.
 * A script gets the settings of the target that the scheme names for it, as `-showBuildSettings` shows
-  them, so fewer than with Xcode. They are read one time, before the first script. `SCHEME_NAME`,
-  `SCHEME_ACTION_NAME` and `WORKSPACE_PATH` are there too.
+  them, so fewer than with Xcode. In an archive, they have the folders of the archive. They are read
+  one time, before the first script. `SCHEME_NAME`, `SCHEME_ACTION_NAME` and `WORKSPACE_PATH` are
+  there too.
+* An archive has the scripts of the build too. If one of them fails, there is no archive. The scripts
+  before the archive run after the build, and can change the app. Those after it get `ARCHIVE_PATH`,
+  `ARCHIVE_PRODUCTS_PATH` and `ARCHIVE_DSYMS_PATH`. If one of the archive fails, the archive is still
+  good, and `paron` shows a warning. If the archive cannot be written, the ones after it still run,
+  without these three values, and the exit code is 70.
 * A script can write a file that the build needs. `paron check` runs no script, and says so.
 
 These do not run, with a warning:
 
-* The scripts around an archive, and those of a build in `archive` and `clean`.
+* Those of the build in a `clean`. Xcode runs them there too.
 * All of them when the command has `-target` too. Xcode refuses such a command.
 * A script with the settings of a target that is not an entry of the scheme, or that is in another
   project than the first entry.

@@ -38,6 +38,14 @@ const DEFAULTS: &[(&str, &str)] = &[
         "EXECUTABLE_NAME",
         "$(EXECUTABLE_PREFIX)$(PRODUCT_NAME)$(EXECUTABLE_SUFFIX)",
     ),
+    ("LOCAL_APPS_DIR", "/Applications"),
+    ("LOCAL_LIBRARY_DIR", "/Library"),
+    ("DWARF_DSYM_FOLDER_PATH", "$(CONFIGURATION_BUILD_DIR)"),
+    ("DWARF_DSYM_FILE_NAME", "$(FULL_PRODUCT_NAME).dSYM"),
+    (
+        "CODESIGNING_FOLDER_PATH",
+        "$(TARGET_BUILD_DIR)/$(FULL_PRODUCT_NAME)",
+    ),
     ("PROJECT", "$(PROJECT_NAME)"),
     ("PROJECT_FILE_PATH", "$(SRCROOT)/$(PROJECT_NAME).xcodeproj"),
     ("TARGETNAME", "$(TARGET_NAME)"),
@@ -50,6 +58,8 @@ const DEFAULTS: &[(&str, &str)] = &[
     ),
     ("DT_TOOLCHAIN_DIR", "$(TOOLCHAIN_DIR)"),
     ("PLATFORM_DIR", "$(SDKROOT)/../../.."),
+    // It is `YES` for a product without an `INSTALL_PATH`.
+    ("SKIP_INSTALL", "NO"),
     ("ALWAYS_SEARCH_USER_PATHS", "YES"),
     ("CLANG_LINK_OBJC_RUNTIME", "YES"),
     (
@@ -61,7 +71,6 @@ const DEFAULTS: &[(&str, &str)] = &[
 
 /// The same for a library that is loaded when the program starts.
 const DYNAMIC_DEFAULTS: &[(&str, &str)] = &[
-    ("LOCAL_LIBRARY_DIR", "/Library"),
     ("DYLIB_INSTALL_NAME_BASE", "$(INSTALL_PATH)"),
     (
         "LD_DYLIB_INSTALL_NAME",
@@ -108,10 +117,6 @@ const WRAPPER_DEFAULTS: &[(&str, &str)] = &[
         "EXTENSIONS_FOLDER_PATH",
         "$(CONTENTS_FOLDER_PATH)/Extensions",
     ),
-    (
-        "CODESIGNING_FOLDER_PATH",
-        "$(TARGET_BUILD_DIR)/$(WRAPPER_NAME)",
-    ),
 ];
 
 /// The assignments that come before those of the project.
@@ -148,6 +153,7 @@ pub fn defaults(product_type: &str) -> Vec<(&'static str, &'static str)> {
     }
     if kind == "application" {
         all.push(("GENERATE_PKGINFO_FILE", "YES"));
+        all.push(("INSTALL_PATH", "$(LOCAL_APPS_DIR)"));
     }
     if kind == "bundle.unit-test" {
         all.push(("LD_RUNPATH_SEARCH_PATHS", "@loader_path/Frameworks"));
@@ -156,6 +162,7 @@ pub fn defaults(product_type: &str) -> Vec<(&'static str, &'static str)> {
         "library.static" => {
             all.push(("EXECUTABLE_PREFIX", "lib"));
             all.push(("EXECUTABLE_SUFFIX", ".a"));
+            all.push(("INSTALL_PATH", "/usr/local/lib"));
         }
         "library.dynamic" => {
             all.extend(DYNAMIC_DEFAULTS);
@@ -171,6 +178,33 @@ pub fn defaults(product_type: &str) -> Vec<(&'static str, &'static str)> {
         _ => {}
     }
     all
+}
+
+/// Where a build for an archive puts a product.
+#[derive(Debug, Clone)]
+pub struct Install {
+    /// `DSTROOT`, which has what the archive gets.
+    pub root: PathBuf,
+    /// The folder of this product, which is outside of `root` with `SKIP_INSTALL`.
+    pub folder: PathBuf,
+}
+
+impl Install {
+    /// For a product that the archive does not get. `objects` is `OBJROOT`.
+    pub fn new(root: PathBuf, objects: &Path, platform: &str) -> Self {
+        let folder = objects.join("UninstalledProducts").join(platform);
+        Self { root, folder }
+    }
+
+    /// The same for the product of a target with these settings.
+    #[must_use]
+    pub fn for_target(mut self, settings: &ResolvedSettings) -> Self {
+        let path = settings.text("INSTALL_PATH");
+        if !path.is_empty() && settings.text("SKIP_INSTALL") != "YES" {
+            self.folder = self.root.join(path.trim_start_matches('/'));
+        }
+        self
+    }
 }
 
 /// What a build is for.
@@ -189,8 +223,11 @@ pub struct Scope {
     pub sdk_path: Option<PathBuf>,
     /// The architecture, such as `arm64`.
     pub arch: Option<String>,
-    /// Whether the build is for an archive.
-    pub is_install: bool,
+    /// The folders of a build for an archive.
+    pub install: Option<Install>,
+    /// Whether these are the settings for the scripts of a scheme. Without an `INSTALL_PATH`,
+    /// Xcode gives a build `SKIP_INSTALL=YES`, but such a script gets what the project says.
+    pub is_for_scheme: bool,
     /// The settings of the command line. They are stronger than those of the project, in
     /// each of its targets.
     pub overrides: BTreeMap<String, String>,
@@ -205,7 +242,8 @@ impl Default for Scope {
             sdk: None,
             sdk_path: None,
             arch: None,
-            is_install: false,
+            install: None,
+            is_for_scheme: false,
             overrides: BTreeMap::new(),
         }
     }
@@ -283,9 +321,16 @@ impl Scope {
         if let Some(arch) = &self.arch {
             set(&["ARCHS", "CURRENT_ARCH", "arch"], arch.clone());
         }
-        if self.is_install {
+        if let Some(install) = &self.install {
+            let path = |path: &Path| path.to_string_lossy().into_owned();
             set(&["ACTION"], "install".to_string());
-            set(&["DEPLOYMENT_POSTPROCESSING"], "YES".to_string());
+            set(
+                &["DEPLOYMENT_LOCATION", "DEPLOYMENT_POSTPROCESSING"],
+                "YES".to_string(),
+            );
+            set(&["DSTROOT", "INSTALL_ROOT"], path(&install.root));
+            set(&["INSTALL_DIR"], "$(DSTROOT)$(INSTALL_PATH)".to_string());
+            set(&["TARGET_BUILD_DIR"], path(&install.folder));
         }
         facts
     }
@@ -323,6 +368,12 @@ pub struct Assignments {
 }
 
 impl Assignments {
+    /// Put another value in the place of the weakest assignment, the one of [`defaults`].
+    pub fn change_default(&mut self, name: &str, value: &str) {
+        let all = self.values.entry(name.to_string()).or_default();
+        all.splice(..all.len().min(1), [value.to_string()]);
+    }
+
     /// Add a stronger assignment. `key` may carry conditions; when one does not
     /// match, the assignment is not for this build.
     pub fn push(&mut self, key: &str, value: &str, configuration: &str, scope: &Scope) {
@@ -649,12 +700,40 @@ mod tests {
     #[test]
     fn a_build_for_an_archive_is_an_install() {
         let scope = Scope {
-            is_install: true,
+            install: Some(Install::new(
+                "/out".into(),
+                Path::new("/objects"),
+                "iphoneos",
+            )),
             ..Scope::default()
         };
         let facts = scope.facts();
         assert!(facts.contains(&("ACTION", "install".to_string())));
         assert!(facts.contains(&("DEPLOYMENT_POSTPROCESSING", "YES".to_string())));
+    }
+
+    #[test]
+    fn an_archive_has_the_app_and_not_what_is_in_it() {
+        let nowhere = "/objects/UninstalledProducts/iphoneos";
+        for (kind, name, value, expected) in [
+            ("application", "", "", "/out/Applications"),
+            ("application", "SKIP_INSTALL", "YES", nowhere),
+            ("framework", "", "", "/out/Library/Frameworks"),
+            ("library.static", "", "", "/out/usr/local/lib"),
+        ] {
+            let kind = format!("com.apple.product-type.{kind}");
+            let mut pairs = defaults(&kind);
+            if !name.is_empty() {
+                pairs.push((name, value));
+            }
+            let settings = ResolvedSettings {
+                settings: resolve(&pairs),
+                ..ResolvedSettings::default()
+            };
+            let install = Install::new("/out".into(), "/objects".as_ref(), "iphoneos");
+            let folder = install.for_target(&settings).folder;
+            assert_eq!(folder, Path::new(expected), "{kind} {name}");
+        }
     }
 
     #[test]
