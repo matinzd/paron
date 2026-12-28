@@ -11,5 +11,8 @@ version.workspace = true
 paron = { path = "../paron" }
 serde_json.workspace = true
 
+[dev-dependencies]
+vector = { path = "../vector" }
+
 [lints]
 workspace = true

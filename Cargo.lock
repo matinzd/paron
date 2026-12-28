@@ -403,6 +403,7 @@ version = "0.1.0-alpha.5"
 dependencies = [
  "paron",
  "serde_json",
+ "vector",
 ]
 
 [[package]]

@@ -376,10 +376,16 @@ with only gray pixels as gray (` 8AG`, colour space `2`), and `paron` stores it 
 `universal` give none. `paron` makes them too, with the same filter: Lanczos with two lobes, over the
 sRGB values with premultiplied alpha. The outer pixels of both pictures are at the same place, so a step
 is `1023 / 119` pixels and not `1024 / 120`. The filter goes across first, to whole numbers, and then
-down. A pixel differs from the one of `actool` by 1 of 255 at most.
+down. With an 8-bit sRGB picture, a pixel differs from the one of `actool` by 1 of 255 at most, with
+the alpha multiplied in. A 16-bit picture gives up to 2. `actool` converts a Display P3 picture to sRGB,
+and `paron` reads its colours as sRGB, with a warning.
+
+A picture that does not have the pixels of its size and scale is left out, with a warning. When no other
+one is left, it is an error, as in `actool`.
 
 The `Info.plist` names the files for both devices, also in an app for only one of them. The entry of the
-other device then has no `CFBundleIconName`, unless the icon has a picture for that device alone.
+other device then has no `CFBundleIconName`, unless the icon has a picture for that device alone. The one
+for the App Store (`ios-marketing`) counts as one for the iPhone.
 
 ### Colours
 

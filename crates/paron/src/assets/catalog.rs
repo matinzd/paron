@@ -8,6 +8,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, btree_map};
 use std::fs;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use crate::assets::atlas::{self, Sprite};
@@ -699,6 +700,28 @@ impl Compiler<'_> {
             }
             is_used
         });
+        let mut has_wrong_size = false;
+        entries.retain(|entry| {
+            let (Some(is), Some(should_be)) = (pixels(&entry.path), pixels_of_icon(entry)) else {
+                return true;
+            };
+            if is != should_be {
+                has_wrong_size = true;
+                let [is, should_be] =
+                    [is, should_be].map(|(width, height)| format!("{width}x{height}"));
+                self.warn(
+                    set,
+                    &format!("{} is {is} but should be {should_be}: left out", entry.file),
+                );
+            }
+            is == should_be
+        });
+        if entries.is_empty() && has_wrong_size {
+            let set = set.display();
+            return Err(format!(
+                "{set}: no image of the app icon has the right size"
+            ));
+        }
         // Of two images for the same case, `actool` takes the first by the decomposed name of the
         // file. When only one has a scale, the image in its catalogue changes from run to run, but
         // the files for the home screen are always made of the one without a scale: take that one.
@@ -1215,7 +1238,8 @@ impl Compiler<'_> {
         }
         icon.name = Some(name);
         let is_for = |idiom| entries.iter().any(|entry| entry.variant.idiom == idiom);
-        (icon.is_for_phone, icon.is_for_pad) = (is_for(PHONE), is_for(PAD));
+        icon.is_for_phone = is_for(PHONE) || is_for(MARKETING);
+        icon.is_for_pad = is_for(PAD);
         Ok(icon)
     }
 
@@ -1289,6 +1313,26 @@ fn large<'a, 'b>(entries: &'a [Entry<'b>]) -> Option<&'a Entry<'b>> {
             && size(entry.json) == Some("1024x1024")
             && entry.json.get("scale").is_none()
     })
+}
+
+/// The size of a PNG file. A file of another kind is an error later.
+fn pixels(path: &Path) -> Option<(u32, u32)> {
+    let mut start = [0; 24];
+    fs::File::open(path).ok()?.read_exact(&mut start).ok()?;
+    let number = |at: usize| Some(u32::from_be_bytes(*start[at..].first_chunk()?));
+    start
+        .starts_with(png::SIGNATURE)
+        .then_some((number(16)?, number(20)?))
+}
+
+/// The size that the image of an app icon has to have.
+fn pixels_of_icon(entry: &Entry<'_>) -> Option<(u32, u32)> {
+    let (width, height) = size(entry.json)?.split_once('x')?;
+    let side = |points: &str| {
+        let points = points.parse::<f32>().ok()?;
+        Some((points * f32::from(entry.variant.scale)) as u32)
+    };
+    Some((side(width)?, side(height)?))
 }
 
 fn size(json: &Json) -> Option<&str> {
@@ -1693,12 +1737,28 @@ mod tests {
 
     /// Add a set with `contents`, and an image under each of the names in `files`:
     /// a real one for a `.png`.
+    /// The pixels on each side that an icon has to have, when `file` is one.
+    fn side_of_icon(contents: &str, file: &str) -> Option<u32> {
+        let contents = json::parse(contents).unwrap();
+        let entry = list(&contents, "images").find(|it| text(it, "filename") == Some(file))?;
+        let side: f32 = size(entry)?.split('x').next()?.parse().ok()?;
+        let scale = text(entry, "scale").map_or(1.0, |scale| scale[..1].parse().unwrap());
+        Some((side * scale) as u32)
+    }
+
     fn add(catalog: &Path, set: &str, contents: &str, files: &[&str]) {
         let set = catalog.join(set);
         fs::create_dir_all(&set).unwrap();
         fs::write(set.join("Contents.json"), contents).unwrap();
         for file in files {
-            if extension(Path::new(file)) == "png" {
+            if let Some(side) = side_of_icon(contents, file) {
+                let bitmap = Bitmap {
+                    width: side,
+                    height: side,
+                    pixels: vec![[200, 80, 20, 255]; (side * side) as usize],
+                };
+                fs::write(set.join(file), vector::png(&bitmap).unwrap()).unwrap();
+            } else if extension(Path::new(file)) == "png" {
                 fs::copy(crate::test_fixtures::fixture(PNG), set.join(file)).unwrap();
             } else {
                 fs::write(set.join(file), b"%PDF-1.7").unwrap();
@@ -3084,15 +3144,54 @@ mod tests {
         assert!(!warnings(&compiled).is_empty());
     }
 
+    /// Measured with `actool`: an icon with no other picture is an error.
+    #[test]
+    fn an_icon_picture_of_a_wrong_size_is_left_out() {
+        let catalog = catalog("icon_wrong_pixels");
+        let set = |more: &str| {
+            let contents = format!(
+                r#"{{"images":[
+                    {{"filename":"a.png","idiom":"universal","platform":"ios","size":"1024x1024"}}
+                    {more}]}}"#
+            );
+            add(
+                &catalog,
+                "AppIcon.appiconset",
+                &contents,
+                &["a.png", "b.png"],
+            );
+            let small = Bitmap {
+                width: 1024,
+                height: 768,
+                pixels: vec![[0, 0, 0, 255]; 1024 * 768],
+            };
+            let file = catalog.join("AppIcon.appiconset/a.png");
+            fs::write(file, vector::png(&small).unwrap()).unwrap();
+            compile(std::slice::from_ref(&catalog), ICON)
+        };
+        let error = set("").unwrap_err();
+        assert!(error.ends_with("no image of the app icon has the right size"));
+
+        let phone = r#",{"filename":"b.png","idiom":"iphone","scale":"2x","size":"60x60"}"#;
+        let compiled = set(phone).unwrap();
+        assert_eq!(
+            warnings(&compiled),
+            ["AppIcon.appiconset: a.png is 1024x768 but should be 1024x1024: left out"]
+        );
+        assert_eq!(loose(&compiled), ["AppIcon60x60@2x.png"]);
+        assert_eq!(drawn(&compiled), []);
+    }
+
     #[test]
     fn an_icon_lists_its_sizes_for_each_device() {
         let catalog = catalog("icon_sizes");
         let sizes = r#"{"images":[
-             {"filename":"i.png","idiom":"iphone","scale":"2x","size":"60x60"},
-             {"filename":"i.png","idiom":"iphone","scale":"3x","size":"60x60"},
-             {"filename":"i.png","idiom":"iphone","scale":"2x","size":"20x20"},
-             {"filename":"i.png","idiom":"ipad","scale":"2x","size":"83.5x83.5"}]}"#;
-        add(&catalog, "AppIcon.appiconset", sizes, &["i.png"]);
+             {"filename":"a.png","idiom":"iphone","scale":"2x","size":"60x60"},
+             {"filename":"b.png","idiom":"iphone","scale":"3x","size":"60x60"},
+             {"filename":"c.png","idiom":"iphone","scale":"2x","size":"20x20"},
+             {"filename":"d.png","idiom":"ipad","scale":"2x","size":"83.5x83.5"}]}"#;
+        let files = ["a.png", "b.png", "c.png", "d.png"];
+        add(&catalog, "AppIcon.appiconset", sizes, &files);
         let compiled = compile_one(&catalog, ICON);
         let data = compiled.car.as_deref().unwrap();
         // Width, height, and the place of the size among 20, 60 and 83.5.
@@ -3115,10 +3214,11 @@ mod tests {
         let image = r#"{"images":[{"filename":"a.png","idiom":"iphone","scale":"3x"}]}"#;
         add(&catalog, "A.imageset", image, &["a.png"]);
         let icon = r#"{"images":[
-             {"filename":"i.png","idiom":"iphone","scale":"2x","size":"60x60"},
-             {"filename":"i.png","idiom":"iphone","scale":"3x","size":"60x60"},
-             {"filename":"i.png","idiom":"ipad","scale":"2x","size":"76x76"}]}"#;
-        add(&catalog, "AppIcon.appiconset", icon, &["i.png"]);
+             {"filename":"b.png","idiom":"iphone","scale":"2x","size":"60x60"},
+             {"filename":"c.png","idiom":"iphone","scale":"3x","size":"60x60"},
+             {"filename":"d.png","idiom":"ipad","scale":"2x","size":"76x76"}]}"#;
+        let files = ["b.png", "c.png", "d.png"];
+        add(&catalog, "AppIcon.appiconset", icon, &files);
         let color = r#"{"colors":[{"color":{"reference":"systemRedColor"}}]}"#;
         add(&catalog, "AccentColor.colorset", color, &[]);
         let elsewhere = [PathBuf::from("/Other.xcassets")];

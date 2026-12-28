@@ -260,17 +260,28 @@ fn a_screen_with_only_the_clock_is_empty() {
 }
 
 #[test]
-fn a_picture_can_differ_by_rounding() {
-    let picture = |red: u8, width: u32| Png {
-        width,
-        height: 1,
-        pixels: vec![[red, 0, 0, 255]; width as usize],
-        gray: false,
-        srgb: true,
+fn an_icon_can_differ_by_rounding() {
+    // In blue, green, red and alpha.
+    let icon = |pixel: [u8; 4], width: u32| {
+        let pixels = vec![pixel; width as usize];
+        vector::png(&vector::Bitmap {
+            width,
+            height: 1,
+            pixels,
+        })
+        .unwrap()
     };
-    let compare = |red, width| compare_pictures(&picture(10, 2), &picture(red, width));
-    assert_eq!(compare(10, 2), None);
-    assert_eq!(compare(11, 2), None);
-    assert!(compare(8, 2).unwrap().contains("differs by 2"));
-    assert!(compare(10, 3).unwrap().contains("size"));
+    let one = icon([0, 0, 10, 255], 2);
+    let compare = |two: Vec<u8>| compare_icons(&one, &two).unwrap();
+    assert_eq!(compare(one.clone()), None);
+    assert_eq!(compare(icon([0, 0, 11, 255], 2)), None);
+    let other = compare(icon([0, 0, 8, 255], 2)).unwrap();
+    assert!(other.contains("differs by 2"));
+    assert!(compare(icon([0, 0, 10, 255], 3)).unwrap().contains("form"));
+    let mut deep = one.clone();
+    deep[24] = 16;
+    assert!(compare(deep).unwrap().contains("form"));
+    // These are 1 apart where they are drawn, and 6 apart in the file.
+    let [one, two] = [15, 16].map(|green| icon([0, green, 33, 44], 2));
+    assert_eq!(compare_icons(&one, &two), Ok(None));
 }

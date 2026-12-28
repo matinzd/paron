@@ -781,7 +781,8 @@ fn set_assets(dict: &mut PlistDict, assets: &Compiled, devices: &[&str]) {
 /// files by the start of their names: `AppIcon60x60` finds `AppIcon60x60@2x.png`.
 ///
 /// Measured with `actool`: a device that the app is not for has an entry when there are files for
-/// it, and the name only with a picture for this device alone.
+/// it, and the name only with a picture for this device alone. The one for the shop counts as one for
+/// the iPhone. With no device at all, the app is for both.
 fn set_icon(dict: &mut PlistDict, icon: &AppIcon, devices: &[&str]) {
     let mut pad_files = icon.pad_files.clone();
     if !pad_files.is_empty() {
@@ -793,7 +794,7 @@ fn set_icon(dict: &mut PlistDict, icon: &AppIcon, devices: &[&str]) {
         ("CFBundleIcons", "iphone", &icon.files, icon.is_for_phone),
         ("CFBundleIcons~ipad", "ipad", &pad_files, icon.is_for_pad),
     ] {
-        let is_target = devices.contains(&device);
+        let is_target = devices.is_empty() || devices.contains(&device);
         if !is_target && files.is_empty() && !has_own {
             continue;
         }
@@ -1239,18 +1240,26 @@ mod tests {
         let out = folder("icon_devices");
         let set = out.join("Assets.xcassets/AppIcon.appiconset");
         fs::create_dir_all(&set).unwrap();
-        let picture =
-            fixture("HelloStoryboard/App/Assets.xcassets/AppIcon.appiconset/icon-120.png");
-        fs::copy(picture, set.join("i.png")).unwrap();
-        let large = r#""idiom":"universal","platform":"ios","size":"1024x1024""#;
-        let phone = r#""idiom":"iphone","scale":"2x","size":"60x60""#;
-        let pad = r#""idiom":"ipad","scale":"2x","size":"76x76""#;
+        for side in [120, 152, 1024] {
+            let picture = vector::png(&vector::Bitmap {
+                width: side,
+                height: side,
+                pixels: vec![[200, 80, 20, 255]; (side * side) as usize],
+            });
+            fs::write(set.join(format!("{side}.png")), picture.unwrap()).unwrap();
+        }
+        let large =
+            r#""filename":"1024.png","idiom":"universal","platform":"ios","size":"1024x1024""#;
+        let shop =
+            r#""filename":"1024.png","idiom":"ios-marketing","scale":"1x","size":"1024x1024""#;
+        let phone = r#""filename":"120.png","idiom":"iphone","scale":"2x","size":"60x60""#;
+        let pad = r#""filename":"152.png","idiom":"ipad","scale":"2x","size":"76x76""#;
         // The files, and whether the name of the icon in `Assets.car` is there too.
         type Entry = Option<(&'static [&'static str], bool)>;
         const SMALL: &[&str] = &["AppIcon60x60"];
         const LARGE: &[&str] = &["AppIcon76x76"];
         const BOTH: &[&str] = &["AppIcon60x60", "AppIcon76x76"];
-        let cases: [(&[&str], &[&str], Entry, Entry); 9] = [
+        let cases: [(&[&str], &[&str], Entry, Entry); 14] = [
             (
                 &[large],
                 &["iphone", "ipad"],
@@ -1285,11 +1294,19 @@ mod tests {
                 Some((SMALL, true)),
                 Some((BOTH, true)),
             ),
+            (&[large], &[], Some((SMALL, true)), Some((BOTH, true))),
+            (&[phone], &[], Some((SMALL, true)), Some((&[], true))),
+            (&[shop], &["iphone"], Some((&[], true)), None),
+            (&[shop], &["ipad"], Some((&[], true)), Some((&[], true))),
+            (
+                &[large, shop],
+                &["ipad"],
+                Some((SMALL, true)),
+                Some((BOTH, true)),
+            ),
         ];
         for (images, devices, for_phone, for_pad) in cases {
-            let list = images
-                .iter()
-                .map(|it| format!(r#"{{"filename":"i.png",{it}}}"#));
+            let list = images.iter().map(|it| format!("{{{it}}}"));
             let list = list.collect::<Vec<_>>().join(",");
             fs::write(
                 set.join("Contents.json"),

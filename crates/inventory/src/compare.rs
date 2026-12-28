@@ -178,11 +178,9 @@ fn contents(theirs: &Path, ours: &Path) -> Result<Vec<String>, String> {
             catalogue(&tool("assetutil", &["--info"], theirs)?)?,
             catalogue(&tool("assetutil", &["--info"], ours)?)?,
         ],
-        (_, "png") => {
-            let pictures = [png::decode(&one)?, png::decode(&two)?];
-            return Ok(compare_pictures(&pictures[0], &pictures[1])
-                .into_iter()
-                .collect());
+        // The other pictures are copies of files in the project.
+        (name, "png") if name.contains("60x60@2x") || name.contains("76x76@2x~ipad") => {
+            return Ok(compare_icons(&one, &two)?.into_iter().collect());
         }
         _ if is_program(&one) && is_program(&two) => [program(theirs)?, program(ours)?],
         _ => return Ok(vec!["the bytes are different".to_string()]),
@@ -190,23 +188,29 @@ fn contents(theirs: &Path, ours: &Path) -> Result<Vec<String>, String> {
     Ok(compare_facts(&facts[0], &facts[1]))
 }
 
-/// The difference between two pictures that is not from rounding. A tool can make a file of another
-/// picture, such as the ones of an icon for the home screen.
-fn compare_pictures(theirs: &Png, ours: &Png) -> Option<String> {
+/// The difference between two icons for the home screen that is not from rounding. A tool draws them.
+fn compare_icons(theirs: &[u8], ours: &[u8]) -> Result<Option<String>, String> {
     const ROUNDING: u8 = 1;
-    if (theirs.width, theirs.height) != (ours.width, ours.height) {
-        return Some(format!(
-            "size: Xcode {}×{}, Paron {}×{}",
-            theirs.width, theirs.height, ours.width, ours.height
-        ));
+    // The size, the depth and the kind of colours.
+    if theirs.get(16..26) != ours.get(16..26) {
+        return Ok(Some("the form of the picture is different".to_string()));
     }
-    let parts = theirs
-        .pixels
-        .iter()
-        .flatten()
-        .zip(ours.pixels.iter().flatten());
-    let most = parts.map(|(one, two)| one.abs_diff(*two)).max()?;
-    (most > ROUNDING).then(|| format!("a pixel differs by {most} of 255"))
+    let (one, two) = (png::decode(theirs)?, png::decode(ours)?);
+    if one.srgb != two.srgb {
+        return Ok(Some("the colour space is different".to_string()));
+    }
+    // An almost transparent pixel has only a few levels, which are far apart in the file.
+    let drawn = |[red, green, blue, alpha]: [u8; 4]| {
+        let part = |it| (u16::from(it) * u16::from(alpha) / 255) as u8;
+        [part(red), part(green), part(blue), alpha]
+    };
+    let pixels = one.pixels.into_iter().zip(two.pixels);
+    let most = pixels
+        .flat_map(|(one, two)| std::iter::zip(drawn(one), drawn(two)))
+        .map(|(one, two)| one.abs_diff(two))
+        .max();
+    let most = most.filter(|most| *most > ROUNDING);
+    Ok(most.map(|most| format!("a pixel differs by {most} of 255")))
 }
 
 /// What is true about a file: a name, and its value.
