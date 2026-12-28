@@ -4,36 +4,42 @@ Paron is a cross-platform, Xcode-compatible build tool. Bring your Xcode project
 
 ## What is new
 
-An app that stopped or looked wrong with 0.1.0-alpha.3 may build now. Except for `paron check`, these changes are for Linux. On a Mac, Xcode already does all of this.
+An app that stopped or looked wrong with 0.1.0-alpha.4 may build now. These changes are for Linux. On a Mac, Xcode already does all of this.
 
-**See the problems of a project before you build**
+As a test, 74 app targets of 12 open source projects were built for the simulator. 72 of them build now. On 25 December 2026, it was 52 ([more about this count](https://github.com/matinzd/paron/blob/master/docs/SWIFT_BUILD.md#apps-of-other-people)).
 
-- `paron check` lists what Paron does not support in your project, all at once. It takes the options of `paron xcodebuild`, needs no iOS SDK and changes no file ([#229](https://github.com/matinzd/paron/pull/229)).
+**Start archived apps on iOS 27**
+
+- An app that was archived on Linux could stop at its start on iOS 27, with `mis-aligned LINKEDIT string pool`. This is fixed ([#300](https://github.com/matinzd/paron/pull/300)). If you made an archive with an older version, make it again.
+
+**Use Core Data**
+
+- Core Data models compile, with all their versions and the Swift or Objective-C classes that Xcode makes for them ([#292](https://github.com/matinzd/paron/pull/292)). Models with conditions, such as fetch request templates, still stop the build.
+
+**Run the scripts of a scheme**
+
+- The scripts that a scheme has before and after a build or an archive run now ([#294](https://github.com/matinzd/paron/pull/294), [#298](https://github.com/matinzd/paron/pull/298)). [NetNewsWire](https://github.com/Ranchero-Software/NetNewsWire) makes a source file this way, and it builds now.
+
+**Use more of asset catalogues**
+
+- Custom symbols ([#268](https://github.com/matinzd/paron/pull/268)), data sets ([#269](https://github.com/matinzd/paron/pull/269)) and sprite atlases ([#272](https://github.com/matinzd/paron/pull/272)) compile.
+- The home screen shows the dark and the tinted icon of an app ([#275](https://github.com/matinzd/paron/pull/275)). For an Icon Composer file (`.icon`), it is still the light one.
+- An image, a colour or another asset with an accent in its name did not load. Now it does ([#271](https://github.com/matinzd/paron/pull/271)).
+
+**Build games with SpriteKit**
+
+- A folder `.atlas` compiles to a texture atlas ([#290](https://github.com/matinzd/paron/pull/290)).
+
+**Show texts by device and by width**
+
+- A text in a string catalogue can differ by device, such as "On My iPhone" and "On My iPad", and by the width of the screen ([#286](https://github.com/matinzd/paron/pull/286)).
 
 **Build more storyboards and xibs**
 
-- 68 of the 71 elements of Interface Builder compile now, up from 24. New are, for example, collection views, bar buttons and toolbars, gesture recognizers, segmented controls, date pickers, map and web views, split views and popovers ([#205](https://github.com/matinzd/paron/pull/205), [#210](https://github.com/matinzd/paron/pull/210) to [#215](https://github.com/matinzd/paron/pull/215)).
-- Size classes work ([#209](https://github.com/matinzd/paron/pull/209)), and so do the layout guides of storyboards from before iOS 11 ([#202](https://github.com/matinzd/paron/pull/202)).
-- A table or a collection view can be inside a cell ([#237](https://github.com/matinzd/paron/pull/237)).
-- Some storyboards compiled before, but with other colours, fonts or margins than with Xcode, and without a message. These are fixed ([#201](https://github.com/matinzd/paron/pull/201), [#217](https://github.com/matinzd/paron/pull/217), [#220](https://github.com/matinzd/paron/pull/220)). If your app has storyboards, build it again.
-
-**Open projects in the new format of Xcode 27**
-
-- Paron reads a `project.xcproj` that Xcode 27.2 wrote. Before, it could not read any real one ([#235](https://github.com/matinzd/paron/pull/235)).
-- The command `paron project convert` is gone, because Xcode could not open what it wrote. On a Mac, `xcodebuild -convert-project` converts a project.
-
-**Use Swift packages with compiled frameworks**
-
-- An app with a binary target (XCFramework), such as Lottie, also builds for a device ([#226](https://github.com/matinzd/paron/pull/226)). For a zip, Swift needs one more program: `sudo apt install unzip`.
-
-**Get a clear error from pods**
-
-- `pod install` on Linux can leave the folder of a pod empty. Paron stops before the build and shows the commands that download the pod again ([#223](https://github.com/matinzd/paron/pull/223)).
-- When a script calls a program that only runs on a Mac, such as SwiftLint, Paron names the program and says what to do ([#206](https://github.com/matinzd/paron/pull/206)).
-
-**Keep the text of SVG images**
-
-- Text in an SVG is drawn, with free fonts that have the widths of Helvetica, Times and Courier. A warning names another font or a missing character ([#200](https://github.com/matinzd/paron/pull/200)).
+- Controllers in a xib ([#262](https://github.com/matinzd/paron/pull/262)), the old web view `UIWebView` ([#261](https://github.com/matinzd/paron/pull/261)), and previews of segues, also called peek and pop ([#260](https://github.com/matinzd/paron/pull/260)), compile.
+- An outlet or an action that leads to another scene no longer stops the build. Paron leaves it out with a warning, and Xcode does so without a message ([#249](https://github.com/matinzd/paron/pull/249)).
+- Some storyboards compiled before, but not as with Xcode, and without a message. For example, an image with an empty symbol configuration was transparent, and the text of a table cell could cover a switch. These are fixed ([#263](https://github.com/matinzd/paron/pull/263), [#265](https://github.com/matinzd/paron/pull/265)). If your app has storyboards, build it again.
+- Paron gives a warning for a setting that it does not know ([#267](https://github.com/matinzd/paron/pull/267)).
 
 ## Install
 
@@ -47,10 +53,11 @@ It comes with your own Xcode, and no download here has a part of it. Apple's ter
 
 On a Mac, Paron calls the `xcodebuild` of Xcode, so these limits are the ones of Linux:
 
-- Some rare parts of storyboards and xibs, for example the `ARView` of RealityKit, the old web view (`UIWebView`), or a controller in a xib.
+- Some rare parts of storyboards and xibs, for example the `ARView` of RealityKit, or a collection view controller in a xib.
 - Metal shaders and Core ML models.
 - Core Data models with fetch request templates or derived attributes, and mapping models.
-- Symbols, and dark and tinted app icons in asset catalogues.
+- The layers of an Icon Composer file: the app gets a flat icon.
+- App Intents: Siri, Shortcuts and Spotlight do not find them.
 - String catalogues with substitutions (`%#@files@`).
 - Apps for watchOS, tvOS and macOS.
 
