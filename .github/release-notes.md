@@ -37,7 +37,8 @@ As a test, 74 app targets of 12 open source projects were built for the simulato
 **Build more storyboards and xibs**
 
 - Controllers in a xib ([#262](https://github.com/matinzd/paron/pull/262)), the old web view `UIWebView` ([#261](https://github.com/matinzd/paron/pull/261)), and previews of segues, also called peek and pop ([#260](https://github.com/matinzd/paron/pull/260)), compile.
-- Some storyboards compiled before, but not as with Xcode, and without a message. For example, an image with the content mode Top Left was stretched, and the text of a table cell could cover a switch. These are fixed ([#241](https://github.com/matinzd/paron/pull/241), [#263](https://github.com/matinzd/paron/pull/263), [#265](https://github.com/matinzd/paron/pull/265)). If your app has storyboards, build it again.
+- An outlet or an action that leads to another scene no longer stops the build. Paron leaves it out with a warning, and Xcode does so without a message ([#249](https://github.com/matinzd/paron/pull/249)).
+- Some storyboards compiled before, but not as with Xcode, and without a message. For example, an image with an empty symbol configuration was transparent, and the text of a table cell could cover a switch. These are fixed ([#263](https://github.com/matinzd/paron/pull/263), [#265](https://github.com/matinzd/paron/pull/265)). If your app has storyboards, build it again.
 - Paron gives a warning for a setting that it does not know ([#267](https://github.com/matinzd/paron/pull/267)).
 
 ## Install
