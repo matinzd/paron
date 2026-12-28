@@ -104,6 +104,8 @@ fn content(it: ValueType<'_>) -> Option<Content> {
 }
 
 /// What to sort a name by, as in the Finder. What comes first here counts first, for the whole name.
+/// Two names that only differ in the kind of an accent, or a letter such as `Ø`, can be in another
+/// order than in the Finder.
 #[derive(Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 struct SortKey {
     parts: Vec<Part>,

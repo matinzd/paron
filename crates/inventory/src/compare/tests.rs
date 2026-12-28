@@ -79,9 +79,17 @@ fn a_file_that_only_one_has_is_a_difference() {
         ("xcode/same", "a"),
         ("xcode/sub/theirs", "a"),
         ("xcode/other", "a"),
+        (
+            "xcode/extract.packagedata",
+            r#"{"version":1,"includes":[]}"#,
+        ),
         ("paron/same", "a"),
         ("paron/ours", "a"),
         ("paron/other", "b"),
+        (
+            "paron/extract.packagedata",
+            r#"{"includes":[],"version":1}"#,
+        ),
     ] {
         let path = folder.join(file);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
