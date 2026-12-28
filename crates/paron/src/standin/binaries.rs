@@ -955,14 +955,18 @@ mod tests {
         assert!(error.starts_with(&missing), "{error}");
         // For a path without the name of a file, there is no folder to work in.
         let below = out.join("below");
-        fs::create_dir_all(below.join("..paron")).unwrap();
-        fs::create_dir_all(out.join(".below.paron")).unwrap();
+        fs::create_dir(&below).unwrap();
+        // What the name would be for these paths.
+        let folders = [".below.paron", "..paron"].map(|it| out.join(it));
+        for folder in &folders {
+            fs::create_dir(folder).unwrap();
+        }
         for output in [".", "..", ""].map(|it| below.join(it)) {
             let call = strings(&["-Sx", &good, "-o", output.to_str().unwrap()]);
             let error = strip(&call).unwrap_err().to_string();
             assert!(error.contains("is not the path of a file"), "{error}");
         }
-        assert!(has_folder_left() && below.join("..paron").exists());
+        assert!(folders.iter().all(|it| it.exists()));
     }
 
     #[test]
