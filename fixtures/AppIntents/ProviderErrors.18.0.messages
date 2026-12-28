@@ -1,0 +1,3 @@
+ProviderErrors.swift:3: error: Only 1 'AppIntents.AppShortcutsProvider' conformance is allowed, but found: 'm.First'
+ProviderErrors.swift:4: error: 'AppShortcutsProvider' property 'appShortcuts' requires builder syntax
+ProviderErrors.swift:7: error: Only 1 'AppIntents.AppShortcutsProvider' conformance is allowed, but found: 'm.Second'

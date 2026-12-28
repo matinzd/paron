@@ -93,3 +93,10 @@ struct AllShared: EntityQuery {
 struct SomeShared<T: Sendable>: EntityQuery {
     func entities(for identifiers: [String]) async throws -> [Shared] { [] }
 }
+
+struct SomeShortcuts: AppShortcutsProvider {
+    static var appShortcuts: [AppShortcut] {
+        AppShortcut(intent: Known(), phrases: ["Known in \(.applicationName)"], shortTitle: "Known", systemImageName: "a")
+        AppShortcut(intent: WithFile(), phrases: ["File in \(.applicationName)"], shortTitle: "File", systemImageName: "b")
+    }
+}

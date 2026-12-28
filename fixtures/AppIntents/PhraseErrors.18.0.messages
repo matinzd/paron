@@ -1,0 +1,1 @@
+PhraseErrors.swift:13: error: 'LocalizedStringResource' must be initialized with a call to its initializer or a string literal

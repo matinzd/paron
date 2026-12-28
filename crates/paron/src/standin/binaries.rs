@@ -37,8 +37,8 @@ pub(super) const TOOLS: &[&str] = &[
 pub(super) fn run(tool: &str, args: &[String]) -> Result<i32> {
     match tool {
         "appintentsmetadataprocessor" => super::intents::describe(args),
-        // These two read what the one above writes, so its warning is enough.
-        "appintentsnltrainingprocessor" | "appshortcutstringsprocessor" => Ok(0),
+        "appintentsnltrainingprocessor" => super::intents::train(args),
+        "appshortcutstringsprocessor" => super::intents::check_phrases(args),
         // Swift Build writes the file first, which LLVM does not take.
         "bitcode_strip" => match args {
             [file, remove, option, copy] if remove == "-r" && option == "-o" => {

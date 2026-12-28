@@ -212,6 +212,10 @@ fn message(event: &Value, kind: &str) -> String {
                 place += &format!("{number}:");
             }
         }
+        // Such as the language and the key in a string catalogue.
+        if let Some(name) = location["identifier"].as_str() {
+            place += &format!("{name}:");
+        }
         place += " ";
     }
     let mut text = format!(
@@ -247,7 +251,7 @@ mod tests {
 {"kind":"taskOutput","taskID":7,"data":"/src/a.c:3:7: warning: unused\n"}
 {"kind":"taskComplete","id":7,"result":"success"}
 {"kind":"taskStarted","id":8,"targetID":3,"ruleInfo":"Copy b"}
-{"kind":"error","appendToOutputStream":true,"location":{"locationType":"path","path":"/src/b","line":2},"locationContext":{"locationType":"task","taskID":8},"message":"no file"}
+{"kind":"error","appendToOutputStream":true,"location":{"locationType":"path","path":"/src/b","line":2,"identifier":"de:Hi"},"locationContext":{"locationType":"task","taskID":8},"message":"no file"}
 {"kind":"taskComplete","id":8,"result":"failed"}
 {"kind":"taskStarted","id":9,"targetID":3,"ruleInfo":"Ld App"}
 {"kind":"taskComplete","id":9,"result":"failed"}
@@ -291,7 +295,7 @@ CompileC a.o (in target 'App' from project 'Hello')
 /src/a.c:3:7: warning: unused
 
 Copy b (in target 'App' from project 'Hello')
-/src/b:2: error: no file
+/src/b:2:de:Hi: error: no file
 
 Ld App (in target 'App' from project 'Hello')
 
@@ -327,7 +331,7 @@ SwiftCompile Compiling (in target 'App' from project 'Hello')
         let expected = "\
 warning: no architectures (in target 'App' from project 'Hello')
 /src/a.c:3:7: warning: unused
-/src/b:2: error: no file
+/src/b:2:de:Hi: error: no file
 error: the following command failed with exit code 1 but produced no further output
 Ld App (in target 'App' from project 'Hello')
 /src/A.swift:1:5: warning: never used [#NoUsage]

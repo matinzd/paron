@@ -64,6 +64,7 @@ PlugIns/HelloWidget.appex/Metadata.appintents/extract.actionsdata
 PlugIns/HelloWidget.appex/Metadata.appintents/version.json
 PlugIns/HelloWidget.appex/_CodeSignature/CodeResources
 _CodeSignature/CodeResources
+de.lproj/AppShortcuts.strings
 
 HelloRealistic:
 Frameworks/payload.txt

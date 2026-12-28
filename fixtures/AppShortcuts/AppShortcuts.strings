@@ -1,0 +1,14 @@
+/* The translations of fixtures/AppIntents/Shortcuts.swift, with mistakes. */
+"Open ${applicationName}" = "${applicationName} öffnen";
+"Read in ${applicationName}" = "Lesen";
+"Old ${applicationName}" = "Alt ${page} ${applicationName}";
+"Add a ${paper} page to ${applicationName}" = "${paper} ${page} in ${applicationName}";
+"${applicationName} page after ${page}" = "${applicationName} nach ${paper}";
+"Plain ${applicationName} ${paper}" = "${other} \"in\" ${applicationName}";
+"Close ${applicationName}" = "${applicationName} zu ${page} ${paper}";
+"Burn it" = "Verbrennen";
+"Unknown" = "Unbekannt";
+"Say \"Hello\"" = "Sag es";
+"Second ${applicationName}" = "Zweitens";
+"Second ${applicationName}" = "Zweitens ${applicationName}";
+Bare = Ohne;

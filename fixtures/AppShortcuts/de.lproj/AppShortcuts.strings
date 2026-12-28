@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>#!SET#!_Add a ${paper} page to ${applicationName}[0]</key>
+	<string>Neue Seite in ${applicationName}</string>
+	<key>#!SET#!_Add a ${paper} page to ${applicationName}[1]</key>
+	<string>Neue Seite nach ${page} in ${applicationName}</string>
+	<key>#!SET#!_Add a ${paper} page to ${applicationName}[2]</key>
+	<string>Neue Seite aus ${other} in ${applicationName}</string>
+	<key>#!SET#!_Burn it[0]</key>
+	<string>Verbrenn es</string>
+	<key>#!SET#!_Burn it[1]</key>
+	<string>Verbrenn ${page}</string>
+	<key>Old ${applicationName}</key>
+	<string>Alt</string>
+	<key>Say "Hello"</key>
+	<string>Sag es</string>
+	<key>Third ${applicationName}</key>
+	<string>Drittens ${applicationName}</string>
+	<key>Unknown</key>
+	<string>Unbekannt</string>
+</dict>
+</plist>

@@ -182,6 +182,37 @@ pub fn parse(input: &[u8]) -> Result<Plist, PlistError> {
     Ok(value)
 }
 
+/// The keys and texts of a `.strings` file. A key without a text is its own text, and each one ends
+/// with a `;`, also the last one.
+pub fn parse_strings(text: &str) -> Result<Vec<(String, String)>, PlistError> {
+    let mut p = Parser {
+        src: text.strip_prefix('\u{feff}').unwrap_or(text).as_bytes(),
+        pos: 0,
+        depth: 0,
+    };
+    let mut entries = Vec::new();
+    loop {
+        p.skip_ws_and_comments();
+        if p.peek().is_none() {
+            return Ok(entries);
+        }
+        let key = p.parse_key()?;
+        p.skip_ws_and_comments();
+        let value = if p.peek() == Some(b'=') {
+            p.pos += 1;
+            p.parse_key()?
+        } else {
+            key.clone()
+        };
+        p.skip_ws_and_comments();
+        if p.peek() != Some(b';') {
+            return Err(p.unexpected());
+        }
+        p.pos += 1;
+        entries.push((key, value));
+    }
+}
+
 struct Parser<'a> {
     src: &'a [u8],
     pos: usize,
@@ -498,6 +529,25 @@ mod tests {
             dict.get("fileRef").unwrap(),
             &Plist::String("ABC123".into())
         );
+    }
+
+    #[test]
+    fn parses_the_texts_of_a_strings_file() {
+        let text = "\u{feff}/* a */ \"a b\" = \"\\\"c\\\"\"; // d\n e = f;\"g\" ;";
+        let pairs = [("a b", "\"c\""), ("e", "f"), ("g", "g")];
+        let pairs = pairs.map(|(key, value)| (key.to_string(), value.to_string()));
+        assert_eq!(parse_strings(text).unwrap(), pairs);
+        assert_eq!(parse_strings("// only this").unwrap(), []);
+        for wrong in [
+            "a = b",
+            "a = ;",
+            "a = b c;",
+            "a = (b);",
+            "\"a\" \"b\";",
+            "= b;",
+        ] {
+            parse_strings(wrong).unwrap_err();
+        }
     }
 
     #[test]

@@ -13,8 +13,10 @@ mod enums;
 mod intents;
 mod known;
 mod names;
+mod phrases;
 mod protocols;
 mod queries;
+mod shortcuts;
 mod summary;
 #[cfg(test)]
 mod tests;
@@ -26,6 +28,7 @@ use serde_json::{Map, Value, json};
 
 use constants::Type;
 use known::{Known, is_entity, is_query};
+pub(crate) use phrases::{Translation, check_translations};
 use protocols::OpenIntents;
 
 /// What the build says about the target of the intents.
@@ -35,6 +38,16 @@ pub(crate) struct Target<'a> {
     pub(crate) minimum_os: &'a str,
     /// The build of Xcode, such as `27B52`.
     pub(crate) xcode: &'a str,
+    /// The app has translations of the phrases of its App Shortcuts, which are checked with them.
+    pub(crate) has_translated_phrases: bool,
+    pub(crate) app_name: NameRule,
+}
+
+/// Whether each phrase of an App Shortcut must have the name of the app in it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum NameRule {
+    Needed,
+    Optional,
 }
 
 /// What came out for a target.
@@ -142,7 +155,8 @@ pub(crate) fn describe(files: &[Value], target: Target<'_>) -> Description {
     out.errors.extend(protocols::only_one(&others));
     let mut actions = Described::new();
     let mut open_intents = OpenIntents::new();
-    for it in others {
+    let provider = others.iter().find(|it| it.conforms_to(SHORTCUTS_PROVIDER));
+    for &it in &others {
         let done = if it.conforms_to("AppIntent") {
             intents::describe(it, target, &known).and_then(|(identifier, mut intent)| {
                 let targets = [&entities, &described_enums];
@@ -150,8 +164,8 @@ pub(crate) fn describe(files: &[Value], target: Target<'_>) -> Description {
                 protocols::check_properties(it)?;
                 Ok((identifier, intent))
             })
-        } else if it.conforms_to("DynamicOptionsProvider") {
-            // The parameter that has it says so.
+        } else if it.conforms_to("DynamicOptionsProvider") || it.conforms_to(SHORTCUTS_PROVIDER) {
+            // Another part of the description is about it.
             continue;
         } else {
             unsupported("only intents, enums, entities and queries are supported yet")
@@ -167,6 +181,7 @@ pub(crate) fn describe(files: &[Value], target: Target<'_>) -> Description {
         }
     }
     out.errors.extend(protocols::duplicates(&open_intents));
+    let shortcuts = out.add_shortcuts(provider.copied(), &actions, &known, target);
     let is_empty = [&actions, &described_enums, &entities, &queries]
         .iter()
         .all(|it| it.is_empty());
@@ -177,24 +192,26 @@ pub(crate) fn describe(files: &[Value], target: Target<'_>) -> Description {
         };
         // They are in the order of their identifiers.
         let enums: Vec<_> = described_enums.into_values().map(|(_, it)| it).collect();
-        out.actions = Some(json!({
+        let mut description = json!({
             "actions": by_identifier(actions),
             "assistantEntities": [],
             "assistantIntentNegativePhrases": [],
             "assistantIntents": [],
-            "autoShortcuts": [],
             "entities": by_identifier(entities),
             "enums": enums,
             "generator": { "name": "xcode-tools", "version": target.xcode },
-            "negativePhrases": [],
             "queries": by_identifier(queries),
-            // The colour of the tile of App Shortcuts when the app names none.
-            "shortcutTileColor": 14,
             "version": 1,
-        }));
+        });
+        for (key, value) in shortcuts {
+            description[key] = value;
+        }
+        out.actions = Some(description);
     }
     out
 }
+
+const SHORTCUTS_PROVIDER: &str = "AppShortcutsProvider";
 
 /// The types of one kind by their identifier, each with its full name and its description.
 type Described<'a> = BTreeMap<&'a str, (&'a str, Value)>;
@@ -246,6 +263,29 @@ impl Description {
             }
             return (entities, queries);
         }
+    }
+
+    fn add_shortcuts(
+        &mut self,
+        it: Option<Type<'_>>,
+        actions: &Described<'_>,
+        known: &Known<'_>,
+        target: Target<'_>,
+    ) -> Map<String, Value> {
+        let Some(it) = it else {
+            return shortcuts::none();
+        };
+        let (described, mut problems) = shortcuts::describe(it, actions, known, target);
+        // With an error there is no description, and a shortcut may only miss its intent.
+        problems.retain(|it| it.is_error || self.errors.is_empty());
+        for problem in problems {
+            let without = format!(
+                "an App Shortcut of '{}' is left out, so Siri and Spotlight do not have it",
+                it.name()
+            );
+            self.report(it, problem, &without);
+        }
+        described
     }
 
     fn add<'a>(

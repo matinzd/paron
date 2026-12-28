@@ -81,6 +81,7 @@
 			buildConfigurationList = 5E0000000000000000000092 /* Build configuration list for PBXNativeTarget "HelloIntents" */;
 			buildPhases = (
 				5E0000000000000000000081 /* Sources */,
+				5E0000000000000000000084 /* Resources */,
 				5E0000000000000000000083 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
@@ -128,6 +129,7 @@
 			knownRegions = (
 				en,
 				Base,
+				de,
 			);
 			mainGroup = 5E0000000000000000000061;
 			productRefGroup = 5E0000000000000000000062 /* Products */;
@@ -139,6 +141,16 @@
 			);
 		};
 /* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		5E0000000000000000000084 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		5E0000000000000000000081 /* Sources */ = {

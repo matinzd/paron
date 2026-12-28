@@ -1,0 +1,42 @@
+[
+  {
+    "key": "Add a ${paper} page to ${applicationName}",
+    "languageCode": "de",
+    "line": 4,
+    "message": "Parameter named other not found in NewPage",
+    "path": "AppShortcuts.xcstrings",
+    "status": "error"
+  },
+  {
+    "key": "Add a ${paper} page to ${applicationName}",
+    "languageCode": "de",
+    "line": 20,
+    "message": "Parameter named other not found in NewPage",
+    "path": "AppShortcuts.xcstrings",
+    "status": "error"
+  },
+  {
+    "key": "Burn it",
+    "languageCode": "de",
+    "line": 27,
+    "message": "Invalid negative phrase, found parameter named 'page'",
+    "path": "AppShortcuts.xcstrings",
+    "status": "error"
+  },
+  {
+    "key": "Old ${applicationName}",
+    "languageCode": "de",
+    "line": 43,
+    "message": "Every App Shortcut utterance should contain '${applicationName}'",
+    "path": "AppShortcuts.xcstrings",
+    "status": "error"
+  },
+  {
+    "key": "Unknown",
+    "languageCode": "de",
+    "line": 94,
+    "message": "This phrase is not used in any App Shortcut or as a Negative Phrase",
+    "path": "AppShortcuts.xcstrings",
+    "status": "warning"
+  }
+]

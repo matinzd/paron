@@ -410,8 +410,54 @@
   "assistantIntents" : [
 
   ],
+  "autoShortcutProviderMangledName" : "1m13SomeShortcutsV",
   "autoShortcuts" : [
+    {
+      "actionIdentifier" : "Known",
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "phraseTemplates" : [
+        {
+          "alternatives" : [
 
+          ],
+          "key" : "Known in ${applicationName}"
+        }
+      ],
+      "shortTitle" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Known"
+      },
+      "systemImageName" : "a"
+    },
+    {
+      "actionIdentifier" : "WithFile",
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "phraseTemplates" : [
+        {
+          "alternatives" : [
+
+          ],
+          "key" : "File in ${applicationName}"
+        }
+      ],
+      "shortTitle" : {
+        "alternatives" : [
+
+        ],
+        "key" : "File"
+      },
+      "systemImageName" : "b"
+    }
   ],
   "entities" : {
     "Document" : {

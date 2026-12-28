@@ -1,0 +1,6 @@
+ShortcutErrors.swift:20: error: 'AppEntity' and 'AppEnum' are the only allowed types for 'text'
+ShortcutErrors.swift:20: error: A single phrase can only use a single parameter
+ShortcutErrors.swift:20: error: App Intent 'NotShown' must be visible for App Shortcuts use
+ShortcutErrors.swift:20: error: Every App Shortcut utterance should contain '${applicationName}'
+ShortcutErrors.swift:20: error: Expected an initialization of an 'AppIntent'
+ShortcutErrors.swift:20: error: Parameter named other not found in WithText
