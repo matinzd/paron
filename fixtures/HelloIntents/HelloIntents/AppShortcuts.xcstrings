@@ -23,6 +23,26 @@
         }
       }
     },
+    "Get a quote in ${applicationName}" : {
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Zitat aus ${applicationName}"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "new",
+            "values" : [
+              "Get a quote in ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
     "Show the notes in ${applicationName}" : {
       "localizations" : {
         "de" : {

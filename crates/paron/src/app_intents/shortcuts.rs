@@ -117,7 +117,7 @@ fn shortcuts(
 fn shortcut<'a>(
     value: Constant<'_>,
     actions: &'a Described<'_>,
-    known: &Known<'_>,
+    known: &Known<'a>,
 ) -> Result<(Value, &'a Value), Problem> {
     if value.made_type() != Some("AppIntents.AppShortcut") {
         return wrong("Expected an 'AppShortcut' initialization call");
@@ -125,15 +125,17 @@ fn shortcut<'a>(
     let Some(name) = value.argument("intent").and_then(Constant::made_type) else {
         return wrong("Expected an initialization of an 'AppIntent'");
     };
-    let Some(intent) = known.intents.get(name) else {
-        return unsupported(format!("the intent {name} is not in this target"));
+    let intent = match known.intents.get(name) {
+        Some(own) => actions.get(own.identifier_of_intent()?).map(|it| &it.1),
+        None => known.others.intents.get(name).copied(),
     };
-    let identifier = intent.identifier_of_intent()?;
-    let Some((_, intent)) = actions.get(identifier) else {
-        return unsupported(format!("the intent {name} is not in the description"));
+    let Some(intent) = intent else {
+        return unsupported(format!(
+            "the intent {name} is not in a description of App Intents"
+        ));
     };
     let mut out = json!({
-        "actionIdentifier": identifier,
+        "actionIdentifier": intent["identifier"],
         "phraseTemplates": value.argument("phrases").map(texts).transpose()?,
         "systemImageName": value.argument("systemImageName").and_then(Constant::literal).unwrap_or(""),
     });

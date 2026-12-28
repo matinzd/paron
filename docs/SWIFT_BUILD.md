@@ -38,7 +38,7 @@ apps for the simulator, with `paron` in the place of the tools of Xcode:
 | `HelloPods` | A pod with resources, as a framework in one app and as a static library in another | Both run |
 | `SwiftBuild/Packages` | Three Swift packages, with C code, resources and a dynamic library | Runs |
 | `SwiftBuild/Binaries` | A Swift package with four XCFrameworks: a dynamic framework, a static library in C, one in Swift, and a zip. Also built for a device | Runs |
-| `HelloIntents` | Five App Intents with parameters, an enum, an entity with its query, summaries, two App Shortcuts with German phrases, and a widget with settings | Runs, Shortcuts runs its intents, Shortcuts and Spotlight show its App Shortcuts, and the widget has its settings |
+| `HelloIntents` | App Intents with parameters, an enum, an entity with its query, summaries, App Shortcuts with German phrases, a framework and a package with intents, and a widget with settings | Runs, Shortcuts runs its intents, Shortcuts and Spotlight show its App Shortcuts, and the widget has its settings |
 | `HelloExtension` | A share extension, and entitlements that name the team | Runs, with its keychain group |
 | `HelloTests` | A test bundle | Its tests run |
 
@@ -263,7 +263,7 @@ A manifest is a program, and it runs on Linux here. One that asks for the system
 
 An app describes its intents for Siri, Shortcuts and Spotlight in `Metadata.appintents`. The Swift
 compiler writes the values that the code gives them, such as a title, into a `.swiftconstvalues` file.
-Swift Build then calls `appintentsmetadataprocessor`, which makes two files of JSON from it. In the
+Swift Build then calls `appintentsmetadataprocessor`, which makes files of JSON from it. In the
 place of that tool, `paron` does the work (`crates/paron/src/app_intents`).
 
 * **An intent** has its title, description, modes, authentication and result, and the parameters with
@@ -280,6 +280,9 @@ place of that tool, `paron` does the work (`crates/paron/src/app_intents`).
   Shortcuts, Spotlight and Siri without any setup. `appshortcutstringsprocessor` checks the
   translations of the phrases in `AppShortcuts.strings` or `AppShortcuts.xcstrings`, and `paron` does
   that work too.
+* **A framework or a package** has intents of its own, and an `AppIntentsPackage` names it. A
+  framework has a description in its folder. The one of a static library or a package is also in the
+  description of the app, because its code is in the app. An intent can use the types of both.
 * **What `paron` does not know yet** gets a warning with its place in the code, and the app works
   without it. An intent that needs it is not in the description at all, so that Shortcuts never
   shows an intent that is only half right. Three things are left out alone: a `parameterSummary`, so

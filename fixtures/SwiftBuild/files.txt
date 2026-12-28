@@ -53,9 +53,16 @@ _CodeSignature/CodeResources
 greeting.txt
 
 HelloIntents:
+Frameworks/Moods.framework/Info.plist
+Frameworks/Moods.framework/Metadata.appintents/extract.actionsdata
+Frameworks/Moods.framework/Metadata.appintents/extract.packagedata
+Frameworks/Moods.framework/Metadata.appintents/version.json
+Frameworks/Moods.framework/Moods
+Frameworks/Moods.framework/_CodeSignature/CodeResources
 HelloIntents
 Info.plist
 Metadata.appintents/extract.actionsdata
+Metadata.appintents/extract.packagedata
 Metadata.appintents/version.json
 PkgInfo
 PlugIns/HelloWidget.appex/HelloWidget

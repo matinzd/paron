@@ -57,10 +57,11 @@ pub(crate) struct Translation {
 }
 
 /// What Apple's `appshortcutstringsprocessor` says about translations, for the description of the
-/// app that they are in.
+/// app that they are in. An App Shortcut can have an intent of a framework.
 pub(crate) fn check_translations(
     translations: &[Translation],
     description: &Value,
+    frameworks: &[Value],
     rule: NameRule,
 ) -> Vec<Value> {
     fn phrases(shortcut: &Value) -> impl Iterator<Item = &str> + Clone {
@@ -91,14 +92,15 @@ pub(crate) fn check_translations(
         let texts = texts
             .iter()
             .map(|(language, it)| (language.as_ref(), &**it));
-        let intent = shortcuts
-            .first()
-            .and_then(|it| it["actionIdentifier"].as_str());
-        let intent = intent.map(|it| &description["actions"][it]);
+        let intent = shortcuts.first().map(|shortcut| {
+            let intent = shortcut["actionIdentifier"].as_str().unwrap_or_default();
+            let mut all = std::iter::once(description).chain(frameworks);
+            all.find_map(|it| it["actions"].get(intent))
+        });
         for (language, text) in own.chain(texts) {
             let (status, message) = match intent {
                 _ if is_negative => ("error", negative_mistake(text)),
-                Some(intent) => ("error", mistake(text, intent, rule)),
+                Some(intent) => ("error", intent.and_then(|it| mistake(text, it, rule))),
                 None => ("warning", Some(UNUSED.into())),
             };
             if let Some(message) = message {

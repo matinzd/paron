@@ -92,9 +92,9 @@ more than the rest.
 * **Our changes to Swift Build.** One is
   [offered to it](https://github.com/swiftlang/swift-build/pull/2124). The others can follow.
 * **The rest of the description of App Intents** ([more](SWIFT_BUILD.md#app-intents)), in this order:
-  intents in frameworks and packages; files, measurements, persons and places as values, and the
-  content types of `Transferable`. The model for phrases that are nearly the same, which
-  `appintentsnltrainingprocessor` makes, comes after them.
+  files, measurements, persons and places as values, and the content types of `Transferable`. The
+  model for phrases that are nearly the same, which `appintentsnltrainingprocessor` makes, comes
+  after them.
 * **The rest of Interface Builder.** Simple storyboards and xibs compile, with
   outlets, actions, constraints, segues and controllers. Some views and settings are refused
   ([`LIMITATIONS.md`](LIMITATIONS.md#storyboards-and-xibs)). [`COVERAGE.md`](COVERAGE.md)

@@ -2,16 +2,39 @@
 
 use std::collections::BTreeMap;
 
-use super::constants::Type;
-use super::enums::Enums;
+use serde_json::Value;
 
-#[derive(Debug, Default)]
+use super::Problem;
+use super::constants::{Associated, Type};
+use super::enums::{Enum, Enums};
+use super::modules::Modules;
+use super::{entities, queries};
+
+#[derive(Debug)]
 pub(super) struct Known<'a> {
+    /// Also the ones of other modules.
     pub(super) enums: Enums<'a>,
     /// The entities and their queries, with their full names.
     pub(super) types: BTreeMap<&'a str, Type<'a>>,
     /// The intents, with their full names.
     pub(super) intents: BTreeMap<&'a str, Type<'a>>,
+    /// The descriptions of the types of other modules, with their full names.
+    pub(super) others: Others<'a>,
+}
+
+#[derive(Debug)]
+pub(super) struct Others<'a> {
+    pub(super) enums: BTreeMap<&'a str, &'a Value>,
+    pub(super) entities: BTreeMap<&'a str, &'a Value>,
+    pub(super) queries: BTreeMap<&'a str, &'a Value>,
+    pub(super) intents: BTreeMap<&'a str, &'a Value>,
+}
+
+/// An entity of this target or of another module.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Entity<'a> {
+    Own(Type<'a>),
+    Other(&'a Value),
 }
 
 /// The app gives the values that the user can choose.
@@ -20,13 +43,33 @@ pub(super) const OPTIONS: u8 = 1;
 const SEARCH: u8 = 2;
 
 impl<'a> Known<'a> {
-    pub(super) fn entity(&self, name: &str) -> Option<Type<'a>> {
-        self.types.get(name).copied().filter(|it| is_entity(*it))
+    pub(super) fn new(modules: &'a Modules) -> Self {
+        let enums = modules.types("enums");
+        let others = enums.iter().map(|(name, it)| (*name, Enum::other(it)));
+        Self {
+            enums: others.collect(),
+            types: BTreeMap::new(),
+            intents: BTreeMap::new(),
+            others: Others {
+                enums,
+                entities: modules.types("entities"),
+                queries: modules.types("queries"),
+                intents: modules.types("actions"),
+            },
+        }
     }
 
-    /// Whether the description has this query, or the system has it.
+    pub(super) fn entity(&self, name: &str) -> Option<Entity<'a>> {
+        let own = self.types.get(name).copied().filter(|it| is_entity(*it));
+        let other = || self.others.entities.get(name).copied();
+        own.map(Entity::Own).or_else(|| other().map(Entity::Other))
+    }
+
+    /// Whether the description has this query, or another module or the system has it.
     pub(super) fn has_query(&self, name: &str) -> bool {
-        name.starts_with("AppIntents.") || self.types.get(name).is_some_and(|it| is_query(*it))
+        name.starts_with("AppIntents.")
+            || self.types.get(name).is_some_and(|it| is_query(*it))
+            || self.others.queries.contains_key(name)
     }
 
     /// How a query finds the values of a parameter. The one of the system finds none.
@@ -34,7 +77,48 @@ impl<'a> Known<'a> {
         match self.types.get(query) {
             Some(it) if it.conforms_to("EntityStringQuery") => SEARCH,
             Some(_) => OPTIONS,
-            None => 0,
+            None => match self.others.queries.get(query) {
+                Some(it) if queries::can_search(it) => SEARCH,
+                Some(_) => OPTIONS,
+                None => 0,
+            },
+        }
+    }
+}
+
+impl<'a> Entity<'a> {
+    pub(super) fn identifier(self) -> Result<&'a str, Problem> {
+        match self {
+            Self::Own(it) => it.identifier(),
+            Self::Other(it) => Ok(it["typeName"].as_str().unwrap_or_default()),
+        }
+    }
+
+    /// The full name of the query that finds the entity by its identifier.
+    pub(super) fn default_query(self) -> Option<&'a str> {
+        match self {
+            Self::Own(it) => it.default_query().map(Associated::name),
+            Self::Other(it) => it["defaultQueryIdentifier"].as_str(),
+        }
+    }
+
+    /// Whether the code has a `@Property` with this name. The description of another module can miss
+    /// one, and there was a warning for it.
+    pub(super) fn has_property(self, name: &str) -> bool {
+        match self {
+            Self::Own(it) => entities::has_property(it, name),
+            Self::Other(_) => true,
+        }
+    }
+
+    /// The description of the property with this name, if it is in the one of the entity.
+    pub(super) fn property(self, name: &str, known: &Known<'_>) -> Option<Value> {
+        match self {
+            Self::Own(it) => entities::property(it, name, known),
+            Self::Other(it) => {
+                let mut all = it["properties"].as_array()?.iter();
+                all.find(|it| it["identifier"] == name).cloned()
+            }
         }
     }
 }

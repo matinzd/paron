@@ -6,9 +6,9 @@ use serde_json::{Value, json};
 
 use super::availability::is_at_least;
 use super::constants::{Associated, Constant, Property, Type};
-use super::known::Known;
+use super::known::{Known, Others};
 use super::types::ValueType;
-use super::{Described, Problem, SHORTCUTS_PROVIDER, Target, unsupported, wrong};
+use super::{Described, PACKAGE, Problem, SHORTCUTS_PROVIDER, Target, unsupported, wrong};
 
 /// The protocols that add nothing to the description, or that another part of it is about.
 const PLAIN: [&str; 9] = [
@@ -67,7 +67,8 @@ const IN_APP: [&str; 4] = [
 ];
 
 /// The protocols that only one type of an app can have.
-const ONLY_ONE: [&str; 3] = [
+const ONLY_ONE: [&str; 4] = [
+    PACKAGE,
     SHORTCUTS_PROVIDER,
     "CameraCaptureIntent",
     "SetFocusFilterIntent",
@@ -94,7 +95,16 @@ pub(super) fn only_one(all: &[Type<'_>]) -> Vec<String> {
             )
         })
     });
-    mistakes.collect()
+    let mut mistakes: Vec<_> = mistakes.collect();
+    let packages = all.iter().filter(|it| it.conforms_to(PACKAGE));
+    let packages: Vec<_> = packages.map(|it| format!("'{}'", it.name())).collect();
+    if packages.len() > 1 {
+        mistakes.push(format!(
+            "error: Each target must have only one symbol conforming to '{PACKAGE}', but found {}",
+            in_words(&packages)
+        ));
+    }
+    mistakes
 }
 
 /// Whether the values that the system gives to an intent are parameters.
@@ -274,21 +284,38 @@ pub(super) fn deprecation(it: Type<'_>, known: &Known<'_>) -> Result<Value, Prob
                 }
             } else {
                 let name = value.type_name();
-                let Some(other) = known.intents.get(name) else {
+                let other = match known.intents.get(name) {
+                    Some(it) => Some(it.identifier_of_intent()?),
+                    None => {
+                        let other = known.others.intents.get(name);
+                        other.and_then(|it| it["identifier"].as_str())
+                    }
+                };
+                let Some(other) = other else {
                     let module = |name: &str| name.split('.').next() == it.name().split('.').next();
                     if !module(name) && !name.starts_with("AppIntents.") {
-                        return unsupported(format!("the intent {name} is not in this target"));
+                        return unsupported(format!(
+                            "the intent {name} is not in a description of App Intents"
+                        ));
                     }
                     return wrong(format!(
                         "'IntentDeprecation' specifies a replacement type of '{name}', but no \
                          identifier by that class can be found"
                     ));
                 };
-                out["replacedByIntentIdentifier"] = json!(other.identifier_of_intent()?);
+                out["replacedByIntentIdentifier"] = json!(other);
             }
         }
         Ok(out)
     })
+}
+
+/// `'A'`, `'A' and 'B'`, or `'A', 'B', and 'C'`.
+pub(super) fn in_words(names: &[String]) -> String {
+    match names {
+        [others @ .., last] if others.len() > 1 => format!("{}, and {last}", others.join(", ")),
+        _ => names.join(" and "),
+    }
 }
 
 /// The intents that open each entity or enum, by its identifier.
@@ -299,6 +326,7 @@ pub(super) fn add_target<'a>(
     (identifier, intent): (&'a str, &mut Value),
     it: Type<'_>,
     [entities, enums]: [&Described<'a>; 2],
+    others: &Others<'a>,
     open_intents: &mut OpenIntents<'a>,
 ) -> Result<(), Problem> {
     let is_open = it.conforms_to("OpenIntent");
@@ -308,17 +336,23 @@ pub(super) fn add_target<'a>(
         false => return Ok(()),
     };
     let of = of.map_or("", Associated::name);
-    let find = |all: &Described<'a>| {
+    let find = |all: &Described<'a>, others: &BTreeMap<&'a str, &'a Value>, identifier: &str| {
         let mut all = all.iter();
-        all.find_map(|(target, (name, value))| (*name == of).then(|| (*target, value.clone())))
+        let own =
+            all.find_map(|(target, (name, value))| (*name == of).then(|| (*target, value.clone())));
+        own.or_else(|| {
+            let other = *others.get(of)?;
+            Some((other[identifier].as_str()?, other.clone()))
+        })
     };
-    let (target, content) = if let Some((target, value)) = find(entities) {
-        (target, json!({ "entityMetadata": { "wrapper": value } }))
-    } else if let Some((target, value)) = find(enums) {
-        (target, json!({ "enumMetadata": { "wrapper": value } }))
-    } else {
-        return unsupported(format!("the type {of} is not supported"));
-    };
+    let (target, content) =
+        if let Some((target, value)) = find(entities, &others.entities, "typeName") {
+            (target, json!({ "entityMetadata": { "wrapper": value } }))
+        } else if let Some((target, value)) = find(enums, &others.enums, "identifier") {
+            (target, json!({ "enumMetadata": { "wrapper": value } }))
+        } else {
+            return unsupported(format!("the type {of} is not supported"));
+        };
     intent["typeSpecificMetadata"] = json!([
         "LNActionTypeMetadataKeyEntityMetadata",
         content,
@@ -337,10 +371,7 @@ pub(super) fn duplicates(open_intents: &OpenIntents<'_>) -> impl Iterator<Item =
     let duplicates = open_intents.iter().filter(|(_, all)| all.len() > 1);
     duplicates.map(|(target, all)| {
         let names: Vec<_> = all.iter().map(|it| format!("'{it}'")).collect();
-        let names = match &*names {
-            [others @ .., last] if others.len() > 1 => format!("{}, and {last}", others.join(", ")),
-            _ => names.join(" and "),
-        };
+        let names = in_words(&names);
         format!(
             "error: OpenIntent targets should be unique, but these all have '{target}' as their \
              target: {names}"
