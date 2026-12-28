@@ -228,8 +228,12 @@ A target has the platform that Xcode chooses for it, with these differences:
 * **Not for iOS.** `paron build` stops before the scripts when a target or `-sdk` is for another
   system. It also stops with `-destination 'platform=macOS'`, where Xcode builds an app for iOS that can
   run on a Mac.
-* **`SDKROOT = iphonesimulator`** in the project does not refuse a `-destination` for a device.
-* **`-sdk`** for another system is checked only by its name, not by its version.
+* **For a script** of a target that is not for iOS, but for more than one other system, `paron` takes
+  the Mac or the first of them. Xcode takes one by an order of its own.
+* **`-sdk`** for another system is checked only by its name, not by its version. A folder for iOS must
+  be the SDK that `paron` uses.
+* **No target has the platform of `-destination`.** The build stops, as in Xcode, but the message has
+  no list of the devices.
 
 If your own user has a scheme with the same name as a shared one, the first one in the list of your
 user (`xcschememanagement.plist`) counts, as with Xcode. If the list does not say it, `paron` takes

@@ -1,0 +1,703 @@
+# The platform that `xcodebuild clean` of Xcode 27.2 gives to the scripts of a scheme.
+#
+# target:  a number, SDKROOT and SUPPORTED_PLATFORMS, where `-` is one that is not set
+# result:  a number, and the platform of each target: i = iphoneos, s = iphonesimulator, m = macosx,
+#          t = appletvos, u = appletvsimulator
+# build:   the target that the scheme builds, the option, the platform of -destination and the
+#          result, which is `none` when Xcode finds no destination (exit code 70)
+target 0 iphoneos -
+target 1 iphoneos iphoneos
+target 2 iphoneos iphonesimulator
+target 3 iphoneos iphoneos iphonesimulator
+target 4 iphoneos iphonesimulator iphoneos
+target 5 iphoneos macosx
+target 6 iphoneos iphoneos iphonesimulator macosx
+target 7 iphoneos macosx iphoneos iphonesimulator
+target 8 iphoneos appletvos appletvsimulator
+target 9 iphoneos appletvsimulator
+target 10 iphoneos appletvos appletvsimulator iphoneos iphonesimulator
+target 11 iphoneos macosx appletvos
+target 12 iphonesimulator -
+target 13 iphonesimulator iphoneos
+target 14 iphonesimulator iphonesimulator
+target 15 iphonesimulator iphoneos iphonesimulator
+target 16 iphonesimulator iphonesimulator iphoneos
+target 17 iphonesimulator macosx
+target 18 iphonesimulator iphoneos iphonesimulator macosx
+target 19 iphonesimulator macosx iphoneos iphonesimulator
+target 20 iphonesimulator appletvos appletvsimulator
+target 21 iphonesimulator appletvsimulator
+target 22 iphonesimulator appletvos appletvsimulator iphoneos iphonesimulator
+target 23 iphonesimulator macosx appletvos
+target 24 macosx -
+target 25 macosx iphoneos
+target 26 macosx iphonesimulator
+target 27 macosx iphoneos iphonesimulator
+target 28 macosx iphonesimulator iphoneos
+target 29 macosx macosx
+target 30 macosx iphoneos iphonesimulator macosx
+target 31 macosx macosx iphoneos iphonesimulator
+target 32 macosx appletvos appletvsimulator
+target 33 macosx appletvsimulator
+target 34 macosx appletvos appletvsimulator iphoneos iphonesimulator
+target 35 macosx macosx appletvos
+target 36 appletvos -
+target 37 appletvos iphoneos
+target 38 appletvos iphonesimulator
+target 39 appletvos iphoneos iphonesimulator
+target 40 appletvos iphonesimulator iphoneos
+target 41 appletvos macosx
+target 42 appletvos iphoneos iphonesimulator macosx
+target 43 appletvos macosx iphoneos iphonesimulator
+target 44 appletvos appletvos appletvsimulator
+target 45 appletvos appletvsimulator
+target 46 appletvos appletvos appletvsimulator iphoneos iphonesimulator
+target 47 appletvos macosx appletvos
+target 48 appletvsimulator -
+target 49 appletvsimulator iphoneos
+target 50 appletvsimulator iphonesimulator
+target 51 appletvsimulator iphoneos iphonesimulator
+target 52 appletvsimulator iphonesimulator iphoneos
+target 53 appletvsimulator macosx
+target 54 appletvsimulator iphoneos iphonesimulator macosx
+target 55 appletvsimulator macosx iphoneos iphonesimulator
+target 56 appletvsimulator appletvos appletvsimulator
+target 57 appletvsimulator appletvsimulator
+target 58 appletvsimulator appletvos appletvsimulator iphoneos iphonesimulator
+target 59 appletvsimulator macosx appletvos
+target 60 auto -
+target 61 auto iphoneos
+target 62 auto iphonesimulator
+target 63 auto iphoneos iphonesimulator
+target 64 auto iphonesimulator iphoneos
+target 65 auto macosx
+target 66 auto iphoneos iphonesimulator macosx
+target 67 auto macosx iphoneos iphonesimulator
+target 68 auto appletvos appletvsimulator
+target 69 auto appletvsimulator
+target 70 auto appletvos appletvsimulator iphoneos iphonesimulator
+target 71 auto macosx appletvos
+target 72 - -
+target 73 - iphoneos
+target 74 - iphonesimulator
+target 75 - iphoneos iphonesimulator
+target 76 - iphonesimulator iphoneos
+target 77 - macosx
+target 78 - iphoneos iphonesimulator macosx
+target 79 - macosx iphoneos iphonesimulator
+target 80 - appletvos appletvsimulator
+target 81 - appletvsimulator
+target 82 - appletvos appletvsimulator iphoneos iphonesimulator
+target 83 - macosx appletvos
+result 0 iiiiiiiiiiiiiisiisiissismimiimiimmimtitiitiittituiuiiuiiuuiumimiimiimmimmimiimiimmim
+result 1 sisssissuusissssssssuussmmsssmssuusmutssstssuustuusssussuusummsssmssuusmmmsssmssuusm
+result 2 iiiiimiitiimsssssmsstssmmimiimiitmimtitiimiittimtiuiimiituimmimiimiitmimmimiimiitmim
+result 3 iiiiimmmiiimsssssmmmsssmmmmmmmmmmmmmtttttmmmtttmuuuuummmuuummmmmmmmmmmmmmmmmmmmmmmmm
+result 4 iiiiimmmtittiisiimmmtsttmimiimmmtmtttitiimmmttttuiuiimmmuuuumimiimmmtmttmimiimmmtmtt
+result 5 sisssissuuuissssssssuuusmmsssmssuuumutssstssuuutuusssussuuuummsssmssuuummmsssmssuuum
+result 6 iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii
+result 7 sisssissiisisisssissiisisisssissiisisisssissiisisisssissiisisisssissiisisisssissiisi
+result 8 ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss
+result 9 iisiisiississsssssssssssiisiisiissisiisiisiissisiisiisiissisiisiisiissisiisiisiissis
+result 10 mimiimiimmimmimiimiimmimmimiimiimmimmimiimiimmimmimiimiimmimmimiimiimmimmimiimiimmim
+result 11 mmsssmssmmsmmmsssmssmmsmmmsssmssmmsmmmsssmssmmsmmmsssmssmmsmmmsssmssmmsmmmsssmssmmsm
+result 12 mimiimiimmimmmmmmmmmmmmmmimiimiimmimmimiimiimmimmimiimiimmimmimiimiimmimmimiimiimmim
+result 13 titiitiittittitiitiittittitiitiittittitiitiittittitiitiittittitiitiittittitiitiittit
+result 14 ttssstssttstttssstssttstttssstssttstttssstssttstttssstssttstttssstssttstttssstssttst
+result 15 titiitiittittttttttttttttitiitiittittitiitiittittitiitiittittitiitiittittitiitiittit
+result 16 iiiiimmmiiimiiiiimmmiiimiiiiimmmiiimiiiiimmmiiimiiiiimmmiiimiiiiimmmiiimiiiiimmmiiim
+result 17 sssssmmmsssmsssssmmmsssmsssssmmmsssmsssssmmmsssmsssssmmmsssmsssssmmmsssmsssssmmmsssm
+result 18 mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm
+result 19 tttttmmmtttmtttttmmmtttmtttttmmmtttmtttttmmmtttmtttttmmmtttmtttttmmmtttmtttttmmmtttm
+result 20 iiiiiiiitittiiiiiiiitittiiiiiiiitittiiiiiiiitittiiiiiiiiiiiiiiiiiiiitittiiiiiiiititt
+result 21 sssssssststtsssssssststtsssssssststtsssssssststtsssssssssssssssssssststtsssssssststt
+result 22 mmmmmmmmtmttmmmmmmmmtmttmmmmmmmmtmttmmmmmmmmtmttmmmmmmmmmmmmmmmmmmmmtmttmmmmmmmmtmtt
+result 23 tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt
+build 0 - - 0
+build 0 - simulator 1
+build 0 - device 2
+build 1 - - 0
+build 1 - simulator 1
+build 1 - device 2
+build 2 - - 1
+build 2 - simulator 1
+build 2 - device none
+build 3 - - 0
+build 3 - simulator 1
+build 3 - device 2
+build 4 - - 0
+build 4 - simulator 1
+build 4 - device 2
+build 5 - - 3
+build 5 - simulator none
+build 5 - device none
+build 6 - - 3
+build 6 - simulator 1
+build 6 - device 2
+build 7 - - 3
+build 7 - simulator 1
+build 7 - device 2
+build 8 - - 4
+build 8 - simulator none
+build 8 - device none
+build 9 - - 5
+build 9 - simulator none
+build 9 - device none
+build 10 - - 0
+build 10 - simulator 1
+build 10 - device 2
+build 11 - - 3
+build 11 - simulator none
+build 11 - device none
+build 12 - - 1
+build 12 - simulator 1
+build 12 - device none
+build 13 - - 1
+build 13 - simulator 1
+build 13 - device none
+build 14 - - 1
+build 14 - simulator 1
+build 14 - device none
+build 15 - - 1
+build 15 - simulator 1
+build 15 - device none
+build 16 - - 1
+build 16 - simulator 1
+build 16 - device none
+build 17 - - 3
+build 17 - simulator none
+build 17 - device none
+build 18 - - 3
+build 18 - simulator 1
+build 18 - device none
+build 19 - - 3
+build 19 - simulator 1
+build 19 - device none
+build 20 - - 4
+build 20 - simulator none
+build 20 - device none
+build 21 - - 5
+build 21 - simulator none
+build 21 - device none
+build 22 - - 1
+build 22 - simulator 1
+build 22 - device none
+build 23 - - 3
+build 23 - simulator none
+build 23 - device none
+build 24 - - 3
+build 24 - simulator none
+build 24 - device none
+build 25 - - 2
+build 25 - simulator 1
+build 25 - device 2
+build 26 - - 1
+build 26 - simulator 1
+build 26 - device none
+build 27 - - 2
+build 27 - simulator 1
+build 27 - device 2
+build 28 - - 2
+build 28 - simulator 1
+build 28 - device 2
+build 29 - - 3
+build 29 - simulator none
+build 29 - device none
+build 30 - - 3
+build 30 - simulator 1
+build 30 - device 2
+build 31 - - 3
+build 31 - simulator 1
+build 31 - device 2
+build 32 - - 4
+build 32 - simulator none
+build 32 - device none
+build 33 - - 5
+build 33 - simulator none
+build 33 - device none
+build 34 - - 2
+build 34 - simulator 1
+build 34 - device 2
+build 35 - - 3
+build 35 - simulator none
+build 35 - device none
+build 36 - - 4
+build 36 - simulator none
+build 36 - device none
+build 37 - - 2
+build 37 - simulator 1
+build 37 - device 2
+build 38 - - 1
+build 38 - simulator 1
+build 38 - device none
+build 39 - - 2
+build 39 - simulator 1
+build 39 - device 2
+build 40 - - 2
+build 40 - simulator 1
+build 40 - device 2
+build 41 - - 3
+build 41 - simulator none
+build 41 - device none
+build 42 - - 3
+build 42 - simulator 1
+build 42 - device 2
+build 43 - - 3
+build 43 - simulator 1
+build 43 - device 2
+build 44 - - 4
+build 44 - simulator none
+build 44 - device none
+build 45 - - 5
+build 45 - simulator none
+build 45 - device none
+build 46 - - 2
+build 46 - simulator 1
+build 46 - device 2
+build 47 - - 3
+build 47 - simulator none
+build 47 - device none
+build 48 - - 5
+build 48 - simulator none
+build 48 - device none
+build 49 - - 2
+build 49 - simulator 1
+build 49 - device 2
+build 50 - - 1
+build 50 - simulator 1
+build 50 - device none
+build 51 - - 2
+build 51 - simulator 1
+build 51 - device 2
+build 52 - - 2
+build 52 - simulator 1
+build 52 - device 2
+build 53 - - 3
+build 53 - simulator none
+build 53 - device none
+build 54 - - 3
+build 54 - simulator 1
+build 54 - device 2
+build 55 - - 3
+build 55 - simulator 1
+build 55 - device 2
+build 56 - - 5
+build 56 - simulator none
+build 56 - device none
+build 57 - - 5
+build 57 - simulator none
+build 57 - device none
+build 58 - - 2
+build 58 - simulator 1
+build 58 - device 2
+build 59 - - 3
+build 59 - simulator none
+build 59 - device none
+build 60 - - 3
+build 60 - simulator none
+build 60 - device none
+build 61 - - 2
+build 61 - simulator 1
+build 61 - device 2
+build 62 - - 1
+build 62 - simulator 1
+build 62 - device none
+build 63 - - 2
+build 63 - simulator 1
+build 63 - device 2
+build 64 - - 2
+build 64 - simulator 1
+build 64 - device 2
+build 65 - - 3
+build 65 - simulator none
+build 65 - device none
+build 66 - - 3
+build 66 - simulator 1
+build 66 - device 2
+build 67 - - 3
+build 67 - simulator 1
+build 67 - device 2
+build 68 - - 4
+build 68 - simulator none
+build 68 - device none
+build 69 - - 5
+build 69 - simulator none
+build 69 - device none
+build 70 - - 2
+build 70 - simulator 1
+build 70 - device 2
+build 71 - - 3
+build 71 - simulator none
+build 71 - device none
+build 72 - - 3
+build 72 - simulator none
+build 72 - device none
+build 73 - - 2
+build 73 - simulator 1
+build 73 - device 2
+build 74 - - 1
+build 74 - simulator 1
+build 74 - device none
+build 75 - - 2
+build 75 - simulator 1
+build 75 - device 2
+build 76 - - 2
+build 76 - simulator 1
+build 76 - device 2
+build 77 - - 3
+build 77 - simulator none
+build 77 - device none
+build 78 - - 3
+build 78 - simulator 1
+build 78 - device 2
+build 79 - - 3
+build 79 - simulator 1
+build 79 - device 2
+build 80 - - 4
+build 80 - simulator none
+build 80 - device none
+build 81 - - 5
+build 81 - simulator none
+build 81 - device none
+build 82 - - 2
+build 82 - simulator 1
+build 82 - device 2
+build 83 - - 3
+build 83 - simulator none
+build 83 - device none
+build 0 -sdk=iphoneos - 6
+build 0 -sdk=iphoneos simulator 7
+build 0 -sdk=iphoneos device 6
+build 0 -sdk=iphonesimulator - 8
+build 0 -sdk=iphonesimulator simulator 8
+build 0 -sdk=iphonesimulator device 9
+build 0 -sdk=macosx - 10
+build 0 -sdk=macosx simulator 11
+build 0 -sdk=macosx device 12
+build 0 SDKROOT=iphoneos - 6
+build 0 SDKROOT=iphoneos simulator 7
+build 0 SDKROOT=iphoneos device 6
+build 0 SDKROOT=iphonesimulator - 8
+build 0 SDKROOT=iphonesimulator simulator 8
+build 0 SDKROOT=iphonesimulator device 9
+build 0 SDKROOT=macosx - 10
+build 0 SDKROOT=macosx simulator 11
+build 0 SDKROOT=macosx device 12
+build 0 -sdk=appletvos - 13
+build 0 -sdk=appletvos simulator 14
+build 0 -sdk=appletvos device 15
+build 3 -sdk=iphoneos - 6
+build 3 -sdk=iphoneos simulator 7
+build 3 -sdk=iphoneos device 6
+build 3 -sdk=iphonesimulator - 8
+build 3 -sdk=iphonesimulator simulator 8
+build 3 -sdk=iphonesimulator device 9
+build 3 -sdk=macosx - 10
+build 3 -sdk=macosx simulator 11
+build 3 -sdk=macosx device 12
+build 3 SDKROOT=iphoneos - 6
+build 3 SDKROOT=iphoneos simulator 7
+build 3 SDKROOT=iphoneos device 6
+build 3 SDKROOT=iphonesimulator - 8
+build 3 SDKROOT=iphonesimulator simulator 8
+build 3 SDKROOT=iphonesimulator device 9
+build 3 SDKROOT=macosx - 10
+build 3 SDKROOT=macosx simulator 11
+build 3 SDKROOT=macosx device 12
+build 3 -sdk=appletvos - 13
+build 3 -sdk=appletvos simulator 14
+build 3 -sdk=appletvos device 15
+build 5 -sdk=iphoneos - 16
+build 5 -sdk=iphoneos simulator none
+build 5 -sdk=iphoneos device none
+build 5 -sdk=iphonesimulator - 17
+build 5 -sdk=iphonesimulator simulator none
+build 5 -sdk=iphonesimulator device none
+build 5 -sdk=macosx - 18
+build 5 -sdk=macosx simulator none
+build 5 -sdk=macosx device none
+build 5 SDKROOT=iphoneos - 16
+build 5 SDKROOT=iphoneos simulator none
+build 5 SDKROOT=iphoneos device none
+build 5 SDKROOT=iphonesimulator - 17
+build 5 SDKROOT=iphonesimulator simulator none
+build 5 SDKROOT=iphonesimulator device none
+build 5 SDKROOT=macosx - 18
+build 5 SDKROOT=macosx simulator none
+build 5 SDKROOT=macosx device none
+build 5 -sdk=appletvos - 19
+build 5 -sdk=appletvos simulator none
+build 5 -sdk=appletvos device none
+build 8 -sdk=iphoneos - 20
+build 8 -sdk=iphoneos simulator none
+build 8 -sdk=iphoneos device none
+build 8 -sdk=iphonesimulator - 21
+build 8 -sdk=iphonesimulator simulator none
+build 8 -sdk=iphonesimulator device none
+build 8 -sdk=macosx - 22
+build 8 -sdk=macosx simulator none
+build 8 -sdk=macosx device none
+build 8 SDKROOT=iphoneos - 20
+build 8 SDKROOT=iphoneos simulator none
+build 8 SDKROOT=iphoneos device none
+build 8 SDKROOT=iphonesimulator - 21
+build 8 SDKROOT=iphonesimulator simulator none
+build 8 SDKROOT=iphonesimulator device none
+build 8 SDKROOT=macosx - 22
+build 8 SDKROOT=macosx simulator none
+build 8 SDKROOT=macosx device none
+build 8 -sdk=appletvos - 23
+build 8 -sdk=appletvos simulator none
+build 8 -sdk=appletvos device none
+build 12 -sdk=iphoneos - 7
+build 12 -sdk=iphoneos simulator 7
+build 12 -sdk=iphoneos device none
+build 12 -sdk=iphonesimulator - 8
+build 12 -sdk=iphonesimulator simulator 8
+build 12 -sdk=iphonesimulator device none
+build 12 -sdk=macosx - 11
+build 12 -sdk=macosx simulator 11
+build 12 -sdk=macosx device none
+build 12 SDKROOT=iphoneos - 7
+build 12 SDKROOT=iphoneos simulator 7
+build 12 SDKROOT=iphoneos device none
+build 12 SDKROOT=iphonesimulator - 8
+build 12 SDKROOT=iphonesimulator simulator 8
+build 12 SDKROOT=iphonesimulator device none
+build 12 SDKROOT=macosx - 11
+build 12 SDKROOT=macosx simulator 11
+build 12 SDKROOT=macosx device none
+build 12 -sdk=appletvos - 14
+build 12 -sdk=appletvos simulator 14
+build 12 -sdk=appletvos device none
+build 15 -sdk=iphoneos - 7
+build 15 -sdk=iphoneos simulator 7
+build 15 -sdk=iphoneos device none
+build 15 -sdk=iphonesimulator - 8
+build 15 -sdk=iphonesimulator simulator 8
+build 15 -sdk=iphonesimulator device none
+build 15 -sdk=macosx - 11
+build 15 -sdk=macosx simulator 11
+build 15 -sdk=macosx device none
+build 15 SDKROOT=iphoneos - 7
+build 15 SDKROOT=iphoneos simulator 7
+build 15 SDKROOT=iphoneos device none
+build 15 SDKROOT=iphonesimulator - 8
+build 15 SDKROOT=iphonesimulator simulator 8
+build 15 SDKROOT=iphonesimulator device none
+build 15 SDKROOT=macosx - 11
+build 15 SDKROOT=macosx simulator 11
+build 15 SDKROOT=macosx device none
+build 15 -sdk=appletvos - 14
+build 15 -sdk=appletvos simulator 14
+build 15 -sdk=appletvos device none
+build 17 -sdk=iphoneos - 16
+build 17 -sdk=iphoneos simulator none
+build 17 -sdk=iphoneos device none
+build 17 -sdk=iphonesimulator - 17
+build 17 -sdk=iphonesimulator simulator none
+build 17 -sdk=iphonesimulator device none
+build 17 -sdk=macosx - 18
+build 17 -sdk=macosx simulator none
+build 17 -sdk=macosx device none
+build 17 SDKROOT=iphoneos - 16
+build 17 SDKROOT=iphoneos simulator none
+build 17 SDKROOT=iphoneos device none
+build 17 SDKROOT=iphonesimulator - 17
+build 17 SDKROOT=iphonesimulator simulator none
+build 17 SDKROOT=iphonesimulator device none
+build 17 SDKROOT=macosx - 18
+build 17 SDKROOT=macosx simulator none
+build 17 SDKROOT=macosx device none
+build 17 -sdk=appletvos - 19
+build 17 -sdk=appletvos simulator none
+build 17 -sdk=appletvos device none
+build 20 -sdk=iphoneos - 20
+build 20 -sdk=iphoneos simulator none
+build 20 -sdk=iphoneos device none
+build 20 -sdk=iphonesimulator - 21
+build 20 -sdk=iphonesimulator simulator none
+build 20 -sdk=iphonesimulator device none
+build 20 -sdk=macosx - 22
+build 20 -sdk=macosx simulator none
+build 20 -sdk=macosx device none
+build 20 SDKROOT=iphoneos - 20
+build 20 SDKROOT=iphoneos simulator none
+build 20 SDKROOT=iphoneos device none
+build 20 SDKROOT=iphonesimulator - 21
+build 20 SDKROOT=iphonesimulator simulator none
+build 20 SDKROOT=iphonesimulator device none
+build 20 SDKROOT=macosx - 22
+build 20 SDKROOT=macosx simulator none
+build 20 SDKROOT=macosx device none
+build 20 -sdk=appletvos - 23
+build 20 -sdk=appletvos simulator none
+build 20 -sdk=appletvos device none
+build 24 -sdk=iphoneos - 16
+build 24 -sdk=iphoneos simulator none
+build 24 -sdk=iphoneos device none
+build 24 -sdk=iphonesimulator - 17
+build 24 -sdk=iphonesimulator simulator none
+build 24 -sdk=iphonesimulator device none
+build 24 -sdk=macosx - 18
+build 24 -sdk=macosx simulator none
+build 24 -sdk=macosx device none
+build 24 SDKROOT=iphoneos - 16
+build 24 SDKROOT=iphoneos simulator none
+build 24 SDKROOT=iphoneos device none
+build 24 SDKROOT=iphonesimulator - 17
+build 24 SDKROOT=iphonesimulator simulator none
+build 24 SDKROOT=iphonesimulator device none
+build 24 SDKROOT=macosx - 18
+build 24 SDKROOT=macosx simulator none
+build 24 SDKROOT=macosx device none
+build 24 -sdk=appletvos - 19
+build 24 -sdk=appletvos simulator none
+build 24 -sdk=appletvos device none
+build 27 -sdk=iphoneos - 6
+build 27 -sdk=iphoneos simulator 7
+build 27 -sdk=iphoneos device 6
+build 27 -sdk=iphonesimulator - 8
+build 27 -sdk=iphonesimulator simulator 8
+build 27 -sdk=iphonesimulator device 9
+build 27 -sdk=macosx - 12
+build 27 -sdk=macosx simulator 11
+build 27 -sdk=macosx device 12
+build 27 SDKROOT=iphoneos - 6
+build 27 SDKROOT=iphoneos simulator 7
+build 27 SDKROOT=iphoneos device 6
+build 27 SDKROOT=iphonesimulator - 8
+build 27 SDKROOT=iphonesimulator simulator 8
+build 27 SDKROOT=iphonesimulator device 9
+build 27 SDKROOT=macosx - 12
+build 27 SDKROOT=macosx simulator 11
+build 27 SDKROOT=macosx device 12
+build 27 -sdk=appletvos - 15
+build 27 -sdk=appletvos simulator 14
+build 27 -sdk=appletvos device 15
+build 29 -sdk=iphoneos - 16
+build 29 -sdk=iphoneos simulator none
+build 29 -sdk=iphoneos device none
+build 29 -sdk=iphonesimulator - 17
+build 29 -sdk=iphonesimulator simulator none
+build 29 -sdk=iphonesimulator device none
+build 29 -sdk=macosx - 18
+build 29 -sdk=macosx simulator none
+build 29 -sdk=macosx device none
+build 29 SDKROOT=iphoneos - 16
+build 29 SDKROOT=iphoneos simulator none
+build 29 SDKROOT=iphoneos device none
+build 29 SDKROOT=iphonesimulator - 17
+build 29 SDKROOT=iphonesimulator simulator none
+build 29 SDKROOT=iphonesimulator device none
+build 29 SDKROOT=macosx - 18
+build 29 SDKROOT=macosx simulator none
+build 29 SDKROOT=macosx device none
+build 29 -sdk=appletvos - 19
+build 29 -sdk=appletvos simulator none
+build 29 -sdk=appletvos device none
+build 32 -sdk=iphoneos - 20
+build 32 -sdk=iphoneos simulator none
+build 32 -sdk=iphoneos device none
+build 32 -sdk=iphonesimulator - 21
+build 32 -sdk=iphonesimulator simulator none
+build 32 -sdk=iphonesimulator device none
+build 32 -sdk=macosx - 22
+build 32 -sdk=macosx simulator none
+build 32 -sdk=macosx device none
+build 32 SDKROOT=iphoneos - 20
+build 32 SDKROOT=iphoneos simulator none
+build 32 SDKROOT=iphoneos device none
+build 32 SDKROOT=iphonesimulator - 21
+build 32 SDKROOT=iphonesimulator simulator none
+build 32 SDKROOT=iphonesimulator device none
+build 32 SDKROOT=macosx - 22
+build 32 SDKROOT=macosx simulator none
+build 32 SDKROOT=macosx device none
+build 32 -sdk=appletvos - 23
+build 32 -sdk=appletvos simulator none
+build 32 -sdk=appletvos device none
+build 60 -sdk=iphoneos - 16
+build 60 -sdk=iphoneos simulator none
+build 60 -sdk=iphoneos device none
+build 60 -sdk=iphonesimulator - 17
+build 60 -sdk=iphonesimulator simulator none
+build 60 -sdk=iphonesimulator device none
+build 60 -sdk=macosx - 18
+build 60 -sdk=macosx simulator none
+build 60 -sdk=macosx device none
+build 60 SDKROOT=iphoneos - 16
+build 60 SDKROOT=iphoneos simulator none
+build 60 SDKROOT=iphoneos device none
+build 60 SDKROOT=iphonesimulator - 17
+build 60 SDKROOT=iphonesimulator simulator none
+build 60 SDKROOT=iphonesimulator device none
+build 60 SDKROOT=macosx - 18
+build 60 SDKROOT=macosx simulator none
+build 60 SDKROOT=macosx device none
+build 60 -sdk=appletvos - 19
+build 60 -sdk=appletvos simulator none
+build 60 -sdk=appletvos device none
+build 63 -sdk=iphoneos - 6
+build 63 -sdk=iphoneos simulator 7
+build 63 -sdk=iphoneos device 6
+build 63 -sdk=iphonesimulator - 8
+build 63 -sdk=iphonesimulator simulator 8
+build 63 -sdk=iphonesimulator device 9
+build 63 -sdk=macosx - 12
+build 63 -sdk=macosx simulator 11
+build 63 -sdk=macosx device 12
+build 63 SDKROOT=iphoneos - 6
+build 63 SDKROOT=iphoneos simulator 7
+build 63 SDKROOT=iphoneos device 6
+build 63 SDKROOT=iphonesimulator - 8
+build 63 SDKROOT=iphonesimulator simulator 8
+build 63 SDKROOT=iphonesimulator device 9
+build 63 SDKROOT=macosx - 12
+build 63 SDKROOT=macosx simulator 11
+build 63 SDKROOT=macosx device 12
+build 63 -sdk=appletvos - 15
+build 63 -sdk=appletvos simulator 14
+build 63 -sdk=appletvos device 15
+build 65 -sdk=iphoneos - 16
+build 65 -sdk=iphoneos simulator none
+build 65 -sdk=iphoneos device none
+build 65 -sdk=iphonesimulator - 17
+build 65 -sdk=iphonesimulator simulator none
+build 65 -sdk=iphonesimulator device none
+build 65 -sdk=macosx - 18
+build 65 -sdk=macosx simulator none
+build 65 -sdk=macosx device none
+build 65 SDKROOT=iphoneos - 16
+build 65 SDKROOT=iphoneos simulator none
+build 65 SDKROOT=iphoneos device none
+build 65 SDKROOT=iphonesimulator - 17
+build 65 SDKROOT=iphonesimulator simulator none
+build 65 SDKROOT=iphonesimulator device none
+build 65 SDKROOT=macosx - 18
+build 65 SDKROOT=macosx simulator none
+build 65 SDKROOT=macosx device none
+build 65 -sdk=appletvos - 19
+build 65 -sdk=appletvos simulator none
+build 65 -sdk=appletvos device none
+build 68 -sdk=iphoneos - 20
+build 68 -sdk=iphoneos simulator none
+build 68 -sdk=iphoneos device none
+build 68 -sdk=iphonesimulator - 21
+build 68 -sdk=iphonesimulator simulator none
+build 68 -sdk=iphonesimulator device none
+build 68 -sdk=macosx - 22
+build 68 -sdk=macosx simulator none
+build 68 -sdk=macosx device none
+build 68 SDKROOT=iphoneos - 20
+build 68 SDKROOT=iphoneos simulator none
+build 68 SDKROOT=iphoneos device none
+build 68 SDKROOT=iphonesimulator - 21
+build 68 SDKROOT=iphonesimulator simulator none
+build 68 SDKROOT=iphonesimulator device none
+build 68 SDKROOT=macosx - 22
+build 68 SDKROOT=macosx simulator none
+build 68 SDKROOT=macosx device none
+build 68 -sdk=appletvos - 23
+build 68 -sdk=appletvos simulator none
+build 68 -sdk=appletvos device none

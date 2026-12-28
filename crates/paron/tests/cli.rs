@@ -539,6 +539,32 @@ fn a_scheme_runs_its_scripts_before_and_after() {
     assert_eq!((code, log.as_str()), (Some(64), ""), "{errors}");
     let message = "not for the SDK 'macosx' (in target 'Mac')";
     assert!(errors.contains(message), "{errors}");
+    // Nothing is built for a clean, so one target for the destination is enough.
+    let simulator = "generic/platform=iOS Simulator";
+    let clean = || {
+        let output = Command::new(binary())
+            .args([
+                "xcodebuild",
+                "clean",
+                "-scheme",
+                "Good",
+                "-destination",
+                simulator,
+            ])
+            .arg("-project")
+            .arg(&project)
+            .env("PARON_SWIFT_BUILD", "/nowhere")
+            .output()
+            .expect("runs");
+        let errors = String::from_utf8(output.stderr).expect("text");
+        (output.status.code(), errors)
+    };
+    let (code, errors) = clean();
+    assert_eq!(code, Some(0), "{errors}");
+    let only_mac = text_of_good.replace(name, &name.replace("HelloiOS", "Mac"));
+    std::fs::write(&scheme, only_mac).expect("a scheme");
+    let (code, errors) = clean();
+    assert_eq!(code, Some(70), "{errors}");
     // No warning for a script that does not run.
     let after = of("HelloiOS.xcodeproj", "Gone.xcodeproj");
     write_all("Stopped", &action("Bad", "exit 1", ""), &after, "");

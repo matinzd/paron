@@ -147,10 +147,7 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
             "-workspace" => workspace = Some(value()?.into()),
             "-target" => target = Some(value()?),
             "-configuration" => configuration = Some(value()?),
-            "-sdk" => {
-                let name = value()?;
-                sdk_option = Some(name_of_sdk(&name).ok_or_else(|| no_sdk(&name))?);
-            }
+            "-sdk" => sdk_option = Some(value()?),
             "--sdk-root" => sdk_root = Some(value()?.into()),
             "--identity" => identity = Some(value()?),
             "--profile" => profile = Some(value()?.into()),
@@ -292,9 +289,18 @@ impl Invocation {
 
     /// The SDK for the destination. On a Mac, Xcode runs an app for iOS as on a device, so it is
     /// as without a destination.
-    fn destination_for_ios(&self) -> Option<&str> {
-        let sdk = self.destination_sdk.as_deref();
-        sdk.filter(|it| SDKS[0].contains(it))
+    fn destination_for_ios(&self) -> Option<&'static str> {
+        let sdk = self.destination_sdk.as_deref()?;
+        SDKS[0].into_iter().find(|it| *it == sdk)
+    }
+
+    /// Take the name of the SDK that `-sdk` says.
+    fn find_sdk(&mut self) -> Result<(), Failure> {
+        if let Some(written) = &self.sdk_option {
+            let name = name_of_sdk(written, self.sdk_root.as_deref());
+            self.sdk_option = Some(name.ok_or_else(|| no_sdk(written))?);
+        }
+        Ok(())
     }
 
     /// The project or workspace that the scheme is in.
@@ -569,39 +575,55 @@ fn no_sdk(name: &str) -> Failure {
     Failure(format!("SDK \"{name}\" cannot be located."), EXIT_USAGE)
 }
 
-/// Whether the SDK is there that `-sdk` says. For another system than iOS, this knows only the
-/// names.
-fn has_sdk(name: &str, root: Option<&Path>) -> bool {
-    let platform = platform_of(name);
-    let found = match platform {
-        "iphonesimulator" => IosSdk::discover_simulator(root),
-        "iphoneos" => IosSdk::discover(root),
-        _ => None,
-    };
-    let version = &name[platform.len()..];
-    version.is_empty() || found.is_none_or(|it| it.version == version)
+/// The SDKs for iOS that are found, each with its platform.
+fn ios_sdks(root: Option<&Path>) -> Vec<(&'static str, IosSdk)> {
+    let [device, simulator] = SDKS[0];
+    let device = IosSdk::discover(root).map(|it| (device, it));
+    let simulator = IosSdk::discover_simulator(root).map(|it| (simulator, it));
+    device.into_iter().chain(simulator).collect()
 }
 
-/// The name of an SDK, such as `iphoneos27.2`, for what `-sdk` says: a name or a folder.
-fn name_of_sdk(written: &str) -> Option<String> {
-    let mut name = written.to_string();
-    if written.contains('/') {
-        let settings = std::fs::read(Path::new(written).join("SDKSettings.json")).ok()?;
-        let settings: serde_json::Value = serde_json::from_slice(&settings).ok()?;
-        name = settings["CanonicalName"].as_str()?.to_string();
+/// The name of the SDK that `-sdk` says, such as `iphoneos27.2`, when it is there. For another
+/// system than iOS, this knows only the names.
+fn name_of_sdk(written: &str, root: Option<&Path>) -> Option<String> {
+    let sdks = ios_sdks(root);
+    if written.is_empty() || written == "/" {
+        return Some("macosx".to_string());
     }
-    let is_known = SDKS.iter().flatten().any(|it| *it == platform_of(&name));
-    (is_known || name.is_empty()).then_some(name)
+    if !written.contains('/') {
+        let platform = platform_of(written);
+        family_of(platform)?;
+        let version = &written[platform.len()..];
+        let mut found = sdks.iter().filter(|(it, _)| *it == platform);
+        let is_there = version.is_empty() || found.all(|(_, it)| it.version == version);
+        return is_there.then(|| written.to_string());
+    }
+    let path = Path::new(written);
+    let name = sdk_in(path, &sdks).filter(|_| path.is_absolute())?;
+    // As in Xcode, a link counts only when it is beside the SDK, such as `iPhoneOS27.2.sdk`.
+    let folder = |path: &Path| path.parent()?.canonicalize().ok();
+    let is_beside = |(_, sdk): &(_, IosSdk)| folder(&sdk.root) == folder(path);
+    let is_ios = SDKS[0].contains(&platform_of(&name));
+    (!is_ios || sdks.iter().any(is_beside)).then_some(name)
+}
+
+/// The name of the SDK in a folder: one of those for iOS that are found, or one for another system.
+fn sdk_in(folder: &Path, sdks: &[(&str, IosSdk)]) -> Option<String> {
+    let real = folder.canonicalize().ok()?;
+    let is_this = |sdk: &IosSdk| sdk.root.canonicalize().is_ok_and(|it| it == real);
+    if let Some((platform, sdk)) = sdks.iter().find(|(_, it)| is_this(it)) {
+        return Some(format!("{platform}{}", sdk.version));
+    }
+    let settings = std::fs::read(real.join("SDKSettings.json")).ok()?;
+    let settings: serde_json::Value = serde_json::from_slice(&settings).ok()?;
+    let name = settings["CanonicalName"].as_str()?;
+    let is_other = family_of(platform_of(name)).is_some_and(|it| it != SDKS[0]);
+    is_other.then(|| name.to_string())
 }
 
 /// Read the project of the invocation, and look whether its scheme can be read. Returns the file of
 /// the project too.
 fn open_project(invocation: &Invocation) -> Result<(PathBuf, PbxProject), Failure> {
-    if let Some(sdk) = &invocation.sdk_option
-        && !has_sdk(sdk, invocation.sdk_root.as_deref())
-    {
-        return Err(no_sdk(sdk));
-    }
     if let Some(name) = &invocation.scheme {
         crate::scheme::load(invocation.scheme_folder(), name).map_err(unreadable_scheme)?;
     }
@@ -645,6 +667,10 @@ pub fn run(args: &[String]) -> i32 {
 
     for warning in &invocation.warnings {
         eprintln!("paron: warning: {warning}");
+    }
+    if let Err(e) = invocation.find_sdk() {
+        eprintln!("xcodebuild: error: {e}");
+        return e.1;
     }
 
     // -version is answered without touching a project.
@@ -756,18 +782,15 @@ pub fn run(args: &[String]) -> i32 {
 }
 
 fn clean(project: &PbxProject, invocation: &Invocation) -> Result<(), Failure> {
-    if invocation.scheme.is_some() || invocation.target.is_some() {
-        let targets = targets_of(project, invocation)?;
-        // As in Xcode, the scripts do not run for a destination that the targets cannot have.
-        if invocation.destination_for_ios().is_some() && invocation.sdk().is_none() {
-            check_systems(project, invocation, &targets)?;
-        }
-    }
+    let destination = match invocation.scheme.is_some() || invocation.target.is_some() {
+        true => Destination::of(project, invocation, &targets_of(project, invocation)?)?,
+        false => Destination::DeviceOrMac,
+    };
     let scheme = invocation.used_scheme().unwrap_or_default();
     for warning in scheme_warnings(&scheme, &invocation.action) {
         eprintln!("paron: warning: {warning}");
     }
-    let [before, after] = scripts::prepare(&scheme.build_scripts, project, invocation);
+    let [before, after] = scripts::prepare(&scheme.build_scripts, invocation, destination);
     scripts::run(&before, "pre", invocation, None)?;
     // The folder can have more in it, such as an archive.
     let folder = invocation.build_dir().join("Build");
@@ -786,7 +809,11 @@ fn settings_to_show(
     project: &PbxProject,
     invocation: &Invocation,
 ) -> Result<(String, ResolvedSettings), Failure> {
-    let (folder, target) = targets_of(project, invocation)?.swap_remove(0);
+    let mut targets = targets_of(project, invocation)?;
+    let destination = Destination::of(project, invocation, &targets);
+    // The code is another one than for a build, as in Xcode.
+    let destination = destination.map_err(|Failure(message, _)| Failure(message, EXIT_USAGE))?;
+    let (folder, target) = targets.swap_remove(0);
     let other;
     let mut project = project;
     if folder != invocation.project_folder() {
@@ -796,7 +823,7 @@ fn settings_to_show(
     }
     let configuration = configuration_of(project, invocation);
     let configuration = &project.configuration_or_default(&configuration);
-    let purpose = Purpose::Build;
+    let purpose = Purpose::Build(destination);
     let (scope, _) = scope_of(
         project,
         &folder,
@@ -812,12 +839,9 @@ fn settings_to_show(
 
 /// What the settings of a target are for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Purpose<'a> {
-    Build,
-    /// `built` is the SDK that the first target of the build has without a `-destination`.
-    Script {
-        built: Option<&'a str>,
-    },
+enum Purpose {
+    Build(Destination),
+    Script(Destination),
 }
 
 /// What the settings of a target depend on, and the folders of its build. `folder` is the
@@ -828,9 +852,9 @@ fn scope_of(
     target: &str,
     configuration: &str,
     invocation: &Invocation,
-    purpose: Purpose<'_>,
+    purpose: Purpose,
 ) -> Result<(Scope, Folders), Failure> {
-    let is_before_build = purpose != Purpose::Build;
+    let is_before_build = matches!(purpose, Purpose::Script(_));
     let project_dir = absolute(&project.directory(&base_dir_for(folder)))?;
     let scope = Scope {
         project_dir: project_dir.clone(),
@@ -841,8 +865,10 @@ fn scope_of(
     let settings = project.resolve_settings_in(target, configuration, &scope);
     let settings = settings.map_err(|error| Failure(error.to_string(), EXIT_FAILED))?;
     let sdk = match purpose {
-        Purpose::Build => sdk_of_build(invocation, &settings)?.to_string(),
-        Purpose::Script { built } => sdk_of(invocation, &settings, built),
+        Purpose::Build(destination) => {
+            sdk_of_build(invocation, &settings, destination)?.to_string()
+        }
+        Purpose::Script(destination) => sdk_of(invocation, &settings, destination),
     };
     // Without the SDK, the settings that do not need it are still right.
     let root = invocation.sdk_root.as_deref();
@@ -884,10 +910,11 @@ fn scope_of(
 /// The bundle of tests that `xcodebuild build` makes with these arguments. The frameworks that it
 /// uses are beside it.
 pub fn test_bundle(args: &[String]) -> Result<PathBuf, Failure> {
-    let invocation = parse(args)?;
+    let mut invocation = parse(args)?;
     if xcode::is_used() {
         return xcode::product(args, &invocation);
     }
+    invocation.find_sdk()?;
     let (project, _) = crate::xcproj::open(&invocation.project)
         .map_err(|error| Failure(error.to_string(), EXIT_FAILED))?;
     let (_, settings) = settings_to_show(&project, &invocation)?;
@@ -1105,17 +1132,9 @@ fn settings_of_build(
 fn sdk_of_build(
     invocation: &Invocation,
     settings: &ResolvedSettings,
+    destination: Destination,
 ) -> Result<&'static str, Failure> {
-    let destination = invocation.destination_sdk.as_deref();
-    let written = settings.text("SDKROOT");
-    // A script can still write what is not there.
-    let is_open = written.is_empty()
-        || written == "auto" && settings.text("SUPPORTED_PLATFORMS").trim().is_empty();
-    let sdk = match destination {
-        Some("macosx") => "macosx".to_string(),
-        _ if is_open && invocation.sdk().is_none() => destination.unwrap_or("iphoneos").to_string(),
-        _ => sdk_of(invocation, settings, None),
-    };
+    let sdk = sdk_of(invocation, settings, destination);
     let sdk = SDKS[0].into_iter().find(|it| *it == sdk).ok_or(sdk);
     sdk.map_err(|sdk| {
         let target = &settings.target;
@@ -1130,99 +1149,206 @@ fn check_systems(
     project: &PbxProject,
     invocation: &Invocation,
     targets: &[(PathBuf, String)],
-) -> Result<(), Failure> {
-    let mut now = invocation.clone();
-    now.is_before_scripts = true;
-    // The build reports settings that cannot be read, because a script can still write them.
-    for settings in settings_of_build(project, &now, targets).iter().flatten() {
-        sdk_of_build(invocation, settings).map_err(|Failure(message, code)| {
-            let is_destination = invocation.destination_sdk.is_some() && invocation.sdk().is_none();
-            Failure(
-                message,
-                if is_destination {
-                    EXIT_DESTINATION
-                } else {
-                    code
-                },
-            )
-        })?;
+) -> Result<Destination, Failure> {
+    if invocation.destination_sdk.as_deref() == Some("macosx") {
+        let message = "paron builds only for iOS, not for the platform 'macOS' of -destination";
+        return Err(Failure(message.to_string(), EXIT_DESTINATION));
     }
-    Ok(())
+    let destination = Destination::of(project, invocation, targets)?;
+    // The build reports settings that cannot be read, because a script can still write them.
+    let settings = settings_before_scripts(project, invocation, targets);
+    for settings in settings.iter().flatten() {
+        sdk_of_build(invocation, settings, destination)?;
+    }
+    Ok(destination)
 }
 
-/// The SDK of the first target to build, if it is for iOS.
-fn sdk_of_first(project: &PbxProject, invocation: &Invocation) -> Option<&'static str> {
-    let mut targets = targets_of(project, invocation).ok()?;
-    targets.truncate(1);
-    let settings = settings_of_build(project, invocation, &targets).swap_remove(0);
-    let sdk = sdk_of(invocation, &settings.ok()?, None);
-    SDKS[0].into_iter().find(|it| *it == sdk)
+/// The settings of each target to build, when a script of the scheme can still write files. It is
+/// an error when the platform of a target can be in a file that is not there.
+fn settings_before_scripts(
+    project: &PbxProject,
+    invocation: &Invocation,
+    targets: &[(PathBuf, String)],
+) -> Vec<Result<ResolvedSettings, Failure>> {
+    let settings = |is_before_scripts| {
+        let mut now = invocation.clone();
+        now.is_before_scripts = is_before_scripts;
+        settings_of_build(project, &now, targets)
+    };
+    let names_none = |it: &ResolvedSettings| {
+        ["", "auto"].contains(&it.text("SDKROOT")) && it.text("SUPPORTED_PLATFORMS").is_empty()
+    };
+    let both = settings(true).into_iter().zip(settings(false));
+    both.map(|both| match both {
+        (Ok(now), Err(error)) if names_none(&now) => Err(error),
+        (now, _) => now,
+    })
+    .collect()
 }
 
 /// The names of the SDKs, first the one for a device.
 const SDKS: [[&str; 2]; 6] = [
     ["iphoneos", "iphonesimulator"],
+    ["macosx", "macosx"],
     ["appletvos", "appletvsimulator"],
     ["watchos", "watchsimulator"],
     ["xros", "xrsimulator"],
-    ["macosx", "macosx"],
     ["driverkit", "driverkit"],
 ];
 
-/// The SDK of a target, which can be for another system than iOS.
+/// The SDKs for the system of a platform.
+fn family_of(platform: &str) -> Option<[&'static str; 2]> {
+    SDKS.into_iter().find(|it| it.contains(&platform))
+}
+
+/// Whether `platform` is the simulator of another one.
+fn is_simulator(platform: &str) -> bool {
+    family_of(platform).is_some_and(|it| it[0] != platform)
+}
+
+/// What a build is for. `-destination` says it, or the first target.
 ///
-/// Without a `-destination`, `built` is the SDK of the build that a script belongs to. The rules are
-/// the ones of Xcode 27.2, except that a target for more than one system is for iOS here.
-fn sdk_of(invocation: &Invocation, settings: &ResolvedSettings, built: Option<&str>) -> String {
-    let destination = invocation.destination_for_ios();
-    let mut sdk = invocation.sdk().unwrap_or(settings.text("SDKROOT"));
+/// These rules and those of [`sdk_of`] are the ones of Xcode 27.2, except that a target for iOS and
+/// for macOS is for iOS here. `fixtures/Schemes/platforms-of-xcode.txt` has what Xcode does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Destination {
+    Platform(&'static str),
+    /// The device that Xcode takes for an app for iOS: the Mac itself.
+    DeviceOrMac,
+}
+
+impl Destination {
+    /// Fails when no target can have the `-destination`.
+    fn of(
+        project: &PbxProject,
+        invocation: &Invocation,
+        targets: &[(PathBuf, String)],
+    ) -> Result<Destination, Failure> {
+        let Some(destination) = invocation.destination_for_ios() else {
+            let first = settings_before_scripts(project, invocation, &targets[..1]).swap_remove(0);
+            let of_first = first.map(|it| Destination::of_target(invocation, &it));
+            return Ok(of_first.unwrap_or(Destination::DeviceOrMac));
+        };
+        let settings = settings_before_scripts(project, invocation, targets);
+        // One that cannot be read could have it.
+        let can_have = |it: &Result<_, _>| {
+            it.as_ref()
+                .map_or(true, |it| Destination::can_be(destination, invocation, it))
+        };
+        if !settings.iter().any(can_have) {
+            let scheme = invocation.scheme.as_deref().unwrap_or_default();
+            let message = format!(
+                "Found no destinations for the scheme '{scheme}': no target is for '{destination}'"
+            );
+            return Err(Failure(message, EXIT_DESTINATION));
+        }
+        Ok(Destination::Platform(destination))
+    }
+
+    fn can_be(destination: &str, invocation: &Invocation, settings: &ResolvedSettings) -> bool {
+        let [device, simulator] = SDKS[0];
+        let [written, _] = written_sdks(invocation, settings);
+        let platforms = platforms_of(settings, &written);
+        let is_for_device = platforms.contains(&device);
+        match destination == device {
+            true => is_for_device && platform_of(&written) != simulator,
+            false => is_for_device || platforms.contains(&simulator),
+        }
+    }
+
+    /// Without a `-destination`.
+    fn of_target(invocation: &Invocation, settings: &ResolvedSettings) -> Destination {
+        let [written, named] = written_sdks(invocation, settings);
+        let platforms = platforms_of(settings, &written);
+        let has = |it: &[&str; 2]| it.iter().any(|it| platforms.contains(it));
+        let [device, simulator] = SDKS.into_iter().find(has).unwrap_or(["macosx", "macosx"]);
+        if [&written, &named]
+            .map(|it| platform_of(it))
+            .contains(&simulator)
+            || !platforms.contains(&device)
+        {
+            Destination::Platform(simulator)
+        } else if device == SDKS[0][0] && platform_of(&written) == device {
+            Destination::DeviceOrMac
+        } else {
+            Destination::Platform(device)
+        }
+    }
+}
+
+/// The name of an SDK for what a setting says: a name, or a folder that is in `project_dir`.
+fn name_of_setting(written: &str, project_dir: &Path, root: Option<&Path>) -> String {
+    if ["", "auto"].contains(&written) || family_of(platform_of(written)).is_some() {
+        return written.to_string();
+    }
+    let name = sdk_in(&project_dir.join(written), &ios_sdks(root));
+    name.unwrap_or_else(|| written.to_string())
+}
+
+/// The SDK that the project says, and the one that the command line can say in its place.
+fn written_sdks(invocation: &Invocation, settings: &ResolvedSettings) -> [String; 2] {
+    let project_dir = Path::new(settings.text("SRCROOT"));
+    let name = |it: &str| name_of_setting(it, project_dir, invocation.sdk_root.as_deref());
+    let written = name(settings.text("SDKROOT"));
+    let named = invocation.sdk().map_or_else(|| written.clone(), name);
+    [written, named]
+}
+
+/// The platforms that a target with this SDK can have.
+fn platforms_of<'a>(settings: &'a ResolvedSettings, sdk: &str) -> Vec<&'a str> {
     let platforms = settings.text("SUPPORTED_PLATFORMS").split_whitespace();
     let platforms: Vec<_> = platforms.collect();
-    let is_for = |platform: &str| match platforms.is_empty() {
-        true => SDKS[0].contains(&platform) && SDKS[0].contains(&platform_of(sdk)),
-        false => platforms.contains(&platform),
-    };
-    if let Some(platform) = destination.or(built).filter(|it| is_for(it)) {
-        return platform.to_string();
+    match platforms.is_empty() {
+        true => family_of(platform_of(sdk))
+            .unwrap_or(["macosx", "macosx"])
+            .to_vec(),
+        false => platforms,
     }
-    // Without a build around it, a target that can be for iOS is for iOS.
-    let is_alone = destination.or(built).or(invocation.sdk()).is_none();
-    if is_alone && !SDKS[0].contains(&platform_of(sdk)) && platforms.contains(&SDKS[0][0]) {
-        return SDKS[0][0].to_string();
-    }
-    let system_of = |platform: &str| SDKS.iter().find(|it| it.contains(&platform));
-    if sdk == "auto" {
-        let mut systems = platforms.iter().filter_map(|it| system_of(it));
-        let is_mac = match destination {
-            Some(_) => false,
-            None => built.is_some() || platforms.contains(&"macosx"),
-        };
-        sdk = if SDKS[0].iter().any(|it| platforms.contains(it)) {
-            SDKS[0][0]
-        } else if is_mac {
-            "macosx"
-        } else {
-            systems
-                .find(|it| it[0] != "macosx")
-                .map_or("macosx", |it| it[0])
-        };
-    }
-    let platform = platform_of(sdk);
-    // A name that Xcode does not know is the Mac to it.
-    let Some([device, simulator]) = system_of(platform) else {
-        return "macosx".to_string();
-    };
-    if SDKS[0].contains(&platform) {
+}
+
+/// The SDK of a target, which can be for another system than iOS.
+fn sdk_of(
+    invocation: &Invocation,
+    settings: &ResolvedSettings,
+    destination: Destination,
+) -> String {
+    let [written, named] = written_sdks(invocation, settings);
+    let platforms = platforms_of(settings, &named);
+    let own = match family_of(platform_of(&named)) {
         // The version is the one of the SDK that is found.
-        return platform.to_string();
-    }
-    let version = &sdk[platform.len()..];
-    let platform = match destination.or(built).filter(|_| invocation.sdk().is_none()) {
-        Some("iphoneos") if destination.is_some() => device,
-        Some("iphonesimulator") => simulator,
-        _ => platform,
+        Some(family) if family == SDKS[0] => platform_of(&named),
+        Some(_) => &named,
+        // What Xcode does not know is the Mac to it.
+        None => "macosx",
     };
-    format!("{platform}{version}")
+    let platform = match destination {
+        Destination::DeviceOrMac if platforms.contains(&SDKS[0][0]) => {
+            return SDKS[0][0].to_string();
+        }
+        Destination::DeviceOrMac => return own.to_string(),
+        Destination::Platform(platform) => platform,
+    };
+    if platforms.contains(&platform) {
+        // The version stays. A target that names the simulator is not for the device.
+        let is_own = platform == platform_of(&named);
+        let is_refused = is_simulator(platform_of(&written))
+            && family_of(platform) == Some([platform, platform_of(&written)]);
+        return if is_own || is_refused { own } else { platform }.to_string();
+    }
+    if platform == "macosx" || invocation.sdk().is_some() {
+        return own.to_string();
+    }
+    // From more than one, Xcode takes one by an order of its own.
+    let mut same = platforms
+        .iter()
+        .filter(|it| family_of(it).is_some() && is_simulator(it) == is_simulator(platform));
+    let is_for_mac = !is_simulator(platform) && platforms.contains(&"macosx");
+    let same = if is_for_mac {
+        Some(&"macosx")
+    } else {
+        same.next()
+    };
+    same.unwrap_or(&own).to_string()
 }
 
 fn perform_build(
@@ -1235,8 +1361,8 @@ fn perform_build(
     }
     // Nothing runs for what does not build. A script can still write a file with settings.
     let targets = targets_of(project, invocation)?;
-    check_systems(project, invocation, &targets)?;
-    let [before, after] = scripts::prepare(&scheme.build_scripts, project, invocation);
+    let destination = check_systems(project, invocation, &targets)?;
+    let [before, after] = scripts::prepare(&scheme.build_scripts, invocation, destination);
     // They can write files that the build needs, also its settings.
     scripts::run(&before, "pre", invocation, None)?;
     let outcome = with_request(project, invocation, |request, settings| {
@@ -1288,6 +1414,7 @@ fn checked(args: &[String]) -> Result<(String, crate::swift_build::Report), Fail
         let message = "only a build and an archive can be checked".to_string();
         return Err(Failure(message, EXIT_USAGE));
     }
+    invocation.find_sdk()?;
     if let Some(workspace) = invocation.workspace.clone() {
         invocation.open_workspace(&workspace)?;
     }
@@ -1375,7 +1502,8 @@ fn with_request<T>(
     let own = targets.iter().position(own).unwrap_or(0);
     let settings = settings_of_build(project, invocation, &targets).swap_remove(own)?;
     let setting = |name| settings.non_empty(name);
-    let sdk = sdk_of_build(invocation, &settings)?;
+    let destination = Destination::of(project, invocation, &targets)?;
+    let sdk = sdk_of_build(invocation, &settings, destination)?;
     let simulator = sdk == "iphonesimulator";
     let mut signing = sign_options(invocation, simulator, setting("DEVELOPMENT_TEAM"));
     if let (None, Some(identity)) = (&signing.team, &signing.identity) {
@@ -1433,7 +1561,8 @@ fn archive(project: &PbxProject, invocation: &Invocation) -> i32 {
 fn perform_archive(project: &PbxProject, invocation: &Invocation) -> Result<(), Failure> {
     let failed = |message: String| Failure(message, EXIT_FAILED);
     let scheme = invocation.used_scheme().unwrap_or_default();
-    let [before, after] = scripts::prepare(&scheme.archive_scripts, project, invocation);
+    let destination = check_systems(project, invocation, &targets_of(project, invocation)?)?;
+    let [before, after] = scripts::prepare(&scheme.archive_scripts, invocation, destination);
     let run = |scripts, when, archive| {
         if let Err(error) = scripts::run(scripts, when, invocation, archive) {
             // Xcode makes the archive all the same, and says nothing.
@@ -1787,191 +1916,196 @@ mod tests {
         }
     }
 
-    /// Measured with `xcodebuild` of Xcode 27.2, for a script of a scheme whose app has the SDK
-    /// `built` without a destination, or for the app itself.
+    fn target_with(sdk: &str, platforms: &str) -> ResolvedSettings {
+        let settings = [("SDKROOT", sdk), ("SUPPORTED_PLATFORMS", platforms)];
+        let settings = settings.map(|(name, value)| (name.to_string(), value.to_string()));
+        ResolvedSettings {
+            settings: BTreeMap::from(settings),
+            ..ResolvedSettings::default()
+        }
+    }
+
     #[test]
     fn a_target_has_the_sdk_that_xcode_chooses() {
-        const IOS: &str = "iphoneos iphonesimulator";
-        const TV: &str = "appletvos appletvsimulator";
-        let both = |other: &str| format!("{other} {IOS}");
-        let (mac_and_ios, tv_and_ios) = (both("macosx"), both(TV));
-        for (written, platforms, option, destination, built, expected) in [
-            ("iphoneos", "", "", "", "iphoneos", "iphoneos"),
-            ("iphonesimulator", "", "", "", "iphoneos", "iphoneos"),
-            ("iphoneos", "", "", "", "iphonesimulator", "iphonesimulator"),
-            ("iphoneos", "iphoneos", "", "iOS Simulator", "", "iphoneos"),
-            ("iphoneos", "", "", "macOS", "iphoneos", "iphoneos"),
-            ("iphonesimulator", "", "", "macOS", "iphoneos", "iphoneos"),
-            ("auto", &mac_and_ios, "", "macOS", "iphoneos", "iphoneos"),
-            ("auto", TV, "", "macOS", "iphoneos", "macosx"),
-            ("auto", IOS, "", "", "iphoneos", "iphoneos"),
-            ("auto", IOS, "", "iOS Simulator", "", "iphonesimulator"),
-            // For another system.
-            ("macosx", "", "", "", "iphoneos", "macosx"),
-            ("macosx", "", "", "iOS Simulator", "", "macosx"),
-            ("MacOSX", "", "", "", "iphoneos", "macosx"),
-            ("nope", "", "", "iOS", "", "macosx"),
-            ("driverkit", "", "", "", "iphoneos", "driverkit"),
-            ("appletvos27.2", "", "", "", "iphoneos", "appletvos27.2"),
-            (
-                "appletvos",
-                "",
-                "",
-                "",
-                "iphonesimulator",
-                "appletvsimulator",
-            ),
-            (
-                "appletvsimulator",
-                "",
-                "",
-                "",
-                "iphoneos",
-                "appletvsimulator",
-            ),
-            (
-                "appletvos27.2",
-                "",
-                "",
-                "iOS Simulator",
-                "",
-                "appletvsimulator27.2",
-            ),
-            ("watchos", "", "", "iOS Simulator", "", "watchsimulator"),
-            ("xrsimulator", "", "", "iOS", "", "xros"),
-            ("auto", TV, "", "", "", "appletvos"),
-            ("auto", TV, "", "", "iphoneos", "macosx"),
-            ("auto", TV, "", "iOS Simulator", "", "appletvsimulator"),
-            ("auto", "macosx", "", "", "", "macosx"),
-            ("auto", "macosx", "", "iOS", "", "macosx"),
-            // For more systems, also iOS.
-            ("macosx", &mac_and_ios, "", "", "iphoneos", "iphoneos"),
-            (
-                "macosx",
-                &mac_and_ios,
-                "",
-                "iOS Simulator",
-                "",
-                "iphonesimulator",
-            ),
-            (
-                "macosx",
-                &mac_and_ios,
-                "macosx",
-                "iOS Simulator",
-                "",
-                "iphonesimulator",
-            ),
-            ("macosx", &mac_and_ios, "macosx", "", "", "macosx"),
-            ("appletvos", &tv_and_ios, "", "", "", "iphoneos"),
-            ("appletvos", &tv_and_ios, "", "", "iphoneos", "iphoneos"),
-            // With `-sdk` or `SDKROOT=`.
-            ("iphoneos", "", "macosx", "", "", "macosx"),
-            ("iphoneos", "", "macosx", "iOS Simulator", "", "macosx"),
-            (
-                "iphoneos",
-                "",
-                "appletvos",
-                "iOS Simulator",
-                "",
-                "appletvos",
-            ),
-            (
-                "macosx",
-                "",
-                "iphoneos",
-                "iOS Simulator",
-                "",
-                "iphonesimulator",
-            ),
-            ("iphoneos", "", "iphonesimulator", "", "", "iphonesimulator"),
-        ] {
-            let settings = [("SDKROOT", written), ("SUPPORTED_PLATFORMS", platforms)];
-            let settings = settings.map(|(name, value)| (name.to_string(), value.to_string()));
-            let settings = ResolvedSettings {
-                settings: BTreeMap::from(settings),
-                ..ResolvedSettings::default()
+        let measured = include_str!("../../../fixtures/Schemes/platforms-of-xcode.txt");
+        let lines = |kind: &'static str| {
+            let lines = measured.lines().filter_map(move |it| it.strip_prefix(kind));
+            lines.map(|it| it.split(' ').collect::<Vec<_>>())
+        };
+        let or_empty = |it: &str| it.replace('-', "");
+        let targets: Vec<_> = lines("target ")
+            .map(|it| target_with(&or_empty(it[1]), &or_empty(&it[2..].join(" "))))
+            .collect();
+        let results: Vec<_> = lines("result ").map(|it| it[1]).collect();
+        let mut count = 0;
+        for line in lines("build ") {
+            let [first, option, platform, result] = line[..] else {
+                panic!("{line:?}")
             };
-            let setting = format!("SDKROOT={option}");
-            let options = match option.is_empty() {
-                true => vec![vec![]],
-                false => vec![vec!["-sdk", option], vec![setting.as_str()]],
-            };
-            for option in options {
-                let mut list = args(&["-project", "A", "-scheme", "S"]);
-                list.extend(args(&option));
-                if !destination.is_empty() {
-                    let platform = format!("generic/platform={destination}");
-                    list.extend(args(&["-destination", &platform]));
-                }
-                let built = Some(built).filter(|it| !it.is_empty());
-                let sdk = sdk_of(&parse(&list).unwrap(), &settings, built);
-                assert_eq!(sdk, expected, "{written} {platforms} {list:?} {built:?}");
+            let first = &targets[first.parse::<usize>().unwrap()];
+            let mut list = args(&["-project", "A", "-scheme", "S"]);
+            match option.strip_prefix("-sdk=") {
+                Some(sdk) => list.extend(args(&["-sdk", sdk])),
+                None if option != "-" => list.push(option.to_string()),
+                None => {}
             }
+            let invocation = parse(&list).unwrap();
+            let destination = match platform {
+                "device" => Some("iphoneos"),
+                "simulator" => Some("iphonesimulator"),
+                _ => None,
+            };
+            if let Some(platform) = destination {
+                let can_be = Destination::can_be(platform, &invocation, first);
+                assert_eq!(can_be, result != "none", "{line:?}");
+            }
+            if result == "none" {
+                continue;
+            }
+            let platforms = first.text("SUPPORTED_PLATFORMS");
+            // This is for iOS here, and for the Mac in Xcode.
+            if destination.is_none() && platforms.contains("iphone") && platforms.contains("mac") {
+                continue;
+            }
+            let destination = match destination {
+                Some(platform) => Destination::Platform(platform),
+                None => Destination::of_target(&invocation, first),
+            };
+            let found = targets.iter().map(|target| {
+                let sdk = sdk_of(&invocation, target, destination);
+                match sdk.as_str() {
+                    "iphoneos" => 'i',
+                    "iphonesimulator" => 's',
+                    "macosx" => 'm',
+                    "appletvos" => 't',
+                    "appletvsimulator" => 'u',
+                    other => panic!("{other}"),
+                }
+            });
+            let expected = results[result.parse::<usize>().unwrap()];
+            assert_eq!(
+                found.collect::<String>(),
+                expected,
+                "{line:?} {destination:?}"
+            );
+            count += targets.len();
         }
+        assert!(count > 25_000, "{count}");
+    }
+
+    #[test]
+    fn a_target_for_more_systems_is_for_ios() {
+        let invocation = parse(&args(&["-project", "A", "-scheme", "S"])).unwrap();
+        let of = |sdk, platforms| {
+            let target = target_with(sdk, platforms);
+            let destination = Destination::of_target(&invocation, &target);
+            sdk_of(&invocation, &target, destination)
+        };
+        let all = "macosx iphoneos iphonesimulator";
+        assert_eq!(of("auto", all), "iphoneos");
+        assert_eq!(of("macosx", all), "iphoneos");
+        assert_eq!(of("iphonesimulator", all), "iphonesimulator");
+        // The version stays, except for iOS.
+        assert_eq!(of("appletvos27.2", ""), "appletvos27.2");
+        assert_eq!(of("iphoneos27.2", ""), "iphoneos");
+        assert_eq!(of("driverkit", ""), "driverkit");
+        // What Xcode does not know is the Mac to it.
+        assert_eq!(of("nope", ""), "macosx");
+        // For a device, a target for other systems has one of those.
+        for (platforms, expected) in [
+            ("appletvsimulator appletvos", "appletvos"),
+            ("appletvos macosx", "macosx"),
+            ("nope appletvos", "appletvos"),
+            ("nope", "macosx"),
+        ] {
+            let device = Destination::Platform("iphoneos");
+            let sdk = sdk_of(&invocation, &target_with("auto", platforms), device);
+            assert_eq!(sdk, expected, "{platforms}");
+        }
+        assert_eq!(of("MacOSX", ""), "macosx");
     }
 
     #[test]
     fn a_build_is_only_for_ios() {
         let sdk = |written: &str, platforms: &str, options: &[&str]| {
-            let settings = [("SDKROOT", written), ("SUPPORTED_PLATFORMS", platforms)];
-            let settings = settings.map(|(name, value)| (name.to_string(), value.to_string()));
-            let settings = ResolvedSettings {
+            let target = target_with(written, platforms);
+            let target = ResolvedSettings {
                 target: "App".to_string(),
-                settings: BTreeMap::from(settings),
-                ..ResolvedSettings::default()
+                ..target
             };
             let list = [&["-project", "A", "-scheme", "S"], options].concat();
-            sdk_of_build(&parse(&args(&list)).unwrap(), &settings)
+            let invocation = parse(&args(&list)).unwrap();
+            let destination = match invocation.destination_for_ios() {
+                Some(platform) => Destination::Platform(platform),
+                None => Destination::of_target(&invocation, &target),
+            };
+            sdk_of_build(&invocation, &target, destination)
         };
         let simulator = ["-destination", "generic/platform=iOS Simulator"];
         assert_eq!(sdk("iphoneos", "", &simulator), Ok("iphonesimulator"));
         assert_eq!(sdk("auto", "macosx iphoneos", &[]), Ok("iphoneos"));
-        // The file with these settings can be one that a script writes.
-        assert_eq!(sdk("", "", &simulator), Ok("iphonesimulator"));
-        assert_eq!(sdk("auto", "", &[]), Ok("iphoneos"));
-        let of_mac = ["-destination", "platform=macOS"];
+        let of_mac = [&["-sdk", "macosx"], &simulator[..]].concat();
         for (written, platforms, options, expected) in [
             ("macosx", "", &[][..], "macosx"),
-            ("auto", "macosx", &[], "macosx"),
-            ("auto", "appletvos", &simulator, "appletvsimulator"),
+            ("", "", &[], "macosx"),
+            ("auto", "", &[], "macosx"),
+            ("auto", "appletvsimulator", &simulator, "appletvsimulator"),
+            ("auto", "macosx", &["-sdk", "iphoneos"], "macosx"),
             ("iphoneos", "", &of_mac, "macosx"),
-            (
-                "iphoneos",
-                "",
-                &[&["-sdk", "macosx"], &simulator[..]].concat(),
-                "macosx",
-            ),
             ("iphoneos", "", &["SDKROOT="], "macosx"),
         ] {
             let error = sdk(written, platforms, options).unwrap_err();
             let message = format!(
                 "paron builds only for iOS, not for the SDK '{expected}' (in target 'App')"
             );
-            assert_eq!(
-                (error.0, error.1),
-                (message, EXIT_USAGE),
-                "{written} {options:?}"
-            );
+            assert_eq!(error, Failure(message, EXIT_USAGE), "{written} {options:?}");
         }
     }
 
     #[test]
     fn the_sdk_can_be_a_folder() {
         let folder = std::env::temp_dir().join(format!("paron_sdk_{}", std::process::id()));
-        std::fs::create_dir_all(&folder).unwrap();
-        let path = folder.display().to_string();
-        let sdk =
-            |name: &str| parse(&args(&["-project", "A", "-sdk", name])).map(|it| it.sdk_option);
-        let missing = |name: &str| no_sdk(name);
-        assert_eq!(sdk(&path), Err(missing(&path)));
-        let settings = r#"{"CanonicalName": "iphoneos27.2", "Version": "27.2"}"#;
-        std::fs::write(folder.join("SDKSettings.json"), settings).unwrap();
-        assert_eq!(sdk(&path), Ok(Some("iphoneos27.2".to_string())));
-        assert_eq!(sdk("MacOSX"), Err(missing("MacOSX")));
-        assert_eq!(missing("MacOSX").0, "SDK \"MacOSX\" cannot be located.");
-        assert_eq!(missing("MacOSX").1, EXIT_USAGE);
+        let sdk = folder.join("iPhoneOS.sdk");
+        std::fs::create_dir_all(&sdk).unwrap();
+        std::fs::create_dir_all(folder.join("other/MacOSX.sdk")).unwrap();
+        let name = |of: &Path| name_of_sdk(&of.display().to_string(), Some(&sdk));
+        assert_eq!(name(&sdk), None);
+        let settings = r#"{"CanonicalName": "iphoneos27.2", "DisplayName": "iOS 27.2"}"#;
+        std::fs::write(sdk.join("SDKSettings.json"), settings).unwrap();
+        assert_eq!(name(&sdk).as_deref(), Some("iphoneos27.2"));
+        // As in Xcode, a link beside it is this SDK, and one from another folder is not.
+        for (link, expected) in [("iPhoneOS27.2.sdk", true), ("other/link.sdk", false)] {
+            std::os::unix::fs::symlink(&sdk, folder.join(link)).unwrap();
+            assert_eq!(name(&folder.join(link)).is_some(), expected, "{link}");
+        }
+        // A setting takes both.
+        let of_setting = |it: &str| name_of_setting(it, &folder, Some(&sdk));
+        assert_eq!(of_setting("iPhoneOS.sdk"), "iphoneos27.2");
+        assert_eq!(of_setting("other/link.sdk"), "iphoneos27.2");
+        assert_eq!(of_setting("other/none.sdk"), "other/none.sdk");
+        assert_eq!(of_setting("iphoneos"), "iphoneos");
+        // A folder that is not the SDK that is found is not one for iOS.
+        std::fs::write(folder.join("other/SDKSettings.json"), settings).unwrap();
+        assert_eq!(name(&folder.join("other")), None);
+        let mac = folder.join("other/MacOSX.sdk");
+        std::fs::write(
+            mac.join("SDKSettings.json"),
+            r#"{"CanonicalName": "macosx27.2"}"#,
+        )
+        .unwrap();
+        assert_eq!(name(&mac).as_deref(), Some("macosx27.2"));
         std::fs::remove_dir_all(&folder).unwrap();
+        for (written, expected) in [
+            ("", Some("macosx")),
+            ("/", Some("macosx")),
+            ("macosx", Some("macosx")),
+            ("MacOSX", None),
+            ("iPhoneOS.sdk", None),
+        ] {
+            assert_eq!(name_of_sdk(written, None).as_deref(), expected, "{written}");
+        }
+        let message = "SDK \"MacOSX\" cannot be located.".to_string();
+        assert_eq!(no_sdk("MacOSX"), Failure(message, EXIT_USAGE));
     }
 
     /// As with Xcode 27.2.

@@ -10,7 +10,7 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use super::{Action, Purpose, configuration_of, projects_of, scope_of, sdk_of_first};
+use super::{Action, Destination, Purpose, configuration_of, projects_of, scope_of};
 use super::{EXIT_FAILED, Failure, Invocation, absolute};
 use crate::pbxproj::PbxProject;
 use crate::scheme::{Buildable, Script, Scripts};
@@ -34,20 +34,17 @@ enum Settings {
 /// runs, so none sees what another one writes in an `.xcconfig`.
 pub(super) fn prepare<'a>(
     scripts: &'a Scripts,
-    project: &PbxProject,
     invocation: &Invocation,
+    destination: Destination,
 ) -> [Vec<Ready<'a>>; 2] {
     let mut all = scripts.before.iter().chain(&scripts.after);
-    let (opened, built) = match all.any(|it| it.settings_from.is_some()) {
-        true => (
-            opened_projects(invocation),
-            sdk_of_first(project, invocation),
-        ),
-        false => (BTreeMap::new(), None),
+    let opened = match all.any(|it| it.settings_from.is_some()) {
+        true => opened_projects(invocation),
+        false => BTreeMap::new(),
     };
     let ready = |script: &'a Script| {
         let target = script.settings_from.as_ref();
-        let settings = target.map(|it| settings(it, &opened, invocation, built));
+        let settings = target.map(|it| settings(it, &opened, invocation, destination));
         Ready {
             script,
             settings: settings.unwrap_or_else(|| Ok(Settings::Found(BTreeMap::new()))),
@@ -238,7 +235,7 @@ fn settings(
     buildable: &Buildable,
     opened: &BTreeMap<PathBuf, PbxProject>,
     invocation: &Invocation,
-    built: Option<&str>,
+    destination: Destination,
 ) -> Result<Settings, Failure> {
     let failed = |error: String| Failure(error, EXIT_FAILED);
     let Some(name) = &buildable.project else {
@@ -257,7 +254,7 @@ fn settings(
     };
     let configuration = configuration_of(project, invocation);
     let configuration = &project.configuration_or_default(&configuration);
-    let purpose = Purpose::Script { built };
+    let purpose = Purpose::Script(destination);
     let (mut scope, folders) =
         scope_of(project, &folder, target, configuration, invocation, purpose)?;
     let resolve = |scope: &_| {

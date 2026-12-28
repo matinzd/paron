@@ -346,8 +346,13 @@ impl PbxProject {
             .get(&config_list_id)
             .ok_or(ResolveError::MissingObject(config_list_id))?;
 
-        let target_config_id =
-            find_config(&self.objects, config_list, config_name).ok_or_else(|| {
+        // As in Xcode, a target without this configuration has its default one.
+        let target_config_id = find_config(&self.objects, config_list, config_name)
+            .or_else(|| {
+                let default = self.default_in(config_list)?;
+                find_config(&self.objects, config_list, &default)
+            })
+            .ok_or_else(|| {
                 ResolveError::UnknownConfiguration(format!("{target_name}/{config_name}"))
             })?;
         let target_config = self
@@ -881,6 +886,27 @@ mod resolver_coverage {
             .resolve_settings_in("App", "Debug", &scope)
             .expect_err("a missing file is an error");
         assert!(error.to_string().contains("T.xcconfig"), "{error}");
+    }
+
+    /// As with Xcode 27.2.
+    #[test]
+    fn a_target_without_the_configuration_has_its_default_one() {
+        let text = r#"{ objects = {
+            A1 = {isa = PBXProject; targets = (T1); buildConfigurationList = L1; };
+            L1 = {isa = XCConfigurationList; buildConfigurations = (C1); };
+            C1 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {}; };
+            T1 = {isa = PBXNativeTarget; name = App; buildConfigurationList = L2; };
+            L2 = {isa = XCConfigurationList; buildConfigurations = (C2, C3);
+                  defaultConfigurationName = Second; };
+            C2 = {isa = XCBuildConfiguration; name = First; buildSettings = {V = first; }; };
+            C3 = {isa = XCBuildConfiguration; name = Second; buildSettings = {V = second; }; };
+        }; rootObject = A1; }"#;
+        let project = PbxProject::parse(text.as_bytes()).expect("parses");
+        let settings = project
+            .resolve_settings_in("App", "Debug", &Scope::default())
+            .expect("resolves");
+        assert_eq!(settings.text("V"), "second");
+        assert_eq!(settings.text("CONFIGURATION"), "Debug");
     }
 
     #[test]

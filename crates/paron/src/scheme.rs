@@ -26,6 +26,8 @@ pub struct Scheme {
     pub build_entries: Vec<BuildEntry>,
     /// The target that the run action starts. It is built too, also without an entry.
     pub launched: Option<Buildable>,
+    /// The target that the profile action starts.
+    pub profiled: Option<Buildable>,
     pub build_scripts: Scripts,
     pub archive_scripts: Scripts,
     /// Whether the scripts after the build also run after one that failed.
@@ -208,7 +210,7 @@ fn place_in(list: &Plist, name: &str, owner: Owner) -> Option<u64> {
         Plist::Scalar(Scalar::Integer, place) => place.parse().ok()?,
         Plist::Scalar(Scalar::Real, place) => match place.parse::<f64>().ok()? {
             // To Xcode, each one with a fraction is -1.
-            place if place < 0.0 && place.fract() != 0.0 => -1,
+            place if place < 0.0 && place.is_finite() && place.fract() != 0.0 => -1,
             place => place as i128,
         },
         _ => return None,
@@ -240,8 +242,9 @@ pub fn names(project: &Path) -> Vec<String> {
 
 /// The names that `-scheme` takes for a project.
 ///
-/// Xcode makes a scheme for each target that no file of a scheme builds, except for tests of
-/// something else and for the extension that is the code of a watch app.
+/// Xcode makes a scheme for each app that no file of a scheme starts, and for each other target
+/// that none builds or starts. Those for tests of something else and for the extension that is the
+/// code of a watch app are left out.
 pub fn names_with_targets(folder: &Path, project: &PbxProject) -> Vec<String> {
     let mut names = names(folder);
     let schemes = names.iter().filter_map(|it| load(folder, it).ok()?);
@@ -252,14 +255,14 @@ pub fn names_with_targets(folder: &Path, project: &PbxProject) -> Vec<String> {
         let project = buildable.project.as_deref();
         project.is_none_or(|it| own.with_file_name(it) == own)
     };
-    let built: Vec<String> = schemes
-        .flat_map(|it| {
-            let entries = it.build_entries.into_iter().filter(|it| it.is_built);
-            entries.map(|it| it.buildable).chain(it.launched)
-        })
-        .filter(is_own)
-        .filter_map(|it| it.target_in(project))
-        .collect();
+    let own_name = |it: Buildable| Some(it).filter(is_own)?.target_in(project);
+    let (mut built, mut started) = (Vec::new(), Vec::new());
+    for scheme in schemes {
+        let entries = scheme.build_entries.into_iter().filter(|it| it.is_built);
+        built.extend(entries.filter_map(|it| own_name(it.buildable)));
+        let both = scheme.launched.into_iter().chain(scheme.profiled);
+        started.extend(both.filter_map(own_name));
+    }
     let is = |target: &PbxObject, kinds: &[&str]| {
         let kind = target.string("productType").unwrap_or_default();
         kinds.iter().any(|it| kind.ends_with(it))
@@ -270,8 +273,12 @@ pub fn names_with_targets(folder: &Path, project: &PbxProject) -> Vec<String> {
         targets.retain(|it| !is_test(it));
     }
     targets.retain(|it| !is(it, &[".watchkit2-extension"]));
-    let made = targets.iter().filter_map(|it| it.string("name"));
-    names.extend(made.filter(|it| !built.contains(it)));
+    targets.retain(|it| {
+        let has = |names: &[String]| it.string("name").is_some_and(|it| names.contains(&it));
+        let is_program = is(it, &[".application", ".on-demand-install-capable", ".tool"]);
+        !has(&started) && (is_program || !has(&built))
+    });
+    names.extend(targets.iter().filter_map(|it| it.string("name")));
     sort(&mut names);
     names
 }
@@ -285,6 +292,9 @@ pub fn sort(names: &mut Vec<String>) {
 /// Parse a scheme document.
 pub fn parse(text: &str, name: &str) -> Result<Scheme, String> {
     let root = xml::parse(text)?;
+    if root.name != "Scheme" {
+        return Err(format!("<{}> is not a scheme", root.name));
+    }
     let attribute = |action: &str, name: &str| {
         let value = root.child(action)?.attribute(name)?;
         Some(value.to_string())
@@ -293,24 +303,21 @@ pub fn parse(text: &str, name: &str) -> Result<Scheme, String> {
     let build = root.child("BuildAction");
     let entries = build.and_then(|it| it.child("BuildActionEntries"));
     let entries = entries.into_iter();
-    let scheme = Scheme {
+    Ok(Scheme {
         name: name.to_string(),
         build_entries: entries
             .flat_map(|it| it.children_named("BuildActionEntry"))
             .filter_map(entry_of)
             .collect(),
-        launched: root.child("LaunchAction").and_then(launched_in),
+        launched: root.child("LaunchAction").and_then(started_by),
+        profiled: root.child("ProfileAction").and_then(started_by),
         build_scripts: scripts("BuildAction"),
         archive_scripts: scripts("ArchiveAction"),
         runs_scripts_after_failure: attribute("BuildAction", "runPostActionsOnFailure").as_deref()
             == Some("YES"),
         launch_configuration: attribute("LaunchAction", "buildConfiguration"),
         archive_configuration: attribute("ArchiveAction", "buildConfiguration"),
-    };
-    if scheme.build_entries.is_empty() && scheme.launch_configuration.is_none() {
-        return Err("no build entries and no launch action".to_string());
-    }
-    Ok(scheme)
+    })
 }
 
 fn entry_of(entry: &Element) -> Option<BuildEntry> {
@@ -331,11 +338,13 @@ fn entry_of(entry: &Element) -> Option<BuildEntry> {
     })
 }
 
-/// The target that an action starts, such as in a `<BuildableProductRunnable>`.
-fn launched_in(action: &Element) -> Option<Buildable> {
+/// The target that an action starts. As in Xcode, the last runnable counts. It can also be one
+/// without a target, such as a `<PathRunnable>`.
+fn started_by(action: &Element) -> Option<Buildable> {
     let mut children = action.children.iter();
-    let runnable = children.find(|it| it.name.ends_with("Runnable"))?;
-    buildable_in(runnable)
+    let runnable = children.rfind(|it| it.name.ends_with("Runnable"))?;
+    let is_target = ["BuildableProductRunnable", "RemoteRunnable"].contains(&&*runnable.name);
+    buildable_in(runnable).filter(|_| is_target)
 }
 
 /// The target that the `<BuildableReference>` in an element names.
@@ -559,6 +568,60 @@ mod tests {
         );
     }
 
+    /// As with Xcode 27.2.
+    #[test]
+    fn only_a_scheme_that_starts_an_app_takes_the_place_of_its_own_one() {
+        let folder = std::env::temp_dir().join(format!("paron_started_{}", std::process::id()));
+        let folder = folder.join("App.xcodeproj");
+        let shared = folder.join("xcshareddata/xcschemes");
+        std::fs::create_dir_all(&shared).unwrap();
+        let target = |(name, kind): (&str, &str)| {
+            format!(
+                "{name} = {{isa = PBXNativeTarget; name = {name}; productType = \
+                 \"com.apple.product-type.{kind}\"; }}; "
+            )
+        };
+        let targets = [
+            ("App", "application"),
+            ("Clip", "application.on-demand-install-capable"),
+            ("Tool", "tool"),
+            ("Kit", "framework"),
+        ];
+        let targets = targets.map(target).concat();
+        let text =
+            format!("{{ objects = {{ P = {{isa = PBXProject; }}; {targets} }}; rootObject = P; }}");
+        let project = PbxProject::parse(text.as_bytes()).unwrap();
+        let entries = ["App", "Clip", "Tool", "Kit"].map(|name| {
+            format!(
+                "<BuildActionEntry><BuildableReference BlueprintName=\"{name}\" \
+                 ReferencedContainer=\"container:App.xcodeproj\"/></BuildActionEntry>"
+            )
+        });
+        let starts = |action: &str, name: &str| {
+            format!(
+                "<{action}><BuildableProductRunnable><BuildableReference BlueprintName=\"{name}\" \
+                 ReferencedContainer=\"container:App.xcodeproj\"/></BuildableProductRunnable></{action}>"
+            )
+        };
+        for (actions, expected) in [
+            (String::new(), &["App", "Clip", "S", "Tool"][..]),
+            (starts("LaunchAction", "App"), &["Clip", "S", "Tool"]),
+            (
+                starts("LaunchAction", "App") + &starts("ProfileAction", "Tool"),
+                &["Clip", "S"],
+            ),
+        ] {
+            let text = format!(
+                "<Scheme><BuildAction><BuildActionEntries>{}</BuildActionEntries></BuildAction>\
+                 {actions}</Scheme>",
+                entries.concat()
+            );
+            std::fs::write(shared.join("S.xcscheme"), text).unwrap();
+            assert_eq!(names_with_targets(&folder, &project), expected, "{actions}");
+        }
+        std::fs::remove_dir_all(folder.parent().unwrap()).unwrap();
+    }
+
     /// Xcode 27.2 lists the same schemes for such a project.
     #[test]
     fn a_target_of_another_project_does_not_take_the_place_of_an_own_one() {
@@ -689,6 +752,16 @@ mod tests {
             (
                 Some("<integer>-2</integer>"),
                 Some("<real>-3e0</real>"),
+                "shared",
+            ),
+            (
+                Some("<real>-inf</real>"),
+                Some("<integer>-2</integer>"),
+                "own",
+            ),
+            (
+                Some("<integer>-1</integer>"),
+                Some("<real>-inf</real>"),
                 "shared",
             ),
             (Some("<true/>"), Some("<integer>2</integer>"), "own"),
@@ -829,8 +902,36 @@ mod coverage {
     }
 
     #[test]
-    fn a_scheme_that_says_nothing_useful_is_refused() {
-        parse("<Scheme></Scheme>", "Empty").unwrap_err();
+    fn a_scheme_can_be_empty() {
+        let scheme = parse("<Scheme></Scheme>", "Empty").unwrap();
+        assert_eq!((scheme.build_entries.len(), scheme.launched), (0, None));
+    }
+
+    /// As with Xcode 27.2.
+    #[test]
+    fn the_last_runnable_counts() {
+        let started = |runnables: &[(&str, &str)]| {
+            let runnable = |(kind, target): &(&str, &str)| {
+                format!("<{kind}><BuildableReference BlueprintName=\"{target}\"/></{kind}>")
+            };
+            let runnables: String = runnables.iter().map(runnable).collect();
+            let text = format!("<Scheme><LaunchAction>{runnables}</LaunchAction></Scheme>");
+            let launched = parse(&text, "S").unwrap().launched;
+            launched.map(|it| it.written_name().to_string())
+        };
+        let app = ("BuildableProductRunnable", "App");
+        let path = ("PathRunnable", "Path");
+        assert_eq!(started(&[path, app]).as_deref(), Some("App"));
+        assert_eq!(started(&[app, path]), None);
+        assert_eq!(
+            started(&[("RemoteRunnable", "Watch"), app]).as_deref(),
+            Some("App")
+        );
+        assert_eq!(
+            started(&[("RemoteRunnable", "Watch")]).as_deref(),
+            Some("Watch")
+        );
+        assert_eq!(started(&[("MacroExpansion", "App")]), None);
     }
 
     #[test]
