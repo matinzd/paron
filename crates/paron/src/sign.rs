@@ -1796,6 +1796,8 @@ pub fn resolve_entitlements(plist: &[u8], identifier: &str) -> Vec<u8> {
         "application-identifier",
         "com.apple.developer.team-identifier",
         "get-task-allow",
+        // Only a profile for the App Store has it, and TestFlight takes no app without it.
+        "beta-reports-active",
     ] {
         let Some(value) = granted.get(key) else {
             continue;
@@ -2918,6 +2920,32 @@ mod coverage {
             "the wildcard keychain group was copied: {text}"
         );
         assert!(text.contains("get-task-allow"));
+    }
+
+    #[test]
+    fn an_app_for_the_store_can_be_tested_with_testflight() {
+        let profile = b"<plist version=\"1.0\"><dict>\
+            <key>application-identifier</key><string>ABCDE12345.com.example.app</string>\
+            <key>beta-reports-active</key><true/><key>get-task-allow</key><false/>\
+            <key>keychain-access-groups</key><array><string>ABCDE12345.*</string></array>\
+            </dict></plist>";
+        let resolved = resolve_entitlements(profile, "com.example.app");
+        // An app with entitlements of its own gets it too.
+        let own = b"<plist version=\"1.0\"><dict><key>aps-environment</key>\
+            <string>production</string></dict></plist>";
+        for all in [with_identity(own, &resolved), resolved] {
+            let all = entitlements_dict(&all).unwrap();
+            let value = |key| all.get(key).cloned();
+            assert_eq!(
+                value("beta-reports-active"),
+                Some(crate::formats::plist::Plist::Bool(true))
+            );
+            assert_eq!(
+                value("get-task-allow"),
+                Some(crate::formats::plist::Plist::Bool(false))
+            );
+            assert_eq!(value("keychain-access-groups"), None);
+        }
     }
 
     #[test]
