@@ -66,7 +66,8 @@ pub fn compile(text: &str, table: &str, languages: &[&str]) -> Result<Compiled, 
     // The app already has such a text: it is in the code. A key that a person made is not there.
     let is_in_code = |entry: &Json, language: &str, localization: &Json| {
         let state = localization
-            .get("stringUnit")
+            .get("stringSet")
+            .or(localization.get("stringUnit"))
             .and_then(|it| it.get("state"));
         is_source(language)
             && !is_made_by_a_person(entry)
@@ -120,6 +121,18 @@ pub fn compile(text: &str, table: &str, languages: &[&str]) -> Result<Compiled, 
                 return Err(format!(
                     "the '{key}' entry in {language} has substitutions, which this cannot compile"
                 ));
+            }
+            let set = string_set(localization);
+            if let Some(set) =
+                set.map_err(|error| format!("the '{key}' entry in {language}: {error}"))?
+            {
+                if !is_in_code(entry, language, localization) {
+                    let texts = set.into_iter().enumerate();
+                    let texts = texts.map(|(index, it)| (format!("#!SET#!_{key}[{index}]"), it));
+                    let entries = plain.entry(language.to_string()).or_default();
+                    entries.extend(texts);
+                }
+                continue;
             }
             let text = Text::read(localization);
             let text = text.map_err(|error| format!("the '{key}' entry in {language}: {error}"))?;
@@ -178,6 +191,38 @@ pub fn compile(text: &str, table: &str, languages: &[&str]) -> Result<Compiled, 
         });
     }
     Ok(Compiled { files, warnings })
+}
+
+/// The texts of a key that has a list of them, such as the phrases of an App Shortcut. The system
+/// finds each one by the key and its place in the list.
+fn string_set(localization: &Json) -> Result<Option<Vec<String>>, String> {
+    let Some(set) = localization.get("stringSet") else {
+        return Ok(None);
+    };
+    let (Some(Json::String(_)), Some(Json::Array(values))) = (set.get("state"), set.get("values"))
+    else {
+        return Err("the set of texts has no state or no values".to_string());
+    };
+    let values = values.iter().map(|it| match it {
+        Json::String(text) => Ok(text.clone()),
+        _ => Err("the set of texts has a value that is no text".to_string()),
+    });
+    values.collect::<Result<_, _>>().map(Some)
+}
+
+/// The texts of a key in one language, without the ones that vary.
+pub(crate) fn texts(localization: &Json) -> Result<Vec<String>, String> {
+    if let Some(set) = string_set(localization)? {
+        return Ok(set);
+    }
+    let text = localization
+        .get("stringUnit")
+        .and_then(|it| it.get("value"));
+    Ok(text
+        .and_then(Json::as_str)
+        .map(str::to_string)
+        .into_iter()
+        .collect())
 }
 
 /// Quote a `.strings` key or value. `.strings` accepts quoted strings, which is
@@ -262,6 +307,17 @@ mod tests {
     }
 
     #[test]
+    fn a_damaged_set_of_texts_is_refused() {
+        for set in [r#"{"values":["a"]}"#, r#"{"state":"new","values":[1]}"#] {
+            let text = format!(
+                r#"{{"strings":{{"Hello":{{"localizations":{{"de":{{"stringSet":{set}}}}}}}}}}}"#
+            );
+            let error = compile(&text, "AppShortcuts", &[]).expect_err("damaged");
+            assert!(error.contains("'Hello' entry in de"), "{error}");
+        }
+    }
+
+    #[test]
     fn a_catalogue_compiles_to_one_strings_file_per_language() {
         let compiled = compile(SAMPLE, "Localizable", &[]).expect("compiles").files;
         assert_eq!(compiled.len(), 2);
@@ -290,6 +346,13 @@ mod tests {
     #[test]
     fn variations_have_the_values_of_xcode() {
         for (table, expected_paths) in [
+            (
+                "AppShortcuts",
+                vec![
+                    "de.lproj/AppShortcuts.strings",
+                    "en.lproj/AppShortcuts.strings",
+                ],
+            ),
             (
                 "Plurals",
                 vec![

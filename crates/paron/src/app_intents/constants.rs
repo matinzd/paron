@@ -226,6 +226,11 @@ impl<'a> Property<'a> {
         text(self.0, "label")
     }
 
+    /// The place in the code, for a message.
+    pub(super) fn place(self) -> String {
+        place(self.0)
+    }
+
     /// The property wrapper of the App Intents framework, such as `IntentParameter`, which is
     /// `@Parameter` in the code.
     pub(super) fn wrapper(self) -> Option<Wrapper<'a>> {
@@ -249,7 +254,7 @@ impl<'a> Property<'a> {
         make: impl FnOnce(Constant<'a>) -> Result<T, Problem>,
     ) -> Result<T, Problem> {
         make(self.value()).map_err(|problem| Problem {
-            place: Some(place(self.0)),
+            place: Some(self.place()),
             ..problem
         })
     }
@@ -364,10 +369,30 @@ impl<'a> Constant<'a> {
         (self.kind() == "Builder").then_some(all)
     }
 
+    /// The same, each with the systems of the `if #available` that it is in. An `if` in another one
+    /// is not in the values of the compiler.
+    pub(super) fn guarded_members(self) -> Option<Vec<(Self, &'a [Value])>> {
+        let all = list(&self.0["value"], "members").iter();
+        let all = all.flat_map(|it| {
+            let inner = list(it, "ifElements").iter();
+            let one = it.get("element").map(Constant);
+            let inner = inner.map(|it| Constant(&it["element"]));
+            let inner = inner.filter(|it| !it.kind().is_empty());
+            let systems = list(it, "availabilityAttributes");
+            one.into_iter().chain(inner).map(move |it| (it, systems))
+        });
+        (self.kind() == "Builder").then(|| all.collect())
+    }
+
+    /// An argument of a call, also when the compiler does not know its value.
+    pub(super) fn argument(self, label: &str) -> Option<Self> {
+        let mut all = list(&self.0["value"], "arguments").iter();
+        all.find(|it| text(it, "label") == label).map(Constant)
+    }
+
     /// Whether the code gives the call this argument, also when the compiler does not know its value.
     pub(super) fn has_argument(self, label: &str) -> bool {
-        let mut all = list(&self.0["value"], "arguments").iter();
-        all.any(|it| text(it, "label") == label)
+        self.argument(label).is_some()
     }
 
     /// The names in `\.title`.
@@ -429,6 +454,10 @@ impl<'a> Constant<'a> {
             }
         });
         words.collect()
+    }
+
+    pub(super) fn not_a_text<T>() -> Result<T, Problem> {
+        wrong(NOT_A_TEXT)
     }
 
     /// The texts in a list.

@@ -130,3 +130,18 @@ struct ShowNotes: AppIntent {
 
     func perform() async throws -> some IntentResult { .result() }
 }
+
+struct NotesShortcuts: AppShortcutsProvider {
+    static let shortcutTileColor = ShortcutTileColor.teal
+
+    static var appShortcuts: [AppShortcut] {
+        AppShortcut(
+            intent: ShowNotes(),
+            phrases: ["Show the notes in \(.applicationName)", "Open \(.applicationName)"],
+            shortTitle: "Show Notes", systemImageName: "list.bullet")
+        AppShortcut(
+            intent: AddNote(),
+            phrases: ["Add a note to \(.applicationName)", "Add a \(\.$tone) note to \(.applicationName)"],
+            shortTitle: "Add a Note", systemImageName: "plus.bubble")
+    }
+}

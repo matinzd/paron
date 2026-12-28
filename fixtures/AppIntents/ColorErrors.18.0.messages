@@ -1,0 +1,2 @@
+ColorErrors.swift:17: error: 'AppShortcutsProvider' requires a literal 'shortcutTileColor' value
+ColorErrors.swift:18: error: Unexpected value passed into 'phrases'

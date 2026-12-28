@@ -49,23 +49,52 @@ fn introduced<'a>(it: Type<'a>, platform: &str) -> Option<&'a str> {
         })
 }
 
+/// The name of a system in the description, and the version from which on it finds a type that an
+/// older one does not have.
+fn system(platform: &str) -> Option<(&'static str, Option<(u32, u32)>)> {
+    Some(match platform {
+        "iOS" => ("LNPlatformNameIOS", Some((17, 2))),
+        "macOS" => ("LNPlatformNameMACOS", Some((14, 2))),
+        "tvOS" => ("LNPlatformNameTVOS", Some((17, 2))),
+        "watchOS" => ("LNPlatformNameWATCHOS", Some((10, 2))),
+        "visionOS" => ("LNPlatformNameVISIONOS", None),
+        "*" => (ANY_SYSTEM, None),
+        _ => return None,
+    })
+}
+
+const ANY_SYSTEM: &str = "LNPlatformNameWildcard";
+
 /// The versions in the `@available` of a type, and whether the type is newer than the oldest iOS of
 /// the app.
 pub(super) fn availability(it: Type<'_>, minimum_os: &str) -> (Value, bool) {
-    let version = |it: &Value, key: &str| it[key].as_str().map(str::to_string);
     let is_newer = is_newer(introduced(it, "iOS"), minimum_os);
-    let mut out = json!({ "LNPlatformNameWildcard": { "introducedVersion": "*" } });
+    (annotations(it, is_newer), is_newer)
+}
+
+/// The versions in the `@available` of a type, as they are in the code.
+pub(super) fn versions(it: Type<'_>) -> Value {
+    annotations(it, false)
+}
+
+/// The versions in an `if #available`.
+pub(super) fn conditions(systems: &[Value]) -> Value {
+    let mut out = json!({ ANY_SYSTEM: { "introducedVersion": "*" } });
+    for it in systems {
+        if let Some((name, _)) = it["platform"].as_str().and_then(system) {
+            out[name] = json!({ "introducedVersion": it["minVersion"] });
+        }
+    }
+    out
+}
+
+fn annotations(it: Type<'_>, is_newer: bool) -> Value {
+    let version = |it: &Value, key: &str| it[key].as_str().map(str::to_string);
+    let mut out = json!({ ANY_SYSTEM: { "introducedVersion": "*" } });
     for line in it.availability() {
         let platform = line["platform"].as_str().unwrap_or_default();
-        // The version of each system from which on it finds a type that an older one does not have.
-        let (name, first) = match platform {
-            "iOS" => ("IOS", Some((17, 2))),
-            "macOS" => ("MACOS", Some((14, 2))),
-            "tvOS" => ("TVOS", Some((17, 2))),
-            "watchOS" => ("WATCHOS", Some((10, 2))),
-            "visionOS" => ("VISIONOS", None),
-            "*" => ("Wildcard", None),
-            _ => continue,
+        let Some((name, first)) = system(platform) else {
+            continue;
         };
         let mut versions = Map::new();
         if let Some(introduced) = introduced(it, platform) {
@@ -87,13 +116,13 @@ pub(super) fn availability(it: Type<'_>, minimum_os: &str) -> (Value, bool) {
                 versions.insert(key.into(), json!(version));
             }
         }
-        let all = &mut out[format!("LNPlatformName{name}")];
-        if name == "Wildcard" || all.is_null() {
+        let all = &mut out[name];
+        if name == ANY_SYSTEM || all.is_null() {
             *all = json!({});
         }
         for (key, version) in versions {
             all[key] = version;
         }
     }
-    (out, is_newer)
+    out
 }

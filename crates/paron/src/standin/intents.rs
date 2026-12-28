@@ -1,13 +1,19 @@
-//! `appintentsmetadataprocessor`, which describes the App Intents of an app for the system.
+//! The tools of App Intents: `appintentsmetadataprocessor`, which describes them for the system, and
+//! `appshortcutstringsprocessor`, which checks the translations of the phrases of App Shortcuts.
 
 use std::fs;
 use std::io::Result;
 use std::path::Path;
 
+use serde_json::{Value, json};
+
 use super::binaries::value;
 use super::refused;
-use crate::app_intents::{self, Target};
+use crate::app_intents::{self, NameRule, Target, Translation};
+use crate::formats::json::Json;
+use crate::formats::plist::{Plist, parse_any};
 use crate::settings::split_words;
+use crate::xcstrings;
 
 /// What `paron check` says about an app with App Intents. Only a build knows them.
 pub(crate) const APP_INTENTS: &str = "Paron describes only a part of App Intents for Siri, Shortcuts \
@@ -19,6 +25,8 @@ pub(super) fn describe(args: &[String]) -> Result<i32> {
     let (mut output, mut minimum_os, mut xcode, mut values, mut libraries) =
         (None, None, None, None, None);
     let mut is_off = false;
+    let mut has_translated_phrases = true;
+    let mut app_name = NameRule::Needed;
     let mut args = args.iter();
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -29,6 +37,8 @@ pub(super) fn describe(args: &[String]) -> Result<i32> {
             "--swift-const-vals-list" => values = Some(value(arg, &mut args)?),
             "--static-metadata-file-list" => libraries = Some(value(arg, &mut args)?),
             "-d" => is_off = true,
+            "--app-shortcuts-app-name-override" => app_name = NameRule::Optional,
+            "--no-app-shortcuts-localization" => has_translated_phrases = false,
             "--binary-file"
             | "--bundle-identifier"
             | "--dependency-file"
@@ -42,12 +52,10 @@ pub(super) fn describe(args: &[String]) -> Result<i32> {
             | "--toolchain-dir" => {
                 value(arg, &mut args)?;
             }
-            "--app-shortcuts-app-name-override"
-            | "--compile-time-extraction"
+            "--compile-time-extraction"
             | "--deployment-aware-processing"
             | "--force"
             | "--force-metadata-output"
-            | "--no-app-shortcuts-localization"
             | "--quiet-warnings" => {}
             _ => return Err(refused(format!("the option {arg} is not supported"))),
         }
@@ -64,6 +72,8 @@ pub(super) fn describe(args: &[String]) -> Result<i32> {
     let target = Target {
         minimum_os: minimum_os.ok_or_else(|| missing("--deployment-target"))?,
         xcode: xcode.ok_or_else(|| missing("--xcode-version"))?,
+        has_translated_phrases,
+        app_name,
     };
     let list = fs::read_to_string(values.ok_or_else(|| missing("--swift-const-vals-list"))?)?;
     // A path in the list can have quotes and backslashes, as in a shell.
@@ -92,6 +102,151 @@ pub(super) fn describe(args: &[String]) -> Result<i32> {
         fs::write(folder.join("version.json"), app_intents::version(target))?;
     }
     Ok(0)
+}
+
+/// `appshortcutstringsprocessor --source-file <file> --input-data-path <Metadata.appintents> …`:
+/// check the translations of the phrases of App Shortcuts. Swift Build reads the answer as JSON.
+pub(super) fn check_phrases(args: &[String]) -> Result<i32> {
+    let (mut source, mut metadata) = (None, None);
+    let mut is_off = false;
+    let mut app_name = NameRule::Needed;
+    let mut args = args.iter();
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--source-file" => source = Some(value(arg, &mut args)?),
+            "--input-data-path" => metadata = Some(value(arg, &mut args)?),
+            "--disable" => is_off = true,
+            "--app-name-override" => app_name = NameRule::Optional,
+            "--deployment-target" | "--metadata-file-list" | "--platform-family" => {
+                value(arg, &mut args)?;
+            }
+            _ => return Err(refused(format!("the option {arg} is not supported"))),
+        }
+    }
+    let missing = |option: &str| refused(format!("there is no {option}"));
+    let source = source.ok_or_else(|| missing("--source-file"))?;
+    let metadata = metadata.ok_or_else(|| missing("--input-data-path"))?;
+    let answer = if is_off {
+        vec![]
+    } else {
+        // There is none when the target has no intents.
+        let description = fs::read(Path::new(metadata).join("extract.actionsdata")).ok();
+        let description = description.map(|it| serde_json::from_slice(&it));
+        check_file(
+            Path::new(source),
+            description.transpose()?.as_ref(),
+            app_name,
+        )?
+    };
+    println!("{}", serde_json::to_string_pretty(&answer)?);
+    let has_errors = answer.iter().any(|it| it["status"] == "error");
+    Ok(i32::from(has_errors))
+}
+
+/// What there is to say about the translations in a file.
+fn check_file(source: &Path, description: Option<&Value>, rule: NameRule) -> Result<Vec<Value>> {
+    let text = fs::read(source)?;
+    let text = String::from_utf8(text).ok();
+    let translations = text.as_deref().and_then(|text| {
+        if source.extension().is_some_and(|it| it == "xcstrings") {
+            translations_of_catalogue(text)
+        } else {
+            translations_of_strings(text)
+        }
+    });
+    let (Some(text), Some(translations)) = (&text, translations) else {
+        let message = "Malformed AppShortcuts.strings file";
+        return Ok(vec![
+            json!({ "message": message, "path": source, "status": "error" }),
+        ]);
+    };
+    let Some(description) = description else {
+        let message = "Unable to read App Intents metadata, so the phrases are not checked";
+        return Ok(vec![
+            json!({ "message": message, "path": source, "status": "warning" }),
+        ]);
+    };
+    let mut answer = app_intents::check_translations(&translations, description, rule);
+    for one in &mut answer {
+        let key = one["key"].to_string();
+        let line = text.lines().position(|line| line.contains(&key));
+        one["path"] = json!(source);
+        if let Some(line) = line {
+            one["line"] = json!(line + 1);
+        }
+    }
+    Ok(answer)
+}
+
+fn translations_of_strings(text: &str) -> Option<Vec<Translation>> {
+    let Ok(Plist::Dict(pairs)) = parse_any(format!("{{{text}\n}}").as_bytes()) else {
+        return None;
+    };
+    let pairs = pairs.entries().iter().map(|(key, value)| {
+        let Plist::String(value) = value else {
+            return None;
+        };
+        Some(Translation {
+            key: key.to_string(),
+            language: None,
+            texts: vec![value.clone()],
+        })
+    });
+    pairs.collect()
+}
+
+fn translations_of_catalogue(text: &str) -> Option<Vec<Translation>> {
+    let catalogue = crate::formats::json::parse(text).ok()?;
+    let Some(Json::Object(strings)) = catalogue.get("strings") else {
+        return None;
+    };
+    let mut out = Vec::new();
+    for (key, entry) in strings {
+        let Some(Json::Object(localizations)) = entry.get("localizations") else {
+            continue;
+        };
+        for (language, it) in localizations {
+            out.push(Translation {
+                key: key.clone(),
+                language: Some(language.clone()),
+                texts: xcstrings::texts(it).ok()?,
+            });
+        }
+    }
+    Some(out)
+}
+
+/// `appintentsnltrainingprocessor --extracted-metadata-path <Metadata.appintents> …` makes a model
+/// for phrases that are nearly the same as the ones in the code. Without it, Siri only knows those.
+pub(super) fn train(args: &[String]) -> Result<i32> {
+    let mut args = args
+        .iter()
+        .skip_while(|it| *it != "--extracted-metadata-path");
+    let Some(metadata) = args.nth(1) else {
+        return Err(refused("there is no --extracted-metadata-path".into()));
+    };
+    if has_shortcuts(Path::new(metadata))? {
+        println!(
+            "warning: Siri only knows the exact phrases of the App Shortcuts, because the model for \
+             phrases that are nearly the same is not supported. Set \
+             APP_SHORTCUTS_ENABLE_FLEXIBLE_MATCHING to NO to build without it"
+        );
+    }
+    Ok(0)
+}
+
+fn has_shortcuts(metadata: &Path) -> Result<bool> {
+    let description = description_in(metadata)?;
+    let all = description.as_ref().map(|it| &it["autoShortcuts"]);
+    let all = all.and_then(Value::as_array);
+    Ok(all.is_some_and(|it| !it.is_empty()))
+}
+
+/// The description that an earlier tool made. There is none when the target has no intents.
+fn description_in(metadata: &Path) -> Result<Option<Value>> {
+    let description = fs::read(metadata.join("extract.actionsdata")).ok();
+    let description = description.map(|it| serde_json::from_slice(&it));
+    Ok(description.transpose()?)
 }
 
 /// Whether a Swift file imports `AppIntents`. A build then describes the intents
@@ -137,6 +292,7 @@ mod tests {
             "--swift-const-vals-list",
             &path("list"),
             "--compile-time-extraction",
+            "--no-app-shortcuts-localization",
         ];
         describe(&args.map(str::to_string)).unwrap()
     }
@@ -159,6 +315,80 @@ mod tests {
 
     #[test]
     fn an_option_that_is_not_known_is_an_error() {
-        describe(&["--new-option".to_string()]).unwrap_err();
+        for tool in [describe, check_phrases] {
+            tool(&["--new-option".to_string()]).unwrap_err();
+        }
+    }
+
+    #[test]
+    fn translated_phrases_have_the_mistakes_that_apples_tool_finds() {
+        let description = fixture("AppIntents").join("Shortcuts.18.0.actionsdata");
+        let description = serde_json::from_slice(&fs::read(description).unwrap()).unwrap();
+        for name in ["AppShortcuts.strings", "AppShortcuts.xcstrings"] {
+            let source = fixture("AppShortcuts").join(name);
+            let answer = fs::read(source.with_file_name(format!("{name}.json"))).unwrap();
+            let mut apples: Vec<Value> = serde_json::from_slice(&answer).unwrap();
+            // It says a mistake again for each line that has the key in it.
+            let line = |it: &Value| (it["key"].to_string(), it["line"].as_u64());
+            apples.sort_by_key(line);
+            apples.dedup_by_key(|it| (it["key"].clone(), it["message"].clone()));
+            let ours = check_file(&source, Some(&description), NameRule::Needed).unwrap();
+            let ours = ours.into_iter().map(|mut it| {
+                it["path"] = json!(name);
+                it
+            });
+            let mut ours: Vec<_> = ours.collect();
+            ours.sort_by_key(line);
+            assert_eq!(ours, apples);
+        }
+    }
+
+    #[test]
+    fn translations_that_cannot_be_checked_have_one_message() {
+        let folder = std::env::temp_dir().join("paron_intents_phrases");
+        fs::create_dir_all(&folder).unwrap();
+        let check = |name: &str, text: &str, description: Option<&Value>| {
+            let source = folder.join(name);
+            fs::write(&source, text).unwrap();
+            let answer = check_file(&source, description, NameRule::Needed).unwrap();
+            let status = answer.iter().map(|it| it["status"].as_str().unwrap());
+            status.collect::<Vec<_>>().join(" ")
+        };
+        let description = json!({});
+        for (name, text) in [
+            ("a.strings", "\"a\" = "),
+            ("a.xcstrings", "[]"),
+            (
+                "b.xcstrings",
+                r#"{"strings":{"a":{"localizations":{"de":{"stringSet":1}}}}}"#,
+            ),
+        ] {
+            assert_eq!(check(name, text, Some(&description)), "error", "{text}");
+        }
+        assert_eq!(check("a.strings", "\"a\" = \"b\";", None), "warning");
+        assert_eq!(check("a.strings", "", Some(&description)), "");
+        fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn a_phrase_without_the_app_name_can_be_allowed() {
+        let folder = std::env::temp_dir().join("paron_intents_app_name");
+        fs::create_dir_all(&folder).unwrap();
+        let description = fixture("AppIntents").join("Shortcuts.18.0.actionsdata");
+        fs::copy(description, folder.join("extract.actionsdata")).unwrap();
+        let source = folder.join("AppShortcuts.strings");
+        fs::write(&source, r#""Open ${applicationName}" = "Lesen";"#).unwrap();
+        let call = |option: &[&str]| {
+            let (source, folder) = (source.to_str().unwrap(), folder.to_str().unwrap());
+            let all = ["--source-file", source, "--input-data-path", folder];
+            let all = all.iter().chain(option).map(|it| it.to_string());
+            check_phrases(&all.collect::<Vec<_>>()).unwrap()
+        };
+        assert_eq!(call(&[]), 1);
+        assert!(has_shortcuts(&folder).unwrap());
+        assert!(!has_shortcuts(&folder.join("other")).unwrap());
+        assert_eq!(call(&["--app-name-override"]), 0);
+        assert_eq!(call(&["--disable"]), 0);
+        fs::remove_dir_all(&folder).unwrap();
     }
 }

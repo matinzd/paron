@@ -8,7 +8,7 @@ use super::availability::is_at_least;
 use super::constants::{Associated, Constant, Property, Type};
 use super::known::Known;
 use super::types::ValueType;
-use super::{Described, Problem, Target, unsupported, wrong};
+use super::{Described, Problem, SHORTCUTS_PROVIDER, Target, unsupported, wrong};
 
 /// The protocols that add nothing to the description, or that another part of it is about.
 const PLAIN: [&str; 9] = [
@@ -66,8 +66,12 @@ const IN_APP: [&str; 4] = [
     "StartWorkoutIntent",
 ];
 
-/// The intents of which an app can only have one.
-const ONLY_ONE: [&str; 2] = ["CameraCaptureIntent", "SetFocusFilterIntent"];
+/// The protocols that only one type of an app can have.
+const ONLY_ONE: [&str; 3] = [
+    SHORTCUTS_PROVIDER,
+    "CameraCaptureIntent",
+    "SetFocusFilterIntent",
+];
 
 /// The properties that must be a parameter.
 const PARAMETERS: [(&str, &str); 3] = [
@@ -76,21 +80,17 @@ const PARAMETERS: [(&str, &str); 3] = [
     ("SetValueIntent", "value"),
 ];
 
-/// The mistakes of an app with two intents of a kind that it can only have once.
+/// The mistakes of an app with two types of a kind that it can only have once.
 pub(super) fn only_one(all: &[Type<'_>]) -> Vec<String> {
-    let of_kind = |protocol| -> Vec<_> {
-        let all = all.iter().filter(|it| it.conforms_to(protocol));
-        all.collect()
-    };
     let mistakes = ONLY_ONE.iter().flat_map(|protocol| {
-        let all = of_kind(protocol);
+        let all = all.iter().filter(|it| it.conforms_to(protocol));
+        let all: Vec<_> = all.map(|it| (it.place(), it.name())).collect();
         let is_wrong = all.len() > 1;
         let all = all.into_iter().filter(move |_| is_wrong);
-        all.map(move |it| {
+        all.map(move |(place, name)| {
             format!(
-                "{}: error: Only 1 'AppIntents.{protocol}' conformance is allowed, but found: '{}'",
-                it.place(),
-                it.name()
+                "{place}: error: Only 1 'AppIntents.{protocol}' conformance is allowed, but found: \
+                 '{name}'"
             )
         })
     });

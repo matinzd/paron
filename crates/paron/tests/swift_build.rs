@@ -97,8 +97,11 @@ fn an_app_has_the_files_that_xcode_gives_it() {
         let products = out.join("Build/Products/Debug-iphonesimulator");
         let files = files_of(&products.join(format!("{name}.app")));
         let files = files.iter().filter_map(|it| it.to_str());
-        // Xcode adds a copy of a data model that loads faster (docs/LIMITATIONS.md).
-        let files: Vec<_> = files.filter(|it| !it.ends_with(".omo")).collect();
+        // Xcode adds a copy of a data model that loads faster, and a model for the phrases of App
+        // Shortcuts (docs/LIMITATIONS.md).
+        let only_xcode = [".omo", ".ssu.yaml", "/nlu.lzfse", ".version"];
+        let files = files.filter(|it| !only_xcode.iter().any(|end| it.ends_with(end)));
+        let files: Vec<_> = files.collect();
         assert_eq!(files.join("\n"), expected.trim_end(), "{name}");
     }
     std::fs::remove_dir_all(&out).unwrap();

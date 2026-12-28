@@ -1,0 +1,1 @@
+BuilderErrors.swift:7: error: 'AppShortcutsProvider' property 'appShortcuts' requires builder syntax
