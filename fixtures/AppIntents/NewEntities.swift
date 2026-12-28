@@ -59,3 +59,9 @@ struct Newer: AppEntity {
 struct NewerOnes: EntityQuery {
     func entities(for identifiers: [String]) async throws -> [Newer] { [] }
 }
+
+struct ShowsProfile: AppIntent {
+    static let title: LocalizedStringResource = "Shows the profile"
+    @Parameter(title: "Profile") var profile: Profile
+    func perform() async throws -> some IntentResult { .result() }
+}

@@ -1,5 +1,6 @@
 // What is not in the description yet, each with a warning.
 import AppIntents
+import CoreTransferable
 import UniformTypeIdentifiers
 import WidgetKit
 
@@ -78,4 +79,22 @@ struct WithFile: AppIntent {
 struct Generic<T: Sendable>: AppIntent {
     static var title: LocalizedStringResource { "Generic" }
     func perform() async throws -> some IntentResult { .result() }
+}
+
+struct Shared: AppEntity, Transferable {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Shared"
+    static let defaultQuery = AllShared()
+    static var transferRepresentation: some TransferRepresentation {
+        ProxyRepresentation(exporting: \.id)
+    }
+    let id: String
+    var displayRepresentation: DisplayRepresentation { "Shared" }
+}
+
+struct AllShared: EntityQuery {
+    func entities(for identifiers: [String]) async throws -> [Shared] { [] }
+}
+
+struct SomeShared<T: Sendable>: EntityQuery {
+    func entities(for identifiers: [String]) async throws -> [Shared] { [] }
 }

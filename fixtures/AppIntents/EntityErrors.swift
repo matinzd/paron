@@ -84,3 +84,22 @@ struct NamedByFunction: EntityQuery {
 }
 
 func identifier() -> String { "function" }
+
+struct Paper: AppEntity {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Paper"
+    static let defaultQuery = Papers()
+    let id: String
+    @Property(title: "Size") var size: Int
+    var displayRepresentation: DisplayRepresentation { "Paper" }
+}
+
+struct Papers: EntityPropertyQuery {
+    static let properties = QueryProperties {
+        Property(\Page.$text, entityProvider: { _ in Page(id: "") }) { EqualToComparator { $0 } }
+    }
+    static let sortingOptions = SortingOptions {}
+    func entities(for identifiers: [String]) async throws -> [Paper] { [] }
+    func entities(
+        matching comparators: [String], mode: ComparatorMode, sortedBy: [Sort<Paper>], limit: Int?
+    ) async throws -> [Paper] { [] }
+}

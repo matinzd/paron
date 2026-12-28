@@ -38,7 +38,7 @@ record() {
             --source-file-list "$out/sources" --swift-const-vals-list "$out/values" \
             --compile-time-extraction --deployment-aware-processing --force >"$out/log" 2>&1 || true
         case $source in
-        *Errors) sed -n "s|^$PWD/||; /^$source.*error: /p" "$out/log" | LC_ALL=C sort >"$source.$minimum.messages" ;;
+        *Errors) sed -n "s|^$PWD/||; /^error: At least one/d; /^$source.*error: /p; /^error: /p" "$out/log" | LC_ALL=C sort >"$source.$minimum.messages" ;;
         *)
             plutil -convert json -r -o "$source.$minimum.actionsdata" \
                 "$out/Metadata.appintents/extract.actionsdata"

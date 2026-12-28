@@ -423,6 +423,208 @@
         "assistantOnly" : false,
         "isDiscoverable" : true
       }
+    },
+    "UsesOtherQueries" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.UsesOtherQueries",
+      "identifier" : "UsesOtherQueries",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "1m16UsesOtherQueriesV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "1m16UsesOtherQueriesV",
+      "openAppWhenRun" : false,
+      "outputFlags" : 0,
+      "parameters" : [
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "draft",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Draft"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "entity" : {
+              "wrapper" : {
+                "typeName" : "Draft"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : true,
+          "name" : "drafts",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Drafts"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "entity" : {
+                    "wrapper" : {
+                      "typeName" : "Draft"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "code",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Code"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "entity" : {
+              "wrapper" : {
+                "typeName" : "Code"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "mark",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Mark"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "entity" : {
+              "wrapper" : {
+                "typeName" : "Mark"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 1,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "tag",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Tag"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "entity" : {
+              "wrapper" : {
+                "typeName" : "Tag"
+              }
+            }
+          }
+        }
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 1,
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "systemProtocols" : [
+
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Uses other queries"
+      },
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
     }
   },
   "assistantEntities" : [
@@ -438,6 +640,54 @@
 
   ],
   "entities" : {
+    "Code" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Code"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.Code",
+      "mangledTypeName" : "1m4CodeV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "transient" : false,
+      "typeName" : "Code",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
     "Draft" : {
       "assistantDefinedSchemas" : [
 
@@ -495,6 +745,54 @@
       ],
       "transient" : true,
       "typeName" : "Draft",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "Mark" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Mark"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.Mark",
+      "mangledTypeName" : "1m4MarkV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "transient" : false,
+      "typeName" : "Mark",
       "typeSpecificMetadata" : [
 
       ],
@@ -710,6 +1008,55 @@
         "assistantOnly" : false,
         "isDiscoverable" : true
       }
+    },
+    "Tag" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "m.Tags",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Tag"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.Tag",
+      "mangledTypeName" : "1m3TagV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "transient" : false,
+      "typeName" : "Tag",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
     }
   },
   "enums" : [
@@ -794,6 +1141,43 @@
         "entity" : {
           "wrapper" : {
             "typeName" : "notes.folder"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "Marks" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 66,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "Mark",
+      "fullyQualifiedIdentifier" : "m.Marks",
+      "identifier" : "Marks",
+      "mangledTypeName" : "1m5MarksV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "Marks",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Mark"
           }
         }
       },
@@ -892,6 +1276,43 @@
         "entity" : {
           "wrapper" : {
             "typeName" : "Note"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "Tags" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 66,
+      "defaultQueryForEntity" : true,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "Tag",
+      "fullyQualifiedIdentifier" : "m.Tags",
+      "identifier" : "Tags",
+      "mangledTypeName" : "1m4TagsV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "Tags",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Tag"
           }
         }
       },

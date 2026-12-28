@@ -7,7 +7,7 @@ use super::constants::{Constant, Property, Type, Wrapper};
 use super::entities::query;
 use super::known::{Known, OPTIONS};
 use super::types::{Kind, ValueType, decimal, integer, is_nested, metadata};
-use super::{Problem, Target, display, names, summary, unsupported, wrong};
+use super::{Problem, Target, display, names, not_generic, summary, unsupported, wrong};
 
 /// The protocols that add nothing to the description.
 const PLAIN_PROTOCOLS: [&str; 4] = [
@@ -37,9 +37,7 @@ pub(super) fn describe<'a>(
     if let Some(other) = it.protocols().find(|it| !PLAIN_PROTOCOLS.contains(it)) {
         return unsupported(format!("the protocol {other} is not supported"));
     }
-    if it.name().contains('<') {
-        return unsupported("a generic type is not supported");
-    }
+    not_generic(it)?;
     let identifier = it.identifier_of_intent()?;
     let flag = |name: &str| match it.property(name) {
         Some(property) => property.read(Constant::boolean).map(Some),

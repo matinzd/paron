@@ -27,13 +27,12 @@ impl<'a> Known<'a> {
         name.starts_with("AppIntents.") || self.types.get(name).is_some_and(|it| is_query(*it))
     }
 
-    /// How a query finds the values of a parameter.
+    /// How a query finds the values of a parameter. The one of the system finds none.
     pub(super) fn options(&self, query: &str) -> u8 {
-        let query = self.types.get(query);
-        if query.is_some_and(|it| it.conforms_to("EntityStringQuery")) {
-            SEARCH
-        } else {
-            OPTIONS
+        match self.types.get(query) {
+            Some(it) if it.conforms_to("EntityStringQuery") => SEARCH,
+            Some(_) => OPTIONS,
+            None => 0,
         }
     }
 }

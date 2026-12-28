@@ -46,6 +46,19 @@ impl<'a> Type<'a> {
         self.protocols().any(|it| it == protocol)
     }
 
+    /// The query that the entity names itself, and not one that a protocol gives it.
+    pub(super) fn default_query(self) -> Option<Associated<'a>> {
+        self.property("defaultQuery")?;
+        self.associated("DefaultQuery")
+    }
+
+    /// Whether other apps can get the value as a text or a file.
+    pub(super) fn is_transferable(self) -> bool {
+        list(self.0, "conformances")
+            .iter()
+            .any(|it| it.as_str() == Some("CoreTransferable.Transferable"))
+    }
+
     pub(super) fn is_for_app_intents(self) -> bool {
         self.protocols().next().is_some()
     }

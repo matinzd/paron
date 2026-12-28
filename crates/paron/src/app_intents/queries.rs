@@ -6,7 +6,7 @@ use super::availability::availability;
 use super::constants::{Constant, Type};
 use super::display::description;
 use super::known::Known;
-use super::{Problem, Target, entities, unsupported, wrong};
+use super::{Problem, Target, entities, not_generic, unsupported, wrong};
 
 /// The protocols that add nothing to the description.
 const PLAIN_PROTOCOLS: [&str; 5] = [
@@ -48,6 +48,7 @@ pub(super) fn describe(
     target: Target<'_>,
     known: &Known<'_>,
 ) -> Result<Value, Problem> {
+    not_generic(it)?;
     let is_known =
         |name: &str| PLAIN_PROTOCOLS.contains(&name) || CAPABILITIES.iter().any(|it| it.0 == name);
     if let Some(other) = it.protocols().find(|it| !is_known(it)) {
@@ -62,7 +63,7 @@ pub(super) fn describe(
     let entity_type = entity.identifier()?;
     let capabilities = CAPABILITIES.iter().filter(|(name, _)| it.conforms_to(name));
     let is_default = entity
-        .associated("DefaultQuery")
+        .default_query()
         .is_some_and(|query| query.name() == it.name());
     let identifier = it.identifier()?;
     let mut out = json!({
@@ -125,6 +126,13 @@ fn parameters(value: Constant<'_>, entity: Type<'_>, known: &Known<'_>) -> Resul
         let comparators = in_braces(one)?;
         if comparators.is_empty() {
             return wrong("Expected nested comparators with 'Property' declaration");
+        }
+        if !entities::has_property(entity, name) {
+            return wrong(format!(
+                "Entity '{}' does not contain a property named '{name}', ensure that the property \
+                 has an `@Property` property wrapper",
+                entity.identifier()?
+            ));
         }
         // The warning of the entity names a property that is not in the description.
         let Some(property) = entities::property(entity, name, known) else {

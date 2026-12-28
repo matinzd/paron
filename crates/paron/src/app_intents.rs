@@ -74,6 +74,13 @@ fn unsupported<T>(what: impl Into<String>) -> Result<T, Problem> {
     problem(false, what)
 }
 
+fn not_generic(it: Type<'_>) -> Result<(), Problem> {
+    if it.name().contains('<') {
+        return unsupported("a generic type is not supported");
+    }
+    Ok(())
+}
+
 /// Apple's tool only takes a property whose value it can read in the code.
 fn not_constant<T>(property: &str) -> Result<T, Problem> {
     wrong(format!(
@@ -196,6 +203,9 @@ impl Description {
             let mut queries = Described::new();
             for (identifier, it, value, left_out) in described {
                 if is_entity(it) {
+                    if it.is_transferable() {
+                        self.leave_out_transfer(it);
+                    }
                     self.add(&mut entities, "AppEntity", identifier, it, value);
                 } else {
                     self.add(&mut queries, "EntityQuery", identifier, it, value);
@@ -238,6 +248,20 @@ impl Description {
             "this property of '{}' is left out, so Shortcuts does not show it or search by it",
             it.name()
         );
+        self.report(it, problem, &without);
+    }
+
+    fn leave_out_transfer(&mut self, it: Type<'_>) {
+        let without = format!(
+            "the transferRepresentation of '{}' is left out, so Shortcuts cannot give it to other \
+             apps as a text or a file",
+            it.name()
+        );
+        let problem = Problem {
+            is_error: false,
+            message: "Transferable is not supported".into(),
+            place: None,
+        };
         self.report(it, problem, &without);
     }
 

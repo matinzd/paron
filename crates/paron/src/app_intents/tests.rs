@@ -107,11 +107,16 @@ fn what_is_not_supported_is_left_out_with_a_warning() {
     // The other property, and the query, are there without the one that is left out.
     let mut trip = apples["entities"]["Trip"].clone();
     trip["properties"].as_array_mut().unwrap().pop();
-    assert_same(&actions["entities"], &json!({ "Trip": trip }), "entities");
+    let mut shared = apples["entities"]["Shared"].clone();
+    let shared = shared.as_object_mut().unwrap();
+    shared.remove("transferableContentTypes").unwrap();
+    let entities = json!({ "Shared": shared, "Trip": trip });
+    assert_same(&actions["entities"], &entities, "entities");
     let mut trips = apples["queries"]["Trips"].clone();
     trips["parameters"].as_array_mut().unwrap().pop();
     trips["sortingOptions"].as_array_mut().unwrap().pop();
-    assert_same(&actions["queries"], &json!({ "Trips": trips }), "queries");
+    let queries = json!({ "AllShared": apples["queries"]["AllShared"], "Trips": trips });
+    assert_same(&actions["queries"], &queries, "queries");
     let warnings: BTreeMap<_, _> = ours
         .warnings
         .iter()
@@ -127,35 +132,42 @@ fn what_is_not_supported_is_left_out_with_a_warning() {
                    parameters in a list: a condition without a parameter is not supported";
     let property = "this property of 'm.Trip' is left out, so Shortcuts does not show it or search \
                     by it: the type Foundation.Measurement<Foundation.UnitLength> is not supported";
+    let transfer = "the transferRepresentation of 'm.Shared' is left out, so Shortcuts cannot give \
+                    it to other apps as a text or a file: Transferable is not supported";
     let expected = [
-        ("Unsupported.swift:28", property.to_string()),
-        ("Unsupported.swift:56", summary.to_string()),
+        ("Unsupported.swift:29", property.to_string()),
+        ("Unsupported.swift:57", summary.to_string()),
         (
-            "Unsupported.swift:11",
+            "Unsupported.swift:12",
             left_out("Document", "the protocol FileEntity is not supported"),
         ),
         (
-            "Unsupported.swift:19",
+            "Unsupported.swift:20",
             left_out("Documents", "the type m.Document is not supported"),
         ),
         (
-            "Unsupported.swift:49",
+            "Unsupported.swift:50",
             left_out("WithEntity", "the type m.Document is not supported"),
         ),
         (
-            "Unsupported.swift:66",
+            "Unsupported.swift:67",
             left_out("Plays", "the protocol AudioPlaybackIntent is not supported"),
         ),
         (
-            "Unsupported.swift:71",
+            "Unsupported.swift:72",
             left_out(
                 "WithFile",
                 "the type AppIntents.IntentFile is not supported",
             ),
         ),
         (
-            "Unsupported.swift:78",
+            "Unsupported.swift:79",
             left_out("Generic<T>", "a generic type is not supported"),
+        ),
+        ("Unsupported.swift:84", transfer.to_string()),
+        (
+            "Unsupported.swift:98",
+            left_out("SomeShared<T>", "a generic type is not supported"),
         ),
     ];
     let expected: BTreeMap<_, _> = expected.iter().map(|it| (it.0, it.1.as_str())).collect();
@@ -182,7 +194,13 @@ fn a_mistake_has_the_message_of_apples_tool() {
             .collect();
         // It says the same twice about some properties.
         apples.dedup();
-        let mut errors = ours.errors;
+        // Ours names the place of each mistake.
+        let errors = ours.errors.into_iter().map(|it| {
+            let without_place = it.split_once(": ").unwrap().1;
+            let is_apples = apples.contains(&without_place);
+            if is_apples { without_place.into() } else { it }
+        });
+        let mut errors: Vec<String> = errors.collect();
         errors.sort();
         assert_eq!(errors, apples);
         assert!(ours.actions.is_none());

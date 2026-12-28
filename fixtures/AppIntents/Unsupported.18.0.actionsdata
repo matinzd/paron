@@ -594,6 +594,65 @@
         "isDiscoverable" : true
       }
     },
+    "Shared" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "m.AllShared",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Shared"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.Shared",
+      "mangledTypeName" : "1m6SharedV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "transferableContentTypes" : {
+        "exportableTypes" : [
+          {
+            "contentType" : "public.utf8-plain-text"
+          }
+        ],
+        "importableTypes" : [
+
+        ]
+      },
+      "transient" : false,
+      "typeName" : "Shared",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
     "Trip" : {
       "assistantDefinedSchemas" : [
 
@@ -690,6 +749,43 @@
 
   ],
   "queries" : {
+    "AllShared" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 66,
+      "defaultQueryForEntity" : true,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "Shared",
+      "fullyQualifiedIdentifier" : "m.AllShared",
+      "identifier" : "AllShared",
+      "mangledTypeName" : "1m9AllSharedV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "AllShared",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Shared"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
     "Documents" : {
       "availabilityAnnotations" : {
         "LNPlatformNameWildcard" : {
@@ -716,6 +812,43 @@
         "entity" : {
           "wrapper" : {
             "typeName" : "Document"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "T" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 66,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "Shared",
+      "fullyQualifiedIdentifier" : "m.SomeShared<T>",
+      "identifier" : "T",
+      "mangledTypeName" : "1m10SomeSharedVyxG",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "T",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Shared"
           }
         }
       },

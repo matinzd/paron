@@ -80,3 +80,51 @@ struct MakesDraft: AppIntent {
     static let title: LocalizedStringResource = "Makes a draft"
     func perform() async throws -> some ReturnsValue<Draft> { .result(value: Draft()) }
 }
+
+// The system gives this one a query.
+struct Code: AppEntity, RawRepresentable {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Code"
+    let rawValue: String
+    var id: String { rawValue }
+    var displayRepresentation: DisplayRepresentation { "Code" }
+}
+
+protocol FoundByMarks: AppEntity where ID == String {}
+
+extension FoundByMarks {
+    static var defaultQuery: Marks { Marks() }
+}
+
+struct Mark: FoundByMarks {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Mark"
+    let id: String
+    var displayRepresentation: DisplayRepresentation { "Mark" }
+}
+
+struct Marks: EntityQuery {
+    func entities(for identifiers: [String]) async throws -> [Mark] { [] }
+}
+
+struct Tag: AppEntity {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Tag"
+    let id: String
+    var displayRepresentation: DisplayRepresentation { "Tag" }
+}
+
+extension Tag {
+    static var defaultQuery: Tags { Tags() }
+}
+
+struct Tags: EntityQuery {
+    func entities(for identifiers: [String]) async throws -> [Tag] { [] }
+}
+
+struct UsesOtherQueries: AppIntent {
+    static let title: LocalizedStringResource = "Uses other queries"
+    @Parameter(title: "Draft") var draft: Draft
+    @Parameter(title: "Drafts") var drafts: [Draft]?
+    @Parameter(title: "Code") var code: Code
+    @Parameter(title: "Mark") var mark: Mark
+    @Parameter(title: "Tag") var tag: Tag
+    func perform() async throws -> some IntentResult { .result() }
+}

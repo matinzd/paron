@@ -3,11 +3,11 @@
 use serde_json::{Value, json};
 
 use super::availability::availability;
-use super::constants::{Constant, Property, Type};
+use super::constants::{Associated, Constant, Property, Type};
 use super::display::add_type_name;
 use super::known::Known;
 use super::types::ValueType;
-use super::{Problem, Target, names, unsupported, wrong};
+use super::{Problem, Target, names, not_generic, unsupported, wrong};
 
 /// The protocols that add nothing to the description.
 const PLAIN_PROTOCOLS: [&str; 9] = [
@@ -35,6 +35,7 @@ pub(super) fn describe(
     target: Target<'_>,
     known: &Known<'_>,
 ) -> Result<(Value, Vec<Problem>), Problem> {
+    not_generic(it)?;
     let is_known = |name: &str| {
         PLAIN_PROTOCOLS.contains(&name) || SYSTEM_PROTOCOLS.iter().any(|it| it.0 == name)
     };
@@ -80,21 +81,22 @@ pub(super) fn describe(
         "visibilityMetadata": { "assistantOnly": false, "isDiscoverable": true },
     });
     name.read(|value| add_type_name(&mut out, value))?;
-    if !it.conforms_to("TransientAppEntity") {
-        out["defaultQueryIdentifier"] = json!(default_query(it, known)?);
+    if let Some(query) = default_query(it, known)? {
+        out["defaultQueryIdentifier"] = json!(query);
     }
     Ok((out, left_out))
 }
 
 /// The full name of the query that finds an entity by its identifier.
-fn default_query<'a>(it: Type<'a>, known: &Known<'_>) -> Result<&'a str, Problem> {
+fn default_query<'a>(it: Type<'a>, known: &Known<'_>) -> Result<Option<&'a str>, Problem> {
     if let Some(property) = it.property("defaultQuery") {
         property.read(query)?;
     }
-    match it.associated("DefaultQuery") {
-        Some(query) if known.has_query(query.name()) => Ok(query.name()),
-        Some(query) => unsupported(format!("the query {} is not supported", query.name())),
-        None => unsupported("the compiler does not say what its defaultQuery is"),
+    match it.default_query().map(Associated::name) {
+        Some(query) if !known.has_query(query) => {
+            unsupported(format!("the query {query} is not supported"))
+        }
+        query => Ok(query),
     }
 }
 
@@ -117,6 +119,11 @@ fn properties(it: Type<'_>) -> impl Iterator<Item = Property<'_>> {
 fn name_of(property: Property<'_>) -> &str {
     let name = property.name();
     name.strip_prefix('_').unwrap_or(name)
+}
+
+/// Whether the entity has a `@Property` with this name.
+pub(super) fn has_property(it: Type<'_>, name: &str) -> bool {
+    properties(it).any(|it| name_of(it) == name)
 }
 
 /// The description of the property with this name, if it is in the one of the entity.

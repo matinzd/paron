@@ -104,7 +104,7 @@ impl<'a> Kind<'a> {
                 } else if let Some(it) = known.entity(name) {
                     Self::Entity {
                         identifier: it.identifier()?,
-                        query: it.associated("DefaultQuery").map_or("", Associated::name),
+                        query: it.default_query().map_or("", Associated::name),
                     }
                 } else {
                     return unsupported(format!("the type {name} is not supported"));

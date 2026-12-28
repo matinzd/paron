@@ -275,8 +275,9 @@ place of that tool, `paron` does the work (`crates/paron/src/app_intents`).
   a Find action from them.
 * **What `paron` does not know yet** gets a warning with its place in the code, and the app works
   without it. An intent that needs it is not in the description at all, so that Shortcuts never
-  shows an intent that is only half right. Two things are left out alone: a `parameterSummary`, so
-  that Shortcuts shows the parameters in a list, and a property of an entity.
+  shows an intent that is only half right. Three things are left out alone: a `parameterSummary`, so
+  that Shortcuts shows the parameters in a list, a property of an entity, and the
+  `transferRepresentation` of an entity.
 * **What Apple's tool refuses** stops the build, with the same message. A title that is not a literal
   is an example.
 
