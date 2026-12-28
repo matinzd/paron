@@ -281,7 +281,9 @@ fn an_icon_can_differ_by_rounding() {
     let mut deep = one.clone();
     deep[24] = 16;
     assert!(compare(deep).unwrap().contains("form"));
-    // These are 1 apart where they are drawn, and 6 apart in the file.
-    let [one, two] = [15, 16].map(|green| icon([0, green, 33, 44], 2));
-    assert_eq!(compare_icons(&one, &two), Ok(None));
+    // These are 1 apart where they are drawn, and more in the file.
+    for alpha in 1..=255 {
+        let [one, two] = [0, 1].map(|green| icon([0, green + alpha / 3, 0, alpha], 2));
+        assert_eq!(compare_icons(&one, &two), Ok(None), "{alpha}");
+    }
 }

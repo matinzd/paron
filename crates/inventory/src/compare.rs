@@ -201,7 +201,7 @@ fn compare_icons(theirs: &[u8], ours: &[u8]) -> Result<Option<String>, String> {
     }
     // An almost transparent pixel has only a few levels, which are far apart in the file.
     let drawn = |[red, green, blue, alpha]: [u8; 4]| {
-        let part = |it| (u16::from(it) * u16::from(alpha) / 255) as u8;
+        let part = |it| ((u16::from(it) * u16::from(alpha) + 127) / 255) as u8;
         [part(red), part(green), part(blue), alpha]
     };
     let pixels = one.pixels.into_iter().zip(two.pixels);

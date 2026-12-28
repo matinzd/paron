@@ -700,11 +700,25 @@ impl Compiler<'_> {
             }
             is_used
         });
+        entries.retain(|entry| {
+            let is_used = entry.variant.idiom == 0 || entry.json.get("scale").is_some();
+            if !is_used {
+                self.warn(
+                    set,
+                    &format!(
+                        "an icon for one device needs a scale, also in Xcode: {} is left out",
+                        entry.file
+                    ),
+                );
+            }
+            is_used
+        });
         let mut has_wrong_size = false;
         entries.retain(|entry| {
             let (Some(is), Some(should_be)) = (pixels(&entry.path), pixels_of_icon(entry)) else {
                 return true;
             };
+            let is = (f64::from(is.0), f64::from(is.1));
             if is != should_be {
                 has_wrong_size = true;
                 let [is, should_be] =
@@ -725,8 +739,7 @@ impl Compiler<'_> {
         // Of two images for the same case, `actool` takes the first by the decomposed name of the
         // file. When only one has a scale, the image in its catalogue changes from run to run, but
         // the files for the home screen are always made of the one without a scale: take that one.
-        // An image for one device goes last: the catalogue has the one for `universal`, and the
-        // file for the home screen, where the last one stays, is the one for the device.
+        // An image for one device goes last: the catalogue has the one for `universal`.
         entries.sort_by_cached_key(|entry| {
             let name: String = entry.file.nfd().collect();
             let has_scale = entry.json.get("scale").is_some();
@@ -1189,11 +1202,10 @@ impl Compiler<'_> {
             let Some(size) = size(entry.json) else {
                 continue;
             };
-            let is_pad = match (size, entry.variant.idiom) {
-                // For the shop, or the one that the other sizes are made of.
-                ("1024x1024", _) => continue,
-                ("76x76", 0) | (_, PAD) => true,
-                (_, 0 | PHONE) => false,
+            let is_pad = match entry.variant.idiom {
+                0 if entry.json.get("scale").is_none() && size == "1024x1024" => continue,
+                0 | PHONE => false,
+                PAD => true,
                 _ => continue,
             };
             let home_screen = HOME_SCREEN.iter().find(|it| it.is_pad == is_pad);
@@ -1202,8 +1214,8 @@ impl Compiler<'_> {
             match self.options.icon_files {
                 IconFiles::None => continue,
                 IconFiles::HomeScreen if !is_home_screen => continue,
-                // `actool` makes these files of the large picture, and none without it.
-                IconFiles::HomeScreen if entry.variant.idiom == 0 && large.is_none() => continue,
+                // `actool` makes the files of the large picture, and none without it.
+                IconFiles::HomeScreen if entry.variant.idiom == 0 => continue,
                 _ => {}
             }
             if is_home_screen {
@@ -1214,7 +1226,10 @@ impl Compiler<'_> {
             let file = format!("{base}{}{device}", suffix(entry.variant.scale));
             let file = format!("{file}.{}", extension(&entry.path));
             self.out.loose.insert(file, entry.path.clone());
-            files.push(base);
+            files.push(base.clone());
+            if entry.variant.idiom == 0 {
+                icon.pad_files.push(base);
+            }
         }
         if let Some(large) = large
             && self.options.icon_files != IconFiles::None
@@ -1325,12 +1340,12 @@ fn pixels(path: &Path) -> Option<(u32, u32)> {
         .then_some((number(16)?, number(20)?))
 }
 
-/// The size that the image of an app icon has to have.
-fn pixels_of_icon(entry: &Entry<'_>) -> Option<(u32, u32)> {
+/// The size that the image of an app icon has to have. No image fits half a pixel.
+fn pixels_of_icon(entry: &Entry<'_>) -> Option<(f64, f64)> {
     let (width, height) = size(entry.json)?.split_once('x')?;
     let side = |points: &str| {
-        let points = points.parse::<f32>().ok()?;
-        Some((points * f32::from(entry.variant.scale)) as u32)
+        let points = points.parse::<f64>().ok()?;
+        Some(points * f64::from(entry.variant.scale))
     };
     Some((side(width)?, side(height)?))
 }
@@ -2818,11 +2833,11 @@ mod tests {
             &["a.png", "b.png", "c.png"],
         );
         let compiled = compile_one(&catalog, ICON);
-        assert_eq!(loose(&compiled), ["AppIcon60x60@2x.png"]);
-        // The other one is made of the large picture.
+        // Measured with `actool`: the one of 60 points is only in the catalogue.
+        assert_eq!(loose(&compiled), [""; 0]);
         assert_eq!(
             drawn(&compiled),
-            [("AppIcon76x76@2x~ipad.png".to_string(), 152)]
+            HOME_SCREEN_FILES.map(|it| (format!("AppIcon{}", it.0), it.1))
         );
         let icon = compiled.icon.as_ref().unwrap();
         assert_eq!(
@@ -2832,8 +2847,20 @@ mod tests {
                 &["AppIcon76x76".to_string()][..]
             )
         );
-        // Not the dark one.
+        // With the setting for all files, it is one of them, and not the dark one.
+        let all = Options {
+            icon_files: IconFiles::All,
+            ..ICON
+        };
+        let compiled = compile_one(&catalog, all);
+        assert_eq!(loose(&compiled), ["AppIcon60x60@2x.png"]);
         assert!(compiled.loose["AppIcon60x60@2x.png"].ends_with("b.png"));
+        let pad_files = compiled.icon.as_ref().unwrap().pad_files.clone();
+        assert_eq!(pad_files, ["AppIcon60x60", "AppIcon76x76"]);
+        assert_eq!(
+            drawn(&compiled),
+            [("AppIcon76x76@2x~ipad.png".to_string(), 152)]
+        );
 
         // Measured with `actool`: these large ones give no file.
         for large in [
@@ -2978,8 +3005,7 @@ mod tests {
                 "AppIcon.appiconset: {left_out} is for the same case as another image: left out"
             );
             assert_eq!(warnings(&compiled), [warning], "{m} {a}");
-            let files = has_files.then_some("AppIcon60x60@2x.png");
-            assert_eq!(loose(&compiled), Vec::from_iter(files), "{m} {a}");
+            assert_eq!(!drawn(&compiled).is_empty(), has_files, "{m} {a}");
         }
     }
 
@@ -3180,6 +3206,22 @@ mod tests {
         );
         assert_eq!(loose(&compiled), ["AppIcon60x60@2x.png"]);
         assert_eq!(drawn(&compiled), []);
+    }
+
+    /// Measured with `actool`: no image fits half a pixel, and one for a device needs a scale.
+    #[test]
+    fn an_icon_picture_without_a_possible_size_is_left_out() {
+        let catalog = catalog("icon_no_size");
+        let one = |image: &str| {
+            let contents = format!(r#"{{"images":[{{"filename":"a.png",{image}}}]}}"#);
+            add(&catalog, "AppIcon.appiconset", &contents, &["a.png"]);
+            compile(std::slice::from_ref(&catalog), ICON)
+        };
+        let half = r#""idiom":"universal","platform":"ios","scale":"1x","size":"83.5x83.5""#;
+        assert!(one(half).unwrap_err().ends_with("has the right size"));
+        let compiled = one(r#""idiom":"iphone","size":"60x60""#).unwrap();
+        assert_eq!((&compiled.car, &compiled.icon), (&None, &None));
+        assert!(warnings(&compiled)[0].contains("needs a scale"));
     }
 
     #[test]
