@@ -38,6 +38,7 @@ apps for the simulator, with `paron` in the place of the tools of Xcode:
 | `HelloPods` | A pod with resources, as a framework in one app and as a static library in another | Both run |
 | `SwiftBuild/Packages` | Three Swift packages, with C code, resources and a dynamic library | Runs |
 | `SwiftBuild/Binaries` | A Swift package with four XCFrameworks: a dynamic framework, a static library in C, one in Swift, and a zip. Also built for a device | Runs |
+| `HelloIntents` | Two App Intents, one with parameters | Runs, and Shortcuts runs its intents |
 | `HelloExtension` | A share extension, and entitlements that name the team | Runs, with its keychain group |
 | `HelloTests` | A test bundle | Its tests run |
 
@@ -258,12 +259,29 @@ simulator, and also build for a device, where Apple's `codesign --verify --deep 
 A manifest is a program, and it runs on Linux here. One that asks for the system
 (`#if os(Linux)`) can choose other targets than on a Mac.
 
+## App Intents
+
+An app describes its intents for Siri, Shortcuts and Spotlight in `Metadata.appintents`. The Swift
+compiler writes the values that the code gives them, such as a title, into a `.swiftconstvalues` file.
+Swift Build then calls `appintentsmetadataprocessor`, which makes two files of JSON from it. In the
+place of that tool, `paron` does the work (`crates/paron/src/app_intents`).
+
+* **An intent** has its title, description, modes, authentication and result, and the parameters with
+  their default values, ranges and options.
+* **What `paron` does not know yet** gets a warning with its place in the code, and the app works
+  without it. An intent that needs it is not in the description at all, so that Shortcuts never
+  shows an intent that is only half right.
+* **What Apple's tool refuses** stops the build, with the same message. A title that is not a literal
+  is an example.
+
+`scripts/record-app-intents.sh` calls Apple's tools for the examples in `fixtures/AppIntents`. The
+tests compare the description of `paron` with that record.
+
 ## What does not work
 
 * **Plug-ins and traits of Swift packages.** A plug-in does not run, with a warning. A project that
   names the traits of a package stops with an error.
-* **App Intents.** Nothing describes them, with a warning. Siri, Shortcuts and the configuration of
-  a widget do not find them.
+* **A part of the App Intents**, with a warning ([more](#app-intents)).
 * **`-showBuildSettings` shows fewer settings than Xcode.** `paron` reads them from the project
   itself, and leaves out most defaults of Xcode.
 * **Some scripts of a scheme** do not run, with a warning ([more](#the-scripts-of-a-scheme)).

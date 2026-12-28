@@ -1,0 +1,195 @@
+use std::collections::BTreeMap;
+use std::fs;
+
+use serde_json::Value;
+
+use super::{Description, Target, describe, version};
+use crate::test_fixtures::fixture;
+
+/// A record of `scripts/record-app-intents.sh`.
+fn record(name: &str) -> Value {
+    let path = fixture("AppIntents").join(name);
+    serde_json::from_slice(&fs::read(path).unwrap()).unwrap()
+}
+
+/// The description of a file in `fixtures/AppIntents`.
+fn description_of(source: &str, minimum_os: &str) -> Description {
+    let target = Target {
+        minimum_os,
+        xcode: "27B52",
+    };
+    describe(&[record(&format!("{source}.swiftconstvalues"))], target)
+}
+
+/// Give the lists that have no order the same one.
+fn sorted(mut value: Value) -> Value {
+    match &mut value {
+        Value::Object(object) => {
+            for (key, value) in object {
+                let mut child = sorted(value.take());
+                if let Some(list) = child.as_array_mut() {
+                    // Keys and values follow each other in this one.
+                    let size = if key == "typeSpecificMetadata" { 2 } else { 1 };
+                    if size == 2 || key == "resolvableInputTypes" {
+                        let mut parts: Vec<_> = list.chunks(size).map(<[_]>::to_vec).collect();
+                        parts.sort_by_cached_key(|it| Value::from(it.clone()).to_string());
+                        *list = parts.concat();
+                    }
+                }
+                *value = child;
+            }
+        }
+        Value::Array(list) => {
+            for value in list {
+                *value = sorted(value.take());
+            }
+        }
+        // `1e30` and `1E+30`, or `1` and `1.0`.
+        Value::Number(number) if !number.is_i64() => value = Value::from(number.as_f64()),
+        _ => {}
+    }
+    value
+}
+
+/// Compare each part on its own, for a short message.
+fn assert_same(ours: &Value, apples: &Value, place: &str) {
+    match (ours, apples) {
+        (Value::Object(ours), Value::Object(apples)) => {
+            let names =
+                |it: &serde_json::Map<String, Value>| it.keys().cloned().collect::<Vec<_>>();
+            assert_eq!(names(ours), names(apples), "{place}");
+            for (key, value) in ours {
+                assert_same(value, &apples[key], &format!("{place}/{key}"));
+            }
+        }
+        (Value::Array(ours), Value::Array(apples)) if ours.len() == apples.len() => {
+            for (index, (ours, apples)) in ours.iter().zip(apples).enumerate() {
+                assert_same(ours, apples, &format!("{place}/{index}"));
+            }
+        }
+        _ => assert_eq!(ours, apples, "{place}"),
+    }
+}
+
+#[test]
+fn a_description_has_the_content_that_apples_tool_writes() {
+    let mut count = 0;
+    for entry in fs::read_dir(fixture("AppIntents")).unwrap() {
+        let name = entry.unwrap().file_name().into_string().unwrap();
+        let Some(name) = name.strip_suffix(".actionsdata") else {
+            continue;
+        };
+        let (source, minimum_os) = name.split_once('.').unwrap();
+        if source == "Unsupported" {
+            continue;
+        }
+        let ours = description_of(source, minimum_os);
+        assert_eq!((ours.warnings, ours.errors), (vec![], vec![]), "{name}");
+        let apples = record(&format!("{name}.actionsdata"));
+        assert_same(&sorted(ours.actions.unwrap()), &sorted(apples), name);
+        count += 1;
+    }
+    assert!(count > 10);
+}
+
+#[test]
+fn what_is_not_supported_is_left_out_with_a_warning() {
+    let ours = description_of("Unsupported", "17.0");
+    let actions = sorted(ours.actions.unwrap());
+    let apples = sorted(record("Unsupported.17.0.actionsdata"));
+    let names: Vec<_> = actions["actions"].as_object().unwrap().keys().collect();
+    assert_eq!(names, ["Known", "WithSummary"]);
+    assert_same(
+        &actions["actions"]["Known"],
+        &apples["actions"]["Known"],
+        "Known",
+    );
+    let warnings: BTreeMap<_, _> = ours
+        .warnings
+        .iter()
+        .map(|it| it.split_once(": warning: ").unwrap())
+        .collect();
+    let left_out = |name: &str, what: &str| {
+        format!(
+            "'m.{name}' is not in the description of App Intents, so the system does not find it: \
+             {what}"
+        )
+    };
+    let summary = "the parameterSummary of 'm.WithSummary' is not supported, so Shortcuts shows \
+                   the parameters in a list";
+    let expected = [
+        ("Unsupported.swift:9", summary.to_string()),
+        (
+            "Unsupported.swift:16",
+            left_out("Size", "only intents are supported yet"),
+        ),
+        (
+            "Unsupported.swift:24",
+            left_out("WithEnum", "the type m.Size is not supported"),
+        ),
+        (
+            "Unsupported.swift:28",
+            left_out("Plays", "the protocol AudioPlaybackIntent is not supported"),
+        ),
+        (
+            "Unsupported.swift:33",
+            left_out(
+                "WithFile",
+                "the type AppIntents.IntentFile is not supported",
+            ),
+        ),
+        (
+            "Unsupported.swift:40",
+            left_out("Generic<T>", "a generic type is not supported"),
+        ),
+    ];
+    let expected: BTreeMap<_, _> = expected.iter().map(|it| (it.0, it.1.as_str())).collect();
+    assert_eq!(warnings, expected);
+    assert_eq!(ours.errors, [""; 0]);
+}
+
+#[test]
+fn a_mistake_has_the_message_of_apples_tool() {
+    for (source, minimum_os) in [("Errors", "17.0"), ("ModeErrors", "26.0")] {
+        let ours = description_of(source, minimum_os);
+        let messages = fixture("AppIntents").join(format!("{source}.{minimum_os}.messages"));
+        let messages = fs::read_to_string(messages).unwrap();
+        // The names of parts of Apple's tool follow in one message.
+        let apples: Vec<_> = messages
+            .lines()
+            .map(|it| it.split(": functionCall").next().unwrap())
+            .collect();
+        let mut errors = ours.errors;
+        errors.sort();
+        assert_eq!(errors, apples);
+        assert!(ours.actions.is_none());
+    }
+}
+
+#[test]
+fn two_intents_with_one_identifier_are_an_error() {
+    let values = record("Modes.swiftconstvalues");
+    let target = Target {
+        minimum_os: "26.0",
+        xcode: "27B52",
+    };
+    let ours = describe(&[values.clone(), values], target);
+    assert!(ours.actions.is_none());
+    assert_eq!(
+        ours.errors[0],
+        "Modes.swift:4: error: Duplicate AppIntent identifier 'Modes1' already exists in \
+         'm.Modes1', add a unique persistentIdentifier to avoid this conflict"
+    );
+}
+
+#[test]
+fn a_target_without_intents_has_no_description() {
+    let target = Target {
+        minimum_os: "17.0",
+        xcode: "27B52",
+    };
+    let ours = describe(&[serde_json::json!([])], target);
+    assert!(ours.actions.is_none() && ours.warnings.is_empty() && ours.errors.is_empty());
+    let expected = "{\n  \"toolsVersion\" : \"27B52\",\n  \"version\" : \"3.0\"\n}";
+    assert_eq!(version(target), expected);
+}
