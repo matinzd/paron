@@ -21,6 +21,7 @@
 
 use std::fs;
 use std::io;
+use std::ops::Range;
 use std::os::unix::fs::DirBuilderExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -1110,7 +1111,7 @@ pub fn sign_executable(
 }
 
 /// Write a file again, also one that is read-only, and keep its permissions.
-fn replace(file: &Path, data: &[u8]) -> io::Result<()> {
+pub(crate) fn replace(file: &Path, data: &[u8]) -> io::Result<()> {
     let mut name = file.file_name().unwrap_or_default().to_os_string();
     name.push(".paron");
     let new = file.with_file_name(name);
@@ -1133,6 +1134,7 @@ struct FatSlice<'a> {
     processor: &'a [u8],
     /// The slice starts at a multiple of two to this power.
     alignment: u32,
+    start: usize,
     image: &'a [u8],
 }
 
@@ -1154,6 +1156,7 @@ fn slices(data: &[u8]) -> io::Result<Option<Vec<FatSlice<'_>>>> {
         Some(FatSlice {
             processor: &entry[..8],
             alignment: be32(entry, 16).min(20),
+            start,
             image: image?,
         })
     });
@@ -1161,6 +1164,15 @@ fn slices(data: &[u8]) -> io::Result<Option<Vec<FatSlice<'_>>>> {
     let slices = slices.filter(|it| !it.is_empty() && it.len() == be32(data, 4) as usize);
     let damaged = || io::Error::new(io::ErrorKind::InvalidData, "a damaged universal binary");
     slices.ok_or_else(damaged).map(Some)
+}
+
+/// Where the slices of a universal binary are, or the whole of another file.
+pub(crate) fn places_of_slices(data: &[u8]) -> io::Result<Vec<Range<usize>>> {
+    let place = |it: &FatSlice<'_>| it.start..it.start + it.image.len();
+    Ok(match slices(data)? {
+        Some(slices) => slices.iter().map(place).collect(),
+        None => std::iter::once(0..data.len()).collect(),
+    })
 }
 
 /// Put slices together again, each with its new image.
@@ -2487,6 +2499,7 @@ mod tests {
                 let slice = FatSlice {
                     processor,
                     alignment: 14,
+                    start: 0,
                     image,
                 };
                 (slice, image.clone())
