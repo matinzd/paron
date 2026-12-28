@@ -8,3 +8,7 @@
 "Close ${applicationName}" = "${applicationName} zu ${page} ${paper}";
 "Burn it" = "Verbrennen";
 "Unknown" = "Unbekannt";
+"Say \"Hello\"" = "Sag es";
+"Second ${applicationName}" = "Zweitens";
+"Second ${applicationName}" = "Zweitens ${applicationName}";
+Bare = Ohne;

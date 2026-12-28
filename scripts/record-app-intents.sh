@@ -76,11 +76,13 @@ record ModeErrors 26.0 &
 record Modes 26.0 &
 record Names 18.0 &
 record NewEntities 26.0 &
+record OptionErrors 18.0 &
 record Parameters 17.0 &
 record PhraseErrors 18.0 &
 record ProviderErrors 18.0 &
 record Queries 17.0 &
 record ShortcutErrors 18.0 &
+record ShortcutList 18.0 &
 record Shortcuts 18.0 &
 record Summaries 17.0 &
 record System 17.0 18.0 &
@@ -91,10 +93,14 @@ record Versions 16.0 15.6 15.6.1 16.6.1 17.0 17.1 17.4 17.10 26.0 &
 wait
 
 cd ../AppShortcuts
-cp ../AppIntents/Shortcuts.18.0.actionsdata "$work/extract.actionsdata"
+# A phrase of the code is wrong too, and two App Shortcuts have the same one. Apple's tool for the
+# description only finds the first of these without translations.
+jq '.autoShortcuts[0].phraseTemplates += [{ "alternatives": [], "key": "Without a name" }]
+    | .autoShortcuts[-1].phraseTemplates += .autoShortcuts[4].phraseTemplates' \
+    ../AppIntents/Shortcuts.18.0.actionsdata >extract.actionsdata
 for file in AppShortcuts.strings AppShortcuts.xcstrings; do
     # It ends with an error for a mistake.
-    xcrun appshortcutstringsprocessor --source-file "$PWD/$file" --input-data-path "$work" \
+    xcrun appshortcutstringsprocessor --source-file "$PWD/$file" --input-data-path "$PWD" \
         --platform-family iOS --deployment-target 18.0 >"$work/answer" 2>"$work/log" || true
     # The folder is another one on each computer, and the order changes from run to run.
     jq 'map(.path |= sub(".*/"; "")) | sort_by(.key, .line)' "$work/answer" >"$file.json"

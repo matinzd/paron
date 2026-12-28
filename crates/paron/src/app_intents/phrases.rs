@@ -1,13 +1,13 @@
 //! The rules for the phrases of App Shortcuts, in the code and in their translations.
 
-use std::collections::BTreeSet;
-
 use serde_json::{Value, json};
 
 use super::NameRule;
 
 /// What a phrase has in the place of the name of the app.
 const APP_NAME: &str = "applicationName";
+
+const UNUSED: &str = "This phrase is not used in any App Shortcut or as a Negative Phrase";
 
 /// The names in `${…}`, without the one of the app.
 fn parameters(phrase: &str) -> impl Iterator<Item = &str> {
@@ -40,14 +40,20 @@ pub(super) fn mistake(phrase: &str, intent: &Value, rule: NameRule) -> Option<St
         .then(|| format!("'AppEntity' and 'AppEnum' are the only allowed types for '{name}'"))
 }
 
+/// What is wrong with a phrase that is not for the app.
+fn negative_mistake(phrase: &str) -> Option<String> {
+    let name = parameters(phrase).next()?;
+    let message = format!("Invalid negative phrase, found parameter named '{name}'");
+    Some(message)
+}
+
 /// The translations of one phrase, or of all phrases of one App Shortcut.
 #[derive(Debug)]
 pub(crate) struct Translation {
     /// The phrase in the code. For all phrases it is the first one.
     pub(crate) key: String,
-    /// Only a string catalogue says it.
-    pub(crate) language: Option<String>,
-    pub(crate) texts: Vec<String>,
+    /// Each with its language, which only a string catalogue says.
+    pub(crate) texts: Vec<(Option<String>, String)>,
 }
 
 /// What Apple's `appshortcutstringsprocessor` says about translations, for the description of the
@@ -57,21 +63,15 @@ pub(crate) fn check_translations(
     description: &Value,
     rule: NameRule,
 ) -> Vec<Value> {
+    fn phrases(shortcut: &Value) -> impl Iterator<Item = &str> + Clone {
+        let all = shortcut["phraseTemplates"].as_array().into_iter().flatten();
+        all.filter_map(|it| it["key"].as_str())
+    }
     let list = |key: &str| description[key].as_array().into_iter().flatten();
     let mut out = Vec::new();
-    for Translation {
-        key,
-        language,
-        texts,
-    } in translations
-    {
-        let has_phrase = |it: &&Value| {
-            let mut phrases = it["phraseTemplates"].as_array().into_iter().flatten();
-            phrases.any(|it| it["key"] == **key)
-        };
-        let intents = list("autoShortcuts").filter(has_phrase);
-        let intents = intents.filter_map(|it| it["actionIdentifier"].as_str());
-        let intents: BTreeSet<_> = intents.collect();
+    for Translation { key, texts } in translations {
+        let shortcuts = list("autoShortcuts").filter(|it| phrases(it).any(|it| it == key));
+        let shortcuts: Vec<_> = shortcuts.collect();
         let is_negative = list("negativePhrases").any(|it| it["phrase"]["key"] == **key);
         let mut say = |status: &str, language: Option<&String>, message: String| {
             let mut one = json!({ "key": key, "message": message, "status": status });
@@ -83,24 +83,26 @@ pub(crate) fn check_translations(
                 out.push(one);
             }
         };
-        if intents.is_empty() && !is_negative {
-            let message = "This phrase is not used in any App Shortcut or as a Negative Phrase";
-            say("warning", language.as_ref(), message.into());
-        }
-        let own = [(key, None)].into_iter();
-        for (text, language) in own.chain(texts.iter().map(|it| (it, language.as_ref()))) {
-            for intent in &intents {
-                let intent = &description["actions"][intent];
-                if let Some(message) = mistake(text, intent, rule) {
-                    say("error", language, message);
-                }
-            }
-            if intents.is_empty()
-                && is_negative
-                && let Some(name) = parameters(text).next()
-            {
-                let message = format!("Invalid negative phrase, found parameter named '{name}'");
-                say("error", language, message);
+        // The key of all phrases together is the first one. Of several App Shortcuts with the same
+        // phrase, the intent of the first one counts.
+        let own = shortcuts.iter().map(|it| phrases(it));
+        let own = own.filter(|it| it.clone().next() == Some(key)).flatten();
+        let own = own.map(|it| (None, it));
+        let texts = texts
+            .iter()
+            .map(|(language, it)| (language.as_ref(), &**it));
+        let intent = shortcuts
+            .first()
+            .and_then(|it| it["actionIdentifier"].as_str());
+        let intent = intent.map(|it| &description["actions"][it]);
+        for (language, text) in own.chain(texts) {
+            let (status, message) = match intent {
+                _ if is_negative => ("error", negative_mistake(text)),
+                Some(intent) => ("error", mistake(text, intent, rule)),
+                None => ("warning", Some(UNUSED.into())),
+            };
+            if let Some(message) = message {
+                say(status, language, message);
             }
         }
     }

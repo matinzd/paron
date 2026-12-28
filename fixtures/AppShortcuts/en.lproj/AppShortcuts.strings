@@ -4,5 +4,7 @@
 <dict>
 	<key>#!SET#!_Old ${applicationName}[0]</key>
 	<string>Old %(name)@ ${applicationName}</string>
+	<key>Third ${applicationName}</key>
+	<string>Third</string>
 </dict>
 </plist>

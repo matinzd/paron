@@ -1,0 +1,141 @@
+{
+  "actions" : {
+    "Read" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.Read",
+      "identifier" : "Read",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "1m4ReadV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "1m4ReadV",
+      "openAppWhenRun" : false,
+      "outputFlags" : 0,
+      "parameters" : [
+
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 1,
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "systemProtocols" : [
+
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Read"
+      },
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    }
+  },
+  "assistantEntities" : [
+
+  ],
+  "assistantIntentNegativePhrases" : [
+
+  ],
+  "assistantIntents" : [
+
+  ],
+  "autoShortcutProviderMangledName" : "1m15ListedShortcutsV",
+  "autoShortcuts" : [
+    {
+      "actionIdentifier" : "Read",
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "phraseTemplates" : [
+        {
+          "alternatives" : [
+
+          ],
+          "key" : "Read ${applicationName}"
+        }
+      ],
+      "shortTitle" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Read"
+      },
+      "systemImageName" : "book"
+    },
+    {
+      "actionIdentifier" : "Read",
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "phraseTemplates" : [
+        {
+          "alternatives" : [
+
+          ],
+          "key" : "Look at ${applicationName}"
+        }
+      ],
+      "shortTitle" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Look"
+      },
+      "systemImageName" : "eye"
+    }
+  ],
+  "entities" : {
+
+  },
+  "enums" : [
+
+  ],
+  "generator" : {
+    "name" : "xcode-tools",
+    "version" : "27B52"
+  },
+  "negativePhrases" : [
+
+  ],
+  "queries" : {
+
+  },
+  "shortcutTileColor" : 14,
+  "version" : 1
+}

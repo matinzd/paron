@@ -14,6 +14,10 @@
 	<string>Verbrenn ${page}</string>
 	<key>Old ${applicationName}</key>
 	<string>Alt</string>
+	<key>Say "Hello"</key>
+	<string>Sag es</string>
+	<key>Third ${applicationName}</key>
+	<string>Drittens ${applicationName}</string>
 	<key>Unknown</key>
 	<string>Unbekannt</string>
 </dict>

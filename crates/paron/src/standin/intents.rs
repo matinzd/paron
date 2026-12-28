@@ -1,6 +1,7 @@
 //! The tools of App Intents: `appintentsmetadataprocessor`, which describes them for the system, and
 //! `appshortcutstringsprocessor`, which checks the translations of the phrases of App Shortcuts.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::io::Result;
 use std::path::Path;
@@ -11,7 +12,7 @@ use super::binaries::value;
 use super::refused;
 use crate::app_intents::{self, NameRule, Target, Translation};
 use crate::formats::json::Json;
-use crate::formats::plist::{Plist, parse_any};
+use crate::formats::plist::parse_strings;
 use crate::settings::split_words;
 use crate::xcstrings;
 
@@ -167,51 +168,55 @@ fn check_file(source: &Path, description: Option<&Value>, rule: NameRule) -> Res
         ]);
     };
     let mut answer = app_intents::check_translations(&translations, description, rule);
-    for one in &mut answer {
-        let key = one["key"].to_string();
-        let line = text.lines().position(|line| line.contains(&key));
+    // Apple's tool finds the line by the key, and says nothing about a key that is not in the file as
+    // it is, such as one with a `\"`.
+    answer.retain_mut(|one| {
+        let key = one["key"].as_str().unwrap_or_default();
+        let line = |text_of_key: &str| text.lines().position(|it| it.contains(text_of_key));
+        let line = line(&format!("\"{key}\"")).or_else(|| line(key));
         one["path"] = json!(source);
-        if let Some(line) = line {
-            one["line"] = json!(line + 1);
-        }
-    }
+        one["line"] = json!(line.map(|it| it + 1));
+        line.is_some()
+    });
     Ok(answer)
 }
 
 fn translations_of_strings(text: &str) -> Option<Vec<Translation>> {
-    let Ok(Plist::Dict(pairs)) = parse_any(format!("{{{text}\n}}").as_bytes()) else {
+    if text.is_empty() {
         return None;
-    };
-    let pairs = pairs.entries().iter().map(|(key, value)| {
-        let Plist::String(value) = value else {
-            return None;
-        };
-        Some(Translation {
-            key: key.to_string(),
-            language: None,
-            texts: vec![value.clone()],
-        })
+    }
+    // Of two texts with the same key, the last one counts.
+    let pairs: BTreeMap<_, _> = parse_strings(text).ok()?.into_iter().collect();
+    let all = pairs.into_iter().map(|(key, text)| Translation {
+        key,
+        texts: vec![(None, text)],
     });
-    pairs.collect()
+    Some(all.collect())
 }
 
 fn translations_of_catalogue(text: &str) -> Option<Vec<Translation>> {
     let catalogue = crate::formats::json::parse(text).ok()?;
+    let source_language = catalogue.get("sourceLanguage")?.as_str()?;
     let Some(Json::Object(strings)) = catalogue.get("strings") else {
         return None;
     };
     let mut out = Vec::new();
     for (key, entry) in strings {
-        let Some(Json::Object(localizations)) = entry.get("localizations") else {
-            continue;
-        };
-        for (language, it) in localizations {
-            out.push(Translation {
-                key: key.clone(),
-                language: Some(language.clone()),
-                texts: xcstrings::texts(it).ok()?,
-            });
+        let mut all = Vec::new();
+        if let Some(Json::Object(localizations)) = entry.get("localizations") {
+            for (language, it) in localizations {
+                let texts = xcstrings::texts(it).ok()?;
+                // The phrases in the code count, and not their copy here.
+                if !language.eq_ignore_ascii_case(source_language) {
+                    let texts = texts.into_iter();
+                    all.extend(texts.map(|it| (Some(language.clone()), it)));
+                }
+            }
         }
+        out.push(Translation {
+            key: key.clone(),
+            texts: all,
+        });
     }
     Some(out)
 }
@@ -322,7 +327,7 @@ mod tests {
 
     #[test]
     fn translated_phrases_have_the_mistakes_that_apples_tool_finds() {
-        let description = fixture("AppIntents").join("Shortcuts.18.0.actionsdata");
+        let description = fixture("AppShortcuts").join("extract.actionsdata");
         let description = serde_json::from_slice(&fs::read(description).unwrap()).unwrap();
         for name in ["AppShortcuts.strings", "AppShortcuts.xcstrings"] {
             let source = fixture("AppShortcuts").join(name);
@@ -356,8 +361,10 @@ mod tests {
         };
         let description = json!({});
         for (name, text) in [
-            ("a.strings", "\"a\" = "),
+            ("a.strings", "\"a\" = \"b\""),
+            ("a.strings", ""),
             ("a.xcstrings", "[]"),
+            ("a.xcstrings", r#"{"strings":{}}"#),
             (
                 "b.xcstrings",
                 r#"{"strings":{"a":{"localizations":{"de":{"stringSet":1}}}}}"#,
@@ -366,7 +373,7 @@ mod tests {
             assert_eq!(check(name, text, Some(&description)), "error", "{text}");
         }
         assert_eq!(check("a.strings", "\"a\" = \"b\";", None), "warning");
-        assert_eq!(check("a.strings", "", Some(&description)), "");
+        assert_eq!(check("a.strings", "\n", Some(&description)), "");
         fs::remove_dir_all(&folder).unwrap();
     }
 

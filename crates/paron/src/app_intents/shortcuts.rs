@@ -57,7 +57,7 @@ pub(super) fn describe(
     for problem in &mut problems {
         problem.place.get_or_insert_with(|| property.place());
     }
-    // As Apple's tool, do not look at the rest after a mistake in the code of one.
+    // A mistake in the code of one stops the build, so do not look at the rest.
     match all {
         Ok(all) => out["autoShortcuts"] = all.into(),
         Err(problem) => {
@@ -192,9 +192,6 @@ fn parameter_presentation(value: Constant<'_>) -> Result<Option<Value>, Problem>
         return unsupported("the parameter of a parameterPresentation is not known");
     };
     let sentence = sentence.words()?;
-    if names.is_empty() {
-        return Ok(None);
-    }
     let Some(members) = part(value, "optionsCollections")?.members() else {
         return unsupported("optionsCollections that are not in the code are not supported");
     };
@@ -215,7 +212,7 @@ fn parameter_presentation(value: Constant<'_>) -> Result<Option<Value>, Problem>
     if let Some(table) = summary.argument("table").and_then(Constant::literal) {
         out["localizationTable"] = json!(table);
     }
-    Ok(Some(out))
+    Ok((!names.is_empty()).then_some(out))
 }
 
 /// The phrases that are not for the app.

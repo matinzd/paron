@@ -34,7 +34,7 @@
   {
     "key": "Unknown",
     "languageCode": "de",
-    "line": 62,
+    "line": 94,
     "message": "This phrase is not used in any App Shortcut or as a Negative Phrase",
     "path": "AppShortcuts.xcstrings",
     "status": "warning"

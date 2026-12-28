@@ -1,0 +1,508 @@
+{
+  "actions": {
+    "NewPage": {
+      "assistantDefinedSchemas": [],
+      "assistantDefinedSchemaTraits": [],
+      "authenticationPolicy": 0,
+      "availabilityAnnotations": {
+        "LNPlatformNameWildcard": {
+          "introducedVersion": "*"
+        }
+      },
+      "effectiveBundleIdentifiers": [],
+      "fullyQualifiedTypeName": "m.AddPage",
+      "identifier": "NewPage",
+      "isAuthPolExplicit": false,
+      "isDiscoverable": true,
+      "mangledTypeName": "1m7AddPageV",
+      "mangledTypeNameByBundleIdentifier": {},
+      "mangledTypeNameByBundleIdentifierV2": {},
+      "mangledTypeNameV2": "1m7AddPageV",
+      "openAppWhenRun": false,
+      "outputFlags": 0,
+      "parameters": [
+        {
+          "capabilities": 0,
+          "dynamicOptionsSupport": 0,
+          "inputConnectionBehavior": 0,
+          "isInput": false,
+          "isOptional": false,
+          "name": "paper",
+          "resolvableInputTypes": [],
+          "title": {
+            "alternatives": [],
+            "key": "Paper"
+          },
+          "typeSpecificMetadata": [],
+          "valueType": {
+            "linkEnumeration": {
+              "wrapper": {
+                "identifier": "Paper"
+              }
+            }
+          }
+        },
+        {
+          "capabilities": 0,
+          "dynamicOptionsSupport": 1,
+          "inputConnectionBehavior": 0,
+          "isInput": false,
+          "isOptional": true,
+          "name": "page",
+          "resolvableInputTypes": [],
+          "title": {
+            "alternatives": [],
+            "key": "After"
+          },
+          "typeSpecificMetadata": [],
+          "valueType": {
+            "entity": {
+              "wrapper": {
+                "typeName": "Page"
+              }
+            }
+          }
+        }
+      ],
+      "presentationStyle": 0,
+      "requiredCapabilities": [],
+      "supportedModes": 1,
+      "systemProtocolMetadata": [],
+      "systemProtocolMetadataV2": [],
+      "systemProtocols": [],
+      "title": {
+        "alternatives": [],
+        "key": "Add a Page"
+      },
+      "typeSpecificMetadata": [],
+      "visibilityMetadata": {
+        "assistantOnly": false,
+        "isDiscoverable": true
+      }
+    },
+    "OpenBook": {
+      "assistantDefinedSchemas": [],
+      "assistantDefinedSchemaTraits": [],
+      "authenticationPolicy": 0,
+      "availabilityAnnotations": {
+        "LNPlatformNameWildcard": {
+          "introducedVersion": "*"
+        }
+      },
+      "effectiveBundleIdentifiers": [],
+      "fullyQualifiedTypeName": "m.OpenBook",
+      "identifier": "OpenBook",
+      "isAuthPolExplicit": false,
+      "isDiscoverable": true,
+      "mangledTypeName": "1m8OpenBookV",
+      "mangledTypeNameByBundleIdentifier": {},
+      "mangledTypeNameByBundleIdentifierV2": {},
+      "mangledTypeNameV2": "1m8OpenBookV",
+      "openAppWhenRun": false,
+      "outputFlags": 0,
+      "parameters": [],
+      "presentationStyle": 0,
+      "requiredCapabilities": [],
+      "supportedModes": 1,
+      "systemProtocolMetadata": [],
+      "systemProtocolMetadataV2": [],
+      "systemProtocols": [],
+      "title": {
+        "alternatives": [],
+        "key": "Open the Book"
+      },
+      "typeSpecificMetadata": [],
+      "visibilityMetadata": {
+        "assistantOnly": false,
+        "isDiscoverable": true
+      }
+    }
+  },
+  "assistantEntities": [],
+  "assistantIntentNegativePhrases": [],
+  "assistantIntents": [],
+  "autoShortcutProviderMangledName": "1m13BookShortcutsV",
+  "autoShortcuts": [
+    {
+      "actionIdentifier": "OpenBook",
+      "availabilityAnnotations": {
+        "LNPlatformNameIOS": {
+          "introducedVersion": "18.1"
+        },
+        "LNPlatformNameMACOS": {
+          "introducedVersion": "15.1"
+        },
+        "LNPlatformNameWildcard": {
+          "introducedVersion": "*"
+        }
+      },
+      "phraseTemplates": [
+        {
+          "alternatives": [],
+          "key": "Open ${applicationName}"
+        },
+        {
+          "alternatives": [],
+          "key": "Read in ${applicationName}"
+        },
+        {
+          "alternatives": [],
+          "key": "Without a name"
+        }
+      ],
+      "shortTitle": {
+        "alternatives": [],
+        "key": "Open"
+      },
+      "systemImageName": "book"
+    },
+    {
+      "actionIdentifier": "OpenBook",
+      "availabilityAnnotations": {
+        "LNPlatformNameIOS": {
+          "introducedVersion": "18.1"
+        },
+        "LNPlatformNameMACOS": {
+          "introducedVersion": "15.1"
+        },
+        "LNPlatformNameWildcard": {
+          "introducedVersion": "*"
+        }
+      },
+      "phraseTemplates": [
+        {
+          "alternatives": [],
+          "key": "Old ${applicationName}"
+        }
+      ],
+      "systemImageName": ""
+    },
+    {
+      "actionIdentifier": "NewPage",
+      "availabilityAnnotations": {
+        "LNPlatformNameIOS": {
+          "introducedVersion": "18.1"
+        },
+        "LNPlatformNameMACOS": {
+          "introducedVersion": "15.1"
+        },
+        "LNPlatformNameWildcard": {
+          "introducedVersion": "*"
+        }
+      },
+      "phraseTemplates": [
+        {
+          "alternatives": [],
+          "key": "Add a ${paper} page to ${applicationName}"
+        },
+        {
+          "alternatives": [],
+          "key": "${applicationName} page after ${page}"
+        }
+      ],
+      "shortTitle": {
+        "alternatives": [],
+        "defaultValue": "Add",
+        "key": "add",
+        "table": "Titles"
+      },
+      "systemImageName": "plus"
+    },
+    {
+      "actionIdentifier": "NewPage",
+      "availabilityAnnotations": {
+        "LNPlatformNameIOS": {
+          "introducedVersion": "18.1"
+        },
+        "LNPlatformNameMACOS": {
+          "introducedVersion": "15.1"
+        },
+        "LNPlatformNameWildcard": {
+          "introducedVersion": "*"
+        }
+      },
+      "parameterPresentation": {
+        "genericTitle": "",
+        "localizationTable": "Titles",
+        "optionsCollection": [
+          {
+            "systemImageName": "clock",
+            "title": {
+              "alternatives": [],
+              "key": "Recent"
+            }
+          },
+          {
+            "title": {
+              "alternatives": [],
+              "key": "All",
+              "table": "Titles"
+            }
+          }
+        ],
+        "parameterIdentifier": "page",
+        "specificTitle": {
+          "formatString": "After ${page}",
+          "parameterIdentifiers": [
+            "page"
+          ]
+        }
+      },
+      "phraseTemplates": [],
+      "shortTitle": {
+        "alternatives": [],
+        "key": "After"
+      },
+      "systemImageName": "plus"
+    },
+    {
+      "actionIdentifier": "NewPage",
+      "availabilityAnnotations": {
+        "LNPlatformNameIOS": {
+          "introducedVersion": "18.1"
+        },
+        "LNPlatformNameMACOS": {
+          "introducedVersion": "15.1"
+        },
+        "LNPlatformNameWildcard": {
+          "introducedVersion": "*"
+        }
+      },
+      "phraseTemplates": [
+        {
+          "alternatives": [],
+          "key": "Plain ${applicationName} ${paper}"
+        }
+      ],
+      "shortTitle": {
+        "alternatives": [],
+        "key": "Plain"
+      },
+      "systemImageName": ""
+    },
+    {
+      "actionIdentifier": "OpenBook",
+      "availabilityAnnotations": {
+        "LNPlatformNameIOS": {
+          "introducedVersion": "18.2"
+        },
+        "LNPlatformNameWildcard": {
+          "introducedVersion": "*"
+        }
+      },
+      "phraseTemplates": [
+        {
+          "alternatives": [],
+          "key": "First ${applicationName}"
+        }
+      ],
+      "shortTitle": {
+        "alternatives": [],
+        "key": "First"
+      },
+      "systemImageName": "1.circle"
+    },
+    {
+      "actionIdentifier": "OpenBook",
+      "availabilityAnnotations": {
+        "LNPlatformNameIOS": {
+          "introducedVersion": "18.2"
+        },
+        "LNPlatformNameWildcard": {
+          "introducedVersion": "*"
+        }
+      },
+      "phraseTemplates": [
+        {
+          "alternatives": [],
+          "key": "Second ${applicationName}"
+        }
+      ],
+      "shortTitle": {
+        "alternatives": [],
+        "key": "Second"
+      },
+      "systemImageName": "2.circle"
+    },
+    {
+      "actionIdentifier": "OpenBook",
+      "availabilityAnnotations": {
+        "LNPlatformNameIOS": {
+          "introducedVersion": "18.2"
+        },
+        "LNPlatformNameWildcard": {
+          "introducedVersion": "*"
+        }
+      },
+      "phraseTemplates": [
+        {
+          "alternatives": [],
+          "key": "Third ${applicationName}"
+        }
+      ],
+      "shortTitle": {
+        "alternatives": [],
+        "key": "Third"
+      },
+      "systemImageName": "3.circle"
+    },
+    {
+      "actionIdentifier": "OpenBook",
+      "availabilityAnnotations": {
+        "LNPlatformNameIOS": {
+          "introducedVersion": "18.4"
+        },
+        "LNPlatformNameWATCHOS": {
+          "introducedVersion": "11.4"
+        },
+        "LNPlatformNameWildcard": {
+          "introducedVersion": "*"
+        }
+      },
+      "phraseTemplates": [
+        {
+          "alternatives": [],
+          "key": "Fourth ${applicationName}"
+        },
+        {
+          "alternatives": [],
+          "key": "Plain ${applicationName} ${paper}"
+        }
+      ],
+      "shortTitle": {
+        "alternatives": [],
+        "key": "Fourth"
+      },
+      "systemImageName": "4.circle"
+    }
+  ],
+  "entities": {
+    "Page": {
+      "assistantDefinedSchemas": [],
+      "availabilityAnnotations": {
+        "LNPlatformNameWildcard": {
+          "introducedVersion": "*"
+        }
+      },
+      "defaultQueryIdentifier": "m.Pages",
+      "displayTypeName": {
+        "alternatives": [],
+        "key": "Page"
+      },
+      "effectiveBundleIdentifiers": [],
+      "entitySyncMetadata": {
+        "entitySyncType": 0
+      },
+      "fullyQualifiedTypeName": "m.Page",
+      "mangledTypeName": "1m4PageV",
+      "mangledTypeNameByBundleIdentifier": {},
+      "properties": [],
+      "requiredCapabilities": [],
+      "systemProtocolMetadata": [],
+      "systemProtocolMetadataV2": [],
+      "transient": false,
+      "typeName": "Page",
+      "typeSpecificMetadata": [],
+      "visibilityMetadata": {
+        "assistantOnly": false,
+        "isDiscoverable": true
+      }
+    }
+  },
+  "enums": [
+    {
+      "assistantDefinedSchemas": [],
+      "availabilityAnnotations": {
+        "LNPlatformNameWildcard": {
+          "introducedVersion": "*"
+        }
+      },
+      "cases": [
+        {
+          "displayRepresentation": {
+            "title": {
+              "alternatives": [],
+              "key": "White"
+            }
+          },
+          "identifier": "white"
+        },
+        {
+          "displayRepresentation": {
+            "title": {
+              "alternatives": [],
+              "key": "Blue"
+            }
+          },
+          "identifier": "blue"
+        }
+      ],
+      "displayTypeName": {
+        "alternatives": [],
+        "key": "Paper"
+      },
+      "effectiveBundleIdentifiers": [],
+      "fullyQualifiedTypeName": "m.Paper",
+      "identifier": "Paper",
+      "isSystem": false,
+      "mangledTypeName": "1m5PaperO",
+      "mangledTypeNameByBundleIdentifier": {},
+      "systemProtocolMetadata": [],
+      "visibilityMetadata": {
+        "assistantOnly": false,
+        "isDiscoverable": true
+      }
+    }
+  ],
+  "generator": {
+    "name": "xcode-tools",
+    "version": "27B52"
+  },
+  "negativePhrases": [
+    {
+      "phrase": {
+        "alternatives": [],
+        "key": "Close ${applicationName}"
+      }
+    },
+    {
+      "phrase": {
+        "alternatives": [],
+        "key": "Burn it"
+      }
+    }
+  ],
+  "queries": {
+    "Pages": {
+      "availabilityAnnotations": {
+        "LNPlatformNameWildcard": {
+          "introducedVersion": "*"
+        }
+      },
+      "capabilities": 66,
+      "defaultQueryForEntity": true,
+      "effectiveBundleIdentifiers": [],
+      "entityType": "Page",
+      "fullyQualifiedIdentifier": "m.Pages",
+      "identifier": "Pages",
+      "mangledTypeName": "1m5PagesV",
+      "mangledTypeNameByBundleIdentifier": {},
+      "parameters": [],
+      "queryType": "Pages",
+      "resultValueType": {
+        "entity": {
+          "wrapper": {
+            "typeName": "Page"
+          }
+        }
+      },
+      "sortingOptions": [],
+      "visibilityMetadata": {
+        "assistantOnly": false,
+        "isDiscoverable": true
+      }
+    }
+  },
+  "shortcutTileColor": 8,
+  "version": 1
+}

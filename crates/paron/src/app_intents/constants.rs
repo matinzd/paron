@@ -370,7 +370,8 @@ impl<'a> Constant<'a> {
     }
 
     /// The same, each with the systems of the `if #available` that it is in. An `if` in another one
-    /// is not in the values of the compiler.
+    /// is not in the values of the compiler. The code can also have an array in the place of the
+    /// braces.
     pub(super) fn guarded_members(self) -> Option<Vec<(Self, &'a [Value])>> {
         let all = list(&self.0["value"], "members").iter();
         let all = all.flat_map(|it| {
@@ -381,7 +382,11 @@ impl<'a> Constant<'a> {
             let systems = list(it, "availabilityAttributes");
             one.into_iter().chain(inner).map(move |it| (it, systems))
         });
-        (self.kind() == "Builder").then(|| all.collect())
+        match self.kind() {
+            "Builder" => Some(all.collect()),
+            "Array" => Some(self.elements()?.map(|it| (it, &[][..])).collect()),
+            _ => None,
+        }
     }
 
     /// An argument of a call, also when the compiler does not know its value.

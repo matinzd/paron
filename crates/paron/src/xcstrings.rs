@@ -126,7 +126,7 @@ pub fn compile(text: &str, table: &str, languages: &[&str]) -> Result<Compiled, 
             if let Some(set) =
                 set.map_err(|error| format!("the '{key}' entry in {language}: {error}"))?
             {
-                if !is_in_code(entry, language, localization) {
+                if !set.is_empty() && !is_in_code(entry, language, localization) {
                     let texts = set.into_iter().enumerate();
                     let texts = texts.map(|(index, it)| (format!("#!SET#!_{key}[{index}]"), it));
                     let entries = plain.entry(language.to_string()).or_default();
@@ -210,19 +210,22 @@ fn string_set(localization: &Json) -> Result<Option<Vec<String>>, String> {
     values.collect::<Result<_, _>>().map(Some)
 }
 
-/// The texts of a key in one language, without the ones that vary.
+/// The texts of a key in one language, without the ones that vary. It is an error when there is
+/// nothing at all.
 pub(crate) fn texts(localization: &Json) -> Result<Vec<String>, String> {
     if let Some(set) = string_set(localization)? {
         return Ok(set);
     }
-    let text = localization
-        .get("stringUnit")
-        .and_then(|it| it.get("value"));
-    Ok(text
-        .and_then(Json::as_str)
-        .map(str::to_string)
-        .into_iter()
-        .collect())
+    let Some(unit) = localization.get("stringUnit") else {
+        let has_others = localization.get("variations").is_some();
+        return has_others
+            .then(Vec::new)
+            .ok_or_else(|| "there is no text".into());
+    };
+    match unit.get("value") {
+        Some(Json::String(text)) => Ok(vec![text.clone()]),
+        _ => Err("the text has no value".into()),
+    }
 }
 
 /// Quote a `.strings` key or value. `.strings` accepts quoted strings, which is

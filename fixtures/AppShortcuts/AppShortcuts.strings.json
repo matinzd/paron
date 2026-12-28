@@ -7,6 +7,13 @@
     "status": "error"
   },
   {
+    "key": "Bare",
+    "line": 14,
+    "message": "This phrase is not used in any App Shortcut or as a Negative Phrase",
+    "path": "AppShortcuts.strings",
+    "status": "warning"
+  },
+  {
     "key": "Close ${applicationName}",
     "line": 8,
     "message": "Invalid negative phrase, found parameter named 'page'",
@@ -17,6 +24,13 @@
     "key": "Old ${applicationName}",
     "line": 4,
     "message": "Parameter named page not found in OpenBook",
+    "path": "AppShortcuts.strings",
+    "status": "error"
+  },
+  {
+    "key": "Open ${applicationName}",
+    "line": 2,
+    "message": "Every App Shortcut utterance should contain '${applicationName}'",
     "path": "AppShortcuts.strings",
     "status": "error"
   },

@@ -206,6 +206,7 @@ fn a_mistake_has_the_message_of_apples_tool() {
         ("EntityErrors", "17.0"),
         ("Errors", "17.0"),
         ("ModeErrors", "26.0"),
+        ("OptionErrors", "18.0"),
         ("PhraseErrors", "18.0"),
         ("ProviderErrors", "18.0"),
         ("ShortcutErrors", "18.0"),

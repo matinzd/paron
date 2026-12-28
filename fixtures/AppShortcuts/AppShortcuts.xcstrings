@@ -59,6 +59,38 @@
         }
       }
     },
+    "Say \"Hello\"" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sag es"
+          }
+        }
+      }
+    },
+    "Third ${applicationName}" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drittens ${applicationName}"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Third"
+          }
+        },
+        "fr" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : []
+          }
+        }
+      }
+    },
     "Unknown" : {
       "localizations" : {
         "de" : {
