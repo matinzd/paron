@@ -1312,21 +1312,20 @@ impl Decimal {
         let digits = text.trim_start_matches(['-', '+']);
         let (digits, power) = digits.split_once(['e', 'E']).unwrap_or((digits, "0"));
         let (whole, fraction) = digits.split_once('.').unwrap_or((digits, ""));
-        let exponent = power.parse::<i128>().ok();
-        let exponent = exponent.and_then(|it| it.checked_sub(fraction.len() as i128));
-        let Some(mut exponent) = exponent else {
-            return Some(nothing);
-        };
         let mut all = format!("{whole}{fraction}");
+        let count = all.len();
         // The digits that do not fit are cut off.
         let mut mantissa = all.parse::<u128>();
         while mantissa.is_err() {
-            exponent += 1;
             all.pop();
             mantissa = all.parse();
         }
         let mut mantissa = mantissa.ok()?;
-        let Ok(mut exponent) = i8::try_from(exponent) else {
+        // As in Xcode, the exponent must fit without the power too.
+        let places = i8::try_from((count - all.len()) as i64 - fraction.len() as i64);
+        let exponent = places.ok().zip(power.parse::<i16>().ok());
+        let exponent = exponent.and_then(|(places, power)| power.checked_add(places.into()));
+        let Some(mut exponent) = exponent.and_then(|it| i8::try_from(it).ok()) else {
             return Some(nothing);
         };
         if mantissa == 0 {

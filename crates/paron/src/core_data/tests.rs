@@ -325,6 +325,12 @@ fn a_decimal_with_many_digits_is_cut() {
             -128,
         ),
         (format!("0.{}", &zeros[2..]), 0, -128),
+        (format!("0.{}1e100", &zeros[3..]), 1, -28),
+        (
+            format!("{}e-200", "1".repeat(166)),
+            10_u128.pow(38) / 9 * 10 + 1,
+            -73,
+        ),
     ] {
         let number = super::model::Decimal::read(&text).unwrap();
         let read = (number.mantissa, number.exponent, number.is_negative);
@@ -334,6 +340,9 @@ fn a_decimal_with_many_digits_is_cut() {
         format!("0.{zeros}"),
         format!("1{zeros}{zeros}"),
         "1.0e-128".to_string(),
+        format!("0.{}1e100", &zeros[2..]),
+        format!("{}e-200", "1".repeat(167)),
+        format!("{}e{}", "1".repeat(40), i128::MAX),
     ] {
         let number = super::model::Decimal::read(&text).unwrap();
         let read = (number.mantissa, number.exponent, number.is_negative);
