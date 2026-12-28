@@ -188,15 +188,18 @@ fn run_test_command(args: &[String]) -> i32 {
     };
 
     match paron::test_runner::run_bundle(&agent, &device, &bundle) {
-        Ok(summary) => {
-            println!("{}", summary.output.trim_end());
-            if summary.passed() {
-                println!("\n{} test(s) passed.", summary.executed);
+        Ok(run) => {
+            println!("{}", run.output.trim_end());
+            if let Some(reason) = run.broken() {
+                eprintln!("\nparon test: {reason}");
+                1
+            } else if run.passed() {
+                println!("\n{} test(s) passed.", run.executed);
                 0
             } else {
                 println!(
                     "\n{} test(s) executed, {} failed.",
-                    summary.executed, summary.failures
+                    run.executed, run.failures
                 );
                 1
             }
