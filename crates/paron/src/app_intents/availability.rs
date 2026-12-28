@@ -12,6 +12,12 @@ fn major_and_minor(version: &str) -> Option<(u32, u32)> {
     parts.next().is_none().then_some((major, minor))
 }
 
+/// Whether the oldest iOS of the app is this version or a later one.
+pub(super) fn is_at_least(minimum_os: &str, version: (u32, u32)) -> bool {
+    let mut parts = minimum_os.split('.').map(|it| it.parse().unwrap_or(0));
+    (parts.next().unwrap_or(0), parts.next().unwrap_or(0)) >= version
+}
+
 /// Whether the oldest iOS of the app does not have a type.
 fn is_newer(introduced: Option<&str>, minimum_os: &str) -> bool {
     // Apple's tool compares the two as decimal numbers: 17.10 is 17.1, and with 16.6.1 no type is

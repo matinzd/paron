@@ -55,17 +55,12 @@ struct WithSummary: AppIntent {
     static let title: LocalizedStringResource = "With a summary"
     @Parameter(title: "Text") var text: String
     static var parameterSummary: some ParameterSummary {
-        When(widgetFamily: .equalTo, .systemSmall) {
+        When(widgetFamily: .oneOf, [.accessoryCorner]) {
             Summary("Small \(\.$text)")
         } otherwise: {
             Summary("Large \(\.$text)")
         }
     }
-    func perform() async throws -> some IntentResult { .result() }
-}
-
-struct Plays: AudioPlaybackIntent {
-    static let title: LocalizedStringResource = "Plays"
     func perform() async throws -> some IntentResult { .result() }
 }
 

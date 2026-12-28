@@ -7,18 +7,7 @@ use super::constants::{Constant, Property, Type, Wrapper};
 use super::entities::query;
 use super::known::{Known, OPTIONS};
 use super::types::{Kind, ValueType, decimal, integer, is_nested, metadata};
-use super::{Problem, Target, display, names, not_generic, summary, unsupported, wrong};
-
-/// The protocols that add nothing to the description.
-const PLAIN_PROTOCOLS: [&str; 4] = [
-    "AppIntent",
-    "PersistentlyIdentifiable",
-    "SystemIntent",
-    "_SupportsAppDependencies",
-];
-
-/// An intent that opens the app while it runs.
-const CONTINUES_IN_APP: &str = "com.apple.link.systemProtocol.ForegroundContinuable";
+use super::{Problem, Target, display, names, not_generic, protocols, summary, unsupported, wrong};
 
 /// The sentence with the parameters, if the code has one.
 pub(super) fn add_summary(out: &mut Value, it: Type<'_>, known: &Known<'_>) -> Result<(), Problem> {
@@ -34,21 +23,19 @@ pub(super) fn describe<'a>(
     target: Target<'_>,
     known: &Known<'_>,
 ) -> Result<(&'a str, Value), Problem> {
-    if let Some(other) = it.protocols().find(|it| !PLAIN_PROTOCOLS.contains(it)) {
-        return unsupported(format!("the protocol {other} is not supported"));
-    }
     not_generic(it)?;
     let identifier = it.identifier_of_intent()?;
-    let flag = |name: &str| match it.property(name) {
-        Some(property) => property.read(Constant::boolean).map(Some),
-        None => Ok(None),
+    let is_discoverable = match it.property("isDiscoverable") {
+        Some(property) => property.read(Constant::boolean)?,
+        None => !it.conforms_to("SnippetIntent"),
     };
-    let is_discoverable = flag("isDiscoverable")?.unwrap_or(true);
-    let opens_app = flag("openAppWhenRun")?;
-    let modes = match it.property("supportedModes") {
-        Some(property) => property.read(modes)?,
-        None if opens_app == Some(true) => FOREGROUND,
-        None => BACKGROUND,
+    let opens_app = protocols::opens_app(it)?;
+    let modes = match (it.property("supportedModes"), opens_app) {
+        (Some(property), _) => property.read(modes)?,
+        (None, true) if protocols::continues_in_app(it) => FOREGROUND_LATER,
+        (None, false) if protocols::continues_in_app(it) => FOREGROUND_IF_NEEDED,
+        (None, true) => FOREGROUND,
+        (None, false) => BACKGROUND,
     };
     let policy = it.property("authenticationPolicy");
     let mut parameters = Vec::new();
@@ -59,7 +46,11 @@ pub(super) fn describe<'a>(
         };
         match wrapper.name() {
             "IntentParameter" => {
-                parameters.push(property.read(|_| parameter(property, wrapper, known))?);
+                let has_default = wrapper.arguments().any(|it| it.0 == "default");
+                parameters.push(property.read(|_| {
+                    protocols::check_parameter(it, property, has_default, target)?;
+                    parameter(property, wrapper, known)
+                })?);
             }
             // The app gives itself the value.
             "AppDependency" => {}
@@ -97,18 +88,17 @@ pub(super) fn describe<'a>(
         "presentationStyle": 0,
         "requiredCapabilities": [],
         "supportedModes": modes,
-        "systemProtocolMetadata": [],
-        "systemProtocolMetadataV2": [],
-        "systemProtocols": [],
         "title": title.read(Constant::localized)?,
         "typeSpecificMetadata": [],
         "visibilityMetadata": { "assistantOnly": false, "isDiscoverable": is_discoverable },
     });
-    if modes & (FOREGROUND_LATER | FOREGROUND_IF_NEEDED) != 0 {
-        let metadata = json!([CONTINUES_IN_APP, { "empty": {} }]);
-        out["systemProtocolMetadata"] = metadata.clone();
-        out["systemProtocolMetadataV2"] = metadata;
-        out["systemProtocols"] = json!([CONTINUES_IN_APP]);
+    let continues_in_app = modes & (FOREGROUND_LATER | FOREGROUND_IF_NEEDED) != 0;
+    protocols::add(&mut out, it, continues_in_app, target)?;
+    if let Some(name) = it.old_class()? {
+        out["customIntentClassName"] = json!(name);
+    }
+    if it.conforms_to("DeprecatedAppIntent") {
+        out["deprecationMetadata"] = protocols::deprecation(it, known)?;
     }
     if let Some(text) = display::description(it, "description")? {
         out["descriptionMetadata"] = text;
@@ -181,6 +171,15 @@ fn add_result(out: &mut Value, it: Type<'_>, known: &Known<'_>) -> Result<(), Pr
     let Some(result) = it.associated("PerformResult") else {
         return unsupported("the compiler does not say what perform() returns");
     };
+    // The system never runs an intent that is only the settings of a widget.
+    if result.name() == "Swift.Never" {
+        out["outputFlags"] = json!(8);
+        // The system opens the address of such an intent, so it needs no perform().
+        if !it.conforms_to("URLRepresentableIntent") {
+            out["isDiscoverable"] = json!(false);
+        }
+        return Ok(());
+    }
     let mut flags = 0;
     if !result.name().starts_with("some ") && result.name() != NOTHING {
         return unsupported(format!(
@@ -194,6 +193,7 @@ fn add_result(out: &mut Value, it: Type<'_>, known: &Known<'_>) -> Result<(), Pr
             Some("OpensIntent") => 1,
             Some("ShowsSnippetView") => 2,
             Some("ProvidesDialog") => 4,
+            Some("ShowsSnippetIntent") => 32,
             _ => {
                 return unsupported(format!(
                     "perform() returns {protocol}, which is not supported"
@@ -238,6 +238,11 @@ fn parameter(
     if let Kind::Entity { query, .. } = of.kind {
         out["dynamicOptionsSupport"] = json!(known.options(query));
     }
+    if wrapper.has_unknown("size") {
+        return wrong(
+            "Expected a dictionary literal or direct initialization of 'IntentCollectionSize'",
+        );
+    }
     let mut capabilities = 0;
     let mut details = Map::new();
     for (label, value) in wrapper.arguments() {
@@ -251,6 +256,10 @@ fn parameter(
                 }
             }
             "inclusiveRange" => add_range(&mut details, value)?,
+            "size" => {
+                let sizes = json!({ "collectionSizes": { "sizes": sizes(value)? } });
+                details.insert("LNValueTypeMetadataKeyCollectionSizes".into(), sizes);
+            }
             "controlStyle" => {
                 let style = number_of(value, &["stepper", "field", "slider"], label)?;
                 details.insert(
@@ -322,6 +331,42 @@ fn find_query<'a>(value: Constant<'a>, known: &Known<'_>) -> Result<&'a str, Pro
         return Ok(name);
     }
     unsupported(format!("the query {name} is not supported"))
+}
+
+/// `size: 3`, or `size: [.systemSmall: 2, .systemLarge: 6]` for each size of a widget.
+fn sizes(value: Constant<'_>) -> Result<Value, Problem> {
+    let Some(entries) = value.entries() else {
+        return Ok(json!({ "*": size(value)? }));
+    };
+    let sizes = entries.map(|(family, value)| match family.case() {
+        Some(name) => Ok((name.to_string(), size(value)?)),
+        None => unsupported("a size for a widget that is not a case is not supported"),
+    });
+    sizes.collect::<Result<Map<_, _>, _>>().map(Value::Object)
+}
+
+/// `3`, or `IntentCollectionSize(min: 1, max: 3)`.
+fn size(value: Constant<'_>) -> Result<Value, Problem> {
+    if let Some(text) = value.literal() {
+        return match text.parse::<i64>() {
+            Ok(exactly) => Ok(json!({ "min": exactly, "max": exactly })),
+            Err(_) => wrong(format!("Expected an Int literal, but got '{text}'")),
+        };
+    }
+    if value.made_type() != Some("AppIntents.IntentCollectionSize") {
+        return wrong(
+            "Expected an Int literal, or direct initialization of 'IntentCollectionSize'",
+        );
+    }
+    let argument = |name: &str| {
+        let value = value.arguments().find(|it| it.0 == name)?.1;
+        value.literal()?.parse::<i64>().ok()
+    };
+    let exactly = argument("exactly");
+    match (argument("min").or(exactly), argument("max").or(exactly)) {
+        (Some(min), Some(max)) => Ok(json!({ "min": min, "max": max })),
+        _ => wrong("Expected 'min' and 'max' parameters, or 'exactly' parameter to be defined"),
+    }
 }
 
 /// `inclusiveRange: (1, 9)`.

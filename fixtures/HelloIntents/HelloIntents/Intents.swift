@@ -113,6 +113,17 @@ struct AddNote: AppIntent {
     }
 }
 
+struct OpenNote: OpenIntent {
+    static let title: LocalizedStringResource = "Open a Note"
+
+    @Parameter(title: "Note") var target: Note
+
+    func perform() async throws -> some IntentResult {
+        UserDefaults.standard.set(target.text, forKey: "opened")
+        return .result()
+    }
+}
+
 struct ShowNotes: AppIntent {
     static let title: LocalizedStringResource = "Show the Notes"
     static let openAppWhenRun = true
