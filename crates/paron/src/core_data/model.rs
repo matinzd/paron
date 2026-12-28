@@ -330,7 +330,7 @@ impl Model {
         }
         let is_for_cloud = is_yes(&document, "usedWithCloudKit");
         model.check_for_cloud(is_for_cloud, &for_cloud)?;
-        model.warn_about_unused_defaults(is_for_cloud || !for_cloud.is_empty());
+        model.warn_about_unused_defaults(is_for_cloud, &for_cloud);
         model.warn_about_unknown(&document, "");
         Ok(model)
     }
@@ -702,9 +702,15 @@ impl Model {
         Ok(())
     }
 
-    fn warn_about_unused_defaults(&mut self, is_for_cloud: bool) {
+    fn warn_about_unused_defaults(
+        &mut self,
+        is_all_for_cloud: bool,
+        configurations: &[(String, Vec<usize>)],
+    ) {
         let mut places = Vec::new();
-        for entity in &self.entities {
+        for (index, entity) in self.entities.iter().enumerate() {
+            let is_for_cloud =
+                is_all_for_cloud || configurations.iter().any(|it| it.1.contains(&index));
             for property in &entity.properties {
                 let Content::Attribute(it) = &property.content else {
                     continue;
@@ -912,9 +918,9 @@ pub(super) struct InFinder {
     parts: Vec<Part>,
     /// The accents after each part, by their place in [`ACCENTS`].
     accents: Vec<Vec<(usize, char)>>,
-    /// Whether each part is a capital, or another form of a letter. For a number, how many digits it
-    /// has: the one with more zeros in front of it is later.
-    forms: Vec<(usize, Form)>,
+    /// Whether each part is a capital, or another form of a letter. For a number, also how many
+    /// digits it has: the one with more zeros in front of it is later.
+    forms: Vec<(Form, usize)>,
     name: String,
 }
 
@@ -977,7 +983,7 @@ pub(super) fn as_in_finder(name: &str) -> InFinder {
             let part = match (simple.to_digit(10), key.parts.last_mut()) {
                 (Some(digit), Some(Part::Number(number))) if is_in_number => {
                     *number = number.saturating_mul(10).saturating_add(digit.into());
-                    if let Some((digits, _)) = key.forms.last_mut() {
+                    if let Some((_, digits)) = key.forms.last_mut() {
                         *digits += 1;
                     }
                     continue;
@@ -1002,7 +1008,7 @@ pub(super) fn as_in_finder(name: &str) -> InFinder {
                 _ if letter == simple => Form::Small,
                 _ => Form::Other,
             };
-            key.forms.push((1, form));
+            key.forms.push((form, 1));
         }
     }
     key
@@ -1287,7 +1293,7 @@ impl AttributeKind {
 impl Decimal {
     /// Read a number such as `-12.50` or `1.5e-3`. The mantissa has no zeros at its end, unless the
     /// exponent would be too large.
-    fn read(text: &str) -> Option<Self> {
+    pub(super) fn read(text: &str) -> Option<Self> {
         let text = text.trim();
         // This is how the system writes that it is no number.
         let nothing = Self {
@@ -1308,11 +1314,22 @@ impl Decimal {
         let (whole, fraction) = digits.split_once('.').unwrap_or((digits, ""));
         let exponent = power.parse::<i128>().ok();
         let exponent = exponent.and_then(|it| it.checked_sub(fraction.len() as i128));
-        let Some(mut exponent) = exponent.and_then(|it| i8::try_from(it).ok()) else {
+        let Some(mut exponent) = exponent else {
             return Some(nothing);
         };
         let mut all = format!("{whole}{fraction}");
-        if all.bytes().all(|it| it == b'0') {
+        // The digits that do not fit are cut off.
+        let mut mantissa = all.parse::<u128>();
+        while mantissa.is_err() {
+            exponent += 1;
+            all.pop();
+            mantissa = all.parse();
+        }
+        let mut mantissa = mantissa.ok()?;
+        let Ok(mut exponent) = i8::try_from(exponent) else {
+            return Some(nothing);
+        };
+        if mantissa == 0 {
             // A zero keeps its places, but not its sign.
             return Some(Self {
                 mantissa: 0,
@@ -1320,17 +1337,6 @@ impl Decimal {
                 is_negative: false,
             });
         }
-        // The digits that do not fit are cut off.
-        let mut mantissa = all.parse::<u128>();
-        while mantissa.is_err() {
-            let Some(larger) = exponent.checked_add(1) else {
-                return Some(nothing);
-            };
-            exponent = larger;
-            all.pop();
-            mantissa = all.parse();
-        }
-        let mut mantissa = mantissa.ok()?;
         while mantissa % 10 == 0 && exponent < i8::MAX {
             mantissa /= 10;
             exponent += 1;

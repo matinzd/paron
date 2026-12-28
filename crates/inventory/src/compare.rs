@@ -94,8 +94,8 @@ pub fn shows(picture: &Path) -> Result<(), String> {
 /// Whether a screen has one colour, without the bar with the clock and the line at the bottom. An app
 /// can have a text directly below the bar.
 fn is_empty(screen: &Png) -> bool {
-    let part = screen.pixels.len() / 14;
-    let app = &screen.pixels[part..screen.pixels.len() - part];
+    let all = screen.pixels.len();
+    let app = &screen.pixels[all / 14..all - all / 25];
     app.iter().all(|pixel| *pixel == app[0])
 }
 

@@ -291,10 +291,60 @@ fn a_store_in_cloud_kit_needs_default_values() {
     }
 }
 
+/// The text of a `UUID` is only for CloudKit, so it does nothing in another configuration.
+#[test]
+fn a_default_value_that_nothing_uses_gives_a_warning() {
+    let attribute = r#"<attribute name="y" attributeType="UUID"
+        defaultValueString="E621E1F8-C36C-495A-93FC-0C247A3E6E5F"/>"#;
+    let others = format!(
+        r#"{attribute}</entity><entity name="B">{attribute}</entity>
+        <configuration name="Cloud" usedWithCloudKit="YES"><memberEntity name="B"/></configuration>
+        <entity name="C">"#
+    );
+    let source = model("unused_default", &others);
+    let warnings = check(&source, "App", Quiet::default()).unwrap();
+    let [warning] = warnings.as_slice() else {
+        panic!("{warnings:?}");
+    };
+    let message = "A.y: a default value is not used for this type";
+    assert!(warning.contains(message), "{warning}");
+    fs::remove_dir_all(source.parent().unwrap()).unwrap();
+}
+
+/// The numbers are the ones that `momc` of Xcode 27.2 writes.
+#[test]
+fn a_decimal_with_many_digits_is_cut() {
+    let zeros = "0".repeat(130);
+    let nines = "9".repeat(60);
+    for (text, mantissa, exponent) in [
+        (format!("1.{zeros}"), 1, 0),
+        (format!("{nines}e100"), 10_u128.pow(38) - 1, 122),
+        (
+            format!("1.{}e-90", "1234567890".repeat(4)),
+            112_345_678_901_234_567_890_123_456_789_012_345_678,
+            -128,
+        ),
+        (format!("0.{}", &zeros[2..]), 0, -128),
+    ] {
+        let number = super::model::Decimal::read(&text).unwrap();
+        let read = (number.mantissa, number.exponent, number.is_negative);
+        assert_eq!(read, (mantissa, exponent, false), "{text}");
+    }
+    for text in [
+        format!("0.{zeros}"),
+        format!("1{zeros}{zeros}"),
+        "1.0e-128".to_string(),
+    ] {
+        let number = super::model::Decimal::read(&text).unwrap();
+        let read = (number.mantissa, number.exponent, number.is_negative);
+        assert_eq!(read, (0, 0, true), "{text}");
+    }
+}
+
 /// The order is the one of `localizedStandardCompare`, which `momc` uses.
 #[test]
 fn names_are_in_the_order_of_the_finder() {
-    let names = "_x a__b a_1A a_01a a_1b a_2 a_b a_B a1 a2 a02 a002 A2 A02 a2a a2b A2b a3 a4 a４ a10 A10 a① a½ a² \
+    let names = "_x a__b a_1A a_01a a_1b a_2 a_b a_B a1 a2 a02 a002 A2 A02 a2a a2b A2b a3 a4 a04 a４ a10 A10 a① a½ a² \
                  a²a aa aA aå aÅ aae aæ aaf aaz ab aB ab_ ad ađ ae aE aé aeá aéa af afi aﬁ afj ai \
                  al ał am ao aø aoe aœ aoz ap ass aß ast az aþ aα aд a漢 ea éa eb foo fOo Foo FOO foó foò \
                  fooe fooE fooé fooÉ ha ħa hb x_";
