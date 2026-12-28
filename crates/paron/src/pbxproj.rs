@@ -346,8 +346,7 @@ impl PbxProject {
             .get(&config_list_id)
             .ok_or(ResolveError::MissingObject(config_list_id))?;
 
-        // As in Xcode, a target without this configuration, and without the one of the project, has
-        // no settings of its own.
+        // As in Xcode, the one of the project counts for a target without this one.
         let wanted = config_name;
         let config_name = &self.configuration_or_default(wanted);
         let mut names = [wanted, config_name].into_iter();
@@ -412,6 +411,11 @@ impl PbxProject {
             }
             for (key, value) in own_settings(configuration) {
                 assignments.push(key, &value, config_name, scope);
+            }
+        }
+        if target_config.is_none() {
+            for (key, value) in settings_of_missing(config_name, &name) {
+                assignments.push(key, value, config_name, scope);
             }
         }
         let developer_dir = developer_directory().unwrap_or_default();
@@ -515,6 +519,27 @@ impl std::fmt::Display for ResolveError {
 impl std::error::Error for ResolveError {}
 
 /// Find a configuration ID by name within an `XCConfigurationList`.
+/// The settings that Xcode 27.2 gives to a target for a configuration that only its project has.
+pub(crate) fn settings_of_missing<'a>(
+    configuration: &str,
+    target: &'a str,
+) -> Vec<(&'static str, &'a str)> {
+    let mut settings = match configuration {
+        "Debug" => vec![
+            ("COPY_PHASE_STRIP", "NO"),
+            ("GCC_DYNAMIC_NO_PIC", "NO"),
+            ("GCC_OPTIMIZATION_LEVEL", "0"),
+        ],
+        "Release" => vec![
+            ("COPY_PHASE_STRIP", "YES"),
+            ("DEBUG_INFORMATION_FORMAT", "dwarf-with-dsym"),
+        ],
+        _ => Vec::new(),
+    };
+    settings.push(("PRODUCT_NAME", target));
+    settings
+}
+
 fn find_config<'a>(
     objects: &BTreeMap<String, PbxObject>,
     config_list: &'a PbxObject,
@@ -889,7 +914,7 @@ mod resolver_coverage {
 
     /// As with Xcode 27.2.
     #[test]
-    fn a_target_without_the_configuration_has_the_settings_of_the_project() {
+    fn a_target_without_the_configuration_has_the_settings_that_xcode_gives_it() {
         let text = r#"{ objects = {
             A1 = {isa = PBXProject; targets = (T1); buildConfigurationList = L1; };
             L1 = {isa = XCConfigurationList; buildConfigurations = (C1); };
@@ -916,7 +941,12 @@ mod resolver_coverage {
                 .expect("resolves");
             assert_eq!(settings.text("V"), expected);
             assert_eq!(settings.text("CONFIGURATION"), "Debug");
+            let is_missing = expected == "project";
+            assert_eq!(settings.text("COPY_PHASE_STRIP") == "NO", is_missing);
         }
+        let of = |name| settings_of_missing(name, "App");
+        assert_eq!(of("Own"), [("PRODUCT_NAME", "App")]);
+        assert_eq!(of("Release")[0], ("COPY_PHASE_STRIP", "YES"));
     }
 
     #[test]

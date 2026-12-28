@@ -18,7 +18,7 @@ use crate::formats::plist::Plist;
 use crate::formats::xml::Element;
 use crate::pbxproj::{
     PbxObject, PbxProject, files_in_other_case, is_swift_package, list_folder, other_name,
-    plist_to_setting_string, settings_of, strings_of, subfolder,
+    plist_to_setting_string, settings_of, settings_of_missing, strings_of, subfolder,
 };
 use crate::settings::{on_disk, split_words};
 use crate::xcproj;
@@ -670,14 +670,15 @@ impl<'a> Writer<'a> {
             }
         };
         let (mut configurations, default) = self.configurations(target)?;
-        // Swift Build takes another one of the target when it does not have the one of the build.
-        // With Xcode, such a target has only the settings of the project.
+        // Without this, Swift Build takes another one of the target. Xcode does it too.
         for missing in self.project().configuration_names() {
             if !configurations.iter().any(|it| it["name"] == *missing) {
+                let settings = settings_of_missing(&missing, &name).into_iter();
+                let settings = settings.map(|(name, value)| (name.to_string(), json!(value)));
                 configurations.push(json!({
                     "guid": self.guid(&format!("{}/{missing}", target.id)),
                     "name": missing,
-                    "buildSettings": {},
+                    "buildSettings": settings.collect::<Map<_, _>>(),
                 }));
             }
         }
@@ -1796,16 +1797,16 @@ mod tests {
         }
     }
 
-    /// Each target has the configurations of its project, also without settings.
+    /// As Xcode 27.2 describes it.
     #[test]
-    fn a_target_without_a_configuration_has_an_empty_one() {
+    fn a_target_has_the_configurations_of_its_project() {
         let project = project_with(
             "no_configuration",
             r#"P = {isa = PBXProject; mainGroup = G; targets = (T); buildConfigurationList = L0; };
             G = {isa = PBXGroup; children = (); sourceTree = "<group>"; };
             T = {isa = PBXAggregateTarget; name = All; buildConfigurationList = L; };
             L0 = {isa = XCConfigurationList; buildConfigurations = (C0); };
-            C0 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {}; };
+            C0 = {isa = XCBuildConfiguration; name = Release; buildSettings = {}; };
             L = {isa = XCConfigurationList; buildConfigurations = (C); };
             C = {isa = XCBuildConfiguration; name = Own; buildSettings = {V = own; }; };"#,
             &[],
@@ -1817,7 +1818,14 @@ mod tests {
         let all: Vec<_> = all.map(|it| (&it["name"], &it["buildSettings"])).collect();
         let expected = [
             (&json!("Own"), &json!({"V": "own"})),
-            (&json!("Debug"), &json!({})),
+            (
+                &json!("Release"),
+                &json!({
+                    "COPY_PHASE_STRIP": "YES",
+                    "DEBUG_INFORMATION_FORMAT": "dwarf-with-dsym",
+                    "PRODUCT_NAME": "All",
+                }),
+            ),
         ];
         assert_eq!(all, expected);
         std::fs::remove_dir_all(project.parent().unwrap()).unwrap();
