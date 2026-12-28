@@ -316,8 +316,8 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     };
     let (mut succeeded, mut log) = run().map_err(failed)?;
     if !succeeded && log.crashed {
-        // On Linux this happens in about one of 300 builds, in the library that waits for
-        // the output of the tools. The next build goes on where this one stopped.
+        // On Linux this happens sometimes, in the library that waits for the output of the tools.
+        // The next build goes on where this one stopped.
         eprintln!("paron: warning: Swift Build crashed, so paron starts it once more");
         (succeeded, log) = run().map_err(failed)?;
         if log.crashed {

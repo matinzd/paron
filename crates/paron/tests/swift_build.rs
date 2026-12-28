@@ -406,7 +406,7 @@ exit 1
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
-/// In about one of 300 builds on Linux, Swift Build crashes while it waits for a tool.
+/// On Linux, Swift Build sometimes crashes while it waits for a tool.
 #[cfg(unix)]
 #[test]
 fn a_crash_of_swift_build_starts_it_once_more() {
