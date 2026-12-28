@@ -38,7 +38,7 @@ apps for the simulator, with `paron` in the place of the tools of Xcode:
 | `HelloPods` | A pod with resources, as a framework in one app and as a static library in another | Both run |
 | `SwiftBuild/Packages` | Three Swift packages, with C code, resources and a dynamic library | Runs |
 | `SwiftBuild/Binaries` | A Swift package with four XCFrameworks: a dynamic framework, a static library in C, one in Swift, and a zip. Also built for a device | Runs |
-| `HelloIntents` | App Intents with parameters, an enum, an entity with its query, summaries, App Shortcuts with German phrases, a framework and a package with intents, and a widget with settings | Runs, Shortcuts runs its intents, Shortcuts and Spotlight show its App Shortcuts, and the widget has its settings |
+| `HelloIntents` | App Intents with parameters, an enum, an entity with its query, properties with a getter, a `@UnionValue`, summaries, App Shortcuts with German phrases, a framework and a package with intents, and a widget with settings | Runs, Shortcuts runs its intents, Shortcuts and Spotlight show its App Shortcuts, and the widget has its settings |
 | `HelloExtension` | A share extension, and entitlements that name the team | Runs, with its keychain group |
 | `HelloTests` | A test bundle | Its tests run |
 
@@ -272,6 +272,7 @@ place of that tool, `paron` does the work (`crates/paron/src/app_intents`).
   opens, deletes, sets, finds or plays something; and one that starts a Live Activity, a sound or a
   workout. The system then offers it in that place.
 * **An enum** has its name, and the titles and pictures of its cases.
+* **A `@UnionValue`** has the types that its value can have, and the names of its cases.
 * **An entity** has its name and its properties, and says if the system can index it or open it by
   its address.
 * **A query** has the entity that it finds, and the properties to search and sort by. Shortcuts makes

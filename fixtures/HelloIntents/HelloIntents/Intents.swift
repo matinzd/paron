@@ -133,6 +133,55 @@ struct ShowNotes: AppIntent {
     func perform() async throws -> some IntentResult { .result() }
 }
 
+/// A new line is a text or a number.
+@available(iOS 27.0, *)
+@UnionValue enum Line {
+    case text(String), number(Int)
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Line"
+    static let caseDisplayRepresentations: [LineCases: DisplayRepresentation] = [
+        .text: "Some Text", .number: "A Number",
+    ]
+}
+
+/// What the notes are like now. Shortcuts reads each property when it needs it.
+@available(iOS 27.0, *)
+struct Statistics: AppEntity {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Statistics"
+    static let defaultQuery = StatisticsQuery()
+
+    var id: String { "all" }
+    @ComputedProperty(title: "Number of Lines") var count: Int { Store.lines.count }
+    @DeferredProperty(title: "Longest Line") var longest: String {
+        get async throws { Store.lines.max { $0.count < $1.count } ?? "" }
+    }
+
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(count) lines") }
+}
+
+@available(iOS 27.0, *)
+struct StatisticsQuery: EntityQuery {
+    func entities(for identifiers: [String]) async throws -> [Statistics] {
+        identifiers.map { _ in Statistics() }
+    }
+}
+
+@available(iOS 27.0, *)
+struct AddLine: AppIntent {
+    static let title: LocalizedStringResource = "Add a Line"
+
+    @Parameter(title: "Line") var line: Line
+
+    static var parameterSummary: some ParameterSummary { Summary("Add \(\.$line)") }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<Statistics> {
+        switch line {
+        case .text(let text): Store.lines.append(text)
+        case .number(let number): Store.lines.append("No. \(number)")
+        }
+        return .result(value: Statistics())
+    }
+}
+
 /// It names the other modules with intents.
 struct NotesPackage: AppIntentsPackage {
     static var includedPackages: [any AppIntentsPackage.Type] { [MoodsPackage.self, QuotesPackage.self] }

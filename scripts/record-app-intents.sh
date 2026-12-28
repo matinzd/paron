@@ -99,7 +99,10 @@ record Shortcuts 18.0 &
 record Summaries 17.0 &
 record System 17.0 18.0 &
 record SystemErrors 18.0 &
+record UnionErrors 27.0 &
+record Unions 27.0 &
 record Unsupported 18.0 &
+record UnsupportedUnions 27.0 &
 # Apple's tool has another rule below 16.0, from 17.2 on, and with a third number.
 record Versions 16.0 15.6 15.6.1 16.6.1 17.0 17.1 17.4 17.10 26.0 &
 wait

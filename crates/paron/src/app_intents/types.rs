@@ -24,6 +24,11 @@ pub(super) enum Kind<'a> {
         /// The full name of its query.
         query: &'a str,
     },
+    /// One of several types.
+    Union {
+        value_type: &'a Value,
+        cases: &'a Enum<'a>,
+    },
 }
 
 /// The type of a parameter or a result, such as `[Int]?`.
@@ -52,13 +57,18 @@ pub(super) fn is_nested(name: &str) -> bool {
 impl<'a> ValueType<'a> {
     pub(super) fn of(name: &str, known: &'a Known<'a>) -> Result<Self, Problem> {
         let value = inside(name, OPTIONAL).unwrap_or(name);
-        let member = inside(value, ARRAY);
-        let kind = member.map_or(value, |it| inside(it, OPTIONAL).unwrap_or(it));
         Ok(Self {
             is_optional: value != name,
-            is_array: member.is_some(),
-            kind: Kind::of(kind, known)?,
+            is_array: inside(value, ARRAY).is_some(),
+            kind: Kind::of(Self::name_of_member(name), known)?,
         })
+    }
+
+    /// The type without `Optional` and `Array`.
+    pub(super) fn name_of_member(name: &str) -> &str {
+        let value = inside(name, OPTIONAL).unwrap_or(name);
+        let member = inside(value, ARRAY);
+        member.map_or(value, |it| inside(it, OPTIONAL).unwrap_or(it))
     }
 
     /// Whether a value of the type with this name can be `nil`.
@@ -88,7 +98,7 @@ impl<'a> ValueType<'a> {
                 .to_vec(),
             Kind::Link => [Kind::Link, Kind::Text].map(Kind::describe).to_vec(),
             Kind::Boolean | Kind::Date => vec![self.kind.describe()],
-            Kind::Search | Kind::Enum(_) | Kind::Entity { .. } => vec![],
+            Kind::Search | Kind::Enum(_) | Kind::Entity { .. } | Kind::Union { .. } => vec![],
         };
         let all = all.into_iter();
         all.map(|it| json!({ "kindValue": 0, "valueType": it }))
@@ -114,6 +124,17 @@ impl<'a> Kind<'a> {
                         identifier: it.identifier()?,
                         query: it.default_query().unwrap_or_default(),
                     }
+                } else if let Some(it) = known.unions.get(name) {
+                    let cases = it.as_ref().and_then(|it| known.enums.get(it.cases));
+                    let (Some(it), Some(cases)) = (it, cases) else {
+                        return unsupported(format!(
+                            "the union {name} has a type that is not supported"
+                        ));
+                    };
+                    Self::Union {
+                        value_type: &it.value_type,
+                        cases,
+                    }
                 } else {
                     return unsupported(format!("the type {name} is not supported"));
                 }
@@ -138,6 +159,7 @@ impl<'a> Kind<'a> {
             Self::Entity { identifier, .. } => {
                 return json!({ "entity": { "wrapper": { "typeName": identifier } } });
             }
+            Self::Union { value_type, .. } => return value_type.clone(),
         };
         json!({ "primitive": { "wrapper": { "typeIdentifier": number } } })
     }

@@ -1,0 +1,35 @@
+7:5: error: Stored properties are not supported for @ComputedProperty, use @Property
+7:5: error: Stored properties are not supported for @ComputedProperty, use @Property
+8:5: error: Stored properties are not supported for @ComputedProperty, use @Property
+8:5: error: Stored properties are not supported for @ComputedProperty, use @Property
+9:5: error: ComputedProperty can only be applied to `var` properties
+9:5: error: ComputedProperty can only be applied to `var` properties
+10:5: error: ComputedProperty error: Unknown failure parsing syntax
+10:5: error: ComputedProperty error: Unknown failure parsing syntax
+11:5: error: ComputedProperty error: Unknown failure parsing '(first, second)'
+11:5: error: ComputedProperty error: Unknown failure parsing '(first, second)'
+12:5: error: Stored properties are not supported for @ComputedProperty, use @Property
+12:5: error: Stored properties are not supported for @ComputedProperty, use @Property
+13:5: error: ComputedProperty can only be applied to variable declarations
+14:5: error: Asynchronous getters are not supported for @ComputedProperty, use @DeferredProperty
+14:5: error: Asynchronous getters are not supported for @ComputedProperty, use @DeferredProperty
+15:5: error: Asynchronous getters are not supported for @ComputedProperty, use @DeferredProperty
+15:5: error: Asynchronous getters are not supported for @ComputedProperty, use @DeferredProperty
+16:5: error: `get throws` is not supported for @ComputedProperty
+16:5: error: `get throws` is not supported for @ComputedProperty
+18:5: error: Stored properties are not supported for @DeferredProperty, use @Property
+18:5: error: Stored properties are not supported for @DeferredProperty, use @Property
+19:5: error: DeferredProperty can only be applied to `var` properties
+19:5: error: DeferredProperty can only be applied to `var` properties
+20:5: error: DeferredProperty error: Unknown failure parsing syntax
+20:5: error: DeferredProperty error: Unknown failure parsing syntax
+21:5: error: DeferredProperty can only be applied to variable declarations
+22:5: error: Synchronous getters are not supported for @DeferredProperty, use @ComputedProperty
+22:5: error: Synchronous getters are not supported for @DeferredProperty, use @ComputedProperty
+23:5: error: Synchronous getters are not supported for @DeferredProperty, use @ComputedProperty
+23:5: error: Synchronous getters are not supported for @DeferredProperty, use @ComputedProperty
+24:5: error: Synchronous getters are not supported for @DeferredProperty, use @ComputedProperty
+24:5: error: Synchronous getters are not supported for @DeferredProperty, use @ComputedProperty
+27:1: error: Internal error in @Unknown: No lexical context found
+30:5: error: Internal error in @Unknown: No lexical context found
+34:5: error: Internal error in @Unknown: No lexical context found

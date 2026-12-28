@@ -46,8 +46,12 @@ pub struct BuildTarget {
 }
 
 /// The plugins, by the name of the module that the SDK gives its macros.
-const PLUGINS: [(&str, &str); 4] = [
+const PLUGINS: [(&str, &str); 5] = [
     ("SwiftUIMacros", include_str!("macros/SwiftUIMacros.swift")),
+    (
+        "AppIntentsMacros",
+        include_str!("macros/AppIntentsMacros.swift"),
+    ),
     (
         "PreviewsMacros",
         include_str!("macros/PreviewsMacros.swift"),

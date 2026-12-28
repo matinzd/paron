@@ -15,7 +15,8 @@ the stage table in [`FEATURES.md`](FEATURES.md).
    nearly every kind of controller, and objects beside a view or a controller work. Next are the
    other elements, in the order of how many documents of open source apps each one stops.
 4. **Asset catalogues.** Icons in layers and the other kinds of set.
-5. **App Intents.** The macros on Linux, and the rest of the description that the system reads.
+5. **App Intents.** The macros for Apple's schemas on Linux, and the rest of the description that the
+   system reads.
 6. **Ready to release.** A release to download, and the checks below.
 
 Later, after the storyboards:
@@ -99,8 +100,8 @@ more than the rest.
   outlets, actions, constraints, segues and controllers. Some views and settings are refused
   ([`LIMITATIONS.md`](LIMITATIONS.md#storyboards-and-xibs)). [`COVERAGE.md`](COVERAGE.md)
   counts what is left.
-* **The rest of Apple's macros on Linux.** FoundationModels, AppIntents and TipKit stop the
-  build ([`SWIFT.md`](SWIFT.md#the-macros)).
+* **The rest of Apple's macros on Linux.** The ones of FoundationModels and TipKit, and the ones
+  for the schemas of AppIntents, stop the build ([`SWIFT.md`](SWIFT.md#the-macros)).
 * **Build a Swift app against Apple's SDK in CI, on Linux.** The licence does not let the repository
   have the SDK, so the tests on Linux use small modules in its place. On a Mac, GitHub builds the
   example apps with the engine and the tools of Linux, and

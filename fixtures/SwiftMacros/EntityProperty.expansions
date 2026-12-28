@@ -1,0 +1,164 @@
+@__swiftmacro_1m4FilmV5plain16ComputedPropertyfMp_.swift
+------------------------------
+var _plain = EntityProperty<String>(identifier: "plain", getter: \Film.plain)
+
+var $plain: EntityProperty<String> {
+    _plain
+}
+------------------------------
+@__swiftmacro_1m4FilmV4year16ComputedPropertyfMp_.swift
+------------------------------
+var _year = EntityProperty<Int>(identifier: "year", title: "Year", getter: \Film.year)
+
+var $year: EntityProperty<Int> {
+    _year
+}
+------------------------------
+@__swiftmacro_1m4FilmV7indexed16ComputedPropertyfMp_.swift
+------------------------------
+var _indexed = EntityProperty<String?>(identifier: "indexed", indexingKey: \.title, getter: \Film.indexed)
+
+var $indexed: EntityProperty<String?> {
+    _indexed
+}
+------------------------------
+@__swiftmacro_1m4FilmV5notes16ComputedPropertyfMp_.swift
+------------------------------
+var _notes = EntityProperty<String?>(identifier: "notes", title: "Notes", indexingKey: \.contentDescription, getSetter: \Film.notes)
+
+var $notes: EntityProperty<String?> {
+    _notes
+}
+------------------------------
+@__swiftmacro_1m4FilmV6studio16ComputedPropertyfMp_.swift
+------------------------------
+var _studio = EntityProperty<String>(identifier: "studio", customIndexingKey: CSCustomAttributeKey(keyName: "studio")!, getter: \Film.studio)
+
+var $studio: EntityProperty<String> {
+    _studio
+}
+------------------------------
+@__swiftmacro_1m4FilmV4cast16ComputedPropertyfMp_.swift
+------------------------------
+var _cast = EntityProperty<[String]>(identifier: "cast", title: LocalizedStringResource("Cast", comment: "The actors"), getter: \Film.cast)
+
+var $cast: EntityProperty<[String]> {
+    _cast
+}
+------------------------------
+@__swiftmacro_1m4FilmV6spaced16ComputedPropertyfMp_.swift
+------------------------------
+var _spaced = EntityProperty<Optional<String>>(identifier: "spaced", getter: \Film.spaced)
+
+var $spaced: EntityProperty<Optional<String>> {
+    _spaced
+}
+------------------------------
+@__swiftmacro_1m4FilmV5later16DeferredPropertyfMp_.swift
+------------------------------
+var _later = EntityProperty<String>(identifier: "later", asyncGetter: { (entity: Self) in
+        try await entity.later
+    })
+
+var $later: EntityProperty<String> {
+    _later
+}
+------------------------------
+@__swiftmacro_1m4FilmV6rating33_C3AB4CF476B977B964F524C0149DED5DLL16DeferredPropertyfMp_.swift
+------------------------------
+var _rating = EntityProperty<Int>(identifier: "rating", title: "Rating", asyncGetter: { (entity: Self) in
+        await entity.rating
+    })
+
+var $rating: EntityProperty<Int> {
+    _rating
+}
+------------------------------
+@__swiftmacro_1m4FilmV4plot16DeferredPropertyfMp_.swift
+------------------------------
+var _plot = EntityProperty<String>(identifier: "plot", title: "Plot", indexingKey: \.title, asyncGetter: { (entity: Self) in
+        try await entity.plot
+    })
+
+var $plot: EntityProperty<String> {
+    _plot
+}
+------------------------------
+@__swiftmacro_1m4FilmV5plain16ComputedPropertyfMa_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m4FilmV4year16ComputedPropertyfMa_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m4FilmV7indexed16ComputedPropertyfMa_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m4FilmV5notes16ComputedPropertyfMa_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m4FilmV6studio16ComputedPropertyfMa_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m4FilmV4cast16ComputedPropertyfMa_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m4FilmV6spaced16ComputedPropertyfMa_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m4FilmV5later16DeferredPropertyfMa_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m4FilmV6rating33_C3AB4CF476B977B964F524C0149DED5DLL16DeferredPropertyfMa_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m4FilmV4plot16DeferredPropertyfMa_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5OuterO5InnerV4name16ComputedPropertyfMp_.swift
+------------------------------
+var _name = EntityProperty<String>(identifier: "name", getter: \Inner.name)
+
+var $name: EntityProperty<String> {
+    _name
+}
+------------------------------
+@__swiftmacro_1m5OuterO5InnerV4size16DeferredPropertyfMp_.swift
+------------------------------
+var _size = EntityProperty<Int>(identifier: "size", asyncGetter: { (entity: Self) in
+        await entity.size
+    })
+
+var $size: EntityProperty<Int> {
+    _size
+}
+------------------------------
+@__swiftmacro_1m5OuterO5InnerV4name16ComputedPropertyfMa_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5OuterO5InnerV4size16DeferredPropertyfMa_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m6StudioC4name16ComputedPropertyfMp_.swift
+------------------------------
+let _name = EntityProperty<String>(identifier: "name", title: "Name", getter: \Studio.name)
+
+var $name: EntityProperty<String> {
+    _name
+}
+------------------------------
+@__swiftmacro_1m6StudioC4name16ComputedPropertyfMa_.swift
+------------------------------
+
+------------------------------

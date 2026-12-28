@@ -1,0 +1,2 @@
+UnionErrors.swift:13: error: The property 'typeDisplayRepresentation' must be static, have a compile-time constant value, and cannot be computed or dynamic
+UnionErrors.swift:8: error: Value of 'caseDisplayRepresentations' must be a dictionary
