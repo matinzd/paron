@@ -239,6 +239,20 @@ public struct EnumDomain: AppSchemaEnum, AssistantSchemas.Enum {
     public var albumType: Self { self }
     public var filterType: Self { self }
 }
+public enum AppSchema {
+    public typealias Intent = IntentDomain
+    public typealias Enum = EnumDomain
+}
+extension AssistantSchemas {
+    public typealias IntentSchema = IntentDomain
+    public typealias EnumSchema = EnumDomain
+}
+extension IntentDomain {
+    public static var photos: Self { Self() }
+}
+extension EnumDomain {
+    public static var photos: Self { Self() }
+}
 extension AppSchemaIntent where Self == IntentDomain {
     public static var audio: Self { Self() }
     public static var photos: Self { Self() }

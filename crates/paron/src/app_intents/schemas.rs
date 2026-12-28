@@ -130,7 +130,7 @@ pub(crate) fn read_old_schemas(types: &mut Value, read: impl Fn(&str) -> Option<
             let kind = property["label"]
                 .as_str()?
                 .strip_prefix("__assistantSchema")?;
-            Some((index, code(&format!("Assistant{kind}("))?))
+            Some((index, code(&format!("@Assistant{kind}("))?))
         });
         if let Some((index, name)) = found {
             it["properties"][index]["valueKind"] = json!("RawLiteral");
@@ -159,16 +159,11 @@ fn schema_in_code(code: &str, (line, name): (usize, &str), macro_name: &str) -> 
         (!before.ends_with(is_in_name)).then_some(before)
     });
     let before = names.next()?;
-    let mut attributes = before.rmatch_indices(macro_name).filter(|(at, _)| {
-        let before = &before[..*at];
-        before.ends_with('@') || before.ends_with("@AppIntents.")
-    });
-    let (at, _) = attributes.next()?;
-    let (argument, after) = before[at + macro_name.len()..].split_once(')')?;
-    // With a brace, the attribute is the one of another type.
-    if after.contains(['{', '}']) {
-        return None;
-    }
+    // Before a brace is another type. Apple's tool takes the first attribute, also when it is in a
+    // branch of `#if` that is not compiled.
+    let own = before.rfind(['{', '}']).map_or(before, |at| &before[at..]);
+    let (_, argument) = own.split_once(macro_name)?;
+    let (argument, _) = argument.split_once(')')?;
     let mut names = argument.rsplit('.').map(str::trim);
     let (member, domain) = (names.next()?, names.next()?);
     Some(format!("{domain}.{member}"))
@@ -204,6 +199,8 @@ impl OnlyCode<'_> {
                 self.comment();
             } else if self.rest[hashes..].starts_with('"') {
                 self.text(hashes);
+            } else if hashes > 0 && self.rest[hashes..].starts_with('/') {
+                self.regex(hashes);
             } else if next == '`' {
                 self.blank(1);
             } else {
@@ -256,6 +253,14 @@ impl OnlyCode<'_> {
         self.blank(end.len());
     }
 
+    /// `#/a"b/#`
+    fn regex(&mut self, hashes: usize) {
+        let end = format!("/{}", "#".repeat(hashes));
+        self.blank(end.len());
+        self.blank(self.rest.find(&end).unwrap_or(self.rest.len()));
+        self.blank(end.len());
+    }
+
     fn blank_one(&mut self) {
         self.blank(self.rest.chars().next().map_or(0, char::len_utf8));
     }
@@ -287,14 +292,22 @@ enum Fifth { case a }
 @available(*, deprecated, message: \"see https://a.b) \\(\"{\") \\\" {\") struct Sixth {}
 struct SeventhMore {}; @AssistantIntent(schema: .photos.search) struct Seventh {}
 @AssistantIntent(schema: .mail.b) struct EighthMore {}; @AssistantIntent(schema: .mail.c) struct Eighth {}
-@AppIntents.AssistantIntent(schema: .mail.d) struct\n`Ninth` {}
+@AssistantIntent(schema: .mail.d) struct\n`Ninth` {}
 let text = #\"\"\"
     @AssistantIntent(schema: .mail.e) \"#\"
     \"\"\"#
 let one = \"not closed
 struct Tenth {}
+struct Eleventh {}
+#if !DEBUG
+@AssistantIntent(schema: .mail.f)
+#else
+@AssistantIntent(schema: .mail.g)
+#endif
+struct Twelfth {}
+let regex = #/a/*b\"{/#; @AssistantIntent(schema: AssistantSchemas.IntentSchema.mail.h) struct Last {}
 ";
-    let read = |line, name, kind| schema_in_code(code, (line, name), &format!("Assistant{kind}("));
+    let read = |line, name, kind| schema_in_code(code, (line, name), &format!("@Assistant{kind}("));
     for (line, name, kind, schema) in [
         (1, "First", "Enum", Some("photos.filterType")),
         (1, "First", "Intent", None),
@@ -310,6 +323,9 @@ struct Tenth {}
         (17, "Ninth", "Intent", Some("mail.d")),
         (22, "Tenth", "Intent", None),
         (23, "Eleventh", "Intent", None),
+        (29, "Twelfth", "Intent", Some("mail.f")),
+        (30, "Last", "Intent", Some("mail.h")),
+        (31, "Later", "Intent", None),
     ] {
         assert_eq!(read(line, name, kind).as_deref(), schema, "{name}");
     }

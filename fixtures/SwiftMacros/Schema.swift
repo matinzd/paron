@@ -125,6 +125,26 @@ public nonisolated enum OldKind: String, AppEnum {
     public static let caseDisplayRepresentations: [OldKind: DisplayRepresentation] = [.noir: "Noir"]
 }
 
+// MARK: - With the type of the schema
+
+@AppEnum(schema: AppSchema.Enum.photos.albumType)
+enum TypedKind: String {
+    case custom
+    static let caseDisplayRepresentations: [TypedKind: DisplayRepresentation] = [.custom: "Own"]
+}
+
+@AssistantEnum(schema: AssistantSchemas.EnumSchema.photos.filterType)
+enum OldTypedKind: String {
+    case noir
+    static let caseDisplayRepresentations: [OldTypedKind: DisplayRepresentation] = [.noir: "Noir"]
+}
+
+@AppIntent(schema: AppIntents.AppSchema.Intent.photos.openAsset)
+struct TypedOpen {
+    var target: Album
+    func perform() async throws -> some IntentResult { .result() }
+}
+
 // The macros make nothing for these, without a message.
 
 @AppIntent(schema: .photos.openAsset.self)
@@ -147,3 +167,9 @@ enum OldItself: String { case custom }
 
 @AssistantEntity(schema: (.photos.album))
 struct OldBrackets { var name: String }
+
+@AssistantIntent(schema: AssistantSchemas.IntentSchema.photos.openAsset.self)
+struct TypedItself { var target: String }
+
+@AppEnum(schema: (.photos.albumType).self)
+enum BracketsItself: String { case custom }

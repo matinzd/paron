@@ -347,6 +347,45 @@ extension OldKind: AssistantSchemaEnum {
     public nonisolated static let __assistantSchemaEnum = AssistantSchema(.photos.filterType)
 }
 ------------------------------
+@__swiftmacro_1m9TypedKind7AppEnumfMe_.swift
+------------------------------
+@available(iOS 18.0, macOS 15.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+extension TypedKind: AssistantSchemaEnum {
+    static let __appSchemaEnum = "photos.albumType"
+}
+
+extension TypedKind: AppEnum {
+}
+------------------------------
+@__swiftmacro_1m12OldTypedKind13AssistantEnumfMe_.swift
+------------------------------
+@available(iOS 18.0, macOS 15.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+extension OldTypedKind: AssistantSchemaEnum {
+    static let __assistantSchemaEnum = AssistantSchema(AssistantSchemas.EnumSchema.photos.filterType)
+}
+------------------------------
+@__swiftmacro_1m9TypedOpenV6target9AppIntentfMr_.swift
+------------------------------
+@Parameter()
+------------------------------
+@__swiftmacro_1m9TypedOpenV7perform9AppIntentfMr0_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9TypedOpen9AppIntentfMe_.swift
+------------------------------
+@available(iOS 18.0, macOS 15.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+extension TypedOpen: AssistantSchemaIntent {
+    static let __appSchemaIntent = "photos.openAsset"
+}
+
+extension TypedOpen: AppIntent {
+}
+
+@available(iOS 18.0, macOS 15.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+extension TypedOpen: OpenIntent {
+}
+------------------------------
 @__swiftmacro_1m12IntentItselfV6target03AppA0fMr_.swift
 ------------------------------
 
@@ -392,6 +431,18 @@ extension OldKind: AssistantSchemaEnum {
 
 ------------------------------
 @__swiftmacro_1m11OldBrackets15AssistantEntityfMe_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m11TypedItselfV6target15AssistantIntentfMr_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m11TypedItself15AssistantIntentfMe_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m14BracketsItself7AppEnumfMe_.swift
 ------------------------------
 
 ------------------------------

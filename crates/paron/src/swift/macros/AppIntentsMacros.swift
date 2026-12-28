@@ -394,15 +394,17 @@ extension SchemaMacro {
         of node: AttributeSyntax
     ) throws -> (value: ExprSyntax, name: String, known: Schema)? {
         guard case .argumentList(let list) = node.arguments, let value = list.first?.expression,
-            let member = value.as(MemberAccessExprSyntax.self),
-            let domain = member.base?.as(MemberAccessExprSyntax.self)
+            let member = value.as(MemberAccessExprSyntax.self)
         else {
             if isOld && kind == "Entity" { return nil }
             let name = isOld ? "AssistantSchema \(kind)" : "App\(kind)Schema"
             throw Failure("Missing \(name) name")
         }
-        // Such as `.photos.openAsset.self`.
-        if domain.base != nil { return nil }
+        // `.photos.openAsset`, or with its type, as in `AppSchema.Intent.photos.openAsset`.
+        let parts = sequence(first: member) { $0.base?.as(MemberAccessExprSyntax.self) }
+        guard let domain = member.base?.as(MemberAccessExprSyntax.self),
+            !parts.contains(where: { $0.declName.baseName.text == "self" })
+        else { return nil }
         let name = domain.declName.baseName.text + "." + member.declName.baseName.text
         if name.contains("`") {
             if isOld { return nil }
