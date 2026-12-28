@@ -31,7 +31,7 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends \
-            make build-essential ca-certificates curl lld-21
+            make build-essential ca-certificates curl lld-21 llvm-21
 
       # `rust-toolchain.toml` names the toolchain and its components, so rustup
       # installs exactly what the gates were run with.
