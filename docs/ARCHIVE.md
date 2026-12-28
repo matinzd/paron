@@ -19,7 +19,7 @@ To sign the archive on Linux, add the options from [Run on a device](DEVICE.md#b
 The archive has the same files, with a `.dSYM` for each program. Two `.ipa` files of the same build are the same bytes, because their entries have a fixed time. These are different on Linux:
 
 - An archive is for an app. Paron stops with an error for a framework.
-- The `Info.plist` does not say which Xcode built the app, because Paron did.
+- `DTXcode` and `DTXcodeBuild` in the `Info.plist` name the Xcode that the SDK comes from, because Paron built the app. `BuildMachineOSBuild` is left out, because Linux has no version of macOS.
 
 > [!WARNING]
 > **An upload to the App Store is not tested**

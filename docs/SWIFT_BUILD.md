@@ -43,7 +43,7 @@ apps for the simulator, with `paron` in the place of the tools of Xcode:
 | `HelloTests` | A test bundle | Its tests run |
 
 The apps have the same files as the ones of Xcode, and the same `Info.plist` except
-the version of Xcode and of the Mac, which Linux does not have. There is one difference: Xcode
+the version of the Mac, which Linux does not have. There is one difference: Xcode
 builds a workspace with two more libraries, for its previews. The nibs of `HelloStoryboard` have the same objects and
 values. GitHub [compares them](#the-comparison-with-xcode) for each change of the code.
 

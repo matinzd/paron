@@ -142,9 +142,9 @@ fn info(sdk: &IosSdk) -> Plist {
             .map(|(key, value)| (key.into(), text(value)));
         Plist::Dict(PlistDict::from_entries(entries.collect()))
     };
-    // The keys that Xcode adds to the `Info.plist` of an app. The ones with the version of Xcode
-    // and of the Mac are left out: Linux has none, and Swift Build would write a made-up one.
-    let additional = dict([
+    // The keys that Xcode adds to the `Info.plist` of an app. Linux has no version of macOS, so that
+    // key is left out there.
+    let mut additional = dict([
         (
             "BuildMachineOSBuild",
             text("$(MAC_OS_X_PRODUCT_BUILD_VERSION)"),
@@ -161,6 +161,11 @@ fn info(sdk: &IosSdk) -> Plist {
             text("$($(DEPLOYMENT_TARGET_SETTING_NAME))"),
         ),
     ]);
+    // Swift Build has a made-up version of Xcode in its settings. This is the one of the SDK.
+    if let (Plist::Dict(additional), Some(xcode)) = (&mut additional, &sdk.xcode) {
+        additional.insert("DTXcode", text(&xcode.number));
+        additional.insert("DTXcodeBuild", text(&xcode.build));
+    }
     let identifier = format!("com.apple.platform.{lower}");
     let description = if sdk.simulator {
         "iOS Simulator"
@@ -195,6 +200,7 @@ fn info(sdk: &IosSdk) -> Plist {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ios::XcodeVersion;
 
     #[test]
     fn an_sdk_has_one_folder_with_its_platform() {
@@ -211,6 +217,7 @@ mod tests {
                 name: "iOS 27.2".to_string(),
                 version: "27.2".to_string(),
                 simulator,
+                xcode: None,
             }
         };
         let cache = folder.join("cache");
@@ -248,6 +255,10 @@ mod tests {
                 name: String::new(),
                 version: String::new(),
                 simulator,
+                xcode: Some(XcodeVersion {
+                    number: "2720".to_string(),
+                    build: "27B52".to_string(),
+                }),
             };
             let name = name_of(&sdk);
             let file = format!("{developer}/Platforms/{name}.platform/Info.plist");
@@ -261,6 +272,12 @@ mod tests {
             let Plist::Dict(ours) = info(&sdk) else {
                 panic!("no dictionary");
             };
+            let Some(Plist::Dict(additional)) = ours.get("AdditionalInfo") else {
+                panic!("no keys for the Info.plist of an app");
+            };
+            for (key, value) in [("DTXcode", "2720"), ("DTXcodeBuild", "27B52")] {
+                assert_eq!(additional.get(key), Some(&text(value)));
+            }
             // What Swift Build reads, and what is not a version.
             for key in [
                 "Type",

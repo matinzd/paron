@@ -1186,6 +1186,13 @@ fn perform_archive(project: &PbxProject, invocation: &Invocation) -> Result<(), 
     let signer = identity.and_then(|it| crate::sign::identity_subjects(&it));
     let (signing_identity, team) = signer.unzip();
     let info_plist = app.join("Info.plist");
+    let for_a_device = plist_value(&info_plist, "DTPlatformName").as_deref() == Some("iphoneos");
+    if for_a_device && plist_value(&info_plist, "DTXcode").is_none() {
+        eprintln!(
+            "paron: warning: the SDK does not say which Xcode it is from, and the App Store can \
+             refuse an app without that. Make the SDK again with `paron sdk pack` on a Mac"
+        );
+    }
     let program = plist_value(&info_plist, "CFBundleExecutable");
     let program = program.and_then(|it| std::fs::read(app.join(it)).ok());
     let properties = crate::archive::ArchiveProperties {

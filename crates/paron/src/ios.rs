@@ -29,6 +29,48 @@ pub struct IosSdk {
     pub version: String,
     /// Whether this is the simulator SDK rather than the device one.
     pub simulator: bool,
+    /// The Xcode that the SDK comes from. One that was prepared by an older version of `paron` does
+    /// not say it.
+    pub xcode: Option<XcodeVersion>,
+}
+
+/// The version of an Xcode.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct XcodeVersion {
+    /// As Xcode writes it in an app: `2720` for 27.2.
+    pub number: String,
+    /// Such as `27B52`.
+    pub build: String,
+}
+
+impl XcodeVersion {
+    /// Read the `version.plist` of an Xcode.
+    fn read(file: &Path) -> Option<XcodeVersion> {
+        let value = |key| crate::xcodebuild::plist_value(file, key);
+        let version = value("CFBundleShortVersionString")?;
+        let mut parts = version.split('.').map(|part| part.parse::<u32>().ok());
+        let mut next = || parts.next().unwrap_or(Some(0));
+        Some(XcodeVersion {
+            // The rule of Swift Build, also for a part with two digits.
+            number: format!("{:04}", next()? * 100 + next()? * 10 + next()?),
+            build: value("ProductBuildVersion")?,
+        })
+    }
+}
+
+/// A prepared SDK has the `version.plist` of its Xcode under this name.
+const XCODE_VERSION: &str = "Xcode-version.plist";
+
+/// The file with the version of the Xcode that the SDK at `root` comes from.
+fn xcode_version_file(root: &Path) -> Option<PathBuf> {
+    let prepared = root.join(XCODE_VERSION);
+    if prepared.is_file() {
+        return Some(prepared);
+    }
+    // `<Xcode>/Contents/Developer/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk`
+    let root = fs::canonicalize(root).ok()?;
+    let file = root.ancestors().nth(6)?.join("version.plist");
+    file.is_file().then_some(file)
 }
 
 impl IosSdk {
@@ -53,6 +95,7 @@ impl IosSdk {
             name,
             version,
             simulator,
+            xcode: xcode_version_file(root).and_then(|file| XcodeVersion::read(&file)),
         })
     }
 
@@ -102,6 +145,9 @@ pub fn prepare_stubs(source: &Path, destination: &Path) -> io::Result<usize> {
     let mut rewritten = 0;
     copy_and_rewrite(source, destination, &mut rewritten)?;
     copy_compatibility_libraries(source, destination)?;
+    if let Some(file) = xcode_version_file(source) {
+        fs::write(destination.join(XCODE_VERSION), fs::read(file)?)?;
+    }
     Ok(rewritten)
 }
 
@@ -447,6 +493,7 @@ mod tests {
         let sdk = IosSdk::open(&root).expect("sdk should open");
         assert_eq!(sdk.name, "iOS 27.2");
         assert_eq!(sdk.version, "27.2");
+        assert_eq!(sdk.xcode, None);
     }
 
     #[test]
@@ -524,6 +571,36 @@ mod tests {
         assert!(!stub.contains("arm64e.x1-ios"));
         // The rest of the file is untouched.
         assert!(stub.starts_with("--- !tapi-tbd\ntbd-version: 4\n"));
+    }
+
+    #[test]
+    fn a_prepared_sdk_still_says_which_xcode_it_is_from() {
+        let xcode = temp_dir("xcode_version").join("Xcode.app/Contents");
+        let root = fake_sdk(&xcode.join("Developer/Platforms/iPhoneOS.platform/Developer/SDKs"));
+        for (version, number) in [
+            ("27.2", "2720"),
+            ("27.2.1", "2721"),
+            ("27.10", "2800"),
+            ("9", "0900"),
+        ] {
+            let info = format!(
+                "<?xml version=\"1.0\"?><plist version=\"1.0\"><dict>\
+                 <key>CFBundleShortVersionString</key><string>{version}</string>\
+                 <key>ProductBuildVersion</key><string>27B52</string></dict></plist>"
+            );
+            fs::write(xcode.join("version.plist"), info).unwrap();
+            let expected = Some(XcodeVersion {
+                number: number.to_string(),
+                build: "27B52".to_string(),
+            });
+            assert_eq!(IosSdk::open(&root).unwrap().xcode, expected);
+            // Also after a second time, as with `paron sdk pack` of a prepared one.
+            let out = xcode.with_file_name("prepared");
+            let again = xcode.with_file_name("again");
+            prepare_stubs(&root, &out).unwrap();
+            prepare_stubs(&out, &again).unwrap();
+            assert_eq!(IosSdk::open(&again).unwrap().xcode, expected);
+        }
     }
 
     #[test]
