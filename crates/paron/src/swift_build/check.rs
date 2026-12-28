@@ -10,6 +10,7 @@ use serde_json::Value;
 
 use super::{EmptyPods, Request, contents, empty_pods, mac_programs};
 use crate::assets::catalog;
+use crate::core_data;
 use crate::filetype;
 use crate::ib::storyboard;
 use crate::package::{self, kind_of};
@@ -187,6 +188,7 @@ impl Target<'_> {
                 "storyboard" | "xib" => self.interface(file, report),
                 "xcassets" | "icon" | "xcstickers" => catalogs.push(file.as_path()),
                 "xcstrings" => self.strings(file, report),
+                "xcdatamodeld" | "xcdatamodel" => self.data_model(file, report),
                 _ => {}
             }
             if let Some(compiler) = super::missing_compiler(&file.to_string_lossy())
@@ -306,6 +308,20 @@ impl Target<'_> {
         };
         match standin::compile_catalogs(files, options) {
             Ok(catalogs) => report.warnings.extend(catalogs.compiled.warnings),
+            Err(error) => report.errors.push(error.to_string()),
+        }
+    }
+
+    fn data_model(&self, file: &Path, report: &mut Report) {
+        let is_set = |name: &str| self.settings.text(&format!("MOMC_{name}")) == "YES";
+        let quiet = core_data::Quiet {
+            all: is_set("NO_WARNINGS"),
+            inverse_relationships: is_set("NO_INVERSE_RELATIONSHIP_WARNINGS"),
+            delete_rules: is_set("NO_DELETE_RULE_WARNINGS"),
+        };
+        let module = self.settings.text("PRODUCT_MODULE_NAME");
+        match core_data::check(file, module, quiet) {
+            Ok(warnings) => report.warnings.extend(warnings),
             Err(error) => report.errors.push(error.to_string()),
         }
     }

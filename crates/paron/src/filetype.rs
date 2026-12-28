@@ -28,7 +28,6 @@ pub enum Rule {
 }
 
 const METAL: Rule = Rule::Missing("the Metal compiler, which produces default.metallib");
-const DATA_MODEL: Rule = Rule::Missing("`momc`, which produces a .momd");
 const MAPPING_MODEL: Rule = Rule::Missing("`mapc`, which produces a .cdm");
 const ML_MODEL: Rule = Rule::Missing("`coremlc`, which produces a .mlmodelc");
 const INTENTS: Rule =
@@ -70,8 +69,8 @@ const TYPES: &[(&str, &str, Rule)] = &[
     ("playground", "wrapper.playground", Rule::Nothing),
     ("metal", "sourcecode.metal", METAL),
     ("air", "compiled.air", METAL),
-    ("xcdatamodel", "wrapper.xcdatamodel", DATA_MODEL),
-    ("xcdatamodeld", "wrapper.xcdatamodeld", DATA_MODEL),
+    ("xcdatamodel", "wrapper.xcdatamodel", Rule::Compile),
+    ("xcdatamodeld", "wrapper.xcdatamodeld", Rule::Compile),
     ("xcmappingmodel", "wrapper.xcmappingmodel", MAPPING_MODEL),
     ("mlmodel mlkitmodel", "file.mlmodel", ML_MODEL),
     ("mlpackage", "folder.mlpackage", ML_MODEL),
@@ -333,6 +332,7 @@ mod tests {
             ),
             ("a.mm a.M", "sourcecode.cpp.objcpp"),
             ("a.s a.S a.asm", "sourcecode.asm"),
+            ("a.xcdatamodeld a.xcdatamodel", "wrapper.xcdatamodel"),
         ] {
             for name in names.split(' ') {
                 assert!(type_of(Path::new(name)).starts_with(kind), "{name}");
@@ -345,7 +345,6 @@ mod tests {
     fn source_kinds_that_nothing_compiles_are_named() {
         for name in [
             "Blur.metal",
-            "Model.xcdatamodeld",
             "Classifier.mlmodel",
             "Intents.intentdefinition",
             "Parser.y",

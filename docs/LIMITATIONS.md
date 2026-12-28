@@ -235,10 +235,27 @@ An `Assets.car` compiled on a Mac has none of these limits ([more](ASSETS.md)).
 
 ## Other files that need a compiler of Apple
 
-* **Metal shaders, Core Data models, Core ML models and intent definitions** stop the build, which
-  names the compiler they need. So do `lex`, `yacc`, `mig`, `iig`,
-  DTrace and OpenCL sources. An app without its `default.metallib` or `.momd` would fail when it
-  runs.
+* **Metal shaders, Core ML models and intent definitions** stop the build, which names the compiler
+  they need. So do the mapping models of Core Data, and
+  `lex`, `yacc`, `mig`, `iig`, DTrace and OpenCL sources. An app without its `default.metallib`
+  would fail when it runs.
+* **A Core Data model with a condition or an expression** stops the build, which names the part:
+  a fetch request template, a fetched property, a derived attribute, the condition of an index, and
+  the text that Spotlight shows. A composite attribute does too.
+* **The warnings about a Core Data model** are the ones about inverse relationships, delete rules and
+  value transformers. Xcode has more, for example about a name that `NSObject` has too. Paron also has
+  one of its own, about the text of a default value that nothing uses.
+* **The order of rare names in a Core Data model.** Without a current version, the last version by its
+  name counts. The order is the one of Xcode for names with only ASCII letters, digits and signs, and
+  with numbers below 2^64. Any other name can have another place. The same is true for the order of
+  indexes.
+* **A default value that is not a URL**, such as `http://[`, for a `URI` that must have one, because its
+  model is for CloudKit. Xcode stops at it. Paron takes it, and nothing reads this text.
+* **The `.omo` file of a Core Data model with versions.** Xcode writes the current version a second
+  time, in a form that loads faster. Paron leaves it out, and Core Data reads the `.mom` instead.
+* **A resource with an accent in its name**, such as `Café.txt`, or a Core Data model with one. An app
+  from Linux has the file, but `Bundle` does not find it: it looks for a name with the accent as a
+  character of its own, which Xcode writes. Names without accents are not affected.
 * **A texture atlas, `.atlas`, with another `TEXTURE_ATLAS_FORMAT` than `RGBA8888_PNG`** stops the
   build. An image of an atlas that is not sRGB is read as sRGB, with a warning. These images
   stop it, and Xcode takes them: a file of another format with a name that ends in `.png` or `.jpg`,
@@ -270,7 +287,6 @@ An `Assets.car` compiled on a Mac has none of these limits ([more](ASSETS.md)).
 | A script that calls a program of a Mac by its full path, such as `/usr/libexec/PlistBuddy` | the script fails, and the build stops. The scripts of CocoaPods work ([more](SWIFT_BUILD.md#the-scripts-of-cocoapods)) |
 | A script that calls a program for a Mac in the project, such as the `swiftlint` of a pod | the script fails, and the build stops with the names of all such programs. The ones that are there before the build are in a warning at its start ([more](SWIFT_BUILD.md#programs-for-a-mac)) |
 | A pod whose folder is empty, although its podspec names files | stops the build before it starts, and says how to download the pod again. Without a podspec to look at, it is a warning ([more](SWIFT_BUILD.md#pods-without-their-files)) |
-| A static pod with a Core Data model in its resources | its script stops the build: `momc` is only in Xcode |
 
 ## Build settings
 

@@ -17,6 +17,7 @@ use std::path::{Path, PathBuf};
 use crate::assets::catalog::{self, AppIcon, Compiled};
 use crate::assets::symbols;
 use crate::assets::texture_atlas;
+use crate::core_data;
 use crate::formats::plist::{Plist, PlistDict};
 use crate::formats::xmlplist::to_xml;
 use crate::ib::storyboard;
@@ -104,7 +105,7 @@ pub fn tool(program: &str) -> Option<&'static str> {
 }
 
 fn all_tools() -> impl Iterator<Item = &'static str> {
-    let resources = ["ibtool", "actool", "xcstringstool", "TextureAtlas"];
+    let resources = ["ibtool", "actool", "momc", "xcstringstool", "TextureAtlas"];
     resources.into_iter().chain(binaries::TOOLS.iter().copied())
 }
 
@@ -142,6 +143,8 @@ pub fn install(folder: &Path) -> Result<()> {
 pub fn run_cli(tool: &str, args: &[String]) -> i32 {
     let done = if binaries::TOOLS.contains(&tool) {
         binaries::run(tool, args)
+    } else if tool == "momc" {
+        data_model(args).map(|()| 0)
     } else if tool == "TextureAtlas" {
         texture_atlas(args).map(|()| 0)
     } else {
@@ -357,6 +360,94 @@ fn link(storyboard: &Path, app: &Path) -> Result<()> {
         fs::copy(file.path(), target.join(file.file_name()))?;
     }
     Ok(())
+}
+
+/// `momc <options> <model> <output>`: compile a data model, or with `--action generate` write the
+/// code of its classes into the folder.
+fn data_model(args: &[String]) -> Result<()> {
+    let mut quiet = core_data::Quiet::default();
+    let (mut module, mut action, mut is_dry_run) = ("", "compile", false);
+    let mut targets = Vec::new();
+    let mut paths = Vec::new();
+    let mut args = args.iter().map(String::as_str);
+    while let Some(arg) = args.next() {
+        let mut value = || {
+            let missing = || refused(format!("{arg} has no value"));
+            args.next().ok_or_else(missing)
+        };
+        match arg {
+            "--no-warnings" => quiet.all = true,
+            "--no-inverse-relationship-warnings" => quiet.inverse_relationships = true,
+            "--no-delete-rule-warnings" => quiet.delete_rules = true,
+            // There are no such messages here, and none has the number of a category.
+            "--no-max-property-count-warnings"
+            | "--suppress-inverse-transient-error"
+            | "--print-diagnostic-categories" => {}
+            "--dry-run" => is_dry_run = true,
+            "--module" => module = value()?,
+            "--action" => action = value()?,
+            // Neither the archive nor the code depends on these.
+            "--sdkroot" | "--swift-version" => {
+                value()?;
+            }
+            _ if arg.starts_with("--sdkroot=") || arg.starts_with("--swift-version=") => {}
+            _ if arg.starts_with("--") && arg.contains('=') => {
+                return Err(refused(format!(
+                    "Xcode's tool ignores the value of {arg}, so write it after a space"
+                )));
+            }
+            _ if arg.starts_with("--") && arg.ends_with("-deployment-target") => {
+                targets.push((arg, value()?));
+            }
+            _ if arg.starts_with('-') => {
+                return Err(refused(format!("the option {arg} is not supported")));
+            }
+            _ => paths.push(Path::new(arg)),
+        }
+    }
+    let [source, output] = paths[..] else {
+        return Err(refused(
+            "it needs a model and a place for the output".to_string(),
+        ));
+    };
+    match action {
+        // Xcode's tool has a dry run only for the code.
+        "compile" => {
+            for warning in core_data::compile(source, output, module, quiet)? {
+                eprintln!("{warning}");
+            }
+            Ok(())
+        }
+        "generate" => {
+            let has_identifiable =
+                !targets.is_empty() && targets.iter().all(|it| has_identifiable(it.0, it.1));
+            for (name, code) in core_data::generate(source, module, has_identifiable)? {
+                let file = output.join(name);
+                if is_dry_run {
+                    println!("{}", file.display());
+                    continue;
+                }
+                fs::create_dir_all(output)?;
+                fs::write(file, code)?;
+            }
+            Ok(())
+        }
+        _ => Err(refused(format!("the action {action} is not supported"))),
+    }
+}
+
+/// Whether the first system of an option such as `--iphoneos-deployment-target` has the protocol
+/// `Identifiable`.
+fn has_identifiable(option: &str, version: &str) -> bool {
+    let least = match option.trim_start_matches('-').split('-').next() {
+        Some("macosx") => [10, 15],
+        Some("watchos" | "watchsimulator") => [6, 0],
+        Some("iphoneos" | "iphonesimulator" | "appletvos" | "appletvsimulator") => [13, 0],
+        _ => return true,
+    };
+    let mut numbers = version.split('.').map(|it| it.parse().unwrap_or(0));
+    let mut next = || numbers.next().unwrap_or(0);
+    [next(), next()] >= least
 }
 
 /// `TextureAtlas <options> <atlas> <folder>`: compile a `.atlas` into the folder.
@@ -760,6 +851,63 @@ mod tests {
             run("xcstringstool", &["generate-symbols", "a.xcstrings"]),
             1
         );
+    }
+
+    #[test]
+    fn a_data_model_becomes_a_momd_and_code() {
+        let out = folder("data_model");
+        let model = fixture("HelloCoreData/HelloCoreData/Journal.xcdatamodeld");
+        let (model, to) = (model.to_str().unwrap(), out.to_str().unwrap());
+        let options = ["--sdkroot", "/sdk", "--iphonesimulator-deployment-target"];
+        let run = |arguments: &[&str]| {
+            run(
+                "momc",
+                &[&options, &["17.0", "--module", "App"], arguments].concat(),
+            )
+        };
+        // Xcode's tool has no dry run for this action.
+        assert_eq!(run(&["--dry-run", "--no-warnings", model, to]), 0);
+        assert!(out.join("Journal.momd/Journal 2.mom").is_file());
+        // The script of a static pod names the result, and no more than that.
+        let named = out.join("Other.momd");
+        assert_eq!(
+            super::run_cli("momc", &[model, named.to_str().unwrap()].map(String::from)),
+            0
+        );
+        assert!(named.join("VersionInfo.plist").is_file());
+        // One version alone.
+        let version = Path::new(model).join("Journal.xcdatamodel");
+        assert_eq!(run(&[version.to_str().unwrap(), to]), 0);
+        assert!(out.join("Journal.mom").is_file());
+
+        let code = out.join("code");
+        let arguments = ["--action", "generate", "--swift-version", "5", model];
+        let generate = [&arguments, &[code.to_str().unwrap()][..]].concat();
+        assert_eq!(run(&[&["--dry-run"], &*generate].concat()), 0);
+        assert!(!code.exists());
+        assert_eq!(run(&generate), 0);
+        assert!(code.join("Photo+CoreDataClass.swift").is_file());
+        assert!(!code.join("Tag+CoreDataClass.swift").exists());
+        // The protocol is as old as iOS 13.
+        let has_identifiable = || {
+            let file = code.join("Entry+CoreDataProperties.swift");
+            let text = fs::read_to_string(file).unwrap();
+            text.contains("Identifiable")
+        };
+        assert!(has_identifiable());
+        let older = ["--macosx-deployment-target", "10.14"];
+        assert_eq!(run(&[&older, &*generate].concat()), 0);
+        assert!(!has_identifiable());
+
+        let quiet = ["--print-diagnostic-categories", "--sdkroot=/sdk"];
+        assert_eq!(run(&[&quiet[..], &[model, to]].concat()), 0);
+        // Xcode's tool compiles with this one, and does not look at the value.
+        assert_eq!(run(&["--action=generate", model, to]), 1);
+        assert_eq!(run(&[model]), 1);
+        assert_eq!(run(&["--unknown", model, to]), 1);
+        assert_eq!(run(&["--action", "convert", model, to]), 1);
+        assert_eq!(run(&["/nowhere/Model.xcdatamodeld", to]), 1);
+        fs::remove_dir_all(out).unwrap();
     }
 
     #[test]

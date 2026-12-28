@@ -8,6 +8,7 @@
 pub mod archive;
 pub mod assets;
 pub mod cms;
+pub mod core_data;
 pub mod doctor;
 pub mod filetype;
 pub mod formats;

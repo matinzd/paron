@@ -1,7 +1,7 @@
 //! What is different between an app of `paron` and the same app of Xcode.
 //!
 //! The bytes of two builds are never the same, so each kind of file is compared by what it says:
-//! the values of a property list, the objects of a nib, the images of a catalogue and what a program
+//! the values of a property list, the objects of a nib or a data model, the images of a catalogue and what a program
 //! loads, exports and needs. `scripts/compare-with-xcode.sh` makes the apps. This needs a Mac.
 
 mod known;
@@ -11,6 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use paron::formats::keyed_archive;
 use paron::formats::plist::{Plist, parse_any};
 use paron::formats::png::{self, Png};
 use paron::ib::nib::{Nib, Value};
@@ -66,8 +67,11 @@ fn compare(folder: &Path, name: &str) -> Result<App, String> {
         let file = String::new();
         differences.push(Difference { file, text });
     };
-    if let Some(text) = compare_screens(&png::decode(&screens[0])?, &png::decode(&screens[1])?) {
+    let pictures = [png::decode(&screens[0])?, png::decode(&screens[1])?];
+    if let Some(text) = compare_screens(&pictures[0], &pictures[1]) {
         add(text);
+    } else if is_empty(&pictures[0]) {
+        add("the app shows nothing".to_string());
     }
     if let Err(error) = tool("codesign", &["--verify", "--deep", "--strict"], &ours) {
         add(format!("the signature is not valid: {error}"));
@@ -77,6 +81,22 @@ fn compare(folder: &Path, name: &str) -> Result<App, String> {
         differences,
         screens,
     })
+}
+
+/// An error when the screen in a PNG file is still empty.
+pub fn shows(picture: &Path) -> Result<(), String> {
+    match is_empty(&png::decode(&read(picture)?)?) {
+        true => Err(format!("{}: the screen is empty", picture.display())),
+        false => Ok(()),
+    }
+}
+
+/// Whether a screen has one colour, without the bar with the clock and the line at the bottom. An app
+/// can have a text directly below the bar.
+fn is_empty(screen: &Png) -> bool {
+    let all = screen.pixels.len();
+    let app = &screen.pixels[all / 14..all - all / 25];
+    app.iter().all(|pixel| *pixel == app[0])
 }
 
 fn read(path: &Path) -> Result<Vec<u8>, String> {
@@ -151,6 +171,7 @@ fn contents(theirs: &Path, ours: &Path) -> Result<Vec<String>, String> {
             values(&property_list(&one)?, ""),
             values(&property_list(&two)?, ""),
         ],
+        (_, "mom") => [archive(&one)?, archive(&two)?],
         (_, "nib") => [objects(&one)?, objects(&two)?],
         (_, "car") => [
             catalogue(&tool("assetutil", &["--info"], theirs)?)?,
@@ -207,6 +228,13 @@ fn values(value: &Plist, at: &str) -> Facts {
         Plist::String(text) => Facts::from([(at.to_string(), format!(" = {text:?}"))]),
         Plist::Scalar(_, text) => Facts::from([(at.to_string(), format!(" = {text}"))]),
     }
+}
+
+/// The objects of a Core Data model with their values.
+fn archive(data: &[u8]) -> Result<Facts, String> {
+    let archive = parse_any(data).map_err(|error| error.to_string())?;
+    let values = keyed_archive::values(&archive)?.into_iter();
+    Ok(values.map(|(way, it)| (way, format!(" = {it}"))).collect())
 }
 
 /// The files that a signature seals, and its rules. The hashes are the ones of other bytes.

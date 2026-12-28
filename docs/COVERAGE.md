@@ -26,7 +26,7 @@ Not counted: 248 fields of Interface Builder's inspectors that match no setting 
 
 | Area, by name | Xcode supports | Known | Refused | Not known |
 | --- | ---: | ---: | ---: | ---: |
-| Files that a compiler of Xcode reads | 49 | 31 | 18 | 0 |
+| Files that a compiler of Xcode reads | 49 | 33 | 16 | 0 |
 | Options of `xcodebuild` | 117 | 13 | 104 | 0 |
 
 What the columns mean:
@@ -470,8 +470,8 @@ has are on `view`, and those of a control are on one control.
 
 ## Files that a compiler of Xcode reads
 
-* **Refused** (18): `.aimodel` (AIModel), `.air` (MetalLinker), `.dae` (SceneKitTools), `.defs` (MiG), `.imagecatalog` (AssetCatalogCompiler), `.intentdefinition` (Intents), `.metal` (MetalCompiler), `.mig` (MiG), `.mlkitmodel` (CoreML), `.mlmodel` (CoreML), `.mlpackage` (CoreML), `.referenceobject` (ReferenceObject), `.rkassets` (RealityAssets), `.skybox` (CompileSkybox), `.xcdatamodel` (CoreData), `.xcdatamodeld` (CoreData), `.xcmappingmodel` (CoreData), `.xcstickers` (AssetCatalogCompiler)
-* **Known** (31): `.C` (Clang, DefaultCompiler), `.M` (Clang, DefaultCompiler), `.atlas` (GenerateTextureAtlas), `.c` (Clang, DefaultCompiler), `.c++` (Clang, DefaultCompiler), `.cc` (Clang, DefaultCompiler), `.cp` (Clang, DefaultCompiler), `.cpp` (Clang, DefaultCompiler), `.cxx` (Clang, DefaultCompiler), `.dict` (CopyPlistFile), `.docc` (Documentation), `.icon` (AssetCatalogCompiler), `.m` (Clang, DefaultCompiler), `.mm` (Clang, DefaultCompiler), `.nib` (IBPostprocessor), `.nib~` (IBPostprocessor), `.plist` (CopyPlistFile), `.png` (CopyPNGFile), `.s` (Clang, DefaultCompiler), `.scnassets` (SceneKitTools), `.scncache` (SceneKitTools), `.storyboard` (IBStoryboardCompiler), `.storyboardc` (IBStoryboardLinker, IBStoryboardPostprocessor), `.strings` (CopyStringsFile), `.stringsdict` (CopyStringsFile), `.swift` (Swift), `.tcc` (Clang, DefaultCompiler), `.xcappextensionpoints` (XCAppExtensionPoints), `.xcassets` (AssetCatalogCompiler), `.xcstrings` (XCStrings), `.xib` (IBCompiler)
+* **Refused** (16): `.aimodel` (AIModel), `.air` (MetalLinker), `.dae` (SceneKitTools), `.defs` (MiG), `.imagecatalog` (AssetCatalogCompiler), `.intentdefinition` (Intents), `.metal` (MetalCompiler), `.mig` (MiG), `.mlkitmodel` (CoreML), `.mlmodel` (CoreML), `.mlpackage` (CoreML), `.referenceobject` (ReferenceObject), `.rkassets` (RealityAssets), `.skybox` (CompileSkybox), `.xcmappingmodel` (CoreData), `.xcstickers` (AssetCatalogCompiler)
+* **Known** (33): `.C` (Clang, DefaultCompiler), `.M` (Clang, DefaultCompiler), `.atlas` (GenerateTextureAtlas), `.c` (Clang, DefaultCompiler), `.c++` (Clang, DefaultCompiler), `.cc` (Clang, DefaultCompiler), `.cp` (Clang, DefaultCompiler), `.cpp` (Clang, DefaultCompiler), `.cxx` (Clang, DefaultCompiler), `.dict` (CopyPlistFile), `.docc` (Documentation), `.icon` (AssetCatalogCompiler), `.m` (Clang, DefaultCompiler), `.mm` (Clang, DefaultCompiler), `.nib` (IBPostprocessor), `.nib~` (IBPostprocessor), `.plist` (CopyPlistFile), `.png` (CopyPNGFile), `.s` (Clang, DefaultCompiler), `.scnassets` (SceneKitTools), `.scncache` (SceneKitTools), `.storyboard` (IBStoryboardCompiler), `.storyboardc` (IBStoryboardLinker, IBStoryboardPostprocessor), `.strings` (CopyStringsFile), `.stringsdict` (CopyStringsFile), `.swift` (Swift), `.tcc` (Clang, DefaultCompiler), `.xcappextensionpoints` (XCAppExtensionPoints), `.xcassets` (AssetCatalogCompiler), `.xcdatamodel` (CoreData), `.xcdatamodeld` (CoreData), `.xcstrings` (XCStrings), `.xib` (IBCompiler)
 
 ## Options of `xcodebuild`
 

@@ -9,6 +9,7 @@ pub mod heif;
 mod inflate;
 pub mod jpeg;
 pub mod json;
+pub mod keyed_archive;
 pub mod plist;
 pub mod png;
 pub(crate) mod swift_text;

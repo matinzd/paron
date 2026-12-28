@@ -9,6 +9,15 @@ _CodeSignature/CodeResources
 de.lproj/Localizable.strings
 en.lproj/Localizable.strings
 
+HelloCoreData:
+HelloCoreData
+Info.plist
+Journal.momd/Journal 2.mom
+Journal.momd/Journal.mom
+Journal.momd/VersionInfo.plist
+PkgInfo
+_CodeSignature/CodeResources
+
 HelloExtension:
 HelloExtension
 Info.plist

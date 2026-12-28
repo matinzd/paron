@@ -22,6 +22,7 @@ cd "$(dirname "$0")/.."
 # it has another name.
 apps="
 HelloAssets
+HelloCoreData
 HelloExtension
 HelloFrameworks
 HelloIOSObjC
@@ -50,13 +51,13 @@ show() { # <xcode or paron> <name of the app>
     bundle=$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")
     xcrun simctl install "$device" "$app"
     pid=$(xcrun simctl launch "$device" "$bundle" | sed 's/.*: //')
-    # Until nothing moves any more.
+    # Until nothing moves any more. On a busy Mac, an app shows nothing at first.
     picture=$out/$2/$1.png
     rm -f "$picture"
     for _ in 1 2 3 4 5 6 7 8 9 10; do
         sleep 1
         xcrun simctl io "$device" screenshot "$picture.new" >/dev/null 2>&1
-        if cmp -s "$picture" "$picture.new"; then
+        if cmp -s "$picture" "$picture.new" && target/release/inventory shows "$picture"; then
             break
         fi
         mv "$picture.new" "$picture"

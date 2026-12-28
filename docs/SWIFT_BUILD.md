@@ -30,6 +30,7 @@ apps for the simulator, with `paron` in the place of the tools of Xcode:
 | `HelloStoryboard` | A storyboard with an outlet, an image and an icon. Also built for a device | Runs |
 | `HelloSwiftUI` | SwiftUI and macros | Runs |
 | `HelloAssets` | Objective-C, a catalogue and translations | Runs |
+| `HelloCoreData` | A Core Data model with two versions, and a store that moves from one to the other | Runs |
 | `HelloResources` | The names of images, colours and texts in Swift, and plurals | Runs |
 | `HelloRealistic` | Configuration files, a static library | Runs |
 | `SwiftBuild/TwoProjects` | A workspace: an app, and a framework from another project | Runs |
@@ -112,8 +113,6 @@ library. Its scripts are the ones that `pod install` 1.17.0 wrote:
   as they are.
 * **The other programs.** On Ubuntu, `apt install bsdextrautils file rsync` has them. Without one of
   them, the build stops before it starts and names it.
-* **Core Data models in the resources of a static pod** stop the script, because `momc` is only in
-  Xcode.
 
 Both apps show the same screen as the ones of Xcode, and Apple's `codesign --verify --deep --strict`
 accepts them. In an app for a device, the pod has the signature of the certificate too.
@@ -242,7 +241,7 @@ A manifest is a program, and it runs on Linux here. One that asks for the system
 * **The order of the files in a synchronized folder.** Xcode sorts them as the Finder does, and
   `paron pif` by the bytes of their names.
 * **iOS versions without the Swift libraries.** The tool that copies them into an app is not tried.
-* **Core Data models, Metal and the other files that need a compiler of Apple.** The build stops, and
+* **Metal and the other files that need a compiler of Apple.** The build stops, and
   then names the files that can be the reason, each with its compiler and its target. Stickers stop
   it too.
 * **The check of a module** (`ENABLE_MODULE_VERIFIER`) needs a tool of Xcode. It is off, with a

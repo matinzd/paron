@@ -48,7 +48,8 @@ It comes with your own Xcode, and no download here has a part of it. Apple's ter
 On a Mac, Paron calls the `xcodebuild` of Xcode, so these limits are the ones of Linux:
 
 - Some rare parts of storyboards and xibs, for example the `ARView` of RealityKit, the old web view (`UIWebView`), or a controller in a xib.
-- Metal shaders, Core Data models and Core ML models.
+- Metal shaders and Core ML models.
+- Core Data models with fetch request templates or derived attributes, and mapping models.
 - Symbols, and dark and tinted app icons in asset catalogues.
 - String catalogues with substitutions (`%#@files@`).
 - Apps for watchOS, tvOS and macOS.

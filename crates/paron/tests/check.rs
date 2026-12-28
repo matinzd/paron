@@ -72,8 +72,12 @@ fn project(folder: &Path, files: &[(&str, &str)], more: &str) -> PathBuf {
         let path = folder.join(name);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, text).unwrap();
-        // A catalogue is a folder.
-        let name = name.split_inclusive(".xcassets").next().unwrap();
+        // A catalogue is a folder, and so is a data model.
+        let folders = [".xcassets", ".xcdatamodeld"];
+        let end = folders
+            .iter()
+            .find_map(|it| Some(name.find(it)? + it.len()));
+        let name = &name[..end.unwrap_or(name.len())];
         objects += &format!(
             "F{index} = {{isa = PBXFileReference; path = \"{name}\"; sourceTree = \"<group>\"; }};
              B{index} = {{isa = PBXBuildFile; fileRef = F{index}; }};\n"
@@ -121,6 +125,31 @@ const STORYBOARD: &str = r#"<document type="com.apple.InterfaceBuilder3.CocoaTou
       <viewController id="V-2"><view key="view" id="W-2"><subviews><thirdView id="D-3"/></subviews></view>
       </viewController>
     </objects></scene></scenes></document>"#;
+
+/// `MOMC_NO_WARNINGS` and the like are settings of the project.
+#[test]
+fn a_data_model_is_checked_as_the_build_compiles_it() {
+    let folder = temporary("data_model");
+    let model = r#"<model type="com.apple.IDECoreDataModeler.DataModel"><entity name="A">
+        <relationship name="b" destinationEntity="A"/>PART</entity></model>"#;
+    let name = "Store.xcdatamodeld/Store.xcdatamodel/contents";
+    let report = |part: &str| {
+        let project = project(&folder, &[(name, &model.replace("PART", part))], "");
+        let project = project.to_str().unwrap();
+        check(&["-project", project, "-target", "App"]).1
+    };
+    let good = report("");
+    let place = "Store.xcdatamodeld/Store.xcdatamodel";
+    let warning = format!("{place}:A.b: warning: A.b should have an inverse");
+    assert!(items(&good, WARNINGS).contains(&&*warning), "{good}");
+    assert_eq!(items(&good, STOPS), [""; 0], "{good}");
+    let bad = report(r#"<fetchedProperty name="c"/>"#);
+    let errors = items(&bad, STOPS);
+    assert_eq!(errors.len(), 1, "{bad}");
+    assert!(errors[0].starts_with(place), "{bad}");
+    assert!(errors[0].contains("fetchedProperty"), "{bad}");
+    std::fs::remove_dir_all(&folder).unwrap();
+}
 
 #[test]
 fn a_report_has_all_problems_of_a_target_at_once() {
