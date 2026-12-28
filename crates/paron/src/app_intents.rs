@@ -7,6 +7,7 @@
 
 mod constants;
 mod intents;
+mod names;
 #[cfg(test)]
 mod tests;
 

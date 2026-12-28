@@ -2,8 +2,8 @@
 
 use serde_json::{Map, Value, json};
 
-use super::constants::{Constant, Type};
-use super::{Problem, Target, unsupported};
+use super::constants::{Constant, Property, Type, Wrapper};
+use super::{Problem, Target, names, unsupported};
 
 /// The protocols that add nothing to the description.
 const PLAIN_PROTOCOLS: [&str; 4] = [
@@ -56,13 +56,16 @@ pub(super) fn describe(it: Type<'_>, target: Target<'_>) -> Result<(String, Valu
     let mut parameters = Vec::new();
     for property in it.properties() {
         let name = property.name();
-        match property.wrapper() {
-            Some("IntentParameter") => {
-                parameters.push(property.read(|value| parameter(name, value))?);
+        let Some(wrapper) = property.wrapper() else {
+            continue;
+        };
+        match wrapper.name() {
+            "IntentParameter" => {
+                parameters.push(property.read(|_| parameter(property, wrapper))?);
             }
             // The app gives itself the value.
-            None | Some("AppDependency") => {}
-            Some(_) => {
+            "AppDependency" => {}
+            _ => {
                 return unsupported(format!("the property wrapper of '{name}' is not supported"));
             }
         }
@@ -283,16 +286,11 @@ fn sources(number: u8) -> Value {
 }
 
 /// `@Parameter(title: "Name", default: "x") var name: String`.
-fn parameter(name: &str, value: Constant<'_>) -> Result<Value, Problem> {
+fn parameter(property: Property<'_>, wrapper: Wrapper<'_>) -> Result<Value, Problem> {
+    let name = property.name();
     let refuse =
         |what: &str| unsupported(format!("{what} of the parameter '{name}' is not supported"));
-    let made = value.made_type().unwrap_or_default();
-    let Some(full) = made
-        .strip_prefix("AppIntents.IntentParameter<")
-        .and_then(|it| it.strip_suffix('>'))
-    else {
-        return refuse("the value");
-    };
+    let full = property.type_name();
     let single = optional(full).unwrap_or(full);
     let number = number_of_type(array(single).unwrap_or(single))?;
     let mut out = json!({
@@ -308,9 +306,10 @@ fn parameter(name: &str, value: Constant<'_>) -> Result<Value, Problem> {
         } else {
             primitive(number)
         },
+        "title": { "alternatives": [], "key": names::title(name) },
     });
     let mut details = Map::new();
-    for (label, value) in value.arguments() {
+    for (label, value) in wrapper.arguments() {
         match label {
             "title" => out["title"] = value.localized()?,
             "description" => out["parameterDescription"] = value.localized()?,

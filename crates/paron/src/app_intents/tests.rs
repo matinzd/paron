@@ -89,7 +89,7 @@ fn a_description_has_the_content_that_apples_tool_writes() {
         assert_same(&sorted(ours.actions.unwrap()), &sorted(apples), name);
         count += 1;
     }
-    assert_eq!(count, 6);
+    assert_eq!(count, 7);
 }
 
 #[test]

@@ -52,6 +52,7 @@ rm -f ./*.swiftconstvalues ./*.actionsdata ./*.messages
 record Errors 17.0 &
 record Intents 17.0 &
 record Modes 26.0 &
+record Names 18.0 &
 record Parameters 17.0 &
 record Unsupported 17.0 &
 # Something is newer than the first one, and nothing than the last one.

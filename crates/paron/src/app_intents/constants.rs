@@ -95,6 +95,27 @@ impl<'a> Associated<'a> {
     }
 }
 
+/// The arguments of a call that the code gives a value.
+fn arguments(call: &Value) -> impl Iterator<Item = (&str, Constant<'_>)> {
+    let all = list(call, "arguments").iter();
+    all.filter_map(|it| Some((text(it, "label"), Constant(it).given()?)))
+}
+
+/// The attribute of a property, such as `@Parameter(title: "Name")`.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Wrapper<'a>(&'a Value);
+
+impl<'a> Wrapper<'a> {
+    pub(super) fn name(self) -> &'a str {
+        let name = text(self.0, "type");
+        name.strip_prefix("AppIntents.").unwrap_or(name)
+    }
+
+    pub(super) fn arguments(self) -> impl Iterator<Item = (&'a str, Constant<'a>)> {
+        arguments(self.0)
+    }
+}
+
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Property<'a>(&'a Value);
 
@@ -105,9 +126,15 @@ impl<'a> Property<'a> {
 
     /// The property wrapper of the App Intents framework, such as `IntentParameter`, which is
     /// `@Parameter` in the code.
-    pub(super) fn wrapper(self) -> Option<&'a str> {
+    pub(super) fn wrapper(self) -> Option<Wrapper<'a>> {
         let mut all = list(self.0, "propertyWrappers").iter();
-        all.find_map(|it| text(it, "type").strip_prefix("AppIntents."))
+        all.find(|it| text(it, "type").starts_with("AppIntents."))
+            .map(Wrapper)
+    }
+
+    /// The type in the code, such as `Swift.Optional<Swift.Int>`.
+    pub(super) fn type_name(self) -> &'a str {
+        text(self.0, "type")
     }
 
     pub(super) fn value(self) -> Constant<'a> {
@@ -176,8 +203,7 @@ impl<'a> Constant<'a> {
 
     /// The arguments of a call that the code gives a value.
     pub(super) fn arguments(self) -> impl Iterator<Item = (&'a str, Self)> {
-        let all = list(&self.0["value"], "arguments").iter();
-        all.filter_map(|it| Some((text(it, "label"), Constant(it).given()?)))
+        arguments(&self.0["value"])
     }
 
     /// A text, which can have `\(…)` in it with a value that the compiler knows.
