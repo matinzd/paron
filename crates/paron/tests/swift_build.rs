@@ -291,6 +291,120 @@ fn the_scripts_of_cocoapods_fill_an_app() {
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
+/// Xcode 27.2 gives these names to the same files. It keeps the name of a file that the project lists,
+/// and writes all others with accents of their own.
+#[test]
+fn a_resource_has_the_accents_that_xcode_gives_it() {
+    if !is_ready() {
+        return;
+    }
+    let folder = temporary("accents");
+    let project = folder.join("HelloResources");
+    copy_example("HelloResources", &project);
+    let write = |name: &str, text: &str| {
+        let path = project.join(name);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    };
+    write("HelloResources/Caf\u{e9}.txt", "one");
+    write(
+        "HelloResources/de.lproj/Men\u{fc}.strings",
+        "\"a\" = \"b\";\n",
+    );
+    write(
+        "HelloResources/en.lproj/Men\u{fc}.strings",
+        "\"a\" = \"c\";\n",
+    );
+    write("The\u{301}.txt", "one");
+    write("Donn\u{e9}es/a.txt", "one");
+    let atlas = project.join("E\u{301}toiles.atlas");
+    copy_example("HelloAssets/Resources/Coins.atlas", &atlas);
+    let screen = fixtures().join("HelloStoryboard/App/Base.lproj/Main.storyboard");
+    std::fs::copy(screen, project.join("\u{c9}cran.storyboard")).unwrap();
+    let model = "HelloCoreData/HelloCoreData/Journal.xcdatamodeld/Journal.xcdatamodel";
+    copy_example(model, &project.join("Mod\u{e8}le.xcdatamodel"));
+
+    let description = project.join("HelloResources.xcodeproj/project.pbxproj");
+    let mut text = std::fs::read_to_string(&description).unwrap();
+    let listed = [
+        "Th\u{e9}.txt",
+        "Donn\u{e9}es",
+        "\u{c9}toiles.atlas",
+        "\u{c9}cran.storyboard",
+        "Mod\u{e8}le.xcdatamodel",
+    ];
+    let (mut objects, mut children, mut members) = (String::new(), String::new(), String::new());
+    for (index, name) in listed.iter().enumerate() {
+        let kind = if name.contains('.') {
+            ""
+        } else {
+            "lastKnownFileType = folder; "
+        };
+        objects += &format!(
+            "F{index} = {{isa = PBXFileReference; {kind}path = \"{name}\"; sourceTree = \"<group>\"; }};
+            B{index} = {{isa = PBXBuildFile; fileRef = F{index}; }};\n"
+        );
+        children += &format!("F{index}, ");
+        members += &format!("B{index}, ");
+    }
+    for (before, after) in [
+        ("objects = {\n", objects),
+        ("\t\t\tchildren = (\n", children),
+        // A model belongs to the sources, and Xcode takes it here too.
+        (
+            "isa = PBXResourcesBuildPhase;\n\t\t\tbuildActionMask = 2147483647;\n\t\t\tfiles = (\n",
+            members,
+        ),
+    ] {
+        assert!(text.contains(before), "{before}");
+        text = text.replacen(before, &format!("{before}{after}"), 1);
+    }
+    std::fs::write(&description, text).unwrap();
+
+    let out = folder.join("made");
+    let app = out.join("Build/Products/Debug-iphonesimulator/HelloResources.app");
+    let make = || {
+        let output = build(&project, "HelloResources", &out);
+        assert!(output.status.success(), "{output:?}");
+        let mut names = BTreeSet::new();
+        for file in files_of(&app) {
+            let name = file.iter().map(|it| it.to_str().unwrap());
+            names.extend(name.filter(|it| !it.is_ascii()).map(str::to_string));
+        }
+        names
+    };
+    let expected = [
+        "Cafe\u{301}.txt",
+        "Donne\u{301}es",
+        "E\u{301}cran.storyboardc",
+        "Menu\u{308}.strings",
+        "Mode\u{300}le.mom",
+        "Th\u{e9}.txt",
+    ];
+    let expected: BTreeSet<String> = expected.map(str::to_string).into();
+    assert_eq!(make(), expected);
+    assert!(app.join("%C3%89toiles.atlasc").is_dir());
+
+    // A change of the files arrives in the app, and nothing with another name stays there.
+    let copies = ["Cafe\u{301}.txt", "Th\u{e9}.txt", "Donne\u{301}es/a.txt"];
+    let sources = [
+        "HelloResources/Caf\u{e9}.txt",
+        "The\u{301}.txt",
+        "Donn\u{e9}es/a.txt",
+    ];
+    for source in sources {
+        write(source, "another");
+    }
+    assert_eq!(make(), expected);
+    for name in copies {
+        let text = std::fs::read_to_string(app.join(name)).unwrap();
+        assert_eq!(text, "another", "{name}");
+        assert!(!app.join(name).is_symlink(), "{name}");
+    }
+    assert!(!app.join("Donne\u{301}es").is_symlink());
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
 /// The way to build an app with a screen that paron does not compile.
 #[test]
 fn a_storyboard_that_a_mac_compiled_is_in_the_app() {

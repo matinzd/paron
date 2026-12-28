@@ -4,6 +4,7 @@ mod check;
 mod empty_pods;
 mod log;
 mod mac_programs;
+mod names;
 mod platforms;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -150,6 +151,9 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     for warning in &description.warnings {
         eprintln!("paron: warning: {warning}");
     }
+    let links = own.join("names");
+    names::link(&mut description.objects, &description.names, &links)
+        .map_err(|error| format!("{}: {error}", links.display()))?;
     let project = write("project.pif", &description.objects)?;
 
     let caches = crate::swift::caches()?.join("swift-build");

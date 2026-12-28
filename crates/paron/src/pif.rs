@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{Map, Value, json};
 
 use crate::Scope;
+use crate::accents::{self, decomposed};
 use crate::filetype::{self, Rule};
 use crate::formats::plist::Plist;
 use crate::formats::xml::Element;
@@ -37,6 +38,13 @@ pub struct Member {
     pub base_dir: PathBuf,
 }
 
+/// A file whose name in the app is not the one on this disk, because its accents have another form.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OtherName {
+    pub path: PathBuf,
+    pub name: String,
+}
+
 /// What Swift Build reads, and what is not as the project has it.
 #[derive(Debug)]
 pub struct Description {
@@ -44,6 +52,8 @@ pub struct Description {
     pub warnings: Vec<String>,
     /// The files that a Mac compiled and that take the place of their source.
     pub compiled: BTreeSet<PathBuf>,
+    /// The files with another name in the app, by their names in `objects`.
+    pub names: BTreeMap<String, OtherName>,
 }
 
 /// Describe the project or workspace at `path`, with the projects that it refers to.
@@ -184,6 +194,7 @@ fn workspace(
     let mut objects = Vec::new();
     let mut projects = Vec::new();
     let compiled = RefCell::default();
+    let names = RefCell::default();
     let warnings = RefCell::new(packages.warnings.clone());
     let watch = watch_targets(members);
     for (index, member) in members.iter().enumerate() {
@@ -198,6 +209,7 @@ fn workspace(
             scope,
             warnings: &warnings,
             compiled: &compiled,
+            names: &names,
         };
         let mut targets = Vec::new();
         let root = writer.object(&writer.project().root_object_id)?;
@@ -223,6 +235,7 @@ fn workspace(
         objects: Value::Array(objects),
         warnings: warnings.into_inner(),
         compiled: compiled.into_inner(),
+        names: names.into_inner(),
     })
 }
 
@@ -288,6 +301,7 @@ struct Writer<'a> {
     scope: &'a Scope,
     warnings: &'a RefCell<Vec<String>>,
     compiled: &'a RefCell<BTreeSet<PathBuf>>,
+    names: &'a RefCell<BTreeMap<String, OtherName>>,
 }
 
 impl<'a> Writer<'a> {
@@ -338,7 +352,7 @@ impl<'a> Writer<'a> {
     }
 
     /// The real path of a file or folder, when the disk has it in another case than the
-    /// project.
+    /// project, or with another form of its accents.
     fn moved(&self, object: &PbxObject) -> Option<PathBuf> {
         let tree = source_tree(object);
         if !["<group>", "SOURCE_ROOT", "<absolute>"].contains(&tree.as_str()) {
@@ -354,6 +368,34 @@ impl<'a> Writer<'a> {
         if let Some(path) = self.moved(object) {
             value["path"] = json!(path);
             value["sourceTree"] = json!("<absolute>");
+        }
+    }
+
+    /// Remember the name of a resource in the app, when this disk has it with other accents.
+    ///
+    /// A file has the name of the project there, and so has a texture atlas. What another tool of Xcode
+    /// writes, and a folder, has accents of their own in any case.
+    fn note_name(&self, object: &PbxObject, value: &Value) {
+        let Some(written) = self.paths.get(&object.id) else {
+            return;
+        };
+        let path = on_disk(written);
+        let file_type = value["fileType"].as_str().unwrap_or_default();
+        let name = written.file_name().unwrap_or_default().to_string_lossy();
+        let keeps_name = file_type == "folder.skatlas" || path.is_file();
+        let name = if keeps_name && !is_named_by_a_tool(file_type) {
+            name.into_owned()
+        } else {
+            decomposed(&name)
+        };
+        self.add_name(value, file_type, path, name);
+    }
+
+    fn add_name(&self, value: &Value, file_type: &str, path: PathBuf, name: String) {
+        let guid = value["guid"].as_str().unwrap_or_default().to_string();
+        if has_name_in_app(file_type) && accents::differ(&path, Path::new(&name)) {
+            let other = OtherName { path, name };
+            self.names.borrow_mut().insert(guid, other);
         }
     }
 
@@ -500,6 +542,7 @@ impl<'a> Writer<'a> {
         });
         if kind == "versionGroup" {
             value["fileType"] = json!(filetype::type_of(Path::new(&path)));
+            self.note_name(group, &value);
         }
         self.correct_case(group, &mut value);
         let children = if group.isa == "PBXFileSystemSynchronizedRootGroup" {
@@ -545,6 +588,10 @@ impl<'a> Writer<'a> {
         if let Some(name) = file.string("fileEncoding").as_deref().and_then(encoding) {
             value["fileTextEncoding"] = json!(name);
         }
+        // The tool gets the model with all its versions.
+        if parent != "versionGroup" {
+            self.note_name(file, &value);
+        }
         self.correct_case(file, &mut value);
         if let Some(path) = self.paths.get(&file.id) {
             self.note_compiled(&on_disk(path));
@@ -581,9 +628,6 @@ impl<'a> Writer<'a> {
         let mut localised: BTreeMap<String, Vec<Value>> = BTreeMap::new();
         let folder = self.paths.get(&group.id).map(|it| on_disk(it));
         for file in self.synchronized_files(group) {
-            if let Some(folder) = &folder {
-                self.note_compiled(&folder.join(&file.path));
-            }
             let mut value = json!({
                 "guid": self.guid(&format!("{}/{}", group.id, file.path)),
                 "type": "file",
@@ -591,6 +635,16 @@ impl<'a> Writer<'a> {
                 "sourceTree": "<group>",
                 "fileType": file.file_type,
             });
+            if let Some(folder) = &folder {
+                let real = folder.join(&file.on_disk);
+                self.note_compiled(&real);
+                // Only a Mac finds it by both names.
+                if !folder.join(&file.path).exists() {
+                    value["path"] = json!(file.on_disk);
+                    let name = file.path.rsplit('/').next().unwrap_or_default();
+                    self.add_name(&value, &file.file_type, real, name.to_string());
+                }
+            }
             match file.language {
                 Some(language) => {
                     value["regionVariantName"] = json!(language);
@@ -613,7 +667,8 @@ impl<'a> Writer<'a> {
     }
 
     fn synchronized_files(&self, group: &PbxObject) -> Vec<FolderFile> {
-        let mut whole = group.strings("explicitFolders").unwrap_or_default();
+        let whole = group.strings("explicitFolders").unwrap_or_default();
+        let mut whole: Vec<String> = whole.iter().map(|it| decomposed(it)).collect();
         let mut found = Vec::new();
         let folder = self.paths.get(&group.id).map(|it| on_disk(it));
         if let Some(folder) = &folder {
@@ -624,7 +679,7 @@ impl<'a> Writer<'a> {
             whole.extend(found.iter().filter_map(|it| {
                 let path = folder.join(it);
                 (path.is_symlink() && path.is_dir() && !filetype::is_package(&path))
-                    .then(|| it.clone())
+                    .then(|| decomposed(it))
             }));
         }
         found
@@ -783,7 +838,11 @@ impl<'a> Writer<'a> {
             let Some(found) = self.moved(file) else {
                 continue;
             };
-            if let Some(name) = other_name(&self.paths[&file.id], &found) {
+            let written = &self.paths[&file.id];
+            if accents::differ(written, &found) {
+                continue;
+            }
+            if let Some(name) = other_name(written, &found) {
                 self.warn(format!(
                     "{}: the project calls this file {name}, and the app gets it with the name on the disk",
                     found.display()
@@ -1044,10 +1103,10 @@ impl<'a> Writer<'a> {
             let files = self.synchronized_files(group).into_iter().filter(is_in);
             let mut files: Vec<FolderFile> = files.collect();
             // Beside its source, the tools take what a Mac compiled in the place of that.
-            let paths = files.iter().map(|it| folder.join(&it.path));
+            let paths = files.iter().map(|it| folder.join(&it.on_disk));
             let compiled = paths.filter_map(|it| crate::package::compiled_counterpart(&it));
             let compiled: Vec<PathBuf> = compiled.collect();
-            files.retain(|it| !compiled.contains(&folder.join(&it.path)));
+            files.retain(|it| !compiled.contains(&folder.join(&it.on_disk)));
             // A localised file is in the target once, with all its languages.
             let mut seen = Vec::new();
             for file in files {
@@ -1096,7 +1155,7 @@ impl<'a> Writer<'a> {
                     _ => None,
                 };
                 if let (Some(setting), Some(folder)) = (setting, self.paths.get(&group.id)) {
-                    let file = on_disk(folder).join(&file.path);
+                    let file = on_disk(folder).join(&file.on_disk);
                     let folder = file.parent().unwrap_or(folder);
                     let folder = folder.strip_prefix(directory).unwrap_or(folder);
                     let path = Path::new("$(PROJECT_DIR)").join(folder);
@@ -1129,8 +1188,10 @@ const LOCALIZED: &str = "/Localized: ";
 
 /// A file of a synchronized folder.
 struct FolderFile {
-    /// Relative to the folder.
+    /// Relative to the folder, and with accents of their own. The project names it so too.
     path: String,
+    /// The same path in the form that the disk has.
+    on_disk: String,
     file_type: String,
     language: Option<String>,
     /// What a target has: the path, or the name for all languages of the file.
@@ -1138,7 +1199,8 @@ struct FolderFile {
 }
 
 impl FolderFile {
-    fn new(path: String, folder: Option<&Path>, whole: &[String], group: &PbxObject) -> Self {
+    fn new(on_disk: String, folder: Option<&Path>, whole: &[String], group: &PbxObject) -> Self {
+        let path = decomposed(&on_disk);
         let explicit = match group.get("explicitFileTypes") {
             Some(Plist::Dict(table)) => table.get(&path).and_then(Plist::as_str_value),
             _ => None,
@@ -1147,7 +1209,7 @@ impl FolderFile {
             Some(name) => name,
             None if whole.contains(&path) => "folder",
             None => {
-                let there = folder.map(|it| it.join(&path));
+                let there = folder.map(|it| it.join(&on_disk));
                 let there = there.as_deref();
                 let known = filetype::in_file(Path::new(&path), there);
                 known.unwrap_or_else(|| there.map_or("file", filetype::without_a_name))
@@ -1168,8 +1230,24 @@ impl FolderFile {
             file_type: file_type.to_string(),
             language,
             path,
+            on_disk,
         }
     }
+}
+
+/// Whether a tool of Xcode writes the result under the name of this file.
+fn is_named_by_a_tool(file_type: &str) -> bool {
+    let types = ["file.storyboard", "file.xib", "text.json.xcstrings"];
+    types.contains(&file_type) || file_type.starts_with("wrapper.xcdatamodel")
+}
+
+/// Whether something in the app has the name of this file. The results of a catalogue have names of
+/// their own.
+fn has_name_in_app(file_type: &str) -> bool {
+    let catalogues = ["folder.assetcatalog", "folder.iconcomposer.icon"];
+    is_named_by_a_tool(file_type)
+        || !catalogues.contains(&file_type)
+            && matches!(filetype::rule(file_type), Rule::Process | Rule::Copy)
 }
 
 fn guid(project: usize, id: &str) -> String {
@@ -1781,6 +1859,80 @@ mod tests {
             let warnings = &description.warnings;
             assert_eq!(warnings.len(), 1, "{warnings:?}");
             assert!(warnings[0].contains("Src/Note.txt: the project calls this file note.txt"));
+        }
+    }
+
+    #[test]
+    fn a_resource_has_the_accents_that_xcode_gives_it() {
+        let project = project_with(
+            "accents",
+            "P = {isa = PBXProject; mainGroup = G; targets = (T); buildConfigurationList = L; };
+            G = {isa = PBXGroup; children = (F1, F2, F3, F4, F5, F6, M, Y); sourceTree = \"<group>\"; };
+            F1 = {isa = PBXFileReference; path = \"Caf\u{e9}.txt\"; sourceTree = \"<group>\"; };
+            F2 = {isa = PBXFileReference; path = \"The\u{301}.txt\"; sourceTree = \"<group>\"; };
+            F3 = {isa = PBXFileReference; path = \"\u{c9}cran.storyboard\"; sourceTree = \"<group>\"; };
+            F4 = {isa = PBXFileReference; path = \"Donn\u{e9}es\"; sourceTree = \"<group>\"; };
+            F5 = {isa = PBXFileReference; path = \"Me\u{301}dias.xcassets\"; sourceTree = \"<group>\"; };
+            F6 = {isa = PBXFileReference; path = \"\u{c9}toiles.atlas\"; sourceTree = \"<group>\"; };
+            M = {isa = XCVersionGroup; children = (M1); path = \"Mod\u{e8}le.xcdatamodeld\"; sourceTree = \"<group>\"; };
+            M1 = {isa = PBXFileReference; path = \"Mod\u{e8}le.xcdatamodel\"; sourceTree = \"<group>\"; };
+            Y = {isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = \"<group>\"; exceptions = (E); explicitFolders = (\"No\u{eb}l\"); };
+            E = {isa = PBXFileSystemSynchronizedBuildFileExceptionSet; target = T; membershipExceptions = (\"Me\u{301}mo.txt\"); };
+            T = {isa = PBXNativeTarget; name = App; buildPhases = (R, S); buildConfigurationList = L;
+                 fileSystemSynchronizedGroups = (Y); productType = \"com.apple.product-type.application\"; };
+            S = {isa = PBXSourcesBuildPhase; files = (); };
+            R = {isa = PBXResourcesBuildPhase; files = (); };
+            L = {isa = XCConfigurationList; buildConfigurations = (C); };
+            C = {isa = XCBuildConfiguration; name = Debug; buildSettings = {}; };",
+            &[
+                "Caf\u{e9}.txt",
+                "Th\u{e9}.txt",
+                "\u{c9}cran.storyboard",
+                "Donn\u{e9}es/a.txt",
+                "M\u{e9}dias.xcassets/Contents.json",
+                "E\u{301}toiles.atlas/a.png",
+                "Mod\u{e8}le.xcdatamodeld/Mod\u{e8}le.xcdatamodel/contents",
+                "App/\u{c9}t\u{e9}/Bont\u{e9}.txt",
+                "App/\u{c9}t\u{e9}/H\u{e9}.swift",
+                "App/M\u{e9}mo.txt",
+                "App/No\u{eb}l/b.txt",
+            ],
+        );
+        let folder = project.parent().unwrap();
+        let description = read(&project, None, &Scope::default()).unwrap();
+        assert_eq!(description.warnings, [""; 0]);
+        let described = projects(&description.objects).into_values().next().unwrap();
+        // Everything is there under the path in the description, also on Linux.
+        let mut paths = Vec::new();
+        paths_in(&described["groupTree"], folder, &mut paths);
+        assert_eq!(paths.len(), 11, "{paths:?}");
+        assert!(paths.iter().all(|it| it.exists()), "{paths:?}");
+        let names = description.names.values().map(|it| it.name.as_str());
+        let names: BTreeSet<&str> = names.collect();
+        let of_tools = [
+            "E\u{301}cran.storyboard",
+            "Donne\u{301}es",
+            "Mode\u{300}le.xcdatamodeld",
+        ];
+        // A Mac finds these by the name in the project or in the folder.
+        let of_files = [
+            "\u{c9}toiles.atlas",
+            "The\u{301}.txt",
+            "Bonte\u{301}.txt",
+            "Me\u{301}mo.txt",
+            "Noe\u{308}l",
+        ];
+        let forgives = folder.join("The\u{301}.txt").exists();
+        let of_files = of_files.into_iter().filter(|_| !forgives);
+        assert_eq!(names, of_tools.into_iter().chain(of_files).collect());
+        // The project names the exception with the other form.
+        let resources = &described["targets"][0]["buildPhases"][0]["buildFiles"];
+        let resources = resources.as_array().unwrap().iter();
+        let resources = resources.map(|it| it["fileReference"].as_str().unwrap());
+        let resources: Vec<&str> = resources.collect();
+        assert_eq!(resources.len(), 2, "{resources:?}");
+        for name in ["Y/E\u{301}te\u{301}/Bonte\u{301}.txt", "Y/Noe\u{308}l"] {
+            assert!(resources.iter().any(|it| it.ends_with(name)), "{name}");
         }
     }
 

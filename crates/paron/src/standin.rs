@@ -311,7 +311,9 @@ fn interface(call: &Call<'_>) -> Result<()> {
             (None, None) => return Err(refused("there is no place for the output".to_string())),
         };
         // A Mac made this one from the same document, with everything in it.
-        if let Some(compiled) = compiled_counterpart(input) {
+        let real = fs::read_link(input).unwrap_or_else(|_| input.to_path_buf());
+        let compiled = compiled_counterpart(input).or_else(|| compiled_counterpart(&real));
+        if let Some(compiled) = compiled {
             if output.is_dir() {
                 fs::remove_dir_all(&output)?;
             }

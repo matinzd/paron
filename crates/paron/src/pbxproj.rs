@@ -8,6 +8,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+use crate::accents::decomposed;
 use crate::filetype;
 use crate::formats::plist::{Plist, PlistDict, PlistError};
 use crate::settings::{Assignments, ResolvedSettings, Scope, on_disk};
@@ -584,7 +585,7 @@ pub(crate) fn is_swift_package(folder: &Path) -> bool {
 
 /// The paths in a synchronized folder, relative to it: its files, the folders that a
 /// build takes as one thing, among them Swift packages, and the ones in `whole`, which
-/// the project wants copied as they are. As in Xcode, a link to a folder is one thing too.
+/// the project wants copied as they are and which have accents of their own. As in Xcode, a link to a folder is one thing too.
 pub(crate) fn list_folder(folder: &Path, prefix: &str, whole: &[String], found: &mut Vec<String>) {
     let entries = std::fs::read_dir(folder).into_iter().flatten().flatten();
     let mut names: Vec<String> = entries
@@ -597,7 +598,7 @@ pub(crate) fn list_folder(folder: &Path, prefix: &str, whole: &[String], found: 
         let path = folder.join(&name);
         let relative = format!("{prefix}{name}");
         let is_one = path.is_symlink() || filetype::is_package(&path) || is_swift_package(&path);
-        if path.is_dir() && !is_one && !whole.contains(&relative) {
+        if path.is_dir() && !is_one && !whole.contains(&decomposed(&relative)) {
             list_folder(&path, &format!("{relative}/"), whole, found);
         } else {
             found.push(relative);

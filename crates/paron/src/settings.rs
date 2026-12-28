@@ -13,6 +13,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use crate::accents::decomposed;
 use crate::ios::IosSdk;
 
 /// The longest value a setting expands to. A reference that would pass it is
@@ -568,7 +569,8 @@ fn identifier(value: &str, other: char, is_allowed: impl Fn(char) -> bool) -> St
         .collect()
 }
 
-/// The path as the disk has it, when only the case of its letters is different.
+/// The path as the disk has it, when only the case of its letters or the form of its accents is
+/// different.
 ///
 /// The disk of a Mac does not see that difference, so a project can have it for years. On
 /// Linux, the file is then not there. A path that is right, or that is nowhere, is
@@ -577,6 +579,7 @@ pub(crate) fn on_disk(path: &Path) -> PathBuf {
     if path.exists() {
         return path.to_path_buf();
     }
+    let plain = |name: &str| decomposed(name).to_lowercase();
     let mut found = PathBuf::new();
     for part in path.components() {
         let next = found.join(part);
@@ -584,14 +587,14 @@ pub(crate) fn on_disk(path: &Path) -> PathBuf {
             found = next;
             continue;
         }
-        let wanted = part.as_os_str().to_string_lossy().to_lowercase();
+        let wanted = plain(&part.as_os_str().to_string_lossy());
         let is_here = found.as_os_str().is_empty();
         let folder = if is_here { Path::new(".") } else { &found };
         let entries = std::fs::read_dir(folder).into_iter().flatten().flatten();
         let names = entries.map(|entry| entry.file_name());
         // Of two names that differ only in case, always the same one.
         let name = names
-            .filter(|name| name.to_string_lossy().to_lowercase() == wanted)
+            .filter(|name| plain(&name.to_string_lossy()) == wanted)
             .min();
         let Some(name) = name else {
             return path.to_path_buf();

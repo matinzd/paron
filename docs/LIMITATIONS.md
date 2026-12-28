@@ -260,9 +260,6 @@ An `Assets.car` compiled on a Mac has none of these limits ([more](ASSETS.md)).
   model is for CloudKit. Xcode stops at it. Paron takes it, and nothing reads this text.
 * **The `.omo` file of a Core Data model with versions.** Xcode writes the current version a second
   time, in a form that loads faster. Paron leaves it out, and Core Data reads the `.mom` instead.
-* **A resource with an accent in its name**, such as `Café.txt`, or a Core Data model with one. An app
-  from Linux has the file, but `Bundle` does not find it: it looks for a name with the accent as a
-  character of its own, which Xcode writes. Names without accents are not affected.
 * **A texture atlas, `.atlas`, with another `TEXTURE_ATLAS_FORMAT` than `RGBA8888_PNG`** stops the
   build. An image of an atlas that is not sRGB is read as sRGB, with a warning. These images
   stop it, and Xcode takes them: a file of another format with a name that ends in `.png` or `.jpg`,
