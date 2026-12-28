@@ -819,15 +819,17 @@ impl IdentityMaterial {
     }
 }
 
-/// Split a PEM file into its blocks of `kind` (`CERTIFICATE`, `PRIVATE KEY`).
+/// Split a PEM file into its blocks of `kind` (`CERTIFICATE`, `PRIVATE KEY`). `openssl` reads no
+/// block with an empty line in it.
 fn split_pem(text: &str, kind: &str) -> Vec<String> {
     let begin = format!("-----BEGIN {kind}-----");
     let end = format!("-----END {kind}-----");
     text.split(&begin)
         .skip(1)
         .filter_map(|chunk| {
-            let body = chunk.split(&end).next()?;
-            Some(format!("{begin}{body}{end}\n"))
+            let lines = chunk.split(&end).next()?.lines().map(str::trim);
+            let lines: Vec<_> = lines.filter(|line| !line.is_empty()).collect();
+            (!lines.is_empty()).then(|| format!("{begin}\n{}\n{end}\n", lines.join("\n")))
         })
         .collect()
 }
@@ -2796,6 +2798,14 @@ mod tests {
         assert!(!lacks_its_issuer(&root, &[]));
         assert!(lacks_its_issuer(&leaf, &[]));
         assert!(lacks_its_issuer(&leaf, &given[..2]));
+    }
+
+    #[test]
+    fn a_pem_file_can_have_empty_lines_and_empty_blocks() {
+        let (begin, end) = ("-----BEGIN CERTIFICATE-----", "-----END CERTIFICATE-----");
+        let file = format!("{begin}\n\n{end}\n{begin}{end}\nname\n{begin}\nMII\n\n  AB\n{end}\n");
+        let expected = format!("{begin}\nMII\nAB\n{end}\n");
+        assert_eq!(split_pem(&file, "CERTIFICATE"), [expected]);
     }
 
     #[test]
