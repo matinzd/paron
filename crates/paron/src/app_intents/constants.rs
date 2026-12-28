@@ -1,6 +1,8 @@
 //! What the Swift compiler writes into a `.swiftconstvalues` file: types, their properties, and the
 //! values that it knows without running the code.
 
+use std::collections::BTreeMap;
+
 use serde_json::{Map, Value, json};
 
 use super::{Problem, not_constant, unsupported, wrong};
@@ -15,6 +17,27 @@ fn list<'a>(object: &'a Value, key: &str) -> &'a [Value] {
 
 fn place(object: &Value) -> String {
     format!("{}:{}", text(object, "file"), object["line"])
+}
+
+/// The types in the order of their full names. The compiler writes one entry for each file that has
+/// a part of a type, such as an extension, and only what is in that file is in it. Two files can
+/// each have a private type with the same name, but the mangled names are different.
+pub(super) fn with_all_parts<'a>(
+    entries: impl Iterator<Item = &'a Value>,
+) -> impl Iterator<Item = Value> {
+    let mut all = BTreeMap::<_, Value>::new();
+    for entry in entries {
+        let name = (text(entry, "typeName"), text(entry, "mangledTypeName"));
+        let Some(first) = all.get_mut(&name) else {
+            all.insert(name, entry.clone());
+            continue;
+        };
+        for key in ["associatedTypeAliases", "cases", "properties"] {
+            let parts = [list(first, key), list(entry, key)].concat();
+            first[key] = Value::from(parts);
+        }
+    }
+    all.into_values()
 }
 
 /// A type that conforms to a protocol the compiler was asked about.
@@ -44,6 +67,19 @@ impl<'a> Type<'a> {
 
     pub(super) fn conforms_to(self, protocol: &str) -> bool {
         self.protocols().any(|it| it == protocol)
+    }
+
+    /// The query that the entity names itself, and not one that a protocol gives it.
+    pub(super) fn default_query(self) -> Option<Associated<'a>> {
+        self.property("defaultQuery")?;
+        self.associated("DefaultQuery")
+    }
+
+    /// Whether other apps can get the value as a text or a file.
+    pub(super) fn is_transferable(self) -> bool {
+        list(self.0, "conformances")
+            .iter()
+            .any(|it| it.as_str() == Some("CoreTransferable.Transferable"))
     }
 
     pub(super) fn is_for_app_intents(self) -> bool {
@@ -287,13 +323,30 @@ impl<'a> Constant<'a> {
         (self.kind() == "Builder").then_some(all)
     }
 
+    /// Whether the code gives the call this argument, also when the compiler does not know its value.
+    pub(super) fn has_argument(self, label: &str) -> bool {
+        let mut all = list(&self.0["value"], "arguments").iter();
+        all.any(|it| text(it, "label") == label)
+    }
+
+    /// The names in `\.title`.
+    pub(super) fn path(self) -> &'a str {
+        text(&self.0["value"], "path")
+    }
+
     /// The name and the type of the parameter in `\.$name`.
     pub(super) fn key_path(self) -> Option<(&'a str, &'a str)> {
+        self.path_to("IntentParameter")
+    }
+
+    /// The same for a property with another wrapper.
+    pub(super) fn path_to(self, wrapper: &str) -> Option<(&'a str, &'a str)> {
         let [parameter] = list(&self.0["value"], "components") else {
             return None;
         };
         let name = text(parameter, "label").strip_prefix('$')?;
-        let of = text(parameter, "type").strip_prefix("AppIntents.IntentParameter<")?;
+        let of = text(parameter, "type").strip_prefix("AppIntents.")?;
+        let of = of.strip_prefix(wrapper)?.strip_prefix('<')?;
         Some((name, of.strip_suffix('>')?))
     }
 

@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use super::{Description, Target, describe, version};
 use crate::test_fixtures::fixture;
@@ -12,13 +12,19 @@ fn record(name: &str) -> Value {
     serde_json::from_slice(&fs::read(path).unwrap()).unwrap()
 }
 
-/// The description of a file in `fixtures/AppIntents`.
+/// The description of a file in `fixtures/AppIntents`, with the other files of the same app.
 fn description_of(source: &str, minimum_os: &str) -> Description {
     let target = Target {
         minimum_os,
         xcode: "27B52",
     };
-    describe(&[record(&format!("{source}.swiftconstvalues"))], target)
+    let files = fs::read_dir(fixture("AppIntents")).unwrap();
+    let names = files.map(|it| it.unwrap().file_name().into_string().unwrap());
+    let names = names.filter(|name| {
+        let source_of = name.strip_suffix(".swiftconstvalues");
+        source_of.is_some_and(|it| it.split('+').next() == Some(source))
+    });
+    describe(&names.map(|it| record(&it)).collect::<Vec<_>>(), target)
 }
 
 /// Give the lists that have no order the same one.
@@ -94,9 +100,9 @@ fn a_description_has_the_content_that_apples_tool_writes() {
 
 #[test]
 fn what_is_not_supported_is_left_out_with_a_warning() {
-    let ours = description_of("Unsupported", "17.0");
+    let ours = description_of("Unsupported", "18.0");
     let actions = sorted(ours.actions.unwrap());
-    let apples = sorted(record("Unsupported.17.0.actionsdata"));
+    let apples = sorted(record("Unsupported.18.0.actionsdata"));
     let names: Vec<_> = actions["actions"].as_object().unwrap().keys().collect();
     assert_eq!(names, ["Known", "WithSummary"]);
     assert_same(
@@ -104,6 +110,19 @@ fn what_is_not_supported_is_left_out_with_a_warning() {
         &apples["actions"]["Known"],
         "Known",
     );
+    // The other property, and the query, are there without the one that is left out.
+    let mut trip = apples["entities"]["Trip"].clone();
+    trip["properties"].as_array_mut().unwrap().pop();
+    let mut shared = apples["entities"]["Shared"].clone();
+    let shared = shared.as_object_mut().unwrap();
+    shared.remove("transferableContentTypes").unwrap();
+    let entities = json!({ "Shared": shared, "Trip": trip });
+    assert_same(&actions["entities"], &entities, "entities");
+    let mut trips = apples["queries"]["Trips"].clone();
+    trips["parameters"].as_array_mut().unwrap().pop();
+    trips["sortingOptions"].as_array_mut().unwrap().pop();
+    let queries = json!({ "AllShared": apples["queries"]["AllShared"], "Trips": trips });
+    assert_same(&actions["queries"], &queries, "queries");
     let warnings: BTreeMap<_, _> = ours
         .warnings
         .iter()
@@ -117,34 +136,44 @@ fn what_is_not_supported_is_left_out_with_a_warning() {
     };
     let summary = "the parameterSummary of 'm.WithSummary' is left out, so Shortcuts shows the \
                    parameters in a list: a condition without a parameter is not supported";
+    let property = "this property of 'm.Trip' is left out, so Shortcuts does not show it or search \
+                    by it: the type Foundation.Measurement<Foundation.UnitLength> is not supported";
+    let transfer = "the transferRepresentation of 'm.Shared' is left out, so Shortcuts cannot give \
+                    it to other apps as a text or a file: Transferable is not supported";
     let expected = [
-        ("Unsupported.swift:30", summary.to_string()),
+        ("Unsupported.swift:29", property.to_string()),
+        ("Unsupported.swift:57", summary.to_string()),
         (
-            "Unsupported.swift:10",
-            left_out("Note", "only intents and enums are supported yet"),
+            "Unsupported.swift:12",
+            left_out("Document", "the protocol FileEntity is not supported"),
         ),
         (
-            "Unsupported.swift:17",
-            left_out("Notes", "only intents and enums are supported yet"),
+            "Unsupported.swift:20",
+            left_out("Documents", "the type m.Document is not supported"),
         ),
         (
-            "Unsupported.swift:23",
-            left_out("WithEntity", "the type m.Note is not supported"),
+            "Unsupported.swift:50",
+            left_out("WithEntity", "the type m.Document is not supported"),
         ),
         (
-            "Unsupported.swift:40",
+            "Unsupported.swift:67",
             left_out("Plays", "the protocol AudioPlaybackIntent is not supported"),
         ),
         (
-            "Unsupported.swift:45",
+            "Unsupported.swift:72",
             left_out(
                 "WithFile",
                 "the type AppIntents.IntentFile is not supported",
             ),
         ),
         (
-            "Unsupported.swift:52",
+            "Unsupported.swift:79",
             left_out("Generic<T>", "a generic type is not supported"),
+        ),
+        ("Unsupported.swift:84", transfer.to_string()),
+        (
+            "Unsupported.swift:98",
+            left_out("SomeShared<T>", "a generic type is not supported"),
         ),
     ];
     let expected: BTreeMap<_, _> = expected.iter().map(|it| (it.0, it.1.as_str())).collect();
@@ -154,7 +183,11 @@ fn what_is_not_supported_is_left_out_with_a_warning() {
 
 #[test]
 fn a_mistake_has_the_message_of_apples_tool() {
-    for (source, minimum_os) in [("Errors", "17.0"), ("ModeErrors", "26.0")] {
+    for (source, minimum_os) in [
+        ("Errors", "17.0"),
+        ("EntityErrors", "17.0"),
+        ("ModeErrors", "26.0"),
+    ] {
         let ours = description_of(source, minimum_os);
         let messages = fixture("AppIntents").join(format!("{source}.{minimum_os}.messages"));
         let messages = fs::read_to_string(messages).unwrap();
@@ -167,7 +200,13 @@ fn a_mistake_has_the_message_of_apples_tool() {
             .collect();
         // It says the same twice about some properties.
         apples.dedup();
-        let mut errors = ours.errors;
+        // Ours names the place of each mistake.
+        let errors = ours.errors.into_iter().map(|it| {
+            let without_place = it.split_once(": ").unwrap().1;
+            let is_apples = apples.contains(&without_place);
+            if is_apples { without_place.into() } else { it }
+        });
+        let mut errors: Vec<String> = errors.collect();
         errors.sort();
         assert_eq!(errors, apples);
         assert!(ours.actions.is_none());
@@ -177,11 +216,13 @@ fn a_mistake_has_the_message_of_apples_tool() {
 #[test]
 fn two_intents_with_one_identifier_are_an_error() {
     let values = record("Modes.swiftconstvalues");
+    let of_other_types = values.to_string().replace("\"m.", "\"m.Other.");
+    let of_other_types = serde_json::from_str(&of_other_types).unwrap();
     let target = Target {
         minimum_os: "26.0",
         xcode: "27B52",
     };
-    let ours = describe(&[values.clone(), values], target);
+    let ours = describe(&[values, of_other_types], target);
     assert!(ours.actions.is_none());
     assert_eq!(
         ours.errors[0],
@@ -191,12 +232,33 @@ fn two_intents_with_one_identifier_are_an_error() {
 }
 
 #[test]
+fn private_types_with_one_name_are_an_error() {
+    let values = record("Modes.swiftconstvalues");
+    let private = values.to_string().replace("Modes1V", "Modes1V_private");
+    let private = private.replace("Modes.swift", "Other.swift");
+    let target = Target {
+        minimum_os: "26.0",
+        xcode: "27B52",
+    };
+    let private = serde_json::from_str(&private).unwrap();
+    let ours = describe(&[values, private], target);
+    assert!(ours.actions.is_none());
+    let expected = ["Modes.swift:4", "Other.swift:4"].map(|place| {
+        format!(
+            "{place}: error: More than one type has the name 'm.Modes1', and App \
+             Intents cannot tell them apart. Give each type its own name"
+        )
+    });
+    assert_eq!(ours.errors, expected);
+}
+
+#[test]
 fn a_target_without_intents_has_no_description() {
     let target = Target {
         minimum_os: "17.0",
         xcode: "27B52",
     };
-    let ours = describe(&[serde_json::json!([])], target);
+    let ours = describe(&[json!([])], target);
     assert!(ours.actions.is_none() && ours.warnings.is_empty() && ours.errors.is_empty());
     let expected = "{\n  \"toolsVersion\" : \"27B52\",\n  \"version\" : \"3.0\"\n}";
     assert_eq!(version(target), expected);

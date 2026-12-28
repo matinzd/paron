@@ -1,0 +1,10 @@
+EntityErrors.swift:10: error: 'query' must be initialized with a type conforming to 'AppQuery'
+EntityErrors.swift:24: error: 'LocalizedStringResource' must be initialized with a call to its initializer or a string literal
+EntityErrors.swift:24: error: 'LocalizedStringResource' must be initialized with a call to its initializer or a string literal
+EntityErrors.swift:33: error: The property 'findIntentDescription' must be static, have a compile-time constant value, and cannot be computed or dynamic
+EntityErrors.swift:46: error: Invalid builder syntax for query properties definition
+EntityErrors.swift:55: error: Expected nested comparators with 'Property' declaration
+EntityErrors.swift:68: error: Invalid builder syntax for query 'sortingOptions' definition
+EntityErrors.swift:77: error: 'query' must be initialized with a type conforming to 'AppQuery'
+EntityErrors.swift:82: error: Expected a literal, but got unrecognized value instead
+error: Entity 'Paper' does not contain a property named 'text', ensure that the property has an `@Property` property wrapper

@@ -2,8 +2,9 @@
 
 use serde_json::{Value, json};
 
-use super::constants::Constant;
-use super::enums::{Enum, Enums};
+use super::constants::{Associated, Constant};
+use super::enums::Enum;
+use super::known::Known;
 use super::{Problem, unsupported};
 
 /// A type without `Optional` and `Array`.
@@ -16,6 +17,11 @@ pub(super) enum Kind<'a> {
     Date,
     Link,
     Enum(&'a Enum<'a>),
+    Entity {
+        identifier: &'a str,
+        /// The full name of its query.
+        query: &'a str,
+    },
 }
 
 /// The type of a parameter or a result, such as `[Int]?`.
@@ -42,14 +48,14 @@ pub(super) fn is_nested(name: &str) -> bool {
 }
 
 impl<'a> ValueType<'a> {
-    pub(super) fn of(name: &str, enums: &'a Enums<'a>) -> Result<Self, Problem> {
+    pub(super) fn of(name: &str, known: &'a Known<'a>) -> Result<Self, Problem> {
         let value = inside(name, OPTIONAL).unwrap_or(name);
         let member = inside(value, ARRAY);
         let kind = member.map_or(value, |it| inside(it, OPTIONAL).unwrap_or(it));
         Ok(Self {
             is_optional: value != name,
             is_array: member.is_some(),
-            kind: Kind::of(kind, enums)?,
+            kind: Kind::of(kind, known)?,
         })
     }
 
@@ -75,7 +81,7 @@ impl<'a> ValueType<'a> {
                 .to_vec(),
             Kind::Link => [Kind::Link, Kind::Text].map(Kind::describe).to_vec(),
             Kind::Boolean | Kind::Date => vec![self.kind.describe()],
-            Kind::Enum(_) => vec![],
+            Kind::Enum(_) | Kind::Entity { .. } => vec![],
         };
         let all = all.into_iter();
         all.map(|it| json!({ "kindValue": 0, "valueType": it }))
@@ -84,7 +90,7 @@ impl<'a> ValueType<'a> {
 }
 
 impl<'a> Kind<'a> {
-    fn of(name: &str, enums: &'a Enums<'a>) -> Result<Self, Problem> {
+    fn of(name: &str, known: &'a Known<'a>) -> Result<Self, Problem> {
         Ok(match name {
             "Swift.String" => Self::Text,
             "Swift.Bool" => Self::Boolean,
@@ -92,10 +98,18 @@ impl<'a> Kind<'a> {
             "Swift.Double" => Self::Decimal,
             "Foundation.Date" => Self::Date,
             "Foundation.URL" => Self::Link,
-            _ => match enums.get(name) {
-                Some(it) => Self::Enum(it),
-                None => return unsupported(format!("the type {name} is not supported")),
-            },
+            _ => {
+                if let Some(it) = known.enums.get(name) {
+                    Self::Enum(it)
+                } else if let Some(it) = known.entity(name) {
+                    Self::Entity {
+                        identifier: it.identifier()?,
+                        query: it.default_query().map_or("", Associated::name),
+                    }
+                } else {
+                    return unsupported(format!("the type {name} is not supported"));
+                }
+            }
         })
     }
 
@@ -109,6 +123,9 @@ impl<'a> Kind<'a> {
             Self::Link => 11,
             Self::Enum(it) => {
                 return json!({ "linkEnumeration": { "wrapper": { "identifier": it.identifier } } });
+            }
+            Self::Entity { identifier, .. } => {
+                return json!({ "entity": { "wrapper": { "typeName": identifier } } });
             }
         };
         json!({ "primitive": { "wrapper": { "typeIdentifier": number } } })

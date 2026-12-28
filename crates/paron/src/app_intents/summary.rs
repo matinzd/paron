@@ -3,19 +3,19 @@
 use serde_json::{Value, json};
 
 use super::constants::Constant;
-use super::enums::Enums;
+use super::known::Known;
 use super::types::{Kind, ValueType, decimal};
 use super::{Problem, not_constant, unsupported, wrong};
 
 /// A `Summary`, or the choice between several with `When` or `Switch`.
-pub(super) fn describe(value: Constant<'_>, enums: &Enums<'_>) -> Result<Value, Problem> {
+pub(super) fn describe(value: Constant<'_>, known: &Known<'_>) -> Result<Value, Problem> {
     let Some(made) = value.made_type() else {
         return not_constant("parameterSummary");
     };
     match made.split('<').next() {
         Some("AppIntents.IntentParameterSummary") => sentence(value),
-        Some("AppIntents.ParameterSummaryWhenCondition") => when(value, enums),
-        Some("AppIntents.ParameterSummarySwitchCondition") => switch(value, enums),
+        Some("AppIntents.ParameterSummaryWhenCondition") => when(value, known),
+        Some("AppIntents.ParameterSummarySwitchCondition") => switch(value, known),
         _ => unsupported(format!("{made} is not supported")),
     }
 }
@@ -43,7 +43,7 @@ fn sentence(value: Constant<'_>) -> Result<Value, Problem> {
 }
 
 /// `When(\.$isUrgent, .equalTo, true) { … } otherwise: { … }`.
-fn when(value: Constant<'_>, enums: &Enums<'_>) -> Result<Value, Problem> {
+fn when(value: Constant<'_>, known: &Known<'_>) -> Result<Value, Problem> {
     const OPERATORS: [&str; 9] = [
         "hasAnyValue",
         "notEqualTo",
@@ -65,8 +65,8 @@ fn when(value: Constant<'_>, enums: &Enums<'_>) -> Result<Value, Problem> {
     let mut summaries = Vec::new();
     for value in arguments {
         if value.members().is_some() {
-            summaries.push(only_summary(value, enums)?);
-        } else if let Some(value) = compared(value, ValueType::of(of, enums)?.kind)? {
+            summaries.push(only_summary(value, known)?);
+        } else if let Some(value) = compared(value, ValueType::of(of, known)?.kind)? {
             condition["value"] = value;
         }
     }
@@ -78,7 +78,7 @@ fn when(value: Constant<'_>, enums: &Enums<'_>) -> Result<Value, Problem> {
 }
 
 /// `Switch(\.$size) { Case(.small) { … } DefaultCase { … } }`.
-fn switch(value: Constant<'_>, enums: &Enums<'_>) -> Result<Value, Problem> {
+fn switch(value: Constant<'_>, known: &Known<'_>) -> Result<Value, Problem> {
     let mut arguments = value.arguments().map(|it| it.1);
     let (name, of) = parameter(arguments.next())?;
     let Some(cases) = arguments.next().and_then(Constant::members) else {
@@ -93,8 +93,8 @@ fn switch(value: Constant<'_>, enums: &Enums<'_>) -> Result<Value, Problem> {
         let mut out = json!({});
         for (_, value) in case.arguments() {
             if value.members().is_some() {
-                out["configuration"] = only_summary(value, enums)?;
-            } else if let Some(value) = compared_with_list(value, ValueType::of(of, enums)?.kind)? {
+                out["configuration"] = only_summary(value, known)?;
+            } else if let Some(value) = compared_with_list(value, ValueType::of(of, known)?.kind)? {
                 out["value"] = value;
                 is_known = true;
             } else if value.elements().is_some() {
@@ -114,10 +114,10 @@ fn switch(value: Constant<'_>, enums: &Enums<'_>) -> Result<Value, Problem> {
 }
 
 /// The summary in the braces of a condition.
-fn only_summary(value: Constant<'_>, enums: &Enums<'_>) -> Result<Value, Problem> {
+fn only_summary(value: Constant<'_>, known: &Known<'_>) -> Result<Value, Problem> {
     let mut members = value.members().into_iter().flatten();
     match (members.next(), members.next()) {
-        (Some(only), None) => describe(only?, enums),
+        (Some(only), None) => describe(only?, known),
         _ => unsupported("a condition with more than one summary is not supported"),
     }
 }
@@ -156,7 +156,7 @@ fn compared(value: Constant<'_>, kind: Kind<'_>) -> Result<Option<Value>, Proble
         Kind::Boolean => ("bool", "Bool", value.boolean().ok().map(Value::from)),
         Kind::Integer => ("int", "Int", text.parse::<i64>().ok().map(Value::from)),
         Kind::Decimal => ("double", "Double", decimal(value)),
-        Kind::Enum(_) | Kind::Date | Kind::Link => return Ok(None),
+        Kind::Enum(_) | Kind::Entity { .. } | Kind::Date | Kind::Link => return Ok(None),
     };
     match value {
         Some(value) => Ok(Some(json!({ name: { "value": value } }))),

@@ -10,6 +10,86 @@ enum Tone: String, AppEnum {
     ]
 }
 
+enum Store {
+    static var lines: [String] {
+        get { (UserDefaults.standard.string(forKey: "notes") ?? "").split(separator: "\n").map(String.init) }
+        set { UserDefaults.standard.set(newValue.joined(separator: "\n"), forKey: "notes") }
+    }
+}
+
+/// A line of the notes, with its number.
+struct Note: AppEntity {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Note"
+    static let defaultQuery = Notes()
+
+    let id: Int
+    @Property(title: "Text") var text: String
+    @Property(title: "Length") var length: Int
+
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(text)", subtitle: "Line \(id)")
+    }
+
+    init(id: Int, text: String) {
+        self.id = id
+        self.text = text
+        length = text.count
+    }
+
+    static var all: [Note] {
+        Store.lines.enumerated().map { Note(id: $0.offset + 1, text: $0.element) }
+    }
+}
+
+struct Notes: EntityPropertyQuery, EntityStringQuery {
+    static let properties = QueryProperties {
+        Property(\Note.$text) {
+            ContainsComparator { text in { @Sendable in $0.text.contains(text) } }
+            EqualToComparator { text in { @Sendable in $0.text == text } }
+        }
+        Property(\Note.$length) {
+            GreaterThanComparator { length in { @Sendable in $0.length > length } }
+        }
+    }
+    static let sortingOptions = SortingOptions { SortableBy(\Note.$text) }
+
+    func entities(for identifiers: [Int]) async throws -> [Note] {
+        Note.all.filter { identifiers.contains($0.id) }
+    }
+
+    func entities(matching string: String) async throws -> [Note] {
+        Note.all.filter { $0.text.localizedCaseInsensitiveContains(string) }
+    }
+
+    func suggestedEntities() async throws -> [Note] { Note.all }
+
+    func entities(
+        matching comparators: [@Sendable (Note) -> Bool], mode: ComparatorMode,
+        sortedBy: [Sort<Note>], limit: Int?
+    ) async throws -> [Note] {
+        var found = Note.all.filter { note in
+            mode == .and ? comparators.allSatisfy { $0(note) } : comparators.contains { $0(note) }
+        }
+        if let sort = sortedBy.first {
+            found.sort { sort.order == .ascending ? $0.text < $1.text : $0.text > $1.text }
+        }
+        return Array(found.prefix(limit ?? found.count))
+    }
+}
+
+struct RemoveNote: AppIntent {
+    static let title: LocalizedStringResource = "Remove a Note"
+
+    @Parameter(title: "Note") var note: Note
+
+    static var parameterSummary: some ParameterSummary { Summary("Remove \(\.$note)") }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<String> {
+        Store.lines.remove(at: note.id - 1)
+        return .result(value: note.text)
+    }
+}
+
 struct AddNote: AppIntent {
     static let title: LocalizedStringResource = "Add a Note"
     static let description = IntentDescription("Adds a line to the notes.", categoryName: "Notes")
@@ -27,11 +107,9 @@ struct AddNote: AppIntent {
     }
 
     func perform() async throws -> some IntentResult & ReturnsValue<Int> & ProvidesDialog {
-        let old = UserDefaults.standard.string(forKey: "notes") ?? ""
-        let lines = old.split(separator: "\n").map(String.init)
-        let all = lines + Array(repeating: tone == .loud ? text.uppercased() : text, count: times)
-        UserDefaults.standard.set(all.joined(separator: "\n"), forKey: "notes")
-        return .result(value: all.count, dialog: "There are \(all.count) notes")
+        Store.lines += Array(repeating: tone == .loud ? text.uppercased() : text, count: times)
+        let count = Store.lines.count
+        return .result(value: count, dialog: "There are \(count) notes")
     }
 }
 

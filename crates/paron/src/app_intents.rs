@@ -8,9 +8,12 @@
 mod availability;
 mod constants;
 mod display;
+mod entities;
 mod enums;
 mod intents;
+mod known;
 mod names;
+mod queries;
 mod summary;
 #[cfg(test)]
 mod tests;
@@ -21,7 +24,7 @@ use std::collections::BTreeMap;
 use serde_json::{Map, Value, json};
 
 use constants::Type;
-use enums::Enums;
+use known::{Known, is_entity, is_query};
 
 /// What the build says about the target of the intents.
 #[derive(Debug, Clone, Copy)]
@@ -71,6 +74,13 @@ fn unsupported<T>(what: impl Into<String>) -> Result<T, Problem> {
     problem(false, what)
 }
 
+fn not_generic(it: Type<'_>) -> Result<(), Problem> {
+    if it.name().contains('<') {
+        return unsupported("a generic type is not supported");
+    }
+    Ok(())
+}
+
 /// Apple's tool only takes a property whose value it can read in the code.
 fn not_constant<T>(property: &str) -> Result<T, Problem> {
     wrong(format!(
@@ -88,31 +98,56 @@ pub(crate) fn version(target: Target<'_>) -> String {
 /// Describe the types in the `.swiftconstvalues` files of a target.
 pub(crate) fn describe(files: &[Value], target: Target<'_>) -> Description {
     let mut out = Description::default();
-    let types = files.iter().filter_map(Value::as_array).flatten().map(Type);
-    let types = types.filter(|it| it.is_for_app_intents());
+    let parts = files.iter().filter_map(Value::as_array).flatten();
+    let all_types: Vec<_> = constants::with_all_parts(parts).collect();
+    let types = all_types.iter().map(Type);
+    let types: Vec<_> = types.filter(|it| it.is_for_app_intents()).collect();
+    for same in types.chunk_by(|a, b| a.name() == b.name()) {
+        if same.len() > 1 {
+            out.errors.extend(same.iter().map(|it| {
+                format!(
+                    "{}: error: More than one type has the name '{}', and App Intents \
+                     cannot tell them apart. Give each type its own name",
+                    it.place(),
+                    it.name()
+                )
+            }));
+        }
+    }
+    if !out.errors.is_empty() {
+        return out;
+    }
     // An intent can have an enum from another file.
-    let (all_enums, others): (Vec<_>, Vec<_>) = types.partition(|it| it.conforms_to("AppEnum"));
-    let mut enums = Enums::new();
+    let (all_enums, others): (Vec<_>, Vec<_>) =
+        types.into_iter().partition(|it| it.conforms_to("AppEnum"));
+    let mut known = Known::default();
     let mut described_enums = Described::new();
     for it in all_enums {
         match enums::describe(it, target) {
-            Ok((known, value)) => {
-                out.add(&mut described_enums, "AppEnum", known.identifier, it, value);
-                enums.insert(it.name(), known);
+            Ok((one, value)) => {
+                out.add(&mut described_enums, "AppEnum", one.identifier, it, value);
+                known.enums.insert(it.name(), one);
             }
             Err(problem) => out.leave_out(it, problem),
         }
     }
+    let (parts, others): (Vec<_>, Vec<_>) = others
+        .into_iter()
+        .partition(|it| is_entity(*it) || is_query(*it));
+    let (entities, queries) = out.add_entities(parts, target, &mut known);
     let mut actions = Described::new();
     for it in others {
         let done = if it.conforms_to("AppIntent") {
-            intents::describe(it, target, &enums)
+            intents::describe(it, target, &known)
+        } else if it.conforms_to("DynamicOptionsProvider") {
+            // The parameter that has it says so.
+            continue;
         } else {
-            unsupported("only intents and enums are supported yet")
+            unsupported("only intents, enums, entities and queries are supported yet")
         };
         match done {
             Ok((identifier, mut intent)) => {
-                if let Err(problem) = intents::add_summary(&mut intent, it, &enums) {
+                if let Err(problem) = intents::add_summary(&mut intent, it, &known) {
                     out.leave_out_summary(it, problem);
                 }
                 out.add(&mut actions, "AppIntent", identifier, it, intent);
@@ -120,22 +155,27 @@ pub(crate) fn describe(files: &[Value], target: Target<'_>) -> Description {
             Err(problem) => out.leave_out(it, problem),
         }
     }
-    if out.errors.is_empty() && !(actions.is_empty() && described_enums.is_empty()) {
-        let actions = actions.into_iter();
-        let actions: Map<_, _> = actions.map(|(name, (_, it))| (name.into(), it)).collect();
+    let is_empty = [&actions, &described_enums, &entities, &queries]
+        .iter()
+        .all(|it| it.is_empty());
+    if out.errors.is_empty() && !is_empty {
+        let by_identifier = |all: Described<'_>| -> Map<_, _> {
+            let all = all.into_iter();
+            all.map(|(name, (_, it))| (name.into(), it)).collect()
+        };
         // They are in the order of their identifiers.
         let enums: Vec<_> = described_enums.into_values().map(|(_, it)| it).collect();
         out.actions = Some(json!({
-            "actions": actions,
+            "actions": by_identifier(actions),
             "assistantEntities": [],
             "assistantIntentNegativePhrases": [],
             "assistantIntents": [],
             "autoShortcuts": [],
-            "entities": {},
+            "entities": by_identifier(entities),
             "enums": enums,
             "generator": { "name": "xcode-tools", "version": target.xcode },
             "negativePhrases": [],
-            "queries": {},
+            "queries": by_identifier(queries),
             // The colour of the tile of App Shortcuts when the app names none.
             "shortcutTileColor": 14,
             "version": 1,
@@ -148,6 +188,54 @@ pub(crate) fn describe(files: &[Value], target: Target<'_>) -> Description {
 type Described<'a> = BTreeMap<&'a str, (&'a str, Value)>;
 
 impl Description {
+    /// Describe the entities and their queries. They name each other, so when one of them is left
+    /// out, the rest is described again without it.
+    fn add_entities<'a>(
+        &mut self,
+        mut types: Vec<Type<'a>>,
+        target: Target<'_>,
+        known: &mut Known<'a>,
+    ) -> (Described<'a>, Described<'a>) {
+        loop {
+            known.types = types.iter().map(|it| (it.name(), *it)).collect();
+            let count = types.len();
+            let mut described = Vec::new();
+            types.retain(|&it| {
+                let done = it.identifier().and_then(|identifier| {
+                    let (value, left_out) = if is_entity(it) {
+                        entities::describe(it, target, known)?
+                    } else {
+                        (queries::describe(it, target, known)?, vec![])
+                    };
+                    Ok((identifier, it, value, left_out))
+                });
+                done.map(|it| described.push(it))
+                    .map_err(|problem| self.leave_out(it, problem))
+                    .is_ok()
+            });
+            // With an error there is no description, and the others may only miss this one.
+            if types.len() < count && self.errors.is_empty() {
+                continue;
+            }
+            let mut entities = Described::new();
+            let mut queries = Described::new();
+            for (identifier, it, value, left_out) in described {
+                if is_entity(it) {
+                    if it.is_transferable() {
+                        self.leave_out_transfer(it);
+                    }
+                    self.add(&mut entities, "AppEntity", identifier, it, value);
+                } else {
+                    self.add(&mut queries, "EntityQuery", identifier, it, value);
+                }
+                for problem in left_out {
+                    self.leave_out_property(it, problem);
+                }
+            }
+            return (entities, queries);
+        }
+    }
+
     fn add<'a>(
         &mut self,
         all: &mut Described<'a>,
@@ -170,6 +258,28 @@ impl Description {
             "'{}' is not in the description of App Intents, so the system does not find it",
             it.name()
         );
+        self.report(it, problem, &without);
+    }
+
+    fn leave_out_property(&mut self, it: Type<'_>, problem: Problem) {
+        let without = format!(
+            "this property of '{}' is left out, so Shortcuts does not show it or search by it",
+            it.name()
+        );
+        self.report(it, problem, &without);
+    }
+
+    fn leave_out_transfer(&mut self, it: Type<'_>) {
+        let without = format!(
+            "the transferRepresentation of '{}' is left out, so Shortcuts cannot give it to other \
+             apps as a text or a file",
+            it.name()
+        );
+        let problem = Problem {
+            is_error: false,
+            message: "Transferable is not supported".into(),
+            place: None,
+        };
         self.report(it, problem, &without);
     }
 

@@ -4,7 +4,8 @@
 # Paron writes with this.
 #
 # A file with a name that ends in `Errors` is wrong on purpose: for it, the messages are recorded,
-# and not the description. The oldest iOS of the app is in the name of each record.
+# and not the description. The oldest iOS of the app is in the name of each record. A name with a `+`
+# is another file of the same app, which has extensions of the types in the first one.
 set -eu
 cd "$(dirname "$0")/../fixtures/AppIntents"
 
@@ -21,14 +22,22 @@ record() {
     shift
     out=$work/$source
     mkdir "$out"
+    for file in "$source.swift" "$source"+*.swift; do
+        [ -e "$file" ] || continue
+        cp "$file" "$out"
+        echo "$PWD/$file" >>"$out/sources"
+        echo "$PWD/${file%.swift}.swiftconstvalues" >>"$out/values"
+    done
     # The names of the files in the result are the ones of this command.
-    xcrun swiftc -parse-as-library -target "arm64-apple-ios$1-simulator" -sdk "$sdk" \
-        -module-name m -suppress-warnings -emit-const-values \
-        -Xfrontend -const-gather-protocols-file -Xfrontend "$work/protocols" \
-        -c "$source.swift" -o "$out/$source.o"
-    plutil -convert json -o "$source.swiftconstvalues" "$out/$source.swiftconstvalues"
-    echo "$PWD/$source.swift" >"$out/sources"
-    echo "$PWD/$source.swiftconstvalues" >"$out/values"
+    (
+        cd "$out"
+        xcrun swiftc -parse-as-library -target "arm64-apple-ios$1-simulator" -sdk "$sdk" \
+            -module-name m -suppress-warnings -emit-const-values \
+            -Xfrontend -const-gather-protocols-file -Xfrontend "$work/protocols" -c ./*.swift
+    )
+    for file in "$out"/*.swiftconstvalues; do
+        plutil -convert json -o "$(basename "$file")" "$file"
+    done
     for minimum; do
         # This variable gives the sets in the result the same order each time.
         SWIFT_DETERMINISTIC_HASHING=1 xcrun appintentsmetadataprocessor --output "$out" \
@@ -38,7 +47,7 @@ record() {
             --source-file-list "$out/sources" --swift-const-vals-list "$out/values" \
             --compile-time-extraction --deployment-aware-processing --force >"$out/log" 2>&1 || true
         case $source in
-        *Errors) sed -n "s|^$PWD/||; /^$source.*error: /p" "$out/log" | LC_ALL=C sort >"$source.$minimum.messages" ;;
+        *Errors) sed -n "s|^$PWD/||; /^error: At least one/d; /^$source.*error: /p; /^error: /p" "$out/log" | LC_ALL=C sort >"$source.$minimum.messages" ;;
         *)
             plutil -convert json -r -o "$source.$minimum.actionsdata" \
                 "$out/Metadata.appintents/extract.actionsdata"
@@ -49,15 +58,20 @@ record() {
 }
 
 rm -f ./*.swiftconstvalues ./*.actionsdata ./*.messages
+record Entities 17.0 &
+record EntityErrors 17.0 &
 record Enums 17.0 &
 record Errors 17.0 &
+record Extensions 17.0 &
 record Intents 17.0 &
 record ModeErrors 26.0 &
 record Modes 26.0 &
 record Names 18.0 &
+record NewEntities 26.0 &
 record Parameters 17.0 &
+record Queries 17.0 &
 record Summaries 17.0 &
-record Unsupported 17.0 &
+record Unsupported 18.0 &
 # Apple's tool has another rule below 16.0, from 17.2 on, and with a third number.
 record Versions 16.0 15.6 15.6.1 16.6.1 17.0 17.1 17.4 17.10 26.0 &
 wait

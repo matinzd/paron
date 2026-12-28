@@ -3,7 +3,7 @@
 
 use serde_json::{Value, json};
 
-use super::constants::Constant;
+use super::constants::{Constant, Type};
 use super::{Problem, not_constant, unsupported, wrong};
 
 /// Add the name of a type, from a `TypeDisplayRepresentation` or a text in its place.
@@ -70,6 +70,55 @@ pub(super) fn representation(value: Constant<'_>, name: &str) -> Result<Value, P
             _ => {
                 return unsupported(format!(
                     "the argument '{label}' of a title is not supported"
+                ));
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// The `IntentDescription` in a property, or a text in its place.
+pub(super) fn description(it: Type<'_>, property: &str) -> Result<Option<Value>, Problem> {
+    let Some(given) = it.property(property) else {
+        return Ok(None);
+    };
+    // Apple's tool leaves out one that is the name of a constant, too.
+    if given.value().is_nil() || given.value().is_reference() {
+        return Ok(None);
+    }
+    given
+        .read(|it| text_and_keywords(it.known(property)?))
+        .map(Some)
+}
+
+fn text_and_keywords(value: Constant<'_>) -> Result<Value, Problem> {
+    if value.is_text() {
+        return Ok(json!({ "descriptionText": value.localized()?, "searchKeywords": [] }));
+    }
+    match value.made_type() {
+        Some("AppIntents.IntentDescription") => {}
+        Some(_) => {
+            return wrong("'IntentDescription' must be initialized with a call to its initializer");
+        }
+        None => {
+            return wrong(
+                "'IntentDescription' must be initialized with a call to its initializer or a \
+                 string literal",
+            );
+        }
+    }
+    let mut out = json!({ "searchKeywords": [] });
+    for (label, value) in value.arguments() {
+        match label {
+            "" | "stringLiteral" => out["descriptionText"] = value.localized()?,
+            "categoryName" => out["categoryName"] = json!({ "title": value.localized()? }),
+            "resultValueName" => out["resultValueName"] = value.localized()?,
+            "searchKeywords" => {
+                out[label] = value.texts(label)?;
+            }
+            _ => {
+                return unsupported(format!(
+                    "the argument '{label}' of its description is not supported"
                 ));
             }
         }
