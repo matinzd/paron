@@ -395,8 +395,6 @@ fn with_engine(script: &str, folder: &Path) -> Command {
 #[cfg(unix)]
 #[test]
 fn the_scripts_of_a_scheme_know_how_the_build_ended() {
-    use std::io::Write;
-
     let sdk = paron::ios::IosSdk::discover_simulator(None);
     let swift = paron::swift::Toolchain::default();
     if sdk.is_none_or(|sdk| paron::swift::check_version(&swift, &sdk).is_err()) {
@@ -409,6 +407,9 @@ fn the_scripts_of_a_scheme_know_how_the_build_ended() {
     std::fs::create_dir_all(&schemes).unwrap();
     let from = fixtures().join("HelloiOS/HelloiOS.xcodeproj/project.pbxproj");
     std::fs::copy(from, project.join("project.pbxproj")).unwrap();
+    // A file, and not a pipe: a build whose scripts read nothing can end before a pipe is written.
+    let input = folder.join("input");
+    std::fs::write(&input, "hello\n").unwrap();
     let log = folder.join("log");
     let action = |kind: &str, script: &str| {
         let script = script.replace("LOG", log.to_str().unwrap());
@@ -441,16 +442,12 @@ fn the_scripts_of_a_scheme_know_how_the_build_ended() {
         std::fs::write(schemes.join("It.xcscheme"), text).unwrap();
         let engine =
             format!("#!/bin/sh\necho '{{\"kind\":\"buildCompleted\",\"result\":\"{result}\"}}'\n");
-        let mut child = with_engine(&engine, &folder)
+        let output = with_engine(&engine, &folder)
             .args(["-scheme", "It", "-project"])
             .arg(&project)
-            .stdin(std::process::Stdio::piped())
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::piped())
-            .spawn()
+            .stdin(std::fs::File::open(&input).unwrap())
+            .output()
             .unwrap();
-        child.stdin.take().unwrap().write_all(b"hello\n").unwrap();
-        let output = child.wait_with_output().unwrap();
         let found = std::fs::read_to_string(&log).unwrap_or_default();
         let found = (output.status.code(), found.as_str());
         assert_eq!(found, (Some(code), expected), "{output:?}");
