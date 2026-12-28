@@ -226,8 +226,6 @@ Image sets, sprite atlases, data sets, symbol sets, colour sets and the app icon
   iPhones with a screen of 1792 pixels, a second form of a HEIC picture with fewer colours, and small
   pictures together in one. The app looks the same in the iOS 27.2 simulator.
 * **An app that is only for iPhones also has its icon for iPads** in the file, with **no message**.
-* **A single 1024×1024 icon is not resized into loose files**, with a warning. The home
-  screen takes it from `Assets.car`.
 * **Not tested: a real device and an App Store upload.** The iOS 27.2 simulator is where the
   file was checked.
 

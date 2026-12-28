@@ -7,6 +7,7 @@
 
 mod gradient;
 mod pdf;
+mod resize;
 mod svg;
 pub mod symbol;
 mod text;

@@ -178,10 +178,35 @@ fn contents(theirs: &Path, ours: &Path) -> Result<Vec<String>, String> {
             catalogue(&tool("assetutil", &["--info"], theirs)?)?,
             catalogue(&tool("assetutil", &["--info"], ours)?)?,
         ],
+        (_, "png") => {
+            let pictures = [png::decode(&one)?, png::decode(&two)?];
+            return Ok(compare_pictures(&pictures[0], &pictures[1])
+                .into_iter()
+                .collect());
+        }
         _ if is_program(&one) && is_program(&two) => [program(theirs)?, program(ours)?],
         _ => return Ok(vec!["the bytes are different".to_string()]),
     };
     Ok(compare_facts(&facts[0], &facts[1]))
+}
+
+/// The difference between two pictures that is not from rounding. A tool can make a file of another
+/// picture, such as the ones of an icon for the home screen.
+fn compare_pictures(theirs: &Png, ours: &Png) -> Option<String> {
+    const ROUNDING: u8 = 1;
+    if (theirs.width, theirs.height) != (ours.width, ours.height) {
+        return Some(format!(
+            "size: Xcode {}×{}, Paron {}×{}",
+            theirs.width, theirs.height, ours.width, ours.height
+        ));
+    }
+    let parts = theirs
+        .pixels
+        .iter()
+        .flatten()
+        .zip(ours.pixels.iter().flatten());
+    let most = parts.map(|(one, two)| one.abs_diff(*two)).max()?;
+    (most > ROUNDING).then(|| format!("a pixel differs by {most} of 255"))
 }
 
 /// What is true about a file: a name, and its value.

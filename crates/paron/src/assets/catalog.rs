@@ -128,6 +128,8 @@ pub struct Compiled {
     pub car: Option<Vec<u8>>,
     /// Files to copy: the path in the bundle, and the file.
     pub loose: BTreeMap<String, PathBuf>,
+    /// The files of the icon that are made here: the path in the bundle, and the bytes.
+    pub drawn: BTreeMap<String, Vec<u8>>,
     pub icon: Option<AppIcon>,
     /// The colour set that gives the app's tint, when it has a colour.
     pub accent_color: Option<String>,
@@ -146,7 +148,44 @@ pub struct AppIcon {
     pub files: Vec<String>,
     /// The ones only an iPad uses.
     pub pad_files: Vec<String>,
+    /// Whether it has a picture that is only for an iPhone.
+    pub is_for_phone: bool,
+    /// Whether it has a picture that is only for an iPad.
+    pub is_for_pad: bool,
 }
+
+impl AppIcon {
+    /// What the name of a file for a device ends with, and the files for it.
+    fn files_for(&mut self, is_pad: bool) -> (&'static str, &mut Vec<String>) {
+        if is_pad {
+            ("~ipad", &mut self.pad_files)
+        } else {
+            ("", &mut self.files)
+        }
+    }
+}
+
+/// A file for the home screen, which has the scale 2.
+#[derive(Debug, Clone, Copy)]
+struct HomeScreen {
+    size: &'static str,
+    pixels: u32,
+    is_pad: bool,
+}
+
+/// An app has both, also when it is only for one of the devices.
+const HOME_SCREEN: [HomeScreen; 2] = [
+    HomeScreen {
+        size: "60x60",
+        pixels: 120,
+        is_pad: false,
+    },
+    HomeScreen {
+        size: "76x76",
+        pixels: 152,
+        is_pad: true,
+    },
+];
 
 /// Compile `catalogs`, all those of one target, which share one `Assets.car`. An Icon
 /// Composer file can be one of them.
@@ -710,7 +749,7 @@ impl Compiler<'_> {
             return Ok(());
         }
         if self.is_in_car(set) {
-            self.out.icon = Some(self.icon_files(name(set), &entries));
+            self.out.icon = Some(self.icon_files(name(set), &entries)?);
             return Ok(());
         }
         let encoded = if self.options.in_car.is_empty() {
@@ -725,18 +764,7 @@ impl Compiler<'_> {
                 }
                 let name = name(set);
                 self.add_icon(set, name.clone(), renditions);
-                let icon = self.icon_files(name, &entries);
-                if self.options.icon_files != IconFiles::None
-                    && has_large(&entries)
-                    && icon.files.is_empty()
-                    && icon.pad_files.is_empty()
-                {
-                    self.warn(
-                        set,
-                        "no smaller files are made of it: only Assets.car has it",
-                    );
-                }
-                icon
+                self.icon_files(name, &entries)?
             }
             Err(error) => {
                 self.warn(set, &format!("{error}: shipped as loose files"));
@@ -781,14 +809,18 @@ impl Compiler<'_> {
         }
         self.warn(
             path,
-            "the icon is a flat picture, without glass, shadows and a dark and a tinted variant, \
-             and only Assets.car has it",
+            "the icon is a flat picture, without glass, shadows and a dark and a tinted variant",
         );
         let side = icon_composer::SIDE;
+        let bitmap = Bitmap {
+            width: side.into(),
+            height: side.into(),
+            pixels: picture.pixels,
+        };
         let chunk = rendition::bitmap(
-            side.into(),
-            side.into(),
-            &picture.pixels,
+            bitmap.width,
+            bitmap.height,
+            &bitmap.pixels,
             Intent::Original,
             Origin::default(),
             1,
@@ -804,10 +836,12 @@ impl Compiler<'_> {
         };
         let renditions = icon_renditions(&name, vec![image]);
         self.add_icon(path, name.clone(), renditions);
-        self.out.icon = Some(AppIcon {
-            name: Some(name),
-            ..AppIcon::default()
-        });
+        let mut icon = AppIcon::default();
+        if self.options.icon_files != IconFiles::None {
+            self.draw_icon_files(&name, &bitmap, &HOME_SCREEN, &mut icon)?;
+        }
+        icon.name = Some(name);
+        self.out.icon = Some(icon);
         Ok(())
     }
 
@@ -1124,9 +1158,10 @@ impl Compiler<'_> {
     }
 
     /// Ship the files `actool` leaves beside the catalogue.
-    fn icon_files(&mut self, name: String, entries: &[Entry<'_>]) -> AppIcon {
+    fn icon_files(&mut self, name: String, entries: &[Entry<'_>]) -> Result<AppIcon, String> {
         let mut icon = AppIcon::default();
-        let has_large = has_large(entries);
+        let large = large(entries);
+        let mut missing = HOME_SCREEN.to_vec();
         for entry in without_appearance(entries) {
             let Some(size) = size(entry.json) else {
                 continue;
@@ -1138,32 +1173,70 @@ impl Compiler<'_> {
                 (_, 0 | PHONE) => false,
                 _ => continue,
             };
+            let home_screen = HOME_SCREEN.iter().find(|it| it.is_pad == is_pad);
             let is_home_screen =
-                entry.variant.scale == 2 && size == if is_pad { "76x76" } else { "60x60" };
+                entry.variant.scale == 2 && home_screen.is_some_and(|it| it.size == size);
             match self.options.icon_files {
                 IconFiles::None => continue,
                 IconFiles::HomeScreen if !is_home_screen => continue,
                 // `actool` makes these files of the large picture, and none without it.
-                IconFiles::HomeScreen if entry.variant.idiom == 0 && !has_large => continue,
+                IconFiles::HomeScreen if entry.variant.idiom == 0 && large.is_none() => continue,
                 _ => {}
             }
-            let (device, files) = if is_pad {
-                ("~ipad", &mut icon.pad_files)
-            } else {
-                ("", &mut icon.files)
-            };
+            if is_home_screen {
+                missing.retain(|it| it.is_pad != is_pad);
+            }
+            let (device, files) = icon.files_for(is_pad);
             let base = format!("{name}{size}");
             let file = format!("{base}{}{device}", suffix(entry.variant.scale));
             let file = format!("{file}.{}", extension(&entry.path));
             self.out.loose.insert(file, entry.path.clone());
             files.push(base);
         }
+        if let Some(large) = large
+            && self.options.icon_files != IconFiles::None
+            && !missing.is_empty()
+        {
+            let bytes = fs::read(&large.path).map_err(|error| error.to_string());
+            match bytes.and_then(|bytes| decode(&bytes)) {
+                Ok(picture) => {
+                    self.draw_icon_files(&name, &bitmap(&picture), &missing, &mut icon)?;
+                }
+                // Only a catalogue that a Mac compiled can have such an icon.
+                Err(error) => self.warn(
+                    &large.path,
+                    &format!("{error}: no smaller files are made of it"),
+                ),
+            }
+        }
         for files in [&mut icon.files, &mut icon.pad_files] {
             files.sort();
             files.dedup();
         }
         icon.name = Some(name);
-        icon
+        let is_for = |idiom| entries.iter().any(|entry| entry.variant.idiom == idiom);
+        (icon.is_for_phone, icon.is_for_pad) = (is_for(PHONE), is_for(PAD));
+        Ok(icon)
+    }
+
+    /// Make files for the home screen of the large picture.
+    fn draw_icon_files(
+        &mut self,
+        name: &str,
+        large: &Bitmap,
+        files: &[HomeScreen],
+        icon: &mut AppIcon,
+    ) -> Result<(), String> {
+        for file in files {
+            let (device, names) = icon.files_for(file.is_pad);
+            let base = format!("{name}{}", file.size);
+            let bytes = vector::png(&large.resized(file.pixels, file.pixels))?;
+            self.out
+                .drawn
+                .insert(format!("{base}@2x{device}.png"), bytes);
+            names.push(base);
+        }
+        Ok(())
     }
 
     fn loose_icon(&mut self, name: &str, entries: &[Entry<'_>]) -> AppIcon {
@@ -1210,8 +1283,8 @@ pub(super) fn list<'a>(contents: &'a Json, key: &str) -> impl Iterator<Item = &'
 }
 
 /// `actool` makes the files for the home screen of this picture, which has no scale.
-fn has_large(entries: &[Entry<'_>]) -> bool {
-    without_appearance(entries).any(|entry| {
+fn large<'a, 'b>(entries: &'a [Entry<'b>]) -> Option<&'a Entry<'b>> {
+    without_appearance(entries).find(|entry| {
         entry.variant.idiom == 0
             && size(entry.json) == Some("1024x1024")
             && entry.json.get("scale").is_none()
@@ -1644,6 +1717,19 @@ mod tests {
 
     fn compile_one(catalog: &Path, options: Options<'_>) -> Compiled {
         compile(&[catalog.to_path_buf()], options).expect("compiles")
+    }
+
+    /// The files that `actool` makes of a large icon, without the name of the icon, and their sides.
+    const HOME_SCREEN_FILES: [(&str, u32); 2] = [("60x60@2x.png", 120), ("76x76@2x~ipad.png", 152)];
+
+    /// The files that were made, with the pixels of a side.
+    fn drawn(compiled: &Compiled) -> Vec<(String, u32)> {
+        let files = compiled.drawn.iter().map(|(name, bytes)| {
+            let picture = png::decode(bytes).unwrap();
+            assert_eq!(picture.width, picture.height);
+            (name.clone(), picture.width)
+        });
+        files.collect()
     }
 
     /// The names in a catalogue, and how many renditions they have in all.
@@ -2568,15 +2654,21 @@ mod tests {
             compiled.icon,
             Some(AppIcon {
                 name: Some("Beta".to_string()),
+                files: vec!["Beta60x60".to_string()],
+                pad_files: vec!["Beta76x76".to_string()],
                 ..AppIcon::default()
             })
+        );
+        assert_eq!(compiled.loose, BTreeMap::new());
+        assert_eq!(
+            drawn(&compiled),
+            HOME_SCREEN_FILES.map(|it| (format!("Beta{}", it.0), it.1))
         );
         assert_eq!(
             warnings(&compiled),
             [
                 "AppIcon.appiconset: this is not the app's icon: left out",
                 "Beta.appiconset: a `light` icon is not supported: i.png is left out",
-                "Beta.appiconset: no smaller files are made of it: only Assets.car has it",
             ]
         );
     }
@@ -2667,6 +2759,19 @@ mod tests {
         );
         let compiled = compile_one(&catalog, ICON);
         assert_eq!(loose(&compiled), ["AppIcon60x60@2x.png"]);
+        // The other one is made of the large picture.
+        assert_eq!(
+            drawn(&compiled),
+            [("AppIcon76x76@2x~ipad.png".to_string(), 152)]
+        );
+        let icon = compiled.icon.as_ref().unwrap();
+        assert_eq!(
+            (&*icon.files, &*icon.pad_files),
+            (
+                &["AppIcon60x60".to_string()][..],
+                &["AppIcon76x76".to_string()][..]
+            )
+        );
         // Not the dark one.
         assert!(compiled.loose["AppIcon60x60@2x.png"].ends_with("b.png"));
 
@@ -2690,6 +2795,7 @@ mod tests {
             );
             let compiled = compile_one(&catalog, ICON);
             assert_eq!(loose(&compiled), [""; 0], "{large}");
+            assert_eq!(drawn(&compiled), [], "{large}");
             assert_eq!(warnings(&compiled), [""; 0], "{large}");
         }
     }
@@ -2908,6 +3014,11 @@ mod tests {
         // One for an iPhone and one for an iPad, each with a list of its sizes.
         assert_eq!(summary(&compiled), (vec!["AppIcon".to_string()], 4));
         assert_eq!(compiled.loose, BTreeMap::new());
+        // `actool` makes the files of this icon too.
+        assert_eq!(
+            drawn(&compiled),
+            HOME_SCREEN_FILES.map(|it| (format!("AppIcon{}", it.0), it.1))
+        );
         assert_eq!(compiled.icon.unwrap().name.as_deref(), Some("AppIcon"));
         assert!(compiled.warnings[0].ends_with("this is not the app's icon: left out"));
         assert!(compiled.warnings[1].contains("the icon is a flat picture"));
@@ -2946,10 +3057,7 @@ mod tests {
         add(&catalog, "AppIcon.appiconset", &contents, &["i.png"]);
         let compiled = compile_one(&catalog, ICON);
         assert_eq!(summary(&compiled), (vec!["AppIcon".to_string()], 4));
-        assert_eq!(
-            warnings(&compiled),
-            ["AppIcon.appiconset: no smaller files are made of it: only Assets.car has it"]
-        );
+        assert_eq!(warnings(&compiled), [""; 0]);
 
         let contents = format!(r#"{{"images":[{watch}]}}"#);
         add(&catalog, "AppIcon.appiconset", &contents, &["i.png"]);
@@ -3038,6 +3146,7 @@ mod tests {
                 name: None,
                 files: vec!["AppIcon60x60".to_string()],
                 pad_files: vec!["AppIcon76x76".to_string()],
+                ..AppIcon::default()
             })
         );
 

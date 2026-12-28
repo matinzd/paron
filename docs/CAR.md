@@ -373,7 +373,13 @@ with only gray pixels as gray (` 8AG`, colour space `2`), and `paron` stores it 
 
 `actool` also leaves two loose files for the home screen, `AppIcon60x60@2x.png` and
 `AppIcon76x76@2x~ipad.png`. It makes them of the 1024×1024 picture, and pictures of other sizes for
-`universal` give none. The iOS 27.2 simulator shows the icon without them.
+`universal` give none. `paron` makes them too, with the same filter: Lanczos with two lobes, over the
+sRGB values with premultiplied alpha. The outer pixels of both pictures are at the same place, so a step
+is `1023 / 119` pixels and not `1024 / 120`. The filter goes across first, to whole numbers, and then
+down. A pixel differs from the one of `actool` by 1 of 255 at most.
+
+The `Info.plist` names the files for both devices, also in an app for only one of them. The entry of the
+other device then has no `CFBundleIconName`, unless the icon has a picture for that device alone.
 
 ### Colours
 

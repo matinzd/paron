@@ -258,3 +258,19 @@ fn a_screen_with_only_the_clock_is_empty() {
         assert!(!is_empty(&screen(rows)));
     }
 }
+
+#[test]
+fn a_picture_can_differ_by_rounding() {
+    let picture = |red: u8, width: u32| Png {
+        width,
+        height: 1,
+        pixels: vec![[red, 0, 0, 255]; width as usize],
+        gray: false,
+        srgb: true,
+    };
+    let compare = |red, width| compare_pictures(&picture(10, 2), &picture(red, width));
+    assert_eq!(compare(10, 2), None);
+    assert_eq!(compare(11, 2), None);
+    assert!(compare(8, 2).unwrap().contains("differs by 2"));
+    assert!(compare(10, 3).unwrap().contains("size"));
+}
