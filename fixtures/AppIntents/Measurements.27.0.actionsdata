@@ -1,0 +1,1906 @@
+{
+  "actions" : {
+    "Plain" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.Plain",
+      "identifier" : "Plain",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "1m5PlainV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "1m5PlainV",
+      "openAppWhenRun" : false,
+      "outputFlags" : 0,
+      "outputType" : {
+        "measurement" : {
+          "wrapper" : {
+            "unitType" : 3
+          }
+        }
+      },
+      "parameters" : [
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "untitled",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "measurement" : {
+                  "wrapper" : {
+                    "unitType" : 1
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Untitled"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyMeasurementUnitType",
+            {
+              "int" : {
+                "wrapper" : 1
+              }
+            },
+            "LNValueTypeMetadataKeyMeasurementUnitAdjustsForLocale",
+            {
+              "int" : {
+                "wrapper" : 0
+              }
+            }
+          ],
+          "valueType" : {
+            "measurement" : {
+              "wrapper" : {
+                "unitType" : 1
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : true,
+          "name" : "optional",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Optional"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyMeasurementUnitType",
+            {
+              "int" : {
+                "wrapper" : 22
+              }
+            },
+            "LNValueTypeMetadataKeyMeasurementUnitAdjustsForLocale",
+            {
+              "int" : {
+                "wrapper" : 0
+              }
+            }
+          ],
+          "valueType" : {
+            "measurement" : {
+              "wrapper" : {
+                "unitType" : 22
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "list",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "List"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "measurement" : {
+                    "wrapper" : {
+                      "unitType" : 1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "set",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Set"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 0,
+                "memberValueType" : {
+                  "measurement" : {
+                    "wrapper" : {
+                      "unitType" : 2
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "emptyList",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Empty list"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "array" : {
+                "elements" : [
+
+                ]
+              }
+            }
+          ],
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "measurement" : {
+                    "wrapper" : {
+                      "unitType" : 1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "emptySet",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Empty set"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "array" : {
+                "elements" : [
+
+                ]
+              }
+            }
+          ],
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 0,
+                "memberValueType" : {
+                  "measurement" : {
+                    "wrapper" : {
+                      "unitType" : 1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 8,
+          "dynamicOptionsSupport" : 1,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "options",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "measurement" : {
+                  "wrapper" : {
+                    "unitType" : 1
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Options"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyMeasurementUnitType",
+            {
+              "int" : {
+                "wrapper" : 1
+              }
+            },
+            "LNValueTypeMetadataKeyMeasurementUnitAdjustsForLocale",
+            {
+              "int" : {
+                "wrapper" : 0
+              }
+            }
+          ],
+          "valueType" : {
+            "measurement" : {
+              "wrapper" : {
+                "unitType" : 1
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 8,
+          "dynamicOptionsSupport" : 1,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "optionList",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Options"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "measurement" : {
+                    "wrapper" : {
+                      "unitType" : 1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 1,
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "systemProtocols" : [
+
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Plain"
+      },
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "WithAmount" : {
+      "actionConfiguration" : {
+        "whenClause" : {
+          "wrapper" : {
+            "condition" : {
+              "comparisonOperator" : 0,
+              "parameterIdentifier" : "width"
+            },
+            "otherwise" : {
+              "actionSummary" : {
+                "wrapper" : {
+                  "otherParameterIdentifiers" : [
+
+                  ],
+                  "summaryString" : {
+                    "formatString" : "Take ${amount} and ${width}",
+                    "parameterIdentifiers" : [
+                      "amount",
+                      "width"
+                    ]
+                  }
+                }
+              }
+            },
+            "when" : {
+              "actionSummary" : {
+                "wrapper" : {
+                  "otherParameterIdentifiers" : [
+                    "width"
+                  ],
+                  "summaryString" : {
+                    "formatString" : "Take ${amount}",
+                    "parameterIdentifiers" : [
+                      "amount"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.WithAmount",
+      "identifier" : "WithAmount",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "1m10WithAmountV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "1m10WithAmountV",
+      "openAppWhenRun" : false,
+      "outputFlags" : 0,
+      "parameters" : [
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "amount",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Amount"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "alternative" : {
+              "wrapper" : {
+                "appEnumIdentifier" : "AmountCases",
+                "memberValueTypes" : [
+                  {
+                    "measurement" : {
+                      "wrapper" : {
+                        "unitType" : 1
+                      }
+                    }
+                  },
+                  {
+                    "measurement" : {
+                      "wrapper" : {
+                        "unitType" : 2
+                      }
+                    }
+                  },
+                  {
+                    "array" : {
+                      "wrapper" : {
+                        "capabilities" : 3,
+                        "memberValueType" : {
+                          "measurement" : {
+                            "wrapper" : {
+                              "unitType" : 10
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : true,
+          "name" : "width",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "measurement" : {
+                  "wrapper" : {
+                    "unitType" : 1
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Width"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyMeasurementUnitType",
+            {
+              "int" : {
+                "wrapper" : 1
+              }
+            },
+            "LNValueTypeMetadataKeyMeasurementUnitSymbol",
+            {
+              "string" : {
+                "wrapper" : "m"
+              }
+            },
+            "LNValueTypeMetadataKeyMeasurementUnitAdjustsForLocale",
+            {
+              "int" : {
+                "wrapper" : 0
+              }
+            }
+          ],
+          "valueType" : {
+            "measurement" : {
+              "wrapper" : {
+                "unitType" : 1
+              }
+            }
+          }
+        }
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 1,
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "systemProtocols" : [
+
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "With an amount"
+      },
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "WithNumbers" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.WithNumbers",
+      "identifier" : "WithNumbers",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "1m11WithNumbersV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "1m11WithNumbersV",
+      "openAppWhenRun" : false,
+      "outputFlags" : 0,
+      "outputType" : {
+        "array" : {
+          "wrapper" : {
+            "capabilities" : 0,
+            "memberValueType" : {
+              "measurement" : {
+                "wrapper" : {
+                  "unitType" : 2
+                }
+              }
+            }
+          }
+        }
+      },
+      "parameters" : [
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "whole",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "measurement" : {
+                  "wrapper" : {
+                    "unitType" : 1
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "A"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyMeasurementUnitType",
+            {
+              "int" : {
+                "wrapper" : 1
+              }
+            },
+            "LNValueTypeMetadataKeyMeasurementUnitAdjustsForLocale",
+            {
+              "int" : {
+                "wrapper" : 0
+              }
+            },
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "double" : {
+                "wrapper" : 5
+              }
+            }
+          ],
+          "valueType" : {
+            "measurement" : {
+              "wrapper" : {
+                "unitType" : 1
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : true,
+          "name" : "part",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "measurement" : {
+                  "wrapper" : {
+                    "unitType" : 1
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "B"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyMeasurementUnitType",
+            {
+              "int" : {
+                "wrapper" : 1
+              }
+            },
+            "LNValueTypeMetadataKeyMeasurementUnitAdjustsForLocale",
+            {
+              "int" : {
+                "wrapper" : 0
+              }
+            },
+            "LNValueTypeMetadataKeyMeasurementUnitSymbol",
+            {
+              "string" : {
+                "wrapper" : "m"
+              }
+            },
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "double" : {
+                "wrapper" : 5.5
+              }
+            }
+          ],
+          "valueType" : {
+            "measurement" : {
+              "wrapper" : {
+                "unitType" : 1
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "below",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "measurement" : {
+                  "wrapper" : {
+                    "unitType" : 5
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "C"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyMeasurementUnitType",
+            {
+              "int" : {
+                "wrapper" : 5
+              }
+            },
+            "LNValueTypeMetadataKeyMeasurementUnitAdjustsForLocale",
+            {
+              "int" : {
+                "wrapper" : 0
+              }
+            },
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "double" : {
+                "wrapper" : -3
+              }
+            },
+            "LNValueTypeMetadataKeyMeasurementSupportsNegativeNumbers",
+            {
+              "int" : {
+                "wrapper" : 1
+              }
+            }
+          ],
+          "valueType" : {
+            "measurement" : {
+              "wrapper" : {
+                "unitType" : 5
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "zero",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "D"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyMeasurementUnitType",
+            {
+              "int" : {
+                "wrapper" : 21
+              }
+            },
+            "LNValueTypeMetadataKeyMeasurementUnitAdjustsForLocale",
+            {
+              "int" : {
+                "wrapper" : 0
+              }
+            },
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "double" : {
+                "wrapper" : 0
+              }
+            },
+            "LNValueTypeMetadataKeyMeasurementSupportsNegativeNumbers",
+            {
+              "int" : {
+                "wrapper" : 0
+              }
+            }
+          ],
+          "valueType" : {
+            "measurement" : {
+              "wrapper" : {
+                "unitType" : 21
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "none",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "measurement" : {
+                  "wrapper" : {
+                    "unitType" : 1
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "E"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyMeasurementUnitType",
+            {
+              "int" : {
+                "wrapper" : 1
+              }
+            },
+            "LNValueTypeMetadataKeyMeasurementUnitAdjustsForLocale",
+            {
+              "int" : {
+                "wrapper" : 0
+              }
+            }
+          ],
+          "valueType" : {
+            "measurement" : {
+              "wrapper" : {
+                "unitType" : 1
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "large",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "F"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyMeasurementDefaultUnitSymbol",
+            {
+              "string" : {
+                "wrapper" : "bit"
+              }
+            },
+            "LNValueTypeMetadataKeyMeasurementUnitType",
+            {
+              "int" : {
+                "wrapper" : 20
+              }
+            },
+            "LNValueTypeMetadataKeyMeasurementUnitAdjustsForLocale",
+            {
+              "int" : {
+                "wrapper" : 0
+              }
+            },
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "double" : {
+                "wrapper" : 1000.25
+              }
+            }
+          ],
+          "valueType" : {
+            "measurement" : {
+              "wrapper" : {
+                "unitType" : 20
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "small",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "measurement" : {
+                  "wrapper" : {
+                    "unitType" : 1
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "G"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyMeasurementUnitType",
+            {
+              "int" : {
+                "wrapper" : 1
+              }
+            },
+            "LNValueTypeMetadataKeyMeasurementUnitAdjustsForLocale",
+            {
+              "int" : {
+                "wrapper" : 0
+              }
+            },
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "double" : {
+                "wrapper" : 0.001
+              }
+            }
+          ],
+          "valueType" : {
+            "measurement" : {
+              "wrapper" : {
+                "unitType" : 1
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "hexadecimal",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "measurement" : {
+                  "wrapper" : {
+                    "unitType" : 1
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "H"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyMeasurementUnitType",
+            {
+              "int" : {
+                "wrapper" : 1
+              }
+            },
+            "LNValueTypeMetadataKeyMeasurementUnitAdjustsForLocale",
+            {
+              "int" : {
+                "wrapper" : 0
+              }
+            },
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "double" : {
+                "wrapper" : 16
+              }
+            }
+          ],
+          "valueType" : {
+            "measurement" : {
+              "wrapper" : {
+                "unitType" : 1
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 1,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 1,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "all",
+          "parameterDescription" : {
+            "alternatives" : [
+
+            ],
+            "key" : "All"
+          },
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "measurement" : {
+                  "wrapper" : {
+                    "unitType" : 1
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "I"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyMeasurementUnitType",
+            {
+              "int" : {
+                "wrapper" : 1
+              }
+            },
+            "LNValueTypeMetadataKeyMeasurementUnitAdjustsForLocale",
+            {
+              "int" : {
+                "wrapper" : 0
+              }
+            },
+            "LNValueTypeMetadataKeyMeasurementUnitSymbol",
+            {
+              "string" : {
+                "wrapper" : "in"
+              }
+            },
+            "LNValueTypeSpecificMetadataKeyDefaultValue",
+            {
+              "double" : {
+                "wrapper" : 1000
+              }
+            }
+          ],
+          "valueType" : {
+            "measurement" : {
+              "wrapper" : {
+                "unitType" : 1
+              }
+            }
+          }
+        }
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 1,
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "systemProtocols" : [
+
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "With numbers"
+      },
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "WithUnits" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.WithUnits",
+      "identifier" : "WithUnits",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "1m9WithUnitsV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "1m9WithUnitsV",
+      "openAppWhenRun" : false,
+      "outputFlags" : 0,
+      "outputType" : {
+        "array" : {
+          "wrapper" : {
+            "capabilities" : 3,
+            "memberValueType" : {
+              "measurement" : {
+                "wrapper" : {
+                  "unitType" : 9
+                }
+              }
+            }
+          }
+        }
+      },
+      "parameters" : [
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "fixed",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "measurement" : {
+                  "wrapper" : {
+                    "unitType" : 1
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "A"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyMeasurementUnitType",
+            {
+              "int" : {
+                "wrapper" : 1
+              }
+            },
+            "LNValueTypeMetadataKeyMeasurementUnitSymbol",
+            {
+              "string" : {
+                "wrapper" : "ft"
+              }
+            },
+            "LNValueTypeMetadataKeyMeasurementUnitAdjustsForLocale",
+            {
+              "int" : {
+                "wrapper" : 0
+              }
+            }
+          ],
+          "valueType" : {
+            "measurement" : {
+              "wrapper" : {
+                "unitType" : 1
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "local",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "measurement" : {
+                  "wrapper" : {
+                    "unitType" : 1
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "B"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyMeasurementUnitType",
+            {
+              "int" : {
+                "wrapper" : 1
+              }
+            },
+            "LNValueTypeMetadataKeyMeasurementUnitAdjustsForLocale",
+            {
+              "int" : {
+                "wrapper" : 1
+              }
+            },
+            "LNValueTypeMetadataKeyMeasurementUnitSymbol",
+            {
+              "string" : {
+                "wrapper" : "ft"
+              }
+            }
+          ],
+          "valueType" : {
+            "measurement" : {
+              "wrapper" : {
+                "unitType" : 1
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "notLocal",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "measurement" : {
+                  "wrapper" : {
+                    "unitType" : 1
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "C"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyMeasurementUnitType",
+            {
+              "int" : {
+                "wrapper" : 1
+              }
+            },
+            "LNValueTypeMetadataKeyMeasurementUnitAdjustsForLocale",
+            {
+              "int" : {
+                "wrapper" : 0
+              }
+            },
+            "LNValueTypeMetadataKeyMeasurementUnitSymbol",
+            {
+              "string" : {
+                "wrapper" : "ft"
+              }
+            }
+          ],
+          "valueType" : {
+            "measurement" : {
+              "wrapper" : {
+                "unitType" : 1
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "first",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "measurement" : {
+                  "wrapper" : {
+                    "unitType" : 2
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "D"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyMeasurementUnitType",
+            {
+              "int" : {
+                "wrapper" : 2
+              }
+            },
+            "LNValueTypeMetadataKeyMeasurementUnitAdjustsForLocale",
+            {
+              "int" : {
+                "wrapper" : 0
+              }
+            },
+            "LNValueTypeMetadataKeyMeasurementDefaultUnitSymbol",
+            {
+              "string" : {
+                "wrapper" : "oz t"
+              }
+            }
+          ],
+          "valueType" : {
+            "measurement" : {
+              "wrapper" : {
+                "unitType" : 2
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "firstLocal",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "measurement" : {
+                  "wrapper" : {
+                    "unitType" : 4
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "E"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyMeasurementUnitType",
+            {
+              "int" : {
+                "wrapper" : 4
+              }
+            },
+            "LNValueTypeMetadataKeyMeasurementUnitAdjustsForLocale",
+            {
+              "int" : {
+                "wrapper" : 1
+              }
+            },
+            "LNValueTypeMetadataKeyMeasurementDefaultUnitSymbol",
+            {
+              "string" : {
+                "wrapper" : "cup"
+              }
+            }
+          ],
+          "valueType" : {
+            "measurement" : {
+              "wrapper" : {
+                "unitType" : 4
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "onlyLocal",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "F"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyMeasurementUnitType",
+            {
+              "int" : {
+                "wrapper" : 10
+              }
+            },
+            "LNValueTypeMetadataKeyMeasurementUnitAdjustsForLocale",
+            {
+              "int" : {
+                "wrapper" : 1
+              }
+            }
+          ],
+          "valueType" : {
+            "measurement" : {
+              "wrapper" : {
+                "unitType" : 10
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "none",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "measurement" : {
+                  "wrapper" : {
+                    "unitType" : 1
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "G"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyMeasurementUnitType",
+            {
+              "int" : {
+                "wrapper" : 1
+              }
+            },
+            "LNValueTypeMetadataKeyMeasurementUnitAdjustsForLocale",
+            {
+              "int" : {
+                "wrapper" : 0
+              }
+            }
+          ],
+          "valueType" : {
+            "measurement" : {
+              "wrapper" : {
+                "unitType" : 1
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "time",
+          "resolvableInputTypes" : [
+            {
+              "kindValue" : 0,
+              "valueType" : {
+                "measurement" : {
+                  "wrapper" : {
+                    "unitType" : 7
+                  }
+                }
+              }
+            }
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "H"
+          },
+          "typeSpecificMetadata" : [
+            "LNValueTypeMetadataKeyMeasurementUnitType",
+            {
+              "int" : {
+                "wrapper" : 7
+              }
+            },
+            "LNValueTypeMetadataKeyMeasurementUnitAdjustsForLocale",
+            {
+              "int" : {
+                "wrapper" : 0
+              }
+            },
+            "LNValueTypeMetadataKeyMeasurementDefaultUnitSymbol",
+            {
+              "string" : {
+                "wrapper" : "ms"
+              }
+            }
+          ],
+          "valueType" : {
+            "measurement" : {
+              "wrapper" : {
+                "unitType" : 7
+              }
+            }
+          }
+        }
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 1,
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "systemProtocols" : [
+
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "With units"
+      },
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    }
+  },
+  "assistantEntities" : [
+
+  ],
+  "assistantIntentNegativePhrases" : [
+
+  ],
+  "assistantIntents" : [
+
+  ],
+  "autoShortcuts" : [
+
+  ],
+  "entities" : {
+    "Trail" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "m.Trails",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Trail"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.Trail",
+      "mangledTypeName" : "1m5TrailV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+        {
+          "capabilities" : 0,
+          "identifier" : "length",
+          "isOptional" : false,
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Length"
+          },
+          "valueType" : {
+            "measurement" : {
+              "wrapper" : {
+                "unitType" : 1
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "identifier" : "heights",
+          "isOptional" : true,
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Heights"
+          },
+          "valueType" : {
+            "array" : {
+              "wrapper" : {
+                "capabilities" : 3,
+                "memberValueType" : {
+                  "measurement" : {
+                    "wrapper" : {
+                      "unitType" : 1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "transient" : false,
+      "typeName" : "Trail",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    }
+  },
+  "enums" : [
+    {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "cases" : [
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Length"
+            }
+          },
+          "identifier" : "length"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Mass"
+            }
+          },
+          "identifier" : "mass"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Areas"
+            }
+          },
+          "identifier" : "areas"
+        }
+      ],
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Amount"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.Amount.AmountCases",
+      "identifier" : "AmountCases",
+      "isSystem" : false,
+      "mangledTypeName" : "1m6AmountO0A5CasesO",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "systemProtocolMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    }
+  ],
+  "generator" : {
+    "name" : "xcode-tools",
+    "version" : "27B52"
+  },
+  "negativePhrases" : [
+
+  ],
+  "queries" : {
+    "Trails" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 74,
+      "defaultQueryForEntity" : true,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "Trail",
+      "fullyQualifiedIdentifier" : "m.Trails",
+      "identifier" : "Trails",
+      "mangledTypeName" : "1m6TrailsV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+        {
+          "comparators" : [
+            {
+              "comparatorTypeValue" : 2,
+              "resolvableInputTypes" : [
+
+              ],
+              "valueType" : {
+                "measurement" : {
+                  "wrapper" : {
+                    "unitType" : 1
+                  }
+                }
+              }
+            },
+            {
+              "comparatorTypeValue" : 9,
+              "resolvableInputTypes" : [
+
+              ],
+              "valueType" : {
+                "measurement" : {
+                  "wrapper" : {
+                    "unitType" : 1
+                  }
+                }
+              }
+            }
+          ],
+          "localizedTitle" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Length"
+          },
+          "propertyIdentifier" : "length"
+        }
+      ],
+      "queryType" : "Trails",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Trail"
+          }
+        }
+      },
+      "sortingOptions" : [
+        {
+          "entityType" : "Trail",
+          "propertyIdentifier" : "length",
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : ""
+          }
+        }
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    }
+  },
+  "shortcutTileColor" : 14,
+  "version" : 1
+}

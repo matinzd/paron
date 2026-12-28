@@ -2,6 +2,8 @@
 
 use serde_json::{Value, json};
 
+use super::measurements;
+
 #[derive(Debug, Clone, Copy)]
 pub(super) enum SystemType {
     /// A text with a style, `AttributedString`.
@@ -17,6 +19,8 @@ pub(super) enum SystemType {
     PaymentMethod,
     Person,
     File,
+    /// A length, a mass or another `Measurement`, with the number of its kind.
+    Measurement(u8),
     /// An entity that another framework describes, with the identifier of that description.
     Described {
         name: &'static str,
@@ -51,7 +55,7 @@ impl SystemType {
                 "VisualIntelligence.SemanticContentDescriptor",
                 "com.apple.VisualIntelligence",
             ),
-            _ => return None,
+            _ => return measurements::kind(name).map(Self::Measurement),
         })
     }
 
@@ -71,6 +75,9 @@ impl SystemType {
                     "Foundation.PersonNameComponents",
                     "10Foundation20PersonNameComponentsV",
                 );
+            }
+            Self::Measurement(kind) => {
+                return json!({ "measurement": { "wrapper": { "unitType": kind } } });
             }
             Self::Described { name, bundle } => {
                 return json!({ "entity": { "wrapper": {

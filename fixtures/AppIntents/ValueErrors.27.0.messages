@@ -1,3 +1,7 @@
+ValueErrors.swift:106: error: Expected a literal value in list of literals, but got unrecognized value instead
+ValueErrors.swift:106: error: Expected a literal, but got unrecognized value instead
+ValueErrors.swift:106: error: Unable to extract string literal array
+ValueErrors.swift:112: error: Expected either a literal or array of literals, but got unexpected value instead
 ValueErrors.swift:16: error: Could not determine the identifier of '.note', please use a UTType defined by UniformTypeIdentifiers.framework
 ValueErrors.swift:22: error: Could not determine the identifier of '.jpegxl', please use a UTType defined by UniformTypeIdentifiers.framework
 ValueErrors.swift:28: error: Unexpected value, please use a UTType defined by UniformTypeIdentifiers.framework or initialized with a string identifier

@@ -215,7 +215,7 @@ fn what_is_not_supported_is_left_out_with_a_warning() {
                    parameters in a list: a comparison without a family of iOS is not \
                    supported";
     let property = "this property of 'm.Trip' is left out, so Shortcuts does not show it or search \
-                    by it: the type Foundation.Measurement<Foundation.UnitLength> is not supported";
+                    by it: the type m.Document is not supported";
     let transfer = "the transferRepresentation of 'm.Shared' is left out, so Shortcuts cannot give \
                     it to other apps as a text or a file: Transferable is not supported";
     let shortcut = "an App Shortcut of 'm.SomeShortcuts' is left out, so Siri and Spotlight do not \
@@ -311,6 +311,20 @@ fn a_mistake_has_the_message_of_apples_tool() {
             // The line before says what is wrong with the values.
             .filter(|it| !it.contains("Unable to extract default enum case values"))
             .collect();
+        // For a list with a wrong value, two more messages say less than the first one.
+        let lists: Vec<_> = apples
+            .iter()
+            .filter_map(|it| it.split_once("Expected a literal value in list of literals"))
+            .map(|(place, _)| place)
+            .collect();
+        apples.retain(|it| {
+            let less = [
+                "Expected a literal, but got unrecognized value instead",
+                "Unable to extract string literal array",
+            ];
+            let mut others = less.iter().filter_map(|less| it.strip_suffix(less));
+            !others.any(|place| lists.contains(&place))
+        });
         // It says the same twice about some properties.
         apples.dedup();
         // Ours names the place of each mistake.

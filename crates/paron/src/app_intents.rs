@@ -15,6 +15,7 @@ mod entities;
 mod enums;
 mod intents;
 mod known;
+mod measurements;
 mod modules;
 mod names;
 mod phrases;

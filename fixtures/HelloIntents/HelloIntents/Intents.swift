@@ -260,7 +260,7 @@ struct OpenFolder {
     }
 }
 
-// MARK: - Values that other apps have too: a file, a day and a duration
+// MARK: - Values that other apps have too: a file, a day, a duration and a length
 
 @available(iOS 27.0, *)
 struct ExportNotes: AppIntent {
@@ -294,6 +294,21 @@ struct ImportNotes: AppIntent {
         let text = "\(lines.count) notes\(year) to read in \(time.formatted(.units()))"
         UserDefaults.standard.set(text, forKey: "opened")
         return .result(value: text)
+    }
+}
+
+struct AddWalk: AppIntent {
+    static let title: LocalizedStringResource = "Add a Walk"
+
+    @Parameter(title: "Distance", defaultValue: 5, defaultUnit: .kilometers, supportsNegativeNumbers: false)
+    var distance: Measurement<UnitLength>
+
+    static var parameterSummary: some ParameterSummary { Summary("Add a walk of \(\.$distance)") }
+
+    func perform() async throws -> some IntentResult & ReturnsValue<Measurement<UnitLength>> {
+        let meters = distance.converted(to: .meters)
+        Store.lines.append("A walk of \(Int(meters.value)) m")
+        return .result(value: meters)
     }
 }
 

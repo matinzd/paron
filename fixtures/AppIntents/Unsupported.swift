@@ -9,7 +9,7 @@ struct Known: AppIntent {
     func perform() async throws -> some IntentResult { .result() }
 }
 
-struct Document: SyncableEntity {
+struct Document: SyncableEntity, Equatable {
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Document"
     static let defaultQuery = Documents()
     let id: String
@@ -26,18 +26,18 @@ struct Trip: AppEntity {
     static let defaultQuery = Trips()
     let id: String
     @Property(title: "Name") var name: String
-    @Property(title: "Length") var length: Measurement<UnitLength>
+    @Property(title: "Document") var document: Document
     var displayRepresentation: DisplayRepresentation { "Trip" }
 }
 
 struct Trips: EntityPropertyQuery {
     static let properties = QueryProperties {
         Property(\Trip.$name) { EqualToComparator { $0 } }
-        Property(\Trip.$length) { EqualToComparator { "\($0)" } }
+        Property(\Trip.$document) { EqualToComparator { "\($0)" } }
     }
     static let sortingOptions = SortingOptions {
         SortableBy(\Trip.$name)
-        SortableBy(\Trip.$length)
+        SortableBy(\Trip.$document)
     }
     func entities(for identifiers: [String]) async throws -> [Trip] { [] }
     func entities(
