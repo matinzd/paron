@@ -50,6 +50,48 @@ impl<'a> Type<'a> {
         self.protocols().next().is_some()
     }
 
+    /// The name without the types and the module that it is in.
+    fn own_name(self) -> &'a str {
+        self.name().rsplit('.').next().unwrap_or_default()
+    }
+
+    /// The name that the system knows the type by.
+    pub(super) fn identifier(self) -> Result<&'a str, Problem> {
+        let own = self.own_name();
+        let Some(property) = self.property("persistentIdentifier") else {
+            return Ok(own);
+        };
+        property.read(|value| match value.known(property.name())?.kind() {
+            "RawLiteral" => Ok(text(value.0, "value")),
+            // Apple's tool does not say that it did not follow the name of a constant.
+            "MemberReference" => Ok(own),
+            "InterpolatedStringLiteral" => {
+                unsupported("a persistentIdentifier with a value in it is not supported")
+            }
+            _ => wrong("Expected a literal, but got unrecognized value instead"),
+        })
+    }
+
+    /// The same for an intent. Apple's tool takes the name of the type when the other one is not a
+    /// text in the code.
+    pub(super) fn identifier_of_intent(self) -> Result<&'a str, Problem> {
+        let given = self.property("persistentIdentifier");
+        if given.is_some_and(|it| it.value().is_text()) {
+            return self.identifier();
+        }
+        Ok(self.own_name())
+    }
+
+    /// The name of each case of an enum, and its `rawValue`. An enum without a raw type has the name
+    /// for both.
+    pub(super) fn cases(self) -> impl Iterator<Item = (&'a str, &'a str)> {
+        let all = list(self.0, "cases").iter();
+        all.map(|it| {
+            let name = text(it, "name");
+            (name, it["rawValue"].as_str().unwrap_or(name))
+        })
+    }
+
     /// The type that the code gives an associated type of a protocol.
     pub(super) fn associated(self, name: &str) -> Option<Associated<'a>> {
         let mut all = list(self.0, "associatedTypeAliases").iter();
@@ -228,25 +270,79 @@ impl<'a> Constant<'a> {
         arguments(&self.0["value"])
     }
 
+    /// The keys and values of a dictionary.
+    pub(super) fn entries(self) -> Option<impl Iterator<Item = (Self, Self)>> {
+        let all = list(self.0, "value").iter();
+        (self.kind() == "Dictionary")
+            .then(|| all.map(|it| (Constant(&it["key"]), Constant(&it["value"]))))
+    }
+
+    /// What is in the braces of a result builder, one after the other.
+    pub(super) fn members(self) -> Option<impl Iterator<Item = Result<Self, Problem>>> {
+        let all = list(&self.0["value"], "members").iter();
+        let all = all.map(|it| match text(it, "kind") {
+            "buildExpression" => Ok(Constant(&it["element"])),
+            _ => unsupported("an `if` in it is not supported"),
+        });
+        (self.kind() == "Builder").then_some(all)
+    }
+
+    /// The name and the type of the parameter in `\.$name`.
+    pub(super) fn key_path(self) -> Option<(&'a str, &'a str)> {
+        let [parameter] = list(&self.0["value"], "components") else {
+            return None;
+        };
+        let name = text(parameter, "label").strip_prefix('$')?;
+        let of = text(parameter, "type").strip_prefix("AppIntents.IntentParameter<")?;
+        Some((name, of.strip_suffix('>')?))
+    }
+
+    /// The parts of a text with `\(…)` in it.
+    pub(super) fn segments(self) -> impl Iterator<Item = Self> {
+        let all = list(&self.0["value"], "segments").iter();
+        all.map(Constant)
+    }
+
     /// Whether this is a text without a call around it.
     pub(super) fn is_text(self) -> bool {
         matches!(self.kind(), "RawLiteral" | "InterpolatedStringLiteral")
     }
 
-    /// A text, which can have `\(…)` in it with a value that the compiler knows.
-    fn words(self) -> Result<String, Problem> {
+    /// A text with nothing but literals in it, such as `"a\(1)"`.
+    pub(super) fn plain_text(self) -> Option<String> {
+        let words = self.literal().map(str::to_string);
+        words.or_else(|| {
+            let segments = self.is_text().then(|| self.segments());
+            segments?.map(Self::literal).collect()
+        })
+    }
+
+    /// A text, which can have `\(…)` in it with a value that the compiler knows. A parameter and the
+    /// case of an enum are in it as `${name}`.
+    pub(super) fn words(self) -> Result<String, Problem> {
         if let Some(text) = self.literal() {
             return Ok(text.to_string());
         }
         if self.kind() != "InterpolatedStringLiteral" {
             return wrong(NOT_A_TEXT);
         }
-        let segments = list(&self.0["value"], "segments").iter().map(Constant);
-        let words = segments.map(|it| match it.literal() {
-            Some(text) => Ok(text),
-            None => wrong("Unsupported value for interpolated string segment"),
+        let words = self.segments().map(|it| {
+            let name = it.key_path().map(|it| it.0).or_else(|| it.member());
+            match (it.literal(), name) {
+                (Some(text), _) => Ok(text.to_string()),
+                (None, Some(name)) => Ok(format!("${{{name}}}")),
+                (None, None) => wrong("Unsupported value for interpolated string segment"),
+            }
         });
         words.collect()
+    }
+
+    /// The texts in a list.
+    pub(super) fn texts(self, label: &str) -> Result<Value, Problem> {
+        let Some(texts) = self.elements() else {
+            return unsupported(format!("its {label} are not a list in the code"));
+        };
+        texts.map(Self::localized).collect()
     }
 
     /// A `LocalizedStringResource`: the key of a text, and what the code says about it.

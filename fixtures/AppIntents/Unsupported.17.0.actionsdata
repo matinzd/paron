@@ -193,7 +193,7 @@
         "isDiscoverable" : true
       }
     },
-    "WithEnum" : {
+    "WithEntity" : {
       "assistantDefinedSchemas" : [
 
       ],
@@ -209,28 +209,28 @@
       "effectiveBundleIdentifiers" : [
 
       ],
-      "fullyQualifiedTypeName" : "m.WithEnum",
-      "identifier" : "WithEnum",
+      "fullyQualifiedTypeName" : "m.WithEntity",
+      "identifier" : "WithEntity",
       "isAuthPolExplicit" : false,
       "isDiscoverable" : true,
-      "mangledTypeName" : "1m8WithEnumV",
+      "mangledTypeName" : "1m10WithEntityV",
       "mangledTypeNameByBundleIdentifier" : {
 
       },
       "mangledTypeNameByBundleIdentifierV2" : {
 
       },
-      "mangledTypeNameV2" : "1m8WithEnumV",
+      "mangledTypeNameV2" : "1m10WithEntityV",
       "openAppWhenRun" : false,
       "outputFlags" : 0,
       "parameters" : [
         {
           "capabilities" : 0,
-          "dynamicOptionsSupport" : 0,
+          "dynamicOptionsSupport" : 1,
           "inputConnectionBehavior" : 0,
           "isInput" : false,
           "isOptional" : false,
-          "name" : "size",
+          "name" : "note",
           "resolvableInputTypes" : [
 
           ],
@@ -238,15 +238,15 @@
             "alternatives" : [
 
             ],
-            "key" : "Size"
+            "key" : "Note"
           },
           "typeSpecificMetadata" : [
 
           ],
           "valueType" : {
-            "linkEnumeration" : {
+            "entity" : {
               "wrapper" : {
-                "identifier" : "Size"
+                "typeName" : "Note"
               }
             }
           }
@@ -270,7 +270,7 @@
         "alternatives" : [
 
         ],
-        "key" : "With an enum"
+        "key" : "With an entity"
       },
       "typeSpecificMetadata" : [
 
@@ -350,16 +350,46 @@
     },
     "WithSummary" : {
       "actionConfiguration" : {
-        "actionSummary" : {
+        "whenClause" : {
           "wrapper" : {
-            "otherParameterIdentifiers" : [
+            "condition" : {
+              "comparisonOperator" : 2,
+              "parameterIdentifier" : "system.widgetFamily",
+              "value" : {
+                "string" : {
+                  "value" : "systemSmall"
+                }
+              }
+            },
+            "otherwise" : {
+              "actionSummary" : {
+                "wrapper" : {
+                  "otherParameterIdentifiers" : [
 
-            ],
-            "summaryString" : {
-              "formatString" : "Use ${text}",
-              "parameterIdentifiers" : [
-                "text"
-              ]
+                  ],
+                  "summaryString" : {
+                    "formatString" : "Large ${text}",
+                    "parameterIdentifiers" : [
+                      "text"
+                    ]
+                  }
+                }
+              }
+            },
+            "when" : {
+              "actionSummary" : {
+                "wrapper" : {
+                  "otherParameterIdentifiers" : [
+
+                  ],
+                  "summaryString" : {
+                    "formatString" : "Small ${text}",
+                    "parameterIdentifiers" : [
+                      "text"
+                    ]
+                  }
+                }
+              }
             }
           }
         }
@@ -476,7 +506,7 @@
         "alternatives" : [
 
         ],
-        "key" : "With summary"
+        "key" : "With a summary"
       },
       "typeSpecificMetadata" : [
 
@@ -500,10 +530,7 @@
 
   ],
   "entities" : {
-
-  },
-  "enums" : [
-    {
+    "Note" : {
       "assistantDefinedSchemas" : [
 
       ],
@@ -512,36 +539,39 @@
           "introducedVersion" : "*"
         }
       },
-      "cases" : [
-        {
-          "displayRepresentation" : {
-            "title" : {
-              "alternatives" : [
-
-              ],
-              "key" : "Small"
-            }
-          },
-          "identifier" : "small"
-        }
-      ],
+      "defaultQueryIdentifier" : "m.Notes",
       "displayTypeName" : {
         "alternatives" : [
 
         ],
-        "key" : "Size"
+        "key" : "Note"
       },
       "effectiveBundleIdentifiers" : [
 
       ],
-      "fullyQualifiedTypeName" : "m.Size",
-      "identifier" : "Size",
-      "isSystem" : false,
-      "mangledTypeName" : "1m4SizeO",
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.Note",
+      "mangledTypeName" : "1m4NoteV",
       "mangledTypeNameByBundleIdentifier" : {
 
       },
+      "properties" : [
+
+      ],
+      "requiredCapabilities" : [
+
+      ],
       "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "transient" : false,
+      "typeName" : "Note",
+      "typeSpecificMetadata" : [
 
       ],
       "visibilityMetadata" : {
@@ -549,6 +579,9 @@
         "isDiscoverable" : true
       }
     }
+  },
+  "enums" : [
+
   ],
   "generator" : {
     "name" : "xcode-tools",
@@ -558,7 +591,43 @@
 
   ],
   "queries" : {
+    "Notes" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 66,
+      "defaultQueryForEntity" : true,
+      "effectiveBundleIdentifiers" : [
 
+      ],
+      "entityType" : "Note",
+      "fullyQualifiedIdentifier" : "m.Notes",
+      "identifier" : "Notes",
+      "mangledTypeName" : "1m5NotesV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "Notes",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Note"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    }
   },
   "shortcutTileColor" : 14,
   "version" : 1

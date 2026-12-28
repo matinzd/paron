@@ -1,27 +1,39 @@
 // What is not in the description yet, each with a warning.
 import AppIntents
+import WidgetKit
 
 struct Known: AppIntent {
     static let title: LocalizedStringResource = "Known"
     func perform() async throws -> some IntentResult { .result() }
 }
 
-struct WithSummary: AppIntent {
-    static let title: LocalizedStringResource = "With summary"
-    @Parameter(title: "Text") var text: String
-    static var parameterSummary: some ParameterSummary { Summary("Use \(\.$text)") }
+struct Note: AppEntity {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Note"
+    static let defaultQuery = Notes()
+    let id: String
+    var displayRepresentation: DisplayRepresentation { "Note" }
+}
+
+struct Notes: EntityQuery {
+    func entities(for identifiers: [String]) async throws -> [Note] { [] }
+}
+
+struct WithEntity: AppIntent {
+    static let title: LocalizedStringResource = "With an entity"
+    @Parameter(title: "Note") var note: Note
     func perform() async throws -> some IntentResult { .result() }
 }
 
-enum Size: String, AppEnum {
-    case small
-    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Size"
-    static let caseDisplayRepresentations: [Size: DisplayRepresentation] = [.small: "Small"]
-}
-
-struct WithEnum: AppIntent {
-    static let title: LocalizedStringResource = "With an enum"
-    @Parameter(title: "Size") var size: Size
+struct WithSummary: AppIntent {
+    static let title: LocalizedStringResource = "With a summary"
+    @Parameter(title: "Text") var text: String
+    static var parameterSummary: some ParameterSummary {
+        When(widgetFamily: .equalTo, .systemSmall) {
+            Summary("Small \(\.$text)")
+        } otherwise: {
+            Summary("Large \(\.$text)")
+        }
+    }
     func perform() async throws -> some IntentResult { .result() }
 }
 

@@ -1,4 +1,11 @@
+Errors.swift:103: error: The property 'parameterSummary' must be static, have a compile-time constant value, and cannot be computed or dynamic
+Errors.swift:113: error: Expected a literal, but got unrecognized value instead
+Errors.swift:120: error: The property 'persistentIdentifier' must be static, have a compile-time constant value, and cannot be computed or dynamic
+Errors.swift:120: error: The property 'persistentIdentifier' must be static, have a compile-time constant value, and cannot be computed or dynamic
 Errors.swift:12: error: Unsupported value for interpolated string segment: functionCall(AppIntentsExtraction.FunctionCall(name: "name", arguments: []))
+Errors.swift:133: error: Expected an enum, but got unrecognized value instead
+Errors.swift:133: error: Unable to extract default enum case values for parameter 'supportedValues' of type 'Swift.Array<m.Choice>'
+Errors.swift:140: error: Unable to encode value for string '0x10' with type 'Int'
 Errors.swift:18: error: Expected a boolean true/false literal value
 Errors.swift:23: error: AppIntents only supports 'bundle: .main' or 'bundle: Bundle(for: SomeClass.self)' where 'SomeClass' is declared in the framework that owns the strings
 Errors.swift:29: error: The property 'description' must be static, have a compile-time constant value, and cannot be computed or dynamic
@@ -10,3 +17,6 @@ Errors.swift:60: error: 'IntentDescription' must be initialized with a call to i
 Errors.swift:66: error: 'IntentDescription' must be initialized with a call to its initializer or a string literal
 Errors.swift:72: error: 'IntentDescription' must be initialized with a call to its initializer
 Errors.swift:7: error: 'LocalizedStringResource' must be initialized with a call to its initializer or a string literal
+Errors.swift:82: error: 'TypeDisplayRepresentation' must be initialized with a call to its initializer
+Errors.swift:90: error: The property 'typeDisplayRepresentation' must be static, have a compile-time constant value, and cannot be computed or dynamic
+Errors.swift:97: error: Protocol 'AppEnum' requires 'caseDisplayRepresentations' to be exhaustive

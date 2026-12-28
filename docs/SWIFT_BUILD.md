@@ -38,7 +38,7 @@ apps for the simulator, with `paron` in the place of the tools of Xcode:
 | `HelloPods` | A pod with resources, as a framework in one app and as a static library in another | Both run |
 | `SwiftBuild/Packages` | Three Swift packages, with C code, resources and a dynamic library | Runs |
 | `SwiftBuild/Binaries` | A Swift package with four XCFrameworks: a dynamic framework, a static library in C, one in Swift, and a zip. Also built for a device | Runs |
-| `HelloIntents` | Two App Intents, one with parameters | Runs, and Shortcuts runs its intents |
+| `HelloIntents` | Two App Intents, one with parameters, an enum and a summary | Runs, and Shortcuts runs its intents |
 | `HelloExtension` | A share extension, and entitlements that name the team | Runs, with its keychain group |
 | `HelloTests` | A test bundle | Its tests run |
 
@@ -267,10 +267,12 @@ Swift Build then calls `appintentsmetadataprocessor`, which makes two files of J
 place of that tool, `paron` does the work (`crates/paron/src/app_intents`).
 
 * **An intent** has its title, description, modes, authentication and result, and the parameters with
-  their default values, ranges and options.
+  their default values, ranges and options. The `parameterSummary` is there too, with its conditions.
+* **An enum** has its name, and the titles and pictures of its cases.
 * **What `paron` does not know yet** gets a warning with its place in the code, and the app works
   without it. An intent that needs it is not in the description at all, so that Shortcuts never
-  shows an intent that is only half right.
+  shows an intent that is only half right. Only a `parameterSummary` is left out alone: Shortcuts
+  then shows the parameters in a list.
 * **What Apple's tool refuses** stops the build, with the same message. A title that is not a literal
   is an example.
 
