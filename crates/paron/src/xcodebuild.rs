@@ -50,6 +50,8 @@ pub struct Invocation {
     pub target: Option<String>,
     pub configuration: Option<String>,
     pub sdk: Option<String>,
+    /// Whether `-sdk` or `SDKROOT=` is there, which count for each target.
+    pub has_sdk_option: bool,
     /// An explicit iOS SDK directory (otherwise $IPHONEOS_SDK or Xcode).
     pub sdk_root: Option<std::path::PathBuf>,
     /// `--identity <p12>[:password]` to sign with, instead of ad-hoc.
@@ -183,6 +185,7 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
 
     // As in Xcode, `-sdk` is stronger than `SDKROOT=`.
     let mut sdk = sdk.or(settings.remove("SDKROOT"));
+    let has_sdk_option = sdk.is_some();
     let mut warnings = Vec::new();
     let mut destinations = destinations.iter();
     if let Some(destination) = destinations.next() {
@@ -208,6 +211,7 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
             target,
             configuration,
             sdk,
+            has_sdk_option,
             sdk_root,
             identity: None,
             profile: None,
@@ -249,6 +253,7 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
         target,
         configuration,
         sdk,
+        has_sdk_option,
         sdk_root,
         identity,
         profile,
@@ -1295,6 +1300,7 @@ mod tests {
                 target: Some("App".into()),
                 configuration: Some("Release".into()),
                 sdk: Some("iphoneos".into()),
+                has_sdk_option: true,
                 sdk_root: None,
                 identity: None,
                 profile: None,

@@ -673,7 +673,7 @@ fn a_scheme_runs_its_scripts_before_and_after_a_build() {
     let (code, log, output) = run(&build, "Good");
     let expected = "1 build HelloiOS Make it.\n2 Good.\n";
     assert_eq!((code, log.as_str()), (Some(65), expected), "{output}");
-    let other = "the script 'Other' of the scheme does not run: its target 'Other' is not one that";
+    let other = "the script 'Other' of the scheme does not run: its target 'Other' is not an entry";
     assert!(output.contains(other), "{output}");
     // The next script also runs, and then nothing does.
     let (code, log, output) = run(&build, "Bad");
@@ -710,8 +710,9 @@ fn a_scheme_runs_its_scripts_before_and_after_a_build() {
     std::fs::remove_dir_all(&folder).expect("it is there");
 }
 
+/// The scripts that run do so in Xcode 27.2 too, with the same platform.
 #[test]
-fn a_script_with_the_settings_of_a_target_for_a_mac_does_not_run() {
+fn a_script_with_the_settings_of_a_target_for_another_system_does_not_run() {
     let folder = std::env::temp_dir().join(format!("paron_mac_script_{}", std::process::id()));
     let project = folder.join("Mixed.xcodeproj");
     let schemes = project.join("xcshareddata/xcschemes");
@@ -724,18 +725,31 @@ fn a_script_with_the_settings_of_a_target_for_a_mac_does_not_run() {
              C{name} = {{isa = XCBuildConfiguration; name = Debug; buildSettings = {{{settings}}}; }};"
         )
     };
+    let conditions = "\"SDKROOT[sdk=iphoneos*]\" = iphoneos; \
+                      \"SDKROOT[sdk=iphonesimulator*]\" = iphonesimulator;";
+    let targets = [
+        ("Phone", "SDKROOT = iphoneos;"),
+        ("Mac", "SDKROOT = macosx;"),
+        (
+            "Many",
+            "SDKROOT = auto; SUPPORTED_PLATFORMS = \"macosx appletvos\";",
+        ),
+        ("None", ""),
+        (
+            "Listed",
+            "SUPPORTED_PLATFORMS = \"iphoneos iphonesimulator\";",
+        ),
+        ("Conditions", conditions),
+    ];
     let text = format!(
-        "{{ objects = {{ P = {{isa = PBXProject; mainGroup = G; targets = (Phone, Mac, Many); \
+        "{{ objects = {{ P = {{isa = PBXProject; mainGroup = G; targets = (Phone, Mac, Many, None, Listed, Conditions); \
          buildConfigurationList = LP; }}; G = {{isa = PBXGroup; children = (); }}; \
          LP = {{isa = XCConfigurationList; buildConfigurations = (CP); }}; \
-         CP = {{isa = XCBuildConfiguration; name = Debug; buildSettings = {{}}; }}; {}{}{} }}; \
+         CP = {{isa = XCBuildConfiguration; name = Debug; buildSettings = {{}}; }}; {} }}; \
          rootObject = P; }}",
-        target("Phone", "SDKROOT = iphoneos;"),
-        target("Mac", "SDKROOT = macosx;"),
-        target(
-            "Many",
-            "SDKROOT = auto; SUPPORTED_PLATFORMS = \"macosx appletvos\";"
-        ),
+        targets
+            .map(|(name, settings)| target(name, settings))
+            .concat()
     );
     std::fs::write(project.join("project.pbxproj"), text).expect("a project");
     let reference = |target: &str| {
@@ -744,7 +758,7 @@ fn a_script_with_the_settings_of_a_target_for_a_mac_does_not_run() {
              ReferencedContainer = \"container:Mixed.xcodeproj\"/>"
         )
     };
-    let targets = ["Phone", "Mac", "Many"];
+    let targets = targets.map(|(name, _)| name);
     let log = folder.join("log");
     let script = |target: &str| {
         format!(
@@ -765,16 +779,34 @@ fn a_script_with_the_settings_of_a_target_for_a_mac_does_not_run() {
     );
     std::fs::write(schemes.join("Mixed.xcscheme"), text).expect("a scheme");
     for (options, expected) in [
-        (&[][..], "Phone iphoneos\n"),
+        (&[][..], &["Phone", "Listed"][..]),
         (
             &["-destination", "generic/platform=iOS Simulator"],
-            "Phone iphonesimulator\n",
+            &["Phone", "Listed"],
         ),
         (
             &["-destination", "generic/platform=iOS"],
-            "Phone iphoneos\n",
+            &["Phone", "Listed"],
+        ),
+        (
+            &["-sdk", "iphonesimulator"],
+            &["Phone", "Many", "None", "Listed", "Conditions"],
+        ),
+        (
+            &["SDKROOT=iphoneos"],
+            &["Phone", "Many", "None", "Listed", "Conditions"],
         ),
     ] {
+        let is_simulator = options
+            .iter()
+            .any(|it| it.to_lowercase().contains("simulator"));
+        let platform = if is_simulator {
+            "iphonesimulator"
+        } else {
+            "iphoneos"
+        };
+        let lines = |it: &&str| format!("{it} {platform}\n");
+        let expected = expected.iter().map(lines).collect::<String>();
         let output = Command::new(binary())
             .args(["xcodebuild", "build", "-scheme", "Mixed", "-project"])
             .arg(&project)
@@ -786,7 +818,7 @@ fn a_script_with_the_settings_of_a_target_for_a_mac_does_not_run() {
         let found = std::fs::read_to_string(&log).unwrap_or_default();
         assert_eq!(found, expected, "{errors}");
         std::fs::remove_file(&log).expect("it is there");
-        for target in ["Mac", "Many"] {
+        for target in targets.iter().filter(|it| !expected.contains(**it)) {
             let warning = format!(
                 "the script '{target}' of the scheme does not run: its target '{target}' has \
                  another platform than the build"

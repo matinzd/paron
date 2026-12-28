@@ -361,9 +361,20 @@ fn a_build_makes_nothing_for_an_editor() {
     std::fs::remove_dir_all(&out).unwrap();
 }
 
-/// A build with a script in the place of Swift Build, which is in `folder/engine`.
+/// A build of the target of the fixture, with a script in the place of Swift Build.
 #[cfg(unix)]
 fn build_with(script: &str, folder: &Path) -> Command {
+    let mut command = with_engine(script, folder);
+    command
+        .arg("-project")
+        .arg(fixtures().join("HelloiOS/HelloiOS.xcodeproj"))
+        .args(["-target", "HelloiOS"]);
+    command
+}
+
+/// A build with a script in the place of Swift Build, which is in `folder/engine`.
+#[cfg(unix)]
+fn with_engine(script: &str, folder: &Path) -> Command {
     use std::os::unix::fs::PermissionsExt;
 
     let engine = folder.join("engine");
@@ -374,12 +385,75 @@ fn build_with(script: &str, folder: &Path) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_paron"));
     command
         .args(["xcodebuild", "build", "-sdk", "iphonesimulator"])
-        .arg("-project")
-        .arg(fixtures().join("HelloiOS/HelloiOS.xcodeproj"))
-        .args(["-target", "HelloiOS", "-derivedDataPath"])
+        .arg("-derivedDataPath")
         .arg(folder.join("made"))
         .env("PARON_SWIFT_BUILD", engine);
     command
+}
+
+/// What the scripts of a scheme write, and the exit codes, are the ones of Xcode 27.2.
+#[cfg(unix)]
+#[test]
+fn the_scripts_of_a_scheme_know_how_the_build_ended() {
+    use std::io::Write;
+
+    if !is_ready() {
+        return;
+    }
+    let folder = temporary("scripts");
+    let project = folder.join("HelloiOS.xcodeproj");
+    let schemes = project.join("xcshareddata/xcschemes");
+    std::fs::create_dir_all(&schemes).unwrap();
+    let from = fixtures().join("HelloiOS/HelloiOS.xcodeproj/project.pbxproj");
+    std::fs::copy(from, project.join("project.pbxproj")).unwrap();
+    let log = folder.join("log");
+    let action = |kind: &str, script: &str| {
+        let script = script.replace("LOG", log.to_str().unwrap());
+        format!(
+            "<ExecutionAction ActionType = \"{kind}.ShellScriptAction\"><ActionContent \
+             title = \"It\" scriptText = \"{script}\"/></ExecutionAction>"
+        )
+    };
+    let script = "Xcode.IDEStandardExecutionActionsCore.ExecutionActionType";
+    let read = action(script, "read it; echo $it &gt;&gt; LOG");
+    let empty = action(script, "") + &action(script, "echo next &gt;&gt; LOG");
+    let other = action("Other", "echo other &gt;&gt; LOG");
+    let always = "runPostActionsOnFailure = \"YES\"";
+    for (before, options, result, code, expected) in [
+        (&read, always, "ok", 0, "hello\n.Succeeded\n"),
+        (&read, always, "failed", 65, "hello\n.Failed\n"),
+        (&read, "", "ok", 0, "hello\n.\n"),
+        (&read, "", "failed", 65, "hello\n"),
+        (&empty, always, "ok", 65, "next\n"),
+        (&other, "", "ok", 0, ".\n"),
+    ] {
+        let after = action(script, "echo .$IDE_BUILD_OPERATION_RESULT &gt;&gt; LOG");
+        let text = format!(
+            "<Scheme><BuildAction {options}><PreActions>{before}</PreActions><PostActions>{after}\
+             </PostActions><BuildActionEntries><BuildActionEntry><BuildableReference \
+             BuildableIdentifier = \"primary\" BlueprintName = \"HelloiOS\" \
+             ReferencedContainer = \"container:HelloiOS.xcodeproj\"/></BuildActionEntry>\
+             </BuildActionEntries></BuildAction></Scheme>"
+        );
+        std::fs::write(schemes.join("It.xcscheme"), text).unwrap();
+        let engine =
+            format!("#!/bin/sh\necho '{{\"kind\":\"buildCompleted\",\"result\":\"{result}\"}}'\n");
+        let mut child = with_engine(&engine, &folder)
+            .args(["-scheme", "It", "-project"])
+            .arg(&project)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        child.stdin.take().unwrap().write_all(b"hello\n").unwrap();
+        let output = child.wait_with_output().unwrap();
+        let found = std::fs::read_to_string(&log).unwrap_or_default();
+        let found = (output.status.code(), found.as_str());
+        assert_eq!(found, (Some(code), expected), "{output:?}");
+        std::fs::remove_file(&log).unwrap();
+    }
+    std::fs::remove_dir_all(&folder).unwrap();
 }
 
 /// clang adds the width of a terminal to its arguments, and the modules of the SDK that another

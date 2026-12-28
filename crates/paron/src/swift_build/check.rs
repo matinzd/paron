@@ -172,6 +172,21 @@ struct Target<'a> {
     minimum_os: Option<&'a str>,
 }
 
+/// The system in the `SDKROOT` of a target that is not for iOS.
+pub fn other_system(settings: &ResolvedSettings) -> Option<&'static str> {
+    // It can be the folder of an SDK, such as `MacOSX.sdk`.
+    let sdk = Path::new(settings.text("SDKROOT")).file_name()?;
+    let sdk = sdk.to_string_lossy().to_ascii_lowercase();
+    let others = [
+        ("macosx", "macOS"),
+        ("watch", "watchOS"),
+        ("appletv", "tvOS"),
+        ("xr", "visionOS"),
+    ];
+    let other = others.into_iter().find(|(start, _)| sdk.starts_with(start));
+    other.map(|(_, system)| system)
+}
+
 impl Target<'_> {
     fn check(&self, places: &Places, report: &mut Report) {
         if let Some(platform) = self.other_platform() {
@@ -217,15 +232,7 @@ impl Target<'_> {
         if kind == Some("com.apple.product-type.tool") {
             return Some("the command line");
         }
-        let sdk = self.settings.text("SDKROOT");
-        let others = [
-            ("macosx", "macOS"),
-            ("watch", "watchOS"),
-            ("appletv", "tvOS"),
-            ("xr", "visionOS"),
-        ];
-        let other = others.into_iter().find(|(start, _)| sdk.starts_with(start));
-        other.map(|(_, platform)| platform)
+        other_system(self.settings)
     }
 
     /// The files that a tool reads, or that are copied.
