@@ -699,14 +699,22 @@ fn a_scheme_runs_its_scripts_before_and_after_a_build() {
     assert_eq!(log, "", "{output}");
     assert!(output.contains(not_run), "{output}");
     let derived = folder.join("made").display().to_string();
-    for action in ["clean", "archive"] {
-        let (_, log, output) = run(
-            &["xcodebuild", action, "-derivedDataPath", &derived],
-            "Good",
-        );
-        assert_eq!(log, "", "{output}");
-        assert!(output.contains(not_run), "{output}");
-    }
+    let (_, log, output) = run(
+        &["xcodebuild", "clean", "-derivedDataPath", &derived],
+        "Good",
+    );
+    assert_eq!(log, "", "{output}");
+    assert!(output.contains(not_run), "{output}");
+
+    // An archive has a build, and its own words and code when a script stops it.
+    let archive = ["xcodebuild", "archive", "-quiet"];
+    let (code, log, output) = run(&archive, "Good");
+    let expected = expected.replace("build", "install");
+    assert_eq!((code, log), (Some(65), expected), "{output}");
+    assert!(output.contains("** ARCHIVE FAILED **"), "{output}");
+    let (code, log, output) = run(&archive, "Bad");
+    assert_eq!((code, log.as_str()), (Some(75), "1\n2 Bad.\n"), "{output}");
+    assert!(output.contains("** ARCHIVE INTERRUPTED **"), "{output}");
     std::fs::remove_dir_all(&folder).expect("it is there");
 }
 

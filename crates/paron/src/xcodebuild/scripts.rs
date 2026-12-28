@@ -1,4 +1,4 @@
-//! The scripts that a scheme runs before and after a build.
+//! The scripts that a scheme runs before and after a build and an archive.
 //!
 //! The order, the environment and what a failure changes are as with `xcodebuild` of Xcode 27.2.
 //! A script that needs more than this does not run, with a warning.
@@ -8,7 +8,7 @@ use std::hash::{BuildHasher as _, RandomState};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use super::{Action, EXIT_FAILED, Failure, Invocation, absolute};
+use super::{Action, EXIT_FAILED, EXIT_INTERRUPTED, Failure, Invocation, absolute};
 use super::{sdk_of_build, settings_of_build, settings_of_target, targets_of};
 use crate::pbxproj::PbxProject;
 use crate::scheme::{Script, Scripts};
@@ -22,7 +22,7 @@ pub(super) struct Ready {
     environment: BTreeMap<String, String>,
 }
 
-/// The scripts of a build that can run.
+/// The scripts of an action that can run.
 #[derive(Default)]
 pub(super) struct AllReady {
     pub(super) before: Vec<Ready>,
@@ -32,24 +32,45 @@ pub(super) struct AllReady {
     pub(super) warnings: Vec<String>,
 }
 
-/// The scripts that the scheme has for this action. Only a build has some.
-fn of(invocation: &Invocation) -> Result<Scripts, Failure> {
-    if invocation.action != Action::Build {
-        return Ok(Scripts::default());
+impl AllReady {
+    pub(super) fn is_empty(&self) -> bool {
+        self.before.is_empty() && self.after.is_empty()
     }
+}
+
+/// The scripts around a build, which is also a part of an archive.
+pub(super) fn of_build(project: &PbxProject, invocation: &Invocation) -> Result<AllReady, Failure> {
     let scheme = invocation.used_scheme().unwrap_or_default();
-    let scripts = scheme.build_scripts.transpose().map_err(|error| {
-        let name = scheme.name;
-        let message = format!("cannot read the scripts of the scheme '{name}': {error}");
-        Failure(message, EXIT_FAILED)
-    })?;
-    Ok(scripts.unwrap_or_default())
+    prepare(scheme.build_scripts, project, invocation)
+}
+
+/// The scripts around an archive. The first ones run after the build.
+pub(super) fn of_archive(
+    project: &PbxProject,
+    invocation: &Invocation,
+) -> Result<AllReady, Failure> {
+    let scheme = invocation.used_scheme();
+    let scheme = scheme.filter(|_| invocation.action == Action::Archive);
+    prepare(
+        scheme.unwrap_or_default().archive_scripts,
+        project,
+        invocation,
+    )
 }
 
 /// Read the settings for the scripts. This is before the first one runs, so none sees what another
 /// one writes in an `.xcconfig`.
-pub(super) fn prepare(project: &PbxProject, invocation: &Invocation) -> Result<AllReady, Failure> {
-    let scripts = of(invocation)?;
+fn prepare(
+    scripts: Option<Result<Scripts, String>>,
+    project: &PbxProject,
+    invocation: &Invocation,
+) -> Result<AllReady, Failure> {
+    let scripts = scripts.transpose().map_err(|error| {
+        let name = invocation.scheme.as_deref().unwrap_or_default();
+        let message = format!("cannot read the scripts of the scheme '{name}': {error}");
+        Failure(message, EXIT_FAILED)
+    })?;
+    let scripts = scripts.unwrap_or_default();
     if scripts == Scripts::default() {
         return Ok(AllReady::default());
     }
@@ -157,7 +178,7 @@ fn is_for_ios(settings: &ResolvedSettings, invocation: &Invocation) -> bool {
 
 /// Run the scripts before the build in their order. One that fails does not stop the next ones.
 pub(super) fn run_before(scripts: &AllReady, invocation: &Invocation) -> Result<(), Failure> {
-    run(&scripts.before, "pre", None, invocation)
+    run(&scripts.before, "pre", &[], invocation)
 }
 
 /// Run the scripts after a build, if they run after this one.
@@ -173,13 +194,37 @@ pub(super) fn run_after(
         (true, true) => Some("Succeeded"),
         (false, true) => Some("Failed"),
     };
-    run(&scripts.after, "post", result, invocation)
+    let result = result.map(|it| ("IDE_BUILD_OPERATION_RESULT", it.to_string()));
+    run(&scripts.after, "post", result.as_slice(), invocation)
 }
 
+/// Run the scripts before an archive, or those after it with the place of the archive. As in Xcode,
+/// one that fails changes nothing.
+pub(super) fn run_for_archive(scripts: &[Ready], archive: Option<&Path>, invocation: &Invocation) {
+    let text = |path: PathBuf| path.to_string_lossy().into_owned();
+    let more = archive.map(|it| {
+        [
+            ("ARCHIVE_PATH", text(it.to_path_buf())),
+            ("ARCHIVE_PRODUCTS_PATH", text(it.join("Products"))),
+            ("ARCHIVE_DSYMS_PATH", text(it.join("dSYMs"))),
+        ]
+    });
+    let when = if archive.is_some() { "post" } else { "pre" };
+    if let Err(error) = run(
+        scripts,
+        when,
+        more.as_ref().map_or(&[], |it| it),
+        invocation,
+    ) {
+        eprintln!("paron: warning: {error}");
+    }
+}
+
+/// `more` is what the scripts get beside their own environment.
 fn run(
     scripts: &[Ready],
     when: &str,
-    result: Option<&str>,
+    more: &[(&str, String)],
     invocation: &Invocation,
 ) -> Result<(), Failure> {
     if !scripts.is_empty() && !invocation.quiet {
@@ -187,7 +232,7 @@ fn run(
     }
     let mut failed = Vec::new();
     for ready in scripts {
-        if let Err(error) = start(ready, result, invocation.quiet) {
+        if let Err(error) = start(ready, more, invocation.quiet) {
             let title = &ready.script.title;
             failed.push(format!(
                 "the script '{title}' of the scheme failed: {error}"
@@ -196,11 +241,17 @@ fn run(
     }
     match failed.is_empty() {
         true => Ok(()),
-        false => Err(Failure(failed.join("\n"), EXIT_FAILED)),
+        false => {
+            let code = match invocation.action {
+                Action::Archive => EXIT_INTERRUPTED,
+                _ => EXIT_FAILED,
+            };
+            Err(Failure(failed.join("\n"), code))
+        }
     }
 }
 
-fn start(ready: &Ready, result: Option<&str>, is_quiet: bool) -> Result<(), String> {
+fn start(ready: &Ready, more: &[(&str, String)], is_quiet: bool) -> Result<(), String> {
     let script = &ready.script;
     // It fails in Xcode too.
     if script.text.is_empty() {
@@ -220,7 +271,7 @@ fn start(ready: &Ready, result: Option<&str>, is_quiet: bool) -> Result<(), Stri
         .arg(&file.0)
         .current_dir(&folder)
         .envs(&ready.environment)
-        .envs(result.map(|it| ("IDE_BUILD_OPERATION_RESULT", it)))
+        .envs(more.iter().map(|(name, value)| (name, value)))
         // This can have a password.
         .env_remove("PARON_IDENTITY")
         .stdin(Stdio::inherit());

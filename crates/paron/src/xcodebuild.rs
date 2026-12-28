@@ -16,8 +16,8 @@ use std::path::{Path, PathBuf};
 use crate::ios::IosSdk;
 use crate::pbxproj::PbxProject;
 use crate::scheme::Scheme;
-use crate::settings::{ResolvedSettings, Scope};
-use crate::swift_build::sdk_name;
+use crate::settings::{Install, ResolvedSettings, Scope};
+use crate::swift_build::{Folders, sdk_name};
 
 mod scripts;
 mod xcode;
@@ -93,6 +93,8 @@ const EXIT_NO_PROJECT: i32 = 66;
 const EXIT_DESTINATION: i32 = 70;
 /// A project that is there and cannot be read.
 const EXIT_UNREADABLE: i32 = 74;
+/// A script of the scheme stopped an archive.
+const EXIT_INTERRUPTED: i32 = 75;
 
 /// Why an invocation failed: a message for the user, and the exit code.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -280,6 +282,12 @@ impl Invocation {
     /// What the file of the scheme says. Without a file, the scheme is a target with its name.
     fn scheme(&self) -> Option<Scheme> {
         crate::scheme::load(self.scheme_folder(), self.scheme.as_deref()?)
+    }
+
+    /// The name of the folder for an archive: the scheme, or else the target.
+    fn archive_name<'a>(&'a self, target: &'a str) -> Option<&'a str> {
+        let is_archive = self.action == Action::Archive;
+        is_archive.then(|| self.scheme.as_deref().unwrap_or(target))
     }
 
     /// The folder `App.xcodeproj`, which gives the project its name, not the file in it.
@@ -730,15 +738,19 @@ fn settings_of_target(
     };
     let folder = format!("{configuration}-{sdk}");
     let made = absolute(&build_dir)?.join("Build");
-    let objects = made.join("Intermediates.noindex");
+    let folders = Folders::new(&made, invocation.archive_name(target));
+    let objects = folders.intermediates;
+    let install = |it| Install::new(folders.installed, &objects, sdk, it);
+    let is_archive = invocation.action == Action::Archive;
+    let install = settings.as_ref().filter(|_| is_archive).map(install);
     let objects = objects.join(format!("{}.build", project.name));
     let scope = Scope {
-        is_install: invocation.action == Action::Archive,
+        install,
         overrides: invocation.settings.clone(),
         temporary_dir: Some(objects.join(&folder).join(format!("{target}.build"))),
         ..Scope::new(
             &absolute(&project.directory(&base_dir_for(&invocation.project)))?,
-            &made.join("Products").join(folder),
+            &folders.products.join(folder),
             sdk,
             found.as_ref(),
         )
@@ -939,7 +951,7 @@ fn perform_build(
     for warning in scheme_warnings(invocation) {
         eprintln!("paron: warning: {warning}");
     }
-    let scripts = scripts::prepare(project, invocation)?;
+    let scripts = scripts::of_build(project, invocation)?;
     for warning in &scripts.warnings {
         eprintln!("paron: warning: {warning}");
     }
@@ -996,12 +1008,15 @@ fn checked(args: &[String]) -> Result<(String, crate::swift_build::Report), Fail
     }
     let (_, project) = open_project(&invocation)?;
     let mut warnings = scheme_warnings(&invocation);
-    let scripts = scripts::prepare(&project, &invocation)?;
-    if !scripts.before.is_empty() || !scripts.after.is_empty() {
+    let scripts = [
+        scripts::of_build(&project, &invocation)?,
+        scripts::of_archive(&project, &invocation)?,
+    ];
+    if scripts.iter().any(|it| !it.is_empty()) {
         let warning = "this check runs no script of the scheme, so a file of one can be missing";
         warnings.push(warning.to_string());
     }
-    warnings.extend(scripts.warnings);
+    warnings.extend(scripts.into_iter().flat_map(|it| it.warnings));
     with_request(&project, &invocation, |request, _| {
         let names: Vec<&str> = request.targets.iter().map(|(_, it)| it.as_str()).collect();
         let title = format!("{} ({})", names.join(", "), request.configuration);
@@ -1046,10 +1061,13 @@ fn scheme_warnings(invocation: &Invocation) -> Vec<String> {
         return Vec::new();
     };
     let is_archive = invocation.action == Action::Archive;
-    let is_build = invocation.action == Action::Build && invocation.target.is_none();
+    let is_run = invocation.action != Action::Clean && invocation.target.is_none();
     let left_out = [
-        ("build", scheme.build_scripts.is_some() && !is_build),
-        ("archive", is_archive && scheme.has_archive_scripts),
+        ("build", scheme.build_scripts.is_some() && !is_run),
+        (
+            "archive",
+            is_archive && scheme.archive_scripts.is_some() && !is_run,
+        ),
     ];
     let left_out = left_out.into_iter().filter(|(_, is_there)| *is_there);
     left_out
@@ -1090,14 +1108,9 @@ fn with_request<T>(
         derived_data: &absolute(&invocation.build_dir())?,
         settings: &invocation.settings,
         signing: &signing,
-        archive: (invocation.action == Action::Archive)
-            .then(|| {
-                invocation
-                    .scheme
-                    .as_deref()
-                    .or(targets.first().map(|(_, name)| name.as_str()))
-            })
-            .flatten(),
+        archive: targets
+            .first()
+            .and_then(|(_, target)| invocation.archive_name(target)),
         quiet: invocation.quiet,
     };
     work(&request, settings.as_ref()).map_err(failed)
@@ -1123,7 +1136,11 @@ fn archive(project: &PbxProject, invocation: &Invocation) -> i32 {
             if !e.0.is_empty() {
                 eprintln!("xcodebuild: error: {e}");
             }
-            eprintln!("** ARCHIVE FAILED **");
+            let how = match e.1 {
+                EXIT_INTERRUPTED => "INTERRUPTED",
+                _ => "FAILED",
+            };
+            eprintln!("** ARCHIVE {how} **");
             e.1
         }
     }
@@ -1131,7 +1148,13 @@ fn archive(project: &PbxProject, invocation: &Invocation) -> i32 {
 
 fn perform_archive(project: &PbxProject, invocation: &Invocation) -> Result<(), Failure> {
     let failed = |message: String| Failure(message, EXIT_FAILED);
+    let scripts = scripts::of_archive(project, invocation)?;
+    for warning in &scripts.warnings {
+        eprintln!("paron: warning: {warning}");
+    }
     let archived = build_for_archive(project, invocation)?;
+    // They can change the app.
+    scripts::run_for_archive(&scripts.before, None, invocation);
     let app = &archived.app;
     let name = app.file_stem().map(|it| it.to_string_lossy().into_owned());
     let archive_path = invocation.archive_path.clone();
@@ -1165,6 +1188,7 @@ fn perform_archive(project: &PbxProject, invocation: &Invocation) -> Result<(), 
     crate::archive::write_archive(app, &archive_path, &properties)
         .map_err(|e| failed(e.to_string()))?;
     println!("    Archive {}", archive_path.display());
+    scripts::run_for_archive(&scripts.after, Some(&absolute(&archive_path)?), invocation);
 
     if let Some(ipa) = &invocation.ipa_path {
         crate::archive::write_ipa(app, ipa).map_err(|e| failed(e.to_string()))?;

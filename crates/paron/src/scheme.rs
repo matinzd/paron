@@ -24,8 +24,8 @@ pub struct Scheme {
     pub build_entries: Vec<BuildEntry>,
     /// What runs before and after the build, or why this cannot be read.
     pub build_scripts: Option<Result<Scripts, String>>,
-    /// Whether scripts run before or after an archive.
-    pub has_archive_scripts: bool,
+    /// The same for an archive.
+    pub archive_scripts: Option<Result<Scripts, String>>,
     /// The configuration the run action uses, if it says.
     pub launch_configuration: Option<String>,
     /// The configuration the archive action uses, if it says.
@@ -223,12 +223,15 @@ pub fn parse(text: &str, name: &str) -> Result<Scheme, String> {
             action_text.and_then(|(_, rest)| rest.split(&format!("</{action}>")).next());
         action_text.is_some_and(|it| it.contains("<ExecutionAction"))
     };
-    scheme.has_archive_scripts = has_scripts("ArchiveAction");
-    scheme.build_scripts = has_scripts("BuildAction").then(|| {
-        let root = xml::parse(text)?;
-        let action = root.child("BuildAction");
-        action.map(scripts_of).ok_or("no <BuildAction>".to_string())
-    });
+    let scripts = |name: &str| {
+        has_scripts(name).then(|| {
+            let root = xml::parse(text)?;
+            let action = root.child(name);
+            action.map(scripts_of).ok_or(format!("no <{name}>"))
+        })
+    };
+    scheme.build_scripts = scripts("BuildAction");
+    scheme.archive_scripts = scripts("ArchiveAction");
 
     // Build action entries.
     let mut rest: &str = text;
@@ -479,7 +482,7 @@ mod tests {
         let before = format!("<PreActions>{one}</PreActions>");
         let after = format!("<PostActions>{two}{email}</PostActions>");
         let found = scheme(&format!("{before}{after}"), "");
-        assert!(!found.has_archive_scripts);
+        assert_eq!(found.archive_scripts, None);
         let script = |title: &str, settings_from| Script {
             title: title.to_string(),
             text: String::new(),
@@ -510,11 +513,16 @@ mod tests {
             ],
             run_after_failure: true,
         };
+        let before_only = expected.before.clone();
         assert_eq!(found.build_scripts, Some(Ok(expected)));
 
         let found = scheme("", &before);
         assert_eq!(found.build_scripts, None);
-        assert!(found.has_archive_scripts);
+        let expected = Scripts {
+            before: before_only,
+            ..Scripts::default()
+        };
+        assert_eq!(found.archive_scripts, Some(Ok(expected)));
         let damaged = scheme("<PreActions><ExecutionAction></PreActions>", "");
         assert!(matches!(damaged.build_scripts, Some(Err(_))));
     }
