@@ -283,14 +283,20 @@ A manifest is a program, and it runs on Linux here. One that asks for the system
 
 ## Apps of other people
 
-Of the 74 app targets of 12 open source projects, 52 build on Linux for the simulator. The
-deployment target was 15.0 for projects with an older one. The other 22 stop at parts that `paron`
-does not compile yet: 18 at a storyboard or a xib, and the rest at Core Data, Core ML, a texture
-atlas and a string catalogue. The engine that `paron` had before built 49 of them.
+Of the 74 app targets of 12 open source projects, 72 build on Linux for the simulator. The
+deployment target was 15.0 for projects with an older one. NetNewsWire needs `-scheme`, because a
+[script of its scheme](#the-scripts-of-a-scheme) writes a source file. Blear calls SwiftLint, and for
+this count `swiftlint` was a program that does nothing. Two are not in the 72:
 
-Swift Build itself crashed twice in some 700 builds, in the Swift library that waits for the output
-of other programs. The next build goes on where that one stopped, so `paron` starts it once more, with a
-warning.
+* **BetterRest** of Hacking with Swift has a Core ML model, which `paron` does not compile yet.
+* **The demo of Kingfisher** needs the library from its workspace. The count uses `-project`, and that
+  stops in Xcode too. With `-workspace`, `paron` builds it on Linux.
+
+On 2026-12-25, Swift Build built 52 of the 74, and the engine that `paron` had before built 49. Since
+then, 20 more build with new parts of `paron`, such as storyboards.
+
+Swift Build itself sometimes crashes, in the Swift library that waits for the output of other programs.
+The next build goes on where that one stopped, so `paron` starts it once more, with a warning.
 
 ## What it costs
 

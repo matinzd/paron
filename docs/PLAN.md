@@ -207,8 +207,8 @@ command is gone. On a Mac, Xcode converts a project in both directions.
 
 `paron` had an engine of its own, which chose the order of the work and the arguments of the
 compilers. [Swift Build](SWIFT_BUILD.md), the engine inside Xcode, took its place on Linux, and on a
-Mac `paron` calls Xcode ([decision](adr/0010-build-with-swift-build.md)). The old engine built 49 of
-74 app targets of other people, and Swift Build builds 52.
+Mac `paron` calls Xcode ([decision](adr/0010-build-with-swift-build.md)). Swift Build builds more
+[apps of other people](SWIFT_BUILD.md#apps-of-other-people) than the old engine.
 
 What it took: a description of the project that is the one of Xcode, a stand-in for each tool that
 only a Mac has, and five small changes to Swift Build.
