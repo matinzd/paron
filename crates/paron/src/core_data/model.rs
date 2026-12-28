@@ -648,33 +648,17 @@ impl Model {
 
     /// Core Data sorts the names of what a hash is made of, and a few names have no order for it.
     fn warn_about_order(&mut self) {
-        let entities = self.entities.iter().map(|it| it.name.clone()).collect();
-        let mut lists: Vec<(&str, Vec<String>)> = vec![("", entities)];
-        for entity in &self.entities {
-            let properties = lineage(&self.entities, entity).flat_map(|it| &it.properties);
-            let stored = properties.filter(|it| !it.is_transient);
-            lists.push((&entity.name, stored.map(|it| it.name.clone()).collect()));
-            let constraints = entity.unique.iter().map(|it| it.join("."));
-            lists.push((&entity.name, constraints.collect()));
-        }
-        let mut warnings = Vec::new();
-        for (place, names) in lists {
-            let pairs = names.iter().enumerate().flat_map(|(index, one)| {
-                let others = names[index + 1..].iter();
-                others.map(move |other| (one, other))
-            });
-            let mut unclear = pairs.filter(|(one, other)| hash::has_no_order(one, other));
-            if let Some((one, other)) = unclear.next() {
-                let message = format!(
-                    "Core Data has no fixed order for the names {one} and {other}, so the version \
-                     hash can differ from the one that Xcode writes"
-                );
-                warnings.push((place.to_string(), message));
-            }
-        }
-        for (place, message) in warnings {
-            self.warn(Kind::Other, &place, message);
-        }
+        let pairs = hash::without_order(self).into_iter();
+        let warnings = pairs.map(|(entity, [one, other])| Warning {
+            kind: Kind::Other,
+            place: entity.to_string(),
+            message: format!(
+                "Core Data has no fixed order for the names {one} and {other}, so the version hash \
+                 can differ from the one that Xcode writes"
+            ),
+        });
+        let warnings: Vec<_> = warnings.collect();
+        self.warnings.extend(warnings);
     }
 
     /// The rules of a store that CloudKit copies: for the whole model, or for the entities in one

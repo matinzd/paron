@@ -509,12 +509,13 @@ fn names_without_an_order_give_a_warning() {
             r#"</entity><entity name="reçu"/><entity name="référence">"#.to_string(),
             &[""],
         ),
-        // These two are never in one hash.
-        (format!("{one}{}{other}", entity("")), &[]),
+        // A transient one is not in the hash, but it can change the order of the others.
         (
             format!("{one}{}", attribute("référence", r#"transient="YES""#)),
-            &[],
+            &["A"],
         ),
+        // These two are never sorted together.
+        (format!("{one}{}{other}", entity("")), &[]),
     ] {
         let source = model("order", &contents);
         let warnings = check(&source, "App", Quiet::default()).unwrap();

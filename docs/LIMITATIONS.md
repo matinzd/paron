@@ -250,7 +250,8 @@ An `Assets.car` compiled on a Mac has none of these limits ([more](ASSETS.md)).
   what is in the hash, and for a few pairs, such as `reçu` and `référence` in one entity, its order is
   not fixed. The hash in the `VersionInfo.plist` can then differ from the one of Xcode. Core Data makes
   the hash again when it loads the model, and for these names the result can differ too, also with a
-  model from Xcode. Paron warns about such a pair. Names with only ASCII letters are never affected.
+  model from Xcode. Paron warns about such a pair, also when one of the two is a transient property,
+  which can change the order of the others. Names with only ASCII letters are never affected.
 * **The order of rare names in a Core Data model.** Without a current version, the last version by its
   name counts. The order is the one of Xcode for names with only ASCII letters, digits and signs, and
   with numbers below 2^64. Any other name can have another place. The same is true for the order of
