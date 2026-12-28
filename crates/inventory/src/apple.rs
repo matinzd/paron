@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use paron::assets::catalog::OTHER_SETS;
+use paron::assets::catalog::SETS;
 use paron::formats::plist::{self, Plist, PlistDict};
 use paron::formats::xml;
 
@@ -33,17 +33,6 @@ const FRAMEWORKS: [&str; 9] = [
     "SceneKit",
     "SpriteKit",
     "WebKit",
-];
-
-/// The kinds of set in an asset catalogue that `paron` compiles. With the ones that it leaves
-/// out, these are the kinds to try.
-const SETS: [&str; 6] = [
-    "appiconset",
-    "colorset",
-    "dataset",
-    "imageset",
-    "spriteatlas",
-    "symbolset",
 ];
 
 /// The settings that Interface Builder does not call what the SDK calls them, and
@@ -621,7 +610,7 @@ impl Xcode {
     /// what is in a folder it does not know, and only the folder itself when it is a set.
     fn sets(&self) -> Result<Vec<String>, String> {
         let catalog = self.scratch.join("Probe.xcassets");
-        for name in SETS.iter().chain(&OTHER_SETS) {
+        for (name, _) in SETS {
             let folder = catalog.join(format!("A.{name}/Child.colorset"));
             std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
         }
@@ -1223,7 +1212,7 @@ mod tests {
         let record = Record::read(include_str!("../apple.tsv")).expect("reads");
         assert!(!record.sets.is_empty());
         for name in &record.sets {
-            let is_tried = SETS.iter().chain(&OTHER_SETS).any(|it| it == name);
+            let is_tried = SETS.iter().any(|(it, _)| it == name);
             assert!(is_tried, "`{name}` would be missing from a new record");
         }
     }

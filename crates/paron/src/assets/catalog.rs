@@ -24,6 +24,62 @@ use unicode_normalization::UnicodeNormalization;
 use vector::symbol::{self, Symbol};
 use vector::{Bitmap, Drawing};
 
+/// A kind of set in a catalogue.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Set {
+    AppIcon,
+    Color,
+    Data,
+    Image,
+    SpriteAtlas,
+    Symbol,
+    /// Left out, with a warning.
+    Unsupported,
+}
+
+/// Every kind of set that Paron has a name for.
+pub const SETS: [(&str, Set); 33] = [
+    ("appiconset", Set::AppIcon),
+    ("colorset", Set::Color),
+    ("dataset", Set::Data),
+    ("imageset", Set::Image),
+    ("spriteatlas", Set::SpriteAtlas),
+    ("symbolset", Set::Symbol),
+    ("launchimage", Set::Unsupported),
+    ("brandassets", Set::Unsupported),
+    ("stickerpack", Set::Unsupported),
+    ("stickersequence", Set::Unsupported),
+    ("sticker", Set::Unsupported),
+    ("stickersiconset", Set::Unsupported),
+    ("imagestack", Set::Unsupported),
+    ("imagestacklayer", Set::Unsupported),
+    ("cubetextureset", Set::Unsupported),
+    ("textureset", Set::Unsupported),
+    ("mipmapset", Set::Unsupported),
+    ("arresourcegroup", Set::Unsupported),
+    ("arimageset", Set::Unsupported),
+    ("arobjectset", Set::Unsupported),
+    ("complicationset", Set::Unsupported),
+    ("gcdashboardimage", Set::Unsupported),
+    ("gcleaderboard", Set::Unsupported),
+    ("gcleaderboardset", Set::Unsupported),
+    ("iconset", Set::Unsupported),
+    ("solidimagestack", Set::Unsupported),
+    ("solidimagestacklayer", Set::Unsupported),
+    ("glyphset", Set::Unsupported),
+    ("iconbadgeset", Set::Unsupported),
+    ("iconstack", Set::Unsupported),
+    ("iconstackgroup", Set::Unsupported),
+    ("modelset", Set::Unsupported),
+    ("sidebariconset", Set::Unsupported),
+];
+
+/// The kind of set that a folder is, or nothing for a plain folder.
+pub(super) fn set_of(extension: &str) -> Option<Set> {
+    let set = SETS.iter().find(|(name, _)| *name == extension);
+    set.map(|(_, set)| *set)
+}
+
 /// The files of the app icon that are beside `Assets.car`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum IconFiles {
@@ -217,16 +273,16 @@ impl Compiler<'_> {
                      its tags",
                 );
             }
-            match extension.as_str() {
-                "imageset" => {
+            match set_of(&extension) {
+                Some(Set::Image) => {
                     self.image_set(&path, format!("{prefix}{stem}"), None)?;
                 }
-                "spriteatlas" => self.sprite_atlas(&path, prefix, &stem)?,
-                "appiconset" => self.icon_sets.push(path),
-                "dataset" | "symbolset" | "colorset" => {
-                    let (kind, sets) = match extension.as_str() {
-                        "dataset" => ("data", &mut self.data_sets),
-                        "symbolset" => ("symbol", &mut self.symbol_sets),
+                Some(Set::SpriteAtlas) => self.sprite_atlas(&path, prefix, &stem)?,
+                Some(Set::AppIcon) => self.icon_sets.push(path),
+                Some(set @ (Set::Data | Set::Symbol | Set::Color)) => {
+                    let (kind, sets) = match set {
+                        Set::Data => ("data", &mut self.data_sets),
+                        Set::Symbol => ("symbol", &mut self.symbol_sets),
                         _ => ("colour", &mut self.color_sets),
                     };
                     match sets.entry(format!("{prefix}{stem}")) {
@@ -242,13 +298,13 @@ impl Compiler<'_> {
                         }
                     }
                 }
-                other if OTHER_SETS.contains(&other) => {
+                Some(Set::Unsupported) => {
                     self.warn(
                         &path,
                         &format!("a `.{extension}` is not supported: left out"),
                     );
                 }
-                _ => {
+                None => {
                     let namespace = property("provides-namespace") == Some(&Json::Bool(true));
                     description?;
                     let name = text(path.file_name());
@@ -1134,37 +1190,6 @@ impl Compiler<'_> {
         icon
     }
 }
-
-/// The kinds of set in a catalogue that are not supported: each is left out with a warning.
-pub const OTHER_SETS: [&str; 27] = [
-    "launchimage",
-    "brandassets",
-    "stickerpack",
-    "stickersequence",
-    "sticker",
-    "stickersiconset",
-    "imagestack",
-    "imagestacklayer",
-    "cubetextureset",
-    "textureset",
-    "mipmapset",
-    "arresourcegroup",
-    "arimageset",
-    "arobjectset",
-    "complicationset",
-    "gcdashboardimage",
-    "gcleaderboard",
-    "gcleaderboardset",
-    "iconset",
-    "solidimagestack",
-    "solidimagestacklayer",
-    "glyphset",
-    "iconbadgeset",
-    "iconstack",
-    "iconstackgroup",
-    "modelset",
-    "sidebariconset",
-];
 
 /// The `Contents.json` of a set or a folder, which a folder may do without.
 pub(super) fn contents(folder: &Path) -> Result<Json, String> {
