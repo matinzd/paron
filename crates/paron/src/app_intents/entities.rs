@@ -6,13 +6,15 @@ use super::availability::availability;
 use super::constants::{Associated, Constant, Property, Type};
 use super::display::add_type_name;
 use super::known::Known;
+use super::schemas::{self, Schema};
 use super::types::ValueType;
 use super::{Problem, Target, names, not_generic, unsupported, wrong};
 
 /// The protocols that add nothing to the description.
-const PLAIN_PROTOCOLS: [&str; 9] = [
+const PLAIN_PROTOCOLS: [&str; 10] = [
     "AppEntity",
     "AppValue",
+    "AssistantSchemaEntity",
     "CustomURLRepresentationParameterConvertible",
     "DisplayRepresentable",
     "InstanceDisplayRepresentable",
@@ -23,7 +25,8 @@ const PLAIN_PROTOCOLS: [&str; 9] = [
 ];
 
 /// The protocols that the description names, in its order.
-const SYSTEM_PROTOCOLS: [(&str, &str); 3] = [
+const SYSTEM_PROTOCOLS: [(&str, &str); 4] = [
+    ("AssistantEntity", "AssistantEntity"),
     ("UniqueAppEntity", "SingleEntity"),
     ("URLRepresentableEntity", "URLRepresentable"),
     ("IndexedEntity", "Indexed"),
@@ -42,13 +45,15 @@ pub(super) fn describe(
     if let Some(other) = it.protocols().find(|it| !is_known(it)) {
         return unsupported(format!("the protocol {other} is not supported"));
     }
-    let Some(name) = it.property("typeDisplayRepresentation") else {
+    let schema = Schema::of(it, schemas::Kind::Entity)?;
+    let name = it.property("typeDisplayRepresentation");
+    if name.is_none() && schema.is_none() {
         return unsupported("the compiler does not say how it is displayed");
-    };
+    }
     let mut described = Vec::new();
     let mut left_out = Vec::new();
     for property in properties(it) {
-        match describe_property(property, known) {
+        match describe_property(property, schema, known) {
             Ok(value) => described.push(value),
             Err(problem) if problem.is_error => return Err(problem),
             Err(problem) => left_out.push(problem),
@@ -63,9 +68,12 @@ pub(super) fn describe(
             [json!(name), json!({ "empty": {} })]
         })
         .collect();
+    let identifier = it.identifier()?;
+    let has_name = schema.is_some() && known.has_names_of_schemas;
     let mut out = json!({
-        "assistantDefinedSchemas": [],
+        "assistantDefinedSchemas": schema.map_or_else(|| json!([]), Schema::describe),
         "availabilityAnnotations": availability(it, target.minimum_os).0,
+        "displayTypeName": { "alternatives": [], "key": if has_name { "" } else { identifier } },
         "effectiveBundleIdentifiers": [],
         "entitySyncMetadata": { "entitySyncType": 0 },
         "fullyQualifiedTypeName": it.name(),
@@ -76,11 +84,18 @@ pub(super) fn describe(
         "systemProtocolMetadata": system_protocols,
         "systemProtocolMetadataV2": system_protocols,
         "transient": it.conforms_to("TransientAppEntity"),
-        "typeName": it.identifier()?,
+        "typeName": identifier,
         "typeSpecificMetadata": [],
-        "visibilityMetadata": { "assistantOnly": false, "isDiscoverable": true },
+        "visibilityMetadata": {
+            "assistantOnly": schemas::is_assistant_only(it)?,
+            "isDiscoverable": true,
+        },
     });
-    name.read(|value| add_type_name(&mut out, value))?;
+    if let Some(name) = name {
+        // The name of the schema counts then, but the code must still be right.
+        let shown = if has_name { &mut json!({}) } else { &mut out };
+        name.read(|value| add_type_name(shown, value))?;
+    }
     if let Some(query) = default_query(it, known)? {
         out["defaultQueryIdentifier"] = json!(query);
     }
@@ -129,10 +144,15 @@ pub(super) fn has_property(it: Type<'_>, name: &str) -> bool {
 /// The description of the property with this name, if it is in the one of the entity.
 pub(super) fn property(it: Type<'_>, name: &str, known: &Known<'_>) -> Option<Value> {
     let property = properties(it).find(|it| name_of(*it) == name)?;
-    describe_property(property, known).ok()
+    let schema = Schema::of(it, schemas::Kind::Entity).ok()?;
+    describe_property(property, schema, known).ok()
 }
 
-fn describe_property(property: Property<'_>, known: &Known<'_>) -> Result<Value, Problem> {
+fn describe_property(
+    property: Property<'_>,
+    schema: Option<Schema>,
+    known: &Known<'_>,
+) -> Result<Value, Problem> {
     let name = name_of(property);
     let of = property.type_name();
     let of = of.strip_prefix("AppIntents.EntityProperty<");
@@ -143,9 +163,21 @@ fn describe_property(property: Property<'_>, known: &Known<'_>) -> Result<Value,
             "capabilities": if value.has_argument("asyncGetter") { 2 } else { 0 },
             "identifier": name,
             "isOptional": of.is_optional,
-            "title": { "alternatives": [], "key": names::title(name) },
             "valueType": of.describe(),
         });
+        let title = match schema {
+            None => Some(names::title(name)),
+            Some(schema) => {
+                let has_name = known.has_names_of_schemas && schema.has_property(name);
+                has_name.then(String::new)
+            }
+        };
+        if let Some(title) = title {
+            out["title"] = json!({ "alternatives": [], "key": title });
+        }
+        if let Some(key) = schema.and_then(|it| it.spotlight_key(name)) {
+            out["spotlightAttributeKey"] = json!(key);
+        }
         for (label, value) in value.arguments() {
             match label {
                 "title" => out["title"] = value.localized()?,

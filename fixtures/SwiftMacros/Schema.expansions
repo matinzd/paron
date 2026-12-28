@@ -1,0 +1,349 @@
+@__swiftmacro_1m6UpdateV6target9AppIntentfMr_.swift
+------------------------------
+@Parameter()
+------------------------------
+@__swiftmacro_1m6UpdateV4name9AppIntentfMr0_.swift
+------------------------------
+@Parameter()
+------------------------------
+@__swiftmacro_1m6UpdateV10isFavorite9AppIntentfMr1_.swift
+------------------------------
+@Parameter()
+------------------------------
+@__swiftmacro_1m6UpdateV8isHidden9AppIntentfMr2_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m6UpdateV4size9AppIntentfMr3_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m6UpdateV5other9AppIntentfMr4_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m6UpdateV7perform9AppIntentfMr5_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m6Update9AppIntentfMe_.swift
+------------------------------
+@available(iOS 18.0, macOS 15.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+extension Update: AssistantSchemaIntent {
+    static let __appSchemaIntent = "photos.updateAsset"
+}
+
+extension Update: AppIntent {
+}
+------------------------------
+@__swiftmacro_1m4OpenV6target9AppIntentfMr_.swift
+------------------------------
+@Parameter()
+------------------------------
+@__swiftmacro_1m4OpenV7perform9AppIntentfMr0_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m4Open9AppIntentfMe_.swift
+------------------------------
+@available(iOS 18.0, macOS 15.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+extension Open: AssistantSchemaIntent {
+    static let __appSchemaIntent = "photos.openAsset"
+}
+
+extension Open: AppIntent {
+}
+
+@available(iOS 18.0, macOS 15.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+extension Open: OpenIntent {
+}
+------------------------------
+@__swiftmacro_1m6DeleteV8entities9AppIntentfMr_.swift
+------------------------------
+@Parameter()
+------------------------------
+@__swiftmacro_1m6DeleteV7perform9AppIntentfMr0_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m6Delete9AppIntentfMe_.swift
+------------------------------
+@available(iOS 18.0, macOS 15.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+extension Delete: AssistantSchemaIntent {
+    static let __appSchemaIntent = "photos.deleteAlbum"
+}
+
+@available(iOS 18.0, macOS 15.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+extension Delete: DeleteIntent {
+}
+------------------------------
+@__swiftmacro_1m6Photos9AppEntityfMe_.swift
+------------------------------
+@available(iOS 18.0, macOS 15.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+extension Photos: AssistantSchemaEntity {
+    static let __appSchemaEntity = "photos.album"
+}
+
+extension Photos: AppEntity {
+}
+------------------------------
+@__swiftmacro_1m4PlayV4init9AppIntentfMr_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m4PlayV7perform9AppIntentfMr0_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m4Play9AppIntentfMe_.swift
+------------------------------
+@available(iOS 27.0, *)
+@available(macOS, unavailable)
+extension Play: AssistantSchemaIntent {
+    package static let __appSchemaIntent = "audio.playAudio"
+}
+
+@available(iOS 27.0, *)
+@available(macOS, unavailable)
+extension Play: AppIntent {
+}
+
+@available(iOS 27.0, *)
+@available(macOS, unavailable)
+extension Play: AudioPlaybackIntent {
+}
+------------------------------
+@__swiftmacro_1m5OuterO5Inner33_BC97C60C09A68A5BB374DEDA72036386LLV6target9AppIntentfMr_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5OuterO5Inner33_BC97C60C09A68A5BB374DEDA72036386LLV7perform9AppIntentfMr0_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5OuterO5Inner33_BC97C60C09A68A5BB374DEDA72036386LL9AppIntentfMe_.swift
+------------------------------
+@available(iOS 18.0, macOS 15.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+extension Outer.Inner: AssistantSchemaIntent {
+    fileprivate static let __appSchemaIntent = "photos.openAlbum"
+}
+
+extension Outer.Inner: AppIntent {
+}
+------------------------------
+@__swiftmacro_1m6SearchV12searchScopes9AppIntentfMr_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m6SearchV8criteria9AppIntentfMr0_.swift
+------------------------------
+@Parameter()
+------------------------------
+@__swiftmacro_1m6SearchV7perform9AppIntentfMr1_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m6Search9AppIntentfMe_.swift
+------------------------------
+@available(iOS 18.0, macOS 15.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+extension Search: AssistantSchemaIntent {
+    static let __appSchemaIntent = "photos.search"
+}
+
+extension Search: AppIntent {
+}
+
+@available(iOS 18.0, macOS 15.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+extension Search: ShowInAppSearchResultsIntent {
+}
+------------------------------
+@__swiftmacro_1m9OldSearchV12searchScopes15AssistantIntentfMr_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9OldSearchV8criteria15AssistantIntentfMr0_.swift
+------------------------------
+@Parameter()
+------------------------------
+@__swiftmacro_1m9OldSearchV7perform15AssistantIntentfMr1_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9OldSearch15AssistantIntentfMe_.swift
+------------------------------
+@available(iOS 18.0, macOS 15.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+extension OldSearch: AssistantSchemaIntent {
+    static let __assistantSchemaIntent = AssistantSchema(.photos.search)
+}
+
+@available(iOS 18.0, macOS 15.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+extension OldSearch: ShowInAppSearchResultsIntent {
+}
+------------------------------
+@__swiftmacro_1m9OldCreateV4name15AssistantIntentfMr_.swift
+------------------------------
+@Parameter()
+------------------------------
+@__swiftmacro_1m9OldCreateV4init15AssistantIntentfMr0_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9OldCreateV7perform15AssistantIntentfMr1_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m9OldCreate15AssistantIntentfMe_.swift
+------------------------------
+@available(iOS 18.0, macOS 15.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+extension OldCreate: AssistantSchemaIntent {
+    public static let __assistantSchemaIntent = AssistantSchema(.photos.createAlbum)
+}
+------------------------------
+@__swiftmacro_1m6PhotosV12defaultQuery9AppEntityfMr_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m6PhotosV2id9AppEntityfMr0_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m6PhotosV4name9AppEntityfMr1_.swift
+------------------------------
+@Property
+------------------------------
+@__swiftmacro_1m6PhotosV9albumType9AppEntityfMr2_.swift
+------------------------------
+@ComputedProperty
+------------------------------
+@__swiftmacro_1m6PhotosV12creationDate9AppEntityfMr3_.swift
+------------------------------
+@DeferredProperty
+------------------------------
+@__swiftmacro_1m6PhotosV4size9AppEntityfMr4_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m6PhotosV21displayRepresentation9AppEntityfMr5_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m6PhotosV9albumType16ComputedPropertyfMp_.swift
+------------------------------
+var _albumType = EntityProperty<Album>(identifier: "albumType", getter: \Photos.albumType)
+
+var $albumType: EntityProperty<Album> {
+    _albumType
+}
+------------------------------
+@__swiftmacro_1m6PhotosV12creationDate16DeferredPropertyfMp_.swift
+------------------------------
+var _creationDate = EntityProperty<Date?>(identifier: "creationDate", asyncGetter: { (entity: Self) in
+        await entity.creationDate
+    })
+
+var $creationDate: EntityProperty<Date?> {
+    _creationDate
+}
+------------------------------
+@__swiftmacro_1m6PhotosV9albumType16ComputedPropertyfMa_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m6PhotosV12creationDate16DeferredPropertyfMa_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5EntryC12defaultQuery9AppEntityfMr_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5EntryC2id9AppEntityfMr0_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5EntryC5title9AppEntityfMr1_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5EntryC7message9AppEntityfMr2_.swift
+------------------------------
+@Property
+------------------------------
+@__swiftmacro_1m5EntryC9entryDate9AppEntityfMr3_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5EntryC10mediaItems9AppEntityfMr4_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5EntryC21displayRepresentation9AppEntityfMr5_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m5Entry9AppEntityfMe_.swift
+------------------------------
+@available(iOS 27.0, *)
+extension Entry: AssistantSchemaEntity {
+    static let __appSchemaEntity = "journal.entry"
+}
+------------------------------
+@__swiftmacro_1m5EntryC9entryDate16ComputedPropertyfMp_.swift
+------------------------------
+let _entryDate = EntityProperty<Date?>(identifier: "entryDate", getter: \Entry.entryDate)
+
+var $entryDate: EntityProperty<Date?> {
+    _entryDate
+}
+------------------------------
+@__swiftmacro_1m5EntryC9entryDate16ComputedPropertyfMa_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m8OldAlbumV12defaultQuery15AssistantEntityfMr_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m8OldAlbumV2id15AssistantEntityfMr0_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m8OldAlbumV4name15AssistantEntityfMr1_.swift
+------------------------------
+@Property()
+------------------------------
+@__swiftmacro_1m8OldAlbumV9albumType15AssistantEntityfMr2_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m8OldAlbumV21displayRepresentation15AssistantEntityfMr3_.swift
+------------------------------
+
+------------------------------
+@__swiftmacro_1m8OldAlbum15AssistantEntityfMe_.swift
+------------------------------
+@available(iOS 18.0, macOS 15.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+extension OldAlbum: AssistantSchemaEntity {
+    static let __assistantSchemaEntity = AssistantSchema(.photos.album)
+}
+
+extension OldAlbum: AppEntity {
+}
+------------------------------
+@__swiftmacro_1m4Kind7AppEnumfMe_.swift
+------------------------------
+@available(iOS 18.0, macOS 15.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+extension Kind: AssistantSchemaEnum {
+    static let __appSchemaEnum = "photos.albumType"
+}
+
+extension Kind: AppEnum {
+}
+------------------------------
+@__swiftmacro_1m7OldKind13AssistantEnumfMe_.swift
+------------------------------
+@available(iOS 18.0, macOS 15.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+extension OldKind: AssistantSchemaEnum {
+    public nonisolated static let __assistantSchemaEnum = AssistantSchema(.photos.filterType)
+}
+------------------------------

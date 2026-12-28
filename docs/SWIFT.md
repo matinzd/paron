@@ -43,7 +43,7 @@ functions that Apple's accepts, so they are hidden from it and put back:
 | SwiftData | `@Model`, `@Attribute`, `@Relationship`, `@Transient`, `#Unique`, `#Index`, `@ModelActor`, `@Query` |
 | SwiftUI, UIKit and WidgetKit | `#Preview`, `@Previewable` |
 | Foundation | `#Predicate`, `#Expression`, `#bundle` |
-| AppIntents | `@ComputedProperty`, `@DeferredProperty`, `@UnionValue` |
+| AppIntents | `@ComputedProperty`, `@DeferredProperty`, `@UnionValue`, and the ones for Apple's schemas: `@AppIntent(schema:)`, `@AppEntity(schema:)`, `@AppEnum(schema:)`, and the older `@AssistantIntent(schema:)`, `@AssistantEntity(schema:)` and `@AssistantEnum(schema:)` |
 | Observation | `@Observable` and the others: the toolchain has them |
 
 A macro that is not in this table stops the build with its name. What else is not possible is in the

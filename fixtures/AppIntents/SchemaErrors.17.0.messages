@@ -1,0 +1,4 @@
+SchemaErrors.swift:54: error: The property 'typeDisplayRepresentation' must be static, have a compile-time constant value, and cannot be computed or dynamic
+SchemaErrors.swift:64: error: The property 'typeDisplayRepresentation' must be static, have a compile-time constant value, and cannot be computed or dynamic
+error: Property at KeyPath '$isFavorite' has no extractable localized title
+error: Property at KeyPath '$note' has no extractable localized title

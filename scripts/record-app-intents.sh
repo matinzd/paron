@@ -93,6 +93,8 @@ record Parameters 17.0 &
 record PhraseErrors 18.0 &
 record ProviderErrors 18.0 &
 record Queries 17.0 &
+record SchemaErrors 18.0 17.0 &
+record Schemas 18.0 17.0 &
 record ShortcutErrors 18.0 &
 record ShortcutList 18.0 &
 record Shortcuts 18.0 &

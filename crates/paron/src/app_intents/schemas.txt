@@ -1,0 +1,325 @@
+# The schemas of App Intents, made by scripts/record-app-schemas.py. Do not change this file by hand.
+#
+# The systems of the schemas that follow are in front of them. Each line has the kind, the schema, its
+# name for the system, and the protocols that a type gets from it. After a colon are the names of its
+# parameters or properties. A property has its attribute for Spotlight. A parameter has the trait that
+# the intent gets for the entity in it, or `default` when it does not need a value.
+
+@available(iOS 26.2, *)
+@available(macOS, unavailable)
+@available(tvOS, unavailable)
+@available(watchOS, unavailable)
+@available(visionOS, unavailable)
+intent assistant.activate ActivateAssistantIntent
+
+@available(iOS 27.0, macOS 27.0, tvOS 27.0, watchOS 27.0, visionOS 27.0, *)
+intent audio.addToLibrary AddAudioToLibraryIntent : audioEntity
+intent audio.addToPlaylist AddAudioToPlaylistIntent : audioEntity playlist
+intent audio.createStation CreateStationIntent
+intent audio.playAudio PlayAudioIntent AudioPlaybackIntent : audioEntity playbackAttributes=default queueLocation warmupAudioQueueResult
+intent audio.recognizeAudio RecognizeAudioIntent AudioRecordingIntent
+intent audio.updateAudioAffinity UpdateAudioAffinityIntent : affinityState target
+intent audio.warmupAudioQueue WarmupAudioQueueIntent : audioEntity playbackAttributes=default
+entity audio.album AlbumEntity : artistName=artist artists title=title universalProductCode=identifier
+entity audio.algorithmicRadioStation AlgorithmicRadioStationEntity : curatedForMe title=title
+entity audio.ambientSound AmbientSoundEntity : title=title
+entity audio.artist ArtistEntity : name=artist
+entity audio.audiobook MediaBookEntity : author=authorNames genre=genre narrator=performers publisher=publishers purchaseDate=purchasedDate releaseDate=releasedDate seriesTitle=contentCatalog title=title
+entity audio.classicalMusicRecording ClassicalMusicRecordingEntity : artistName=artist artists composerName=composer composers internationalStandardRecordingCode=identifier title=title
+entity audio.liveRadioStation LiveRadioStationEntity : providerName=publishers title=title
+entity audio.newsBrief NewsBriefEntity : date=releasedDate provider providerName=publishers title=title
+entity audio.newsProvider NewsProviderEntity : title=title
+entity audio.playlist PlaylistEntity : createdByMe curatedForMe owner=authorNames title=title
+entity audio.podcastCollection PodcastCollectionEntity : title=title
+entity audio.podcastEpisode PodcastEpisodeEntity : duration=duration releaseDate=releasedDate show showName=contentCatalog title=title
+entity audio.podcastShow PodcastShowEntity : showDescription=contentDescription title=title
+entity audio.radioShow RadioShowEntity : title=title
+entity audio.radioShowEpisode RadioShowEpisodeEntity : releaseDate=releasedDate show showName=contentCatalog title=title
+entity audio.song SongEntity : album albumTitle=album artistName=artist artists composerName=composer composers internationalStandardRecordingCode=identifier title=title
+entity audio.songCollection SongCollectionEntity : title=title
+entity audio.warmupAudioQueueResult WarmupAudioQueueResult
+enum audio.appViewIdentifier AudioAppViewIdentifier
+enum audio.affinityState AffinityState
+enum audio.activity AudioActivity
+enum audio.invocationSource InvocationSource
+enum audio.playbackAttributes PlaybackAttributes
+enum audio.queueInsertionLocation QueueInsertionLocation
+entity browser.tabGroup TabGroupEntity : title=title
+entity browser.readingListItem ReadingListItemEntity : title=title url=url
+intent calendar.createEvent CreateEventIntent : attendees=default calendar endDate isAllDay=default location note recurrence startDate title
+intent calendar.deleteEvent DeleteEventIntent : entity span
+intent calendar.updateEvent UpdateEventIntent : attendees calendar endDate event isAllDay location note recurrence span startDate title
+entity calendar.attendee AttendeeEntity : isAttendanceOptional person=primaryRecipients status type
+entity calendar.calendar CalendarEntity : title=title
+entity calendar.event EventEntity : alarms attendees calendar endDate=endDate isAllDay location=place note=textContent organizers=authors recurrence=reminderRecurrenceRule startDate=startDate status title=title travelTime virtualLocation=url
+enum calendar.attendeeType AttendeeType
+enum calendar.eventStatus EventEntityStatus
+enum calendar.eventSpan EventSpan
+enum calendar.attendeeStatus ParticipantStatus
+intent clock.cancelTimer CancelTimerIntent : entities
+intent clock.createAlarm CreateAlarmIntent : canSnooze=default label recurrenceDays time
+intent clock.createTimer CreateTimerIntent : duration isSleepTimer=default label
+intent clock.deleteAlarm DeleteAlarmIntent DeleteIntent : entities
+intent clock.dismissAlarm DismissAlarmIntent : alarm
+intent clock.lapStopwatch LapStopwatchIntent : stopwatch
+intent clock.pauseTimer PauseTimerIntent : timer
+intent clock.resumeTimer ResumeTimerIntent : timer
+intent clock.snoozeAlarm SnoozeAlarmIntent : alarm duration
+intent clock.startStopwatch StartStopwatchIntent
+intent clock.stopStopwatch StopStopwatchIntent : stopwatch
+intent clock.resetStopwatch ResetStopwatchIntent : stopwatch
+intent clock.updateAlarm UpdateAlarmIntent : alarm allowsSnooze isEnabled label recurrenceDays time
+intent clock.updateTimer UpdateTimerIntent : duration isSleepTimer label timer
+entity clock.alarm AlarmEntity : canSnooze=snooze isEnabled=alarmEnabled label=displayName recurrenceDays=alarmRecurrenceRule time=alarmTime triggerState=triggerState
+entity clock.stopwatch StopwatchEntity : laps pauseTime startTime state
+entity clock.timer TimerEntity : duration=duration durationRemaining isSleepTimer label=displayName state
+enum clock.alarmTriggerState AlarmTriggerState
+enum clock.stopwatchState StopwatchState
+enum clock.timerState TimerState
+intent mail.openDraft MailOpenDraft OpenIntent : target
+intent mail.openMessage MailOpenMessage OpenIntent : target
+entity mail.thread MailThreadEntity : description messages title
+intent maps.shareETA MapsShareETAIntent : person
+intent maps.startNavigation MapsStartNavigationIntent : destinations origin preferences=default transportationType
+intent maps.stopShareETA MapsStopShareETAIntent : person
+intent maps.updateNavigationWaypoints MapsUpdateNavigationWaypointsIntent : navigation waypoints
+intent maps.reportIncident ReportIncidentIntent : incident
+intent maps.stopNavigation StopNavigationIntent : navigation
+entity maps.currentLocation MapsCurrentLocationEntity
+entity maps.navigationSession MapsNavigationSessionEntity UniqueAppEntity : estimatedArrivalDate preferences transportationType waypoints
+entity maps.place MapsPlaceEntity : amenities categories=userTags name=title operatingHours operatingStatus phoneNumber=phoneNumbers place=place priceRange ratings
+entity maps.operatingHours MapsOperatingHoursEntity : friday monday saturday sunday thursday tuesday wednesday
+entity maps.operatingTimeRange MapsOperatingTimeRangeEntity : endTime startTime
+entity maps.rating MapsRating : count descriptor provider value
+enum maps.incident MapsIncidentEnum
+enum maps.navigationPreferences MapsNavigationPreferencesEnum
+enum maps.operatingStatus MapsOperatingStatusEnum
+enum maps.priceRange MapsPriceRangeEnum
+enum maps.transportType MapsTransportTypeEnum
+enum maps.ratingDescriptor MapsRatingDescriptor
+enum maps.amenity MapsAmenityTypeEnum
+intent messages.editSentMessage EditSentMessageIntent : content message
+intent messages.sendMessage SendMessageIntent : attachments=default audioMessage content destination links=default locations=default scheduledDate subject
+intent messages.setMessageReadStatus SetMessageReadStatusIntent : isRead message
+intent messages.draftMessage DraftMessageIntent : attachments=default audioMessage content destination links=default locations=default scheduledDate subject
+intent messages.unsendMessage UnsendMessageIntent : message
+entity messages.conversation ConversationEntity : attributes conversationName=contentCatalog dateLastActive=contentModificationDate displayName=displayName isRead=read previewText=contentDescription recipients=primaryRecipients
+entity messages.customAttachment CustomAttachment : description=contentDescription sourceName=contentSources
+entity messages.message MessageEntity : attachments attributes audioMessage author=authors body=textContent conversation customAttachments date=contentCreationDate isRead=read links locations=place messageEffect messageType notificationIdentifier reaction referencedMessage subject=subject
+entity messages.messagePerson MessagePerson : person=primaryRecipients
+enum messages.conversationAttribute ConversationAttribute
+enum messages.messageAttribute MessageAttribute
+enum messages.messageEffect MessageEffect
+enum messages.messageType MessageType
+enum messages.customReaction CustomReaction
+intent notes.createNote CreateNoteIntent : attachments=default content folder isPinned=default name
+intent notes.updateNote UpdateNoteIntent : attachments folder isPinned name target
+intent notes.appendText NoteAppendTextIntent : content target
+entity notes.note NoteEntity : attachments content=textContent creationDate=contentCreationDate folder isPinned modificationDate=contentModificationDate name=displayName
+entity notes.account AccountEntity : name=displayName
+entity notes.folder FolderEntity : account name=displayName parentFolder
+intent phone.startCall StartCallIntent AudioPlaybackIntent AudioRecordingIntent : audioVisualMode destination
+entity phone.phonePerson PhonePerson : person=authors
+enum phone.audioVisualMode CallAVMode
+intent photos.editAsset EditAsset : asset
+entity photos.asset PhotoEntity : aperture assetType=kind creationDate=contentCreationDate exposure filter hasSuggestedEdits=suggestedEdits isFavorite=favorited isHidden=userHidden isPortraitModeEnabled location=place saturation warmth
+intent reminders.createList CreateListIntent : name type
+intent reminders.createReminder CreateReminderIntent : dueDate images=default isFlagged list locationTrigger note recurrence section tags=default title urls=default
+intent reminders.createSection CreateSectionIntent : list name
+intent reminders.deleteReminders DeleteRemindersIntent DeleteIntent : entities
+intent reminders.updateReminder UpdateReminderIntent : dueDate isCompleted isFlagged list locationTrigger note recurrence tags target title urls
+entity reminders.group GroupEntity : lists name=title
+entity reminders.list ListEntity : name=title type=kind
+entity reminders.reminder ReminderEntity : completionDate=completionDate creationDate=contentCreationDate dueDate=dueDate isCompleted=completed isFlagged=flagged list locationTrigger note=textContent recurrence=reminderRecurrenceRule tags=userTags title=title urls=url
+entity reminders.section SectionEntity : list name=title
+entity reminders.locationTrigger LocationTriggerEntity : event place
+enum reminders.listType ListType
+enum reminders.locationTriggerEvent LocationTriggerEvent
+intent system.open OpenIntent OpenIntent : target
+intent system.searchInApp SystemSearchInAppIntent ShowInAppSearchResultsIntent : criteria
+
+@available(iOS 18.0, macOS 15.0, tvOS 18.0, watchOS 11.0, visionOS 2.0, *)
+intent books.openBook OpenBookIntent OpenIntent : target
+intent books.search SearchLibraryIntent ShowInAppSearchResultsIntent : criteria
+intent books.playAudiobook PlayAudiobookIntent AudioPlaybackIntent : target
+intent books.navigatePage NavigateBookPageIntent : direction target
+intent books.updateFontSize UpdateBookFontSizeIntent : changeOperation target=entityUpdating
+intent books.updateLineSpacing UpdateBookLineSpacingIntent : changeOperation target=entityUpdating
+intent books.updateCharacterSpacing UpdateCharacterSpacingIntent : changeOperation target=entityUpdating
+intent books.updateWordSpacing UpdateWordSpacingIntent : changeOperation target=entityUpdating
+intent books.updateSettings UpdateBookSettingsIntent : font isAllowMultipleColumns isTextJustified pageNavigationSetting target=entityUpdating theme
+entity books.book BookEntity : author=authorNames genre=genre purchaseDate=purchasedDate seriesTitle=containerTitle title=title url=url
+entity books.audiobook AudiobookEntity : author=authorNames genre=genre purchaseDate=purchasedDate seriesTitle=contentCatalog title=title url=url
+entity books.settings BookSettingsEntity : font fontSize isAllowMultipleColumns isTextJustified pageNavigationSetting theme
+enum books.contentType BookContentType
+enum books.font BookFont
+enum books.fontSize BookFontSize
+enum books.navigationDirection BookNavigationDirection
+enum books.relativeFontChange BookRelativeFontChange
+enum books.relativeCharacterSpacingChange BookRelativeCharacterSpacingChange
+enum books.relativeLineSpacingChange BookRelativeLineSpacingChange
+enum books.relativeWordSpacingChange BookRelativeWordSpacingChange
+enum books.theme BookTheme
+enum books.pageNavigationSetting BookPageNavigationSetting
+intent browser.search SearchWebIntent ShowInAppSearchResultsIntent : criteria
+intent browser.createTab CreateTabIntent : isPrivate=default url
+intent browser.switchTab SwitchToTabIntent OpenIntent : target
+intent browser.closeTabs CloseTabsIntent : target
+intent browser.createWindow CreateWindowIntent : isPrivate=default
+intent browser.closeWindows CloseWindowsIntent : target
+intent browser.bookmarkTab BookmarkTabIntent : name tab
+intent browser.bookmarkURL BookmarkURLIntent : name url
+intent browser.openBookmark OpenBookmarkIntent OpenIntent : tab target
+intent browser.deleteBookmarks DeleteBookmarksIntent DeleteIntent : entities
+intent browser.findOnPage FindOnPageIntent : searchPhrase tab
+intent browser.openURLInTab LoadURLInTabIntent : tab url
+intent browser.clearHistory ClearHistoryIntent : timeFrame
+entity browser.tab TabEntity : isPrivate=userPrivate name=displayName url=url
+entity browser.bookmark BookmarkEntity : name=displayName url=url
+entity browser.window WindowEntity : isPrivate=userPrivate tabs
+enum browser.clearHistoryTimeFrame ClearHistoryTimeFrameEnum
+intent camera.switchDevice FlipCameraIntent
+intent camera.startCapture StartCameraCaptureIntent : captureMode device timerDuration
+intent camera.openInCaptureMode NavigateToCaptureModeIntent OpenIntent : target
+intent camera.setDevice SetActiveDeviceIntent : device
+intent camera.stopCapture StopCaptureIntent
+enum camera.captureMode CaptureMode
+enum camera.captureDevice CaptureDevice
+enum camera.captureDuration CaptureDuration
+intent files.openFile OpenFileIntent OpenIntent : target
+intent files.moveFiles MoveFilesIntent : destinationFolder entities
+intent files.createFolder CreateFolderIntent : fileName target
+intent files.renameFile RenameFileIntent : newName target=entityUpdating
+intent files.deleteFiles DeleteFilesIntent DeleteIntent : entities
+entity files.file FileEntity FileEntity : creationDate=contentCreationDate fileModificationDate=contentModificationDate
+intent journal.createEntry CreateJournalEntryIntent : entryDate location mediaItems=default message title
+intent journal.createAudioEntry CreateJournalAudioEntryIntent AudioPlaybackIntent
+intent journal.search SearchJournalEntriesIntent ShowInAppSearchResultsIntent : criteria
+intent journal.updateEntry UpdateJournalEntryIntent : entryDate location mediaItems message target=entityUpdating title
+intent journal.deleteEntry DeleteJournalEntryIntent DeleteIntent : entities
+entity journal.entry JournalEntity : entryDate=contentCreationDate location=place mediaItems message=textContent title=title
+intent mail.createDraft CreateDraftIntent : account attachments=default bcc=default body cc=default subject to=default
+intent mail.updateDraft UpdateDraftIntent : account attachments=default bcc=default body cc=default subject target=entityUpdating to=default
+intent mail.saveDraft SaveDraftIntent : target
+intent mail.deleteDraft DeleteDraftIntent DeleteIntent : entities
+intent mail.sendDraft SendDraftIntent : sendLaterDate target
+intent mail.forwardMail ForwardMailIntent : account attachments=default bcc=default body cc=default subject target to=default
+intent mail.replyMail ReplyMailIntent : account attachments=default bcc=default body cc=default isReplyAll=default subject target to=default
+intent mail.archiveMail ArchiveMailIntent : entities
+intent mail.deleteMail DeleteMailIntent DeleteIntent : entities
+intent mail.updateMail UpdateMailIntent : isFlagged isJunk isRead mailbox target=entityUpdating
+entity mail.account MailAccountEntity : emailAddress=emailAddresses name=displayName
+entity mail.mailbox MailboxEntity : account name=displayName
+entity mail.draft MailDraftEntity : account attachments bcc=hiddenAdditionalRecipients body=textContent cc=additionalRecipients subject=subject to=primaryRecipients
+entity mail.message MailMessageEntity : account attachments bcc=hiddenAdditionalRecipients body=textContent category=mailCategoryType cc=additionalRecipients dateReceived=receivedDate dateSent=sentDate isFlagged=flagged isJunk=likelyJunk isRead=read mailbox sender=authors subject=subject to=primaryRecipients
+enum mail.category MailCategory
+intent photos.createAlbum CreateMediaAlbumIntent : name
+intent photos.openAlbum OpenMediaAlbumIntent OpenIntent : target
+intent photos.updateAlbum UpdateMediaAlbumIntent : name target=entityUpdating
+intent photos.deleteAlbum DeleteMediaAlbumIntent DeleteIntent : entities
+intent photos.createAssets CreateMediaAssetsIntent : files
+intent photos.openAsset OpenMediaAssetIntent OpenIntent : target
+intent photos.postToSharedAlbum PostToSharedAlbumIntent : assets comment files sharedAlbum
+intent photos.addAssetsToAlbum AddMediaAssetsToAlbumIntent : album assets
+intent photos.removeAssetsFromAlbum RemoveMediaAssetsFromAlbumIntent : album assets
+intent photos.search SearchMediaIntent ShowInAppSearchResultsIntent : criteria
+intent photos.setWarmth SetMediaWarmthIntent : target value
+intent photos.cleanupPhoto CleanupMediaIntent : target
+intent photos.toggleSuggestedEdits EnhanceMediaIntent : isEnabled=default target
+intent photos.setFilter ApplyMediaFilterIntent : filterType target
+intent photos.crop CropMediaIntent : target
+intent photos.updateAsset UpdateMediaAssetIntent : isFavorite isHidden name target=entityUpdating
+intent photos.duplicateAssets DuplicateMediaAssetsIntent : entities
+intent photos.deleteAssets DeleteMediaAssetsIntent DeleteIntent : entities
+intent photos.copyEdits CopyMediaEditsIntent : target
+intent photos.pasteEdits PasteMediaEditsIntent : target
+intent photos.setDepth SetMediaApertureIntent : target value
+intent photos.setExposure SetMediaExposureIntent : target value
+intent photos.setSaturation SetMediaSaturationIntent : target value
+intent photos.setRotation RotateMediaIntent : direction target
+intent photos.toggleDepth SetMediaDepthIntent : isEnabled target
+intent photos.updateRecognizedPerson UpdateMediaPersonIntent : isFavorite name target=entityUpdating
+intent photos.straighten StraightenMediaIntent : target
+entity photos.album PhotoAlbumEntity : albumType=kind creationDate=contentCreationDate name=displayName
+entity photos.recognizedPerson PhotoPersonEntity : isFavorite=favorited name=displayName
+enum photos.assetType PhotoAssetType
+enum photos.albumType PhotoAlbumType
+enum photos.filterType PhotoFilterEffectType
+enum photos.rotationDirection PhotoRotationDirection
+intent presentation.create CreatePresentationIntent : template
+intent presentation.open OpenPresentationIntent OpenIntent : target
+intent presentation.update UpdatePresentationIntent : name target=entityUpdating
+intent presentation.startPlayback StartPlaybackPresentationIntent : presentation target
+intent presentation.stopPlayback StopPlaybackPresentationIntent : presentation
+intent presentation.createSlide CreatePresentationSlideIntent : presentation slideLayout
+intent presentation.openSlide OpenPresentationSlideIntent OpenIntent : target
+intent presentation.setSlideTitle UpdatePresentationSlideIntent : target=entityUpdating title
+intent presentation.addImageToSlide AddImageToPresentationSlideIntent : image target
+intent presentation.addVideoToSlide AddVideoToPresentationSlideIntent : target video
+intent presentation.addAudioToSlide AddAudioToPresentationSlideIntent : audio target
+intent presentation.addTextBoxToSlide AddTextBoxToPresentationSlideIntent : target text
+intent presentation.addCommentToSlide AddCommentToPresentationSlideIntent : comment target
+intent presentation.addWebVideoToSlide AddWebVideoToPresentationSlideIntent : target url
+intent presentation.deleteSlide DeletePresentationSlideIntent DeleteIntent : entities
+entity presentation.slide PresentationSlideEntity : presentation slideIndex title=title
+entity presentation.template PresentationTemplateEntity : name=displayName
+entity presentation.document PresentationEntity : name=displayName
+intent reader.rotateDocuments ReaderRotateDocumentsIntent : documents isClockwise
+intent reader.resizeDocuments ReaderResizeDocumentsIntent : documents height width
+intent reader.openPage ReaderOpenPageIntent OpenIntent : target
+intent reader.enhanceDocuments ReaderEnhanceDocumentsIntent : target
+intent reader.searchDocuments SearchReaderDocumentsIntent : criteria documents
+intent reader.openDocument ReaderOpenDocumentsIntent : files
+intent reader.rotatePages ReaderRotatePagesIntent : isClockwise pages
+intent reader.deletePages ReaderDeletePagesIntent DeleteIntent : entities
+intent reader.insertPages ReaderInsertPagesIntent : files isAfter page
+entity reader.page ReaderPageEntity : label=keywords
+entity reader.document ReaderDocumentEntity : height=pixelHeight kind=kind title=title width=pixelWidth
+enum reader.documentKind ReaderDocumentKind
+intent spreadsheet.create CreateSpreadsheetIntent : template
+intent spreadsheet.open OpenSpreadsheetIntent OpenIntent : target
+intent spreadsheet.update UpdateSpreadsheetIntent : name target=entityUpdating
+intent spreadsheet.delete DeleteSpreadsheetIntent DeleteIntent : entities
+intent spreadsheet.createSheet CreateSheetIntent : spreadsheet
+intent spreadsheet.openSheet OpenSheetIntent OpenIntent : target
+intent spreadsheet.updateSheet UpdateSheetIntent : name position target=entityUpdating
+intent spreadsheet.addImageToSheet AddImageToSheetIntent : image target
+intent spreadsheet.addVideoToSheet AddVideoToSheetIntent : target video
+intent spreadsheet.addAudioToSheet AddAudioToSheetIntent : audio target
+intent spreadsheet.addTextBoxToSheet AddTextboxToSheetIntent : target text
+intent spreadsheet.addCommentToSheet AddCommentToSheetIntent : comment target
+intent spreadsheet.addWebVideoToSheet AddWebVideoToSheetIntent : target url
+intent spreadsheet.deleteSheet DeleteSheetIntent DeleteIntent : entities
+entity spreadsheet.sheet SheetEntity : name=displayName sheetIndex spreadsheet
+entity spreadsheet.document SpreadsheetEntity : name=displayName
+entity spreadsheet.template SpreadsheetTemplateEntity : name=displayName
+intent system.search ShowInAppSearchResultsIntent ShowInAppSearchResultsIntent : criteria
+intent whiteboard.createItem CreateCanvasItemIntent : itemType mediaItems=default target text url
+intent whiteboard.createBoard CreateCanvasBoardIntent : title
+intent whiteboard.openBoard OpenCanvasBoardIntent OpenIntent : target
+intent whiteboard.updateBoard UpdateCanvasBoardIntent : target=entityUpdating title
+intent whiteboard.deleteBoard DeleteCanvasBoardIntent DeleteIntent : entities
+intent whiteboard.updateItem UpdateCanvasItemIntent : color label target=entityUpdating
+intent whiteboard.deleteItem DeleteCanvasItemIntent DeleteIntent : entities
+entity whiteboard.board CanvasEntity : creationDate=contentCreationDate lastModificationDate=contentModificationDate title=title
+entity whiteboard.item CanvasItemEntity : height label=displayName type=kind width x y
+enum whiteboard.itemType CanvasItemType
+enum whiteboard.color CanvasColor
+intent wordProcessor.create CreateWordProcessorDocumentIntent : template
+intent wordProcessor.open OpenWordProcessorDocumentIntent OpenIntent : target
+intent wordProcessor.createPage CreateWordProcessorPageIntent : target template
+intent wordProcessor.openPage OpenWordProcessorPageIntent OpenIntent : target
+intent wordProcessor.addTextBoxToPage AddTextBoxToWordProcessorPageIntent : target text
+intent wordProcessor.addVideoToPage AddVideoToWordProcessorPageIntent : target video
+intent wordProcessor.addImageToPage AddImageToWordProcessorPageIntent : image target
+intent wordProcessor.addAudioToPage AddAudioToWordProcessorPageIntent : audio target
+intent wordProcessor.addWebVideoToPage AddWebVideoToWordProcessorPageIntent : target url
+entity wordProcessor.document WordProcessorDocumentEntity : creationDate=contentCreationDate modificationDate=contentModificationDate name=displayName
+entity wordProcessor.template WordProcessorDocumentTemplateEntity : name=displayName
+entity wordProcessor.page WordProcessorPageEntity : document pageIndex
+
+@available(iOS 26.0, macOS 27.0, *)
+@available(tvOS, unavailable)
+@available(watchOS, unavailable)
+@available(visionOS, unavailable)
+intent visualIntelligence.semanticContentSearch ShowVisualSearchResultsInAppIntent : semanticContent

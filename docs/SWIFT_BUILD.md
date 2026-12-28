@@ -38,7 +38,7 @@ apps for the simulator, with `paron` in the place of the tools of Xcode:
 | `HelloPods` | A pod with resources, as a framework in one app and as a static library in another | Both run |
 | `SwiftBuild/Packages` | Three Swift packages, with C code, resources and a dynamic library | Runs |
 | `SwiftBuild/Binaries` | A Swift package with four XCFrameworks: a dynamic framework, a static library in C, one in Swift, and a zip. Also built for a device | Runs |
-| `HelloIntents` | App Intents with parameters, an enum, an entity with its query, properties with a getter, a `@UnionValue`, summaries, App Shortcuts with German phrases, a framework and a package with intents, and a widget with settings | Runs, Shortcuts runs its intents, Shortcuts and Spotlight show its App Shortcuts, and the widget has its settings |
+| `HelloIntents` | App Intents with parameters, an enum, an entity with its query, properties with a getter, a `@UnionValue`, types with Apple's schemas, summaries, App Shortcuts with German phrases, a framework and a package with intents, and a widget with settings | Runs, Shortcuts runs its intents, Shortcuts and Spotlight show its App Shortcuts, and the widget has its settings |
 | `HelloExtension` | A share extension, and entitlements that name the team | Runs, with its keychain group |
 | `HelloTests` | A test bundle | Its tests run |
 
@@ -273,11 +273,18 @@ place of that tool, `paron` does the work (`crates/paron/src/app_intents`).
   workout. The system then offers it in that place.
 * **An enum** has its name, and the titles and pictures of its cases.
 * **A `@UnionValue`** has the types that its value can have, and the names of its cases. A default
-  value is there when it is a literal that only one case can have, as in Apple's description.
+  value is there when it is a literal that only one case can have, as in Apple's description. Two of
+  them that have each other are in the order of their names. With a letter such as `Ø`, `Æ` or `ß`
+  in a name, that order can be another one than Apple's.
 * **An entity** has its name and its properties, and says if the system can index it or open it by
   its address.
 * **A query** has the entity that it finds, and the properties to search and sort by. Shortcuts makes
   a Find action from them.
+* **A type with one of Apple's schemas**, such as `@AppIntent(schema: .system.searchInApp)`, names the
+  schema, so that Siri knows what it is. For an app that starts at iOS 18, the names of its entities,
+  enums and properties come from the system, as with Apple's tool.
+  `crates/paron/src/app_intents/schemas.txt` has all schemas, and `scripts/record-app-schemas.py`
+  makes it with Apple's macros and tool.
 * **An App Shortcut** has its phrases, title, picture and parameters, so that people find it in
   Shortcuts, Spotlight and Siri without any setup. `appshortcutstringsprocessor` checks the
   translations of the phrases in `AppShortcuts.strings` or `AppShortcuts.xcstrings`, and `paron` does

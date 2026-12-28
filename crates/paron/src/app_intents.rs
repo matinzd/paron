@@ -17,6 +17,7 @@ mod names;
 mod phrases;
 mod protocols;
 mod queries;
+mod schemas;
 mod shortcuts;
 mod summary;
 #[cfg(test)]
@@ -33,6 +34,7 @@ use known::{Known, is_entity, is_query};
 pub(crate) use modules::Modules;
 pub(crate) use phrases::{Translation, check_translations};
 use protocols::OpenIntents;
+pub(crate) use schemas::{SCHEMAS, read_old_schemas};
 
 /// What the build says about the target of the intents.
 #[derive(Debug, Clone, Copy)]
@@ -137,13 +139,17 @@ pub(crate) fn describe(files: &[Value], modules: &Modules, target: Target<'_>) -
     if !out.errors.is_empty() {
         return out;
     }
+    if schemas::have_names(target) {
+        out.warnings
+            .extend(types.iter().copied().filter_map(schemas::unused_name));
+    }
     // An intent can have an enum from another file.
     let (all_enums, others): (Vec<_>, Vec<_>) =
         types.into_iter().partition(|it| it.conforms_to("AppEnum"));
     let (all_unions, others): (Vec<_>, Vec<_>) = others
         .into_iter()
         .partition(|it| it.conforms_to("AppUnionValue"));
-    let mut known = Known::new(modules);
+    let mut known = Known::new(modules, target);
     let mut described_enums = Described::new();
     for it in all_enums {
         let mut unions = all_unions.iter().copied();

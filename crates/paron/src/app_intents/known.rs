@@ -4,12 +4,11 @@ use std::collections::BTreeMap;
 
 use serde_json::Value;
 
-use super::Problem;
 use super::constants::{Associated, Type};
 use super::enums::{Enum, Enums};
 use super::modules::Modules;
 use super::unions::Unions;
-use super::{entities, queries};
+use super::{Problem, Target, entities, queries, schemas};
 
 #[derive(Debug)]
 pub(super) struct Known<'a> {
@@ -20,6 +19,8 @@ pub(super) struct Known<'a> {
     pub(super) types: BTreeMap<&'a str, Type<'a>>,
     /// The intents, with their full names.
     pub(super) intents: BTreeMap<&'a str, Type<'a>>,
+    /// Whether each iOS that the app runs on has names for the schemas.
+    pub(super) has_names_of_schemas: bool,
     /// The descriptions of the types of other modules, with their full names.
     pub(super) others: Others<'a>,
 }
@@ -45,7 +46,7 @@ pub(super) const OPTIONS: u8 = 1;
 const SEARCH: u8 = 2;
 
 impl<'a> Known<'a> {
-    pub(super) fn new(modules: &'a Modules) -> Self {
+    pub(super) fn new(modules: &'a Modules, target: Target<'_>) -> Self {
         let enums = modules.types("enums");
         let others = enums.iter().map(|(name, it)| (*name, Enum::other(it)));
         Self {
@@ -53,6 +54,7 @@ impl<'a> Known<'a> {
             unions: Unions::new(),
             types: BTreeMap::new(),
             intents: BTreeMap::new(),
+            has_names_of_schemas: schemas::have_names(target),
             others: Others {
                 enums,
                 entities: modules.types("entities"),

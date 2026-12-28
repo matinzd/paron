@@ -79,7 +79,11 @@ pub(super) fn describe(args: &[String]) -> Result<i32> {
     let list = fs::read_to_string(values.ok_or_else(|| missing("--swift-const-vals-list"))?)?;
     // A path in the list can have quotes and backslashes, as in a shell.
     let files = split_words(&list).into_iter();
-    let files = files.map(|file| Ok(serde_json::from_slice(&fs::read(file)?)?));
+    let files = files.map(|file| {
+        let mut types = serde_json::from_slice(&fs::read(file)?)?;
+        app_intents::read_old_schemas(&mut types, |code| fs::read_to_string(code).ok());
+        Ok(types)
+    });
     let files = files.collect::<Result<Vec<_>>>()?;
     let description = app_intents::describe(&files, &modules, target);
     for message in description.warnings.iter().chain(&description.errors) {

@@ -17,7 +17,9 @@ record() {
     esac
     case $1 in
     *Errors)
-        echo "$dump" | sed -n "s/^$1\.swift:\(.*\) (from macro '.*')\$/\1/p" | sort -n >"$3.messages"
+        # The compiler has a message of its own for a macro that makes nothing.
+        echo "$dump" | sed -n -e "s/^$1\.swift:\(.*\) (from macro '.*')\$/\1/p" \
+            -e "s/^$1\.swift:\(.* error: expansion of macro .*\)/\1/p" | sort -n >"$3.messages"
         wc -l "$3.messages"
         ;;
     *)
@@ -35,8 +37,8 @@ for source in *.swift; do
     name=${source%.swift}
     case $name in
     # Previews with arguments and the properties of an entity are new in iOS 26, and sections in
-    # a query in iOS 27.
-    Preview | Query* | EntityProperty*) record "$name" 27.0 "$name" ;;
+    # a query and some schemas of App Intents in iOS 27.
+    Preview | Query* | EntityProperty* | Schema*) record "$name" 27.0 "$name" ;;
     # iOS 26 and later have another type for the values.
     Animatable)
         record "$name" 18.0 AnimatablePairs

@@ -3,13 +3,17 @@ use std::fs;
 
 use serde_json::{Value, json};
 
-use super::{Description, Modules, NameRule, Target, describe, version};
+use super::{Description, Modules, NameRule, Target, describe, read_old_schemas, version};
 use crate::test_fixtures::fixture;
 
 /// A record of `scripts/record-app-intents.sh`.
 fn record(name: &str) -> Value {
-    let path = fixture("AppIntents").join(name);
-    serde_json::from_slice(&fs::read(path).unwrap()).unwrap()
+    let folder = fixture("AppIntents");
+    let mut record = serde_json::from_slice(&fs::read(folder.join(name)).unwrap()).unwrap();
+    read_old_schemas(&mut record, |code| {
+        fs::read_to_string(folder.join(code)).ok()
+    });
+    record
 }
 
 fn target(minimum_os: &str) -> Target<'_> {
@@ -104,7 +108,12 @@ fn a_description_has_the_content_that_apples_tool_writes() {
         if source.starts_with("Unsupported") {
             continue;
         }
-        let ours = description_of(source, minimum_os);
+        let mut ours = description_of(source, minimum_os);
+        if name == "Schemas.18.0" {
+            let warning = "Schemas.swift:92: warning: The property 'typeDisplayRepresentation' \
+                           should not be overridden in an AppEntity that conforms to a schema";
+            assert_eq!(ours.warnings.remove(0), warning);
+        }
         assert_eq!((ours.warnings, ours.errors), (vec![], vec![]), "{name}");
         let apples = record(&format!("{name}.actionsdata"));
         assert_same(&sorted(ours.actions.unwrap()), &sorted(apples), name);
@@ -283,6 +292,8 @@ fn a_mistake_has_the_message_of_apples_tool() {
         ("OptionErrors", "18.0"),
         ("PhraseErrors", "18.0"),
         ("ProviderErrors", "18.0"),
+        ("SchemaErrors", "17.0"),
+        ("SchemaErrors", "18.0"),
         ("ShortcutErrors", "18.0"),
         ("SystemErrors", "18.0"),
         ("UnionErrors", "27.0"),

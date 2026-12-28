@@ -16,5 +16,7 @@
 31:5: warning: '@AnimatableIgnored' macro has no effect outside of an '@Animatable' type.
 34:21: warning: '@AnimatableIgnored' macro has no effect outside of an '@Animatable' type.
 37:21: warning: '@AnimatableIgnored' macro has no effect outside of an '@Animatable' type.
+41:48: error: expansion of macro '_AnimatableData()' did not produce a non-observing accessor (such as 'get') as expected
 41:5: error: '@_AnimatableData' macro did not discover any key paths to animated properties.
+42:30: error: expansion of macro '_AnimatablePairData()' did not produce a non-observing accessor (such as 'get') as expected
 42:5: error: '@_AnimatableData' macro did not discover any key paths to animated properties.

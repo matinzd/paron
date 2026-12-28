@@ -11,8 +11,9 @@ use super::types::ValueType;
 use super::{Described, PACKAGE, Problem, SHORTCUTS_PROVIDER, Target, unsupported, wrong};
 
 /// The protocols that add nothing to the description, or that another part of it is about.
-const PLAIN: [&str; 9] = [
+const PLAIN: [&str; 10] = [
     "AppIntent",
+    "AssistantSchemaIntent",
     "CustomIntentMigratedAppIntent",
     "DeprecatedAppIntent",
     "InstanceDisplayRepresentable",
@@ -24,7 +25,8 @@ const PLAIN: [&str; 9] = [
 ];
 
 /// The other ones, with their names in the description.
-const NAMES: [(&str, &str); 25] = [
+const NAMES: [(&str, &str); 26] = [
+    ("AssistantIntent", "AssistantIntent"),
     ("AudioPlaybackIntent", "AudioStarting"),
     ("AudioRecordingIntent", "AudioRecording"),
     ("AudioStartingIntent", "AudioStarting"),

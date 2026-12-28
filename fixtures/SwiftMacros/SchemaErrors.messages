@@ -1,0 +1,5 @@
+4:1: error: Missing AppIntentSchema name
+7:1: error: Missing AppEntitySchema name
+10:1: error: Missing AppEnumSchema name
+13:1: error: Missing AssistantSchema Intent name
+16:1: error: Missing AssistantSchema Enum name

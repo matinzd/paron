@@ -18,6 +18,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::Mutex;
 
+use crate::app_intents::SCHEMAS;
 use crate::ios::{IosSdk, SwiftToolchain};
 
 /// How to start the compilers. The first word is the program, and the others are arguments, as in
@@ -171,7 +172,7 @@ impl Identity {
     /// A name for what is made for this toolchain. It changes with the toolchain and with
     /// the sources here.
     fn key(&self) -> String {
-        let mut text = format!("{}\n{}\n", self.version, self.resources.display());
+        let mut text = format!("{}\n{}\n{SCHEMAS}", self.version, self.resources.display());
         for (_, source) in PLUGINS {
             text += source;
         }
@@ -270,7 +271,7 @@ fn make_plugins(folder: &Path, swiftc: &[String], toolchain: &Path) -> Result<()
     let host = toolchain.join("host");
     let original = host.join("plugins/libFoundationMacros.so");
     let constants = format!(
-        "let toolchainPlugin = {:?}\n",
+        "let toolchainPlugin = {:?}\nlet appSchemas = {SCHEMAS:?}\n",
         original.display().to_string()
     );
     let compile = |module: &str, source: &str| -> Result<(), String> {
