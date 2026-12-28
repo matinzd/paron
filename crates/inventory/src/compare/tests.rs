@@ -140,11 +140,14 @@ fn json_is_compared_by_its_values() {
         ]
     );
     // The pairs of a key and its value have no order, and the two of a pair have.
-    let pairs = facts(r#"{"typeSpecificMetadata": ["low", 1, "high", 9]}"#);
-    let same = facts(r#"{"typeSpecificMetadata": ["high", 9, "low", 1]}"#);
-    assert_eq!(compare_facts(&pairs, &same), [""; 0]);
-    let other = facts(r#"{"typeSpecificMetadata": ["low", 9, "high", 1]}"#);
-    assert_eq!(compare_facts(&pairs, &other).len(), 1);
+    for name in ["typeSpecificMetadata", "systemProtocolMetadataV2"] {
+        let list = |values: &str| facts(&format!(r#"{{"{name}": [{values}]}}"#));
+        let pairs = list(r#""low", 1, "high", 9"#);
+        let same = list(r#""high", 9, "low", 1"#);
+        assert_eq!(compare_facts(&pairs, &same), [""; 0]);
+        let other = list(r#""low", 9, "high", 1"#);
+        assert_eq!(compare_facts(&pairs, &other).len(), 1);
+    }
 }
 
 #[test]

@@ -231,6 +231,16 @@ fn values(value: &Plist, at: &str) -> Facts {
     }
 }
 
+/// `appintentsmetadataprocessor` writes some lists in another order each time. This is how many values
+/// of such a list belong together: in some, a key and its value follow each other.
+fn size_without_order(at: &str) -> Option<usize> {
+    match at.rsplit(" / ").next()? {
+        "resolvableInputTypes" | "systemProtocols" => Some(1),
+        "systemProtocolMetadata" | "systemProtocolMetadataV2" | "typeSpecificMetadata" => Some(2),
+        _ => None,
+    }
+}
+
 /// The values of JSON, each with the keys that lead to it.
 fn json(data: &[u8]) -> Result<Facts, String> {
     fn add(value: &serde_json::Value, at: &str, facts: &mut Facts) {
@@ -244,16 +254,7 @@ fn json(data: &[u8]) -> Result<Facts, String> {
                     add(value, &below(key), facts);
                 }
             }
-            // `appintentsmetadataprocessor` writes these lists in another order each time.
-            serde_json::Value::Array(all)
-                if at.ends_with("resolvableInputTypes") || at.ends_with("typeSpecificMetadata") =>
-            {
-                // A key and its value follow each other in the second one.
-                let size = if at.ends_with("typeSpecificMetadata") {
-                    2
-                } else {
-                    1
-                };
+            serde_json::Value::Array(all) if let Some(size) = size_without_order(at) => {
                 let all = all.chunks(size).map(|it| {
                     let it: Vec<_> = it.iter().map(ToString::to_string).collect();
                     it.join(": ")
