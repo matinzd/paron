@@ -18,6 +18,8 @@ pub struct TestRun {
     pub failures: usize,
     /// Whether the program came to the end of all tests.
     finished: bool,
+    /// Whether a summary says that tests failed.
+    failed: bool,
     /// The exit code of the program. There is none when a signal stopped `simctl` itself.
     code: Option<i32>,
     /// The program's own output.
@@ -25,24 +27,28 @@ pub struct TestRun {
 }
 
 impl TestRun {
-    /// Read `output` of a test program that ended with `code`.
+    /// Read `results`, the standard error of a test program that ended with `code`. The summaries
+    /// are only there. `printed`, its standard output, has what the tests print.
     ///
     /// XCTest prints a summary after each group of tests, so only the one after the outermost
     /// group, `All tests`, counts. Swift Testing runs after XCTest and has a summary of its own.
-    fn new(code: Option<i32>, output: String) -> Self {
+    fn new(code: Option<i32>, printed: &str, results: &str) -> Self {
+        let mut failed = false;
         let mut xctest = None;
         let mut swift_testing = None;
         let mut swift_testing_started = false;
-        let mut lines = output.lines();
+        let mut lines = results.lines();
         while let Some(line) = lines.next() {
             if line.contains("Test Suite 'All tests' passed")
                 || line.contains("Test Suite 'All tests' failed")
             {
+                failed |= line.contains("' failed");
                 let summary = lines.next().unwrap_or_default();
                 xctest = count(summary, "test").zip(count(summary, "failure"));
             } else if line.ends_with("Test run started.") {
                 swift_testing_started = true;
             } else if line.contains("Test run with ") {
+                failed |= line.contains(" failed after ");
                 let issues = count(line, "issue").unwrap_or(0);
                 swift_testing = count(line, "test").map(|tests| (tests, issues));
             }
@@ -54,18 +60,21 @@ impl TestRun {
             executed: tests + swift_tests,
             failures: failures + issues,
             finished,
+            failed,
             code,
-            output,
+            output: format!("{printed}{results}"),
         }
     }
 
     /// Whether the run passed: something ran, all of it, and nothing failed.
+    ///
+    /// The exit code is 1 after a warning of Swift Testing too, and Xcode lets such a run pass.
     pub fn passed(&self) -> bool {
-        self.finished && self.code == Some(0) && self.executed > 0
+        self.broken().is_none() && !self.failed && self.executed > 0
     }
 
-    /// Why the results do not count, when the program crashed or stopped too early. It ends with
-    /// 0 when all tests pass, and with 1 when some fail.
+    /// Why the results do not count, when the program crashed or stopped too early. Without
+    /// that, it ends with 0 or 1.
     pub fn broken(&self) -> Option<String> {
         if self.finished && matches!(self.code, Some(0 | 1)) {
             return None;
@@ -141,9 +150,9 @@ pub fn run_bundle(agent: &Path, device: &str, bundle: &Path) -> std::io::Result<
             &bundle.to_string_lossy(),
         ])
         .output()?;
-    let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
-    text.push_str(&String::from_utf8_lossy(&output.stderr));
-    Ok(TestRun::new(output.status.code(), text))
+    let printed = String::from_utf8_lossy(&output.stdout);
+    let results = String::from_utf8_lossy(&output.stderr);
+    Ok(TestRun::new(output.status.code(), &printed, &results))
 }
 
 #[cfg(test)]
@@ -174,7 +183,7 @@ Test Suite 'All tests' passed at 2026-12-28 22:20:07.549.
 ";
 
     fn run(code: i32, output: &str) -> TestRun {
-        TestRun::new(Some(code), output.to_string())
+        TestRun::new(Some(code), "", output)
     }
 
     #[test]
@@ -275,6 +284,28 @@ Test Suite 'All tests' passed at 2026-12-28 22:19:24.121.
         // A crash, and a test that calls `exit(0)`.
         assert!(run(133, &started).broken().is_some());
         assert!(run(0, &started).broken().is_some());
+    }
+
+    #[test]
+    fn a_warning_of_swift_testing_is_not_a_failure() {
+        let output = format!(
+            "{PASSED}\u{25c7} Test run started.\n\u{2714} Test run with 1 test in 0 suites passed \
+             after 0.003 seconds with 1 warning.\n"
+        );
+        let warned = run(1, &output);
+        assert_eq!((warned.executed, warned.failures), (2, 0));
+        assert!(warned.passed());
+    }
+
+    #[test]
+    fn a_line_that_a_test_prints_is_not_a_summary() {
+        let (results, _) = CRASH.split_once("Child process").expect("the signal");
+        let ended = TestRun::new(Some(0), PASSED, results);
+        assert!(ended.broken().is_some());
+        assert_eq!(ended.output, format!("{PASSED}{results}"));
+
+        let passed = TestRun::new(Some(0), "Test run started.\n", PASSED);
+        assert!(passed.passed());
     }
 
     #[test]
