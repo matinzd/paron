@@ -49,7 +49,10 @@ impl TestRun {
                 swift_testing_started = true;
             } else if line.contains("Test run with ") {
                 failed |= line.contains(" failed after ");
-                let issues = count(line, "issue").unwrap_or(0);
+                // As in `with 3 issues (including 1 warning and 1 known issue)`.
+                let [issues, warnings, known] =
+                    ["issue", "warning", "known"].map(|it| count(line, it).unwrap_or(0));
+                let issues = issues.saturating_sub(warnings + known);
                 swift_testing = count(line, "test").map(|tests| (tests, issues));
             }
         }
@@ -134,12 +137,28 @@ fn search_path(folders: &[&Path], old: &OsStr) -> std::io::Result<OsString> {
     std::env::join_paths(all).map_err(std::io::Error::other)
 }
 
+/// How Swift Testing takes a failure of XCTest, such as `XCTFail`, in one of its tests. By itself, it
+/// makes a warning of it, and as `complete` a failure, which is what Xcode shows.
+const INTEROP_MODE: &str = "SIMCTL_CHILD_SWIFT_TESTING_XCTEST_INTEROP_MODE";
+
 /// Run `bundle` with the platform's agent in `device` (a simulator identifier or
 /// `booted`). The frameworks of the project that the tests use are beside it.
 pub fn run_bundle(agent: &Path, device: &str, bundle: &Path) -> std::io::Result<TestRun> {
+    let output = command(agent, device, bundle)?.output()?;
+    let printed = String::from_utf8_lossy(&output.stdout);
+    let results = String::from_utf8_lossy(&output.stderr);
+    Ok(TestRun::new(output.status.code(), &printed, &results))
+}
+
+fn command(agent: &Path, device: &str, bundle: &Path) -> std::io::Result<Command> {
     let folders = bundle.parent().into_iter();
-    let output = Command::new("xcrun")
+    let mut command = Command::new("xcrun");
+    command
         .envs(library_folders("SIMCTL_CHILD_", folders)?)
+        .env(
+            INTEROP_MODE,
+            std::env::var_os(INTEROP_MODE).unwrap_or_else(|| "complete".into()),
+        )
         .args([
             "simctl",
             "spawn",
@@ -148,11 +167,8 @@ pub fn run_bundle(agent: &Path, device: &str, bundle: &Path) -> std::io::Result<
             "-XCTest",
             "All",
             &bundle.to_string_lossy(),
-        ])
-        .output()?;
-    let printed = String::from_utf8_lossy(&output.stdout);
-    let results = String::from_utf8_lossy(&output.stderr);
-    Ok(TestRun::new(output.status.code(), &printed, &results))
+        ]);
+    Ok(command)
 }
 
 #[cfg(test)]
@@ -295,6 +311,25 @@ Test Suite 'All tests' passed at 2026-12-28 22:19:24.121.
         let warned = run(1, &output);
         assert_eq!((warned.executed, warned.failures), (2, 0));
         assert!(warned.passed());
+    }
+
+    #[test]
+    fn a_failure_of_xctest_in_swift_testing_counts() {
+        // `XCTFail` in a test of Swift Testing. By itself, that is only a warning.
+        let output = format!(
+            "{PASSED}\u{25c7} Test run started.\n\u{2718} Test run with 1 test in 0 suites failed \
+             after 0.036 seconds with 2 issues (including 1 warning).\n"
+        );
+        let failed = run(1, &output);
+        assert_eq!((failed.executed, failed.failures), (2, 1));
+        assert!(!failed.passed());
+        assert_eq!(failed.broken(), None);
+
+        let bundle = Path::new("/b/Tests.xctest");
+        let command = command(Path::new("/xctest"), "booted", bundle).expect("a command");
+        let mode = command.get_envs().find(|(name, _)| *name == INTEROP_MODE);
+        let mode = mode.and_then(|(_, value)| value);
+        assert_eq!(mode, Some(OsStr::new("complete")));
     }
 
     #[test]
