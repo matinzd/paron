@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::assets::catalog::{contents, is_other_set, list, text};
+use crate::assets::catalog::{OTHER_SETS, contents, list, text};
 use crate::formats::json::Json;
 use crate::formats::plist::{Plist, PlistDict};
 use crate::formats::swift_text;
@@ -119,7 +119,7 @@ impl Found<'_> {
                 "symbolset" => (Some(Kind::Symbol), part(path.file_stem())),
                 "spriteatlas" => (None, part(path.file_stem())),
                 "appiconset" => continue,
-                other if is_other_set(other) => continue,
+                other if OTHER_SETS.contains(&other) => continue,
                 _ => (None, part(path.file_name())),
             };
             let contents = contents(&path)?;

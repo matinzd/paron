@@ -35,8 +35,9 @@ How each is measured:
   the two results are compared. A setting is tried on one element that has it, with one
   value for a number, a text or a colour, and with every value of an enumeration.
 * **Asset catalogues.** The kinds of set are the ones that `actool` tells from a plain
-  folder. Here, **Same** only means that `paron` compiles the set without a warning. What
-  it leaves out of a set is in [`LIMITATIONS.md`](LIMITATIONS.md#asset-catalogues).
+  folder, of those that `paron` has a name for. Here, **Same** only means that `paron`
+  compiles the set without a warning. What it leaves out of a set is in
+  [`LIMITATIONS.md`](LIMITATIONS.md#asset-catalogues).
 
 For the files of a project and the options of `xcodebuild` there is no small file to compare,
 so the second table counts names. They come from the specification files of Xcode and from

@@ -242,7 +242,7 @@ impl Compiler<'_> {
                         }
                     }
                 }
-                other if is_other_set(other) => {
+                other if OTHER_SETS.contains(&other) => {
                     self.warn(
                         &path,
                         &format!("a `.{extension}` is not supported: left out"),
@@ -1135,39 +1135,36 @@ impl Compiler<'_> {
     }
 }
 
-/// Whether a folder in a catalogue has something that is not supported.
-pub(super) fn is_other_set(extension: &str) -> bool {
-    matches!(
-        extension,
-        "launchimage"
-            | "brandassets"
-            | "stickerpack"
-            | "stickersequence"
-            | "sticker"
-            | "stickersiconset"
-            | "imagestack"
-            | "imagestacklayer"
-            | "cubetextureset"
-            | "textureset"
-            | "mipmapset"
-            | "arresourcegroup"
-            | "arimageset"
-            | "arobjectset"
-            | "complicationset"
-            | "gcdashboardimage"
-            | "gcleaderboard"
-            | "gcleaderboardset"
-            | "iconset"
-            | "solidimagestack"
-            | "solidimagestacklayer"
-            | "glyphset"
-            | "iconbadgeset"
-            | "iconstack"
-            | "iconstackgroup"
-            | "modelset"
-            | "sidebariconset"
-    )
-}
+/// The kinds of set in a catalogue that are not supported: each is left out with a warning.
+pub const OTHER_SETS: [&str; 27] = [
+    "launchimage",
+    "brandassets",
+    "stickerpack",
+    "stickersequence",
+    "sticker",
+    "stickersiconset",
+    "imagestack",
+    "imagestacklayer",
+    "cubetextureset",
+    "textureset",
+    "mipmapset",
+    "arresourcegroup",
+    "arimageset",
+    "arobjectset",
+    "complicationset",
+    "gcdashboardimage",
+    "gcleaderboard",
+    "gcleaderboardset",
+    "iconset",
+    "solidimagestack",
+    "solidimagestacklayer",
+    "glyphset",
+    "iconbadgeset",
+    "iconstack",
+    "iconstackgroup",
+    "modelset",
+    "sidebariconset",
+];
 
 /// The `Contents.json` of a set or a folder, which a folder may do without.
 pub(super) fn contents(folder: &Path) -> Result<Json, String> {

@@ -1,8 +1,9 @@
 //! Asking Apple's tools what they accept.
 //!
-//! The names to try come from files that Xcode ships and from the headers of the
-//! SDK. A name counts when `ibtool` or `actool` does something with it, so a name
-//! that only looks like a feature is not listed.
+//! The names to try come from the descriptions that Xcode ships as files, from the
+//! headers of the SDK and, for asset catalogues, from `paron` itself. A name counts
+//! when `ibtool` or `actool` does something with it, so a name that only looks like a
+//! feature is not listed.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::os::unix::process::CommandExt as _;
@@ -12,6 +13,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use paron::assets::catalog::OTHER_SETS;
 use paron::formats::plist::{self, Plist, PlistDict};
 use paron::formats::xml;
 
@@ -31,6 +33,17 @@ const FRAMEWORKS: [&str; 9] = [
     "SceneKit",
     "SpriteKit",
     "WebKit",
+];
+
+/// The kinds of set in an asset catalogue that `paron` compiles. With the ones that it leaves
+/// out, these are the kinds to try.
+const SETS: [&str; 6] = [
+    "appiconset",
+    "colorset",
+    "dataset",
+    "imageset",
+    "spriteatlas",
+    "symbolset",
 ];
 
 /// The settings that Interface Builder does not call what the SDK calls them, and
@@ -604,29 +617,11 @@ impl Xcode {
 
     // ---- Asset catalogues ----
 
-    /// The folder extensions that `actool` knows. It lists what is in a folder it
-    /// does not know, and only the folder itself when it is a set.
+    /// The kinds of set that `actool` knows, of those that `paron` has a name for. It lists
+    /// what is in a folder it does not know, and only the folder itself when it is a set.
     fn sets(&self) -> Result<Vec<String>, String> {
-        let mut candidates = BTreeSet::new();
-        for framework in ["AssetCatalogFoundation", "AssetCatalogCocoaTouchFoundation"] {
-            let path = self
-                .contents
-                .join(format!("Frameworks/{framework}.framework/{framework}"));
-            let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-            for word in bytes.split(|byte| !byte.is_ascii_lowercase()) {
-                let word = String::from_utf8_lossy(word).into_owned();
-                let is_candidate = [
-                    "set", "stack", "group", "layer", "pack", "sequence", "image",
-                ]
-                .iter()
-                .any(|end| word.ends_with(end));
-                if is_candidate && (4..30).contains(&word.len()) {
-                    candidates.insert(word);
-                }
-            }
-        }
         let catalog = self.scratch.join("Probe.xcassets");
-        for name in &candidates {
+        for name in SETS.iter().chain(&OTHER_SETS) {
             let folder = catalog.join(format!("A.{name}/Child.colorset"));
             std::fs::create_dir_all(folder).map_err(|error| error.to_string())?;
         }
@@ -1221,6 +1216,16 @@ mod tests {
         let mut found = BTreeSet::new();
         childless(&plist::parse(text.as_bytes()).expect("parses"), &mut found);
         assert_eq!(Vec::from_iter(found), ["A.imageset", "Child.colorset"]);
+    }
+
+    #[test]
+    fn each_recorded_set_is_tried_again() {
+        let record = Record::read(include_str!("../apple.tsv")).expect("reads");
+        assert!(!record.sets.is_empty());
+        for name in &record.sets {
+            let is_tried = SETS.iter().chain(&OTHER_SETS).any(|it| it == name);
+            assert!(is_tried, "`{name}` would be missing from a new record");
+        }
     }
 
     #[test]
