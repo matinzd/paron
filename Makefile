@@ -26,7 +26,10 @@ all: paron
 paron:
 	cargo build --release -p paron
 
+# The tests write to temporary folders with fixed names. In `target`, two checkouts do not share them.
+test: export TMPDIR = $(CURDIR)/target/test-tmp
 test:
+	@mkdir -p "$$TMPDIR"
 	cargo test
 
 check: fmt-check lint doc test
