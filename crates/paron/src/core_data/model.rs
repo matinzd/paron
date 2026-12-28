@@ -1,13 +1,12 @@
-//! The document of a model, `contents` in a `.xcdatamodel`, and the hashes of what is in it.
+//! The document of a model, `contents` in a `.xcdatamodel`.
 
 use std::collections::BTreeSet;
 
 use unicode_normalization::UnicodeNormalization;
 use unicode_normalization::char::is_combining_mark;
 
-use super::Quiet;
+use super::{Quiet, hash};
 use crate::formats::xml::{self, Element};
-use crate::sign::sha256;
 
 pub(super) struct Model {
     /// The identifier that the author gave this version.
@@ -320,6 +319,7 @@ impl Model {
         }
         model.connect();
         model.check_constraints()?;
+        model.warn_about_order();
         let mut for_cloud = Vec::new();
         for element in document.children_named("configuration") {
             let configuration = configuration(element, &names)?;
@@ -646,6 +646,37 @@ impl Model {
         Ok(())
     }
 
+    /// Core Data sorts the names of what a hash is made of, and a few names have no order for it.
+    fn warn_about_order(&mut self) {
+        let entities = self.entities.iter().map(|it| it.name.clone()).collect();
+        let mut lists: Vec<(&str, Vec<String>)> = vec![("", entities)];
+        for entity in &self.entities {
+            let properties = lineage(&self.entities, entity).flat_map(|it| &it.properties);
+            let stored = properties.filter(|it| !it.is_transient);
+            lists.push((&entity.name, stored.map(|it| it.name.clone()).collect()));
+            let constraints = entity.unique.iter().map(|it| it.join("."));
+            lists.push((&entity.name, constraints.collect()));
+        }
+        let mut warnings = Vec::new();
+        for (place, names) in lists {
+            let pairs = names.iter().enumerate().flat_map(|(index, one)| {
+                let others = names[index + 1..].iter();
+                others.map(move |other| (one, other))
+            });
+            let mut unclear = pairs.filter(|(one, other)| hash::has_no_order(one, other));
+            if let Some((one, other)) = unclear.next() {
+                let message = format!(
+                    "Core Data has no fixed order for the names {one} and {other}, so the version \
+                     hash can differ from the one that Xcode writes"
+                );
+                warnings.push((place.to_string(), message));
+            }
+        }
+        for (place, message) in warnings {
+            self.warn(Kind::Other, &place, message);
+        }
+    }
+
     /// The rules of a store that CloudKit copies: for the whole model, or for the entities in one
     /// of `configurations`.
     fn check_for_cloud(
@@ -758,77 +789,6 @@ impl Model {
             self.warn_about_unknown(child, &place);
         }
     }
-
-    /// The hash by which Core Data knows an entity again. It changes with what the store holds.
-    pub(super) fn entity_hash(&self, index: usize) -> [u8; 32] {
-        let entity = &self.entities[index];
-        let mut content = entity.name.clone().into_bytes();
-        content.push(entity.is_abstract.into());
-        if let Some(parent) = entity.parent {
-            content.extend(self.entity_hash(parent));
-        }
-        let properties = lineage(&self.entities, entity).enumerate();
-        let properties = properties.flat_map(|(steps, it)| {
-            let properties = it.properties.iter();
-            properties.map(move |property| (property, steps > 0))
-        });
-        let mut stored: Vec<(&Property, bool)> =
-            properties.filter(|it| !it.0.is_transient).collect();
-        stored.sort_by_cached_key(|it| in_order(&it.0.name));
-        for (property, is_inherited) in stored {
-            content.extend(self.property_hash(property, is_inherited));
-        }
-        content.extend(entity.hash_modifier.iter().flat_map(|it| it.bytes()));
-        let mut unique: Vec<String> = entity.unique.iter().map(|it| it.join(".")).collect();
-        unique.sort_by_cached_key(|it| in_order(it));
-        content.extend(unique.concat().into_bytes());
-        sha256(&content)
-    }
-
-    fn property_hash(&self, property: &Property, is_inherited: bool) -> [u8; 32] {
-        let mut name = property.name.clone().into_bytes();
-        name.extend([property.is_optional.into(), 0]);
-        name.extend(property.hash_modifier.iter().flat_map(|it| it.bytes()));
-        let mut content = sha256(&name).to_vec();
-        match &property.content {
-            Content::Attribute(attribute) => {
-                content.extend(attribute.kind.number().to_le_bytes());
-                for is_set in [attribute.is_external, attribute.stays_in_history] {
-                    content.extend(is_set.then_some(1));
-                }
-            }
-            Content::Relationship(relationship) => {
-                let destination = &self.entities[relationship.destination];
-                content.extend(destination.name.bytes());
-                // An inverse that only an entity below the destination has counts only once.
-                let counts = |entity: usize| {
-                    let mut entities = lineage(&self.entities, destination);
-                    !is_inherited || entities.any(|it| it.name == self.entities[entity].name)
-                };
-                let inverse = relationship.inverse.filter(|it| counts(it.0));
-                let inverse =
-                    inverse.map(|(entity, index)| &self.entities[entity].properties[index]);
-                // Core Data leaves out a relationship that is its own inverse.
-                if let Some(inverse) = inverse.filter(|it| !std::ptr::eq(*it, property)) {
-                    content.extend(inverse.name.bytes());
-                }
-                content.extend(relationship.most.to_le_bytes());
-                content.extend(relationship.least.to_le_bytes());
-                if relationship.is_ordered {
-                    content.extend([1, 0]);
-                }
-            }
-        }
-        sha256(&content)
-    }
-
-    /// The hash of the whole model.
-    pub(super) fn checksum(&self) -> [u8; 32] {
-        let mut entities: Vec<usize> = (0..self.entities.len()).collect();
-        entities.sort_by_cached_key(|index| in_order(&self.entities[*index].name));
-        let hashes = entities.into_iter().flat_map(|it| self.entity_hash(it));
-        sha256(&hashes.collect::<Vec<u8>>())
-    }
 }
 
 /// An entity and its ancestors.
@@ -837,11 +797,6 @@ pub(super) fn lineage<'a>(
     entity: &'a Entity,
 ) -> impl Iterator<Item = &'a Entity> {
     std::iter::successors(Some(entity), |it| it.parent.map(|index| &all[index]))
-}
-
-/// The key by which the names are in order: `é` comes before `z`.
-fn in_order(name: &str) -> String {
-    name.nfd().collect()
 }
 
 fn twice(names: &[String]) -> Option<&String> {

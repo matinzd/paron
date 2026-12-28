@@ -6,6 +6,7 @@
 
 mod archive;
 mod code;
+mod hash;
 mod model;
 
 use std::fs;
@@ -209,14 +210,14 @@ fn version_info(versions: &Versions) -> Plist {
     for version in &versions.all {
         let model = &version.model;
         let entities = model.entities.iter().enumerate().map(|(index, entity)| {
-            let hash = model.entity_hash(index);
+            let hash = hash::entity(model, index);
             let hash: String = hash.iter().map(|byte| format!("{byte:02x}")).collect();
             let hash = Plist::Scalar(Scalar::Data, format!("<{hash}>"));
             (entity.name.clone(), hash)
         });
         let entities = PlistDict::from_entries(entities.collect());
         hashes.push((version.name.clone(), Plist::Dict(entities)));
-        let checksum = Plist::String(base64(&model.checksum()));
+        let checksum = Plist::String(base64(&hash::checksum(model)));
         checksums.push((version.name.clone(), checksum));
     }
     let mut info = PlistDict::from_entries(Vec::new());

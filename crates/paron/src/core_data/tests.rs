@@ -5,12 +5,20 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use super::hash::has_no_order;
 use super::{Quiet, as_in_finder, check, compile, generate};
 use crate::formats::plist::{Plist, parse_any};
 use crate::formats::{bplist, keyed_archive};
 use crate::test_fixtures::fixture;
 
-const MODELS: [&str; 5] = ["Values", "Entities", "Swift", "ObjectiveC", "Rare"];
+const MODELS: [&str; 6] = [
+    "Values",
+    "Entities",
+    "Swift",
+    "ObjectiveC",
+    "Rare",
+    "Hashes",
+];
 
 fn temporary(name: &str) -> PathBuf {
     let folder = std::env::temp_dir().join(format!("paron_core_data_{name}"));
@@ -446,6 +454,80 @@ fn an_inverse_must_lead_back() {
         "{warning}"
     );
     fs::remove_dir_all(source.parent().unwrap()).unwrap();
+}
+
+/// Without an order are the pairs for which `compare:` of `NSString` gives another result when the two
+/// names change places, or says that they are the same, and the ones with a rare order of accents.
+#[test]
+fn some_names_with_accents_have_no_order() {
+    for (one, other, is_unclear) in [
+        ("reçu", "référence", true),
+        ("eé", "é", true),
+        ("나이", "날짜", true),
+        ("কোড", "কেনা", true),
+        ("\u{e9}", "e\u{301}", true),
+        ("a\u{33e}\u{316}", "a\u{33e}\u{301}", true),
+        ("nom", "prénom", false),
+        ("été", "etat", false),
+        ("élan", "école", false),
+        ("żółty", "zło", false),
+        ("имя", "йод", false),
+    ] {
+        for (one, other) in [(one, other), (other, one)] {
+            assert_eq!(has_no_order(one, other), is_unclear, "{one} {other}");
+        }
+    }
+}
+
+#[test]
+fn names_without_an_order_give_a_warning() {
+    let attribute = |name: &str, more: &str| {
+        format!(r#"<attribute name="{name}" attributeType="String" optional="YES" {more}/>"#)
+    };
+    let (one, other) = (attribute("reçu", ""), attribute("référence", ""));
+    let entity = |more: &str| format!(r#"</entity><entity name="B" {more}>"#);
+    let unique = |name: &str| {
+        format!(r#"<uniquenessConstraint><constraint value="{name}"/></uniquenessConstraint>"#)
+    };
+    for (contents, places) in [
+        (format!("{one}{other}"), &["A"] as &[_]),
+        // The hash of the child has both names, and the one of the parent has only the first.
+        (
+            format!("{other}{}{one}", entity(r#"parentEntity="A""#)),
+            &["B"],
+        ),
+        // Of the properties and of the constraints.
+        (
+            format!(
+                "{one}{other}<uniquenessConstraints>{}{}</uniquenessConstraints>",
+                unique("reçu"),
+                unique("référence")
+            ),
+            &["A", "A"],
+        ),
+        (
+            r#"</entity><entity name="reçu"/><entity name="référence">"#.to_string(),
+            &[""],
+        ),
+        // These two are never in one hash.
+        (format!("{one}{}{other}", entity("")), &[]),
+        (
+            format!("{one}{}", attribute("référence", r#"transient="YES""#)),
+            &[],
+        ),
+    ] {
+        let source = model("order", &contents);
+        let warnings = check(&source, "App", Quiet::default()).unwrap();
+        let expected = places.iter().map(|place| {
+            format!(
+                "{}/Model.xcdatamodel:{place}: warning: Core Data has no fixed order for the names \
+                 reçu and référence, so the version hash can differ from the one that Xcode writes",
+                source.display()
+            )
+        });
+        assert_eq!(warnings, expected.collect::<Vec<_>>(), "{contents}");
+        fs::remove_dir_all(source.parent().unwrap()).unwrap();
+    }
 }
 
 /// A model whose entity `A` has a parent and a relationship to a class in another module.
