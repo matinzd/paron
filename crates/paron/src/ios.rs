@@ -51,7 +51,8 @@ impl XcodeVersion {
         let mut parts = version.split('.').map(|part| part.parse::<u32>().ok());
         let mut next = || parts.next().unwrap_or(Some(0));
         Some(XcodeVersion {
-            number: format!("{:02}{}{}", next()?, next()?, next()?),
+            // The rule of Swift Build, also for a part with two digits.
+            number: format!("{:04}", next()? * 100 + next()? * 10 + next()?),
             build: value("ProductBuildVersion")?,
         })
     }
@@ -576,7 +577,12 @@ mod tests {
     fn a_prepared_sdk_still_says_which_xcode_it_is_from() {
         let xcode = temp_dir("xcode_version").join("Xcode.app/Contents");
         let root = fake_sdk(&xcode.join("Developer/Platforms/iPhoneOS.platform/Developer/SDKs"));
-        for (version, number) in [("27.2", "2720"), ("27.2.1", "2721"), ("9", "0900")] {
+        for (version, number) in [
+            ("27.2", "2720"),
+            ("27.2.1", "2721"),
+            ("27.10", "2800"),
+            ("9", "0900"),
+        ] {
             let info = format!(
                 "<?xml version=\"1.0\"?><plist version=\"1.0\"><dict>\
                  <key>CFBundleShortVersionString</key><string>{version}</string>\

@@ -326,7 +326,7 @@ its defaults too. On a Mac, it is Xcode that shows them.
 * **A PNG that is not in a catalogue** is copied as it is. Xcode makes it smaller. iOS reads both.
 * **The `Info.plist` names the Xcode of the SDK**, in `DTXcode` and `DTXcodeBuild`, although `paron`
   built the app. An SDK that an older `paron` prepared does not say it: then the keys are left out,
-  with a warning when you archive. On Linux, `BuildMachineOSBuild` is always left out, with **no
+  with a warning when you archive for a device. On Linux, `BuildMachineOSBuild` is always left out, with **no
   message**. The description of App Intents must name an Xcode too, and has the `99T999` of Swift
   Build.
 * **In a build for the simulator, a framework has the identifier of an app** in its entitlements, and
