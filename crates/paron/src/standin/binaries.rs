@@ -7,10 +7,12 @@ use std::fs;
 use std::io::{Error, ErrorKind, Read, Result};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::slice;
 
 use super::{dependencies, refused};
 use crate::formats::plist::{Plist, parse_any};
 use crate::ios;
+use crate::sign::places_of_slices;
 
 /// The tools, by the names that Swift Build calls them.
 pub(super) const TOOLS: &[&str] = &[
@@ -40,14 +42,8 @@ pub(super) fn run(tool: &str, args: &[String]) -> Result<i32> {
         // Swift Build writes the file first, which LLVM does not take.
         "bitcode_strip" => match args {
             [file, remove, option, copy] if remove == "-r" && option == "-o" => {
-                if file != copy {
-                    fs::copy(file, copy)?;
-                }
-                prepare_for_llvm(copy, false)?;
-                run_llvm(
-                    "llvm-bitcode-strip",
-                    &[remove, copy, option, copy].map(String::clone),
-                )
+                let options = slice::from_ref(remove);
+                remove_with_llvm("llvm-bitcode-strip", options, file, copy, false)
             }
             _ => Err(refused(format!("this call is not supported: {args:?}"))),
         },
@@ -174,45 +170,70 @@ fn copy_with_folders(args: &[String]) -> Result<i32> {
 /// `strip <options> <files>`, or `strip <options> <file> -o <copy>`.
 fn strip(args: &[String]) -> Result<i32> {
     let Stripping {
-        mut options,
+        options,
         files,
         copy,
         swift,
     } = strip_options(args)?;
-    let files = match (copy, files.as_slice()) {
-        (None, _) => files,
-        (Some(copy), [file]) => {
-            if *file != copy {
-                fs::copy(file, &copy)?;
-            }
-            vec![copy]
-        }
-        _ => return Err(refused("-o is for one file".to_string())),
-    };
+    if copy.is_some() && files.len() != 1 {
+        return Err(refused("-o is for one file".to_string()));
+    }
     // Apple's tool also looks at `-T` only together with another option.
     let swift = swift && !options.is_empty();
     for file in &files {
-        prepare_for_llvm(file, swift)?;
+        let to = copy.as_ref().unwrap_or(file);
+        let status = remove_with_llvm("llvm-strip", &options, file, to, swift)?;
+        if status != 0 {
+            return Ok(status);
+        }
     }
-    options.extend(files);
-    run_llvm("llvm-strip", &options)
+    Ok(0)
 }
 
-/// Change a file so that LLVM removes the right things from it, and iOS loads the result.
-/// `swift` is whether the symbols of Swift go.
-fn prepare_for_llvm(file: &str, swift: bool) -> Result<()> {
-    let mut data = fs::read(file)?;
-    let mut is_changed = false;
-    for place in crate::sign::places_of_slices(&data)? {
+/// Remove things from a file with a tool of LLVM, and write the result to `to`, which can be the
+/// same file. If this fails, nothing is written. `swift` is whether the symbols of Swift go.
+fn remove_with_llvm(
+    tool: &str,
+    options: &[String],
+    from: &str,
+    to: &str,
+    swift: bool,
+) -> Result<i32> {
+    let named = |error: Error| Error::new(error.kind(), format!("{from}: {error}"));
+    let mut data = fs::read(from).map_err(named)?;
+    for place in places_of_slices(&data).map_err(named)? {
         let program = &mut data[place];
-        is_changed |= pad_table_for_linker(program).is_some();
-        is_changed |= swift && mark_swift_symbols(program).is_some();
+        pad_table_for_linker(program);
+        if swift {
+            mark_swift_symbols(program);
+        }
     }
-    if is_changed {
+    let part = format!("{to}.part");
+    let work = || {
+        fs::write(&part, &data)?;
+        let output = ["-o", &part, &part].map(str::to_string);
+        let status = run_llvm(tool, &[options, &output].concat())?;
+        if status != 0 {
+            return Ok(status);
+        }
+        let result = fs::read(&part)?;
+        for place in places_of_slices(&result)? {
+            if !has_names_in_place(&result[place]) {
+                let message = "iOS 27 would not load this file after a change by LLVM, because \
+                               the names of its symbols are not at a multiple of 8";
+                return Err(Error::new(ErrorKind::InvalidData, message));
+            }
+        }
         // A library from elsewhere can be read-only.
-        crate::sign::replace(Path::new(file), &data)?;
+        fs::set_permissions(&part, fs::metadata(from)?.permissions())?;
+        fs::rename(&part, to)?;
+        Ok(0)
+    };
+    let result = work();
+    if !matches!(result, Ok(0)) {
+        let _ = fs::remove_file(&part);
     }
-    Ok(())
+    result.map_err(named)
 }
 
 /// What the table for the linker has in place of a symbol without a name: "local" and "absolute".
@@ -239,16 +260,22 @@ fn symbol_commands(data: &[u8]) -> Option<(usize, Option<usize>)> {
             0xb => linked = Some(command),
             _ => {}
         }
-        command += number(data, command + 4)?;
+        command += number(data, command + 4).filter(|size| *size >= 8)?;
     }
     Some((symbols?, linked))
 }
 
+/// Whether the names of the symbols are at a multiple of 8. iOS 27 loads no other program.
+fn has_names_in_place(data: &[u8]) -> bool {
+    let names = symbol_commands(data).and_then(|(symbols, _)| number(data, symbols + 16));
+    names.is_none_or(|it| it % 8 == 0)
+}
+
 /// Give the table for the linker an even number of entries, with one that nothing uses.
 ///
-/// The names of the symbols come after this table, at a multiple of 8, or iOS 27 does not load the
-/// program. LLVM puts them directly after the table, whose entries have 4 bytes. The linker left 4
-/// empty bytes there, which are the place for the new entry. `None` if there is nothing to do.
+/// The names of the symbols come after this table. LLVM before 23 puts them directly after it, and
+/// not at the next multiple of 8, although an entry has 4 bytes. The linker left 4 empty bytes
+/// there, which are the place for the new entry. `None` if there is nothing to do.
 fn pad_table_for_linker(data: &mut [u8]) -> Option<()> {
     let (symbols, linked) = symbol_commands(data)?;
     let linked = linked?;
@@ -257,8 +284,8 @@ fn pad_table_for_linker(data: &mut [u8]) -> Option<()> {
     if count % 2 == 0 || end + 4 != number(data, symbols + 16)? {
         return None;
     }
-    data.get_mut(end..end + 4)?
-        .copy_from_slice(&NO_SYMBOL.to_le_bytes());
+    let empty = data.get_mut(end..end + 4).filter(|it| *it == [0; 4])?;
+    empty.copy_from_slice(&NO_SYMBOL.to_le_bytes());
     data[linked + 60..linked + 64].copy_from_slice(&(count as u32 + 1).to_le_bytes());
     Some(())
 }
@@ -781,7 +808,7 @@ mod tests {
         // For each part: the number of entries in the table for the linker, and where the names are.
         let read = |file: &str| {
             let data = fs::read(file).unwrap();
-            let places = crate::sign::places_of_slices(&data).unwrap().into_iter();
+            let places = places_of_slices(&data).unwrap().into_iter();
             let read = |place| {
                 let part = &data[place];
                 let (symbols, linked) = symbol_commands(part).unwrap();
@@ -813,6 +840,28 @@ mod tests {
             assert_eq!(read(args[3]), [(2, 0), (2, 0)], "{tool}");
             assert!(fs::metadata(args[3]).unwrap().permissions().readonly());
         }
+
+        // Without the empty bytes, there is no place for the entry, and nothing is written.
+        let mut data = fs::read(&one).unwrap();
+        let linked = symbol_commands(&data).unwrap().1.unwrap();
+        let end = number(&data, linked + 56).unwrap() + 4;
+        data[end..end + 4].copy_from_slice(b"full");
+        fs::write(&one, &data).unwrap();
+        fs::remove_file(&copy).unwrap();
+        for (tool, args) in [
+            ("strip", &["-Sx", &one][..]),
+            ("bitcode_strip", &[&one, "-r", "-o", &copy]),
+        ] {
+            let error = run(tool, &strings(args)).unwrap_err().to_string();
+            assert!(error.starts_with(&one), "{error}");
+            assert!(error.contains("not at a multiple of 8"), "{error}");
+            assert!(fs::read(&one).unwrap() == data && !Path::new(&copy).exists());
+        }
+        // LLVM refuses this one.
+        fs::write(&one, "no program").unwrap();
+        let call = strings(&[&one, "-r", "-o", &copy]);
+        assert_ne!(run("bitcode_strip", &call).unwrap(), 0);
+        assert!(!Path::new(&copy).exists() && !out.join("copy.dylib.part").exists());
     }
 
     #[test]
@@ -843,6 +892,11 @@ mod tests {
         }
         program.extend(numbers(&[2, 1, 0, 3]));
         program.extend(names);
+
+        let mut damaged = program.clone();
+        // A command without a size.
+        damaged[36] = 0;
+        assert_eq!(symbol_commands(&damaged), None);
 
         let mut object = program.clone();
         object[24] = 0;

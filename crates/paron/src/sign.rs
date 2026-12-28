@@ -1111,7 +1111,7 @@ pub fn sign_executable(
 }
 
 /// Write a file again, also one that is read-only, and keep its permissions.
-pub(crate) fn replace(file: &Path, data: &[u8]) -> io::Result<()> {
+fn replace(file: &Path, data: &[u8]) -> io::Result<()> {
     let mut name = file.file_name().unwrap_or_default().to_os_string();
     name.push(".paron");
     let new = file.with_file_name(name);
@@ -1168,6 +1168,11 @@ fn slices(data: &[u8]) -> io::Result<Option<Vec<FatSlice<'_>>>> {
 
 /// Where the slices of a universal binary are, or the whole of another file.
 pub(crate) fn places_of_slices(data: &[u8]) -> io::Result<Vec<Range<usize>>> {
+    const WITH_64_BIT_HEADER: u32 = 0xcafe_babf;
+    if data.len() >= 4 && be32(data, 0) == WITH_64_BIT_HEADER {
+        let message = "a universal binary with a 64-bit header is not supported";
+        return Err(io::Error::new(io::ErrorKind::InvalidData, message));
+    }
     let place = |it: &FatSlice<'_>| it.start..it.start + it.image.len();
     Ok(match slices(data)? {
         Some(slices) => slices.iter().map(place).collect(),
@@ -2510,6 +2515,8 @@ mod tests {
 
         let program = fs::read(&library).unwrap();
         assert_eq!(architectures_of(&program), ["x86_64", "arm64"]);
+        assert_eq!(places_of_slices(&program).unwrap().len(), 2);
+        places_of_slices(&0xcafe_babf_u32.to_be_bytes()).unwrap_err();
         assert_eq!(architectures_of(&code(CPU_TYPE_ARM64)), ["arm64"]);
         assert!(architectures_of(b"\x7fELF and more").is_empty());
 
