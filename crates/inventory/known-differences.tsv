@@ -9,7 +9,6 @@
 *	*	only Paron: entitlements = {}	The signature has an empty list of entitlements, where Xcode writes none. It means the same (issue 196).
 *	Frameworks/*	only Paron: entitlements / application-identifier = *	A framework has the identifier of an app in its entitlements. The system reads only the ones of the app (issue 196).
 *	Assets.car	only Xcode: *subtype 1792*	Xcode adds the icon once more for iPhones with a screen of 1792 pixels. They use the other one (issue 197).
-*	Metadata.appintents/*	*ersion: Xcode = "*", Paron = "99T999"	The version of Xcode, which Paron does not have (docs/LIMITATIONS.md).
 HelloCoreData	Journal.momd/*.omo	only Xcode has this file	Xcode writes the current version once more, in a form that loads faster (docs/LIMITATIONS.md).
 HelloCoreData	_CodeSignature/CodeResources	only Xcode: files* / Journal.momd/*.omo	The signature of the file above.
 HelloAssets	Assets.car	*Image Turned turned.heic universal 2x*	Xcode adds a HEIC picture once more, with fewer colours, for older systems (issue 197).
