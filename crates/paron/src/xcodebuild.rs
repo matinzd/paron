@@ -919,12 +919,13 @@ fn sdk_of_build(
 ) -> Result<&'static str, Failure> {
     let from_project = settings.and_then(|it| it.non_empty("SDKROOT"));
     let sdk = invocation.sdk.as_deref().or(from_project);
-    let sdk = sdk_name(sdk.unwrap_or("iphoneos"));
-    if sdk.starts_with("iphonesimulator") {
+    let sdk = sdk.unwrap_or("iphoneos");
+    let name = sdk_name(sdk);
+    if name.starts_with("iphonesimulator") {
         return Ok("iphonesimulator");
     }
     // `auto` is what a project for more than one platform has.
-    if sdk.starts_with("iphoneos") || sdk == "auto" {
+    if name.starts_with("iphoneos") || name == "auto" {
         return Ok("iphoneos");
     }
     let message = format!("paron builds only for iOS, not for the SDK '{sdk}'");

@@ -710,7 +710,8 @@ fn a_scheme_runs_its_scripts_before_and_after_a_build() {
     std::fs::remove_dir_all(&folder).expect("it is there");
 }
 
-/// The scripts that run do so in Xcode 27.2 too, with the same platform.
+/// The scripts that run do so in Xcode 27.2 too, with the same platform. For `Folder`, Xcode needs an
+/// SDK at that path.
 #[test]
 fn a_script_with_the_settings_of_a_target_for_another_system_does_not_run() {
     let folder = std::env::temp_dir().join(format!("paron_mac_script_{}", std::process::id()));
@@ -848,4 +849,16 @@ fn a_script_with_the_settings_of_a_target_for_another_system_does_not_run() {
         }
     }
     std::fs::remove_dir_all(&folder).expect("it is there");
+}
+
+#[test]
+fn the_error_for_an_sdk_that_is_not_for_ios_has_the_words_of_the_user() {
+    let project = fixtures().join("HelloiOS/HelloiOS.xcodeproj");
+    for sdk in ["MacOSX", "/SDKs/MacOSX.sdk", "/"] {
+        let (code, _, error) =
+            paron(&["check", "-project", project.to_str().unwrap(), "-sdk", sdk]);
+        assert_eq!(code, Some(64), "{error}");
+        let message = format!("paron builds only for iOS, not for the SDK '{sdk}'");
+        assert!(error.contains(&message), "{error}");
+    }
 }
