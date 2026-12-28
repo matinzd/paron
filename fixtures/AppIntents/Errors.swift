@@ -41,3 +41,10 @@ struct ListOfLists: AppIntent {
     static let title: LocalizedStringResource = "List of lists"
     func perform() async throws -> some ReturnsValue<[[String]]> { .result(value: []) }
 }
+
+struct ConstantInDescription: AppIntent {
+    static let title: LocalizedStringResource = "Constant"
+    static let base = "Base"
+    static let description: IntentDescription? = IntentDescription(stringLiteral: base)
+    func perform() async throws -> some IntentResult { .result() }
+}

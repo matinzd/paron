@@ -31,3 +31,21 @@ struct UnusedFlag: AppIntent {
     static let openAppWhenRun = Bool.random()
     func perform() async throws -> some IntentResult { .result() }
 }
+
+struct ListInList: AppIntent {
+    static let title: LocalizedStringResource = "ListInList"
+    static let supportedModes: IntentModes = [[.background], .foreground]
+    func perform() async throws -> some IntentResult { .result() }
+}
+
+struct Union: AppIntent {
+    static let title: LocalizedStringResource = "Union"
+    static let supportedModes: IntentModes = IntentModes.background.union(.foreground)
+    func perform() async throws -> some IntentResult { .result() }
+}
+
+struct UnionInList: AppIntent {
+    static let title: LocalizedStringResource = "UnionInList"
+    static let supportedModes: IntentModes = [IntentModes.background.union(.foreground)]
+    func perform() async throws -> some IntentResult { .result() }
+}

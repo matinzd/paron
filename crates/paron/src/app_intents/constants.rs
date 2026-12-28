@@ -213,6 +213,11 @@ impl<'a> Constant<'a> {
         (self.kind() == "InitCall").then(|| text(&self.0["value"], "type"))
     }
 
+    /// Whether the value comes from an initializer or from a method of another value.
+    pub(super) fn is_made(self) -> bool {
+        matches!(self.kind(), "InitCall" | "MemberFunctionCall")
+    }
+
     /// The arguments of a call that the code gives a value.
     pub(super) fn arguments(self) -> impl Iterator<Item = (&'a str, Self)> {
         arguments(&self.0["value"])

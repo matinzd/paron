@@ -114,7 +114,9 @@ pub(super) fn describe(it: Type<'_>, target: Target<'_>) -> Result<(String, Valu
         out["systemProtocols"] = json!([CONTINUES_IN_APP]);
     }
     let description = it.property("description");
-    if let Some(description) = description.filter(|it| !it.value().is_nil()) {
+    // Apple's tool leaves out a description that is the name of a constant, too.
+    let is_there = |it: &Property<'_>| !it.value().is_nil() && it.value().member().is_none();
+    if let Some(description) = description.filter(is_there) {
         out["descriptionMetadata"] = description.read(description_of_intent)?;
     }
     add_result(&mut out, it)?;
@@ -131,7 +133,7 @@ fn modes(value: Constant<'_>) -> Result<u8, Problem> {
     if let Some(elements) = value.elements() {
         let mut all = 0;
         for one in elements {
-            if one.made_type().is_some() {
+            if one.is_made() || one.elements().is_some() {
                 return wrong("Unknown value in 'supportedModes'");
             }
             let mode = modes(one)?;
@@ -143,7 +145,7 @@ fn modes(value: Constant<'_>) -> Result<u8, Problem> {
         }
         return Ok(if all == 0 { BACKGROUND } else { all });
     }
-    if value.made_type().is_some() {
+    if value.is_made() {
         return wrong("Property 'supportedModes' requires an 'IntentModes' literal");
     }
     let value = value.known("supportedModes")?;
@@ -187,7 +189,7 @@ fn description_of_intent(value: Constant<'_>) -> Result<Value, Problem> {
     let mut out = json!({ "searchKeywords": [] });
     for (label, value) in value.arguments() {
         match label {
-            "" => out["descriptionText"] = value.localized()?,
+            "" | "stringLiteral" => out["descriptionText"] = value.localized()?,
             "categoryName" => out["categoryName"] = json!({ "title": value.localized()? }),
             "resultValueName" => out["resultValueName"] = value.localized()?,
             "searchKeywords" => {
@@ -499,7 +501,7 @@ fn major_and_minor(version: &str) -> Option<(u32, u32)> {
 
 /// Whether the oldest iOS of the app does not have a type.
 fn is_newer(introduced: Option<&str>, minimum_os: &str) -> bool {
-    // Apple's tool compares versions as decimal numbers: 17.10 is 17.1, and with 16.6.1 no type is
+    // Apple's tool compares the two as decimal numbers: 17.10 is 17.1, and with 16.6.1 no type is
     // newer.
     let number = |it: &str| it.parse::<f64>().ok();
     let major = minimum_os.split('.').next().and_then(number);
@@ -509,8 +511,10 @@ fn is_newer(introduced: Option<&str>, minimum_os: &str) -> bool {
     } else {
         number(minimum_os)
     };
+    // From 17.2 on, which is before 17.10 here, no type is newer.
+    let has_all = major_and_minor(minimum_os) >= Some((17, 2));
     match (introduced.and_then(number), minimum) {
-        (Some(introduced), Some(minimum)) => minimum < 17.2 && introduced > minimum,
+        (Some(introduced), Some(minimum)) => !has_all && introduced > minimum,
         _ => false,
     }
 }

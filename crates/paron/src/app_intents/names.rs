@@ -48,19 +48,20 @@ fn capitalized(word: &str) -> String {
     let mut out = String::new();
     let mut is_first = true;
     for letter in word.chars() {
-        if is_first {
-            // The capital of `ß` is `Ss` here, and the one of `ǆ` is `ǅ`.
-            let mut capital = letter.to_uppercase();
-            out.extend(capital.next().map(|it| match it {
-                'Ǆ' => 'ǅ',
-                'Ǉ' => 'ǈ',
-                'Ǌ' => 'ǋ',
-                'Ǳ' => 'ǲ',
-                other => other,
-            }));
-            out.extend(capital.flat_map(char::to_lowercase));
-        } else {
-            out.extend(letter.to_lowercase());
+        match letter {
+            _ if !is_first => out.extend(letter.to_lowercase()),
+            _ if letter.is_uppercase() => out.push(letter),
+            'ǆ' => out.push('ǅ'),
+            'ǉ' => out.push('ǈ'),
+            'ǌ' => out.push('ǋ'),
+            'ǳ' => out.push('ǲ'),
+            'ŉ' => out.push_str("ʼN"),
+            _ => {
+                // The capital of `ß` is `Ss` here.
+                let mut capital = letter.to_uppercase();
+                out.extend(capital.next());
+                out.extend(capital.flat_map(char::to_lowercase));
+            }
         }
         is_first = !letter.is_alphabetic();
     }

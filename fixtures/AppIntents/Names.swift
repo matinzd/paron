@@ -49,5 +49,16 @@ struct Names: AppIntent {
     @Parameter var ﬁrstName: Int
     @Parameter var ǆa: Int
     @Parameter var __: Int
+    @Parameter var Ǆa: Int
+    @Parameter var ǆaǇb: Int
+    @Parameter var ŉame: Int
+    @Parameter var a_ŉ: Int
+    func perform() async throws -> some IntentResult { .result() }
+}
+
+struct SharedDescription: AppIntent {
+    static let title: LocalizedStringResource = "Shared description"
+    static let shared = IntentDescription("Shared")
+    static let description: IntentDescription? = shared
     func perform() async throws -> some IntentResult { .result() }
 }

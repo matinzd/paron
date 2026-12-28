@@ -4,4 +4,5 @@ Errors.swift:23: error: AppIntents only supports 'bundle: .main' or 'bundle: Bun
 Errors.swift:29: error: The property 'description' must be static, have a compile-time constant value, and cannot be computed or dynamic
 Errors.swift:35: error: The property 'authenticationPolicy' must be static, have a compile-time constant value, and cannot be computed or dynamic
 Errors.swift:40: error: Nested collections cannot be used in ReturnsValue
+Errors.swift:48: error: 'LocalizedStringResource' must be initialized with a call to its initializer or a string literal
 Errors.swift:7: error: 'LocalizedStringResource' must be initialized with a call to its initializer or a string literal

@@ -2,4 +2,7 @@ ModeErrors.swift:12: error: Unknown value in 'supportedModes'
 ModeErrors.swift:18: error: The property 'supportedModes' must be static, have a compile-time constant value, and cannot be computed or dynamic
 ModeErrors.swift:24: error: Distinct foreground values cannot be combined in 'supportedModes'
 ModeErrors.swift:31: error: Expected a boolean true/false literal value
+ModeErrors.swift:37: error: Unknown value in 'supportedModes'
+ModeErrors.swift:43: error: Property 'supportedModes' requires an 'IntentModes' literal
+ModeErrors.swift:49: error: Unknown value in 'supportedModes'
 ModeErrors.swift:6: error: Property 'supportedModes' requires an 'IntentModes' literal
