@@ -206,8 +206,9 @@ A scheme can have scripts before and after its build and its archive. `paron` ru
   `-showBuildSettings` shows them, so fewer than with Xcode: `PROJECT_DERIVED_FILE_DIR` is not there,
   and the tools of Xcode are not at the front of `PATH`. They are read one time, before the first
   script. For a target that is not for iOS, `PLATFORM_DIR` is not there, and `SDK_NAME` and
-  `SDK_VERSION` are there only if the project says the version. A target that is not there gives no settings, with a warning. So does a project that is not
-  in the project or workspace that this opens. `SCHEME_NAME`,
+  `SDK_VERSION` are there only if the project or `-sdk` says the version. A target for more than one
+  system has the settings for iOS. A target that is not there gives no settings, with a warning. So
+  does a project that is not in the project or workspace that this opens. `SCHEME_NAME`,
   `SCHEME_ACTION_NAME`, `WORKSPACE_PATH` and, after an archive, `ARCHIVE_PATH` and its folders are
   there too. The variables about the device, such as `DEVICE_NAME`, are not.
 * **Shell.** `/bin/sh`, or the one that the scheme names, also with arguments. A first line such as
@@ -219,6 +220,9 @@ The scripts of the other actions, such as Run and Test, do not run.
 
 If no target of a scheme is for running, such as in a scheme for tests, `paron` builds the first one of
 its targets. Xcode stops.
+
+For a target or an SDK that is not for iOS, `paron build` stops before the scripts. It also stops with
+`-destination 'platform=macOS'`, where Xcode builds an app for iOS that can run on a Mac.
 
 If your own user has a scheme with the same name as a shared one, the first one in the list of your
 user (`xcschememanagement.plist`) counts, as with Xcode. If the list does not say it, `paron` takes

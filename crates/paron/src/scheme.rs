@@ -93,6 +93,8 @@ pub struct BuildEntry {
     pub build_for_running: bool,
     /// Whether the entry is built for an archive.
     pub build_for_archiving: bool,
+    /// Whether any action builds the entry.
+    pub is_built: bool,
     /// A configuration named on the entry itself, overriding the action's.
     pub configuration: Option<String>,
 }
@@ -202,7 +204,11 @@ fn place_in(list: &Plist, name: &str, owner: Owner) -> Option<u64> {
     let place = match get(&get(&get(list, "SchemeUserState")?, &key)?, "orderHint")? {
         Plist::Bool(is_second) => i128::from(is_second),
         Plist::Scalar(Scalar::Integer, place) => place.parse().ok()?,
-        Plist::Scalar(Scalar::Real, place) => place.parse::<f64>().ok()?.floor() as i128,
+        Plist::Scalar(Scalar::Real, place) => match place.parse::<f64>().ok()? {
+            // Each one is -1 to Xcode.
+            place if place < 0.0 => -1,
+            place => place as i128,
+        },
         _ => return None,
     };
     // A negative one is after all others, because Xcode reads it as a number without a sign.
@@ -303,10 +309,18 @@ pub fn parse(text: &str, name: &str) -> Result<Scheme, String> {
 
 fn entry_of(entry: &Element) -> Option<BuildEntry> {
     let is_built_for = |action| entry.attribute(action) != Some("NO");
+    let actions = [
+        "buildForRunning",
+        "buildForTesting",
+        "buildForProfiling",
+        "buildForArchiving",
+        "buildForAnalyzing",
+    ];
     Some(BuildEntry {
         buildable: buildable_in(entry)?,
         build_for_running: is_built_for("buildForRunning"),
         build_for_archiving: is_built_for("buildForArchiving"),
+        is_built: actions.into_iter().any(is_built_for),
         configuration: entry.attribute("buildConfiguration").map(str::to_string),
     })
 }
@@ -646,6 +660,11 @@ mod tests {
             (
                 Some("<real>-0.5</real>"),
                 Some("<integer>1</integer>"),
+                "shared",
+            ),
+            (
+                Some("<real>-2.5</real>"),
+                Some("<integer>-2</integer>"),
                 "shared",
             ),
             (Some("<true/>"), Some("<integer>2</integer>"), "own"),

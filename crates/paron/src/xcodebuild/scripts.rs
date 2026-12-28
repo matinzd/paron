@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use super::{Action, projects_of, scope_of};
-use super::{EXIT_FAILED, Failure, Invocation, absolute, configuration_of_other};
+use super::{EXIT_FAILED, Failure, Invocation, absolute, configuration_in};
 use crate::pbxproj::PbxProject;
 use crate::scheme::{Buildable, Script, Scripts};
 use crate::standin::signing::PrivateFile;
@@ -184,14 +184,29 @@ fn variables(
     Ok(variables)
 }
 
+/// The projects of the invocation: the ones of its workspace, or the one that it names.
+fn first_projects(invocation: &Invocation) -> Vec<PathBuf> {
+    let of_workspace = invocation.workspace.as_deref().map(projects_of);
+    match of_workspace {
+        Some(Ok((_, projects))) => projects,
+        _ => vec![invocation.project_folder().to_path_buf()],
+    }
+}
+
+/// Whether Xcode opens this project.
+pub(super) fn is_opened(project: &Path, invocation: &Invocation) -> bool {
+    let Ok(project) = project.canonicalize() else {
+        return false;
+    };
+    let mut first = first_projects(invocation).into_iter();
+    first.any(|it| it.canonicalize().is_ok_and(|it| it == project))
+        || opened_projects(invocation).contains_key(&project)
+}
+
 /// The projects that Xcode opens, by their real path: those of the invocation, and each one that a
 /// file of them names.
 fn opened_projects(invocation: &Invocation) -> BTreeMap<PathBuf, PbxProject> {
-    let of_workspace = invocation.workspace.as_deref().map(projects_of);
-    let mut waiting = match of_workspace {
-        Some(Ok((_, projects))) => projects,
-        _ => vec![invocation.project_folder().to_path_buf()],
-    };
+    let mut waiting = first_projects(invocation);
     let mut opened = BTreeMap::new();
     while let Some(path) = waiting.pop() {
         let Ok(real) = path.canonicalize() else {
@@ -232,7 +247,7 @@ fn settings(
         let name = buildable.written_name();
         return Ok(Settings::Missing(format!("target '{name}'")));
     };
-    let configuration = &configuration_of_other(project, invocation);
+    let configuration = &configuration_in(project, invocation);
     let (mut scope, folders) = scope_of(project, &folder, target, configuration, invocation, true)?;
     let resolve = |scope: &_| {
         let settings = project.resolve_settings_in(target, configuration, scope);

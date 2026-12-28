@@ -475,7 +475,10 @@ fn a_scheme_runs_its_scripts_before_and_after() {
         ("BlueprintIdentifier = \"GONE\"", "HelloiOS"),
         (made, "Gen"),
     ] {
-        let new = format!("<BuildActionEntry><BuildableReference {before}/></BuildActionEntry>");
+        let new = format!(
+            "<BuildActionEntry><BuildableReference {before} \
+             ReferencedContainer = \"container:HelloiOS.xcodeproj\"/></BuildActionEntry>"
+        );
         let new = text.replace("<BuildActionEntry>", &format!("{new}<BuildActionEntry>"));
         std::fs::write(&scheme, new).expect("a scheme");
         let (code, _, text) = run("-showBuildSettings", "Good");
@@ -485,7 +488,10 @@ fn a_scheme_runs_its_scripts_before_and_after() {
             "{text}"
         );
     }
-    // The target or its project is not there, or nothing is for an archive. No script runs.
+    // The target or its project is not there, or nothing is for the action. No script runs.
+    let for_nothing = "<BuildActionEntry buildForRunning = \"NO\" buildForTesting = \"NO\" \
+                       buildForProfiling = \"NO\" buildForArchiving = \"NO\" \
+                       buildForAnalyzing = \"NO\">";
     let gone = "<BuildActionEntry><BuildableReference BlueprintName = \"Gone\"";
     let entry_of =
         |project| format!("{name} ReferencedContainer = \"container:{project}.xcodeproj\"");
@@ -505,6 +511,7 @@ fn a_scheme_runs_its_scripts_before_and_after() {
             "archive",
             "archive",
         ),
+        ("<BuildActionEntry>", for_nothing, "clean", "clean"),
     ] {
         assert!(text.contains(old), "{old}");
         std::fs::write(&scheme, text.replace(old, new)).expect("a scheme");
@@ -882,5 +889,35 @@ fn a_wrong_use_of_the_sdk_commands_shows_how_to_use_them() {
         let (code, _, error) = paron(arguments);
         assert_eq!(code, Some(2), "{arguments:?}");
         assert!(error.starts_with("usage: paron sdk"), "{error}");
+    }
+}
+
+/// The codes are the ones of Xcode 27.2.
+#[test]
+fn an_unknown_target_or_sdk_stops_a_clean() {
+    let project = fixtures().join("HelloiOS/HelloiOS.xcodeproj");
+    let folder = std::env::temp_dir().join(format!("paron_clean_{}", std::process::id()));
+    for (arguments, code, message) in [
+        (&["-target", "Nope"][..], 65, "'Nope'"),
+        (&["-scheme", "Nope"], 65, "'Nope'"),
+        (
+            &["-sdk", "/nowhere/No.sdk"],
+            64,
+            "SDK \"/nowhere/No.sdk\" cannot be located.",
+        ),
+        (&["-target", "HelloiOS"], 0, ""),
+        (&[], 0, ""),
+    ] {
+        let output = Command::new(binary())
+            .args(["xcodebuild", "clean", "-project"])
+            .arg(&project)
+            .arg("-derivedDataPath")
+            .arg(&folder)
+            .args(arguments)
+            .output()
+            .expect("runs");
+        let error = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(code), "{arguments:?}: {error}");
+        assert!(error.contains(message), "{error}");
     }
 }
