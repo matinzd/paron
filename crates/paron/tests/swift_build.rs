@@ -397,7 +397,10 @@ fn with_engine(script: &str, folder: &Path) -> Command {
 fn the_scripts_of_a_scheme_know_how_the_build_ended() {
     use std::io::Write;
 
-    if !is_ready() {
+    let sdk = paron::ios::IosSdk::discover_simulator(None);
+    let swift = paron::swift::Toolchain::default();
+    if sdk.is_none_or(|sdk| paron::swift::check_version(&swift, &sdk).is_err()) {
+        eprintln!("skipping: no SDK of the simulator, or no Swift that reads it");
         return;
     }
     let folder = temporary("scripts");

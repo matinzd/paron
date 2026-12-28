@@ -211,8 +211,9 @@ These do not run, with a warning:
 * A script with the settings of a target that is not an entry of the scheme, or that is in another
   project than the first entry.
 * A script with the settings of a target for another system. Its `SDKROOT` is for that system, such as
-  `macosx`, whatever `-sdk` and `-destination` say. Or neither the target nor `-sdk` names iOS. Xcode
-  runs such a script with the settings of the other system, or with those of iOS if there is `-sdk`.
+  `macosx`, whatever the command says. Or its `SDKROOT` and `SUPPORTED_PLATFORMS` do not name iOS, and
+  there is no `-sdk` or `SDKROOT=` in the command. Xcode runs such a script with the settings of the
+  other system, or with those of iOS if there is one of these two options.
 * A script for a shell that is not on this computer, such as `/bin/zsh` on some Linux systems, or for
   a shell with arguments. Also an email.
 

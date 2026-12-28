@@ -14,7 +14,7 @@ use crate::pbxproj::PbxProject;
 use crate::scheme::{Script, Scripts};
 use crate::settings::ResolvedSettings;
 use crate::standin::signing::PrivateFile;
-use crate::swift_build::other_system;
+use crate::swift_build::{other_system, sdk_name};
 
 /// A script, and what it gets beside the environment of this process.
 pub(super) struct Ready {
@@ -152,7 +152,7 @@ fn is_for_ios(settings: &ResolvedSettings, invocation: &Invocation) -> bool {
     let supported = settings.list("SUPPORTED_PLATFORMS");
     invocation.has_sdk_option
         || supported.iter().any(|it| it.starts_with("iphone"))
-        || supported.is_empty() && !settings.text("SDKROOT").is_empty()
+        || sdk_name(settings.text("SDKROOT")).starts_with("iphone")
 }
 
 /// Run the scripts before the build in their order. One that fails does not stop the next ones.

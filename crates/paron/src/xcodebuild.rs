@@ -17,6 +17,7 @@ use crate::ios::IosSdk;
 use crate::pbxproj::PbxProject;
 use crate::scheme::Scheme;
 use crate::settings::{ResolvedSettings, Scope};
+use crate::swift_build::sdk_name;
 
 mod scripts;
 mod xcode;
@@ -918,7 +919,7 @@ fn sdk_of_build(
 ) -> Result<&'static str, Failure> {
     let from_project = settings.and_then(|it| it.non_empty("SDKROOT"));
     let sdk = invocation.sdk.as_deref().or(from_project);
-    let sdk = sdk.unwrap_or("iphoneos").to_ascii_lowercase();
+    let sdk = sdk_name(sdk.unwrap_or("iphoneos"));
     if sdk.starts_with("iphonesimulator") {
         return Ok("iphonesimulator");
     }

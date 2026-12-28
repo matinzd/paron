@@ -729,6 +729,9 @@ fn a_script_with_the_settings_of_a_target_for_another_system_does_not_run() {
                       \"SDKROOT[sdk=iphonesimulator*]\" = iphonesimulator;";
     let targets = [
         ("Phone", "SDKROOT = iphoneos;"),
+        ("Folder", "SDKROOT = \"/SDKs/iPhoneOS27.2.sdk\";"),
+        ("Auto", "SDKROOT = auto;"),
+        ("Driver", "SDKROOT = driverkit;"),
         ("Mac", "SDKROOT = macosx;"),
         (
             "Many",
@@ -742,7 +745,7 @@ fn a_script_with_the_settings_of_a_target_for_another_system_does_not_run() {
         ("Conditions", conditions),
     ];
     let text = format!(
-        "{{ objects = {{ P = {{isa = PBXProject; mainGroup = G; targets = (Phone, Mac, Many, None, Listed, Conditions); \
+        "{{ objects = {{ P = {{isa = PBXProject; mainGroup = G; targets = (Phone, Folder, Auto, Driver, Mac, Many, None, Listed, Conditions); \
          buildConfigurationList = LP; }}; G = {{isa = PBXGroup; children = (); }}; \
          LP = {{isa = XCConfigurationList; buildConfigurations = (CP); }}; \
          CP = {{isa = XCBuildConfiguration; name = Debug; buildSettings = {{}}; }}; {} }}; \
@@ -779,22 +782,40 @@ fn a_script_with_the_settings_of_a_target_for_another_system_does_not_run() {
     );
     std::fs::write(schemes.join("Mixed.xcscheme"), text).expect("a scheme");
     for (options, expected) in [
-        (&[][..], &["Phone", "Listed"][..]),
+        (&[][..], &["Phone", "Folder", "Listed"][..]),
         (
             &["-destination", "generic/platform=iOS Simulator"],
-            &["Phone", "Listed"],
+            &["Phone", "Folder", "Listed"],
         ),
         (
             &["-destination", "generic/platform=iOS"],
-            &["Phone", "Listed"],
+            &["Phone", "Folder", "Listed"],
         ),
         (
             &["-sdk", "iphonesimulator"],
-            &["Phone", "Many", "None", "Listed", "Conditions"],
+            &[
+                "Phone",
+                "Folder",
+                "Auto",
+                "Driver",
+                "Many",
+                "None",
+                "Listed",
+                "Conditions",
+            ],
         ),
         (
             &["SDKROOT=iphoneos"],
-            &["Phone", "Many", "None", "Listed", "Conditions"],
+            &[
+                "Phone",
+                "Folder",
+                "Auto",
+                "Driver",
+                "Many",
+                "None",
+                "Listed",
+                "Conditions",
+            ],
         ),
     ] {
         let is_simulator = options
