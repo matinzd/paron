@@ -21,7 +21,7 @@ curl -s https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer | openssl x
 curl -s https://www.apple.com/appleca/AppleIncRootCertificate.cer | openssl x509 -inform DER >> chain.pem
 ```
 
-The build prints a warning when the certificate that issued yours is not in the file.
+The build prints a warning when the certificate that issued yours is not in the file. It stops before it compiles anything when it cannot read one of the three files.
 
 > [!NOTE]
 > **This is for Linux**

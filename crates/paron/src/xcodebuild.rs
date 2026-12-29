@@ -834,6 +834,35 @@ fn sign_options(
     }
 }
 
+/// A setting can turn the signature off.
+fn is_signed(settings: Option<&ResolvedSettings>) -> bool {
+    settings.and_then(|it| it.non_empty("CODE_SIGNING_ALLOWED")) != Some("NO")
+}
+
+/// The files to sign with that cannot be read, each one line. The signature is the last step of a
+/// build, which is late to find out.
+fn unreadable_signing_files(
+    invocation: &Invocation,
+    signing: &crate::sign::SignOptions,
+) -> Vec<String> {
+    let identity = match invocation.identity {
+        Some(_) => "--identity",
+        None => "PARON_IDENTITY",
+    };
+    let files = [
+        (identity, signing.identity.as_ref().map(|it| &it.p12)),
+        ("--profile", signing.profile.as_ref()),
+        ("--certificate-chain", signing.certificate_chain.as_ref()),
+    ];
+    let problem = |(option, file): (&str, Option<&PathBuf>)| {
+        let file = file?;
+        let error = std::fs::read(file).err()?;
+        let file = file.display();
+        Some(format!("cannot read the file of {option}, {file}: {error}"))
+    };
+    files.into_iter().filter_map(problem).collect()
+}
+
 /// The targets of the scheme that are `wanted`, each with its project.
 fn targets_of_scheme(
     invocation: &Invocation,
@@ -971,8 +1000,13 @@ fn perform_build(
     // They can write files that the build needs, also its settings.
     scripts::run_before(&scripts, invocation)?;
     let outcome = with_request(project, invocation, |request, settings| {
-        let is_signed = settings.and_then(|it| it.non_empty("CODE_SIGNING_ALLOWED")) != Some("NO");
-        if !request.simulator && request.signing.identity.is_none() && is_signed {
+        if is_signed(settings) {
+            let unreadable = unreadable_signing_files(invocation, request.signing);
+            if !unreadable.is_empty() {
+                return Err(unreadable.join("\n"));
+            }
+        }
+        if !request.simulator && request.signing.identity.is_none() && is_signed(settings) {
             eprintln!(
                 "paron: warning: no identity to sign with: a device does not start the app. Give \
                  one with --identity"
@@ -1030,10 +1064,14 @@ fn checked(args: &[String]) -> Result<(String, crate::swift_build::Report), Fail
         warnings.push(warning.to_string());
     }
     warnings.extend(scripts.into_iter().flat_map(|it| it.warnings));
-    with_request(&project, &invocation, |request, _| {
+    with_request(&project, &invocation, |request, settings| {
         let names: Vec<&str> = request.targets.iter().map(|(_, it)| it.as_str()).collect();
         let title = format!("{} ({})", names.join(", "), request.configuration);
         let mut report = crate::swift_build::examine(request);
+        if is_signed(settings) {
+            let unreadable = unreadable_signing_files(&invocation, request.signing);
+            report.errors.splice(..0, unreadable);
+        }
         report
             .warnings
             .splice(..0, invocation.warnings.iter().cloned().chain(warnings));

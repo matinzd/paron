@@ -254,6 +254,54 @@ fn a_build_without_swift_build_says_what_is_missing() {
     assert!(error.contains("/nowhere has no Swift Build"), "{error}");
 }
 
+/// The end of a build is late for this: the signature is its last step.
+#[test]
+fn a_signing_file_that_is_not_there_stops_a_build_before_it_starts() {
+    let project = fixtures().join("HelloResources/HelloResources.xcodeproj");
+    let there = project.join("project.pbxproj");
+    let build = |identity: &str, arguments: &[&Path], more: &[&str]| {
+        let output = Command::new(binary())
+            .args(["xcodebuild", "-sdk", "iphoneos", "-project"])
+            .arg(&project)
+            .args(arguments)
+            .args(more)
+            .env("PARON_IDENTITY", identity)
+            .env("PARON_SWIFT_BUILD", "/nowhere")
+            .output()
+            .expect("runs");
+        (
+            output.status.code(),
+            String::from_utf8(output.stderr).unwrap(),
+        )
+    };
+    let options = |chain: &'static str| {
+        let names = ["--profile", there.to_str().unwrap(), "--certificate-chain"];
+        [names[0], names[1], names[2], chain].map(Path::new)
+    };
+
+    let identity = format!("{}:secret", there.display());
+    let (code, errors) = build(&identity, &options("no/chain.pem"), &[]);
+    assert_eq!(code, Some(65), "{errors}");
+    let first = "xcodebuild: error: cannot read the file of --certificate-chain, no/chain.pem: No \
+                 such file or directory (os error 2)\n** BUILD FAILED **\n";
+    assert_eq!(errors, first);
+
+    // All of them at once, and never a password.
+    let (_, errors) = build("no/me.p12:secret", &options("no/chain.pem"), &[]);
+    let start = "xcodebuild: error: cannot read the file of PARON_IDENTITY, no/me.p12: ";
+    assert!(errors.starts_with(start), "{errors}");
+    assert!(
+        errors.contains("--certificate-chain, no/chain.pem"),
+        "{errors}"
+    );
+    assert!(!errors.contains("secret"), "{errors}");
+
+    // A build that does not sign does not need them.
+    let unsigned = ["CODE_SIGNING_ALLOWED=NO"];
+    let (_, errors) = build("no/me.p12:secret", &options("no/chain.pem"), &unsigned);
+    assert!(!errors.contains("cannot read the file of"), "{errors}");
+}
+
 /// The settings as `paron` itself reads them, also on a Mac.
 fn own_settings(project: &Path, arguments: &[&str]) -> (Option<i32>, String, String) {
     let output = Command::new(binary())

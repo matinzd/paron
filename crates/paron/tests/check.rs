@@ -274,6 +274,18 @@ fn a_workspace_is_checked_by_its_scheme() {
 }
 
 #[test]
+fn a_signing_file_that_is_not_there_stops_a_build() {
+    let project = fixtures().join("HelloResources/HelloResources.xcodeproj");
+    let options = ["-sdk", "iphoneos", "--profile", "no/me.mobileprovision"];
+    let named = ["-project", project.to_str().unwrap()];
+    let (code, report, errors) = check(&[&named[..], &options].concat());
+    assert_eq!(code, Some(65), "{errors}");
+    let expected = "cannot read the file of --profile, no/me.mobileprovision: No such file or \
+                    directory (os error 2)";
+    assert_eq!(items(&report, STOPS), [expected]);
+}
+
+#[test]
 fn only_a_build_or_an_archive_can_be_checked() {
     let project = fixtures().join("HelloiOS/HelloiOS.xcodeproj");
     let project = project.to_str().unwrap();
