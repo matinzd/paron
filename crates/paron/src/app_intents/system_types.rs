@@ -69,13 +69,7 @@ impl SystemType {
             Self::File => ("intents", 12),
             Self::PaymentMethod => ("intents", 13),
             Self::Money => ("intents", 14),
-            Self::Duration => return codable("Swift.Duration", "s8DurationV"),
-            Self::PersonName => {
-                return codable(
-                    "Foundation.PersonNameComponents",
-                    "10Foundation20PersonNameComponentsV",
-                );
-            }
+            Self::Duration | Self::PersonName => return self.codable(),
             Self::Measurement(kind) => {
                 return json!({ "measurement": { "wrapper": { "unitType": kind } } });
             }
@@ -83,7 +77,7 @@ impl SystemType {
                 return json!({ "entity": { "wrapper": {
                     "system": {
                         "bundleIdentifier": bundle,
-                        "contentTypeIdentifier": format!("com.apple.{name}"),
+                        "contentTypeIdentifier": self.content_type(),
                     },
                     "typeName": format!("{name}Entity"),
                 } } });
@@ -112,25 +106,43 @@ impl SystemType {
             Self::Money | Self::PaymentMethod | Self::Person | Self::File | Self::Described { .. }
         )
     }
-}
 
-/// A type that the system reads and writes by itself since the versions of 2025.
-fn codable(name: &str, mangled_name: &str) -> Value {
-    let short_name = name.rsplit('.').next().unwrap_or(name);
-    let systems = ["IOS", "MACOS", "TVOS", "VISIONOS", "WATCHOS"];
-    let systems: serde_json::Map<_, _> = systems
-        .map(|it| {
-            let version = json!({ "introducedVersion": "26.0" });
-            (format!("LNPlatformName{it}"), version)
-        })
-        .into_iter()
-        .collect();
-    json!({ "entity": { "wrapper": {
-        "codable": {
-            "availabilityAnnotations": systems,
-            "contentTypeIdentifier": format!("com.apple.Foundation.{short_name}"),
-            "mangledTypeName": mangled_name,
-        },
-        "typeName": name,
-    } } })
+    /// The kind of data that the system makes from a value of an entity or of a type that it reads and
+    /// writes by itself.
+    pub(super) fn content_type(self) -> Option<String> {
+        match self {
+            Self::Duration => Some("com.apple.Foundation.Duration".into()),
+            Self::PersonName => Some("com.apple.Foundation.PersonNameComponents".into()),
+            Self::Described { name, .. } => Some(format!("com.apple.{name}")),
+            _ => None,
+        }
+    }
+
+    /// A type that the system reads and writes by itself since the versions of 2025.
+    fn codable(self) -> Value {
+        let (name, mangled_name) = if matches!(self, Self::Duration) {
+            ("Swift.Duration", "s8DurationV")
+        } else {
+            (
+                "Foundation.PersonNameComponents",
+                "10Foundation20PersonNameComponentsV",
+            )
+        };
+        let systems = ["IOS", "MACOS", "TVOS", "VISIONOS", "WATCHOS"];
+        let systems: serde_json::Map<_, _> = systems
+            .map(|it| {
+                let version = json!({ "introducedVersion": "26.0" });
+                (format!("LNPlatformName{it}"), version)
+            })
+            .into_iter()
+            .collect();
+        json!({ "entity": { "wrapper": {
+            "codable": {
+                "availabilityAnnotations": systems,
+                "contentTypeIdentifier": self.content_type(),
+                "mangledTypeName": mangled_name,
+            },
+            "typeName": name,
+        } } })
+    }
 }

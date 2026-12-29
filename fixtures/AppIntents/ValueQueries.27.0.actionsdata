@@ -1,0 +1,3146 @@
+{
+  "actions" : {
+
+  },
+  "assistantEntities" : [
+
+  ],
+  "assistantIntentNegativePhrases" : [
+
+  ],
+  "assistantIntents" : [
+
+  ],
+  "autoShortcuts" : [
+
+  ],
+  "entities" : {
+    "FromDuration" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "m.FromDurationQuery",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Duration"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.FromDuration",
+      "mangledTypeName" : "1m12FromDurationV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "transferableContentTypes" : {
+        "exportableTypes" : [
+
+        ],
+        "importableTypes" : [
+          {
+            "contentType" : "com.apple.Foundation.Duration"
+          }
+        ]
+      },
+      "transient" : false,
+      "typeName" : "FromDuration",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromFile" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "m.FromFileQuery",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "File"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.FromFile",
+      "mangledTypeName" : "1m8FromFileV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "transferableContentTypes" : {
+        "exportableTypes" : [
+
+        ],
+        "importableTypes" : [
+
+        ]
+      },
+      "transient" : false,
+      "typeName" : "FromFile",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromLength" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "m.FromLengthQuery",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Length"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.FromLength",
+      "mangledTypeName" : "1m10FromLengthV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "transferableContentTypes" : {
+        "exportableTypes" : [
+
+        ],
+        "importableTypes" : [
+
+        ]
+      },
+      "transient" : false,
+      "typeName" : "FromLength",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromLink" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "m.FromLinkQuery",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Link"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.FromLink",
+      "mangledTypeName" : "1m8FromLinkV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "transferableContentTypes" : {
+        "exportableTypes" : [
+
+        ],
+        "importableTypes" : [
+          {
+            "contentType" : "public.url"
+          }
+        ]
+      },
+      "transient" : false,
+      "typeName" : "FromLink",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromMoney" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "m.FromMoneyQuery",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Money"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.FromMoney",
+      "mangledTypeName" : "1m9FromMoneyV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "transferableContentTypes" : {
+        "exportableTypes" : [
+
+        ],
+        "importableTypes" : [
+
+        ]
+      },
+      "transient" : false,
+      "typeName" : "FromMoney",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromNumber" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "m.FromNumberQuery",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Number"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.FromNumber",
+      "mangledTypeName" : "1m10FromNumberV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "transferableContentTypes" : {
+        "exportableTypes" : [
+
+        ],
+        "importableTypes" : [
+
+        ]
+      },
+      "transient" : false,
+      "typeName" : "FromNumber",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromPayment" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "m.FromPaymentQuery",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Payment"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.FromPayment",
+      "mangledTypeName" : "1m11FromPaymentV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "transferableContentTypes" : {
+        "exportableTypes" : [
+
+        ],
+        "importableTypes" : [
+
+        ]
+      },
+      "transient" : false,
+      "typeName" : "FromPayment",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromPerhapsText" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "m.FromPerhapsTextQuery",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "PerhapsText"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.FromPerhapsText",
+      "mangledTypeName" : "1m15FromPerhapsTextV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "transferableContentTypes" : {
+        "exportableTypes" : [
+
+        ],
+        "importableTypes" : [
+          {
+            "contentType" : "public.utf8-plain-text"
+          }
+        ]
+      },
+      "transient" : false,
+      "typeName" : "FromPerhapsText",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromPerson" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "m.FromPersonQuery",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Person"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.FromPerson",
+      "mangledTypeName" : "1m10FromPersonV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "transferableContentTypes" : {
+        "exportableTypes" : [
+
+        ],
+        "importableTypes" : [
+          {
+            "contentType" : "com.apple.appintents.IntentPerson"
+          }
+        ]
+      },
+      "transient" : false,
+      "typeName" : "FromPerson",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromPersonName" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "m.FromPersonNameQuery",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "PersonName"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.FromPersonName",
+      "mangledTypeName" : "1m14FromPersonNameV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "transferableContentTypes" : {
+        "exportableTypes" : [
+
+        ],
+        "importableTypes" : [
+          {
+            "contentType" : "com.apple.Foundation.PersonNameComponents"
+          }
+        ]
+      },
+      "transient" : false,
+      "typeName" : "FromPersonName",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromPersons" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "m.FromPersonsQuery",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Persons"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.FromPersons",
+      "mangledTypeName" : "1m11FromPersonsV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "transferableContentTypes" : {
+        "exportableTypes" : [
+
+        ],
+        "importableTypes" : [
+          {
+            "contentType" : "com.apple.appintents.IntentPerson"
+          }
+        ]
+      },
+      "transient" : false,
+      "typeName" : "FromPersons",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromPlace" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "m.FromPlaceQuery",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Place"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.FromPlace",
+      "mangledTypeName" : "1m9FromPlaceV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "transferableContentTypes" : {
+        "exportableTypes" : [
+
+        ],
+        "importableTypes" : [
+          {
+            "contentType" : "com.apple.GeoToolbox.PlaceDescriptor"
+          }
+        ]
+      },
+      "transient" : false,
+      "typeName" : "FromPlace",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromPlacemark" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "m.FromPlacemarkQuery",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Placemark"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.FromPlacemark",
+      "mangledTypeName" : "1m13FromPlacemarkV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "transferableContentTypes" : {
+        "exportableTypes" : [
+
+        ],
+        "importableTypes" : [
+
+        ]
+      },
+      "transient" : false,
+      "typeName" : "FromPlacemark",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromSong" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "m.FromSongQuery",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Song"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.FromSong",
+      "mangledTypeName" : "1m8FromSongV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "transferableContentTypes" : {
+        "exportableTypes" : [
+
+        ],
+        "importableTypes" : [
+
+        ]
+      },
+      "transient" : false,
+      "typeName" : "FromSong",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromStyledText" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "m.FromStyledTextQuery",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "StyledText"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.FromStyledText",
+      "mangledTypeName" : "1m14FromStyledTextV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "transferableContentTypes" : {
+        "exportableTypes" : [
+
+        ],
+        "importableTypes" : [
+          {
+            "contentType" : "com.apple.flat-rtfd"
+          },
+          {
+            "contentType" : "public.rtf"
+          },
+          {
+            "contentType" : "public.html"
+          },
+          {
+            "contentType" : "public.utf8-plain-text"
+          }
+        ]
+      },
+      "transient" : false,
+      "typeName" : "FromStyledText",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromText" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "m.FromTextQuery",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Text"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.FromText",
+      "mangledTypeName" : "1m8FromTextV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "transferableContentTypes" : {
+        "exportableTypes" : [
+
+        ],
+        "importableTypes" : [
+          {
+            "contentType" : "public.utf8-plain-text"
+          }
+        ]
+      },
+      "transient" : false,
+      "typeName" : "FromText",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromTexts" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "m.FromTextsQuery",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Texts"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.FromTexts",
+      "mangledTypeName" : "1m9FromTextsV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "transferableContentTypes" : {
+        "exportableTypes" : [
+
+        ],
+        "importableTypes" : [
+          {
+            "contentType" : "public.utf8-plain-text"
+          }
+        ]
+      },
+      "transient" : false,
+      "typeName" : "FromTexts",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromUnion" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "m.FromUnionQuery",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Union"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.FromUnion",
+      "mangledTypeName" : "1m9FromUnionV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "transferableContentTypes" : {
+        "exportableTypes" : [
+
+        ],
+        "importableTypes" : [
+
+        ]
+      },
+      "transient" : false,
+      "typeName" : "FromUnion",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromWebsite" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "m.FromWebsiteQuery",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Website"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.FromWebsite",
+      "mangledTypeName" : "1m11FromWebsiteV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "transferableContentTypes" : {
+        "exportableTypes" : [
+
+        ],
+        "importableTypes" : [
+          {
+            "contentType" : "com.apple.LinkPresentation.LinkMetadata"
+          }
+        ]
+      },
+      "transient" : false,
+      "typeName" : "FromWebsite",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "Page" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "m.Pages",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Page"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.Page",
+      "mangledTypeName" : "1m4PageV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+        {
+          "capabilities" : 0,
+          "identifier" : "text",
+          "isOptional" : false,
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Text"
+          },
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 0
+              }
+            }
+          }
+        }
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "transferableContentTypes" : {
+        "exportableTypes" : [
+
+        ],
+        "importableTypes" : [
+          {
+            "contentType" : "public.utf8-plain-text"
+          }
+        ]
+      },
+      "transient" : false,
+      "typeName" : "Page",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "Song" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "m.Songs",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Song"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.Song",
+      "mangledTypeName" : "1m4SongV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "transient" : false,
+      "typeName" : "Song",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    }
+  },
+  "enums" : [
+    {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "cases" : [
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Song"
+            }
+          },
+          "identifier" : "song"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Text"
+            }
+          },
+          "identifier" : "text"
+        }
+      ],
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "FoundCases"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.Found.FoundCases",
+      "identifier" : "FoundCases",
+      "isSystem" : false,
+      "mangledTypeName" : "1m5FoundO0A5CasesO",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "systemProtocolMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "cases" : [
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Happy"
+            }
+          },
+          "identifier" : "happy"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Sad"
+            }
+          },
+          "identifier" : "sad"
+        }
+      ],
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Mood"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.Mood",
+      "identifier" : "Mood",
+      "isSystem" : false,
+      "mangledTypeName" : "1m4MoodO",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "systemProtocolMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    }
+  ],
+  "generator" : {
+    "name" : "xcode-tools",
+    "version" : "27B52"
+  },
+  "negativePhrases" : [
+
+  ],
+  "queries" : {
+    "Both" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 102,
+      "defaultQueryForEntity" : false,
+      "descriptionMetadata" : {
+        "descriptionText" : {
+          "alternatives" : [
+
+          ],
+          "key" : "Finds songs."
+        },
+        "searchKeywords" : [
+
+        ]
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "Song",
+      "fullyQualifiedIdentifier" : "m.Both",
+      "identifier" : "Both",
+      "inputValueType" : {
+        "primitive" : {
+          "wrapper" : {
+            "typeIdentifier" : 0
+          }
+        }
+      },
+      "mangledTypeName" : "1m4BothV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "Both",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Song"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromDurationQuery" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 98,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "FromDuration",
+      "fullyQualifiedIdentifier" : "m.FromDurationQuery",
+      "identifier" : "FromDurationQuery",
+      "inputValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "codable" : {
+              "availabilityAnnotations" : {
+                "LNPlatformNameIOS" : {
+                  "introducedVersion" : "26.0"
+                },
+                "LNPlatformNameMACOS" : {
+                  "introducedVersion" : "26.0"
+                },
+                "LNPlatformNameTVOS" : {
+                  "introducedVersion" : "26.0"
+                },
+                "LNPlatformNameVISIONOS" : {
+                  "introducedVersion" : "26.0"
+                },
+                "LNPlatformNameWATCHOS" : {
+                  "introducedVersion" : "26.0"
+                }
+              },
+              "contentTypeIdentifier" : "com.apple.Foundation.Duration",
+              "mangledTypeName" : "s8DurationV"
+            },
+            "typeName" : "Swift.Duration"
+          }
+        }
+      },
+      "mangledTypeName" : "1m17FromDurationQueryV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "FromDurationQuery",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "FromDuration"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromFileQuery" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 98,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "FromFile",
+      "fullyQualifiedIdentifier" : "m.FromFileQuery",
+      "identifier" : "FromFileQuery",
+      "inputValueType" : {
+        "intents" : {
+          "wrapper" : {
+            "typeIdentifier" : 12
+          }
+        }
+      },
+      "mangledTypeName" : "1m13FromFileQueryV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "FromFileQuery",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "FromFile"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromLengthQuery" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 98,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "FromLength",
+      "fullyQualifiedIdentifier" : "m.FromLengthQuery",
+      "identifier" : "FromLengthQuery",
+      "inputValueType" : {
+        "measurement" : {
+          "wrapper" : {
+            "unitType" : 1
+          }
+        }
+      },
+      "mangledTypeName" : "1m15FromLengthQueryV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "FromLengthQuery",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "FromLength"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromLinkQuery" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 98,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "FromLink",
+      "fullyQualifiedIdentifier" : "m.FromLinkQuery",
+      "identifier" : "FromLinkQuery",
+      "inputValueType" : {
+        "primitive" : {
+          "wrapper" : {
+            "typeIdentifier" : 11
+          }
+        }
+      },
+      "mangledTypeName" : "1m13FromLinkQueryV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "FromLinkQuery",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "FromLink"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromMoneyQuery" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 98,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "FromMoney",
+      "fullyQualifiedIdentifier" : "m.FromMoneyQuery",
+      "identifier" : "FromMoneyQuery",
+      "inputValueType" : {
+        "intents" : {
+          "wrapper" : {
+            "typeIdentifier" : 14
+          }
+        }
+      },
+      "mangledTypeName" : "1m14FromMoneyQueryV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "FromMoneyQuery",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "FromMoney"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromNumberQuery" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 98,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "FromNumber",
+      "fullyQualifiedIdentifier" : "m.FromNumberQuery",
+      "identifier" : "FromNumberQuery",
+      "inputValueType" : {
+        "primitive" : {
+          "wrapper" : {
+            "typeIdentifier" : 2
+          }
+        }
+      },
+      "mangledTypeName" : "1m15FromNumberQueryV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "FromNumberQuery",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "FromNumber"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromPaymentQuery" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 98,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "FromPayment",
+      "fullyQualifiedIdentifier" : "m.FromPaymentQuery",
+      "identifier" : "FromPaymentQuery",
+      "inputValueType" : {
+        "intents" : {
+          "wrapper" : {
+            "typeIdentifier" : 13
+          }
+        }
+      },
+      "mangledTypeName" : "1m16FromPaymentQueryV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "FromPaymentQuery",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "FromPayment"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromPerhapsTextQuery" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 98,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "FromPerhapsText",
+      "fullyQualifiedIdentifier" : "m.FromPerhapsTextQuery",
+      "identifier" : "FromPerhapsTextQuery",
+      "inputValueType" : {
+        "primitive" : {
+          "wrapper" : {
+            "typeIdentifier" : 0
+          }
+        }
+      },
+      "mangledTypeName" : "1m20FromPerhapsTextQueryV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "FromPerhapsTextQuery",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "FromPerhapsText"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromPersonNameQuery" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 98,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "FromPersonName",
+      "fullyQualifiedIdentifier" : "m.FromPersonNameQuery",
+      "identifier" : "FromPersonNameQuery",
+      "inputValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "codable" : {
+              "availabilityAnnotations" : {
+                "LNPlatformNameIOS" : {
+                  "introducedVersion" : "26.0"
+                },
+                "LNPlatformNameMACOS" : {
+                  "introducedVersion" : "26.0"
+                },
+                "LNPlatformNameTVOS" : {
+                  "introducedVersion" : "26.0"
+                },
+                "LNPlatformNameVISIONOS" : {
+                  "introducedVersion" : "26.0"
+                },
+                "LNPlatformNameWATCHOS" : {
+                  "introducedVersion" : "26.0"
+                }
+              },
+              "contentTypeIdentifier" : "com.apple.Foundation.PersonNameComponents",
+              "mangledTypeName" : "10Foundation20PersonNameComponentsV"
+            },
+            "typeName" : "Foundation.PersonNameComponents"
+          }
+        }
+      },
+      "mangledTypeName" : "1m19FromPersonNameQueryV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "FromPersonNameQuery",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "FromPersonName"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromPersonQuery" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 98,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "FromPerson",
+      "fullyQualifiedIdentifier" : "m.FromPersonQuery",
+      "identifier" : "FromPersonQuery",
+      "inputValueType" : {
+        "intents" : {
+          "wrapper" : {
+            "typeIdentifier" : 3
+          }
+        }
+      },
+      "mangledTypeName" : "1m15FromPersonQueryV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "FromPersonQuery",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "FromPerson"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromPersonsQuery" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 98,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "FromPersons",
+      "fullyQualifiedIdentifier" : "m.FromPersonsQuery",
+      "identifier" : "FromPersonsQuery",
+      "inputValueType" : {
+        "array" : {
+          "wrapper" : {
+            "capabilities" : 3,
+            "memberValueType" : {
+              "intents" : {
+                "wrapper" : {
+                  "typeIdentifier" : 3
+                }
+              }
+            }
+          }
+        }
+      },
+      "mangledTypeName" : "1m16FromPersonsQueryV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "FromPersonsQuery",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "FromPersons"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromPlacemarkQuery" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 98,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "FromPlacemark",
+      "fullyQualifiedIdentifier" : "m.FromPlacemarkQuery",
+      "identifier" : "FromPlacemarkQuery",
+      "inputValueType" : {
+        "primitive" : {
+          "wrapper" : {
+            "typeIdentifier" : 10
+          }
+        }
+      },
+      "mangledTypeName" : "1m18FromPlacemarkQueryV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "FromPlacemarkQuery",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "FromPlacemark"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromPlaceQuery" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 98,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "FromPlace",
+      "fullyQualifiedIdentifier" : "m.FromPlaceQuery",
+      "identifier" : "FromPlaceQuery",
+      "inputValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "system" : {
+              "bundleIdentifier" : "com.apple.-GeoToolbox-AppIntents",
+              "contentTypeIdentifier" : "com.apple.GeoToolbox.PlaceDescriptor"
+            },
+            "typeName" : "GeoToolbox.PlaceDescriptorEntity"
+          }
+        }
+      },
+      "mangledTypeName" : "1m14FromPlaceQueryV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "FromPlaceQuery",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "FromPlace"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromSongQuery" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 98,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "FromSong",
+      "fullyQualifiedIdentifier" : "m.FromSongQuery",
+      "identifier" : "FromSongQuery",
+      "inputValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Song"
+          }
+        }
+      },
+      "mangledTypeName" : "1m13FromSongQueryV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "FromSongQuery",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "FromSong"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromStyledTextQuery" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 98,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "FromStyledText",
+      "fullyQualifiedIdentifier" : "m.FromStyledTextQuery",
+      "identifier" : "FromStyledTextQuery",
+      "inputValueType" : {
+        "primitive" : {
+          "wrapper" : {
+            "typeIdentifier" : 12
+          }
+        }
+      },
+      "mangledTypeName" : "1m19FromStyledTextQueryV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "FromStyledTextQuery",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "FromStyledText"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromTextQuery" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 98,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "FromText",
+      "fullyQualifiedIdentifier" : "m.FromTextQuery",
+      "identifier" : "FromTextQuery",
+      "inputValueType" : {
+        "primitive" : {
+          "wrapper" : {
+            "typeIdentifier" : 0
+          }
+        }
+      },
+      "mangledTypeName" : "1m13FromTextQueryV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "FromTextQuery",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "FromText"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromTextsQuery" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 98,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "FromTexts",
+      "fullyQualifiedIdentifier" : "m.FromTextsQuery",
+      "identifier" : "FromTextsQuery",
+      "inputValueType" : {
+        "array" : {
+          "wrapper" : {
+            "capabilities" : 3,
+            "memberValueType" : {
+              "primitive" : {
+                "wrapper" : {
+                  "typeIdentifier" : 0
+                }
+              }
+            }
+          }
+        }
+      },
+      "mangledTypeName" : "1m14FromTextsQueryV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "FromTextsQuery",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "FromTexts"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromUnionQuery" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 98,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "FromUnion",
+      "fullyQualifiedIdentifier" : "m.FromUnionQuery",
+      "identifier" : "FromUnionQuery",
+      "inputValueType" : {
+        "alternative" : {
+          "wrapper" : {
+            "appEnumIdentifier" : "FoundCases",
+            "memberValueTypes" : [
+              {
+                "entity" : {
+                  "wrapper" : {
+                    "typeName" : "Song"
+                  }
+                }
+              },
+              {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "mangledTypeName" : "1m14FromUnionQueryV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "FromUnionQuery",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "FromUnion"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "FromWebsiteQuery" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 98,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "FromWebsite",
+      "fullyQualifiedIdentifier" : "m.FromWebsiteQuery",
+      "identifier" : "FromWebsiteQuery",
+      "inputValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "system" : {
+              "bundleIdentifier" : "com.apple.LinkPresentation.-LinkPresentation-AppIntents",
+              "contentTypeIdentifier" : "com.apple.LinkPresentation.LinkMetadata"
+            },
+            "typeName" : "LinkPresentation.LinkMetadataEntity"
+          }
+        }
+      },
+      "mangledTypeName" : "1m16FromWebsiteQueryV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "FromWebsiteQuery",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "FromWebsite"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "MoodFromFile" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 32,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "",
+      "fullyQualifiedIdentifier" : "m.MoodFromFile",
+      "identifier" : "MoodFromFile",
+      "inputValueType" : {
+        "intents" : {
+          "wrapper" : {
+            "typeIdentifier" : 12
+          }
+        }
+      },
+      "mangledTypeName" : "1m12MoodFromFileV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "MoodFromFile",
+      "resultValueType" : {
+        "linkEnumeration" : {
+          "wrapper" : {
+            "identifier" : "Mood"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "Newer" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameIOS" : {
+          "introducedVersion" : "27.0"
+        },
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 32,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "Song",
+      "fullyQualifiedIdentifier" : "m.Newer",
+      "identifier" : "Newer",
+      "inputValueType" : {
+        "primitive" : {
+          "wrapper" : {
+            "typeIdentifier" : 1
+          }
+        }
+      },
+      "mangledTypeName" : "1m5NewerV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "Newer",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Song"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "Pages" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 106,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "Page",
+      "fullyQualifiedIdentifier" : "m.Pages",
+      "identifier" : "Pages",
+      "inputValueType" : {
+        "primitive" : {
+          "wrapper" : {
+            "typeIdentifier" : 0
+          }
+        }
+      },
+      "mangledTypeName" : "1m5PagesV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "Pages",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Page"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "PerhapsSongs" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 32,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "Song",
+      "fullyQualifiedIdentifier" : "m.PerhapsSongs",
+      "identifier" : "PerhapsSongs",
+      "inputValueType" : {
+        "primitive" : {
+          "wrapper" : {
+            "typeIdentifier" : 0
+          }
+        }
+      },
+      "mangledTypeName" : "1m12PerhapsSongsV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "PerhapsSongs",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Song"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "Songs" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 66,
+      "defaultQueryForEntity" : true,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "Song",
+      "fullyQualifiedIdentifier" : "m.Songs",
+      "identifier" : "Songs",
+      "mangledTypeName" : "1m5SongsV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "Songs",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Song"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "SongsFromMood" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 32,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "Song",
+      "fullyQualifiedIdentifier" : "m.SongsFromMood",
+      "identifier" : "SongsFromMood",
+      "inputValueType" : {
+        "linkEnumeration" : {
+          "wrapper" : {
+            "identifier" : "Mood"
+          }
+        }
+      },
+      "mangledTypeName" : "1m13SongsFromMoodV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "SongsFromMood",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Song"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "SongsFromOptional" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 32,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "Song",
+      "fullyQualifiedIdentifier" : "m.SongsFromOptional",
+      "identifier" : "SongsFromOptional",
+      "inputValueType" : {
+        "primitive" : {
+          "wrapper" : {
+            "typeIdentifier" : 2
+          }
+        }
+      },
+      "mangledTypeName" : "1m17SongsFromOptionalV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "SongsFromOptional",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Song"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "SongsFromPerson" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 32,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "Song",
+      "fullyQualifiedIdentifier" : "m.SongsFromPerson",
+      "identifier" : "SongsFromPerson",
+      "inputValueType" : {
+        "intents" : {
+          "wrapper" : {
+            "typeIdentifier" : 3
+          }
+        }
+      },
+      "mangledTypeName" : "1m15SongsFromPersonV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "SongsFromPerson",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Song"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "SongsFromPlace" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 32,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "Song",
+      "fullyQualifiedIdentifier" : "m.SongsFromPlace",
+      "identifier" : "SongsFromPlace",
+      "inputValueType" : {
+        "primitive" : {
+          "wrapper" : {
+            "typeIdentifier" : 10
+          }
+        }
+      },
+      "mangledTypeName" : "1m14SongsFromPlaceV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "SongsFromPlace",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Song"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "SongsFromSong" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 32,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "Song",
+      "fullyQualifiedIdentifier" : "m.SongsFromSong",
+      "identifier" : "SongsFromSong",
+      "inputValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Song"
+          }
+        }
+      },
+      "mangledTypeName" : "1m13SongsFromSongV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "SongsFromSong",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Song"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "SongsFromText" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 32,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "Song",
+      "fullyQualifiedIdentifier" : "m.SongsFromText",
+      "identifier" : "SongsFromText",
+      "inputValueType" : {
+        "primitive" : {
+          "wrapper" : {
+            "typeIdentifier" : 0
+          }
+        }
+      },
+      "mangledTypeName" : "1m13SongsFromTextV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "SongsFromText",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Song"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "SongsFromTexts" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 32,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "Song",
+      "fullyQualifiedIdentifier" : "m.SongsFromTexts",
+      "identifier" : "SongsFromTexts",
+      "inputValueType" : {
+        "array" : {
+          "wrapper" : {
+            "capabilities" : 3,
+            "memberValueType" : {
+              "primitive" : {
+                "wrapper" : {
+                  "typeIdentifier" : 0
+                }
+              }
+            }
+          }
+        }
+      },
+      "mangledTypeName" : "1m14SongsFromTextsV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "SongsFromTexts",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Song"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "SongsFromUnion" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 32,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "Song",
+      "fullyQualifiedIdentifier" : "m.SongsFromUnion",
+      "identifier" : "SongsFromUnion",
+      "inputValueType" : {
+        "alternative" : {
+          "wrapper" : {
+            "appEnumIdentifier" : "FoundCases",
+            "memberValueTypes" : [
+              {
+                "entity" : {
+                  "wrapper" : {
+                    "typeName" : "Song"
+                  }
+                }
+              },
+              {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "mangledTypeName" : "1m14SongsFromUnionV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "SongsFromUnion",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Song"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "SongsInLists" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 32,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "",
+      "fullyQualifiedIdentifier" : "m.SongsInLists",
+      "identifier" : "SongsInLists",
+      "inputValueType" : {
+        "primitive" : {
+          "wrapper" : {
+            "typeIdentifier" : 0
+          }
+        }
+      },
+      "mangledTypeName" : "1m12SongsInListsV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "SongsInLists",
+      "resultValueType" : {
+        "array" : {
+          "wrapper" : {
+            "capabilities" : 3,
+            "memberValueType" : {
+              "entity" : {
+                "wrapper" : {
+                  "typeName" : "Song"
+                }
+              }
+            }
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "TextFromLink" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 32,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "",
+      "fullyQualifiedIdentifier" : "m.TextFromLink",
+      "identifier" : "TextFromLink",
+      "inputValueType" : {
+        "primitive" : {
+          "wrapper" : {
+            "typeIdentifier" : 11
+          }
+        }
+      },
+      "mangledTypeName" : "1m12TextFromLinkV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "TextFromLink",
+      "resultValueType" : {
+        "primitive" : {
+          "wrapper" : {
+            "typeIdentifier" : 0
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "TextFromNumber" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 32,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "",
+      "fullyQualifiedIdentifier" : "m.TextFromNumber",
+      "identifier" : "TextFromNumber",
+      "inputValueType" : {
+        "primitive" : {
+          "wrapper" : {
+            "typeIdentifier" : 7
+          }
+        }
+      },
+      "mangledTypeName" : "1m14TextFromNumberV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "TextFromNumber",
+      "resultValueType" : {
+        "primitive" : {
+          "wrapper" : {
+            "typeIdentifier" : 0
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "UnionFromDate" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 32,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "",
+      "fullyQualifiedIdentifier" : "m.UnionFromDate",
+      "identifier" : "UnionFromDate",
+      "inputValueType" : {
+        "primitive" : {
+          "wrapper" : {
+            "typeIdentifier" : 8
+          }
+        }
+      },
+      "mangledTypeName" : "1m13UnionFromDateV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "UnionFromDate",
+      "resultValueType" : {
+        "alternative" : {
+          "wrapper" : {
+            "appEnumIdentifier" : "FoundCases",
+            "memberValueTypes" : [
+              {
+                "entity" : {
+                  "wrapper" : {
+                    "typeName" : "Song"
+                  }
+                }
+              },
+              {
+                "primitive" : {
+                  "wrapper" : {
+                    "typeIdentifier" : 0
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    }
+  },
+  "shortcutTileColor" : 14,
+  "version" : 1
+}

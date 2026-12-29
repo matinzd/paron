@@ -1,0 +1,5 @@
+CameraErrors.swift:45: error: IntentValueQuery type 'm.ZQuery' with associated 'Input' type 'SemanticContentDescriptor' must be unique
+CameraErrors.swift:49: error: IntentValueQuery 'm.aQuery' with SemanticContentDescriptor input has a result type 'Mood' that is not openable; 'AppEnum', 'AppEntity', or 'UnionValue' of enums and entities returned by visual search queries must be associated with an OpenIntent
+CameraErrors.swift:49: error: IntentValueQuery 'm.aQuery' with SemanticContentDescriptor input has a result type 'Tune' that is not openable; 'AppEnum', 'AppEntity', or 'UnionValue' of enums and entities returned by visual search queries must be associated with an OpenIntent
+CameraErrors.swift:53: error: IntentValueQuery type 'm.MQuery' with associated 'Input' type 'SemanticContentDescriptor' must be unique
+CameraErrors.swift:57: error: IntentValueQuery type 'm.PQuery' with associated 'Input' type 'SemanticContentDescriptor' must be unique

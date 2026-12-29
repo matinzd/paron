@@ -1,0 +1,1 @@
+CameraTypeErrors.swift:26: error: IntentValueQuery 'm.FoundInPicture' with 'SemanticContentDescriptor' input has a result type that is not an openable 'AppEnum', 'AppEntity', or 'UnionValue' of enums and entities

@@ -1,0 +1,593 @@
+{
+  "actions" : {
+    "OpenMood" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.OpenMood",
+      "identifier" : "OpenMood",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "1m8OpenMoodV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "1m8OpenMoodV",
+      "openAppWhenRun" : true,
+      "outputFlags" : 0,
+      "parameters" : [
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 0,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "target",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Mood"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "linkEnumeration" : {
+              "wrapper" : {
+                "identifier" : "Mood"
+              }
+            }
+          }
+        }
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 2,
+      "systemProtocolMetadata" : [
+        "com.apple.link.systemProtocol.OpenEntity",
+        {
+          "empty" : {
+
+          }
+        }
+      ],
+      "systemProtocolMetadataV2" : [
+        "com.apple.link.systemProtocol.OpenEntity",
+        {
+          "empty" : {
+
+          }
+        }
+      ],
+      "systemProtocols" : [
+        "com.apple.link.systemProtocol.OpenEntity"
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Open"
+      },
+      "typeSpecificMetadata" : [
+        "LNActionTypeMetadataKeyEntityMetadata",
+        {
+          "enumMetadata" : {
+            "wrapper" : {
+              "assistantDefinedSchemas" : [
+
+              ],
+              "availabilityAnnotations" : {
+                "LNPlatformNameWildcard" : {
+                  "introducedVersion" : "*"
+                }
+              },
+              "cases" : [
+                {
+                  "displayRepresentation" : {
+                    "title" : {
+                      "alternatives" : [
+
+                      ],
+                      "key" : "Happy"
+                    }
+                  },
+                  "identifier" : "happy"
+                }
+              ],
+              "displayTypeName" : {
+                "alternatives" : [
+
+                ],
+                "key" : "Mood"
+              },
+              "effectiveBundleIdentifiers" : [
+
+              ],
+              "fullyQualifiedTypeName" : "m.Mood",
+              "identifier" : "Mood",
+              "isSystem" : false,
+              "mangledTypeName" : "1m4MoodO",
+              "mangledTypeNameByBundleIdentifier" : {
+
+              },
+              "systemProtocolMetadata" : [
+
+              ],
+              "visibilityMetadata" : {
+                "assistantOnly" : false,
+                "isDiscoverable" : true
+              }
+            }
+          }
+        },
+        "LNActionTypeMetadataKeyEntityType",
+        {
+          "string" : {
+            "wrapper" : "Mood"
+          }
+        }
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "OpenSong" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.OpenSong",
+      "identifier" : "OpenSong",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "1m8OpenSongV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "1m8OpenSongV",
+      "openAppWhenRun" : true,
+      "outputFlags" : 0,
+      "parameters" : [
+        {
+          "capabilities" : 0,
+          "dynamicOptionsSupport" : 1,
+          "inputConnectionBehavior" : 0,
+          "isInput" : false,
+          "isOptional" : false,
+          "name" : "target",
+          "resolvableInputTypes" : [
+
+          ],
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Song"
+          },
+          "typeSpecificMetadata" : [
+
+          ],
+          "valueType" : {
+            "entity" : {
+              "wrapper" : {
+                "typeName" : "Song"
+              }
+            }
+          }
+        }
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 2,
+      "systemProtocolMetadata" : [
+        "com.apple.link.systemProtocol.OpenEntity",
+        {
+          "empty" : {
+
+          }
+        }
+      ],
+      "systemProtocolMetadataV2" : [
+        "com.apple.link.systemProtocol.OpenEntity",
+        {
+          "empty" : {
+
+          }
+        }
+      ],
+      "systemProtocols" : [
+        "com.apple.link.systemProtocol.OpenEntity"
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Open"
+      },
+      "typeSpecificMetadata" : [
+        "LNActionTypeMetadataKeyEntityMetadata",
+        {
+          "entityMetadata" : {
+            "wrapper" : {
+              "assistantDefinedSchemas" : [
+
+              ],
+              "availabilityAnnotations" : {
+                "LNPlatformNameWildcard" : {
+                  "introducedVersion" : "*"
+                }
+              },
+              "defaultQueryIdentifier" : "m.Songs",
+              "displayTypeName" : {
+                "alternatives" : [
+
+                ],
+                "key" : "Song"
+              },
+              "effectiveBundleIdentifiers" : [
+
+              ],
+              "entitySyncMetadata" : {
+                "entitySyncType" : 0
+              },
+              "fullyQualifiedTypeName" : "m.Song",
+              "mangledTypeName" : "1m4SongV",
+              "mangledTypeNameByBundleIdentifier" : {
+
+              },
+              "properties" : [
+
+              ],
+              "requiredCapabilities" : [
+
+              ],
+              "systemProtocolMetadata" : [
+
+              ],
+              "systemProtocolMetadataV2" : [
+
+              ],
+              "transient" : false,
+              "typeName" : "Song",
+              "typeSpecificMetadata" : [
+
+              ],
+              "visibilityMetadata" : {
+                "assistantOnly" : false,
+                "isDiscoverable" : true
+              }
+            }
+          }
+        },
+        "LNActionTypeMetadataKeyEntityType",
+        {
+          "string" : {
+            "wrapper" : "Song"
+          }
+        }
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    }
+  },
+  "assistantEntities" : [
+
+  ],
+  "assistantIntentNegativePhrases" : [
+
+  ],
+  "assistantIntents" : [
+
+  ],
+  "autoShortcuts" : [
+
+  ],
+  "entities" : {
+    "Song" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "m.Songs",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Song"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.Song",
+      "mangledTypeName" : "1m4SongV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "transient" : false,
+      "typeName" : "Song",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    }
+  },
+  "enums" : [
+    {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "cases" : [
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Song"
+            }
+          },
+          "identifier" : "song"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Mood"
+            }
+          },
+          "identifier" : "mood"
+        }
+      ],
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "FoundCases"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.Found.FoundCases",
+      "identifier" : "FoundCases",
+      "isSystem" : false,
+      "mangledTypeName" : "1m5FoundO0A5CasesO",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "systemProtocolMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "cases" : [
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Happy"
+            }
+          },
+          "identifier" : "happy"
+        }
+      ],
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Mood"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.Mood",
+      "identifier" : "Mood",
+      "isSystem" : false,
+      "mangledTypeName" : "1m4MoodO",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "systemProtocolMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    }
+  ],
+  "generator" : {
+    "name" : "xcode-tools",
+    "version" : "27B52"
+  },
+  "negativePhrases" : [
+
+  ],
+  "queries" : {
+    "FoundInPicture" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 32,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "",
+      "fullyQualifiedIdentifier" : "m.FoundInPicture",
+      "identifier" : "FoundInPicture",
+      "inputValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "system" : {
+              "bundleIdentifier" : "com.apple.VisualIntelligence",
+              "contentTypeIdentifier" : "com.apple.VisualIntelligence.SemanticContentDescriptor"
+            },
+            "typeName" : "VisualIntelligence.SemanticContentDescriptorEntity"
+          }
+        }
+      },
+      "mangledTypeName" : "1m14FoundInPictureV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "FoundInPicture",
+      "resultValueType" : {
+        "alternative" : {
+          "wrapper" : {
+            "appEnumIdentifier" : "FoundCases",
+            "memberValueTypes" : [
+              {
+                "entity" : {
+                  "wrapper" : {
+                    "typeName" : "Song"
+                  }
+                }
+              },
+              {
+                "linkEnumeration" : {
+                  "wrapper" : {
+                    "identifier" : "Mood"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "Songs" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 66,
+      "defaultQueryForEntity" : true,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "Song",
+      "fullyQualifiedIdentifier" : "m.Songs",
+      "identifier" : "Songs",
+      "mangledTypeName" : "1m5SongsV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "Songs",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Song"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    }
+  },
+  "shortcutTileColor" : 14,
+  "version" : 1
+}

@@ -105,6 +105,22 @@ impl<'a> ValueType<'a> {
         }
     }
 
+    /// The identifier of the entity or the enum, or the ones of all cases of a union. `None` when a
+    /// value can be something else.
+    pub(super) fn identifiers(&self, known: &'a Known<'a>) -> Option<Vec<&'a str>> {
+        match self.kind {
+            _ if self.shape != Shape::One => None,
+            Kind::Enum(it) => Some(vec![it.identifier]),
+            Kind::Entity { identifier, .. } => Some(vec![identifier]),
+            Kind::Union { union, .. } => {
+                let types = union.types.iter();
+                let types = types.map(|it| ValueType::of(it, known).ok()?.identifiers(known));
+                Some(types.collect::<Option<Vec<_>>>()?.concat())
+            }
+            _ => None,
+        }
+    }
+
     /// The types from which the system makes a value of this type.
     pub(super) fn sources(self) -> Value {
         let all = match self.kind {

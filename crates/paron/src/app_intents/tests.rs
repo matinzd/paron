@@ -289,6 +289,8 @@ fn a_mistake_has_the_message_of_apples_tool() {
         ("ProviderErrors", "18.0"),
         ("SchemaErrors", "17.0"),
         ("SchemaErrors", "18.0"),
+        ("CameraErrors", "26.0"),
+        ("CameraTypeErrors", "26.0"),
         ("SchemaRuleErrors", "17.0"),
         ("SchemaRuleErrors", "18.0"),
         ("SchemaTypeErrors", "27.0"),

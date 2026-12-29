@@ -8,7 +8,7 @@ use super::display::add_type_name;
 use super::known::Known;
 use super::schemas::{self, Schema};
 use super::types::ValueType;
-use super::{Problem, Target, content_types, names, not_generic, unsupported, wrong};
+use super::{Problem, Target, content_types, names, not_generic, queries, unsupported, wrong};
 
 /// The protocols that add nothing to the description.
 const PLAIN_PROTOCOLS: [&str; 10] = [
@@ -112,6 +112,13 @@ pub(super) fn describe(
     }
     if let Some(query) = default_query(it, known)? {
         out["defaultQueryIdentifier"] = json!(query);
+        if let Some(types) = known
+            .types
+            .get(query)
+            .and_then(|it| queries::importable_types(*it))
+        {
+            out["transferableContentTypes"] = types;
+        }
     }
     Ok((out, left_out))
 }

@@ -133,5 +133,5 @@ pub(super) fn is_entity(it: Type<'_>) -> bool {
 }
 
 pub(super) fn is_query(it: Type<'_>) -> bool {
-    it.conforms_to("EntityQuery")
+    it.conforms_to("EntityQuery") || it.conforms_to("IntentValueQuery")
 }
