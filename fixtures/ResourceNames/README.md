@@ -12,5 +12,7 @@ What `actool` and `xcstringstool` of Xcode 27.2 write for these catalogues. The 
 * `Texts.xcstrings`: texts with all kinds of arguments. `Texts.swift` is its code, and `Texts.txt`
   has the messages, sorted. When two names of arguments are too similar, `xcstringstool` names them
   in a different order each time. Here the first argument comes first.
+* `Substitutions.xcstrings`: texts with plurals by name, some of them wrong. The other two files are
+  the same as for `Texts.xcstrings`.
 
 `actool` also changes the order of the lines in its header and its list each time.
