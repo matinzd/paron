@@ -293,10 +293,24 @@ mod tests {
         file
     }
 
+    /// The same with a 32-bit processor, whose header is shorter.
+    fn code_32(processor: u32, subtype: u32, system: u32) -> Vec<u8> {
+        let header = [0xfeed_face, processor, subtype, 6, 1, 24, 0];
+        let command = [0x32, 24, system, 9 << 16, 27 << 16, 0];
+        let numbers = header.into_iter().chain(command);
+        numbers.flat_map(u32::to_le_bytes).collect()
+    }
+
     /// A static library as `libtool` writes it, with the list of symbols in front.
     fn archive(object: &[u8]) -> Vec<u8> {
+        archive_of(&[object])
+    }
+
+    fn archive_of(objects: &[&[u8]]) -> Vec<u8> {
         let mut file = b"!<arch>\n".to_vec();
-        for (name, content) in [("__.SYMDEF SORTED", &b"list"[..]), ("a.o", object)] {
+        let list = ("__.SYMDEF SORTED", &b"list"[..]);
+        let files = objects.iter().map(|it| ("a.o", *it));
+        for (name, content) in std::iter::once(list).chain(files) {
             let size = 20 + content.len();
             file.extend(
                 format!("#1/20           0           0     0     100644  {size:<10}`\n").bytes(),
@@ -370,6 +384,43 @@ mod tests {
         assert!(made.join("ios-arm64/Headers/kit/kit.h").is_file());
         assert!(made.join("ios-arm64-simulator/libkit.a").is_file());
         assert!(!made.join("ios-arm64-simulator/Headers").exists());
+    }
+
+    /// The names are the ones of `xcodebuild -create-xcframework`.
+    #[test]
+    fn the_name_of_a_library_has_its_system_and_processors() {
+        const WATCH: u32 = 4;
+        let folder = Folder::new("names");
+        let watch = [code_32(0x0200_000c, 1, WATCH), code(ARM, WATCH)];
+        // This object does not say its system.
+        let mut silent = code(ARM, IOS);
+        silent[32] = 0x99;
+        for (library, name) in [
+            (universal(&watch), "watchos-arm64_arm64_32"),
+            (archive(&watch[0]), "watchos-arm64_32"),
+            (archive(&code_32(12, 9, IOS)), "ios-armv7"),
+            (archive(&code_32(7, 3, SIMULATOR)), "ios-i386-simulator"),
+            (archive_of(&[&silent, &code(ARM, IOS)]), "ios-arm64"),
+        ] {
+            let _ = fs::remove_dir_all(&folder.0);
+            folder.write("libkit.a", &library);
+            let made = folder.create("-library libkit.a -output Kit.xcframework");
+            assert!(made.unwrap().join(name).is_dir(), "{name}");
+        }
+        let wrong: [([&[u8]; 2], &str); 3] = [
+            (
+                [&code(ARM, IOS), &code(ARM, SIMULATOR)],
+                "binaries with multiple platforms are not supported",
+            ),
+            ([&code(ARM, IOS), b"text"], "there is no code in it"),
+            ([&silent, &silent], "it does not say its system"),
+        ];
+        for (objects, error) in wrong {
+            let _ = fs::remove_dir_all(&folder.0);
+            folder.write("libkit.a", &archive_of(&objects));
+            let line = "-library libkit.a -output Kit.xcframework";
+            assert_eq!(folder.error(line), format!("libkit.a: {error}"));
+        }
     }
 
     #[test]

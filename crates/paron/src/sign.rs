@@ -962,11 +962,15 @@ fn requirements_blob(identifier: &str, signer: Option<(&str, &str)>) -> Vec<u8> 
 /// The offsets of the load commands in a little-endian 64-bit Mach-O binary, each with
 /// its number.
 fn load_commands(data: &[u8]) -> Vec<(u32, usize)> {
-    let mut all = Vec::new();
-    if data.len() < 32 || le32(data, 0) != 0xfeed_facf {
-        return all;
+    match data.len() >= 32 && le32(data, 0) == MACH_O {
+        true => load_commands_at(data, 32),
+        false => Vec::new(),
     }
-    let mut offset = 32usize;
+}
+
+/// The load commands of code whose header ends at `offset`.
+fn load_commands_at(data: &[u8], mut offset: usize) -> Vec<(u32, usize)> {
+    let mut all = Vec::new();
     for _ in 0..le32(data, 16) {
         if offset + 8 > data.len() {
             break;
@@ -1264,24 +1268,36 @@ pub(crate) fn built_for(data: &[u8]) -> io::Result<Built> {
     let mut found: Option<Built> = None;
     for place in places_of_slices(data)? {
         let image = &data[place];
-        let code = match is_archive(image) {
-            true => objects(image).find(|it| it.starts_with(&MACH_O)),
-            false => Some(image).filter(|it| it.starts_with(&MACH_O)),
+        let all: Vec<&[u8]> = match is_archive(image) {
+            true => objects(image).collect(),
+            false => vec![image],
         };
-        let code = code.filter(|it| it.len() >= 32);
-        let code = code.ok_or_else(|| invalid("there is no code for a 64-bit processor in it"))?;
-        let kind = (le32(code, 4), le32(code, 8) & 0x00ff_ffff);
-        let name = PROCESSORS.iter().find(|it| (it.1, it.2) == kind);
-        let (name, ..) = name.ok_or_else(|| invalid("its processor is not known"))?;
-        let system = system_of(code).ok_or_else(|| invalid("it does not say its system"))?;
+        let no_code = || invalid("there is no code in it");
+        let first = all.first().ok_or_else(no_code)?;
+        let mut systems = Vec::new();
+        for code in &all {
+            let header = start_of_commands(code).ok_or_else(no_code)?;
+            // Some objects do not say it, which is fine when another one does.
+            systems.extend(system_of(code, header));
+        }
+        let system = systems.first();
+        let system = *system.ok_or_else(|| invalid("it does not say its system"))?;
         let built = found.get_or_insert_with(|| Built {
             platform: system.0,
             variant: system.1,
             architectures: Vec::new(),
         });
-        if (built.platform, built.variant) != system {
-            return Err(invalid("its architectures are for different systems"));
+        if systems
+            .iter()
+            .any(|it| *it != (built.platform, built.variant))
+        {
+            // The words of Apple's tool.
+            let message = "binaries with multiple platforms are not supported";
+            return Err(invalid(message));
         }
+        let kind = (le32(first, 4), le32(first, 8) & 0x00ff_ffff);
+        let name = PROCESSORS.iter().find(|it| (it.1, it.2) == kind);
+        let (name, ..) = name.ok_or_else(|| invalid("its processor is not known"))?;
         built.architectures.push(name);
     }
     let mut built = found.ok_or_else(|| invalid("there is no code in it"))?;
@@ -1289,14 +1305,26 @@ pub(crate) fn built_for(data: &[u8]) -> io::Result<Built> {
     Ok(built)
 }
 
-/// The start of a file for a 64-bit processor.
-const MACH_O: [u8; 4] = 0xfeed_facf_u32.to_le_bytes();
+/// The start of code for a 64-bit processor, and for a 32-bit one such as in an Apple Watch.
+const MACH_O: u32 = 0xfeed_facf;
+const MACH_O_32: u32 = 0xfeed_face;
 
-/// The files in a static library.
+/// The size of the header of code, in front of the load commands.
+fn start_of_commands(code: &[u8]) -> Option<usize> {
+    let kind = u32::from_le_bytes(*code.first_chunk()?);
+    let size = match kind {
+        MACH_O => 32,
+        MACH_O_32 => 28,
+        _ => return None,
+    };
+    (code.len() >= size).then_some(size)
+}
+
+/// The files in a static library, without its lists of symbols and names.
 fn objects(archive: &[u8]) -> impl Iterator<Item = &[u8]> {
     const HEADER: usize = 60;
     let mut rest = archive.get(8..).unwrap_or_default();
-    std::iter::from_fn(move || {
+    let files = std::iter::from_fn(move || {
         let (header, files) = rest.split_at_checked(HEADER)?;
         let number = |bytes: &[u8]| str::from_utf8(bytes).ok()?.trim().parse::<usize>().ok();
         let size = number(&header[48..58])?;
@@ -1304,16 +1332,26 @@ fn objects(archive: &[u8]) -> impl Iterator<Item = &[u8]> {
         // The next one starts at an even place.
         rest = files.get(size.next_multiple_of(2)..).unwrap_or_default();
         // A long name is in front of the content.
-        let name = header.strip_prefix(b"#1/").and_then(|it| number(&it[..13]));
-        file.get(name.unwrap_or(0)..)
-    })
+        let long = header.strip_prefix(b"#1/").and_then(|it| number(&it[..13]));
+        Some(match long {
+            Some(size) => file.split_at_checked(size)?,
+            None => (&header[..16], file),
+        })
+    });
+    // The names of the lists in the libraries of Apple and in those of GNU.
+    let lists: [&[u8]; 3] = [b"__.SYMDEF", b"/ ", b"//"];
+    files
+        .filter(move |(name, _)| !lists.iter().any(|it| name.starts_with(it)))
+        .map(|(_, content)| content)
 }
 
 /// The system and its variant that code says it is for.
-fn system_of(code: &[u8]) -> Option<(&'static str, Option<&'static str>)> {
+fn system_of(code: &[u8], header: usize) -> Option<(&'static str, Option<&'static str>)> {
     let simulator = Some("simulator");
-    load_commands(code).into_iter().find_map(|(command, at)| {
-        let is_intel = le32(code, 4) == CPU_TYPE_X86_64;
+    let mut commands = load_commands_at(code, header).into_iter();
+    commands.find_map(|(command, at)| {
+        // The one with 32 bits has the same number, without the bit for 64.
+        let is_intel = [CPU_TYPE_X86_64, 7].contains(&le32(code, 4));
         Some(match command {
             // `LC_BUILD_VERSION`, and the names of `mach-o/loader.h`.
             0x32 => match u32::from_le_bytes(*code.get(at + 8..)?.first_chunk()?) {
@@ -1364,7 +1402,7 @@ fn add_signature_place(
         io::Error::new(io::ErrorKind::InvalidData, message)
     };
     const COMMAND_SIZE: usize = 16;
-    if data.starts_with(&0xfeed_face_u32.to_le_bytes()) {
+    if data.starts_with(&MACH_O_32.to_le_bytes()) {
         return Err(refused("it has a part for a 32-bit processor"));
     }
     let commands = load_commands(data);
