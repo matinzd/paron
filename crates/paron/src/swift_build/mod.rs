@@ -662,7 +662,8 @@ fn choose_platform(objects: &mut Value) {
 const CXX_IN_LIBRARIES: [&str; 2] = ["-enable-experimental-feature", "AssumeResilientCxxTypes"];
 
 /// Add [`CXX_IN_LIBRARIES`] for the targets that ask for C++ with an option, as each package does.
-/// The others have the setting `SWIFT_OBJC_INTEROP_MODE`.
+/// The others have the setting `SWIFT_OBJC_INTEROP_MODE`. An option in a configuration file is not
+/// seen, because only Swift Build reads these files.
 fn allow_cxx_in_libraries(objects: &mut Value) {
     let asks = |word: &str| {
         let mode = word.strip_prefix("-cxx-interoperability-mode=");
@@ -671,14 +672,21 @@ fn allow_cxx_in_libraries(objects: &mut Value) {
     for object in objects.as_array_mut().into_iter().flatten() {
         let configurations = object["contents"]["buildConfigurations"].as_array_mut();
         for configuration in configurations.into_iter().flatten() {
-            match configuration["buildSettings"].get_mut("OTHER_SWIFT_FLAGS") {
-                Some(Value::Array(words)) if words.iter().filter_map(Value::as_str).any(asks) => {
-                    words.extend(CXX_IN_LIBRARIES.map(Value::from));
+            let settings = configuration["buildSettings"].as_object_mut();
+            for (name, words) in settings.into_iter().flatten() {
+                // A condition can follow the name, such as `[sdk=iphoneos*]`.
+                if name.split('[').next() != Some("OTHER_SWIFT_FLAGS") {
+                    continue;
                 }
-                Some(Value::String(words)) if words.split_whitespace().any(asks) => {
-                    *words = format!("{words} {}", CXX_IN_LIBRARIES.join(" "));
+                match words {
+                    Value::Array(words) if words.iter().filter_map(Value::as_str).any(asks) => {
+                        words.extend(CXX_IN_LIBRARIES.map(Value::from));
+                    }
+                    Value::String(words) if words.split_whitespace().any(asks) => {
+                        *words = format!("{words} {}", CXX_IN_LIBRARIES.join(" "));
+                    }
+                    _ => {}
                 }
-                _ => {}
             }
         }
     }
@@ -1371,6 +1379,15 @@ mod tests {
         assert_eq!(
             changed(json!(format!("-g {mode}"))),
             json!(format!("-g {mode} {option} {feature}"))
+        );
+        let conditional = "OTHER_SWIFT_FLAGS[__platform_filter=ios;ios-simulator]";
+        let mut objects = json!([{"contents": {"buildConfigurations": [
+            {"buildSettings": {conditional: [mode], "OTHER_LDFLAGS": [mode]}},
+        ]}}]);
+        allow_cxx_in_libraries(&mut objects);
+        assert_eq!(
+            objects[0]["contents"]["buildConfigurations"][0]["buildSettings"],
+            json!({conditional: [mode, option, feature], "OTHER_LDFLAGS": [mode]})
         );
         for same in [
             json!("-cxx-interoperability-mode=off"),

@@ -529,6 +529,48 @@ fn a_module_for_distribution_can_have_types_of_cxx() {
     std::fs::remove_dir_all(&out).unwrap();
 }
 
+/// A package asks for C++ with an option of the compiler, here only for iOS.
+#[test]
+fn a_package_for_distribution_can_have_types_of_cxx() {
+    if !is_ready() {
+        return;
+    }
+    let (project, out) = (temporary("cxx_package"), temporary("cxx_package_out"));
+    copy_example("SwiftBuild/Packages", &project);
+    // The app uses the package, so it needs C++ too.
+    let settings = project.join("Packages.xcodeproj/project.pbxproj");
+    let text = std::fs::read_to_string(&settings).unwrap();
+    let name = "PRODUCT_NAME =";
+    assert!(text.contains(name));
+    let with_cxx = format!("SWIFT_OBJC_INTEROP_MODE = objcxx; {name}");
+    std::fs::write(&settings, text.replace(name, &with_cxx)).unwrap();
+    let tools = project.join("Tools");
+    let manifest = tools.join("Package.swift");
+    let text = std::fs::read_to_string(&manifest).unwrap();
+    let target = ".target(name: \"Tools\")";
+    assert!(text.contains(target));
+    let targets = ".target(name: \"Words\"), .target(name: \"Tools\", dependencies: [\"Words\"], \
+                   swiftSettings: [.interoperabilityMode(.Cxx, .when(platforms: [.iOS]))])";
+    std::fs::write(&manifest, text.replace(target, targets)).unwrap();
+    let words = tools.join("Sources/Words");
+    std::fs::create_dir_all(words.join("include")).unwrap();
+    let header = "#pragma once\nstruct Word { int length; int twice() const; };\n";
+    std::fs::write(words.join("include/Words.h"), header).unwrap();
+    let code = "#include \"Words.h\"\nint Word::twice() const { return 2 * length; }\n";
+    std::fs::write(words.join("Words.cpp"), code).unwrap();
+    let swift = "import Words\npublic let toolName = \"hammer\"\n\
+                 extension Word { public var size: Int { Int(twice()) } }\n";
+    std::fs::write(tools.join("Sources/Tools/Tools.swift"), swift).unwrap();
+
+    let output = build_command(&project, "Packages", &out)
+        .arg("BUILD_LIBRARY_FOR_DISTRIBUTION=YES")
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    std::fs::remove_dir_all(&project).unwrap();
+    std::fs::remove_dir_all(&out).unwrap();
+}
+
 /// A build of the target of the fixture, with a script in the place of Swift Build.
 #[cfg(unix)]
 fn build_with(script: &str, folder: &Path) -> Command {
