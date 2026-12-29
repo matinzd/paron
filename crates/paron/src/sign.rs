@@ -819,15 +819,17 @@ impl IdentityMaterial {
     }
 }
 
-/// Split a PEM file into its blocks of `kind` (`CERTIFICATE`, `PRIVATE KEY`).
+/// Split a PEM file into its blocks of `kind` (`CERTIFICATE`, `PRIVATE KEY`). `openssl` reads no
+/// block with an empty line in it.
 fn split_pem(text: &str, kind: &str) -> Vec<String> {
     let begin = format!("-----BEGIN {kind}-----");
     let end = format!("-----END {kind}-----");
     text.split(&begin)
         .skip(1)
         .filter_map(|chunk| {
-            let body = chunk.split(&end).next()?;
-            Some(format!("{begin}{body}{end}\n"))
+            let lines = chunk.split(&end).next()?.lines().map(str::trim);
+            let lines: Vec<_> = lines.filter(|line| !line.is_empty()).collect();
+            (!lines.is_empty()).then(|| format!("{begin}\n{}\n{end}\n", lines.join("\n")))
         })
         .collect()
 }
@@ -2012,38 +2014,7 @@ pub fn cms_sign(
     let mut chain_der: Vec<Vec<u8>> = Vec::new();
     if let Some(chain_path) = certificate_chain {
         let pem = fs::read_to_string(chain_path)?;
-        for block in pem.split("-----BEGIN CERTIFICATE-----").skip(1) {
-            let body: String = block
-                .split("-----END CERTIFICATE-----")
-                .next()
-                .unwrap_or("")
-                .chars()
-                .filter(|c| !c.is_whitespace())
-                .collect();
-            if body.is_empty() {
-                continue;
-            }
-            let tmp = dir.join("chain.pem");
-            fs::write(
-                &tmp,
-                format!("-----BEGIN CERTIFICATE-----\n{body}\n-----END CERTIFICATE-----\n"),
-            )?;
-            let der_path = dir.join("chain.der");
-            openssl(
-                &[
-                    "x509",
-                    "-in",
-                    &tmp.to_string_lossy(),
-                    "-outform",
-                    "DER",
-                    "-out",
-                    &der_path.to_string_lossy(),
-                ],
-                None,
-            )?;
-            chain_der.push(fs::read(&der_path)?);
-        }
-
+        chain_der = certificates(&pem)?;
         let issuers = issuing_chain(&leaf_bytes, &chain_der);
         if !issuers.is_empty() {
             chain_der = issuers;
@@ -2090,6 +2061,18 @@ pub fn cms_sign(
     let signed_data = crate::cms::build_signed_data(&params)
         .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidData, "could not build SignedData"))?;
     Ok(signed_data)
+}
+
+/// The certificates of a PEM file, in DER.
+fn certificates(pem: &str) -> io::Result<Vec<Vec<u8>>> {
+    let one = |pem: &String| openssl(&["x509", "-outform", "DER"], Some(pem.as_bytes()));
+    split_pem(pem, "CERTIFICATE").iter().map(one).collect()
+}
+
+/// Whether another certificate issued this one, and it is not in the chain.
+fn lacks_its_issuer(leaf: &[u8], chain: &[Vec<u8>]) -> bool {
+    crate::cms::issuer_name(leaf) != crate::cms::subject_name(leaf)
+        && issuing_chain(leaf, chain).is_empty()
 }
 
 /// The certificates among `candidates` that issued `leaf`: its issuer, that
@@ -2170,8 +2153,21 @@ pub(crate) fn sign_app(
 
     if let Some(identity) = &options.identity {
         let folder = PrivateFolder::new("expiry")?;
-        let expiry =
-            IdentityMaterial::choose(identity, &folder).and_then(|material| material.expires);
+        let material = IdentityMaterial::choose(identity, &folder);
+        if let Some(material) = &material {
+            let leaf = certificates(&fs::read_to_string(&material.certificate)?)?;
+            let chain = match &options.certificate_chain {
+                Some(chain) => certificates(&fs::read_to_string(chain)?)?,
+                None => Vec::new(),
+            };
+            if leaf.iter().any(|leaf| lacks_its_issuer(leaf, &chain)) {
+                eprintln!(
+                    "paron: warning: the certificate of Apple that issued yours is not in \
+                     --certificate-chain; a device or the App Store can refuse the app"
+                );
+            }
+        }
+        let expiry = material.and_then(|material| material.expires);
         if let Some(expiry) = expiry {
             let now = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -2798,7 +2794,20 @@ mod tests {
         let other_generation = certificate(b'R', b'6');
         let leaf = certificate(b'3', b'L');
         let given = [root.clone(), other_generation, issuer.clone()];
-        assert_eq!(issuing_chain(&leaf, &given), vec![issuer, root]);
+        assert_eq!(issuing_chain(&leaf, &given), vec![issuer, root.clone()]);
+        assert!(!lacks_its_issuer(&leaf, &given));
+        // One that issued itself, as in a test, needs no other.
+        assert!(!lacks_its_issuer(&root, &[]));
+        assert!(lacks_its_issuer(&leaf, &[]));
+        assert!(lacks_its_issuer(&leaf, &given[..2]));
+    }
+
+    #[test]
+    fn a_pem_file_can_have_empty_lines_and_empty_blocks() {
+        let (begin, end) = ("-----BEGIN CERTIFICATE-----", "-----END CERTIFICATE-----");
+        let file = format!("{begin}\n\n{end}\n{begin}{end}\nname\n{begin}\nMII\n\n  AB\n{end}\n");
+        let expected = format!("{begin}\nMII\nAB\n{end}\n");
+        assert_eq!(split_pem(&file, "CERTIFICATE"), [expected]);
     }
 
     #[test]

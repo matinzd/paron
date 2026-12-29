@@ -12,7 +12,7 @@ paron xcodebuild archive -project MyApp.xcodeproj -scheme MyApp \
 
 Without `-configuration`, Paron takes the one that the scheme archives with, usually `Release`. On Linux, `-target` works too. On a Mac, Xcode needs a scheme.
 
-To sign the archive on Linux, add the options from [Run on a device](DEVICE.md#build-and-sign).
+To sign the archive on Linux, add the options from [Run on a device](DEVICE.md#build-and-sign). The App Store needs an Apple Distribution certificate, and a profile for App Store Connect. An app from a development certificate only works on your own devices.
 
 ## What is different from Xcode
 

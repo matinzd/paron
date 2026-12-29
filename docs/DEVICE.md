@@ -14,6 +14,15 @@ An iPhone only installs an app that is signed with a certificate, and with a pro
 
 Signing uses `openssl`.
 
+Make `chain.pem` from the [certificates that Apple publishes](https://www.apple.com/certificateauthority/). `G3` issues the ones for development and for the App Store:
+
+```sh
+curl -s https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer | openssl x509 -inform DER > chain.pem
+curl -s https://www.apple.com/appleca/AppleIncRootCertificate.cer | openssl x509 -inform DER >> chain.pem
+```
+
+The build prints a warning when the certificate that issued yours is not in the file.
+
 > [!NOTE]
 > **This is for Linux**
 >
