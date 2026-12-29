@@ -273,8 +273,9 @@ resources, and [Blear](https://github.com/sindresorhus/Blear), with an extension
 A `macro` target of a package is a program for the computer that builds. So `paron` gives it none of
 the settings that only fit the phone, such as the architecture, the signature and the options of the
 linker. That includes the ones on the command line: `OTHER_SWIFT_FLAGS=-DX` does not reach a macro,
-as it does in Xcode. The macros of Apple's own frameworks come from
-[another place](SWIFT.md#the-macros).
+as it does in Xcode. A macro needs both SDKs, for devices and for the simulator, as `paron sdk pack`
+has them. With only one of them, the build stops and says so. The macros of Apple's own frameworks
+come from [another place](SWIFT.md#the-macros).
 
 ### Binary targets
 

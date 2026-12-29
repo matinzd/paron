@@ -256,6 +256,12 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     // Most projects name the SDK for devices. It has to be there too, or the setting changes.
     let other = sdk_of(request, !request.simulator);
     if other.is_none() {
+        if let Some(program) = program_for_this_computer(&description.objects, &guids) {
+            return Err(format!(
+                "a Swift package has a program for this computer, {program}. To build it, paron \
+                 needs both SDKs, iphoneos and iphonesimulator, and one is not installed"
+            ));
+        }
         settings.insert("SDKROOT".to_string(), name_of_sdk(request).to_string());
     }
     let cache = caches.join("platforms");
@@ -713,6 +719,15 @@ fn files_with(objects: &Value, wanted: impl Fn(&str) -> bool) -> Vec<(&Value, &s
     found
 }
 
+/// The name of a target of a package that is a program for the computer that builds.
+fn program_for_this_computer<'a>(objects: &'a Value, guids: &[Value]) -> Option<&'a str> {
+    let used = with_dependencies(objects, guids);
+    let program = used
+        .into_iter()
+        .find(|it| it["productTypeIdentifier"] == "com.apple.product-type.tool.host-build")?;
+    program["name"].as_str()
+}
+
 fn is_swift(path: &str) -> bool {
     path.ends_with(".swift")
 }
@@ -1077,6 +1092,24 @@ mod tests {
         assert_eq!(settings["CLANG_MODULE_CACHE_PATH[sdk=iphone*]"], "");
         assert!(!settings.contains_key("CLANG_MODULE_CACHE_PATH"));
         assert_eq!(settings["DISABLE_TASK_SANDBOXING"], "YES");
+    }
+
+    #[test]
+    fn a_macro_is_a_program_for_this_computer() {
+        let target = |name: &str, kind: &str, dependency: &str| {
+            json!({"type": "target", "contents": {"name": name, "guid": name,
+                "productTypeIdentifier": format!("com.apple.product-type.{kind}"),
+                "dependencies": [{"guid": dependency}]}})
+        };
+        let objects = json!([
+            target("App", "application", "Kit"),
+            target("Kit", "library.static", "KitMacros"),
+            target("KitMacros", "tool.host-build", ""),
+            target("Other", "application", ""),
+        ]);
+        let find = |name: &str| program_for_this_computer(&objects, &[name.into()]);
+        assert_eq!(find("App"), Some("KitMacros"));
+        assert_eq!(find("Other"), None);
     }
 
     #[test]
