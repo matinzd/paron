@@ -5,13 +5,13 @@
       "name" : "Packages",
       "path" : "$ROOT/Packages.xcodeproj/project.xcworkspace",
       "projects" : [
-        "PROJECT@v11_mod=6b448e853bc0ffe9dc98bd448cdbce69_hash=71819a4cd80b8fb1b78602e202ccdccaplugins=1OJSG6M1FOV3XYQCBH7Z29RZ0FPR9XDE1",
-        "PACKAGE@v12_hash=cef56fb7b7114c7bd9cc40c54d67695c",
-        "PACKAGE@v12_hash=2891d404158537adcce7522c6a87ae90",
-        "PACKAGE@v12_hash=f2d6801e80c4b2bcc17bdc2fdaba288e"
+        "PROJECT@v11_mod=85ab4370578488c6fba4ccedff9edbc4_hash=71819a4cd80b8fb1b78602e202ccdccaplugins=1OJSG6M1FOV3XYQCBH7Z29RZ0FPR9XDE1",
+        "PACKAGE@v12_hash=e5a8dbb34cdb088ee9c3f397e0f16a55",
+        "PACKAGE@v12_hash=44eb10394ff74ebc3baf2c0a9fbf9471",
+        "PACKAGE@v12_hash=9de44b85d9542b0d0b0fe3eb7e13fb2c"
       ]
     },
-    "signature" : "WORKSPACE@v11_hash=(null)_subobjects=2ec151da679db3e0bced06b73d9a3c64",
+    "signature" : "WORKSPACE@v11_hash=(null)_subobjects=ff1ddbd86636e004e8bbebe29083c755",
     "type" : "workspace"
   },
   {
@@ -96,10 +96,10 @@
       "path" : "$ROOT/Packages.xcodeproj",
       "projectDirectory" : "$ROOT",
       "targets" : [
-        "TARGET@v11_hash=28b496c8076174e0040cf264f353a4cb"
+        "TARGET@v11_hash=e7e152ba4e5440a50164fee1bdb9b018"
       ]
     },
-    "signature" : "PROJECT@v11_mod=6b448e853bc0ffe9dc98bd448cdbce69_hash=71819a4cd80b8fb1b78602e202ccdccaplugins=1OJSG6M1FOV3XYQCBH7Z29RZ0FPR9XDE1",
+    "signature" : "PROJECT@v11_mod=85ab4370578488c6fba4ccedff9edbc4_hash=71819a4cd80b8fb1b78602e202ccdccaplugins=1OJSG6M1FOV3XYQCBH7Z29RZ0FPR9XDE1",
     "type" : "project"
   },
   {
@@ -150,16 +150,16 @@
         {
           "buildFiles" : [
             {
+              "guid" : "c971129e7a2b106f14d82f7b1b1e2f63",
+              "targetReference" : "PACKAGE-PRODUCT:kit_Shared.Shared"
+            },
+            {
               "guid" : "22f8cc7abbe1c25d923cbf0c737a5616",
               "targetReference" : "PACKAGE-PRODUCT:kit_Kit.Kit"
             },
             {
               "guid" : "5f443e3dc12edc275ab0f760292de3fc",
               "targetReference" : "PACKAGE-PRODUCT:tools_Tools.Tools"
-            },
-            {
-              "guid" : "c971129e7a2b106f14d82f7b1b1e2f63",
-              "targetReference" : "PACKAGE-PRODUCT:kit_Shared.Shared"
             }
           ],
           "guid" : "71819a4cd80b8fb1b78602e202ccdcca8fc807e8677b1e588533f8142c7a5290",
@@ -191,16 +191,16 @@
       ],
       "dependencies" : [
         {
+          "guid" : "PACKAGE-PRODUCT:kit_Shared.Shared",
+          "name" : "Shared"
+        },
+        {
           "guid" : "PACKAGE-PRODUCT:kit_Kit.Kit",
           "name" : "Kit"
         },
         {
           "guid" : "PACKAGE-PRODUCT:tools_Tools.Tools",
           "name" : "Tools"
-        },
-        {
-          "guid" : "PACKAGE-PRODUCT:kit_Shared.Shared",
-          "name" : "Shared"
         }
       ],
       "guid" : "71819a4cd80b8fb1b78602e202ccdccabdda84298d7743c96679ba144aeb853e",
@@ -226,1379 +226,7 @@
       ],
       "type" : "standard"
     },
-    "signature" : "TARGET@v11_hash=28b496c8076174e0040cf264f353a4cb",
-    "type" : "target"
-  },
-  {
-    "contents" : {
-      "buildConfigurations" : [
-        {
-          "buildSettings" : {
-            "BUILD_SERVER_PROTOCOL_TARGET_TAGS" : [
-              "$(inherited)",
-              "dependency"
-            ],
-            "CLANG_ENABLE_MODULES[__platform_filter=driverkit]" : "YES",
-            "CLANG_ENABLE_MODULES[__platform_filter=ios-maccatalyst]" : "YES",
-            "CLANG_ENABLE_MODULES[__platform_filter=ios;ios-simulator]" : "YES",
-            "CLANG_ENABLE_MODULES[__platform_filter=macos]" : "YES",
-            "CLANG_ENABLE_MODULES[__platform_filter=tvos;tvos-simulator]" : "YES",
-            "CLANG_ENABLE_MODULES[__platform_filter=watchos;watchos-simulator]" : "YES",
-            "CLANG_ENABLE_MODULES[__platform_filter=xros;xros-simulator]" : "YES",
-            "CODE_SIGN_IDENTITY" : "",
-            "CODE_SIGNING_REQUIRED" : "NO",
-            "COMPILER_WORKING_DIRECTORY" : "$(WORKSPACE_DIR)",
-            "COPY_PHASE_STRIP" : "NO",
-            "DEBUG_INFORMATION_FORMAT" : "dwarf",
-            "DRIVERKIT_DEPLOYMENT_TARGET" : "21.0",
-            "DYLIB_INSTALL_NAME_BASE[__platform_filter=driverkit]" : "@rpath",
-            "DYLIB_INSTALL_NAME_BASE[__platform_filter=ios-maccatalyst]" : "@rpath",
-            "DYLIB_INSTALL_NAME_BASE[__platform_filter=ios;ios-simulator]" : "@rpath",
-            "DYLIB_INSTALL_NAME_BASE[__platform_filter=macos]" : "@rpath",
-            "DYLIB_INSTALL_NAME_BASE[__platform_filter=tvos;tvos-simulator]" : "@rpath",
-            "DYLIB_INSTALL_NAME_BASE[__platform_filter=watchos;watchos-simulator]" : "@rpath",
-            "DYLIB_INSTALL_NAME_BASE[__platform_filter=xros;xros-simulator]" : "@rpath",
-            "ENABLE_NS_ASSERTIONS" : "YES",
-            "ENABLE_TESTABILITY" : "YES",
-            "ENABLE_TESTING_SEARCH_PATHS" : "YES",
-            "ENTITLEMENTS_REQUIRED" : "NO",
-            "GCC_OPTIMIZATION_LEVEL" : "0",
-            "GCC_PREPROCESSOR_DEFINITIONS" : [
-              "$(inherited)",
-              "SWIFT_PACKAGE",
-              "DEBUG=1"
-            ],
-            "INDEX_ENABLE_DATA_STORE" : "YES",
-            "IPHONEOS_DEPLOYMENT_TARGET" : "15.0",
-            "IPHONEOS_DEPLOYMENT_TARGET[__platform_filter=ios-maccatalyst]" : "15.0",
-            "KEEP_PRIVATE_EXTERNS" : "NO",
-            "LIBTOOL_NO_WARNING_FOR_NO_SYMBOLS" : "YES",
-            "LINKER_DRIVER" : "auto",
-            "MACOSX_DEPLOYMENT_TARGET" : "12.0",
-            "ONLY_ACTIVE_ARCH" : "YES",
-            "OTHER_CFLAGS" : [
-              "$(inherited)",
-              "-DXcode"
-            ],
-            "OTHER_LDRFLAGS" : [
-
-            ],
-            "OTHER_SWIFT_FLAGS" : [
-              "$(inherited)",
-              "-DXcode"
-            ],
-            "PRODUCT_NAME" : "$(TARGET_NAME)",
-            "SKIP_INSTALL" : "YES",
-            "SUPPORTED_PLATFORMS" : [
-              "$(AVAILABLE_PLATFORMS)"
-            ],
-            "SWIFT_ACTIVE_COMPILATION_CONDITIONS" : [
-              "$(inherited)",
-              "SWIFT_PACKAGE",
-              "DEBUG"
-            ],
-            "SWIFT_INSTALL_OBJC_HEADER" : "NO",
-            "SWIFT_OBJC_INTERFACE_HEADER_NAME" : "",
-            "SWIFT_OPTIMIZATION_LEVEL" : "-Onone",
-            "TARGETED_DEVICE_FAMILY" : "1,2,3,4,6,7",
-            "TVOS_DEPLOYMENT_TARGET" : "15.0",
-            "USE_HEADERMAP" : "NO",
-            "WATCHOS_DEPLOYMENT_TARGET" : "9.0",
-            "XROS_DEPLOYMENT_TARGET" : "1.0"
-          },
-          "guid" : "PACKAGE:base::BUILDCONFIG_0",
-          "impartedBuildProperties" : {
-            "buildSettings" : {
-
-            }
-          },
-          "name" : "Debug"
-        },
-        {
-          "buildSettings" : {
-            "BUILD_SERVER_PROTOCOL_TARGET_TAGS" : [
-              "$(inherited)",
-              "dependency"
-            ],
-            "CLANG_ENABLE_MODULES[__platform_filter=driverkit]" : "YES",
-            "CLANG_ENABLE_MODULES[__platform_filter=ios-maccatalyst]" : "YES",
-            "CLANG_ENABLE_MODULES[__platform_filter=ios;ios-simulator]" : "YES",
-            "CLANG_ENABLE_MODULES[__platform_filter=macos]" : "YES",
-            "CLANG_ENABLE_MODULES[__platform_filter=tvos;tvos-simulator]" : "YES",
-            "CLANG_ENABLE_MODULES[__platform_filter=watchos;watchos-simulator]" : "YES",
-            "CLANG_ENABLE_MODULES[__platform_filter=xros;xros-simulator]" : "YES",
-            "CODE_SIGN_IDENTITY" : "",
-            "CODE_SIGNING_REQUIRED" : "NO",
-            "COMPILER_WORKING_DIRECTORY" : "$(WORKSPACE_DIR)",
-            "COPY_PHASE_STRIP" : "YES",
-            "DEBUG_INFORMATION_FORMAT" : "dwarf-with-dsym",
-            "DEPLOYMENT_POSTPROCESSING" : "YES",
-            "DRIVERKIT_DEPLOYMENT_TARGET" : "21.0",
-            "DYLIB_INSTALL_NAME_BASE[__platform_filter=driverkit]" : "@rpath",
-            "DYLIB_INSTALL_NAME_BASE[__platform_filter=ios-maccatalyst]" : "@rpath",
-            "DYLIB_INSTALL_NAME_BASE[__platform_filter=ios;ios-simulator]" : "@rpath",
-            "DYLIB_INSTALL_NAME_BASE[__platform_filter=macos]" : "@rpath",
-            "DYLIB_INSTALL_NAME_BASE[__platform_filter=tvos;tvos-simulator]" : "@rpath",
-            "DYLIB_INSTALL_NAME_BASE[__platform_filter=watchos;watchos-simulator]" : "@rpath",
-            "DYLIB_INSTALL_NAME_BASE[__platform_filter=xros;xros-simulator]" : "@rpath",
-            "ENABLE_TESTING_SEARCH_PATHS" : "YES",
-            "ENTITLEMENTS_REQUIRED" : "NO",
-            "GCC_OPTIMIZATION_LEVEL" : "s",
-            "GCC_PREPROCESSOR_DEFINITIONS" : [
-              "$(inherited)",
-              "SWIFT_PACKAGE"
-            ],
-            "IPHONEOS_DEPLOYMENT_TARGET" : "15.0",
-            "IPHONEOS_DEPLOYMENT_TARGET[__platform_filter=ios-maccatalyst]" : "15.0",
-            "KEEP_PRIVATE_EXTERNS" : "NO",
-            "LIBTOOL_NO_WARNING_FOR_NO_SYMBOLS" : "YES",
-            "LINKER_DRIVER" : "auto",
-            "MACOSX_DEPLOYMENT_TARGET" : "12.0",
-            "OTHER_CFLAGS" : [
-              "$(inherited)",
-              "-DXcode"
-            ],
-            "OTHER_LDRFLAGS" : [
-
-            ],
-            "OTHER_SWIFT_FLAGS" : [
-              "$(inherited)",
-              "-DXcode"
-            ],
-            "PRODUCT_NAME" : "$(TARGET_NAME)",
-            "SKIP_INSTALL" : "YES",
-            "SUPPORTED_PLATFORMS" : [
-              "$(AVAILABLE_PLATFORMS)"
-            ],
-            "SWIFT_ACTIVE_COMPILATION_CONDITIONS" : [
-              "$(inherited)",
-              "SWIFT_PACKAGE"
-            ],
-            "SWIFT_INSTALL_OBJC_HEADER" : "NO",
-            "SWIFT_OBJC_INTERFACE_HEADER_NAME" : "",
-            "SWIFT_OPTIMIZATION_LEVEL" : "-Owholemodule",
-            "TARGETED_DEVICE_FAMILY" : "1,2,3,4,6,7",
-            "TVOS_DEPLOYMENT_TARGET" : "15.0",
-            "USE_HEADERMAP" : "NO",
-            "WATCHOS_DEPLOYMENT_TARGET" : "9.0",
-            "XROS_DEPLOYMENT_TARGET" : "1.0"
-          },
-          "guid" : "PACKAGE:base::BUILDCONFIG_1",
-          "impartedBuildProperties" : {
-            "buildSettings" : {
-
-            }
-          },
-          "name" : "Release"
-        }
-      ],
-      "defaultConfigurationName" : "Release",
-      "groupTree" : {
-        "children" : [
-          {
-            "children" : [
-
-            ],
-            "guid" : "PACKAGE:base::MAINGROUP::REF_0",
-            "name" : "AdditionalFiles",
-            "path" : "/",
-            "sourceTree" : "<absolute>",
-            "type" : "group"
-          },
-          {
-            "children" : [
-
-            ],
-            "guid" : "PACKAGE:base::MAINGROUP::REF_1",
-            "name" : "Binaries",
-            "path" : "/",
-            "sourceTree" : "<absolute>",
-            "type" : "group"
-          },
-          {
-            "children" : [
-              {
-                "fileType" : "sourcecode.swift",
-                "guid" : "PACKAGE:base::MAINGROUP::REF_2::REF_0",
-                "name" : "Base.swift",
-                "path" : "Base.swift",
-                "sourceTree" : "<group>",
-                "type" : "file"
-              }
-            ],
-            "guid" : "PACKAGE:base::MAINGROUP::REF_2",
-            "name" : "$ROOT/Base/Sources/Base",
-            "path" : "$ROOT/Base/Sources/Base",
-            "sourceTree" : "<absolute>",
-            "type" : "group"
-          },
-          {
-            "children" : [
-              {
-                "fileType" : "sourcecode.swift",
-                "guid" : "PACKAGE:base::MAINGROUP::REF_3::REF_0",
-                "name" : "Base.swift",
-                "path" : "Base.swift",
-                "sourceTree" : "<group>",
-                "type" : "file"
-              }
-            ],
-            "guid" : "PACKAGE:base::MAINGROUP::REF_3",
-            "name" : "$ROOT/Base/Sources/Base",
-            "path" : "$ROOT/Base/Sources/Base",
-            "sourceTree" : "<absolute>",
-            "type" : "group"
-          }
-        ],
-        "guid" : "PACKAGE:base::MAINGROUP",
-        "name" : "",
-        "path" : "",
-        "sourceTree" : "<group>",
-        "type" : "group"
-      },
-      "guid" : "PACKAGE:base",
-      "path" : "$ROOT/Base/Package.swift",
-      "projectDirectory" : "$ROOT/Base",
-      "projectIsPackage" : "true",
-      "projectName" : "Base",
-      "targets" : [
-        "TARGET@v12_hash=aad5da78a69ebf38e9404ab28d67f35a",
-        "TARGET@v12_hash=be3afe5b95e2c16bb0c7db4b91323d0b",
-        "TARGET@v12_hash=ad71b26f663b56d2c871acd60d1f034d",
-        "TARGET@v12_hash=db1b82d6ab4100dcf2ee2a1a59d49b37"
-      ]
-    },
-    "signature" : "PACKAGE@v12_hash=cef56fb7b7114c7bd9cc40c54d67695c",
-    "type" : "project"
-  },
-  {
-    "contents" : {
-      "approvedByUser" : "true",
-      "buildConfigurations" : [
-        {
-          "buildSettings" : {
-            "SDK_VARIANT" : "auto",
-            "SDKROOT" : "auto",
-            "USES_SWIFTPM_UNSAFE_FLAGS" : "NO"
-          },
-          "guid" : "PACKAGE-PRODUCT:base_Base.Base::BUILDCONFIG_0",
-          "impartedBuildProperties" : {
-            "buildSettings" : {
-
-            }
-          },
-          "name" : "Debug"
-        },
-        {
-          "buildSettings" : {
-            "SDK_VARIANT" : "auto",
-            "SDKROOT" : "auto",
-            "USES_SWIFTPM_UNSAFE_FLAGS" : "NO"
-          },
-          "guid" : "PACKAGE-PRODUCT:base_Base.Base::BUILDCONFIG_1",
-          "impartedBuildProperties" : {
-            "buildSettings" : {
-
-            }
-          },
-          "name" : "Release"
-        }
-      ],
-      "customTasks" : [
-
-      ],
-      "dependencies" : [
-        {
-          "guid" : "PACKAGE-TARGET:Base",
-          "platformFilters" : [
-
-          ]
-        }
-      ],
-      "dynamicTargetVariantGuid" : "PACKAGE-PRODUCT:base_Base.Base-58751D46F-dynamic",
-      "frameworksBuildPhase" : {
-        "buildFiles" : [
-          {
-            "guid" : "PACKAGE-PRODUCT:base_Base.Base::BUILDPHASE_0::0",
-            "platformFilters" : [
-
-            ],
-            "targetReference" : "PACKAGE-TARGET:Base"
-          }
-        ],
-        "guid" : "PACKAGE-PRODUCT:base_Base.Base::BUILDPHASE_0",
-        "type" : "com.apple.buildphase.frameworks"
-      },
-      "guid" : "PACKAGE-PRODUCT:base_Base.Base",
-      "name" : "Base-product",
-      "type" : "packageProduct"
-    },
-    "signature" : "TARGET@v12_hash=aad5da78a69ebf38e9404ab28d67f35a",
-    "type" : "target"
-  },
-  {
-    "contents" : {
-      "approvedByUser" : "true",
-      "buildConfigurations" : [
-        {
-          "buildSettings" : {
-            "DEFINES_MODULE" : "YES",
-            "GENERATE_PRELINK_OBJECT_FILE" : "NO",
-            "MODULEMAP_FILE_CONTENTS" : "module Base {\nheader \"Base-Swift.h\"\nexport *\n}",
-            "MODULEMAP_PATH" : "$(GENERATED_MODULEMAP_DIR)/Base.modulemap",
-            "PACKAGE_RESOURCE_TARGET_KIND" : "regular",
-            "PRODUCT_BUNDLE_IDENTIFIER" : "base.Base",
-            "PRODUCT_MODULE_NAME" : "Base",
-            "PRODUCT_NAME" : "$(TARGET_NAME)",
-            "SDK_VARIANT" : "auto",
-            "SDKROOT" : "auto",
-            "STRIP_INSTALLED_PRODUCT" : "NO",
-            "SUPPORTS_TEXT_BASED_API" : "NO",
-            "SWIFT_ACTIVE_COMPILATION_CONDITIONS" : [
-              "$(inherited)",
-              "SWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE"
-            ],
-            "SWIFT_DISABLE_PARSE_AS_LIBRARY" : "NO",
-            "SWIFT_ENABLE_BARE_SLASH_REGEX" : "NO",
-            "SWIFT_LIBRARIES_ONLY" : "YES",
-            "SWIFT_OBJC_INTERFACE_HEADER_DIR" : "$(GENERATED_MODULEMAP_DIR)",
-            "SWIFT_OBJC_INTERFACE_HEADER_NAME" : "Base-Swift.h",
-            "SWIFT_PACKAGE_NAME" : "base",
-            "SWIFT_VERSION" : "5",
-            "TAPI_DYLIB_INSTALL_NAME" : "Base",
-            "TARGET_NAME" : "Base",
-            "TARGET_TEMP_DIR_SUFFIX" : "-t"
-          },
-          "guid" : "PACKAGE-TARGET:Base::BUILDCONFIG_0",
-          "impartedBuildProperties" : {
-            "buildSettings" : {
-              "FRAMEWORK_SEARCH_PATHS" : [
-                "$(BUILT_PRODUCTS_DIR)/PackageFrameworks",
-                "$(inherited)"
-              ],
-              "LD_RUNPATH_SEARCH_PATHS" : [
-                "$(RPATH_ORIGIN)",
-                "$(BUILT_PRODUCTS_DIR)/PackageFrameworks",
-                "$(inherited)"
-              ],
-              "LD_WARN_DUPLICATE_LIBRARIES" : "NO",
-              "OTHER_CFLAGS" : [
-                "-fmodule-map-file=$(GENERATED_MODULEMAP_DIR)/Base.modulemap",
-                "$(inherited)"
-              ]
-            }
-          },
-          "name" : "Debug"
-        },
-        {
-          "buildSettings" : {
-            "DEFINES_MODULE" : "YES",
-            "GENERATE_PRELINK_OBJECT_FILE" : "NO",
-            "MODULEMAP_FILE_CONTENTS" : "module Base {\nheader \"Base-Swift.h\"\nexport *\n}",
-            "MODULEMAP_PATH" : "$(GENERATED_MODULEMAP_DIR)/Base.modulemap",
-            "PACKAGE_RESOURCE_TARGET_KIND" : "regular",
-            "PRODUCT_BUNDLE_IDENTIFIER" : "base.Base",
-            "PRODUCT_MODULE_NAME" : "Base",
-            "PRODUCT_NAME" : "$(TARGET_NAME)",
-            "SDK_VARIANT" : "auto",
-            "SDKROOT" : "auto",
-            "STRIP_INSTALLED_PRODUCT" : "NO",
-            "SUPPORTS_TEXT_BASED_API" : "NO",
-            "SWIFT_ACTIVE_COMPILATION_CONDITIONS" : [
-              "$(inherited)",
-              "SWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE"
-            ],
-            "SWIFT_DISABLE_PARSE_AS_LIBRARY" : "NO",
-            "SWIFT_ENABLE_BARE_SLASH_REGEX" : "NO",
-            "SWIFT_LIBRARIES_ONLY" : "YES",
-            "SWIFT_OBJC_INTERFACE_HEADER_DIR" : "$(GENERATED_MODULEMAP_DIR)",
-            "SWIFT_OBJC_INTERFACE_HEADER_NAME" : "Base-Swift.h",
-            "SWIFT_PACKAGE_NAME" : "base",
-            "SWIFT_VERSION" : "5",
-            "TAPI_DYLIB_INSTALL_NAME" : "Base",
-            "TARGET_NAME" : "Base",
-            "TARGET_TEMP_DIR_SUFFIX" : "-t"
-          },
-          "guid" : "PACKAGE-TARGET:Base::BUILDCONFIG_1",
-          "impartedBuildProperties" : {
-            "buildSettings" : {
-              "FRAMEWORK_SEARCH_PATHS" : [
-                "$(BUILT_PRODUCTS_DIR)/PackageFrameworks",
-                "$(inherited)"
-              ],
-              "LD_WARN_DUPLICATE_LIBRARIES" : "NO",
-              "OTHER_CFLAGS" : [
-                "-fmodule-map-file=$(GENERATED_MODULEMAP_DIR)/Base.modulemap",
-                "$(inherited)"
-              ]
-            }
-          },
-          "name" : "Release"
-        }
-      ],
-      "buildPhases" : [
-        {
-          "buildFiles" : [
-            {
-              "codeSignOnCopy" : "false",
-              "fileReference" : "PACKAGE:base::MAINGROUP::REF_2::REF_0",
-              "guid" : "PACKAGE-TARGET:Base::BUILDPHASE_0::0",
-              "platformFilters" : [
-
-              ],
-              "removeHeadersOnCopy" : "false"
-            }
-          ],
-          "guid" : "PACKAGE-TARGET:Base::BUILDPHASE_0",
-          "type" : "com.apple.buildphase.sources"
-        }
-      ],
-      "buildRules" : [
-
-      ],
-      "customTasks" : [
-
-      ],
-      "dependencies" : [
-
-      ],
-      "dynamicTargetVariantGuid" : "PACKAGE-TARGET:Base-58751D46F-dynamic",
-      "guid" : "PACKAGE-TARGET:Base",
-      "name" : "Base",
-      "productReference" : {
-        "guid" : "PRODUCTREF-PACKAGE-TARGET:Base",
-        "name" : "$(EXECUTABLE_NAME)",
-        "type" : "file"
-      },
-      "productTypeIdentifier" : "org.swift.product-type.library.static",
-      "type" : "standard"
-    },
-    "signature" : "TARGET@v12_hash=ad71b26f663b56d2c871acd60d1f034d",
-    "type" : "target"
-  },
-  {
-    "contents" : {
-      "approvedByUser" : "true",
-      "buildConfigurations" : [
-        {
-          "buildSettings" : {
-            "CURRENT_PROJECT_VERSION" : "1",
-            "GENERATE_INFOPLIST_FILE" : "YES",
-            "MARKETING_VERSION" : "1.0",
-            "PRODUCT_BUNDLE_IDENTIFIER" : "base.Base",
-            "PRODUCT_MODULE_NAME" : "Base",
-            "PRODUCT_NAME" : "Base_58751D46F_PackageProduct",
-            "SDK_VARIANT" : "auto",
-            "SDKROOT" : "auto",
-            "SWIFT_PACKAGE_NAME" : "base",
-            "TARGET_BUILD_DIR" : "$(TARGET_BUILD_DIR)/PackageFrameworks",
-            "TARGET_NAME" : "Base-product",
-            "TARGET_TEMP_DIR_SUFFIX" : "-t",
-            "USES_SWIFTPM_UNSAFE_FLAGS" : "NO"
-          },
-          "guid" : "PACKAGE-PRODUCT:base_Base.Base-58751D46F-dynamic::BUILDCONFIG_0",
-          "impartedBuildProperties" : {
-            "buildSettings" : {
-
-            }
-          },
-          "name" : "Debug"
-        },
-        {
-          "buildSettings" : {
-            "CURRENT_PROJECT_VERSION" : "1",
-            "GENERATE_INFOPLIST_FILE" : "YES",
-            "MARKETING_VERSION" : "1.0",
-            "PRODUCT_BUNDLE_IDENTIFIER" : "base.Base",
-            "PRODUCT_MODULE_NAME" : "Base",
-            "PRODUCT_NAME" : "Base_58751D46F_PackageProduct",
-            "SDK_VARIANT" : "auto",
-            "SDKROOT" : "auto",
-            "SWIFT_PACKAGE_NAME" : "base",
-            "TARGET_BUILD_DIR" : "$(TARGET_BUILD_DIR)/PackageFrameworks",
-            "TARGET_NAME" : "Base-product",
-            "TARGET_TEMP_DIR_SUFFIX" : "-t",
-            "USES_SWIFTPM_UNSAFE_FLAGS" : "NO"
-          },
-          "guid" : "PACKAGE-PRODUCT:base_Base.Base-58751D46F-dynamic::BUILDCONFIG_1",
-          "impartedBuildProperties" : {
-            "buildSettings" : {
-
-            }
-          },
-          "name" : "Release"
-        }
-      ],
-      "buildPhases" : [
-        {
-          "buildFiles" : [
-            {
-              "guid" : "PACKAGE-PRODUCT:base_Base.Base-58751D46F-dynamic::BUILDPHASE_0::0",
-              "platformFilters" : [
-
-              ],
-              "targetReference" : "PACKAGE-TARGET:Base"
-            }
-          ],
-          "guid" : "PACKAGE-PRODUCT:base_Base.Base-58751D46F-dynamic::BUILDPHASE_0",
-          "type" : "com.apple.buildphase.frameworks"
-        },
-        {
-          "buildFiles" : [
-
-          ],
-          "guid" : "PACKAGE-PRODUCT:base_Base.Base-58751D46F-dynamic::BUILDPHASE_1",
-          "type" : "com.apple.buildphase.sources"
-        }
-      ],
-      "buildRules" : [
-
-      ],
-      "customTasks" : [
-
-      ],
-      "dependencies" : [
-        {
-          "guid" : "PACKAGE-TARGET:Base",
-          "platformFilters" : [
-
-          ]
-        }
-      ],
-      "guid" : "PACKAGE-PRODUCT:base_Base.Base-58751D46F-dynamic",
-      "name" : "Basedynamic-product",
-      "productReference" : {
-        "guid" : "PRODUCTREF-PACKAGE-PRODUCT:base_Base.Base-58751D46F-dynamic",
-        "name" : "$(WRAPPER_NAME)",
-        "type" : "file"
-      },
-      "productTypeIdentifier" : "com.apple.product-type.framework",
-      "type" : "standard"
-    },
-    "signature" : "TARGET@v12_hash=be3afe5b95e2c16bb0c7db4b91323d0b",
-    "type" : "target"
-  },
-  {
-    "contents" : {
-      "approvedByUser" : "true",
-      "buildConfigurations" : [
-        {
-          "buildSettings" : {
-            "CURRENT_PROJECT_VERSION" : "1",
-            "DEFINES_MODULE" : "YES",
-            "GENERATE_INFOPLIST_FILE" : "YES",
-            "MARKETING_VERSION" : "1.0",
-            "MODULEMAP_FILE_CONTENTS" : "module Base {\nheader \"Base-Swift.h\"\nexport *\n}",
-            "MODULEMAP_PATH" : "$(GENERATED_MODULEMAP_DIR)/Base.modulemap",
-            "PACKAGE_RESOURCE_TARGET_KIND" : "regular",
-            "PRODUCT_BUNDLE_IDENTIFIER" : "base.Base",
-            "PRODUCT_MODULE_NAME" : "Base",
-            "PRODUCT_NAME" : "Base",
-            "SDK_VARIANT" : "auto",
-            "SDKROOT" : "auto",
-            "SUPPORTS_TEXT_BASED_API" : "NO",
-            "SWIFT_ACTIVE_COMPILATION_CONDITIONS" : [
-              "$(inherited)",
-              "SWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE"
-            ],
-            "SWIFT_DISABLE_PARSE_AS_LIBRARY" : "NO",
-            "SWIFT_ENABLE_BARE_SLASH_REGEX" : "NO",
-            "SWIFT_LIBRARIES_ONLY" : "YES",
-            "SWIFT_OBJC_INTERFACE_HEADER_DIR" : "$(GENERATED_MODULEMAP_DIR)",
-            "SWIFT_OBJC_INTERFACE_HEADER_NAME" : "Base-Swift.h",
-            "SWIFT_PACKAGE_NAME" : "base",
-            "SWIFT_VERSION" : "5",
-            "TARGET_BUILD_DIR" : "$(TARGET_BUILD_DIR)/PackageFrameworks",
-            "TARGET_NAME" : "Base",
-            "TARGET_TEMP_DIR_SUFFIX" : "-t"
-          },
-          "guid" : "PACKAGE-TARGET:Base-58751D46F-dynamic::BUILDCONFIG_0",
-          "impartedBuildProperties" : {
-            "buildSettings" : {
-              "FRAMEWORK_SEARCH_PATHS" : [
-                "$(BUILT_PRODUCTS_DIR)/PackageFrameworks",
-                "$(inherited)"
-              ],
-              "LD_RUNPATH_SEARCH_PATHS" : [
-                "$(RPATH_ORIGIN)",
-                "$(BUILT_PRODUCTS_DIR)/PackageFrameworks",
-                "$(inherited)"
-              ],
-              "LD_WARN_DUPLICATE_LIBRARIES" : "NO",
-              "OTHER_CFLAGS" : [
-                "-fmodule-map-file=$(GENERATED_MODULEMAP_DIR)/Base.modulemap",
-                "$(inherited)"
-              ]
-            }
-          },
-          "name" : "Debug"
-        },
-        {
-          "buildSettings" : {
-            "CURRENT_PROJECT_VERSION" : "1",
-            "DEFINES_MODULE" : "YES",
-            "GENERATE_INFOPLIST_FILE" : "YES",
-            "MARKETING_VERSION" : "1.0",
-            "MODULEMAP_FILE_CONTENTS" : "module Base {\nheader \"Base-Swift.h\"\nexport *\n}",
-            "MODULEMAP_PATH" : "$(GENERATED_MODULEMAP_DIR)/Base.modulemap",
-            "PACKAGE_RESOURCE_TARGET_KIND" : "regular",
-            "PRODUCT_BUNDLE_IDENTIFIER" : "base.Base",
-            "PRODUCT_MODULE_NAME" : "Base",
-            "PRODUCT_NAME" : "Base",
-            "SDK_VARIANT" : "auto",
-            "SDKROOT" : "auto",
-            "SUPPORTS_TEXT_BASED_API" : "NO",
-            "SWIFT_ACTIVE_COMPILATION_CONDITIONS" : [
-              "$(inherited)",
-              "SWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE"
-            ],
-            "SWIFT_DISABLE_PARSE_AS_LIBRARY" : "NO",
-            "SWIFT_ENABLE_BARE_SLASH_REGEX" : "NO",
-            "SWIFT_LIBRARIES_ONLY" : "YES",
-            "SWIFT_OBJC_INTERFACE_HEADER_DIR" : "$(GENERATED_MODULEMAP_DIR)",
-            "SWIFT_OBJC_INTERFACE_HEADER_NAME" : "Base-Swift.h",
-            "SWIFT_PACKAGE_NAME" : "base",
-            "SWIFT_VERSION" : "5",
-            "TARGET_BUILD_DIR" : "$(TARGET_BUILD_DIR)/PackageFrameworks",
-            "TARGET_NAME" : "Base",
-            "TARGET_TEMP_DIR_SUFFIX" : "-t"
-          },
-          "guid" : "PACKAGE-TARGET:Base-58751D46F-dynamic::BUILDCONFIG_1",
-          "impartedBuildProperties" : {
-            "buildSettings" : {
-              "FRAMEWORK_SEARCH_PATHS" : [
-                "$(BUILT_PRODUCTS_DIR)/PackageFrameworks",
-                "$(inherited)"
-              ],
-              "LD_WARN_DUPLICATE_LIBRARIES" : "NO",
-              "OTHER_CFLAGS" : [
-                "-fmodule-map-file=$(GENERATED_MODULEMAP_DIR)/Base.modulemap",
-                "$(inherited)"
-              ]
-            }
-          },
-          "name" : "Release"
-        }
-      ],
-      "buildPhases" : [
-        {
-          "buildFiles" : [
-            {
-              "codeSignOnCopy" : "false",
-              "fileReference" : "PACKAGE:base::MAINGROUP::REF_3::REF_0",
-              "guid" : "PACKAGE-TARGET:Base-58751D46F-dynamic::BUILDPHASE_0::0",
-              "platformFilters" : [
-
-              ],
-              "removeHeadersOnCopy" : "false"
-            }
-          ],
-          "guid" : "PACKAGE-TARGET:Base-58751D46F-dynamic::BUILDPHASE_0",
-          "type" : "com.apple.buildphase.sources"
-        }
-      ],
-      "buildRules" : [
-
-      ],
-      "customTasks" : [
-
-      ],
-      "dependencies" : [
-
-      ],
-      "guid" : "PACKAGE-TARGET:Base-58751D46F-dynamic",
-      "name" : "Base",
-      "productReference" : {
-        "guid" : "PRODUCTREF-PACKAGE-TARGET:Base-58751D46F-dynamic",
-        "name" : "$(WRAPPER_NAME)",
-        "type" : "file"
-      },
-      "productTypeIdentifier" : "com.apple.product-type.framework",
-      "type" : "standard"
-    },
-    "signature" : "TARGET@v12_hash=db1b82d6ab4100dcf2ee2a1a59d49b37",
-    "type" : "target"
-  },
-  {
-    "contents" : {
-      "buildConfigurations" : [
-        {
-          "buildSettings" : {
-            "CLANG_ENABLE_MODULES[__platform_filter=driverkit]" : "YES",
-            "CLANG_ENABLE_MODULES[__platform_filter=ios-maccatalyst]" : "YES",
-            "CLANG_ENABLE_MODULES[__platform_filter=ios;ios-simulator]" : "YES",
-            "CLANG_ENABLE_MODULES[__platform_filter=macos]" : "YES",
-            "CLANG_ENABLE_MODULES[__platform_filter=tvos;tvos-simulator]" : "YES",
-            "CLANG_ENABLE_MODULES[__platform_filter=watchos;watchos-simulator]" : "YES",
-            "CLANG_ENABLE_MODULES[__platform_filter=xros;xros-simulator]" : "YES",
-            "CODE_SIGN_IDENTITY" : "",
-            "CODE_SIGNING_REQUIRED" : "NO",
-            "COMPILER_WORKING_DIRECTORY" : "$(WORKSPACE_DIR)",
-            "COPY_PHASE_STRIP" : "NO",
-            "DEBUG_INFORMATION_FORMAT" : "dwarf",
-            "DRIVERKIT_DEPLOYMENT_TARGET" : "21.0",
-            "DYLIB_INSTALL_NAME_BASE[__platform_filter=driverkit]" : "@rpath",
-            "DYLIB_INSTALL_NAME_BASE[__platform_filter=ios-maccatalyst]" : "@rpath",
-            "DYLIB_INSTALL_NAME_BASE[__platform_filter=ios;ios-simulator]" : "@rpath",
-            "DYLIB_INSTALL_NAME_BASE[__platform_filter=macos]" : "@rpath",
-            "DYLIB_INSTALL_NAME_BASE[__platform_filter=tvos;tvos-simulator]" : "@rpath",
-            "DYLIB_INSTALL_NAME_BASE[__platform_filter=watchos;watchos-simulator]" : "@rpath",
-            "DYLIB_INSTALL_NAME_BASE[__platform_filter=xros;xros-simulator]" : "@rpath",
-            "ENABLE_NS_ASSERTIONS" : "YES",
-            "ENABLE_TESTABILITY" : "YES",
-            "ENABLE_TESTING_SEARCH_PATHS" : "YES",
-            "ENTITLEMENTS_REQUIRED" : "NO",
-            "GCC_OPTIMIZATION_LEVEL" : "0",
-            "GCC_PREPROCESSOR_DEFINITIONS" : [
-              "$(inherited)",
-              "SWIFT_PACKAGE",
-              "DEBUG=1"
-            ],
-            "INDEX_ENABLE_DATA_STORE" : "YES",
-            "IPHONEOS_DEPLOYMENT_TARGET" : "15.0",
-            "IPHONEOS_DEPLOYMENT_TARGET[__platform_filter=ios-maccatalyst]" : "15.0",
-            "KEEP_PRIVATE_EXTERNS" : "NO",
-            "LIBTOOL_NO_WARNING_FOR_NO_SYMBOLS" : "YES",
-            "LINKER_DRIVER" : "auto",
-            "MACOSX_DEPLOYMENT_TARGET" : "12.0",
-            "ONLY_ACTIVE_ARCH" : "YES",
-            "OTHER_CFLAGS" : [
-              "$(inherited)",
-              "-DXcode"
-            ],
-            "OTHER_LDRFLAGS" : [
-
-            ],
-            "OTHER_SWIFT_FLAGS" : [
-              "$(inherited)",
-              "-DXcode"
-            ],
-            "PRODUCT_NAME" : "$(TARGET_NAME)",
-            "SKIP_INSTALL" : "YES",
-            "SUPPORTED_PLATFORMS" : [
-              "$(AVAILABLE_PLATFORMS)"
-            ],
-            "SWIFT_ACTIVE_COMPILATION_CONDITIONS" : [
-              "$(inherited)",
-              "SWIFT_PACKAGE",
-              "DEBUG"
-            ],
-            "SWIFT_INSTALL_OBJC_HEADER" : "NO",
-            "SWIFT_OBJC_INTERFACE_HEADER_NAME" : "",
-            "SWIFT_OPTIMIZATION_LEVEL" : "-Onone",
-            "TARGETED_DEVICE_FAMILY" : "1,2,3,4,6,7",
-            "TVOS_DEPLOYMENT_TARGET" : "15.0",
-            "USE_HEADERMAP" : "NO",
-            "WATCHOS_DEPLOYMENT_TARGET" : "9.0",
-            "XROS_DEPLOYMENT_TARGET" : "1.0"
-          },
-          "guid" : "PACKAGE:tools::BUILDCONFIG_0",
-          "impartedBuildProperties" : {
-            "buildSettings" : {
-
-            }
-          },
-          "name" : "Debug"
-        },
-        {
-          "buildSettings" : {
-            "CLANG_ENABLE_MODULES[__platform_filter=driverkit]" : "YES",
-            "CLANG_ENABLE_MODULES[__platform_filter=ios-maccatalyst]" : "YES",
-            "CLANG_ENABLE_MODULES[__platform_filter=ios;ios-simulator]" : "YES",
-            "CLANG_ENABLE_MODULES[__platform_filter=macos]" : "YES",
-            "CLANG_ENABLE_MODULES[__platform_filter=tvos;tvos-simulator]" : "YES",
-            "CLANG_ENABLE_MODULES[__platform_filter=watchos;watchos-simulator]" : "YES",
-            "CLANG_ENABLE_MODULES[__platform_filter=xros;xros-simulator]" : "YES",
-            "CODE_SIGN_IDENTITY" : "",
-            "CODE_SIGNING_REQUIRED" : "NO",
-            "COMPILER_WORKING_DIRECTORY" : "$(WORKSPACE_DIR)",
-            "COPY_PHASE_STRIP" : "YES",
-            "DEBUG_INFORMATION_FORMAT" : "dwarf-with-dsym",
-            "DEPLOYMENT_POSTPROCESSING" : "YES",
-            "DRIVERKIT_DEPLOYMENT_TARGET" : "21.0",
-            "DYLIB_INSTALL_NAME_BASE[__platform_filter=driverkit]" : "@rpath",
-            "DYLIB_INSTALL_NAME_BASE[__platform_filter=ios-maccatalyst]" : "@rpath",
-            "DYLIB_INSTALL_NAME_BASE[__platform_filter=ios;ios-simulator]" : "@rpath",
-            "DYLIB_INSTALL_NAME_BASE[__platform_filter=macos]" : "@rpath",
-            "DYLIB_INSTALL_NAME_BASE[__platform_filter=tvos;tvos-simulator]" : "@rpath",
-            "DYLIB_INSTALL_NAME_BASE[__platform_filter=watchos;watchos-simulator]" : "@rpath",
-            "DYLIB_INSTALL_NAME_BASE[__platform_filter=xros;xros-simulator]" : "@rpath",
-            "ENABLE_TESTING_SEARCH_PATHS" : "YES",
-            "ENTITLEMENTS_REQUIRED" : "NO",
-            "GCC_OPTIMIZATION_LEVEL" : "s",
-            "GCC_PREPROCESSOR_DEFINITIONS" : [
-              "$(inherited)",
-              "SWIFT_PACKAGE"
-            ],
-            "IPHONEOS_DEPLOYMENT_TARGET" : "15.0",
-            "IPHONEOS_DEPLOYMENT_TARGET[__platform_filter=ios-maccatalyst]" : "15.0",
-            "KEEP_PRIVATE_EXTERNS" : "NO",
-            "LIBTOOL_NO_WARNING_FOR_NO_SYMBOLS" : "YES",
-            "LINKER_DRIVER" : "auto",
-            "MACOSX_DEPLOYMENT_TARGET" : "12.0",
-            "OTHER_CFLAGS" : [
-              "$(inherited)",
-              "-DXcode"
-            ],
-            "OTHER_LDRFLAGS" : [
-
-            ],
-            "OTHER_SWIFT_FLAGS" : [
-              "$(inherited)",
-              "-DXcode"
-            ],
-            "PRODUCT_NAME" : "$(TARGET_NAME)",
-            "SKIP_INSTALL" : "YES",
-            "SUPPORTED_PLATFORMS" : [
-              "$(AVAILABLE_PLATFORMS)"
-            ],
-            "SWIFT_ACTIVE_COMPILATION_CONDITIONS" : [
-              "$(inherited)",
-              "SWIFT_PACKAGE"
-            ],
-            "SWIFT_INSTALL_OBJC_HEADER" : "NO",
-            "SWIFT_OBJC_INTERFACE_HEADER_NAME" : "",
-            "SWIFT_OPTIMIZATION_LEVEL" : "-Owholemodule",
-            "TARGETED_DEVICE_FAMILY" : "1,2,3,4,6,7",
-            "TVOS_DEPLOYMENT_TARGET" : "15.0",
-            "USE_HEADERMAP" : "NO",
-            "WATCHOS_DEPLOYMENT_TARGET" : "9.0",
-            "XROS_DEPLOYMENT_TARGET" : "1.0"
-          },
-          "guid" : "PACKAGE:tools::BUILDCONFIG_1",
-          "impartedBuildProperties" : {
-            "buildSettings" : {
-
-            }
-          },
-          "name" : "Release"
-        }
-      ],
-      "defaultConfigurationName" : "Release",
-      "groupTree" : {
-        "children" : [
-          {
-            "children" : [
-
-            ],
-            "guid" : "PACKAGE:tools::MAINGROUP::REF_0",
-            "name" : "AdditionalFiles",
-            "path" : "/",
-            "sourceTree" : "<absolute>",
-            "type" : "group"
-          },
-          {
-            "children" : [
-
-            ],
-            "guid" : "PACKAGE:tools::MAINGROUP::REF_1",
-            "name" : "Binaries",
-            "path" : "/",
-            "sourceTree" : "<absolute>",
-            "type" : "group"
-          },
-          {
-            "children" : [
-              {
-                "fileType" : "sourcecode.swift",
-                "guid" : "PACKAGE:tools::MAINGROUP::REF_2::REF_0",
-                "name" : "Tools.swift",
-                "path" : "Tools.swift",
-                "sourceTree" : "<group>",
-                "type" : "file"
-              }
-            ],
-            "guid" : "PACKAGE:tools::MAINGROUP::REF_2",
-            "name" : "$ROOT/Tools/Sources/Tools",
-            "path" : "$ROOT/Tools/Sources/Tools",
-            "sourceTree" : "<absolute>",
-            "type" : "group"
-          },
-          {
-            "children" : [
-              {
-                "fileType" : "sourcecode.swift",
-                "guid" : "PACKAGE:tools::MAINGROUP::REF_3::REF_0",
-                "name" : "Tools.swift",
-                "path" : "Tools.swift",
-                "sourceTree" : "<group>",
-                "type" : "file"
-              }
-            ],
-            "guid" : "PACKAGE:tools::MAINGROUP::REF_3",
-            "name" : "$ROOT/Tools/Sources/Tools",
-            "path" : "$ROOT/Tools/Sources/Tools",
-            "sourceTree" : "<absolute>",
-            "type" : "group"
-          }
-        ],
-        "guid" : "PACKAGE:tools::MAINGROUP",
-        "name" : "",
-        "path" : "",
-        "sourceTree" : "<group>",
-        "type" : "group"
-      },
-      "guid" : "PACKAGE:tools",
-      "path" : "$ROOT/Tools/Package.swift",
-      "projectDirectory" : "$ROOT/Tools",
-      "projectIsPackage" : "true",
-      "projectName" : "Tools",
-      "targets" : [
-        "TARGET@v12_hash=5aba62c1e3b745c63b2c71984462117d",
-        "TARGET@v12_hash=102a897e4d30afec1430ab7987eecae0",
-        "TARGET@v12_hash=c398d311609ee9d49247ad2e40a57890",
-        "TARGET@v12_hash=055bc7e8336fcecab6a2b79d7ed7389a"
-      ]
-    },
-    "signature" : "PACKAGE@v12_hash=2891d404158537adcce7522c6a87ae90",
-    "type" : "project"
-  },
-  {
-    "contents" : {
-      "approvedByUser" : "true",
-      "buildConfigurations" : [
-        {
-          "buildSettings" : {
-            "SDK_VARIANT" : "auto",
-            "SDKROOT" : "auto",
-            "USES_SWIFTPM_UNSAFE_FLAGS" : "NO"
-          },
-          "guid" : "PACKAGE-PRODUCT:tools_Tools.Tools::BUILDCONFIG_0",
-          "impartedBuildProperties" : {
-            "buildSettings" : {
-
-            }
-          },
-          "name" : "Debug"
-        },
-        {
-          "buildSettings" : {
-            "SDK_VARIANT" : "auto",
-            "SDKROOT" : "auto",
-            "USES_SWIFTPM_UNSAFE_FLAGS" : "NO"
-          },
-          "guid" : "PACKAGE-PRODUCT:tools_Tools.Tools::BUILDCONFIG_1",
-          "impartedBuildProperties" : {
-            "buildSettings" : {
-
-            }
-          },
-          "name" : "Release"
-        }
-      ],
-      "customTasks" : [
-
-      ],
-      "dependencies" : [
-        {
-          "guid" : "PACKAGE-TARGET:Tools",
-          "platformFilters" : [
-
-          ]
-        }
-      ],
-      "dynamicTargetVariantGuid" : "PACKAGE-PRODUCT:tools_Tools.Tools-DA8922A44D6-dynamic",
-      "frameworksBuildPhase" : {
-        "buildFiles" : [
-          {
-            "guid" : "PACKAGE-PRODUCT:tools_Tools.Tools::BUILDPHASE_0::0",
-            "platformFilters" : [
-
-            ],
-            "targetReference" : "PACKAGE-TARGET:Tools"
-          }
-        ],
-        "guid" : "PACKAGE-PRODUCT:tools_Tools.Tools::BUILDPHASE_0",
-        "type" : "com.apple.buildphase.frameworks"
-      },
-      "guid" : "PACKAGE-PRODUCT:tools_Tools.Tools",
-      "name" : "Tools-product",
-      "type" : "packageProduct"
-    },
-    "signature" : "TARGET@v12_hash=5aba62c1e3b745c63b2c71984462117d",
-    "type" : "target"
-  },
-  {
-    "contents" : {
-      "approvedByUser" : "true",
-      "buildConfigurations" : [
-        {
-          "buildSettings" : {
-            "DEFINES_MODULE" : "YES",
-            "GENERATE_PRELINK_OBJECT_FILE" : "NO",
-            "MODULEMAP_FILE_CONTENTS" : "module Tools {\nheader \"Tools-Swift.h\"\nexport *\n}",
-            "MODULEMAP_PATH" : "$(GENERATED_MODULEMAP_DIR)/Tools.modulemap",
-            "PACKAGE_RESOURCE_TARGET_KIND" : "regular",
-            "PRODUCT_BUNDLE_IDENTIFIER" : "tools.Tools",
-            "PRODUCT_MODULE_NAME" : "Tools",
-            "PRODUCT_NAME" : "$(TARGET_NAME)",
-            "SDK_VARIANT" : "auto",
-            "SDKROOT" : "auto",
-            "STRIP_INSTALLED_PRODUCT" : "NO",
-            "SUPPORTS_TEXT_BASED_API" : "NO",
-            "SWIFT_ACTIVE_COMPILATION_CONDITIONS" : [
-              "$(inherited)",
-              "SWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE"
-            ],
-            "SWIFT_DISABLE_PARSE_AS_LIBRARY" : "NO",
-            "SWIFT_ENABLE_BARE_SLASH_REGEX" : "NO",
-            "SWIFT_LIBRARIES_ONLY" : "YES",
-            "SWIFT_OBJC_INTERFACE_HEADER_DIR" : "$(GENERATED_MODULEMAP_DIR)",
-            "SWIFT_OBJC_INTERFACE_HEADER_NAME" : "Tools-Swift.h",
-            "SWIFT_PACKAGE_NAME" : "tools",
-            "SWIFT_VERSION" : "5",
-            "TAPI_DYLIB_INSTALL_NAME" : "Tools",
-            "TARGET_NAME" : "Tools",
-            "TARGET_TEMP_DIR_SUFFIX" : "-t"
-          },
-          "guid" : "PACKAGE-TARGET:Tools::BUILDCONFIG_0",
-          "impartedBuildProperties" : {
-            "buildSettings" : {
-              "FRAMEWORK_SEARCH_PATHS" : [
-                "$(BUILT_PRODUCTS_DIR)/PackageFrameworks",
-                "$(inherited)"
-              ],
-              "LD_RUNPATH_SEARCH_PATHS" : [
-                "$(RPATH_ORIGIN)",
-                "$(BUILT_PRODUCTS_DIR)/PackageFrameworks",
-                "$(inherited)"
-              ],
-              "LD_WARN_DUPLICATE_LIBRARIES" : "NO",
-              "OTHER_CFLAGS" : [
-                "-fmodule-map-file=$(GENERATED_MODULEMAP_DIR)/Tools.modulemap",
-                "$(inherited)"
-              ]
-            }
-          },
-          "name" : "Debug"
-        },
-        {
-          "buildSettings" : {
-            "DEFINES_MODULE" : "YES",
-            "GENERATE_PRELINK_OBJECT_FILE" : "NO",
-            "MODULEMAP_FILE_CONTENTS" : "module Tools {\nheader \"Tools-Swift.h\"\nexport *\n}",
-            "MODULEMAP_PATH" : "$(GENERATED_MODULEMAP_DIR)/Tools.modulemap",
-            "PACKAGE_RESOURCE_TARGET_KIND" : "regular",
-            "PRODUCT_BUNDLE_IDENTIFIER" : "tools.Tools",
-            "PRODUCT_MODULE_NAME" : "Tools",
-            "PRODUCT_NAME" : "$(TARGET_NAME)",
-            "SDK_VARIANT" : "auto",
-            "SDKROOT" : "auto",
-            "STRIP_INSTALLED_PRODUCT" : "NO",
-            "SUPPORTS_TEXT_BASED_API" : "NO",
-            "SWIFT_ACTIVE_COMPILATION_CONDITIONS" : [
-              "$(inherited)",
-              "SWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE"
-            ],
-            "SWIFT_DISABLE_PARSE_AS_LIBRARY" : "NO",
-            "SWIFT_ENABLE_BARE_SLASH_REGEX" : "NO",
-            "SWIFT_LIBRARIES_ONLY" : "YES",
-            "SWIFT_OBJC_INTERFACE_HEADER_DIR" : "$(GENERATED_MODULEMAP_DIR)",
-            "SWIFT_OBJC_INTERFACE_HEADER_NAME" : "Tools-Swift.h",
-            "SWIFT_PACKAGE_NAME" : "tools",
-            "SWIFT_VERSION" : "5",
-            "TAPI_DYLIB_INSTALL_NAME" : "Tools",
-            "TARGET_NAME" : "Tools",
-            "TARGET_TEMP_DIR_SUFFIX" : "-t"
-          },
-          "guid" : "PACKAGE-TARGET:Tools::BUILDCONFIG_1",
-          "impartedBuildProperties" : {
-            "buildSettings" : {
-              "FRAMEWORK_SEARCH_PATHS" : [
-                "$(BUILT_PRODUCTS_DIR)/PackageFrameworks",
-                "$(inherited)"
-              ],
-              "LD_WARN_DUPLICATE_LIBRARIES" : "NO",
-              "OTHER_CFLAGS" : [
-                "-fmodule-map-file=$(GENERATED_MODULEMAP_DIR)/Tools.modulemap",
-                "$(inherited)"
-              ]
-            }
-          },
-          "name" : "Release"
-        }
-      ],
-      "buildPhases" : [
-        {
-          "buildFiles" : [
-            {
-              "codeSignOnCopy" : "false",
-              "fileReference" : "PACKAGE:tools::MAINGROUP::REF_2::REF_0",
-              "guid" : "PACKAGE-TARGET:Tools::BUILDPHASE_0::0",
-              "platformFilters" : [
-
-              ],
-              "removeHeadersOnCopy" : "false"
-            }
-          ],
-          "guid" : "PACKAGE-TARGET:Tools::BUILDPHASE_0",
-          "type" : "com.apple.buildphase.sources"
-        }
-      ],
-      "buildRules" : [
-
-      ],
-      "customTasks" : [
-
-      ],
-      "dependencies" : [
-
-      ],
-      "dynamicTargetVariantGuid" : "PACKAGE-TARGET:Tools-DA8922A44D6-dynamic",
-      "guid" : "PACKAGE-TARGET:Tools",
-      "name" : "Tools",
-      "productReference" : {
-        "guid" : "PRODUCTREF-PACKAGE-TARGET:Tools",
-        "name" : "$(EXECUTABLE_NAME)",
-        "type" : "file"
-      },
-      "productTypeIdentifier" : "org.swift.product-type.library.static",
-      "type" : "standard"
-    },
-    "signature" : "TARGET@v12_hash=c398d311609ee9d49247ad2e40a57890",
-    "type" : "target"
-  },
-  {
-    "contents" : {
-      "approvedByUser" : "true",
-      "buildConfigurations" : [
-        {
-          "buildSettings" : {
-            "CURRENT_PROJECT_VERSION" : "1",
-            "GENERATE_INFOPLIST_FILE" : "YES",
-            "MARKETING_VERSION" : "1.0",
-            "PRODUCT_BUNDLE_IDENTIFIER" : "tools.Tools",
-            "PRODUCT_MODULE_NAME" : "Tools",
-            "PRODUCT_NAME" : "Tools_DA8922A44D6_PackageProduct",
-            "SDK_VARIANT" : "auto",
-            "SDKROOT" : "auto",
-            "SWIFT_PACKAGE_NAME" : "tools",
-            "TARGET_BUILD_DIR" : "$(TARGET_BUILD_DIR)/PackageFrameworks",
-            "TARGET_NAME" : "Tools-product",
-            "TARGET_TEMP_DIR_SUFFIX" : "-t",
-            "USES_SWIFTPM_UNSAFE_FLAGS" : "NO"
-          },
-          "guid" : "PACKAGE-PRODUCT:tools_Tools.Tools-DA8922A44D6-dynamic::BUILDCONFIG_0",
-          "impartedBuildProperties" : {
-            "buildSettings" : {
-
-            }
-          },
-          "name" : "Debug"
-        },
-        {
-          "buildSettings" : {
-            "CURRENT_PROJECT_VERSION" : "1",
-            "GENERATE_INFOPLIST_FILE" : "YES",
-            "MARKETING_VERSION" : "1.0",
-            "PRODUCT_BUNDLE_IDENTIFIER" : "tools.Tools",
-            "PRODUCT_MODULE_NAME" : "Tools",
-            "PRODUCT_NAME" : "Tools_DA8922A44D6_PackageProduct",
-            "SDK_VARIANT" : "auto",
-            "SDKROOT" : "auto",
-            "SWIFT_PACKAGE_NAME" : "tools",
-            "TARGET_BUILD_DIR" : "$(TARGET_BUILD_DIR)/PackageFrameworks",
-            "TARGET_NAME" : "Tools-product",
-            "TARGET_TEMP_DIR_SUFFIX" : "-t",
-            "USES_SWIFTPM_UNSAFE_FLAGS" : "NO"
-          },
-          "guid" : "PACKAGE-PRODUCT:tools_Tools.Tools-DA8922A44D6-dynamic::BUILDCONFIG_1",
-          "impartedBuildProperties" : {
-            "buildSettings" : {
-
-            }
-          },
-          "name" : "Release"
-        }
-      ],
-      "buildPhases" : [
-        {
-          "buildFiles" : [
-            {
-              "guid" : "PACKAGE-PRODUCT:tools_Tools.Tools-DA8922A44D6-dynamic::BUILDPHASE_0::0",
-              "platformFilters" : [
-
-              ],
-              "targetReference" : "PACKAGE-TARGET:Tools"
-            }
-          ],
-          "guid" : "PACKAGE-PRODUCT:tools_Tools.Tools-DA8922A44D6-dynamic::BUILDPHASE_0",
-          "type" : "com.apple.buildphase.frameworks"
-        },
-        {
-          "buildFiles" : [
-
-          ],
-          "guid" : "PACKAGE-PRODUCT:tools_Tools.Tools-DA8922A44D6-dynamic::BUILDPHASE_1",
-          "type" : "com.apple.buildphase.sources"
-        }
-      ],
-      "buildRules" : [
-
-      ],
-      "customTasks" : [
-
-      ],
-      "dependencies" : [
-        {
-          "guid" : "PACKAGE-TARGET:Tools",
-          "platformFilters" : [
-
-          ]
-        }
-      ],
-      "guid" : "PACKAGE-PRODUCT:tools_Tools.Tools-DA8922A44D6-dynamic",
-      "name" : "Toolsdynamic-product",
-      "productReference" : {
-        "guid" : "PRODUCTREF-PACKAGE-PRODUCT:tools_Tools.Tools-DA8922A44D6-dynamic",
-        "name" : "$(WRAPPER_NAME)",
-        "type" : "file"
-      },
-      "productTypeIdentifier" : "com.apple.product-type.framework",
-      "type" : "standard"
-    },
-    "signature" : "TARGET@v12_hash=102a897e4d30afec1430ab7987eecae0",
-    "type" : "target"
-  },
-  {
-    "contents" : {
-      "approvedByUser" : "true",
-      "buildConfigurations" : [
-        {
-          "buildSettings" : {
-            "CURRENT_PROJECT_VERSION" : "1",
-            "DEFINES_MODULE" : "YES",
-            "GENERATE_INFOPLIST_FILE" : "YES",
-            "MARKETING_VERSION" : "1.0",
-            "MODULEMAP_FILE_CONTENTS" : "module Tools {\nheader \"Tools-Swift.h\"\nexport *\n}",
-            "MODULEMAP_PATH" : "$(GENERATED_MODULEMAP_DIR)/Tools.modulemap",
-            "PACKAGE_RESOURCE_TARGET_KIND" : "regular",
-            "PRODUCT_BUNDLE_IDENTIFIER" : "tools.Tools",
-            "PRODUCT_MODULE_NAME" : "Tools",
-            "PRODUCT_NAME" : "Tools",
-            "SDK_VARIANT" : "auto",
-            "SDKROOT" : "auto",
-            "SUPPORTS_TEXT_BASED_API" : "NO",
-            "SWIFT_ACTIVE_COMPILATION_CONDITIONS" : [
-              "$(inherited)",
-              "SWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE"
-            ],
-            "SWIFT_DISABLE_PARSE_AS_LIBRARY" : "NO",
-            "SWIFT_ENABLE_BARE_SLASH_REGEX" : "NO",
-            "SWIFT_LIBRARIES_ONLY" : "YES",
-            "SWIFT_OBJC_INTERFACE_HEADER_DIR" : "$(GENERATED_MODULEMAP_DIR)",
-            "SWIFT_OBJC_INTERFACE_HEADER_NAME" : "Tools-Swift.h",
-            "SWIFT_PACKAGE_NAME" : "tools",
-            "SWIFT_VERSION" : "5",
-            "TARGET_BUILD_DIR" : "$(TARGET_BUILD_DIR)/PackageFrameworks",
-            "TARGET_NAME" : "Tools",
-            "TARGET_TEMP_DIR_SUFFIX" : "-t"
-          },
-          "guid" : "PACKAGE-TARGET:Tools-DA8922A44D6-dynamic::BUILDCONFIG_0",
-          "impartedBuildProperties" : {
-            "buildSettings" : {
-              "FRAMEWORK_SEARCH_PATHS" : [
-                "$(BUILT_PRODUCTS_DIR)/PackageFrameworks",
-                "$(inherited)"
-              ],
-              "LD_RUNPATH_SEARCH_PATHS" : [
-                "$(RPATH_ORIGIN)",
-                "$(BUILT_PRODUCTS_DIR)/PackageFrameworks",
-                "$(inherited)"
-              ],
-              "LD_WARN_DUPLICATE_LIBRARIES" : "NO",
-              "OTHER_CFLAGS" : [
-                "-fmodule-map-file=$(GENERATED_MODULEMAP_DIR)/Tools.modulemap",
-                "$(inherited)"
-              ]
-            }
-          },
-          "name" : "Debug"
-        },
-        {
-          "buildSettings" : {
-            "CURRENT_PROJECT_VERSION" : "1",
-            "DEFINES_MODULE" : "YES",
-            "GENERATE_INFOPLIST_FILE" : "YES",
-            "MARKETING_VERSION" : "1.0",
-            "MODULEMAP_FILE_CONTENTS" : "module Tools {\nheader \"Tools-Swift.h\"\nexport *\n}",
-            "MODULEMAP_PATH" : "$(GENERATED_MODULEMAP_DIR)/Tools.modulemap",
-            "PACKAGE_RESOURCE_TARGET_KIND" : "regular",
-            "PRODUCT_BUNDLE_IDENTIFIER" : "tools.Tools",
-            "PRODUCT_MODULE_NAME" : "Tools",
-            "PRODUCT_NAME" : "Tools",
-            "SDK_VARIANT" : "auto",
-            "SDKROOT" : "auto",
-            "SUPPORTS_TEXT_BASED_API" : "NO",
-            "SWIFT_ACTIVE_COMPILATION_CONDITIONS" : [
-              "$(inherited)",
-              "SWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE"
-            ],
-            "SWIFT_DISABLE_PARSE_AS_LIBRARY" : "NO",
-            "SWIFT_ENABLE_BARE_SLASH_REGEX" : "NO",
-            "SWIFT_LIBRARIES_ONLY" : "YES",
-            "SWIFT_OBJC_INTERFACE_HEADER_DIR" : "$(GENERATED_MODULEMAP_DIR)",
-            "SWIFT_OBJC_INTERFACE_HEADER_NAME" : "Tools-Swift.h",
-            "SWIFT_PACKAGE_NAME" : "tools",
-            "SWIFT_VERSION" : "5",
-            "TARGET_BUILD_DIR" : "$(TARGET_BUILD_DIR)/PackageFrameworks",
-            "TARGET_NAME" : "Tools",
-            "TARGET_TEMP_DIR_SUFFIX" : "-t"
-          },
-          "guid" : "PACKAGE-TARGET:Tools-DA8922A44D6-dynamic::BUILDCONFIG_1",
-          "impartedBuildProperties" : {
-            "buildSettings" : {
-              "FRAMEWORK_SEARCH_PATHS" : [
-                "$(BUILT_PRODUCTS_DIR)/PackageFrameworks",
-                "$(inherited)"
-              ],
-              "LD_WARN_DUPLICATE_LIBRARIES" : "NO",
-              "OTHER_CFLAGS" : [
-                "-fmodule-map-file=$(GENERATED_MODULEMAP_DIR)/Tools.modulemap",
-                "$(inherited)"
-              ]
-            }
-          },
-          "name" : "Release"
-        }
-      ],
-      "buildPhases" : [
-        {
-          "buildFiles" : [
-            {
-              "codeSignOnCopy" : "false",
-              "fileReference" : "PACKAGE:tools::MAINGROUP::REF_3::REF_0",
-              "guid" : "PACKAGE-TARGET:Tools-DA8922A44D6-dynamic::BUILDPHASE_0::0",
-              "platformFilters" : [
-
-              ],
-              "removeHeadersOnCopy" : "false"
-            }
-          ],
-          "guid" : "PACKAGE-TARGET:Tools-DA8922A44D6-dynamic::BUILDPHASE_0",
-          "type" : "com.apple.buildphase.sources"
-        }
-      ],
-      "buildRules" : [
-
-      ],
-      "customTasks" : [
-
-      ],
-      "dependencies" : [
-
-      ],
-      "guid" : "PACKAGE-TARGET:Tools-DA8922A44D6-dynamic",
-      "name" : "Tools",
-      "productReference" : {
-        "guid" : "PRODUCTREF-PACKAGE-TARGET:Tools-DA8922A44D6-dynamic",
-        "name" : "$(WRAPPER_NAME)",
-        "type" : "file"
-      },
-      "productTypeIdentifier" : "com.apple.product-type.framework",
-      "type" : "standard"
-    },
-    "signature" : "TARGET@v12_hash=055bc7e8336fcecab6a2b79d7ed7389a",
+    "signature" : "TARGET@v11_hash=e7e152ba4e5440a50164fee1bdb9b018",
     "type" : "target"
   },
   {
@@ -1939,11 +567,11 @@
         "TARGET@v12_hash=30b4b6c752c75abb6ade2f8598019156",
         "TARGET@v12_hash=dae47319013639594650816f59bdff2f",
         "TARGET@v12_hash=0019ab41a36817cf724bbae9273ba1ae",
-        "TARGET@v12_hash=dc379a7caa5e438cb0f8988f9d8c2abe",
-        "TARGET@v12_hash=e56a70c63befa93f26906ca39e5560a9"
+        "TARGET@v12_hash=7a185b4a5f98eb7fd384dd8e7733a1a8",
+        "TARGET@v12_hash=95c5bfd89fc8ce4ce1afac606ab5e4e7"
       ]
     },
-    "signature" : "PACKAGE@v12_hash=f2d6801e80c4b2bcc17bdc2fdaba288e",
+    "signature" : "PACKAGE@v12_hash=e5a8dbb34cdb088ee9c3f397e0f16a55",
     "type" : "project"
   },
   {
@@ -2726,7 +1354,7 @@
       "productTypeIdentifier" : "org.swift.product-type.library.static",
       "type" : "standard"
     },
-    "signature" : "TARGET@v12_hash=dc379a7caa5e438cb0f8988f9d8c2abe",
+    "signature" : "TARGET@v12_hash=7a185b4a5f98eb7fd384dd8e7733a1a8",
     "type" : "target"
   },
   {
@@ -3249,7 +1877,1379 @@
       "productTypeIdentifier" : "com.apple.product-type.framework",
       "type" : "standard"
     },
-    "signature" : "TARGET@v12_hash=e56a70c63befa93f26906ca39e5560a9",
+    "signature" : "TARGET@v12_hash=95c5bfd89fc8ce4ce1afac606ab5e4e7",
+    "type" : "target"
+  },
+  {
+    "contents" : {
+      "buildConfigurations" : [
+        {
+          "buildSettings" : {
+            "CLANG_ENABLE_MODULES[__platform_filter=driverkit]" : "YES",
+            "CLANG_ENABLE_MODULES[__platform_filter=ios-maccatalyst]" : "YES",
+            "CLANG_ENABLE_MODULES[__platform_filter=ios;ios-simulator]" : "YES",
+            "CLANG_ENABLE_MODULES[__platform_filter=macos]" : "YES",
+            "CLANG_ENABLE_MODULES[__platform_filter=tvos;tvos-simulator]" : "YES",
+            "CLANG_ENABLE_MODULES[__platform_filter=watchos;watchos-simulator]" : "YES",
+            "CLANG_ENABLE_MODULES[__platform_filter=xros;xros-simulator]" : "YES",
+            "CODE_SIGN_IDENTITY" : "",
+            "CODE_SIGNING_REQUIRED" : "NO",
+            "COMPILER_WORKING_DIRECTORY" : "$(WORKSPACE_DIR)",
+            "COPY_PHASE_STRIP" : "NO",
+            "DEBUG_INFORMATION_FORMAT" : "dwarf",
+            "DRIVERKIT_DEPLOYMENT_TARGET" : "21.0",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=driverkit]" : "@rpath",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=ios-maccatalyst]" : "@rpath",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=ios;ios-simulator]" : "@rpath",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=macos]" : "@rpath",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=tvos;tvos-simulator]" : "@rpath",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=watchos;watchos-simulator]" : "@rpath",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=xros;xros-simulator]" : "@rpath",
+            "ENABLE_NS_ASSERTIONS" : "YES",
+            "ENABLE_TESTABILITY" : "YES",
+            "ENABLE_TESTING_SEARCH_PATHS" : "YES",
+            "ENTITLEMENTS_REQUIRED" : "NO",
+            "GCC_OPTIMIZATION_LEVEL" : "0",
+            "GCC_PREPROCESSOR_DEFINITIONS" : [
+              "$(inherited)",
+              "SWIFT_PACKAGE",
+              "DEBUG=1"
+            ],
+            "INDEX_ENABLE_DATA_STORE" : "YES",
+            "IPHONEOS_DEPLOYMENT_TARGET" : "15.0",
+            "IPHONEOS_DEPLOYMENT_TARGET[__platform_filter=ios-maccatalyst]" : "15.0",
+            "KEEP_PRIVATE_EXTERNS" : "NO",
+            "LIBTOOL_NO_WARNING_FOR_NO_SYMBOLS" : "YES",
+            "LINKER_DRIVER" : "auto",
+            "MACOSX_DEPLOYMENT_TARGET" : "12.0",
+            "ONLY_ACTIVE_ARCH" : "YES",
+            "OTHER_CFLAGS" : [
+              "$(inherited)",
+              "-DXcode"
+            ],
+            "OTHER_LDRFLAGS" : [
+
+            ],
+            "OTHER_SWIFT_FLAGS" : [
+              "$(inherited)",
+              "-DXcode"
+            ],
+            "PRODUCT_NAME" : "$(TARGET_NAME)",
+            "SKIP_INSTALL" : "YES",
+            "SUPPORTED_PLATFORMS" : [
+              "$(AVAILABLE_PLATFORMS)"
+            ],
+            "SWIFT_ACTIVE_COMPILATION_CONDITIONS" : [
+              "$(inherited)",
+              "SWIFT_PACKAGE",
+              "DEBUG"
+            ],
+            "SWIFT_INSTALL_OBJC_HEADER" : "NO",
+            "SWIFT_OBJC_INTERFACE_HEADER_NAME" : "",
+            "SWIFT_OPTIMIZATION_LEVEL" : "-Onone",
+            "TARGETED_DEVICE_FAMILY" : "1,2,3,4,6,7",
+            "TVOS_DEPLOYMENT_TARGET" : "15.0",
+            "USE_HEADERMAP" : "NO",
+            "WATCHOS_DEPLOYMENT_TARGET" : "9.0",
+            "XROS_DEPLOYMENT_TARGET" : "1.0"
+          },
+          "guid" : "PACKAGE:tools::BUILDCONFIG_0",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+
+            }
+          },
+          "name" : "Debug"
+        },
+        {
+          "buildSettings" : {
+            "CLANG_ENABLE_MODULES[__platform_filter=driverkit]" : "YES",
+            "CLANG_ENABLE_MODULES[__platform_filter=ios-maccatalyst]" : "YES",
+            "CLANG_ENABLE_MODULES[__platform_filter=ios;ios-simulator]" : "YES",
+            "CLANG_ENABLE_MODULES[__platform_filter=macos]" : "YES",
+            "CLANG_ENABLE_MODULES[__platform_filter=tvos;tvos-simulator]" : "YES",
+            "CLANG_ENABLE_MODULES[__platform_filter=watchos;watchos-simulator]" : "YES",
+            "CLANG_ENABLE_MODULES[__platform_filter=xros;xros-simulator]" : "YES",
+            "CODE_SIGN_IDENTITY" : "",
+            "CODE_SIGNING_REQUIRED" : "NO",
+            "COMPILER_WORKING_DIRECTORY" : "$(WORKSPACE_DIR)",
+            "COPY_PHASE_STRIP" : "YES",
+            "DEBUG_INFORMATION_FORMAT" : "dwarf-with-dsym",
+            "DEPLOYMENT_POSTPROCESSING" : "YES",
+            "DRIVERKIT_DEPLOYMENT_TARGET" : "21.0",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=driverkit]" : "@rpath",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=ios-maccatalyst]" : "@rpath",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=ios;ios-simulator]" : "@rpath",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=macos]" : "@rpath",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=tvos;tvos-simulator]" : "@rpath",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=watchos;watchos-simulator]" : "@rpath",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=xros;xros-simulator]" : "@rpath",
+            "ENABLE_TESTING_SEARCH_PATHS" : "YES",
+            "ENTITLEMENTS_REQUIRED" : "NO",
+            "GCC_OPTIMIZATION_LEVEL" : "s",
+            "GCC_PREPROCESSOR_DEFINITIONS" : [
+              "$(inherited)",
+              "SWIFT_PACKAGE"
+            ],
+            "IPHONEOS_DEPLOYMENT_TARGET" : "15.0",
+            "IPHONEOS_DEPLOYMENT_TARGET[__platform_filter=ios-maccatalyst]" : "15.0",
+            "KEEP_PRIVATE_EXTERNS" : "NO",
+            "LIBTOOL_NO_WARNING_FOR_NO_SYMBOLS" : "YES",
+            "LINKER_DRIVER" : "auto",
+            "MACOSX_DEPLOYMENT_TARGET" : "12.0",
+            "OTHER_CFLAGS" : [
+              "$(inherited)",
+              "-DXcode"
+            ],
+            "OTHER_LDRFLAGS" : [
+
+            ],
+            "OTHER_SWIFT_FLAGS" : [
+              "$(inherited)",
+              "-DXcode"
+            ],
+            "PRODUCT_NAME" : "$(TARGET_NAME)",
+            "SKIP_INSTALL" : "YES",
+            "SUPPORTED_PLATFORMS" : [
+              "$(AVAILABLE_PLATFORMS)"
+            ],
+            "SWIFT_ACTIVE_COMPILATION_CONDITIONS" : [
+              "$(inherited)",
+              "SWIFT_PACKAGE"
+            ],
+            "SWIFT_INSTALL_OBJC_HEADER" : "NO",
+            "SWIFT_OBJC_INTERFACE_HEADER_NAME" : "",
+            "SWIFT_OPTIMIZATION_LEVEL" : "-Owholemodule",
+            "TARGETED_DEVICE_FAMILY" : "1,2,3,4,6,7",
+            "TVOS_DEPLOYMENT_TARGET" : "15.0",
+            "USE_HEADERMAP" : "NO",
+            "WATCHOS_DEPLOYMENT_TARGET" : "9.0",
+            "XROS_DEPLOYMENT_TARGET" : "1.0"
+          },
+          "guid" : "PACKAGE:tools::BUILDCONFIG_1",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+
+            }
+          },
+          "name" : "Release"
+        }
+      ],
+      "defaultConfigurationName" : "Release",
+      "groupTree" : {
+        "children" : [
+          {
+            "children" : [
+
+            ],
+            "guid" : "PACKAGE:tools::MAINGROUP::REF_0",
+            "name" : "AdditionalFiles",
+            "path" : "/",
+            "sourceTree" : "<absolute>",
+            "type" : "group"
+          },
+          {
+            "children" : [
+
+            ],
+            "guid" : "PACKAGE:tools::MAINGROUP::REF_1",
+            "name" : "Binaries",
+            "path" : "/",
+            "sourceTree" : "<absolute>",
+            "type" : "group"
+          },
+          {
+            "children" : [
+              {
+                "fileType" : "sourcecode.swift",
+                "guid" : "PACKAGE:tools::MAINGROUP::REF_2::REF_0",
+                "name" : "Tools.swift",
+                "path" : "Tools.swift",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              }
+            ],
+            "guid" : "PACKAGE:tools::MAINGROUP::REF_2",
+            "name" : "$ROOT/Tools/Sources/Tools",
+            "path" : "$ROOT/Tools/Sources/Tools",
+            "sourceTree" : "<absolute>",
+            "type" : "group"
+          },
+          {
+            "children" : [
+              {
+                "fileType" : "sourcecode.swift",
+                "guid" : "PACKAGE:tools::MAINGROUP::REF_3::REF_0",
+                "name" : "Tools.swift",
+                "path" : "Tools.swift",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              }
+            ],
+            "guid" : "PACKAGE:tools::MAINGROUP::REF_3",
+            "name" : "$ROOT/Tools/Sources/Tools",
+            "path" : "$ROOT/Tools/Sources/Tools",
+            "sourceTree" : "<absolute>",
+            "type" : "group"
+          }
+        ],
+        "guid" : "PACKAGE:tools::MAINGROUP",
+        "name" : "",
+        "path" : "",
+        "sourceTree" : "<group>",
+        "type" : "group"
+      },
+      "guid" : "PACKAGE:tools",
+      "path" : "$ROOT/Tools/Package.swift",
+      "projectDirectory" : "$ROOT/Tools",
+      "projectIsPackage" : "true",
+      "projectName" : "Tools",
+      "targets" : [
+        "TARGET@v12_hash=5aba62c1e3b745c63b2c71984462117d",
+        "TARGET@v12_hash=102a897e4d30afec1430ab7987eecae0",
+        "TARGET@v12_hash=c398d311609ee9d49247ad2e40a57890",
+        "TARGET@v12_hash=055bc7e8336fcecab6a2b79d7ed7389a"
+      ]
+    },
+    "signature" : "PACKAGE@v12_hash=44eb10394ff74ebc3baf2c0a9fbf9471",
+    "type" : "project"
+  },
+  {
+    "contents" : {
+      "approvedByUser" : "true",
+      "buildConfigurations" : [
+        {
+          "buildSettings" : {
+            "SDK_VARIANT" : "auto",
+            "SDKROOT" : "auto",
+            "USES_SWIFTPM_UNSAFE_FLAGS" : "NO"
+          },
+          "guid" : "PACKAGE-PRODUCT:tools_Tools.Tools::BUILDCONFIG_0",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+
+            }
+          },
+          "name" : "Debug"
+        },
+        {
+          "buildSettings" : {
+            "SDK_VARIANT" : "auto",
+            "SDKROOT" : "auto",
+            "USES_SWIFTPM_UNSAFE_FLAGS" : "NO"
+          },
+          "guid" : "PACKAGE-PRODUCT:tools_Tools.Tools::BUILDCONFIG_1",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+
+            }
+          },
+          "name" : "Release"
+        }
+      ],
+      "customTasks" : [
+
+      ],
+      "dependencies" : [
+        {
+          "guid" : "PACKAGE-TARGET:Tools",
+          "platformFilters" : [
+
+          ]
+        }
+      ],
+      "dynamicTargetVariantGuid" : "PACKAGE-PRODUCT:tools_Tools.Tools-DA8922A44D6-dynamic",
+      "frameworksBuildPhase" : {
+        "buildFiles" : [
+          {
+            "guid" : "PACKAGE-PRODUCT:tools_Tools.Tools::BUILDPHASE_0::0",
+            "platformFilters" : [
+
+            ],
+            "targetReference" : "PACKAGE-TARGET:Tools"
+          }
+        ],
+        "guid" : "PACKAGE-PRODUCT:tools_Tools.Tools::BUILDPHASE_0",
+        "type" : "com.apple.buildphase.frameworks"
+      },
+      "guid" : "PACKAGE-PRODUCT:tools_Tools.Tools",
+      "name" : "Tools-product",
+      "type" : "packageProduct"
+    },
+    "signature" : "TARGET@v12_hash=5aba62c1e3b745c63b2c71984462117d",
+    "type" : "target"
+  },
+  {
+    "contents" : {
+      "approvedByUser" : "true",
+      "buildConfigurations" : [
+        {
+          "buildSettings" : {
+            "DEFINES_MODULE" : "YES",
+            "GENERATE_PRELINK_OBJECT_FILE" : "NO",
+            "MODULEMAP_FILE_CONTENTS" : "module Tools {\nheader \"Tools-Swift.h\"\nexport *\n}",
+            "MODULEMAP_PATH" : "$(GENERATED_MODULEMAP_DIR)/Tools.modulemap",
+            "PACKAGE_RESOURCE_TARGET_KIND" : "regular",
+            "PRODUCT_BUNDLE_IDENTIFIER" : "tools.Tools",
+            "PRODUCT_MODULE_NAME" : "Tools",
+            "PRODUCT_NAME" : "$(TARGET_NAME)",
+            "SDK_VARIANT" : "auto",
+            "SDKROOT" : "auto",
+            "STRIP_INSTALLED_PRODUCT" : "NO",
+            "SUPPORTS_TEXT_BASED_API" : "NO",
+            "SWIFT_ACTIVE_COMPILATION_CONDITIONS" : [
+              "$(inherited)",
+              "SWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE"
+            ],
+            "SWIFT_DISABLE_PARSE_AS_LIBRARY" : "NO",
+            "SWIFT_ENABLE_BARE_SLASH_REGEX" : "NO",
+            "SWIFT_LIBRARIES_ONLY" : "YES",
+            "SWIFT_OBJC_INTERFACE_HEADER_DIR" : "$(GENERATED_MODULEMAP_DIR)",
+            "SWIFT_OBJC_INTERFACE_HEADER_NAME" : "Tools-Swift.h",
+            "SWIFT_PACKAGE_NAME" : "tools",
+            "SWIFT_VERSION" : "5",
+            "TAPI_DYLIB_INSTALL_NAME" : "Tools",
+            "TARGET_NAME" : "Tools",
+            "TARGET_TEMP_DIR_SUFFIX" : "-t"
+          },
+          "guid" : "PACKAGE-TARGET:Tools::BUILDCONFIG_0",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+              "FRAMEWORK_SEARCH_PATHS" : [
+                "$(BUILT_PRODUCTS_DIR)/PackageFrameworks",
+                "$(inherited)"
+              ],
+              "LD_RUNPATH_SEARCH_PATHS" : [
+                "$(RPATH_ORIGIN)",
+                "$(BUILT_PRODUCTS_DIR)/PackageFrameworks",
+                "$(inherited)"
+              ],
+              "LD_WARN_DUPLICATE_LIBRARIES" : "NO",
+              "OTHER_CFLAGS" : [
+                "-fmodule-map-file=$(GENERATED_MODULEMAP_DIR)/Tools.modulemap",
+                "$(inherited)"
+              ]
+            }
+          },
+          "name" : "Debug"
+        },
+        {
+          "buildSettings" : {
+            "DEFINES_MODULE" : "YES",
+            "GENERATE_PRELINK_OBJECT_FILE" : "NO",
+            "MODULEMAP_FILE_CONTENTS" : "module Tools {\nheader \"Tools-Swift.h\"\nexport *\n}",
+            "MODULEMAP_PATH" : "$(GENERATED_MODULEMAP_DIR)/Tools.modulemap",
+            "PACKAGE_RESOURCE_TARGET_KIND" : "regular",
+            "PRODUCT_BUNDLE_IDENTIFIER" : "tools.Tools",
+            "PRODUCT_MODULE_NAME" : "Tools",
+            "PRODUCT_NAME" : "$(TARGET_NAME)",
+            "SDK_VARIANT" : "auto",
+            "SDKROOT" : "auto",
+            "STRIP_INSTALLED_PRODUCT" : "NO",
+            "SUPPORTS_TEXT_BASED_API" : "NO",
+            "SWIFT_ACTIVE_COMPILATION_CONDITIONS" : [
+              "$(inherited)",
+              "SWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE"
+            ],
+            "SWIFT_DISABLE_PARSE_AS_LIBRARY" : "NO",
+            "SWIFT_ENABLE_BARE_SLASH_REGEX" : "NO",
+            "SWIFT_LIBRARIES_ONLY" : "YES",
+            "SWIFT_OBJC_INTERFACE_HEADER_DIR" : "$(GENERATED_MODULEMAP_DIR)",
+            "SWIFT_OBJC_INTERFACE_HEADER_NAME" : "Tools-Swift.h",
+            "SWIFT_PACKAGE_NAME" : "tools",
+            "SWIFT_VERSION" : "5",
+            "TAPI_DYLIB_INSTALL_NAME" : "Tools",
+            "TARGET_NAME" : "Tools",
+            "TARGET_TEMP_DIR_SUFFIX" : "-t"
+          },
+          "guid" : "PACKAGE-TARGET:Tools::BUILDCONFIG_1",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+              "FRAMEWORK_SEARCH_PATHS" : [
+                "$(BUILT_PRODUCTS_DIR)/PackageFrameworks",
+                "$(inherited)"
+              ],
+              "LD_WARN_DUPLICATE_LIBRARIES" : "NO",
+              "OTHER_CFLAGS" : [
+                "-fmodule-map-file=$(GENERATED_MODULEMAP_DIR)/Tools.modulemap",
+                "$(inherited)"
+              ]
+            }
+          },
+          "name" : "Release"
+        }
+      ],
+      "buildPhases" : [
+        {
+          "buildFiles" : [
+            {
+              "codeSignOnCopy" : "false",
+              "fileReference" : "PACKAGE:tools::MAINGROUP::REF_2::REF_0",
+              "guid" : "PACKAGE-TARGET:Tools::BUILDPHASE_0::0",
+              "platformFilters" : [
+
+              ],
+              "removeHeadersOnCopy" : "false"
+            }
+          ],
+          "guid" : "PACKAGE-TARGET:Tools::BUILDPHASE_0",
+          "type" : "com.apple.buildphase.sources"
+        }
+      ],
+      "buildRules" : [
+
+      ],
+      "customTasks" : [
+
+      ],
+      "dependencies" : [
+
+      ],
+      "dynamicTargetVariantGuid" : "PACKAGE-TARGET:Tools-DA8922A44D6-dynamic",
+      "guid" : "PACKAGE-TARGET:Tools",
+      "name" : "Tools",
+      "productReference" : {
+        "guid" : "PRODUCTREF-PACKAGE-TARGET:Tools",
+        "name" : "$(EXECUTABLE_NAME)",
+        "type" : "file"
+      },
+      "productTypeIdentifier" : "org.swift.product-type.library.static",
+      "type" : "standard"
+    },
+    "signature" : "TARGET@v12_hash=c398d311609ee9d49247ad2e40a57890",
+    "type" : "target"
+  },
+  {
+    "contents" : {
+      "approvedByUser" : "true",
+      "buildConfigurations" : [
+        {
+          "buildSettings" : {
+            "CURRENT_PROJECT_VERSION" : "1",
+            "GENERATE_INFOPLIST_FILE" : "YES",
+            "MARKETING_VERSION" : "1.0",
+            "PRODUCT_BUNDLE_IDENTIFIER" : "tools.Tools",
+            "PRODUCT_MODULE_NAME" : "Tools",
+            "PRODUCT_NAME" : "Tools_DA8922A44D6_PackageProduct",
+            "SDK_VARIANT" : "auto",
+            "SDKROOT" : "auto",
+            "SWIFT_PACKAGE_NAME" : "tools",
+            "TARGET_BUILD_DIR" : "$(TARGET_BUILD_DIR)/PackageFrameworks",
+            "TARGET_NAME" : "Tools-product",
+            "TARGET_TEMP_DIR_SUFFIX" : "-t",
+            "USES_SWIFTPM_UNSAFE_FLAGS" : "NO"
+          },
+          "guid" : "PACKAGE-PRODUCT:tools_Tools.Tools-DA8922A44D6-dynamic::BUILDCONFIG_0",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+
+            }
+          },
+          "name" : "Debug"
+        },
+        {
+          "buildSettings" : {
+            "CURRENT_PROJECT_VERSION" : "1",
+            "GENERATE_INFOPLIST_FILE" : "YES",
+            "MARKETING_VERSION" : "1.0",
+            "PRODUCT_BUNDLE_IDENTIFIER" : "tools.Tools",
+            "PRODUCT_MODULE_NAME" : "Tools",
+            "PRODUCT_NAME" : "Tools_DA8922A44D6_PackageProduct",
+            "SDK_VARIANT" : "auto",
+            "SDKROOT" : "auto",
+            "SWIFT_PACKAGE_NAME" : "tools",
+            "TARGET_BUILD_DIR" : "$(TARGET_BUILD_DIR)/PackageFrameworks",
+            "TARGET_NAME" : "Tools-product",
+            "TARGET_TEMP_DIR_SUFFIX" : "-t",
+            "USES_SWIFTPM_UNSAFE_FLAGS" : "NO"
+          },
+          "guid" : "PACKAGE-PRODUCT:tools_Tools.Tools-DA8922A44D6-dynamic::BUILDCONFIG_1",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+
+            }
+          },
+          "name" : "Release"
+        }
+      ],
+      "buildPhases" : [
+        {
+          "buildFiles" : [
+            {
+              "guid" : "PACKAGE-PRODUCT:tools_Tools.Tools-DA8922A44D6-dynamic::BUILDPHASE_0::0",
+              "platformFilters" : [
+
+              ],
+              "targetReference" : "PACKAGE-TARGET:Tools"
+            }
+          ],
+          "guid" : "PACKAGE-PRODUCT:tools_Tools.Tools-DA8922A44D6-dynamic::BUILDPHASE_0",
+          "type" : "com.apple.buildphase.frameworks"
+        },
+        {
+          "buildFiles" : [
+
+          ],
+          "guid" : "PACKAGE-PRODUCT:tools_Tools.Tools-DA8922A44D6-dynamic::BUILDPHASE_1",
+          "type" : "com.apple.buildphase.sources"
+        }
+      ],
+      "buildRules" : [
+
+      ],
+      "customTasks" : [
+
+      ],
+      "dependencies" : [
+        {
+          "guid" : "PACKAGE-TARGET:Tools",
+          "platformFilters" : [
+
+          ]
+        }
+      ],
+      "guid" : "PACKAGE-PRODUCT:tools_Tools.Tools-DA8922A44D6-dynamic",
+      "name" : "Toolsdynamic-product",
+      "productReference" : {
+        "guid" : "PRODUCTREF-PACKAGE-PRODUCT:tools_Tools.Tools-DA8922A44D6-dynamic",
+        "name" : "$(WRAPPER_NAME)",
+        "type" : "file"
+      },
+      "productTypeIdentifier" : "com.apple.product-type.framework",
+      "type" : "standard"
+    },
+    "signature" : "TARGET@v12_hash=102a897e4d30afec1430ab7987eecae0",
+    "type" : "target"
+  },
+  {
+    "contents" : {
+      "approvedByUser" : "true",
+      "buildConfigurations" : [
+        {
+          "buildSettings" : {
+            "CURRENT_PROJECT_VERSION" : "1",
+            "DEFINES_MODULE" : "YES",
+            "GENERATE_INFOPLIST_FILE" : "YES",
+            "MARKETING_VERSION" : "1.0",
+            "MODULEMAP_FILE_CONTENTS" : "module Tools {\nheader \"Tools-Swift.h\"\nexport *\n}",
+            "MODULEMAP_PATH" : "$(GENERATED_MODULEMAP_DIR)/Tools.modulemap",
+            "PACKAGE_RESOURCE_TARGET_KIND" : "regular",
+            "PRODUCT_BUNDLE_IDENTIFIER" : "tools.Tools",
+            "PRODUCT_MODULE_NAME" : "Tools",
+            "PRODUCT_NAME" : "Tools",
+            "SDK_VARIANT" : "auto",
+            "SDKROOT" : "auto",
+            "SUPPORTS_TEXT_BASED_API" : "NO",
+            "SWIFT_ACTIVE_COMPILATION_CONDITIONS" : [
+              "$(inherited)",
+              "SWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE"
+            ],
+            "SWIFT_DISABLE_PARSE_AS_LIBRARY" : "NO",
+            "SWIFT_ENABLE_BARE_SLASH_REGEX" : "NO",
+            "SWIFT_LIBRARIES_ONLY" : "YES",
+            "SWIFT_OBJC_INTERFACE_HEADER_DIR" : "$(GENERATED_MODULEMAP_DIR)",
+            "SWIFT_OBJC_INTERFACE_HEADER_NAME" : "Tools-Swift.h",
+            "SWIFT_PACKAGE_NAME" : "tools",
+            "SWIFT_VERSION" : "5",
+            "TARGET_BUILD_DIR" : "$(TARGET_BUILD_DIR)/PackageFrameworks",
+            "TARGET_NAME" : "Tools",
+            "TARGET_TEMP_DIR_SUFFIX" : "-t"
+          },
+          "guid" : "PACKAGE-TARGET:Tools-DA8922A44D6-dynamic::BUILDCONFIG_0",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+              "FRAMEWORK_SEARCH_PATHS" : [
+                "$(BUILT_PRODUCTS_DIR)/PackageFrameworks",
+                "$(inherited)"
+              ],
+              "LD_RUNPATH_SEARCH_PATHS" : [
+                "$(RPATH_ORIGIN)",
+                "$(BUILT_PRODUCTS_DIR)/PackageFrameworks",
+                "$(inherited)"
+              ],
+              "LD_WARN_DUPLICATE_LIBRARIES" : "NO",
+              "OTHER_CFLAGS" : [
+                "-fmodule-map-file=$(GENERATED_MODULEMAP_DIR)/Tools.modulemap",
+                "$(inherited)"
+              ]
+            }
+          },
+          "name" : "Debug"
+        },
+        {
+          "buildSettings" : {
+            "CURRENT_PROJECT_VERSION" : "1",
+            "DEFINES_MODULE" : "YES",
+            "GENERATE_INFOPLIST_FILE" : "YES",
+            "MARKETING_VERSION" : "1.0",
+            "MODULEMAP_FILE_CONTENTS" : "module Tools {\nheader \"Tools-Swift.h\"\nexport *\n}",
+            "MODULEMAP_PATH" : "$(GENERATED_MODULEMAP_DIR)/Tools.modulemap",
+            "PACKAGE_RESOURCE_TARGET_KIND" : "regular",
+            "PRODUCT_BUNDLE_IDENTIFIER" : "tools.Tools",
+            "PRODUCT_MODULE_NAME" : "Tools",
+            "PRODUCT_NAME" : "Tools",
+            "SDK_VARIANT" : "auto",
+            "SDKROOT" : "auto",
+            "SUPPORTS_TEXT_BASED_API" : "NO",
+            "SWIFT_ACTIVE_COMPILATION_CONDITIONS" : [
+              "$(inherited)",
+              "SWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE"
+            ],
+            "SWIFT_DISABLE_PARSE_AS_LIBRARY" : "NO",
+            "SWIFT_ENABLE_BARE_SLASH_REGEX" : "NO",
+            "SWIFT_LIBRARIES_ONLY" : "YES",
+            "SWIFT_OBJC_INTERFACE_HEADER_DIR" : "$(GENERATED_MODULEMAP_DIR)",
+            "SWIFT_OBJC_INTERFACE_HEADER_NAME" : "Tools-Swift.h",
+            "SWIFT_PACKAGE_NAME" : "tools",
+            "SWIFT_VERSION" : "5",
+            "TARGET_BUILD_DIR" : "$(TARGET_BUILD_DIR)/PackageFrameworks",
+            "TARGET_NAME" : "Tools",
+            "TARGET_TEMP_DIR_SUFFIX" : "-t"
+          },
+          "guid" : "PACKAGE-TARGET:Tools-DA8922A44D6-dynamic::BUILDCONFIG_1",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+              "FRAMEWORK_SEARCH_PATHS" : [
+                "$(BUILT_PRODUCTS_DIR)/PackageFrameworks",
+                "$(inherited)"
+              ],
+              "LD_WARN_DUPLICATE_LIBRARIES" : "NO",
+              "OTHER_CFLAGS" : [
+                "-fmodule-map-file=$(GENERATED_MODULEMAP_DIR)/Tools.modulemap",
+                "$(inherited)"
+              ]
+            }
+          },
+          "name" : "Release"
+        }
+      ],
+      "buildPhases" : [
+        {
+          "buildFiles" : [
+            {
+              "codeSignOnCopy" : "false",
+              "fileReference" : "PACKAGE:tools::MAINGROUP::REF_3::REF_0",
+              "guid" : "PACKAGE-TARGET:Tools-DA8922A44D6-dynamic::BUILDPHASE_0::0",
+              "platformFilters" : [
+
+              ],
+              "removeHeadersOnCopy" : "false"
+            }
+          ],
+          "guid" : "PACKAGE-TARGET:Tools-DA8922A44D6-dynamic::BUILDPHASE_0",
+          "type" : "com.apple.buildphase.sources"
+        }
+      ],
+      "buildRules" : [
+
+      ],
+      "customTasks" : [
+
+      ],
+      "dependencies" : [
+
+      ],
+      "guid" : "PACKAGE-TARGET:Tools-DA8922A44D6-dynamic",
+      "name" : "Tools",
+      "productReference" : {
+        "guid" : "PRODUCTREF-PACKAGE-TARGET:Tools-DA8922A44D6-dynamic",
+        "name" : "$(WRAPPER_NAME)",
+        "type" : "file"
+      },
+      "productTypeIdentifier" : "com.apple.product-type.framework",
+      "type" : "standard"
+    },
+    "signature" : "TARGET@v12_hash=055bc7e8336fcecab6a2b79d7ed7389a",
+    "type" : "target"
+  },
+  {
+    "contents" : {
+      "buildConfigurations" : [
+        {
+          "buildSettings" : {
+            "BUILD_SERVER_PROTOCOL_TARGET_TAGS" : [
+              "$(inherited)",
+              "dependency"
+            ],
+            "CLANG_ENABLE_MODULES[__platform_filter=driverkit]" : "YES",
+            "CLANG_ENABLE_MODULES[__platform_filter=ios-maccatalyst]" : "YES",
+            "CLANG_ENABLE_MODULES[__platform_filter=ios;ios-simulator]" : "YES",
+            "CLANG_ENABLE_MODULES[__platform_filter=macos]" : "YES",
+            "CLANG_ENABLE_MODULES[__platform_filter=tvos;tvos-simulator]" : "YES",
+            "CLANG_ENABLE_MODULES[__platform_filter=watchos;watchos-simulator]" : "YES",
+            "CLANG_ENABLE_MODULES[__platform_filter=xros;xros-simulator]" : "YES",
+            "CODE_SIGN_IDENTITY" : "",
+            "CODE_SIGNING_REQUIRED" : "NO",
+            "COMPILER_WORKING_DIRECTORY" : "$(WORKSPACE_DIR)",
+            "COPY_PHASE_STRIP" : "NO",
+            "DEBUG_INFORMATION_FORMAT" : "dwarf",
+            "DRIVERKIT_DEPLOYMENT_TARGET" : "21.0",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=driverkit]" : "@rpath",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=ios-maccatalyst]" : "@rpath",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=ios;ios-simulator]" : "@rpath",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=macos]" : "@rpath",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=tvos;tvos-simulator]" : "@rpath",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=watchos;watchos-simulator]" : "@rpath",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=xros;xros-simulator]" : "@rpath",
+            "ENABLE_NS_ASSERTIONS" : "YES",
+            "ENABLE_TESTABILITY" : "YES",
+            "ENABLE_TESTING_SEARCH_PATHS" : "YES",
+            "ENTITLEMENTS_REQUIRED" : "NO",
+            "GCC_OPTIMIZATION_LEVEL" : "0",
+            "GCC_PREPROCESSOR_DEFINITIONS" : [
+              "$(inherited)",
+              "SWIFT_PACKAGE",
+              "DEBUG=1"
+            ],
+            "INDEX_ENABLE_DATA_STORE" : "YES",
+            "IPHONEOS_DEPLOYMENT_TARGET" : "15.0",
+            "IPHONEOS_DEPLOYMENT_TARGET[__platform_filter=ios-maccatalyst]" : "15.0",
+            "KEEP_PRIVATE_EXTERNS" : "NO",
+            "LIBTOOL_NO_WARNING_FOR_NO_SYMBOLS" : "YES",
+            "LINKER_DRIVER" : "auto",
+            "MACOSX_DEPLOYMENT_TARGET" : "12.0",
+            "ONLY_ACTIVE_ARCH" : "YES",
+            "OTHER_CFLAGS" : [
+              "$(inherited)",
+              "-DXcode"
+            ],
+            "OTHER_LDRFLAGS" : [
+
+            ],
+            "OTHER_SWIFT_FLAGS" : [
+              "$(inherited)",
+              "-DXcode"
+            ],
+            "PRODUCT_NAME" : "$(TARGET_NAME)",
+            "SKIP_INSTALL" : "YES",
+            "SUPPORTED_PLATFORMS" : [
+              "$(AVAILABLE_PLATFORMS)"
+            ],
+            "SWIFT_ACTIVE_COMPILATION_CONDITIONS" : [
+              "$(inherited)",
+              "SWIFT_PACKAGE",
+              "DEBUG"
+            ],
+            "SWIFT_INSTALL_OBJC_HEADER" : "NO",
+            "SWIFT_OBJC_INTERFACE_HEADER_NAME" : "",
+            "SWIFT_OPTIMIZATION_LEVEL" : "-Onone",
+            "TARGETED_DEVICE_FAMILY" : "1,2,3,4,6,7",
+            "TVOS_DEPLOYMENT_TARGET" : "15.0",
+            "USE_HEADERMAP" : "NO",
+            "WATCHOS_DEPLOYMENT_TARGET" : "9.0",
+            "XROS_DEPLOYMENT_TARGET" : "1.0"
+          },
+          "guid" : "PACKAGE:base::BUILDCONFIG_0",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+
+            }
+          },
+          "name" : "Debug"
+        },
+        {
+          "buildSettings" : {
+            "BUILD_SERVER_PROTOCOL_TARGET_TAGS" : [
+              "$(inherited)",
+              "dependency"
+            ],
+            "CLANG_ENABLE_MODULES[__platform_filter=driverkit]" : "YES",
+            "CLANG_ENABLE_MODULES[__platform_filter=ios-maccatalyst]" : "YES",
+            "CLANG_ENABLE_MODULES[__platform_filter=ios;ios-simulator]" : "YES",
+            "CLANG_ENABLE_MODULES[__platform_filter=macos]" : "YES",
+            "CLANG_ENABLE_MODULES[__platform_filter=tvos;tvos-simulator]" : "YES",
+            "CLANG_ENABLE_MODULES[__platform_filter=watchos;watchos-simulator]" : "YES",
+            "CLANG_ENABLE_MODULES[__platform_filter=xros;xros-simulator]" : "YES",
+            "CODE_SIGN_IDENTITY" : "",
+            "CODE_SIGNING_REQUIRED" : "NO",
+            "COMPILER_WORKING_DIRECTORY" : "$(WORKSPACE_DIR)",
+            "COPY_PHASE_STRIP" : "YES",
+            "DEBUG_INFORMATION_FORMAT" : "dwarf-with-dsym",
+            "DEPLOYMENT_POSTPROCESSING" : "YES",
+            "DRIVERKIT_DEPLOYMENT_TARGET" : "21.0",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=driverkit]" : "@rpath",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=ios-maccatalyst]" : "@rpath",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=ios;ios-simulator]" : "@rpath",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=macos]" : "@rpath",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=tvos;tvos-simulator]" : "@rpath",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=watchos;watchos-simulator]" : "@rpath",
+            "DYLIB_INSTALL_NAME_BASE[__platform_filter=xros;xros-simulator]" : "@rpath",
+            "ENABLE_TESTING_SEARCH_PATHS" : "YES",
+            "ENTITLEMENTS_REQUIRED" : "NO",
+            "GCC_OPTIMIZATION_LEVEL" : "s",
+            "GCC_PREPROCESSOR_DEFINITIONS" : [
+              "$(inherited)",
+              "SWIFT_PACKAGE"
+            ],
+            "IPHONEOS_DEPLOYMENT_TARGET" : "15.0",
+            "IPHONEOS_DEPLOYMENT_TARGET[__platform_filter=ios-maccatalyst]" : "15.0",
+            "KEEP_PRIVATE_EXTERNS" : "NO",
+            "LIBTOOL_NO_WARNING_FOR_NO_SYMBOLS" : "YES",
+            "LINKER_DRIVER" : "auto",
+            "MACOSX_DEPLOYMENT_TARGET" : "12.0",
+            "OTHER_CFLAGS" : [
+              "$(inherited)",
+              "-DXcode"
+            ],
+            "OTHER_LDRFLAGS" : [
+
+            ],
+            "OTHER_SWIFT_FLAGS" : [
+              "$(inherited)",
+              "-DXcode"
+            ],
+            "PRODUCT_NAME" : "$(TARGET_NAME)",
+            "SKIP_INSTALL" : "YES",
+            "SUPPORTED_PLATFORMS" : [
+              "$(AVAILABLE_PLATFORMS)"
+            ],
+            "SWIFT_ACTIVE_COMPILATION_CONDITIONS" : [
+              "$(inherited)",
+              "SWIFT_PACKAGE"
+            ],
+            "SWIFT_INSTALL_OBJC_HEADER" : "NO",
+            "SWIFT_OBJC_INTERFACE_HEADER_NAME" : "",
+            "SWIFT_OPTIMIZATION_LEVEL" : "-Owholemodule",
+            "TARGETED_DEVICE_FAMILY" : "1,2,3,4,6,7",
+            "TVOS_DEPLOYMENT_TARGET" : "15.0",
+            "USE_HEADERMAP" : "NO",
+            "WATCHOS_DEPLOYMENT_TARGET" : "9.0",
+            "XROS_DEPLOYMENT_TARGET" : "1.0"
+          },
+          "guid" : "PACKAGE:base::BUILDCONFIG_1",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+
+            }
+          },
+          "name" : "Release"
+        }
+      ],
+      "defaultConfigurationName" : "Release",
+      "groupTree" : {
+        "children" : [
+          {
+            "children" : [
+
+            ],
+            "guid" : "PACKAGE:base::MAINGROUP::REF_0",
+            "name" : "AdditionalFiles",
+            "path" : "/",
+            "sourceTree" : "<absolute>",
+            "type" : "group"
+          },
+          {
+            "children" : [
+
+            ],
+            "guid" : "PACKAGE:base::MAINGROUP::REF_1",
+            "name" : "Binaries",
+            "path" : "/",
+            "sourceTree" : "<absolute>",
+            "type" : "group"
+          },
+          {
+            "children" : [
+              {
+                "fileType" : "sourcecode.swift",
+                "guid" : "PACKAGE:base::MAINGROUP::REF_2::REF_0",
+                "name" : "Base.swift",
+                "path" : "Base.swift",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              }
+            ],
+            "guid" : "PACKAGE:base::MAINGROUP::REF_2",
+            "name" : "$ROOT/Base/Sources/Base",
+            "path" : "$ROOT/Base/Sources/Base",
+            "sourceTree" : "<absolute>",
+            "type" : "group"
+          },
+          {
+            "children" : [
+              {
+                "fileType" : "sourcecode.swift",
+                "guid" : "PACKAGE:base::MAINGROUP::REF_3::REF_0",
+                "name" : "Base.swift",
+                "path" : "Base.swift",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              }
+            ],
+            "guid" : "PACKAGE:base::MAINGROUP::REF_3",
+            "name" : "$ROOT/Base/Sources/Base",
+            "path" : "$ROOT/Base/Sources/Base",
+            "sourceTree" : "<absolute>",
+            "type" : "group"
+          }
+        ],
+        "guid" : "PACKAGE:base::MAINGROUP",
+        "name" : "",
+        "path" : "",
+        "sourceTree" : "<group>",
+        "type" : "group"
+      },
+      "guid" : "PACKAGE:base",
+      "path" : "$ROOT/Base/Package.swift",
+      "projectDirectory" : "$ROOT/Base",
+      "projectIsPackage" : "true",
+      "projectName" : "Base",
+      "targets" : [
+        "TARGET@v12_hash=aad5da78a69ebf38e9404ab28d67f35a",
+        "TARGET@v12_hash=be3afe5b95e2c16bb0c7db4b91323d0b",
+        "TARGET@v12_hash=ad71b26f663b56d2c871acd60d1f034d",
+        "TARGET@v12_hash=db1b82d6ab4100dcf2ee2a1a59d49b37"
+      ]
+    },
+    "signature" : "PACKAGE@v12_hash=9de44b85d9542b0d0b0fe3eb7e13fb2c",
+    "type" : "project"
+  },
+  {
+    "contents" : {
+      "approvedByUser" : "true",
+      "buildConfigurations" : [
+        {
+          "buildSettings" : {
+            "SDK_VARIANT" : "auto",
+            "SDKROOT" : "auto",
+            "USES_SWIFTPM_UNSAFE_FLAGS" : "NO"
+          },
+          "guid" : "PACKAGE-PRODUCT:base_Base.Base::BUILDCONFIG_0",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+
+            }
+          },
+          "name" : "Debug"
+        },
+        {
+          "buildSettings" : {
+            "SDK_VARIANT" : "auto",
+            "SDKROOT" : "auto",
+            "USES_SWIFTPM_UNSAFE_FLAGS" : "NO"
+          },
+          "guid" : "PACKAGE-PRODUCT:base_Base.Base::BUILDCONFIG_1",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+
+            }
+          },
+          "name" : "Release"
+        }
+      ],
+      "customTasks" : [
+
+      ],
+      "dependencies" : [
+        {
+          "guid" : "PACKAGE-TARGET:Base",
+          "platformFilters" : [
+
+          ]
+        }
+      ],
+      "dynamicTargetVariantGuid" : "PACKAGE-PRODUCT:base_Base.Base-58751D46F-dynamic",
+      "frameworksBuildPhase" : {
+        "buildFiles" : [
+          {
+            "guid" : "PACKAGE-PRODUCT:base_Base.Base::BUILDPHASE_0::0",
+            "platformFilters" : [
+
+            ],
+            "targetReference" : "PACKAGE-TARGET:Base"
+          }
+        ],
+        "guid" : "PACKAGE-PRODUCT:base_Base.Base::BUILDPHASE_0",
+        "type" : "com.apple.buildphase.frameworks"
+      },
+      "guid" : "PACKAGE-PRODUCT:base_Base.Base",
+      "name" : "Base-product",
+      "type" : "packageProduct"
+    },
+    "signature" : "TARGET@v12_hash=aad5da78a69ebf38e9404ab28d67f35a",
+    "type" : "target"
+  },
+  {
+    "contents" : {
+      "approvedByUser" : "true",
+      "buildConfigurations" : [
+        {
+          "buildSettings" : {
+            "DEFINES_MODULE" : "YES",
+            "GENERATE_PRELINK_OBJECT_FILE" : "NO",
+            "MODULEMAP_FILE_CONTENTS" : "module Base {\nheader \"Base-Swift.h\"\nexport *\n}",
+            "MODULEMAP_PATH" : "$(GENERATED_MODULEMAP_DIR)/Base.modulemap",
+            "PACKAGE_RESOURCE_TARGET_KIND" : "regular",
+            "PRODUCT_BUNDLE_IDENTIFIER" : "base.Base",
+            "PRODUCT_MODULE_NAME" : "Base",
+            "PRODUCT_NAME" : "$(TARGET_NAME)",
+            "SDK_VARIANT" : "auto",
+            "SDKROOT" : "auto",
+            "STRIP_INSTALLED_PRODUCT" : "NO",
+            "SUPPORTS_TEXT_BASED_API" : "NO",
+            "SWIFT_ACTIVE_COMPILATION_CONDITIONS" : [
+              "$(inherited)",
+              "SWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE"
+            ],
+            "SWIFT_DISABLE_PARSE_AS_LIBRARY" : "NO",
+            "SWIFT_ENABLE_BARE_SLASH_REGEX" : "NO",
+            "SWIFT_LIBRARIES_ONLY" : "YES",
+            "SWIFT_OBJC_INTERFACE_HEADER_DIR" : "$(GENERATED_MODULEMAP_DIR)",
+            "SWIFT_OBJC_INTERFACE_HEADER_NAME" : "Base-Swift.h",
+            "SWIFT_PACKAGE_NAME" : "base",
+            "SWIFT_VERSION" : "5",
+            "TAPI_DYLIB_INSTALL_NAME" : "Base",
+            "TARGET_NAME" : "Base",
+            "TARGET_TEMP_DIR_SUFFIX" : "-t"
+          },
+          "guid" : "PACKAGE-TARGET:Base::BUILDCONFIG_0",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+              "FRAMEWORK_SEARCH_PATHS" : [
+                "$(BUILT_PRODUCTS_DIR)/PackageFrameworks",
+                "$(inherited)"
+              ],
+              "LD_RUNPATH_SEARCH_PATHS" : [
+                "$(RPATH_ORIGIN)",
+                "$(BUILT_PRODUCTS_DIR)/PackageFrameworks",
+                "$(inherited)"
+              ],
+              "LD_WARN_DUPLICATE_LIBRARIES" : "NO",
+              "OTHER_CFLAGS" : [
+                "-fmodule-map-file=$(GENERATED_MODULEMAP_DIR)/Base.modulemap",
+                "$(inherited)"
+              ]
+            }
+          },
+          "name" : "Debug"
+        },
+        {
+          "buildSettings" : {
+            "DEFINES_MODULE" : "YES",
+            "GENERATE_PRELINK_OBJECT_FILE" : "NO",
+            "MODULEMAP_FILE_CONTENTS" : "module Base {\nheader \"Base-Swift.h\"\nexport *\n}",
+            "MODULEMAP_PATH" : "$(GENERATED_MODULEMAP_DIR)/Base.modulemap",
+            "PACKAGE_RESOURCE_TARGET_KIND" : "regular",
+            "PRODUCT_BUNDLE_IDENTIFIER" : "base.Base",
+            "PRODUCT_MODULE_NAME" : "Base",
+            "PRODUCT_NAME" : "$(TARGET_NAME)",
+            "SDK_VARIANT" : "auto",
+            "SDKROOT" : "auto",
+            "STRIP_INSTALLED_PRODUCT" : "NO",
+            "SUPPORTS_TEXT_BASED_API" : "NO",
+            "SWIFT_ACTIVE_COMPILATION_CONDITIONS" : [
+              "$(inherited)",
+              "SWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE"
+            ],
+            "SWIFT_DISABLE_PARSE_AS_LIBRARY" : "NO",
+            "SWIFT_ENABLE_BARE_SLASH_REGEX" : "NO",
+            "SWIFT_LIBRARIES_ONLY" : "YES",
+            "SWIFT_OBJC_INTERFACE_HEADER_DIR" : "$(GENERATED_MODULEMAP_DIR)",
+            "SWIFT_OBJC_INTERFACE_HEADER_NAME" : "Base-Swift.h",
+            "SWIFT_PACKAGE_NAME" : "base",
+            "SWIFT_VERSION" : "5",
+            "TAPI_DYLIB_INSTALL_NAME" : "Base",
+            "TARGET_NAME" : "Base",
+            "TARGET_TEMP_DIR_SUFFIX" : "-t"
+          },
+          "guid" : "PACKAGE-TARGET:Base::BUILDCONFIG_1",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+              "FRAMEWORK_SEARCH_PATHS" : [
+                "$(BUILT_PRODUCTS_DIR)/PackageFrameworks",
+                "$(inherited)"
+              ],
+              "LD_WARN_DUPLICATE_LIBRARIES" : "NO",
+              "OTHER_CFLAGS" : [
+                "-fmodule-map-file=$(GENERATED_MODULEMAP_DIR)/Base.modulemap",
+                "$(inherited)"
+              ]
+            }
+          },
+          "name" : "Release"
+        }
+      ],
+      "buildPhases" : [
+        {
+          "buildFiles" : [
+            {
+              "codeSignOnCopy" : "false",
+              "fileReference" : "PACKAGE:base::MAINGROUP::REF_2::REF_0",
+              "guid" : "PACKAGE-TARGET:Base::BUILDPHASE_0::0",
+              "platformFilters" : [
+
+              ],
+              "removeHeadersOnCopy" : "false"
+            }
+          ],
+          "guid" : "PACKAGE-TARGET:Base::BUILDPHASE_0",
+          "type" : "com.apple.buildphase.sources"
+        }
+      ],
+      "buildRules" : [
+
+      ],
+      "customTasks" : [
+
+      ],
+      "dependencies" : [
+
+      ],
+      "dynamicTargetVariantGuid" : "PACKAGE-TARGET:Base-58751D46F-dynamic",
+      "guid" : "PACKAGE-TARGET:Base",
+      "name" : "Base",
+      "productReference" : {
+        "guid" : "PRODUCTREF-PACKAGE-TARGET:Base",
+        "name" : "$(EXECUTABLE_NAME)",
+        "type" : "file"
+      },
+      "productTypeIdentifier" : "org.swift.product-type.library.static",
+      "type" : "standard"
+    },
+    "signature" : "TARGET@v12_hash=ad71b26f663b56d2c871acd60d1f034d",
+    "type" : "target"
+  },
+  {
+    "contents" : {
+      "approvedByUser" : "true",
+      "buildConfigurations" : [
+        {
+          "buildSettings" : {
+            "CURRENT_PROJECT_VERSION" : "1",
+            "GENERATE_INFOPLIST_FILE" : "YES",
+            "MARKETING_VERSION" : "1.0",
+            "PRODUCT_BUNDLE_IDENTIFIER" : "base.Base",
+            "PRODUCT_MODULE_NAME" : "Base",
+            "PRODUCT_NAME" : "Base_58751D46F_PackageProduct",
+            "SDK_VARIANT" : "auto",
+            "SDKROOT" : "auto",
+            "SWIFT_PACKAGE_NAME" : "base",
+            "TARGET_BUILD_DIR" : "$(TARGET_BUILD_DIR)/PackageFrameworks",
+            "TARGET_NAME" : "Base-product",
+            "TARGET_TEMP_DIR_SUFFIX" : "-t",
+            "USES_SWIFTPM_UNSAFE_FLAGS" : "NO"
+          },
+          "guid" : "PACKAGE-PRODUCT:base_Base.Base-58751D46F-dynamic::BUILDCONFIG_0",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+
+            }
+          },
+          "name" : "Debug"
+        },
+        {
+          "buildSettings" : {
+            "CURRENT_PROJECT_VERSION" : "1",
+            "GENERATE_INFOPLIST_FILE" : "YES",
+            "MARKETING_VERSION" : "1.0",
+            "PRODUCT_BUNDLE_IDENTIFIER" : "base.Base",
+            "PRODUCT_MODULE_NAME" : "Base",
+            "PRODUCT_NAME" : "Base_58751D46F_PackageProduct",
+            "SDK_VARIANT" : "auto",
+            "SDKROOT" : "auto",
+            "SWIFT_PACKAGE_NAME" : "base",
+            "TARGET_BUILD_DIR" : "$(TARGET_BUILD_DIR)/PackageFrameworks",
+            "TARGET_NAME" : "Base-product",
+            "TARGET_TEMP_DIR_SUFFIX" : "-t",
+            "USES_SWIFTPM_UNSAFE_FLAGS" : "NO"
+          },
+          "guid" : "PACKAGE-PRODUCT:base_Base.Base-58751D46F-dynamic::BUILDCONFIG_1",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+
+            }
+          },
+          "name" : "Release"
+        }
+      ],
+      "buildPhases" : [
+        {
+          "buildFiles" : [
+            {
+              "guid" : "PACKAGE-PRODUCT:base_Base.Base-58751D46F-dynamic::BUILDPHASE_0::0",
+              "platformFilters" : [
+
+              ],
+              "targetReference" : "PACKAGE-TARGET:Base"
+            }
+          ],
+          "guid" : "PACKAGE-PRODUCT:base_Base.Base-58751D46F-dynamic::BUILDPHASE_0",
+          "type" : "com.apple.buildphase.frameworks"
+        },
+        {
+          "buildFiles" : [
+
+          ],
+          "guid" : "PACKAGE-PRODUCT:base_Base.Base-58751D46F-dynamic::BUILDPHASE_1",
+          "type" : "com.apple.buildphase.sources"
+        }
+      ],
+      "buildRules" : [
+
+      ],
+      "customTasks" : [
+
+      ],
+      "dependencies" : [
+        {
+          "guid" : "PACKAGE-TARGET:Base",
+          "platformFilters" : [
+
+          ]
+        }
+      ],
+      "guid" : "PACKAGE-PRODUCT:base_Base.Base-58751D46F-dynamic",
+      "name" : "Basedynamic-product",
+      "productReference" : {
+        "guid" : "PRODUCTREF-PACKAGE-PRODUCT:base_Base.Base-58751D46F-dynamic",
+        "name" : "$(WRAPPER_NAME)",
+        "type" : "file"
+      },
+      "productTypeIdentifier" : "com.apple.product-type.framework",
+      "type" : "standard"
+    },
+    "signature" : "TARGET@v12_hash=be3afe5b95e2c16bb0c7db4b91323d0b",
+    "type" : "target"
+  },
+  {
+    "contents" : {
+      "approvedByUser" : "true",
+      "buildConfigurations" : [
+        {
+          "buildSettings" : {
+            "CURRENT_PROJECT_VERSION" : "1",
+            "DEFINES_MODULE" : "YES",
+            "GENERATE_INFOPLIST_FILE" : "YES",
+            "MARKETING_VERSION" : "1.0",
+            "MODULEMAP_FILE_CONTENTS" : "module Base {\nheader \"Base-Swift.h\"\nexport *\n}",
+            "MODULEMAP_PATH" : "$(GENERATED_MODULEMAP_DIR)/Base.modulemap",
+            "PACKAGE_RESOURCE_TARGET_KIND" : "regular",
+            "PRODUCT_BUNDLE_IDENTIFIER" : "base.Base",
+            "PRODUCT_MODULE_NAME" : "Base",
+            "PRODUCT_NAME" : "Base",
+            "SDK_VARIANT" : "auto",
+            "SDKROOT" : "auto",
+            "SUPPORTS_TEXT_BASED_API" : "NO",
+            "SWIFT_ACTIVE_COMPILATION_CONDITIONS" : [
+              "$(inherited)",
+              "SWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE"
+            ],
+            "SWIFT_DISABLE_PARSE_AS_LIBRARY" : "NO",
+            "SWIFT_ENABLE_BARE_SLASH_REGEX" : "NO",
+            "SWIFT_LIBRARIES_ONLY" : "YES",
+            "SWIFT_OBJC_INTERFACE_HEADER_DIR" : "$(GENERATED_MODULEMAP_DIR)",
+            "SWIFT_OBJC_INTERFACE_HEADER_NAME" : "Base-Swift.h",
+            "SWIFT_PACKAGE_NAME" : "base",
+            "SWIFT_VERSION" : "5",
+            "TARGET_BUILD_DIR" : "$(TARGET_BUILD_DIR)/PackageFrameworks",
+            "TARGET_NAME" : "Base",
+            "TARGET_TEMP_DIR_SUFFIX" : "-t"
+          },
+          "guid" : "PACKAGE-TARGET:Base-58751D46F-dynamic::BUILDCONFIG_0",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+              "FRAMEWORK_SEARCH_PATHS" : [
+                "$(BUILT_PRODUCTS_DIR)/PackageFrameworks",
+                "$(inherited)"
+              ],
+              "LD_RUNPATH_SEARCH_PATHS" : [
+                "$(RPATH_ORIGIN)",
+                "$(BUILT_PRODUCTS_DIR)/PackageFrameworks",
+                "$(inherited)"
+              ],
+              "LD_WARN_DUPLICATE_LIBRARIES" : "NO",
+              "OTHER_CFLAGS" : [
+                "-fmodule-map-file=$(GENERATED_MODULEMAP_DIR)/Base.modulemap",
+                "$(inherited)"
+              ]
+            }
+          },
+          "name" : "Debug"
+        },
+        {
+          "buildSettings" : {
+            "CURRENT_PROJECT_VERSION" : "1",
+            "DEFINES_MODULE" : "YES",
+            "GENERATE_INFOPLIST_FILE" : "YES",
+            "MARKETING_VERSION" : "1.0",
+            "MODULEMAP_FILE_CONTENTS" : "module Base {\nheader \"Base-Swift.h\"\nexport *\n}",
+            "MODULEMAP_PATH" : "$(GENERATED_MODULEMAP_DIR)/Base.modulemap",
+            "PACKAGE_RESOURCE_TARGET_KIND" : "regular",
+            "PRODUCT_BUNDLE_IDENTIFIER" : "base.Base",
+            "PRODUCT_MODULE_NAME" : "Base",
+            "PRODUCT_NAME" : "Base",
+            "SDK_VARIANT" : "auto",
+            "SDKROOT" : "auto",
+            "SUPPORTS_TEXT_BASED_API" : "NO",
+            "SWIFT_ACTIVE_COMPILATION_CONDITIONS" : [
+              "$(inherited)",
+              "SWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE"
+            ],
+            "SWIFT_DISABLE_PARSE_AS_LIBRARY" : "NO",
+            "SWIFT_ENABLE_BARE_SLASH_REGEX" : "NO",
+            "SWIFT_LIBRARIES_ONLY" : "YES",
+            "SWIFT_OBJC_INTERFACE_HEADER_DIR" : "$(GENERATED_MODULEMAP_DIR)",
+            "SWIFT_OBJC_INTERFACE_HEADER_NAME" : "Base-Swift.h",
+            "SWIFT_PACKAGE_NAME" : "base",
+            "SWIFT_VERSION" : "5",
+            "TARGET_BUILD_DIR" : "$(TARGET_BUILD_DIR)/PackageFrameworks",
+            "TARGET_NAME" : "Base",
+            "TARGET_TEMP_DIR_SUFFIX" : "-t"
+          },
+          "guid" : "PACKAGE-TARGET:Base-58751D46F-dynamic::BUILDCONFIG_1",
+          "impartedBuildProperties" : {
+            "buildSettings" : {
+              "FRAMEWORK_SEARCH_PATHS" : [
+                "$(BUILT_PRODUCTS_DIR)/PackageFrameworks",
+                "$(inherited)"
+              ],
+              "LD_WARN_DUPLICATE_LIBRARIES" : "NO",
+              "OTHER_CFLAGS" : [
+                "-fmodule-map-file=$(GENERATED_MODULEMAP_DIR)/Base.modulemap",
+                "$(inherited)"
+              ]
+            }
+          },
+          "name" : "Release"
+        }
+      ],
+      "buildPhases" : [
+        {
+          "buildFiles" : [
+            {
+              "codeSignOnCopy" : "false",
+              "fileReference" : "PACKAGE:base::MAINGROUP::REF_3::REF_0",
+              "guid" : "PACKAGE-TARGET:Base-58751D46F-dynamic::BUILDPHASE_0::0",
+              "platformFilters" : [
+
+              ],
+              "removeHeadersOnCopy" : "false"
+            }
+          ],
+          "guid" : "PACKAGE-TARGET:Base-58751D46F-dynamic::BUILDPHASE_0",
+          "type" : "com.apple.buildphase.sources"
+        }
+      ],
+      "buildRules" : [
+
+      ],
+      "customTasks" : [
+
+      ],
+      "dependencies" : [
+
+      ],
+      "guid" : "PACKAGE-TARGET:Base-58751D46F-dynamic",
+      "name" : "Base",
+      "productReference" : {
+        "guid" : "PRODUCTREF-PACKAGE-TARGET:Base-58751D46F-dynamic",
+        "name" : "$(WRAPPER_NAME)",
+        "type" : "file"
+      },
+      "productTypeIdentifier" : "com.apple.product-type.framework",
+      "type" : "standard"
+    },
+    "signature" : "TARGET@v12_hash=db1b82d6ab4100dcf2ee2a1a59d49b37",
     "type" : "target"
   }
 ]

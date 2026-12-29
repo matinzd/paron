@@ -899,26 +899,44 @@ impl<'a> Writer<'a> {
             add_platforms(&mut value, dependency);
             all.push(value);
         }
-        let phases = self.objects(target, "buildPhases")?.into_iter();
-        let mut linked = Vec::new();
-        for phase in phases.filter(|it| it.isa == "PBXFrameworksBuildPhase") {
-            linked.extend(self.objects(phase, "files")?);
+        for id in self.unlinked_products(target)? {
+            let name = text(self.object(id)?, "productName");
+            all.push(json!({ "guid": self.package_product(id)?, "name": name }));
         }
-        for id in target.ids("packageProductDependencies") {
-            let guid = self.package_product(id)?;
-            if !all.iter().any(|it| it["guid"] == *guid) {
-                let name = text(self.object(id)?, "productName");
-                let mut value = json!({ "guid": guid, "name": name });
-                // The platforms are the ones for which the target links it.
-                let mut files = linked.iter();
-                if let Some(file) = files.find(|it| it.string("productRef").as_deref() == Some(id))
-                {
-                    add_platforms(&mut value, file);
-                }
+        for file in self.linked_files(target)? {
+            if let Some(id) = file.string("productRef") {
+                let name = text(self.object(&id)?, "productName");
+                let mut value = json!({ "guid": self.package_product(&id)?, "name": name });
+                add_platforms(&mut value, file);
                 all.push(value);
             }
         }
         Ok(all)
+    }
+
+    /// The files of the phase that links a target. Xcode takes the first one when there are more.
+    fn linked_files(&self, target: &PbxObject) -> Result<Vec<&PbxObject>, String> {
+        let phases = self.objects(target, "buildPhases")?;
+        let mut phases = phases.iter();
+        match phases.find(|it| it.isa == "PBXFrameworksBuildPhase") {
+            Some(phase) => self.objects(phase, "files"),
+            None => Ok(Vec::new()),
+        }
+    }
+
+    /// The products of packages that a target names, and that its phase for linking does not have.
+    /// Xcode puts each before all files of that phase.
+    fn unlinked_products<'t>(&self, target: &'t PbxObject) -> Result<Vec<&'t str>, String> {
+        let phases = self.objects(target, "buildPhases")?;
+        if !phases.iter().any(|it| it.isa == "PBXFrameworksBuildPhase") {
+            return Ok(Vec::new());
+        }
+        let linked = self.linked_files(target)?;
+        let linked: Vec<_> = linked.iter().map(|it| it.string("productRef")).collect();
+        let listed = target.ids("packageProductDependencies").into_iter().rev();
+        Ok(listed
+            .filter(|id| !linked.contains(&Some(id.to_string())))
+            .collect())
     }
 
     fn rules(&self, target: &PbxObject) -> Result<Vec<Value>, String> {
@@ -963,6 +981,7 @@ impl<'a> Writer<'a> {
         mut folder_files: BTreeMap<&'static str, Vec<Value>>,
     ) -> Result<Vec<Value>, String> {
         let mut all = Vec::new();
+        let mut unlinked = self.unlinked_products(target)?;
         for phase in self.objects(target, "buildPhases")? {
             let kind = match phase.isa.as_str() {
                 "PBXSourcesBuildPhase" => "sources",
@@ -978,6 +997,14 @@ impl<'a> Writer<'a> {
                 }
             };
             let mut files = Vec::new();
+            if kind == "frameworks" {
+                for id in unlinked.drain(..) {
+                    files.push(json!({
+                        "guid": self.guid(&format!("{}:{id}", phase.id)),
+                        "targetReference": self.package_product(id)?,
+                    }));
+                }
+            }
             for file in self.objects(phase, "files")? {
                 files.extend(self.build_file(file, kind, target)?);
             }
@@ -2206,6 +2233,52 @@ mod tests {
         let warnings = read(&project, None, &Scope::default()).unwrap().warnings;
         assert_eq!(warnings.len(), 1, "{warnings:?}");
         assert!(warnings[0].starts_with("the plug-in 'Lint'"));
+    }
+
+    /// Measured with `xcodebuild -dumpPIF` of Xcode 27.2.
+    #[test]
+    fn only_the_first_phase_that_links_counts_for_the_products_of_packages() {
+        for (first, second, listed, dependencies, files) in [
+            (
+                "BK",
+                "BT",
+                "S",
+                ["Shared", "Kit"].as_slice(),
+                ["Shared", "Kit"].as_slice(),
+            ),
+            ("", "BK", "", &[], &[]),
+            ("BK", "BT", "T", &["Tools", "Kit"], &["Tools", "Kit"]),
+        ] {
+            let text = r#"P = {isa = PBXProject; mainGroup = G; targets = (A); buildConfigurationList = L; };
+                G = {isa = PBXGroup; children = (); sourceTree = "<group>"; };
+                K = {isa = XCSwiftPackageProductDependency; productName = Kit; };
+                T = {isa = XCSwiftPackageProductDependency; productName = Tools; };
+                S = {isa = XCSwiftPackageProductDependency; productName = Shared; };
+                BK = {isa = PBXBuildFile; productRef = K; };
+                BT = {isa = PBXBuildFile; productRef = T; };
+                F1 = {isa = PBXFrameworksBuildPhase; files = (FIRST); };
+                F2 = {isa = PBXFrameworksBuildPhase; files = (SECOND); };
+                A = {isa = PBXNativeTarget; name = App; buildPhases = (F1, F2); buildConfigurationList = L;
+                     packageProductDependencies = (LISTED); productType = "com.apple.product-type.application"; };
+                L = {isa = XCConfigurationList; buildConfigurations = (C); };
+                C = {isa = XCBuildConfiguration; name = Debug; buildSettings = {}; };"#;
+            let text = text
+                .replace("FIRST", first)
+                .replace("SECOND", second)
+                .replace("LISTED", listed);
+            let project = project_with("two_phases", &text, &[]);
+            let description = read_without_packages(&project, &Scope::default()).unwrap();
+            let project = projects(&description.objects).into_values().next().unwrap();
+            let target = &project["targets"][0];
+            let names = |list: &Value, key: &str| -> Vec<String> {
+                let all = list.as_array().unwrap().iter();
+                all.map(|it| it[key].as_str().unwrap().replace("PACKAGE-PRODUCT:", ""))
+                    .collect()
+            };
+            assert_eq!(names(&target["dependencies"], "guid"), dependencies);
+            let linked = &target["buildPhases"][0]["buildFiles"];
+            assert_eq!(names(linked, "targetReference"), files);
+        }
     }
 
     /// `xcodebuild -dumpPIF` of Xcode 27.2 writes the same name.
