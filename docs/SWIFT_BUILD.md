@@ -546,7 +546,7 @@ make test
 
 ## The comparison with Xcode
 
-[`scripts/compare-with-xcode.sh`](../scripts/compare-with-xcode.sh) builds 15 example apps on a Mac, each
+[`scripts/compare-with-xcode.sh`](../scripts/compare-with-xcode.sh) builds the example apps on a Mac, each
 with `paron` and with Xcode. It opens both in a simulator and compares them:
 
 * the files, and the values in the property lists and texts;
