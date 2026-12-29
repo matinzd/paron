@@ -147,19 +147,18 @@ pub fn prepare_stubs(source: &Path, destination: &Path) -> io::Result<usize> {
     fs::create_dir_all(destination)?;
     let mut rewritten = 0;
     copy_and_rewrite(source, destination, &mut rewritten)?;
-    copy_swift_files(source, destination)?;
+    copy_compatibility_libraries(source, destination)?;
     if let Some(file) = xcode_version_file(source) {
         fs::write(destination.join(XCODE_VERSION), fs::read(file)?)?;
     }
     Ok(rewritten)
 }
 
-/// Put the libraries that Swift links into an app for an older iOS in the prepared SDK, and the
-/// modules with which Swift uses C++.
+/// Put the libraries that Swift links into an app for an older iOS in the prepared SDK.
 ///
 /// Xcode has them next to its compiler and not in the SDK, so a Linux machine that gets only
 /// the SDK would not have them. An SDK outside Xcode is prepared without them.
-fn copy_swift_files(source: &Path, destination: &Path) -> io::Result<()> {
+fn copy_compatibility_libraries(source: &Path, destination: &Path) -> io::Result<()> {
     let source = fs::canonicalize(source)?;
     // `<developer>/Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS.sdk`
     let mut parents = source.ancestors().skip(3);
@@ -178,14 +177,8 @@ fn copy_swift_files(source: &Path, destination: &Path) -> io::Result<()> {
         let entry = entry?;
         let name = entry.file_name();
         let text = name.to_string_lossy();
-        let copy = destination.join(&name);
-        if ["Cxx.swiftmodule", "CxxStdlib.swiftmodule"].contains(&&*text) {
-            crate::package::copy_tree(&entry.path(), &copy)?;
-        } else if ["libswiftCompatibility", "libswiftCxx"]
-            .iter()
-            .any(|it| text.starts_with(it))
-            && text.ends_with(".a")
-        {
+        if text.starts_with("libswiftCompatibility") && text.ends_with(".a") {
+            let copy = destination.join(&name);
             let _ = fs::remove_file(&copy);
             fs::copy(entry.path(), copy)?;
         }
@@ -615,7 +608,7 @@ mod tests {
     }
 
     #[test]
-    fn preparing_an_sdk_in_xcode_adds_the_files_beside_the_compiler() {
+    fn preparing_an_sdk_in_xcode_adds_the_libraries_for_an_older_ios() {
         let developer = temp_dir("compatibility");
         let root = fake_sdk(&developer.join("Platforms/iPhoneOS.platform/Developer/SDKs"));
         let swift = developer.join("Toolchains/XcodeDefault.xctoolchain/usr/lib/swift");
@@ -624,17 +617,11 @@ mod tests {
             fs::write(swift.join(platform).join("libswiftCompatibility56.a"), text).unwrap();
         }
         fs::write(swift.join("iphoneos/libswiftCore.a"), "other").unwrap();
-        fs::write(swift.join("iphoneos/libswiftCxxStdlib.a"), "device").unwrap();
-        let module = "Cxx.swiftmodule/arm64-apple-ios.swiftinterface";
-        fs::create_dir_all(swift.join("iphoneos/Cxx.swiftmodule")).unwrap();
-        fs::write(swift.join("iphoneos").join(module), "device").unwrap();
 
         let out = developer.join("prepared");
         prepare_stubs(&root, &out).unwrap();
         let copied = out.join("usr/lib/swift/libswiftCompatibility56.a");
         assert_eq!(fs::read_to_string(copied).unwrap(), "device");
-        assert!(out.join("usr/lib/swift").join(module).is_file());
-        assert!(out.join("usr/lib/swift/libswiftCxxStdlib.a").is_file());
         assert!(!out.join("usr/lib/swift/libswiftCore.a").exists());
     }
 }

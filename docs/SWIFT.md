@@ -24,11 +24,23 @@ code is in [`crates/paron/src/swift`](../crates/paron/src/swift/mod.rs).
 | Modules that belong to two frameworks | `unknown attribute 'Query'` | Tells the compiler to load them, as Xcode's does. `@Query` is in the one of SwiftData and SwiftUI. `Map`, `VideoPlayer` and `PhotosPicker` are in others |
 | The function behind `#available` | `undefined symbol: ___isPlatformVersionAtLeast`, also from Objective-C | Links [a small one](../crates/paron/src/swift/availability.c) that asks the system |
 | `libswiftCompatibility56.a`, for iOS 15.0 to 15.3 | An undefined symbol | `paron sdk prepare` copies it from Xcode. Without it, the build stops and says so |
-| The modules `Cxx` and `CxxStdlib`, for Swift that uses C++ | `unable to resolve module dependency: 'Cxx'` | `paron sdk prepare` copies them from Xcode, and the headers for them come with the toolchain of Linux. After a build that failed without them, a note says so |
+| The modules `Cxx` and `CxxStdlib`, for Swift that uses C++ | `unable to resolve module dependency: 'Cxx'` | Compiles them from [the source of the Swift project](../crates/paron/src/swift/cxx), once for each toolchain. The headers for them come with the toolchain of Linux |
 
 The first build with a toolchain can take a few minutes, and the next ones are much faster. `paron`
-compiles its macros, and the compiler compiles the Swift modules of the SDK. The macros stay in
+compiles its macros and the modules for C++, and the compiler compiles the Swift modules of the SDK. They stay in
 `$XDG_CACHE_HOME/paron/swift`, or `~/.cache/paron/swift`. You can delete that folder.
+
+## The modules for C++
+
+They are in the Swift project under the Apache licence 2.0, and are not changed here. With a new version
+of Swift, take them again:
+
+```sh
+scripts/update-cxx-modules.sh
+```
+
+On Linux `cargo test` compiles them for Linux too, and compares their interface with the one in the
+toolchain. It fails when the versions are not the same.
 
 ## The macros
 

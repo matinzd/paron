@@ -2,3 +2,5 @@
 fixtures/AppIntents/*.actionsdata linguist-generated
 fixtures/AppShortcuts/*.actionsdata linguist-generated
 fixtures/AppIntents/*.swiftconstvalues linguist-generated
+# The source of the Swift project, as it is there.
+crates/paron/src/swift/cxx/** linguist-vendored

@@ -257,7 +257,6 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     if other.is_none() {
         settings.insert("SDKROOT".to_string(), name_of_sdk(request).to_string());
     }
-    let cxx = sdk.root.join("usr/lib/swift/Cxx.swiftmodule");
     let platforms: Result<Vec<_>, _> = std::iter::once(sdk)
         .chain(other)
         .map(|sdk| platforms::make(&sdk, &caches.join("platforms")))
@@ -334,13 +333,6 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     }
     if !succeeded && let Some(message) = missing_compilers(&description.objects, &guids) {
         eprintln!("paron: note: {message}");
-    }
-    if log.misses_cxx() && !cxx.is_dir() {
-        eprintln!(
-            "paron: note: Swift uses C++ here, and the SDK does not have {}, the module for that. \
-             Make the SDK again with this paron: `paron sdk pack` on the Mac",
-            cxx.display()
-        );
     }
     // The first time was before all the messages of the build.
     if !succeeded && let Some(message) = pods.warning() {
@@ -495,6 +487,7 @@ fn add_swift(
         return Ok(());
     }
     let (resources, arguments) = crate::swift::resources_and_arguments(&toolchain.swiftc)?;
+    crate::swift::cxx::make_modules(&toolchain.swiftc, &resources, sdk)?;
     settings.insert(
         "SWIFT_RESOURCE_DIR".to_string(),
         resources.display().to_string(),

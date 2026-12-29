@@ -46,11 +46,6 @@ impl Log {
         }
     }
 
-    /// Whether a compiler did not find the module with which Swift uses C++.
-    pub fn misses_cxx(&self) -> bool {
-        self.printed.iter().any(|it| it.ends_with(": 'Cxx'"))
-    }
-
     /// One line of what `swbuild` prints. There is more than messages in it, such as their length.
     pub fn line(&mut self, line: &str, out: &mut impl Write) -> io::Result<()> {
         match serde_json::from_str::<Value>(line) {
@@ -329,26 +324,6 @@ SwiftCompile Compiling (in target 'App' from project 'Hello')
         let output = format!(r#"{{"kind":"taskOutput","taskID":7,"data":"{message}"}}"#);
         assert!(!crashed(&output));
         assert!(crashed(&format!("error: failed: {message} Build again.")));
-    }
-
-    #[test]
-    fn a_missing_module_for_cxx_has_an_explanation() {
-        let misses = |text: &str| {
-            let mut log = Log::new(true);
-            for line in [
-                r#"{"kind":"taskStarted","id":7,"ruleInfo":"SwiftDriver App"}"#.to_string(),
-                format!(r#"{{"kind":"taskOutput","taskID":7,"data":"{text}\n"}}"#),
-                r#"{"kind":"taskComplete","id":7,"result":"failed"}"#.to_string(),
-            ] {
-                log.line(&line, &mut Vec::new()).unwrap();
-            }
-            log.misses_cxx()
-        };
-        // As Swift 6.4.4 says it.
-        assert!(misses("error: unable to resolve module dependency: 'Cxx'"));
-        assert!(!misses(
-            "error: unable to resolve module dependency: 'CxxKit'"
-        ));
     }
 
     #[test]
