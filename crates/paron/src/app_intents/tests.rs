@@ -289,6 +289,8 @@ fn a_mistake_has_the_message_of_apples_tool() {
         ("ProviderErrors", "18.0"),
         ("SchemaErrors", "17.0"),
         ("SchemaErrors", "18.0"),
+        ("SchemaRuleErrors", "17.0"),
+        ("SchemaRuleErrors", "18.0"),
         ("ShortcutErrors", "18.0"),
         ("SystemErrors", "18.0"),
         ("UnionErrors", "27.0"),

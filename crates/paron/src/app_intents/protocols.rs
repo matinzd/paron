@@ -218,12 +218,14 @@ pub(super) fn opens_app(it: Type<'_>) -> Result<bool, Problem> {
     let Some(property) = it.property("openAppWhenRun") else {
         return Ok(must_open.is_some() || it.conforms_to("OpenIntent"));
     };
-    property.read(|value| match (value.boolean()?, must_open) {
-        (false, Some(protocol)) => wrong(format!(
-            "'AppIntents.{protocol}' requires that 'openAppWhenRun' be true"
-        )),
-        (opens, _) => Ok(opens),
-    })
+    property.read(
+        |value| match (value.known(property.name())?.boolean()?, must_open) {
+            (false, Some(protocol)) => wrong(format!(
+                "'AppIntents.{protocol}' requires that 'openAppWhenRun' be true"
+            )),
+            (opens, _) => Ok(opens),
+        },
+    )
 }
 
 /// Whether an intent opens the app at a time that it chooses.

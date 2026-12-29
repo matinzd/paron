@@ -32,7 +32,7 @@ pub(super) fn describe<'a>(
     let identifier = it.identifier_of_intent()?;
     let schema = Schema::of(it, schemas::Kind::Intent)?;
     let is_discoverable = match it.property("isDiscoverable") {
-        Some(property) => property.read(Constant::boolean)?,
+        Some(property) => property.boolean()?,
         None => !it.conforms_to("SnippetIntent"),
     };
     let opens_app = protocols::opens_app(it)?;

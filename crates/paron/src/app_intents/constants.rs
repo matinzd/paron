@@ -93,7 +93,7 @@ impl<'a> Type<'a> {
     }
 
     /// The name without the types and the module that it is in.
-    fn own_name(self) -> &'a str {
+    pub(super) fn own_name(self) -> &'a str {
         self.name().rsplit('.').next().unwrap_or_default()
     }
 
@@ -263,6 +263,10 @@ impl<'a> Property<'a> {
             place: Some(self.place()),
             ..problem
         })
+    }
+
+    pub(super) fn boolean(self) -> Result<bool, Problem> {
+        self.read(|value| value.known(self.name())?.boolean())
     }
 }
 

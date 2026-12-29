@@ -8,7 +8,7 @@ Everything is from the public interface of the SDK and from the output of Apple'
 - the interface has the schemas and their names,
 - the expansions of Apple's macros have the systems and the protocols of each schema, and the kinds of files
   that a parameter can have,
-- the messages of appintentsmetadataprocessor for empty types have the properties,
+- the messages of appintentsmetadataprocessor for empty types have the properties and the cases,
 - its messages for wrong types have the right type of each parameter,
 - its description of right types has the Spotlight attribute of each property, and the trait of an intent.
 """
@@ -139,9 +139,9 @@ class Schema:
         )
 
     def row(self):
-        names = {**self.given(), **self.properties}
+        names = [*self.given(), *self.properties, *self.cases]
         parts = []
-        for it in sorted(names):
+        for it in sorted(set(names)):
             files = f"({self.files[it]})" if it in self.files else ""
             parts.append(it + files + (f"={self.about[it]}" if it in self.about else ""))
         row = [self.kind.lower(), self.schema, self.name, *self.protocols]
@@ -319,9 +319,9 @@ struct Things: EntityQuery {{ func entities(for identifiers: [String]) async thr
         "#",
         "# The systems of the schemas that follow are in front of them. Each line has the kind, the schema, its",
         "# name for the system, and the protocols that a type gets from it. After a colon are the names of its",
-        "# parameters or properties. In brackets are the kinds of files that a parameter can have. After `=`, a",
-        "# property has its attribute for Spotlight, and a parameter has the trait that the intent gets for the",
-        "# entity in it, or `default` when it does not need a value.",
+        "# parameters or properties, or the cases that an enum must have. In brackets are the kinds of files that",
+        "# a parameter can have. After `=`, a property has its attribute for Spotlight, and a parameter has the",
+        "# trait that the intent gets for the entity in it, or `default` when it does not need a value.",
     ]
     for availability in dict.fromkeys(it.availability for it in all_schemas):
         lines += ["", availability]
