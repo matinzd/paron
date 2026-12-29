@@ -2401,12 +2401,14 @@ mod tests {
         let project = project_with(
             "undefined",
             r#"P = {isa = PBXProject; mainGroup = G; targets = (); buildConfigurationList = L; };
-            G = {isa = PBXGroup; children = (A, B, C, D, E); sourceTree = "<group>"; };
+            G = {isa = PBXGroup; children = (A, B, C, D, E, F, H); sourceTree = "<group>"; };
             A = {isa = PBXFileReference; explicitFileType = undefined; lastKnownFileType = sourcecode.swift; path = a.swift; sourceTree = "<group>"; };
             B = {isa = PBXFileReference; explicitFileType = undefined; lastKnownFileType = text; path = b.swift; sourceTree = "<group>"; };
             C = {isa = PBXFileReference; explicitFileType = sourcecode.swift; lastKnownFileType = undefined; path = c.m; sourceTree = "<group>"; };
             D = {isa = PBXFileReference; explicitFileType = undefined; lastKnownFileType = undefined; path = d.xcassets; sourceTree = "<group>"; };
             E = {isa = PBXFileReference; explicitFileType = undefined; lastKnownFileType = undefined; path = e.zzz; sourceTree = "<group>"; };
+            F = {isa = PBXFileReference; explicitFileType = sourcecode.c.objc; lastKnownFileType = sourcecode.swift; path = f.txt; sourceTree = "<group>"; };
+            H = {isa = PBXFileReference; explicitFileType = sourcecode.module; lastKnownFileType = text; path = h.modulemap; sourceTree = "<group>"; };
             L = {isa = XCConfigurationList; buildConfigurations = (C1); };
             C1 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {}; };"#,
             &[],
@@ -2421,6 +2423,8 @@ mod tests {
             "sourcecode.swift",
             "folder.assetcatalog",
             "file",
+            "sourcecode.c.objc",
+            "text",
         ];
         assert_eq!(types, expected);
     }
