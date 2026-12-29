@@ -129,6 +129,11 @@ fn all_tools() -> impl Iterator<Item = &'static str> {
     resources.into_iter().chain(binaries.copied())
 }
 
+/// The tools that a script can call by their names.
+pub(crate) fn tools_for_scripts() -> impl Iterator<Item = &'static str> {
+    all_tools().filter(|it| !binaries::COMPILERS.contains(it))
+}
+
 /// `paron tools <folder>`: write `Paron.xctoolchain` into `folder`, where this program has the
 /// name of every tool.
 ///

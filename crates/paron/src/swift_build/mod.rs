@@ -139,7 +139,7 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     let _lock = lock(&own)?;
     let tools = own.join("tools");
     crate::standin::install(&tools).map_err(|error| format!("{}: {error}", tools.display()))?;
-    let write = |name: &str, value: &Value| {
+    let write = |name: &str, value: &dyn std::fmt::Display| {
         let path = own.join(name);
         fs::write(&path, value.to_string())
             .map_err(|error| format!("{}: {error}", path.display()))?;
@@ -167,6 +167,10 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     let caches = crate::swift::caches()?.join("swift-build");
     let toolchain = Toolchain::default();
     let mut settings = settings(request.settings, &caches);
+    if cfg!(not(target_os = "macos")) {
+        let file = write("mac-paths.sh", &mac_paths())?;
+        settings.insert("BASH_ENV".to_string(), file.display().to_string());
+    }
     let mut targets = settings_of_targets(&description.objects, request.configuration, &scope);
     for (name, reason) in not_possible(&targets) {
         eprintln!("paron: warning: {}", left_out_setting(name, reason));
@@ -666,8 +670,17 @@ const SCRIPT: &str = "com.apple.buildphase.shell-script";
 const BASH_FOR_PODS: &str = r#"exec bash -c 'shopt -s inherit_errexit 2>/dev/null; /usr/bin/codesign() { codesign "$@"; }; . "$0"'"#;
 
 /// The shell that a Mac has as `/bin/sh`. On Linux that name is often another one, without lists such
-/// as `FILES=(a b)`. The `bash` there is newer: `docs/SWIFT_BUILD.md` has the two known differences.
-const BASH_AS_SH: &str = "/usr/bin/env -S bash --posix -O xpg_echo";
+/// as `FILES=(a b)`. The `bash` there is newer: `docs/SWIFT_BUILD.md` has the known differences.
+/// With `--posix` there are more of them, and no functions of [`mac_paths`].
+const BASH_AS_SH: &str = "/usr/bin/env -S bash -O inherit_errexit -O xpg_echo -O expand_aliases";
+
+/// What gives a script on Linux the programs of a Mac by their full path, such as
+/// `/usr/bin/codesign`.
+fn mac_paths() -> String {
+    let functions = crate::standin::tools_for_scripts()
+        .map(|tool| format!("/usr/bin/{tool}() {{ {tool} \"$@\"; }}\n"));
+    include_str!("mac-paths.sh").to_string() + &functions.collect::<String>()
+}
 
 /// Run the scripts of a project, and the ones that CocoaPods writes, in the shell that they have on
 /// a Mac.
@@ -1419,6 +1432,50 @@ mod tests {
         assert_eq!(String::from_utf8(output.stdout).unwrap(), "2\tb c\n");
         assert_eq!(output.status.code(), Some(1));
         fs::remove_file(&script).unwrap();
+    }
+
+    /// The scripts of Sentry and React Native do this.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_script_calls_the_programs_of_a_mac_by_their_paths() {
+        use std::os::unix::fs::PermissionsExt;
+        let folder = std::env::temp_dir().join(format!("paron_paths_{}", std::process::id()));
+        fs::create_dir_all(folder.join("from")).unwrap();
+        fs::write(folder.join("from/file"), "").unwrap();
+        fs::write(folder.join("mac-paths.sh"), mac_paths()).unwrap();
+        fs::write(folder.join("lib.sh"), "LIST=(a b)\n").unwrap();
+        let program = |name: &str, text: &str| {
+            let path = folder.join(name);
+            fs::write(&path, text).unwrap();
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+            path
+        };
+        program("codesign", "#!/bin/sh\nprintf '<%s>' \"$@\"\necho\n");
+        program("inner", "#!/bin/bash\n/bin/cp -RX -c from/. \"to 1\"\n");
+        program(
+            "other.sh",
+            "source lib.sh\necho \"${LIST[1]}\"\n/bin/cp -R from to2\n",
+        );
+        let script = program(
+            "script",
+            &format!(
+                "#!{BASH_AS_SH}\n/usr/bin/codesign -s - 'My App'\nmkdir 'to 1'\n./inner\n\
+                 /bin/sh other.sh\n/bin/sh -c 'echo \"$1\"' name 'c d'\nls 'to 1' to2\n"
+            ),
+        );
+        let path = std::env::var_os("PATH").unwrap();
+        let output = Command::new(&script)
+            .current_dir(&folder)
+            .env("BASH_ENV", folder.join("mac-paths.sh"))
+            .env("PATH", path_with(folder.clone(), &path).unwrap())
+            .output()
+            .unwrap();
+        assert_eq!(String::from_utf8(output.stderr).unwrap(), "");
+        assert_eq!(
+            String::from_utf8(output.stdout).unwrap(),
+            "<-s><-><My App>\nb\nc d\nto 1:\nfile\n\nto2:\nfile\n"
+        );
+        fs::remove_dir_all(&folder).unwrap();
     }
 
     #[cfg(unix)]

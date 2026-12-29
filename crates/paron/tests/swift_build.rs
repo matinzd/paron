@@ -777,7 +777,10 @@ fn a_program_for_a_mac_in_a_script_has_a_name() {
     let guarded = "[ \"$(uname)\" = Darwin ] || exit 0\nTools/lint";
     let (code, errors) = run(
         "guarded",
-        &[("Lint", guarded), ("Tools", "xcrun -f codesign")],
+        &[
+            ("Lint", guarded),
+            ("Tools", "xcrun -f codesign && /usr/bin/xcrun -f codesign"),
+        ],
     );
     assert_eq!(code, Some(0), "{errors}");
     assert!(!errors.contains(title), "{errors}");

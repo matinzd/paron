@@ -97,13 +97,19 @@ This is where Swift Build helps most.
   dependencies the same app fails.
 * **Scripts.** Swift Build is the same code that runs them in Xcode, with the same variables. On a
   Mac, `/bin/sh` is `bash`, and on Ubuntu it is `dash`: `paron` runs a script of a project that
-  names `/bin/sh` with `bash`, as on a Mac. The `bash` of Linux is newer, and two forms that work on
-  a Mac stop a script there: `source lib.sh` for a file in the current folder (write
-  `source ./lib.sh`), and, after `set -e`, `((k++))` when `k` is 0 (write `k=$((k+1))`). A file that
-  such a script starts has the shell of its
-  own first line, and the script of a build rule still has the `/bin/sh` of Linux. A script can call
-  the tools of `paron` by their names, also with `xcrun`. One that calls a program of a Mac by its
-  full path, such as `/usr/libexec/PlistBuddy`, stops the build.
+  names `/bin/sh` with `bash`, as on a Mac. The `bash` of Linux is newer. The known differences:
+  * After `set -e`, `((k++))` stops the script when `k` is 0. Write `k=$((k+1))`.
+  * After `. file` or `exec < file` without such a file, a script goes on. On a Mac it stops.
+  * `echo -n` does not print the `-n`.
+
+  A script can call the tools of `paron` by their names, also with `xcrun`, and by the path that they
+  have on a Mac, such as `/usr/bin/codesign`. Linux does not have these paths, and `paron` does not
+  write into `/usr/bin`. It gives each `bash` of a build a file with functions that have such names
+  ([`mac-paths.sh`](../crates/paron/src/swift_build/mac-paths.sh), in the variable `BASH_ENV`). Two more
+  are in it: `/bin/sh`, and `/bin/cp`, which takes the options `-X` and `-c` of a Mac. The functions do
+  not work after `exec`, `env` or `xargs`, or in a script whose own first line names another shell than
+  `bash`. The script of a build rule still has the `/bin/sh` of Linux. A script that calls a program
+  that `paron` does not have, such as `/usr/libexec/PlistBuddy`, stops the build.
 
 ### The scripts of CocoaPods
 
