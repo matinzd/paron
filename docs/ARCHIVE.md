@@ -21,7 +21,19 @@ The archive has the same files, with a `.dSYM` for each program. Two `.ipa` file
 - An archive is for an app. Paron stops with an error for a framework.
 - `DTXcode` and `DTXcodeBuild` in the `Info.plist` name the Xcode that the SDK comes from, because Paron built the app. `BuildMachineOSBuild` is left out, because Linux has no version of macOS.
 
-> [!WARNING]
-> **An upload to the App Store is not tested**
+## Upload to App Store Connect
+
+Paron has no upload command. Upload the `.ipa` with Apple's [Transporter](https://apps.apple.com/app/transporter/id1450874784) on a Mac. App Store Connect must already have an app with the same bundle identifier.
+
+Each upload of a version needs a new build number. If the project sets it with `CURRENT_PROJECT_VERSION`, you can give it at the end of the command:
+
+```sh
+paron xcodebuild archive … CURRENT_PROJECT_VERSION=2
+```
+
+> [!NOTE]
+> **What was tested**
 >
-> Do not rely on Paron for a store build yet.
+> On 29 December 2026, App Store Connect processed an app that was archived and signed on Linux, without a warning. TestFlight installed it on an iPhone, and it works. The app is in SwiftUI, with an asset catalogue, string catalogues and an icon of a single 1024×1024 image.
+>
+> Not tested yet: an icon with an image for each size, an app with extensions, and the review of the App Store.
