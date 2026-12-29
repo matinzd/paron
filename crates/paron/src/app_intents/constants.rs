@@ -189,13 +189,38 @@ impl<'a> Associated<'a> {
         all.filter_map(Value::as_str)
     }
 
-    /// The type in the angle brackets of one of the protocols.
-    pub(super) fn argument(self, name: &str) -> Option<&'a str> {
+    /// The type of the value that `perform()` gives back.
+    pub(super) fn value_of_result(self) -> Option<&'a str> {
+        if let Some([value, ..]) = self.result_container() {
+            return (value != NEVER).then_some(value);
+        }
         let mut all = list(self.0, "opaqueTypeSameTypeRequirements").iter();
-        all.find(|it| text(it, "typeAliasName") == name)
+        all.find(|it| text(it, "typeAliasName") == "AppIntents.IntentResult.Value")
             .map(|it| text(it, "substitutedTypeName"))
     }
+
+    /// The value, the next intent, the view and the dialog of a result whose type is written in full,
+    /// `IntentResultContainer<…>`. A part that it does not have is `NEVER`.
+    pub(super) fn result_container(self) -> Option<[&'a str; 4]> {
+        let all = self
+            .name()
+            .strip_prefix("AppIntents.IntentResultContainer<")?;
+        let mut depth = 0;
+        let parts = all.strip_suffix('>')?.split(|it| {
+            match it {
+                '<' | '(' => depth += 1,
+                '>' | ')' => depth -= 1,
+                _ => {}
+            }
+            it == ',' && depth == 0
+        });
+        let parts: Vec<_> = parts.map(str::trim).collect();
+        parts.try_into().ok()
+    }
 }
+
+/// The type of something that is never there.
+pub(super) const NEVER: &str = "Swift.Never";
 
 /// The arguments of a call that the code gives a value.
 fn arguments(call: &Value) -> impl Iterator<Item = (&str, Constant<'_>)> {

@@ -179,3 +179,20 @@ struct WrongAlbum {
     var name: Int
     func perform() async throws -> some ReturnsValue<Album?> { .result(value: nil) }
 }
+
+// A result whose type is written in full, a right one and a wrong one.
+@AppIntent(schema: .photos.createAlbum)
+struct FullAlbum {
+    var name: String
+    func perform() async throws -> IntentResultContainer<Album, Never, Never, IntentDialog> {
+        fatalError()
+    }
+}
+
+@AppIntent(schema: .photos.createAlbum)
+struct FullText {
+    var name: String
+    func perform() async throws -> IntentResultContainer<String, Never, Never, Never> {
+        .result(value: "")
+    }
+}

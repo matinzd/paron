@@ -155,7 +155,7 @@ fn more_parameters(it: Type<'_>, schema: Schema) -> impl Iterator<Item = Mistake
 fn result(it: Type<'_>, schema: Schema, known: &Types<'_>) -> Option<String> {
     let wanted = Wanted::parse(schema.result?);
     let given = it.associated("PerformResult")?;
-    let must = match given.argument("AppIntents.IntentResult.Value") {
+    let must = match given.value_of_result() {
         Some(given) => {
             let value = inside(given, OPTIONAL).unwrap_or(given);
             known.fits(value, &wanted).err()?

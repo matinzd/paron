@@ -19,6 +19,7 @@ SchemaTypeErrors.swift:159: error: Intent parameters not defined by AppSchemaInt
 SchemaTypeErrors.swift:166: error: AppSchemaIntent 'photos.createAlbum' requires that 'perform()' must return @AppEntity(schema: .photos.album)
 SchemaTypeErrors.swift:172: error: AppSchemaIntent 'photos.createAlbum' requires that 'perform()' must return @AppEntity(schema: .photos.album)
 SchemaTypeErrors.swift:179: error: AppSchemaIntent 'photos.createAlbum' requires type of parameter 'name' to be String
+SchemaTypeErrors.swift:193: error: AppSchemaIntent 'photos.createAlbum' requires that 'perform()' must return @AppEntity(schema: .photos.album)
 SchemaTypeErrors.swift:71: error: AppSchemaEntity 'audio.playlist' requires type of property 'title' to be non-optional
 SchemaTypeErrors.swift:72: error: AppSchemaEntity 'audio.playlist' requires type of property 'owner' to be a @UnionValue with cases limited to the types Person or String, but one case has type an array of OwnNote
 SchemaTypeErrors.swift:73: error: AppSchemaEntity 'audio.playlist' requires type of property 'createdByMe' to be optional
@@ -32,4 +33,4 @@ SchemaTypeErrors.swift:90: error: AppSchemaIntent 'calendar.updateEvent' require
 SchemaTypeErrors.swift:93: error: AppSchemaIntent 'calendar.updateEvent' requires type of parameter 'note' to be String
 SchemaTypeErrors.swift:94: error: AppSchemaIntent 'calendar.updateEvent' requires type of parameter 'recurrence' to be RecurrenceRule
 SchemaTypeErrors.swift:95: error: AppSchemaIntent 'calendar.updateEvent' requires type of parameter 'span' to be @AppEnum(schema: .calendar.eventSpan)
-error: Only 1 type per app is allowed to conform to Assistant schema identifier 'CreateMediaAlbumIntent' with version '1.0.0', but found multiple: 'AddAlbum' and 'MakeAlbum'
+error: Only 1 type per app is allowed to conform to Assistant schema identifier 'CreateMediaAlbumIntent' with version '1.0.0', but found multiple: 'AddAlbum', 'FullAlbum', 'FullText', and 'MakeAlbum'
