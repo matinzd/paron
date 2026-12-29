@@ -113,6 +113,10 @@ impl IconFiles {
 pub struct Options<'a> {
     /// `ASSETCATALOG_COMPILER_APPICON_NAME`.
     pub app_icon: Option<&'a str>,
+    /// `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES`: the icons that the app can change to.
+    pub alternate_icons: &'a [&'a str],
+    /// `ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS`: each other icon is an alternate one.
+    pub has_all_icons: bool,
     /// `ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME`.
     pub accent_color: Option<&'a str>,
     /// `ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME`.
@@ -139,6 +143,8 @@ pub struct Compiled {
     /// The files of the icon that are made here: the path in the bundle, and the bytes.
     pub drawn: BTreeMap<String, Vec<u8>>,
     pub icon: Option<AppIcon>,
+    /// The icons that the app can change to, by name.
+    pub alternate_icons: BTreeMap<String, AppIcon>,
     /// The icon of an extension for Messages.
     pub messages_icon: Option<stickers::Icon>,
     /// The folder of the sticker pack.
@@ -230,7 +236,7 @@ pub fn compile(catalogs: &[PathBuf], options: Options<'_>) -> Result<Compiled, S
         places.find_map(Result::ok).map(Path::to_path_buf)
     });
     if !compiler.messages_icon()? {
-        compiler.app_icon()?;
+        compiler.app_icons()?;
     }
     compiler.sticker_pack()?;
     if !catalogs.is_empty() {
@@ -284,6 +290,12 @@ struct Entry<'a> {
     path: PathBuf,
     variant: Variant,
     json: &'a Json,
+}
+
+/// The name of a set, which is that of its folder.
+fn name_of(set: &Path) -> String {
+    let stem = set.file_stem().and_then(|stem| stem.to_str());
+    stem.unwrap_or_default().to_string()
 }
 
 /// Whether it is a file of Icon Composer.
@@ -824,34 +836,75 @@ impl Compiler<'_> {
         Ok(())
     }
 
-    /// Compile the set that is the app's icon. As with `actool`, there is none without its name.
-    fn app_icon(&mut self) -> Result<(), String> {
-        let Some(wanted) = self.options.app_icon.filter(|wanted| !wanted.is_empty()) else {
+    /// Compile the set that is the app's icon, and the ones that the app can change to. As with
+    /// `actool`, there is no icon without its name, and then `Assets.car` still has the other ones.
+    fn app_icons(&mut self) -> Result<(), String> {
+        let wanted = self.options.app_icon.filter(|wanted| !wanted.is_empty());
+        let alternates = self.options.alternate_icons;
+        if wanted.is_none() && alternates.is_empty() && !self.options.has_all_icons {
             return Ok(());
-        };
+        }
         let sets = std::mem::take(&mut self.icon_sets);
-        let Some(first) = sets.first() else {
-            return Ok(());
-        };
-        let name = |set: &Path| {
-            let stem = set.file_stem().and_then(|stem| stem.to_str());
-            stem.unwrap_or_default().to_string()
-        };
-        let named = sets.iter().find(|set| name(set) == wanted);
-        if named.is_none() {
+        // The first one of a name counts.
+        let mut by_name = BTreeMap::new();
+        for set in &sets {
+            by_name.entry(name_of(set)).or_insert(set);
+        }
+        for missing in alternates.iter().filter(|it| !by_name.contains_key(**it)) {
+            let missing = format!("no app icon is called `{missing}`: the app cannot change to it");
+            self.out.warnings.push(missing);
+        }
+        let named = wanted.and_then(|wanted| by_name.get(wanted).copied());
+        let main = named.or(sets.first().filter(|_| wanted.is_some()));
+        if let (None, Some(first), Some(wanted)) = (named, main, wanted) {
             self.warn(
                 first,
                 &format!("no app icon is called `{wanted}`: this one is used"),
             );
         }
-        let set = named.unwrap_or(first);
-        for other in sets.iter().filter(|other| *other != set) {
-            self.warn(other, "this is not the app's icon: left out");
+        by_name.retain(|name, set| {
+            let is_wanted = self.options.has_all_icons || alternates.contains(&name.as_str());
+            is_wanted && Some(*set) != main
+        });
+        for set in &sets {
+            if Some(set) != main && !by_name.values().any(|it| *it == set) {
+                self.warn(set, "this is not the app's icon: left out");
+            }
         }
+        if let Some(set) = main {
+            self.out.icon = self.icon(set, false)?;
+        }
+        for (name, set) in by_name {
+            let icon = self.icon(set, true)?.filter(|_| wanted.is_some());
+            let icon = icon.map(|icon| (name, icon));
+            self.out.alternate_icons.extend(icon);
+        }
+        Ok(())
+    }
 
-        if is_composed(set) {
-            return self.composed_icon(set, name(set));
+    /// The files beside the catalogue that an icon needs. Measured with `actool`: an alternate icon
+    /// has the ones for the home screen before iOS 15, whatever the setting says.
+    fn files_beside(&self, is_alternate: bool) -> IconFiles {
+        if !is_alternate {
+            return self.options.icon_files;
         }
+        let version = self.options.minimum_os.unwrap_or_default();
+        let major = version.split('.').next().unwrap_or_default().parse();
+        match major.is_ok_and(|it: u32| it < 15)
+            && self.options.app_icon.is_some_and(|it| !it.is_empty())
+        {
+            true => IconFiles::HomeScreen,
+            false => IconFiles::None,
+        }
+    }
+
+    /// Compile one icon. There is none when the set has no picture for it.
+    fn icon(&mut self, set: &Path, is_alternate: bool) -> Result<Option<AppIcon>, String> {
+        let name = name_of(set);
+        if is_composed(set) {
+            return self.composed_icon(set, name, is_alternate);
+        }
+        let files = self.files_beside(is_alternate);
         let contents = contents(set)?;
         let mut entries = self.entries(set, &contents, "images");
         // `actool` leaves an icon for another platform out too, and says nothing.
@@ -903,7 +956,7 @@ impl Compiler<'_> {
             }
             is == should_be
         });
-        if entries.is_empty() && has_wrong_size {
+        if entries.is_empty() && has_wrong_size && !is_alternate {
             let set = set.display();
             return Err(format!(
                 "{set}: no image of the app icon has the right size"
@@ -953,16 +1006,19 @@ impl Compiler<'_> {
         if entries.is_empty() {
             // The one of a new project has no images yet.
             if list(&contents, "images").any(|image| image.get("filename").is_some()) {
-                self.warn(set, "it has no image that can be used: the app has no icon");
+                let result = match is_alternate {
+                    true => "left out",
+                    false => "the app has no icon",
+                };
+                self.warn(set, &format!("it has no image that can be used: {result}"));
             }
-            return Ok(());
+            return Ok(None);
         }
         if self.is_in_car(set) {
-            self.out.icon = Some(self.icon_files(name(set), &entries)?);
-            return Ok(());
+            return self.icon_files(name, &entries, files).map(Some);
         }
         let encoded = if self.options.in_car.is_empty() {
-            encode_icon(&name(set), &entries)
+            encode_icon(&name, &entries)
         } else {
             Err("the app has an Assets.car that was compiled elsewhere".to_string())
         };
@@ -971,9 +1027,8 @@ impl Compiler<'_> {
                 for warning in warnings {
                     self.warn(set, &warning);
                 }
-                let name = name(set);
                 self.add_icon(set, name.clone(), renditions);
-                self.icon_files(name, &entries)?
+                self.icon_files(name, &entries, files)?
             }
             Err(error) => {
                 self.warn(set, &format!("{error}: shipped as loose files"));
@@ -986,11 +1041,10 @@ impl Compiler<'_> {
                         );
                     }
                 }
-                self.loose_icon(&name(set), &entries)
+                self.loose_icon(&name, &entries)
             }
         };
-        self.out.icon = Some(icon);
-        Ok(())
+        Ok(Some(icon))
     }
 
     fn add_icon(&mut self, set: &Path, name: String, renditions: Renditions) {
@@ -1003,14 +1057,19 @@ impl Compiler<'_> {
         }
     }
 
-    /// Compile a picture of an Icon Composer file as the app's icon.
-    fn composed_icon(&mut self, path: &Path, name: String) -> Result<(), String> {
+    /// Compile a picture of an Icon Composer file as an icon of the app.
+    fn composed_icon(
+        &mut self,
+        path: &Path,
+        name: String,
+        is_alternate: bool,
+    ) -> Result<Option<AppIcon>, String> {
         if !self.options.in_car.is_empty() {
             self.warn(
                 path,
                 "the app has an Assets.car that was compiled elsewhere: this icon is left out",
             );
-            return Ok(());
+            return Ok(None);
         }
         let picture = icon_composer::draw(path)?;
         for warning in &picture.warnings {
@@ -1046,12 +1105,12 @@ impl Compiler<'_> {
         let renditions = icon_renditions(&name, vec![image]);
         self.add_icon(path, name.clone(), renditions);
         let mut icon = AppIcon::default();
-        if self.options.icon_files != IconFiles::None {
+        // `actool` makes no files of an alternate one, also not for an old iOS.
+        if !is_alternate && self.options.icon_files != IconFiles::None {
             self.draw_icon_files(&name, &bitmap, &HOME_SCREEN, &mut icon)?;
         }
         icon.name = Some(name);
-        self.out.icon = Some(icon);
-        Ok(())
+        Ok(Some(icon))
     }
 
     /// Warn of a colour that the target names and no catalogue has, in the words of `actool`.
@@ -1367,7 +1426,12 @@ impl Compiler<'_> {
     }
 
     /// Ship the files `actool` leaves beside the catalogue.
-    fn icon_files(&mut self, name: String, entries: &[Entry<'_>]) -> Result<AppIcon, String> {
+    fn icon_files(
+        &mut self,
+        name: String,
+        entries: &[Entry<'_>],
+        wanted: IconFiles,
+    ) -> Result<AppIcon, String> {
         let mut icon = AppIcon::default();
         let large = large(entries);
         let mut missing = HOME_SCREEN.to_vec();
@@ -1384,7 +1448,7 @@ impl Compiler<'_> {
             let home_screen = HOME_SCREEN.iter().find(|it| it.is_pad == is_pad);
             let is_home_screen =
                 entry.variant.scale == 2 && home_screen.is_some_and(|it| it.size == size);
-            match self.options.icon_files {
+            match wanted {
                 IconFiles::None => continue,
                 IconFiles::HomeScreen if !is_home_screen => continue,
                 // `actool` makes the files of the large picture, and none without it.
@@ -1407,7 +1471,7 @@ impl Compiler<'_> {
             }
         }
         if let Some(large) = large
-            && self.options.icon_files != IconFiles::None
+            && wanted != IconFiles::None
             && !missing.is_empty()
         {
             let bytes = fs::read(&large.path).map_err(|error| error.to_string());
@@ -1973,6 +2037,8 @@ mod tests {
 
     const ICON: Options<'_> = Options {
         app_icon: Some("AppIcon"),
+        alternate_icons: &[],
+        has_all_icons: false,
         accent_color: None,
         widget_background_color: None,
         icon_files: IconFiles::HomeScreen,
@@ -2006,14 +2072,8 @@ mod tests {
     fn summary(compiled: &Compiled) -> (Vec<String>, u32) {
         let data = compiled.car.as_deref().expect("a catalogue");
         let car = Car::parse(data).unwrap();
-        let names = car.tree_of(data, "FACETKEYS").unwrap();
-        let leaf = car.leaf(data, names.child as usize).unwrap();
-        let names = leaf
-            .indices
-            .iter()
-            .map(|(_, key)| String::from_utf8(car.block_of(data, *key as usize).to_vec()).unwrap());
         (
-            names.collect(),
+            crate::assets::car::names(data),
             car.tree_of(data, "RENDITIONS").unwrap().paths,
         )
     }
@@ -3373,6 +3433,42 @@ mod tests {
         // Without a name for the icon there is none.
         let compiled = compile(&[icon], Options::default()).unwrap();
         assert_eq!(compiled, Compiled::default());
+    }
+
+    #[test]
+    fn an_alternate_icon_that_is_not_there_is_named() {
+        let catalog = catalog("alternate_icons");
+        let one =
+            r#"{"images":[{"filename":"i.png","idiom":"iphone","scale":"2x","size":"60x60"}]}"#;
+        for name in ["AppIcon", "Night", "Spare"] {
+            add(&catalog, &format!("{name}.appiconset"), one, &["i.png"]);
+        }
+        add(
+            &catalog,
+            "Empty.appiconset",
+            r#"{"images":[{"filename":"i.png","idiom":"mac"}]}"#,
+            &[],
+        );
+        let options = Options {
+            alternate_icons: &["Night", "Nope", "Empty"],
+            ..ICON
+        };
+        let compiled = compile(&[catalog], options).unwrap();
+        let alternates: Vec<&String> = compiled.alternate_icons.keys().collect();
+        assert_eq!(alternates, ["Night"]);
+        assert_eq!(
+            compiled.warnings[0],
+            "no app icon is called `Nope`: the app cannot change to it"
+        );
+        let others = compiled.warnings.iter().skip(1);
+        let others = others.map(|it| it.split_once("Assets.xcassets/").unwrap().1);
+        assert_eq!(
+            others.collect::<Vec<_>>(),
+            [
+                "Spare.appiconset: this is not the app's icon: left out",
+                "Empty.appiconset: it has no image that can be used: left out",
+            ]
+        );
     }
 
     #[test]

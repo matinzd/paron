@@ -60,6 +60,10 @@ Image sets, sprite atlases, data sets, symbol sets, colour sets and the app icon
   the `CFBundleIcons` entries that `actool` would give. With
   `ASSETCATALOG_COMPILER_STANDALONE_ICON_BEHAVIOR = none`, only `Assets.car` has the icon,
   and with `all` there is a file for each size too.
+* The icons that the app can change to, from `ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES`, or all of
+  them with `ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS`. An app for iOS 14 or older also gets
+  their files for the home screen. A name without an icon gives a warning, where `actool` says
+  nothing.
 * Sticker packs for Messages, with single stickers and sequences of pictures, which become one PNG that
   moves, and the icon of the pack. The SDK must have the program of such an extension
   ([more](SDK.md#compare-and-prepare)).

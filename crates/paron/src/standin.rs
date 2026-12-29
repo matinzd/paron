@@ -48,11 +48,13 @@ const FLAGS: &[&str] = &[
     "--dry-run",
     "--reference-external-strings-file",
     "--include-sticker-content",
+    "--include-all-app-icons",
 ];
 
 /// Options with a value.
 const VALUES: &[&str] = &[
     "--accent-color",
+    "--alternate-app-icon",
     "--app-icon",
     "--bundle-identifier",
     "--compilation-directory",
@@ -709,8 +711,11 @@ fn assets(call: &Call<'_>) -> Result<()> {
         }),
         strings: strings.map_or(&[][..], Vec::as_slice),
     };
+    let alternates = call.values.get("--alternate-app-icon");
     let options = catalog::Options {
         app_icon: call.value("--app-icon"),
+        alternate_icons: alternates.map_or(&[][..], Vec::as_slice),
+        has_all_icons: call.has("--include-all-app-icons"),
         accent_color: call.value("--accent-color"),
         widget_background_color: call.value("--widget-background-color"),
         icon_files,
@@ -886,9 +891,7 @@ fn dependencies(tool: &str, inputs: &[&Path], outputs: &[PathBuf]) -> Vec<u8> {
 
 /// Name the app's icon and its colours. `devices` are the ones that the app is for.
 fn set_assets(dict: &mut PlistDict, assets: &Compiled, devices: &[&str]) {
-    if let Some(icon) = &assets.icon {
-        set_icon(dict, icon, devices);
-    }
+    set_icons(dict, assets.icon.as_ref(), &assets.alternate_icons, devices);
     if let Some(icon) = &assets.messages_icon {
         set_messages_icon(dict, icon);
     }
@@ -933,34 +936,83 @@ fn set_messages_icon(dict: &mut PlistDict, icon: &stickers::Icon) {
 /// it, and the name only with a picture for this device alone. The one for the shop counts as one for
 /// the iPhone. With no device at all, the app is for both. A file of a picture for `universal`
 /// is only named for a device that the app is for.
-fn set_icon(dict: &mut PlistDict, icon: &AppIcon, devices: &[&str]) {
-    let mut pad_files = icon.pad_files.clone();
-    if !pad_files.is_empty() && icon.files_for_all.is_empty() {
-        pad_files.extend(icon.files.iter().cloned());
+///
+/// With alternate icons, a picture of any icon for one device alone counts, and each device with a
+/// name has all alternate ones.
+fn set_icons(
+    dict: &mut PlistDict,
+    main: Option<&AppIcon>,
+    alternates: &BTreeMap<String, AppIcon>,
+    devices: &[&str],
+) {
+    if main.is_none() && alternates.is_empty() {
+        return;
+    }
+    let icons = || main.into_iter().chain(alternates.values());
+    let mut phone_files = Vec::new();
+    let mut pad_files = Vec::new();
+    if let Some(icon) = main {
+        phone_files.extend(&icon.files);
+        pad_files.extend(&icon.pad_files);
+        if !pad_files.is_empty() && icon.files_for_all.is_empty() {
+            pad_files.extend(&icon.files);
+        }
     }
     for (key, device, own_files, has_own) in [
-        ("CFBundleIcons", "iphone", &icon.files, icon.is_for_phone),
-        ("CFBundleIcons~ipad", "ipad", &pad_files, icon.is_for_pad),
+        (
+            "CFBundleIcons",
+            "iphone",
+            phone_files,
+            icons().any(|it| it.is_for_phone),
+        ),
+        (
+            "CFBundleIcons~ipad",
+            "ipad",
+            pad_files,
+            icons().any(|it| it.is_for_pad),
+        ),
     ] {
         let is_target = devices.is_empty() || devices.contains(&device);
-        let mut files: BTreeSet<&String> = own_files.iter().collect();
+        let mut files: BTreeSet<&String> = own_files.into_iter().collect();
         if is_target {
-            files.extend(&icon.files_for_all);
+            files.extend(main.into_iter().flat_map(|it| &it.files_for_all));
         }
-        if !is_target && files.is_empty() && !has_own {
+        let has_name = is_target || has_own;
+        if files.is_empty() && !has_name {
             continue;
         }
-        let mut primary = PlistDict::from_entries(Vec::new());
-        if !files.is_empty() {
-            let files = files.into_iter().cloned().map(Plist::String).collect();
-            primary.insert("CFBundleIconFiles", Plist::Array(files));
+        let mut entries = Vec::new();
+        if has_name && !alternates.is_empty() {
+            let alternates = alternates.iter().map(|(set, icon)| {
+                let files = [&icon.files, &icon.pad_files, &icon.files_for_all];
+                let files = files.into_iter().flatten().collect();
+                (set.clone(), icon_entry(files, icon.name.as_ref()))
+            });
+            let alternates = PlistDict::from_entries(alternates.collect());
+            entries.push((
+                "CFBundleAlternateIcons".to_string(),
+                Plist::Dict(alternates),
+            ));
         }
-        if let Some(name) = icon.name.as_ref().filter(|_| is_target || has_own) {
-            primary.insert("CFBundleIconName", Plist::String(name.clone()));
+        if let Some(icon) = main {
+            let name = icon.name.as_ref().filter(|_| has_name);
+            entries.push(("CFBundlePrimaryIcon".to_string(), icon_entry(files, name)));
         }
-        let primary = ("CFBundlePrimaryIcon".to_string(), Plist::Dict(primary));
-        dict.insert(key, Plist::Dict(PlistDict::from_entries(vec![primary])));
+        dict.insert(key, Plist::Dict(PlistDict::from_entries(entries)));
     }
+}
+
+/// What the `Info.plist` says about one icon.
+fn icon_entry(files: BTreeSet<&String>, name: Option<&String>) -> Plist {
+    let mut entry = PlistDict::from_entries(Vec::new());
+    if !files.is_empty() {
+        let files = files.into_iter().cloned().map(Plist::String).collect();
+        entry.insert("CFBundleIconFiles", Plist::Array(files));
+    }
+    if let Some(name) = name {
+        entry.insert("CFBundleIconName", Plist::String(name.clone()));
+    }
+    Plist::Dict(entry)
 }
 
 #[cfg(test)]
@@ -1017,7 +1069,7 @@ mod tests {
 
     #[test]
     fn an_unknown_option_stops_the_build() {
-        assert_eq!(run("actool", &["--include-all-app-icons"]), 1);
+        assert_eq!(run("actool", &["--include-all-icons"]), 1);
         assert_eq!(run("actool", &["--version", "-unknown"]), 1);
         assert_eq!(run("ibtool", &["--compile"]), 1);
         assert_eq!(run("ibtool", &["--compile", "out.nib"]), 1);
@@ -1406,7 +1458,7 @@ mod tests {
                 ..AppIcon::default()
             };
             let mut dict = PlistDict::from_entries(Vec::new());
-            set_icon(&mut dict, &icon, &[device]);
+            set_icons(&mut dict, Some(&icon), &BTreeMap::new(), &[device]);
             ["CFBundleIcons", "CFBundleIcons~ipad"].map(|key| {
                 let text = format!("{:?}", dict.get(key));
                 ["I60x60", "I76x76"].map(|file| text.contains(file))
@@ -1585,6 +1637,57 @@ mod tests {
                 });
                 assert_eq!(entry, expected, "{images:?} {devices:?} {key}");
             }
+        }
+    }
+
+    /// The dictionaries in the order of their keys, to compare them.
+    fn sorted(value: Plist) -> Plist {
+        let Plist::Dict(dict) = value else {
+            return value;
+        };
+        let entries = dict
+            .entries()
+            .iter()
+            .map(|(key, it)| (key.clone(), sorted(it.clone())));
+        let entries: BTreeMap<String, Plist> = entries.collect();
+        Plist::Dict(PlistDict::from_entries(entries.into_iter().collect()))
+    }
+
+    /// `cases.tsv` has the calls of `actool` from Xcode 27.2 and what it wrote.
+    #[test]
+    fn alternate_icons_are_as_with_actool() {
+        let out = folder("alternate_icons");
+        let source = fixture("AlternateIcons");
+        let cases = fs::read_to_string(source.join("cases.tsv")).unwrap();
+        for case in cases.lines().skip(1) {
+            let [name, arguments, icons, files] = case.split('\t').collect::<Vec<_>>()[..] else {
+                panic!("{case}");
+            };
+            let made = out.join(name);
+            let info = out.join(format!("{name}.plist"));
+            let mut call: Vec<String> = arguments.split(' ').map(str::to_string).collect();
+            if let Some(input) = call.last_mut().filter(|it| it.starts_with("..")) {
+                *input = source.join(&*input).to_str().unwrap().to_string();
+            }
+            let catalog = source.join("Assets.xcassets");
+            for (option, path) in [("--compile", &made), ("--output-partial-info-plist", &info)] {
+                call.extend([option.to_string(), path.to_str().unwrap().to_string()]);
+            }
+            call.push(catalog.to_str().unwrap().to_string());
+            assert_eq!(run_cli("actool", &call), 0, "{name}");
+
+            let read = |path: &Path| sorted(parse_any(&fs::read(path).unwrap()).unwrap());
+            let expected = read(&source.join(format!("actool/{name}.plist")));
+            assert_eq!(read(&info), expected, "{name}");
+            let entries = fs::read_dir(&made).unwrap();
+            let entries = entries.map(|it| it.unwrap().file_name().into_string().unwrap());
+            let mut found: BTreeSet<String> = entries.collect();
+            assert!(found.remove("Assets.car"), "{name}");
+            let expected: BTreeSet<String> = files.split_whitespace().map(str::to_string).collect();
+            assert_eq!(found, expected, "{name}");
+            let car = fs::read(made.join("Assets.car")).unwrap();
+            let names = crate::assets::car::names(&car);
+            assert_eq!(names, icons.split(' ').collect::<Vec<_>>(), "{name}");
         }
     }
 
