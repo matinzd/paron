@@ -26,8 +26,8 @@ use crate::swift::{BuildTarget, Toolchain};
 pub use check::{Report, examine, other_system, sdk_name};
 use empty_pods::EmptyPods;
 
-/// The variables that give Swift Build its platforms. Xcode knows them too: with them, its
-/// `xcodebuild` does not find the SDK of macOS, and `/usr/bin/ld` and others ask it for that.
+/// The variables that give Swift Build its platforms. Xcode knows them too: with the second one, its
+/// `xcodebuild` finds no SDK, and `/usr/bin/ld` and others ask it for that.
 pub(crate) const OWN_PLATFORMS: [&str; 2] = [
     "XCODE_EXTRA_PLATFORM_FOLDERS",
     "XCODE_ONLY_EXTRA_PLATFORM_FOLDERS",

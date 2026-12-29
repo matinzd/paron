@@ -58,6 +58,7 @@ fn as_in_a_build(command: &mut Command) -> &mut Command {
     command
         .env("SDKROOT", "/iPhoneOS.sdk")
         .env("TOOLCHAINS", "paron.tools")
+        .env("XCODE_EXTRA_PLATFORM_FOLDERS", "/platforms")
         .env("XCODE_ONLY_EXTRA_PLATFORM_FOLDERS", "YES")
         // On a new Mac, Apple's `xcrun` has nothing in its cache.
         .env("xcrun_nocache", "1")
@@ -103,6 +104,27 @@ fn a_script_links_a_program_for_this_mac() {
     compile.args(["--sdk", "macosx", "cc", "a.c", "-o", "a", "-B"]);
     output(as_in_a_build(compile.arg(&bin)).current_dir(&work));
     output(&mut Command::new(work.join("a")));
+
+    // Swift Build starts the linker with the variables of a build, but not the one of a script.
+    let sdk = Command::new("/usr/bin/xcrun")
+        .args(["--sdk", "macosx", "--show-sdk-path"])
+        .output()
+        .unwrap();
+    let sdk = String::from_utf8(sdk.stdout).unwrap();
+    let mut compile = Command::new("/usr/bin/cc");
+    output(compile.args(["-c", "a.c", "-o", "a.o"]).current_dir(&work));
+    let mut link = Command::new(bin.join("ld"));
+    link.args(["-platform_version", "macos", "14.0", "14.0"]);
+    link.args(["-arch", "arm64", "-syslibroot", sdk.trim(), "-lSystem"]);
+    link.args(["a.o", "-o", "b"]);
+    as_in_a_build(&mut link).env_remove("SDKROOT");
+    output(link.current_dir(&work));
+    output(&mut Command::new(work.join("b")));
+
+    // A script can start any program of the Mac, also with the SDK of the app.
+    let mut git = Command::new(bin.join("xcrun"));
+    git.args(["--sdk", "iphoneos", "git", "--version"]);
+    assert!(output(as_in_a_build(&mut git)).starts_with("git version"));
 }
 
 #[test]
