@@ -1,4 +1,5 @@
-//! The parts of an app in which the system may run an intent, or find a value for it, `allowedExecutionTargets`.
+//! The parts of an app in which the system may run an intent, or find a value for it:
+//! `allowedExecutionTargets`.
 
 use serde_json::{Value, json};
 
@@ -11,8 +12,8 @@ const PROPERTY: &str = "allowedExecutionTargets";
 pub(super) fn add(out: &mut Value, it: Type<'_>) -> Result<(), Problem> {
     if let Some(property) = it.property(PROPERTY) {
         out["allowedTargets"] = property.read(|value| match value.elements() {
-            Some(all) => all.map(describe).collect(),
-            None => Ok(json!([describe(value)?])),
+            Some(all) if value.is_array() => all.map(describe).collect(),
+            _ => Ok(json!([describe(value)?])),
         })?;
     }
     Ok(())
@@ -20,19 +21,24 @@ pub(super) fn add(out: &mut Value, it: Type<'_>) -> Result<(), Problem> {
 
 fn describe(value: Constant<'_>) -> Result<Value, Problem> {
     let extension = |of| json!({ "extensionPointIdentifier": of, "type": 3 });
-    Ok(match value.member() {
-        Some("default") => json!({ "type": 0 }),
-        Some("main") => json!({ "type": 1 }),
-        Some("appIntentsExtension") => extension("com.apple.appintents-extension"),
-        Some("widgetKitExtension") => extension("com.apple.widgetkit-extension"),
-        Some(other) => {
+    let Some((_, name)) = value.reference() else {
+        return wrong(if value.is_call_of_static_function() {
+            "Unsupported function call, use '.bundleIdentifier()'".into()
+        } else if value.known(PROPERTY).is_ok() {
+            format!("Unexpected value in '{PROPERTY}'")
+        } else {
+            format!("Unexpected value in '{PROPERTY}': runtimeValue")
+        });
+    };
+    Ok(match name {
+        "default" => json!({ "type": 0 }),
+        "main" => json!({ "type": 1 }),
+        "appIntentsExtension" => extension("com.apple.appintents-extension"),
+        "widgetKitExtension" => extension("com.apple.widgetkit-extension"),
+        _ => {
             return wrong(format!(
-                "Unsupported constant value '{other}' in '{PROPERTY}'"
+                "Unsupported constant value '{name}' in '{PROPERTY}'"
             ));
         }
-        None if value.is_made() || value.elements().is_some() => {
-            return wrong(format!("Unexpected value in '{PROPERTY}'"));
-        }
-        None => return wrong(format!("Unexpected value in '{PROPERTY}': runtimeValue")),
     })
 }

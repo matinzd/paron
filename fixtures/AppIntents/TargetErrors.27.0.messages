@@ -7,4 +7,7 @@ TargetErrors.swift:44: error: Unsupported constant value 'allowedExecutionTarget
 TargetErrors.swift:56: error: Unexpected value in 'allowedExecutionTargets': runtimeValue
 TargetErrors.swift:56: error: Unexpected value in 'allowedExecutionTargets': runtimeValue
 TargetErrors.swift:61: error: Unexpected value in 'allowedExecutionTargets': runtimeValue
+TargetErrors.swift:71: error: Unsupported function call, use '.bundleIdentifier()'
+TargetErrors.swift:79: error: Unexpected value in 'allowedExecutionTargets': tuple([AppIntentsExtraction.TupleValue(label: nil, type: "AppIntents.IntentExecutionTargets", value: AppIntentsExtraction.CompileTimePropertyValue.memberReference(baseType: "AppIntents.IntentExecutionTargets", memberLabel: "main"), location: nil), AppIntentsExtraction.TupleValue(label: nil, type: "AppIntents.IntentExecutionTargets", value: AppIntentsExtraction.CompileTimePropertyValue.memberReference(baseType: "AppIntents.IntentExecutionTargets", memberLabel: "main"), location: nil)])
 TargetErrors.swift:8: error: Unexpected value in 'allowedExecutionTargets': runtimeValue
+TargetErrors.swift:96: error: Unexpected value in 'allowedExecutionTargets': enum("main", [])

@@ -317,7 +317,13 @@ fn a_mistake_has_the_message_of_apples_tool() {
         let mut apples: Vec<_> = messages
             .lines()
             .map(|it| {
-                let parts = [": functionCall", ": initCall", ": builder"];
+                let parts = [
+                    ": functionCall",
+                    ": initCall",
+                    ": builder",
+                    ": tuple",
+                    ": enum(",
+                ];
                 let ends = parts.iter().filter_map(|part| it.find(part));
                 &it[..ends.min().unwrap_or(it.len())]
             })
