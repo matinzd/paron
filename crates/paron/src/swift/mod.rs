@@ -8,9 +8,12 @@
 //! * the macros of `SwiftUI` and Foundation are plugins that Apple ships for macOS. The same
 //!   function compiles the ones in `macros/`, once for each toolchain;
 //! * the library of the compiler with the function behind `#available` is missing.
-//!   [`runtime_library`] makes it.
+//!   [`runtime_library`] makes it;
+//! * the modules with which Swift uses C++ are for Linux. [`cxx`] compiles them for iOS.
 //!
 //! On a Mac all of this does nothing: Apple's toolchain has everything.
+
+pub mod cxx;
 
 use std::fs;
 use std::io;
@@ -176,6 +179,15 @@ impl Identity {
         for (_, source) in PLUGINS {
             text += source;
         }
+        text += &CXX_HEADERS.concat();
+        for (_, source) in cxx::MODULES
+            .iter()
+            .flat_map(|it| it.sources)
+            .chain(cxx::NOTES)
+        {
+            text += source;
+        }
+        text += BRIDGING;
         let hash = crate::sign::sha256(text.as_bytes());
         hash[..8].iter().map(|byte| format!("{byte:02x}")).collect()
     }
@@ -213,7 +225,13 @@ impl Support {
 
     fn arguments(&self) -> Vec<String> {
         let text = |path: PathBuf| path.to_string_lossy().into_owned();
-        let mut arguments = vec!["-resource-dir".to_string(), text(resources(&self.folder))];
+        let resources = resources(&self.folder);
+        let headers = text(resources.join(BRIDGING));
+        let mut arguments = vec!["-resource-dir".to_string(), text(resources)];
+        // Where clang looks after the folders of the SDK.
+        for argument in ["-idirafter", &headers] {
+            arguments.extend(["-Xcc".to_string(), argument.to_string()]);
+        }
         for (module, _) in PLUGINS {
             arguments.push("-load-plugin-library".to_string());
             arguments.push(text(plugin(&self.folder, module)));
@@ -250,15 +268,45 @@ pub fn caches() -> Result<PathBuf, String> {
         })
 }
 
-/// A folder of resources with the headers of clang and nothing else. Without a `shims` in
-/// it, the compiler takes the one of the SDK.
+/// The folder in the resources with a header that C++ code for Swift includes: `swift/bridging`. The
+/// clang of Xcode looks for it beside itself, and on Linux that folder has all headers of Linux.
+pub const BRIDGING: &str = "include";
+
+/// The headers with which Swift uses C++. They are the same for each system.
+const CXX_HEADERS: [&str; 3] = ["libcxxshim.h", "libcxxshim.modulemap", "libcxxstdlibshim.h"];
+
+/// A folder of resources with the headers of clang and the files for C++, and nothing else. Without a
+/// `shims` in it, the compiler takes the one of the SDK.
 fn make_resources(folder: &Path, toolchain: &Path) -> io::Result<()> {
     let resources = resources(folder);
-    // The linker warns about a folder of libraries that does not exist.
-    fs::create_dir_all(resources.join("iphoneos"))?;
-    fs::create_dir_all(resources.join("iphonesimulator"))?;
     #[cfg(unix)]
-    std::os::unix::fs::symlink(
+    use std::os::unix::fs::symlink;
+
+    // The linker warns about a folder of libraries that does not exist.
+    for platform in ["iphoneos", "iphonesimulator"] {
+        let platform = resources.join(platform);
+        fs::create_dir_all(&platform)?;
+        for header in CXX_HEADERS {
+            symlink(toolchain.join("linux").join(header), platform.join(header))?;
+        }
+    }
+    let notes = resources.join("apinotes");
+    fs::create_dir_all(&notes)?;
+    for (name, text) in cxx::NOTES {
+        fs::write(notes.join(name.trim_start_matches("CxxStdlib/")), text)?;
+    }
+    let headers = resources.join(BRIDGING);
+    fs::create_dir_all(headers.join("swift"))?;
+    for header in [
+        "module.modulemap",
+        "swift/bridging",
+        "swift/bridging.modulemap",
+    ] {
+        // From `usr/lib/swift` to `usr/include`.
+        let source = toolchain.join("../../include").join(header);
+        symlink(source, headers.join(header))?;
+    }
+    symlink(
         fs::canonicalize(toolchain.join("clang"))?,
         resources.join("clang"),
     )?;

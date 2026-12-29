@@ -31,6 +31,7 @@ apps for the simulator, with `paron` in the place of the tools of Xcode:
 | `HelloSwiftUI` | SwiftUI and macros | Runs |
 | `HelloAssets` | Objective-C, a catalogue and translations | Runs |
 | `HelloCoreData` | A Core Data model with two versions, and a store that moves from one to the other | Runs |
+| `HelloCxx` | Swift that calls C++, with its text and a container, and C++ that calls Swift | Runs |
 | `HelloResources` | The names of images, colours and texts in Swift, plurals, and an app icon of one large picture | Runs |
 | `HelloRealistic` | Configuration files, a static library | Runs |
 | `SwiftBuild/TwoProjects` | A workspace: an app, and a framework from another project | Runs |

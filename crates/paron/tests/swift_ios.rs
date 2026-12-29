@@ -58,7 +58,7 @@ fn an_availability_check_asks_the_system_for_the_right_version() {
 #[cfg(target_os = "linux")]
 mod linux {
     use super::{run, temp_dir};
-    use paron::swift::{BuildTarget, Toolchain, resources_and_arguments};
+    use paron::swift::{BuildTarget, Toolchain, cxx, resources_and_arguments};
     use std::collections::BTreeSet;
     use std::fs;
     use std::path::{Path, PathBuf};
@@ -298,6 +298,39 @@ struct Place: Codable { var x = 1 }
             .args(["-parse-stdlib", "-typecheck", "-sdk"])
             .arg(&sdk)
             .arg(&source));
+    }
+
+    /// The source here has to be the one of the toolchain: `scripts/update-cxx-modules.sh`.
+    #[test]
+    fn the_modules_for_cxx_are_the_ones_of_the_toolchain() {
+        let swiftc = ["swiftc".to_string()];
+        let info = run(Command::new("swiftc").arg("-print-target-info"));
+        let info: serde_json::Value = serde_json::from_str(&info).unwrap();
+        let toolchain = info["paths"]["runtimeResourcePath"].as_str().unwrap();
+        let folder = temp_dir("cxx");
+        // Without the version of the compiler and its arguments.
+        let declarations = |file: &Path| -> Vec<String> {
+            let text = fs::read_to_string(file).unwrap();
+            let lines = text.lines().filter(|it| !it.starts_with("//"));
+            lines.map(String::from).collect()
+        };
+        for module in &cxx::MODULES {
+            cxx::compile(&swiftc, module, &[], &folder).unwrap();
+            let name = module.name;
+            let modules = format!("{toolchain}/linux/{name}.swiftmodule");
+            let files = fs::read_dir(modules).unwrap().map(|it| it.unwrap().path());
+            let is_public = |it: &PathBuf| {
+                let name = it.to_string_lossy();
+                name.ends_with(".swiftinterface") && !name.ends_with(".private.swiftinterface")
+            };
+            let expected = declarations(&files.into_iter().find(is_public).unwrap());
+            let ours = declarations(&folder.join(format!("{name}.swiftinterface")));
+            assert!(ours.len() > 100, "{name}");
+            for (line, (ours, expected)) in ours.iter().zip(&expected).enumerate() {
+                assert_eq!(ours, expected, "{name}, line {}", line + 1);
+            }
+            assert_eq!(ours.len(), expected.len(), "{name}");
+        }
     }
 
     #[test]

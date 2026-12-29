@@ -488,11 +488,17 @@ fn add_swift(
         return Ok(());
     }
     let (resources, arguments) = crate::swift::resources_and_arguments(&toolchain.swiftc)?;
+    crate::swift::cxx::make_modules(&toolchain.swiftc, &resources, sdk)?;
     settings.insert(
         "SWIFT_RESOURCE_DIR".to_string(),
         resources.display().to_string(),
     );
     add_words(settings, "OTHER_SWIFT_FLAGS", arguments);
+    let headers = resources.join(crate::swift::BRIDGING);
+    for name in ["OTHER_CFLAGS", "OTHER_CPLUSPLUSFLAGS"] {
+        let words = ["-idirafter".to_string(), headers.display().to_string()];
+        add_words(settings, name, words);
+    }
     Ok(())
 }
 
