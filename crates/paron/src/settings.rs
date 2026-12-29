@@ -125,6 +125,12 @@ pub fn defaults(product_type: &str) -> Vec<(&'static str, &'static str)> {
     let kind = product_type
         .strip_prefix("com.apple.product-type.")
         .unwrap_or(product_type);
+    let is_app_clip = kind == "application.on-demand-install-capable";
+    // An App Clip, and an app for Messages or for a watch, are apps too.
+    let kind = match kind.split_once('.') {
+        Some(("application", _)) => "application",
+        _ => kind,
+    };
     let (extension, binary, package) = match kind {
         "application" => ("app", "mh_execute", "APPL"),
         "bundle.unit-test" | "bundle.ui-testing" => ("xctest", "mh_bundle", "BNDL"),
@@ -157,6 +163,9 @@ pub fn defaults(product_type: &str) -> Vec<(&'static str, &'static str)> {
     if kind == "application" {
         all.push(("GENERATE_PKGINFO_FILE", "YES"));
         all.push(("INSTALL_PATH", "$(LOCAL_APPS_DIR)"));
+    }
+    if is_app_clip {
+        all.push(("SKIP_INSTALL", "YES"));
     }
     if kind == "bundle.unit-test" {
         all.push(("LD_RUNPATH_SEARCH_PATHS", "@loader_path/Frameworks"));
@@ -723,6 +732,7 @@ mod tests {
         for (kind, name, value, expected) in [
             ("application", "", "", "/out/Applications"),
             ("application", "SKIP_INSTALL", "YES", nowhere),
+            ("application.on-demand-install-capable", "", "", nowhere),
             ("framework", "", "", "/out/Library/Frameworks"),
             ("library.static", "", "", "/out/usr/local/lib"),
         ] {
@@ -738,6 +748,23 @@ mod tests {
             let install = Install::new("/out".into(), "/objects".as_ref(), "iphoneos");
             let folder = install.for_target(&settings).folder;
             assert_eq!(folder, Path::new(expected), "{kind} {name}");
+        }
+    }
+
+    #[test]
+    fn each_kind_of_app_is_a_folder_with_the_name_of_an_app() {
+        for kind in ["", ".on-demand-install-capable", ".messages", ".watchapp2"] {
+            let mut pairs = defaults(&format!("com.apple.product-type.application{kind}"));
+            pairs.push(("PRODUCT_NAME", "Clip"));
+            let settings = resolve(&pairs);
+            for (name, value) in [
+                ("FULL_PRODUCT_NAME", "Clip.app"),
+                ("EXECUTABLE_PATH", "Clip.app/Clip"),
+                ("PRODUCT_BUNDLE_PACKAGE_TYPE", "APPL"),
+                ("GENERATE_PKGINFO_FILE", "YES"),
+            ] {
+                assert_eq!(settings[name], value, "application{kind} {name}");
+            }
         }
     }
 
