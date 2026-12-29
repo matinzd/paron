@@ -118,6 +118,34 @@ library. Its scripts are the ones that `pod install` 1.17.0 wrote:
 Both apps show the same screen as the ones of Xcode, and Apple's `codesign --verify --deep --strict`
 accepts them. In an app for a device, the pod has the signature of the certificate too.
 
+### React Native
+
+A new app of React Native 0.89 builds on Linux. Three things are different from a Mac:
+
+* **The tools for `pod install`.** The scripts of React Native call `xcodebuild` and `xcrun`. Put the
+  tools of `paron` at the end of the `PATH`, so that the ones of Linux with the same name, such as
+  `strip`, stay the first:
+
+  ```sh
+  paron tools ~/.local/share/paron/tools
+  export PATH="$PATH:$HOME/.local/share/paron/tools/Paron.xctoolchain/usr/bin"
+  pod install
+  ```
+
+* **The Hermes compiler.** The app calls the one for a Mac, unless a setting names another. The
+  package has one for Linux too. It is for an Intel processor, so a computer with an ARM processor
+  needs an emulator for it, such as QEMU or Rosetta:
+
+  ```sh
+  hermesc="$PWD/../node_modules/hermes-compiler/hermesc/linux64-bin/hermesc"
+  paron xcodebuild -workspace App.xcworkspace -scheme App -configuration Release \
+    -destination 'generic/platform=iOS Simulator' HERMES_CLI_PATH="$hermesc"
+  ```
+
+* **React Native that is compiled from its source, on a computer with an ARM processor.** The
+  `configure` of glog is from before such computers and stops with "cannot guess build type". Set
+  `build_alias=aarch64-unknown-linux-gnu` for `pod install`.
+
 ### Programs for a Mac
 
 Some pods bring a program for a Mac, and a script of the app calls it. Linux cannot run it, and its
@@ -434,6 +462,8 @@ The next build goes on where that one stopped, so `paron` starts it once more, w
 | `libtool`, `lipo`, `dsymutil`, `strip`, `bitcode_strip` | Calls the tool of LLVM, with the options that it knows. `lipo -remove`, which the scripts of CocoaPods call, is the work of `paron` |
 | `codesign`, `derq` | Signs, and writes entitlements in the binary form |
 | `xcrun` | Starts a tool by its name, or finds it (`--find`), for the scripts of a project. `--sdk` takes `iphoneos`, `iphonesimulator` or a path, and `--show-sdk-path` and `--show-sdk-version` print it. With an SDK, `cc`, `clang` and the ones for C++ make code for that SDK. There is no SDK for macOS |
+| `xcodebuild` | Does what `paron xcodebuild` does, for scripts that make an XCFramework or build a package. `-version` prints the Xcode that the SDK comes from, which the scripts of React Native read |
+| `command` | Starts or finds a program as the shell does. On a Mac it is also a program, and `pod install` of React Native calls it |
 | `ditto` | Copies a file or a folder, and makes the folders for it, for the scripts of a project. It takes no option |
 | `copypng` | Copies the picture. iOS also reads one that is not made smaller |
 | `embeddedBinaryValidationUtility` | Compares the identifiers and versions of an extension and its app, as Apple's tool does, but not the signatures |

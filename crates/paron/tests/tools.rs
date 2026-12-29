@@ -123,3 +123,21 @@ fn a_script_compiles_for_the_sdk_that_it_names() {
         );
     }
 }
+
+/// Scripts of React Native read the version of Xcode from the first line.
+#[test]
+fn a_script_reads_the_version_of_xcode() {
+    let xcode = IosSdk::discover(None)
+        .or_else(|| IosSdk::discover_simulator(None))
+        .and_then(|it| it.xcode);
+    let Some(xcode) = xcode else {
+        eprintln!("skipping: no SDK that says from which Xcode it is");
+        return;
+    };
+    let (bin, _) = tools("version");
+    let expected = format!("Xcode {}\nBuild version {}", xcode.version, xcode.build);
+    let version = output(Command::new(bin.join("xcodebuild")).arg("-version"));
+    assert_eq!(version, expected);
+    let version = output(Command::new(bin.join("xcrun")).args(["xcodebuild", "-version"]));
+    assert_eq!(version, expected);
+}

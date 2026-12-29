@@ -68,7 +68,8 @@ more than the rest.
 * **CocoaPods.** `-workspace` builds, with the scripts of CocoaPods, and all pods of one app built in
   a trial ([`SWIFT_BUILD.md`](SWIFT_BUILD.md#an-app-with-cocoapods)). That app has to be started again.
   Aggregate targets have no scheme of their own in `-list`.
-* **React Native.** Its apps use CocoaPods, Node and the Hermes compiler. Not tried yet.
+* **React Native.** A new app builds ([`SWIFT_BUILD.md`](SWIFT_BUILD.md#react-native)). Many real ones
+  have Swift that uses C++, or a package with a program for a Mac.
 * **An app icon that is not there.** When `ASSETCATALOG_COMPILER_APPICON_NAME` names an icon that
   no catalogue has, `actool` stops with an error. `paron` takes the first one, with a warning.
 * **PDF and SVG images like the ones of `actool` in every case.** Text in a PDF

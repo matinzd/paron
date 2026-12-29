@@ -21,6 +21,7 @@ pub(super) const TOOLS: &[&str] = &[
     "appshortcutstringsprocessor",
     "bitcode_strip",
     "codesign",
+    "command",
     "copypng",
     "derq",
     "ditto",
@@ -52,6 +53,14 @@ pub(super) fn run(tool: &str, args: &[String]) -> Result<i32> {
             _ => Err(refused(format!("this call is not supported: {args:?}"))),
         },
         "codesign" => super::signing::codesign(args),
+        // On a Mac, this part of the shell is also a program. React Native calls it from Ruby.
+        "command" => {
+            let status = Command::new("/bin/sh")
+                .args(["-c", "command \"$@\"", tool])
+                .args(args)
+                .status()?;
+            Ok(status.code().unwrap_or(1))
+        }
         "copypng" => copy_picture(args),
         "derq" => super::signing::derq(args),
         "ditto" => copy_with_folders(args),
@@ -1216,6 +1225,14 @@ mod tests {
         assert_eq!(check("com.a.app"), 0);
         assert_eq!(check("com.a.App.widget"), 1);
         assert_eq!(check("com.b.widget"), 1);
+    }
+
+    #[test]
+    fn a_script_without_a_shell_finds_a_program() {
+        let command = |args: &[&str]| run("command", &strings(args)).unwrap();
+        assert_eq!(command(&["-v", "sh"]), 0);
+        assert_ne!(command(&["-v", "no-such-program"]), 0);
+        assert_eq!(command(&["sh", "-c", "exit 3"]), 3);
     }
 
     #[test]

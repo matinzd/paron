@@ -256,6 +256,7 @@ mod tests {
                 version: String::new(),
                 simulator,
                 xcode: Some(XcodeVersion {
+                    version: "27.2".to_string(),
                     number: "2720".to_string(),
                     build: "27B52".to_string(),
                 }),

@@ -20,6 +20,7 @@ use crate::settings::{Install, ResolvedSettings, Scope};
 use crate::swift_build::{Folders, sdk_name};
 
 mod scripts;
+mod xcframework;
 mod xcode;
 
 /// What the user asked `xcodebuild` to do.
@@ -37,6 +38,8 @@ pub enum Action {
     Archive,
     /// Print the tool's version.
     Version,
+    /// Make an XCFramework, with the options for that.
+    CreateXcframework(Vec<String>),
 }
 
 /// A parsed `xcodebuild` invocation.
@@ -132,6 +135,7 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
     let mut settings = BTreeMap::new();
     let mut destinations = Vec::new();
     let mut action: Option<Action> = None;
+    let mut warnings = Vec::new();
 
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
@@ -160,7 +164,18 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
             "--ipa" => ipa_path = Some(value()?.into()),
             "-destination" => destinations.push(value()?),
             "-quiet" => quiet = true,
+            // What Paron does anyway: nothing asks for a trust in macros and plug-ins, and targets
+            // are built at the same time.
+            "-skipMacroValidation" | "-skipPackagePluginValidation" | "-parallelizeTargets" => {}
+            "-disableAutomaticPackageResolution" | "-onlyUsePackageVersionsFromResolvedFile" => {
+                warnings.push(format!(
+                    "{arg} does nothing: a package without a version in Package.resolved gets one"
+                ));
+            }
             "-version" => action = Some(Action::Version),
+            "-create-xcframework" => {
+                action = Some(Action::CreateXcframework(iter.by_ref().cloned().collect()));
+            }
             "-list" => action = Some(Action::List),
             "-showBuildSettings" => action = Some(Action::ShowBuildSettings),
             "build" => action = Some(Action::Build),
@@ -194,7 +209,6 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
     // As in Xcode, `-sdk` is stronger than `SDKROOT=`.
     let mut sdk = sdk.or(settings.remove("SDKROOT"));
     let has_sdk_option = sdk.is_some();
-    let mut warnings = Vec::new();
     let mut destinations = destinations.iter();
     if let Some(destination) = destinations.next() {
         // As in Xcode, it is stronger than `-sdk`, and does nothing without a scheme.
@@ -210,8 +224,8 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
         ));
     }
 
-    // -version needs no project.
-    if action == Some(Action::Version) {
+    // These need no project.
+    if let Some(action @ (Action::Version | Action::CreateXcframework(_))) = action {
         return Ok(Invocation {
             project: PathBuf::new(),
             workspace: None,
@@ -231,7 +245,7 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
             archive_path: None,
             ipa_path: None,
             settings,
-            action: Action::Version,
+            action,
             warnings,
         });
     }
@@ -590,6 +604,22 @@ pub fn run(args: &[String]) -> i32 {
         eprintln!("paron: warning: {warning}");
     }
 
+    if let Action::CreateXcframework(options) = &invocation.action {
+        return match xcframework::create(options) {
+            Ok(path) => {
+                println!(
+                    "xcframework successfully written out to: {}",
+                    path.display()
+                );
+                0
+            }
+            Err(error) => {
+                eprintln!("error: {error}");
+                xcframework::EXIT_FAILED
+            }
+        };
+    }
+
     // -version is answered without touching a project.
     if invocation.action == Action::Version {
         println!("paron {}", env!("CARGO_PKG_VERSION"));
@@ -632,7 +662,7 @@ pub fn run(args: &[String]) -> i32 {
 
     match invocation.action {
         // Handled above, before the project is read.
-        Action::Version => 0,
+        Action::Version | Action::CreateXcframework(_) => 0,
         Action::Archive => archive(&project, &invocation),
         Action::Build => build(&project, &invocation),
         Action::List => {
