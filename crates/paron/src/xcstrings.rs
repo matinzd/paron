@@ -11,6 +11,7 @@
 
 mod plural;
 mod specifiers;
+mod substitutions;
 pub mod symbols;
 mod variations;
 
@@ -72,6 +73,7 @@ pub fn compile(text: &str, table: &str, languages: &[&str]) -> Result<Compiled, 
         is_source(language)
             && !is_made_by_a_person(entry)
             && localization.get("variations").is_none()
+            && !substitutions::has_any(localization)
             && state.and_then(|it| it.as_str()) == Some("new")
     };
 
@@ -104,6 +106,10 @@ pub fn compile(text: &str, table: &str, languages: &[&str]) -> Result<Compiled, 
         let is_own_text =
             is_made_by_a_person(entry) && !localizations.keys().any(|it| is_source(it));
         let own_text = is_own_text.then_some((source_language, None));
+        let read = |language: &str, localization: &Json| {
+            let text = Text::read(localization);
+            text.map_err(|error| format!("the '{key}' entry in {language}: {error}"))
+        };
         for (language, localization) in texts.chain(own_text) {
             if !languages.is_empty() && !languages.contains(&language) {
                 continue;
@@ -117,10 +123,12 @@ pub fn compile(text: &str, table: &str, languages: &[&str]) -> Result<Compiled, 
                 entries.push((key.clone(), without_names(key)));
                 continue;
             };
-            if localization.get("substitutions").is_some() {
-                return Err(format!(
-                    "the '{key}' entry in {language} has substitutions, which this cannot compile"
-                ));
+            let place = format!("{language}: {key}");
+            if let Some((rule, new_warnings)) = substitutions::entry(localization, &place)? {
+                warnings.extend(new_warnings);
+                let entries = varied.entry(language.to_string()).or_default();
+                entries.push((key.clone(), rule));
+                continue;
             }
             let set = string_set(localization);
             if let Some(set) =
@@ -134,8 +142,7 @@ pub fn compile(text: &str, table: &str, languages: &[&str]) -> Result<Compiled, 
                 }
                 continue;
             }
-            let text = Text::read(localization);
-            let text = text.map_err(|error| format!("the '{key}' entry in {language}: {error}"))?;
+            let text = read(language, localization)?;
             if let Text::One(text) = text {
                 if !is_in_code(entry, language, localization) {
                     let entries = plain.entry(language.to_string()).or_default();
@@ -143,6 +150,13 @@ pub fn compile(text: &str, table: &str, languages: &[&str]) -> Result<Compiled, 
                 }
                 continue;
             }
+            // A set of texts has no number for a plural.
+            let source = localizations
+                .iter()
+                .find(|(language, it)| is_source(language) && it.get("stringSet").is_none());
+            let source = source
+                .map(|(language, it)| read(language, it))
+                .transpose()?;
             let earlier = varied.get(language).map_or(&[][..], Vec::as_slice);
             let is_taken = |name: &str| {
                 let is_key = strings.get(name).is_some_and(|entry| {
@@ -159,7 +173,7 @@ pub fn compile(text: &str, table: &str, languages: &[&str]) -> Result<Compiled, 
                 fallback,
                 warnings: new_warnings,
                 ..
-            } = Variations::compile(language, key, &text, &is_taken)?;
+            } = Variations::compile(language, key, &text, source.as_ref(), &is_taken)?;
             warnings.extend(new_warnings);
             if let Some(text) = fallback {
                 let entries = plain.entry(language.to_string()).or_default();
@@ -301,12 +315,88 @@ mod tests {
     }
 
     #[test]
-    fn substitutions_are_refused() {
-        let text = r#"{ "strings": { "%lld files": { "localizations": { "en": {
-            "stringUnit": { "value": "%#@files@" },
-            "substitutions": { "files": {} } } } } } }"#;
-        let error = compile(text, "Localizable", &[]).expect_err("cannot compile");
-        assert!(error.contains("substitutions"), "{error}");
+    fn substitutions_that_are_wrong_or_not_known_are_refused() {
+        let unit = |text: &str| format!(r#""stringUnit":{{"state":"new","value":"{text}"}}"#);
+        let plural = |text: &str| {
+            let unit = unit(text);
+            format!(r#""variations":{{"plural":{{"other":{{{unit}}}}}}}"#)
+        };
+        let number = r#""argNum":1,"formatSpecifier":"lld","#;
+        let (text, x) = (unit("%#@x@"), plural("%arg x"));
+        let device =
+            r#""variations":{"device":{"other":{"stringUnit":{"state":"new","value":"x"}}}}"#;
+        let width =
+            r#""variations":{"width":{"10":{"stringUnit":{"state":"new","value":"%#@x@"}}}}"#;
+        for (text, substitutions, expected) in [
+            (&text, "[]".to_string(), "are damaged (en: k)"),
+            (
+                &text,
+                format!(r#"{{"y":{{{number}{x}}}}}"#),
+                "undefined substitution 'x' (en: k)",
+            ),
+            (
+                &text,
+                format!(r#"{{"x":{{{number}{}}}}}"#, plural("%#@y@")),
+                "undefined substitution 'y' (en: k|==|substitutions.x.plural.other)",
+            ),
+            (
+                &text,
+                format!(r#"{{"x":{{{number}{}}}}}"#, plural("%#@x@")),
+                "'x' references itself (en: k|==|substitutions.x.plural.other)",
+            ),
+            (
+                &text,
+                format!(r#"{{"x":{{{x}}}}}"#),
+                "referencing the number",
+            ),
+            (
+                &text,
+                format!(r#"{{"x":{{"argNum":0,{x}}}}}"#),
+                "`argNum` is no position",
+            ),
+            (
+                &text,
+                format!(r#"{{"x":{{"argNum":"1",{x}}}}}"#),
+                "`argNum` is no position",
+            ),
+            (
+                &text,
+                format!(r#"{{"x":{{"formatSpecifier":"%d",{x}}}}}"#),
+                "'%d' is no format specifier (en: k|==|substitutions.x)",
+            ),
+            (
+                &text,
+                format!(r#"{{"x y":{{{number}{x}}}}}"#),
+                "A name with other signs",
+            ),
+            (
+                &text,
+                format!(r#"{{"x":{{{number}{device}}}}}"#),
+                "that is no plural",
+            ),
+            (
+                &text,
+                format!(r#"{{"x":{{{number}{}}}}}"#, unit("%arg x")),
+                "that is no plural",
+            ),
+            (
+                &text,
+                format!(r#"{{"x":{{{number}"variations":{{"plural":{{}}}}}}}}"#),
+                "No variations specified",
+            ),
+            (
+                &width.to_string(),
+                format!(r#"{{"x":{{{number}{x}}}}}"#),
+                "also varies itself",
+            ),
+        ] {
+            let text = format!(
+                r#"{{"strings":{{"k":{{"localizations":{{"en":{{{text},
+                "substitutions":{substitutions}}}}}}}}}}}"#
+            );
+            let error = compile(&text, "Localizable", &[]).expect_err("refused");
+            assert!(error.contains(expected), "{error}");
+        }
     }
 
     #[test]
@@ -357,11 +447,31 @@ mod tests {
                 ],
             ),
             (
+                "PluralNumbers",
+                vec![
+                    "de.lproj/PluralNumbers.strings",
+                    "en.lproj/PluralNumbers.strings",
+                    "de.lproj/PluralNumbers.stringsdict",
+                    "en.lproj/PluralNumbers.stringsdict",
+                    "ru.lproj/PluralNumbers.stringsdict",
+                ],
+            ),
+            (
                 "Plurals",
                 vec![
                     "de.lproj/Plurals.strings",
                     "de.lproj/Plurals.stringsdict",
                     "en.lproj/Plurals.stringsdict",
+                ],
+            ),
+            (
+                "Substitutions",
+                vec![
+                    "de.lproj/Substitutions.strings",
+                    "en.lproj/Substitutions.strings",
+                    "de.lproj/Substitutions.stringsdict",
+                    "en.lproj/Substitutions.stringsdict",
+                    "fr.lproj/Substitutions.stringsdict",
                 ],
             ),
             (
@@ -407,6 +517,35 @@ mod tests {
             let mut made = compiled.warnings;
             made.sort();
             assert_eq!(made, warnings.lines().collect::<Vec<_>>());
+        }
+    }
+
+    #[test]
+    fn a_plural_whose_source_has_no_number_is_refused() {
+        for (source, expected) in [
+            (
+                r#""stringUnit":{"state":"new","value":"%@"}"#,
+                "requires referencing the number",
+            ),
+            (
+                r#""stringUnit":{"state":"new","value":"%d %lld"}"#,
+                "requires referencing the number",
+            ),
+            (
+                r#""stringSet":{"state":"new","values":["%d"]}"#,
+                "requires referencing the number",
+            ),
+            (
+                r#""stringUnit":{"state":"new"}"#,
+                "the 'k' entry in en: the text has no value",
+            ),
+        ] {
+            let text = format!(
+                r#"{{"strings":{{"k":{{"localizations":{{"en":{{{source}}},"de":{{"variations":{{
+                "plural":{{"other":{{"stringUnit":{{"state":"new","value":"x"}}}}}}}}}}}}}}}}}}"#
+            );
+            let error = compile(&text, "Localizable", &["de"]).expect_err("refused");
+            assert!(error.contains(expected), "{error}");
         }
     }
 

@@ -42,9 +42,9 @@ Later, after the storyboards:
   first screen as Xcode's build. The list has at least five apps with CocoaPods, a React Native
   app, an app with a widget and an app with Core Data.
 * **A real iPhone runs them.** Three of these apps, built and signed on Linux, run on an iPhone
-  with the right icon and images.
+  with the right icon and images. Three example apps do since 29 December 2026.
 * **The App Store takes them.** An upload that was built on Linux is processed, and installs
-  through TestFlight.
+  through TestFlight. An example app did on 29 December 2026.
 * **Nothing is lost without a message.** [`COVERAGE.md`](COVERAGE.md) has 0 under **Lost**, and no
   open bug gives a wrong app without a warning.
 * **Others can use it.** There is a licence, a release to download and a guide to install it, and
@@ -84,12 +84,10 @@ more than the rest.
 * **The layered icon of an Icon Composer file.** `paron` compiles a flat picture of it.
   `actool` also writes the layers, gradients, shadow and translucency, from which iOS 26 draws the
   glass effect, and a dark and a tinted picture. How `Assets.car` stores the layers is not decoded.
-* **Test a compiled asset catalogue on a real device.** `Assets.car` has only been
-  checked in the iOS 27.2 simulator, for images and for the home screen icon.
-* **Test an App Store upload with a compiled asset catalogue.** An upload can get stuck in
-  processing when another tool than `actool` wrote the catalogue. Two other projects saw that with an
-  icon of many sizes, and not with a single 1024×1024 one. Until this is tested, do not rely on `paron`
-  for a store build.
+* **Test an App Store upload with an icon of many sizes.** An upload can get stuck in processing
+  when another tool than `actool` wrote the catalogue. Two other projects saw that with an icon of many
+  sizes, and not with a single 1024×1024 one. With `paron`, a single one works
+  ([more](ARCHIVE.md#upload-to-app-store-connect)).
 * **Sanitizers, code coverage and link-time optimization on Linux.** They give a warning
   ([`LIMITATIONS.md`](LIMITATIONS.md#build-settings)). The first two need a library of the compiler
   in the app, and the last one a linker that reads the files of clang.
@@ -121,6 +119,9 @@ more than the rest.
   `PATH`.
 * **Metal and Core ML compilers.** Such files stop the build today, with
   the compiler they need named.
+* **The names of some languages in a string catalogue.** `xcstringstool` writes the short name of a
+  language, such as `ku-TR` for `kmr-TR` and `sr-RS` for `sr-Cyrl-RS`. `paron` keeps the name of the
+  catalogue.
 * **Intent definitions in Objective-C.** The classes are written in Swift only. An app in Objective-C
   needs the same ones as a header and an implementation.
 * **Conditions and expressions in Core Data models.** They are texts such as `name BEGINSWITH "A"`,

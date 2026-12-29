@@ -241,8 +241,8 @@ into an `Assets.car` or files beside it. The build prints a warning for each thi
   iPhones with a screen of 1792 pixels, a second form of a HEIC picture with fewer colours, and small
   pictures together in one. The app looks the same in the iOS 27.2 simulator.
 * **An app that is only for iPhones also has its icon for iPads** in the file, with **no message**.
-* **Not tested: a real device and an App Store upload.** The iOS 27.2 simulator is where the
-  file was checked.
+* **Not tested: an App Store upload with an icon of many sizes.** One with a single 1024×1024 image
+  works ([more](ARCHIVE.md#upload-to-app-store-connect)).
 
 An `Assets.car` compiled on a Mac has none of these limits ([more](ASSETS.md)).
 
@@ -287,10 +287,12 @@ An `Assets.car` compiled on a Mac has none of these limits ([more](ASSETS.md)).
   warning, as with Xcode.
 * **The scenes in a `.scnassets` folder** are copied and not converted, with a warning. Xcode
   makes them load faster, and changes a `.dae` file into a form that iOS can read.
-* **A string catalogue with substitutions** (`%#@files@`) stops the build. So does a text that varies
-  in two ways at the same place, such as by device and by plural. Xcode keeps one of them, without a
-  message. This is also true when one of the two has no texts, and for a way that Xcode does not
-  know.
+* **Some substitutions of a string catalogue** (`%#@files@`) stop the build: one that varies by device
+  or by width, or not at all, one in a text that varies itself, and one whose name has other signs than
+  English letters, digits and `_`. Plurals work.
+* **A text of a string catalogue that varies in two ways at the same place**, such as by device and by
+  plural, stops the build. Xcode keeps one of them, without a message. This is also true when one of
+  the two has no texts, and for a way that Xcode does not know.
 * **A launch screen with a part that `paron` does not know** is empty, with a warning that names the
   part. One that is compiled on a Mac is used as it is ([more](ASSETS.md)).
 
