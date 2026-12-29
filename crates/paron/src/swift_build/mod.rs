@@ -26,6 +26,13 @@ use crate::swift::{BuildTarget, Toolchain};
 pub use check::{Report, examine, other_system, sdk_name};
 use empty_pods::EmptyPods;
 
+/// The variables that give Swift Build its platforms. Xcode knows them too: with the second one, its
+/// `xcodebuild` finds no SDK, and `/usr/bin/ld` and others ask it for that.
+pub(crate) const OWN_PLATFORMS: [&str; 2] = [
+    "XCODE_EXTRA_PLATFORM_FOLDERS",
+    "XCODE_ONLY_EXTRA_PLATFORM_FOLDERS",
+];
+
 /// The version that `scripts/build-swift-build.sh` makes, and that `paron` is tested with.
 pub const VERSION: &str = "6.4.4-2";
 
@@ -256,13 +263,26 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     // Most projects name the SDK for devices. It has to be there too, or the setting changes.
     let other = sdk_of(request, !request.simulator);
     if other.is_none() {
+        if let Some(program) = program_for_this_computer(&description.objects, &guids) {
+            let missing = match request.simulator {
+                true => "iphoneos",
+                false => "iphonesimulator",
+            };
+            return Err(format!(
+                "a Swift package has a program for this computer, {program}. To build it, paron \
+                 needs both SDKs, and {missing} is not installed (`paron sdk install`)"
+            ));
+        }
         settings.insert("SDKROOT".to_string(), name_of_sdk(request).to_string());
     }
+    let cache = caches.join("platforms");
+    let computer = platforms::of_a_mac(&sdk, &cache)?;
     let platforms: Result<Vec<_>, _> = std::iter::once(sdk)
         .chain(other)
-        .map(|sdk| platforms::make(&sdk, &caches.join("platforms")))
+        .map(|sdk| platforms::make(&sdk, &cache))
         .collect();
-    let platforms = std::env::join_paths(platforms?).map_err(|error| error.to_string())?;
+    let platforms = platforms?.into_iter().chain(computer);
+    let platforms = std::env::join_paths(platforms).map_err(|error| error.to_string())?;
 
     let order = write("request.json", &order(request, &folders, &guids, &settings))?;
     let (programs, mut libraries) = crate::swift::programs_and_libraries(&toolchain.swiftc)?;
@@ -290,9 +310,9 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
         .env_remove("PARON_IDENTITY")
         // clang looks for the linker here before it looks beside itself.
         .env("COMPILER_PATH", tools.join("Paron.xctoolchain/usr/bin"))
-        .env("XCODE_EXTRA_PLATFORM_FOLDERS", platforms)
+        .env(OWN_PLATFORMS[0], platforms)
         // On a Mac, Xcode has a platform with the same name.
-        .env("XCODE_ONLY_EXTRA_PLATFORM_FOLDERS", "YES")
+        .env(OWN_PLATFORMS[1], "YES")
         .stdout(Stdio::piped())
         // In a terminal, clang adds the width of it to its arguments. Then the modules of the SDK in
         // the shared folder do not match, and each build compiles them again.
@@ -710,6 +730,19 @@ fn files_with(objects: &Value, wanted: impl Fn(&str) -> bool) -> Vec<(&Value, &s
     found
 }
 
+/// The name of a target of a package that is a program for the computer that builds. A plugin has the
+/// same type and nothing to build.
+fn program_for_this_computer<'a>(objects: &'a Value, guids: &[Value]) -> Option<&'a str> {
+    let used = with_dependencies(objects, guids);
+    let program = used.into_iter().find(|it| {
+        it["productTypeIdentifier"] == "com.apple.product-type.tool.host-build"
+            && it["buildPhases"]
+                .as_array()
+                .is_some_and(|it| !it.is_empty())
+    })?;
+    program["name"].as_str()
+}
+
 fn is_swift(path: &str) -> bool {
     path.ends_with(".swift")
 }
@@ -928,6 +961,35 @@ impl Folders {
     }
 }
 
+/// The settings that are only right for a program of the phone. A macro of a Swift package is a
+/// program for this computer, in the same build.
+const ONLY_FOR_THE_PHONE: [&str; 12] = [
+    "AD_HOC_CODE_SIGNING_ALLOWED",
+    "ARCHS",
+    "CLANG_MODULE_CACHE_PATH",
+    "CODESIGN",
+    "CODE_SIGN_IDENTITY",
+    "DEVELOPMENT_TEAM",
+    "OTHER_CFLAGS",
+    "OTHER_CODE_SIGN_FLAGS",
+    "OTHER_CPLUSPLUSFLAGS",
+    "OTHER_LDFLAGS",
+    "OTHER_SWIFT_FLAGS",
+    "SWIFT_RESOURCE_DIR",
+];
+
+/// The settings of the command line, with the condition for the ones that a macro must not get.
+fn for_the_phone(settings: &Settings) -> Settings {
+    let with_condition = |(name, value): (&String, &String)| {
+        let condition = match ONLY_FOR_THE_PHONE.contains(&name.as_str()) {
+            true => "[sdk=iphone*]",
+            false => "",
+        };
+        (format!("{name}{condition}"), value.clone())
+    };
+    settings.iter().map(with_condition).collect()
+}
+
 /// What Swift Build is asked for.
 fn order(request: &Request, folders: &Folders, guids: &[Value], settings: &Settings) -> Value {
     let sdk = name_of_sdk(request);
@@ -951,7 +1013,7 @@ fn order(request: &Request, folders: &Folders, guids: &[Value], settings: &Setti
             "indexPCHPath": headers,
             "indexEnableDataStore": false,
         },
-        "overrides": { "commandLine": { "table": settings } },
+        "overrides": { "commandLine": { "table": for_the_phone(settings) } },
     });
     let targets = guids.iter();
     let targets = targets.map(|guid| json!({ "guid": guid, "parameters": parameters }));
@@ -1034,6 +1096,37 @@ mod tests {
                  -fmodules-cache-path=/cache/modules/implicit --end-no-unused-arguments"
             );
         }
+    }
+
+    #[test]
+    fn a_macro_does_not_get_the_settings_of_the_phone() {
+        let settings = settings(&Settings::new(), Path::new("/cache"));
+        let settings = for_the_phone(&settings);
+        assert_eq!(settings["ARCHS[sdk=iphone*]"], "arm64");
+        assert!(!settings.contains_key("ARCHS"));
+        assert_eq!(settings["CLANG_MODULE_CACHE_PATH[sdk=iphone*]"], "");
+        assert!(!settings.contains_key("CLANG_MODULE_CACHE_PATH"));
+        assert_eq!(settings["DISABLE_TASK_SANDBOXING"], "YES");
+    }
+
+    #[test]
+    fn a_macro_is_a_program_for_this_computer() {
+        let target = |name: &str, kind: &str, phases: &[&str], dependency: &str| {
+            json!({"type": "target", "contents": {"name": name, "guid": name,
+                "productTypeIdentifier": format!("com.apple.product-type.{kind}"),
+                "buildPhases": phases, "dependencies": [{"guid": dependency}]}})
+        };
+        let code = &["sources"];
+        let objects = json!([
+            target("App", "application", code, "Kit"),
+            target("Kit", "library.static", code, "KitMacros"),
+            target("KitMacros", "tool.host-build", code, ""),
+            target("Other", "application", code, "Plugin"),
+            target("Plugin", "tool.host-build", &[], ""),
+        ]);
+        let find = |name: &str| program_for_this_computer(&objects, &[name.into()]);
+        assert_eq!(find("App"), Some("KitMacros"));
+        assert_eq!(find("Other"), None);
     }
 
     #[test]

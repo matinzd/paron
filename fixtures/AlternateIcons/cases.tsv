@@ -1,0 +1,22 @@
+name	arguments	icons in Assets.car	files
+two	--platform iphoneos --app-icon Main --alternate-app-icon Old --alternate-app-icon Alt --target-device iphone --target-device ipad --minimum-deployment-target 16.0	Alt Main Old	Main60x60@2x.png Main76x76@2x~ipad.png
+all	--platform iphoneos --app-icon Main --include-all-app-icons --target-device iphone --target-device ipad --minimum-deployment-target 16.0 ../IconComposer/AppIcon.icon	Alt AppIcon Main Old Phone	Main60x60@2x.png Main76x76@2x~ipad.png
+all_and_named	--platform iphoneos --app-icon Main --include-all-app-icons --alternate-app-icon Alt --target-device iphone --target-device ipad --minimum-deployment-target 16.0	Alt Main Old Phone	Main60x60@2x.png Main76x76@2x~ipad.png
+no_main	--platform iphoneos --alternate-app-icon Alt --target-device iphone --target-device ipad --minimum-deployment-target 12.0	Alt	
+all_no_main	--platform iphoneos --include-all-app-icons --target-device iphone --target-device ipad --minimum-deployment-target 16.0	Alt Main Old Phone	
+missing	--platform iphoneos --app-icon Main --alternate-app-icon Nope --alternate-app-icon Alt --target-device iphone --target-device ipad --minimum-deployment-target 16.0	Alt Main	Main60x60@2x.png Main76x76@2x~ipad.png
+main_again	--platform iphoneos --app-icon Main --alternate-app-icon Main --target-device iphone --target-device ipad --minimum-deployment-target 16.0	Main	Main60x60@2x.png Main76x76@2x~ipad.png
+no_picture	--platform iphoneos --app-icon Main --alternate-app-icon Empty --alternate-app-icon Small --alternate-app-icon Alt --target-device iphone --target-device ipad --minimum-deployment-target 16.0	Alt Main	Main60x60@2x.png Main76x76@2x~ipad.png
+empty_main	--platform iphoneos --app-icon Empty --alternate-app-icon Alt --target-device iphone --target-device ipad --minimum-deployment-target 16.0	Alt	
+sizes_main	--platform iphoneos --app-icon Old --alternate-app-icon Main --target-device iphone --target-device ipad --minimum-deployment-target 16.0	Main Old	Old60x60@2x.png Old76x76@2x~ipad.png
+phone	--platform iphoneos --app-icon Main --alternate-app-icon Alt --target-device iphone --minimum-deployment-target 16.0	Alt Main	Main60x60@2x.png Main76x76@2x~ipad.png
+phone_with_pad	--platform iphoneos --app-icon Main --alternate-app-icon Alt --alternate-app-icon Old --target-device iphone --minimum-deployment-target 16.0	Alt Main Old	Main60x60@2x.png Main76x76@2x~ipad.png
+pad	--platform iphoneos --app-icon Main --alternate-app-icon Alt --target-device ipad --minimum-deployment-target 16.0	Alt Main	Main60x60@2x.png Main76x76@2x~ipad.png
+pad_with_phone	--platform iphoneos --app-icon Main --alternate-app-icon Alt --alternate-app-icon Phone --target-device ipad --minimum-deployment-target 16.0	Alt Main Phone	Main60x60@2x.png Main76x76@2x~ipad.png
+no_device	--platform iphoneos --app-icon Main --alternate-app-icon Alt --alternate-app-icon Phone --minimum-deployment-target 16.0	Alt Main Phone	Main60x60@2x.png Main76x76@2x~ipad.png
+no_files_phone	--platform iphoneos --app-icon Phone --alternate-app-icon Alt --standalone-icon-behavior none --target-device iphone --minimum-deployment-target 16.0	Alt Phone	
+no_files_pad	--platform iphoneos --app-icon Phone --alternate-app-icon Old --standalone-icon-behavior none --target-device iphone --minimum-deployment-target 16.0	Old Phone	
+old	--platform iphoneos --app-icon Main --alternate-app-icon Alt --alternate-app-icon Old --alternate-app-icon Phone --alternate-app-icon AppIcon --target-device iphone --target-device ipad --minimum-deployment-target 14.7 ../IconComposer/AppIcon.icon	Alt AppIcon Main Old Phone	Alt60x60@2x.png Alt76x76@2x~ipad.png Main60x60@2x.png Main76x76@2x~ipad.png Old60x60@2x.png Old76x76@2x~ipad.png Phone60x60@2x.png
+old_no_files	--platform iphoneos --app-icon Main --alternate-app-icon Alt --alternate-app-icon Old --alternate-app-icon Phone --standalone-icon-behavior none --target-device iphone --target-device ipad --minimum-deployment-target 12.0	Alt Main Old Phone	Alt60x60@2x.png Alt76x76@2x~ipad.png Old60x60@2x.png Old76x76@2x~ipad.png Phone60x60@2x.png
+old_phone	--platform iphoneos --app-icon Main --alternate-app-icon Alt --alternate-app-icon Phone --target-device iphone --minimum-deployment-target 12.0	Alt Main Phone	Alt60x60@2x.png Alt76x76@2x~ipad.png Main60x60@2x.png Main76x76@2x~ipad.png Phone60x60@2x.png
+new_enough	--platform iphoneos --app-icon Main --alternate-app-icon Alt --target-device iphone --target-device ipad --minimum-deployment-target 15.0	Alt Main	Main60x60@2x.png Main76x76@2x~ipad.png

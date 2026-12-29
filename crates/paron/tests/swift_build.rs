@@ -513,6 +513,24 @@ fn a_build_makes_nothing_for_an_editor() {
     std::fs::remove_dir_all(&out).unwrap();
 }
 
+/// The macro is a program for this computer, which the compiler runs. The app is for the phone.
+#[test]
+fn a_package_has_a_macro() {
+    if !is_ready() {
+        return;
+    }
+    let (project, out) = (temporary("macros"), temporary("macros_out"));
+    copy_example("SwiftBuild/Macros", &project);
+    let output = build(&project, "Macros", &out);
+    assert!(output.status.success(), "{output:?}");
+    let app = out.join("Build/Products/Debug-iphonesimulator/Macros.app");
+    let program = std::fs::read(app.join("Macros")).unwrap();
+    let made = b"a macro made this";
+    assert!(program.windows(made.len()).any(|it| it == made));
+    std::fs::remove_dir_all(&project).unwrap();
+    std::fs::remove_dir_all(&out).unwrap();
+}
+
 /// The Yoga of React Native stops at each warning. C++ does not use modules, and clang once warned
 /// about the folder for them.
 #[test]

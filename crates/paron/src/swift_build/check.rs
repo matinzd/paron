@@ -318,8 +318,12 @@ impl Target<'_> {
             pack_prefix: is_messages.then_some("sticker-pack."),
             strings: &[],
         };
+        let alternates = setting("ALTERNATE_APPICON_NAMES").unwrap_or_default();
+        let alternates: Vec<&str> = alternates.split_whitespace().collect();
         let options = catalog::Options {
             app_icon: setting("APPICON_NAME"),
+            alternate_icons: &alternates,
+            has_all_icons: setting("INCLUDE_ALL_APPICON_ASSETS") == Some("YES"),
             accent_color: setting("GLOBAL_ACCENT_COLOR_NAME"),
             widget_background_color: setting("WIDGET_BACKGROUND_COLOR_NAME"),
             icon_files,

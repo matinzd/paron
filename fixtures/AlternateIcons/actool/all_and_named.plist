@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIcons</key>
+	<dict>
+		<key>CFBundleAlternateIcons</key>
+		<dict>
+			<key>Alt</key>
+			<dict>
+				<key>CFBundleIconName</key>
+				<string>Alt</string>
+			</dict>
+			<key>Old</key>
+			<dict>
+				<key>CFBundleIconName</key>
+				<string>Old</string>
+			</dict>
+			<key>Phone</key>
+			<dict>
+				<key>CFBundleIconName</key>
+				<string>Phone</string>
+			</dict>
+		</dict>
+		<key>CFBundlePrimaryIcon</key>
+		<dict>
+			<key>CFBundleIconFiles</key>
+			<array>
+				<string>Main60x60</string>
+			</array>
+			<key>CFBundleIconName</key>
+			<string>Main</string>
+		</dict>
+	</dict>
+	<key>CFBundleIcons~ipad</key>
+	<dict>
+		<key>CFBundleAlternateIcons</key>
+		<dict>
+			<key>Alt</key>
+			<dict>
+				<key>CFBundleIconName</key>
+				<string>Alt</string>
+			</dict>
+			<key>Old</key>
+			<dict>
+				<key>CFBundleIconName</key>
+				<string>Old</string>
+			</dict>
+			<key>Phone</key>
+			<dict>
+				<key>CFBundleIconName</key>
+				<string>Phone</string>
+			</dict>
+		</dict>
+		<key>CFBundlePrimaryIcon</key>
+		<dict>
+			<key>CFBundleIconFiles</key>
+			<array>
+				<string>Main60x60</string>
+				<string>Main76x76</string>
+			</array>
+			<key>CFBundleIconName</key>
+			<string>Main</string>
+		</dict>
+	</dict>
+</dict>
+</plist>

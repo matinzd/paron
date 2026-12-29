@@ -38,6 +38,7 @@ apps for the simulator, with `paron` in the place of the tools of Xcode:
 | `HelloFrameworks` | Five targets, one of them a static framework | Runs |
 | `HelloPods` | A pod with resources, as a framework in one app and as a static library in another | Both run |
 | `SwiftBuild/Packages` | Three Swift packages, with C code, resources and a dynamic library | Runs |
+| `SwiftBuild/Macros` | A Swift package with a macro, which the app and the package use | Runs |
 | `SwiftBuild/Binaries` | A Swift package with four XCFrameworks: a dynamic framework, a static library in C, one in Swift, and a zip. Also built for a device | Runs |
 | `HelloIntents` | App Intents with parameters, an enum, an entity with its query, properties with a getter, a `@UnionValue`, types with Apple's schemas, a file, a day, a duration and a length as values, summaries, App Shortcuts with German phrases, a framework and a package with intents, and a widget with settings | Runs, Shortcuts runs its intents, Shortcuts and Spotlight show its App Shortcuts, and the widget has its settings |
 | `HelloIntentDefinition` | An intent definition with a type, an enum, reasons, and German texts. The app calls the classes that are made of it | Runs |
@@ -269,6 +270,15 @@ Two apps from other people run in the simulator: HotProspects of
 [HackingWithSwift](https://github.com/twostraws/HackingWithSwift), which gets a package with
 resources, and [Blear](https://github.com/sindresorhus/Blear), with an extension.
 
+### Macros
+
+A `macro` target of a package is a program for the computer that builds. So `paron` gives it none of
+the settings that only fit the phone, such as the architecture, the signature and the options of the
+linker. That includes the ones on the command line: `OTHER_SWIFT_FLAGS=-DX` does not reach a macro,
+as it does in Xcode. A macro needs both SDKs, for devices and for the simulator, as `paron sdk pack`
+has them. With only one of them, the build stops and says so. The macros of Apple's own frameworks
+come from [another place](SWIFT.md#the-macros).
+
 ### Binary targets
 
 A `binaryTarget` of a package is an XCFramework, in the folder of the package or from the network.
@@ -466,10 +476,10 @@ The next build goes on where that one stopped, so `paron` starts it once more, w
 | --- | --- |
 | `ibtool`, `actool`, `xcstringstool` | The work itself |
 | `momc`, `intentbuilderc` | The work itself. `scripts/record-intent-definitions.sh` writes what Apple's `intentbuilderc` makes of the definitions in `fixtures/IntentDefinitions`, and a test compares it |
-| `ld` | Calls `ld64.lld`. That one can't join object files into one (`-r`), so `paron` writes an archive with the name of the object file, and the last link takes all of it |
+| `ld` | Calls `ld64.lld`. That one can't join object files into one (`-r`), so `paron` writes an archive with the name of the object file, and the last link takes all of it. On a Mac, a program for macOS goes to the linker of the system |
 | `libtool`, `lipo`, `dsymutil`, `strip`, `bitcode_strip` | Calls the tool of LLVM, with the options that it knows. `lipo -remove`, which the scripts of CocoaPods call, is the work of `paron` |
 | `codesign`, `derq` | Signs, and writes entitlements in the binary form |
-| `xcrun` | Starts a tool by its name, or finds it (`--find`), for the scripts of a project. `--sdk` takes `iphoneos`, `iphonesimulator` or a path, and `--show-sdk-path` and `--show-sdk-version` print it. With an SDK, `cc`, `clang` and the ones for C++ make code for that SDK. There is no SDK for macOS |
+| `xcrun` | Starts a tool by its name, or finds it (`--find`), for the scripts of a project. `--sdk` takes `iphoneos`, `iphonesimulator` or a path, and `--show-sdk-path` and `--show-sdk-version` print it. With an SDK, `cc`, `clang` and the ones for C++ make code for that SDK. With `--sdk macosx` the program is for the computer that builds, as `xcrun --sdk macosx swift Script.swift` in a script. The SDK of macOS itself is only on a Mac, so elsewhere `--show-sdk-path` stops for it |
 | `xcodebuild` | Does what `paron xcodebuild` does, for scripts that make an XCFramework or build a package. `-version` prints the Xcode that the SDK comes from, which the scripts of React Native read |
 | `command` | Starts or finds a program as the shell does. On a Mac it is also a program, and `pod install` of React Native calls it |
 | `ditto` | Copies a file or a folder, and makes the folders for it, for the scripts of a project. It takes no option |
