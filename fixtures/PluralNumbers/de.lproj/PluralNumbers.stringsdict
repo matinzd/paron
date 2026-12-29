@@ -1,0 +1,1664 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>appletv from applevision, mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>appletv</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>hhd</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>appletv from applewatch, applevision, mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>appletv</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>f</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>appletv from ipad, ipod, applewatch, applevision, mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>appletv</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>lld</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>appletv from iphone, ipad, ipod, applewatch, applevision, mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>appletv</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>u</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>appletv from ipod, applewatch, applevision, mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>appletv</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>x</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>appletv from mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>appletv</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>llu</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>appletv from other, iphone, ipad, ipod, applewatch, applevision, mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>appletv</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>d</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>applevision from appletv, mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>applevision</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>o</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>applevision from applewatch, appletv, mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>applevision</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>f</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>applevision from ipad, other, iphone, ipod, applewatch, appletv, mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>applevision</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>lld</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>applevision from iphone, ipod, applewatch, appletv, mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>applevision</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>u</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>applevision from ipod, applewatch, appletv, mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>applevision</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>x</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>applevision from mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>applevision</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>llu</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>applevision from other, iphone, ipod, applewatch, appletv, mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>applevision</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>d</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>applewatch from appletv, applevision, mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>applewatch</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>o</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>applewatch from applevision, mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>applewatch</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>hhd</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>applewatch from ipad, ipod, appletv, applevision, mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>applewatch</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>lld</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>applewatch from iphone, ipad, ipod, appletv, applevision, mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>applewatch</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>u</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>applewatch from ipod, appletv, applevision, mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>applewatch</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>x</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>applewatch from mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>applewatch</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>llu</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>applewatch from other, iphone, ipad, ipod, appletv, applevision, mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>applewatch</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>d</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>both arguments</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%2$#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%2$@ hat eine Datei</string>
+			<key>other</key>
+			<string>%1$@ und %2$@</string>
+		</dict>
+	</dict>
+	<key>device</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>d</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+			<key>mac</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%2$#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>u</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>device in width</key>
+	<dict>
+		<key>NSStringVariableWidthRuleType</key>
+		<dict>
+			<key>20</key>
+			<string>device in width|==|width.20</string>
+		</dict>
+	</dict>
+	<key>device in width|==|width.20</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>u</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>empty device</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Eine Datei</string>
+			<key>other</key>
+			<string>Dateien</string>
+		</dict>
+	</dict>
+	<key>float</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>f</string>
+			<key>one</key>
+			<string>Eine Datei</string>
+			<key>other</key>
+			<string>Dateien</string>
+		</dict>
+	</dict>
+	<key>ipad from appletv, applevision, mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>o</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>ipad from applevision, mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>hhd</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>ipad from applewatch, appletv, applevision, mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>f</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>ipad from iphone, other, ipod, applewatch, appletv, applevision, mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>u</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>ipad from ipod, applewatch, appletv, applevision, mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>x</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>ipad from mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>llu</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>ipad from other, ipod, applewatch, appletv, applevision, mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipad</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>d</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>iphone from appletv, applevision, mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>o</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>iphone from applevision, mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>hhd</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>iphone from applewatch, appletv, applevision, mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>f</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>iphone from ipad, ipod, applewatch, appletv, applevision, mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>lld</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>iphone from ipod, applewatch, appletv, applevision, mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>x</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>iphone from mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>llu</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>iphone from other, ipad, ipod, applewatch, appletv, applevision, mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>iphone</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>d</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>ipod from appletv, applevision, mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipod</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>o</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>ipod from applevision, mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipod</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>hhd</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>ipod from applewatch, appletv, applevision, mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipod</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>f</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>ipod from ipad, applewatch, appletv, applevision, mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipod</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>lld</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>ipod from iphone, other, ipad, applewatch, appletv, applevision, mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipod</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>u</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>ipod from mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipod</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>llu</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>ipod from other, ipad, applewatch, appletv, applevision, mac</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>ipod</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>d</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>mac from appletv, applevision</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>mac</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>o</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>mac from applevision</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>mac</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>hhd</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>mac from applewatch, appletv, applevision</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>mac</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>f</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>mac from ipad, other, iphone, ipod, applewatch, appletv, applevision</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>mac</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>lld</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>mac from iphone, ipod, applewatch, appletv, applevision</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>mac</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>u</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>mac from ipod, applewatch, appletv, applevision</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>mac</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>x</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>mac from other, iphone, ipod, applewatch, appletv, applevision</key>
+	<dict>
+		<key>NSStringDeviceSpecificRuleType</key>
+		<dict>
+			<key>mac</key>
+			<dict>
+				<key>NSStringLocalizedFormatKey</key>
+				<string>%#@value@</string>
+				<key>value</key>
+				<dict>
+					<key>NSStringFormatSpecTypeKey</key>
+					<string>NSStringPluralRuleType</string>
+					<key>NSStringFormatValueTypeKey</key>
+					<string>d</string>
+					<key>one</key>
+					<string>Eine Datei</string>
+					<key>other</key>
+					<string>Dateien</string>
+				</dict>
+			</dict>
+		</dict>
+	</dict>
+	<key>new</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>u</string>
+			<key>one</key>
+			<string>Eine Datei</string>
+			<key>other</key>
+			<string>Dateien</string>
+		</dict>
+	</dict>
+	<key>no device from appletv, applevision, mac</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>o</string>
+			<key>one</key>
+			<string>Eine Datei</string>
+			<key>other</key>
+			<string>Dateien</string>
+		</dict>
+	</dict>
+	<key>no device from applevision, mac</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>hhd</string>
+			<key>one</key>
+			<string>Eine Datei</string>
+			<key>other</key>
+			<string>Dateien</string>
+		</dict>
+	</dict>
+	<key>no device from applewatch, appletv, applevision, mac</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>f</string>
+			<key>one</key>
+			<string>Eine Datei</string>
+			<key>other</key>
+			<string>Dateien</string>
+		</dict>
+	</dict>
+	<key>no device from ipad, ipod, applewatch, appletv, applevision, mac</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Eine Datei</string>
+			<key>other</key>
+			<string>Dateien</string>
+		</dict>
+	</dict>
+	<key>no device from iphone, ipad, ipod, applewatch, appletv, applevision, mac</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>u</string>
+			<key>one</key>
+			<string>Eine Datei</string>
+			<key>other</key>
+			<string>Dateien</string>
+		</dict>
+	</dict>
+	<key>no device from ipod, applewatch, appletv, applevision, mac</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>x</string>
+			<key>one</key>
+			<string>Eine Datei</string>
+			<key>other</key>
+			<string>Dateien</string>
+		</dict>
+	</dict>
+	<key>no device from mac</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>llu</string>
+			<key>one</key>
+			<string>Eine Datei</string>
+			<key>other</key>
+			<string>Dateien</string>
+		</dict>
+	</dict>
+	<key>no device from other, iphone, ipad, ipod, applewatch, appletv, applevision, mac</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Eine Datei</string>
+			<key>other</key>
+			<string>Dateien</string>
+		</dict>
+	</dict>
+	<key>no number, nothing sure</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Eine Datei</string>
+			<key>other</key>
+			<string>Dateien</string>
+		</dict>
+	</dict>
+	<key>only in one case</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Eine Datei</string>
+			<key>other</key>
+			<string>Dateien</string>
+		</dict>
+	</dict>
+	<key>other type</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d Datei</string>
+			<key>other</key>
+			<string>%d Dateien</string>
+		</dict>
+	</dict>
+	<key>own place</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d</string>
+			<key>other</key>
+			<string>Dateien</string>
+		</dict>
+	</dict>
+	<key>plain</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Eine Datei</string>
+			<key>other</key>
+			<string>Dateien</string>
+		</dict>
+	</dict>
+	<key>plural</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Eine Datei</string>
+			<key>other</key>
+			<string>Dateien</string>
+		</dict>
+	</dict>
+	<key>second argument</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%2$#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%1$@ hat eine Datei</string>
+			<key>other</key>
+			<string>Dateien von %1$@</string>
+		</dict>
+	</dict>
+	<key>two numbers</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Eine Datei</string>
+			<key>other</key>
+			<string>Dateien</string>
+		</dict>
+	</dict>
+	<key>two places</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%2$#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%1$d %2$d</string>
+			<key>other</key>
+			<string>Dateien</string>
+		</dict>
+	</dict>
+	<key>two places, nothing sure</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%2$#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%1$@ %2$d %3$d</string>
+			<key>other</key>
+			<string>Dateien</string>
+		</dict>
+	</dict>
+	<key>two types</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%d Datei</string>
+			<key>other</key>
+			<string>%lld Dateien</string>
+		</dict>
+	</dict>
+	<key>two types, nothing sure</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%2$#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>%1$@ %2$d %3$lld</string>
+			<key>other</key>
+			<string>Dateien</string>
+		</dict>
+	</dict>
+	<key>two types, second place</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%2$#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>u</string>
+			<key>one</key>
+			<string>%1$@ %2$d</string>
+			<key>other</key>
+			<string>%1$@ %2$lld</string>
+		</dict>
+	</dict>
+	<key>two types, two places</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%3$#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>u</string>
+			<key>one</key>
+			<string>%1$d</string>
+			<key>other</key>
+			<string>%1$@ %2$lld</string>
+		</dict>
+	</dict>
+	<key>width</key>
+	<dict>
+		<key>NSStringVariableWidthRuleType</key>
+		<dict>
+			<key>15</key>
+			<string>width|==|width.15</string>
+			<key>20</key>
+			<string>width|==|width.20</string>
+			<key>25</key>
+			<string>width|==|width.25</string>
+			<key>5</key>
+			<string>width|==|width.5</string>
+			<key>9</key>
+			<string>width|==|width.9</string>
+		</dict>
+	</dict>
+	<key>width|==|width.15</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>u</string>
+			<key>one</key>
+			<string>Eine Datei</string>
+			<key>other</key>
+			<string>Dateien</string>
+		</dict>
+	</dict>
+	<key>width|==|width.20</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Eine Datei</string>
+			<key>other</key>
+			<string>Dateien</string>
+		</dict>
+	</dict>
+	<key>width|==|width.25</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Eine Datei</string>
+			<key>other</key>
+			<string>Dateien</string>
+		</dict>
+	</dict>
+	<key>width|==|width.5</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%2$#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Eine Datei</string>
+			<key>other</key>
+			<string>Dateien</string>
+		</dict>
+	</dict>
+	<key>width|==|width.9</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%2$#@value@</string>
+		<key>value</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>d</string>
+			<key>one</key>
+			<string>Eine Datei</string>
+			<key>other</key>
+			<string>Dateien</string>
+		</dict>
+	</dict>
+</dict>
+</plist>

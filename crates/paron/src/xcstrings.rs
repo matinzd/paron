@@ -104,6 +104,10 @@ pub fn compile(text: &str, table: &str, languages: &[&str]) -> Result<Compiled, 
         let is_own_text =
             is_made_by_a_person(entry) && !localizations.keys().any(|it| is_source(it));
         let own_text = is_own_text.then_some((source_language, None));
+        let read = |language: &str, localization: &Json| {
+            let text = Text::read(localization);
+            text.map_err(|error| format!("the '{key}' entry in {language}: {error}"))
+        };
         for (language, localization) in texts.chain(own_text) {
             if !languages.is_empty() && !languages.contains(&language) {
                 continue;
@@ -134,8 +138,7 @@ pub fn compile(text: &str, table: &str, languages: &[&str]) -> Result<Compiled, 
                 }
                 continue;
             }
-            let text = Text::read(localization);
-            let text = text.map_err(|error| format!("the '{key}' entry in {language}: {error}"))?;
+            let text = read(language, localization)?;
             if let Text::One(text) = text {
                 if !is_in_code(entry, language, localization) {
                     let entries = plain.entry(language.to_string()).or_default();
@@ -143,6 +146,13 @@ pub fn compile(text: &str, table: &str, languages: &[&str]) -> Result<Compiled, 
                 }
                 continue;
             }
+            // A set of texts has no number for a plural.
+            let source = localizations
+                .iter()
+                .find(|(language, it)| is_source(language) && it.get("stringSet").is_none());
+            let source = source
+                .map(|(language, it)| read(language, it))
+                .transpose()?;
             let earlier = varied.get(language).map_or(&[][..], Vec::as_slice);
             let is_taken = |name: &str| {
                 let is_key = strings.get(name).is_some_and(|entry| {
@@ -159,7 +169,7 @@ pub fn compile(text: &str, table: &str, languages: &[&str]) -> Result<Compiled, 
                 fallback,
                 warnings: new_warnings,
                 ..
-            } = Variations::compile(language, key, &text, &is_taken)?;
+            } = Variations::compile(language, key, &text, source.as_ref(), &is_taken)?;
             warnings.extend(new_warnings);
             if let Some(text) = fallback {
                 let entries = plain.entry(language.to_string()).or_default();
@@ -357,6 +367,16 @@ mod tests {
                 ],
             ),
             (
+                "PluralNumbers",
+                vec![
+                    "de.lproj/PluralNumbers.strings",
+                    "en.lproj/PluralNumbers.strings",
+                    "de.lproj/PluralNumbers.stringsdict",
+                    "en.lproj/PluralNumbers.stringsdict",
+                    "ru.lproj/PluralNumbers.stringsdict",
+                ],
+            ),
+            (
                 "Plurals",
                 vec![
                     "de.lproj/Plurals.strings",
@@ -407,6 +427,35 @@ mod tests {
             let mut made = compiled.warnings;
             made.sort();
             assert_eq!(made, warnings.lines().collect::<Vec<_>>());
+        }
+    }
+
+    #[test]
+    fn a_plural_whose_source_has_no_number_is_refused() {
+        for (source, expected) in [
+            (
+                r#""stringUnit":{"state":"new","value":"%@"}"#,
+                "requires referencing the number",
+            ),
+            (
+                r#""stringUnit":{"state":"new","value":"%d %lld"}"#,
+                "requires referencing the number",
+            ),
+            (
+                r#""stringSet":{"state":"new","values":["%d"]}"#,
+                "requires referencing the number",
+            ),
+            (
+                r#""stringUnit":{"state":"new"}"#,
+                "the 'k' entry in en: the text has no value",
+            ),
+        ] {
+            let text = format!(
+                r#"{{"strings":{{"k":{{"localizations":{{"en":{{{source}}},"de":{{"variations":{{
+                "plural":{{"other":{{"stringUnit":{{"state":"new","value":"x"}}}}}}}}}}}}}}}}}}"#
+            );
+            let error = compile(&text, "Localizable", &["de"]).expect_err("refused");
+            assert!(error.contains(expected), "{error}");
         }
     }
 

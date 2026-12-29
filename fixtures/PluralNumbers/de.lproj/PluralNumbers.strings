@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>appletv from applevision, mac</key>
+	<string>Dateien</string>
+	<key>appletv from applewatch, applevision, mac</key>
+	<string>Dateien</string>
+	<key>appletv from ipad, ipod, applewatch, applevision, mac</key>
+	<string>Dateien</string>
+	<key>appletv from iphone, ipad, ipod, applewatch, applevision, mac</key>
+	<string>Dateien</string>
+	<key>appletv from ipod, applewatch, applevision, mac</key>
+	<string>Dateien</string>
+	<key>appletv from mac</key>
+	<string>Dateien</string>
+	<key>appletv from other, iphone, ipad, ipod, applewatch, applevision, mac</key>
+	<string>Dateien</string>
+	<key>applevision from appletv, mac</key>
+	<string>Dateien</string>
+	<key>applevision from applewatch, appletv, mac</key>
+	<string>Dateien</string>
+	<key>applevision from ipad, other, iphone, ipod, applewatch, appletv, mac</key>
+	<string>Dateien</string>
+	<key>applevision from iphone, ipod, applewatch, appletv, mac</key>
+	<string>Dateien</string>
+	<key>applevision from ipod, applewatch, appletv, mac</key>
+	<string>Dateien</string>
+	<key>applevision from mac</key>
+	<string>Dateien</string>
+	<key>applevision from other, iphone, ipod, applewatch, appletv, mac</key>
+	<string>Dateien</string>
+	<key>applewatch from appletv, applevision, mac</key>
+	<string>Dateien</string>
+	<key>applewatch from applevision, mac</key>
+	<string>Dateien</string>
+	<key>applewatch from ipad, ipod, appletv, applevision, mac</key>
+	<string>Dateien</string>
+	<key>applewatch from iphone, ipad, ipod, appletv, applevision, mac</key>
+	<string>Dateien</string>
+	<key>applewatch from ipod, appletv, applevision, mac</key>
+	<string>Dateien</string>
+	<key>applewatch from mac</key>
+	<string>Dateien</string>
+	<key>applewatch from other, iphone, ipad, ipod, appletv, applevision, mac</key>
+	<string>Dateien</string>
+	<key>device</key>
+	<string>Dateien</string>
+	<key>device in width</key>
+	<string>Dateien</string>
+	<key>ipad from appletv, applevision, mac</key>
+	<string>Dateien</string>
+	<key>ipad from applevision, mac</key>
+	<string>Dateien</string>
+	<key>ipad from applewatch, appletv, applevision, mac</key>
+	<string>Dateien</string>
+	<key>ipad from iphone, other, ipod, applewatch, appletv, applevision, mac</key>
+	<string>Dateien</string>
+	<key>ipad from ipod, applewatch, appletv, applevision, mac</key>
+	<string>Dateien</string>
+	<key>ipad from mac</key>
+	<string>Dateien</string>
+	<key>ipad from other, ipod, applewatch, appletv, applevision, mac</key>
+	<string>Dateien</string>
+	<key>iphone from appletv, applevision, mac</key>
+	<string>Dateien</string>
+	<key>iphone from applevision, mac</key>
+	<string>Dateien</string>
+	<key>iphone from applewatch, appletv, applevision, mac</key>
+	<string>Dateien</string>
+	<key>iphone from ipad, ipod, applewatch, appletv, applevision, mac</key>
+	<string>Dateien</string>
+	<key>iphone from ipod, applewatch, appletv, applevision, mac</key>
+	<string>Dateien</string>
+	<key>iphone from mac</key>
+	<string>Dateien</string>
+	<key>iphone from other, ipad, ipod, applewatch, appletv, applevision, mac</key>
+	<string>Dateien</string>
+	<key>ipod from appletv, applevision, mac</key>
+	<string>Dateien</string>
+	<key>ipod from applevision, mac</key>
+	<string>Dateien</string>
+	<key>ipod from applewatch, appletv, applevision, mac</key>
+	<string>Dateien</string>
+	<key>ipod from ipad, applewatch, appletv, applevision, mac</key>
+	<string>Dateien</string>
+	<key>ipod from iphone, other, ipad, applewatch, appletv, applevision, mac</key>
+	<string>Dateien</string>
+	<key>ipod from mac</key>
+	<string>Dateien</string>
+	<key>ipod from other, ipad, applewatch, appletv, applevision, mac</key>
+	<string>Dateien</string>
+	<key>mac from appletv, applevision</key>
+	<string>Dateien</string>
+	<key>mac from applevision</key>
+	<string>Dateien</string>
+	<key>mac from applewatch, appletv, applevision</key>
+	<string>Dateien</string>
+	<key>mac from ipad, other, iphone, ipod, applewatch, appletv, applevision</key>
+	<string>Dateien</string>
+	<key>mac from iphone, ipod, applewatch, appletv, applevision</key>
+	<string>Dateien</string>
+	<key>mac from ipod, applewatch, appletv, applevision</key>
+	<string>Dateien</string>
+	<key>mac from other, iphone, ipod, applewatch, appletv, applevision</key>
+	<string>Dateien</string>
+</dict>
+</plist>

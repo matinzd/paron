@@ -22,6 +22,18 @@ pub(super) enum Kind {
     Width,
 }
 
+/// The devices of a text, with the one first that Xcode takes for a device without a text.
+const DEVICES: [&str; 8] = [
+    "other",
+    "iphone",
+    "ipad",
+    "ipod",
+    "applewatch",
+    "appletv",
+    "applevision",
+    "mac",
+];
+
 impl Kind {
     fn name(self) -> &'static str {
         match self {
@@ -68,6 +80,46 @@ impl Text {
         Ok(Self::One(without_names(value("value")?)))
     }
 
+    /// The texts that belong to a place of the same key in another language. `path` is the place:
+    /// the device, the width or both. The order of the devices is the one of Xcode.
+    fn at(&self, path: &[(Kind, &str)]) -> Vec<&str> {
+        let Self::Varied(kinds) = self else {
+            return match self {
+                Self::One(text) => vec![text],
+                Self::Varied(_) => Vec::new(),
+            };
+        };
+        let Some((kind, cases)) = kinds.first() else {
+            return Vec::new();
+        };
+        let cases = || cases.iter().filter(|(_, text)| !text.is_empty());
+        let wanted = path
+            .iter()
+            .find(|(it, _)| it == kind)
+            .map(|(_, case)| *case);
+        let found = match kind {
+            Kind::Plural => return cases().flat_map(|(_, text)| text.at(path)).collect(),
+            Kind::Device => {
+                let similar = match wanted {
+                    Some("ipad" | "ipod") => Some("iphone"),
+                    Some("mac" | "applevision") => Some("ipad"),
+                    _ => None,
+                };
+                let mut devices = wanted.into_iter().chain(similar).chain(DEVICES);
+                devices.find_map(|device| cases().find(|(case, _)| case == device))
+            }
+            Kind::Width => {
+                let width = |case: &str| case.parse::<i64>().unwrap_or_default();
+                let wanted = wanted.map(width);
+                let narrower = cases().filter(|(case, _)| Some(width(case)) <= wanted);
+                narrower
+                    .max_by_key(|(case, _)| width(case))
+                    .or_else(|| cases().min_by_key(|(case, _)| width(case)))
+            }
+        };
+        found.map_or_else(Vec::new, |(_, text)| text.at(path))
+    }
+
     /// Whether no case has a text.
     fn is_empty(&self) -> bool {
         match self {
@@ -84,6 +136,8 @@ impl Text {
 pub(super) struct Variations<'a> {
     language: &'a str,
     key: &'a str,
+    /// The text of the key in the source language.
+    source: Option<&'a Text>,
     /// Whether the files of the language have this name already.
     is_taken: &'a dyn Fn(&str) -> bool,
     /// The entries of the `.stringsdict`.
@@ -98,11 +152,13 @@ impl<'a> Variations<'a> {
         language: &'a str,
         key: &'a str,
         text: &Text,
+        source: Option<&'a Text>,
         is_taken: &'a dyn Fn(&str) -> bool,
     ) -> Result<Self, String> {
         let mut made = Self {
             language,
             key,
+            source,
             is_taken,
             entries: Vec::new(),
             fallback: None,
@@ -119,9 +175,13 @@ impl<'a> Variations<'a> {
 
     /// A text or the rule for its variations, or nothing when it has no variations.
     ///
-    /// `path` says where it is, such as `device.iphone.width.20`, and `outer` what it varies by up
-    /// to there.
-    fn value(&mut self, text: &Text, path: &str, outer: &[Kind]) -> Result<Option<Plist>, String> {
+    /// `path` says where it is, such as `device.iphone.width.20`, and `outer` has its parts.
+    fn value(
+        &mut self,
+        text: &Text,
+        path: &str,
+        outer: &[(Kind, &str)],
+    ) -> Result<Option<Plist>, String> {
         let kinds = match text {
             Text::One(text) => {
                 return self
@@ -144,16 +204,15 @@ impl<'a> Variations<'a> {
             return Ok(None);
         }
         let rule = match kind {
-            Kind::Plural => return self.plural(values, path).map(Some),
+            Kind::Plural => return self.plural(values, path, outer).map(Some),
             Kind::Device => "NSStringDeviceSpecificRuleType",
             Kind::Width => "NSStringVariableWidthRuleType",
         };
         let kind_name = kind.name();
-        if outer.contains(&kind) {
+        if outer.iter().any(|(it, _)| *it == kind) {
             let message = format!("String cannot be varied by {kind_name} more than once");
             return Err(self.error(&message, ""));
         }
-        let outer = [outer, &[kind]].concat();
 
         let mut cases = Vec::new();
         for (case, value) in values {
@@ -161,6 +220,7 @@ impl<'a> Variations<'a> {
                 "" => format!("{kind_name}.{case}"),
                 _ => format!("{path}.{kind_name}.{case}"),
             };
+            let outer = [outer, &[(kind, case.as_str())]].concat();
             let Some(made) = self.value(value, &path, &outer)? else {
                 let warning = self.error("No variations specified", &path);
                 self.warnings.push(warning);
@@ -198,7 +258,12 @@ impl<'a> Variations<'a> {
         )]))))
     }
 
-    fn plural(&mut self, values: &[(String, Text)], path: &str) -> Result<Plist, String> {
+    fn plural(
+        &mut self,
+        values: &[(String, Text)],
+        path: &str,
+        outer: &[(Kind, &str)],
+    ) -> Result<Plist, String> {
         let mut cases = Vec::new();
         for (case, value) in values {
             let Text::One(text) = value else {
@@ -210,7 +275,9 @@ impl<'a> Variations<'a> {
             };
             cases.push((case.clone(), text.clone()));
         }
-        let (entry, warning) = plural::entry(&cases).map_err(|error| self.error(&error, path))?;
+        let source_texts = self.source.map_or_else(Vec::new, |it| it.at(outer));
+        let (entry, warning) =
+            plural::entry(&cases, &source_texts).map_err(|error| self.error(&error, path))?;
         self.warnings
             .extend(warning.map(|warning| self.error(&warning, path)));
         Ok(entry)
