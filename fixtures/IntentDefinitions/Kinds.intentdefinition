@@ -1855,10 +1855,6 @@
 						<true/>
 					</dict>
 					<dict>
-						<key>INIntentResponseCodeName</key>
-						<string>failure</string>
-					</dict>
-					<dict>
 						<key>INIntentResponseCodeFormatString</key>
 						<string>${string}</string>
 						<key>INIntentResponseCodeName</key>
@@ -2013,6 +2009,12 @@
 						<string>${object}</string>
 						<key>INIntentResponseCodeName</key>
 						<string>withObject</string>
+					</dict>
+					<dict>
+						<key>INIntentResponseCodeFormatString</key>
+						<string>${object.ownString}</string>
+						<key>INIntentResponseCodeName</key>
+						<string>failure</string>
 					</dict>
 				</array>
 				<key>INIntentResponseParameters</key>

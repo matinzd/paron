@@ -28,6 +28,7 @@ public protocol AnswersIntentHandling: NSObjectProtocol {
     case continueInApp
     case inProgress
     case success
+    @available(iOS 13.0, macOS 11.0, watchOS 6.0, *)
     case failure
     case failureRequiringAppLaunch
     case withString = 100
@@ -108,6 +109,13 @@ public class AnswersIntentResponse: INIntentResponse {
         let intentResponse = AnswersIntentResponse(code: .success, userActivity: nil)
         intentResponse.string = string
         intentResponse.size = size
+        return intentResponse
+    }
+    @available(iOS 13.0, macOS 11.0, watchOS 6.0, *)
+    @objc(failureIntentResponseWithObject:)
+    public static func failure(object: Thing) -> AnswersIntentResponse {
+        let intentResponse = AnswersIntentResponse(code: .failure, userActivity: nil)
+        intentResponse.object = object
         return intentResponse
     }
     @objc(withStringIntentResponseWithString:)

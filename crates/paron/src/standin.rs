@@ -440,7 +440,7 @@ fn intent_definition(args: &[String]) -> Result<()> {
         return Err(refused("it needs -input and -output".to_string()));
     };
     match (action.as_str(), language) {
-        ("compile", _) => intent_definition::compile(source, output),
+        ("compile", _) => intent_definition::compile(source, output, options.class_prefix),
         ("generate", Some("Swift")) => {
             let files = intent_definition::generate(source, options)?;
             if !is_dry_run {

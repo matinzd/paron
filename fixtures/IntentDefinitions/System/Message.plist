@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>INEnums</key>
+	<array/>
+	<key>INIntentDefinitionModelVersion</key>
+	<string>1.2</string>
+	<key>INIntentDefinitionNamespace</key>
+	<string>aB3dE6</string>
+	<key>INIntentDefinitionSystemVersion</key>
+	<string>26C91</string>
+	<key>INIntentDefinitionToolsBuildVersion</key>
+	<string>27B52</string>
+	<key>INIntentDefinitionToolsVersion</key>
+	<string>27.2</string>
+	<key>INIntents</key>
+	<array>
+		<dict>
+			<key>INIntentCategory</key>
+			<string>generic</string>
+			<key>INIntentClassPrefix</key>
+			<string>IN</string>
+			<key>INIntentDescription</key>
+			<string>Write to a friend</string>
+			<key>INIntentDescriptionID</key>
+			<string>tWrite</string>
+			<key>INIntentDomain</key>
+			<string>Messages</string>
+			<key>INIntentName</key>
+			<string>SendMessage</string>
+			<key>INIntentParameterCombinations</key>
+			<dict>
+				<key></key>
+				<dict>
+					<key>INIntentParameterCombinationIsPrimary</key>
+					<true/>
+					<key>INIntentParameterCombinationSupportsBackgroundExecution</key>
+					<true/>
+				</dict>
+			</dict>
+			<key>INIntentTitle</key>
+			<string>Send</string>
+			<key>INIntentTitleID</key>
+			<string>tSend</string>
+			<key>INIntentType</key>
+			<string>System</string>
+			<key>INIntentVerb</key>
+			<string>Do</string>
+			<key>INIntentVersion</key>
+			<string>1.0</string>
+		</dict>
+	</array>
+	<key>INTypes</key>
+	<array/>
+</dict>
+</plist>

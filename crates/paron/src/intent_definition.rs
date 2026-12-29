@@ -38,8 +38,9 @@ fn read(source: &Path) -> Result<PlistDict> {
     }
 }
 
-/// Write the definition as the app has it into `folder`.
-pub fn compile(source: &Path, folder: &Path) -> Result<()> {
+/// Write the definition as the app has it into `folder`. The names of its classes start with
+/// `class_prefix`.
+pub fn compile(source: &Path, folder: &Path, class_prefix: &str) -> Result<()> {
     let mut definition = read(source)?;
     for (key, value) in definition.entries_mut() {
         let Plist::Array(items) = value else {
@@ -47,11 +48,19 @@ pub fn compile(source: &Path, folder: &Path) -> Result<()> {
         };
         for item in items {
             let Plist::Dict(item) = item else { continue };
-            // Only the editor reads them. As with Apple's tool, the one of an enum stays.
-            let prefixes = ["INIntentClassPrefix", "INTypeClassPrefix"];
-            item.entries_mut()
-                .retain(|(key, _)| !prefixes.contains(&key.as_str()));
-            if key == "INIntents" && model::is_custom(item) {
+            let (prefix_key, prefix) = match key.as_str() {
+                "INIntents" if !model::is_custom(item) => ("INIntentClassPrefix", "IN"),
+                "INIntents" => ("INIntentClassPrefix", class_prefix),
+                "INTypes" => ("INTypeClassPrefix", class_prefix),
+                // As with Apple's tool, an enum keeps the one of the definition.
+                _ => continue,
+            };
+            // The one of the editor counts no more.
+            item.entries_mut().retain(|(key, _)| key != prefix_key);
+            if !prefix.is_empty() {
+                insert(item, prefix_key, Plist::String(prefix.to_string()));
+            }
+            if key == "INIntents" {
                 add_hash(item);
             }
         }
@@ -61,17 +70,22 @@ pub fn compile(source: &Path, folder: &Path) -> Result<()> {
     fs::write(folder.join(name), to_xml(&Plist::Dict(definition)))
 }
 
-/// Xcode's tool gives each intent another number at each run, so it only has to differ between
-/// intents. Here it is made from the intent, and two builds of an app are the same.
+/// Add the number of an intent. As with Apple's tool, it changes with the intent and not with the
+/// build. It is not the number of that tool.
 fn add_hash(intent: &mut PlistDict) {
     let digest = crate::sign::sha256(to_xml(&Plist::Dict(intent.clone())).as_bytes());
     let hash = digest[..8]
         .iter()
         .fold(0, |hash, byte| hash << 8 | u64::from(*byte));
     let hash = Plist::Scalar(Scalar::Integer, hash.to_string());
-    let entries = intent.entries_mut();
-    let place = entries.partition_point(|(key, _)| key.as_str() < "INIntentHash");
-    entries.insert(place, ("INIntentHash".to_string(), hash));
+    insert(intent, "INIntentHash", hash);
+}
+
+/// Add a key in its place in the alphabet.
+fn insert(dict: &mut PlistDict, key: &str, value: Plist) {
+    let entries = dict.entries_mut();
+    let place = entries.partition_point(|(other, _)| other.as_str() < key);
+    entries.insert(place, (key.to_string(), value));
 }
 
 /// The files with the Swift code of the classes, by name.

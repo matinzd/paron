@@ -357,11 +357,29 @@ impl Writer<'_> {
         values: &[Value<'_>],
     ) -> Result<[String; 2], String> {
         let access = self.access;
-        let mut cases = "case unspecified = 0".to_string();
-        for code in CODES {
-            _ = write!(cases, "\ncase {code}");
+        let mut codes = Vec::new();
+        for code in dicts(response, "INIntentResponseCodes")? {
+            let name = checked(needed(code, "INIntentResponseCodeName")?)?;
+            codes.push((name, Used::new(code, values)));
         }
+        let place = |name: &str| CODES.iter().position(|it| *it == name);
+        // Each response has these, and they come first.
+        codes.sort_by_key(|(name, _)| place(name).unwrap_or(CODES.len()));
+        let mut cases = "case unspecified = 0".to_string();
+        let own = codes.iter().map(|(name, _)| *name);
+        let own = own.filter(|it| place(it).is_none());
         let mut number = " = 100";
+        for name in CODES.iter().copied().chain(own) {
+            let used = codes.iter().find(|(it, _)| *it == name);
+            if used.is_some_and(|(_, used)| used.has_property) {
+                _ = write!(cases, "\n{LATER}");
+            }
+            _ = write!(cases, "\ncase {name}");
+            if place(name).is_none() {
+                cases += number;
+                number = "";
+            }
+        }
         let mut members = vec![
             self.properties(values, ""),
             format!(
@@ -375,18 +393,9 @@ impl Writer<'_> {
             ),
         ];
         members.retain(|it| !it.is_empty());
-        for code in dicts(response, "INIntentResponseCodes")? {
-            let name = checked(needed(code, "INIntentResponseCodeName")?)?;
-            let used = Used::new(code, values);
-            if !CODES.contains(&name) {
-                if used.has_property {
-                    _ = write!(cases, "\n{LATER}");
-                }
-                _ = write!(cases, "\ncase {name}{number}");
-                number = "";
-            }
+        for (name, used) in &codes {
             if !used.values.is_empty() {
-                members.push(self.with_values(class, name, &used));
+                members.push(self.with_values(class, name, used));
             }
         }
         Ok([

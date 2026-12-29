@@ -1192,10 +1192,10 @@ impl<'a> Writer<'a> {
                 let mut attributes = of_file("attributesByRelativePath").unwrap_or_default();
                 let is_intent_definition = is_intent_definition(&file.path);
                 let visibility = is_intent_definition
-                    .then(|| take_visibility(&mut attributes))
-                    .flatten();
+                    .then(|| take_visibility(&mut attributes).unwrap_or("public"))
+                    // Xcode makes no classes from one with languages, whatever its attribute.
+                    .filter(|_| file.language.is_none());
                 let phase = match filetype::rule(&file.file_type) {
-                    // Without a setting, the code of the classes is not made from a folder.
                     _ if is_intent_definition && visibility.is_none() => "resources",
                     Rule::Compile | Rule::Missing(_) | Rule::Unknown => "sources",
                     Rule::Process | Rule::Copy => "resources",
@@ -1925,7 +1925,8 @@ mod tests {
     /// What `xcodebuild -dumpPIF` has for each way to put an intent definition into a target.
     #[test]
     fn an_intent_definition_has_code_where_xcode_makes_it() {
-        let described = |name: &str, phase: &str, of_file: &str, of_folder: &str| {
+        let described = |name: &str, phase: &str, of_file: &str, in_folder: [&str; 2]| {
+            let [cake, of_folder] = in_folder;
             let project = project_with(
                 name,
                 &format!(
@@ -1935,7 +1936,7 @@ mod tests {
                     B = {{isa = PBXFileReference; name = Base; path = Base.lproj/Tea.intentdefinition; sourceTree = "<group>"; }};
                     F = {{isa = PBXFileSystemSynchronizedRootGroup; path = Folder; sourceTree = "<group>"; exceptions = (E); }};
                     E = {{isa = PBXFileSystemSynchronizedBuildFileExceptionSet; target = T;
-                        attributesByRelativePath = {{ Cake.intentdefinition = ({of_folder}); }}; }};
+                        attributesByRelativePath = {{ "{cake}" = ({of_folder}); }}; }};
                     T = {{isa = PBXNativeTarget; name = App; buildPhases = (S, R); buildConfigurationList = L;
                         fileSystemSynchronizedGroups = (F); productType = "com.apple.product-type.application"; }};
                     S = {{isa = PBXSourcesBuildPhase; files = ({}); }};
@@ -1946,10 +1947,7 @@ mod tests {
                     if phase == "sources" { "X" } else { "" },
                     if phase == "sources" { "" } else { "X" },
                 ),
-                &[
-                    "Base.lproj/Tea.intentdefinition",
-                    "Folder/Cake.intentdefinition",
-                ],
+                &["Base.lproj/Tea.intentdefinition", &format!("Folder/{cake}")],
             );
             let objects = objects(&project);
             let phases = objects.as_array().unwrap().iter();
@@ -1975,22 +1973,21 @@ mod tests {
         .enumerate()
         {
             let name = format!("intent_definition_{index}");
+            let cake = ["Base.lproj/Cake.intentdefinition", of_file];
             let expected = [vec![visibility], vec!["none"]];
             assert_eq!(
-                described(&name, "sources", of_file, ""),
+                described(&name, "sources", of_file, cake),
+                expected,
+                "{of_file}"
+            );
+            // In a folder, only one without languages has classes.
+            let cake = ["Cake.intentdefinition", of_file];
+            assert_eq!(
+                described(&name, "resources", "codegen", cake),
                 expected,
                 "{of_file}"
             );
         }
-        assert_eq!(
-            described("intent_definition_resource", "resources", "codegen", ""),
-            [vec![], vec!["none", "none"]]
-        );
-        // Xcode also has it in the resources then, which gives the same app.
-        assert_eq!(
-            described("intent_definition_folder", "resources", "", "codegen"),
-            [vec!["public"], vec!["none"]]
-        );
     }
 
     /// Recorded with `xcodebuild -dumpPIF` and a target for each list of files.

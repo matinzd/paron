@@ -58,41 +58,62 @@ fn the_code_is_that_of_xcode() {
     }
 }
 
-#[test]
-fn the_app_gets_the_definition_with_a_hash_for_each_intent() {
-    let source = fixture("HelloIntentDefinition")
-        .join("HelloIntentDefinition/Base.lproj/Drinks.intentdefinition");
-    let folder = std::env::temp_dir().join(format!("paron-intents-{}", std::process::id()));
-    let written = || {
-        compile(&source, &folder).unwrap();
-        read(&folder.join("Drinks.intentdefinition")).unwrap()
-    };
-    let (mut definition, second) = (written(), written());
-    fs::remove_dir_all(&folder).unwrap();
-    assert_eq!(definition, second);
-
-    let intents = definition
-        .entries_mut()
-        .iter_mut()
-        .find(|(key, _)| key == "INIntents");
-    let Some((_, Plist::Array(intents))) = intents else {
-        panic!("there are no intents");
-    };
-    let [Plist::Dict(intent)] = intents.as_mut_slice() else {
-        panic!("{intents:?}");
-    };
-    let hash = model::text(intent, "INIntentHash").unwrap();
-    assert_ne!(hash.parse::<u64>().unwrap(), 0);
-    intent
-        .entries_mut()
-        .retain(|(key, _)| key != "INIntentHash");
-    let mut expected = read(&fixture("IntentDefinitions/Drinks.plist")).unwrap();
-    // Apple's tool writes its own version, and the one of the Mac.
-    for one in [&mut definition, &mut expected] {
-        one.entries_mut()
-            .retain(|(key, _)| !key.ends_with("Version"));
+/// Take the number of each intent out of a definition.
+fn take_hashes(definition: &mut PlistDict) -> Vec<String> {
+    let mut hashes = Vec::new();
+    for (key, value) in definition.entries_mut() {
+        let Plist::Array(intents) = value else {
+            continue;
+        };
+        for intent in intents.iter_mut().filter(|_| key == "INIntents") {
+            let Plist::Dict(intent) = intent else {
+                panic!("{intent:?}");
+            };
+            hashes.extend(model::text(intent, "INIntentHash").map(str::to_string));
+            intent
+                .entries_mut()
+                .retain(|(key, _)| key != "INIntentHash");
+        }
     }
-    assert_eq!(definition, expected);
+    hashes
+}
+
+#[test]
+fn the_app_gets_the_definition_of_xcode_with_a_hash_for_each_intent() {
+    let drinks = "HelloIntentDefinition/HelloIntentDefinition/Base.lproj/Drinks.intentdefinition";
+    let message = "IntentDefinitions/System/Message.intentdefinition";
+    let folder = std::env::temp_dir().join(format!("paron-intents-{}", std::process::id()));
+    let mut all = Vec::new();
+    for (source, class_prefix, expected) in [
+        (drinks, "", "Drinks.plist"),
+        (drinks, "ZZ", "Drinks.ZZ.plist"),
+        (message, "ZZ", "System/Message.plist"),
+    ] {
+        let source = fixture(source);
+        let written = || {
+            compile(&source, &folder, class_prefix).unwrap();
+            read(&folder.join(source.file_name().unwrap())).unwrap()
+        };
+        let (mut definition, second) = (written(), written());
+        assert_eq!(definition, second);
+        let hashes = take_hashes(&mut definition);
+        assert_eq!(hashes.len(), 1, "{expected}");
+        all.extend(hashes);
+
+        let mut expected = read(&fixture("IntentDefinitions").join(expected)).unwrap();
+        // Apple's tool writes its own version, and the one of the Mac.
+        for one in [&mut definition, &mut expected] {
+            one.entries_mut()
+                .retain(|(key, _)| !key.ends_with("Version"));
+        }
+        assert_eq!(definition, expected);
+    }
+    fs::remove_dir_all(&folder).unwrap();
+    // As with Apple's tool, the prefix changes it too.
+    let [drinks, with_prefix, message] = all.as_slice() else {
+        panic!("{all:?}");
+    };
+    assert!(drinks != with_prefix && drinks != message);
 }
 
 /// The error for a definition with one intent, whose parameter has these keys.

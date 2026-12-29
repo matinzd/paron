@@ -33,8 +33,16 @@ done
 # With a prefix for the classes, and only for the target itself.
 record Names Names.internal -classPrefix ZZ -visibility project
 
-# What the example app gets.
+# compile <definition> <class prefix> <result>
+compile() {
+    xcrun intentbuilderc compile -input "$PWD/$1" -output "$folder/" -classPrefix "$2"
+    # Paron makes the numbers of the intents in another way.
+    sed '/<key>INIntentHash</,+1d' "$folder/${1##*/}" >"$3"
+}
+
+# What the example app gets, also with a prefix for the classes.
 app=../HelloIntentDefinition/HelloIntentDefinition/Base.lproj/Drinks.intentdefinition
-xcrun intentbuilderc compile -input "$PWD/$app" -output "$folder/" -classPrefix ""
-# The numbers of the intents are different each time.
-sed '/<key>INIntentHash</,+1d' "$folder/Drinks.intentdefinition" >Drinks.plist
+compile "$app" "" Drinks.plist
+compile "$app" ZZ Drinks.ZZ.plist
+# An intent of the system.
+compile System/Message.intentdefinition ZZ System/Message.plist
