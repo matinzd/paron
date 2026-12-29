@@ -6,6 +6,9 @@ use std::process::Command;
 
 use super::{Action, EXIT_FAILED, EXIT_USAGE, Failure, Invocation, absolute, name_of};
 
+/// Not the one that `paron tools` writes, which would start this program again.
+const XCRUN: &str = "/usr/bin/xcrun";
+
 /// Whether Xcode builds here. With `PARON_SWIFT_BUILD`, a Mac builds as Linux does.
 pub(super) fn is_used() -> bool {
     let chosen = std::env::var_os("PARON_SWIFT_BUILD").is_some_and(|it| !it.is_empty());
@@ -30,7 +33,7 @@ fn try_run(args: &[String], invocation: &Invocation) -> Result<i32, Failure> {
     if has_identity && invocation.action != Action::ShowBuildSettings {
         eprintln!("paron: warning: Xcode signs with the keychain, and not with PARON_IDENTITY");
     }
-    let status = Command::new("xcrun")
+    let status = Command::new(XCRUN)
         .arg("xcodebuild")
         .args(arguments(args, invocation)?)
         .status()
@@ -51,7 +54,7 @@ pub(super) fn product(args: &[String], invocation: &Invocation) -> Result<PathBu
         let message = format!("the settings from the xcodebuild of Xcode: {message}");
         Failure(message, EXIT_FAILED)
     };
-    let output = Command::new("xcrun")
+    let output = Command::new(XCRUN)
         .arg("xcodebuild")
         .args(arguments(args, invocation)?)
         .args(["-showBuildSettings", "-json"])

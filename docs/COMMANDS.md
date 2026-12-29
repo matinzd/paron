@@ -34,7 +34,10 @@ The action is `build`, `clean` or `archive`. Without one, Paron builds. An optio
 | `-list` | Lists targets, configurations and schemes |
 | `-showBuildSettings` | Prints the build settings |
 | `-quiet` | Prints less |
-| `-version` | Prints the version of Paron |
+| `-skipMacroValidation`, `-skipPackagePluginValidation`, `-parallelizeTargets` | Paron works like this anyway |
+| `-disableAutomaticPackageResolution`, `-onlyUsePackageVersionsFromResolvedFile` | No effect, with a warning |
+| `-version` | Prints the version of Paron. As the tool `xcodebuild` of `paron tools`, it prints the version of the Xcode that the SDK comes from |
+| `-create-xcframework` | Makes an XCFramework of `-framework <path>`, or of `-library <path>` with `-headers <path>`, at `-output <path>`. `-allow-internal-distribution` keeps the compiled Swift modules. `-debug-symbols` is refused |
 | `-destination <text>` | The platform, together with `-scheme`: `'generic/platform=iOS Simulator'`. The other parts have no effect, with a warning |
 | `NAME=value` | Changes a build setting for this build |
 

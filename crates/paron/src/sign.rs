@@ -1202,22 +1202,24 @@ fn universal(slices: &[(FatSlice<'_>, Vec<u8>)]) -> Vec<u8> {
     body
 }
 
+/// The names that `lipo` has for processors, with the numbers of `mach/machine.h`. The upper 8 bits
+/// of the second number are something else.
+const PROCESSORS: [(&str, u32, u32); 10] = [
+    ("arm64", CPU_TYPE_ARM64, 0),
+    ("arm64e", CPU_TYPE_ARM64, 2),
+    ("arm64_32", 0x0200_000c, 1),
+    ("armv6", 12, 6),
+    ("armv7", 12, 9),
+    ("armv7k", 12, 12),
+    ("armv7s", 12, 11),
+    ("i386", 7, 3),
+    ("x86_64", CPU_TYPE_X86_64, 3),
+    ("x86_64h", CPU_TYPE_X86_64, 8),
+];
+
 /// A universal binary without some of its architectures, which have the names that `lipo` uses. As
 /// with Apple's `lipo`, one that is left alone still has the header of a universal binary.
 pub(crate) fn without_architectures(data: &[u8], names: &[&str]) -> io::Result<Vec<u8>> {
-    // `mach/machine.h`. The upper 8 bits of the second number are something else.
-    const PROCESSORS: [(&str, u32, u32); 10] = [
-        ("arm64", CPU_TYPE_ARM64, 0),
-        ("arm64e", CPU_TYPE_ARM64, 2),
-        ("arm64_32", 0x0200_000c, 1),
-        ("armv6", 12, 6),
-        ("armv7", 12, 9),
-        ("armv7k", 12, 12),
-        ("armv7s", 12, 11),
-        ("i386", 7, 3),
-        ("x86_64", CPU_TYPE_X86_64, 3),
-        ("x86_64h", CPU_TYPE_X86_64, 8),
-    ];
     let invalid = |message: String| io::Error::new(io::ErrorKind::InvalidData, message);
     let mut left = slices(data)?.unwrap_or_default();
     for (index, name) in names.iter().enumerate() {
@@ -1245,6 +1247,96 @@ pub(crate) fn without_architectures(data: &[u8], names: &[&str]) -> io::Result<V
         (it, image)
     });
     Ok(universal(&left.collect::<Vec<_>>()))
+}
+
+/// What compiled code is made for, in the words of an XCFramework.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Built {
+    pub(crate) platform: &'static str,
+    pub(crate) variant: Option<&'static str>,
+    /// In the order of the alphabet.
+    pub(crate) architectures: Vec<&'static str>,
+}
+
+/// Read what a dynamic or a static library is made for.
+pub(crate) fn built_for(data: &[u8]) -> io::Result<Built> {
+    let invalid = |message: &str| io::Error::new(io::ErrorKind::InvalidData, message);
+    let mut found: Option<Built> = None;
+    for place in places_of_slices(data)? {
+        let image = &data[place];
+        let code = match is_archive(image) {
+            true => objects(image).find(|it| it.starts_with(&MACH_O)),
+            false => Some(image).filter(|it| it.starts_with(&MACH_O)),
+        };
+        let code = code.filter(|it| it.len() >= 32);
+        let code = code.ok_or_else(|| invalid("there is no code for a 64-bit processor in it"))?;
+        let kind = (le32(code, 4), le32(code, 8) & 0x00ff_ffff);
+        let name = PROCESSORS.iter().find(|it| (it.1, it.2) == kind);
+        let (name, ..) = name.ok_or_else(|| invalid("its processor is not known"))?;
+        let system = system_of(code).ok_or_else(|| invalid("it does not say its system"))?;
+        let built = found.get_or_insert_with(|| Built {
+            platform: system.0,
+            variant: system.1,
+            architectures: Vec::new(),
+        });
+        if (built.platform, built.variant) != system {
+            return Err(invalid("its architectures are for different systems"));
+        }
+        built.architectures.push(name);
+    }
+    let mut built = found.ok_or_else(|| invalid("there is no code in it"))?;
+    built.architectures.sort_unstable();
+    Ok(built)
+}
+
+/// The start of a file for a 64-bit processor.
+const MACH_O: [u8; 4] = 0xfeed_facf_u32.to_le_bytes();
+
+/// The files in a static library.
+fn objects(archive: &[u8]) -> impl Iterator<Item = &[u8]> {
+    const HEADER: usize = 60;
+    let mut rest = archive.get(8..).unwrap_or_default();
+    std::iter::from_fn(move || {
+        let (header, files) = rest.split_at_checked(HEADER)?;
+        let number = |bytes: &[u8]| str::from_utf8(bytes).ok()?.trim().parse::<usize>().ok();
+        let size = number(&header[48..58])?;
+        let file = files.get(..size)?;
+        // The next one starts at an even place.
+        rest = files.get(size.next_multiple_of(2)..).unwrap_or_default();
+        // A long name is in front of the content.
+        let name = header.strip_prefix(b"#1/").and_then(|it| number(&it[..13]));
+        file.get(name.unwrap_or(0)..)
+    })
+}
+
+/// The system and its variant that code says it is for.
+fn system_of(code: &[u8]) -> Option<(&'static str, Option<&'static str>)> {
+    let simulator = Some("simulator");
+    load_commands(code).into_iter().find_map(|(command, at)| {
+        let is_intel = le32(code, 4) == CPU_TYPE_X86_64;
+        Some(match command {
+            // `LC_BUILD_VERSION`, and the names of `mach-o/loader.h`.
+            0x32 => match u32::from_le_bytes(*code.get(at + 8..)?.first_chunk()?) {
+                1 => ("macos", None),
+                2 => ("ios", None),
+                3 => ("tvos", None),
+                4 => ("watchos", None),
+                6 => ("ios", Some("maccatalyst")),
+                7 => ("ios", simulator),
+                8 => ("tvos", simulator),
+                9 => ("watchos", simulator),
+                11 => ("xros", None),
+                12 => ("xros", simulator),
+                _ => return None,
+            },
+            // The `LC_VERSION_MIN_…` of older files, where only a simulator has the processor of a Mac.
+            0x24 => ("macos", None),
+            0x25 => ("ios", simulator.filter(|_| is_intel)),
+            0x2f => ("tvos", simulator.filter(|_| is_intel)),
+            0x30 => ("watchos", simulator.filter(|_| is_intel)),
+            _ => return None,
+        })
+    })
 }
 
 /// Whether a file is a static library, also when it has several architectures.

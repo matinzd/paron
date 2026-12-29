@@ -23,6 +23,7 @@ use crate::core_data;
 use crate::formats::plist::{Plist, PlistDict};
 use crate::formats::xmlplist::to_xml;
 use crate::ib::storyboard;
+use crate::ios::IosSdk;
 use crate::package::{
     EMPTY_LAUNCH_SCREEN, compile_storyboard, compiled_counterpart, copy_tree, is_launch_storyboard,
     kind_of, write_empty_launch_screen,
@@ -107,7 +108,14 @@ pub fn tool(program: &str) -> Option<&'static str> {
 }
 
 fn all_tools() -> impl Iterator<Item = &'static str> {
-    let resources = ["ibtool", "actool", "momc", "xcstringstool", "TextureAtlas"];
+    let resources = [
+        "ibtool",
+        "actool",
+        "momc",
+        "xcstringstool",
+        "TextureAtlas",
+        "xcodebuild",
+    ];
     let binaries = binaries::TOOLS.iter().chain(binaries::COMPILERS);
     resources.into_iter().chain(binaries.copied())
 }
@@ -155,6 +163,8 @@ pub fn run_cli(tool: &str, args: &[String]) -> i32 {
         binaries::run(tool, args)
     } else if binaries::COMPILERS.contains(&tool) {
         binaries::compile(tool, args)
+    } else if tool == "xcodebuild" {
+        Ok(xcodebuild(args))
     } else if tool == "momc" {
         data_model(args).map(|()| 0)
     } else if tool == "TextureAtlas" {
@@ -175,6 +185,21 @@ pub fn run_cli(tool: &str, args: &[String]) -> i32 {
             1
         }
     }
+}
+
+/// `xcodebuild` as a script calls it. Scripts read the version of Xcode from it, so the answer is the
+/// one where the SDK comes from.
+fn xcodebuild(args: &[String]) -> i32 {
+    if args == ["-version"] {
+        let sdk = IosSdk::discover(None).or_else(|| IosSdk::discover_simulator(None));
+        let Some(xcode) = sdk.and_then(|it| it.xcode) else {
+            eprintln!("xcodebuild: error: there is no SDK that says from which Xcode it is");
+            return 70;
+        };
+        println!("Xcode {}\nBuild version {}", xcode.version, xcode.build);
+        return 0;
+    }
+    crate::xcodebuild::run(args)
 }
 
 #[derive(Default)]

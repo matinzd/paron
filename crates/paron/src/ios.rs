@@ -37,6 +37,8 @@ pub struct IosSdk {
 /// The version of an Xcode.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct XcodeVersion {
+    /// Such as `27.2`.
+    pub version: String,
     /// As Xcode writes it in an app: `2720` for 27.2.
     pub number: String,
     /// Such as `27B52`.
@@ -54,6 +56,7 @@ impl XcodeVersion {
             // The rule of Swift Build, also for a part with two digits.
             number: format!("{:04}", next()? * 100 + next()? * 10 + next()?),
             build: value("ProductBuildVersion")?,
+            version,
         })
     }
 }
@@ -590,6 +593,7 @@ mod tests {
             );
             fs::write(xcode.join("version.plist"), info).unwrap();
             let expected = Some(XcodeVersion {
+                version: version.to_string(),
                 number: number.to_string(),
                 build: "27B52".to_string(),
             });
