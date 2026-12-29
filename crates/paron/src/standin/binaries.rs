@@ -248,6 +248,9 @@ fn run_by_name(args: &[String], sdkroot: Option<&str>) -> Result<i32> {
         Some("") => Some("macosx"),
         other => other.or(sdkroot),
     };
+    // Such a program is for the computer that builds, which is no Mac here.
+    let is_for_the_computer = named == Some("macosx") && lookup.shown.is_none();
+    let named = named.filter(|_| !is_for_the_computer);
     let sdk = named.and_then(|name| {
         sdk_named(name, sdkroot, |is_simulator| match is_simulator {
             true => IosSdk::discover_simulator(None),
@@ -305,6 +308,10 @@ fn run_by_name(args: &[String], sdkroot: Option<&str>) -> Result<i32> {
     command.args(args);
     if let Some(sdk) = sdk {
         command.env("SDKROOT", fs::canonicalize(sdk.root)?);
+    }
+    if is_for_the_computer {
+        // In a build, this has the SDK of the app.
+        command.env_remove("SDKROOT");
     }
     let status = command.status()?;
     Ok(status.code().unwrap_or(1))
@@ -1340,13 +1347,15 @@ mod tests {
             assert_eq!(found(name, sdkroot).as_ref(), expected, "{name} {sdkroot}");
         }
 
-        // One that is not there does not become another one. Without a name, it is that of macOS.
-        for name in ["iphoneos26.5", "macosx", "nosuch", ""] {
+        // One that is not there does not become another one. Without a name, it is that of macOS,
+        // where a program is for this computer and gets no SDK.
+        for (name, expected) in [("iphoneos26.5", 72), ("nosuch", 72), ("macosx", 0), ("", 0)] {
             assert_eq!(
                 run(&["--sdk", name, "--show-sdk-path"], &device).unwrap(),
                 1
             );
-            assert_eq!(run(&["--sdk", name, "sh"], &device).unwrap(), 72);
+            let program = ["--sdk", name, "sh", "-c", "test -z \"$SDKROOT\""];
+            assert_eq!(run(&program, &device).unwrap(), expected, "{name}");
         }
         assert_eq!(
             run_by_name(&strings(&["--show-sdk-path"]), None).unwrap(),

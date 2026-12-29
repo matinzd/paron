@@ -465,7 +465,7 @@ The next build goes on where that one stopped, so `paron` starts it once more, w
 | `ld` | Calls `ld64.lld`. That one can't join object files into one (`-r`), so `paron` writes an archive with the name of the object file, and the last link takes all of it |
 | `libtool`, `lipo`, `dsymutil`, `strip`, `bitcode_strip` | Calls the tool of LLVM, with the options that it knows. `lipo -remove`, which the scripts of CocoaPods call, is the work of `paron` |
 | `codesign`, `derq` | Signs, and writes entitlements in the binary form |
-| `xcrun` | Starts a tool by its name, or finds it (`--find`), for the scripts of a project. `--sdk` takes `iphoneos`, `iphonesimulator` or a path, and `--show-sdk-path` and `--show-sdk-version` print it. With an SDK, `cc`, `clang` and the ones for C++ make code for that SDK. There is no SDK for macOS |
+| `xcrun` | Starts a tool by its name, or finds it (`--find`), for the scripts of a project. `--sdk` takes `iphoneos`, `iphonesimulator` or a path, and `--show-sdk-path` and `--show-sdk-version` print it. With an SDK, `cc`, `clang` and the ones for C++ make code for that SDK. With `--sdk macosx` the program is for the computer that builds, as `xcrun --sdk macosx swift Script.swift` in a script. The SDK of macOS itself is not there, so `--show-sdk-path` stops for it |
 | `xcodebuild` | Does what `paron xcodebuild` does, for scripts that make an XCFramework or build a package. `-version` prints the Xcode that the SDK comes from, which the scripts of React Native read |
 | `command` | Starts or finds a program as the shell does. On a Mac it is also a program, and `pod install` of React Native calls it |
 | `ditto` | Copies a file or a folder, and makes the folders for it, for the scripts of a project. It takes no option |

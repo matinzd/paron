@@ -54,8 +54,8 @@ fn has_linker() -> bool {
         || on_path.is_ok_and(|it| !String::from_utf8_lossy(&it.stdout).contains("swiftlang"))
 }
 
-/// Without an SDK, a script wants a program for this computer. That needs neither an SDK nor a
-/// linker.
+/// Without an SDK, or with the one of macOS, a script wants a program for this computer. That needs
+/// neither an SDK nor a linker.
 #[test]
 fn a_script_without_an_sdk_gets_the_compiler_of_the_computer() {
     let (bin, _) = tools("no_sdk");
@@ -64,14 +64,20 @@ fn a_script_without_an_sdk_gets_the_compiler_of_the_computer() {
     let folder = toolchain.with_file_name("own");
     fs::create_dir(&folder).unwrap();
     fs::copy(bin.join("xcrun"), folder.join("cc")).unwrap();
-    let find = Command::new(bin.join("xcrun"))
-        .args(["--find", "cc"])
-        .env_remove("SDKROOT")
-        .env("PATH", &folder)
-        .output()
-        .unwrap();
-    let found = String::from_utf8(find.stdout).unwrap();
-    assert_eq!(Path::new(found.trim()), folder.join("cc"));
+    let mut without = Command::new(bin.join("xcrun"));
+    without.args(["--find", "cc"]).env_remove("SDKROOT");
+    let mut for_a_mac = Command::new(bin.join("xcrun"));
+    for_a_mac.args(["--sdk", "macosx", "--find", "cc"]);
+    for command in [&mut without, &mut for_a_mac] {
+        let found = output(command.env("PATH", &folder));
+        assert_eq!(Path::new(&found), folder.join("cc"));
+    }
+
+    // In a build, the variable has the SDK of the app, for which no program runs here.
+    let mut variables = Command::new(bin.join("xcrun"));
+    variables.args(["--sdk", "macosx", "env"]);
+    let variables = output(variables.env("SDKROOT", "/iPhoneOS.sdk"));
+    assert!(!variables.contains("SDKROOT"), "{variables}");
 }
 
 #[test]
