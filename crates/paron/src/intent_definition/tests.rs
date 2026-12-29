@@ -116,6 +116,41 @@ fn the_app_gets_the_definition_of_xcode_with_a_hash_for_each_intent() {
     assert!(drinks != with_prefix && drinks != message);
 }
 
+#[test]
+fn the_hash_changes_with_the_types_of_the_intent() {
+    let source = fixture("HelloIntentDefinition")
+        .join("HelloIntentDefinition/Base.lproj/Drinks.intentdefinition");
+    let hash_with = |list: &str, name: &str| {
+        let mut definition = read(&source).unwrap();
+        for (key, value) in definition.entries_mut() {
+            if let (true, Plist::Array(items)) = (key == list, value) {
+                let Plist::Dict(mut item) = items[0].clone() else {
+                    panic!("{items:?}");
+                };
+                for (key, value) in item.entries_mut() {
+                    if key.ends_with("DisplayName") {
+                        *value = Plist::String("Other".to_string());
+                    } else if ["INTypeName", "INEnumName"].contains(&key.as_str()) {
+                        *value = Plist::String(name.to_string());
+                    }
+                }
+                if name == "Unused" {
+                    items.push(Plist::Dict(item));
+                } else {
+                    items[0] = Plist::Dict(item);
+                }
+            }
+        }
+        add_hashes(&mut definition);
+        take_hashes(&mut definition)
+    };
+    let same = hash_with("", "");
+    // Measured with Apple's tool.
+    assert_eq!(hash_with("INTypes", "Unused"), same);
+    assert_ne!(hash_with("INTypes", "Drink"), same);
+    assert_ne!(hash_with("INEnums", "Size"), same);
+}
+
 /// The error for a definition with one intent, whose parameter has these keys.
 fn error_for(intent: &str, parameter: &str) -> String {
     let text = format!(

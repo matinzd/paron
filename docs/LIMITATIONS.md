@@ -241,8 +241,8 @@ An `Assets.car` compiled on a Mac has none of these limits ([more](ASSETS.md)).
   would fail when it runs.
 * **An intent definition, `.intentdefinition`,** has its classes in Swift only. A target in
   Objective-C stops the build, and so does an enum of the system. The app gets the definition with two
-  differences from Xcode: the number of each intent, `INIntentHash`, is another one, which also
-  changes only with the intent, and the versions of Xcode and macOS are the ones that the file has.
+  differences from Xcode: the number of each intent, `INIntentHash`, is another one, which
+  changes when the one of Xcode does, and the versions of Xcode and macOS are the ones that the file has.
   Xcode's checks of the texts are missing, such as the one for a summary that is not there.
 * **A Core Data model with a condition or an expression** stops the build, which names the part:
   a fetch request template, a fetched property, a derived attribute, the condition of an index, and

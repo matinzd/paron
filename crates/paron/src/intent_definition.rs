@@ -60,25 +60,74 @@ pub fn compile(source: &Path, folder: &Path, class_prefix: &str) -> Result<()> {
             if !prefix.is_empty() {
                 insert(item, prefix_key, Plist::String(prefix.to_string()));
             }
-            if key == "INIntents" {
-                add_hash(item);
-            }
         }
     }
+    add_hashes(&mut definition);
     let name = source.file_name().unwrap_or_default();
     fs::create_dir_all(folder)?;
     fs::write(folder.join(name), to_xml(&Plist::Dict(definition)))
 }
 
-/// Add the number of an intent. As with Apple's tool, it changes with the intent and not with the
-/// build. It is not the number of that tool.
-fn add_hash(intent: &mut PlistDict) {
-    let digest = crate::sign::sha256(to_xml(&Plist::Dict(intent.clone())).as_bytes());
-    let hash = digest[..8]
-        .iter()
-        .fold(0, |hash, byte| hash << 8 | u64::from(*byte));
-    let hash = Plist::Scalar(Scalar::Integer, hash.to_string());
-    insert(intent, "INIntentHash", hash);
+/// Add the number of each intent. As with Apple's tool, it changes with the intent and with the types
+/// and enums that the intent names, and not with the build. It is not the number of that tool.
+fn add_hashes(definition: &mut PlistDict) {
+    let mut kinds = Vec::new();
+    for (list, name) in [("INTypes", "INTypeName"), ("INEnums", "INEnumName")] {
+        let Some(Plist::Array(items)) = definition.get(list) else {
+            continue;
+        };
+        for item in items {
+            if let Plist::Dict(kind) = item
+                && let Some(name) = model::text(kind, name)
+            {
+                kinds.push((name.to_string(), to_xml(item)));
+            }
+        }
+    }
+    let lists = definition.entries_mut().iter_mut();
+    for (_, intents) in lists.filter(|(key, _)| key == "INIntents") {
+        let Plist::Array(intents) = intents else {
+            continue;
+        };
+        for intent in intents {
+            let mut names = Vec::new();
+            add_names_of_kinds(intent, &mut names);
+            let mut text = to_xml(intent);
+            for (name, kind) in &kinds {
+                if names.contains(name) {
+                    text += kind;
+                }
+            }
+            let digest = crate::sign::sha256(text.as_bytes());
+            let hash = digest[..8]
+                .iter()
+                .fold(0, |hash, byte| hash << 8 | u64::from(*byte));
+            let hash = Plist::Scalar(Scalar::Integer, hash.to_string());
+            if let Plist::Dict(intent) = intent {
+                insert(intent, "INIntentHash", hash);
+            }
+        }
+    }
+}
+
+/// Add the names of the types and enums that the parameters and the answer of an intent have.
+fn add_names_of_kinds(value: &Plist, names: &mut Vec<String>) {
+    match value {
+        Plist::Array(items) => items.iter().for_each(|it| add_names_of_kinds(it, names)),
+        Plist::Dict(dict) => {
+            for (key, value) in dict.entries() {
+                match value {
+                    Plist::String(name)
+                        if key.ends_with("ObjectType") || key.ends_with("EnumType") =>
+                    {
+                        names.push(name.clone());
+                    }
+                    _ => add_names_of_kinds(value, names),
+                }
+            }
+        }
+        _ => {}
+    }
 }
 
 /// Add a key in its place in the alphabet.
