@@ -193,7 +193,10 @@ fn xcodebuild(args: &[String]) -> i32 {
     if args == ["-version"] {
         let sdk = IosSdk::discover(None).or_else(|| IosSdk::discover_simulator(None));
         let Some(xcode) = sdk.and_then(|it| it.xcode) else {
-            eprintln!("xcodebuild: error: there is no SDK that says from which Xcode it is");
+            eprintln!(
+                "xcodebuild: error: there is no SDK that says from which Xcode it is. An SDK from \
+                 an older version of paron does not: make it again with `paron sdk pack` on a Mac"
+            );
             return 70;
         };
         println!("Xcode {}\nBuild version {}", xcode.version, xcode.build);

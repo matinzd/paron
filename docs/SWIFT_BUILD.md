@@ -118,6 +118,34 @@ library. Its scripts are the ones that `pod install` 1.17.0 wrote:
 Both apps show the same screen as the ones of Xcode, and Apple's `codesign --verify --deep --strict`
 accepts them. In an app for a device, the pod has the signature of the certificate too.
 
+### React Native
+
+A new app of React Native 0.89 builds on Linux. Three things are different from a Mac:
+
+* **The tools for `pod install`.** The scripts of React Native call `xcodebuild` and `xcrun`. Put the
+  tools of `paron` at the end of the `PATH`, so that the ones of Linux with the same name, such as
+  `strip`, stay the first:
+
+  ```sh
+  paron tools ~/.local/share/paron/tools
+  export PATH="$PATH:$HOME/.local/share/paron/tools/Paron.xctoolchain/usr/bin"
+  pod install
+  ```
+
+* **The Hermes compiler.** The app calls the one for a Mac, unless a setting names another. The
+  package has one for Linux too. It is for an Intel processor, so a computer with an ARM processor
+  needs an emulator for it, such as QEMU or Rosetta:
+
+  ```sh
+  hermesc="$PWD/../node_modules/hermes-compiler/hermesc/linux64-bin/hermesc"
+  paron xcodebuild -workspace App.xcworkspace -scheme App -configuration Release \
+    -destination 'generic/platform=iOS Simulator' HERMES_CLI_PATH="$hermesc"
+  ```
+
+* **React Native that is compiled from its source, on a computer with an ARM processor.** The
+  `configure` of glog is from before such computers and stops with "cannot guess build type". Set
+  `build_alias=aarch64-unknown-linux-gnu` for `pod install`.
+
 ### Programs for a Mac
 
 Some pods bring a program for a Mac, and a script of the app calls it. Linux cannot run it, and its

@@ -129,8 +129,11 @@ impl<'a> Library<'a> {
             true => part.path.join(name.trim_end_matches(".framework")),
             false => part.path.to_path_buf(),
         };
-        let data = fs::read(&code)
-            .map_err(|_| invalid(format!("unable to read the file at '{}'", code.display())))?;
+        if !code.is_file() {
+            let message = format!("unable to read the file at '{}'", code.display());
+            return Err(invalid(message));
+        }
+        let data = fs::read(&code).map_err(|error| named(&code, &error))?;
         let library = Self {
             part,
             name,
@@ -139,9 +142,7 @@ impl<'a> Library<'a> {
                 true => {
                     let code = fs::canonicalize(&code)?;
                     let inside = code.strip_prefix(fs::canonicalize(part.path)?);
-                    let inside = inside.map_err(|_| {
-                        invalid(format!("{} is not in the framework", code.display()))
-                    })?;
+                    let inside = inside.map_err(Error::other)?;
                     format!("{name}/{}", inside.display())
                 }
                 false => name.to_string(),
