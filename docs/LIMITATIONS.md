@@ -204,7 +204,9 @@ into an `Assets.car` or files beside it. The build prints a warning for each thi
 * **A sticker whose file is missing** stops the build. `actool` builds a pack without an `Info.plist`, so
   the app has no stickers at all.
 * **The frames of a sticker sequence** can be PNG and JPEG images. Another kind, such as GIF, stops the
-  build. A single sticker can have any kind that `actool` takes.
+  build, and so does a JPEG in print colours. A single sticker can have any kind that `actool` takes.
+* **The frames of a sticker sequence in Display P3**, or in other colours than sRGB, are read as sRGB, with a
+  warning. They look less bright than with `actool`, which keeps the colours of the first frame.
 * **The order of stickers that the `Contents.json` of their pack does not name.** They come last, sorted
   by name. With `actool` their order can change.
 * **An app that has only an extension for Messages** (`com.apple.product-type.application.messages`)
