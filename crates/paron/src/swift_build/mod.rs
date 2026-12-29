@@ -925,6 +925,34 @@ impl Folders {
 }
 
 /// What Swift Build is asked for.
+/// The settings that are only right for a program of the phone. A macro of a Swift package is a
+/// program for this computer, in the same build.
+const ONLY_FOR_THE_PHONE: [&str; 11] = [
+    "AD_HOC_CODE_SIGNING_ALLOWED",
+    "ARCHS",
+    "CODESIGN",
+    "CODE_SIGN_IDENTITY",
+    "DEVELOPMENT_TEAM",
+    "OTHER_CFLAGS",
+    "OTHER_CODE_SIGN_FLAGS",
+    "OTHER_CPLUSPLUSFLAGS",
+    "OTHER_LDFLAGS",
+    "OTHER_SWIFT_FLAGS",
+    "SWIFT_RESOURCE_DIR",
+];
+
+/// The settings of the command line, with the condition for the ones that a macro must not get.
+fn for_the_phone(settings: &Settings) -> Settings {
+    let with_condition = |(name, value): (&String, &String)| {
+        let condition = match ONLY_FOR_THE_PHONE.contains(&name.as_str()) {
+            true => "[sdk=iphone*]",
+            false => "",
+        };
+        (format!("{name}{condition}"), value.clone())
+    };
+    settings.iter().map(with_condition).collect()
+}
+
 fn order(request: &Request, folders: &Folders, guids: &[Value], settings: &Settings) -> Value {
     let sdk = name_of_sdk(request);
     let headers = folders.intermediates.join("PrecompiledHeaders");
@@ -947,7 +975,7 @@ fn order(request: &Request, folders: &Folders, guids: &[Value], settings: &Setti
             "indexPCHPath": headers,
             "indexEnableDataStore": false,
         },
-        "overrides": { "commandLine": { "table": settings } },
+        "overrides": { "commandLine": { "table": for_the_phone(settings) } },
     });
     let targets = guids.iter();
     let targets = targets.map(|guid| json!({ "guid": guid, "parameters": parameters }));
@@ -1025,6 +1053,15 @@ mod tests {
             "$(inherited) --start-no-unused-arguments \
              -fmodules-cache-path=/cache/modules/implicit --end-no-unused-arguments"
         );
+    }
+
+    #[test]
+    fn a_macro_does_not_get_the_settings_of_the_phone() {
+        let settings = settings(&Settings::new(), Path::new("/cache"));
+        let settings = for_the_phone(&settings);
+        assert_eq!(settings["ARCHS[sdk=iphone*]"], "arm64");
+        assert!(!settings.contains_key("ARCHS"));
+        assert_eq!(settings["DISABLE_TASK_SANDBOXING"], "YES");
     }
 
     #[test]
