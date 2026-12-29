@@ -223,6 +223,13 @@ struct FindAny: ShowInAppSearchResultsIntent {
 }
 
 @available(iOS 17.2, *)
+struct FindSomewhere: ShowInAppSearchResultsIntent {
+    static let title: LocalizedStringResource = "FindSomewhere"
+    @Parameter(title: "Criteria") var criteria: StringSearchCriteria
+    func perform() async throws -> some IntentResult { .result() }
+}
+
+@available(iOS 17.2, *)
 let category = VideoCategory.tv
 
 @available(iOS 17.2, *)
