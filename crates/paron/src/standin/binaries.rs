@@ -33,8 +33,8 @@ pub(super) const TOOLS: &[&str] = &[
     "xcrun",
 ];
 
-/// The compilers that `xcrun` finds for an SDK, in `usr/libexec` of the toolchain. A script can keep
-/// the path and call it later, as the one that sets up glog for React Native does.
+/// The compilers that `xcrun` finds for an SDK, in `usr/compilers` of the toolchain. A script can
+/// keep the path and call it later, as the one that sets up glog for React Native does.
 pub(super) const COMPILERS: &[&str] = &["c++", "cc", "clang", "clang++"];
 
 /// Do what the tool does, and return the exit status.
@@ -273,7 +273,7 @@ fn run_by_name(args: &[String], sdkroot: Option<&str>) -> Result<i32> {
             .ancestors()
             .nth(2)
             .unwrap_or(&own)
-            .join("libexec")
+            .join("compilers")
             .join(tool),
         // For `/bin/sh`, this is the path itself.
         false => own.with_file_name(tool),

@@ -122,10 +122,11 @@ pub fn install(folder: &Path) -> Result<()> {
     let program = std::env::current_exe()?;
     let toolchain = folder.join("Paron.xctoolchain");
     for tool in all_tools() {
-        // Swift Build must not take these for the compilers of the build.
+        // Swift Build must not take these for the compilers of the build. It also looks in
+        // `usr/libexec`.
         let is_compiler = binaries::COMPILERS.contains(&tool);
         let folder = toolchain.join(if is_compiler {
-            "usr/libexec"
+            "usr/compilers"
         } else {
             "usr/bin"
         });
@@ -869,7 +870,7 @@ mod tests {
             // Swift Build must not find the compilers for scripts.
             let is_compiler = binaries::COMPILERS.contains(&tool);
             let folder = if is_compiler {
-                "usr/libexec"
+                "usr/compilers"
             } else {
                 "usr/bin"
             };
