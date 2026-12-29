@@ -35,20 +35,7 @@ pub(super) fn entry(
     }
     let own = Numbers::of(cases.iter().map(|(_, text)| text.as_str()));
     let source = Numbers::of(source_texts.iter().copied());
-    let Some(conversion) = only(&own.conversions).or(only(&source.conversions)) else {
-        return Err(match own.conversions.is_empty() {
-            true => {
-                "Plural variation requires referencing the number in the string. To maintain \
-                 grammatical correctness for strings that do not reference the number of items, \
-                 use separate top-level strings for one and greater than one."
-            }
-            false => {
-                "Cannot infer format specifier for string group because more than one numerical \
-                 specifier was found"
-            }
-        }
-        .to_string());
-    };
+    let conversion = own.conversion(&source)?;
     let position = only(&own.positions).or(only(&source.positions));
     let is_unsure = position.is_none() && own.conversions.len() == 1;
     let warning = is_unsure.then(|| {
@@ -59,31 +46,38 @@ pub(super) fn entry(
     });
     let position = *position.or(own.positions.first()).unwrap_or(&1);
 
-    let mut plural = vec![
-        text("NSStringFormatSpecTypeKey", "NSStringPluralRuleType"),
-        text("NSStringFormatValueTypeKey", conversion),
-    ];
     // The number is the first argument when nothing says another one. Then each argument needs
     // its own position.
-    let number = if position == 1 {
-        plural.extend(cases.iter().map(|(case, it)| text(case, it)));
-        String::new()
+    let (number, rule) = if position == 1 {
+        (String::new(), rule(conversion, cases))
     } else {
-        plural.extend(
-            cases
-                .iter()
-                .map(|(case, it)| text(case, &with_positions(it))),
-        );
-        format!("{position}$")
+        let cases = cases.iter().map(|(case, it)| (*case, with_positions(it)));
+        (format!("{position}$"), rule(conversion, cases))
     };
     let entry = vec![
         text("NSStringLocalizedFormatKey", &format!("%{number}#@{NAME}@")),
-        (
-            NAME.to_string(),
-            Plist::Dict(PlistDict::from_entries(plural)),
-        ),
+        (NAME.to_string(), rule),
     ];
     Ok((Plist::Dict(PlistDict::from_entries(entry)), warning))
+}
+
+/// The rule for a plural whose number has this type.
+pub(super) fn rule<'a>(
+    conversion: &str,
+    cases: impl IntoIterator<Item = (&'a String, String)>,
+) -> Plist {
+    let mut rule = vec![
+        text("NSStringFormatSpecTypeKey", "NSStringPluralRuleType"),
+        text("NSStringFormatValueTypeKey", conversion),
+    ];
+    rule.extend(cases.into_iter().map(|(case, it)| text(case, &it)));
+    Plist::Dict(PlistDict::from_entries(rule))
+}
+
+/// The type of the number in the texts of a plural.
+pub(super) fn conversion<'a>(texts: impl Iterator<Item = &'a str>) -> Result<String, String> {
+    let numbers = Numbers::of(texts);
+    numbers.conversion(&numbers).cloned()
 }
 
 /// The numbers in some texts: their types, and the positions of their arguments.
@@ -100,6 +94,25 @@ impl Numbers {
             conversions,
             positions,
         }
+    }
+
+    /// The type of the number, from the texts of the source language when these do not say it.
+    fn conversion<'a>(&'a self, source: &'a Self) -> Result<&'a String, String> {
+        let conversion = only(&self.conversions).or(only(&source.conversions));
+        conversion.ok_or_else(|| {
+            let message = match self.conversions.is_empty() {
+                true => {
+                    "Plural variation requires referencing the number in the string. To maintain \
+                     grammatical correctness for strings that do not reference the number of \
+                     items, use separate top-level strings for one and greater than one."
+                }
+                false => {
+                    "Cannot infer format specifier for string group because more than one \
+                     numerical specifier was found"
+                }
+            };
+            message.to_string()
+        })
     }
 }
 

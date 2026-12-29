@@ -155,7 +155,8 @@ fn a_data_model_is_checked_as_the_build_compiles_it() {
 fn a_report_has_all_problems_of_a_target_at_once() {
     let folder = temporary("all");
     let strings = r#"{"sourceLanguage": "en", "version": "1.0", "strings": {"files": {"localizations":
-        {"en": {"substitutions": {}}}}}}"#;
+        {"en": {"stringUnit": {"state": "new", "value": "%#@x@"}, "substitutions": {"x": {
+            "stringUnit": {"state": "new", "value": "%arg files"}}}}}}}}"#;
     let sources = [
         ("Main.storyboard", STORYBOARD),
         (
@@ -186,7 +187,7 @@ fn a_report_has_all_problems_of_a_target_at_once() {
         "Main.storyboard: <firstView> ",
         "Main.storyboard: <secondView> ",
         "Main.storyboard: <thirdView> ",
-        "Texts.xcstrings: the 'files' entry in en has substitutions",
+        "Texts.xcstrings: A substitution that is no plural is not supported (en: files|==|",
         "Sleep.mlmodel needs `coremlc`",
         "Damaged.xcassets/A.imageset",
     ] {
