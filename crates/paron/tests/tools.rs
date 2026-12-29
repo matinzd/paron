@@ -36,11 +36,42 @@ fn system_of(program: &Path) -> u32 {
     let data = fs::read(program).unwrap();
     let number = |at: usize| u32::from_le_bytes(data[at..at + 4].try_into().unwrap());
     let mut at = 32;
-    while number(at) != BUILD_VERSION {
+    // The header says how many commands there are.
+    for _ in 0..number(16) {
+        if number(at) == BUILD_VERSION {
+            return number(at + 8);
+        }
         at += number(at + 4) as usize;
-        assert!(at < data.len(), "{}", program.display());
     }
-    number(at + 8)
+    panic!("{} does not say its system", program.display());
+}
+
+/// Whether there is a linker for iOS. On a Mac, `scripts/tools-of-linux.sh` puts one on the `PATH`.
+/// The one of a Swift toolchain does not link for the simulator.
+fn has_linker() -> bool {
+    let on_path = Command::new("ld64.lld").arg("--version").output();
+    find_macho_linker().is_some()
+        || on_path.is_ok_and(|it| !String::from_utf8_lossy(&it.stdout).contains("swiftlang"))
+}
+
+/// Without an SDK, a script wants a program for this computer. That needs neither an SDK nor a
+/// linker.
+#[test]
+fn a_script_without_an_sdk_gets_the_compiler_of_the_computer() {
+    let (bin, _) = tools("no_sdk");
+    let toolchain = bin.ancestors().nth(2).unwrap();
+    // Any program with the name will do, so that a computer without a compiler has one too.
+    let folder = toolchain.with_file_name("own");
+    fs::create_dir(&folder).unwrap();
+    fs::copy(bin.join("xcrun"), folder.join("cc")).unwrap();
+    let find = Command::new(bin.join("xcrun"))
+        .args(["--find", "cc"])
+        .env_remove("SDKROOT")
+        .env("PATH", &folder)
+        .output()
+        .unwrap();
+    let found = String::from_utf8(find.stdout).unwrap();
+    assert_eq!(Path::new(found.trim()), folder.join("cc"));
 }
 
 #[test]
@@ -63,12 +94,14 @@ fn a_script_compiles_for_the_sdk_that_it_names() {
     )
     .unwrap();
     for (name, sdk, system) in sdks {
-        if sdk.is_none() || find_macho_linker().is_none() {
+        if sdk.is_none() || !has_linker() {
             eprintln!("skipping: no SDK {name}, or no linker");
             continue;
         }
         // As the script for glog in React Native, which keeps both for a `configure`.
         let compiler = PathBuf::from(xcrun(&["-find", "-sdk", name, "cc"]));
+        // On a Mac, the compiler of Xcode would also build for the right system.
+        assert!(compiler.ends_with("usr/compilers/cc"), "{compiler:?}");
         let sdk = xcrun(&["-sdk", name, "--show-sdk-path"]);
         let arguments = ["-arch", "arm64", "-isysroot", &sdk];
         run(&compiler, &[&arguments[..], &["a.c", "-o", "a"]].concat());
@@ -76,7 +109,7 @@ fn a_script_compiles_for_the_sdk_that_it_names() {
         xcrun(&["--sdk", name, "clang++", "a.cpp", "-o", "b"]);
         assert_eq!(system_of(&work.join("b")), system, "{name}");
     }
-    if IosSdk::discover_simulator(None).is_some() && find_macho_linker().is_some() {
+    if IosSdk::discover_simulator(None).is_some() && has_linker() {
         // clang calls `lipo` for two of them.
         let line = "--sdk iphonesimulator clang -arch arm64 -arch x86_64 -dynamiclib a.c -o c";
         xcrun(&line.split(' ').collect::<Vec<_>>());
