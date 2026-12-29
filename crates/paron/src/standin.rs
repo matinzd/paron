@@ -440,8 +440,13 @@ fn write_translations(texts: &BTreeMap<&str, &str>, output: &Path) -> Result<()>
 fn copy_translation(path: &str, app: &Path, language: &str, named: &Path) -> Result<()> {
     let folder = app.join(format!("{language}.lproj"));
     fs::create_dir_all(&folder)?;
-    fs::copy(path, folder.join(named.file_name().unwrap_or_default()))
-        .map_err(|error| Error::new(error.kind(), format!("{path}: {error}")))?;
+    let copy = folder.join(named.file_name().unwrap_or_default());
+    // A copy of a file that is read-only is read-only too, and can't be written again.
+    match fs::remove_file(&copy) {
+        Err(error) if error.kind() != ErrorKind::NotFound => return Err(error),
+        _ => {}
+    }
+    fs::copy(path, copy).map_err(|error| Error::new(error.kind(), format!("{path}: {error}")))?;
     Ok(())
 }
 
@@ -1288,7 +1293,12 @@ mod tests {
             fs::create_dir(path(name)).unwrap();
         }
         for name in ["one", "two"] {
-            fs::write(path(&format!("texts/{name}.strings")), name).unwrap();
+            let text = path(&format!("texts/{name}.strings"));
+            fs::write(&text, name).unwrap();
+            // The second compile and link replace the copies of such a file.
+            let mut permissions = fs::metadata(&text).unwrap().permissions();
+            permissions.set_readonly(true);
+            fs::set_permissions(&text, permissions).unwrap();
         }
         let compile = |document: &str, output: &str, texts: &[&str]| {
             let texts = texts.iter().map(|it| it.replace("texts", &path("texts")));
@@ -1309,7 +1319,9 @@ mod tests {
             "nl:texts/two.strings",
         ];
         let menu = "StoryboardSample/Menu.xib";
-        assert_eq!(compile(menu, "Base.lproj/Menu.nib", &both), 0);
+        for _ in 0..2 {
+            assert_eq!(compile(menu, "Base.lproj/Menu.nib", &both), 0);
+        }
         assert_eq!(read("nl.lproj/Menu.strings"), "two");
         assert_eq!(read("de.lproj/Menu.strings"), "one");
         assert_eq!(compile(menu, "Menu.nib", &both), 1);
@@ -1327,7 +1339,9 @@ mod tests {
         let made = "Base.lproj/Main.storyboardc";
         assert_eq!(compile(screen, made, &both), 0);
         let link = ["--link", &path("App.app"), &path(made)];
-        assert_eq!(run("ibtool", &link), 0);
+        for _ in 0..2 {
+            assert_eq!(run("ibtool", &link), 0);
+        }
         assert_eq!(read("App.app/nl.lproj/two.strings"), "two");
         assert_eq!(read("App.app/de.lproj/one.strings"), "one");
         assert!(out.join("App.app").join(made).join("Info.plist").is_file());
