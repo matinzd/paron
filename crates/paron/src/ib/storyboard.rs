@@ -5305,6 +5305,19 @@ fn asks_for_a_symbol(symbol: &Element) -> bool {
     matches!(kind, Some("font" | "pointSize")) || has("scale") || has("weight")
 }
 
+const SYMBOL_WEIGHTS: [&str; 10] = [
+    "unspecified",
+    "ultraLight",
+    "thin",
+    "light",
+    "regular",
+    "medium",
+    "semibold",
+    "bold",
+    "heavy",
+    "black",
+];
+
 /// The size and weight an element asks for its symbols in.
 fn symbol_configuration(
     graph: &mut Graph,
@@ -5319,39 +5332,32 @@ fn symbol_configuration(
     let mut attributes = Vec::new();
     let scale = symbol_scale(symbol, "scale")?;
     attributes.extend(scale.map(|scale| ("UISymbolScale", scale)));
-    let weight = choice(
-        symbol,
-        "weight",
-        &[
-            "unspecified",
-            "ultraLight",
-            "thin",
-            "light",
-            "regular",
-            "medium",
-            "semibold",
-            "bold",
-            "heavy",
-            "black",
-        ],
-    )?;
+    let mut weight = choice(symbol, "weight", &SYMBOL_WEIGHTS)?;
+    let mut size = number_attribute(symbol, "pointSize")?.filter(|_| kind == Some("pointSize"));
     let font = symbol.child("fontDescription");
     if let Some(font) = font.filter(|_| kind == Some("font")) {
-        let style = font
-            .attribute("style")
-            .ok_or("a symbol the size of a font that is not a text style is not supported yet")?;
-        let (style, ..) = text_style(style)?;
-        let own_weight = match style {
-            "UICTFontTextStyleHeadline" => 6,
-            _ => 4,
+        if let Some(style) = font.attribute("style") {
+            let (style, ..) = text_style(style)?;
+            let own_weight = match style {
+                "UICTFontTextStyleHeadline" => 6,
+                _ => 4,
+            };
+            let weight = weight.unwrap_or(Value::Small(own_weight));
+            attributes.push(("UISymbolWeight", weight));
+            attributes.push(("UITextStyle", at(graph.string(style))));
+            return Ok(Some(graph.add("UIImageSymbolConfiguration", attributes)));
+        }
+        size = Some(font_size(Some(font), 0.0)?);
+        let of_font = match font.attribute("type") {
+            Some("boldSystem") => Some(Value::Small(7)),
+            Some("system") => choice(font, "weight", &SYMBOL_WEIGHTS)?,
+            // Also for a bold font that the document names.
+            Some("italicSystem") | None => None,
+            Some(other) => return Err(format!("the font type '{other}' is not supported yet")),
         };
-        let weight = weight.unwrap_or(Value::Small(own_weight));
-        attributes.push(("UISymbolWeight", weight));
-        attributes.push(("UITextStyle", at(graph.string(style))));
-        return Ok(Some(graph.add("UIImageSymbolConfiguration", attributes)));
+        weight = weight.or(of_font).or(Some(Value::Small(4)));
     }
-    let size = number_attribute(symbol, "pointSize")?;
-    if let Some(size) = size.filter(|size| kind == Some("pointSize") && *size != 0.0) {
+    if let Some(size) = size.filter(|size| *size != 0.0) {
         attributes.push(("UIPointSize", Value::Number(size as f32)));
     }
     attributes.extend(weight.map(|weight| ("UISymbolWeight", weight)));
@@ -6414,6 +6420,13 @@ mod tests {
             let nib = format!("{name}.nib");
             assert_same_as_ibtool(&xib, &nib, &nib);
         }
+    }
+
+    /// The font gives its size and weight. A font with a name is a regular one, also when it is bold.
+    #[test]
+    fn a_symbol_has_the_size_of_a_font() {
+        let xib = compile(&source("SymbolFonts.xib"), "SymbolFonts", None).expect("compiles");
+        assert_same_as_ibtool(&xib, "SymbolFonts.nib", "SymbolFonts.nib");
     }
 
     #[test]

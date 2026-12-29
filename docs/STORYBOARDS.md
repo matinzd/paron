@@ -762,8 +762,9 @@ A label that can shrink its text by a factor has the smallest size in quarters o
 image by that name and takes the size from it. `ibtool` writes a size of 1 by 1, and 0 by 0
 for a symbol. Equal images are one object. An image that is only in the document, as in
 some old ones, gets the name `_IBBrokenImage_`, and Paron gives a warning. A
-`<preferredSymbolConfiguration>` without a scale, a weight and a type is not in the nib. These
-settings of an `<imageReference>` count only for a symbol of the system:
+`<preferredSymbolConfiguration>` without a scale, a weight and a type is not in the nib. One with
+`configurationType="font"` takes the size of its font, and the weight when it is a font of the
+system. For a font with a name, also a bold one, the weight is regular. These settings of an `<imageReference>` count only for a symbol of the system:
 
 * `symbolScale` is `UISymbolScale` in the `UIImageSymbolConfiguration` of the image, and
   `variableValue` is `UIImageVariableValue`.
