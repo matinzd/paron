@@ -782,25 +782,28 @@ fn set_assets(dict: &mut PlistDict, assets: &Compiled, devices: &[&str]) {
 ///
 /// Measured with `actool`: a device that the app is not for has an entry when there are files for
 /// it, and the name only with a picture for this device alone. The one for the shop counts as one for
-/// the iPhone. With no device at all, the app is for both.
+/// the iPhone. With no device at all, the app is for both. A file of a picture for `universal`
+/// is only named for a device that the app is for.
 fn set_icon(dict: &mut PlistDict, icon: &AppIcon, devices: &[&str]) {
     let mut pad_files = icon.pad_files.clone();
-    if !pad_files.is_empty() {
+    if !pad_files.is_empty() && icon.files_for_all.is_empty() {
         pad_files.extend(icon.files.iter().cloned());
-        pad_files.sort();
-        pad_files.dedup();
     }
-    for (key, device, files, has_own) in [
+    for (key, device, own_files, has_own) in [
         ("CFBundleIcons", "iphone", &icon.files, icon.is_for_phone),
         ("CFBundleIcons~ipad", "ipad", &pad_files, icon.is_for_pad),
     ] {
         let is_target = devices.is_empty() || devices.contains(&device);
+        let mut files: BTreeSet<&String> = own_files.iter().collect();
+        if is_target {
+            files.extend(&icon.files_for_all);
+        }
         if !is_target && files.is_empty() && !has_own {
             continue;
         }
         let mut primary = PlistDict::from_entries(Vec::new());
         if !files.is_empty() {
-            let files = files.iter().cloned().map(Plist::String).collect();
+            let files = files.into_iter().cloned().map(Plist::String).collect();
             primary.insert("CFBundleIconFiles", Plist::Array(files));
         }
         if let Some(name) = icon.name.as_ref().filter(|_| is_target || has_own) {
@@ -1235,6 +1238,28 @@ mod tests {
     }
 
     /// Measured with `actool`, for apps of one device and of both.
+    /// Measured with `actool`, with an icon of 1024 and of 60 points for all devices.
+    #[test]
+    fn a_file_for_all_devices_is_named_for_the_ones_of_the_app() {
+        let set = |device: &str| {
+            let icon = AppIcon {
+                name: Some("I".to_string()),
+                files: vec!["I60x60".to_string()],
+                pad_files: vec!["I76x76".to_string()],
+                files_for_all: vec!["I60x60".to_string()],
+                ..AppIcon::default()
+            };
+            let mut dict = PlistDict::from_entries(Vec::new());
+            set_icon(&mut dict, &icon, &[device]);
+            ["CFBundleIcons", "CFBundleIcons~ipad"].map(|key| {
+                let text = format!("{:?}", dict.get(key));
+                ["I60x60", "I76x76"].map(|file| text.contains(file))
+            })
+        };
+        assert_eq!(set("iphone"), [[true, false], [false, true]]);
+        assert_eq!(set("ipad"), [[true, false], [true, true]]);
+    }
+
     #[test]
     fn the_app_names_its_icon_for_each_device() {
         let out = folder("icon_devices");

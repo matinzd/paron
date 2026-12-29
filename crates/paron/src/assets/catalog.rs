@@ -149,6 +149,8 @@ pub struct AppIcon {
     pub files: Vec<String>,
     /// The ones only an iPad uses.
     pub pad_files: Vec<String>,
+    /// The ones of pictures for `universal`.
+    pub files_for_all: Vec<String>,
     /// Whether it has a picture that is only for an iPhone.
     pub is_for_phone: bool,
     /// Whether it has a picture that is only for an iPad.
@@ -1218,7 +1220,8 @@ impl Compiler<'_> {
                 IconFiles::HomeScreen if entry.variant.idiom == 0 => continue,
                 _ => {}
             }
-            if is_home_screen {
+            let is_for_all = entry.variant.idiom == 0;
+            if is_home_screen && !is_for_all {
                 missing.retain(|it| it.is_pad != is_pad);
             }
             let (device, files) = icon.files_for(is_pad);
@@ -1226,9 +1229,10 @@ impl Compiler<'_> {
             let file = format!("{base}{}{device}", suffix(entry.variant.scale));
             let file = format!("{file}.{}", extension(&entry.path));
             self.out.loose.insert(file, entry.path.clone());
-            files.push(base.clone());
-            if entry.variant.idiom == 0 {
-                icon.pad_files.push(base);
+            if is_for_all {
+                icon.files_for_all.push(base);
+            } else {
+                files.push(base);
             }
         }
         if let Some(large) = large
@@ -1269,10 +1273,12 @@ impl Compiler<'_> {
         for file in files {
             let (device, names) = icon.files_for(file.is_pad);
             let base = format!("{name}{}", file.size);
-            let bytes = vector::png(&large.resized(file.pixels, file.pixels))?;
-            self.out
-                .drawn
-                .insert(format!("{base}@2x{device}.png"), bytes);
+            let path = format!("{base}@2x{device}.png");
+            // With the setting for all files, this can be the one for `universal`.
+            if !self.out.loose.contains_key(&path) {
+                let bytes = vector::png(&large.resized(file.pixels, file.pixels))?;
+                self.out.drawn.insert(path, bytes);
+            }
             names.push(base);
         }
         Ok(())
@@ -2855,8 +2861,8 @@ mod tests {
         let compiled = compile_one(&catalog, all);
         assert_eq!(loose(&compiled), ["AppIcon60x60@2x.png"]);
         assert!(compiled.loose["AppIcon60x60@2x.png"].ends_with("b.png"));
-        let pad_files = compiled.icon.as_ref().unwrap().pad_files.clone();
-        assert_eq!(pad_files, ["AppIcon60x60", "AppIcon76x76"]);
+        let icon = compiled.icon.as_ref().unwrap();
+        assert_eq!(icon.files_for_all, ["AppIcon60x60"]);
         assert_eq!(
             drawn(&compiled),
             [("AppIcon76x76@2x~ipad.png".to_string(), 152)]
