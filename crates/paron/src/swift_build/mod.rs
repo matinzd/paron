@@ -1074,6 +1074,8 @@ mod tests {
         let settings = for_the_phone(&settings);
         assert_eq!(settings["ARCHS[sdk=iphone*]"], "arm64");
         assert!(!settings.contains_key("ARCHS"));
+        assert_eq!(settings["CLANG_MODULE_CACHE_PATH[sdk=iphone*]"], "");
+        assert!(!settings.contains_key("CLANG_MODULE_CACHE_PATH"));
         assert_eq!(settings["DISABLE_TASK_SANDBOXING"], "YES");
     }
 
