@@ -10,8 +10,8 @@ use super::schemas::{self, Schema};
 use super::system_types::SystemType;
 use super::types::{Kind, Shape, ValueType, decimal, integer, is_nested, metadata};
 use super::{
-    Problem, Target, content_types, defaults, display, measurements, names, not_generic, protocols,
-    summary, unsupported, wrong,
+    Problem, Target, content_types, defaults, display, execution_targets, measurements, names,
+    not_generic, protocols, summary, unsupported, wrong,
 };
 
 /// The sentence with the parameters, if the code has one.
@@ -122,6 +122,7 @@ pub(super) fn describe<'a>(
     if let Some(text) = display::description(it, "description")? {
         out["descriptionMetadata"] = text;
     }
+    execution_targets::add(&mut out, it)?;
     add_result(&mut out, it, known)?;
     Ok((identifier, out))
 }

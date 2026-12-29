@@ -334,6 +334,10 @@ impl<'a> Constant<'a> {
         }
     }
 
+    pub(super) fn is_array(self) -> bool {
+        self.kind() == "Array"
+    }
+
     /// The elements of an array or a tuple.
     pub(super) fn elements(self) -> Option<impl Iterator<Item = Self>> {
         let is_list = matches!(self.kind(), "Array" | "Tuple");

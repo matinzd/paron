@@ -14,6 +14,7 @@ mod defaults;
 mod display;
 mod entities;
 mod enums;
+mod execution_targets;
 mod intents;
 mod known;
 mod measurements;

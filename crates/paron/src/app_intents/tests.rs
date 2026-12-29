@@ -298,6 +298,7 @@ fn a_mistake_has_the_message_of_apples_tool() {
         ("SchemaTypeErrors", "27.0"),
         ("ShortcutErrors", "18.0"),
         ("SystemErrors", "18.0"),
+        ("TargetErrors", "27.0"),
         ("UnionErrors", "27.0"),
         ("ValueErrors", "27.0"),
         ("Modules/NameErrors", "17.0"),
@@ -315,7 +316,17 @@ fn a_mistake_has_the_message_of_apples_tool() {
         // The names of parts of Apple's tool follow in one message.
         let mut apples: Vec<_> = messages
             .lines()
-            .map(|it| it.split(": functionCall").next().unwrap())
+            .map(|it| {
+                let parts = [
+                    ": functionCall",
+                    ": initCall",
+                    ": builder",
+                    ": tuple",
+                    ": enum(",
+                ];
+                let ends = parts.iter().filter_map(|part| it.find(part));
+                &it[..ends.min().unwrap_or(it.len())]
+            })
             // The line before says what is wrong with the values.
             .filter(|it| !it.contains("Unable to extract default enum case values"))
             .collect();
