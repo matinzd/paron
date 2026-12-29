@@ -1653,7 +1653,10 @@ mod tests {
         Plist::Dict(PlistDict::from_entries(entries.into_iter().collect()))
     }
 
-    /// `cases.tsv` has the calls of `actool` from Xcode 27.2 and what it wrote.
+    /// `cases.tsv` has the calls of `actool` from Xcode 27.2, without the options for the output and
+    /// the catalogue, which this test adds too. It also has the files that `actool` wrote, and the
+    /// names of the icons in `Assets.car`, which are the `MultiSized Image`s of `assetutil --info`.
+    /// The other names there are parts of these icons.
     #[test]
     fn alternate_icons_are_as_with_actool() {
         let out = folder("alternate_icons");
