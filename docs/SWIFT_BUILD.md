@@ -105,11 +105,29 @@ This is where Swift Build helps most.
   Mac, `/bin/sh` is `bash`, and on Ubuntu it is `dash`: `paron` runs a script of a project that
   names `/bin/sh` with `bash`, as on a Mac. The `bash` of Linux is newer, and two forms that work on
   a Mac stop a script there: `source lib.sh` for a file in the current folder (write
-  `source ./lib.sh`), and, after `set -e`, `((k++))` when `k` is 0 (write `k=$((k+1))`). A file that
-  such a script starts has the shell of its
-  own first line, and the script of a build rule still has the `/bin/sh` of Linux. A script can call
-  the tools of `paron` by their names, also with `xcrun`. One that calls a program of a Mac by its
-  full path, such as `/usr/libexec/PlistBuddy`, stops the build.
+  `source ./lib.sh`), and, after `set -e`, `((k++))` when `k` is 0 (write `k=$((k+1))`).
+
+  A script can call the tools of `paron` by their names, also with `xcrun`, and by the path that they
+  have on a Mac, such as `/usr/bin/codesign`. Linux does not have these paths, and `paron` does not
+  write into `/usr/bin`. It gives each `bash` of a build a file with functions that have such names
+  ([`mac-paths.sh`](../crates/paron/src/swift_build/mac-paths.sh), in the variable `BASH_ENV`). Two more
+  are in it: `/bin/sh`, and `/bin/cp`, which takes the options `-X` and `-c` of a Mac. The functions
+  work only when `bash` itself starts the call: not after `exec`, `command`, `env`, `xargs` or
+  `find -exec`, not for a check such as `[ -x /usr/bin/xcrun ]`, and not in a script whose own first
+  line names another shell than `bash`.
+
+  `bash` has such functions only without `--posix`. So a script for `/bin/sh` that has one of these
+  paths in it runs without. `paron` looks in the text of the script phase, or of the file or the text
+  after `-c` that `/bin/sh` starts. It does not find a path in a file that the script reads
+  (`. ./sign.sh`), in the input of `/bin/sh`, or in a file after an option with a value
+  (`/bin/sh -o pipefail file`). In a script without `--posix`, these forms are not as on a Mac:
+  * `echo x > $OUT` stops when the path in `OUT` has a space. Write `"$OUT"`.
+  * After `. file`, `exec < file` or `: > file` with an error, the script goes on.
+  * `echo` takes `-n`, `-e` and `-E` as options, and a Mac prints them.
+  * In `VAR=x export OTHER`, and the same with `:` or `eval`, `VAR` is lost after the command.
+
+  The script of a build rule still has the `/bin/sh` of Linux. A script that calls a program that
+  `paron` does not have, such as `/usr/libexec/PlistBuddy`, stops the build.
 
 ### The scripts of CocoaPods
 
