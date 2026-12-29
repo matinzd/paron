@@ -7,10 +7,11 @@ use super::constants::{Constant, Property, Type, Wrapper};
 use super::entities::query;
 use super::known::{Known, OPTIONS};
 use super::schemas::{self, Schema};
-use super::types::{Kind, ValueType, decimal, integer, is_nested, metadata};
+use super::system_types::SystemType;
+use super::types::{Kind, Shape, ValueType, decimal, integer, is_nested, metadata};
 use super::{
-    Problem, Target, content_types, defaults, display, names, not_generic, protocols, summary,
-    unsupported, wrong,
+    Problem, Target, content_types, defaults, display, measurements, names, not_generic, protocols,
+    summary, unsupported, wrong,
 };
 
 /// The sentence with the parameters, if the code has one.
@@ -272,10 +273,27 @@ fn parameter(
         capabilities |= defaults::HAS_DEFAULT;
         defaults::add_of_schema(&mut details, of);
     }
+    if let (Kind::System(SystemType::Measurement(kind)), Shape::One) = (of.kind, of.shape) {
+        details.extend(measurements::details(kind));
+    }
     for (label, value) in wrapper.arguments() {
         match label {
             "title" => out["title"] = value.localized()?,
             "description" => out["parameterDescription"] = value.localized()?,
+            "defaultValue" => {
+                let Some(number) = decimal(value) else {
+                    return refuse("the defaultValue");
+                };
+                capabilities |= defaults::HAS_DEFAULT;
+                let number = json!({ "double": { "wrapper": number } });
+                details.insert(defaults::DEFAULT.into(), number);
+            }
+            _ if let Kind::System(SystemType::Measurement(kind)) = of.kind
+                && let Some((key, value)) =
+                    measurements::argument((kind, of.shape), label, value)? =>
+            {
+                details.insert(key.into(), value);
+            }
             "default" => capabilities |= defaults::add(&mut details, value, of, known)?,
             "inclusiveRange" => add_range(&mut details, value)?,
             "size" => {

@@ -313,11 +313,10 @@ its defaults too. On a Mac, it is Xcode that shows them.
 ## Projects and toolchain
 
 * **Only a part of the App Intents is in `Metadata.appintents`**, which Siri, Shortcuts and Spotlight
-  read. A warning names each thing that they do not find: an intent with a measurement, such as a
-  length, with an `EntityCollection`, an `EntityIdentifier` or an `IntentWidgetFamily`, or with a
-  link to a name such as `exämple.com` as a default value; a `SyncableEntity` or an
-  `OwnershipProvidingEntity`; and an entity as a text or a file for another app
-  ([more](SWIFT_BUILD.md#app-intents)).
+  read. A warning names each thing that they do not find: an intent with an `EntityCollection`, an
+  `EntityIdentifier` or an `IntentWidgetFamily`, or with a link to a name such as `exämple.com` as a
+  default value; a `SyncableEntity` or an `OwnershipProvidingEntity`; and an entity as a text or a
+  file for another app ([more](SWIFT_BUILD.md#app-intents)).
 * **A type is not checked against its schema.** Xcode stops when a type with one of Apple's schemas
   has not all that the schema needs, or has it with another type, and when two types have the same
   schema. `paron` builds the app, and Siri may not use the type.

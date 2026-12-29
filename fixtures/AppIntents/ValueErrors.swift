@@ -99,3 +99,16 @@ struct Nested: AppIntent {
     static let title: LocalizedStringResource = "Nested"
     func perform() async throws -> some ReturnsValue<Set<[String]>> { .result(value: []) }
 }
+
+struct IntentK: AppIntent {
+    static let title: LocalizedStringResource = "IntentK"
+    @Parameter(title: "Value", default: [Measurement(value: 1, unit: .meters)])
+    var value: [Measurement<UnitLength>]
+    func perform() async throws -> some IntentResult { .result() }
+}
+
+struct IntentL: AppIntent {
+    static let title: LocalizedStringResource = "IntentL"
+    @Parameter(title: "Value", default: Set([])) var value: Set<Measurement<UnitLength>>
+    func perform() async throws -> some IntentResult { .result() }
+}

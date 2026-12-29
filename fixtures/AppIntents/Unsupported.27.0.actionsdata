@@ -619,18 +619,18 @@
         },
         {
           "capabilities" : 0,
-          "identifier" : "length",
+          "identifier" : "document",
           "isOptional" : false,
           "title" : {
             "alternatives" : [
 
             ],
-            "key" : "Length"
+            "key" : "Document"
           },
           "valueType" : {
-            "measurement" : {
+            "entity" : {
               "wrapper" : {
-                "unitType" : 1
+                "typeName" : "Document"
               }
             }
           }
@@ -829,9 +829,9 @@
 
               ],
               "valueType" : {
-                "measurement" : {
+                "entity" : {
                   "wrapper" : {
-                    "unitType" : 1
+                    "typeName" : "Document"
                   }
                 }
               }
@@ -841,9 +841,9 @@
             "alternatives" : [
 
             ],
-            "key" : "Length"
+            "key" : "Document"
           },
-          "propertyIdentifier" : "length"
+          "propertyIdentifier" : "document"
         }
       ],
       "queryType" : "Trips",
@@ -867,7 +867,7 @@
         },
         {
           "entityType" : "Trip",
-          "propertyIdentifier" : "length",
+          "propertyIdentifier" : "document",
           "title" : {
             "alternatives" : [
 

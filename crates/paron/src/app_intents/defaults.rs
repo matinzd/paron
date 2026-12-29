@@ -13,7 +13,7 @@ pub(super) const HAS_DEFAULT: u8 = 1;
 /// There is a default value, and the description does not always say which.
 const HAS_OTHER_DEFAULT: u8 = 2;
 
-const DEFAULT: &str = "LNValueTypeSpecificMetadataKeyDefaultValue";
+pub(super) const DEFAULT: &str = "LNValueTypeSpecificMetadataKeyDefaultValue";
 
 /// Add what the description says about the value, and give the capability of the parameter.
 pub(super) fn add(
@@ -46,6 +46,23 @@ pub(super) fn add(
             details.insert(key.into(), unit);
             Some(number)
         }
+        Kind::System(SystemType::Measurement(_)) => match value.elements() {
+            Some(mut elements) => match elements.next() {
+                None => Some(list(vec![])),
+                Some(_) => {
+                    return wrong(
+                        "Expected a literal value in list of literals, but got unrecognized value \
+                         instead",
+                    );
+                }
+            },
+            None => {
+                return wrong(
+                    "Expected either a literal or array of literals, but got unexpected value \
+                     instead",
+                );
+            }
+        },
         Kind::Date | Kind::System(_) | Kind::Entity { .. } => {
             let says_so = match of.kind {
                 Kind::System(it) => it.has_empty_default(),

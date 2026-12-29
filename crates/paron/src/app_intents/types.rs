@@ -123,7 +123,13 @@ impl<'a> ValueType<'a> {
             }
             Kind::Boolean
             | Kind::Date
-            | Kind::System(SystemType::DateParts | SystemType::Placemark | SystemType::File) => {
+            // The first kinds of measurements, such as lengths. The later ones are not here.
+            | Kind::System(
+                SystemType::DateParts
+                | SystemType::Placemark
+                | SystemType::File
+                | SystemType::Measurement(..=7),
+            ) => {
                 vec![self.kind.describe()]
             }
             Kind::Search
