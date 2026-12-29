@@ -88,8 +88,14 @@ This is where Swift Build helps most.
   from more than one project. A product of one project goes into another without more work. The
   messages for a wrong workspace or scheme, and the exit codes, are the ones of Xcode.
 * **Schemes.** `-list` shows the schemes that Xcode shows, with the ones that Xcode makes for a
-  target without a scheme file. The schemes of Swift packages, and of the projects that a project
+  target without a scheme file. The schemes of the packages of an app, and of the projects that a project
   refers to, are not in the list.
+* **A package without a project.** `paron xcodebuild -scheme Kit` in the folder of a `Package.swift`
+  builds the package, as the scripts of Expo do. The schemes are the ones that Xcode makes: one for
+  each library and program and `<package>-Package` for all, or only one with the name of the package
+  when it has one product. Not supported are the tests, a scheme that is a file in `.swiftpm`, and a
+  package that has no library and no program. Each of these stops with an error. A program that is
+  only a target and no product is left out, with a warning. In a build for a device, `paron` signs a dynamic library also when Xcode leaves it without a signature.
 * **Dependencies that no project names.** An app of CocoaPods links `Pods_App.framework` and does
   not say which target makes it. Swift Build finds the target by its product, when it is asked for
   implicit dependencies. A copy of `TwoProjects` without the named dependency, and with a script
@@ -474,7 +480,8 @@ The next build goes on where that one stopped, so `paron` starts it once more, w
 * `paron tools <folder>` writes a toolchain, a folder where `paron` has the names of the tools of
   Xcode. Started by the name of a tool, it takes the arguments of that tool, and stops at one that
   it does not know. Swift Build finds the toolchain by the variable `EXTERNAL_TOOLCHAINS_DIR` and
-  the setting `TOOLCHAINS`, and clang finds the linker by `COMPILER_PATH`.
+  the setting `TOOLCHAINS`, and clang finds the linker by `COMPILER_PATH`. The toolchain has a link
+  to Swift Build, so that a script can build with its `xcodebuild`.
 * `paron xcodebuild build` puts these two in
   `Build/Intermediates.noindex/Paron.build`, adds the settings that Linux needs, starts Swift Build
   and prints its messages. The comments in

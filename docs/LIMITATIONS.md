@@ -324,6 +324,12 @@ Swift Build applies the settings as Xcode does. These are left out, each with a 
 * **Typed allocators**, also as a part of `ENABLE_ENHANCED_SECURITY`, and pointer authentication.
 * **The check of a module** (`ENABLE_MODULE_VERIFIER`).
 
+On Linux there are also no **warnings about documentation comments**, and Paron does not say so. The
+open clang can crash in this check, so `CLANG_WARN_DOCUMENTATION_COMMENTS` is `NO` unless the command
+line sets it. The app is the same. A project that turns the check on with an option for clang, such as
+`-Wdocumentation` or `-Weverything` in `OTHER_CFLAGS` or `WARNING_CFLAGS`, still has it, and clang can
+crash.
+
 A setting on the command line with a condition, such as `NAME[sdk=iphoneos*]=value`, stops the build.
 Xcode takes the condition as a part of the value.
 

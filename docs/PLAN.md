@@ -67,7 +67,6 @@ more than the rest.
   archive again for the App Store or for testers, as an options file says.
 * **CocoaPods.** `-workspace` builds, with the scripts of CocoaPods, and all pods of one app built in
   a trial ([`SWIFT_BUILD.md`](SWIFT_BUILD.md#an-app-with-cocoapods)). That app has to be started again.
-  Aggregate targets have no scheme of their own in `-list`.
 * **React Native.** A new app builds ([`SWIFT_BUILD.md`](SWIFT_BUILD.md#react-native)). Many real ones
   have Swift that uses C++, or a package with a program for a Mac.
 * **An app icon that is not there.** When `ASSETCATALOG_COMPILER_APPICON_NAME` names an icon that

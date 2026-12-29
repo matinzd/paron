@@ -555,16 +555,19 @@ mod tests {
     #[test]
     fn a_project_without_schemes_has_one_for_each_target() {
         let names = |targets: &[(&str, &str)]| {
-            let target = |(name, kind): &(&str, &str)| {
-                format!(
+            let target = |(name, kind): &(&str, &str)| match *kind {
+                "" => format!("{name} = {{ isa = PBXAggregateTarget; name = {name}; }};"),
+                kind => format!(
                     "{name} = {{ isa = PBXNativeTarget; name = {name}; \
                      productType = \"com.apple.product-type.{kind}\"; }};"
-                )
+                ),
             };
+            let listed: Vec<&str> = targets.iter().map(|(name, _)| *name).collect();
+            let listed = listed.join(", ");
             let targets: String = targets.iter().map(target).collect();
             let text = format!(
-                "// !$*UTF8*$!\n{{ objects = {{ P = {{ isa = PBXProject; }}; {targets} }}; \
-                 rootObject = P; }}"
+                "// !$*UTF8*$!\n{{ objects = {{ P = {{ isa = PBXProject; \
+                 targets = ({listed}); }}; {targets} }}; rootObject = P; }}"
             );
             let project = PbxProject::parse(text.as_bytes()).unwrap();
             names_with_targets(Path::new("/nowhere/App.xcodeproj"), &project)
@@ -576,6 +579,7 @@ mod tests {
             ["App", "Kit"]
         );
         assert_eq!(names(&[tests, screens]), ["Screens", "Specs"]);
+        assert_eq!(names(&[("All", ""), tests]), ["All"]);
         let clock = ("Clock", "watchkit2-extension");
         assert_eq!(
             names(&[clock, ("iPad", "tool"), ("Jam", "tool")]),
@@ -590,7 +594,7 @@ mod tests {
         let folder = folder.join("App.xcodeproj");
         let shared = folder.join("xcshareddata/xcschemes");
         std::fs::create_dir_all(&shared).unwrap();
-        let text = "{ objects = { P = {isa = PBXProject; }; T = {isa = PBXNativeTarget; \
+        let text = "{ objects = { P = {isa = PBXProject; targets = (T); }; T = {isa = PBXNativeTarget; \
                     name = Helper; productType = \"com.apple.product-type.framework\"; }; }; \
                     rootObject = P; }";
         let project = PbxProject::parse(text.as_bytes()).unwrap();
