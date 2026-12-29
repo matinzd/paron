@@ -631,11 +631,13 @@ impl<'a> Writer<'a> {
 
     /// The type of a file: the one that the project gives it, or the one of its name and contents.
     fn type_of(&self, file: &PbxObject, path: &str) -> String {
-        let recorded = file
-            .string("explicitFileType")
-            .or_else(|| file.string("lastKnownFileType"));
-        // CocoaPods writes this one, which Xcode does not know.
-        if let Some(recorded) = recorded.filter(|it| it != "sourcecode.module") {
+        // Xcode goes on to the next one when it does not know a type. CocoaPods writes the first of
+        // these, and the tools of Expo the second.
+        let recorded = ["explicitFileType", "lastKnownFileType"]
+            .into_iter()
+            .filter_map(|key| file.string(key))
+            .find(|it| !["sourcecode.module", "undefined"].contains(&it.as_str()));
+        if let Some(recorded) = recorded {
             return recorded;
         }
         let there = self.paths.get(&file.id).map(|it| on_disk(it));
@@ -2391,6 +2393,36 @@ mod tests {
         assert_eq!(warnings.len(), 2, "{warnings:?}");
         assert!(warnings[0].starts_with("'Old' is for watchOS"));
         assert!(warnings[1].starts_with("'New' is for watchOS"));
+    }
+
+    /// The tools of Expo write such files. Recorded with `xcodebuild -dumpPIF`.
+    #[test]
+    fn an_undefined_type_is_no_type() {
+        let project = project_with(
+            "undefined",
+            r#"P = {isa = PBXProject; mainGroup = G; targets = (); buildConfigurationList = L; };
+            G = {isa = PBXGroup; children = (A, B, C, D, E); sourceTree = "<group>"; };
+            A = {isa = PBXFileReference; explicitFileType = undefined; lastKnownFileType = sourcecode.swift; path = a.swift; sourceTree = "<group>"; };
+            B = {isa = PBXFileReference; explicitFileType = undefined; lastKnownFileType = text; path = b.swift; sourceTree = "<group>"; };
+            C = {isa = PBXFileReference; explicitFileType = sourcecode.swift; lastKnownFileType = undefined; path = c.m; sourceTree = "<group>"; };
+            D = {isa = PBXFileReference; explicitFileType = undefined; lastKnownFileType = undefined; path = d.xcassets; sourceTree = "<group>"; };
+            E = {isa = PBXFileReference; explicitFileType = undefined; lastKnownFileType = undefined; path = e.zzz; sourceTree = "<group>"; };
+            L = {isa = XCConfigurationList; buildConfigurations = (C1); };
+            C1 = {isa = XCBuildConfiguration; name = Debug; buildSettings = {}; };"#,
+            &[],
+        );
+        let description = read(&project, None, &Scope::default()).unwrap();
+        let described = projects(&description.objects).into_values().next().unwrap();
+        let files = described["groupTree"]["children"].as_array().unwrap();
+        let types: Vec<_> = files.iter().map(|it| &it["fileType"]).collect();
+        let expected = [
+            "sourcecode.swift",
+            "text",
+            "sourcecode.swift",
+            "folder.assetcatalog",
+            "file",
+        ];
+        assert_eq!(types, expected);
     }
 
     #[test]
