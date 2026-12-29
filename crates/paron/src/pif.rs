@@ -1133,11 +1133,9 @@ impl<'a> Writer<'a> {
         }
         let package = product.string("package");
         let package = package.and_then(|it| self.object(&it).ok());
-        let package = package.map(|it| packages::identity_of(it, &self.directory));
-        self.packages.product(
-            &text(product, "productName"),
-            package.transpose()?.as_deref(),
-        )
+        let package = package.and_then(|it| packages::identity_of(it, &self.directory));
+        self.packages
+            .product(&text(product, "productName"), package.as_deref())
     }
 
     /// The files that a target has from folders, by the phase that they belong in.

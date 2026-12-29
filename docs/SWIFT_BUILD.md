@@ -261,7 +261,9 @@ These do not run, with a warning:
 `SwiftBuild/Packages` it writes the same targets, files and settings as Xcode, except a few that
 only the package manager has and the oldest tvOS. So `paron` only writes a package that depends on
 the ones of the project, and lets the package manager do the rest: get the packages, choose the
-versions and describe them. It takes the versions from the `Package.resolved` of the project.
+versions and describe them. It takes the versions from the `Package.resolved` of the project. As in
+Xcode, only the packages that the project lists count, and not an old entry that it still has. A
+target finds a product by its name, also when its entry names another package.
 
 Two apps from other people run in the simulator: HotProspects of
 [HackingWithSwift](https://github.com/twostraws/HackingWithSwift), which gets a package with

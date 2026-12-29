@@ -82,29 +82,23 @@ impl Packages {
         projects.filter_map(|it| Some(it["signature"].as_str()?.to_string()))
     }
 
-    /// The target that makes the product `name` of a package. A project does not say which
-    /// package it is when that one is in the workspace.
+    /// The target that makes the product `name` of a package. As in Xcode, it does not matter which
+    /// package the project names for it. But when more than one has such a product, Xcode takes one
+    /// of them by chance, and paron takes the named one.
     pub(super) fn product(&self, name: &str, package: Option<&str>) -> Result<String, String> {
         let end = format!("_{name}.{name}");
         let guids = self.objects.iter().filter_map(|it| {
             let guid = it["contents"]["guid"].as_str()?;
-            let found = guid
+            let package = guid
                 .strip_prefix("PACKAGE-PRODUCT:")?
                 .strip_suffix(end.as_str())?;
-            package
-                .is_none_or(|it| it == found)
-                .then(|| guid.to_string())
+            Some((package, guid))
         });
-        let found: Vec<String> = guids.collect();
-        match found.as_slice() {
-            [guid] => Ok(guid.clone()),
-            [] => {
-                let place = package.map_or_else(
-                    || "no package has".to_string(),
-                    |it| format!("the package {it} does not have"),
-                );
-                Err(format!("{place} the product {name}"))
-            }
+        let found: Vec<_> = guids.collect();
+        let named = found.iter().find(|(it, _)| Some(*it) == package);
+        match (named, found.as_slice()) {
+            (Some((_, guid)), _) | (None, [(_, guid)]) => Ok(guid.to_string()),
+            (None, []) => Err(format!("no package has the product {name}")),
             _ => Err(format!("more than one package has the product {name}")),
         }
     }
@@ -123,13 +117,13 @@ fn local_folder(reference: &PbxObject, directory: &Path) -> Result<PathBuf, Stri
     fs::canonicalize(&folder).map_err(|error| format!("{}: {error}", folder.display()))
 }
 
-/// The name of the package that a project refers to.
-pub(super) fn identity_of(reference: &PbxObject, directory: &Path) -> Result<String, String> {
+/// The name of the package that a project refers to, unless its folder is missing.
+pub(super) fn identity_of(reference: &PbxObject, directory: &Path) -> Option<String> {
     if reference.isa == "XCLocalSwiftPackageReference" {
-        let folder = local_folder(reference, directory)?;
-        return Ok(identity(&folder.to_string_lossy()));
+        let folder = local_folder(reference, directory).ok()?;
+        return Some(identity(&folder.to_string_lossy()));
     }
-    Ok(identity(&text(reference, "repositoryURL")))
+    Some(identity(&text(reference, "repositoryURL")))
 }
 
 fn refuse_traits(reference: &PbxObject, package: &str) -> Result<(), String> {
@@ -206,11 +200,15 @@ pub(super) fn manifest(members: &[Member], folders: &[PathBuf]) -> Result<String
     for member in members {
         local.extend(folders_in(member));
         let project = &member.project;
-        for reference in project.objects_of_type("XCLocalSwiftPackageReference") {
-            refuse_traits(reference, &text(reference, "relativePath"))?;
-            local.push(local_folder(reference, &member.directory())?);
-        }
-        for reference in project.objects_of_type("XCRemoteSwiftPackageReference") {
+        // A project can still have a reference that it does not list any more. Xcode ignores it.
+        let listed = project.project().map(|it| it.ids("packageReferences"));
+        let listed = listed.into_iter().flatten();
+        for reference in listed.filter_map(|it| project.object(it)) {
+            if reference.isa == "XCLocalSwiftPackageReference" {
+                refuse_traits(reference, &text(reference, "relativePath"))?;
+                local.push(local_folder(reference, &member.directory())?);
+                continue;
+            }
             let url = text(reference, "repositoryURL");
             let line = format!(".package(url: {url:?}, {})", requirement(reference)?);
             let first = all.entry(identity(&url)).or_insert_with(|| line.clone());
@@ -317,17 +315,22 @@ mod tests {
             "{kind = revision; revision = abc; }",
         ];
         let mut objects = String::new();
+        let mut listed = "L, Z, N".to_string();
         for (index, rule) in rules.iter().enumerate() {
+            listed = format!("R{index}, {listed}");
             objects += &format!(
                 "R{index} = {{isa = XCRemoteSwiftPackageReference; \
                  repositoryURL = \"https://example.com/p{index}.git\"; requirement = {rule}; }};"
             );
         }
         let text = format!(
-            "{{ objects = {{ P = {{isa = PBXProject; mainGroup = G; }}; {objects}
+            "{{ objects = {{ P = {{isa = PBXProject; mainGroup = G; packageReferences = ({listed}); }};
+             {objects}
              G = {{isa = PBXGroup; children = (F); sourceTree = \"<group>\"; }};
              F = {{isa = PBXFileReference; path = Near; sourceTree = \"<group>\"; }};
              L = {{isa = XCLocalSwiftPackageReference; relativePath = Own; }};
+             O1 = {{isa = XCLocalSwiftPackageReference; relativePath = Missing; }};
+             O2 = {{isa = XCRemoteSwiftPackageReference; repositoryURL = \"https://example.com/old\"; }};
              Z = {{isa = XCRemoteSwiftPackageReference; repositoryURL = \"https://example.com/P0\";
                  requirement = {{kind = branch; branch = second; }}; }};
              N = {{isa = XCRemoteSwiftPackageReference; repositoryURL = \"git@example.com:a/near.git\";
@@ -360,5 +363,34 @@ mod tests {
             .filter_map(|it| it.trim().strip_suffix(','))
             .collect();
         assert_eq!(found, expected);
+    }
+    #[test]
+    fn a_product_is_found_by_its_name_first() {
+        let object = |guid: &str| json!({"contents": {"guid": format!("PACKAGE-PRODUCT:{guid}")}});
+        let packages = Packages {
+            objects: ["a_One.One", "a_Two.Two", "b_Two.Two"].map(object).to_vec(),
+            ..Packages::default()
+        };
+        for (name, package, expected) in [
+            ("One", None, Ok("PACKAGE-PRODUCT:a_One.One")),
+            ("One", Some("a"), Ok("PACKAGE-PRODUCT:a_One.One")),
+            // The package that the project names is another one, or is not there any more.
+            ("One", Some("b"), Ok("PACKAGE-PRODUCT:a_One.One")),
+            ("Two", Some("b"), Ok("PACKAGE-PRODUCT:b_Two.Two")),
+            (
+                "Two",
+                Some("c"),
+                Err("more than one package has the product Two"),
+            ),
+            (
+                "Two",
+                None,
+                Err("more than one package has the product Two"),
+            ),
+            ("Three", Some("a"), Err("no package has the product Three")),
+        ] {
+            let found = packages.product(name, package);
+            assert_eq!(found.as_deref().map_err(String::as_str), expected);
+        }
     }
 }
