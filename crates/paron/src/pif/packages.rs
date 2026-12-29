@@ -327,7 +327,7 @@ let dependencies: [Target.Dependency] = []
 #elseif os(macOS) || os( OSX )
   #if os(iOS) || os(Linux)
 import Darwin.C
-#elseif canImport(Darwin)
+#elseif canImport(Darwin) || canImport(Glibc) || canImport(AppKit)
 import Darwin
 let text = \"os(Linux)\"
 ";
@@ -337,7 +337,7 @@ let dependencies: [Target.Dependency] = []
 #elseif true || true
   #if false || false
 import Glibc
-#elseif canImport(Darwin)
+#elseif true || false || canImport(AppKit)
 import Glibc
 let text = \"os(Linux)\"
 ";

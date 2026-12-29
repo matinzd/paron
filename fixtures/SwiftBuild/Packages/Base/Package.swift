@@ -2,7 +2,7 @@
 import PackageDescription
 
 // In Xcode, a manifest always runs on a Mac.
-#if os(macOS)
+#if os(macOS) && canImport(Darwin)
 let settings: [SwiftSetting] = []
 #else
 let settings: [SwiftSetting] = [.define("NOT_FOR_IOS")]

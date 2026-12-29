@@ -11,6 +11,10 @@ if [ "$1" != -vfsoverlay ]; then
     exit 1
 fi
 manifest=$(sed -n 's/.*"external-contents":"\([^"]*\)".*/\1/p' "$2" | sed 's|\\/|/|g')
+if [ ! -f "$manifest" ]; then
+    echo "error: $0: $2 names no manifest" >&2
+    exit 1
+fi
 
 # The lines stay where they are, for the messages of the compiler. The C library has another name
 # on Linux.
@@ -18,6 +22,8 @@ sed -E '
     /^[[:space:]]*#(else)?if/ {
         s/os\([[:space:]]*(macOS|OSX)[[:space:]]*\)/true/g
         s/os\([^)]*\)/false/g
+        s/canImport\([[:space:]]*Darwin[[:space:]]*\)/true/g
+        s/canImport\([[:space:]]*(Glibc|Musl)[[:space:]]*\)/false/g
     }
     /^[[:space:]]*import Darwin/ s/Darwin(\.C)?/Glibc/
 ' "$manifest" > "$manifest.new"
