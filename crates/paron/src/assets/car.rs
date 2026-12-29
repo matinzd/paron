@@ -307,6 +307,19 @@ fn be32(data: &[u8], offset: usize) -> Result<u32, String> {
     Ok(u32::from_be_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
 }
 
+/// The names of what is in a catalogue.
+#[cfg(test)]
+pub(crate) fn names(data: &[u8]) -> Vec<String> {
+    let car = Car::parse(data).unwrap();
+    let names = car.tree_of(data, "FACETKEYS").unwrap();
+    let leaf = car.leaf(data, names.child as usize).unwrap();
+    let names = leaf.indices.iter().map(|(_, key)| {
+        let name = car.block_of(data, *key as usize).to_vec();
+        String::from_utf8(name).unwrap()
+    });
+    names.collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
