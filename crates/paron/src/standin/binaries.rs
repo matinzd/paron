@@ -205,10 +205,18 @@ fn run_by_name(args: &[String], sdkroot: Option<&str>) -> Result<i32> {
         }
         lookup => lookup?,
     };
-    // As with Apple's, an empty name is none.
-    let named = [lookup.sdk, sdkroot].into_iter().flatten();
-    let named = named.into_iter().find(|name| !name.is_empty());
-    let sdk = named.and_then(|name| sdk_named(name, sdkroot));
+    let sdkroot = sdkroot.filter(|it| !it.is_empty());
+    let named = match lookup.sdk {
+        // For Apple's tool, this is the SDK that it has without a build.
+        Some("") => Some("macosx"),
+        other => other.or(sdkroot),
+    };
+    let sdk = named.and_then(|name| {
+        sdk_named(name, sdkroot, |is_simulator| match is_simulator {
+            true => IosSdk::discover_simulator(None),
+            false => IosSdk::discover(None),
+        })
+    });
     if let (None, Some(name)) = (&sdk, named.or(lookup.shown.map(|_| "macosx"))) {
         eprintln!(
             "xcrun: error: SDK \"{name}\" cannot be located. paron has the SDKs iphoneos and \
@@ -255,8 +263,13 @@ fn run_by_name(args: &[String], sdkroot: Option<&str>) -> Result<i32> {
 }
 
 /// The SDK that `xcrun --sdk` names: `iphoneos`, `iphoneos27.2` or a path. In a build, `sdkroot` is
-/// the one that the build uses.
-fn sdk_named(name: &str, sdkroot: Option<&str>) -> Option<IosSdk> {
+/// the one that the build uses, and it is taken when it fits the name. `installed` has the others,
+/// by whether they are for the simulator.
+fn sdk_named(
+    name: &str,
+    sdkroot: Option<&str>,
+    installed: impl Fn(bool) -> Option<IosSdk>,
+) -> Option<IosSdk> {
     let (is_simulator, version) = match name.strip_prefix("iphonesimulator") {
         Some(version) => (true, version),
         None => match name.strip_prefix("iphoneos") {
@@ -264,13 +277,15 @@ fn sdk_named(name: &str, sdkroot: Option<&str>) -> Option<IosSdk> {
             None => return IosSdk::open(Path::new(name)),
         },
     };
+    let fits = |sdk: &IosSdk| {
+        // The variable can also have the SDK of another system.
+        sdk.name.contains("iOS")
+            && sdk.simulator == is_simulator
+            && (version.is_empty() || version == sdk.version)
+    };
     let of_build = sdkroot.map(Path::new).and_then(IosSdk::open);
-    let of_build = of_build.filter(|sdk| sdk.simulator == is_simulator);
-    let sdk = of_build.or_else(|| match is_simulator {
-        true => IosSdk::discover_simulator(None),
-        false => IosSdk::discover(None),
-    });
-    sdk.filter(|sdk| version.is_empty() || version == sdk.version)
+    let of_build = of_build.filter(fits);
+    of_build.or_else(|| installed(is_simulator).filter(fits))
 }
 
 /// `copypng <options> <picture> <copy>`. The options make the file smaller, and iOS also
@@ -767,6 +782,8 @@ fn join(args: &[String]) -> Result<i32> {
 
 #[cfg(test)]
 mod tests {
+    use std::os::unix::fs::PermissionsExt;
+
     use super::*;
 
     /// An empty folder for one test.
@@ -1222,7 +1239,6 @@ mod tests {
             (&["--sdk", "iphonesimulator"], &simulator, &simulator),
             (&["-sdk", "iphoneos27.2"], &device, &device),
             (&["--sdk", &device], &simulator, &device),
-            (&["--sdk", ""], &device, &device),
         ] {
             let args = [strings(options), has(expected).to_vec()].concat();
             let status = run_by_name(&args, Some(sdkroot)).unwrap();
@@ -1246,8 +1262,30 @@ mod tests {
         assert_eq!(Lookup::parse(&args).unwrap(), expected);
         assert_eq!(run_by_name(&args, Some(&device)).unwrap(), 0);
 
-        // One that is not there does not become another one.
-        for name in ["iphoneos26.5", "macosx", "nosuch"] {
+        // The SDK of the build is not taken for another system, platform or version.
+        let mac = sdk("MacOSX", "macOS 27.2");
+        let older = sdk("Older", "iOS 26.0");
+        let found = |name: &str, sdkroot: &str| {
+            let installed = |is_simulator| {
+                let root = if is_simulator { &simulator } else { &device };
+                IosSdk::open(Path::new(root))
+            };
+            let sdk = sdk_named(name, Some(sdkroot), installed);
+            sdk.map(|it| it.root.display().to_string())
+        };
+        for (name, sdkroot, expected) in [
+            ("iphoneos", &older, Some(&older)),
+            ("iphoneos27.2", &older, Some(&device)),
+            ("iphoneos", &mac, Some(&device)),
+            ("iphoneos", &simulator, Some(&device)),
+            ("iphonesimulator", &older, Some(&simulator)),
+            ("iphoneos26.5", &older, None),
+        ] {
+            assert_eq!(found(name, sdkroot).as_ref(), expected, "{name} {sdkroot}");
+        }
+
+        // One that is not there does not become another one. Without a name, it is that of macOS.
+        for name in ["iphoneos26.5", "macosx", "nosuch", ""] {
             assert_eq!(
                 run(&["--sdk", name, "--show-sdk-path"], &device).unwrap(),
                 1
@@ -1296,6 +1334,7 @@ mod tests {
             (arm64e, "pointer", 0x8000),
         ];
         fs::write(path("Kit"), fat(&all)).unwrap();
+        fs::set_permissions(path("Kit"), fs::Permissions::from_mode(0o751)).unwrap();
         let lipo = |line: &str| {
             let args = line.split(' ').map(|it| match it.starts_with('@') {
                 true => path(&it[1..]),
@@ -1308,11 +1347,19 @@ mod tests {
         // The other slices keep their alignment.
         lipo("-remove x86_64 -output @two @Kit").unwrap();
         assert_eq!(read("two"), fat(&all[1..]));
+        let mode = fs::metadata(path("two")).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o751);
         // One slice stays a universal file. This is how CocoaPods calls it, with the file itself.
         lipo("@two -remove arm64e -output @two").unwrap();
         assert_eq!(read("two"), fat(&all[1..2]));
         lipo("-remove arm64 -remove x86_64 -output @last @Kit").unwrap();
         assert_eq!(read("last"), fat(&[(arm64e, "pointer", 0x4000)]));
+
+        // An older framework for a watch.
+        let watch = [((12, 12, 14), "watch", 0x4000), (arm64, "arm", 0x8000)];
+        fs::write(path("Watch"), fat(&watch)).unwrap();
+        lipo("-remove armv7k -output @newer @Watch").unwrap();
+        assert_eq!(read("newer"), fat(&[(arm64, "arm", 0x4000)]));
 
         fs::write(path("thin"), "arm").unwrap();
         for line in [

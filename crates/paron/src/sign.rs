@@ -1206,12 +1206,13 @@ fn universal(slices: &[(FatSlice<'_>, Vec<u8>)]) -> Vec<u8> {
 /// with Apple's `lipo`, one that is left alone still has the header of a universal binary.
 pub(crate) fn without_architectures(data: &[u8], names: &[&str]) -> io::Result<Vec<u8>> {
     // `mach/machine.h`. The upper 8 bits of the second number are something else.
-    const PROCESSORS: [(&str, u32, u32); 9] = [
+    const PROCESSORS: [(&str, u32, u32); 10] = [
         ("arm64", CPU_TYPE_ARM64, 0),
         ("arm64e", CPU_TYPE_ARM64, 2),
         ("arm64_32", 0x0200_000c, 1),
         ("armv6", 12, 6),
         ("armv7", 12, 9),
+        ("armv7k", 12, 12),
         ("armv7s", 12, 11),
         ("i386", 7, 3),
         ("x86_64", CPU_TYPE_X86_64, 3),
