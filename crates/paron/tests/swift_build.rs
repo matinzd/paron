@@ -547,6 +547,38 @@ fn cxx_builds_when_each_warning_is_an_error() {
     std::fs::remove_dir_all(&out).unwrap();
 }
 
+/// A view of Expo is like this. The comments are long, because clang only crashes when it reads
+/// outside of its memory. That depends on the computer: with this length it crashed on Linux.
+#[test]
+fn a_method_in_an_included_file_does_not_stop_clang() {
+    if !is_ready() {
+        return;
+    }
+    let out = temporary("comments");
+    let project = out.join("HelloIOSObjC");
+    copy_example("HelloIOSObjC", &project);
+    let settings = project.join("HelloIOSObjC.xcodeproj/project.pbxproj");
+    let text = std::fs::read_to_string(&settings).unwrap();
+    let name = "PRODUCT_NAME =";
+    assert!(text.contains(name));
+    let warning = format!("CLANG_WARN_DOCUMENTATION_COMMENTS = YES; {name}");
+    std::fs::write(&settings, text.replace(name, &warning)).unwrap();
+    let source = project.join("Sources/main.m");
+    let words = "word ".repeat(20_000);
+    let text = std::fs::read_to_string(&source).unwrap();
+    let text = format!(
+        "/** {words} */\n{text}\n@interface Shared : NSObject\n@end\n@implementation Shared\n\
+         - (void)own {{}}\n#include \"Shared.h\"\n@end\n/** Beside nothing. */\n"
+    );
+    std::fs::write(&source, text).unwrap();
+    let method = format!("// {words}\n- (void)shared {{}}\n");
+    std::fs::write(project.join("Sources/Shared.h"), method).unwrap();
+
+    let output = build(&project, "HelloIOSObjC", &out.join("made"));
+    assert!(output.status.success(), "{output:?}");
+    std::fs::remove_dir_all(&out).unwrap();
+}
+
 /// The interface of the module has a class of C++.
 #[test]
 fn a_module_for_distribution_can_have_types_of_cxx() {

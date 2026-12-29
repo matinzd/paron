@@ -447,6 +447,12 @@ fn settings(command_line: &Settings, caches: &Path) -> Settings {
     ]
     .map(|(name, value)| (name.to_string(), value.to_string()))
     .into();
+    // This only warns about comments, and the open clang can crash in it. It looks for the comments
+    // of a method in the file of the `@implementation`, also when the method is in an included one.
+    if cfg!(not(target_os = "macos")) {
+        let name = "CLANG_WARN_DOCUMENTATION_COMMENTS";
+        settings.insert(name.to_string(), "NO".to_string());
+    }
     settings.extend(command_line.clone());
     let toolchains = settings.entry("TOOLCHAINS".into()).or_default();
     *toolchains = format!("{} {toolchains} $(inherited)", crate::standin::TOOLCHAIN);
@@ -1141,6 +1147,16 @@ mod tests {
                  -fmodules-cache-path=/cache/modules/implicit --end-no-unused-arguments"
             );
         }
+    }
+
+    #[test]
+    fn only_the_open_clang_does_not_check_comments() {
+        let name = "CLANG_WARN_DOCUMENTATION_COMMENTS".to_string();
+        let without = settings(&Settings::new(), Path::new("/cache"));
+        let value = (!cfg!(target_os = "macos")).then_some("NO");
+        assert_eq!(without.get(&name).map(String::as_str), value);
+        let own = Settings::from([(name.clone(), "YES".to_string())]);
+        assert_eq!(settings(&own, Path::new("/cache"))[&name], "YES");
     }
 
     #[test]
