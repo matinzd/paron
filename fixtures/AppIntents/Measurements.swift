@@ -34,6 +34,18 @@ struct WithUnits: AppIntent {
     func perform() async throws -> some ReturnsValue<[Measurement<UnitAngle>]> { .result(value: []) }
 }
 
+// A list or a set has the name of the unit, and one value has its symbol.
+struct WithUnitsOfLists: AppIntent {
+    static let title: LocalizedStringResource = "With units of lists"
+    @Parameter(title: "A", unit: .feet) var list: [Measurement<UnitLength>]
+    @Parameter(title: "B", defaultUnit: .watts) var first: [Measurement<UnitPower>]
+    @Parameter(title: "C", defaultUnit: .ouncesTroy) var set: Set<Measurement<UnitMass>>
+    @Parameter(title: "D", unit: .meters) var optionalList: [Measurement<UnitLength>]?
+    @Parameter(title: "E", unit: .pounds) var pounds: [Measurement<UnitMass>]
+    @Parameter(title: "F", unit: .feet) var optional: Measurement<UnitLength>?
+    func perform() async throws -> some IntentResult { .result() }
+}
+
 struct WithNumbers: AppIntent {
     static let title: LocalizedStringResource = "With numbers"
     @Parameter(title: "A", defaultValue: 5) var whole: Measurement<UnitLength>

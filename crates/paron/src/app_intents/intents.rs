@@ -289,7 +289,8 @@ fn parameter(
                 details.insert(defaults::DEFAULT.into(), number);
             }
             _ if let Kind::System(SystemType::Measurement(kind)) = of.kind
-                && let Some((key, value)) = measurements::argument(kind, label, value)? =>
+                && let Some((key, value)) =
+                    measurements::argument((kind, of.shape), label, value)? =>
             {
                 details.insert(key.into(), value);
             }
