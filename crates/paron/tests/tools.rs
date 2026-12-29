@@ -54,6 +54,15 @@ fn has_linker() -> bool {
         || on_path.is_ok_and(|it| !String::from_utf8_lossy(&it.stdout).contains("swiftlang"))
 }
 
+fn as_in_a_build(command: &mut Command) -> &mut Command {
+    command
+        .env("SDKROOT", "/iPhoneOS.sdk")
+        .env("TOOLCHAINS", "paron.tools")
+        .env("XCODE_ONLY_EXTRA_PLATFORM_FOLDERS", "YES")
+        // On a new Mac, Apple's `xcrun` has nothing in its cache.
+        .env("xcrun_nocache", "1")
+}
+
 /// Without an SDK, or with the one of macOS, a script wants a program for this computer. That needs
 /// neither an SDK nor a linker.
 #[test]
@@ -76,8 +85,9 @@ fn a_script_without_an_sdk_gets_the_compiler_of_the_computer() {
     // In a build, the variable has the SDK of the app, for which no program runs here.
     let mut variables = Command::new(bin.join("xcrun"));
     variables.args(["--sdk", "macosx", "env"]);
-    let variables = output(variables.env("SDKROOT", "/iPhoneOS.sdk"));
+    let variables = output(as_in_a_build(&mut variables));
     assert!(!variables.contains("iPhoneOS.sdk"), "{variables}");
+    assert!(!variables.contains("PLATFORM_FOLDERS"), "{variables}");
     // A Mac has the SDK of macOS, and the open compiler needs it.
     let on_a_mac = cfg!(target_os = "macos");
     assert_eq!(variables.contains("SDKROOT="), on_a_mac, "{variables}");
@@ -91,9 +101,7 @@ fn a_script_links_a_program_for_this_mac() {
     fs::write(work.join("a.c"), "int main(void) { return 0; }").unwrap();
     let mut compile = Command::new(bin.join("xcrun"));
     compile.args(["--sdk", "macosx", "cc", "a.c", "-o", "a", "-B"]);
-    // As in a build.
-    compile.arg(&bin).env("TOOLCHAINS", "paron.tools");
-    output(compile.current_dir(&work).env("SDKROOT", "/iPhoneOS.sdk"));
+    output(as_in_a_build(compile.arg(&bin)).current_dir(&work));
     output(&mut Command::new(work.join("a")));
 }
 

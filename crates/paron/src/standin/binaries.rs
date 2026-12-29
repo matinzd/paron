@@ -316,8 +316,18 @@ fn run_by_name(args: &[String], sdkroot: Option<&str>) -> Result<i32> {
         // In a build, this has the SDK of the app.
         command.env_remove("SDKROOT");
     }
+    if is_for_the_computer {
+        without_own_platforms(&mut command);
+    }
     let status = command.status()?;
     Ok(status.code().unwrap_or(1))
+}
+
+fn without_own_platforms(command: &mut Command) -> &mut Command {
+    for name in crate::swift_build::OWN_PLATFORMS {
+        command.env_remove(name);
+    }
+    command
 }
 
 /// The SDK of macOS, which only a Mac has and needs: the open compiler finds no headers without it.
@@ -326,7 +336,8 @@ fn sdk_of_this_mac() -> Option<IosSdk> {
         return None;
     }
     let mut xcrun = Command::new("/usr/bin/xcrun");
-    let answer = xcrun.args(["--sdk", "macosx", "--show-sdk-path"]).output();
+    xcrun.args(["--sdk", "macosx", "--show-sdk-path"]);
+    let answer = without_own_platforms(&mut xcrun).output();
     let path = String::from_utf8(answer.ok()?.stdout).ok()?;
     IosSdk::open(Path::new(path.trim()))
 }
@@ -684,7 +695,8 @@ fn link(args: &[String]) -> Result<i32> {
     let args = with_response_files(args)?;
     let platform = args.windows(2).find(|it| it[0] == "-platform_version");
     if cfg!(target_os = "macos") && platform.is_some_and(|it| it[1] == "macos") {
-        let status = Command::new("/usr/bin/ld").args(args).status()?;
+        let mut linker = Command::new("/usr/bin/ld");
+        let status = without_own_platforms(linker.args(args)).status()?;
         return Ok(status.code().unwrap_or(1));
     }
     if args.iter().any(|arg| arg == "-r") {
