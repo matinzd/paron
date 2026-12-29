@@ -33,6 +33,10 @@ pub(super) const TOOLS: &[&str] = &[
     "xcrun",
 ];
 
+/// The compilers that `xcrun` finds for an SDK, in `usr/compilers` of the toolchain. A script can
+/// keep the path and call it later, as the one that sets up glog for React Native does.
+pub(super) const COMPILERS: &[&str] = &["c++", "cc", "clang", "clang++"];
+
 /// Do what the tool does, and return the exit status.
 pub(super) fn run(tool: &str, args: &[String]) -> Result<i32> {
     match tool {
@@ -131,6 +135,30 @@ fn lipo(args: &[String]) -> Result<i32> {
     fs::write(output, result).map_err(|it| named(output, it))?;
     fs::set_permissions(output, permissions)?;
     Ok(0)
+}
+
+/// `clang <arguments>`, which makes code for Apple's systems, as the one of Xcode does. clang takes
+/// the system and its version from the SDK, which is in `-isysroot` or `SDKROOT`.
+pub(super) fn compile(tool: &str, args: &[String]) -> Result<i32> {
+    let own = std::env::current_exe()?;
+    let toolchain = own.parent().and_then(Path::parent).unwrap_or(Path::new(""));
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let folders = std::env::split_paths(&path).filter(|it| Some(it.as_path()) != own.parent());
+    let path = std::env::join_paths(folders).map_err(Error::other)?;
+    let name = match tool.ends_with("++") {
+        true => "clang++",
+        false => "clang",
+    };
+    let program = crate::doctor::find_program(name, &path)
+        .ok_or_else(|| Error::new(ErrorKind::NotFound, format!("there is no {name}")))?;
+    let status = Command::new(program)
+        // It comes first, so that a target in the arguments is stronger.
+        .arg("--target=arm64-apple-darwin")
+        .args(args)
+        // Where clang looks for the linker, `lipo` and `dsymutil`.
+        .env("COMPILER_PATH", toolchain.join("bin"))
+        .status()?;
+    Ok(status.code().unwrap_or(1))
 }
 
 /// The exit status of Apple's `xcrun` for a call that it cannot read.
@@ -238,8 +266,19 @@ fn run_by_name(args: &[String], sdkroot: Option<&str>) -> Result<i32> {
         return Err(refused("there is no tool to run".to_string()));
     };
     let path = std::env::var_os("PATH").unwrap_or_default();
-    // For `/bin/sh`, this is the path itself.
-    let program = Some(std::env::current_exe()?.with_file_name(tool))
+    let own = std::env::current_exe()?;
+    // Without an SDK, a script wants a program for this computer.
+    let own = match COMPILERS.contains(&tool.as_str()) && sdk.is_some() {
+        true => own
+            .ancestors()
+            .nth(2)
+            .unwrap_or(&own)
+            .join("compilers")
+            .join(tool),
+        // For `/bin/sh`, this is the path itself.
+        false => own.with_file_name(tool),
+    };
+    let program = Some(own)
         .filter(|it| it.is_file())
         .or_else(|| crate::doctor::find_program(tool, &path));
     let Some(program) = program else {
