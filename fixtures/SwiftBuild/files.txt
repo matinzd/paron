@@ -104,6 +104,28 @@ en.lproj/Errors.strings
 en.lproj/Localizable.strings
 en.lproj/Localizable.stringsdict
 
+HelloStickers:
+HelloStickers
+Info.plist
+PkgInfo
+PlugIns/Stickers.appex/Assets.car
+PlugIns/Stickers.appex/Fruit.stickerpack/Apple.png
+PlugIns/Stickers.appex/Fruit.stickerpack/Info.plist
+PlugIns/Stickers.appex/Fruit.stickerpack/Lime.png
+PlugIns/Stickers.appex/Fruit.stickerpack/Orange.png
+PlugIns/Stickers.appex/Info.plist
+PlugIns/Stickers.appex/Stickers
+PlugIns/Stickers.appex/_CodeSignature/CodeResources
+PlugIns/Stickers.appex/iMessage App Icon27x20@2x.png
+PlugIns/Stickers.appex/iMessage App Icon27x20@3x.png
+PlugIns/Stickers.appex/iMessage App Icon32x24@2x.png
+PlugIns/Stickers.appex/iMessage App Icon32x24@3x.png
+PlugIns/Stickers.appex/iMessage App Icon60x45@2x.png
+PlugIns/Stickers.appex/iMessage App Icon60x45@3x.png
+PlugIns/Stickers.appex/iMessage App Icon67x50@2x.png
+PlugIns/Stickers.appex/iMessage App Icon74x55@2x.png
+_CodeSignature/CodeResources
+
 HelloStoryboard:
 AppIcon60x60@2x.png
 Assets.car

@@ -60,6 +60,9 @@ Image sets, sprite atlases, data sets, symbol sets, colour sets and the app icon
   the `CFBundleIcons` entries that `actool` would give. With
   `ASSETCATALOG_COMPILER_STANDALONE_ICON_BEHAVIOR = none`, only `Assets.car` has the icon,
   and with `all` there is a file for each size too.
+* Sticker packs for Messages, with single stickers and sequences of pictures, which become one PNG that
+  moves, and the icon of the pack. The SDK must have the program of such an extension
+  ([more](SDK.md#compare-and-prepare)).
 * An Icon Composer file, `.icon`, as the app icon. `paron` draws its layers as one flat picture of
   1024×1024 pixels, without the glass ([below](#icon-composer-files)).
 

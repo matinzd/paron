@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use crate::formats::plist::{Plist, PlistDict};
 use crate::formats::xmlplist::to_xml;
-use crate::ios::IosSdk;
+use crate::ios::{IosSdk, STICKER_PROGRAM};
 
 /// Make a folder in `cache` with the platform of `sdk`, and return it. The same SDK always has the
 /// same folder, because the path of an SDK is a part of the modules made from it.
@@ -18,7 +18,11 @@ pub fn make(sdk: &IosSdk, cache: &Path) -> Result<PathBuf, String> {
     let build = build_of(&root).unwrap_or_default();
     let info = to_xml(&info(sdk));
     let libraries = libraries_for_tests(&root);
-    let key = format!("{}\n{build}\n{info}\n{libraries:?}", root.display());
+    let program = sticker_program(&root);
+    let key = format!(
+        "{}\n{build}\n{info}\n{libraries:?}\n{program:?}",
+        root.display()
+    );
     let hash = crate::sign::sha256(key.as_bytes());
     let name: String = hash[..8].iter().map(|byte| format!("{byte:02x}")).collect();
     let folder = cache.join(&name);
@@ -28,7 +32,12 @@ pub fn make(sdk: &IosSdk, cache: &Path) -> Result<PathBuf, String> {
     // Another process may make the same folder now, so it gets its name when it is done.
     let unfinished = cache.join(format!("{name}.{}", std::process::id()));
     let _ = fs::remove_dir_all(&unfinished);
-    write(&unfinished, name_of(sdk), &root, &build, &info, &libraries)
+    let linked = Linked {
+        root,
+        libraries,
+        program,
+    };
+    write(&unfinished, name_of(sdk), &linked, &build, &info)
         .map_err(|error| format!("{}: {error}", unfinished.display()))?;
     match fs::rename(&unfinished, &folder) {
         Err(error) if !folder.is_dir() => Err(format!("{}: {error}", folder.display())),
@@ -63,21 +72,40 @@ fn libraries_for_tests(sdk: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
+/// The program of an extension that has only stickers. It is in a prepared SDK, or for an SDK in
+/// Xcode in the folder of the platform.
+pub(super) fn sticker_program(sdk: &Path) -> Option<PathBuf> {
+    let platform = sdk.ancestors().nth(3).unwrap_or(sdk);
+    let places = [sdk, platform].map(|it| it.join(STICKER_PROGRAM));
+    places.into_iter().find(|it| it.is_file())
+}
+
+/// What the folder of a platform has links to.
+struct Linked {
+    root: PathBuf,
+    libraries: Vec<PathBuf>,
+    program: Option<PathBuf>,
+}
+
 fn write(
     folder: &Path,
     name: &str,
-    root: &Path,
+    linked: &Linked,
     build: &str,
     info: &str,
-    libraries: &[PathBuf],
 ) -> std::io::Result<()> {
     let platform = folder.join(format!("{name}.platform"));
     let sdks = platform.join("Developer/SDKs");
     fs::create_dir_all(&sdks)?;
-    std::os::unix::fs::symlink(root, sdks.join(format!("{name}.sdk")))?;
-    for library in libraries {
+    std::os::unix::fs::symlink(&linked.root, sdks.join(format!("{name}.sdk")))?;
+    for library in &linked.libraries {
         let name = library.file_name().unwrap_or_default();
         std::os::unix::fs::symlink(library, platform.join("Developer").join(name))?;
+    }
+    if let Some(program) = &linked.program {
+        let link = platform.join(STICKER_PROGRAM);
+        fs::create_dir_all(link.parent().unwrap_or(&platform))?;
+        std::os::unix::fs::symlink(program, link)?;
     }
     fs::write(platform.join("Info.plist"), info)?;
     let version = dict([("ProductBuildVersion", text(build))]);
@@ -212,6 +240,11 @@ mod tests {
             fs::create_dir_all(&services).unwrap();
             let version = dict([("ProductBuildVersion", text("24B8118"))]);
             fs::write(services.join("SystemVersion.plist"), to_xml(&version)).unwrap();
+            if simulator {
+                let program = root.join(STICKER_PROGRAM);
+                fs::create_dir_all(program.parent().unwrap()).unwrap();
+                fs::write(program, "program").unwrap();
+            }
             IosSdk {
                 root,
                 name: "iOS 27.2".to_string(),
@@ -240,7 +273,12 @@ mod tests {
             value("version.plist", "ProductBuildVersion").unwrap(),
             "24B8118"
         );
-        assert!(device.join("iPhoneOS.platform/Info.plist").is_file());
+        // Swift Build looks for the program of an extension with stickers there.
+        let program = fs::read_to_string(platform.join(STICKER_PROGRAM));
+        assert_eq!(program.unwrap(), "program");
+        let device = device.join("iPhoneOS.platform");
+        assert!(device.join("Info.plist").is_file());
+        assert!(!device.join(STICKER_PROGRAM).exists());
         fs::remove_dir_all(&folder).unwrap();
     }
 

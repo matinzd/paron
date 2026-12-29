@@ -32,6 +32,7 @@ HelloPods
 HelloPods:HelloStaticPods
 HelloRealistic
 HelloResources
+HelloStickers
 HelloStoryboard
 HelloSwiftUI
 HelloiOS

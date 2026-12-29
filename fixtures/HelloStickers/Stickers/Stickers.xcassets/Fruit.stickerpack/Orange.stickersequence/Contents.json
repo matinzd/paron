@@ -1,0 +1,22 @@
+{
+  "info": {
+    "author": "xcode",
+    "version": 1
+  },
+  "properties": {
+    "duration": 10,
+    "duration-type": "fps",
+    "repetitions": 0
+  },
+  "frames": [
+    {
+      "filename": "orange0.png"
+    },
+    {
+      "filename": "orange1.png"
+    },
+    {
+      "filename": "orange2.png"
+    }
+  ]
+}

@@ -17,6 +17,7 @@ use std::io::{Error, ErrorKind, Result};
 use std::path::{Path, PathBuf};
 
 use crate::assets::catalog::{self, AppIcon, Compiled};
+use crate::assets::stickers;
 use crate::assets::symbols;
 use crate::assets::texture_atlas;
 use crate::core_data;
@@ -46,6 +47,7 @@ const FLAGS: &[&str] = &[
     "--print-asset-tag-combinations",
     "--dry-run",
     "--reference-external-strings-file",
+    "--include-sticker-content",
 ];
 
 /// Options with a value.
@@ -84,6 +86,9 @@ const VALUES: &[&str] = &[
     // Text or binary: the system reads both.
     "--serialization-format",
     "--standalone-icon-behavior",
+    "--sticker-pack-identifier-prefix",
+    "--sticker-pack-strings-file",
+    "--stickers-icon-role",
     "--target-device",
     "--widget-background-color",
 ];
@@ -689,6 +694,21 @@ fn assets(call: &Call<'_>) -> Result<()> {
     let behavior = call.value("--standalone-icon-behavior");
     let icon_files = catalog::IconFiles::read(behavior)
         .ok_or_else(|| refused(unknown_icon_behavior(behavior)))?;
+    let role = call.value("--stickers-icon-role");
+    if let Some(other) = role.filter(|it| *it != "extension") {
+        return Err(refused(format!(
+            "--stickers-icon-role {other} is not supported"
+        )));
+    }
+    let strings = call.values.get("--sticker-pack-strings-file");
+    let messages = stickers::Options {
+        has_icon: role.is_some(),
+        pack_prefix: call.has("--include-sticker-content").then(|| {
+            let prefix = call.value("--sticker-pack-identifier-prefix");
+            prefix.unwrap_or_default()
+        }),
+        strings: strings.map_or(&[][..], Vec::as_slice),
+    };
     let options = catalog::Options {
         app_icon: call.value("--app-icon"),
         accent_color: call.value("--accent-color"),
@@ -696,6 +716,7 @@ fn assets(call: &Call<'_>) -> Result<()> {
         icon_files,
         minimum_os: call.value("--minimum-deployment-target"),
         in_car: &[],
+        messages,
     };
     let Catalogs {
         mut inputs,
@@ -722,8 +743,10 @@ fn assets(call: &Call<'_>) -> Result<()> {
         outputs.push(target);
     }
     for (name, bytes) in &compiled.drawn {
-        outputs.push(folder.join(name));
-        fs::write(folder.join(name), bytes)?;
+        let target = folder.join(name);
+        fs::create_dir_all(target.parent().unwrap_or(folder))?;
+        fs::write(&target, bytes)?;
+        outputs.push(target);
     }
     let mut info = PlistDict::from_entries(Vec::new());
     let devices = call.values.get("--target-device");
@@ -777,9 +800,9 @@ pub(crate) fn compile_catalogs<'a>(
         in_car: &in_car,
         ..options
     };
-    let is_stickers = |it: &&Path| matches!(kind_of(it).as_str(), "xcstickers" | "imagecatalog");
-    if let Some(stickers) = inputs.iter().copied().find(is_stickers) {
-        let message = format!("{}: stickers are not supported yet", stickers.display());
+    let is_old = |it: &&Path| kind_of(it) == "imagecatalog";
+    if let Some(old) = inputs.iter().copied().find(is_old) {
+        let message = format!("{}: this kind of catalogue is not supported", old.display());
         return Err(refused(message));
     }
     let catalogs: Vec<PathBuf> = inputs.iter().map(|it| it.to_path_buf()).collect();
@@ -866,6 +889,12 @@ fn set_assets(dict: &mut PlistDict, assets: &Compiled, devices: &[&str]) {
     if let Some(icon) = &assets.icon {
         set_icon(dict, icon, devices);
     }
+    if let Some(icon) = &assets.messages_icon {
+        set_messages_icon(dict, icon);
+    }
+    if let Some(folder) = &assets.sticker_pack {
+        dict.insert("IMStickerPackPath", Plist::String(folder.clone()));
+    }
     for (key, color) in [
         ("NSAccentColorName", &assets.accent_color),
         (
@@ -876,6 +905,24 @@ fn set_assets(dict: &mut PlistDict, assets: &Compiled, devices: &[&str]) {
         if let Some(color) = color {
             dict.insert(key, Plist::String(color.clone()));
         }
+    }
+}
+
+/// Name the icon of an extension for Messages. The keys are the same for all devices.
+fn set_messages_icon(dict: &mut PlistDict, icon: &stickers::Icon) {
+    if !icon.files.is_empty() {
+        let files = icon.files.iter().cloned().map(Plist::String).collect();
+        let files = ("CFBundleIconFiles".to_string(), Plist::Array(files));
+        let primary = Plist::Dict(PlistDict::from_entries(vec![files]));
+        let primary = ("CFBundlePrimaryIcon".to_string(), primary);
+        let icons = Plist::Dict(PlistDict::from_entries(vec![primary]));
+        dict.insert("CFBundleIcons", icons);
+    }
+    if let Some(name) = &icon.store_name {
+        dict.insert(
+            "MSMessagesExtensionStoreIconName",
+            Plist::String(name.clone()),
+        );
     }
 }
 
@@ -1367,6 +1414,65 @@ mod tests {
         };
         assert_eq!(set("iphone"), [[true, false], [false, true]]);
         assert_eq!(set("ipad"), [[true, false], [true, true]]);
+    }
+
+    /// The options are the ones of a build with Xcode, and so are the results.
+    #[test]
+    fn stickers_become_a_pack_beside_the_catalogue() {
+        let out = folder("stickers");
+        let catalogue = fixture("HelloStickers/Stickers/Stickers.xcassets");
+        let info = out.join("info.plist");
+        let args = |more: &[&'static str]| {
+            let mut args = vec![catalogue.to_str().unwrap(), "--compile"];
+            args.extend([out.to_str().unwrap(), "--output-partial-info-plist"]);
+            args.extend([info.to_str().unwrap(), "--app-icon", "iMessage App Icon"]);
+            args.extend(["--target-device", "iphone", "--platform", "iphonesimulator"]);
+            args.extend(["--minimum-deployment-target", "17.0"]);
+            args.extend(more);
+            run("actool", &args)
+        };
+        let prefix = "com.example.hello-stickers.pack.sticker-pack.";
+        let stickers = [
+            "--include-sticker-content",
+            "--stickers-icon-role",
+            "extension",
+        ];
+        let stickers = [&stickers[..], &["--sticker-pack-identifier-prefix", prefix]].concat();
+        assert_eq!(args(&stickers), 0);
+
+        let read = |path: &Path| match parse_any(&fs::read(path).unwrap()) {
+            Ok(Plist::Dict(dict)) => dict,
+            other => panic!("{other:?}"),
+        };
+        let text = |it: &str| Plist::String(it.to_string());
+        let info = read(&info);
+        assert_eq!(
+            info.get("IMStickerPackPath"),
+            Some(&text("Fruit.stickerpack"))
+        );
+        let name = info.get("MSMessagesExtensionStoreIconName");
+        assert_eq!(name, Some(&text("iMessage App Icon")));
+        let icons = format!("{:?}", info.get("CFBundleIcons").unwrap());
+        let places = ["60x45", "67x50", "74x55", "27x20", "32x24"]
+            .map(|size| icons.find(&format!("iMessage App Icon{size}")).unwrap());
+        assert!(places.is_sorted(), "{icons}");
+        assert!(info.get("CFBundleIcons~ipad").is_none());
+
+        let pack = read(&out.join("Fruit.stickerpack/Info.plist"));
+        let identifier = text(&format!("{prefix}Fruit"));
+        assert_eq!(pack.get("CFBundleIdentifier"), Some(&identifier));
+        for file in ["Apple.png", "Lime.png", "Orange.png"] {
+            assert!(out.join("Fruit.stickerpack").join(file).is_file(), "{file}");
+        }
+        let car = fs::read(out.join("Assets.car")).unwrap();
+        let has = |name: &[u8]| car.windows(name.len()).any(|it| it == name);
+        assert!(has(b"RENDITIONS") && !has(b"APPEARANCEKEYS"));
+
+        // Another target leaves the pack out.
+        let _ = fs::remove_dir_all(out.join("Fruit.stickerpack"));
+        assert_eq!(args(&[]), 0);
+        assert!(!out.join("Fruit.stickerpack").exists());
+        assert_eq!(args(&["--stickers-icon-role", "host-app"]), 1);
     }
 
     #[test]

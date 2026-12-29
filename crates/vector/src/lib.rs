@@ -59,23 +59,50 @@ pub fn jpeg(bytes: &[u8]) -> Result<Bitmap, String> {
     })
 }
 
+/// One picture of an animation: row-major RGBA, alpha not premultiplied.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Frame {
+    pub width: u32,
+    pub height: u32,
+    pub pixels: Vec<[u8; 4]>,
+}
+
 /// The PNG file of a picture in sRGB.
 pub fn png(bitmap: &Bitmap) -> Result<Vec<u8>, String> {
-    let colors = bitmap.pixels.iter().flat_map(|&[blue, green, red, alpha]| {
+    let colors = bitmap.pixels.iter().map(|&[blue, green, red, alpha]| {
         let full = u16::from(alpha.max(1));
         let straight = |color: u8| ((u16::from(color) * 255 + full / 2) / full).min(255) as u8;
         [straight(red), straight(green), straight(blue), alpha]
     });
-    let colors: Vec<u8> = colors.collect();
+    let frame = Frame {
+        width: bitmap.width,
+        height: bitmap.height,
+        pixels: colors.collect(),
+    };
+    animation(&[frame], 0, 0)
+}
+
+/// The PNG file of pictures in sRGB that have the same size. More than one of them are an
+/// animation, which shows each for `milliseconds` and plays `plays` times, or for ever with 0.
+pub fn animation(frames: &[Frame], milliseconds: u16, plays: u32) -> Result<Vec<u8>, String> {
+    let first = frames.first().ok_or("there is no picture")?;
     let mut file = Vec::new();
-    let mut encoder = png::Encoder::new(&mut file, bitmap.width, bitmap.height);
+    let mut encoder = png::Encoder::new(&mut file, first.width, first.height);
     encoder.set_color(png::ColorType::Rgba);
     encoder.set_depth(png::BitDepth::Eight);
     encoder.set_source_srgb(png::SrgbRenderingIntent::Perceptual);
-    let written = encoder
-        .write_header()
-        .and_then(|mut writer| writer.write_image_data(&colors));
-    written.map_err(|error| error.to_string())?;
+    let write = || {
+        if frames.len() > 1 {
+            encoder.set_animated(frames.len() as u32, plays)?;
+            encoder.set_frame_delay(milliseconds, 1000)?;
+        }
+        let mut writer = encoder.write_header()?;
+        for frame in frames {
+            writer.write_image_data(frame.pixels.as_flattened())?;
+        }
+        writer.finish()
+    };
+    write().map_err(|error: png::EncodingError| error.to_string())?;
     Ok(file)
 }
 

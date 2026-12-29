@@ -23,6 +23,7 @@ HelloAssets	Assets.car	PackedImage Sprites *: Xcode (*	The pictures of a sprite 
 HelloAssets	Coins.atlasc/*	*	The images of a texture atlas are at other places in the large picture (docs/ASSETS.md).
 HelloAssets	Assets.car	Icon Image AppIcon icon-tinted-180.png *: Xcode (*ColorModel Monochrome*	Xcode stores a picture with only gray pixels as gray, and Paron in colour (docs/CAR.md).
 HelloAssets	Assets.car	only Paron: *Image AppIcon *pad *	The app is only for iPhones, and Paron also stores the icon for an iPad (issue 197).
+HelloStickers	PlugIns/Stickers.appex/Fruit.stickerpack/Orange.png	the bytes are different	The frames, their times and their pixels are the same. Only the compression of the picture differs.
 HelloResources	Assets.car	only Xcode: PackedImage *	Xcode puts small pictures together in one. Paron writes each one by itself (issue 197).
 Packages	Kit_Kit.bundle/_CodeSignature/*	only Xcode has this file	Paron does not sign a bundle without code. The signature of the app has its files.
 Packages	_CodeSignature/CodeResources	only Xcode: files* / Kit_Kit.bundle/_CodeSignature/*	The same signature, in the list of the app.

@@ -129,7 +129,9 @@ pub fn defaults(product_type: &str) -> Vec<(&'static str, &'static str)> {
         "application" => ("app", "mh_execute", "APPL"),
         "bundle.unit-test" | "bundle.ui-testing" => ("xctest", "mh_bundle", "BNDL"),
         "bundle" => ("bundle", "mh_bundle", "BNDL"),
-        "app-extension" | "extensionkit-extension" => ("appex", "mh_execute", "XPC!"),
+        // Also `app-extension.messages` and what else has a name of its own.
+        "extensionkit-extension" => ("appex", "mh_execute", "XPC!"),
+        _ if kind.starts_with("app-extension") => ("appex", "mh_execute", "XPC!"),
         "framework" => ("framework", "mh_dylib", "FMWK"),
         "framework.static" => ("framework", "staticlib", "FMWK"),
         "library.static" => ("", "staticlib", ""),
