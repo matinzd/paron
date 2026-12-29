@@ -1569,13 +1569,14 @@ mod tests {
             "other.sh",
             "source ./lib.sh\necho \"${LIST[1]}\"\n/bin/cp -RX from to2\n/bin/sh third.sh\n",
         );
-        program("third.sh", "[[ -d to2 ]] && echo 'a folder' > $OUT\n");
+        program("third.sh", "[[ -d to2 ]] && echo \"$name $text\" > $OUT\n");
         let script = program(
             "script",
             &format!(
                 "#!{BASH_AS_SH}\ncodesign() {{ /usr/bin/codesign \"$@\"; }}\nset -eu\n\
                  codesign -s - 'My App'\nmkdir 'to 1'\n./inner\n\
-                 export OUT='to 1/third'\n/bin/sh other.sh\n/bin/sh -c 'echo \"$1\"' name 'c d'\nls 'to 1' to2\n"
+                 export OUT='to 1/third' name=My text=App\n/bin/sh other.sh\n/bin/sh -c 'echo \"$1\"' name 'c d'\nls 'to 1' to2\n\
+                 cat 'to 1/third'\n"
             ),
         );
         let path = std::env::var_os("PATH").unwrap();
@@ -1588,7 +1589,7 @@ mod tests {
         assert_eq!(String::from_utf8(output.stderr).unwrap(), "");
         assert_eq!(
             String::from_utf8(output.stdout).unwrap(),
-            "<-s><-><My App>\nb\nc d\nto 1:\nfile\nthird\n\nto2:\nfile\n"
+            "<-s><-><My App>\nb\nc d\nto 1:\nfile\nthird\n\nto2:\nfile\nMy App\n"
         );
         fs::remove_dir_all(&folder).unwrap();
     }

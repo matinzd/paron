@@ -3,22 +3,29 @@
 
 # On a Mac, it is `bash --posix` with the option `xpg_echo`. With `--posix`, there are no functions
 # with such names, so a script that has one of the names in it runs without. The other two options
-# are parts of `--posix`.
+# are parts of `--posix`, and an old `bash` does not have the first one.
 /bin/sh() {
-  local text name IFS=$'\n' mode=(--posix)
+  if __paron_has_a_path "$@"; then
+    if [[ -n $(compgen -A shopt inherit_errexit) ]]; then set -- -O inherit_errexit "$@"; fi
+    bash -O xpg_echo -O expand_aliases "$@"
+  else
+    bash --posix -O xpg_echo "$@"
+  fi
+}
+
+# In a shell of its own, so that it does not change a variable that the script exports.
+__paron_has_a_path() (
   # The path of a script, or the script itself after `-c`.
   for text; do [[ $text == -* ]] || break; done
   if [[ -f ${text-} ]]; then text=$(< "$text"); fi
   # The first line names a shell and calls nothing.
   if [[ ${text-} == '#!'* ]]; then text=${text#*$'\n'}; fi
+  IFS=$'\n'
   for name in $(compgen -A function /); do
-    if [[ ${text-} == *"$name"* ]]; then
-      mode=(-O inherit_errexit -O expand_aliases)
-      break
-    fi
+    if [[ ${text-} == *"$name"* ]]; then exit 0; fi
   done
-  bash "${mode[@]}" -O xpg_echo "$@"
-}
+  exit 1
+)
 
 # `-X` leaves out the extended attributes of a Mac, and `-c` shares the data on its disk. Linux does
 # not know these options, and has neither of the two.

@@ -117,7 +117,10 @@ This is where Swift Build helps most.
   line names another shell than `bash`.
 
   `bash` has such functions only without `--posix`. So a script for `/bin/sh` that has one of these
-  paths in it runs without, and then these forms are not as on a Mac:
+  paths in it runs without. `paron` looks in the text of the script phase, or of the file or the text
+  after `-c` that `/bin/sh` starts. It does not find a path in a file that the script reads
+  (`. ./sign.sh`), in the input of `/bin/sh`, or in a file after an option with a value
+  (`/bin/sh -o pipefail file`). In a script without `--posix`, these forms are not as on a Mac:
   * `echo x > $OUT` stops when the path in `OUT` has a space. Write `"$OUT"`.
   * After `. file`, `exec < file` or `: > file` with an error, the script goes on.
   * `echo` takes `-n`, `-e` and `-E` as options, and a Mac prints them.
