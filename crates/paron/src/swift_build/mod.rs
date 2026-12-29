@@ -933,9 +933,10 @@ impl Folders {
 
 /// The settings that are only right for a program of the phone. A macro of a Swift package is a
 /// program for this computer, in the same build.
-const ONLY_FOR_THE_PHONE: [&str; 11] = [
+const ONLY_FOR_THE_PHONE: [&str; 12] = [
     "AD_HOC_CODE_SIGNING_ALLOWED",
     "ARCHS",
+    "CLANG_MODULE_CACHE_PATH",
     "CODESIGN",
     "CODE_SIGN_IDENTITY",
     "DEVELOPMENT_TEAM",
