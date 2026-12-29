@@ -241,18 +241,23 @@ mod tests {
     fn texts_have_the_code_of_xcode() {
         let read =
             |name: &str| std::fs::read_to_string(fixture(format!("ResourceNames/{name}"))).unwrap();
-        let made = generate(&read("Texts.xcstrings"), "Texts").unwrap();
+        for table in ["Texts", "Substitutions"] {
+            let made = generate(&read(&format!("{table}.xcstrings")), table).unwrap();
 
-        let expected = read("Texts.swift");
-        for (made, expected) in made.code.lines().zip(expected.lines()) {
-            assert_eq!(made, expected);
+            let expected = read(&format!("{table}.swift"));
+            for (made, expected) in made.code.lines().zip(expected.lines()) {
+                assert_eq!(made, expected);
+            }
+            assert_eq!(made.code, expected);
+            let mut messages: Vec<String> = Vec::new();
+            messages.extend(made.errors.iter().map(|it| format!("error: {it}")));
+            messages.extend(made.warnings.iter().map(|it| format!("warning: {it}")));
+            messages.sort();
+            assert_eq!(
+                messages.join("\n"),
+                read(&format!("{table}.txt")).trim_end()
+            );
         }
-        assert_eq!(made.code, expected);
-        let mut messages: Vec<String> = Vec::new();
-        messages.extend(made.errors.iter().map(|it| format!("error: {it}")));
-        messages.extend(made.warnings.iter().map(|it| format!("warning: {it}")));
-        messages.sort();
-        assert_eq!(messages.join("\n"), read("Texts.txt").trim_end());
     }
 
     fn made(strings: &str) -> Result<Generated, String> {

@@ -1,6 +1,6 @@
 //! The arguments of a text, from its format specifiers such as `%lld` and `%(name)@`.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::names::{self, Problem};
 use crate::formats::json::Json;
@@ -106,7 +106,7 @@ pub(super) fn read(
     if !languages.iter().any(|(language, _)| *language == source) {
         // The key is the text.
         let mut positions = Positions::new();
-        add_text(&mut positions, key, &BTreeMap::new())?;
+        add_text(&mut positions, pieces(key), &BTreeMap::new(), 0)?;
         languages.push((source, positions));
     }
     // The last language has the word, and the source before all others.
@@ -187,15 +187,35 @@ fn positions(localization: &Json) -> Result<Positions, String> {
     }
     let mut referenced = BTreeMap::new();
     for text in texts(localization) {
-        referenced.extend(add_text(&mut found, text, &substitutions)?);
+        referenced.extend(add_text(&mut found, pieces(text), &substitutions, 0)?);
     }
     let Some(Json::Object(all)) = localization.get("substitutions") else {
         return Ok(found);
     };
+    let mut own = Vec::new();
     for (name, substitution) in all {
         let format = substitution.get("formatSpecifier").and_then(Json::as_str);
         let format = format.unwrap_or(VALUE);
-        let position = substitutions[name.as_str()].or(referenced.get(name.as_str()).copied());
+        let number = substitutions[name.as_str()];
+        let position = referenced.get(name.as_str()).copied().or(number);
+        // `%arg` is the argument itself, and has its number only when the substitution says one.
+        let value = match number {
+            Some(number) => format!("%{number}${format}"),
+            None => format!("%{format}"),
+        };
+        // The specifiers without a number count from the position of the substitution.
+        let before = position.unwrap_or(1).saturating_sub(1);
+        for text in texts(substitution) {
+            add_text(
+                &mut found,
+                with_value(text, &value),
+                &BTreeMap::new(),
+                before,
+            )?;
+        }
+        let Some(position) = position else {
+            continue;
+        };
         let mut specifier = match specifier(format) {
             Some((specifier, length)) if length == format.len() => specifier,
             // It has no type, which is an error later.
@@ -204,46 +224,46 @@ fn positions(localization: &Json) -> Result<Positions, String> {
                 ..Specifier::default()
             },
         };
-        // One that no text has, and that says no position, has no label.
-        if position.is_some() && specifier.conversion != VALUE {
+        if specifier.conversion != VALUE {
             specifier.name = Some(name.clone());
             specifier.is_substitution = true;
         }
-        add(&mut found, position.unwrap_or(1), specifier)?;
-        for text in texts(substitution) {
-            // `%arg` is the argument itself.
-            add_text_of_substitution(&mut found, text)?;
-        }
+        own.push((position, specifier));
     }
+    let mut names = BTreeSet::new();
+    let mut named = found.values().filter_map(|it| it.name.as_ref());
+    if !named.all(|it| names.insert(it)) {
+        return Err(INCONSISTENT.to_string());
+    }
+    // All texts have to agree, but a substitution takes its position whatever is there.
+    found.extend(own);
     Ok(found)
 }
 
-/// Add the specifiers of a text. The answer is where it has which substitution.
+/// Add the specifiers of a text. The ones without a number come after the first `count`. The
+/// answer is where it has which substitution.
 fn add_text(
     found: &mut Positions,
-    text: &str,
+    text: Vec<Piece<'_>>,
     substitutions: &BTreeMap<&str, Option<usize>>,
+    mut count: usize,
 ) -> Result<BTreeMap<String, usize>, String> {
     let mut referenced = BTreeMap::new();
     let mut names = BTreeMap::new();
-    let mut count = 0;
-    for piece in pieces(text) {
+    for piece in text {
         let Piece::Specifier(specifier) = piece else {
             continue;
         };
         if specifier.conversion == SUBSTITUTION {
             let name = specifier.name.unwrap_or_default();
             // One with a number of its own is not counted, and neither is a second one.
-            let has_number = substitutions
-                .get(name.as_str())
-                .is_some_and(Option::is_some);
-            if !has_number && !referenced.contains_key(&name) {
-                let position = specifier.position.unwrap_or_else(|| {
+            let number = substitutions.get(name.as_str()).copied().flatten();
+            referenced.entry(name).or_insert_with(|| {
+                specifier.position.or(number).unwrap_or_else(|| {
                     count += 1;
                     count
-                });
-                referenced.insert(name, position);
-            }
+                })
+            });
             continue;
         }
         let position = specifier.position.unwrap_or_else(|| {
@@ -262,16 +282,18 @@ fn add_text(
     Ok(referenced)
 }
 
-fn add_text_of_substitution(found: &mut Positions, text: &str) -> Result<(), String> {
-    let text: String = pieces(text)
-        .into_iter()
-        .map(|piece| match piece {
-            Piece::Text(text) => text.to_string(),
-            Piece::Specifier(specifier) if specifier.conversion == VALUE => String::new(),
-            Piece::Specifier(specifier) => specifier.source(),
-        })
-        .collect();
-    add_text(found, &text, &BTreeMap::new()).map(|_| ())
+/// The text of a substitution with a specifier in place of each `%arg`. As in Xcode, `%(name)arg`
+/// is `%(name)a` there.
+fn with_value<'a>(text: &'a str, value: &'a str) -> Vec<Piece<'a>> {
+    let with_value = |piece| match piece {
+        Piece::Specifier(it) if it.source() == "%arg" => pieces(value),
+        Piece::Specifier(mut it) if it.conversion == VALUE && it.name.is_some() => {
+            it.conversion = "a".to_string();
+            vec![Piece::Specifier(it)]
+        }
+        piece => vec![piece],
+    };
+    pieces(text).into_iter().flat_map(with_value).collect()
 }
 
 /// Add a specifier. A second one at its position must be for the same argument.
