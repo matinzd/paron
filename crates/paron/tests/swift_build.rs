@@ -514,6 +514,21 @@ fn cxx_builds_when_each_warning_is_an_error() {
     std::fs::remove_dir_all(&out).unwrap();
 }
 
+/// The interface of the module has a class of C++.
+#[test]
+fn a_module_for_distribution_can_have_types_of_cxx() {
+    if !is_ready() {
+        return;
+    }
+    let out = temporary("cxx_distribution");
+    let output = build_command(&fixtures().join("HelloCxx"), "HelloCxx", &out)
+        .arg("BUILD_LIBRARY_FOR_DISTRIBUTION=YES")
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    std::fs::remove_dir_all(&out).unwrap();
+}
+
 /// A build of the target of the fixture, with a script in the place of Swift Build.
 #[cfg(unix)]
 fn build_with(script: &str, folder: &Path) -> Command {

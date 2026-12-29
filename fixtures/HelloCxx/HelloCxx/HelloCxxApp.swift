@@ -7,11 +7,15 @@ public func shout(_ text: String) -> String {
     text.uppercased() + "!"
 }
 
+extension Sentence {
+    public var text: String { String(joined(self)) }
+}
+
 func greeting() -> String {
     var sentence = Sentence()
     sentence.add("Hello")
     sentence.add(std.string("from C++"))
-    return String(joined(sentence))
+    return sentence.text
 }
 
 @main
