@@ -215,8 +215,14 @@ impl PbxProject {
             .find(|target| target.string("productReference").as_ref() == Some(&reference.id))
     }
 
+    /// The targets in the order of the project, also the ones that make no file of their own.
     pub fn targets(&self) -> Vec<&PbxObject> {
-        self.objects_of_type("PBXNativeTarget")
+        let root = self.object(&self.root_object_id);
+        let ids = root.map(|it| it.ids("targets")).unwrap_or_default();
+        let targets = ids.iter().filter_map(|it| self.object(it));
+        targets
+            .filter(|it| ["PBXNativeTarget", "PBXAggregateTarget"].contains(&it.isa.as_str()))
+            .collect()
     }
 
     /// Find a target by its `name` field.
@@ -316,11 +322,8 @@ impl PbxProject {
         config_name: &str,
         scope: &Scope,
     ) -> Result<ResolvedSettings, ResolveError> {
-        // CocoaPods makes an aggregate target for a pod without code to compile.
-        let mut aggregates = self.objects_of_type("PBXAggregateTarget").into_iter();
         let target = self
             .target(target_name)
-            .or_else(|| aggregates.find(|it| it.string("name").as_deref() == Some(target_name)))
             .ok_or_else(|| ResolveError::UnknownTarget(target_name.to_string()))?;
 
         let config_list_id = target

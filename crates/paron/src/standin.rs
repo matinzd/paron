@@ -158,6 +158,16 @@ pub fn install(folder: &Path) -> Result<()> {
         // A hard link keeps it, but can't go to another disk.
         fs::hard_link(&program, &target).or_else(|_| fs::copy(&program, &target).map(|_| ()))?;
     }
+    // Here `xcodebuild` finds it without a variable. A script of Expo starts it without any. It is
+    // not in `usr/lib`: with that folder, Swift Build looks there for the libraries of Swift.
+    let engine = toolchain.join("usr").join(crate::swift_build::LINK);
+    match fs::remove_file(&engine) {
+        Err(error) if error.kind() != ErrorKind::NotFound => return Err(error),
+        _ => {}
+    }
+    if let Ok(found) = crate::swift_build::find() {
+        crate::package::symlink(&fs::canonicalize(found)?, &engine)?;
+    }
     let text = |key: &str, value: &str| (key.to_string(), Plist::String(value.to_string()));
     let info = PlistDict::from_entries(vec![
         text("DisplayName", "Paron"),

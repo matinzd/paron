@@ -827,6 +827,7 @@ fn join(args: &[String]) -> Result<i32> {
             file if file.ends_with(".o") => inputs.push(arg.clone()),
             // What the last link needs, and gets again.
             "-arch"
+            | "-final_output"
             | "-framework"
             | "-iphoneos_version_min"
             | "-ios_simulator_version_min"
@@ -986,6 +987,8 @@ mod tests {
             "arm64",
             "-dependency_info",
             &info,
+            "-final_output",
+            "Kit",
             "-o",
             &kit,
         ]);

@@ -88,16 +88,28 @@ This is where Swift Build helps most.
   from more than one project. A product of one project goes into another without more work. The
   messages for a wrong workspace or scheme, and the exit codes, are the ones of Xcode.
 * **Schemes.** `-list` shows the schemes that Xcode shows, with the ones that Xcode makes for a
-  target without a scheme file. The schemes of Swift packages, and of the projects that a project
+  target without a scheme file. The schemes of the packages of an app, and of the projects that a project
   refers to, are not in the list.
+* **A package without a project.** `paron xcodebuild -scheme Kit` in the folder of a `Package.swift`
+  builds the package, as the scripts of Expo do. The schemes are the ones that Xcode makes: one for
+  each library and program and `<package>-Package` for all, or only one with the name of the package
+  when it has one product. Not supported are the tests, a scheme that is a file in `.swiftpm`, and a
+  package that has no library and no program. Each of these stops with an error. A program that is
+  only a target and no product is left out, with a warning. In a build for a device, `paron` signs a dynamic library also when Xcode leaves it without a signature.
 * **Dependencies that no project names.** An app of CocoaPods links `Pods_App.framework` and does
   not say which target makes it. Swift Build finds the target by its product, when it is asked for
   implicit dependencies. A copy of `TwoProjects` without the named dependency, and with a script
   that copies the framework into the app as the one of CocoaPods does, builds. Without implicit
   dependencies the same app fails.
-* **Scripts.** Swift Build is the same code that runs them in Xcode, with the same variables. A
-  script can call the tools of `paron` by their names, also with `xcrun`. One that calls a program of a
-  Mac by its full path, such as `/usr/libexec/PlistBuddy`, stops the build.
+* **Scripts.** Swift Build is the same code that runs them in Xcode, with the same variables. On a
+  Mac, `/bin/sh` is `bash`, and on Ubuntu it is `dash`: `paron` runs a script of a project that
+  names `/bin/sh` with `bash`, as on a Mac. The `bash` of Linux is newer, and two forms that work on
+  a Mac stop a script there: `source lib.sh` for a file in the current folder (write
+  `source ./lib.sh`), and, after `set -e`, `((k++))` when `k` is 0 (write `k=$((k+1))`). A file that
+  such a script starts has the shell of its
+  own first line, and the script of a build rule still has the `/bin/sh` of Linux. A script can call
+  the tools of `paron` by their names, also with `xcrun`. One that calls a program of a Mac by its
+  full path, such as `/usr/libexec/PlistBuddy`, stops the build.
 
 ### The scripts of CocoaPods
 
@@ -111,8 +123,8 @@ library. Its scripts are the ones that `pod install` 1.17.0 wrote:
 | Copy Pods Resources | `bash`, `rsync`, and `xcrun` for `ibtool` and `actool` |
 | Copy generated compatibility header, of a static pod in Swift | `ditto` |
 
-* **The shell.** The scripts name `/bin/sh`, which is `bash` on a Mac and `dash` on Ubuntu. `paron`
-  runs the ones in `Target Support Files` with `bash`.
+* **The shell.** The script of the project starts one in `Target Support Files`, which names
+  `/bin/sh` too. `paron` also runs that one with `bash`.
 * **`/usr/bin/codesign`.** Linux does not have it, and `paron` does not write into `/usr/bin`. It gives
   `bash` a function with that name, which calls the `codesign` of `paron`. The files of the pods stay
   as they are.
@@ -462,7 +474,8 @@ The next build goes on where that one stopped, so `paron` starts it once more, w
 * `paron tools <folder>` writes a toolchain, a folder where `paron` has the names of the tools of
   Xcode. Started by the name of a tool, it takes the arguments of that tool, and stops at one that
   it does not know. Swift Build finds the toolchain by the variable `EXTERNAL_TOOLCHAINS_DIR` and
-  the setting `TOOLCHAINS`, and clang finds the linker by `COMPILER_PATH`.
+  the setting `TOOLCHAINS`, and clang finds the linker by `COMPILER_PATH`. The toolchain has a link
+  to Swift Build, so that a script can build with its `xcodebuild`.
 * `paron xcodebuild build` puts these two in
   `Build/Intermediates.noindex/Paron.build`, adds the settings that Linux needs, starts Swift Build
   and prints its messages. The comments in

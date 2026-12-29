@@ -144,6 +144,15 @@ fn sign_product(args: &[String], mut options: SignOptions) -> Result<i32> {
         }
         return Ok(0);
     }
+    if product.is_file() {
+        // A program of a Swift package. As for an app, the signature for the simulator has no
+        // entitlements.
+        let entitlements = options.entitlements_file.as_ref();
+        let entitlements = entitlements.filter(|_| !options.is_for_simulator());
+        let entitlements = entitlements.map(fs::read).transpose()?;
+        sign::sign_file(product, entitlements.as_deref(), &options)?;
+        return Ok(0);
+    }
     let info = fs::read(product.join("Info.plist"))?;
     let info = parse_any(&info).map_err(|error| invalid(format!("Info.plist: {error:?}")))?;
     let text = |key: &str| match &info {

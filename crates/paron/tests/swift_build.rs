@@ -531,6 +531,76 @@ fn a_package_has_a_macro() {
     std::fs::remove_dir_all(&out).unwrap();
 }
 
+/// Expo builds a package in this way for each app. The schemes and the files are the ones of
+/// Xcode 27.2.
+#[test]
+fn a_package_needs_no_project() {
+    if !is_ready() {
+        return;
+    }
+    let (package, out) = (temporary("package"), temporary("package_out"));
+    copy_example("SwiftBuild/OnlyPackage", &package);
+    let tools = temporary("package_tools");
+    let mut paron = Command::new(env!("CARGO_BIN_EXE_paron"));
+    let status = paron.arg("tools").arg(&tools).status().unwrap();
+    assert!(status.success());
+    let run = |args: &[&str]| {
+        let mut command = Command::new(tools.join("Paron.xctoolchain/usr/bin/xcodebuild"));
+        command.current_dir(&package).args(args);
+        // It has to find Swift Build without the variable.
+        command.env_remove("PARON_SWIFT_BUILD");
+        command.arg("-derivedDataPath").arg(&out).output().unwrap()
+    };
+    let output = run(&["-list"]);
+    let list = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(
+        list,
+        "Information about workspace \"OnlyPackage\":\n    Schemes:\n        develop\n        greet\n        \
+         Kit\n        OnlyPackage-Package\n\n"
+    );
+
+    let build = |scheme: &str| {
+        run(&[
+            "build",
+            "-quiet",
+            "-scheme",
+            scheme,
+            "-configuration",
+            "Release",
+            "-destination",
+            "generic/platform=iOS Simulator",
+            "ARCHS=arm64",
+            "BUILD_LIBRARY_FOR_DISTRIBUTION=YES",
+        ])
+    };
+    let products = out.join("Build/Products/Release-iphonesimulator");
+    let output = build("Kit");
+    assert!(output.status.success(), "{output:?}");
+    assert!(
+        products
+            .join("PackageFrameworks/Kit.framework/Kit")
+            .is_file()
+    );
+    let interface = "Kit.swiftmodule/arm64-apple-ios-simulator.swiftinterface";
+    assert!(products.join(interface).is_file());
+    assert!(!products.join("greet").exists());
+    let output = build("OnlyPackage-Package");
+    assert!(output.status.success(), "{output:?}");
+    let messages = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        messages.contains("the program develop is left out"),
+        "{messages}"
+    );
+    let program = std::fs::read(products.join("greet")).unwrap();
+    assert!(paron::sign::find_signature(&program).is_some());
+
+    let output = build("Missing");
+    assert_eq!(output.status.code(), Some(65), "{output:?}");
+    for folder in [&package, &out, &tools] {
+        std::fs::remove_dir_all(folder).unwrap();
+    }
+}
+
 /// The Yoga of React Native stops at each warning. C++ does not use modules, and clang once warned
 /// about the folder for them.
 #[test]
@@ -543,6 +613,38 @@ fn cxx_builds_when_each_warning_is_an_error() {
         .args(["CLANG_ENABLE_MODULES=YES", "OTHER_CFLAGS=-Werror"])
         .output()
         .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    std::fs::remove_dir_all(&out).unwrap();
+}
+
+/// A view of Expo is like this. The comments are long, because clang only crashes when it reads
+/// outside of its memory. That depends on the computer: with this length it crashed on Linux.
+#[test]
+fn a_method_in_an_included_file_does_not_stop_clang() {
+    if !is_ready() {
+        return;
+    }
+    let out = temporary("comments");
+    let project = out.join("HelloIOSObjC");
+    copy_example("HelloIOSObjC", &project);
+    let settings = project.join("HelloIOSObjC.xcodeproj/project.pbxproj");
+    let text = std::fs::read_to_string(&settings).unwrap();
+    let name = "PRODUCT_NAME =";
+    assert!(text.contains(name));
+    let warning = format!("CLANG_WARN_DOCUMENTATION_COMMENTS = YES; {name}");
+    std::fs::write(&settings, text.replace(name, &warning)).unwrap();
+    let source = project.join("Sources/main.m");
+    let words = "word ".repeat(20_000);
+    let text = std::fs::read_to_string(&source).unwrap();
+    let text = format!(
+        "/** {words} */\n{text}\n@interface Shared : NSObject\n@end\n@implementation Shared\n\
+         - (void)own {{}}\n#include \"Shared.h\"\n@end\n/** Beside nothing. */\n"
+    );
+    std::fs::write(&source, text).unwrap();
+    let method = format!("// {words}\n- (void)shared {{}}\n");
+    std::fs::write(project.join("Sources/Shared.h"), method).unwrap();
+
+    let output = build(&project, "HelloIOSObjC", &out.join("made"));
     assert!(output.status.success(), "{output:?}");
     std::fs::remove_dir_all(&out).unwrap();
 }

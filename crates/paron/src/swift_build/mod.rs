@@ -36,6 +36,9 @@ pub(crate) const OWN_PLATFORMS: [&str; 2] = [
 /// The version that `scripts/build-swift-build.sh` makes, and that `paron` is tested with.
 pub const VERSION: &str = "6.4.4-2";
 
+/// What a toolchain of `paron tools` has beside the folder of its programs: a link to Swift Build.
+pub(crate) const LINK: &str = "swift-build";
+
 /// The folder that has `swbuild`: `PARON_SWIFT_BUILD`, or `../lib/paron/swift-build` from the
 /// folder of `paron`.
 pub fn find() -> Result<PathBuf, String> {
@@ -54,6 +57,10 @@ pub fn find() -> Result<PathBuf, String> {
 fn beside(paron: &Path) -> PathBuf {
     let folder = paron.parent().unwrap_or(Path::new("/"));
     let above = folder.parent().unwrap_or(folder);
+    let link = above.join(LINK);
+    if link.is_symlink() {
+        return link;
+    }
     above.join("lib/paron/swift-build")
 }
 
@@ -158,13 +165,14 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     if cfg!(not(target_os = "macos")) {
         allow_cxx_in_libraries(&mut description.objects);
     }
-    use_bash_for_pods(&mut description.objects);
+    use_bash(&mut description.objects);
     for warning in &description.warnings {
         eprintln!("paron: warning: {warning}");
     }
     let links = own.join("names");
     names::link(&mut description.objects, &description.names, &links)
         .map_err(|error| format!("{}: {error}", links.display()))?;
+    crate::pif::sign_again(&mut description.objects);
     let project = write("project.pif", &description.objects)?;
 
     let caches = crate::swift::caches()?.join("swift-build");
@@ -447,6 +455,12 @@ fn settings(command_line: &Settings, caches: &Path) -> Settings {
     ]
     .map(|(name, value)| (name.to_string(), value.to_string()))
     .into();
+    // This only warns about comments, and the open clang can crash in it. It looks for the comments
+    // of a method in the file of the `@implementation`, also when the method is in an included one.
+    if cfg!(not(target_os = "macos")) {
+        let name = "CLANG_WARN_DOCUMENTATION_COMMENTS";
+        settings.insert(name.to_string(), "NO".to_string());
+    }
     settings.extend(command_line.clone());
     let toolchains = settings.entry("TOOLCHAINS".into()).or_default();
     *toolchains = format!("{} {toolchains} $(inherited)", crate::standin::TOOLCHAIN);
@@ -709,8 +723,13 @@ const SCRIPT: &str = "com.apple.buildphase.shell-script";
 /// `/bin/sh`. The old `bash` of a Mac does not have it.
 const BASH_FOR_PODS: &str = r#"exec bash -c 'shopt -s inherit_errexit 2>/dev/null; /usr/bin/codesign() { codesign "$@"; }; . "$0"'"#;
 
-/// Run the scripts that CocoaPods writes, such as the one that copies the frameworks into the app.
-fn use_bash_for_pods(objects: &mut Value) {
+/// The shell that a Mac has as `/bin/sh`. On Linux that name is often another one, without lists such
+/// as `FILES=(a b)`. The `bash` there is newer: `docs/SWIFT_BUILD.md` has the two known differences.
+const BASH_AS_SH: &str = "/usr/bin/env -S bash --posix -O xpg_echo";
+
+/// Run the scripts of a project, and the ones that CocoaPods writes, in the shell that they have on
+/// a Mac.
+fn use_bash(objects: &mut Value) {
     for object in objects.as_array_mut().into_iter().flatten() {
         let phases = object["contents"]["buildPhases"].as_array_mut();
         for phase in phases.into_iter().flatten() {
@@ -724,6 +743,9 @@ fn use_bash_for_pods(objects: &mut Value) {
                 .and_then(|it| it.strip_suffix(".sh\""));
             if path.is_some_and(|it| it.contains("/Target Support Files/") && !it.contains('"')) {
                 phase["scriptContents"] = json!(format!("{BASH_FOR_PODS} {script}\n"));
+            }
+            if cfg!(not(target_os = "macos")) {
+                phase["shellPath"] = json!(BASH_AS_SH);
             }
         }
     }
@@ -1144,6 +1166,16 @@ mod tests {
     }
 
     #[test]
+    fn only_the_open_clang_does_not_check_comments() {
+        let name = "CLANG_WARN_DOCUMENTATION_COMMENTS".to_string();
+        let without = settings(&Settings::new(), Path::new("/cache"));
+        let value = (!cfg!(target_os = "macos")).then_some("NO");
+        assert_eq!(without.get(&name).map(String::as_str), value);
+        let own = Settings::from([(name.clone(), "YES".to_string())]);
+        assert_eq!(settings(&own, Path::new("/cache"))[&name], "YES");
+    }
+
+    #[test]
     fn a_macro_does_not_get_the_settings_of_the_phone() {
         let settings = settings(&Settings::new(), Path::new("/cache"));
         let settings = for_the_phone(&settings);
@@ -1411,7 +1443,7 @@ mod tests {
         let mut objects = crate::pif::read_without_packages(&project, &Scope::default())
             .unwrap()
             .objects;
-        use_bash_for_pods(&mut objects);
+        use_bash(&mut objects);
         let phases = |target: &str| -> BTreeMap<String, bool> {
             let mut targets = contents(&objects, "target").map(|it| &it["contents"]);
             let target = targets.find(|it| it["name"] == target).unwrap();
@@ -1467,6 +1499,34 @@ mod tests {
         }
     }
 
+    /// What it writes is what a Mac writes.
+    #[cfg(unix)]
+    #[test]
+    fn a_script_has_the_shell_of_a_mac() {
+        use std::os::unix::fs::PermissionsExt;
+        let mut objects = json!([{"contents": {"buildPhases": [
+            {"type": SCRIPT, "shellPath": "/bin/sh", "scriptContents": ""},
+            {"type": SCRIPT, "shellPath": "/bin/zsh", "scriptContents": ""},
+        ]}}]);
+        use_bash(&mut objects);
+        let phases = &objects[0]["contents"]["buildPhases"];
+        assert_eq!(phases[1]["shellPath"], "/bin/zsh");
+        // As Swift Build does it.
+        let shell = phases[0]["shellPath"].as_str().unwrap();
+        let text = format!(
+            "#!{shell}\nFILES=(a 'b c')\necho \"${{#FILES[@]}}\\t${{FILES[1]}}\"\n\
+             set -e\nx=$(false; echo no)\necho \"not reached\"\n"
+        );
+        let script = std::env::temp_dir().join(format!("paron_script_{}.sh", std::process::id()));
+        fs::write(&script, text).unwrap();
+        fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+        let output = Command::new("/bin/sh").arg("-c").arg(&script).output();
+        let output = output.unwrap();
+        assert_eq!(String::from_utf8(output.stdout).unwrap(), "2\tb c\n");
+        assert_eq!(output.status.code(), Some(1));
+        fs::remove_file(&script).unwrap();
+    }
+
     #[cfg(unix)]
     #[test]
     fn a_script_of_cocoapods_calls_the_codesign_of_the_toolchain() {
@@ -1501,7 +1561,7 @@ echo "not reached"
             "scriptContents":
                 "\"${PODS_ROOT}/Target Support Files/Pods-App/Pods-App-frameworks.sh\"\n",
         }]}}]);
-        use_bash_for_pods(&mut objects);
+        use_bash(&mut objects);
         let phase = &objects[0]["contents"]["buildPhases"][0]["scriptContents"];
         let path = std::env::var_os("PATH").unwrap();
         let output = Command::new("/bin/sh")
