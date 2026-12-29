@@ -1,0 +1,92 @@
+//! The tools that `paron tools` writes, called as the scripts of a project call them.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use paron::ios::{IosSdk, find_macho_linker};
+use paron::sign::architectures_of;
+
+/// The folder of the tools, and an empty one to work in.
+fn tools(name: &str) -> (PathBuf, PathBuf) {
+    let folder = std::env::temp_dir().join(format!("paron_tools_{name}"));
+    let _ = fs::remove_dir_all(&folder);
+    fs::create_dir_all(folder.join("work")).unwrap();
+    let paron = Command::new(env!("CARGO_BIN_EXE_paron"))
+        .arg("tools")
+        .arg(&folder)
+        .status();
+    assert!(paron.unwrap().success());
+    (
+        folder.join("Paron.xctoolchain/usr/bin"),
+        folder.join("work"),
+    )
+}
+
+fn output(command: &mut Command) -> String {
+    let output = command.output().unwrap();
+    let errors = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{command:?}: {errors}");
+    String::from_utf8(output.stdout).unwrap().trim().to_string()
+}
+
+/// The number of the system in `LC_BUILD_VERSION`, for a file with one architecture.
+fn system_of(program: &Path) -> u32 {
+    const BUILD_VERSION: u32 = 0x32;
+    let data = fs::read(program).unwrap();
+    let number = |at: usize| u32::from_le_bytes(data[at..at + 4].try_into().unwrap());
+    let mut at = 32;
+    while number(at) != BUILD_VERSION {
+        at += number(at + 4) as usize;
+        assert!(at < data.len(), "{}", program.display());
+    }
+    number(at + 8)
+}
+
+#[test]
+fn a_script_compiles_for_the_sdk_that_it_names() {
+    let sdks = [
+        ("iphoneos", IosSdk::discover(None), 2),
+        ("iphonesimulator", IosSdk::discover_simulator(None), 7),
+    ];
+    let (bin, work) = tools("compile");
+    let run = |tool: &Path, args: &[&str]| {
+        let mut command = Command::new(tool);
+        // In a build, this names an SDK.
+        output(command.args(args).current_dir(&work).env_remove("SDKROOT"))
+    };
+    let xcrun = |args: &[&str]| run(&bin.join("xcrun"), args);
+    fs::write(work.join("a.c"), "int main(void) { return 0; }").unwrap();
+    fs::write(
+        work.join("a.cpp"),
+        "#include <string>\nint main() { return (int)std::string().size(); }",
+    )
+    .unwrap();
+    for (name, sdk, system) in sdks {
+        if sdk.is_none() || find_macho_linker().is_none() {
+            eprintln!("skipping: no SDK {name}, or no linker");
+            continue;
+        }
+        // As the script for glog in React Native, which keeps both for a `configure`.
+        let compiler = PathBuf::from(xcrun(&["-find", "-sdk", name, "cc"]));
+        let sdk = xcrun(&["-sdk", name, "--show-sdk-path"]);
+        let arguments = ["-arch", "arm64", "-isysroot", &sdk];
+        run(&compiler, &[&arguments[..], &["a.c", "-o", "a"]].concat());
+        assert_eq!(system_of(&work.join("a")), system, "{name}");
+        xcrun(&["--sdk", name, "clang++", "a.cpp", "-o", "b"]);
+        assert_eq!(system_of(&work.join("b")), system, "{name}");
+    }
+    if IosSdk::discover_simulator(None).is_some() && find_macho_linker().is_some() {
+        // clang calls `lipo` for two of them.
+        let line = "--sdk iphonesimulator clang -arch arm64 -arch x86_64 -dynamiclib a.c -o c";
+        xcrun(&line.split(' ').collect::<Vec<_>>());
+        let mut architectures = architectures_of(&fs::read(work.join("c")).unwrap());
+        architectures.sort_unstable();
+        assert_eq!(architectures, ["arm64", "x86_64"]);
+        xcrun(&["lipo", "-remove", "x86_64", "-output", "c", "c"]);
+        assert_eq!(
+            architectures_of(&fs::read(work.join("c")).unwrap()),
+            ["arm64"]
+        );
+    }
+}

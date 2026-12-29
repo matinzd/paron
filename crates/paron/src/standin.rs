@@ -108,7 +108,8 @@ pub fn tool(program: &str) -> Option<&'static str> {
 
 fn all_tools() -> impl Iterator<Item = &'static str> {
     let resources = ["ibtool", "actool", "momc", "xcstringstool", "TextureAtlas"];
-    resources.into_iter().chain(binaries::TOOLS.iter().copied())
+    let binaries = binaries::TOOLS.iter().chain(binaries::COMPILERS);
+    resources.into_iter().chain(binaries.copied())
 }
 
 /// `paron tools <folder>`: write `Paron.xctoolchain` into `folder`, where this program has the
@@ -120,10 +121,16 @@ fn all_tools() -> impl Iterator<Item = &'static str> {
 pub fn install(folder: &Path) -> Result<()> {
     let program = std::env::current_exe()?;
     let toolchain = folder.join("Paron.xctoolchain");
-    let tools = toolchain.join("usr/bin");
-    fs::create_dir_all(&tools)?;
     for tool in all_tools() {
-        let target = tools.join(tool);
+        // Swift Build must not take these for the compilers of the build.
+        let is_compiler = binaries::COMPILERS.contains(&tool);
+        let folder = toolchain.join(if is_compiler {
+            "usr/libexec"
+        } else {
+            "usr/bin"
+        });
+        fs::create_dir_all(&folder)?;
+        let target = folder.join(tool);
         match fs::remove_file(&target) {
             Err(error) if error.kind() != ErrorKind::NotFound => return Err(error),
             _ => {}
@@ -145,6 +152,8 @@ pub fn install(folder: &Path) -> Result<()> {
 pub fn run_cli(tool: &str, args: &[String]) -> i32 {
     let done = if binaries::TOOLS.contains(&tool) {
         binaries::run(tool, args)
+    } else if binaries::COMPILERS.contains(&tool) {
+        binaries::compile(tool, args)
     } else if tool == "momc" {
         data_model(args).map(|()| 0)
     } else if tool == "TextureAtlas" {
@@ -857,7 +866,14 @@ mod tests {
         let version = format!("<string>{TOOLCHAIN_VERSION}</string>");
         assert!(info.contains(&version), "{info}");
         for tool in all_tools() {
-            assert!(out.join("usr/bin").join(tool).is_file(), "{tool}");
+            // Swift Build must not find the compilers for scripts.
+            let is_compiler = binaries::COMPILERS.contains(&tool);
+            let folder = if is_compiler {
+                "usr/libexec"
+            } else {
+                "usr/bin"
+            };
+            assert!(out.join(folder).join(tool).is_file(), "{tool}");
         }
     }
 
