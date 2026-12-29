@@ -431,9 +431,9 @@ The next build goes on where that one stopped, so `paron` starts it once more, w
 | --- | --- |
 | `ibtool`, `actool`, `xcstringstool` | The work itself |
 | `ld` | Calls `ld64.lld`. That one can't join object files into one (`-r`), so `paron` writes an archive with the name of the object file, and the last link takes all of it |
-| `libtool`, `lipo`, `dsymutil`, `strip`, `bitcode_strip` | Calls the tool of LLVM, with the options that it knows |
+| `libtool`, `lipo`, `dsymutil`, `strip`, `bitcode_strip` | Calls the tool of LLVM, with the options that it knows. `lipo -remove`, which the scripts of CocoaPods call, is the work of `paron` |
 | `codesign`, `derq` | Signs, and writes entitlements in the binary form |
-| `xcrun` | Starts a tool by its name, or finds it (`--find`), for the scripts of a project. It takes no other option |
+| `xcrun` | Starts a tool by its name, or finds it (`--find`), for the scripts of a project. `--sdk` takes `iphoneos`, `iphonesimulator` or a path, and `--show-sdk-path` and `--show-sdk-version` print it. There is no SDK for macOS |
 | `ditto` | Copies a file or a folder, and makes the folders for it, for the scripts of a project. It takes no option |
 | `copypng` | Copies the picture. iOS also reads one that is not made smaller |
 | `embeddedBinaryValidationUtility` | Compares the identifiers and versions of an extension and its app, as Apple's tool does, but not the signatures |

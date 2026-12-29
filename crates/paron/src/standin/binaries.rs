@@ -11,8 +11,8 @@ use std::slice;
 
 use super::{dependencies, refused};
 use crate::formats::plist::{Plist, parse_any};
-use crate::ios;
-use crate::sign::places_of_slices;
+use crate::ios::{self, IosSdk};
+use crate::sign::{places_of_slices, without_architectures};
 
 /// The tools, by the names that Swift Build calls them.
 pub(super) const TOOLS: &[&str] = &[
@@ -59,9 +59,9 @@ pub(super) fn run(tool: &str, args: &[String]) -> Result<i32> {
             Ok(0)
         }
         "libtool" => run_llvm("llvm-libtool-darwin", args),
-        "lipo" => run_llvm("llvm-lipo", args),
+        "lipo" => lipo(args),
         "strip" => strip(args),
-        "xcrun" => run_by_name(args),
+        "xcrun" => run_by_name(args, std::env::var("SDKROOT").ok().as_deref()),
         _ => run_llvm(tool, args),
     }
 }
@@ -102,37 +102,175 @@ fn run_llvm(name: &str, args: &[String]) -> Result<i32> {
     Ok(status.code().unwrap_or(1))
 }
 
-/// `xcrun <tool> <arguments>` or `xcrun --find <tool>`, which only scripts call: a tool of this
-/// toolchain, or else a program on the `PATH`.
-fn run_by_name(args: &[String]) -> Result<i32> {
-    let (is_search, args) = match args {
-        [option, args @ ..] if ["--find", "-find", "-f"].contains(&option.as_str()) => (true, args),
-        _ => (false, args),
+/// `lipo <options>`. LLVM's has no `-remove`, which the scripts of CocoaPods call.
+fn lipo(args: &[String]) -> Result<i32> {
+    if !args.iter().any(|arg| arg == "-remove") {
+        return run_llvm("llvm-lipo", args);
+    }
+    let (mut removed, mut output, mut inputs) = (Vec::<&str>::new(), None, Vec::new());
+    let mut rest = args.iter();
+    while let Some(arg) = rest.next() {
+        match arg.as_str() {
+            "-remove" => removed.push(value(arg, &mut rest)?),
+            "-output" => output = Some(value(arg, &mut rest)?),
+            option if option.starts_with('-') => {
+                let message = format!("the option {option} is not supported with -remove");
+                return Err(refused(message));
+            }
+            _ => inputs.push(arg),
+        }
+    }
+    let [input] = inputs[..] else {
+        return Err(refused("-remove needs one input file".to_string()));
     };
-    let [tool, args @ ..] = args else {
+    let output = output.ok_or_else(|| refused("there is no -output".to_string()))?;
+    let named = |path: &str, error: Error| Error::new(error.kind(), format!("{path}: {error}"));
+    let data = fs::read(input).map_err(|it| named(input, it))?;
+    let result = without_architectures(&data, &removed).map_err(|it| named(input, it))?;
+    let permissions = fs::metadata(input)?.permissions();
+    fs::write(output, result).map_err(|it| named(output, it))?;
+    fs::set_permissions(output, permissions)?;
+    Ok(0)
+}
+
+/// The exit status of Apple's `xcrun` for a call that it cannot read.
+const XCRUN_USAGE: i32 = 64;
+/// The exit status of Apple's `xcrun` when it does not find the tool.
+const XCRUN_NOT_FOUND: i32 = 72;
+
+/// What a call of `xcrun` asks for, before the name of the tool.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct Lookup<'a> {
+    is_search: bool,
+    sdk: Option<&'a str>,
+    /// `path` or `version`, of the SDK.
+    shown: Option<&'static str>,
+    /// The tool and its arguments.
+    rest: &'a [String],
+}
+
+impl<'a> Lookup<'a> {
+    /// Apple's tool takes each option with one or two dashes, and in any order.
+    fn parse(args: &'a [String]) -> Result<Self> {
+        let mut lookup = Self {
+            rest: args,
+            ..Self::default()
+        };
+        while let [option, rest @ ..] = lookup.rest {
+            let Some(name) = option.strip_prefix('-') else {
+                break;
+            };
+            lookup.rest = rest;
+            match name.strip_prefix('-').unwrap_or(name) {
+                "f" | "find" => lookup.is_search = true,
+                "r" | "run" => lookup.is_search = false,
+                // Nothing is kept here.
+                "n" | "no-cache" => {}
+                "sdk" => {
+                    let [sdk, rest @ ..] = rest else {
+                        return Err(Error::new(
+                            ErrorKind::InvalidInput,
+                            format!("argument to '{option}' is missing"),
+                        ));
+                    };
+                    lookup.sdk = Some(sdk);
+                    lookup.rest = rest;
+                }
+                "show-sdk-path" => lookup.shown = Some("path"),
+                "show-sdk-version" => lookup.shown = Some("version"),
+                _ => return Err(refused(format!("the option {option} is not supported"))),
+            }
+        }
+        let problem = match (lookup.rest, lookup.shown) {
+            ([], None) => "no utility name specified".to_string(),
+            ([extra, ..], Some(_)) => {
+                format!("unexpected trailing argument '{extra}' with --show-sdk option")
+            }
+            ([_, extra, ..], None) if lookup.is_search => {
+                format!("unexpected trailing argument '{extra}' with --find option")
+            }
+            _ => return Ok(lookup),
+        };
+        Err(Error::new(ErrorKind::InvalidInput, problem))
+    }
+}
+
+/// `xcrun <options> <tool> <arguments>`, which only scripts call: a tool of this toolchain, or else
+/// a program on the `PATH`. `sdkroot` is the variable with that name.
+fn run_by_name(args: &[String], sdkroot: Option<&str>) -> Result<i32> {
+    let lookup = match Lookup::parse(args) {
+        Err(error) if error.kind() == ErrorKind::InvalidInput => {
+            eprintln!("xcrun: error: {error}");
+            return Ok(XCRUN_USAGE);
+        }
+        lookup => lookup?,
+    };
+    // As with Apple's, an empty name is none.
+    let named = [lookup.sdk, sdkroot].into_iter().flatten();
+    let named = named.into_iter().find(|name| !name.is_empty());
+    let sdk = named.and_then(|name| sdk_named(name, sdkroot));
+    if let (None, Some(name)) = (&sdk, named.or(lookup.shown.map(|_| "macosx"))) {
+        eprintln!(
+            "xcrun: error: SDK \"{name}\" cannot be located. paron has the SDKs iphoneos and \
+             iphonesimulator, when they are installed"
+        );
+        return Ok(match lookup.shown {
+            Some(_) => 1,
+            None => XCRUN_NOT_FOUND,
+        });
+    }
+    if let (Some(shown), Some(sdk)) = (lookup.shown, &sdk) {
+        match shown {
+            "version" => println!("{}", sdk.version),
+            _ => println!("{}", fs::canonicalize(&sdk.root)?.display()),
+        }
+        return Ok(0);
+    }
+    let [tool, args @ ..] = lookup.rest else {
         return Err(refused("there is no tool to run".to_string()));
     };
-    if tool.starts_with('-') {
-        return Err(refused(format!("the option {tool} is not supported")));
-    }
-    let own = std::env::current_exe()?.with_file_name(tool);
     let path = std::env::var_os("PATH").unwrap_or_default();
-    let program = Some(own)
+    // For `/bin/sh`, this is the path itself.
+    let program = Some(std::env::current_exe()?.with_file_name(tool))
         .filter(|it| it.is_file())
         .or_else(|| crate::doctor::find_program(tool, &path));
     let Some(program) = program else {
-        // The text and the status of Apple's.
+        // The text of Apple's.
         eprintln!(
             "xcrun: error: unable to find utility \"{tool}\", not a developer tool or in PATH"
         );
-        return Ok(72);
+        return Ok(XCRUN_NOT_FOUND);
     };
-    if is_search {
+    if lookup.is_search {
         println!("{}", program.display());
         return Ok(0);
     }
-    let status = Command::new(program).args(args).status()?;
+    let mut command = Command::new(program);
+    command.args(args);
+    if let Some(sdk) = sdk {
+        command.env("SDKROOT", fs::canonicalize(sdk.root)?);
+    }
+    let status = command.status()?;
     Ok(status.code().unwrap_or(1))
+}
+
+/// The SDK that `xcrun --sdk` names: `iphoneos`, `iphoneos27.2` or a path. In a build, `sdkroot` is
+/// the one that the build uses.
+fn sdk_named(name: &str, sdkroot: Option<&str>) -> Option<IosSdk> {
+    let (is_simulator, version) = match name.strip_prefix("iphonesimulator") {
+        Some(version) => (true, version),
+        None => match name.strip_prefix("iphoneos") {
+            Some(version) => (false, version),
+            None => return IosSdk::open(Path::new(name)),
+        },
+    };
+    let of_build = sdkroot.map(Path::new).and_then(IosSdk::open);
+    let of_build = of_build.filter(|sdk| sdk.simulator == is_simulator);
+    let sdk = of_build.or_else(|| match is_simulator {
+        true => IosSdk::discover_simulator(None),
+        false => IosSdk::discover(None),
+    });
+    sdk.filter(|sdk| version.is_empty() || version == sdk.version)
 }
 
 /// `copypng <options> <picture> <copy>`. The options make the file smaller, and iOS also
@@ -1042,15 +1180,154 @@ mod tests {
 
     #[test]
     fn a_script_finds_and_runs_a_tool_by_its_name() {
-        let run = |args: &[&str]| run_by_name(&strings(args));
+        let run = |args: &[&str]| run_by_name(&strings(args), None);
         assert_eq!(run(&["--find", "sh"]).unwrap(), 0);
         assert_eq!(run(&["sh", "-c", "exit 3"]).unwrap(), 3);
-        // As with the one of Apple.
+        // The status of Apple's in each case.
+        assert_eq!(run(&["-r", "-n", "/bin/sh", "-c", "exit 4"]).unwrap(), 4);
         assert_eq!(run(&["no-such-tool", "a"]).unwrap(), 72);
         assert_eq!(run(&["--find", "no-such-tool"]).unwrap(), 72);
-        for args in [&["--sdk", "iphoneos", "sh"][..], &["--find"], &[]] {
-            assert_eq!(run(args).unwrap_err().kind(), ErrorKind::Unsupported);
+        for args in [
+            &["--sdk"][..],
+            &["--find"],
+            &[],
+            &["--find", "sh", "more"],
+            &["--sdk", "iphoneos", "--show-sdk-path", "clang"],
+        ] {
+            assert_eq!(run(args).unwrap(), 64, "{args:?}");
         }
+        let error = run(&["--toolchain", "x", "sh"]).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Unsupported);
+    }
+
+    #[test]
+    fn a_script_asks_for_an_sdk() {
+        let out = folder("xcrun_sdk");
+        let sdk = |name: &str, shown: &str| {
+            let root = out.join(format!("{name}.sdk"));
+            fs::create_dir(&root).unwrap();
+            let settings = format!(r#"{{"DisplayName": "{shown}"}}"#);
+            fs::write(root.join("SDKSettings.json"), settings).unwrap();
+            fs::canonicalize(root).unwrap().display().to_string()
+        };
+        let device = sdk("iPhoneOS", "iOS 27.2");
+        let simulator = sdk("iPhoneSimulator", "Simulator - iOS 27.2");
+        let run = |args: &[&str], sdkroot: &str| run_by_name(&strings(args), Some(sdkroot));
+
+        // As in Xcode, the tool gets the SDK in a variable, and without `--sdk` the one of the build.
+        let test = |sdk: &str| format!("test \"$SDKROOT\" = '{sdk}'");
+        let has = |sdk: &str| ["sh".to_string(), "-c".to_string(), test(sdk)];
+        for (options, sdkroot, expected) in [
+            (&[][..], &simulator, &simulator),
+            (&["--sdk", "iphonesimulator"], &simulator, &simulator),
+            (&["-sdk", "iphoneos27.2"], &device, &device),
+            (&["--sdk", &device], &simulator, &device),
+            (&["--sdk", ""], &device, &device),
+        ] {
+            let args = [strings(options), has(expected).to_vec()].concat();
+            let status = run_by_name(&args, Some(sdkroot)).unwrap();
+            assert_eq!(status, 0, "{options:?} {sdkroot}");
+        }
+
+        // In any order, and the last question counts.
+        let args = strings(&[
+            "-find",
+            "-sdk",
+            "iphoneos",
+            "--show-sdk-version",
+            "-show-sdk-path",
+        ]);
+        let expected = Lookup {
+            is_search: true,
+            sdk: Some("iphoneos"),
+            shown: Some("path"),
+            rest: &[],
+        };
+        assert_eq!(Lookup::parse(&args).unwrap(), expected);
+        assert_eq!(run_by_name(&args, Some(&device)).unwrap(), 0);
+
+        // One that is not there does not become another one.
+        for name in ["iphoneos26.5", "macosx", "nosuch"] {
+            assert_eq!(
+                run(&["--sdk", name, "--show-sdk-path"], &device).unwrap(),
+                1
+            );
+            assert_eq!(run(&["--sdk", name, "sh"], &device).unwrap(), 72);
+        }
+        assert_eq!(
+            run_by_name(&strings(&["--show-sdk-path"]), None).unwrap(),
+            1
+        );
+    }
+
+    #[test]
+    fn an_architecture_is_removed_as_apples_tool_does() {
+        let out = folder("lipo");
+        let path = |name: &str| out.join(name).to_str().unwrap().to_string();
+        // Three slices that are at the places where Apple's `lipo` puts them.
+        let (x86, arm64, arm64e) = (
+            (0x0100_0007, 3, 12),
+            (0x0100_000c, 0, 14),
+            (0x0100_000c, 0x8000_0002, 14),
+        );
+        let fat = |slices: &[((u32, u32, u32), &str, usize)]| {
+            let mut data = 0xcafe_babe_u32.to_be_bytes().to_vec();
+            data.extend((slices.len() as u32).to_be_bytes());
+            for ((kind, subkind, alignment), image, place) in slices {
+                for number in [
+                    *kind,
+                    *subkind,
+                    *place as u32,
+                    image.len() as u32,
+                    *alignment,
+                ] {
+                    data.extend(number.to_be_bytes());
+                }
+            }
+            for (_, image, place) in slices {
+                data.resize(*place, 0);
+                data.extend(image.as_bytes());
+            }
+            data
+        };
+        let all = [
+            (x86, "intel", 0x1000),
+            (arm64, "arm", 0x4000),
+            (arm64e, "pointer", 0x8000),
+        ];
+        fs::write(path("Kit"), fat(&all)).unwrap();
+        let lipo = |line: &str| {
+            let args = line.split(' ').map(|it| match it.starts_with('@') {
+                true => path(&it[1..]),
+                false => it.to_string(),
+            });
+            lipo(&args.collect::<Vec<_>>())
+        };
+        let read = |name: &str| fs::read(path(name)).unwrap();
+
+        // The other slices keep their alignment.
+        lipo("-remove x86_64 -output @two @Kit").unwrap();
+        assert_eq!(read("two"), fat(&all[1..]));
+        // One slice stays a universal file. This is how CocoaPods calls it, with the file itself.
+        lipo("@two -remove arm64e -output @two").unwrap();
+        assert_eq!(read("two"), fat(&all[1..2]));
+        lipo("-remove arm64 -remove x86_64 -output @last @Kit").unwrap();
+        assert_eq!(read("last"), fat(&[(arm64e, "pointer", 0x4000)]));
+
+        fs::write(path("thin"), "arm").unwrap();
+        for line in [
+            "-remove i386 -output @no @Kit",
+            "-remove x86_64 -output @no @thin",
+            "-remove nonsense -output @no @Kit",
+            "-remove arm64 -output @no @two",
+            "-remove x86_64 @Kit",
+            "-remove x86_64 -output @no @Kit @Kit",
+            "-remove x86_64 -thin arm64 -output @no @Kit",
+            "-remove x86_64 -output @no @none",
+        ] {
+            lipo(line).expect_err(line);
+        }
+        assert!(!out.join("no").exists());
     }
 
     #[test]

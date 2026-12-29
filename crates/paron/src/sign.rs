@@ -1202,6 +1202,50 @@ fn universal(slices: &[(FatSlice<'_>, Vec<u8>)]) -> Vec<u8> {
     body
 }
 
+/// A universal binary without some of its architectures, which have the names that `lipo` uses. As
+/// with Apple's `lipo`, one that is left alone still has the header of a universal binary.
+pub(crate) fn without_architectures(data: &[u8], names: &[&str]) -> io::Result<Vec<u8>> {
+    // `mach/machine.h`. The upper 8 bits of the second number are something else.
+    const PROCESSORS: [(&str, u32, u32); 9] = [
+        ("arm64", CPU_TYPE_ARM64, 0),
+        ("arm64e", CPU_TYPE_ARM64, 2),
+        ("arm64_32", 0x0200_000c, 1),
+        ("armv6", 12, 6),
+        ("armv7", 12, 9),
+        ("armv7s", 12, 11),
+        ("i386", 7, 3),
+        ("x86_64", CPU_TYPE_X86_64, 3),
+        ("x86_64h", CPU_TYPE_X86_64, 8),
+    ];
+    let invalid = |message: String| io::Error::new(io::ErrorKind::InvalidData, message);
+    let mut left = slices(data)?.unwrap_or_default();
+    for (index, name) in names.iter().enumerate() {
+        if names[..index].contains(name) {
+            continue;
+        }
+        let known = PROCESSORS.iter().find(|(known, ..)| known == name);
+        let (_, kind, subkind) =
+            known.ok_or_else(|| invalid(format!("the architecture {name} is not known")))?;
+        let count = left.len();
+        left.retain(|it| {
+            let found = (be32(it.processor, 0), be32(it.processor, 4) & 0x00ff_ffff);
+            found != (*kind, *subkind)
+        });
+        if left.len() == count {
+            let message = format!("this is not a universal binary with the architecture {name}");
+            return Err(invalid(message));
+        }
+    }
+    if left.is_empty() {
+        return Err(invalid("no architecture would be left".to_string()));
+    }
+    let left = left.into_iter().map(|it| {
+        let image = it.image.to_vec();
+        (it, image)
+    });
+    Ok(universal(&left.collect::<Vec<_>>()))
+}
+
 /// Whether a file is a static library, also when it has several architectures.
 pub fn is_static_library(binary: &Path) -> io::Result<bool> {
     let data = fs::read(binary)?;
