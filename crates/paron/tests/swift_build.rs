@@ -405,6 +405,39 @@ fn a_resource_has_the_accents_that_xcode_gives_it() {
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
+/// Swift Build gives the texts of the other languages to `ibtool`, and copies no such file itself.
+#[test]
+fn the_translations_of_a_screen_are_in_the_app() {
+    if !is_ready() {
+        return;
+    }
+    let folder = temporary("translations");
+    let project = folder.join("HelloStoryboard");
+    copy_example("HelloStoryboard", &project);
+    let menu = fixtures().join("StoryboardSample/Menu.xib");
+    std::fs::copy(menu, project.join("App/Base.lproj/Menu.xib")).unwrap();
+    let dutch = project.join("App/nl.lproj");
+    std::fs::create_dir(&dutch).unwrap();
+    std::fs::write(dutch.join("Menu.strings"), "\"a.title\" = \"Kaart\";\n").unwrap();
+    let made = folder.join("made");
+    let shipped = made.join("Build/Products/Debug-iphonesimulator/HelloStoryboard.app/nl.lproj");
+    // A changed text comes into the app too.
+    for text in ["Van een storyboard", "Uit een storyboard"] {
+        let texts = format!("\"L-1.text\" = \"{text}\";\n");
+        std::fs::write(dutch.join("Main.strings"), &texts).unwrap();
+        let output = build(&project, "HelloStoryboard", &made);
+        let errors = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "{errors}");
+        let main = std::fs::read_to_string(shipped.join("Main.strings")).unwrap();
+        assert_eq!(main, texts);
+    }
+    assert!(shipped.join("Menu.strings").is_file());
+    let screen = shipped.with_file_name("Base.lproj");
+    assert!(screen.join("Menu.nib").exists());
+    assert!(!screen.join("Main.storyboardc/StringsFiles.plist").exists());
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
 /// The way to build an app with a screen that paron does not compile.
 #[test]
 fn a_storyboard_that_a_mac_compiled_is_in_the_app() {

@@ -21,7 +21,7 @@ use crate::assets::stickers;
 use crate::assets::symbols;
 use crate::assets::texture_atlas;
 use crate::core_data;
-use crate::formats::plist::{Plist, PlistDict};
+use crate::formats::plist::{self, Plist, PlistDict};
 use crate::formats::xmlplist::to_xml;
 use crate::ib::storyboard;
 use crate::intent_definition;
@@ -55,6 +55,7 @@ const VALUES: &[&str] = &[
     "--accent-color",
     "--app-icon",
     "--bundle-identifier",
+    "--companion-strings-file",
     "--compilation-directory",
     "--compile",
     "--development-region",
@@ -345,6 +346,7 @@ fn interface(call: &Call<'_>) -> Result<()> {
     if call.inputs.is_empty() {
         return Err(refused("there is nothing to compile".to_string()));
     }
+    let texts = translations(call)?;
     for input in &call.inputs {
         let output = match (
             call.value("--compile"),
@@ -369,6 +371,7 @@ fn interface(call: &Call<'_>) -> Result<()> {
             } else {
                 fs::copy(&compiled, &output)?;
             }
+            write_translations(&texts, &output)?;
             continue;
         }
         let options = storyboard::Options {
@@ -383,9 +386,63 @@ fn interface(call: &Call<'_>) -> Result<()> {
             }
             done => done?,
         }
+        write_translations(&texts, &output)?;
     }
     // The launch storyboard and the like are named by settings, not by the document.
     call.write_info(PlistDict::from_entries(Vec::new()))
+}
+
+/// The `.strings` files with the texts of a document, by language. The last one counts.
+fn translations<'a>(call: &Call<'a>) -> Result<BTreeMap<&'a str, &'a str>> {
+    let texts = call.values.get("--companion-strings-file");
+    let texts = texts.into_iter().flatten().map(|it| {
+        it.split_once(':')
+            .filter(|(language, path)| !language.is_empty() && !path.is_empty())
+            .ok_or_else(|| {
+                refused(format!(
+                    "--companion-strings-file needs language:path, not {it}"
+                ))
+            })
+    });
+    texts.collect()
+}
+
+/// The file in a compiled storyboard that says where its translations are. It is not for the app.
+const TRANSLATIONS: &str = "StringsFiles.plist";
+
+/// Put the translations of a document beside the folder `Base.lproj` that it is in. Those of a
+/// storyboard have to wait for the folder of the app, which only [`link`] knows.
+fn write_translations(texts: &BTreeMap<&str, &str>, output: &Path) -> Result<()> {
+    if texts.is_empty() {
+        return Ok(());
+    }
+    if output.extension().is_some_and(|it| it == "storyboardc") {
+        let texts = texts.iter();
+        let texts =
+            texts.map(|(language, path)| (language.to_string(), Plist::String(path.to_string())));
+        let texts = Plist::Dict(PlistDict::from_entries(texts.collect()));
+        return fs::write(output.join(TRANSLATIONS), to_xml(&texts));
+    }
+    let base = output.parent().filter(|it| it.ends_with("Base.lproj"));
+    let Some(folder) = base.and_then(Path::parent) else {
+        return Err(refused(format!(
+            "{}: only a document in Base.lproj can have texts in other files",
+            output.display()
+        )));
+    };
+    for (language, path) in texts {
+        copy_translation(path, folder, language, &output.with_extension("strings"))?;
+    }
+    Ok(())
+}
+
+/// Copy a translation into the folder of its language, with the name of the file `named`.
+fn copy_translation(path: &str, app: &Path, language: &str, named: &Path) -> Result<()> {
+    let folder = app.join(format!("{language}.lproj"));
+    fs::create_dir_all(&folder)?;
+    fs::copy(path, folder.join(named.file_name().unwrap_or_default()))
+        .map_err(|error| Error::new(error.kind(), format!("{path}: {error}")))?;
+    Ok(())
 }
 
 /// Copy a compiled storyboard into the app, below its language when it has one.
@@ -408,7 +465,20 @@ fn link(storyboard: &Path, app: &Path) -> Result<()> {
     fs::create_dir_all(&target)?;
     for file in files {
         let file = file?;
-        fs::copy(file.path(), target.join(file.file_name()))?;
+        if file.file_name() != TRANSLATIONS {
+            fs::copy(file.path(), target.join(file.file_name()))?;
+            continue;
+        }
+        let Plist::Dict(texts) = plist::parse_any(&fs::read(file.path())?).map_err(refused)? else {
+            return Err(refused(format!(
+                "{} is no dictionary",
+                file.path().display()
+            )));
+        };
+        for (language, path) in texts.entries() {
+            let path = path.as_str_value().unwrap_or_default();
+            copy_translation(path, app, language, Path::new(path))?;
+        }
     }
     Ok(())
 }
@@ -1207,6 +1277,64 @@ mod tests {
             assert!(app.join(name).is_file(), "{name}");
         }
         assert!(out.join("info.plist").is_file());
+    }
+
+    /// What `ibtool` of Xcode 27.2 does: it copies the files as they are.
+    #[test]
+    fn the_translations_of_a_document_are_beside_its_folder() {
+        let out = folder("translations");
+        let path = |name: &str| out.join(name).to_str().unwrap().to_string();
+        for name in ["Base.lproj", "texts"] {
+            fs::create_dir(path(name)).unwrap();
+        }
+        for name in ["one", "two"] {
+            fs::write(path(&format!("texts/{name}.strings")), name).unwrap();
+        }
+        let compile = |document: &str, output: &str, texts: &[&str]| {
+            let texts = texts.iter().map(|it| it.replace("texts", &path("texts")));
+            let texts = texts.flat_map(|it| ["--companion-strings-file".to_string(), it]);
+            let mut arguments: Vec<String> = texts.collect();
+            let document = fixture(document).to_str().unwrap().to_string();
+            arguments.extend(["--compile".to_string(), path(output), document]);
+            arguments.extend(["--minimum-deployment-target", "17.0"].map(String::from));
+            let arguments: Vec<&str> = arguments.iter().map(String::as_str).collect();
+            run("ibtool", &arguments)
+        };
+        let read = |name: &str| fs::read_to_string(path(name)).unwrap_or_default();
+
+        // They get the name of the document, and the last one of a language counts.
+        let both = [
+            "nl:texts/one.strings",
+            "de:texts/one.strings",
+            "nl:texts/two.strings",
+        ];
+        let menu = "StoryboardSample/Menu.xib";
+        assert_eq!(compile(menu, "Base.lproj/Menu.nib", &both), 0);
+        assert_eq!(read("nl.lproj/Menu.strings"), "two");
+        assert_eq!(read("de.lproj/Menu.strings"), "one");
+        assert_eq!(compile(menu, "Menu.nib", &both), 1);
+        for wrong in [
+            "texts/one.strings",
+            ":texts/one.strings",
+            "nl:",
+            "nl:texts/no.strings",
+        ] {
+            assert_eq!(compile(menu, "Base.lproj/Menu.nib", &[wrong]), 1, "{wrong}");
+        }
+
+        // Those of a storyboard come with the link step, and keep their own names.
+        let screen = "HelloStoryboard/App/Base.lproj/Main.storyboard";
+        let made = "Base.lproj/Main.storyboardc";
+        assert_eq!(compile(screen, made, &both), 0);
+        let link = ["--link", &path("App.app"), &path(made)];
+        assert_eq!(run("ibtool", &link), 0);
+        assert_eq!(read("App.app/nl.lproj/two.strings"), "two");
+        assert_eq!(read("App.app/de.lproj/one.strings"), "one");
+        assert!(out.join("App.app").join(made).join("Info.plist").is_file());
+        assert!(!out.join("App.app").join(made).join(TRANSLATIONS).exists());
+        fs::remove_file(path("texts/one.strings")).unwrap();
+        assert_eq!(run("ibtool", &link), 1);
+        fs::remove_dir_all(&out).unwrap();
     }
 
     /// `ibtool` writes the same for such a document in any folder as for one in `Base.lproj`.
