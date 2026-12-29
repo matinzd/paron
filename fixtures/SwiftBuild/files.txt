@@ -52,6 +52,14 @@ PkgInfo
 _CodeSignature/CodeResources
 greeting.txt
 
+HelloIntentDefinition:
+Base.lproj/Drinks.intentdefinition
+HelloIntentDefinition
+Info.plist
+PkgInfo
+_CodeSignature/CodeResources
+de.lproj/Drinks.strings
+
 HelloIntents:
 Frameworks/Moods.framework/Info.plist
 Frameworks/Moods.framework/Metadata.appintents/extract.actionsdata

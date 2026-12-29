@@ -118,6 +118,8 @@ more than the rest.
   `PATH`.
 * **Metal and Core ML compilers.** Such files stop the build today, with
   the compiler they need named.
+* **Intent definitions in Objective-C.** The classes are written in Swift only. An app in Objective-C
+  needs the same ones as a header and an implementation.
 * **Conditions and expressions in Core Data models.** They are texts such as `name BEGINSWITH "A"`,
   and Core Data wants them as objects. Fetch request templates, fetched properties, derived attributes
   and the conditions of indexes need a parser for them. Composite attributes and mapping models

@@ -39,6 +39,7 @@ apps for the simulator, with `paron` in the place of the tools of Xcode:
 | `SwiftBuild/Packages` | Three Swift packages, with C code, resources and a dynamic library | Runs |
 | `SwiftBuild/Binaries` | A Swift package with four XCFrameworks: a dynamic framework, a static library in C, one in Swift, and a zip. Also built for a device | Runs |
 | `HelloIntents` | App Intents with parameters, an enum, an entity with its query, properties with a getter, a `@UnionValue`, types with Apple's schemas, a file, a day, a duration and a length as values, summaries, App Shortcuts with German phrases, a framework and a package with intents, and a widget with settings | Runs, Shortcuts runs its intents, Shortcuts and Spotlight show its App Shortcuts, and the widget has its settings |
+| `HelloIntentDefinition` | An intent definition with a type, an enum, reasons, and German texts. The app calls the classes that are made of it | Runs |
 | `HelloExtension` | A share extension, and entitlements that name the team | Runs, with its keychain group |
 | `HelloTests` | A test bundle | Its tests run |
 
@@ -458,6 +459,7 @@ The next build goes on where that one stopped, so `paron` starts it once more, w
 | Tool | What `paron` does |
 | --- | --- |
 | `ibtool`, `actool`, `xcstringstool` | The work itself |
+| `momc`, `intentbuilderc` | The work itself. `scripts/record-intent-definitions.sh` writes what Apple's `intentbuilderc` makes of the definitions in `fixtures/IntentDefinitions`, and a test compares it |
 | `ld` | Calls `ld64.lld`. That one can't join object files into one (`-r`), so `paron` writes an archive with the name of the object file, and the last link takes all of it |
 | `libtool`, `lipo`, `dsymutil`, `strip`, `bitcode_strip` | Calls the tool of LLVM, with the options that it knows. `lipo -remove`, which the scripts of CocoaPods call, is the work of `paron` |
 | `codesign`, `derq` | Signs, and writes entitlements in the binary form |

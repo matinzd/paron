@@ -15,6 +15,7 @@ pub mod doctor;
 pub mod filetype;
 pub mod formats;
 pub mod ib;
+pub mod intent_definition;
 pub mod ios;
 pub mod package;
 pub mod pbxproj;

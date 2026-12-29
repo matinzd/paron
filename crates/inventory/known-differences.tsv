@@ -10,6 +10,8 @@
 *	Assets.car	only Xcode: *subtype 1792*	Xcode adds the icon once more for iPhones with a screen of 1792 pixels. They use the other one (issue 197).
 HelloCoreData	Journal.momd/*.omo	only Xcode has this file	Xcode writes the current version once more, in a form that loads faster (docs/LIMITATIONS.md).
 HelloCoreData	_CodeSignature/CodeResources	only Xcode: files* / Journal.momd/*.omo	The signature of the file above.
+HelloIntentDefinition	*.intentdefinition	INIntents / 0 / INIntentHash: *	Paron makes the number of an intent in another way. It changes when the one of Xcode does (docs/LIMITATIONS.md).
+HelloIntentDefinition	*.intentdefinition	INIntentDefinition*Version: *	Xcode writes its own version and the one of macOS. Paron keeps the ones of the file (docs/LIMITATIONS.md).
 HelloIntents	*nlu*	only Xcode has this file	The model for phrases that are nearly the same as the ones of an App Shortcut (docs/LIMITATIONS.md).
 HelloIntents	Metadata.appintents/root.ssu.yaml	only Xcode has this file	The phrases for that model.
 HelloIntents	_CodeSignature/CodeResources	only Xcode: files* / *nlu*	The signature of the model.

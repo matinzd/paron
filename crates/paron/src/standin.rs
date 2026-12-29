@@ -23,6 +23,7 @@ use crate::core_data;
 use crate::formats::plist::{Plist, PlistDict};
 use crate::formats::xmlplist::to_xml;
 use crate::ib::storyboard;
+use crate::intent_definition;
 use crate::ios::IosSdk;
 use crate::package::{
     EMPTY_LAUNCH_SCREEN, compile_storyboard, compiled_counterpart, copy_tree, is_launch_storyboard,
@@ -112,6 +113,7 @@ fn all_tools() -> impl Iterator<Item = &'static str> {
         "ibtool",
         "actool",
         "momc",
+        "intentbuilderc",
         "xcstringstool",
         "TextureAtlas",
         "xcodebuild",
@@ -167,6 +169,8 @@ pub fn run_cli(tool: &str, args: &[String]) -> i32 {
         Ok(xcodebuild(args))
     } else if tool == "momc" {
         data_model(args).map(|()| 0)
+    } else if tool == "intentbuilderc" {
+        intent_definition(args).map(|()| 0)
     } else if tool == "TextureAtlas" {
         texture_atlas(args).map(|()| 0)
     } else {
@@ -402,6 +406,64 @@ fn link(storyboard: &Path, app: &Path) -> Result<()> {
         fs::copy(file.path(), target.join(file.file_name()))?;
     }
     Ok(())
+}
+
+/// `intentbuilderc compile` puts a definition into the app, and `generate` writes its code.
+fn intent_definition(args: &[String]) -> Result<()> {
+    let [action, args @ ..] = args else {
+        return Err(refused("it needs compile or generate".to_string()));
+    };
+    let mut is_dry_run = false;
+    let (mut source, mut output, mut language) = (None, None, None);
+    let mut options = intent_definition::Options::default();
+    let mut args = args.iter().map(String::as_str);
+    while let Some(arg) = args.next() {
+        if arg == "-dryRun" {
+            is_dry_run = true;
+            continue;
+        }
+        let missing = || refused(format!("{arg} has no value"));
+        let value = args.next().ok_or_else(missing)?;
+        match arg {
+            "-input" => source = Some(Path::new(value)),
+            "-output" => output = Some(Path::new(value)),
+            "-language" => language = Some(value),
+            "-classPrefix" => options.class_prefix = value,
+            // Xcode's tool also writes public code for `private`.
+            "-visibility" => options.is_internal = value == "project",
+            // The code is the same for each.
+            "-swiftVersion" | "-moduleName" => {}
+            _ => return Err(refused(format!("the option {arg} is not supported"))),
+        }
+    }
+    let (Some(source), Some(output)) = (source, output) else {
+        return Err(refused("it needs -input and -output".to_string()));
+    };
+    match (action.as_str(), language) {
+        ("compile", _) => intent_definition::compile(source, output, options.class_prefix),
+        ("generate", Some("Swift")) => {
+            let files = intent_definition::generate(source, options)?;
+            if !is_dry_run {
+                fs::create_dir_all(output)?;
+            }
+            for (name, code) in files {
+                let file = output.join(name);
+                if is_dry_run {
+                    println!("{}", file.display());
+                } else {
+                    fs::write(file, code)?;
+                }
+            }
+            Ok(())
+        }
+        ("generate", Some(other)) => Err(refused(format!(
+            "{}: the classes of an intent definition can only be written in Swift, not in {other}. \
+             The build setting INTENTS_CODEGEN_LANGUAGE chooses the language",
+            source.display()
+        ))),
+        ("generate", None) => Err(refused("it needs -language".to_string())),
+        (other, _) => Err(refused(format!("{other} is not supported"))),
+    }
 }
 
 /// `momc <options> <model> <output>`: compile a data model, or with `--action generate` write the
