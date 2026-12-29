@@ -154,6 +154,7 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     let links = own.join("names");
     names::link(&mut description.objects, &description.names, &links)
         .map_err(|error| format!("{}: {error}", links.display()))?;
+    crate::pif::sign_again(&mut description.objects);
     let project = write("project.pif", &description.objects)?;
 
     let caches = crate::swift::caches()?.join("swift-build");

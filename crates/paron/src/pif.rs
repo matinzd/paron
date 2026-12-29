@@ -7,7 +7,7 @@
 //! tests compare this one with it.
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 
 use serde_json::{Map, Value, json};
@@ -282,11 +282,40 @@ fn watch_targets(members: &[Member]) -> BTreeMap<String, String> {
 /// Add an object and return its signature, by which the others name it. Swift Build reads
 /// an object again when its signature changes.
 fn add(objects: &mut Vec<Value>, kind: &str, contents: Value) -> String {
-    let hash = crate::sign::sha256(contents.to_string().as_bytes());
-    let hash: String = hash.iter().map(|byte| format!("{byte:02x}")).collect();
-    let signature = format!("{}@v11_hash={hash}", kind.to_uppercase());
+    let signature = signature(kind, &contents);
     objects.push(json!({ "type": kind, "signature": signature, "contents": contents }));
     signature
+}
+
+fn signature(kind: &str, contents: &Value) -> String {
+    let hash = crate::sign::sha256(contents.to_string().as_bytes());
+    let hash: String = hash.iter().map(|byte| format!("{byte:02x}")).collect();
+    format!("{}@v11_hash={hash}", kind.to_uppercase())
+}
+
+/// Give each object the signature of its contents after a change. Otherwise Swift Build takes the
+/// object of an earlier build.
+pub(crate) fn sign_again(objects: &mut Value) {
+    let mut changed: HashMap<Value, Value> = HashMap::new();
+    // An object names the ones of the kind before it.
+    for (kind, list) in [
+        ("target", ""),
+        ("project", "targets"),
+        ("workspace", "projects"),
+    ] {
+        let all = objects.as_array_mut().into_iter().flatten();
+        for object in all.filter(|it| it["type"] == kind) {
+            let named = object["contents"].get_mut(list);
+            for name in named.and_then(Value::as_array_mut).into_iter().flatten() {
+                if let Some(new) = changed.get(name) {
+                    *name = new.clone();
+                }
+            }
+            let new = json!(signature(kind, &object["contents"]));
+            let old = std::mem::replace(&mut object["signature"], new.clone());
+            changed.insert(old, new);
+        }
+    }
 }
 
 struct Writer<'a> {
@@ -2498,5 +2527,24 @@ mod tests {
         let sign = |name: &str| add(&mut Vec::new(), "target", json!({ "name": name }));
         assert_eq!(sign("a"), sign("a"));
         assert_ne!(sign("a"), sign("b"));
+
+        let mut objects = Vec::new();
+        let target = add(&mut objects, "target", json!({ "name": "a" }));
+        let project = add(&mut objects, "project", json!({ "targets": [target] }));
+        add(&mut objects, "workspace", json!({ "projects": [project] }));
+        let mut objects = json!(objects);
+        let before = objects.clone();
+        sign_again(&mut objects);
+        assert_eq!(objects, before);
+        objects[0]["contents"]["name"] = json!("b");
+        sign_again(&mut objects);
+        assert_eq!(objects[0]["signature"], sign("b"));
+        assert_eq!(objects[1]["contents"]["targets"][0], sign("b"));
+        assert_ne!(objects[1]["signature"], before[1]["signature"]);
+        assert_eq!(
+            objects[2]["contents"]["projects"][0],
+            objects[1]["signature"]
+        );
+        assert_ne!(objects[2]["signature"], before[2]["signature"]);
     }
 }
