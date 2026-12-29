@@ -1,0 +1,193 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXFileReference section */
+		5B00000000000000000000F1 /* HelloIntentDefinition.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HelloIntentDefinition.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5B00000000000000000000F2 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
+		5B00000000000000000000F3 = {isa = PBXFileReference; lastKnownFileType = file.intentdefinition; name = Base; path = Base.lproj/Drinks.intentdefinition; sourceTree = "<group>"; };
+		5B00000000000000000000F4 = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/Drinks.strings; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+		5B00000000000000000000E1 = {isa = PBXVariantGroup; children = (5B00000000000000000000F3, 5B00000000000000000000F4, ); name = Drinks.intentdefinition; sourceTree = "<group>"; };
+		5B00000000000000000000D1 = {isa = PBXGroup; children = (5B00000000000000000000F2, 5B00000000000000000000E1, ); path = HelloIntentDefinition; sourceTree = "<group>"; };
+		5B00000000000000000000B1 = {isa = PBXBuildFile; fileRef = 5B00000000000000000000F2; };
+		5B00000000000000000000B2 = {isa = PBXBuildFile; fileRef = 5B00000000000000000000E1; };
+
+
+/* Begin PBXGroup section */
+		5B0000000000000000000061 = {
+			isa = PBXGroup;
+			children = (
+				5B00000000000000000000D1 /* HelloIntentDefinition */,
+				5B0000000000000000000062 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		5B0000000000000000000062 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				5B00000000000000000000F1 /* HelloIntentDefinition.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		5B0000000000000000000071 /* HelloIntentDefinition */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5B0000000000000000000092 /* Build configuration list for PBXNativeTarget "HelloIntentDefinition" */;
+			buildPhases = (
+				5B0000000000000000000081 /* Sources */,
+				5B0000000000000000000082 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = HelloIntentDefinition;
+			productName = HelloIntentDefinition;
+			productReference = 5B00000000000000000000F1 /* HelloIntentDefinition.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		5B0000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastUpgradeCheck = 2720;
+			};
+			buildConfigurationList = 5B0000000000000000000091 /* Build configuration list for PBXProject "HelloIntentDefinition" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+				de,
+			);
+			mainGroup = 5B0000000000000000000061;
+			productRefGroup = 5B0000000000000000000062 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				5B0000000000000000000071 /* HelloIntentDefinition */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		5B0000000000000000000082 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		5B0000000000000000000081 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5B00000000000000000000B1,
+				5B00000000000000000000B2,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		5B00000000000000000000A1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		5B00000000000000000000A3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		5B00000000000000000000A2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.HelloIntentDefinition;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		5B00000000000000000000A4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.HelloIntentDefinition;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		5B0000000000000000000091 /* Build configuration list for PBXProject "HelloIntentDefinition" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5B00000000000000000000A1 /* Debug */,
+				5B00000000000000000000A3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		5B0000000000000000000092 /* Build configuration list for PBXNativeTarget "HelloIntentDefinition" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5B00000000000000000000A2 /* Debug */,
+				5B00000000000000000000A4 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 5B0000000000000000000001 /* Project object */;
+}

@@ -167,7 +167,7 @@ fn contents(theirs: &Path, ours: &Path) -> Result<Vec<String>, String> {
     let property_list = |data: &[u8]| parse_any(data).map_err(|error| format!("{name}: {error}"));
     let facts = match (name.as_ref(), kind.as_ref()) {
         ("CodeResources", _) => [sealed(property_list(&one)?), sealed(property_list(&two)?)],
-        (_, "plist" | "strings" | "stringsdict") => [
+        (_, "plist" | "strings" | "stringsdict" | "intentdefinition") => [
             values(&property_list(&one)?, ""),
             values(&property_list(&two)?, ""),
         ],

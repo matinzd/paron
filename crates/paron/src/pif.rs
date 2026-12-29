@@ -1078,7 +1078,18 @@ impl<'a> Writer<'a> {
         if !options.is_empty() {
             value["additionalCompilerOptions"] = json!(options);
         }
-        add_attributes(&mut value, &settings_of(file, "ATTRIBUTES"))?;
+        let mut attributes = settings_of(file, "ATTRIBUTES");
+        let name = reference
+            .string("path")
+            .or_else(|| reference.string("name"));
+        if is_intent_definition(&name.unwrap_or_default()) {
+            let visibility = take_visibility(&mut attributes).unwrap_or("public");
+            // There is no code for a definition that is only a resource.
+            if phase == "sources" {
+                value["intentsCodegenVisibility"] = json!(visibility);
+            }
+        }
+        add_attributes(&mut value, &attributes)?;
         let tags = settings_of(file, "ASSET_TAGS");
         if !tags.is_empty() {
             value["assetTags"] = json!(tags);
@@ -1147,7 +1158,18 @@ impl<'a> Writer<'a> {
             // A localised file is in the target once, with all its languages.
             let mut seen = Vec::new();
             for file in files {
+                let of_file = |table: &str| match set?.get(table)? {
+                    Plist::Dict(table) => table.get(&file.path).map(strings_of),
+                    _ => None,
+                };
+                let mut attributes = of_file("attributesByRelativePath").unwrap_or_default();
+                let is_intent_definition = is_intent_definition(&file.path);
+                let visibility = is_intent_definition
+                    .then(|| take_visibility(&mut attributes))
+                    .flatten();
                 let phase = match filetype::rule(&file.file_type) {
+                    // Without a setting, the code of the classes is not made from a folder.
+                    _ if is_intent_definition && visibility.is_none() => "resources",
                     Rule::Compile | Rule::Missing(_) | Rule::Unknown => "sources",
                     Rule::Process | Rule::Copy => "resources",
                     Rule::Link => "frameworks",
@@ -1156,10 +1178,6 @@ impl<'a> Writer<'a> {
                 if seen.contains(&file.member) {
                     continue;
                 }
-                let of_file = |table: &str| match set?.get(table)? {
-                    Plist::Dict(table) => table.get(&file.path).map(strings_of),
-                    _ => None,
-                };
                 let lists = |table: &str| {
                     set.and_then(|set| set.strings(table))
                         .is_some_and(|files| files.contains(&file.path))
@@ -1178,9 +1196,10 @@ impl<'a> Writer<'a> {
                 if let Some(tags) = of_file("assetTagsByRelativePath") {
                     value["assetTags"] = json!(tags);
                 }
-                if let Some(attributes) = of_file("attributesByRelativePath") {
-                    add_attributes(&mut value, &attributes)?;
+                if let Some(visibility) = visibility {
+                    value["intentsCodegenVisibility"] = json!(visibility);
                 }
+                add_attributes(&mut value, &attributes)?;
                 if lists("publicHeaders") {
                     value["headerVisibility"] = json!("public");
                 } else if lists("privateHeaders") {
@@ -1395,6 +1414,25 @@ fn escaped(path: &str) -> String {
         text.push(character);
     }
     text
+}
+
+fn is_intent_definition(name: &str) -> bool {
+    filetype::type_of(Path::new(name)) == "file.intentdefinition"
+}
+
+/// For whom the code of an intent definition is, when the attributes of the file say it.
+fn take_visibility(attributes: &mut Vec<String>) -> Option<&'static str> {
+    const VISIBILITIES: &[(&str, &str)] = &[
+        ("no_codegen", "no_codegen"),
+        ("private_codegen", "private"),
+        ("project_codegen", "project"),
+        ("codegen", "public"),
+    ];
+    let (_, visibility) = VISIBILITIES
+        .iter()
+        .find(|(name, _)| attributes.iter().any(|it| it == name))?;
+    attributes.retain(|it| !VISIBILITIES.iter().any(|(name, _)| it == name));
+    Some(visibility)
 }
 
 fn add_attributes(value: &mut Value, attributes: &[String]) -> Result<(), String> {
@@ -1827,6 +1865,77 @@ mod tests {
         let text = format!("{{ objects = {{ {objects} }}; rootObject = P; }}");
         std::fs::write(project.join("project.pbxproj"), text).unwrap();
         project
+    }
+
+    /// What `xcodebuild -dumpPIF` has for each way to put an intent definition into a target.
+    #[test]
+    fn an_intent_definition_has_code_where_xcode_makes_it() {
+        let described = |name: &str, phase: &str, of_file: &str, of_folder: &str| {
+            let project = project_with(
+                name,
+                &format!(
+                    r#"P = {{isa = PBXProject; mainGroup = G; targets = (T); buildConfigurationList = L; }};
+                    G = {{isa = PBXGroup; children = (V, F); sourceTree = "<group>"; }};
+                    V = {{isa = PBXVariantGroup; children = (B); name = Tea.intentdefinition; sourceTree = "<group>"; }};
+                    B = {{isa = PBXFileReference; name = Base; path = Base.lproj/Tea.intentdefinition; sourceTree = "<group>"; }};
+                    F = {{isa = PBXFileSystemSynchronizedRootGroup; path = Folder; sourceTree = "<group>"; exceptions = (E); }};
+                    E = {{isa = PBXFileSystemSynchronizedBuildFileExceptionSet; target = T;
+                        attributesByRelativePath = {{ Cake.intentdefinition = ({of_folder}); }}; }};
+                    T = {{isa = PBXNativeTarget; name = App; buildPhases = (S, R); buildConfigurationList = L;
+                        fileSystemSynchronizedGroups = (F); productType = "com.apple.product-type.application"; }};
+                    S = {{isa = PBXSourcesBuildPhase; files = ({}); }};
+                    R = {{isa = PBXResourcesBuildPhase; files = ({}); }};
+                    X = {{isa = PBXBuildFile; fileRef = V; settings = {{ATTRIBUTES = ({of_file}); }}; }};
+                    L = {{isa = XCConfigurationList; defaultConfigurationName = Debug; buildConfigurations = (C); }};
+                    C = {{isa = XCBuildConfiguration; name = Debug; buildSettings = {{}}; }};"#,
+                    if phase == "sources" { "X" } else { "" },
+                    if phase == "sources" { "" } else { "X" },
+                ),
+                &[
+                    "Base.lproj/Tea.intentdefinition",
+                    "Folder/Cake.intentdefinition",
+                ],
+            );
+            let objects = objects(&project);
+            let phases = objects.as_array().unwrap().iter();
+            let phases = phases.filter_map(|it| it["contents"]["buildPhases"].as_array());
+            let phases = phases.flatten().map(|phase| {
+                let files = phase["buildFiles"].as_array().unwrap().iter();
+                let files = files.map(|it| it["intentsCodegenVisibility"].as_str());
+                files
+                    .map(|it| it.unwrap_or("none").to_string())
+                    .collect::<Vec<_>>()
+            });
+            phases.collect::<Vec<_>>()
+        };
+        for (index, (of_file, visibility)) in [
+            ("", "public"),
+            ("codegen", "public"),
+            ("private_codegen", "private"),
+            ("project_codegen", "project"),
+            ("no_codegen", "no_codegen"),
+            ("codegen, no_codegen", "no_codegen"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let name = format!("intent_definition_{index}");
+            let expected = [vec![visibility], vec!["none"]];
+            assert_eq!(
+                described(&name, "sources", of_file, ""),
+                expected,
+                "{of_file}"
+            );
+        }
+        assert_eq!(
+            described("intent_definition_resource", "resources", "codegen", ""),
+            [vec![], vec!["none", "none"]]
+        );
+        // Xcode also has it in the resources then, which gives the same app.
+        assert_eq!(
+            described("intent_definition_folder", "resources", "", "codegen"),
+            [vec!["public"], vec!["none"]]
+        );
     }
 
     /// The path of each file in a group, from the folder of the project.

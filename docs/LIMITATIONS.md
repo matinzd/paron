@@ -235,10 +235,15 @@ An `Assets.car` compiled on a Mac has none of these limits ([more](ASSETS.md)).
 
 ## Other files that need a compiler of Apple
 
-* **Metal shaders, Core ML models and intent definitions** stop the build, which names the compiler
-  they need. So do the mapping models of Core Data, and
+* **Metal shaders and Core ML models** stop the build, which names the compiler they need. So do the
+  mapping models of Core Data, and
   `lex`, `yacc`, `mig`, `iig`, DTrace and OpenCL sources. An app without its `default.metallib`
   would fail when it runs.
+* **An intent definition, `.intentdefinition`,** has its classes in Swift only. A target in
+  Objective-C stops the build, and so does an enum of the system. The app gets the definition with two
+  differences from Xcode: the number of each intent, `INIntentHash`, is made from the intent and not
+  another one in each build, and the versions of Xcode and macOS are the ones that the file has.
+  Xcode's checks of the texts are missing, such as the one for a summary that is not there.
 * **A Core Data model with a condition or an expression** stops the build, which names the part:
   a fetch request template, a fetched property, a derived attribute, the condition of an index, and
   the text that Spotlight shows. A composite attribute does too.

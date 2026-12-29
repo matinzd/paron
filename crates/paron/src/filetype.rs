@@ -30,8 +30,6 @@ pub enum Rule {
 const METAL: Rule = Rule::Missing("the Metal compiler, which produces default.metallib");
 const MAPPING_MODEL: Rule = Rule::Missing("`mapc`, which produces a .cdm");
 const ML_MODEL: Rule = Rule::Missing("`coremlc`, which produces a .mlmodelc");
-const INTENTS: Rule =
-    Rule::Missing("`intentbuilderc`, which produces code and a .intentdefinition");
 const YACC: Rule = Rule::Missing("`yacc`, which produces a source file");
 const LEX: Rule = Rule::Missing("`lex`, which produces a source file");
 const MIG: Rule = Rule::Missing("`mig`, which produces source files");
@@ -74,7 +72,7 @@ const TYPES: &[(&str, &str, Rule)] = &[
     ("xcmappingmodel", "wrapper.xcmappingmodel", MAPPING_MODEL),
     ("mlmodel mlkitmodel", "file.mlmodel", ML_MODEL),
     ("mlpackage", "folder.mlpackage", ML_MODEL),
-    ("intentdefinition", "file.intentdefinition", INTENTS),
+    ("intentdefinition", "file.intentdefinition", Rule::Compile),
     ("y ym ymm ypp yp yxx yy", "sourcecode.yacc", YACC),
     ("l lm lmm lpp lp lxx", "sourcecode.lex", LEX),
     ("defs mig", "sourcecode.mig", MIG),
@@ -343,12 +341,7 @@ mod tests {
 
     #[test]
     fn source_kinds_that_nothing_compiles_are_named() {
-        for name in [
-            "Blur.metal",
-            "Classifier.mlmodel",
-            "Intents.intentdefinition",
-            "Parser.y",
-        ] {
+        for name in ["Blur.metal", "Classifier.mlmodel", "Parser.y"] {
             assert!(matches!(rule_of(name), Rule::Missing(_)), "{name}");
         }
     }
