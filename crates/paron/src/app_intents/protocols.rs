@@ -187,18 +187,21 @@ fn video_categories(it: Type<'_>) -> Value {
 }
 
 fn search_scopes(it: Type<'_>) -> Result<Value, Problem> {
-    let value = it.property("searchScopes").map(Property::value);
-    let is_all =
-        |it: &Constant<'_>| it.reference() == Some(("AppIntents.StringSearchScope", "allCases"));
-    let names = if value.as_ref().is_some_and(is_all) {
-        vec!["general", "movies", "tv", "freeformVideo"]
-    } else if let Some(names) = value.and_then(cases) {
-        names
-    } else {
-        return wrong(
-            "'searchScopes' should be an array of 'StringSearchScope' enum cases or \
-             'AppIntents.StringSearchScope.allCases'",
-        );
+    let names = match it.property("searchScopes").map(Property::value) {
+        // The protocol has a value of its own.
+        None => vec![],
+        Some(value) if value.reference() == Some(("AppIntents.StringSearchScope", "allCases")) => {
+            vec!["general", "movies", "tv", "freeformVideo"]
+        }
+        Some(value) => match cases(value) {
+            Some(names) => names,
+            None => {
+                return wrong(
+                    "'searchScopes' should be an array of 'StringSearchScope' enum cases or \
+                     'AppIntents.StringSearchScope.allCases'",
+                );
+            }
+        },
     };
     let names = if names.is_empty() {
         vec!["general"]
