@@ -287,8 +287,9 @@ simulator, and also build for a device, where Apple's `codesign --verify --deep 
 * **Errors.** A wrong checksum stops the build, and so does an XCFramework without a part for the
   platform, with the message of Xcode.
 
-A manifest is a program, and it runs on Linux here. One that asks for the system
-(`#if os(Linux)`) can choose other targets than on a Mac.
+A manifest is a program for the computer that builds, so in Xcode `#if os(macOS)` is always true
+there. `paron` gives it the same answer on Linux, and a package then has the same targets as in
+Xcode. The answer to `canImport(…)` is still the one of Linux, because the manifest has to compile.
 
 ## App Intents
 
