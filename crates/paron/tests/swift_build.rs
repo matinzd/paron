@@ -405,6 +405,39 @@ fn a_resource_has_the_accents_that_xcode_gives_it() {
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
+/// Swift Build gives the texts of the other languages to `ibtool`, and copies no such file itself.
+#[test]
+fn the_translations_of_a_screen_are_in_the_app() {
+    if !is_ready() {
+        return;
+    }
+    let folder = temporary("translations");
+    let project = folder.join("HelloStoryboard");
+    copy_example("HelloStoryboard", &project);
+    let menu = fixtures().join("StoryboardSample/Menu.xib");
+    std::fs::copy(menu, project.join("App/Base.lproj/Menu.xib")).unwrap();
+    let dutch = project.join("App/nl.lproj");
+    std::fs::create_dir(&dutch).unwrap();
+    std::fs::write(dutch.join("Menu.strings"), "\"a.title\" = \"Kaart\";\n").unwrap();
+    let made = folder.join("made");
+    let shipped = made.join("Build/Products/Debug-iphonesimulator/HelloStoryboard.app/nl.lproj");
+    // A changed text comes into the app too.
+    for text in ["Van een storyboard", "Uit een storyboard"] {
+        let texts = format!("\"L-1.text\" = \"{text}\";\n");
+        std::fs::write(dutch.join("Main.strings"), &texts).unwrap();
+        let output = build(&project, "HelloStoryboard", &made);
+        let errors = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "{errors}");
+        let main = std::fs::read_to_string(shipped.join("Main.strings")).unwrap();
+        assert_eq!(main, texts);
+    }
+    assert!(shipped.join("Menu.strings").is_file());
+    let screen = shipped.with_file_name("Base.lproj");
+    assert!(screen.join("Menu.nib").exists());
+    assert!(!screen.join("Main.storyboardc/StringsFiles.plist").exists());
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
 /// The way to build an app with a screen that paron does not compile.
 #[test]
 fn a_storyboard_that_a_mac_compiled_is_in_the_app() {
@@ -511,6 +544,63 @@ fn cxx_builds_when_each_warning_is_an_error() {
         .output()
         .unwrap();
     assert!(output.status.success(), "{output:?}");
+    std::fs::remove_dir_all(&out).unwrap();
+}
+
+/// The interface of the module has a class of C++.
+#[test]
+fn a_module_for_distribution_can_have_types_of_cxx() {
+    if !is_ready() {
+        return;
+    }
+    let out = temporary("cxx_distribution");
+    let output = build_command(&fixtures().join("HelloCxx"), "HelloCxx", &out)
+        .arg("BUILD_LIBRARY_FOR_DISTRIBUTION=YES")
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    std::fs::remove_dir_all(&out).unwrap();
+}
+
+/// A package asks for C++ with an option of the compiler, here only for iOS.
+#[test]
+fn a_package_for_distribution_can_have_types_of_cxx() {
+    if !is_ready() {
+        return;
+    }
+    let (project, out) = (temporary("cxx_package"), temporary("cxx_package_out"));
+    copy_example("SwiftBuild/Packages", &project);
+    // The app uses the package, so it needs C++ too.
+    let settings = project.join("Packages.xcodeproj/project.pbxproj");
+    let text = std::fs::read_to_string(&settings).unwrap();
+    let name = "PRODUCT_NAME =";
+    assert!(text.contains(name));
+    let with_cxx = format!("SWIFT_OBJC_INTEROP_MODE = objcxx; {name}");
+    std::fs::write(&settings, text.replace(name, &with_cxx)).unwrap();
+    let tools = project.join("Tools");
+    let manifest = tools.join("Package.swift");
+    let text = std::fs::read_to_string(&manifest).unwrap();
+    let target = ".target(name: \"Tools\")";
+    assert!(text.contains(target));
+    let targets = ".target(name: \"Words\"), .target(name: \"Tools\", dependencies: [\"Words\"], \
+                   swiftSettings: [.interoperabilityMode(.Cxx, .when(platforms: [.iOS]))])";
+    std::fs::write(&manifest, text.replace(target, targets)).unwrap();
+    let words = tools.join("Sources/Words");
+    std::fs::create_dir_all(words.join("include")).unwrap();
+    let header = "#pragma once\nstruct Word { int length; int twice() const; };\n";
+    std::fs::write(words.join("include/Words.h"), header).unwrap();
+    let code = "#include \"Words.h\"\nint Word::twice() const { return 2 * length; }\n";
+    std::fs::write(words.join("Words.cpp"), code).unwrap();
+    let swift = "import Words\npublic let toolName = \"hammer\"\n\
+                 extension Word { public var size: Int { Int(twice()) } }\n";
+    std::fs::write(tools.join("Sources/Tools/Tools.swift"), swift).unwrap();
+
+    let output = build_command(&project, "Packages", &out)
+        .arg("BUILD_LIBRARY_FOR_DISTRIBUTION=YES")
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    std::fs::remove_dir_all(&project).unwrap();
     std::fs::remove_dir_all(&out).unwrap();
 }
 

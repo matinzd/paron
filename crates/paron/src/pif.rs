@@ -687,7 +687,8 @@ impl<'a> Writer<'a> {
         let files = found
             .into_iter()
             .map(|path| FolderFile::new(path, folder.as_deref(), &whole, group));
-        let files: Vec<FolderFile> = files.collect();
+        let mut files: Vec<FolderFile> = files.collect();
+        join_translations(&mut files);
         let mut names = BTreeSet::new();
         // Only a disk of Linux can have both.
         if let Some(file) = files.iter().find(|it| !names.insert(&it.path)) {
@@ -1359,6 +1360,26 @@ fn has_name_in_app(file_type: &str) -> bool {
             && matches!(filetype::rule(file_type), Rule::Process | Rule::Copy)
 }
 
+/// Make the texts of a document in `Base.lproj` a part of it, as in Xcode: the tool that compiles the
+/// document needs them.
+fn join_translations(files: &mut [FolderFile]) {
+    let is_base = |it: &FolderFile| it.language.as_deref() == Some("Base");
+    let documents = files.iter().filter(|it| is_base(it));
+    let documents: BTreeSet<String> = documents.map(|it| it.member.clone()).collect();
+    // Xcode loses one of two files with the language `Base`, so this one stays apart.
+    for file in files.iter_mut().filter(|it| !is_base(it)) {
+        let name = file.member.strip_suffix(".strings");
+        let Some(name) = name.or_else(|| file.member.strip_suffix(".xcstrings")) else {
+            continue;
+        };
+        let kinds = ["intentdefinition", "storyboard", "xib"];
+        let mut names = kinds.iter().map(|kind| format!("{name}.{kind}"));
+        if let Some(document) = names.find(|it| documents.contains(it)) {
+            file.member = document;
+        }
+    }
+}
+
 fn guid(project: usize, id: &str) -> String {
     format!("{project}:{id}")
 }
@@ -1630,6 +1651,44 @@ mod tests {
             compare(project, &paron[path], "", &mut names, &mut found);
         }
         found
+    }
+
+    /// What `xcodebuild -dumpPIF` of Xcode 27.2 groups.
+    #[test]
+    fn the_texts_of_a_document_belong_to_it() {
+        let files = [
+            ("Base.lproj/Main.storyboard", "Main.storyboard"),
+            ("Base.lproj/Menu.xib", "Menu.xib"),
+            ("Base.lproj/Tea.intentdefinition", "Tea.intentdefinition"),
+            ("Base.lproj/Two.storyboard", "Two.storyboard"),
+            ("Base.lproj/Two.xib", "Two.xib"),
+            ("Base.lproj/Menu.strings", "Menu.strings"),
+            ("Base.lproj/Text.txt", "Text.txt"),
+            ("Plain.xib", "Plain.xib"),
+            ("en.lproj/Only.xib", "Only.xib"),
+            ("nl.lproj/Main.strings", "Main.storyboard"),
+            ("nl.lproj/Main.stringsdict", "Main.stringsdict"),
+            ("mul.lproj/Menu.xcstrings", "Menu.xib"),
+            ("nl.lproj/Menu.xib", "Menu.xib"),
+            ("nl.lproj/Tea.strings", "Tea.intentdefinition"),
+            ("nl.lproj/Two.strings", "Two.storyboard"),
+            ("nl.lproj/Text.strings", "Text.strings"),
+            ("nl.lproj/Plain.strings", "Plain.strings"),
+            ("nl.lproj/Only.strings", "Only.strings"),
+            ("more/nl.lproj/Main.strings", "more/Main.strings"),
+        ];
+        let folder = PbxObject {
+            id: String::new(),
+            isa: String::new(),
+            fields: crate::formats::plist::PlistDict::from_entries(Vec::new()),
+        };
+        let new = |path: &str| FolderFile::new(path.to_string(), None, &[], &folder);
+        let mut found: Vec<FolderFile> = files.iter().map(|it| new(it.0)).collect();
+        join_translations(&mut found);
+        for (file, (path, member)) in found.iter().zip(files) {
+            let found = file.member.trim_start_matches(LOCALIZED);
+            assert_eq!(found, member, "{path}");
+        }
     }
 
     #[test]

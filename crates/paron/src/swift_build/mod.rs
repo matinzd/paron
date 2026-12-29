@@ -154,6 +154,10 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     let packages = request.derived_data.join("SourcePackages");
     let mut description = crate::pif::read(request.project, Some(&packages), &scope)?;
     choose_platform(&mut description.objects);
+    // The compiler of a Mac does it without an option.
+    if cfg!(not(target_os = "macos")) {
+        allow_cxx_in_libraries(&mut description.objects);
+    }
     use_bash_for_pods(&mut description.objects);
     for warning in &description.warnings {
         eprintln!("paron: warning: {warning}");
@@ -532,6 +536,12 @@ fn add_swift(
         resources.display().to_string(),
     );
     add_words(settings, "OTHER_SWIFT_FLAGS", arguments);
+    // Only a target with the mode `objcxx` finds a setting with its name.
+    for (part, word) in CXX_IN_LIBRARIES.into_iter().enumerate() {
+        settings.insert(format!("PARON_CXX_{part}_objcxx"), word.to_string());
+        let name = format!("$(PARON_CXX_{part}_$(SWIFT_OBJC_INTEROP_MODE))");
+        add_words(settings, "OTHER_SWIFT_FLAGS", [name]);
+    }
     let headers = resources.join(crate::swift::BRIDGING);
     for name in ["OTHER_CFLAGS", "OTHER_CPLUSPLUSFLAGS"] {
         let words = ["-idirafter".to_string(), headers.display().to_string()];
@@ -649,6 +659,41 @@ fn choose_platform(objects: &mut Value) {
             };
             if names_none {
                 settings.insert("SDKROOT".to_string(), json!("auto"));
+            }
+        }
+    }
+}
+
+/// For a library whose Swift interface has types of C++. The compiler of Xcode accepts them, and the
+/// open one only with this option, which the Swift project has for its own modules.
+const CXX_IN_LIBRARIES: [&str; 2] = ["-enable-experimental-feature", "AssumeResilientCxxTypes"];
+
+/// Add [`CXX_IN_LIBRARIES`] for the targets that ask for C++ with an option, as each package does.
+/// The others have the setting `SWIFT_OBJC_INTEROP_MODE`. An option in a configuration file is not
+/// seen, because only Swift Build reads these files.
+fn allow_cxx_in_libraries(objects: &mut Value) {
+    let asks = |word: &str| {
+        let mode = word.strip_prefix("-cxx-interoperability-mode=");
+        mode.is_some_and(|it| it != "off")
+    };
+    for object in objects.as_array_mut().into_iter().flatten() {
+        let configurations = object["contents"]["buildConfigurations"].as_array_mut();
+        for configuration in configurations.into_iter().flatten() {
+            let settings = configuration["buildSettings"].as_object_mut();
+            for (name, words) in settings.into_iter().flatten() {
+                // A condition can follow the name, such as `[sdk=iphoneos*]`.
+                if name.split('[').next() != Some("OTHER_SWIFT_FLAGS") {
+                    continue;
+                }
+                match words {
+                    Value::Array(words) if words.iter().filter_map(Value::as_str).any(asks) => {
+                        words.extend(CXX_IN_LIBRARIES.map(Value::from));
+                    }
+                    Value::String(words) if words.split_whitespace().any(asks) => {
+                        *words = format!("{words} {}", CXX_IN_LIBRARIES.join(" "));
+                    }
+                    _ => {}
+                }
             }
         }
     }
@@ -1320,6 +1365,44 @@ mod tests {
                 .unwrap_err()
                 .contains("is Swift Build 6.4.3-1")
         );
+    }
+
+    #[test]
+    fn a_target_that_asks_for_cxx_with_an_option_can_have_it_in_a_library() {
+        let changed = |flags: Value| {
+            let mut objects = json!([{"contents": {"buildConfigurations": [
+                {"buildSettings": {"OTHER_SWIFT_FLAGS": flags}},
+            ]}}]);
+            allow_cxx_in_libraries(&mut objects);
+            objects[0]["contents"]["buildConfigurations"][0]["buildSettings"]["OTHER_SWIFT_FLAGS"]
+                .take()
+        };
+        let [option, feature] = CXX_IN_LIBRARIES;
+        let mode = "-cxx-interoperability-mode=default";
+        assert_eq!(
+            changed(json!(["$(inherited)", mode])),
+            json!(["$(inherited)", mode, option, feature])
+        );
+        assert_eq!(
+            changed(json!(format!("-g {mode}"))),
+            json!(format!("-g {mode} {option} {feature}"))
+        );
+        let conditional = "OTHER_SWIFT_FLAGS[__platform_filter=ios;ios-simulator]";
+        let mut objects = json!([{"contents": {"buildConfigurations": [
+            {"buildSettings": {conditional: [mode], "OTHER_LDFLAGS": [mode]}},
+        ]}}]);
+        allow_cxx_in_libraries(&mut objects);
+        assert_eq!(
+            objects[0]["contents"]["buildConfigurations"][0]["buildSettings"],
+            json!({conditional: [mode, option, feature], "OTHER_LDFLAGS": [mode]})
+        );
+        for same in [
+            json!("-cxx-interoperability-mode=off"),
+            json!(["-g"]),
+            json!(null),
+        ] {
+            assert_eq!(changed(same.clone()), same);
+        }
     }
 
     #[test]
