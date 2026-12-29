@@ -19,6 +19,7 @@ use crate::scheme::Scheme;
 use crate::settings::{Install, ResolvedSettings, Scope};
 use crate::swift_build::{Folders, sdk_name};
 
+mod package;
 mod scripts;
 mod xcframework;
 mod xcode;
@@ -49,6 +50,9 @@ pub struct Invocation {
     pub project: PathBuf,
     /// `-workspace`.
     pub workspace: Option<PathBuf>,
+    /// The folder of a Swift package that has no project. `project` is empty until the scheme says
+    /// what to build.
+    pub package: Option<PathBuf>,
     /// The project or workspace that has the file of the scheme, when that is not `project`.
     pub scheme_folder: Option<PathBuf>,
     pub target: Option<String>,
@@ -229,6 +233,7 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
         return Ok(Invocation {
             project: PathBuf::new(),
             workspace: None,
+            package: None,
             scheme_folder: None,
             target,
             configuration,
@@ -267,10 +272,16 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
         }
         project = Some(PathBuf::new());
     }
+    let mut package = None;
+    if project.is_none() {
+        package = package::find(Path::new("."));
+        project = package.as_ref().map(|_| PathBuf::new());
+    }
     let project = project.ok_or_else(|| Failure("no -project given".into(), EXIT_NO_PROJECT))?;
     Ok(Invocation {
         project,
         workspace,
+        package,
         scheme_folder: None,
         target,
         configuration,
@@ -321,6 +332,9 @@ impl Invocation {
         if let Some(folder) = &self.derived_data {
             return folder.clone();
         }
+        if let Some(package) = &self.package {
+            return package.join(".build");
+        }
         let container = self.workspace.as_deref();
         container
             .unwrap_or(self.project_folder())
@@ -339,6 +353,18 @@ impl Invocation {
     /// The scheme, when it says what to build.
     fn used_scheme(&self) -> Option<Scheme> {
         self.scheme().filter(|_| self.target.is_none())
+    }
+
+    /// Find the project for the scheme when there is no `-project`.
+    fn open_container(&mut self) -> Result<(), Failure> {
+        if let Some(workspace) = self.workspace.clone() {
+            return self.open_workspace(&workspace);
+        }
+        if let Some(package) = &self.package {
+            let project = package::write_project(package, self)?;
+            self.project = project.join("project.pbxproj");
+        }
+        Ok(())
     }
 
     /// Find the scheme in the workspace, and take the project of its first target.
@@ -627,21 +653,18 @@ pub fn run(args: &[String]) -> i32 {
         return 0;
     }
 
-    if let Some(workspace) = invocation.workspace.clone() {
-        let is_list = invocation.action == Action::List;
-        let opened = if is_list {
-            list_workspace(&workspace)
-        } else {
-            invocation.open_workspace(&workspace)
-        };
-        match opened {
-            Err(e) => {
-                eprintln!("xcodebuild: error: {e}");
-                return e.1;
-            }
-            Ok(()) if is_list => return 0,
-            Ok(()) => {}
-        }
+    let is_list = invocation.action == Action::List;
+    let (opened, is_done) = match (&invocation.workspace, &invocation.package) {
+        (Some(workspace), _) if is_list => (list_workspace(workspace), true),
+        (_, Some(package)) if is_list => (package::list(package, &invocation), true),
+        _ => (invocation.open_container(), false),
+    };
+    if let Err(e) = opened {
+        eprintln!("xcodebuild: error: {e}");
+        return e.1;
+    }
+    if is_done {
+        return 0;
     }
 
     let (project_path, project) = match open_project(&invocation) {
@@ -871,7 +894,8 @@ fn is_signed(
     request: &crate::swift_build::Request,
 ) -> bool {
     let is_allowed = |(_, target): &(PathBuf, String)| {
-        project.target(target).is_some()
+        let target_object = project.target(target);
+        target_object.is_some_and(|it| it.isa == "PBXNativeTarget")
             && settings_of_target(project, invocation, target, false)
                 .is_ok_and(|(it, _)| it.non_empty("CODE_SIGNING_ALLOWED") != Some("NO"))
     };
@@ -983,9 +1007,10 @@ fn print_failed_commands(project: &PbxProject, invocation: &Invocation, mut fail
             Action::Archive => "Archiving",
             _ => "Building",
         };
-        let what = match &invocation.workspace {
-            Some(workspace) => format!("workspace {}", name_of(workspace)),
-            None => format!("project {}", project.name),
+        let what = match (&invocation.workspace, &invocation.package) {
+            (Some(workspace), _) => format!("workspace {}", name_of(workspace)),
+            (None, Some(_)) => format!("workspace {}", project.name),
+            (None, None) => format!("project {}", project.name),
         };
         failed.push(format!("{action} {what} with scheme {scheme}"));
     }
@@ -1102,9 +1127,7 @@ fn checked(args: &[String]) -> Result<(String, crate::swift_build::Report), Fail
         let message = "only a build and an archive can be checked".to_string();
         return Err(Failure(message, EXIT_USAGE));
     }
-    if let Some(workspace) = invocation.workspace.clone() {
-        invocation.open_workspace(&workspace)?;
-    }
+    invocation.open_container()?;
     let (_, project) = open_project(&invocation)?;
     let mut warnings = scheme_warnings(&invocation);
     let scripts = [
@@ -1435,6 +1458,7 @@ mod tests {
             Invocation {
                 project: PathBuf::from("App.xcodeproj/project.pbxproj"),
                 workspace: None,
+                package: None,
                 scheme_folder: None,
                 target: Some("App".into()),
                 configuration: Some("Release".into()),

@@ -231,6 +231,13 @@ pub struct SignOptions {
     pub platform: Option<String>,
 }
 
+impl SignOptions {
+    pub(crate) fn is_for_simulator(&self) -> bool {
+        let platform = self.platform.as_deref();
+        platform.is_some_and(|it| it.contains("Simulator"))
+    }
+}
+
 /// A file sealed by the bundle signature.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SealedFile {
@@ -2275,10 +2282,7 @@ pub(crate) fn sign_app(
     entitlements: Option<Vec<u8>>,
     options: &SignOptions,
 ) -> io::Result<SignResult> {
-    let simulator = options
-        .platform
-        .as_deref()
-        .is_some_and(|platform| platform.contains("Simulator"));
+    let simulator = options.is_for_simulator();
     // A simulator build has no profile, and its signature has an empty list of entitlements: a
     // restricted entitlement without a profile behind it is exactly what the simulator refuses
     // to launch. The program has a section with the real ones.
@@ -2381,10 +2385,19 @@ pub fn sign_framework(
 
 /// Sign a dynamic library that is not in a framework.
 pub fn sign_library(library: &Path, options: &SignOptions) -> io::Result<SignResult> {
-    let name = library.file_stem().unwrap_or_default().to_string_lossy();
+    sign_file(library, None, options)
+}
+
+/// Sign a library or a program that is a file on its own.
+pub(crate) fn sign_file(
+    file: &Path,
+    entitlements: Option<&[u8]>,
+    options: &SignOptions,
+) -> io::Result<SignResult> {
+    let name = file.file_stem().unwrap_or_default().to_string_lossy();
     // `codesign` makes a name that is not one of a bundle different for each file, when
     // there is no certificate to tell them apart.
-    let unique = match uuid(&fs::read(library)?) {
+    let unique = match uuid(&fs::read(file)?) {
         Some(uuid) if options.identity.is_none() && !name.contains('.') => {
             let bytes = b"UUID".iter().chain(&uuid);
             format!(
@@ -2395,10 +2408,10 @@ pub fn sign_library(library: &Path, options: &SignOptions) -> io::Result<SignRes
         _ => String::new(),
     };
     sign_executable(
-        library,
+        file,
         &format!("{name}{unique}"),
         None,
-        None,
+        entitlements,
         options.identity.as_ref(),
         options.certificate_chain.as_deref(),
     )
@@ -2710,6 +2723,17 @@ mod tests {
             let place = find_signature(slice.image).expect("a signature");
             assert_eq!(be32(slice.image, place.data_offset), 0xfade_0cc0);
         }
+    }
+
+    #[test]
+    fn a_program_without_an_app_keeps_its_entitlements() {
+        let dir = temp_bundle("program");
+        let program = dir.join("greet");
+        fs::write(&program, code(CPU_TYPE_ARM64)).unwrap();
+        let own = b"<plist version=\"1.0\"><dict><key>get-task-allow</key><true/></dict></plist>";
+        sign_file(&program, Some(own), &SignOptions::default()).unwrap();
+        assert_eq!(entitlements_of(&fs::read(&program).unwrap()).unwrap(), own);
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

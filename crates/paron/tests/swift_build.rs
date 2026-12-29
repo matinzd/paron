@@ -498,6 +498,72 @@ fn a_package_has_a_macro() {
     std::fs::remove_dir_all(&out).unwrap();
 }
 
+/// Expo builds a package in this way for each app. The schemes and the files are the ones of
+/// Xcode 27.2.
+#[test]
+fn a_package_needs_no_project() {
+    if !is_ready() {
+        return;
+    }
+    let (package, out) = (temporary("package"), temporary("package_out"));
+    copy_example("SwiftBuild/OnlyPackage", &package);
+    let run = |args: &[&str]| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_paron"));
+        command.current_dir(&package).arg("xcodebuild").args(args);
+        command.arg("-derivedDataPath").arg(&out).output().unwrap()
+    };
+    let output = run(&["-list"]);
+    let list = String::from_utf8(output.stdout).unwrap();
+    // On a Mac, this can be the `xcodebuild` of Apple, which says more before it.
+    assert!(
+        list.ends_with(
+            "Information about workspace \"OnlyPackage\":\n    Schemes:\n        develop\n        \
+             greet\n        Kit\n        OnlyPackage-Package\n\n"
+        ),
+        "{list}"
+    );
+
+    let build = |scheme: &str| {
+        run(&[
+            "build",
+            "-quiet",
+            "-scheme",
+            scheme,
+            "-configuration",
+            "Release",
+            "-destination",
+            "generic/platform=iOS Simulator",
+            "ARCHS=arm64",
+            "BUILD_LIBRARY_FOR_DISTRIBUTION=YES",
+        ])
+    };
+    let products = out.join("Build/Products/Release-iphonesimulator");
+    let output = build("Kit");
+    assert!(output.status.success(), "{output:?}");
+    assert!(
+        products
+            .join("PackageFrameworks/Kit.framework/Kit")
+            .is_file()
+    );
+    let interface = "Kit.swiftmodule/arm64-apple-ios-simulator.swiftinterface";
+    assert!(products.join(interface).is_file());
+    assert!(!products.join("greet").exists());
+    let output = build("OnlyPackage-Package");
+    assert!(output.status.success(), "{output:?}");
+    let messages = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        messages.contains("the program develop is left out"),
+        "{messages}"
+    );
+    let program = std::fs::read(products.join("greet")).unwrap();
+    assert!(paron::sign::find_signature(&program).is_some());
+
+    let output = build("Missing");
+    assert_eq!(output.status.code(), Some(65), "{output:?}");
+    std::fs::remove_dir_all(&package).unwrap();
+    std::fs::remove_dir_all(&out).unwrap();
+}
+
 /// The Yoga of React Native stops at each warning. C++ does not use modules, and clang once warned
 /// about the folder for them.
 #[test]
