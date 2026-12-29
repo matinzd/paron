@@ -77,7 +77,10 @@ fn a_script_without_an_sdk_gets_the_compiler_of_the_computer() {
     let mut variables = Command::new(bin.join("xcrun"));
     variables.args(["--sdk", "macosx", "env"]);
     let variables = output(variables.env("SDKROOT", "/iPhoneOS.sdk"));
-    assert!(!variables.contains("SDKROOT"), "{variables}");
+    assert!(!variables.contains("iPhoneOS.sdk"), "{variables}");
+    // A Mac has the SDK of macOS, and the open compiler needs it.
+    let on_a_mac = cfg!(target_os = "macos");
+    assert_eq!(variables.contains("SDKROOT="), on_a_mac, "{variables}");
 }
 
 #[test]
