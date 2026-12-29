@@ -764,7 +764,9 @@ for a symbol. Equal images are one object. An image that is only in the document
 some old ones, gets the name `_IBBrokenImage_`, and Paron gives a warning. A
 `<preferredSymbolConfiguration>` without a scale, a weight and a type is not in the nib. One with
 `configurationType="font"` takes the size of its font, and the weight when it is a font of the
-system. For a font with a name, also a bold one, the weight is regular. These settings of an `<imageReference>` count only for a symbol of the system:
+system. A font without a size gives 12 when it is the system font or the bold one, and else nothing.
+For a font with a name, also a bold one, the weight is regular. These settings of an
+`<imageReference>` count only for a symbol of the system:
 
 * `symbolScale` is `UISymbolScale` in the `UIImageSymbolConfiguration` of the image, and
   `variableValue` is `UIImageVariableValue`.

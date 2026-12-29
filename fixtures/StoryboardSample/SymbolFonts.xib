@@ -120,6 +120,26 @@
           <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMaxY="YES"/>
           <preferredSymbolConfiguration key="preferredSymbolConfiguration" configurationType="font" weight="unspecified"><fontDescription key="fontDescription" type="system" weight="heavy" pointSize="33"/></preferredSymbolConfiguration>
         </imageView>
+        <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" image="star.fill" catalog="system" id="I22">
+          <rect key="frame" x="10" y="300" width="50" height="49"/>
+          <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMaxY="YES"/>
+          <preferredSymbolConfiguration key="preferredSymbolConfiguration" configurationType="font"><fontDescription key="fontDescription" type="italicSystem"/></preferredSymbolConfiguration>
+        </imageView>
+        <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" image="star.fill" catalog="system" id="I23">
+          <rect key="frame" x="70" y="300" width="50" height="49"/>
+          <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMaxY="YES"/>
+          <preferredSymbolConfiguration key="preferredSymbolConfiguration" configurationType="font"><fontDescription key="fontDescription" type="italicSystem" pointSize="0.0"/></preferredSymbolConfiguration>
+        </imageView>
+        <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" image="star.fill" catalog="system" id="I24">
+          <rect key="frame" x="130" y="300" width="50" height="49"/>
+          <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMaxY="YES"/>
+          <preferredSymbolConfiguration key="preferredSymbolConfiguration" configurationType="font"><fontDescription key="fontDescription" type="boldSystem"/></preferredSymbolConfiguration>
+        </imageView>
+        <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" image="star.fill" catalog="system" id="I25">
+          <rect key="frame" x="190" y="300" width="50" height="49"/>
+          <autoresizingMask key="autoresizingMask" flexibleMaxX="YES" flexibleMaxY="YES"/>
+          <preferredSymbolConfiguration key="preferredSymbolConfiguration" configurationType="font"><fontDescription key="fontDescription" type="boldSystem" pointSize="0.0"/></preferredSymbolConfiguration>
+        </imageView>
       </subviews>
     </view>
   </objects>

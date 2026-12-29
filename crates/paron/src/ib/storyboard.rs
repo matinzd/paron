@@ -5347,7 +5347,11 @@ fn symbol_configuration(
             attributes.push(("UITextStyle", at(graph.string(style))));
             return Ok(Some(graph.add("UIImageSymbolConfiguration", attributes)));
         }
-        size = Some(font_size(Some(font), 0.0)?);
+        size = match font.attribute("type") {
+            // The other fonts of the system have 12 when they give no size.
+            Some("italicSystem") => number_attribute(font, "pointSize")?,
+            _ => Some(font_size(Some(font), 0.0)?),
+        };
         let of_font = match font.attribute("type") {
             Some("boldSystem") => Some(Value::Small(7)),
             Some("system") => choice(font, "weight", &SYMBOL_WEIGHTS)?,
