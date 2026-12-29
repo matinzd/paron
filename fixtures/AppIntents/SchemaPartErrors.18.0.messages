@@ -1,0 +1,34 @@
+SchemaPartErrors.swift:165: error: AppSchemaIntent 'browser.closeTabs' requires 'Tab' to conform to 'IndexedEntity', 'UniqueAppEntity', 'TransientAppEntity', provide a default 'EntityStringQuery', or provide an 'IntentValueQuery'
+SchemaPartErrors.swift:224: error: AppSchemaIntent 'maps.updateNavigationWaypoints' requires that 'perform()' must return @AppEntity(schema: .maps.navigationSession)
+SchemaPartErrors.swift:224: error: Missing required parameter 'navigation' from AppSchemaIntent 'maps.updateNavigationWaypoints'
+SchemaPartErrors.swift:225: error: AppSchemaIntent 'maps.updateNavigationWaypoints' requires @UnionValue case 'Here' to conform to 'IndexedEntity', 'UniqueAppEntity', 'TransientAppEntity', provide a default 'EntityStringQuery', or provide an 'IntentValueQuery'
+SchemaPartErrors.swift:232: error: AppSchemaIntent 'audio.addToLibrary' requires @UnionValue case 'Artist' to conform to 'IndexedEntity', 'UniqueAppEntity', 'TransientAppEntity', provide a default 'EntityStringQuery', or provide an 'IntentValueQuery'
+SchemaPartErrors.swift:232: error: AppSchemaIntent 'audio.addToLibrary' requires @UnionValue case 'Show' to conform to 'IndexedEntity', 'UniqueAppEntity', 'TransientAppEntity', provide a default 'EntityStringQuery', or provide an 'IntentValueQuery'
+SchemaPartErrors.swift:238: error: AppSchemaIntent 'audio.recognizeAudio' requires that 'perform()' must return an array of a @UnionValue with cases limited to the types @AppEntity(schema: .audio.song), @AppEntity(schema: .audio.album), @AppEntity(schema: .audio.artist), @AppEntity(schema: .audio.playlist), @AppEntity(schema: .audio.songCollection), @AppEntity(schema: .audio.classicalMusicRecording), @AppEntity(schema: .audio.liveRadioStation), @AppEntity(schema: .audio.algorithmicRadioStation), @AppEntity(schema: .audio.radioShowEpisode), @AppEntity(schema: .audio.radioShow), @AppEntity(schema: .audio.podcastShow), @AppEntity(schema: .audio.podcastEpisode), @AppEntity(schema: .audio.podcastCollection), @AppEntity(schema: .audio.audiobook), @AppEntity(schema: .audio.ambientSound), @AppEntity(schema: .audio.newsBrief), or @AppEntity(schema: .audio.newsProvider), but one case has type String
+SchemaPartErrors.swift:255: error: AppSchemaEntity 'notes.folder' property 'name' requires an indexing key '\.displayName'
+SchemaPartErrors.swift:26: error: AppSchemaIntent 'presentation.open' requires 'Presentation' to conform to 'IndexedEntity', 'UniqueAppEntity', 'TransientAppEntity', provide a default 'EntityStringQuery', or provide an 'IntentValueQuery'
+SchemaPartErrors.swift:288: error: AppSchemaEntity 'calendar.calendar' property 'title' requires an indexing key '\.title'
+SchemaPartErrors.swift:303: error: AppSchemaEntity 'audio.playlist' requires type of property 'title' to be String
+SchemaPartErrors.swift:304: error: AppSchemaEntity 'audio.playlist' requires type of property 'owner' to be a @UnionValue with cases limited to the types Person or String
+SchemaPartErrors.swift:304: error: AppSchemaEntity 'audio.playlist' requires type of property 'owner' to be optional
+SchemaPartErrors.swift:344: error: Intent does not conform to SystemIntent 'AppIntents.OpenIntent' required by AppSchemaIntent 'photos.openAlbum'
+SchemaPartErrors.swift:351: error: Intent does not conform to SystemIntent 'AppIntents.DeleteIntent' required by AppSchemaIntent 'photos.deleteAlbum'
+SchemaPartErrors.swift:358: error: Intent does not conform to SystemIntent 'AppIntents.AudioPlaybackIntent' required by AppSchemaIntent 'journal.createAudioEntry'
+SchemaPartErrors.swift:364: error: Entity does not conform to system entity protocol 'AppIntents.FileEntity' required by AppSchemaEntity 'files.file'
+SchemaPartErrors.swift:399: error: The 'supportedTypeIdentifiers' argument of parameter 'image' must specify at least one UTType subtype of the following supertypes: 'public.image'
+SchemaPartErrors.swift:406: error: AppSchemaIntent 'notes.createNote' requires that 'perform()' must return @AppEntity(schema: .notes.note)
+SchemaPartErrors.swift:407: error: The 'supportedTypeIdentifiers' argument of parameter 'attachments' must specify at least one UTType subtype of the following supertypes: 'public.item'
+SchemaPartErrors.swift:417: error: Missing required parameter 'content' from AppSchemaIntent 'messages.draftMessage'
+SchemaPartErrors.swift:417: error: Missing required parameter 'destination' from AppSchemaIntent 'messages.draftMessage'
+SchemaPartErrors.swift:417: error: Missing required parameter 'links' from AppSchemaIntent 'messages.draftMessage'
+SchemaPartErrors.swift:417: error: Missing required parameter 'locations' from AppSchemaIntent 'messages.draftMessage'
+SchemaPartErrors.swift:417: error: Missing required parameter 'scheduledDate' from AppSchemaIntent 'messages.draftMessage'
+SchemaPartErrors.swift:417: error: Missing required parameter 'subject' from AppSchemaIntent 'messages.draftMessage'
+SchemaPartErrors.swift:418: error: The 'supportedTypeIdentifiers' argument of parameter 'attachments' must specify at least one UTType subtype of the following supertypes: 'public.audio', 'public.image', 'public.item'
+SchemaPartErrors.swift:434: error: The 'supportedTypeIdentifiers' argument of parameter 'audio' must specify at least one UTType subtype of the following supertypes: 'public.audio'
+SchemaPartErrors.swift:459: error: The 'supportedTypeIdentifiers' argument of parameter 'image' must specify at least one UTType subtype of the following supertypes: 'public.image'
+SchemaPartErrors.swift:475: error: The 'supportedTypeIdentifiers' argument of parameter 'audio' must specify at least one UTType subtype of the following supertypes: 'public.audio'
+SchemaPartErrors.swift:485: error: AppSchemaIntent 'assistant.activate' requires 'supportedModes = .foreground'
+SchemaPartErrors.swift:495: error: Case 'cold' is not defined by AppSchemaEnum 'photos.filterType' and must be given a localized name in 'caseDisplayRepresentations'
+SchemaPartErrors.swift:501: error: Type 'Span' is missing case 'all' required by AppSchemaEnum 'calendar.eventSpan'
+SchemaPartErrors.swift:510: error: Case 'stopped' is not defined by AppSchemaEnum 'clock.timerState' and must be given a localized name in 'caseDisplayRepresentations'

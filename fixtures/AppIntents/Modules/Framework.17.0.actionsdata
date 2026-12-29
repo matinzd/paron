@@ -452,6 +452,294 @@
         "isDiscoverable" : true
       }
     },
+    "Bookmark" : {
+      "assistantDefinedSchemas" : [
+        {
+          "domain" : "browser",
+          "name" : "BookmarkEntity",
+          "publicIdentifier" : "browser.bookmark",
+          "version" : "1.0.0"
+        }
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameIOS" : {
+          "introducedVersion" : "27.0"
+        },
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "Library.BookmarkQuery",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Bookmark"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "Library.Bookmark",
+      "mangledTypeName" : "7Library8BookmarkV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+        {
+          "capabilities" : 0,
+          "identifier" : "name",
+          "isOptional" : false,
+          "spotlightAttributeKey" : "displayName",
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 0
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "identifier" : "url",
+          "isOptional" : false,
+          "spotlightAttributeKey" : "url",
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 11
+              }
+            }
+          }
+        }
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+        "com.apple.appintents.entity.AssistantEntity",
+        {
+          "empty" : {
+
+          }
+        }
+      ],
+      "systemProtocolMetadataV2" : [
+        "com.apple.appintents.entity.AssistantEntity",
+        {
+          "empty" : {
+
+          }
+        }
+      ],
+      "transient" : false,
+      "typeName" : "Bookmark",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "Letter" : {
+      "assistantDefinedSchemas" : [
+        {
+          "domain" : "wordProcessor",
+          "name" : "WordProcessorDocumentEntity",
+          "publicIdentifier" : "wordProcessor.document",
+          "version" : "1.0.0"
+        }
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameIOS" : {
+          "introducedVersion" : "27.0"
+        },
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "Library.LetterQuery",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Letter"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "Library.Letter",
+      "mangledTypeName" : "7Library6LetterV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+        {
+          "capabilities" : 0,
+          "identifier" : "name",
+          "isOptional" : false,
+          "spotlightAttributeKey" : "displayName",
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 0
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "identifier" : "creationDate",
+          "isOptional" : true,
+          "spotlightAttributeKey" : "contentCreationDate",
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 8
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "identifier" : "modificationDate",
+          "isOptional" : true,
+          "spotlightAttributeKey" : "contentModificationDate",
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 8
+              }
+            }
+          }
+        }
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+        "com.apple.appintents.entity.Indexed",
+        {
+          "empty" : {
+
+          }
+        },
+        "com.apple.appintents.entity.AssistantEntity",
+        {
+          "empty" : {
+
+          }
+        }
+      ],
+      "systemProtocolMetadataV2" : [
+        "com.apple.appintents.entity.Indexed",
+        {
+          "empty" : {
+
+          }
+        },
+        "com.apple.appintents.entity.AssistantEntity",
+        {
+          "empty" : {
+
+          }
+        }
+      ],
+      "transient" : false,
+      "typeName" : "Letter",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "Presentation" : {
+      "assistantDefinedSchemas" : [
+        {
+          "domain" : "presentation",
+          "name" : "PresentationEntity",
+          "publicIdentifier" : "presentation.document",
+          "version" : "1.0.0"
+        }
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameIOS" : {
+          "introducedVersion" : "27.0"
+        },
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "Library.PresentationQuery",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Presentation"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "Library.Presentation",
+      "mangledTypeName" : "7Library12PresentationV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+        {
+          "capabilities" : 0,
+          "identifier" : "name",
+          "isOptional" : false,
+          "spotlightAttributeKey" : "displayName",
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 0
+              }
+            }
+          }
+        }
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+        "com.apple.appintents.entity.AssistantEntity",
+        {
+          "empty" : {
+
+          }
+        }
+      ],
+      "systemProtocolMetadataV2" : [
+        "com.apple.appintents.entity.AssistantEntity",
+        {
+          "empty" : {
+
+          }
+        }
+      ],
+      "transient" : false,
+      "typeName" : "Presentation",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
     "Shelf" : {
       "assistantDefinedSchemas" : [
 
@@ -493,6 +781,85 @@
       ],
       "transient" : false,
       "typeName" : "Shelf",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "Spreadsheet" : {
+      "assistantDefinedSchemas" : [
+        {
+          "domain" : "spreadsheet",
+          "name" : "SpreadsheetEntity",
+          "publicIdentifier" : "spreadsheet.document",
+          "version" : "1.0.0"
+        }
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameIOS" : {
+          "introducedVersion" : "27.0"
+        },
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "Library.SpreadsheetQuery",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Spreadsheet"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "Library.Spreadsheet",
+      "mangledTypeName" : "7Library11SpreadsheetV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+        {
+          "capabilities" : 0,
+          "identifier" : "name",
+          "isOptional" : false,
+          "spotlightAttributeKey" : "displayName",
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 0
+              }
+            }
+          }
+        }
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+        "com.apple.appintents.entity.AssistantEntity",
+        {
+          "empty" : {
+
+          }
+        }
+      ],
+      "systemProtocolMetadataV2" : [
+        "com.apple.appintents.entity.AssistantEntity",
+        {
+          "empty" : {
+
+          }
+        }
+      ],
+      "transient" : false,
+      "typeName" : "Spreadsheet",
       "typeSpecificMetadata" : [
 
       ],
@@ -788,6 +1155,46 @@
         "isDiscoverable" : true
       }
     },
+    "BookmarkQuery" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameIOS" : {
+          "introducedVersion" : "27.0"
+        },
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 66,
+      "defaultQueryForEntity" : true,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "Bookmark",
+      "fullyQualifiedIdentifier" : "Library.BookmarkQuery",
+      "identifier" : "BookmarkQuery",
+      "mangledTypeName" : "7Library13BookmarkQueryV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "BookmarkQuery",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Bookmark"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
     "Books" : {
       "availabilityAnnotations" : {
         "LNPlatformNameWildcard" : {
@@ -825,6 +1232,86 @@
         "isDiscoverable" : true
       }
     },
+    "LetterQuery" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameIOS" : {
+          "introducedVersion" : "27.0"
+        },
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 66,
+      "defaultQueryForEntity" : true,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "Letter",
+      "fullyQualifiedIdentifier" : "Library.LetterQuery",
+      "identifier" : "LetterQuery",
+      "mangledTypeName" : "7Library11LetterQueryV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "LetterQuery",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Letter"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "PresentationQuery" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameIOS" : {
+          "introducedVersion" : "27.0"
+        },
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 66,
+      "defaultQueryForEntity" : true,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "Presentation",
+      "fullyQualifiedIdentifier" : "Library.PresentationQuery",
+      "identifier" : "PresentationQuery",
+      "mangledTypeName" : "7Library17PresentationQueryV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "PresentationQuery",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Presentation"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
     "Shelves" : {
       "availabilityAnnotations" : {
         "LNPlatformNameWildcard" : {
@@ -851,6 +1338,93 @@
         "entity" : {
           "wrapper" : {
             "typeName" : "Shelf"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "SpreadsheetOfText" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameIOS" : {
+          "introducedVersion" : "27.0"
+        },
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 32,
+      "defaultQueryForEntity" : false,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "Spreadsheet",
+      "fullyQualifiedIdentifier" : "Library.SpreadsheetOfText",
+      "identifier" : "SpreadsheetOfText",
+      "inputValueType" : {
+        "primitive" : {
+          "wrapper" : {
+            "typeIdentifier" : 0
+          }
+        }
+      },
+      "mangledTypeName" : "7Library17SpreadsheetOfTextV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "SpreadsheetOfText",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Spreadsheet"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "SpreadsheetQuery" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameIOS" : {
+          "introducedVersion" : "27.0"
+        },
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 66,
+      "defaultQueryForEntity" : true,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "Spreadsheet",
+      "fullyQualifiedIdentifier" : "Library.SpreadsheetQuery",
+      "identifier" : "SpreadsheetQuery",
+      "mangledTypeName" : "7Library16SpreadsheetQueryV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "SpreadsheetQuery",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Spreadsheet"
           }
         }
       },

@@ -86,11 +86,16 @@ pub(super) fn describe<'a>(
         return unsupported("the compiler does not say how it is displayed");
     }
     let cases: Vec<_> = it.cases().collect();
+    let has_name =
+        schema.is_some_and(|schema| schemas::have_names(target) || misses_case(it, schema));
     let describe_cases = |titles: BTreeMap<&str, Constant<'_>>| {
         let described = cases.iter().map(|(case, raw_value)| {
             let title = match titles.get(case) {
                 Some(title) => representation(*title, case)?,
                 None if union.is_some() => json!({ "title": plain_text(&names::title(case)) }),
+                // The system has names for the cases of a schema. There is another message about one
+                // that is not in the schema, or that is missing.
+                None if has_name => json!({ "title": plain_text("") }),
                 None => {
                     return wrong(
                         "Protocol 'AppEnum' requires 'caseDisplayRepresentations' to be exhaustive",
@@ -111,7 +116,6 @@ pub(super) fn describe<'a>(
         })?,
         None => describe_cases(BTreeMap::new())?,
     };
-    let has_name = schema.is_some() && schemas::have_names(target);
     let mut out = json!({
         "assistantDefinedSchemas": schema.map_or_else(|| json!([]), Schema::describe),
         "availabilityAnnotations": availability(it, target.minimum_os).0,
@@ -125,7 +129,7 @@ pub(super) fn describe<'a>(
         "mangledTypeNameByBundleIdentifier": {},
         "systemProtocolMetadata": [],
         "visibilityMetadata": {
-            "assistantOnly": schemas::is_assistant_only(it)?,
+            "assistantOnly": schemas::is_assistant_only(it, schema)?,
             "isDiscoverable": true,
         },
     });
@@ -142,6 +146,33 @@ pub(super) fn describe<'a>(
         },
         out,
     ))
+}
+
+/// Whether a case of the schema is missing. Apple's tool does not look at the names of the others then.
+fn misses_case(it: Type<'_>, schema: Schema) -> bool {
+    let has_case = |name| it.cases().any(|(_, value)| value == name);
+    !schema.parts().all(|part| has_case(part.name))
+}
+
+/// The cases that have no name and are not in the schema, each with its place.
+pub(super) fn without_name(it: Type<'_>, schema: Schema) -> Vec<(String, String)> {
+    let names = it.property("caseDisplayRepresentations");
+    let Some(names) = names.filter(|_| !misses_case(it, schema)) else {
+        return vec![];
+    };
+    let entries: Vec<_> = names.value().entries().into_iter().flatten().collect();
+    let has_name = |case| entries.iter().any(|(key, _)| key.member() == Some(case));
+    let cases = it.cases();
+    let cases = cases.filter(|(case, value)| !has_name(case) && !schema.has_property(value));
+    let messages = cases.map(|(case, _)| {
+        let message = format!(
+            "Case '{case}' is not defined by AppSchemaEnum '{}' and must be given a localized name \
+             in 'caseDisplayRepresentations'",
+            schema.name
+        );
+        (names.place(), message)
+    });
+    messages.collect()
 }
 
 fn plain_text(key: &str) -> Value {

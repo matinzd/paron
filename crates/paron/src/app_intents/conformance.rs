@@ -8,17 +8,20 @@ use serde_json::Value;
 
 use super::constants::{Constant, Type};
 use super::modules::Modules;
-use super::schemas::{Kind, Schema};
+use super::schema_rules::{self as rules, Finders};
+use super::schemas::{Kind, Schema, have_names};
 use super::system_types::SystemType;
 use super::types::{self as values, OPTIONAL, Shape, ValueType, inside, split};
-use super::{entities, protocols};
+use super::{Target, entities, enums, protocols};
 
 /// The errors about types that are not what their schemas need, and about two types with one schema.
-pub(super) fn check(types: &[Type<'_>], modules: &Modules) -> Vec<String> {
+pub(super) fn check(types: &[Type<'_>], modules: &Modules, target: Target<'_>) -> Vec<String> {
     let known = Types {
         own: types.iter().map(|it| (it.name(), *it)).collect(),
         others: ["entities", "enums"].map(|kind| modules.types(kind)),
     };
+    let finders = Finders::new(types, modules);
+    let has_names = have_names(target);
     let mut errors = Vec::new();
     let mut right = BTreeMap::new();
     for &it in types {
@@ -27,9 +30,15 @@ pub(super) fn check(types: &[Type<'_>], modules: &Modules) -> Vec<String> {
             let Ok(Some(schema)) = Schema::of(it, kind) else {
                 continue;
             };
-            let mut mistakes = parts(it, kind, schema, &known);
-            if kind == Kind::Intent {
-                mistakes.extend(more_parameters(it, schema));
+            let mut mistakes = parts(it, kind, schema, &known, &finders);
+            mistakes.extend(rules::protocols(it, kind, schema).map(|what| (it.place(), what)));
+            match kind {
+                Kind::Intent => {
+                    mistakes.extend(more_parameters(it, schema));
+                    mistakes.extend(rules::modes(it, schema));
+                }
+                Kind::Enum if has_names => mistakes.extend(enums::without_name(it, schema)),
+                _ => {}
             }
             if mistakes.is_empty() {
                 let same: &mut Vec<_> = right.entry((kind, schema.system_name)).or_default();
@@ -41,8 +50,10 @@ pub(super) fn check(types: &[Type<'_>], modules: &Modules) -> Vec<String> {
         }
     }
     for ((_, name), mut types) in right {
+        types.sort_unstable();
+        // There is another message about two types with one identifier.
+        types.dedup();
         if types.len() > 1 {
-            types.sort_unstable();
             let types = protocols::in_words(&types, "and");
             errors.push(format!(
                 "error: Only 1 type per app is allowed to conform to Assistant schema identifier \
@@ -68,9 +79,16 @@ fn identifier(it: Type<'_>, kind: Kind) -> &str {
 type Mistake = (String, String);
 
 /// The parameters, properties or cases that the type does not have, or that have another type.
-fn parts(it: Type<'_>, kind: Kind, schema: Schema, known: &Types<'_>) -> Vec<Mistake> {
+fn parts(
+    it: Type<'_>,
+    kind: Kind,
+    schema: Schema,
+    known: &Types<'_>,
+    finders: &Finders<'_>,
+) -> Vec<Mistake> {
     let mut mistakes = Vec::new();
-    for (name, wanted) in schema.parts() {
+    for part in schema.parts() {
+        let name = part.name;
         let (what, found) = match kind {
             Kind::Intent => {
                 let mut all = it.properties().filter(|it| it.wrapper().is_some());
@@ -110,7 +128,11 @@ fn parts(it: Type<'_>, kind: Kind, schema: Schema, known: &Types<'_>) -> Vec<Mis
             }
             continue;
         };
-        let Some(wanted) = wanted else {
+        if kind == Kind::Entity {
+            let message = rules::spotlight_key(it, schema, part);
+            mistakes.extend(message.map(|it| (place.clone(), it)));
+        }
+        let Some(wanted) = part.of else {
             continue;
         };
         let mut wrong = |must: &str| {
@@ -127,11 +149,49 @@ fn parts(it: Type<'_>, kind: Kind, schema: Schema, known: &Types<'_>) -> Vec<Mis
             _ => {}
         }
         let wanted = Wanted::parse(wanted.trim_end_matches('?'));
-        if let Err(must) = known.fits(value.unwrap_or(given), &wanted) {
+        let value = value.unwrap_or(given);
+        if let Err(must) = known.fits(value, &wanted) {
             wrong(&must);
+            continue;
         }
+        if kind == Kind::Entity {
+            continue;
+        }
+        let mut add = |message| mistakes.push((place.clone(), message));
+        let parameter = it.properties().find(|it| it.name() == name);
+        parameter
+            .and_then(|it| rules::files(it, part))
+            .map(&mut add);
+        cannot_be_found(value, schema, known, finders).for_each(&mut add);
     }
     mistakes
+}
+
+/// The messages about the entities in the type of a parameter that Siri cannot find.
+fn cannot_be_found<'a>(
+    value: &'a str,
+    schema: Schema,
+    known: &'a Types<'_>,
+    finders: &'a Finders<'_>,
+) -> impl Iterator<Item = String> + 'a {
+    let (_, member) = split(value);
+    let cases = known.cases(member);
+    let case = if cases.is_some() {
+        "@UnionValue case "
+    } else {
+        ""
+    };
+    let itself = cases.is_none().then_some(member);
+    // Apple's tool does not look into a list in a union.
+    let all = cases.into_iter().flatten().chain(itself);
+    all.filter_map(move |one| {
+        let ways = finders.problem(one)?;
+        let one = known.name(one);
+        Some(format!(
+            "AppSchemaIntent '{}' requires {case}'{one}' {ways}",
+            schema.name
+        ))
+    })
 }
 
 /// Siri does not know the parameters that are not in the schema, so it cannot give them a value.
@@ -158,7 +218,16 @@ fn result(it: Type<'_>, schema: Schema, known: &Types<'_>) -> Option<String> {
     let must = match given.value_of_result() {
         Some(given) => {
             let value = inside(given, OPTIONAL).unwrap_or(given);
-            known.fits(value, &wanted).err()?
+            let must = known.fits(value, &wanted).err()?;
+            match &wanted {
+                // Apple's tool only names the list then, and not for a parameter.
+                Wanted::Many(shape @ Shape::List, member)
+                    if matches!(**member, Wanted::Union(_)) && split(value).0 == *shape =>
+                {
+                    format!("an array of {must}")
+                }
+                _ => must,
+            }
         }
         None => wanted.to_string(),
     };

@@ -292,7 +292,9 @@ place of that tool, `paron` does the work (`crates/paron/src/app_intents`).
   enums and properties come from the system, as with Apple's tool. The build stops when the type
   misses a parameter, a property or a case that its schema needs, when one of them or the result has
   another type, when a parameter that the schema does not have is needed, and when two types have one
-  schema.
+  schema. It also stops when Siri cannot find an entity of a parameter by a text, and when the type
+  breaks a smaller rule, such as the key of a property for Spotlight or the kinds of files that a
+  parameter takes.
   `crates/paron/src/app_intents/schemas.txt` has all schemas, and `scripts/record-app-schemas.py`
   makes it with Apple's macros and tool.
 * **An App Shortcut** has its phrases, title, picture and parameters, so that people find it in

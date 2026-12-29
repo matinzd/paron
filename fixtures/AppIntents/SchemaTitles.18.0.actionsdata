@@ -1,0 +1,389 @@
+{
+  "actions" : {
+
+  },
+  "assistantEntities" : [
+
+  ],
+  "assistantIntentNegativePhrases" : [
+
+  ],
+  "assistantIntents" : [
+
+  ],
+  "autoShortcuts" : [
+
+  ],
+  "entities" : {
+    "Album" : {
+      "assistantDefinedSchemas" : [
+        {
+          "domain" : "photos",
+          "name" : "PhotoAlbumEntity",
+          "publicIdentifier" : "photos.album",
+          "version" : "1.0.0"
+        }
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameIOS" : {
+          "introducedVersion" : "26.0"
+        },
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "m.Albums",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : ""
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.Album",
+      "mangledTypeName" : "1m5AlbumV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+        {
+          "capabilities" : 0,
+          "identifier" : "name",
+          "isOptional" : false,
+          "spotlightAttributeKey" : "displayName",
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : ""
+          },
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 0
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 2,
+          "identifier" : "creationDate",
+          "isOptional" : true,
+          "spotlightAttributeKey" : "contentCreationDate",
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : ""
+          },
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 8
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "identifier" : "albumType",
+          "isOptional" : false,
+          "spotlightAttributeKey" : "kind",
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : ""
+          },
+          "valueType" : {
+            "linkEnumeration" : {
+              "wrapper" : {
+                "identifier" : "AlbumType"
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "identifier" : "size",
+          "isOptional" : false,
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 2
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "identifier" : "place",
+          "isOptional" : false,
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 0
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "identifier" : "note",
+          "isOptional" : false,
+          "title" : {
+            "alternatives" : [
+
+            ],
+            "key" : "Note"
+          },
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 0
+              }
+            }
+          }
+        }
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+        "com.apple.appintents.entity.AssistantEntity",
+        {
+          "empty" : {
+
+          }
+        }
+      ],
+      "systemProtocolMetadataV2" : [
+        "com.apple.appintents.entity.AssistantEntity",
+        {
+          "empty" : {
+
+          }
+        }
+      ],
+      "transient" : false,
+      "typeName" : "Album",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    }
+  },
+  "enums" : [
+    {
+      "assistantDefinedSchemas" : [
+        {
+          "domain" : "photos",
+          "name" : "PhotoAlbumType",
+          "publicIdentifier" : "photos.albumType",
+          "version" : "1.0.0"
+        }
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameIOS" : {
+          "introducedVersion" : "18.0"
+        },
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "cases" : [
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Custom"
+            }
+          },
+          "identifier" : "custom"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Favorites"
+            }
+          },
+          "identifier" : "favorites"
+        }
+      ],
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : ""
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.AlbumType",
+      "identifier" : "AlbumType",
+      "isSystem" : false,
+      "mangledTypeName" : "1m9AlbumTypeO",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "systemProtocolMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    {
+      "assistantDefinedSchemas" : [
+        {
+          "domain" : "clock",
+          "name" : "TimerState",
+          "publicIdentifier" : "clock.timerState",
+          "version" : "1.0.0"
+        }
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameIOS" : {
+          "introducedVersion" : "27.0"
+        },
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "cases" : [
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : ""
+            }
+          },
+          "identifier" : "firing"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Paused"
+            }
+          },
+          "identifier" : "paused"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : ""
+            }
+          },
+          "identifier" : "running"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : ""
+            }
+          },
+          "identifier" : "undefined"
+        }
+      ],
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : ""
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.TimerState",
+      "identifier" : "TimerState",
+      "isSystem" : false,
+      "mangledTypeName" : "1m10TimerStateO",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "systemProtocolMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    }
+  ],
+  "generator" : {
+    "name" : "xcode-tools",
+    "version" : "27B52"
+  },
+  "negativePhrases" : [
+
+  ],
+  "queries" : {
+    "Albums" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameIOS" : {
+          "introducedVersion" : "26.0"
+        },
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 70,
+      "defaultQueryForEntity" : true,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "Album",
+      "fullyQualifiedIdentifier" : "m.Albums",
+      "identifier" : "Albums",
+      "mangledTypeName" : "1m6AlbumsV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "Albums",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Album"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    }
+  },
+  "shortcutTileColor" : 14,
+  "version" : 1
+}

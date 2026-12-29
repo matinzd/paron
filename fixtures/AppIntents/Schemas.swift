@@ -149,3 +149,38 @@ enum Old {
         func perform() async throws -> some IntentResult { .result() }
     }
 }
+
+// MARK: - Without a schema, isAssistantOnly has no meaning
+
+func isForSiri() -> Bool { true }
+
+struct ForSiri: AppIntent {
+    static let title: LocalizedStringResource = "For Siri"
+    static let isAssistantOnly = true
+    func perform() async throws -> some IntentResult { .result() }
+}
+
+struct PerhapsForSiri: AppIntent {
+    static let title: LocalizedStringResource = "Perhaps for Siri"
+    static let isAssistantOnly = isForSiri()
+    func perform() async throws -> some IntentResult { .result() }
+}
+
+struct Pen: AppEntity {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Pen"
+    static let defaultQuery = Pens()
+    static let isAssistantOnly = isForSiri()
+    let id: String
+    var displayRepresentation: DisplayRepresentation { "Pen" }
+}
+
+struct Pens: EntityQuery {
+    func entities(for identifiers: [String]) async throws -> [Pen] { [] }
+}
+
+enum Color: String, AppEnum {
+    case red
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Color"
+    static let caseDisplayRepresentations: [Color: DisplayRepresentation] = [.red: "Red"]
+    static let isAssistantOnly = isForSiri()
+}

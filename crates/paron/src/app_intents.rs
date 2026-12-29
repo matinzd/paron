@@ -22,6 +22,7 @@ mod names;
 mod phrases;
 mod protocols;
 mod queries;
+mod schema_rules;
 mod schemas;
 mod shortcuts;
 mod summary;
@@ -145,7 +146,8 @@ pub(crate) fn describe(files: &[Value], modules: &Modules, target: Target<'_>) -
     if !out.errors.is_empty() {
         return out;
     }
-    out.errors.extend(conformance::check(&types, modules));
+    out.errors
+        .extend(conformance::check(&types, modules, target));
     // An intent can have an enum from another file.
     let (all_enums, others): (Vec<_>, Vec<_>) =
         types.into_iter().partition(|it| it.conforms_to("AppEnum"));
