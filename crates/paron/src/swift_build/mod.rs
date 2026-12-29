@@ -436,6 +436,12 @@ fn settings(command_line: &Settings, caches: &Path) -> Settings {
     ]
     .map(|(name, value)| (name.to_string(), value.to_string()))
     .into();
+    // This only warns about comments, and the open clang can crash in it. It looks for the comments
+    // of a method in the file of the `@implementation`, also when the method is in an included one.
+    if cfg!(not(target_os = "macos")) {
+        let name = "CLANG_WARN_DOCUMENTATION_COMMENTS";
+        settings.insert(name.to_string(), "NO".to_string());
+    }
     settings.extend(command_line.clone());
     let toolchains = settings.entry("TOOLCHAINS".into()).or_default();
     *toolchains = format!("{} {toolchains} $(inherited)", crate::standin::TOOLCHAIN);

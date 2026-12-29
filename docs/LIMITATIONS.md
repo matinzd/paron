@@ -316,6 +316,9 @@ An `Assets.car` compiled on a Mac has none of these limits ([more](ASSETS.md)).
 
 Swift Build applies the settings as Xcode does. These are left out, each with a warning that names it:
 
+* **Warnings about documentation comments.** On Linux, `CLANG_WARN_DOCUMENTATION_COMMENTS` is `NO`
+  unless the command line sets it, because the open clang can crash in this check. The app is the
+  same.
 * **Sanitizers, code coverage and instruments for profiles.** The app needs a library that only Xcode
   has.
 * **Link-time optimization of C and Objective-C** (`LLVM_LTO`). The linker cannot read the files that
