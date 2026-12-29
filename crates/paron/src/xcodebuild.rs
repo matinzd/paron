@@ -140,6 +140,8 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
     let mut destinations = Vec::new();
     let mut action: Option<Action> = None;
     let mut warnings = Vec::new();
+    // For the packages of a project.
+    let has_sandbox = cfg!(target_os = "macos");
 
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
@@ -185,6 +187,13 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
             "build" => action = Some(Action::Build),
             "clean" => action = Some(Action::Clean),
             "archive" => action = Some(Action::Archive),
+            "-IDEPackageSupportDisableManifestSandbox=YES" if !has_sandbox => {}
+            "-IDEPackageSupportDisablePluginExecutionSandbox=YES" if !has_sandbox => {}
+            // Another preference of Xcode. Its `xcodebuild` takes each name, also an unknown one.
+            // With two dashes it can be an option of Paron, such as `--team=ABC`.
+            other if other.starts_with('-') && !other.starts_with("--") && other.contains('=') => {
+                warnings.push(format!("the preference '{other}' does nothing"));
+            }
             other if other.starts_with('-') => {
                 return Err(Failure(format!("unsupported option '{other}'"), EXIT_USAGE));
             }
@@ -1479,6 +1488,29 @@ mod tests {
                 warnings: Vec::new(),
             }
         );
+    }
+
+    /// A script of Expo has the first two.
+    #[test]
+    fn a_preference_of_xcode_does_not_stop_the_build() {
+        let with = |option| parse(&args(&["-project", "App.xcodeproj", option]));
+        for option in [
+            "-IDEPackageSupportDisableManifestSandbox=YES",
+            "-IDEPackageSupportDisablePluginExecutionSandbox=YES",
+        ] {
+            let warnings = with(option).unwrap().warnings;
+            assert_eq!(warnings.is_empty(), !cfg!(target_os = "macos"));
+        }
+        assert_eq!(
+            with("-IDEBuildingContinueBuildingAfterErrors=YES")
+                .unwrap()
+                .warnings,
+            ["the preference '-IDEBuildingContinueBuildingAfterErrors=YES' does nothing"]
+        );
+        for option in ["-IDEBuildingContinueBuildingAfterErrors", "--team=ABC"] {
+            let expected = Failure(format!("unsupported option '{option}'"), EXIT_USAGE);
+            assert_eq!(with(option), Err(expected));
+        }
     }
 
     #[test]
