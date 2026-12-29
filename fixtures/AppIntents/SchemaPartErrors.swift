@@ -100,6 +100,37 @@ struct DeleteBookmarks {
 }
 
 @available(iOS 27.0, *)
+@AppEntity(schema: .books.book)
+struct Book {
+    static let defaultQuery = BookQuery()
+    let id: String
+    var title: String?
+    var seriesTitle: String?
+    var author: String?
+    var genre: String?
+    var purchaseDate: Date?
+    var url: URL?
+    var displayRepresentation: DisplayRepresentation { "Book" }
+}
+
+@available(iOS 27.0, *)
+struct BookQuery: EntityQuery {
+    func entities(for identifiers: [String]) async throws -> [Book] { [] }
+}
+
+@available(iOS 27.0, *)
+struct PerhapsBooks: IntentValueQuery {
+    func values(for input: String) async throws -> [Book?] { [] }
+}
+
+@available(iOS 27.0, *)
+@AppIntent(schema: .books.openBook)
+struct OpenBook {
+    var target: Book
+    func perform() async throws -> some IntentResult { .result() }
+}
+
+@available(iOS 27.0, *)
 @AppEntity(schema: .browser.tab)
 struct Tab {
     static let defaultQuery = TabQuery()
@@ -462,4 +493,19 @@ struct Activate {
 enum Filter: String {
     case warm, cold
     static let caseDisplayRepresentations: [Filter: DisplayRepresentation] = [.warm: "Warm"]
+}
+
+// The raw values count. The other cases are not looked at when one is missing.
+@available(iOS 27.0, *)
+@AppEnum(schema: .calendar.eventSpan)
+enum Span: String {
+    case this, all = "everything", later = "future", other
+    static let caseDisplayRepresentations: [Span: DisplayRepresentation] = [.this: "This"]
+}
+
+@available(iOS 27.0, *)
+@AppEnum(schema: .clock.timerState)
+enum TimerState: String {
+    case firing, paused, undefined, runs = "running", stopped
+    static let caseDisplayRepresentations: [TimerState: DisplayRepresentation] = [:]
 }

@@ -9,6 +9,7 @@ use super::constants::{Associated, Property, Type};
 use super::known::{is_entity, is_query};
 use super::modules::Modules;
 use super::schemas::{Kind, Part, Schema};
+use super::types::{OPTIONAL, inside};
 use super::{content_types, entities, intents, queries};
 
 /// The protocols that the schema needs. The new macros add them, and the ones from before iOS 27 do
@@ -152,8 +153,9 @@ impl<'a> Finders<'a> {
         let can_be_found = is_findable
             || query.is_some_and(|it| self.can_search(it))
             || own.any(|it| {
+                let found = it.associated("ResultValue").map_or("", Associated::name);
                 it.conforms_to("IntentValueQuery")
-                    && it.associated("ResultValue").map(Associated::name) == Some(name)
+                    && inside(found, OPTIONAL).unwrap_or(found) == name
             })
             || others.any(|it| {
                 let found = &it["resultValueType"]["entity"]["wrapper"]["typeName"];

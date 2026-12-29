@@ -225,8 +225,12 @@ fn describe_property(
         if let Some(key) = schema.and_then(|it| it.spotlight_key(name)) {
             out["spotlightAttributeKey"] = json!(key);
         }
+        // Apple's tool does not take the title of a property with a getter then.
+        let has_getter = value.has_argument("getter") || value.has_argument("asyncGetter");
+        let is_without_title = schema.is_some() && has_getter;
         for (label, value) in value.arguments() {
             match label {
+                "title" if is_without_title => {}
                 "title" => out["title"] = value.localized()?,
                 "indexingKey" => out["spotlightAttributeKey"] = json!(value.path()),
                 "customIndexingKey" => {

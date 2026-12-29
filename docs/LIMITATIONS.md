@@ -320,7 +320,7 @@ its defaults too. On a Mac, it is Xcode that shows them.
 * **Two mistakes with App Intents have no message**, and Xcode stops then: a property with the key of
   another type for Spotlight, such as a `Date` with `\.title`, and a parameter whose schema needs
   images, sounds or films, when its content type has no name in Swift, such as
-  `UTType("com.example.note")`.
+  `UTType("com.example.note")` or `UTType(filenameExtension: "png")`.
 * **Siri only knows the exact phrases of an App Shortcut.** Xcode also makes a model for phrases that
   are nearly the same. A warning says so, and `APP_SHORTCUTS_ENABLE_FLEXIBLE_MATCHING = NO` takes it
   away.
