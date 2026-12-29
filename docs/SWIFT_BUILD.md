@@ -468,7 +468,8 @@ The next build goes on where that one stopped, so `paron` starts it once more, w
 * `paron tools <folder>` writes a toolchain, a folder where `paron` has the names of the tools of
   Xcode. Started by the name of a tool, it takes the arguments of that tool, and stops at one that
   it does not know. Swift Build finds the toolchain by the variable `EXTERNAL_TOOLCHAINS_DIR` and
-  the setting `TOOLCHAINS`, and clang finds the linker by `COMPILER_PATH`.
+  the setting `TOOLCHAINS`, and clang finds the linker by `COMPILER_PATH`. The toolchain has a link
+  to Swift Build, so that a script can build with its `xcodebuild`.
 * `paron xcodebuild build` puts these two in
   `Build/Intermediates.noindex/Paron.build`, adds the settings that Linux needs, starts Swift Build
   and prints its messages. The comments in

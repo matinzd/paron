@@ -507,9 +507,15 @@ fn a_package_needs_no_project() {
     }
     let (package, out) = (temporary("package"), temporary("package_out"));
     copy_example("SwiftBuild/OnlyPackage", &package);
+    let tools = temporary("package_tools");
+    let mut paron = Command::new(env!("CARGO_BIN_EXE_paron"));
+    let status = paron.arg("tools").arg(&tools).status().unwrap();
+    assert!(status.success());
     let run = |args: &[&str]| {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_paron"));
-        command.current_dir(&package).arg("xcodebuild").args(args);
+        let mut command = Command::new(tools.join("Paron.xctoolchain/usr/bin/xcodebuild"));
+        command.current_dir(&package).args(args);
+        // It has to find Swift Build without the variable.
+        command.env_remove("PARON_SWIFT_BUILD");
         command.arg("-derivedDataPath").arg(&out).output().unwrap()
     };
     let output = run(&["-list"]);
@@ -560,8 +566,9 @@ fn a_package_needs_no_project() {
 
     let output = build("Missing");
     assert_eq!(output.status.code(), Some(65), "{output:?}");
-    std::fs::remove_dir_all(&package).unwrap();
-    std::fs::remove_dir_all(&out).unwrap();
+    for folder in [&package, &out, &tools] {
+        std::fs::remove_dir_all(folder).unwrap();
+    }
 }
 
 /// The Yoga of React Native stops at each warning. C++ does not use modules, and clang once warned
