@@ -17,7 +17,7 @@ func read(_ count: Int) -> Data? {
 while let header = read(8) {
     let length = header.reversed().reduce(0) { $0 << 8 | Int($1) }
     guard let body = read(length),
-        let message = try JSONSerialization.jsonObject(with: body) as? [String: Any]
+        let message = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
     else { break }
     let answer: [String: Any]
     if let capability = message["getCapability"] as? [String: Any] {

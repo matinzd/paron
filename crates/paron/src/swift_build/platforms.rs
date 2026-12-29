@@ -4,6 +4,7 @@
 //! this makes the folder, with a link to the SDK.
 
 use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use crate::formats::plist::{Plist, PlistDict};
@@ -23,8 +24,7 @@ pub fn make(sdk: &IosSdk, cache: &Path) -> Result<PathBuf, String> {
         "{}\n{build}\n{info}\n{libraries:?}\n{program:?}",
         root.display()
     );
-    let hash = crate::sign::sha256(key.as_bytes());
-    let name: String = hash[..8].iter().map(|byte| format!("{byte:02x}")).collect();
+    let name = name_for(&key);
     let folder = cache.join(&name);
     if folder.is_dir() {
         return Ok(folder);
@@ -46,6 +46,31 @@ pub fn make(sdk: &IosSdk, cache: &Path) -> Result<PathBuf, String> {
             Ok(folder)
         }
     }
+}
+
+/// Make a folder in `cache` with the platform for programs of this computer, such as a macro of a
+/// Swift package. It is there for an SDK in Xcode. Swift Build has the one of Linux in itself.
+pub fn of_a_mac(sdk: &IosSdk, cache: &Path) -> Result<Option<PathBuf>, String> {
+    const NAME: &str = "MacOSX.platform";
+    let platforms = sdk.root.ancestors().nth(4);
+    let Some(platform) = platforms.map(|it| it.join(NAME)).filter(|it| it.is_dir()) else {
+        return Ok(None);
+    };
+    let folder = cache.join(name_for(&platform.display().to_string()));
+    let made = fs::create_dir_all(&folder)
+        .and_then(|()| std::os::unix::fs::symlink(platform, folder.join(NAME)));
+    match made {
+        Err(error) if error.kind() != ErrorKind::AlreadyExists => {
+            Err(format!("{}: {error}", folder.display()))
+        }
+        _ => Ok(Some(folder)),
+    }
+}
+
+/// The name of a folder for what `key` describes.
+fn name_for(key: &str) -> String {
+    let hash = crate::sign::sha256(key.as_bytes());
+    hash[..8].iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 fn build_of(sdk: &Path) -> Option<String> {

@@ -258,11 +258,14 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     if other.is_none() {
         settings.insert("SDKROOT".to_string(), name_of_sdk(request).to_string());
     }
+    let cache = caches.join("platforms");
+    let computer = platforms::of_a_mac(&sdk, &cache)?;
     let platforms: Result<Vec<_>, _> = std::iter::once(sdk)
         .chain(other)
-        .map(|sdk| platforms::make(&sdk, &caches.join("platforms")))
+        .map(|sdk| platforms::make(&sdk, &cache))
         .collect();
-    let platforms = std::env::join_paths(platforms?).map_err(|error| error.to_string())?;
+    let platforms = platforms?.into_iter().chain(computer);
+    let platforms = std::env::join_paths(platforms).map_err(|error| error.to_string())?;
 
     let order = write("request.json", &order(request, &folders, &guids, &settings))?;
     let (programs, mut libraries) = crate::swift::programs_and_libraries(&toolchain.swiftc)?;
@@ -924,7 +927,6 @@ impl Folders {
     }
 }
 
-/// What Swift Build is asked for.
 /// The settings that are only right for a program of the phone. A macro of a Swift package is a
 /// program for this computer, in the same build.
 const ONLY_FOR_THE_PHONE: [&str; 11] = [
@@ -953,6 +955,7 @@ fn for_the_phone(settings: &Settings) -> Settings {
     settings.iter().map(with_condition).collect()
 }
 
+/// What Swift Build is asked for.
 fn order(request: &Request, folders: &Folders, guids: &[Value], settings: &Settings) -> Value {
     let sdk = name_of_sdk(request);
     let headers = folders.intermediates.join("PrecompiledHeaders");
