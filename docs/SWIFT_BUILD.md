@@ -38,6 +38,7 @@ apps for the simulator, with `paron` in the place of the tools of Xcode:
 | `HelloFrameworks` | Five targets, one of them a static framework | Runs |
 | `HelloPods` | A pod with resources, as a framework in one app and as a static library in another | Both run |
 | `SwiftBuild/Packages` | Three Swift packages, with C code, resources and a dynamic library | Runs |
+| `SwiftBuild/Macros` | A Swift package with a macro, which the app and the package use | Runs |
 | `SwiftBuild/Binaries` | A Swift package with four XCFrameworks: a dynamic framework, a static library in C, one in Swift, and a zip. Also built for a device | Runs |
 | `HelloIntents` | App Intents with parameters, an enum, an entity with its query, properties with a getter, a `@UnionValue`, types with Apple's schemas, a file, a day, a duration and a length as values, summaries, App Shortcuts with German phrases, a framework and a package with intents, and a widget with settings | Runs, Shortcuts runs its intents, Shortcuts and Spotlight show its App Shortcuts, and the widget has its settings |
 | `HelloIntentDefinition` | An intent definition with a type, an enum, reasons, and German texts. The app calls the classes that are made of it | Runs |
@@ -268,6 +269,15 @@ target finds a product by its name, also when its entry names another package.
 Two apps from other people run in the simulator: HotProspects of
 [HackingWithSwift](https://github.com/twostraws/HackingWithSwift), which gets a package with
 resources, and [Blear](https://github.com/sindresorhus/Blear), with an extension.
+
+### Macros
+
+A `macro` target of a package is a program for the computer that builds. So `paron` gives it none of
+the settings that only fit the phone, such as the architecture, the signature and the options of the
+linker. That includes the ones on the command line: `OTHER_SWIFT_FLAGS=-DX` does not reach a macro,
+as it does in Xcode. A macro needs both SDKs, for devices and for the simulator, as `paron sdk pack`
+has them. With only one of them, the build stops and says so. The macros of Apple's own frameworks
+come from [another place](SWIFT.md#the-macros).
 
 ### Binary targets
 
