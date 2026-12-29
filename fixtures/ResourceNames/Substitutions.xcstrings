@@ -7,10 +7,10 @@
     "en": {
      "stringUnit": {
       "state": "translated",
-      "value": "An admin from %1$(myDomainName)@ has blocked %2$(blockTargetName)@, including %#@followersCount@ and %#@followingCount@."
+      "value": "%1$(owner)@ packed %2$(boxName)@ with %#@cupCount@ and %#@plateCount@."
      },
      "substitutions": {
-      "followersCount": {
+      "cupCount": {
        "argNum": 3,
        "formatSpecifier": "lld",
        "variations": {
@@ -18,19 +18,19 @@
          "one": {
           "stringUnit": {
            "state": "translated",
-           "value": "%arg of your followers"
+           "value": "%arg of the cups"
           }
          },
          "other": {
           "stringUnit": {
            "state": "translated",
-           "value": "%arg of your followers"
+           "value": "%arg of the cups"
           }
          }
         }
        }
       },
-      "followingCount": {
+      "plateCount": {
        "argNum": 4,
        "formatSpecifier": "lld",
        "variations": {
@@ -38,13 +38,13 @@
          "one": {
           "stringUnit": {
            "state": "translated",
-           "value": "%arg account you follow"
+           "value": "%arg plate"
           }
          },
          "other": {
           "stringUnit": {
            "state": "translated",
-           "value": "%arg accounts you follow"
+           "value": "%arg plates"
           }
          }
         }
@@ -52,13 +52,13 @@
       }
      }
     },
-    "sq": {
+    "de": {
      "stringUnit": {
       "state": "translated",
-      "value": "Një përgjegjës nga %1$(myDomainName)@ ka bllokuar %2$(blockTargetName)@, përfshi %#@followersCount@ dhe %#@followingCount@."
+      "value": "%1$(owner)@ hat %2$(boxName)@ gepackt, mit %#@cupCount@ und %#@plateCount@."
      },
      "substitutions": {
-      "followersCount": {
+      "cupCount": {
        "argNum": 3,
        "formatSpecifier": "lld",
        "variations": {
@@ -66,19 +66,19 @@
          "one": {
           "stringUnit": {
            "state": "translated",
-           "value": "Ndjekësit Tuaj"
+           "value": "allen Tassen"
           }
          },
          "other": {
           "stringUnit": {
            "state": "translated",
-           "value": "Ndjekësit Tuaj"
+           "value": "allen Tassen"
           }
          }
         }
        }
       },
-      "followingCount": {
+      "plateCount": {
        "argNum": 4,
        "formatSpecifier": "lld",
        "variations": {
@@ -86,13 +86,13 @@
          "one": {
           "stringUnit": {
            "state": "translated",
-           "value": "1 llogari që e ndiqni"
+           "value": "1 Teller"
           }
          },
          "other": {
           "stringUnit": {
            "state": "translated",
-           "value": "%ld llogari që i ndiqni"
+           "value": "%ld Tellern"
           }
          }
         }

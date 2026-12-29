@@ -23,8 +23,8 @@ nonisolated extension LocalizedStringResource {
         /**
          Localized string for key “text 000” in table “Substitutions.xcstrings”.
          */
-        static func text000(myDomainName: String, blockTargetName: String, followersCount: Int, followingCount: Int) -> LocalizedStringResource {
-            LocalizedStringResource("text 000", defaultValue: "\(myDomainName)\(blockTargetName)\(followersCount, specifier: "%lld")\(followingCount, specifier: "%lld")", table: "Substitutions", bundle: resourceBundleDescription)
+        static func text000(owner: String, boxName: String, cupCount: Int, plateCount: Int) -> LocalizedStringResource {
+            LocalizedStringResource("text 000", defaultValue: "\(owner)\(boxName)\(cupCount, specifier: "%lld")\(plateCount, specifier: "%lld")", table: "Substitutions", bundle: resourceBundleDescription)
         }
 
         /**
