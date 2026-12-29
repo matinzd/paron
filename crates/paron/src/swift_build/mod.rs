@@ -426,6 +426,20 @@ fn settings(command_line: &Settings, caches: &Path) -> Settings {
     settings.extend(command_line.clone());
     let toolchains = settings.entry("TOOLCHAINS".into()).or_default();
     *toolchains = format!("{} {toolchains} $(inherited)", crate::standin::TOOLCHAIN);
+    // Swift Build names the folder of the modules also for C++ that uses none. The clang of Apple
+    // accepts that, but the open one warns, and some projects stop at each warning.
+    if !settings.contains_key("CLANG_MODULE_CACHE_PATH") {
+        settings.insert("CLANG_MODULE_CACHE_PATH".into(), String::new());
+        let option = format!("-fmodules-cache-path={}", settings["MODULE_CACHE_DIR"]);
+        for name in ["OTHER_CFLAGS", "OTHER_CPLUSPLUSFLAGS"] {
+            let words = [
+                "--start-no-unused-arguments",
+                &option,
+                "--end-no-unused-arguments",
+            ];
+            add_words(&mut settings, name, words);
+        }
+    }
     settings
 }
 
@@ -1005,6 +1019,12 @@ mod tests {
         assert_eq!(settings["OTHER_SWIFT_FLAGS"], "$(inherited) -x");
         assert_eq!(settings["TOOLCHAINS"], "paron.tools mine $(inherited)");
         assert_eq!(settings["MODULE_CACHE_DIR"], "/cache/modules/implicit");
+        assert_eq!(settings["CLANG_MODULE_CACHE_PATH"], "");
+        assert_eq!(
+            settings["OTHER_CFLAGS"],
+            "$(inherited) --start-no-unused-arguments \
+             -fmodules-cache-path=/cache/modules/implicit --end-no-unused-arguments"
+        );
     }
 
     #[test]
