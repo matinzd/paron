@@ -8,7 +8,7 @@ use super::availability::availability;
 use super::constants::{Constant, Type};
 use super::display::{add_type_name, representation};
 use super::schemas::{self, Schema};
-use super::{Problem, Target, names, unsupported, wrong};
+use super::{Problem, Target, execution_targets, names, unsupported, wrong};
 
 /// The protocols that each `AppEnum` has.
 const PLAIN_PROTOCOLS: [&str; 10] = [
@@ -138,6 +138,7 @@ pub(super) fn describe<'a>(
         let shown = if has_name { &mut json!({}) } else { &mut out };
         name.read(|value| add_type_name(shown, value))?;
     }
+    execution_targets::add(&mut out, it)?;
     Ok((
         Enum {
             identifier,

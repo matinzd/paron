@@ -10,7 +10,7 @@ use super::display::description;
 use super::known::{Entity, Known};
 use super::system_types::SystemType;
 use super::types::{OPTIONAL, ValueType, inside};
-use super::{Problem, Target, not_generic, protocols, unsupported, wrong};
+use super::{Problem, Target, execution_targets, not_generic, protocols, unsupported, wrong};
 
 /// The protocols that add nothing to the description.
 const PLAIN_PROTOCOLS: [&str; 4] = [
@@ -93,6 +93,7 @@ pub(super) fn describe(
         "sortingOptions": [],
         "visibilityMetadata": { "assistantOnly": false, "isDiscoverable": true },
     });
+    execution_targets::add(&mut out, it)?;
     if let Some(text) = description(it, "findIntentDescription")? {
         out["descriptionMetadata"] = text;
     }

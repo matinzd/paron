@@ -268,6 +268,8 @@ place of that tool, `paron` does the work (`crates/paron/src/app_intents`).
 
 * **An intent** has its title, description, modes, authentication and result, and the parameters with
   their default values, ranges and options. The `parameterSummary` is there too, with its conditions.
+  With `allowedExecutionTargets` of iOS 27, it also says if it runs in the app or in an extension. A
+  query, an entity and an enum can say that too.
 * **A value** is a text, a number, a date, a URL, an enum, an entity, or one of the types that all apps
   have: a file, a person, a place, an amount of money, a duration and others (`system_types.rs`). It
   can also be a measurement, such as a length, with its unit. A list or a set of them works too.

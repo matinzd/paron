@@ -1,0 +1,10 @@
+TargetErrors.swift:14: error: Unexpected value in 'allowedExecutionTargets': runtimeValue
+TargetErrors.swift:20: error: Unexpected value in 'allowedExecutionTargets': initCall("AppIntents.IntentExecutionTargets", [AppIntentsExtraction.FunctionParameter(name: Optional("rawValue"), fullyQualifiedTypeName: "Swift.Int", value: AppIntentsExtraction.CompileTimePropertyValue.rawLiteral(["1"]), location: nil)])
+TargetErrors.swift:26: error: Unexpected value in 'allowedExecutionTargets': initCall("AppIntents.IntentExecutionTargets", [AppIntentsExtraction.FunctionParameter(name: Optional("rawValue"), fullyQualifiedTypeName: "Swift.Int", value: AppIntentsExtraction.CompileTimePropertyValue.rawLiteral(["2"]), location: nil)])
+TargetErrors.swift:32: error: Unexpected value in 'allowedExecutionTargets': builder([AppIntentsExtraction.CompileTimePropertyValue.memberReference(baseType: "AppIntents.IntentExecutionTargets", memberLabel: "main")])
+TargetErrors.swift:38: error: Unexpected value in 'allowedExecutionTargets': runtimeValue
+TargetErrors.swift:44: error: Unsupported constant value 'allowedExecutionTargets' in 'allowedExecutionTargets'
+TargetErrors.swift:56: error: Unexpected value in 'allowedExecutionTargets': runtimeValue
+TargetErrors.swift:56: error: Unexpected value in 'allowedExecutionTargets': runtimeValue
+TargetErrors.swift:61: error: Unexpected value in 'allowedExecutionTargets': runtimeValue
+TargetErrors.swift:8: error: Unexpected value in 'allowedExecutionTargets': runtimeValue
