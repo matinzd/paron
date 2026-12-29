@@ -36,6 +36,9 @@ pub(crate) const OWN_PLATFORMS: [&str; 2] = [
 /// The version that `scripts/build-swift-build.sh` makes, and that `paron` is tested with.
 pub const VERSION: &str = "6.4.4-2";
 
+/// What a toolchain of `paron tools` has beside the folder of its programs: a link to Swift Build.
+pub(crate) const LINK: &str = "swift-build";
+
 /// The folder that has `swbuild`: `PARON_SWIFT_BUILD`, or `../lib/paron/swift-build` from the
 /// folder of `paron`.
 pub fn find() -> Result<PathBuf, String> {
@@ -54,6 +57,10 @@ pub fn find() -> Result<PathBuf, String> {
 fn beside(paron: &Path) -> PathBuf {
     let folder = paron.parent().unwrap_or(Path::new("/"));
     let above = folder.parent().unwrap_or(folder);
+    let link = above.join(LINK);
+    if link.is_symlink() {
+        return link;
+    }
     above.join("lib/paron/swift-build")
 }
 
