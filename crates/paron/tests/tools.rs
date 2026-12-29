@@ -54,8 +54,8 @@ fn has_linker() -> bool {
         || on_path.is_ok_and(|it| !String::from_utf8_lossy(&it.stdout).contains("swiftlang"))
 }
 
-/// Without an SDK, a script wants a program for this computer. That needs neither an SDK nor a
-/// linker.
+/// Without an SDK, or with the one of macOS, a script wants a program for this computer. That needs
+/// neither an SDK nor a linker.
 #[test]
 fn a_script_without_an_sdk_gets_the_compiler_of_the_computer() {
     let (bin, _) = tools("no_sdk");
@@ -64,14 +64,37 @@ fn a_script_without_an_sdk_gets_the_compiler_of_the_computer() {
     let folder = toolchain.with_file_name("own");
     fs::create_dir(&folder).unwrap();
     fs::copy(bin.join("xcrun"), folder.join("cc")).unwrap();
-    let find = Command::new(bin.join("xcrun"))
-        .args(["--find", "cc"])
-        .env_remove("SDKROOT")
-        .env("PATH", &folder)
-        .output()
-        .unwrap();
-    let found = String::from_utf8(find.stdout).unwrap();
-    assert_eq!(Path::new(found.trim()), folder.join("cc"));
+    let mut without = Command::new(bin.join("xcrun"));
+    without.args(["--find", "cc"]).env_remove("SDKROOT");
+    let mut for_a_mac = Command::new(bin.join("xcrun"));
+    for_a_mac.args(["--sdk", "macosx", "--find", "cc"]);
+    for command in [&mut without, &mut for_a_mac] {
+        let found = output(command.env("PATH", &folder));
+        assert_eq!(Path::new(&found), folder.join("cc"));
+    }
+
+    // In a build, the variable has the SDK of the app, for which no program runs here.
+    let mut variables = Command::new(bin.join("xcrun"));
+    variables.args(["--sdk", "macosx", "env"]);
+    let variables = output(variables.env("SDKROOT", "/iPhoneOS.sdk"));
+    assert!(!variables.contains("iPhoneOS.sdk"), "{variables}");
+    // A Mac has the SDK of macOS, and the open compiler needs it.
+    let on_a_mac = cfg!(target_os = "macos");
+    assert_eq!(variables.contains("SDKROOT="), on_a_mac, "{variables}");
+}
+
+/// The open compiler takes the first `ld` on the `PATH`, which is Paron's in a build.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_script_links_a_program_for_this_mac() {
+    let (bin, work) = tools("for_this_mac");
+    fs::write(work.join("a.c"), "int main(void) { return 0; }").unwrap();
+    let mut compile = Command::new(bin.join("xcrun"));
+    compile.args(["--sdk", "macosx", "cc", "a.c", "-o", "a", "-B"]);
+    // As in a build.
+    compile.arg(&bin).env("TOOLCHAINS", "paron.tools");
+    output(compile.current_dir(&work).env("SDKROOT", "/iPhoneOS.sdk"));
+    output(&mut Command::new(work.join("a")));
 }
 
 #[test]
