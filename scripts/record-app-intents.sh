@@ -116,6 +116,7 @@ record ProviderErrors 18.0 &
 record Queries 17.0 &
 record SchemaErrors 18.0 17.0 &
 record SchemaRuleErrors 18.0 17.0 &
+record SchemaTypeErrors 27.0 &
 record Schemas 18.0 17.0 &
 record ShortcutErrors 18.0 &
 record ShortcutList 18.0 &
@@ -172,6 +173,7 @@ frameworks=Framework
 record App 17.0
 record NameErrors 17.0
 record PackageErrors 17.0
+record SharedSchemaErrors 17.0
 
 cd ../../AppShortcuts
 # A phrase of the code is wrong too, and two App Shortcuts have the same one. Apple's tool for the

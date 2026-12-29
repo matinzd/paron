@@ -366,13 +366,13 @@ private struct Schema {
                 availability.append(line)
             } else if !line.hasPrefix("#") {
                 let words = line.split(separator: " ")
-                let start = words.firstIndex(of: ":") ?? words.endIndex
+                let properties = words.drop { $0 != ":" }.dropFirst().prefix { $0 != "->" }
                 all["\(words[0]) \(words[1])"] = Schema(
                     availability: availability.joined(separator: "\n"),
-                    protocols: words[3..<start].map(String.init),
-                    properties: Dictionary(uniqueKeysWithValues: words[start...].map {
-                        // Such as `images(image)=default`.
-                        let parts = $0.prefix { $0 != "=" }.split { "(,)".contains($0) }
+                    protocols: words.dropFirst(3).prefix { $0 != ":" && $0 != "->" }.map(String.init),
+                    properties: Dictionary(uniqueKeysWithValues: properties.map {
+                        // Such as `images(image):[File]=default`.
+                        let parts = $0.prefix { !":=".contains($0) }.split { "(,)".contains($0) }
                         return (parts[0], Array(parts.dropFirst()))
                     }))
             }

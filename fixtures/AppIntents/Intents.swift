@@ -78,6 +78,27 @@ struct Nothing: AppIntent {
     func perform() async throws -> IntentResultContainer<Never, Never, Never, Never> { .result() }
 }
 
+struct FullValue: AppIntent {
+    static let title: LocalizedStringResource = "Full value"
+    func perform() async throws -> IntentResultContainer<Set<String>, Never, Never, Never> {
+        .result(value: [])
+    }
+}
+
+struct FullEverything: AppIntent {
+    static let title: LocalizedStringResource = "Full everything"
+    func perform() async throws -> IntentResultContainer<
+        Measurement<UnitLength>?, Nothing, Text, IntentDialog
+    > { fatalError() }
+}
+
+struct FullDialog: AppIntent {
+    static let title: LocalizedStringResource = "Full dialog"
+    func perform() async throws -> IntentResultContainer<Never, Never, Never, IntentDialog> {
+        .result(dialog: "Now")
+    }
+}
+
 struct Everything: AppIntent {
     static let title: LocalizedStringResource = "Everything"
     func perform() async throws -> some ReturnsValue<Date> & ProvidesDialog & ShowsSnippetView {

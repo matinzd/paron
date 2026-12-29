@@ -103,7 +103,7 @@ pub(super) fn only_one(all: &[Type<'_>]) -> Vec<String> {
     if packages.len() > 1 {
         mistakes.push(format!(
             "error: Each target must have only one symbol conforming to '{PACKAGE}', but found {}",
-            in_words(&packages)
+            in_words(&packages, "and")
         ));
     }
     mistakes
@@ -318,10 +318,10 @@ pub(super) fn deprecation(it: Type<'_>, known: &Known<'_>) -> Result<Value, Prob
 }
 
 /// `'A'`, `'A' and 'B'`, or `'A', 'B', and 'C'`.
-pub(super) fn in_words(names: &[String]) -> String {
+pub(super) fn in_words(names: &[String], word: &str) -> String {
     match names {
-        [others @ .., last] if others.len() > 1 => format!("{}, and {last}", others.join(", ")),
-        _ => names.join(" and "),
+        [others @ .., last] if others.len() > 1 => format!("{}, {word} {last}", others.join(", ")),
+        _ => names.join(&format!(" {word} ")),
     }
 }
 
@@ -378,7 +378,7 @@ pub(super) fn duplicates(open_intents: &OpenIntents<'_>) -> impl Iterator<Item =
     let duplicates = open_intents.iter().filter(|(_, all)| all.len() > 1);
     duplicates.map(|(target, all)| {
         let names: Vec<_> = all.iter().map(|it| format!("'{it}'")).collect();
-        let names = in_words(&names);
+        let names = in_words(&names, "and");
         format!(
             "error: OpenIntent targets should be unique, but these all have '{target}' as their \
              target: {names}"

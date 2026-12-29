@@ -155,6 +155,19 @@ pub(super) fn has_property(it: Type<'_>, name: &str) -> bool {
     properties(it).any(|it| name_of(it) == name)
 }
 
+/// The type of the `@Property` with this name, and its place in the code.
+pub(super) fn type_of_property<'a>(it: Type<'a>, name: &str) -> Option<(&'a str, String)> {
+    let property = properties(it).find(|it| name_of(*it) == name)?;
+    Some((type_of(property), property.place()))
+}
+
+fn type_of(property: Property<'_>) -> &str {
+    let of = property
+        .type_name()
+        .strip_prefix("AppIntents.EntityProperty<");
+    of.and_then(|it| it.strip_suffix('>')).unwrap_or_default()
+}
+
 /// The description of the property with this name, if it is in the one of the entity.
 pub(super) fn property(it: Type<'_>, name: &str, known: &Known<'_>) -> Option<Value> {
     let property = properties(it).find(|it| name_of(*it) == name)?;
@@ -168,11 +181,8 @@ fn describe_property(
     known: &Known<'_>,
 ) -> Result<Value, Problem> {
     let name = name_of(property);
-    let of = property.type_name();
-    let of = of.strip_prefix("AppIntents.EntityProperty<");
-    let of = of.and_then(|it| it.strip_suffix('>')).unwrap_or_default();
     property.read(|value| {
-        let of = ValueType::of(of, known)?;
+        let of = ValueType::of(type_of(property), known)?;
         let mut out = json!({
             "capabilities": if value.has_argument("asyncGetter") { 2 } else { 0 },
             "identifier": name,

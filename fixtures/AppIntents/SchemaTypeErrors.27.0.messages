@@ -1,0 +1,36 @@
+SchemaTypeErrors.swift:102: error: AppSchemaIntent 'reminders.createReminder' requires that 'perform()' must return @AppEntity(schema: .reminders.reminder)
+SchemaTypeErrors.swift:106: error: AppSchemaIntent 'reminders.createReminder' requires type of parameter 'list' to be @AppEntity(schema: .reminders.list)
+SchemaTypeErrors.swift:107: error: AppSchemaIntent 'reminders.createReminder' requires type of parameter 'locationTrigger' to be @AppEntity(schema: .reminders.locationTrigger)
+SchemaTypeErrors.swift:110: error: AppSchemaIntent 'reminders.createReminder' requires type of parameter 'section' to be @AppEntity(schema: .reminders.section)
+SchemaTypeErrors.swift:111: error: AppSchemaIntent 'reminders.createReminder' requires type of parameter 'tags' to be a set of String
+SchemaTypeErrors.swift:113: error: AppSchemaIntent 'reminders.createReminder' requires type of parameter 'urls' to be an array of URL
+SchemaTypeErrors.swift:122: error: AppSchemaIntent 'messages.draftMessage' requires type of parameter 'destination' to be a @UnionValue with cases limited to the types an array of Person, @AppEntity(schema: .messages.messagePerson), or an array of @AppEntity(schema: .messages.messagePerson), but one case has type Person
+SchemaTypeErrors.swift:123: error: AppSchemaIntent 'messages.draftMessage' requires type of parameter 'links' to be an array of URL
+SchemaTypeErrors.swift:131: error: AppSchemaIntent 'clock.createTimer' requires that 'perform()' must return @AppEntity(schema: .clock.timer)
+SchemaTypeErrors.swift:13: error: AppSchemaEntity 'photos.album' requires type of property 'creationDate' to be Date
+SchemaTypeErrors.swift:141: error: AppSchemaIntent 'photos.setExposure' requires type of parameter 'target' to be @AppEntity(schema: .photos.asset)
+SchemaTypeErrors.swift:142: error: AppSchemaIntent 'photos.setExposure' requires type of parameter 'value' to be Double
+SchemaTypeErrors.swift:142: error: AppSchemaIntent 'photos.setExposure' requires type of parameter 'value' to be non-optional
+SchemaTypeErrors.swift:147: error: AppSchemaIntent 'photos.duplicateAssets' requires that 'perform()' must return @AppEntity(schema: .photos.asset)
+SchemaTypeErrors.swift:148: error: AppSchemaIntent 'photos.duplicateAssets' requires type of parameter 'entities' to be an array of @AppEntity(schema: .photos.asset)
+SchemaTypeErrors.swift:14: error: AppSchemaEntity 'photos.album' requires type of property 'albumType' to be @AppEnum(schema: .photos.albumType)
+SchemaTypeErrors.swift:158: error: Intent parameters not defined by AppSchemaIntent 'photos.createAlbum' must be optional
+SchemaTypeErrors.swift:159: error: Intent parameters not defined by AppSchemaIntent 'photos.createAlbum' must be optional
+SchemaTypeErrors.swift:166: error: AppSchemaIntent 'photos.createAlbum' requires that 'perform()' must return @AppEntity(schema: .photos.album)
+SchemaTypeErrors.swift:172: error: AppSchemaIntent 'photos.createAlbum' requires that 'perform()' must return @AppEntity(schema: .photos.album)
+SchemaTypeErrors.swift:179: error: AppSchemaIntent 'photos.createAlbum' requires type of parameter 'name' to be String
+SchemaTypeErrors.swift:193: error: AppSchemaIntent 'photos.createAlbum' requires that 'perform()' must return @AppEntity(schema: .photos.album)
+SchemaTypeErrors.swift:71: error: AppSchemaEntity 'audio.playlist' requires type of property 'title' to be non-optional
+SchemaTypeErrors.swift:72: error: AppSchemaEntity 'audio.playlist' requires type of property 'owner' to be a @UnionValue with cases limited to the types Person or String, but one case has type an array of OwnNote
+SchemaTypeErrors.swift:73: error: AppSchemaEntity 'audio.playlist' requires type of property 'createdByMe' to be optional
+SchemaTypeErrors.swift:74: error: AppSchemaEntity 'audio.playlist' requires type of property 'curatedForMe' to be Bool
+SchemaTypeErrors.swift:74: error: AppSchemaEntity 'audio.playlist' requires type of property 'curatedForMe' to be optional
+SchemaTypeErrors.swift:86: error: AppSchemaIntent 'calendar.updateEvent' requires that 'perform()' must return @AppEntity(schema: .calendar.event)
+SchemaTypeErrors.swift:87: error: AppSchemaIntent 'calendar.updateEvent' requires type of parameter 'attendees' to be an array of @AppEntity(schema: .calendar.attendee)
+SchemaTypeErrors.swift:88: error: AppSchemaIntent 'calendar.updateEvent' requires type of parameter 'calendar' to be @AppEntity(schema: .calendar.calendar)
+SchemaTypeErrors.swift:89: error: AppSchemaIntent 'calendar.updateEvent' requires type of parameter 'endDate' to be Date
+SchemaTypeErrors.swift:90: error: AppSchemaIntent 'calendar.updateEvent' requires type of parameter 'event' to be @AppEntity(schema: .calendar.event)
+SchemaTypeErrors.swift:93: error: AppSchemaIntent 'calendar.updateEvent' requires type of parameter 'note' to be String
+SchemaTypeErrors.swift:94: error: AppSchemaIntent 'calendar.updateEvent' requires type of parameter 'recurrence' to be RecurrenceRule
+SchemaTypeErrors.swift:95: error: AppSchemaIntent 'calendar.updateEvent' requires type of parameter 'span' to be @AppEnum(schema: .calendar.eventSpan)
+error: Only 1 type per app is allowed to conform to Assistant schema identifier 'CreateMediaAlbumIntent' with version '1.0.0', but found multiple: 'AddAlbum', 'FullAlbum', 'FullText', and 'MakeAlbum'

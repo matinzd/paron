@@ -291,12 +291,14 @@ fn a_mistake_has_the_message_of_apples_tool() {
         ("SchemaErrors", "18.0"),
         ("SchemaRuleErrors", "17.0"),
         ("SchemaRuleErrors", "18.0"),
+        ("SchemaTypeErrors", "27.0"),
         ("ShortcutErrors", "18.0"),
         ("SystemErrors", "18.0"),
         ("UnionErrors", "27.0"),
         ("ValueErrors", "27.0"),
         ("Modules/NameErrors", "17.0"),
         ("Modules/PackageErrors", "17.0"),
+        ("Modules/SharedSchemaErrors", "17.0"),
     ] {
         let ours = if source.starts_with("Modules/") {
             let values = [record(&format!("{source}.swiftconstvalues"))];

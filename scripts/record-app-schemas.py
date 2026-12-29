@@ -9,7 +9,7 @@ Everything is from the public interface of the SDK and from the output of Apple'
 - the expansions of Apple's macros have the systems and the protocols of each schema, and the kinds of files
   that a parameter can have,
 - the messages of appintentsmetadataprocessor for empty types have the properties and the cases,
-- its messages for wrong types have the right type of each parameter,
+- its messages for wrong types have the right type of each property and result,
 - its description of right types has the Spotlight attribute of each property, and the trait of an intent.
 """
 
@@ -21,19 +21,12 @@ import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 IOS = "27.0"
-# The value types that only have a name in the messages of Apple's tool. It says what is in them.
-UNIONS = {
-    "EventAlarm": "duration(Duration), date(Date)",
-    "EventLocation": "place(PlaceDescriptor), name(String)",
-    "MapsLocation": "place({maps.placeEntity}), current({maps.currentLocationEntity})",
-    "Owner": "person(IntentPerson), name(String)",
-    "ReadReaction": "custom({messages.customReactionEnum}), text(AttributedString)",
-}
 # The Swift types that have another name in the messages.
 TYPES = {
     "Codable<Swift.Duration>": "Duration",
     "File": "IntentFile",
     "GeoToolbox.PlaceDescriptorEntity": "PlaceDescriptor",
+    "LinkPresentation.LinkMetadataEntity": "LinkMetadata",
     "Person": "IntentPerson",
     "RecurrenceRule": "Calendar.RecurrenceRule",
 }
@@ -83,10 +76,10 @@ class Schema:
         self.type, self.kind, self.name = f"T{number}", kind, name
         self.schema = f"{domain}.{member}"
         self.availability, self.protocols = "", []
-        # The declaration of each property, and the names of the cases.
-        self.properties, self.cases = {}, []
-        # The types of the parameters of an intent and of its result.
-        self.types, self.result = {}, None
+        # The Swift type of each parameter or property and of the result, and the names of the cases.
+        self.types, self.result, self.cases = {}, None, []
+        # The same types in the names of Apple's messages, when they say them.
+        self.wanted, self.wanted_result = {}, None
         # The kinds of files of a parameter, such as `image`.
         self.files = {}
         # What the description says about a property or a parameter.
@@ -95,7 +88,7 @@ class Schema:
     def given(self):
         return dict(GIVEN[it] for it in self.protocols if it in GIVEN)
 
-    def code(self, value_type):
+    def code(self):
         """A type with this schema, and with the properties that are known by now."""
         head = f"@App{self.kind}(schema: .{self.schema})"
         if self.kind == "Enum":
@@ -107,9 +100,8 @@ class Schema:
             )
         if self.kind == "Intent":
             files = "(supportedContentTypes: [.movie, .image, .audio, .item, .pdf, .text])"
-            types = dict.fromkeys(self.properties, "Bool?") | self.given() | self.types
             own = ""
-            for name, its_type in types.items():
+            for name, its_type in self.types.items():
                 own += f"\n@Parameter{files if 'IntentFile' in its_type else ''} var {name}: {its_type}"
             if "criteria" in self.given():
                 own += "\nstatic var searchScopes: [StringSearchScope] = [.general]"
@@ -119,7 +111,7 @@ class Schema:
             if self.result:
                 result = f"some ReturnsValue<{self.result}> {{ let x: {self.result}? = nil; return .result(value: x!) }}"
             return f"{head} struct {self.type} {{\n{own}\nfunc perform() async throws -> {result} }}"
-        own = "\n".join(re.sub(r"<#(\w+)#>", value_type, it) for it in self.properties.values())
+        own = "\n".join(f"var {name}: {its_type}" for name, its_type in self.types.items())
         identifier, more, query = "let id: String", "", "EntityStringQuery"
         find = "".join(
             f"func entities({it}) async throws -> [{self.type}] {{ [] }}\n"
@@ -139,13 +131,14 @@ class Schema:
         )
 
     def row(self):
-        names = [*self.given(), *self.properties, *self.cases]
         parts = []
-        for it in sorted(set(names)):
+        for it in sorted([*self.types, *self.cases]):
             files = f"({self.files[it]})" if it in self.files else ""
-            parts.append(it + files + (f"={self.about[it]}" if it in self.about else ""))
+            wanted = f":{self.wanted[it]}" if it in self.wanted else ""
+            parts.append(it + files + wanted + (f"={self.about[it]}" if it in self.about else ""))
         row = [self.kind.lower(), self.schema, self.name, *self.protocols]
-        return " ".join(row + ([":", *parts] if parts else []))
+        result = ["->", self.wanted_result] if self.wanted_result else []
+        return " ".join(row + ([":", *parts] if parts else []) + result)
 
 
 def expansions(file):
@@ -173,7 +166,7 @@ def read_expansions(all_schemas, folder):
 
 def read_files(intents, folder):
     """The kinds of files of each parameter, from the attributes that Apple's macros make."""
-    names = {f"{one.type}_{at}": (one, it) for one in intents for at, it in enumerate({**one.given(), **one.properties})}
+    names = {f"{one.type}_{at}": (one, it) for one in intents for at, it in enumerate(one.types)}
     file = folder / "files.swift"
     # Each parameter is in a type of its own, whose name is in the dump.
     types = [f"@AppIntent(schema: .{one.schema}) struct {type} {{ var {it}: Int }}" for type, (one, it) in names.items()]
@@ -227,40 +220,52 @@ def swift_type(text, types, unions):
     return TYPES.get(text, text)
 
 
-def solve(intents, types, code, folder):
-    """Correct the types of the parameters and of the results until Apple's tool takes them all."""
-    unions, by_name = {}, {it.schema: it for it in intents}
+def short(text):
+    """What a message says about a type, in the form of the table, such as `[mail.draft]`."""
+    for start, before, after in (("an array of ", "[", "]"), ("a set of ", "Set<", ">")):
+        if text.startswith(start):
+            return before + short(text.removeprefix(start)) + after
+    if text.startswith("a @UnionValue"):
+        return "|".join(map(short, re.split(r", or | or |, ", text.split(" the types ")[1])))
+    schema = re.fullmatch(r"@App(?:Entity|Enum)\(schema: \.([\w.]+)\)", text)
+    return schema[1] if schema else text
+
+
+def solve(some, types, code, folder):
+    """Correct the types of the properties and of the results until Apple's tool takes them all."""
+    unions, by_name = {}, {it.schema + it.kind: it for it in some}
     while True:
         made = "\n".join(f"@UnionValue enum {name} {{ {cases} }}" for cases, name in unions.items())
-        messages, description = process(code(intents, made), folder)
+        messages, description = process(code(some, made), folder)
         if description:
             return description
-        before = [(dict(it.types), it.result) for it in intents]
-        about = r"AppSchemaIntent '([\w.]+)' requires "
-        for schema, name, wanted in re.findall(about + r"type of parameter '(\w+)' to be (.*)", messages):
-            one = by_name[schema]
+        before = [(dict(it.types), it.result) for it in some]
+        about = r"AppSchema(\w+) '([\w.]+)' requires "
+        for kind, schema, name, wanted in re.findall(about + r"type of \w+ '(\w+)' to be (.*)", messages):
+            one = by_name[schema + kind]
             if wanted == "optional":
                 one.types[name] += "?"
-            elif wanted == "non-optional":
-                one.types.setdefault(name, "Bool")
-            else:
-                new = swift_type(wanted, types, unions)
-                is_list = one.given().get(name, "").startswith("[") and not new.startswith("[")
-                one.types[name] = f"[{new}]" if is_list else new
-        for schema, wanted in re.findall(about + r"that 'perform\(\)' must return (.*)", messages):
-            by_name[schema].result = swift_type(wanted, types, unions)
-        if before == [(it.types, it.result) for it in intents]:
+                continue
+            one.wanted[name] = short(wanted)
+            if wanted.startswith("VisualIntelligence."):
+                # This module is not in the SDK of the simulator.
+                some.remove(one)
+                continue
+            new = swift_type(wanted, types, unions)
+            # The message is about the elements when the type is a list already.
+            if one.given().get(name, "").startswith("[") and not new.startswith("["):
+                new, one.wanted[name] = f"[{new}]", f"[{one.wanted[name]}]"
+            one.types[name] = new + ("?" if one.types[name].endswith("?") else "")
+        for kind, schema, wanted in re.findall(about + r"that 'perform\(\)' must return (.*)", messages):
+            one = by_name[schema + kind]
+            one.result, one.wanted_result = swift_type(wanted, types, unions), short(wanted)
+        if before == [(it.types, it.result) for it in some]:
             exit(f"Apple's tool does not take the types:\n{messages}")
 
 
 def main():
     all_schemas = [Schema(number, *it) for number, it in enumerate(schemas())]
     by_name = {it.schema + it.kind: it for it in all_schemas}
-    names = {it.name: it.type for it in all_schemas}
-    unions = "\n".join(
-        f"@UnionValue enum {name} {{ case {re.sub(r'{(.*?)}', lambda it: by_name[it[1]].type, cases)} }}"
-        for name, cases in UNIONS.items()
-    )
     head = f"""
 import AppIntents
 import GeoToolbox
@@ -276,24 +281,26 @@ struct Things: EntityQuery {{ func entities(for identifiers: [String]) async thr
 """
 
     def code(some, more=""):
-        return "\n".join([head, more, *(it.code(lambda name: names.get(name[1], name[1])) for it in some)])
+        return "\n".join([head, more, *(it.code() for it in some)])
 
     with tempfile.TemporaryDirectory() as folder:
         folder = pathlib.Path(folder).resolve()
         read_expansions(all_schemas, folder)
+        for it in all_schemas:
+            it.types = it.given()
         messages, _ = process(code(all_schemas), folder)
-        missing = r"Missing required \w+ '(\w+)' from AppSchema(\w+) '([\w.]+)'(?:\n.*?fixit: (.*))?"
-        for name, kind, schema, declaration in re.findall(missing, messages):
-            by_name[schema + kind].properties[name] = declaration
+        for name, kind, schema in re.findall(r"Missing required \w+ '(\w+)' from AppSchema(\w+) '([\w.]+)'", messages):
+            by_name[schema + kind].types[name] = "Thing"
         for name, schema in re.findall(r"is missing case '(\w+)' required by AppSchemaEnum '([\w.]+)'", messages):
             by_name[schema + "Enum"].cases.append(name)
         (folder / "Metadata.appintents").exists() and exit("empty types must be wrong")
         read_files([it for it in all_schemas if it.kind == "Intent"], folder)
-        entities = [it for it in all_schemas if it.kind != "Intent"]
-        # The module VisualIntelligence is not in the SDK of the simulator.
-        intents = [it for it in all_schemas if it.kind == "Intent" and not it.schema.startswith("visualIntelligence.")]
         types = {it.schema + it.kind: it.type for it in all_schemas}
-        description = solve(intents, types, lambda some, more: code(entities + some, unions + "\n" + more), folder)
+        description = solve([*all_schemas], types, code, folder)
+        for it in all_schemas:
+            for name in it.wanted.keys() & {name for name, its_type in it.types.items() if its_type.endswith("?")}:
+                it.wanted[name] += "?"
+
     def described(kind, one):
         return by_name[one["assistantDefinedSchemas"][0]["publicIdentifier"] + kind].about
 
@@ -318,10 +325,11 @@ struct Things: EntityQuery {{ func entities(for identifiers: [String]) async thr
         "# The schemas of App Intents, made by scripts/record-app-schemas.py. Do not change this file by hand.",
         "#",
         "# The systems of the schemas that follow are in front of them. Each line has the kind, the schema, its",
-        "# name for the system, and the protocols that a type gets from it. After a colon are the names of its",
-        "# parameters or properties, or the cases that an enum must have. In brackets are the kinds of files that",
-        "# a parameter can have. After `=`, a property has its attribute for Spotlight, and a parameter has the",
-        "# trait that the intent gets for the entity in it, or `default` when it does not need a value.",
+        "# name for the system, and the protocols that a type gets from it. After a colon are its parameters or",
+        "# properties, or the cases that an enum must have. In brackets are the kinds of files that a parameter",
+        "# can have, and after the next colon is its type, in the words of Apple's tool. After `=`, a property",
+        "# has its attribute for Spotlight, and a parameter has the trait that the intent gets for the entity in",
+        "# it, or `default` when it does not need a value. After `->` is the type that an intent gives back.",
     ]
     for availability in dict.fromkeys(it.availability for it in all_schemas):
         lines += ["", availability]

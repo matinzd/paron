@@ -32,19 +32,28 @@ pub(super) struct Schema {
     pub(super) name: &'static str,
     /// Such as `OpenPhotoAssetIntent`.
     pub(super) system_name: &'static str,
-    /// The names of its parameters, properties or cases, some with `=` and what the description says.
+    /// Its parameters, properties or cases, such as `images(image):[File]=default`. After `=` is what
+    /// the description says.
     properties: &'static str,
+    /// The type that an intent gives back, in the words of Apple's tool.
+    pub(super) result: Option<&'static str>,
 }
 
 impl Schema {
-    fn find(kind: Kind, name: &str) -> Option<Self> {
+    pub(super) fn find(kind: Kind, name: &str) -> Option<Self> {
         let kind = kind.to_string().to_lowercase();
         SCHEMAS.lines().find_map(|line| {
-            let mut words = line.strip_prefix(&kind)?.strip_prefix(' ')?.split(' ');
+            let line = line.strip_prefix(&kind)?.strip_prefix(' ')?;
+            let (line, result) = match line.split_once(" -> ") {
+                Some((line, result)) => (line, Some(result)),
+                None => (line, None),
+            };
+            let mut words = line.split(' ');
             let one = Self {
                 name: words.next()?,
                 system_name: words.next()?,
                 properties: line.split_once(" : ").map_or("", |it| it.1),
+                result,
             };
             (one.name == name).then_some(one)
         })
@@ -74,10 +83,16 @@ impl Schema {
         }])
     }
 
-    /// The names of its parameters, its properties or the cases that it needs.
-    pub(super) fn names(self) -> impl Iterator<Item = &'static str> {
+    /// The name of each parameter, property or case that it needs, and its type in the words of
+    /// Apple's tool. A case has none.
+    pub(super) fn parts(self) -> impl Iterator<Item = (&'static str, Option<&'static str>)> {
         let all = self.properties.split_terminator(' ');
-        all.map(|it| it.split(['(', '=']).next().unwrap_or(it))
+        all.map(|it| {
+            let it = it.split('=').next().unwrap_or(it);
+            let (name, of) = it.split_once(':').unzip();
+            let name = name.unwrap_or(it);
+            (name.split('(').next().unwrap_or(name), of)
+        })
     }
 
     /// What the description says about a parameter or a property, which can be empty. `None` when it
@@ -87,7 +102,7 @@ impl Schema {
         all.find_map(|it| {
             let (its_name, about) = it.split_once('=').unwrap_or((it, ""));
             // Only the macros need the kinds of files in the brackets.
-            (its_name.split('(').next() == Some(name)).then_some(about)
+            (its_name.split(['(', ':']).next() == Some(name)).then_some(about)
         })
     }
 

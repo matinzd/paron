@@ -317,8 +317,9 @@ its defaults too. On a Mac, it is Xcode that shows them.
   `EntityIdentifier` or an `IntentWidgetFamily`, or with a link to a name such as `exämple.com` as a
   default value; a `SyncableEntity` or an `OwnershipProvidingEntity`; and an entity as a text or a
   file for another app ([more](SWIFT_BUILD.md#app-intents)).
-* **The types of the values are not checked against a schema.** Xcode stops when a parameter, a
-  property or the result of a type with one of Apple's schemas has another type than the schema needs.
+* **A few rules of Apple's schemas are not checked**: an entity that Siri cannot find by a text, a
+  property with another key for Spotlight, a type without a protocol that its schema needs, the kinds
+  of files of a parameter, and an `.assistant.activate` that does not open the app. Xcode stops then.
   `paron` builds the app, and Siri may not use the type.
 * **Siri only knows the exact phrases of an App Shortcut.** Xcode also makes a model for phrases that
   are nearly the same. A warning says so, and `APP_SHORTCUTS_ENABLE_FLEXIBLE_MATCHING = NO` takes it

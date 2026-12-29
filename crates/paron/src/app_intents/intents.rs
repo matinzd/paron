@@ -3,7 +3,7 @@
 use serde_json::{Map, Value, json};
 
 use super::availability::availability;
-use super::constants::{Constant, Property, Type, Wrapper};
+use super::constants::{Constant, NEVER, Property, Type, Wrapper};
 use super::entities::query;
 use super::known::{Known, OPTIONS};
 use super::schemas::{self, Schema};
@@ -183,15 +183,18 @@ fn number_of(value: Constant<'_>, cases: &[&str], what: &str) -> Result<usize, P
     )
 }
 
+// The bits of what `perform()` gives back beside a value.
+const OPENS_INTENT: u8 = 1;
+const SHOWS_VIEW: u8 = 2;
+const HAS_DIALOG: u8 = 4;
+
 /// What `perform()` gives back.
 fn add_result(out: &mut Value, it: Type<'_>, known: &Known<'_>) -> Result<(), Problem> {
-    const NOTHING: &str = "AppIntents.IntentResultContainer<Swift.Never, Swift.Never, \
-                           Swift.Never, Swift.Never>";
     let Some(result) = it.associated("PerformResult") else {
         return unsupported("the compiler does not say what perform() returns");
     };
     // The system never runs an intent that is only the settings of a widget.
-    if result.name() == "Swift.Never" {
+    if result.name() == NEVER {
         out["outputFlags"] = json!(8);
         // The system opens the address of such an intent, so it needs no perform().
         if !it.conforms_to("URLRepresentableIntent") {
@@ -200,7 +203,10 @@ fn add_result(out: &mut Value, it: Type<'_>, known: &Known<'_>) -> Result<(), Pr
         return Ok(());
     }
     let mut flags = 0;
-    if !result.name().starts_with("some ") && result.name() != NOTHING {
+    if let Some([_, parts @ ..]) = result.result_container() {
+        let parts = parts.iter().zip([OPENS_INTENT, SHOWS_VIEW, HAS_DIALOG]);
+        flags = parts.filter(|(it, _)| **it != NEVER).map(|it| it.1).sum();
+    } else if !result.name().starts_with("some ") {
         return unsupported(format!(
             "perform() returns {}, which is not supported",
             result.name()
@@ -209,9 +215,9 @@ fn add_result(out: &mut Value, it: Type<'_>, known: &Known<'_>) -> Result<(), Pr
     for protocol in result.protocols() {
         flags |= match protocol.strip_prefix("AppIntents.") {
             Some("IntentResult" | "ReturnsValue") => 0,
-            Some("OpensIntent") => 1,
-            Some("ShowsSnippetView") => 2,
-            Some("ProvidesDialog") => 4,
+            Some("OpensIntent") => OPENS_INTENT,
+            Some("ShowsSnippetView") => SHOWS_VIEW,
+            Some("ProvidesDialog") => HAS_DIALOG,
             Some("ShowsSnippetIntent") => 32,
             _ => {
                 return unsupported(format!(
@@ -221,7 +227,7 @@ fn add_result(out: &mut Value, it: Type<'_>, known: &Known<'_>) -> Result<(), Pr
         };
     }
     out["outputFlags"] = json!(flags);
-    if let Some(value) = result.argument("AppIntents.IntentResult.Value") {
+    if let Some(value) = result.value_of_result() {
         if is_nested(value) {
             return wrong("Nested collections cannot be used in ReturnsValue");
         }
