@@ -3,6 +3,7 @@
 //! LLVM has a program for most of them. What is here is the difference: what Swift Build asks
 //! for that LLVM does not know, and the tools that LLVM does not have.
 
+use std::ffi::OsStr;
 use std::fs;
 use std::io::{Error, ErrorKind, Read, Result};
 use std::path::{Path, PathBuf};
@@ -55,7 +56,7 @@ pub(super) fn run(tool: &str, args: &[String]) -> Result<i32> {
         "codesign" => super::signing::codesign(args),
         // On a Mac, this part of the shell is also a program. React Native calls it from Ruby.
         "command" => {
-            let status = Command::new("/bin/sh")
+            let status = start("/bin/sh")
                 .args(["-c", "command \"$@\"", tool])
                 .args(args)
                 .status()?;
@@ -111,7 +112,7 @@ fn run_llvm(name: &str, args: &[String]) -> Result<i32> {
             let message = format!("there is no {name}: install LLVM, for example llvm-21");
             Error::new(ErrorKind::NotFound, message)
         })?;
-    let status = Command::new(program).args(args).status()?;
+    let status = start(program).args(args).status()?;
     Ok(status.code().unwrap_or(1))
 }
 
@@ -160,7 +161,7 @@ pub(super) fn compile(tool: &str, args: &[String]) -> Result<i32> {
     };
     let program = crate::doctor::find_program(name, &path)
         .ok_or_else(|| Error::new(ErrorKind::NotFound, format!("there is no {name}")))?;
-    let status = Command::new(program)
+    let status = start(program)
         // It comes first, so that a target in the arguments is stronger.
         .arg("--target=arm64-apple-darwin")
         .args(args)
@@ -308,7 +309,7 @@ fn run_by_name(args: &[String], sdkroot: Option<&str>) -> Result<i32> {
         println!("{}", program.display());
         return Ok(0);
     }
-    let mut command = Command::new(program);
+    let mut command = start(program);
     command.args(args);
     if let Some(sdk) = sdk {
         command.env("SDKROOT", fs::canonicalize(sdk.root)?);
@@ -320,12 +321,24 @@ fn run_by_name(args: &[String], sdkroot: Option<&str>) -> Result<i32> {
     Ok(status.code().unwrap_or(1))
 }
 
+/// Start a program, as each tool here does. It does not get the variables that [`OWN_PLATFORMS`]
+/// names, because the ones of a Mac in `/usr/bin` do not find their SDK with them.
+///
+/// [`OWN_PLATFORMS`]: crate::swift_build::OWN_PLATFORMS
+fn start(program: impl AsRef<OsStr>) -> Command {
+    let mut command = Command::new(program);
+    for name in crate::swift_build::OWN_PLATFORMS {
+        command.env_remove(name);
+    }
+    command
+}
+
 /// The SDK of macOS, which only a Mac has and needs: the open compiler finds no headers without it.
 fn sdk_of_this_mac() -> Option<IosSdk> {
     if !cfg!(target_os = "macos") {
         return None;
     }
-    let mut xcrun = Command::new("/usr/bin/xcrun");
+    let mut xcrun = start("/usr/bin/xcrun");
     let answer = xcrun.args(["--sdk", "macosx", "--show-sdk-path"]).output();
     let path = String::from_utf8(answer.ok()?.stdout).ok()?;
     IosSdk::open(Path::new(path.trim()))
@@ -684,7 +697,7 @@ fn link(args: &[String]) -> Result<i32> {
     let args = with_response_files(args)?;
     let platform = args.windows(2).find(|it| it[0] == "-platform_version");
     if cfg!(target_os = "macos") && platform.is_some_and(|it| it[1] == "macos") {
-        let status = Command::new("/usr/bin/ld").args(args).status()?;
+        let status = start("/usr/bin/ld").args(args).status()?;
         return Ok(status.code().unwrap_or(1));
     }
     if args.iter().any(|arg| arg == "-r") {
