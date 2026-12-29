@@ -273,6 +273,50 @@ fn a_workspace_is_checked_by_its_scheme() {
     assert!(report.starts_with("HelloPods ("), "{report}");
 }
 
+/// It is enough that one target of the scheme is signed.
+#[test]
+fn a_signing_file_that_is_not_there_stops_a_build() {
+    let folder = temporary("signing");
+    let more = "L2 = {isa = XCConfigurationList; buildConfigurations = (C2); };
+        C2 = {isa = XCBuildConfiguration; name = Debug; buildSettings = { SDKROOT = iphoneos;
+              \"CODE_SIGNING_ALLOWED[sdk=iphoneos*]\" = NO; }; };";
+    let project = project(&folder, &[], more);
+    let of_app = "productReference = R1;
+                   buildConfigurationList = L1;";
+    change(&project, &[(of_app, &of_app.replace("L1", "L2"))]);
+    let entry = |name: &&str| {
+        format!(
+            "<BuildActionEntry buildForRunning = \"YES\"><BuildableReference \
+             BlueprintName = \"{name}\" ReferencedContainer = \"container:App.xcodeproj\"/>\
+             </BuildActionEntry>"
+        )
+    };
+    let schemes = project.join("xcshareddata/xcschemes");
+    std::fs::create_dir_all(&schemes).unwrap();
+    let errors = |targets: &[&str]| {
+        let entries: String = targets.iter().map(entry).collect();
+        let scheme = format!(
+            "<Scheme><BuildAction><BuildActionEntries>{entries}</BuildActionEntries></BuildAction>\
+             </Scheme>"
+        );
+        std::fs::write(schemes.join("S.xcscheme"), scheme).unwrap();
+        let project = project.to_str().unwrap();
+        let options = ["-sdk", "iphoneos", "--profile", "no/me.mobileprovision"];
+        let (_, report, errors) =
+            check(&[&["-project", project, "-scheme", "S"], &options[..]].concat());
+        assert!(report.starts_with(&targets.join(", ")), "{report}{errors}");
+        let items = items(&report, STOPS).into_iter();
+        let own = items.filter(|it| it.starts_with("cannot read the file of"));
+        own.map(str::to_string).collect::<Vec<_>>()
+    };
+    let expected = "cannot read the file of --profile, no/me.mobileprovision: No such file or \
+                    directory (os error 2)";
+    assert_eq!(errors(&["App", "Other"]), [expected]);
+    assert_eq!(errors(&["Other"]), [expected]);
+    assert!(errors(&["App"]).is_empty());
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
 #[test]
 fn only_a_build_or_an_archive_can_be_checked() {
     let project = fixtures().join("HelloiOS/HelloiOS.xcodeproj");

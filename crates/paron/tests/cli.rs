@@ -254,6 +254,64 @@ fn a_build_without_swift_build_says_what_is_missing() {
     assert!(error.contains("/nowhere has no Swift Build"), "{error}");
 }
 
+/// The end of a build is late for this: the signature is its last step.
+#[test]
+fn a_signing_file_that_is_not_there_stops_a_build_before_it_starts() {
+    let project = fixtures().join("HelloResources/HelloResources.xcodeproj");
+    let build = |identity: &str, arguments: &str| {
+        let output = Command::new(binary())
+            .args(["xcodebuild", "-project"])
+            .arg(&project)
+            .args(arguments.split(' '))
+            .env("PARON_IDENTITY", identity)
+            .env("PARON_SWIFT_BUILD", "/nowhere")
+            .output()
+            .expect("runs");
+        let errors = String::from_utf8(output.stderr).unwrap();
+        assert_eq!(output.status.code(), Some(65), "{arguments}: {errors}");
+        assert!(!errors.contains("secret"), "{errors}");
+        errors
+    };
+
+    let there = project.join("project.pbxproj");
+    let there = format!("{}:secret", there.display());
+    let first = "xcodebuild: error: cannot read the file of --certificate-chain, no/chain.pem: No \
+                 such file or directory (os error 2)\n** BUILD FAILED **\n";
+    let chain = "-sdk iphoneos --certificate-chain no/chain.pem";
+    assert_eq!(build(&there, chain), first);
+
+    // All of them at once.
+    let missing = "no/me.p12:secret";
+    let errors = build(missing, &format!("{chain} --profile no/me.mobileprovision"));
+    let starts = [
+        "xcodebuild: error: cannot read the file of PARON_IDENTITY, no/me.p12: ",
+        "cannot read the file of --profile, no/me.mobileprovision: ",
+        "cannot read the file of --certificate-chain, no/chain.pem: ",
+    ];
+    for (line, start) in errors.lines().zip(starts) {
+        assert!(line.starts_with(start), "{errors}");
+    }
+
+    // These do not use the file, so the build goes on.
+    for (identity, arguments) in [
+        ("", chain),
+        (missing, "-sdk iphoneos CODE_SIGNING_ALLOWED=NO"),
+        (
+            missing,
+            "-sdk iphoneos CODE_SIGN_IDENTITY= CODE_SIGNING_REQUIRED=NO",
+        ),
+        (
+            missing,
+            "-sdk iphonesimulator --certificate-chain no/chain.pem",
+        ),
+        ("", "-sdk iphonesimulator --profile no/me.mobileprovision"),
+    ] {
+        let errors = build(identity, arguments);
+        let next = "/nowhere has no Swift Build";
+        assert!(errors.contains(next), "{arguments}: {errors}");
+    }
+}
+
 /// The settings as `paron` itself reads them, also on a Mac.
 fn own_settings(project: &Path, arguments: &[&str]) -> (Option<i32>, String, String) {
     let output = Command::new(binary())

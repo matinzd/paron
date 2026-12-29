@@ -834,6 +834,58 @@ fn sign_options(
     }
 }
 
+/// If the build signs one of its targets. The settings can turn the signature off.
+fn is_signed(
+    project: &PbxProject,
+    invocation: &Invocation,
+    request: &crate::swift_build::Request,
+) -> bool {
+    let is_allowed = |(_, target): &(PathBuf, String)| {
+        project.target(target).is_some()
+            && settings_of_target(project, invocation, target, false)
+                .is_ok_and(|(it, _)| it.non_empty("CODE_SIGNING_ALLOWED") != Some("NO"))
+    };
+    !crate::swift_build::has_empty_identity(request.settings)
+        && request.targets.iter().any(is_allowed)
+}
+
+/// The files that the signature needs and that cannot be read, each one line. The signature is the
+/// last step of a build, which is late to find out.
+fn unreadable_signing_files(
+    project: &PbxProject,
+    invocation: &Invocation,
+    request: &crate::swift_build::Request,
+) -> Vec<String> {
+    let signing = request.signing;
+    let identity = signing.identity.as_ref().map(|it| &it.p12);
+    let identity_option = match invocation.identity {
+        Some(_) => "--identity",
+        None => "PARON_IDENTITY",
+    };
+    // An app for the simulator has no profile, and only a certificate has a chain.
+    let profile = signing.profile.as_ref().filter(|_| !request.simulator);
+    let chain = signing
+        .certificate_chain
+        .as_ref()
+        .filter(|_| identity.is_some());
+    let files = [
+        (identity_option, identity),
+        ("--profile", profile),
+        ("--certificate-chain", chain),
+    ];
+    let problem = |(option, file): (&str, Option<&PathBuf>)| {
+        let file = file?;
+        let error = std::fs::read(file).err()?;
+        let file = file.display();
+        Some(format!("cannot read the file of {option}, {file}: {error}"))
+    };
+    let problems: Vec<_> = files.into_iter().filter_map(problem).collect();
+    if problems.is_empty() || !is_signed(project, invocation, request) {
+        return Vec::new();
+    }
+    problems
+}
+
 /// The targets of the scheme that are `wanted`, each with its project.
 fn targets_of_scheme(
     invocation: &Invocation,
@@ -970,9 +1022,13 @@ fn perform_build(
     }
     // They can write files that the build needs, also its settings.
     scripts::run_before(&scripts, invocation)?;
-    let outcome = with_request(project, invocation, |request, settings| {
-        let is_signed = settings.and_then(|it| it.non_empty("CODE_SIGNING_ALLOWED")) != Some("NO");
-        if !request.simulator && request.signing.identity.is_none() && is_signed {
+    let outcome = with_request(project, invocation, |request| {
+        let unreadable = unreadable_signing_files(project, invocation, request);
+        if !unreadable.is_empty() {
+            return Err(unreadable.join("\n"));
+        }
+        let has_no_identity = !request.simulator && request.signing.identity.is_none();
+        if has_no_identity && is_signed(project, invocation, request) {
             eprintln!(
                 "paron: warning: no identity to sign with: a device does not start the app. Give \
                  one with --identity"
@@ -1030,10 +1086,12 @@ fn checked(args: &[String]) -> Result<(String, crate::swift_build::Report), Fail
         warnings.push(warning.to_string());
     }
     warnings.extend(scripts.into_iter().flat_map(|it| it.warnings));
-    with_request(&project, &invocation, |request, _| {
+    with_request(&project, &invocation, |request| {
         let names: Vec<&str> = request.targets.iter().map(|(_, it)| it.as_str()).collect();
         let title = format!("{} ({})", names.join(", "), request.configuration);
         let mut report = crate::swift_build::examine(request);
+        let unreadable = unreadable_signing_files(&project, &invocation, request);
+        report.errors.splice(..0, unreadable);
         report
             .warnings
             .splice(..0, invocation.warnings.iter().cloned().chain(warnings));
@@ -1091,11 +1149,11 @@ fn scheme_warnings(invocation: &Invocation) -> Vec<String> {
         .collect()
 }
 
-/// Find out what to build, and do `work` with it and with the settings of the target.
+/// Find out what to build, and do `work` with it.
 fn with_request<T>(
     project: &PbxProject,
     invocation: &Invocation,
-    work: impl FnOnce(&crate::swift_build::Request, Option<&ResolvedSettings>) -> Result<T, String>,
+    work: impl FnOnce(&crate::swift_build::Request) -> Result<T, String>,
 ) -> Result<T, Failure> {
     let failed = |message: String| Failure(message, EXIT_FAILED);
     let targets = targets_of(project, invocation).map_err(failed)?;
@@ -1126,7 +1184,7 @@ fn with_request<T>(
             .and_then(|(_, target)| invocation.archive_name(target)),
         quiet: invocation.quiet,
     };
-    work(&request, settings.as_ref()).map_err(failed)
+    work(&request).map_err(failed)
 }
 
 /// What an archive has of a build.

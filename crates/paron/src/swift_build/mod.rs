@@ -428,16 +428,18 @@ fn settings(command_line: &Settings, caches: &Path) -> Settings {
     settings
 }
 
+/// An empty identity on the command line is an old way to say that nothing is signed.
+pub fn has_empty_identity(command_line: &BTreeMap<String, String>) -> bool {
+    let identity = command_line.get("CODE_SIGN_IDENTITY");
+    identity.is_some_and(String::is_empty)
+}
+
 /// Let Swift Build sign, with the tool that takes the place of `codesign`.
 ///
 /// It does not look for a certificate itself: it knows only "-", for a signature without one.
 /// Then it still finds the entitlements of each target. The tool knows the certificate.
 fn add_signing(settings: &mut Settings, options: &SignOptions) {
-    // An empty identity is an old way to say that nothing is signed.
-    if settings
-        .get("CODE_SIGN_IDENTITY")
-        .is_some_and(String::is_empty)
-    {
+    if has_empty_identity(settings) {
         return;
     }
     settings.insert("CODE_SIGN_IDENTITY".into(), "-".into());
