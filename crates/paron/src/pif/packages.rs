@@ -5,6 +5,7 @@
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -268,7 +269,14 @@ pub(super) fn read(
     if resolved.is_file() {
         fs::copy(resolved, root.join("Package.resolved")).map_err(failed)?;
     }
-    let output = Command::new("swift")
+    let mut swift = Command::new("swift");
+    // On a Mac, a manifest gets the right answers without it.
+    if !cfg!(target_os = "macos") {
+        let compiler = compiler_for_manifests(&place)
+            .map_err(|error| format!("{}: {error}", place.display()))?;
+        swift.env("SWIFT_EXEC_MANIFEST", compiler);
+    }
+    let output = swift
         .args(["package", "--package-path"])
         .arg(&root)
         .arg("--scratch-path")
@@ -293,9 +301,68 @@ pub(super) fn read(
     Ok(packages)
 }
 
+/// Write the compiler that gives a manifest the answers of a Mac into `folder`.
+fn compiler_for_manifests(folder: &Path) -> std::io::Result<PathBuf> {
+    // The package manager keeps what a manifest says until a variable has another value, and the
+    // path of the compiler is one. So a new paron asks again.
+    let name = concat!("swiftc-for-manifests-", env!("CARGO_PKG_VERSION"));
+    let compiler = folder.join(name);
+    fs::write(&compiler, include_str!("swiftc-for-manifests.sh"))?;
+    fs::set_permissions(&compiler, fs::Permissions::from_mode(0o755))?;
+    Ok(compiler)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_manifest_gets_the_answers_of_a_mac() {
+        // The first line is from Kanna.
+        let manifest = "\
+#if swift(>=5.3) && !os(Linux)
+let dependencies: [Target.Dependency] = []
+#elseif os(macOS) || os( OSX )
+  #if os(iOS) || os(Linux)
+import Darwin.C
+#elseif canImport(Darwin) || canImport(Glibc) || canImport(AppKit)
+import Darwin
+let text = \"os(Linux)\"
+";
+        let expected = "\
+#if swift(>=5.3) && !false
+let dependencies: [Target.Dependency] = []
+#elseif true || true
+  #if false || false
+import Glibc
+#elseif true || false || canImport(AppKit)
+import Glibc
+let text = \"os(Linux)\"
+";
+        let folder = std::env::temp_dir().join("paron_manifest_answers");
+        fs::create_dir_all(&folder).unwrap();
+        let file = folder.join("manifest.swift");
+        fs::write(&file, manifest).unwrap();
+        // As the package manager writes it.
+        let path = file.display().to_string().replace('/', "\\/");
+        let overlay = format!(
+            r#"{{"version":0,"roots":[{{"external-contents":"{path}","name":"a","type":"file"}}]}}"#
+        );
+        fs::write(folder.join("vfs.yaml"), overlay).unwrap();
+        // In the place of the real compiler.
+        fs::write(folder.join("swiftc"), "#!/bin/sh\necho \"$@\"\n").unwrap();
+        fs::set_permissions(folder.join("swiftc"), fs::Permissions::from_mode(0o755)).unwrap();
+        let output = Command::new(compiler_for_manifests(&folder).unwrap())
+            .current_dir(&folder)
+            .args(["-vfsoverlay", "vfs.yaml", "-o", "a program"])
+            .env("PATH", format!("{}:/usr/bin:/bin", folder.display()))
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        assert_eq!(output.stdout, b"-vfsoverlay vfs.yaml -o a program\n");
+        assert_eq!(fs::read_to_string(&file).unwrap(), expected);
+        fs::remove_dir_all(&folder).unwrap();
+    }
     use crate::pbxproj::PbxProject;
 
     #[test]
