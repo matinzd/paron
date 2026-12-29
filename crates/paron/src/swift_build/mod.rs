@@ -26,6 +26,13 @@ use crate::swift::{BuildTarget, Toolchain};
 pub use check::{Report, examine, other_system, sdk_name};
 use empty_pods::EmptyPods;
 
+/// The variables that give Swift Build its platforms. Xcode knows them too: with the second one, its
+/// `xcodebuild` finds no SDK, and `/usr/bin/ld` and others ask it for that.
+pub(crate) const OWN_PLATFORMS: [&str; 2] = [
+    "XCODE_EXTRA_PLATFORM_FOLDERS",
+    "XCODE_ONLY_EXTRA_PLATFORM_FOLDERS",
+];
+
 /// The version that `scripts/build-swift-build.sh` makes, and that `paron` is tested with.
 pub const VERSION: &str = "6.4.4-2";
 
@@ -310,9 +317,9 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
         .env_remove("PARON_IDENTITY")
         // clang looks for the linker here before it looks beside itself.
         .env("COMPILER_PATH", tools.join("Paron.xctoolchain/usr/bin"))
-        .env("XCODE_EXTRA_PLATFORM_FOLDERS", platforms)
+        .env(OWN_PLATFORMS[0], platforms)
         // On a Mac, Xcode has a platform with the same name.
-        .env("XCODE_ONLY_EXTRA_PLATFORM_FOLDERS", "YES")
+        .env(OWN_PLATFORMS[1], "YES")
         .stdout(Stdio::piped())
         // In a terminal, clang adds the width of it to its arguments. Then the modules of the SDK in
         // the shared folder do not match, and each build compiles them again.

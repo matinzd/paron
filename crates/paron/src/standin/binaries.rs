@@ -3,6 +3,7 @@
 //! LLVM has a program for most of them. What is here is the difference: what Swift Build asks
 //! for that LLVM does not know, and the tools that LLVM does not have.
 
+use std::ffi::OsStr;
 use std::fs;
 use std::io::{Error, ErrorKind, Read, Result};
 use std::path::{Path, PathBuf};
@@ -55,7 +56,7 @@ pub(super) fn run(tool: &str, args: &[String]) -> Result<i32> {
         "codesign" => super::signing::codesign(args),
         // On a Mac, this part of the shell is also a program. React Native calls it from Ruby.
         "command" => {
-            let status = Command::new("/bin/sh")
+            let status = start("/bin/sh")
                 .args(["-c", "command \"$@\"", tool])
                 .args(args)
                 .status()?;
@@ -111,7 +112,7 @@ fn run_llvm(name: &str, args: &[String]) -> Result<i32> {
             let message = format!("there is no {name}: install LLVM, for example llvm-21");
             Error::new(ErrorKind::NotFound, message)
         })?;
-    let status = Command::new(program).args(args).status()?;
+    let status = start(program).args(args).status()?;
     Ok(status.code().unwrap_or(1))
 }
 
@@ -160,7 +161,7 @@ pub(super) fn compile(tool: &str, args: &[String]) -> Result<i32> {
     };
     let program = crate::doctor::find_program(name, &path)
         .ok_or_else(|| Error::new(ErrorKind::NotFound, format!("there is no {name}")))?;
-    let status = Command::new(program)
+    let status = start(program)
         // It comes first, so that a target in the arguments is stronger.
         .arg("--target=arm64-apple-darwin")
         .args(args)
@@ -246,15 +247,22 @@ fn run_by_name(args: &[String], sdkroot: Option<&str>) -> Result<i32> {
     let named = match lookup.sdk {
         // For Apple's tool, this is the SDK that it has without a build.
         Some("") => Some("macosx"),
-        other => other.or(sdkroot),
+        other => other.or(sdkroot).or(lookup.shown.map(|_| "macosx")),
     };
+    // Such a program is for the computer that builds.
+    let is_for_the_computer = named == Some("macosx");
     let sdk = named.and_then(|name| {
+        if is_for_the_computer {
+            return sdk_of_this_mac();
+        }
         sdk_named(name, sdkroot, |is_simulator| match is_simulator {
             true => IosSdk::discover_simulator(None),
             false => IosSdk::discover(None),
         })
     });
-    if let (None, Some(name)) = (&sdk, named.or(lookup.shown.map(|_| "macosx"))) {
+    if let (None, Some(name)) = (&sdk, named)
+        && (!is_for_the_computer || lookup.shown.is_some())
+    {
         eprintln!(
             "xcrun: error: SDK \"{name}\" cannot be located. paron has the SDKs iphoneos and \
              iphonesimulator, when they are installed"
@@ -277,7 +285,7 @@ fn run_by_name(args: &[String], sdkroot: Option<&str>) -> Result<i32> {
     let path = std::env::var_os("PATH").unwrap_or_default();
     let own = std::env::current_exe()?;
     // Without an SDK, a script wants a program for this computer.
-    let own = match COMPILERS.contains(&tool.as_str()) && sdk.is_some() {
+    let own = match COMPILERS.contains(&tool.as_str()) && sdk.is_some() && !is_for_the_computer {
         true => own
             .ancestors()
             .nth(2)
@@ -301,13 +309,39 @@ fn run_by_name(args: &[String], sdkroot: Option<&str>) -> Result<i32> {
         println!("{}", program.display());
         return Ok(0);
     }
-    let mut command = Command::new(program);
+    let mut command = start(program);
     command.args(args);
     if let Some(sdk) = sdk {
         command.env("SDKROOT", fs::canonicalize(sdk.root)?);
+    } else if is_for_the_computer {
+        // In a build, this has the SDK of the app.
+        command.env_remove("SDKROOT");
     }
     let status = command.status()?;
     Ok(status.code().unwrap_or(1))
+}
+
+/// Start a program, as each tool here does. It does not get the variables that [`OWN_PLATFORMS`]
+/// names, because the ones of a Mac in `/usr/bin` do not find their SDK with them.
+///
+/// [`OWN_PLATFORMS`]: crate::swift_build::OWN_PLATFORMS
+fn start(program: impl AsRef<OsStr>) -> Command {
+    let mut command = Command::new(program);
+    for name in crate::swift_build::OWN_PLATFORMS {
+        command.env_remove(name);
+    }
+    command
+}
+
+/// The SDK of macOS, which only a Mac has and needs: the open compiler finds no headers without it.
+fn sdk_of_this_mac() -> Option<IosSdk> {
+    if !cfg!(target_os = "macos") {
+        return None;
+    }
+    let mut xcrun = start("/usr/bin/xcrun");
+    let answer = xcrun.args(["--sdk", "macosx", "--show-sdk-path"]).output();
+    let path = String::from_utf8(answer.ok()?.stdout).ok()?;
+    IosSdk::open(Path::new(path.trim()))
 }
 
 /// The SDK that `xcrun --sdk` names: `iphoneos`, `iphoneos27.2` or a path. In a build, `sdkroot` is
@@ -656,8 +690,16 @@ fn check_embedded(args: &[String]) -> Result<i32> {
 }
 
 /// `ld`: link with the linker of LLVM, or join object files into one with `-r`.
+///
+/// This is the first `ld` on the `PATH` of a script. So on a Mac, a compiler also calls it for a
+/// program for that Mac, which is for the linker of the system.
 fn link(args: &[String]) -> Result<i32> {
     let args = with_response_files(args)?;
+    let platform = args.windows(2).find(|it| it[0] == "-platform_version");
+    if cfg!(target_os = "macos") && platform.is_some_and(|it| it[1] == "macos") {
+        let status = start("/usr/bin/ld").args(args).status()?;
+        return Ok(status.code().unwrap_or(1));
+    }
     if args.iter().any(|arg| arg == "-r") {
         return join(&args);
     }
@@ -1343,18 +1385,22 @@ mod tests {
             assert_eq!(found(name, sdkroot).as_ref(), expected, "{name} {sdkroot}");
         }
 
-        // One that is not there does not become another one. Without a name, it is that of macOS.
-        for name in ["iphoneos26.5", "macosx", "nosuch", ""] {
-            assert_eq!(
-                run(&["--sdk", name, "--show-sdk-path"], &device).unwrap(),
-                1
-            );
-            assert_eq!(run(&["--sdk", name, "sh"], &device).unwrap(), 72);
+        // One that is not there does not become another one.
+        for name in ["iphoneos26.5", "nosuch"] {
+            let shown = run(&["--sdk", name, "--show-sdk-path"], &device).unwrap();
+            assert_eq!(shown, 1);
+            assert_eq!(run(&["--sdk", name, "true"], &device).unwrap(), 72);
         }
-        assert_eq!(
-            run_by_name(&strings(&["--show-sdk-path"]), None).unwrap(),
-            1
-        );
+        // Without a name, it is that of macOS. A program is then for this computer, also where that
+        // SDK is not there.
+        let is_there = sdk_of_this_mac().is_some();
+        for name in ["macosx", ""] {
+            let shown = run(&["--sdk", name, "--show-sdk-path"], &device).unwrap();
+            assert_eq!(shown, i32::from(!is_there));
+            assert_eq!(run(&["--sdk", name, "true"], &device).unwrap(), 0);
+        }
+        let shown = run_by_name(&strings(&["--show-sdk-path"]), None).unwrap();
+        assert_eq!(shown, i32::from(!is_there));
     }
 
     #[test]
