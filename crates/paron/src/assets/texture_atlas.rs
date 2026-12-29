@@ -145,23 +145,28 @@ pub fn compile(source: &Path, longest: u32) -> Result<TextureAtlas, String> {
 /// its name, and a JPEG that is stored turned stays so, as in Xcode.
 fn decode(bytes: &[u8]) -> Result<(Bitmap, bool), String> {
     if bytes.starts_with(jpeg::SIGNATURE) {
-        let facts = jpeg::inspect(bytes)?;
-        if !matches!(facts.components, 1 | 3) {
-            return Err("a JPEG in print colours is not supported".to_string());
-        }
-        // Xcode takes a file whose last marker is missing. The decoder needs one, and reads nothing
-        // after the first. In a progressive file, it is the only sign that no part is missing.
-        let end: &[u8] = match facts.is_progressive {
-            true => b"",
-            false => b"\xff\xd9",
-        };
-        return Ok((vector::jpeg(&[bytes, end].concat())?, facts.srgb));
+        return decode_jpeg(bytes);
     }
     if !bytes.starts_with(png::SIGNATURE) {
         return Err("the file is neither a PNG nor a JPEG image".to_string());
     }
     let image = png::decode(bytes)?;
     Ok((catalog::bitmap(&image), image.srgb))
+}
+
+/// The pixels of a JPEG as they are stored, and whether its colours are sRGB.
+pub(super) fn decode_jpeg(bytes: &[u8]) -> Result<(Bitmap, bool), String> {
+    let facts = jpeg::inspect(bytes)?;
+    if !matches!(facts.components, 1 | 3) {
+        return Err("a JPEG in print colours is not supported".to_string());
+    }
+    // Xcode takes a file whose last marker is missing. The decoder needs one, and reads nothing
+    // after the first. In a progressive file, it is the only sign that no part is missing.
+    let end: &[u8] = match facts.is_progressive {
+        true => b"",
+        false => b"\xff\xd9",
+    };
+    Ok((vector::jpeg(&[bytes, end].concat())?, facts.srgb))
 }
 
 /// The pictures for images of these sizes. When one leaves no room for a border, the pictures have

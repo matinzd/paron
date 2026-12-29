@@ -8,10 +8,12 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::assets::catalog::{contents, decode, extension, list, text};
+use crate::assets::catalog::{contents, extension, list, text};
+use crate::assets::texture_atlas::decode_jpeg;
 use crate::formats::bplist;
 use crate::formats::json::Json;
 use crate::formats::plist::{Plist, PlistDict};
+use crate::formats::{jpeg, png};
 
 /// What an extension for Messages asks of its catalogues.
 #[derive(Debug, Clone, Copy, Default)]
@@ -159,8 +161,8 @@ impl Pack {
             let path = file(&set.join(frame))?;
             let failed = |error: String| format!("{}: {error}", path.display());
             let bytes = fs::read(&path).map_err(|error| failed(error.to_string()))?;
-            let picture = decode(&bytes).map_err(failed)?;
-            if !picture.srgb {
+            let (picture, is_srgb) = decode(&bytes).map_err(failed)?;
+            if !is_srgb {
                 let message = format!("the colours of {frame} are read as sRGB");
                 self.warnings.push((set.to_path_buf(), message));
             }
@@ -174,11 +176,7 @@ impl Pack {
                 self.warnings.push((set.to_path_buf(), message));
                 break;
             }
-            frames.push(vector::Frame {
-                width: picture.width,
-                height: picture.height,
-                pixels: picture.pixels,
-            });
+            frames.push(picture);
         }
         if frames.is_empty() {
             let message = "the sequence has no frames: left out".to_string();
@@ -221,6 +219,31 @@ impl Pack {
         self.made.insert(format!("{}/{name}", self.folder), picture);
         Ok(Some(name))
     }
+}
+
+/// A frame of a sequence, and whether its colours are sRGB.
+fn decode(bytes: &[u8]) -> Result<(vector::Frame, bool), String> {
+    if bytes.starts_with(jpeg::SIGNATURE) {
+        let (picture, is_srgb) = decode_jpeg(bytes)?;
+        // It has no alpha, so only the order of the colours is another one.
+        let pixels = picture.pixels.iter().map(|&[b, g, r, a]| [r, g, b, a]);
+        let frame = vector::Frame {
+            width: picture.width,
+            height: picture.height,
+            pixels: pixels.collect(),
+        };
+        return Ok((frame, is_srgb));
+    }
+    if !bytes.starts_with(png::SIGNATURE) {
+        return Err("the frames of a sequence can only be PNG and JPEG images".to_string());
+    }
+    let picture = png::decode(bytes)?;
+    let frame = vector::Frame {
+        width: picture.width,
+        height: picture.height,
+        pixels: picture.pixels,
+    };
+    Ok((frame, picture.srgb))
 }
 
 /// The sets of a pack in the order of its list, and then the ones that are not in it. `actool`
@@ -347,7 +370,7 @@ mod tests {
 
     /// The numbers that say how a picture moves: the plays, and the milliseconds of each frame.
     fn movement(picture: &[u8]) -> (u32, Vec<u16>) {
-        let mut reader = png::Decoder::new(std::io::Cursor::new(picture))
+        let mut reader = ::png::Decoder::new(std::io::Cursor::new(picture))
             .read_info()
             .unwrap();
         let Some(animation) = reader.info().animation_control else {
@@ -393,7 +416,7 @@ mod tests {
             let picture = &pack.made["Red fruit.stickerpack/Run.png"];
             assert_eq!(movement(picture), (plays, vec![time; 2]), "{properties}");
             // Nothing is lost at the edges, where a picture is half transparent.
-            let first = decode(picture).unwrap();
+            let (first, _) = decode(picture).unwrap();
             assert_eq!(first.pixels[0], [10, 0, 0, 128]);
         }
     }
@@ -415,6 +438,29 @@ mod tests {
                 "the sequence has no frames: left out",
             ]
         );
+    }
+
+    #[test]
+    fn a_frame_can_be_a_jpeg() {
+        let set = r#"{"frames": [{"filename": "photo.jpg"}, {"filename": "photo.png"}]}"#;
+        let folder = pack("jpeg", "{}", &[("Run.stickersequence", set)]);
+        let photo = fs::read(crate::test_fixtures::fixture("AssetsSample/photo.jpg")).unwrap();
+        // The name of a file does not say what it is.
+        for name in ["photo.jpg", "photo.png"] {
+            fs::write(folder.join("Run.stickersequence").join(name), &photo).unwrap();
+        }
+        let pack = compile(&folder, "a.", &[]).unwrap();
+        assert_eq!(messages(&pack), [""; 0]);
+        let picture = &pack.made["Red fruit.stickerpack/Run.png"];
+        assert_eq!(movement(picture).1.len(), 2);
+        let (first, _) = decode(picture).unwrap();
+        let (expected, _) = decode_jpeg(&photo).unwrap();
+        assert_eq!(
+            (first.width, first.height),
+            (expected.width, expected.height)
+        );
+        let [blue, green, red, _] = expected.pixels[0];
+        assert_eq!(first.pixels[0], [red, green, blue, 255]);
     }
 
     #[test]
@@ -440,6 +486,11 @@ mod tests {
             let error = compile(&folder, "a.", &[]).unwrap_err();
             assert!(error.contains(wanted), "{error}");
         }
+        let frames = r#"{"frames": [{"filename": "a.png"}]}"#;
+        let folder = pack("gif", "{}", &[("A.stickersequence", frames)]);
+        fs::write(folder.join("A.stickersequence/a.png"), "GIF89a").unwrap();
+        let error = compile(&folder, "a.", &[]).unwrap_err();
+        assert!(error.contains("only be PNG and JPEG"), "{error}");
         let folder = pack("strings", "{}", &[]);
         let error = compile(&folder, "a.", &["Red fruit:de:/no.strings"]).unwrap_err();
         assert!(error.contains("/no.strings is missing"), "{error}");
