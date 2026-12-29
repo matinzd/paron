@@ -1145,6 +1145,13 @@ NSDev    = "Hello"        the text for a language that has no such entry
 ```
 
 UIKit looks the key up in the `.strings` file with the name of the document when it loads the nib.
+Swift Build gives these files to `ibtool` with `--companion-strings-file nl:<path>`, and `ibtool`
+copies them as they are. The one of a xib comes beside `Base.lproj`, with the name of the nib. A
+compiled storyboard gets the paths in `StringsFiles.plist`, and `--link` copies the files into the
+app. In a folder that the project names as a whole, a `.strings` or `.xcstrings` file belongs to the
+document with its name in `Base.lproj` beside it. When that `Base.lproj` has such a file too, Xcode
+loses it or the document, and `paron` keeps both.
+
 Only the folder decides: `Base.lproj` must be the folder of the document, or the folder it
 compiles into. `ibtool` does the same for a document there without translations, and it writes an
 `NSString` for one in `en.lproj`, also when it has a `.strings` file in another language. An app
