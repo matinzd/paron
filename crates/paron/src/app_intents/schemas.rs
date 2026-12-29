@@ -32,11 +32,25 @@ pub(super) struct Schema {
     pub(super) name: &'static str,
     /// Such as `OpenPhotoAssetIntent`.
     pub(super) system_name: &'static str,
+    /// The protocols that a type with it has, such as `OpenIntent`.
+    protocols: &'static str,
     /// Its parameters, properties or cases, such as `images(image):[File]=default`. After `=` is what
     /// the description says.
     properties: &'static str,
     /// The type that an intent gives back, in the words of Apple's tool.
     pub(super) result: Option<&'static str>,
+}
+
+/// A parameter, a property or a case of a schema.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Part {
+    pub(super) name: &'static str,
+    /// The kinds of files that it takes, such as `image,audio`.
+    pub(super) files: &'static str,
+    /// Its type in the words of Apple's tool. A case has none.
+    pub(super) of: Option<&'static str>,
+    /// What the description says about it.
+    about: &'static str,
 }
 
 impl Schema {
@@ -48,14 +62,17 @@ impl Schema {
                 Some((line, result)) => (line, Some(result)),
                 None => (line, None),
             };
-            let mut words = line.split(' ');
+            let (names, properties) = line.split_once(" : ").unwrap_or((line, ""));
+            let (its_name, names) = names.split_once(' ')?;
+            let (system_name, protocols) = names.split_once(' ').unwrap_or((names, ""));
             let one = Self {
-                name: words.next()?,
-                system_name: words.next()?,
-                properties: line.split_once(" : ").map_or("", |it| it.1),
+                name: its_name,
+                system_name,
+                protocols,
+                properties,
                 result,
             };
-            (one.name == name).then_some(one)
+            (its_name == name).then_some(one)
         })
     }
 
@@ -83,31 +100,41 @@ impl Schema {
         }])
     }
 
-    /// The name of each parameter, property or case that it needs, and its type in the words of
-    /// Apple's tool. A case has none.
-    pub(super) fn parts(self) -> impl Iterator<Item = (&'static str, Option<&'static str>)> {
+    /// Each parameter, property or case that it needs.
+    pub(super) fn parts(self) -> impl Iterator<Item = Part> {
         let all = self.properties.split_terminator(' ');
         all.map(|it| {
-            let it = it.split('=').next().unwrap_or(it);
-            let (name, of) = it.split_once(':').unzip();
-            let name = name.unwrap_or(it);
-            (name.split('(').next().unwrap_or(name), of)
+            let (it, about) = it.split_once('=').unwrap_or((it, ""));
+            let (name, of) = match it.split_once(':') {
+                Some((name, of)) => (name, Some(of)),
+                None => (it, None),
+            };
+            let (name, files) = match name.split_once('(') {
+                Some((name, files)) => (name, files.trim_end_matches(')')),
+                None => (name, ""),
+            };
+            Part {
+                name,
+                files,
+                of,
+                about,
+            }
         })
     }
 
     /// What the description says about a parameter or a property, which can be empty. `None` when it
     /// is not a part of the schema.
     fn property(self, name: &str) -> Option<&'static str> {
-        let mut all = self.properties.split(' ');
-        all.find_map(|it| {
-            let (its_name, about) = it.split_once('=').unwrap_or((it, ""));
-            // Only the macros need the kinds of files in the brackets.
-            (its_name.split(['(', ':']).next() == Some(name)).then_some(about)
-        })
+        let mut all = self.parts();
+        all.find(|it| it.name == name).map(|it| it.about)
     }
 
     pub(super) fn has_property(self, name: &str) -> bool {
         self.property(name).is_some()
+    }
+
+    pub(super) fn protocols(self) -> impl Iterator<Item = &'static str> {
+        self.protocols.split_terminator(' ')
     }
 
     /// The attribute with which Spotlight finds a property.
@@ -126,9 +153,10 @@ impl Schema {
     }
 }
 
-/// Whether only Siri can use the type.
-pub(super) fn is_assistant_only(it: Type<'_>) -> Result<bool, Problem> {
-    let property = it.property("isAssistantOnly");
+/// Whether only Siri can use the type. Without a schema, Siri does not know what the type is, and
+/// Apple's tool does not read the property.
+pub(super) fn is_assistant_only(it: Type<'_>, schema: Option<Schema>) -> Result<bool, Problem> {
+    let property = schema.and_then(|_| it.property("isAssistantOnly"));
     property.map_or(Ok(false), Property::boolean)
 }
 
@@ -358,11 +386,20 @@ fn a_schema_has_what_the_table_says() {
     let it = Schema::find(Kind::Intent, "photos.updateAlbum").unwrap();
     assert_eq!(it.system_name, "UpdateMediaAlbumIntent");
     assert_eq!(it.trait_of_target(), Some("entityUpdating"));
+    assert_eq!(it.protocols().count(), 0);
+    let it = Schema::find(Kind::Intent, "phone.startCall").unwrap();
+    let protocols: Vec<_> = it.protocols().collect();
+    assert_eq!(protocols, ["AudioPlaybackIntent", "AudioRecordingIntent"]);
+    let it = Schema::find(Kind::Intent, "photos.updateAlbum").unwrap();
     assert!(it.has_property("name") && !it.has_property("nam"));
     assert!(!it.has_default("name") && !it.has_default("target"));
     // The table has the kinds of files of both parameters.
     let it = Schema::find(Kind::Intent, "reminders.createReminder").unwrap();
     assert!(it.has_default("images"));
+    assert_eq!(
+        it.parts().find(|it| it.name == "images").unwrap().files,
+        "image"
+    );
     let it = Schema::find(Kind::Intent, "notes.updateNote").unwrap();
     assert!(it.has_property("attachments") && !it.has_default("attachments"));
     let it = Schema::find(Kind::Entity, "audio.song").unwrap();

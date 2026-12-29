@@ -59,3 +59,38 @@ struct UpdateEvent {
     var location: Owner?
     func perform() async throws -> some IntentResult { .result() }
 }
+
+// MARK: - Siri can find all of these but the presentation
+
+@available(iOS 27.0, *)
+@AppIntent(schema: .presentation.open)
+struct OpenPresentation {
+    var target: Presentation
+    func perform() async throws -> some IntentResult { .result() }
+}
+
+@available(iOS 27.0, *)
+@AppIntent(schema: .wordProcessor.open)
+struct OpenLetter {
+    var target: Letter
+    func perform() async throws -> some IntentResult { .result() }
+}
+
+@available(iOS 27.0, *)
+@AppIntent(schema: .spreadsheet.open)
+struct OpenSpreadsheet {
+    var target: Spreadsheet
+    func perform() async throws -> some IntentResult { .result() }
+}
+
+@available(iOS 27.0, *)
+@AppIntent(schema: .browser.deleteBookmarks)
+struct DeleteBookmarks {
+    var entities: [Bookmark]
+    func perform() async throws -> some IntentResult { .result() }
+}
+
+@available(iOS 27.0, *)
+struct BookmarkOfText: IntentValueQuery {
+    func values(for input: String) async throws -> [Bookmark] { [] }
+}

@@ -674,6 +674,67 @@
         "isDiscoverable" : false
       }
     },
+    "ForSiri" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.ForSiri",
+      "identifier" : "ForSiri",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "1m7ForSiriV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "1m7ForSiriV",
+      "openAppWhenRun" : false,
+      "outputFlags" : 0,
+      "parameters" : [
+
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 1,
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "systemProtocols" : [
+
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "For Siri"
+      },
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
     "OpenAlbum" : {
       "assistantDefinedSchemas" : [
         {
@@ -952,6 +1013,67 @@
       ],
       "visibilityMetadata" : {
         "assistantOnly" : true,
+        "isDiscoverable" : true
+      }
+    },
+    "PerhapsForSiri" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "assistantDefinedSchemaTraits" : [
+
+      ],
+      "authenticationPolicy" : 0,
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.PerhapsForSiri",
+      "identifier" : "PerhapsForSiri",
+      "isAuthPolExplicit" : false,
+      "isDiscoverable" : true,
+      "mangledTypeName" : "1m14PerhapsForSiriV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "mangledTypeNameByBundleIdentifierV2" : {
+
+      },
+      "mangledTypeNameV2" : "1m14PerhapsForSiriV",
+      "openAppWhenRun" : false,
+      "outputFlags" : 0,
+      "parameters" : [
+
+      ],
+      "presentationStyle" : 0,
+      "requiredCapabilities" : [
+
+      ],
+      "supportedModes" : 1,
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "systemProtocols" : [
+
+      ],
+      "title" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Perhaps for Siri"
+      },
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
         "isDiscoverable" : true
       }
     },
@@ -1419,6 +1541,55 @@
         "isDiscoverable" : true
       }
     },
+    "Pen" : {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "m.Pens",
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Pen"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "m.Pen",
+      "mangledTypeName" : "1m3PenV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+
+      ],
+      "systemProtocolMetadataV2" : [
+
+      ],
+      "transient" : false,
+      "typeName" : "Pen",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
     "Person" : {
       "assistantDefinedSchemas" : [
         {
@@ -1834,6 +2005,52 @@
     },
     {
       "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "cases" : [
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Red"
+            }
+          },
+          "identifier" : "red"
+        }
+      ],
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "Color"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "m.Color",
+      "identifier" : "Color",
+      "isSystem" : false,
+      "mangledTypeName" : "1m5ColorO",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "systemProtocolMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    {
+      "assistantDefinedSchemas" : [
         {
           "domain" : "photos",
           "name" : "PhotoFilterEffectType",
@@ -1954,6 +2171,43 @@
         "entity" : {
           "wrapper" : {
             "typeName" : "Album"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    "Pens" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 66,
+      "defaultQueryForEntity" : true,
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entityType" : "Pen",
+      "fullyQualifiedIdentifier" : "m.Pens",
+      "identifier" : "Pens",
+      "mangledTypeName" : "1m4PensV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "Pens",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Pen"
           }
         }
       },

@@ -15,8 +15,7 @@ the stage table in [`FEATURES.md`](FEATURES.md).
    nearly every kind of controller, and objects beside a view or a controller work. Next are the
    other elements, in the order of how many documents of open source apps each one stops.
 4. **Asset catalogues.** Icons in layers and the other kinds of set.
-5. **App Intents.** The rest of the description that the system reads, and the last rules of the
-   schemas.
+5. **App Intents.** The rest of the description that the system reads.
 6. **Ready to release.** A release to download, and the checks below.
 
 Later, after the storyboards:
@@ -94,10 +93,9 @@ more than the rest.
   no way to print them.
 * **Our changes to Swift Build.** One is
   [offered to it](https://github.com/swiftlang/swift-build/pull/2124). The others can follow.
-* **The rest of the description of App Intents** ([more](SWIFT_BUILD.md#app-intents)), in this order:
-  the last rules of the schemas, and the content types of `Transferable`. The
-  model for phrases that are nearly the same, which `appintentsnltrainingprocessor` makes, comes
-  after them.
+* **The rest of the description of App Intents** ([more](SWIFT_BUILD.md#app-intents)): the content
+  types of `Transferable`. The model for phrases that are nearly the same, which
+  `appintentsnltrainingprocessor` makes, comes after them.
 * **The rest of Interface Builder.** Simple storyboards and xibs compile, with
   outlets, actions, constraints, segues and controllers. Some views and settings are refused
   ([`LIMITATIONS.md`](LIMITATIONS.md#storyboards-and-xibs)). [`COVERAGE.md`](COVERAGE.md)

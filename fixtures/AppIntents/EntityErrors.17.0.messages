@@ -1,4 +1,5 @@
 EntityErrors.swift:10: error: 'query' must be initialized with a type conforming to 'AppQuery'
+EntityErrors.swift:112: error: 'LocalizedStringResource' must be initialized with a call to its initializer or a string literal
 EntityErrors.swift:24: error: 'LocalizedStringResource' must be initialized with a call to its initializer or a string literal
 EntityErrors.swift:24: error: 'LocalizedStringResource' must be initialized with a call to its initializer or a string literal
 EntityErrors.swift:33: error: The property 'findIntentDescription' must be static, have a compile-time constant value, and cannot be computed or dynamic

@@ -116,8 +116,10 @@ record PhraseErrors 18.0 &
 record ProviderErrors 18.0 &
 record Queries 17.0 &
 record SchemaErrors 18.0 17.0 &
+record SchemaPartErrors 18.0 17.0 &
 record SchemaRuleErrors 18.0 17.0 &
 record SchemaTypeErrors 27.0 &
+record SchemaTitles 18.0 &
 record Schemas 18.0 17.0 &
 record ShortcutErrors 18.0 &
 record ShortcutList 18.0 &
@@ -147,13 +149,25 @@ wait
 
 # The names are in the order of the code, and the identifiers of the record follow it.
 list=../../crates/paron/src/app_intents/content_types.txt
+cat >"$work/kinds.swift" <<'EOF'
+import UniformTypeIdentifiers
+let kinds: [(String, UTType)] = [
+    ("audio", .audio), ("image", .image), ("item", .item), ("movie", .movie),
+]
+while let line = readLine() {
+    let type = UTType(line.split(separator: " ")[1].description)!
+    let its = kinds.filter { type.conforms(to: $0.1) }.map(\.0)
+    print(line, its.isEmpty ? "-" : its.joined(separator: ","))
+}
+EOF
 sed -n 's/^        \.\([A-Za-z0-9]*\),$/\1/p' ContentTypes.swift >"$work/content-types"
 {
-    echo '# The content types with a name in Swift: the name, the identifier, and the number that'
-    echo "# Apple's tool gives it. Made by scripts/record-app-intents.sh."
+    echo '# The content types with a name in Swift: the name, the identifier, the number that Apple'"'"'s'
+    echo '# tool gives it, and the general kinds that it is one of. Made by scripts/record-app-intents.sh.'
     jq -r '.entities.Everything.systemProtocolMetadataV2[1].persistentFileIdentifiableEntity
         .supportedContentTypes[] | "\(.identifier) \(.constantIndex)"' \
-        ContentTypes.27.0.actionsdata | paste -d ' ' "$work/content-types" -
+        ContentTypes.27.0.actionsdata | paste -d ' ' "$work/content-types" - |
+        xcrun --sdk macosx swift "$work/kinds.swift"
 } >"$list"
 # A new Xcode can have more of them. Add these to ContentTypes.swift if Apple's tool knows them.
 sed -n 's/^ *public static var \([A-Za-z0-9]*\): .*UTType {$/\1/p' \

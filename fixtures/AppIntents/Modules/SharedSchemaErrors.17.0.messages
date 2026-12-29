@@ -18,3 +18,4 @@ SharedSchemaErrors.swift:57: error: Missing required parameter 'startDate' from 
 SharedSchemaErrors.swift:57: error: Missing required parameter 'title' from AppSchemaIntent 'calendar.updateEvent'
 SharedSchemaErrors.swift:58: error: AppSchemaIntent 'calendar.updateEvent' requires type of parameter 'attendees' to be @AppEntity(schema: .calendar.attendee)
 SharedSchemaErrors.swift:59: error: Unable to determine value type for type 'Swift.Optional<Library.Owner>'
+SharedSchemaErrors.swift:68: error: AppSchemaIntent 'presentation.open' requires 'Presentation' to conform to 'IndexedEntity', 'UniqueAppEntity', 'TransientAppEntity', provide a default 'EntityStringQuery', or provide an 'IntentValueQuery'

@@ -54,7 +54,7 @@ pub(super) fn describe(
     let mut described = Vec::new();
     let mut left_out = Vec::new();
     for property in properties(it) {
-        match describe_property(property, schema, known) {
+        match describe_property(it, property, schema, known) {
             Ok(value) => described.push(value),
             Err(problem) if problem.is_error => return Err(problem),
             Err(problem) => left_out.push(problem),
@@ -101,7 +101,7 @@ pub(super) fn describe(
         "typeName": identifier,
         "typeSpecificMetadata": [],
         "visibilityMetadata": {
-            "assistantOnly": schemas::is_assistant_only(it)?,
+            "assistantOnly": schemas::is_assistant_only(it, schema)?,
             "isDiscoverable": true,
         },
     });
@@ -165,7 +165,15 @@ pub(super) fn has_property(it: Type<'_>, name: &str) -> bool {
 /// The type of the `@Property` with this name, and its place in the code.
 pub(super) fn type_of_property<'a>(it: Type<'a>, name: &str) -> Option<(&'a str, String)> {
     let property = properties(it).find(|it| name_of(*it) == name)?;
-    Some((type_of(property), property.place()))
+    Some((type_of(property), place(it, property)))
+}
+
+/// The attribute that the code gives the `@Property` with this name, for Spotlight.
+pub(super) fn spotlight_key<'a>(it: Type<'a>, name: &str) -> Option<&'a str> {
+    let property = properties(it).find(|it| name_of(*it) == name)?;
+    let mut arguments = property.value().arguments();
+    let (_, key) = arguments.find(|it| it.0 == "indexingKey")?;
+    Some(key.path())
 }
 
 fn type_of(property: Property<'_>) -> &str {
@@ -179,16 +187,24 @@ fn type_of(property: Property<'_>) -> &str {
 pub(super) fn property(it: Type<'_>, name: &str, known: &Known<'_>) -> Option<Value> {
     let property = properties(it).find(|it| name_of(*it) == name)?;
     let schema = Schema::of(it, schemas::Kind::Entity).ok()?;
-    describe_property(property, schema, known).ok()
+    describe_property(it, property, schema, known).ok()
+}
+
+/// The place of a property in the code. The storage of a `@ComputedProperty` is in the code that its
+/// macro makes.
+fn place(it: Type<'_>, storage: Property<'_>) -> String {
+    let property = it.properties().find(|it| it.name() == name_of(storage));
+    property.unwrap_or(storage).place()
 }
 
 fn describe_property(
+    it: Type<'_>,
     property: Property<'_>,
     schema: Option<Schema>,
     known: &Known<'_>,
 ) -> Result<Value, Problem> {
     let name = name_of(property);
-    property.read(|value| {
+    let described = property.read(|value| {
         let of = ValueType::of(type_of(property), known)?;
         let mut out = json!({
             "capabilities": if value.has_argument("asyncGetter") { 2 } else { 0 },
@@ -226,5 +242,9 @@ fn describe_property(
             }
         }
         Ok(out)
+    });
+    described.map_err(|problem| Problem {
+        place: Some(place(it, property)),
+        ..problem
     })
 }

@@ -103,3 +103,17 @@ struct Papers: EntityPropertyQuery {
         matching comparators: [String], mode: ComparatorMode, sortedBy: [Sort<Paper>], limit: Int?
     ) async throws -> [Paper] { [] }
 }
+
+@available(iOS 26.0, *)
+struct Pen: AppEntity {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Pen"
+    static let defaultQuery = Pens()
+    let id: String
+    @ComputedProperty(title: aTitle()) var color: String { "" }
+    var displayRepresentation: DisplayRepresentation { "Pen" }
+}
+
+@available(iOS 26.0, *)
+struct Pens: EntityQuery {
+    func entities(for identifiers: [String]) async throws -> [Pen] { [] }
+}

@@ -72,7 +72,7 @@ pub(super) fn describe<'a>(
     if title.is_none() && schema.is_none() {
         return unsupported("the compiler does not say what its title is");
     }
-    let is_assistant_only = schemas::is_assistant_only(it)?;
+    let is_assistant_only = schemas::is_assistant_only(it, schema)?;
     let mut out = json!({
         "assistantDefinedSchemaTraits": [],
         "assistantDefinedSchemas": schema.map_or_else(|| json!([]), Schema::describe),
@@ -127,12 +127,12 @@ pub(super) fn describe<'a>(
 }
 
 const BACKGROUND: u8 = 1;
-const FOREGROUND: u8 = 2;
+pub(super) const FOREGROUND: u8 = 2;
 const FOREGROUND_LATER: u8 = 4;
 const FOREGROUND_IF_NEEDED: u8 = 8;
 
 /// The bits of `supportedModes`, such as `[.background, .foreground(.dynamic)]`.
-fn modes(value: Constant<'_>) -> Result<u8, Problem> {
+pub(super) fn modes(value: Constant<'_>) -> Result<u8, Problem> {
     if let Some(elements) = value.elements() {
         let mut all = 0;
         for one in elements {
