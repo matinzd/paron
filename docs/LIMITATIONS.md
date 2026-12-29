@@ -241,8 +241,8 @@ into an `Assets.car` or files beside it. The build prints a warning for each thi
   iPhones with a screen of 1792 pixels, a second form of a HEIC picture with fewer colours, and small
   pictures together in one. The app looks the same in the iOS 27.2 simulator.
 * **An app that is only for iPhones also has its icon for iPads** in the file, with **no message**.
-* **Not tested: a real device and an App Store upload.** The iOS 27.2 simulator is where the
-  file was checked.
+* **Not tested: an App Store upload with an icon of many sizes.** One with a single 1024×1024 image
+  works ([more](ARCHIVE.md#upload-to-app-store-connect)).
 
 An `Assets.car` compiled on a Mac has none of these limits ([more](ASSETS.md)).
 
