@@ -2,9 +2,9 @@
 #
 # The systems of the schemas that follow are in front of them. Each line has the kind, the schema, its
 # name for the system, and the protocols that a type gets from it. After a colon are the names of its
-# parameters or properties. In brackets are the kinds of files that a parameter can have. After `=`, a
-# property has its attribute for Spotlight, and a parameter has the trait that the intent gets for the
-# entity in it, or `default` when it does not need a value.
+# parameters or properties, or the cases that an enum must have. In brackets are the kinds of files that
+# a parameter can have. After `=`, a property has its attribute for Spotlight, and a parameter has the
+# trait that the intent gets for the entity in it, or `default` when it does not need a value.
 
 @available(iOS 26.2, *)
 @available(macOS, unavailable)
@@ -39,12 +39,12 @@ entity audio.radioShowEpisode RadioShowEpisodeEntity : releaseDate=releasedDate 
 entity audio.song SongEntity : album albumTitle=album artistName=artist artists composerName=composer composers internationalStandardRecordingCode=identifier title=title
 entity audio.songCollection SongCollectionEntity : title=title
 entity audio.warmupAudioQueueResult WarmupAudioQueueResult
-enum audio.appViewIdentifier AudioAppViewIdentifier
-enum audio.affinityState AffinityState
-enum audio.activity AudioActivity
-enum audio.invocationSource InvocationSource
-enum audio.playbackAttributes PlaybackAttributes
-enum audio.queueInsertionLocation QueueInsertionLocation
+enum audio.appViewIdentifier AudioAppViewIdentifier : nowPlaying
+enum audio.affinityState AffinityState : dislike like unset
+enum audio.activity AudioActivity : barbecuing beachDay cleaning commuting cooking cycling dance dining driving focusing gaming gardening hiit indoorActivity meditating outdoorActivity partying reading relaxing roadTrip rowing running showering sleeping strength studying traveling walking working workoutHighIntensity workoutLowIntensity workoutMediumIntensity yoga
+enum audio.invocationSource InvocationSource : suggestedByApp userInitiated
+enum audio.playbackAttributes PlaybackAttributes : repeat shuffle
+enum audio.queueInsertionLocation QueueInsertionLocation : next tail
 entity browser.tabGroup TabGroupEntity : title=title
 entity browser.readingListItem ReadingListItemEntity : title=title url=url
 intent calendar.createEvent CreateEventIntent : attendees=default calendar endDate isAllDay=default location note recurrence startDate title
@@ -54,9 +54,9 @@ entity calendar.attendee AttendeeEntity : isAttendanceOptional person=primaryRec
 entity calendar.calendar CalendarEntity : title=title
 entity calendar.event EventEntity : alarms attendees calendar endDate=endDate isAllDay location=place note=textContent organizers=authors recurrence=reminderRecurrenceRule startDate=startDate status title=title travelTime virtualLocation=url
 enum calendar.attendeeType AttendeeType
-enum calendar.eventStatus EventEntityStatus
-enum calendar.eventSpan EventSpan
-enum calendar.attendeeStatus ParticipantStatus
+enum calendar.eventStatus EventEntityStatus : cancelled confirmed tentative
+enum calendar.eventSpan EventSpan : all future this
+enum calendar.attendeeStatus ParticipantStatus : accepted declined tentative
 intent clock.cancelTimer CancelTimerIntent : entities
 intent clock.createAlarm CreateAlarmIntent : canSnooze=default label recurrenceDays time
 intent clock.createTimer CreateTimerIntent : duration isSleepTimer=default label
@@ -74,9 +74,9 @@ intent clock.updateTimer UpdateTimerIntent : duration isSleepTimer label timer
 entity clock.alarm AlarmEntity : canSnooze=snooze isEnabled=alarmEnabled label=displayName recurrenceDays=alarmRecurrenceRule time=alarmTime triggerState=triggerState
 entity clock.stopwatch StopwatchEntity : laps pauseTime startTime state
 entity clock.timer TimerEntity : duration=duration durationRemaining isSleepTimer label=displayName state
-enum clock.alarmTriggerState AlarmTriggerState
-enum clock.stopwatchState StopwatchState
-enum clock.timerState TimerState
+enum clock.alarmTriggerState AlarmTriggerState : firing none snoozed
+enum clock.stopwatchState StopwatchState : paused running
+enum clock.timerState TimerState : firing paused running undefined
 intent mail.openDraft MailOpenDraft OpenIntent : target
 intent mail.openMessage MailOpenMessage OpenIntent : target
 entity mail.thread MailThreadEntity : description messages title
@@ -97,7 +97,7 @@ enum maps.navigationPreferences MapsNavigationPreferencesEnum
 enum maps.operatingStatus MapsOperatingStatusEnum
 enum maps.priceRange MapsPriceRangeEnum
 enum maps.transportType MapsTransportTypeEnum
-enum maps.ratingDescriptor MapsRatingDescriptor
+enum maps.ratingDescriptor MapsRatingDescriptor : percentage
 enum maps.amenity MapsAmenityTypeEnum
 intent messages.editSentMessage EditSentMessageIntent : content message
 intent messages.sendMessage SendMessageIntent : attachments(image,audio,item)=default audioMessage(audio) content destination links=default locations=default scheduledDate subject
@@ -111,7 +111,7 @@ entity messages.messagePerson MessagePerson : person=primaryRecipients
 enum messages.conversationAttribute ConversationAttribute
 enum messages.messageAttribute MessageAttribute
 enum messages.messageEffect MessageEffect
-enum messages.messageType MessageType
+enum messages.messageType MessageType : unspecified
 enum messages.customReaction CustomReaction
 intent notes.createNote CreateNoteIntent : attachments(item)=default content folder isPinned=default name
 intent notes.updateNote UpdateNoteIntent : attachments(item) folder isPinned name target
@@ -121,7 +121,7 @@ entity notes.account AccountEntity : name=displayName
 entity notes.folder FolderEntity : account name=displayName parentFolder
 intent phone.startCall StartCallIntent AudioPlaybackIntent AudioRecordingIntent : audioVisualMode destination
 entity phone.phonePerson PhonePerson : person=authors
-enum phone.audioVisualMode CallAVMode
+enum phone.audioVisualMode CallAVMode : audio video
 intent photos.editAsset EditAsset : asset
 entity photos.asset PhotoEntity : aperture assetType=kind creationDate=contentCreationDate exposure filter hasSuggestedEdits=suggestedEdits isFavorite=favorited isHidden=userHidden isPortraitModeEnabled location=place saturation warmth
 intent reminders.createList CreateListIntent : name type
@@ -134,8 +134,8 @@ entity reminders.list ListEntity : name=title type=kind
 entity reminders.reminder ReminderEntity : completionDate=completionDate creationDate=contentCreationDate dueDate=dueDate isCompleted=completed isFlagged=flagged list locationTrigger note=textContent recurrence=reminderRecurrenceRule tags=userTags title=title urls=url
 entity reminders.section SectionEntity : list name=title
 entity reminders.locationTrigger LocationTriggerEntity : event place
-enum reminders.listType ListType
-enum reminders.locationTriggerEvent LocationTriggerEvent
+enum reminders.listType ListType : standard
+enum reminders.locationTriggerEvent LocationTriggerEvent : arrive depart
 intent system.open OpenIntent OpenIntent : target
 intent system.searchInApp SystemSearchInAppIntent ShowInAppSearchResultsIntent : criteria
 

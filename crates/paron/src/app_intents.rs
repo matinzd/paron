@@ -7,6 +7,7 @@
 
 mod addresses;
 mod availability;
+mod conformance;
 mod constants;
 mod content_types;
 mod defaults;
@@ -144,6 +145,7 @@ pub(crate) fn describe(files: &[Value], modules: &Modules, target: Target<'_>) -
     if !out.errors.is_empty() {
         return out;
     }
+    out.errors.extend(conformance::check(&types));
     // An intent can have an enum from another file.
     let (all_enums, others): (Vec<_>, Vec<_>) =
         types.into_iter().partition(|it| it.conforms_to("AppEnum"));

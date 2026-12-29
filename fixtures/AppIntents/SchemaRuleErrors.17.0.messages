@@ -1,0 +1,14 @@
+SchemaRuleErrors.swift:10: error: Type 'Rating' is missing case 'like' required by AppSchemaEnum 'audio.affinityState'
+SchemaRuleErrors.swift:20: error: Missing required property 'albumType' from AppSchemaEntity 'photos.album'
+SchemaRuleErrors.swift:20: error: Missing required property 'creationDate' from AppSchemaEntity 'photos.album'
+SchemaRuleErrors.swift:35: error: Missing required property 'name' from AppSchemaEntity 'photos.recognizedPerson'
+SchemaRuleErrors.swift:37: error: The property 'typeDisplayRepresentation' must be static, have a compile-time constant value, and cannot be computed or dynamic
+SchemaRuleErrors.swift:49: error: Missing required parameter 'assets' from AppSchemaIntent 'photos.addAssetsToAlbum'
+SchemaRuleErrors.swift:50: error: The property 'openAppWhenRun' must be static, have a compile-time constant value, and cannot be computed or dynamic
+SchemaRuleErrors.swift:56: error: Missing required parameter 'name' from AppSchemaIntent 'photos.updateAlbum'
+SchemaRuleErrors.swift:57: error: The property 'isAssistantOnly' must be static, have a compile-time constant value, and cannot be computed or dynamic
+SchemaRuleErrors.swift:80: error: The property 'isDiscoverable' must be static, have a compile-time constant value, and cannot be computed or dynamic
+SchemaRuleErrors.swift:87: error: Missing required parameter 'name' from AppSchemaIntent 'photos.createAlbum'
+error: Only 1 type per app is allowed to conform to Assistant schema identifier 'AccountEntity' with version '1.0.0', but found multiple: 'Account' and 'Login'
+error: Only 1 type per app is allowed to conform to Assistant schema identifier 'CreateMediaAlbumIntent' with version '1.0.0', but found multiple: 'CreateAlbum', 'MakeAlbum', and 'NewAlbum'
+error: Only 1 type per app is allowed to conform to Assistant schema identifier 'PhotoAlbumType' with version '1.0.0', but found multiple: 'AlbumType' and 'OtherType'

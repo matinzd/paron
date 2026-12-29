@@ -287,7 +287,8 @@ place of that tool, `paron` does the work (`crates/paron/src/app_intents`).
   a Find action from them.
 * **A type with one of Apple's schemas**, such as `@AppIntent(schema: .system.searchInApp)`, names the
   schema, so that Siri knows what it is. For an app that starts at iOS 18, the names of its entities,
-  enums and properties come from the system, as with Apple's tool.
+  enums and properties come from the system, as with Apple's tool. The build stops when the type
+  misses a parameter, a property or a case that its schema needs, and when two types have one schema.
   `crates/paron/src/app_intents/schemas.txt` has all schemas, and `scripts/record-app-schemas.py`
   makes it with Apple's macros and tool.
 * **An App Shortcut** has its phrases, title, picture and parameters, so that people find it in

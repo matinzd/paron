@@ -6,13 +6,13 @@ use std::fmt::{self, Display, Formatter};
 use serde_json::{Value, json};
 
 use super::availability::is_at_least;
-use super::constants::Type;
+use super::constants::{Property, Type};
 use super::{Problem, Target, unsupported};
 
 /// All schemas. The macros of Swift read the same table.
 pub(crate) const SCHEMAS: &str = include_str!("schemas.txt");
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Kind {
     Intent,
     Entity,
@@ -29,10 +29,10 @@ impl Display for Kind {
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Schema {
     /// Such as `photos.openAsset`.
-    name: &'static str,
+    pub(super) name: &'static str,
     /// Such as `OpenPhotoAssetIntent`.
-    system_name: &'static str,
-    /// The names of its parameters or properties, some with `=` and what the description says.
+    pub(super) system_name: &'static str,
+    /// The names of its parameters, properties or cases, some with `=` and what the description says.
     properties: &'static str,
 }
 
@@ -74,6 +74,12 @@ impl Schema {
         }])
     }
 
+    /// The names of its parameters, its properties or the cases that it needs.
+    pub(super) fn names(self) -> impl Iterator<Item = &'static str> {
+        let all = self.properties.split_terminator(' ');
+        all.map(|it| it.split(['(', '=']).next().unwrap_or(it))
+    }
+
     /// What the description says about a parameter or a property, which can be empty. `None` when it
     /// is not a part of the schema.
     fn property(self, name: &str) -> Option<&'static str> {
@@ -108,7 +114,7 @@ impl Schema {
 /// Whether only Siri can use the type.
 pub(super) fn is_assistant_only(it: Type<'_>) -> Result<bool, Problem> {
     let property = it.property("isAssistantOnly");
-    property.map_or(Ok(false), |it| it.read(|value| value.boolean()))
+    property.map_or(Ok(false), Property::boolean)
 }
 
 /// Whether each iOS that the app runs on has names for the schemas.
