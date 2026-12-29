@@ -293,12 +293,13 @@ mod tests {
         file
     }
 
-    /// The same with a 32-bit processor, whose header is shorter.
-    fn code_32(processor: u32, subtype: u32, system: u32) -> Vec<u8> {
-        let header = [0xfeed_face, processor, subtype, 6, 1, 24, 0];
-        let command = [0x32, 24, system, 9 << 16, 27 << 16, 0];
-        let numbers = header.into_iter().chain(command);
-        numbers.flat_map(u32::to_le_bytes).collect()
+    /// The same with a 32-bit processor, whose header is shorter, and with the command that names
+    /// the system.
+    fn code_32(processor: u32, subtype: u32, command: &[u32]) -> Vec<u8> {
+        let size = 4 * command.len() as u32;
+        let header = [0xfeed_face, processor, subtype, 6, 1, size, 0];
+        let numbers = header.iter().chain(command);
+        numbers.flat_map(|it| it.to_le_bytes()).collect()
     }
 
     /// A static library as `libtool` writes it, with the list of symbols in front.
@@ -391,15 +392,18 @@ mod tests {
     fn the_name_of_a_library_has_its_system_and_processors() {
         const WATCH: u32 = 4;
         let folder = Folder::new("names");
-        let watch = [code_32(0x0200_000c, 1, WATCH), code(ARM, WATCH)];
+        let built_for_watch = [0x32, 24, WATCH, 9 << 16, 27 << 16, 0];
+        let watch = [code_32(0x0200_000c, 1, &built_for_watch), code(ARM, WATCH)];
+        // For an old iOS, the compiler names only its version, also in code for the simulator.
+        let old_ios = [0x25, 16, 9 << 16, 27 << 16];
         // This object does not say its system.
         let mut silent = code(ARM, IOS);
         silent[32] = 0x99;
         for (library, name) in [
             (universal(&watch), "watchos-arm64_arm64_32"),
             (archive(&watch[0]), "watchos-arm64_32"),
-            (archive(&code_32(12, 9, IOS)), "ios-armv7"),
-            (archive(&code_32(7, 3, SIMULATOR)), "ios-i386-simulator"),
+            (archive(&code_32(12, 9, &old_ios)), "ios-armv7"),
+            (archive(&code_32(7, 3, &old_ios)), "ios-i386-simulator"),
             (archive_of(&[&silent, &code(ARM, IOS)]), "ios-arm64"),
         ] {
             let _ = fs::remove_dir_all(&folder.0);
