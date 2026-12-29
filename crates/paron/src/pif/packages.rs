@@ -82,8 +82,9 @@ impl Packages {
         projects.filter_map(|it| Some(it["signature"].as_str()?.to_string()))
     }
 
-    /// The target that makes the product `name` of a package. As in Xcode, the package that the
-    /// project names for it only counts when more than one has such a product.
+    /// The target that makes the product `name` of a package. As in Xcode, it does not matter which
+    /// package the project names for it. But when more than one has such a product, Xcode takes one
+    /// of them by chance, and paron takes the named one.
     pub(super) fn product(&self, name: &str, package: Option<&str>) -> Result<String, String> {
         let end = format!("_{name}.{name}");
         let guids = self.objects.iter().filter_map(|it| {
