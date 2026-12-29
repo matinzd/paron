@@ -30,11 +30,15 @@ fn units() -> impl Iterator<Item = Unit> {
     })
 }
 
-/// The number of the kind in `Foundation.Measurement<Foundation.UnitLength>`.
+/// The kind in `Foundation.Measurement<Foundation.UnitLength>`, which is `Length`.
+pub(super) fn name(type_name: &str) -> Option<&str> {
+    let name = type_name.strip_prefix("Foundation.Measurement<Foundation.Unit")?;
+    name.strip_suffix('>')
+}
+
+/// The number of the kind in the name of a type.
 pub(super) fn kind(type_name: &str) -> Option<u8> {
-    let name = type_name
-        .strip_prefix("Foundation.Measurement<Foundation.Unit")?
-        .strip_suffix('>')?;
+    let name = name(type_name)?;
     units().find(|it| it.kind == name).map(|it| it.number)
 }
 

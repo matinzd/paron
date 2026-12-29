@@ -29,3 +29,46 @@ public struct LibraryShortcuts: AppShortcutsProvider {
             shortTitle: "Find", systemImageName: "film")
     }
 }
+
+// MARK: - Types with one of Apple's schemas
+
+@available(iOS 18.0, *)
+@AppEnum(schema: .photos.albumType)
+public enum AlbumType: String {
+    case custom
+    public static let caseDisplayRepresentations: [AlbumType: DisplayRepresentation] = [
+        .custom: "Custom"
+    ]
+}
+
+@available(iOS 18.0, *)
+@AppEntity(schema: .photos.album)
+public struct Album {
+    public static let defaultQuery = Albums()
+    public let id: String
+    public var name: String
+    public var creationDate: Date?
+    public var albumType: AlbumType
+    public var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(id)")
+    }
+}
+
+@available(iOS 18.0, *)
+public struct Albums: EntityStringQuery {
+    public init() {}
+    public func entities(matching string: String) async throws -> [Album] { [] }
+    public func entities(for identifiers: [String]) async throws -> [Album] { [] }
+}
+
+@available(iOS 27.0, *)
+@UnionValue public enum Owner {
+    case person(IntentPerson)
+    case name(String)
+}
+
+@available(iOS 27.0, *)
+@UnionValue public enum OwnerOrKind {
+    case name(String)
+    case kind(Kind)
+}

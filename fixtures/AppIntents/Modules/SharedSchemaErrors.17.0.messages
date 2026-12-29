@@ -1,0 +1,20 @@
+SharedSchemaErrors.swift:15: error: AppSchemaIntent 'photos.updateAlbum' requires type of parameter 'name' to be String
+SharedSchemaErrors.swift:15: error: AppSchemaIntent 'photos.updateAlbum' requires type of parameter 'name' to be non-optional
+SharedSchemaErrors.swift:21: error: Missing required property 'owner' from AppSchemaEntity 'audio.playlist'
+SharedSchemaErrors.swift:24: error: AppSchemaEntity 'audio.playlist' requires type of property 'title' to be String
+SharedSchemaErrors.swift:25: error: Property 'owner' of type 'Swift.Optional<Library.Owner>' is not a type supported by App Intents
+SharedSchemaErrors.swift:39: error: Missing required property 'owner' from AppSchemaEntity 'audio.playlist'
+SharedSchemaErrors.swift:43: error: Property 'owner' of type 'Swift.Optional<Library.OwnerOrKind>' is not a type supported by App Intents
+SharedSchemaErrors.swift:57: error: AppSchemaIntent 'calendar.updateEvent' requires that 'perform()' must return @AppEntity(schema: .calendar.event)
+SharedSchemaErrors.swift:57: error: Missing required parameter 'calendar' from AppSchemaIntent 'calendar.updateEvent'
+SharedSchemaErrors.swift:57: error: Missing required parameter 'endDate' from AppSchemaIntent 'calendar.updateEvent'
+SharedSchemaErrors.swift:57: error: Missing required parameter 'event' from AppSchemaIntent 'calendar.updateEvent'
+SharedSchemaErrors.swift:57: error: Missing required parameter 'isAllDay' from AppSchemaIntent 'calendar.updateEvent'
+SharedSchemaErrors.swift:57: error: Missing required parameter 'location' from AppSchemaIntent 'calendar.updateEvent'
+SharedSchemaErrors.swift:57: error: Missing required parameter 'note' from AppSchemaIntent 'calendar.updateEvent'
+SharedSchemaErrors.swift:57: error: Missing required parameter 'recurrence' from AppSchemaIntent 'calendar.updateEvent'
+SharedSchemaErrors.swift:57: error: Missing required parameter 'span' from AppSchemaIntent 'calendar.updateEvent'
+SharedSchemaErrors.swift:57: error: Missing required parameter 'startDate' from AppSchemaIntent 'calendar.updateEvent'
+SharedSchemaErrors.swift:57: error: Missing required parameter 'title' from AppSchemaIntent 'calendar.updateEvent'
+SharedSchemaErrors.swift:58: error: AppSchemaIntent 'calendar.updateEvent' requires type of parameter 'attendees' to be @AppEntity(schema: .calendar.attendee)
+SharedSchemaErrors.swift:59: error: Unable to determine value type for type 'Swift.Optional<Library.Owner>'

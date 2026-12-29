@@ -145,7 +145,7 @@ pub(crate) fn describe(files: &[Value], modules: &Modules, target: Target<'_>) -
     if !out.errors.is_empty() {
         return out;
     }
-    out.errors.extend(conformance::check(&types));
+    out.errors.extend(conformance::check(&types, modules));
     // An intent can have an enum from another file.
     let (all_enums, others): (Vec<_>, Vec<_>) =
         types.into_iter().partition(|it| it.conforms_to("AppEnum"));
@@ -226,7 +226,7 @@ pub(crate) fn describe(files: &[Value], modules: &Modules, target: Target<'_>) -
             out.errors.push(format!(
                 "error: {protocol} names from dependencies must not conflict with {kind} in the \
                  module being built, but a static dependency conflicts with: {}",
-                protocols::in_words(&twice)
+                protocols::in_words(&twice, "and")
             ));
         }
         all

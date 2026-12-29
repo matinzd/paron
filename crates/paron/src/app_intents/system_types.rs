@@ -92,6 +92,19 @@ impl SystemType {
         json!({ group: { "wrapper": { "typeIdentifier": number } } })
     }
 
+    /// How a message of Apple's tool names the type with this full name.
+    pub(super) fn name(type_name: &str) -> String {
+        match Self::of(type_name) {
+            Some(Self::Duration | Self::PersonName) => format!("Codable<{type_name}>"),
+            Some(Self::Described { name, .. }) => format!("{name}Entity"),
+            _ => measurements::name(type_name)
+                .or_else(|| type_name.strip_prefix("AppIntents.Intent"))
+                .or_else(|| type_name.rsplit('.').next())
+                .unwrap_or(type_name)
+                .into(),
+        }
+    }
+
     /// Whether the description says that no element is the default value of a list.
     pub(super) fn has_empty_default(self) -> bool {
         matches!(

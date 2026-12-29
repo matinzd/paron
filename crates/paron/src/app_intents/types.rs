@@ -49,17 +49,17 @@ pub(super) struct ValueType<'a> {
     pub(super) kind: Kind<'a>,
 }
 
-const OPTIONAL: &str = "Swift.Optional<";
+pub(super) const OPTIONAL: &str = "Swift.Optional<";
 const ARRAY: &str = "Swift.Array<";
 const SET: &str = "Swift.Set<";
 
 /// The type in `Swift.Optional<…>`, `Swift.Array<…>` or `Swift.Set<…>`.
-fn inside<'a>(name: &'a str, outer: &str) -> Option<&'a str> {
+pub(super) fn inside<'a>(name: &'a str, outer: &str) -> Option<&'a str> {
     name.strip_prefix(outer)?.strip_suffix('>')
 }
 
 /// Whether the type is a list or a set, and the type of its elements.
-fn split(name: &str) -> (Shape, &str) {
+pub(super) fn split(name: &str) -> (Shape, &str) {
     if let Some(member) = inside(name, ARRAY) {
         (Shape::List, member)
     } else if let Some(member) = inside(name, SET) {
@@ -146,7 +146,28 @@ impl<'a> ValueType<'a> {
 
 impl<'a> Kind<'a> {
     fn of(name: &str, known: &'a Known<'a>) -> Result<Self, Problem> {
-        Ok(match name {
+        Ok(if let Some(it) = known.enums.get(name) {
+            Self::Enum(it)
+        } else if let Some(it) = known.entity(name) {
+            Self::Entity {
+                identifier: it.identifier()?,
+                query: it.default_query().unwrap_or_default(),
+            }
+        } else if let Some(it) = known.unions.get(name) {
+            let cases = it.as_ref().and_then(|it| known.enums.get(it.cases));
+            let (Some(it), Some(cases)) = (it, cases) else {
+                return unsupported(format!("the union {name} has a type that is not supported"));
+            };
+            Self::Union { union: it, cases }
+        } else if let Some(it) = Self::of_the_system(name) {
+            it
+        } else {
+            return unsupported(format!("the type {name} is not supported"));
+        })
+    }
+
+    pub(super) fn of_the_system(name: &str) -> Option<Self> {
+        Some(match name {
             "Swift.String" => Self::Text,
             "Swift.Bool" => Self::Boolean,
             "Swift.Int" => Self::Integer,
@@ -154,28 +175,7 @@ impl<'a> Kind<'a> {
             "Foundation.Date" => Self::Date,
             "Foundation.URL" => Self::Link,
             "AppIntents.StringSearchCriteria" => Self::Search,
-            _ => {
-                if let Some(it) = known.enums.get(name) {
-                    Self::Enum(it)
-                } else if let Some(it) = known.entity(name) {
-                    Self::Entity {
-                        identifier: it.identifier()?,
-                        query: it.default_query().unwrap_or_default(),
-                    }
-                } else if let Some(it) = known.unions.get(name) {
-                    let cases = it.as_ref().and_then(|it| known.enums.get(it.cases));
-                    let (Some(it), Some(cases)) = (it, cases) else {
-                        return unsupported(format!(
-                            "the union {name} has a type that is not supported"
-                        ));
-                    };
-                    Self::Union { union: it, cases }
-                } else if let Some(it) = SystemType::of(name) {
-                    Self::System(it)
-                } else {
-                    return unsupported(format!("the type {name} is not supported"));
-                }
-            }
+            _ => Self::System(SystemType::of(name)?),
         })
     }
 

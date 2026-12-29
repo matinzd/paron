@@ -129,9 +129,167 @@
     }
   ],
   "entities" : {
+    "Album" : {
+      "assistantDefinedSchemas" : [
+        {
+          "domain" : "photos",
+          "name" : "PhotoAlbumEntity",
+          "publicIdentifier" : "photos.album",
+          "version" : "1.0.0"
+        }
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameIOS" : {
+          "introducedVersion" : "18.0"
+        },
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "defaultQueryIdentifier" : "Library.Albums",
+      "displayTypeName" : {
+        "alternatives" : [
 
+        ],
+        "key" : "Album"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "entitySyncMetadata" : {
+        "entitySyncType" : 0
+      },
+      "fullyQualifiedTypeName" : "Library.Album",
+      "mangledTypeName" : "7Library5AlbumV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "properties" : [
+        {
+          "capabilities" : 0,
+          "identifier" : "name",
+          "isOptional" : false,
+          "spotlightAttributeKey" : "displayName",
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 0
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "identifier" : "creationDate",
+          "isOptional" : true,
+          "spotlightAttributeKey" : "contentCreationDate",
+          "valueType" : {
+            "primitive" : {
+              "wrapper" : {
+                "typeIdentifier" : 8
+              }
+            }
+          }
+        },
+        {
+          "capabilities" : 0,
+          "identifier" : "albumType",
+          "isOptional" : false,
+          "spotlightAttributeKey" : "kind",
+          "valueType" : {
+            "linkEnumeration" : {
+              "wrapper" : {
+                "identifier" : "AlbumType"
+              }
+            }
+          }
+        }
+      ],
+      "requiredCapabilities" : [
+
+      ],
+      "systemProtocolMetadata" : [
+        "com.apple.appintents.entity.AssistantEntity",
+        {
+          "empty" : {
+
+          }
+        }
+      ],
+      "systemProtocolMetadataV2" : [
+        "com.apple.appintents.entity.AssistantEntity",
+        {
+          "empty" : {
+
+          }
+        }
+      ],
+      "transient" : false,
+      "typeName" : "Album",
+      "typeSpecificMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    }
   },
   "enums" : [
+    {
+      "assistantDefinedSchemas" : [
+        {
+          "domain" : "photos",
+          "name" : "PhotoAlbumType",
+          "publicIdentifier" : "photos.albumType",
+          "version" : "1.0.0"
+        }
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameIOS" : {
+          "introducedVersion" : "18.0"
+        },
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "cases" : [
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Custom"
+            }
+          },
+          "identifier" : "custom"
+        }
+      ],
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "AlbumType"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "Library.AlbumType",
+      "identifier" : "AlbumType",
+      "isSystem" : false,
+      "mangledTypeName" : "7Library9AlbumTypeO",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "systemProtocolMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
     {
       "assistantDefinedSchemas" : [
 
@@ -199,6 +357,120 @@
         "assistantOnly" : false,
         "isDiscoverable" : true
       }
+    },
+    {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "cases" : [
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Person"
+            }
+          },
+          "identifier" : "person"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Name"
+            }
+          },
+          "identifier" : "name"
+        }
+      ],
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "OwnerCases"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "Library.Owner.OwnerCases",
+      "identifier" : "OwnerCases",
+      "isSystem" : false,
+      "mangledTypeName" : "7Library5OwnerO0B5CasesO",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "systemProtocolMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    },
+    {
+      "assistantDefinedSchemas" : [
+
+      ],
+      "availabilityAnnotations" : {
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "cases" : [
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Name"
+            }
+          },
+          "identifier" : "name"
+        },
+        {
+          "displayRepresentation" : {
+            "title" : {
+              "alternatives" : [
+
+              ],
+              "key" : "Kind"
+            }
+          },
+          "identifier" : "kind"
+        }
+      ],
+      "displayTypeName" : {
+        "alternatives" : [
+
+        ],
+        "key" : "OwnerOrKindCases"
+      },
+      "effectiveBundleIdentifiers" : [
+
+      ],
+      "fullyQualifiedTypeName" : "Library.OwnerOrKind.OwnerOrKindCases",
+      "identifier" : "OwnerOrKindCases",
+      "isSystem" : false,
+      "mangledTypeName" : "7Library11OwnerOrKindO0bcD5CasesO",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "systemProtocolMetadata" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
     }
   ],
   "generator" : {
@@ -209,7 +481,46 @@
 
   ],
   "queries" : {
+    "Albums" : {
+      "availabilityAnnotations" : {
+        "LNPlatformNameIOS" : {
+          "introducedVersion" : "18.0"
+        },
+        "LNPlatformNameWildcard" : {
+          "introducedVersion" : "*"
+        }
+      },
+      "capabilities" : 70,
+      "defaultQueryForEntity" : true,
+      "effectiveBundleIdentifiers" : [
 
+      ],
+      "entityType" : "Album",
+      "fullyQualifiedIdentifier" : "Library.Albums",
+      "identifier" : "Albums",
+      "mangledTypeName" : "7Library6AlbumsV",
+      "mangledTypeNameByBundleIdentifier" : {
+
+      },
+      "parameters" : [
+
+      ],
+      "queryType" : "Albums",
+      "resultValueType" : {
+        "entity" : {
+          "wrapper" : {
+            "typeName" : "Album"
+          }
+        }
+      },
+      "sortingOptions" : [
+
+      ],
+      "visibilityMetadata" : {
+        "assistantOnly" : false,
+        "isDiscoverable" : true
+      }
+    }
   },
   "shortcutTileColor" : 14,
   "version" : 1
