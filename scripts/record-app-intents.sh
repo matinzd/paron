@@ -40,7 +40,7 @@ record() {
     # The names of the files in the result are the ones of this command.
     (
         cd "$out"
-        xcrun swiftc -parse-as-library -target "arm64-apple-ios$1-simulator" -sdk "$sdk" \
+        xcrun swiftc -parse-as-library -target "arm64-apple-ios$1$simulator" -sdk "$sdk" \
             -module-name "$module" -suppress-warnings -emit-const-values \
             -emit-module -emit-module-path "$module.swiftmodule" -I ../Library -I ../Framework \
             -Xfrontend -const-gather-protocols-file -Xfrontend "$work/protocols" -c ./*.swift
@@ -53,7 +53,7 @@ record() {
         SWIFT_DETERMINISTIC_HASHING=1 xcrun appintentsmetadataprocessor --output "$out" \
             --toolchain-dir "$toolchain" --module-name "$module" --sdk-root "$sdk" --xcode-version 27B52 \
             --platform-family iOS --deployment-target "$minimum" \
-            --target-triple "arm64-apple-ios$minimum-simulator" \
+            --target-triple "arm64-apple-ios$minimum$simulator" \
             --source-file-list "$out/sources" --swift-const-vals-list "$out/values" \
             --static-metadata-file-list "$out/libraries" --metadata-file-list "$out/frameworks" \
             --compile-time-extraction --deployment-aware-processing \
@@ -72,6 +72,7 @@ record() {
 }
 
 module=m
+simulator=-simulator
 libraries=
 frameworks=
 rm -f ./*.swiftconstvalues ./*.actionsdata ./*.messages
@@ -131,6 +132,15 @@ record Unsupported 27.0 &
 record UnsupportedUnions 27.0 &
 record ValueErrors 27.0 &
 record Values 18.0 &
+record ValueQueries 27.0 26.0 &
+(
+    # The module VisualIntelligence is not in the SDK of the simulator.
+    sdk=$(xcrun --sdk iphoneos --show-sdk-path)
+    simulator=
+    record CameraQueries 26.0
+    record CameraErrors 26.0
+    record CameraTypeErrors 26.0
+) &
 # Apple's tool has another rule below 16.0, from 17.2 on, and with a third number.
 record Versions 16.0 15.6 15.6.1 16.6.1 17.0 17.1 17.4 17.10 26.0 &
 wait

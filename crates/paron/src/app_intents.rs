@@ -210,6 +210,7 @@ pub(crate) fn describe(files: &[Value], modules: &Modules, target: Target<'_>) -
         }
     }
     out.errors.extend(protocols::duplicates(&open_intents));
+    out.errors.extend(queries::check_visual_search(&known));
     let shortcuts = out.add_shortcuts(provider.copied(), &actions, &known, target);
     let [actions, enums, entities, queries] = [
         (actions, "AppIntent", "actions", "identifier"),

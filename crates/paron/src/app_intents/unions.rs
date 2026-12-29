@@ -16,7 +16,7 @@ pub(super) struct Union<'a> {
     /// The full name of the enum of its cases.
     pub(super) cases: &'a str,
     /// The full name of the type of each case.
-    types: Vec<&'a str>,
+    pub(super) types: Vec<&'a str>,
     /// The type of a parameter with such a value.
     pub(super) value_type: Value,
 }

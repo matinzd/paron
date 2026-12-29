@@ -284,7 +284,9 @@ place of that tool, `paron` does the work (`crates/paron/src/app_intents`).
 * **An entity** has its name and its properties, and says if the system can index it or open it by
   its address, and if it is a file.
 * **A query** has the entity that it finds, and the properties to search and sort by. Shortcuts makes
-  a Find action from them.
+  a Find action from them. An `IntentValueQuery` finds something from a value, such as a text, a
+  person, or what the camera sees. The build stops when the user cannot open what a query for the
+  camera finds, as with Apple's tool.
 * **A type with one of Apple's schemas**, such as `@AppIntent(schema: .system.searchInApp)`, names the
   schema, so that Siri knows what it is. For an app that starts at iOS 18, the names of its entities,
   enums and properties come from the system, as with Apple's tool. The build stops when the type

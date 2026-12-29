@@ -328,6 +328,13 @@ pub(super) fn in_words(names: &[String], word: &str) -> String {
 /// The intents that open each entity or enum, by its identifier.
 pub(super) type OpenIntents<'a> = BTreeMap<&'a str, BTreeSet<&'a str>>;
 
+/// The identifier of what an `OpenIntent` with this description, of another module, opens.
+pub(super) fn opened_type(description: &Value) -> Option<&str> {
+    let mut all = description["systemProtocols"].as_array()?.iter();
+    all.find(|it| *it == "com.apple.link.systemProtocol.OpenEntity")?;
+    description["typeSpecificMetadata"][3]["string"]["wrapper"].as_str()
+}
+
 /// Describe the entity or the enum that an intent opens or deletes, once more in the intent.
 pub(super) fn add_target<'a>(
     (identifier, intent): (&'a str, &mut Value),
