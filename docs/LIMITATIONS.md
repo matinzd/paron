@@ -316,9 +316,6 @@ An `Assets.car` compiled on a Mac has none of these limits ([more](ASSETS.md)).
 
 Swift Build applies the settings as Xcode does. These are left out, each with a warning that names it:
 
-* **Warnings about documentation comments.** On Linux, `CLANG_WARN_DOCUMENTATION_COMMENTS` is `NO`
-  unless the command line sets it, because the open clang can crash in this check. The app is the
-  same.
 * **Sanitizers, code coverage and instruments for profiles.** The app needs a library that only Xcode
   has.
 * **Link-time optimization of C and Objective-C** (`LLVM_LTO`). The linker cannot read the files that
@@ -326,6 +323,12 @@ Swift Build applies the settings as Xcode does. These are left out, each with a 
 * **Merged libraries** (`MERGED_BINARY_TYPE`). The libraries stay separate, and the app has them.
 * **Typed allocators**, also as a part of `ENABLE_ENHANCED_SECURITY`, and pointer authentication.
 * **The check of a module** (`ENABLE_MODULE_VERIFIER`).
+
+On Linux there are also no **warnings about documentation comments**, and Paron does not say so. The
+open clang can crash in this check, so `CLANG_WARN_DOCUMENTATION_COMMENTS` is `NO` unless the command
+line sets it. The app is the same. A project that turns the check on with an option for clang, such as
+`-Wdocumentation` or `-Weverything` in `OTHER_CFLAGS` or `WARNING_CFLAGS`, still has it, and clang can
+crash.
 
 A setting on the command line with a condition, such as `NAME[sdk=iphoneos*]=value`, stops the build.
 Xcode takes the condition as a part of the value.

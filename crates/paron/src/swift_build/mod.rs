@@ -1098,6 +1098,16 @@ mod tests {
     }
 
     #[test]
+    fn only_the_open_clang_does_not_check_comments() {
+        let name = "CLANG_WARN_DOCUMENTATION_COMMENTS".to_string();
+        let without = settings(&Settings::new(), Path::new("/cache"));
+        let value = (!cfg!(target_os = "macos")).then_some("NO");
+        assert_eq!(without.get(&name).map(String::as_str), value);
+        let own = Settings::from([(name.clone(), "YES".to_string())]);
+        assert_eq!(settings(&own, Path::new("/cache"))[&name], "YES");
+    }
+
+    #[test]
     fn a_macro_does_not_get_the_settings_of_the_phone() {
         let settings = settings(&Settings::new(), Path::new("/cache"));
         let settings = for_the_phone(&settings);

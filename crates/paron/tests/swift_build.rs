@@ -514,8 +514,8 @@ fn cxx_builds_when_each_warning_is_an_error() {
     std::fs::remove_dir_all(&out).unwrap();
 }
 
-/// A view of Expo is like this. The comments are long, because clang only crashed when it read
-/// outside of the file.
+/// A view of Expo is like this. The comments are long, because clang only crashes when it reads
+/// outside of its memory. That depends on the computer: with this length it crashed on Linux.
 #[test]
 fn a_method_in_an_included_file_does_not_stop_clang() {
     if !is_ready() {
