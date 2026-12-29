@@ -335,7 +335,7 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     if !succeeded && let Some(message) = missing_compilers(&description.objects, &guids) {
         eprintln!("paron: note: {message}");
     }
-    if log.misses_cxx && !cxx.is_dir() {
+    if log.misses_cxx() && !cxx.is_dir() {
         eprintln!(
             "paron: note: Swift uses C++ here, and the SDK does not have {}, the module for that. \
              Make the SDK again with this paron: `paron sdk pack` on the Mac",
