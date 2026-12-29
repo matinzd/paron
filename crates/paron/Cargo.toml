@@ -16,3 +16,6 @@ vector = { path = "../vector" }
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+png = { workspace = true }

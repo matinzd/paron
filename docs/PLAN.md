@@ -75,9 +75,12 @@ more than the rest.
 * **PDF and SVG images like the ones of `actool` in every case.** Text in a PDF
   without its font, print colours, blurs, masks and lines without a width
   ([issue 179](https://github.com/matinzd/paron/issues/179)).
-* **The rest of asset catalogues.** Image sets, sprite atlases, data sets, symbol sets, colour sets and the
-  app icon compile ([`CAR.md`](CAR.md)). Left out with a warning: slicing, and images for a size class or a display gamut. The
+* **The rest of asset catalogues.** Image sets, sprite atlases, data sets, symbol sets, colour sets, sticker
+  packs and the app icon compile ([`CAR.md`](CAR.md)). Left out with a warning: slicing, and images for a size class or a display gamut. The
   pixel predictor of `dmp2` would make the file smaller.
+* **An app that has only an extension for Messages.** A sticker pack in an app that can start builds.
+  An app without code of its own, `com.apple.product-type.application.messages`, stops the build. It
+  needs another program of Xcode and its own kind of icon.
 * **The layered icon of an Icon Composer file.** `paron` compiles a flat picture of it.
   `actool` also writes the layers, gradients, shadow and translucency, from which iOS 26 draws the
   glass effect, and a dark and a tinted picture. How `Assets.car` stores the layers is not decoded.

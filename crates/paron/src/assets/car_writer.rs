@@ -11,6 +11,8 @@ use std::collections::BTreeMap;
 
 use unicode_normalization::UnicodeNormalization;
 
+use super::catalog;
+
 /// An asset an app can ask for by name.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Asset {
@@ -283,8 +285,11 @@ pub fn write(assets: &[Asset], minimum_os: &str) -> Result<Vec<u8>, String> {
     store.add_named("CARHEADER", header);
     let renditions_tree = store.reserve_tree("RENDITIONS");
     let names_tree = store.reserve_tree("FACETKEYS");
-    let appearances_tree = store.reserve_tree("APPEARANCEKEYS");
-    store.fill_tree(appearances_tree, appearances, KeyPlace::Block);
+    // With only the picture that an icon has for the App Store, `actool` does not write the list.
+    if variants.iter().any(|it| it.idiom != catalog::MARKETING) {
+        let appearances_tree = store.reserve_tree("APPEARANCEKEYS");
+        store.fill_tree(appearances_tree, appearances, KeyPlace::Block);
+    }
     store.fill_tree(names_tree, names.collect(), KeyPlace::Block);
     let mut key_format = vec![u32::from_le_bytes(*b"tmfk"), 0, format.len() as u32];
     key_format.extend(&format);

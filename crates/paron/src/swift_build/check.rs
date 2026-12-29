@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 
 use super::{EmptyPods, Request, contents, empty_pods, mac_programs};
-use crate::assets::catalog;
+use crate::assets::{catalog, stickers};
 use crate::core_data;
 use crate::filetype;
 use crate::ib::storyboard;
@@ -200,6 +200,7 @@ impl Target<'_> {
             report.errors.push(error);
             return;
         }
+        report.errors.extend(super::unsupported_kind(self.object));
         let files = self.files(places);
         let mut catalogs = Vec::new();
         for file in &files {
@@ -309,6 +310,14 @@ impl Target<'_> {
             report.errors.push(standin::unknown_icon_behavior(behavior));
             return;
         };
+        // Swift Build has these settings by the kind of the target.
+        let kind = self.object["productTypeIdentifier"].as_str();
+        let is_messages = kind.is_some_and(|it| it.starts_with(super::MESSAGES_EXTENSION));
+        let messages = stickers::Options {
+            has_icon: is_messages,
+            pack_prefix: is_messages.then_some("sticker-pack."),
+            strings: &[],
+        };
         let options = catalog::Options {
             app_icon: setting("APPICON_NAME"),
             accent_color: setting("GLOBAL_ACCENT_COLOR_NAME"),
@@ -316,6 +325,7 @@ impl Target<'_> {
             icon_files,
             minimum_os: self.minimum_os,
             in_car: &[],
+            messages,
         };
         match standin::compile_catalogs(files, options) {
             Ok(catalogs) => report.warnings.extend(catalogs.compiled.warnings),

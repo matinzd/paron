@@ -197,6 +197,7 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     let guids = guids(&description.objects, request)?;
     let path = std::env::var_os("PATH").unwrap_or_default();
     check_programs_for_pods(&description.objects, &guids, &path)?;
+    check_kinds(&description.objects, &guids, &sdk.root)?;
     let pods = with_makers(&description.objects, &guids);
     let pods = targets
         .iter()
@@ -747,6 +748,43 @@ fn files_of_targets<'a>(objects: &'a Value, targets: &[Value]) -> Vec<(&'a Value
     files
 }
 
+/// The kinds of the extensions for Messages start with this.
+const MESSAGES_EXTENSION: &str = "com.apple.product-type.app-extension.messages";
+/// An extension with only stickers, which has no code.
+const STICKER_PACK: &str = "com.apple.product-type.app-extension.messages-sticker-pack";
+
+/// Stop before the build when it needs a kind of target that cannot be built with this SDK.
+fn check_kinds(objects: &Value, targets: &[Value], sdk: &Path) -> Result<(), String> {
+    for target in with_dependencies(objects, targets) {
+        if let Some(message) = unsupported_kind(target) {
+            return Err(message);
+        }
+        let is_stickers = target["productTypeIdentifier"] == STICKER_PACK;
+        if is_stickers && platforms::sticker_program(sdk).is_none() {
+            let name = target["name"].as_str().unwrap_or_default();
+            return Err(format!(
+                "{} does not have the program for an extension with stickers (target '{name}'). \
+                 Make the SDK again with this version of paron: docs/SDK.md",
+                sdk.display()
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// What to say about a target that Swift Build knows and `paron` does not have everything for.
+fn unsupported_kind(target: &Value) -> Option<String> {
+    let is_app_for_messages =
+        target["productTypeIdentifier"] == "com.apple.product-type.application.messages";
+    is_app_for_messages.then(|| {
+        let name = target["name"].as_str().unwrap_or_default();
+        format!(
+            "the target '{name}' is an app that has only an extension for Messages, which is not \
+             supported yet"
+        )
+    })
+}
+
 /// The compiler of Apple that a file needs, and that `paron` does not have.
 fn missing_compiler(path: &str) -> Option<&'static str> {
     match filetype::rule(filetype::type_of(Path::new(path))) {
@@ -1020,6 +1058,31 @@ mod tests {
         };
         let sdks: Vec<String> = objects.map(sdk).collect();
         assert_eq!(sdks, ["auto", "auto", "iphoneos", "-", "-", "auto"]);
+    }
+
+    #[test]
+    fn stickers_need_a_program_in_the_sdk() {
+        let target = |name: &str, kind: &str, others: Value| {
+            json!({"type": "target", "contents": {"guid": name, "name": name,
+                "productTypeIdentifier": kind, "dependencies": others}})
+        };
+        let app = "com.apple.product-type.application";
+        let objects = json!([
+            target("App", app, json!([{"guid": "Fruit"}])),
+            target("Fruit", STICKER_PACK, json!([])),
+            target("Only", &format!("{app}.messages"), json!([])),
+        ]);
+        let sdk = std::env::temp_dir().join("paron_kinds");
+        let _ = fs::remove_dir_all(&sdk);
+        let check = |target: &str| check_kinds(&objects, &[json!(target)], &sdk);
+        let error = check("App").unwrap_err();
+        assert!(error.contains("(target 'Fruit')"), "{error}");
+        let program = sdk.join(crate::ios::STICKER_PROGRAM);
+        fs::create_dir_all(program.parent().unwrap()).unwrap();
+        fs::write(program, "").unwrap();
+        assert_eq!(check("App"), Ok(()));
+        let error = check("Only").unwrap_err();
+        assert!(error.contains("'Only' is an app that has only"), "{error}");
     }
 
     #[test]

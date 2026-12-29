@@ -118,7 +118,13 @@ impl Found<'_> {
                 Some(Set::Image) => (Some(Kind::Image), part(path.file_stem())),
                 Some(Set::Symbol) => (Some(Kind::Symbol), part(path.file_stem())),
                 Some(Set::SpriteAtlas) => (None, part(path.file_stem())),
-                Some(Set::AppIcon | Set::Unsupported) => continue,
+                Some(
+                    Set::AppIcon
+                    | Set::Sticker
+                    | Set::StickerIcon
+                    | Set::StickerPack
+                    | Set::Unsupported,
+                ) => continue,
                 Some(Set::Data) | None => (None, part(path.file_name())),
             };
             let contents = contents(&path)?;

@@ -117,10 +117,11 @@ const TYPES: &[(&str, &str, Rule)] = &[
         Rule::Missing("`scntool`, which converts the scene"),
     ),
     (
-        "xcstickers imagecatalog",
-        "folder.stickers",
+        "imagecatalog",
+        "folder.imagecatalog",
         Rule::Missing("`actool`, which compiles this kind of catalogue"),
     ),
+    ("xcstickers", "folder.stickers", Rule::Process),
     (
         "xcappextensionpoints",
         "text.plist.xcappextensionpoints",

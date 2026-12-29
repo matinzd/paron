@@ -138,6 +138,11 @@ pub fn installed_sdks() -> Option<PathBuf> {
         .map(|data| data.join("paron/sdks"))
 }
 
+/// The program of an extension that has only stickers, in the folder of its platform and in a
+/// prepared SDK. Such an extension has no code, and a build copies this program into it.
+pub const STICKER_PROGRAM: &str = "Library/Application Support/MessagesApplicationExtensionStub/\
+                                   MessagesApplicationExtensionStub";
+
 /// Copy `source` to `destination`, rewriting the architecture spellings in the
 /// `.tbd` stub files so an available linker can read them.
 ///
@@ -148,6 +153,7 @@ pub fn prepare_stubs(source: &Path, destination: &Path) -> io::Result<usize> {
     let mut rewritten = 0;
     copy_and_rewrite(source, destination, &mut rewritten)?;
     copy_compatibility_libraries(source, destination)?;
+    copy_sticker_program(source, destination)?;
     if let Some(file) = xcode_version_file(source) {
         fs::write(destination.join(XCODE_VERSION), fs::read(file)?)?;
     }
@@ -183,6 +189,23 @@ fn copy_compatibility_libraries(source: &Path, destination: &Path) -> io::Result
             fs::copy(entry.path(), copy)?;
         }
     }
+    Ok(())
+}
+
+/// Put the program of an extension with stickers in the prepared SDK. Xcode has it in the folder of
+/// the platform and not in the SDK.
+fn copy_sticker_program(source: &Path, destination: &Path) -> io::Result<()> {
+    let source = fs::canonicalize(source)?;
+    let platform = source.ancestors().nth(3).unwrap_or(&source);
+    let program = platform.join(STICKER_PROGRAM);
+    if !program.is_file() {
+        return Ok(());
+    }
+    let copy = destination.join(STICKER_PROGRAM);
+    fs::create_dir_all(copy.parent().unwrap_or(destination))?;
+    // It is there from the last time, and read-only.
+    let _ = fs::remove_file(&copy);
+    fs::copy(program, copy)?;
     Ok(())
 }
 
@@ -617,12 +640,18 @@ mod tests {
             fs::write(swift.join(platform).join("libswiftCompatibility56.a"), text).unwrap();
         }
         fs::write(swift.join("iphoneos/libswiftCore.a"), "other").unwrap();
+        let platform = developer.join("Platforms/iPhoneOS.platform");
+        let program = platform.join(STICKER_PROGRAM);
+        fs::create_dir_all(program.parent().unwrap()).unwrap();
+        fs::write(program, "program").unwrap();
 
         let out = developer.join("prepared");
         prepare_stubs(&root, &out).unwrap();
         let copied = out.join("usr/lib/swift/libswiftCompatibility56.a");
         assert_eq!(fs::read_to_string(copied).unwrap(), "device");
         assert!(!out.join("usr/lib/swift/libswiftCore.a").exists());
+        let program = fs::read_to_string(out.join(STICKER_PROGRAM));
+        assert_eq!(program.unwrap(), "program");
     }
 }
 

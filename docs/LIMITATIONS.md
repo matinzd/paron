@@ -169,8 +169,8 @@ look in dark mode too, and the build prints a warning.
 
 ## Asset catalogues
 
-Image sets, sprite atlases, data sets, symbol sets, colour sets and the app icon compile into an
-`Assets.car`. The build prints a warning for each thing it leaves out. A damaged `Contents.json` stops the build.
+Image sets, sprite atlases, data sets, symbol sets, colour sets, sticker packs and the app icon compile
+into an `Assets.car` or files beside it. The build prints a warning for each thing it leaves out. A damaged `Contents.json` stops the build.
 
 * **A JPEG of a sprite atlas that is not sRGB, or that is stored turned.** It is not in the picture that
   the others share. `imageNamed:` finds it, and `SKTextureAtlas` finds it when the atlas has another
@@ -199,6 +199,14 @@ Image sets, sprite atlases, data sets, symbol sets, colour sets and the app icon
   on iOS 26 and newer the icon does not have its layers. A layer that `paron` cannot read is left
   out, with a warning. `actool` stops the build there.
 * **A PNG that is not sRGB** ships as a loose file. The app finds it by its name.
+* **A sticker pack that `actool` leaves out.** Without a picture of 1024×768 in its icon, which is
+  for the App Store, the extension has no stickers with Xcode. Paron compiles them.
+* **A sticker whose file is missing** stops the build. `actool` leaves it out, with a warning.
+* **The order of stickers that the `Contents.json` of their pack does not name.** They come last, sorted
+  by name. With `actool` their order can change.
+* **An app that has only an extension for Messages** (`com.apple.product-type.application.messages`)
+  stops the build. Put the extension into an app that can start.
+* **Stickers in a catalogue of the older kind `.imagecatalog`** stop the build.
 * **An app icon that is not sRGB**, such as one in Display P3, is read as sRGB, with a warning. Its
   colours look less bright than with Xcode. Export the icon as sRGB.
 * **Text in a PDF** is drawn only when its font is in the PDF. For other text there is a warning, and

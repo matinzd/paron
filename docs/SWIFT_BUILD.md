@@ -40,6 +40,7 @@ apps for the simulator, with `paron` in the place of the tools of Xcode:
 | `SwiftBuild/Binaries` | A Swift package with four XCFrameworks: a dynamic framework, a static library in C, one in Swift, and a zip. Also built for a device | Runs |
 | `HelloIntents` | App Intents with parameters, an enum, an entity with its query, properties with a getter, a `@UnionValue`, types with Apple's schemas, a file, a day, a duration and a length as values, summaries, App Shortcuts with German phrases, a framework and a package with intents, and a widget with settings | Runs, Shortcuts runs its intents, Shortcuts and Spotlight show its App Shortcuts, and the widget has its settings |
 | `HelloIntentDefinition` | An intent definition with a type, an enum, reasons, and German texts. The app calls the classes that are made of it | Runs |
+| `HelloStickers` | A sticker pack for Messages: two pictures and one that moves, with the icon of the pack. Also built for a device | Runs, and reads the pack in its extension |
 | `HelloExtension` | A share extension, and entitlements that name the team | Runs, with its keychain group |
 | `HelloTests` | A test bundle | Its tests run |
 
@@ -364,8 +365,8 @@ place of that tool, `paron` does the work (`crates/paron/src/app_intents`).
   `paron pif` by the bytes of their names.
 * **iOS versions without the Swift libraries.** The tool that copies them into an app is not tried.
 * **Metal and the other files that need a compiler of Apple.** The build stops, and
-  then names the files that can be the reason, each with its compiler and its target. Stickers stop
-  it too.
+  then names the files that can be the reason, each with its compiler and its target.
+* **An app that has only an extension for Messages.** The build stops before it starts.
 * **The check of a module** (`ENABLE_MODULE_VERIFIER`) needs a tool of Xcode. It is off, with a
   warning.
 * **A deployment target before iOS 15** stops the build, as in Xcode 27.
@@ -545,7 +546,7 @@ make test
 
 ## The comparison with Xcode
 
-[`scripts/compare-with-xcode.sh`](../scripts/compare-with-xcode.sh) builds 14 example apps on a Mac, each
+[`scripts/compare-with-xcode.sh`](../scripts/compare-with-xcode.sh) builds the example apps on a Mac, each
 with `paron` and with Xcode. It opens both in a simulator and compares them:
 
 * the files, and the values in the property lists and texts;

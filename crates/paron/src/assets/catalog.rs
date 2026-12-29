@@ -19,6 +19,7 @@ use crate::assets::icon_composer;
 use crate::assets::rendition::{
     self, ImageFile, ImageKind, Intent, Origin, Picture, SymbolRendering, VectorKind,
 };
+use crate::assets::stickers;
 use crate::formats::json::{self, Json};
 use crate::formats::{heif, jpeg, png};
 use unicode_normalization::UnicodeNormalization;
@@ -33,6 +34,10 @@ pub enum Set {
     Data,
     Image,
     SpriteAtlas,
+    /// A sticker, or a few that become an animated one. Only a sticker pack has them.
+    Sticker,
+    StickerIcon,
+    StickerPack,
     Symbol,
     /// Left out, with a warning.
     Unsupported,
@@ -48,10 +53,10 @@ pub const SETS: [(&str, Set); 33] = [
     ("symbolset", Set::Symbol),
     ("launchimage", Set::Unsupported),
     ("brandassets", Set::Unsupported),
-    ("stickerpack", Set::Unsupported),
-    ("stickersequence", Set::Unsupported),
-    ("sticker", Set::Unsupported),
-    ("stickersiconset", Set::Unsupported),
+    ("stickerpack", Set::StickerPack),
+    ("stickersequence", Set::Sticker),
+    ("sticker", Set::Sticker),
+    ("stickersiconset", Set::StickerIcon),
     ("imagestack", Set::Unsupported),
     ("imagestacklayer", Set::Unsupported),
     ("cubetextureset", Set::Unsupported),
@@ -120,6 +125,8 @@ pub struct Options<'a> {
     /// the files that belong to it. An app has one `Assets.car`, so the other catalogues ship
     /// as loose files.
     pub in_car: &'a [PathBuf],
+    /// The options of an extension for Messages.
+    pub messages: stickers::Options<'a>,
 }
 
 /// What the catalogues of a target put in its bundle.
@@ -132,6 +139,10 @@ pub struct Compiled {
     /// The files of the icon that are made here: the path in the bundle, and the bytes.
     pub drawn: BTreeMap<String, Vec<u8>>,
     pub icon: Option<AppIcon>,
+    /// The icon of an extension for Messages.
+    pub messages_icon: Option<stickers::Icon>,
+    /// The folder of the sticker pack.
+    pub sticker_pack: Option<String>,
     /// The colour set that gives the app's tint, when it has a colour.
     pub accent_color: Option<String>,
     /// The colour set behind a widget, when it has a colour.
@@ -202,6 +213,8 @@ pub fn compile(catalogs: &[PathBuf], options: Options<'_>) -> Result<Compiled, S
         symbol_sets: BTreeMap::new(),
         color_sets: BTreeMap::new(),
         icon_sets: Vec::new(),
+        sticker_icons: Vec::new(),
+        sticker_packs: Vec::new(),
         out: Compiled::default(),
     };
     // An icon of Icon Composer comes before an icon set of the same name.
@@ -211,7 +224,15 @@ pub fn compile(catalogs: &[PathBuf], options: Options<'_>) -> Result<Compiled, S
     for catalog in &catalogs {
         compiler.folder(catalog, "")?;
     }
-    compiler.app_icon()?;
+    // The first one counts, by its place in its catalogue.
+    compiler.sticker_packs.sort_by_key(|pack| {
+        let mut places = catalogs.iter().map(|catalog| pack.strip_prefix(catalog));
+        places.find_map(Result::ok).map(Path::to_path_buf)
+    });
+    if !compiler.messages_icon()? {
+        compiler.app_icon()?;
+    }
+    compiler.sticker_pack()?;
     if !catalogs.is_empty() {
         compiler.missing_colors();
     }
@@ -242,6 +263,9 @@ struct Compiler<'a> {
     /// The colour sets, by name.
     color_sets: BTreeMap<String, PathBuf>,
     icon_sets: Vec<PathBuf>,
+    /// The icons for an extension of Messages.
+    sticker_icons: Vec<PathBuf>,
+    sticker_packs: Vec<PathBuf>,
     out: Compiled,
 }
 
@@ -270,7 +294,7 @@ fn is_composed(path: &Path) -> bool {
 /// The idioms of an iOS app, as `actool` numbers them.
 const PHONE: u16 = 1;
 const PAD: u16 = 2;
-const MARKETING: u16 = 6;
+pub(super) const MARKETING: u16 = 6;
 
 impl Compiler<'_> {
     /// Whether the asset is in an `Assets.car` that a Mac compiled.
@@ -339,6 +363,14 @@ impl Compiler<'_> {
                             self.warn(&path, &message);
                         }
                     }
+                }
+                Some(Set::StickerIcon) => self.sticker_icons.push(path),
+                Some(Set::StickerPack) => self.sticker_packs.push(path),
+                Some(Set::Sticker) => {
+                    self.warn(
+                        &path,
+                        "it is not in a sticker pack: left out, also in Xcode",
+                    );
                 }
                 Some(Set::Unsupported) => {
                     self.warn(
@@ -651,6 +683,145 @@ impl Compiler<'_> {
             });
         }
         entries
+    }
+
+    /// Compile the set that is the icon of an extension for Messages. Returns whether there is one.
+    fn messages_icon(&mut self) -> Result<bool, String> {
+        let sets = std::mem::take(&mut self.sticker_icons);
+        if !self.options.messages.has_icon {
+            for set in &sets {
+                self.warn(
+                    set,
+                    "only an extension for Messages has this kind of icon: left out",
+                );
+            }
+            return Ok(false);
+        }
+        let wanted = self.options.app_icon.unwrap_or_default();
+        let name = |set: &Path| set.file_stem().is_some_and(|stem| stem == wanted);
+        let found = sets.iter().find(|set| name(set));
+        for other in sets.iter().filter(|other| Some(*other) != found) {
+            self.warn(other, "this is not the icon of the target: left out");
+        }
+        let Some(set) = found else {
+            // An extension can also have the icon of an app.
+            if !wanted.is_empty() && self.icon_sets.is_empty() {
+                return Err(format!("no icon set is called `{wanted}`"));
+            }
+            return Ok(false);
+        };
+
+        let contents = contents(set)?;
+        let mut places: BTreeMap<_, Entry> = BTreeMap::new();
+        for entry in self.entries(set, &contents, "images") {
+            let size = size(entry.json).unwrap_or_default();
+            if size.split_once('x').is_some_and(|(w, h)| w == h) {
+                // It is for the app around the stickers. `actool` says nothing about it either.
+                continue;
+            }
+            let text = |key| text(entry.json, key);
+            let mut all = stickers::ICON.iter();
+            let place = all.position(|(device, of, scales, has_platform)| {
+                (*of == size && text("idiom") == Some(device))
+                    && text("scale").is_some_and(|it| scales.contains(&it))
+                    && text("platform") == has_platform.then_some("ios")
+            });
+            let file = entry.file;
+            let is = pixels(&entry.path).map(|(w, h)| (f64::from(w), f64::from(h)));
+            let problem = match (place, is.zip(pixels_of_icon(&entry))) {
+                (None, _) => format!("the icon of an extension has no place for {file}"),
+                (_, Some((is, needed))) if is != needed => format!(
+                    "{file} is {}x{} but should be {}x{}",
+                    is.0, is.1, needed.0, needed.1
+                ),
+                (Some(place), _) => match places.entry((place, entry.variant.scale)) {
+                    btree_map::Entry::Vacant(free) => {
+                        free.insert(entry);
+                        continue;
+                    }
+                    btree_map::Entry::Occupied(_) => {
+                        format!("{file} is for the same case as another image")
+                    }
+                },
+            };
+            self.warn(set, &format!("{problem}: left out"));
+        }
+        let store = places.remove(&(stickers::ICON.len() - 1, 1));
+        if places.is_empty() {
+            if list(&contents, "images").any(|image| image.get("filename").is_some()) {
+                let set = set.display();
+                return Err(format!("{set}: no image is for the icon of an extension"));
+            }
+            // The one of a new project has no images yet.
+            self.warn(set, "the icon has no images: the extension has none");
+        }
+
+        let mut icon = stickers::Icon::default();
+        for ((place, scale), entry) in places {
+            let base = format!("{wanted}{}", stickers::ICON[place].1);
+            let file = format!("{base}{}.{}", suffix(scale), extension(&entry.path));
+            self.out.loose.insert(file, entry.path);
+            if icon.files.last() != Some(&base) {
+                icon.files.push(base);
+            }
+        }
+        if self.is_in_car(set) {
+            icon.store_name = store.map(|_| wanted.to_string());
+        } else if let Some(entry) = store {
+            if self.options.in_car.is_empty() {
+                let renditions = encode_store_icon(&entry)?;
+                self.add_icon(set, wanted.to_string(), renditions);
+                icon.store_name = Some(wanted.to_string());
+            } else {
+                self.warn(
+                    set,
+                    "the icon for the App Store is left out: the app has an Assets.car that was \
+                     compiled elsewhere",
+                );
+            }
+        }
+        self.out.messages_icon = Some(icon);
+        Ok(true)
+    }
+
+    /// Compile the sticker pack of an extension for Messages.
+    fn sticker_pack(&mut self) -> Result<(), String> {
+        let packs = std::mem::take(&mut self.sticker_packs);
+        let options = self.options.messages;
+        let Some(prefix) = options.pack_prefix else {
+            for pack in &packs {
+                self.warn(
+                    pack,
+                    "only an extension for Messages has stickers, also in Xcode: left out",
+                );
+            }
+            return Ok(());
+        };
+        let mut packs = packs.into_iter();
+        let Some(folder) = packs.next() else {
+            return Ok(());
+        };
+        for other in packs {
+            let first = folder.display();
+            let message =
+                format!("an extension has one sticker pack, and {first} is first: left out");
+            self.warn(&other, &message);
+        }
+        if prefix.is_empty() {
+            return Err(format!(
+                "{}: ASSETCATALOG_COMPILER_STICKER_PACK_IDENTIFIER_PREFIX is empty, and the \
+                 identifier of the sticker pack starts with it",
+                folder.display()
+            ));
+        }
+        let pack = stickers::compile(&folder, prefix, options.strings)?;
+        for (set, message) in pack.warnings {
+            self.warn(&set, &message);
+        }
+        self.out.loose.extend(pack.loose);
+        self.out.drawn.extend(pack.made);
+        self.out.sticker_pack = Some(pack.folder);
+        Ok(())
     }
 
     /// Compile the set that is the app's icon. As with `actool`, there is none without its name.
@@ -1372,7 +1543,7 @@ fn suffix(scale: u16) -> &'static str {
     }
 }
 
-fn extension(path: &Path) -> &str {
+pub(super) fn extension(path: &Path) -> &str {
     path.extension()
         .and_then(|extension| extension.to_str())
         .unwrap_or("png")
@@ -1628,7 +1799,7 @@ fn encode_image(
     )))
 }
 
-fn decode(bytes: &[u8]) -> Result<png::Png, String> {
+pub(super) fn decode(bytes: &[u8]) -> Result<png::Png, String> {
     if !bytes.starts_with(png::SIGNATURE) {
         return Err("only PNG, JPEG, HEIC, PDF and SVG images are supported".to_string());
     }
@@ -1696,6 +1867,19 @@ fn encode_icon(name: &str, entries: &[Entry<'_>]) -> Result<(Renditions, Vec<Str
         });
     }
     Ok((icon_renditions(name, images), warnings))
+}
+
+/// The picture of an extension for the App Store, which is there as an image.
+fn encode_store_icon(entry: &Entry<'_>) -> Result<Renditions, String> {
+    let named = |error: String| format!("{}: {error}", entry.file);
+    let bytes = fs::read(&entry.path).map_err(|error| named(error.to_string()))?;
+    let intent = Intent::Original;
+    let image = encode_image(entry, bytes, intent, Origin::default(), false).map_err(named)?;
+    let chunk = match image {
+        Image::Picture(picture) => picture.chunk(),
+        Image::File(chunk) => chunk,
+    };
+    Ok(vec![(entry.variant, chunk)])
 }
 
 /// Each image, filed under the place of its size among all of them, and for each device a
@@ -1794,6 +1978,11 @@ mod tests {
         icon_files: IconFiles::HomeScreen,
         minimum_os: None,
         in_car: &[],
+        messages: stickers::Options {
+            has_icon: false,
+            pack_prefix: None,
+            strings: &[],
+        },
     };
 
     fn compile_one(catalog: &Path, options: Options<'_>) -> Compiled {
@@ -2573,6 +2762,71 @@ mod tests {
                 "Again/Twice.colorset: two colours are for the same case: one is left out",
             ]
         );
+    }
+
+    #[test]
+    fn what_an_extension_for_messages_does_not_get_is_named() {
+        let catalog = catalog("messages");
+        // The pictures are squares, which only the third entry has to be. It is for another icon.
+        let icon = r#"{"images":[
+             {"filename":"a.png","idiom":"iphone","size":"60x45","scale":"2x"},
+             {"filename":"b.png","idiom":"iphone","size":"67x50","scale":"2x"},
+             {"filename":"c.png","idiom":"iphone","size":"29x29","scale":"2x"},
+             {"filename":"icon.png","idiom":"universal","platform":"ios","size":"27x20","scale":"2x"},
+             {"filename":"icon.png","idiom":"universal","platform":"ios","size":"27x20","scale":"2x"}]}"#;
+        add(
+            &catalog,
+            "Icon.stickersiconset",
+            icon,
+            &["a.png", "b.png", "c.png"],
+        );
+        let example = "HelloStickers/Stickers/Stickers.xcassets/iMessage App Icon.stickersiconset";
+        let example = crate::test_fixtures::fixture(example).join("icon-27x20@2x.png");
+        fs::copy(example, catalog.join("Icon.stickersiconset/icon.png")).unwrap();
+        add(&catalog, "Old.stickersiconset", "{}", &[]);
+        add(&catalog, "Pear.stickerpack", "{}", &[]);
+        add(&catalog, "Fig.stickerpack", "{}", &[]);
+        let options = Options {
+            app_icon: Some("Icon"),
+            messages: stickers::Options {
+                has_icon: true,
+                pack_prefix: Some("com.example."),
+                strings: &[],
+            },
+            ..ICON
+        };
+        let compiled = compile_one(&catalog, options);
+        assert_eq!(loose(&compiled), ["Icon27x20@2x.png"]);
+        assert_eq!(compiled.sticker_pack.as_deref(), Some("Fig.stickerpack"));
+        let first = catalog.join("Fig.stickerpack");
+        let second_pack = format!(
+            "Pear.stickerpack: an extension has one sticker pack, and {} is first: left out",
+            first.display()
+        );
+        let all = warnings(&compiled);
+        let (last, icons) = all.split_last().unwrap();
+        assert!(second_pack.ends_with(last), "{last}");
+        assert_eq!(
+            icons,
+            [
+                "Old.stickersiconset: this is not the icon of the target: left out",
+                "Icon.stickersiconset: a.png is 120x120 but should be 120x90: left out",
+                "Icon.stickersiconset: the icon of an extension has no place for b.png: left out",
+                "Icon.stickersiconset: icon.png is for the same case as another image: left out",
+            ]
+        );
+
+        // An app has none of them.
+        let compiled = compile_one(&catalog, Options::default());
+        assert!(compiled.loose.is_empty() && compiled.sticker_pack.is_none());
+        assert_eq!(compiled.warnings.len(), 4);
+
+        let missing = Options {
+            app_icon: Some("Other"),
+            ..options
+        };
+        let error = compile(std::slice::from_ref(&catalog), missing).unwrap_err();
+        assert_eq!(error, "no icon set is called `Other`");
     }
 
     /// Two colours, for each combination of what a colour can depend on.
