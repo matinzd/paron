@@ -1,0 +1,6592 @@
+{
+ "sourceLanguage": "en",
+ "strings": {
+  "text 000": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$(owner)@ packed %2$(boxName)@ with %#@cupCount@ and %#@plateCount@."
+     },
+     "substitutions": {
+      "cupCount": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg of the cups"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg of the cups"
+          }
+         }
+        }
+       }
+      },
+      "plateCount": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg plate"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg plates"
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$(owner)@ hat %2$(boxName)@ gepackt, mit %#@cupCount@ und %#@plateCount@."
+     },
+     "substitutions": {
+      "cupCount": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "allen Tassen"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "allen Tassen"
+          }
+         }
+        }
+       }
+      },
+      "plateCount": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 Teller"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%ld Tellern"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 001": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$(a)@ %2$(b)@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 002": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$(a)@ %2$(b)@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%ld n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 003": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$(a)@ %2$(b)@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%lld n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 004": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$(a)@ %2$(b)@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%1$ld n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 005": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$(a)@ %2$(b)@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%1$@ n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 006": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$(a)@ %2$(b)@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%4$ld n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 007": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$(a)@ %2$(b)@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%3$ld n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 008": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$(a)@ %2$(b)@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%5$ld n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 009": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$(a)@ %2$(b)@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%@ n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 010": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$(a)@ %2$(b)@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%2$ld n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 011": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$(a)@ %2$(b)@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%lf n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 012": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$(a)@ %2$(b)@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%(q)ld n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 013": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$(a)@ %2$(b)@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%4$(q)ld n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 014": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$(a)@ %2$(b)@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%ld %ld n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 015": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$(a)@ %2$(b)@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%ld %@ n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 016": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$(a)@ %2$(b)@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg %ld"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 017": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$(a)@ %2$(b)@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg %@"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 018": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$(a)@ %2$(b)@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg %5$@"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 019": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$@ %2$@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 020": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$@ %2$@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%ld n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 021": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$@ %2$@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%lld n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 022": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$@ %2$@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%1$ld n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 023": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$@ %2$@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%1$@ n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 024": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$@ %2$@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%4$ld n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 025": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$@ %2$@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%3$ld n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 026": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$@ %2$@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%5$ld n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 027": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$@ %2$@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%@ n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 028": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$@ %2$@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%2$ld n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 029": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$@ %2$@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%lf n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 030": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$@ %2$@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%(q)ld n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 031": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$@ %2$@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%4$(q)ld n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 032": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$@ %2$@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%ld %ld n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 033": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$@ %2$@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%ld %@ n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 034": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$@ %2$@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg %ld"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 035": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$@ %2$@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg %@"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 036": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$@ %2$@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg f"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 4,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg %5$@"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 037": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 1,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%ld n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 038": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 1,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%lld n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 039": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 1,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%@ n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 040": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 1,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg %@"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 041": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 1,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg %ld"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 042": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 1,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%2$@ n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 043": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 1,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%1$@ n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 044": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 1,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%lf"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 045": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%ld n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 046": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%lld n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 047": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%@ n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 048": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg %@"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 049": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg %ld"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 050": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%2$@ n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 051": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%1$@ n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 052": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%lf"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 053": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@ %@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%ld n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 054": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@ %@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%lld n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 055": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@ %@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%@ n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 056": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@ %@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg %@"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 057": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@ %@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg %ld"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 058": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@ %@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%2$@ n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 059": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@ %@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%1$@ n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 060": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@ %@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%lf"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 061": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%@ %#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 2,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%ld n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 062": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%@ %#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 2,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%lld n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 063": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%@ %#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 2,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%@ n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 064": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%@ %#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 2,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg %@"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 065": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%@ %#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 2,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg %ld"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 066": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%@ %#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 2,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%2$@ n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 067": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%@ %#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 2,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%1$@ n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 068": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%@ %#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 2,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%lf"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 069": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%@ %#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%ld n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 070": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%@ %#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%lld n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 071": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%@ %#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%@ n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 072": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%@ %#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg %@"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 073": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%@ %#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg %ld"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 074": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%@ %#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%2$@ n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 075": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%@ %#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%1$@ n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 076": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%@ %#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "1 n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%lf"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 077": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "none"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lf",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 078": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "none"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lf",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 079": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "none"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lf",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%ld n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 080": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "none"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lf",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%ld %arg"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 081": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "none"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lf",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg %ld"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 082": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lf",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 083": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lf",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 084": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lf",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%2$ld"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 085": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lf",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%@"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 086": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "none"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 1,
+       "formatSpecifier": "lf",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 087": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "none"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 1,
+       "formatSpecifier": "lf",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%ld"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 088": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 1,
+       "formatSpecifier": "lf",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 089": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 1,
+       "formatSpecifier": "lf",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%ld"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 090": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@ %1$@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 1,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 091": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$@ %#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 1,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 092": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%(q)@ %#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 1,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 093": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@ %1$(q)@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 094": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%2$#@x@ %(q)@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 095": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%2$#@x@ %(q)@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 096": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%2$#@x@ %(q)@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%ld"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 097": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@ %2$#@x@ %(q)@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 098": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%2$#@x@ %#@x@ %(q)@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 3,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 099": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%2$#@x@ %3$#@x@ %(q)@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 100": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 1,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 1,
+       "formatSpecifier": "ld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 101": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@ %#@y@"
+     },
+     "substitutions": {
+      "y": {
+       "argNum": 1,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      },
+      "x": {
+       "argNum": 1,
+       "formatSpecifier": "ld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 102": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 1,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%2$@"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 2,
+       "formatSpecifier": "ld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 103": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 1,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 2,
+       "formatSpecifier": "ld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%1$@"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 104": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 1,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 2,
+       "formatSpecifier": "ld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%1$lld"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 105": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 1,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 2,
+       "formatSpecifier": "ld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%1$(x)lld"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 106": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 1,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%2$ld"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 2,
+       "formatSpecifier": "ld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 107": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "argNum": 1,
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%3$ld"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "argNum": 2,
+       "formatSpecifier": "ld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%3$@"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 108": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@ %(q)@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%2$@"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 109": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@ %(q)@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%2$(r)@"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 110": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@ %2$@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%2$(r)@"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 111": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%2$#@x@ %1$#@y@"
+     },
+     "substitutions": {
+      "y": {
+       "formatSpecifier": "ld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": " n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%@ n"
+          }
+         }
+        }
+       }
+      },
+      "x": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%(q)@ %@ n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%3$lld n"
+          }
+         }
+        }
+       },
+       "argNum": 3
+      }
+     }
+    }
+   }
+  },
+  "text 112": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@ %#@z@ %#@y@"
+     },
+     "substitutions": {
+      "y": {
+       "formatSpecifier": "ld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": " n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": " n"
+          }
+         }
+        }
+       },
+       "argNum": 1
+      },
+      "x": {
+       "formatSpecifier": "lf",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": " n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%2$(q)@ n"
+          }
+         }
+        }
+       }
+      },
+      "z": {
+       "formatSpecifier": "lf",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": " n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%(q)arg n"
+          }
+         }
+        }
+       },
+       "argNum": 4
+      }
+     }
+    }
+   }
+  },
+  "text 113": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$#@x@ %#@z@"
+     },
+     "substitutions": {
+      "z": {
+       "formatSpecifier": "@",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": " n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%(r)lld n"
+          }
+         }
+        }
+       },
+       "argNum": 4
+      },
+      "x": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%ld n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%2$ld n"
+          }
+         }
+        }
+       },
+       "argNum": 1
+      },
+      "y": {
+       "formatSpecifier": "@",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%(r)lld n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg %arg n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 114": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@ %ld"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "@",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": " n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%1$@ n"
+          }
+         }
+        }
+       },
+       "argNum": 1
+      }
+     }
+    }
+   }
+  },
+  "text 115": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lf",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%(r)lld n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%(q)arg n"
+          }
+         }
+        }
+       },
+       "argNum": 1
+      }
+     }
+    }
+   }
+  },
+  "text 116": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@y@ %2$(b)ld %ld %#@z@"
+     },
+     "substitutions": {
+      "z": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": " n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": " n"
+          }
+         }
+        }
+       },
+       "argNum": 1
+      },
+      "y": {
+       "formatSpecifier": "@",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%ld n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%2$ld n"
+          }
+         }
+        }
+       },
+       "argNum": 4
+      }
+     }
+    }
+   }
+  },
+  "text 117": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@z@ %(q)@ %(q)@ %#@x@ %#@y@"
+     },
+     "substitutions": {
+      "z": {
+       "formatSpecifier": "lf",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%(q)arg n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%(q)@ %2$@ n"
+          }
+         }
+        }
+       },
+       "argNum": 3
+      },
+      "y": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%ld n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%lld n"
+          }
+         }
+        }
+       },
+       "argNum": 1
+      },
+      "x": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%d %arg n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg %ld n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 118": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@y@ %@"
+     },
+     "substitutions": {
+      "y": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%2$(q)@ n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 119": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "word %4$#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "@",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": " n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": " n"
+          }
+         }
+        }
+       },
+       "argNum": 2
+      }
+     }
+    }
+   }
+  },
+  "text 120": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%3$#@z@"
+     },
+     "substitutions": {
+      "z": {
+       "formatSpecifier": "lf",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": " n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": " n"
+          }
+         }
+        }
+       },
+       "argNum": 4
+      }
+     }
+    }
+   }
+  },
+  "text 121": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@ %#@z@ %#@y@ %1$(a)@"
+     },
+     "substitutions": {
+      "z": {
+       "formatSpecifier": "@",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": " n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%2$ld n"
+          }
+         }
+        }
+       }
+      },
+      "x": {
+       "formatSpecifier": "ld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%(r)lld n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%(q)arg n"
+          }
+         }
+        }
+       },
+       "argNum": 2
+      },
+      "y": {
+       "formatSpecifier": "ld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%1$@ n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%4$@ n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 122": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@y@ %3$@ %#@z@ %ld"
+     },
+     "substitutions": {
+      "z": {
+       "formatSpecifier": "ld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%(r)lld %(r)lld n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%(q)arg %(r)lld n"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%d n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%1$arg n"
+          }
+         }
+        }
+       },
+       "argNum": 4
+      }
+     }
+    }
+   }
+  },
+  "text 123": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@y@ %3$@ %@"
+     },
+     "substitutions": {
+      "y": {
+       "formatSpecifier": "ld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%(q)arg n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg n"
+          }
+         }
+        }
+       },
+       "argNum": 4
+      }
+     }
+    }
+   }
+  },
+  "text 124": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@z@ %3$#@y@"
+     },
+     "substitutions": {
+      "y": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%2$ld n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%4$@ n"
+          }
+         }
+        }
+       }
+      },
+      "z": {
+       "formatSpecifier": "ld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%@ n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%(r)lld n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 125": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@z@ %#@x@"
+     },
+     "substitutions": {
+      "z": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%(r)lld %arg n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": " n"
+          }
+         }
+        }
+       },
+       "argNum": 3
+      },
+      "x": {
+       "formatSpecifier": "@",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%2$@ n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%d n"
+          }
+         }
+        }
+       },
+       "argNum": 2
+      }
+     }
+    }
+   }
+  },
+  "text 126": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%3$@ %#@y@ %#@z@ %2$@"
+     },
+     "substitutions": {
+      "y": {
+       "formatSpecifier": "lf",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg %(q)arg n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%4$@ n"
+          }
+         }
+        }
+       }
+      },
+      "x": {
+       "formatSpecifier": "@",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%ld n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%1$arg %2$(q)@ n"
+          }
+         }
+        }
+       }
+      },
+      "z": {
+       "formatSpecifier": "@",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%2$(q)@ %ld n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%@ n"
+          }
+         }
+        }
+       },
+       "argNum": 4
+      }
+     }
+    }
+   }
+  },
+  "text 127": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@y@ %3$@"
+     },
+     "substitutions": {
+      "y": {
+       "formatSpecifier": "@",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%3$lld n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg n"
+          }
+         }
+        }
+       },
+       "argNum": 2
+      }
+     }
+    }
+   }
+  },
+  "text 128": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@y@ %#@z@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "ld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%ld n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%1$arg n"
+          }
+         }
+        }
+       },
+       "argNum": 4
+      },
+      "y": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%1$arg n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%lld n"
+          }
+         }
+        }
+       },
+       "argNum": 1
+      },
+      "z": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%1$arg n"
+          }
+         }
+        }
+       },
+       "argNum": 4
+      }
+     }
+    }
+   }
+  },
+  "text 129": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%@ %#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "ld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%@ n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": " n"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "formatSpecifier": "lf",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%2$ld n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": " n"
+          }
+         }
+        }
+       }
+      },
+      "z": {
+       "formatSpecifier": "ld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%2$@ %arg n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%2$ld n"
+          }
+         }
+        }
+       },
+       "argNum": 2
+      }
+     }
+    }
+   }
+  },
+  "text 130": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%4$#@z@ %#@y@"
+     },
+     "substitutions": {
+      "y": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%(q)@ n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%(q)@ n"
+          }
+         }
+        }
+       },
+       "argNum": 3
+      },
+      "z": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%2$ld n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%2$(q)@ n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 131": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%3$@ %#@x@ %#@y@ %#@z@"
+     },
+     "substitutions": {
+      "y": {
+       "formatSpecifier": "@",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": " n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%(q)arg n"
+          }
+         }
+        }
+       },
+       "argNum": 4
+      },
+      "z": {
+       "formatSpecifier": "@",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%(q)@ n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": " n"
+          }
+         }
+        }
+       },
+       "argNum": 1
+      },
+      "x": {
+       "formatSpecifier": "lf",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%(q)@ n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%ld n"
+          }
+         }
+        }
+       },
+       "argNum": 2
+      }
+     }
+    }
+   }
+  },
+  "text 132": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$#@y@ %1$(a)@ %#@z@ %#@x@"
+     },
+     "substitutions": {
+      "z": {
+       "formatSpecifier": "@",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": " n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%2$(q)@ n"
+          }
+         }
+        }
+       },
+       "argNum": 3
+      },
+      "y": {
+       "formatSpecifier": "ld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": " n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": " n"
+          }
+         }
+        }
+       },
+       "argNum": 1
+      },
+      "x": {
+       "formatSpecifier": "lf",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%ld %2$ld n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%ld n"
+          }
+         }
+        }
+       },
+       "argNum": 4
+      }
+     }
+    }
+   }
+  },
+  "text 133": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%3$#@y@ %(q)@"
+     },
+     "substitutions": {
+      "y": {
+       "formatSpecifier": "ld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": " n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%2$@ n"
+          }
+         }
+        }
+       },
+       "argNum": 2
+      }
+     }
+    }
+   }
+  },
+  "text 134": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$(a)@ %#@y@"
+     },
+     "substitutions": {
+      "y": {
+       "formatSpecifier": "lf",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%2$ld n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%d n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 135": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@z@ %3$@ %#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%1$@ %(q)@ n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%2$ld %arg n"
+          }
+         }
+        }
+       },
+       "argNum": 3
+      },
+      "z": {
+       "formatSpecifier": "@",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%3$lld %(q)@ n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg %(r)lld n"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "formatSpecifier": "lf",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%(r)lld n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg n"
+          }
+         }
+        }
+       },
+       "argNum": 1
+      }
+     }
+    }
+   }
+  },
+  "text 136": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@ %(q)@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%d n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%3$lld n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 137": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@y@ %#@z@ %#@x@"
+     },
+     "substitutions": {
+      "y": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%d n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%lld n"
+          }
+         }
+        }
+       }
+      },
+      "z": {
+       "formatSpecifier": "@",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": " n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%(q)arg n"
+          }
+         }
+        }
+       },
+       "argNum": 3
+      },
+      "x": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%(q)@ n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": " n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 138": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@y@ %#@x@ %#@z@"
+     },
+     "substitutions": {
+      "z": {
+       "formatSpecifier": "@",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": " n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%2$ld n"
+          }
+         }
+        }
+       }
+      },
+      "y": {
+       "formatSpecifier": "@",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": " n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%1$@ %lld n"
+          }
+         }
+        }
+       },
+       "argNum": 4
+      },
+      "x": {
+       "formatSpecifier": "ld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%ld %2$@ n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%(r)lld n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 139": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@x@ %#@y@"
+     },
+     "substitutions": {
+      "y": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%ld n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": " n"
+          }
+         }
+        }
+       },
+       "argNum": 4
+      },
+      "x": {
+       "formatSpecifier": "@",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": " n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%2$(q)@ %1$@ n"
+          }
+         }
+        }
+       },
+       "argNum": 2
+      }
+     }
+    }
+   }
+  },
+  "text 140": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%1$@ %1$@ %#@z@ %#@y@"
+     },
+     "substitutions": {
+      "z": {
+       "formatSpecifier": "lf",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%4$@ n"
+          }
+         }
+        }
+       },
+       "argNum": 3
+      },
+      "y": {
+       "formatSpecifier": "lf",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg n"
+          }
+         }
+        }
+       },
+       "argNum": 3
+      }
+     }
+    }
+   }
+  },
+  "text 141": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%2$#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "ld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%lf n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg n"
+          }
+         }
+        }
+       },
+       "argNum": 1
+      }
+     }
+    }
+   }
+  },
+  "text 142": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@z@"
+     },
+     "substitutions": {
+      "z": {
+       "formatSpecifier": "lf",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": " n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 143": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%2$#@y@"
+     },
+     "substitutions": {
+      "y": {
+       "formatSpecifier": "ld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%1$arg n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 144": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%(q)@ %#@x@ %#@z@ %2$#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "lf",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%(q)@ n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%(q)arg n"
+          }
+         }
+        }
+       },
+       "argNum": 2
+      },
+      "z": {
+       "formatSpecifier": "@",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%2$ld n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%1$arg n"
+          }
+         }
+        }
+       },
+       "argNum": 3
+      },
+      "y": {
+       "formatSpecifier": "@",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%1$arg n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%(q)arg %3$lld n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 145": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%2$@ %#@x@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "@",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%(q)arg %arg n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%@ n"
+          }
+         }
+        }
+       },
+       "argNum": 2
+      }
+     }
+    }
+   }
+  },
+  "text 146": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%(q)@ %4$#@y@"
+     },
+     "substitutions": {
+      "y": {
+       "formatSpecifier": "lf",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%lld n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%2$(q)@ n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 147": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%@"
+     },
+     "substitutions": {
+      "z": {
+       "formatSpecifier": "lf",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%d n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%2$@ n"
+          }
+         }
+        }
+       },
+       "argNum": 2
+      }
+     }
+    }
+   }
+  },
+  "text 148": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@y@ %#@z@"
+     },
+     "substitutions": {
+      "z": {
+       "formatSpecifier": "lf",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%lld n"
+          }
+         }
+        }
+       },
+       "argNum": 3
+      },
+      "y": {
+       "formatSpecifier": "@",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%d n"
+          }
+         }
+        }
+       },
+       "argNum": 1
+      }
+     }
+    }
+   }
+  },
+  "text 149": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "%#@z@ %ld"
+     },
+     "substitutions": {
+      "z": {
+       "formatSpecifier": "ld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%(q)arg n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%3$lld n"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "text 150": {
+   "extractionState": "manual",
+   "localizations": {
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "word %#@x@ %1$#@y@"
+     },
+     "substitutions": {
+      "x": {
+       "formatSpecifier": "ld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": " n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%arg n"
+          }
+         }
+        }
+       },
+       "argNum": 2
+      },
+      "y": {
+       "formatSpecifier": "lld",
+       "variations": {
+        "plural": {
+         "one": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%(r)lld n"
+          }
+         },
+         "other": {
+          "stringUnit": {
+           "state": "translated",
+           "value": "%d %2$ld n"
+          }
+         }
+        }
+       },
+       "argNum": 4
+      }
+     }
+    }
+   }
+  }
+ },
+ "version": "1.0"
+}

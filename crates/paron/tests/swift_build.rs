@@ -480,6 +480,22 @@ fn a_build_makes_nothing_for_an_editor() {
     std::fs::remove_dir_all(&out).unwrap();
 }
 
+/// The Yoga of React Native stops at each warning. C++ does not use modules, and clang once warned
+/// about the folder for them.
+#[test]
+fn cxx_builds_when_each_warning_is_an_error() {
+    if !is_ready() {
+        return;
+    }
+    let out = temporary("cxx_warnings");
+    let output = build_command(&fixtures().join("HelloCxx"), "HelloCxx", &out)
+        .args(["CLANG_ENABLE_MODULES=YES", "OTHER_CFLAGS=-Werror"])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    std::fs::remove_dir_all(&out).unwrap();
+}
+
 /// A build of the target of the fixture, with a script in the place of Swift Build.
 #[cfg(unix)]
 fn build_with(script: &str, folder: &Path) -> Command {

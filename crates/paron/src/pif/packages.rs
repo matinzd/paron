@@ -5,6 +5,7 @@
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -82,29 +83,23 @@ impl Packages {
         projects.filter_map(|it| Some(it["signature"].as_str()?.to_string()))
     }
 
-    /// The target that makes the product `name` of a package. A project does not say which
-    /// package it is when that one is in the workspace.
+    /// The target that makes the product `name` of a package. As in Xcode, it does not matter which
+    /// package the project names for it. But when more than one has such a product, Xcode takes one
+    /// of them by chance, and paron takes the named one.
     pub(super) fn product(&self, name: &str, package: Option<&str>) -> Result<String, String> {
         let end = format!("_{name}.{name}");
         let guids = self.objects.iter().filter_map(|it| {
             let guid = it["contents"]["guid"].as_str()?;
-            let found = guid
+            let package = guid
                 .strip_prefix("PACKAGE-PRODUCT:")?
                 .strip_suffix(end.as_str())?;
-            package
-                .is_none_or(|it| it == found)
-                .then(|| guid.to_string())
+            Some((package, guid))
         });
-        let found: Vec<String> = guids.collect();
-        match found.as_slice() {
-            [guid] => Ok(guid.clone()),
-            [] => {
-                let place = package.map_or_else(
-                    || "no package has".to_string(),
-                    |it| format!("the package {it} does not have"),
-                );
-                Err(format!("{place} the product {name}"))
-            }
+        let found: Vec<_> = guids.collect();
+        let named = found.iter().find(|(it, _)| Some(*it) == package);
+        match (named, found.as_slice()) {
+            (Some((_, guid)), _) | (None, [(_, guid)]) => Ok(guid.to_string()),
+            (None, []) => Err(format!("no package has the product {name}")),
             _ => Err(format!("more than one package has the product {name}")),
         }
     }
@@ -123,13 +118,13 @@ fn local_folder(reference: &PbxObject, directory: &Path) -> Result<PathBuf, Stri
     fs::canonicalize(&folder).map_err(|error| format!("{}: {error}", folder.display()))
 }
 
-/// The name of the package that a project refers to.
-pub(super) fn identity_of(reference: &PbxObject, directory: &Path) -> Result<String, String> {
+/// The name of the package that a project refers to, unless its folder is missing.
+pub(super) fn identity_of(reference: &PbxObject, directory: &Path) -> Option<String> {
     if reference.isa == "XCLocalSwiftPackageReference" {
-        let folder = local_folder(reference, directory)?;
-        return Ok(identity(&folder.to_string_lossy()));
+        let folder = local_folder(reference, directory).ok()?;
+        return Some(identity(&folder.to_string_lossy()));
     }
-    Ok(identity(&text(reference, "repositoryURL")))
+    Some(identity(&text(reference, "repositoryURL")))
 }
 
 fn refuse_traits(reference: &PbxObject, package: &str) -> Result<(), String> {
@@ -206,11 +201,15 @@ pub(super) fn manifest(members: &[Member], folders: &[PathBuf]) -> Result<String
     for member in members {
         local.extend(folders_in(member));
         let project = &member.project;
-        for reference in project.objects_of_type("XCLocalSwiftPackageReference") {
-            refuse_traits(reference, &text(reference, "relativePath"))?;
-            local.push(local_folder(reference, &member.directory())?);
-        }
-        for reference in project.objects_of_type("XCRemoteSwiftPackageReference") {
+        // A project can still have a reference that it does not list any more. Xcode ignores it.
+        let listed = project.project().map(|it| it.ids("packageReferences"));
+        let listed = listed.into_iter().flatten();
+        for reference in listed.filter_map(|it| project.object(it)) {
+            if reference.isa == "XCLocalSwiftPackageReference" {
+                refuse_traits(reference, &text(reference, "relativePath"))?;
+                local.push(local_folder(reference, &member.directory())?);
+                continue;
+            }
             let url = text(reference, "repositoryURL");
             let line = format!(".package(url: {url:?}, {})", requirement(reference)?);
             let first = all.entry(identity(&url)).or_insert_with(|| line.clone());
@@ -270,7 +269,14 @@ pub(super) fn read(
     if resolved.is_file() {
         fs::copy(resolved, root.join("Package.resolved")).map_err(failed)?;
     }
-    let output = Command::new("swift")
+    let mut swift = Command::new("swift");
+    // On a Mac, a manifest gets the right answers without it.
+    if !cfg!(target_os = "macos") {
+        let compiler = compiler_for_manifests(&place)
+            .map_err(|error| format!("{}: {error}", place.display()))?;
+        swift.env("SWIFT_EXEC_MANIFEST", compiler);
+    }
+    let output = swift
         .args(["package", "--package-path"])
         .arg(&root)
         .arg("--scratch-path")
@@ -295,9 +301,68 @@ pub(super) fn read(
     Ok(packages)
 }
 
+/// Write the compiler that gives a manifest the answers of a Mac into `folder`.
+fn compiler_for_manifests(folder: &Path) -> std::io::Result<PathBuf> {
+    // The package manager keeps what a manifest says until a variable has another value, and the
+    // path of the compiler is one. So a new paron asks again.
+    let name = concat!("swiftc-for-manifests-", env!("CARGO_PKG_VERSION"));
+    let compiler = folder.join(name);
+    fs::write(&compiler, include_str!("swiftc-for-manifests.sh"))?;
+    fs::set_permissions(&compiler, fs::Permissions::from_mode(0o755))?;
+    Ok(compiler)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_manifest_gets_the_answers_of_a_mac() {
+        // The first line is from Kanna.
+        let manifest = "\
+#if swift(>=5.3) && !os(Linux)
+let dependencies: [Target.Dependency] = []
+#elseif os(macOS) || os( OSX )
+  #if os(iOS) || os(Linux)
+import Darwin.C
+#elseif canImport(Darwin) || canImport(Glibc) || canImport(AppKit)
+import Darwin
+let text = \"os(Linux)\"
+";
+        let expected = "\
+#if swift(>=5.3) && !false
+let dependencies: [Target.Dependency] = []
+#elseif true || true
+  #if false || false
+import Glibc
+#elseif true || false || canImport(AppKit)
+import Glibc
+let text = \"os(Linux)\"
+";
+        let folder = std::env::temp_dir().join("paron_manifest_answers");
+        fs::create_dir_all(&folder).unwrap();
+        let file = folder.join("manifest.swift");
+        fs::write(&file, manifest).unwrap();
+        // As the package manager writes it.
+        let path = file.display().to_string().replace('/', "\\/");
+        let overlay = format!(
+            r#"{{"version":0,"roots":[{{"external-contents":"{path}","name":"a","type":"file"}}]}}"#
+        );
+        fs::write(folder.join("vfs.yaml"), overlay).unwrap();
+        // In the place of the real compiler.
+        fs::write(folder.join("swiftc"), "#!/bin/sh\necho \"$@\"\n").unwrap();
+        fs::set_permissions(folder.join("swiftc"), fs::Permissions::from_mode(0o755)).unwrap();
+        let output = Command::new(compiler_for_manifests(&folder).unwrap())
+            .current_dir(&folder)
+            .args(["-vfsoverlay", "vfs.yaml", "-o", "a program"])
+            .env("PATH", format!("{}:/usr/bin:/bin", folder.display()))
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        assert_eq!(output.stdout, b"-vfsoverlay vfs.yaml -o a program\n");
+        assert_eq!(fs::read_to_string(&file).unwrap(), expected);
+        fs::remove_dir_all(&folder).unwrap();
+    }
     use crate::pbxproj::PbxProject;
 
     #[test]
@@ -317,17 +382,22 @@ mod tests {
             "{kind = revision; revision = abc; }",
         ];
         let mut objects = String::new();
+        let mut listed = "L, Z, N".to_string();
         for (index, rule) in rules.iter().enumerate() {
+            listed = format!("R{index}, {listed}");
             objects += &format!(
                 "R{index} = {{isa = XCRemoteSwiftPackageReference; \
                  repositoryURL = \"https://example.com/p{index}.git\"; requirement = {rule}; }};"
             );
         }
         let text = format!(
-            "{{ objects = {{ P = {{isa = PBXProject; mainGroup = G; }}; {objects}
+            "{{ objects = {{ P = {{isa = PBXProject; mainGroup = G; packageReferences = ({listed}); }};
+             {objects}
              G = {{isa = PBXGroup; children = (F); sourceTree = \"<group>\"; }};
              F = {{isa = PBXFileReference; path = Near; sourceTree = \"<group>\"; }};
              L = {{isa = XCLocalSwiftPackageReference; relativePath = Own; }};
+             O1 = {{isa = XCLocalSwiftPackageReference; relativePath = Missing; }};
+             O2 = {{isa = XCRemoteSwiftPackageReference; repositoryURL = \"https://example.com/old\"; }};
              Z = {{isa = XCRemoteSwiftPackageReference; repositoryURL = \"https://example.com/P0\";
                  requirement = {{kind = branch; branch = second; }}; }};
              N = {{isa = XCRemoteSwiftPackageReference; repositoryURL = \"git@example.com:a/near.git\";
@@ -360,5 +430,34 @@ mod tests {
             .filter_map(|it| it.trim().strip_suffix(','))
             .collect();
         assert_eq!(found, expected);
+    }
+    #[test]
+    fn a_product_is_found_by_its_name_first() {
+        let object = |guid: &str| json!({"contents": {"guid": format!("PACKAGE-PRODUCT:{guid}")}});
+        let packages = Packages {
+            objects: ["a_One.One", "a_Two.Two", "b_Two.Two"].map(object).to_vec(),
+            ..Packages::default()
+        };
+        for (name, package, expected) in [
+            ("One", None, Ok("PACKAGE-PRODUCT:a_One.One")),
+            ("One", Some("a"), Ok("PACKAGE-PRODUCT:a_One.One")),
+            // The package that the project names is another one, or is not there any more.
+            ("One", Some("b"), Ok("PACKAGE-PRODUCT:a_One.One")),
+            ("Two", Some("b"), Ok("PACKAGE-PRODUCT:b_Two.Two")),
+            (
+                "Two",
+                Some("c"),
+                Err("more than one package has the product Two"),
+            ),
+            (
+                "Two",
+                None,
+                Err("more than one package has the product Two"),
+            ),
+            ("Three", Some("a"), Err("no package has the product Three")),
+        ] {
+            let found = packages.product(name, package);
+            assert_eq!(found.as_deref().map_err(String::as_str), expected);
+        }
     }
 }

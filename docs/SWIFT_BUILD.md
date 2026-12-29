@@ -261,7 +261,9 @@ These do not run, with a warning:
 `SwiftBuild/Packages` it writes the same targets, files and settings as Xcode, except a few that
 only the package manager has and the oldest tvOS. So `paron` only writes a package that depends on
 the ones of the project, and lets the package manager do the rest: get the packages, choose the
-versions and describe them. It takes the versions from the `Package.resolved` of the project.
+versions and describe them. It takes the versions from the `Package.resolved` of the project. As in
+Xcode, only the packages that the project lists count, and not an old entry that it still has. A
+target finds a product by its name, also when its entry names another package.
 
 Two apps from other people run in the simulator: HotProspects of
 [HackingWithSwift](https://github.com/twostraws/HackingWithSwift), which gets a package with
@@ -287,8 +289,10 @@ simulator, and also build for a device, where Apple's `codesign --verify --deep 
 * **Errors.** A wrong checksum stops the build, and so does an XCFramework without a part for the
   platform, with the message of Xcode.
 
-A manifest is a program, and it runs on Linux here. One that asks for the system
-(`#if os(Linux)`) can choose other targets than on a Mac.
+A manifest is a program for the computer that builds, so in Xcode `#if os(macOS)` is always true
+there, and so is `#if canImport(Darwin)`. `paron` gives it the same answers on Linux, and a package
+then has the same targets as in Xcode. `canImport` of another module, such as AppKit, still has the
+answer of Linux, because the manifest has to compile there.
 
 ## App Intents
 

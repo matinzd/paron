@@ -1,0 +1,5 @@
+Substitution 'a' was never referenced. To reference, use %#@a@ in some other string (en: some not used|==|substitutions.a)
+Substitution 'files' was never referenced. To reference, use %#@files@ in some other string (en: not used by one that is not used|==|substitutions.files)
+Substitution 'files' was never referenced. To reference, use %#@files@ in some other string (en: not used|==|substitutions.files)
+Substitution 'folders' was never referenced. To reference, use %#@folders@ in some other string (en: not used by one that is not used|==|substitutions.folders)
+Substitution 'folders' was never referenced. To reference, use %#@folders@ in some other string (en: some not used|==|substitutions.folders)
