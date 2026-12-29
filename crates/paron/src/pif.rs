@@ -569,17 +569,12 @@ impl<'a> Writer<'a> {
 
     fn file(&self, file: &PbxObject, parent: &str) -> Value {
         let path = text(file, "path");
-        let recorded = file
-            .string("explicitFileType")
-            .or_else(|| file.string("lastKnownFileType"))
-            // CocoaPods writes this one, which Xcode does not know.
-            .filter(|it| it != "sourcecode.module");
         let mut value = json!({
             "guid": self.guid(&file.id),
             "type": "file",
             "path": path,
             "sourceTree": source_tree(file),
-            "fileType": recorded.unwrap_or_else(|| self.type_of(file, &path)),
+            "fileType": self.type_of(file, &path),
         });
         if parent == "variantGroup" {
             value["regionVariantName"] = json!(text(file, "name"));
@@ -605,8 +600,15 @@ impl<'a> Writer<'a> {
         self.compiled.borrow_mut().extend(compiled);
     }
 
-    /// The type of a file that the project gives none.
+    /// The type of a file: the one that the project gives it, or the one of its name and contents.
     fn type_of(&self, file: &PbxObject, path: &str) -> String {
+        let recorded = file
+            .string("explicitFileType")
+            .or_else(|| file.string("lastKnownFileType"));
+        // CocoaPods writes this one, which Xcode does not know.
+        if let Some(recorded) = recorded.filter(|it| it != "sourcecode.module") {
+            return recorded;
+        }
         let there = self.paths.get(&file.id).map(|it| on_disk(it));
         let there = there.as_deref();
         if let Some(name) = filetype::in_file(Path::new(path), there) {
@@ -763,6 +765,7 @@ impl<'a> Writer<'a> {
             value["passBuildSettingsInEnvironment"] = flag(passes);
             return Ok(value);
         }
+        let folder_types = folder_files.source_types;
         value["buildPhases"] = json!(self.phases(target, folder_files.phases)?);
         value["buildRules"] = json!(self.rules(target)?);
         if kind == "standard" {
@@ -776,6 +779,10 @@ impl<'a> Writer<'a> {
                 value["performanceTestsBaselinesPath"] = json!(project.join(baselines));
             }
             value["productTypeIdentifier"] = json!(kind);
+            if let Some(language) = main_language(&self.source_types(target, folder_types)?) {
+                let language = format!("Xcode.SourceCodeLanguage.{language}");
+                value["predominantSourceCodeLanguage"] = json!(language);
+            }
             // Not the name in the project file: Swift Build chooses `-lName` or a path by it.
             let scope = Scope {
                 project_dir: self.directory.clone(),
@@ -1041,6 +1048,26 @@ impl<'a> Writer<'a> {
         Ok(all)
     }
 
+    /// The type of each file that the target compiles.
+    fn source_types(
+        &self,
+        target: &PbxObject,
+        mut types: Vec<String>,
+    ) -> Result<Vec<String>, String> {
+        for phase in self.objects(target, "buildPhases")? {
+            if phase.isa != "PBXSourcesBuildPhase" {
+                continue;
+            }
+            for file in self.objects(phase, "files")? {
+                let reference = file.string("fileRef").and_then(|id| self.object(&id).ok());
+                if let Some(reference) = reference {
+                    types.push(self.type_of(reference, &text(reference, "path")));
+                }
+            }
+        }
+        Ok(types)
+    }
+
     /// A file of a phase, or nothing when the project has lost what it names.
     fn build_file(
         &self,
@@ -1220,6 +1247,9 @@ impl<'a> Writer<'a> {
                         all.search_paths.push(path);
                     }
                 }
+                if phase == "sources" {
+                    all.source_types.push(file.file_type);
+                }
                 seen.push(file.member);
                 all.phases.entry(phase).or_default().push(value);
             }
@@ -1232,8 +1262,33 @@ impl<'a> Writer<'a> {
 #[derive(Default)]
 struct FolderFiles {
     phases: BTreeMap<&'static str, Vec<Value>>,
+    /// The types of the files in the phase that compiles.
+    source_types: Vec<String>,
     /// A setting, and the folder that Xcode adds to it.
     search_paths: Vec<(&'static str, String)>,
+}
+
+/// What a type of file starts with, and its language. Of two languages with as many files, Xcode
+/// takes the first one here. It has no name for the language of an assembler file, which counts too.
+const LANGUAGES: &[(&str, Option<&str>)] = &[
+    ("sourcecode.asm", None),
+    ("sourcecode.c.c", Some("C")),
+    ("sourcecode.cpp.cpp", Some("C-Plus-Plus")),
+    ("sourcecode.javascript", Some("JavaScript")),
+    ("sourcecode.metal", Some("Metal")),
+    ("sourcecode.c.objc", Some("Objective-C")),
+    ("sourcecode.cpp.objcpp", Some("Objective-C-Plus-Plus")),
+    ("sourcecode.swift", Some("Swift")),
+];
+
+/// The language that most of the files have. Swift Build makes the code of an intent definition
+/// in it.
+fn main_language(types: &[String]) -> Option<&'static str> {
+    let count = |start: &str| types.iter().filter(|it| it.starts_with(start)).count();
+    let counts = LANGUAGES.iter().map(|&(start, name)| (count(start), name));
+    // The last one of the largest wins.
+    let (most, language) = counts.rev().max_by_key(|(count, _)| *count)?;
+    language.filter(|_| most > 0)
 }
 
 /// The folders with files for the previews. Swift Build stops when one is not there.
@@ -1484,7 +1539,7 @@ mod tests {
     ];
 
     /// What Xcode writes for its own use, and Swift Build builds without.
-    const FOR_XCODE: &[&str] = &["provisioningSourceData", "predominantSourceCodeLanguage"];
+    const FOR_XCODE: &[&str] = &["provisioningSourceData"];
 
     /// The projects of a list, by path, with their targets in the place of the signatures.
     fn projects(list: &Value) -> BTreeMap<String, Value> {
@@ -1936,6 +1991,35 @@ mod tests {
             described("intent_definition_folder", "resources", "", "codegen"),
             [vec!["public"], vec!["none"]]
         );
+    }
+
+    /// Recorded with `xcodebuild -dumpPIF` and a target for each list of files.
+    #[test]
+    fn the_main_language_is_the_one_of_xcode() {
+        for (files, language) in [
+            ("", None),
+            ("swift", Some("Swift")),
+            ("intentdefinition intentdefinition swift", Some("Swift")),
+            ("swift m", Some("Objective-C")),
+            ("m swift", Some("Objective-C")),
+            ("swift swift m", Some("Swift")),
+            ("swift c", Some("C")),
+            ("m c", Some("C")),
+            ("m mm", Some("Objective-C")),
+            ("cpp mm", Some("C-Plus-Plus")),
+            ("c cpp", Some("C")),
+            ("mm swift", Some("Objective-C-Plus-Plus")),
+            ("swift swift m mm cpp c", Some("Swift")),
+            ("mm mm m swift swift", Some("Objective-C-Plus-Plus")),
+            ("metal metal swift", Some("Metal")),
+            ("s swift", None),
+            ("m s s", None),
+        ] {
+            let types = files.split_whitespace();
+            let types = types.map(|it| filetype::type_of(&Path::new("a").with_extension(it)));
+            let types: Vec<String> = types.map(str::to_string).collect();
+            assert_eq!(main_language(&types), language, "{files}");
+        }
     }
 
     /// The path of each file in a group, from the folder of the project.
