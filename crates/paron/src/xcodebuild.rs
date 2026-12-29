@@ -181,6 +181,13 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
             "build" => action = Some(Action::Build),
             "clean" => action = Some(Action::Clean),
             "archive" => action = Some(Action::Archive),
+            // Linux has no sandbox for packages.
+            "-IDEPackageSupportDisableManifestSandbox=YES" => {}
+            "-IDEPackageSupportDisablePluginExecutionSandbox=YES" => {}
+            // Another preference of Xcode. Its `xcodebuild` takes each name, also an unknown one.
+            other if other.starts_with('-') && other.contains('=') => {
+                warnings.push(format!("the preference '{other}' does nothing"));
+            }
             other if other.starts_with('-') => {
                 return Err(Failure(format!("unsupported option '{other}'"), EXIT_USAGE));
             }
@@ -1455,6 +1462,26 @@ mod tests {
                 warnings: Vec::new(),
             }
         );
+    }
+
+    /// A script of Expo has the first two.
+    #[test]
+    fn a_preference_of_xcode_does_not_stop_the_build() {
+        let with = |option| parse(&args(&["-project", "App.xcodeproj", option]));
+        for option in [
+            "-IDEPackageSupportDisableManifestSandbox=YES",
+            "-IDEPackageSupportDisablePluginExecutionSandbox=YES",
+        ] {
+            assert!(with(option).unwrap().warnings.is_empty());
+        }
+        assert_eq!(
+            with("-IDEBuildingContinueBuildingAfterErrors=YES")
+                .unwrap()
+                .warnings,
+            ["the preference '-IDEBuildingContinueBuildingAfterErrors=YES' does nothing"]
+        );
+        let unknown = with("-IDEBuildingContinueBuildingAfterErrors").unwrap_err();
+        assert_eq!(unknown.1, EXIT_USAGE);
     }
 
     #[test]
