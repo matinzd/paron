@@ -83,6 +83,20 @@ fn a_script_without_an_sdk_gets_the_compiler_of_the_computer() {
     assert_eq!(variables.contains("SDKROOT="), on_a_mac, "{variables}");
 }
 
+/// The open compiler takes the first `ld` on the `PATH`, which is Paron's in a build.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_script_links_a_program_for_this_mac() {
+    let (bin, work) = tools("for_this_mac");
+    fs::write(work.join("a.c"), "int main(void) { return 0; }").unwrap();
+    let mut compile = Command::new(bin.join("xcrun"));
+    compile.args(["--sdk", "macosx", "cc", "a.c", "-o", "a", "-B"]);
+    // As in a build.
+    compile.arg(&bin).env("TOOLCHAINS", "paron.tools");
+    output(compile.current_dir(&work).env("SDKROOT", "/iPhoneOS.sdk"));
+    output(&mut Command::new(work.join("a")));
+}
+
 #[test]
 fn a_script_compiles_for_the_sdk_that_it_names() {
     let sdks = [

@@ -677,8 +677,18 @@ fn check_embedded(args: &[String]) -> Result<i32> {
 }
 
 /// `ld`: link with the linker of LLVM, or join object files into one with `-r`.
+///
+/// This is the first `ld` on the `PATH` of a script. So on a Mac, a compiler also calls it for a
+/// program for that Mac, which is for the linker of the system.
 fn link(args: &[String]) -> Result<i32> {
     let args = with_response_files(args)?;
+    let platform = args.windows(2).find(|it| it[0] == "-platform_version");
+    if cfg!(target_os = "macos") && platform.is_some_and(|it| it[1] == "macos") {
+        let mut linker = Command::new("/usr/bin/ld");
+        // In a build, the variable names Paron's tools, and this would find itself.
+        let status = linker.args(args).env_remove("TOOLCHAINS").status()?;
+        return Ok(status.code().unwrap_or(1));
+    }
     if args.iter().any(|arg| arg == "-r") {
         return join(&args);
     }
