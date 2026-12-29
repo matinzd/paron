@@ -257,9 +257,13 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     let other = sdk_of(request, !request.simulator);
     if other.is_none() {
         if let Some(program) = program_for_this_computer(&description.objects, &guids) {
+            let missing = match request.simulator {
+                true => "iphoneos",
+                false => "iphonesimulator",
+            };
             return Err(format!(
                 "a Swift package has a program for this computer, {program}. To build it, paron \
-                 needs both SDKs, iphoneos and iphonesimulator, and one is not installed"
+                 needs both SDKs, and {missing} is not installed (`paron sdk install`)"
             ));
         }
         settings.insert("SDKROOT".to_string(), name_of_sdk(request).to_string());
@@ -719,12 +723,16 @@ fn files_with(objects: &Value, wanted: impl Fn(&str) -> bool) -> Vec<(&Value, &s
     found
 }
 
-/// The name of a target of a package that is a program for the computer that builds.
+/// The name of a target of a package that is a program for the computer that builds. A plugin has the
+/// same type and nothing to build.
 fn program_for_this_computer<'a>(objects: &'a Value, guids: &[Value]) -> Option<&'a str> {
     let used = with_dependencies(objects, guids);
-    let program = used
-        .into_iter()
-        .find(|it| it["productTypeIdentifier"] == "com.apple.product-type.tool.host-build")?;
+    let program = used.into_iter().find(|it| {
+        it["productTypeIdentifier"] == "com.apple.product-type.tool.host-build"
+            && it["buildPhases"]
+                .as_array()
+                .is_some_and(|it| !it.is_empty())
+    })?;
     program["name"].as_str()
 }
 
@@ -1096,16 +1104,18 @@ mod tests {
 
     #[test]
     fn a_macro_is_a_program_for_this_computer() {
-        let target = |name: &str, kind: &str, dependency: &str| {
+        let target = |name: &str, kind: &str, phases: &[&str], dependency: &str| {
             json!({"type": "target", "contents": {"name": name, "guid": name,
                 "productTypeIdentifier": format!("com.apple.product-type.{kind}"),
-                "dependencies": [{"guid": dependency}]}})
+                "buildPhases": phases, "dependencies": [{"guid": dependency}]}})
         };
+        let code = &["sources"];
         let objects = json!([
-            target("App", "application", "Kit"),
-            target("Kit", "library.static", "KitMacros"),
-            target("KitMacros", "tool.host-build", ""),
-            target("Other", "application", ""),
+            target("App", "application", code, "Kit"),
+            target("Kit", "library.static", code, "KitMacros"),
+            target("KitMacros", "tool.host-build", code, ""),
+            target("Other", "application", code, "Plugin"),
+            target("Plugin", "tool.host-build", &[], ""),
         ]);
         let find = |name: &str| program_for_this_computer(&objects, &[name.into()]);
         assert_eq!(find("App"), Some("KitMacros"));
