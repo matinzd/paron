@@ -95,9 +95,12 @@ This is where Swift Build helps most.
   implicit dependencies. A copy of `TwoProjects` without the named dependency, and with a script
   that copies the framework into the app as the one of CocoaPods does, builds. Without implicit
   dependencies the same app fails.
-* **Scripts.** Swift Build is the same code that runs them in Xcode, with the same variables. A
-  script can call the tools of `paron` by their names, also with `xcrun`. One that calls a program of a
-  Mac by its full path, such as `/usr/libexec/PlistBuddy`, stops the build.
+* **Scripts.** Swift Build is the same code that runs them in Xcode, with the same variables. On a
+  Mac, `/bin/sh` is `bash`, and on Ubuntu it is `dash`: `paron` runs a script of a project that
+  names `/bin/sh` with `bash`, as on a Mac. A file that such a script starts has the shell of its
+  own first line, and the script of a build rule still has the `/bin/sh` of Linux. A script can call
+  the tools of `paron` by their names, also with `xcrun`. One that calls a program of a Mac by its
+  full path, such as `/usr/libexec/PlistBuddy`, stops the build.
 
 ### The scripts of CocoaPods
 
@@ -111,8 +114,8 @@ library. Its scripts are the ones that `pod install` 1.17.0 wrote:
 | Copy Pods Resources | `bash`, `rsync`, and `xcrun` for `ibtool` and `actool` |
 | Copy generated compatibility header, of a static pod in Swift | `ditto` |
 
-* **The shell.** The scripts name `/bin/sh`, which is `bash` on a Mac and `dash` on Ubuntu. `paron`
-  runs the ones in `Target Support Files` with `bash`.
+* **The shell.** The script of the project starts one in `Target Support Files`, which names
+  `/bin/sh` too. `paron` also runs that one with `bash`.
 * **`/usr/bin/codesign`.** Linux does not have it, and `paron` does not write into `/usr/bin`. It gives
   `bash` a function with that name, which calls the `codesign` of `paron`. The files of the pods stay
   as they are.

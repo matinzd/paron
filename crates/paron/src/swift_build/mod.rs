@@ -147,7 +147,7 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     let packages = request.derived_data.join("SourcePackages");
     let mut description = crate::pif::read(request.project, Some(&packages), &scope)?;
     choose_platform(&mut description.objects);
-    use_bash_for_pods(&mut description.objects);
+    use_bash(&mut description.objects);
     for warning in &description.warnings {
         eprintln!("paron: warning: {warning}");
     }
@@ -657,8 +657,13 @@ const SCRIPT: &str = "com.apple.buildphase.shell-script";
 /// `/bin/sh`. The old `bash` of a Mac does not have it.
 const BASH_FOR_PODS: &str = r#"exec bash -c 'shopt -s inherit_errexit 2>/dev/null; /usr/bin/codesign() { codesign "$@"; }; . "$0"'"#;
 
-/// Run the scripts that CocoaPods writes, such as the one that copies the frameworks into the app.
-fn use_bash_for_pods(objects: &mut Value) {
+/// The shell that a Mac has as `/bin/sh`. On Linux that name is often another one, without lists such
+/// as `FILES=(a b)`.
+const BASH_AS_SH: &str = "/usr/bin/env -S bash --posix -O xpg_echo";
+
+/// Run the scripts of a project, and the ones that CocoaPods writes, in the shell that they have on
+/// a Mac.
+fn use_bash(objects: &mut Value) {
     for object in objects.as_array_mut().into_iter().flatten() {
         let phases = object["contents"]["buildPhases"].as_array_mut();
         for phase in phases.into_iter().flatten() {
@@ -672,6 +677,9 @@ fn use_bash_for_pods(objects: &mut Value) {
                 .and_then(|it| it.strip_suffix(".sh\""));
             if path.is_some_and(|it| it.contains("/Target Support Files/") && !it.contains('"')) {
                 phase["scriptContents"] = json!(format!("{BASH_FOR_PODS} {script}\n"));
+            }
+            if cfg!(not(target_os = "macos")) {
+                phase["shellPath"] = json!(BASH_AS_SH);
             }
         }
     }
@@ -1321,7 +1329,7 @@ mod tests {
         let mut objects = crate::pif::read_without_packages(&project, &Scope::default())
             .unwrap()
             .objects;
-        use_bash_for_pods(&mut objects);
+        use_bash(&mut objects);
         let phases = |target: &str| -> BTreeMap<String, bool> {
             let mut targets = contents(&objects, "target").map(|it| &it["contents"]);
             let target = targets.find(|it| it["name"] == target).unwrap();
@@ -1377,6 +1385,34 @@ mod tests {
         }
     }
 
+    /// What it writes is what a Mac writes.
+    #[cfg(unix)]
+    #[test]
+    fn a_script_has_the_shell_of_a_mac() {
+        use std::os::unix::fs::PermissionsExt;
+        let mut objects = json!([{"contents": {"buildPhases": [
+            {"type": SCRIPT, "shellPath": "/bin/sh", "scriptContents": ""},
+            {"type": SCRIPT, "shellPath": "/bin/zsh", "scriptContents": ""},
+        ]}}]);
+        use_bash(&mut objects);
+        let phases = &objects[0]["contents"]["buildPhases"];
+        assert_eq!(phases[1]["shellPath"], "/bin/zsh");
+        // As Swift Build does it.
+        let shell = phases[0]["shellPath"].as_str().unwrap();
+        let text = format!(
+            "#!{shell}\nFILES=(a 'b c')\necho \"${{#FILES[@]}}\\t${{FILES[1]}}\"\n\
+             set -e\nx=$(false; echo no)\necho \"not reached\"\n"
+        );
+        let script = std::env::temp_dir().join(format!("paron_script_{}.sh", std::process::id()));
+        fs::write(&script, text).unwrap();
+        fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+        let output = Command::new("/bin/sh").arg("-c").arg(&script).output();
+        let output = output.unwrap();
+        assert_eq!(String::from_utf8(output.stdout).unwrap(), "2\tb c\n");
+        assert_eq!(output.status.code(), Some(1));
+        fs::remove_file(&script).unwrap();
+    }
+
     #[cfg(unix)]
     #[test]
     fn a_script_of_cocoapods_calls_the_codesign_of_the_toolchain() {
@@ -1411,7 +1447,7 @@ echo "not reached"
             "scriptContents":
                 "\"${PODS_ROOT}/Target Support Files/Pods-App/Pods-App-frameworks.sh\"\n",
         }]}}]);
-        use_bash_for_pods(&mut objects);
+        use_bash(&mut objects);
         let phase = &objects[0]["contents"]["buildPhases"][0]["scriptContents"];
         let path = std::env::var_os("PATH").unwrap();
         let output = Command::new("/bin/sh")
