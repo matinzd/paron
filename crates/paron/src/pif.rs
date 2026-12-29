@@ -899,26 +899,45 @@ impl<'a> Writer<'a> {
             add_platforms(&mut value, dependency);
             all.push(value);
         }
-        let phases = self.objects(target, "buildPhases")?.into_iter();
-        let mut linked = Vec::new();
-        for phase in phases.filter(|it| it.isa == "PBXFrameworksBuildPhase") {
-            linked.extend(self.objects(phase, "files")?);
+        for id in self.unlinked_products(target)? {
+            let name = text(self.object(id)?, "productName");
+            all.push(json!({ "guid": self.package_product(id)?, "name": name }));
         }
-        for id in target.ids("packageProductDependencies") {
-            let guid = self.package_product(id)?;
-            if !all.iter().any(|it| it["guid"] == *guid) {
-                let name = text(self.object(id)?, "productName");
-                let mut value = json!({ "guid": guid, "name": name });
-                // The platforms are the ones for which the target links it.
-                let mut files = linked.iter();
-                if let Some(file) = files.find(|it| it.string("productRef").as_deref() == Some(id))
-                {
-                    add_platforms(&mut value, file);
-                }
+        for file in self.linked_files(target)? {
+            if let Some(id) = file.string("productRef") {
+                let name = text(self.object(&id)?, "productName");
+                let mut value = json!({ "guid": self.package_product(&id)?, "name": name });
+                add_platforms(&mut value, file);
                 all.push(value);
             }
         }
         Ok(all)
+    }
+
+    /// The files that a target links.
+    fn linked_files(&self, target: &PbxObject) -> Result<Vec<&PbxObject>, String> {
+        let mut all = Vec::new();
+        for phase in self.objects(target, "buildPhases")? {
+            if phase.isa == "PBXFrameworksBuildPhase" {
+                all.extend(self.objects(phase, "files")?);
+            }
+        }
+        Ok(all)
+    }
+
+    /// The products of packages that a target names, and that are in no phase. Xcode puts each
+    /// before all other files that the target links, when it has a phase for that.
+    fn unlinked_products<'t>(&self, target: &'t PbxObject) -> Result<Vec<&'t str>, String> {
+        let phases = self.objects(target, "buildPhases")?;
+        if !phases.iter().any(|it| it.isa == "PBXFrameworksBuildPhase") {
+            return Ok(Vec::new());
+        }
+        let linked = self.linked_files(target)?;
+        let linked: Vec<_> = linked.iter().map(|it| it.string("productRef")).collect();
+        let listed = target.ids("packageProductDependencies").into_iter().rev();
+        Ok(listed
+            .filter(|id| !linked.contains(&Some(id.to_string())))
+            .collect())
     }
 
     fn rules(&self, target: &PbxObject) -> Result<Vec<Value>, String> {
@@ -963,6 +982,7 @@ impl<'a> Writer<'a> {
         mut folder_files: BTreeMap<&'static str, Vec<Value>>,
     ) -> Result<Vec<Value>, String> {
         let mut all = Vec::new();
+        let mut unlinked = self.unlinked_products(target)?;
         for phase in self.objects(target, "buildPhases")? {
             let kind = match phase.isa.as_str() {
                 "PBXSourcesBuildPhase" => "sources",
@@ -978,6 +998,14 @@ impl<'a> Writer<'a> {
                 }
             };
             let mut files = Vec::new();
+            if kind == "frameworks" {
+                for id in unlinked.drain(..) {
+                    files.push(json!({
+                        "guid": self.guid(&format!("{}:{id}", phase.id)),
+                        "targetReference": self.package_product(id)?,
+                    }));
+                }
+            }
             for file in self.objects(phase, "files")? {
                 files.extend(self.build_file(file, kind, target)?);
             }
