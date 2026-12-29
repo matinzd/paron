@@ -38,7 +38,7 @@ apps for the simulator, with `paron` in the place of the tools of Xcode:
 | `HelloPods` | A pod with resources, as a framework in one app and as a static library in another | Both run |
 | `SwiftBuild/Packages` | Three Swift packages, with C code, resources and a dynamic library | Runs |
 | `SwiftBuild/Binaries` | A Swift package with four XCFrameworks: a dynamic framework, a static library in C, one in Swift, and a zip. Also built for a device | Runs |
-| `HelloIntents` | App Intents with parameters, an enum, an entity with its query, properties with a getter, a `@UnionValue`, types with Apple's schemas, summaries, App Shortcuts with German phrases, a framework and a package with intents, and a widget with settings | Runs, Shortcuts runs its intents, Shortcuts and Spotlight show its App Shortcuts, and the widget has its settings |
+| `HelloIntents` | App Intents with parameters, an enum, an entity with its query, properties with a getter, a `@UnionValue`, types with Apple's schemas, a file, a day and a duration as values, summaries, App Shortcuts with German phrases, a framework and a package with intents, and a widget with settings | Runs, Shortcuts runs its intents, Shortcuts and Spotlight show its App Shortcuts, and the widget has its settings |
 | `HelloExtension` | A share extension, and entitlements that name the team | Runs, with its keychain group |
 | `HelloTests` | A test bundle | Its tests run |
 
@@ -268,6 +268,10 @@ place of that tool, `paron` does the work (`crates/paron/src/app_intents`).
 
 * **An intent** has its title, description, modes, authentication and result, and the parameters with
   their default values, ranges and options. The `parameterSummary` is there too, with its conditions.
+* **A value** is a text, a number, a date, a URL, an enum, an entity, or one of the types that all apps
+  have: a file, a person, a place, an amount of money, a duration and others (`system_types.rs`). A
+  list or a set of them works too. `content_types.txt` has the names of the kinds of files, such as
+  `.pdf`, with the numbers that Apple's tool gives them.
 * **An intent with a special use** says so: the settings of a widget, a control or a Focus; one that
   opens, deletes, sets, finds or plays something; and one that starts a Live Activity, a sound or a
   workout. The system then offers it in that place.
@@ -277,7 +281,7 @@ place of that tool, `paron` does the work (`crates/paron/src/app_intents`).
   them that have each other are in the order of their names. With a letter such as `Ø`, `Æ` or `ß`
   in a name, that order can be another one than Apple's.
 * **An entity** has its name and its properties, and says if the system can index it or open it by
-  its address.
+  its address, and if it is a file.
 * **A query** has the entity that it finds, and the properties to search and sort by. Shortcuts makes
   a Find action from them.
 * **A type with one of Apple's schemas**, such as `@AppIntent(schema: .system.searchInApp)`, names the

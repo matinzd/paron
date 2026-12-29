@@ -175,9 +175,9 @@ fn one_of_two_libraries_with_one_identifier_counts() {
 
 #[test]
 fn what_is_not_supported_is_left_out_with_a_warning() {
-    let ours = description_of("Unsupported", "18.0");
+    let ours = description_of("Unsupported", "27.0");
     let actions = sorted(ours.actions.unwrap());
-    let apples = sorted(record("Unsupported.18.0.actionsdata"));
+    let apples = sorted(record("Unsupported.27.0.actionsdata"));
     let names: Vec<_> = actions["actions"].as_object().unwrap().keys().collect();
     assert_eq!(names, ["Known", "WithSummary"]);
     assert_same(
@@ -219,13 +219,13 @@ fn what_is_not_supported_is_left_out_with_a_warning() {
     let transfer = "the transferRepresentation of 'm.Shared' is left out, so Shortcuts cannot give \
                     it to other apps as a text or a file: Transferable is not supported";
     let shortcut = "an App Shortcut of 'm.SomeShortcuts' is left out, so Siri and Spotlight do not \
-                    have it: the intent m.WithFile is not in a description of App Intents";
+                    have it: the intent m.WithSize is not in a description of App Intents";
     let expected = [
         ("Unsupported.swift:29", property.to_string()),
         ("Unsupported.swift:57", summary.to_string()),
         (
             "Unsupported.swift:12",
-            left_out("Document", "the protocol FileEntity is not supported"),
+            left_out("Document", "the protocol SyncableEntity is not supported"),
         ),
         (
             "Unsupported.swift:20",
@@ -238,8 +238,8 @@ fn what_is_not_supported_is_left_out_with_a_warning() {
         (
             "Unsupported.swift:67",
             left_out(
-                "WithFile",
-                "the type AppIntents.IntentFile is not supported",
+                "WithSize",
+                "the type AppIntents.IntentWidgetFamily is not supported",
             ),
         ),
         (
@@ -292,6 +292,7 @@ fn a_mistake_has_the_message_of_apples_tool() {
         ("ShortcutErrors", "18.0"),
         ("SystemErrors", "18.0"),
         ("UnionErrors", "27.0"),
+        ("ValueErrors", "27.0"),
         ("Modules/NameErrors", "17.0"),
         ("Modules/PackageErrors", "17.0"),
     ] {

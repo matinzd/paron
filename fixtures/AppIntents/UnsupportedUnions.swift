@@ -1,6 +1,6 @@
 import AppIntents
 
-@UnionValue enum Attachment { case text(String), file(IntentFile) }
+@UnionValue enum Attachment { case text(String), size(IntentWidgetFamily) }
 
 struct Attach: AppIntent {
     static let title: LocalizedStringResource = "Attach"

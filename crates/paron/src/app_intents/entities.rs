@@ -8,7 +8,7 @@ use super::display::add_type_name;
 use super::known::Known;
 use super::schemas::{self, Schema};
 use super::types::ValueType;
-use super::{Problem, Target, names, not_generic, unsupported, wrong};
+use super::{Problem, Target, content_types, names, not_generic, unsupported, wrong};
 
 /// The protocols that add nothing to the description.
 const PLAIN_PROTOCOLS: [&str; 10] = [
@@ -25,9 +25,10 @@ const PLAIN_PROTOCOLS: [&str; 10] = [
 ];
 
 /// The protocols that the description names, in its order.
-const SYSTEM_PROTOCOLS: [(&str, &str); 4] = [
+const SYSTEM_PROTOCOLS: [(&str, &str); 5] = [
     ("AssistantEntity", "AssistantEntity"),
     ("UniqueAppEntity", "SingleEntity"),
+    ("FileEntity", "PersistentFileIdentifiable"),
     ("URLRepresentableEntity", "URLRepresentable"),
     ("IndexedEntity", "Indexed"),
 ];
@@ -59,15 +60,28 @@ pub(super) fn describe(
             Err(problem) => left_out.push(problem),
         }
     }
-    let system_protocols = SYSTEM_PROTOCOLS
-        .iter()
-        .filter(|(name, _)| it.conforms_to(name));
-    let system_protocols: Value = system_protocols
-        .flat_map(|(_, name)| {
+    let file_types = match it.property("supportedContentTypes") {
+        Some(property) if it.conforms_to("FileEntity") => {
+            Some(property.read(content_types::describe)?)
+        }
+        _ => None,
+    };
+    let system_protocols = |file_types: Option<&Value>| -> Value {
+        let all = SYSTEM_PROTOCOLS
+            .iter()
+            .filter(|(name, _)| it.conforms_to(name));
+        all.flat_map(|(protocol, name)| {
+            let details = match file_types {
+                Some(types) if *protocol == "FileEntity" => json!({
+                    "persistentFileIdentifiableEntity": { "supportedContentTypes": types },
+                }),
+                _ => json!({ "empty": {} }),
+            };
             let name = format!("com.apple.appintents.entity.{name}");
-            [json!(name), json!({ "empty": {} })]
+            [json!(name), details]
         })
-        .collect();
+        .collect()
+    };
     let identifier = it.identifier()?;
     let has_name = schema.is_some() && known.has_names_of_schemas;
     let mut out = json!({
@@ -81,8 +95,8 @@ pub(super) fn describe(
         "mangledTypeNameByBundleIdentifier": {},
         "properties": described,
         "requiredCapabilities": [],
-        "systemProtocolMetadata": system_protocols,
-        "systemProtocolMetadataV2": system_protocols,
+        "systemProtocolMetadata": system_protocols(None),
+        "systemProtocolMetadataV2": system_protocols(file_types.as_ref()),
         "transient": it.conforms_to("TransientAppEntity"),
         "typeName": identifier,
         "typeSpecificMetadata": [],

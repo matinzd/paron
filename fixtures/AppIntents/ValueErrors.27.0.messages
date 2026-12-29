@@ -1,0 +1,13 @@
+ValueErrors.swift:16: error: Could not determine the identifier of '.note', please use a UTType defined by UniformTypeIdentifiers.framework
+ValueErrors.swift:22: error: Could not determine the identifier of '.jpegxl', please use a UTType defined by UniformTypeIdentifiers.framework
+ValueErrors.swift:28: error: Unexpected value, please use a UTType defined by UniformTypeIdentifiers.framework or initialized with a string identifier
+ValueErrors.swift:34: error: Unexpected value, please use a UTType defined by UniformTypeIdentifiers.framework or initialized with a string identifier
+ValueErrors.swift:40: error: Expected a literal string to initialize 'URL' object
+ValueErrors.swift:46: error: Expected an initializer for a 'URL' object
+ValueErrors.swift:52: error: Expected either a literal or array of literals, but got unexpected value instead
+ValueErrors.swift:58: error: Expected either a literal or array of literals, but got unexpected value instead
+ValueErrors.swift:64: error: Expected either a literal or array of literals, but got unexpected value instead
+ValueErrors.swift:70: error: The property 'supportedContentTypes' must be static, have a compile-time constant value, and cannot be computed or dynamic
+ValueErrors.swift:82: error: Unexpected value, please use a UTType defined by UniformTypeIdentifiers.framework or initialized with a string identifier
+ValueErrors.swift:94: error: Unexpected value, please use a UTType defined by UniformTypeIdentifiers.framework or initialized with a string identifier
+ValueErrors.swift:98: error: Nested collections cannot be used in ReturnsValue

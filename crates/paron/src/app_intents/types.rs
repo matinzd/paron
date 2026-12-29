@@ -5,10 +5,11 @@ use serde_json::{Value, json};
 use super::constants::Constant;
 use super::enums::Enum;
 use super::known::Known;
+use super::system_types::SystemType;
 use super::unions::Union;
 use super::{Problem, unsupported};
 
-/// A type without `Optional` and `Array`.
+/// A type without `Optional`, `Array` and `Set`.
 #[derive(Debug, Clone, Copy)]
 pub(super) enum Kind<'a> {
     Text,
@@ -30,29 +31,48 @@ pub(super) enum Kind<'a> {
         union: &'a Union<'a>,
         cases: &'a Enum<'a>,
     },
+    System(SystemType),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Shape {
+    One,
+    List,
+    Set,
 }
 
 /// The type of a parameter or a result, such as `[Int]?`.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct ValueType<'a> {
     pub(super) is_optional: bool,
-    pub(super) is_array: bool,
+    pub(super) shape: Shape,
     pub(super) kind: Kind<'a>,
 }
 
 const OPTIONAL: &str = "Swift.Optional<";
 const ARRAY: &str = "Swift.Array<";
+const SET: &str = "Swift.Set<";
 
-/// The type in `Swift.Optional<…>` or `Swift.Array<…>`.
+/// The type in `Swift.Optional<…>`, `Swift.Array<…>` or `Swift.Set<…>`.
 fn inside<'a>(name: &'a str, outer: &str) -> Option<&'a str> {
     name.strip_prefix(outer)?.strip_suffix('>')
 }
 
-/// Whether this is a list of lists.
+/// Whether the type is a list or a set, and the type of its elements.
+fn split(name: &str) -> (Shape, &str) {
+    if let Some(member) = inside(name, ARRAY) {
+        (Shape::List, member)
+    } else if let Some(member) = inside(name, SET) {
+        (Shape::Set, member)
+    } else {
+        (Shape::One, name)
+    }
+}
+
+/// Whether this is a list or a set of such types.
 pub(super) fn is_nested(name: &str) -> bool {
-    let member = inside(name, OPTIONAL).unwrap_or(name);
-    let member = inside(member, ARRAY).map(|it| inside(it, OPTIONAL).unwrap_or(it));
-    member.is_some_and(|it| inside(it, ARRAY).is_some())
+    let member = ValueType::name_of_member(name);
+    split(member).0 != Shape::One
 }
 
 impl<'a> ValueType<'a> {
@@ -60,16 +80,16 @@ impl<'a> ValueType<'a> {
         let value = inside(name, OPTIONAL).unwrap_or(name);
         Ok(Self {
             is_optional: value != name,
-            is_array: inside(value, ARRAY).is_some(),
+            shape: split(value).0,
             kind: Kind::of(Self::name_of_member(name), known)?,
         })
     }
 
-    /// The type without `Optional` and `Array`.
+    /// The type without `Optional`, `Array` and `Set`.
     pub(super) fn name_of_member(name: &str) -> &str {
         let value = inside(name, OPTIONAL).unwrap_or(name);
-        let member = inside(value, ARRAY);
-        member.map_or(value, |it| inside(it, OPTIONAL).unwrap_or(it))
+        let member = split(value).1;
+        inside(member, OPTIONAL).unwrap_or(member)
     }
 
     /// Whether a value of the type with this name can be `nil`.
@@ -78,28 +98,39 @@ impl<'a> ValueType<'a> {
     }
 
     pub(super) fn describe(self) -> Value {
-        if self.is_array {
-            array_of(&self.kind.describe())
-        } else {
-            self.kind.describe()
+        match self.shape {
+            Shape::One => self.kind.describe(),
+            Shape::List => many(&self.kind.describe(), 3),
+            Shape::Set => many(&self.kind.describe(), 0),
         }
     }
 
     /// The types from which the system makes a value of this type.
     pub(super) fn sources(self) -> Value {
         let all = match self.kind {
-            _ if self.is_array => vec![],
+            _ if self.shape != Shape::One => vec![],
             Kind::Text => vec![
                 Kind::Integer.describe(),
-                array_of(&Kind::Integer.describe()),
+                many(&Kind::Integer.describe(), 3),
                 Kind::Text.describe(),
             ],
             Kind::Integer | Kind::Decimal => [Kind::Integer, Kind::Decimal, Kind::Text]
                 .map(Kind::describe)
                 .to_vec(),
             Kind::Link => [Kind::Link, Kind::Text].map(Kind::describe).to_vec(),
-            Kind::Boolean | Kind::Date => vec![self.kind.describe()],
-            Kind::Search | Kind::Enum(_) | Kind::Entity { .. } | Kind::Union { .. } => vec![],
+            Kind::System(SystemType::StyledText) => {
+                vec![Kind::Text.describe(), self.kind.describe()]
+            }
+            Kind::Boolean
+            | Kind::Date
+            | Kind::System(SystemType::DateParts | SystemType::Placemark | SystemType::File) => {
+                vec![self.kind.describe()]
+            }
+            Kind::Search
+            | Kind::Enum(_)
+            | Kind::Entity { .. }
+            | Kind::Union { .. }
+            | Kind::System(_) => vec![],
         };
         let all = all.into_iter();
         all.map(|it| json!({ "kindValue": 0, "valueType": it }))
@@ -133,6 +164,8 @@ impl<'a> Kind<'a> {
                         ));
                     };
                     Self::Union { union: it, cases }
+                } else if let Some(it) = SystemType::of(name) {
+                    Self::System(it)
                 } else {
                     return unsupported(format!("the type {name} is not supported"));
                 }
@@ -158,13 +191,14 @@ impl<'a> Kind<'a> {
                 return json!({ "entity": { "wrapper": { "typeName": identifier } } });
             }
             Self::Union { union, .. } => return union.value_type.clone(),
+            Self::System(it) => return it.describe(),
         };
         json!({ "primitive": { "wrapper": { "typeIdentifier": number } } })
     }
 }
 
-fn array_of(member: &Value) -> Value {
-    json!({ "array": { "wrapper": { "capabilities": 3, "memberValueType": member } } })
+fn many(member: &Value, capabilities: u8) -> Value {
+    json!({ "array": { "wrapper": { "capabilities": capabilities, "memberValueType": member } } })
 }
 
 pub(super) fn integer(value: usize) -> Value {

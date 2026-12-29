@@ -77,6 +77,7 @@ frameworks=
 rm -f ./*.swiftconstvalues ./*.actionsdata ./*.messages
 record BuilderErrors 18.0 &
 record ColorErrors 18.0 &
+record ContentTypes 27.0 &
 record CountErrors 18.0 &
 record Entities 17.0 &
 record EntityErrors 17.0 &
@@ -88,6 +89,7 @@ record ModeErrors 26.0 &
 record Modes 26.0 &
 record Names 18.0 &
 record NewEntities 26.0 &
+record NewValues 27.0 &
 record OptionErrors 18.0 &
 record Parameters 17.0 &
 record PhraseErrors 18.0 &
@@ -103,11 +105,28 @@ record System 17.0 18.0 &
 record SystemErrors 18.0 &
 record UnionErrors 27.0 &
 record Unions 27.0 &
-record Unsupported 18.0 &
+record Unsupported 27.0 &
 record UnsupportedUnions 27.0 &
+record ValueErrors 27.0 &
+record Values 18.0 &
 # Apple's tool has another rule below 16.0, from 17.2 on, and with a third number.
 record Versions 16.0 15.6 15.6.1 16.6.1 17.0 17.1 17.4 17.10 26.0 &
 wait
+
+# The names are in the order of the code, and the identifiers of the record follow it.
+list=../../crates/paron/src/app_intents/content_types.txt
+sed -n 's/^        \.\([A-Za-z0-9]*\),$/\1/p' ContentTypes.swift >"$work/content-types"
+{
+    echo '# The content types with a name in Swift: the name, the identifier, and the number that'
+    echo "# Apple's tool gives it. Made by scripts/record-app-intents.sh."
+    jq -r '.entities.Everything.systemProtocolMetadataV2[1].persistentFileIdentifiableEntity
+        .supportedContentTypes[] | "\(.identifier) \(.constantIndex)"' \
+        ContentTypes.27.0.actionsdata | paste -d ' ' "$work/content-types" -
+} >"$list"
+# A new Xcode can have more of them. Add these to ContentTypes.swift if Apple's tool knows them.
+sed -n 's/^ *public static var \([A-Za-z0-9]*\): .*UTType {$/\1/p' \
+    "$sdk/usr/lib/swift/UniformTypeIdentifiers.swiftmodule/arm64-apple-ios-simulator.swiftinterface" |
+    grep -vxF -f "$work/content-types" | sed 's/^/Not in ContentTypes.swift: /'
 
 cd Modules
 rm -f ./*.swiftconstvalues ./*.actionsdata ./*.messages ./*.packagedata
