@@ -84,9 +84,9 @@ more than the rest.
 * **Test a compiled asset catalogue on a real device.** `Assets.car` has only been
   checked in the iOS 27.2 simulator, for images and for the home screen icon.
 * **Test an App Store upload with a compiled asset catalogue.** An upload can get stuck in
-  processing when another tool than `actool` wrote the catalogue. The store may also ask for a loose
-  120×120 icon, which a single 1024×1024 icon does not give here. Until this is tested, do not rely
-  on `paron` for a store build.
+  processing when another tool than `actool` wrote the catalogue. Two other projects saw that with an
+  icon of many sizes, and not with a single 1024×1024 one. Until this is tested, do not rely on `paron`
+  for a store build.
 * **Sanitizers, code coverage and link-time optimization on Linux.** They give a warning
   ([`LIMITATIONS.md`](LIMITATIONS.md#build-settings)). The first two need a library of the compiler
   in the app, and the last one a linker that reads the files of clang.

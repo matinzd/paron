@@ -82,6 +82,8 @@ PkgInfo
 _CodeSignature/CodeResources
 
 HelloResources:
+AppIcon60x60@2x.png
+AppIcon76x76@2x~ipad.png
 Assets.car
 HelloResources
 Info.plist

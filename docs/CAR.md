@@ -372,8 +372,24 @@ dark and a tinted picture only from an image for `universal`, not for `iphone` o
 with only gray pixels as gray (` 8AG`, colour space `2`), and `paron` stores it in colour.
 
 `actool` also leaves two loose files for the home screen, `AppIcon60x60@2x.png` and
-`AppIcon76x76@2x~ipad.png`. It makes them of the 1024×1024 picture, and pictures of other sizes for
-`universal` give none. The iOS 27.2 simulator shows the icon without them.
+`AppIcon76x76@2x~ipad.png`. A picture for that device alone is copied. Otherwise, `actool` makes the file
+of the 1024×1024 picture, also when the icon has a `universal` picture of that size. Only with
+`--standalone-icon-behavior all` is that one copied. `paron` makes the files too, with the same filter:
+Lanczos with two lobes, over the sRGB values with premultiplied alpha. The outer pixels of both pictures
+are at the same place, so a step is `1023 / 119` pixels and not `1024 / 120`. The filter goes across
+first, to whole numbers, and then down. With an 8-bit sRGB picture, a pixel differs from the one of
+`actool` by 1 of 255 at most, with the alpha multiplied in. A 16-bit picture gives up to 2. `actool`
+converts a Display P3 picture to sRGB, and `paron` reads its colours as sRGB, with a warning.
+
+A picture for one device without a `scale` is left out, with a warning, and so is one that does not have
+the pixels of its size and scale. When no picture is left because of the pixels, it is an error, as in
+`actool`. `actool` also ignores a size that a device does not have, such as `iphone` 60 points at 1x or
+`ipad` 83.5 points at 1x, without an error. `paron` uses the first one, and stops at the second.
+
+The `Info.plist` names the files for both devices, also in an app for only one of them. The entry of the
+other device then has no `CFBundleIconName`, unless the icon has a picture for that device alone. The one
+for the App Store (`ios-marketing`) counts as one for the iPhone. A copied `universal` picture is only
+named for a device that the app is for.
 
 ### Colours
 

@@ -270,3 +270,32 @@ fn a_screen_with_only_the_clock_is_empty() {
         assert!(!is_empty(&screen(rows)));
     }
 }
+
+#[test]
+fn an_icon_can_differ_by_rounding() {
+    // In blue, green, red and alpha.
+    let icon = |pixel: [u8; 4], width: u32| {
+        let pixels = vec![pixel; width as usize];
+        vector::png(&vector::Bitmap {
+            width,
+            height: 1,
+            pixels,
+        })
+        .unwrap()
+    };
+    let one = icon([0, 0, 10, 255], 2);
+    let compare = |two: Vec<u8>| compare_icons(&one, &two).unwrap();
+    assert_eq!(compare(one.clone()), None);
+    assert_eq!(compare(icon([0, 0, 11, 255], 2)), None);
+    let other = compare(icon([0, 0, 8, 255], 2)).unwrap();
+    assert!(other.contains("differs by 2"));
+    assert!(compare(icon([0, 0, 10, 255], 3)).unwrap().contains("form"));
+    let mut deep = one.clone();
+    deep[24] = 16;
+    assert!(compare(deep).unwrap().contains("form"));
+    // These are 1 apart where they are drawn, and more in the file.
+    for alpha in 1..=255 {
+        let [one, two] = [0, 1].map(|green| icon([0, green + alpha / 3, 0, alpha], 2));
+        assert_eq!(compare_icons(&one, &two), Ok(None), "{alpha}");
+    }
+}

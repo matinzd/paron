@@ -199,6 +199,8 @@ Image sets, sprite atlases, data sets, symbol sets, colour sets and the app icon
   on iOS 26 and newer the icon does not have its layers. A layer that `paron` cannot read is left
   out, with a warning. `actool` stops the build there.
 * **A PNG that is not sRGB** ships as a loose file. The app finds it by its name.
+* **An app icon that is not sRGB**, such as one in Display P3, is read as sRGB, with a warning. Its
+  colours look less bright than with Xcode. Export the icon as sRGB.
 * **Text in a PDF** is drawn only when its font is in the PDF. For other text there is a warning, and
   the fix is to turn it into outlines.
 * **Text in an SVG** is drawn with free fonts that have the widths of Helvetica, Times and Courier, so
@@ -226,8 +228,6 @@ Image sets, sprite atlases, data sets, symbol sets, colour sets and the app icon
   iPhones with a screen of 1792 pixels, a second form of a HEIC picture with fewer colours, and small
   pictures together in one. The app looks the same in the iOS 27.2 simulator.
 * **An app that is only for iPhones also has its icon for iPads** in the file, with **no message**.
-* **A single 1024×1024 icon is not resized into loose files**, with a warning. The home
-  screen takes it from `Assets.car`.
 * **Not tested: a real device and an App Store upload.** The iOS 27.2 simulator is where the
   file was checked.
 

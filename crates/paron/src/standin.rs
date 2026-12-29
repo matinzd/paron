@@ -621,13 +621,14 @@ fn assets(call: &Call<'_>) -> Result<()> {
         fs::copy(source, &target)?;
         outputs.push(target);
     }
-    let mut info = PlistDict::from_entries(Vec::new());
-    set_assets(&mut info, &compiled);
-    let devices = call.values.get("--target-device");
-    if !devices.is_some_and(|names| names.contains(&"ipad")) {
-        info.entries_mut()
-            .retain(|(key, _)| key != "CFBundleIcons~ipad");
+    for (name, bytes) in &compiled.drawn {
+        outputs.push(folder.join(name));
+        fs::write(folder.join(name), bytes)?;
     }
+    let mut info = PlistDict::from_entries(Vec::new());
+    let devices = call.values.get("--target-device");
+    let devices = devices.map_or(&[][..], Vec::as_slice);
+    set_assets(&mut info, &compiled, devices);
     call.write_info(info)?;
     inputs.extend(cars.iter().map(PathBuf::as_path));
     call.write_dependencies(&inputs, &outputs)
@@ -760,10 +761,10 @@ fn dependencies(tool: &str, inputs: &[&Path], outputs: &[PathBuf]) -> Vec<u8> {
     list
 }
 
-/// Name the app's icon and its colours.
-fn set_assets(dict: &mut PlistDict, assets: &Compiled) {
+/// Name the app's icon and its colours. `devices` are the ones that the app is for.
+fn set_assets(dict: &mut PlistDict, assets: &Compiled, devices: &[&str]) {
     if let Some(icon) = &assets.icon {
-        set_icon(dict, icon);
+        set_icon(dict, icon, devices);
     }
     for (key, color) in [
         ("NSAccentColorName", &assets.accent_color),
@@ -780,20 +781,34 @@ fn set_assets(dict: &mut PlistDict, assets: &Compiled) {
 
 /// `CFBundleIconName` is the icon in `Assets.car`. `CFBundleIconFiles` are loose
 /// files by the start of their names: `AppIcon60x60` finds `AppIcon60x60@2x.png`.
-fn set_icon(dict: &mut PlistDict, icon: &AppIcon) {
-    let mut pad_files = [icon.files.as_slice(), &icon.pad_files].concat();
-    pad_files.sort();
-    pad_files.dedup();
-    for (key, files) in [
-        ("CFBundleIcons", &icon.files),
-        ("CFBundleIcons~ipad", &pad_files),
+///
+/// Measured with `actool`: a device that the app is not for has an entry when there are files for
+/// it, and the name only with a picture for this device alone. The one for the shop counts as one for
+/// the iPhone. With no device at all, the app is for both. A file of a picture for `universal`
+/// is only named for a device that the app is for.
+fn set_icon(dict: &mut PlistDict, icon: &AppIcon, devices: &[&str]) {
+    let mut pad_files = icon.pad_files.clone();
+    if !pad_files.is_empty() && icon.files_for_all.is_empty() {
+        pad_files.extend(icon.files.iter().cloned());
+    }
+    for (key, device, own_files, has_own) in [
+        ("CFBundleIcons", "iphone", &icon.files, icon.is_for_phone),
+        ("CFBundleIcons~ipad", "ipad", &pad_files, icon.is_for_pad),
     ] {
+        let is_target = devices.is_empty() || devices.contains(&device);
+        let mut files: BTreeSet<&String> = own_files.iter().collect();
+        if is_target {
+            files.extend(&icon.files_for_all);
+        }
+        if !is_target && files.is_empty() && !has_own {
+            continue;
+        }
         let mut primary = PlistDict::from_entries(Vec::new());
         if !files.is_empty() {
-            let files = files.iter().cloned().map(Plist::String).collect();
+            let files = files.into_iter().cloned().map(Plist::String).collect();
             primary.insert("CFBundleIconFiles", Plist::Array(files));
         }
-        if let Some(name) = &icon.name {
+        if let Some(name) = icon.name.as_ref().filter(|_| is_target || has_own) {
             primary.insert("CFBundleIconName", Plist::String(name.clone()));
         }
         let primary = ("CFBundlePrimaryIcon".to_string(), Plist::Dict(primary));
@@ -804,6 +819,7 @@ fn set_icon(dict: &mut PlistDict, icon: &AppIcon) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::formats::plist::parse_any;
     use crate::test_fixtures::fixture;
 
     /// An empty folder for one test.
@@ -1221,6 +1237,142 @@ mod tests {
         assert!(info.contains("CFBundleIconName"), "{info}");
         let car = fs::read_to_string(path("made/Assets.car")).unwrap();
         assert_eq!(car, "from a Mac");
+    }
+
+    /// Measured with `actool`, for apps of one device and of both.
+    /// Measured with `actool`, with an icon of 1024 and of 60 points for all devices.
+    #[test]
+    fn a_file_for_all_devices_is_named_for_the_ones_of_the_app() {
+        let set = |device: &str| {
+            let icon = AppIcon {
+                name: Some("I".to_string()),
+                files: vec!["I60x60".to_string()],
+                pad_files: vec!["I76x76".to_string()],
+                files_for_all: vec!["I60x60".to_string()],
+                ..AppIcon::default()
+            };
+            let mut dict = PlistDict::from_entries(Vec::new());
+            set_icon(&mut dict, &icon, &[device]);
+            ["CFBundleIcons", "CFBundleIcons~ipad"].map(|key| {
+                let text = format!("{:?}", dict.get(key));
+                ["I60x60", "I76x76"].map(|file| text.contains(file))
+            })
+        };
+        assert_eq!(set("iphone"), [[true, false], [false, true]]);
+        assert_eq!(set("ipad"), [[true, false], [true, true]]);
+    }
+
+    #[test]
+    fn the_app_names_its_icon_for_each_device() {
+        let out = folder("icon_devices");
+        let set = out.join("Assets.xcassets/AppIcon.appiconset");
+        fs::create_dir_all(&set).unwrap();
+        for side in [120, 152, 1024] {
+            let picture = vector::png(&vector::Bitmap {
+                width: side,
+                height: side,
+                pixels: vec![[200, 80, 20, 255]; (side * side) as usize],
+            });
+            fs::write(set.join(format!("{side}.png")), picture.unwrap()).unwrap();
+        }
+        let large =
+            r#""filename":"1024.png","idiom":"universal","platform":"ios","size":"1024x1024""#;
+        let shop =
+            r#""filename":"1024.png","idiom":"ios-marketing","scale":"1x","size":"1024x1024""#;
+        let phone = r#""filename":"120.png","idiom":"iphone","scale":"2x","size":"60x60""#;
+        let pad = r#""filename":"152.png","idiom":"ipad","scale":"2x","size":"76x76""#;
+        // The files, and whether the name of the icon in `Assets.car` is there too.
+        type Entry = Option<(&'static [&'static str], bool)>;
+        const SMALL: &[&str] = &["AppIcon60x60"];
+        const LARGE: &[&str] = &["AppIcon76x76"];
+        const BOTH: &[&str] = &["AppIcon60x60", "AppIcon76x76"];
+        let cases: [(&[&str], &[&str], Entry, Entry); 14] = [
+            (
+                &[large],
+                &["iphone", "ipad"],
+                Some((SMALL, true)),
+                Some((BOTH, true)),
+            ),
+            (
+                &[large],
+                &["iphone"],
+                Some((SMALL, true)),
+                Some((BOTH, false)),
+            ),
+            (
+                &[large],
+                &["ipad"],
+                Some((SMALL, false)),
+                Some((BOTH, true)),
+            ),
+            (
+                &[phone],
+                &["iphone", "ipad"],
+                Some((SMALL, true)),
+                Some((&[], true)),
+            ),
+            (&[phone], &["iphone"], Some((SMALL, true)), None),
+            (&[phone], &["ipad"], Some((SMALL, true)), Some((&[], true))),
+            (&[pad], &["iphone"], Some((&[], true)), Some((LARGE, true))),
+            (&[pad], &["ipad"], None, Some((LARGE, true))),
+            (
+                &[phone, pad],
+                &["iphone"],
+                Some((SMALL, true)),
+                Some((BOTH, true)),
+            ),
+            (&[large], &[], Some((SMALL, true)), Some((BOTH, true))),
+            (&[phone], &[], Some((SMALL, true)), Some((&[], true))),
+            (&[shop], &["iphone"], Some((&[], true)), None),
+            (&[shop], &["ipad"], Some((&[], true)), Some((&[], true))),
+            (
+                &[large, shop],
+                &["ipad"],
+                Some((SMALL, true)),
+                Some((BOTH, true)),
+            ),
+        ];
+        for (images, devices, for_phone, for_pad) in cases {
+            let list = images.iter().map(|it| format!("{{{it}}}"));
+            let list = list.collect::<Vec<_>>().join(",");
+            fs::write(
+                set.join("Contents.json"),
+                format!(r#"{{"images":[{list}]}}"#),
+            )
+            .unwrap();
+            let path = |name: &str| out.join(name).to_str().unwrap().to_string();
+            let (catalog, made, info) = (path("Assets.xcassets"), path("made"), path("info.plist"));
+            let mut call = vec![&*catalog, "--compile", &made, "--app-icon", "AppIcon"];
+            call.extend(["--output-partial-info-plist", &info]);
+            call.extend(devices.iter().flat_map(|it| ["--target-device", it]));
+            assert_eq!(run("actool", &call), 0);
+
+            let info = parse_any(&fs::read(&info).unwrap()).unwrap();
+            let get = |plist: &Plist, key: &str| match plist {
+                Plist::Dict(dict) => dict.get(key).cloned(),
+                _ => None,
+            };
+            for (key, expected) in [
+                ("CFBundleIcons", for_phone),
+                ("CFBundleIcons~ipad", for_pad),
+            ] {
+                let entry = get(&info, key).and_then(|it| get(&it, "CFBundlePrimaryIcon"));
+                let entry = entry.map(|entry| {
+                    let files = match get(&entry, "CFBundleIconFiles") {
+                        Some(Plist::Array(files)) => files,
+                        _ => Vec::new(),
+                    };
+                    let files = files.iter().filter_map(Plist::as_str_value);
+                    let files: Vec<String> = files.map(str::to_string).collect();
+                    (files, get(&entry, "CFBundleIconName").is_some())
+                });
+                let expected = expected.map(|(files, has_name)| {
+                    let files: Vec<String> = files.iter().map(|it| it.to_string()).collect();
+                    (files, has_name)
+                });
+                assert_eq!(entry, expected, "{images:?} {devices:?} {key}");
+            }
+        }
     }
 
     #[test]
