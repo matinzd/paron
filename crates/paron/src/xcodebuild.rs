@@ -136,6 +136,8 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
     let mut destinations = Vec::new();
     let mut action: Option<Action> = None;
     let mut warnings = Vec::new();
+    // For the packages of a project.
+    let has_sandbox = cfg!(target_os = "macos");
 
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
@@ -181,11 +183,11 @@ pub fn parse(args: &[String]) -> Result<Invocation, Failure> {
             "build" => action = Some(Action::Build),
             "clean" => action = Some(Action::Clean),
             "archive" => action = Some(Action::Archive),
-            // Linux has no sandbox for packages.
-            "-IDEPackageSupportDisableManifestSandbox=YES" => {}
-            "-IDEPackageSupportDisablePluginExecutionSandbox=YES" => {}
+            "-IDEPackageSupportDisableManifestSandbox=YES" if !has_sandbox => {}
+            "-IDEPackageSupportDisablePluginExecutionSandbox=YES" if !has_sandbox => {}
             // Another preference of Xcode. Its `xcodebuild` takes each name, also an unknown one.
-            other if other.starts_with('-') && other.contains('=') => {
+            // With two dashes it can be an option of Paron, such as `--team=ABC`.
+            other if other.starts_with('-') && !other.starts_with("--") && other.contains('=') => {
                 warnings.push(format!("the preference '{other}' does nothing"));
             }
             other if other.starts_with('-') => {
@@ -1472,7 +1474,8 @@ mod tests {
             "-IDEPackageSupportDisableManifestSandbox=YES",
             "-IDEPackageSupportDisablePluginExecutionSandbox=YES",
         ] {
-            assert!(with(option).unwrap().warnings.is_empty());
+            let warnings = with(option).unwrap().warnings;
+            assert_eq!(warnings.is_empty(), !cfg!(target_os = "macos"));
         }
         assert_eq!(
             with("-IDEBuildingContinueBuildingAfterErrors=YES")
@@ -1480,8 +1483,10 @@ mod tests {
                 .warnings,
             ["the preference '-IDEBuildingContinueBuildingAfterErrors=YES' does nothing"]
         );
-        let unknown = with("-IDEBuildingContinueBuildingAfterErrors").unwrap_err();
-        assert_eq!(unknown.1, EXIT_USAGE);
+        for option in ["-IDEBuildingContinueBuildingAfterErrors", "--team=ABC"] {
+            let expected = Failure(format!("unsupported option '{option}'"), EXIT_USAGE);
+            assert_eq!(with(option), Err(expected));
+        }
     }
 
     #[test]

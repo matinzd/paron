@@ -36,8 +36,8 @@ The action is `build`, `clean` or `archive`. Without one, Paron builds. An optio
 | `-quiet` | Prints less |
 | `-skipMacroValidation`, `-skipPackagePluginValidation`, `-parallelizeTargets` | Paron works like this anyway |
 | `-disableAutomaticPackageResolution`, `-onlyUsePackageVersionsFromResolvedFile` | No effect, with a warning |
-| `-IDEPackageSupportDisableManifestSandbox=YES` | Linux has no sandbox for packages |
-| `-IDEPackageSupportDisablePluginExecutionSandbox=YES` | Linux has no sandbox for packages |
+| `-IDEPackageSupportDisableManifestSandbox=YES` | Linux has no sandbox for packages. With Swift Build on a Mac: no effect, with a warning |
+| `-IDEPackageSupportDisablePluginExecutionSandbox=YES` | Linux has no sandbox for packages. With Swift Build on a Mac: no effect, with a warning |
 | `-version` | Prints the version of Paron. As the tool `xcodebuild` of `paron tools`, it prints the version of the Xcode that the SDK comes from |
 | `-create-xcframework` | Makes an XCFramework of `-framework <path>`, or of `-library <path>` with `-headers <path>`, at `-output <path>`. `-allow-internal-distribution` keeps the compiled Swift modules. `-debug-symbols` and `-archive` are refused |
 | `-destination <text>` | The platform, together with `-scheme`: `'generic/platform=iOS Simulator'`. The other parts have no effect, with a warning |
