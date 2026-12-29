@@ -1,7 +1,7 @@
 //! The checks of the types with one of Apple's schemas. Siri cannot use a type that is not what its
 //! schema needs, so Apple's tool stops then.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use super::constants::Type;
 use super::schemas::{Kind, Schema};
@@ -10,7 +10,7 @@ use super::{entities, protocols};
 /// The errors about types that miss a part, and about two types with one schema.
 pub(super) fn check(types: &[Type<'_>]) -> Vec<String> {
     let mut errors = Vec::new();
-    let mut complete = BTreeMap::<_, BTreeSet<_>>::new();
+    let mut complete = BTreeMap::new();
     for &it in types {
         for kind in [Kind::Intent, Kind::Entity, Kind::Enum] {
             // The description of the type says when there is a problem with its schema.
@@ -19,16 +19,17 @@ pub(super) fn check(types: &[Type<'_>]) -> Vec<String> {
             };
             let missing = missing(it, kind, schema);
             if missing.is_empty() {
-                let same = complete.entry((kind, schema.system_name)).or_default();
-                same.insert(format!("'{}'", it.own_name()));
+                let same: &mut Vec<_> = complete.entry((kind, schema.system_name)).or_default();
+                same.push(format!("'{}'", identifier(it, kind)));
             }
             let missing = missing.into_iter();
             errors.extend(missing.map(|what| format!("{}: error: {what}", it.place())));
         }
     }
-    for ((_, name), types) in complete {
+    for ((_, name), mut types) in complete {
         if types.len() > 1 {
-            let types = protocols::in_words(&Vec::from_iter(types));
+            types.sort_unstable();
+            let types = protocols::in_words(&types);
             errors.push(format!(
                 "error: Only 1 type per app is allowed to conform to Assistant schema identifier \
                  '{name}' with version '1.0.0', but found multiple: {types}"
@@ -38,9 +39,20 @@ pub(super) fn check(types: &[Type<'_>]) -> Vec<String> {
     errors
 }
 
+/// The name of the type in a message.
+fn identifier(it: Type<'_>, kind: Kind) -> &str {
+    let identifier = if kind == Kind::Intent {
+        it.identifier_of_intent()
+    } else {
+        it.identifier()
+    };
+    // The description of the type says when there is a problem with its identifier.
+    identifier.unwrap_or(it.own_name())
+}
+
 /// A message for each parameter, property or case that the type does not have.
 fn missing(it: Type<'_>, kind: Kind, schema: Schema) -> Vec<String> {
-    let (schema, names, own) = (schema.name, schema.names(), it.own_name());
+    let (schema, names, own) = (schema.name, schema.names(), identifier(it, kind));
     let message = |name: &str| {
         let (is_there, message) = match kind {
             Kind::Intent => (

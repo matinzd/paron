@@ -129,3 +129,60 @@ struct Logins: EntityStringQuery {
     func entities(matching string: String) async throws -> [Login] { [] }
     func entities(for identifiers: [String]) async throws -> [Login] { [] }
 }
+
+// The messages have the identifier of a type, which can be another name than the one in the code.
+enum Search {
+    @available(iOS 27.0, *)
+    @AppEnum(schema: .clock.stopwatchState)
+    enum State: String {
+        case paused, running
+        static let persistentIdentifier = "SearchState"
+        static let caseDisplayRepresentations: [State: DisplayRepresentation] = [
+            .paused: "Paused", .running: "Running",
+        ]
+    }
+
+    @available(iOS 27.0, *)
+    @AppIntent(schema: .maps.shareETA)
+    struct Share {
+        static let persistentIdentifier = "ShareInSearch"
+        var person: IntentPerson
+        func perform() async throws -> some IntentResult { .result() }
+    }
+}
+
+enum Library {
+    @available(iOS 27.0, *)
+    @AppEnum(schema: .clock.stopwatchState)
+    enum State: String {
+        case paused, running
+        static let persistentIdentifier = "LibraryState"
+        static let caseDisplayRepresentations: [State: DisplayRepresentation] = [
+            .paused: "Paused", .running: "Running",
+        ]
+    }
+
+    @available(iOS 27.0, *)
+    @AppIntent(schema: .maps.shareETA)
+    struct Share {
+        static let persistentIdentifier = "ShareInLibrary"
+        var person: IntentPerson
+        func perform() async throws -> some IntentResult { .result() }
+    }
+}
+
+@available(iOS 27.0, *)
+@AppEnum(schema: .clock.timerState)
+enum TimerPhase: String {
+    case paused
+    static let persistentIdentifier = "PhaseOfTimer"
+    static let caseDisplayRepresentations: [TimerPhase: DisplayRepresentation] = [.paused: "Paused"]
+}
+
+@available(iOS 27.0, *)
+@AppIntent(schema: .maps.shareETA)
+struct ShareOld: CustomIntentMigratedAppIntent {
+    static let intentClassName = "OldShareIntent"
+    var person: IntentPerson
+    func perform() async throws -> some IntentResult { .result() }
+}
