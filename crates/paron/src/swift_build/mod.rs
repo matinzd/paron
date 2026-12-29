@@ -659,7 +659,7 @@ const SCRIPT: &str = "com.apple.buildphase.shell-script";
 const BASH_FOR_PODS: &str = r#"exec bash -c 'shopt -s inherit_errexit 2>/dev/null; /usr/bin/codesign() { codesign "$@"; }; . "$0"'"#;
 
 /// The shell that a Mac has as `/bin/sh`. On Linux that name is often another one, without lists such
-/// as `FILES=(a b)`.
+/// as `FILES=(a b)`. The `bash` there is newer: `docs/SWIFT_BUILD.md` has the two known differences.
 const BASH_AS_SH: &str = "/usr/bin/env -S bash --posix -O xpg_echo";
 
 /// Run the scripts of a project, and the ones that CocoaPods writes, in the shell that they have on
