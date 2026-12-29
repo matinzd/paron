@@ -1,0 +1,3 @@
+Cannot reliably infer argument number for plural variation because %d is used in multiple positions. Use an explicit substitution instead. (de: two places, nothing sure)
+Cannot reliably infer argument number for plural variation because %d is used in multiple positions. Use an explicit substitution instead. (en: two numbers)
+No variations specified (en: empty device|==|device.iphone)

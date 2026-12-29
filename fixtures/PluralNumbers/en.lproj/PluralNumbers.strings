@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>appletv from other, iphone, ipad, ipod, applewatch, applevision, mac</key>
+	<string>%d</string>
+	<key>applevision from ipad, other, iphone, ipod, applewatch, appletv, mac</key>
+	<string>%d</string>
+	<key>applevision from other, iphone, ipod, applewatch, appletv, mac</key>
+	<string>%d</string>
+	<key>applewatch from other, iphone, ipad, ipod, appletv, applevision, mac</key>
+	<string>%d</string>
+	<key>both arguments</key>
+	<string>%@ has %d files</string>
+	<key>device</key>
+	<string>%@ has %u files</string>
+	<key>device in width</key>
+	<string>%lld</string>
+	<key>float</key>
+	<string>%.2f files</string>
+	<key>ipad from iphone, other, ipod, applewatch, appletv, applevision, mac</key>
+	<string>%d</string>
+	<key>ipad from other, ipod, applewatch, appletv, applevision, mac</key>
+	<string>%d</string>
+	<key>iphone from other, ipad, ipod, applewatch, appletv, applevision, mac</key>
+	<string>%d</string>
+	<key>ipod from iphone, other, ipad, applewatch, appletv, applevision, mac</key>
+	<string>%d</string>
+	<key>ipod from other, ipad, applewatch, appletv, applevision, mac</key>
+	<string>%d</string>
+	<key>mac from ipad, other, iphone, ipod, applewatch, appletv, applevision</key>
+	<string>%d</string>
+	<key>mac from other, iphone, ipod, applewatch, appletv, applevision</key>
+	<string>%d</string>
+	<key>no device from other, iphone, ipad, ipod, applewatch, appletv, applevision, mac</key>
+	<string>%d</string>
+	<key>no number, nothing sure</key>
+	<string>%@ %d %d</string>
+	<key>own place</key>
+	<string>%@ %d</string>
+	<key>plain</key>
+	<string>%d files</string>
+	<key>second argument</key>
+	<string>%@ has %d files</string>
+	<key>two places</key>
+	<string>%@ %u</string>
+	<key>two places, nothing sure</key>
+	<string>%@ %d %lld</string>
+	<key>two types</key>
+	<string>%@ has %d files</string>
+	<key>two types, nothing sure</key>
+	<string>%@ %@ %d %d</string>
+	<key>two types, second place</key>
+	<string>%u files</string>
+	<key>two types, two places</key>
+	<string>%@ %@ %u</string>
+</dict>
+</plist>

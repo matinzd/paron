@@ -119,6 +119,9 @@ more than the rest.
   `PATH`.
 * **Metal and Core ML compilers.** Such files stop the build today, with
   the compiler they need named.
+* **The names of some languages in a string catalogue.** `xcstringstool` writes the short name of a
+  language, such as `ku-TR` for `kmr-TR` and `sr-RS` for `sr-Cyrl-RS`. `paron` keeps the name of the
+  catalogue.
 * **Intent definitions in Objective-C.** The classes are written in Swift only. An app in Objective-C
   needs the same ones as a header and an implementation.
 * **Conditions and expressions in Core Data models.** They are texts such as `name BEGINSWITH "A"`,
