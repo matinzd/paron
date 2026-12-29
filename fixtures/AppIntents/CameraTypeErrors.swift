@@ -24,5 +24,5 @@ struct OpenSong: OpenIntent {
 }
 
 struct FoundInPicture: IntentValueQuery {
-    func values(for input: SemanticContentDescriptor) async throws -> [Found] { [] }
+    func values(for input: SemanticContentDescriptor?) async throws -> [Found] { [] }
 }

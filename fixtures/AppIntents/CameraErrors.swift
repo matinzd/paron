@@ -41,15 +41,19 @@ enum Mood: String, AppEnum {
     case mood(Mood)
 }
 
-// Only the first one by its name counts.
+// Only the first one by its name counts, without a look at capital letters.
 struct ZQuery: IntentValueQuery {
     func values(for input: SemanticContentDescriptor) async throws -> [String] { [] }
 }
 
-struct AQuery: IntentValueQuery {
+struct aQuery: IntentValueQuery {
     func values(for input: SemanticContentDescriptor) async throws -> [Found] { [] }
 }
 
 struct MQuery: IntentValueQuery {
     func values(for input: SemanticContentDescriptor) async throws -> [Song] { [] }
+}
+
+struct PQuery: IntentValueQuery {
+    func values(for input: SemanticContentDescriptor?) async throws -> [Song] { [] }
 }

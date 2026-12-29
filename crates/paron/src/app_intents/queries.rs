@@ -8,7 +8,8 @@ use super::availability::availability;
 use super::constants::{Associated, Constant, Type};
 use super::display::description;
 use super::known::{Entity, Known};
-use super::types::ValueType;
+use super::system_types::SystemType;
+use super::types::{OPTIONAL, ValueType, inside};
 use super::{Problem, Target, not_generic, protocols, unsupported, wrong};
 
 /// The protocols that add nothing to the description.
@@ -68,10 +69,13 @@ pub(super) fn describe(
         return unsupported("the compiler does not say what it finds");
     };
     let result = ValueType::of(found.name(), known)?;
-    let entity = known.entity(found.name());
+    let is_from_value = it.conforms_to("IntentValueQuery");
+    let found = inside(found.name(), OPTIONAL).unwrap_or(found.name());
+    let entity = known.entity(found);
     let entity_type = entity.map_or(Ok(""), Entity::identifier)?;
     let capabilities = CAPABILITIES.iter().filter(|(name, _)| it.conforms_to(name));
-    let is_default = entity.and_then(Entity::default_query) == Some(it.name());
+    // An entity with a query that also takes a value says so itself.
+    let is_default = !is_from_value && entity.and_then(Entity::default_query) == Some(it.name());
     let identifier = it.identifier()?;
     let mut out = json!({
         "availabilityAnnotations": availability(it, target.minimum_os).0,
@@ -97,6 +101,7 @@ pub(super) fn describe(
     }
     if let Some(entity) = entity
         && it.conforms_to("EntityPropertyQuery")
+        && !is_from_value
     {
         if let Some(property) = it.property("properties") {
             out["parameters"] = property.read(|value| parameters(value, entity, known))?;
@@ -107,6 +112,29 @@ pub(super) fn describe(
         }
     }
     Ok(out)
+}
+
+/// The kinds of data from which the system makes an entity with this query, such as a text from
+/// another app. `None` when the query does not take a value.
+pub(super) fn importable_types(it: Type<'_>) -> Option<Value> {
+    let input = it.associated("Input")?.name();
+    let input = ValueType::name_of_member(input);
+    let types: &[&str] = match input {
+        "Swift.String" => &["public.utf8-plain-text"],
+        "Foundation.URL" => &["public.url"],
+        "Foundation.AttributedString" => &[
+            "com.apple.flat-rtfd",
+            "public.rtf",
+            "public.html",
+            "public.utf8-plain-text",
+        ],
+        "AppIntents.IntentPerson" => &["com.apple.appintents.IntentPerson"],
+        _ => &[],
+    };
+    let of_the_system = SystemType::of(input).and_then(SystemType::content_type);
+    let types = types.iter().map(ToString::to_string).chain(of_the_system);
+    let types: Vec<_> = types.map(|it| json!({ "contentType": it })).collect();
+    Some(json!({ "exportableTypes": [], "importableTypes": types }))
 }
 
 /// The errors about the query that finds what the camera sees. The user opens what it finds, so there
@@ -124,11 +152,14 @@ pub(super) fn check_visual_search(known: &Known<'_>) -> Vec<String> {
     let others = others.filter_map(|it| protocols::opened_type(it));
     let openable: BTreeSet<_> = own.flatten().chain(others).collect();
     let all = known.types.values().filter(|it| {
-        let input = it.associated("Input").map(Associated::name);
-        input == Some("VisualIntelligence.SemanticContentDescriptor")
+        let input = it.associated("Input").map_or("", Associated::name);
+        let input = inside(input, OPTIONAL).unwrap_or(input);
+        input == "VisualIntelligence.SemanticContentDescriptor"
     });
+    let mut all: Vec<_> = all.collect();
+    all.sort_by_key(|it| it.name().to_lowercase());
     let mut errors = Vec::new();
-    for (index, it) in all.enumerate() {
+    for (index, it) in all.into_iter().enumerate() {
         let mut wrong = |what: String| errors.push(format!("{}: error: {what}", it.place()));
         if index > 0 {
             wrong(format!(
