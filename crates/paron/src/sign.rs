@@ -1621,7 +1621,12 @@ fn sign_image(
         special_hashes.push([0u8; 32]); //    -4 application: unused
     }
     // Code that is not in a bundle has no resources, and an empty slot for `Info.plist`.
-    special_hashes.extend(bundle.map(|it| sha256(it.code_resources)));
+    match bundle {
+        Some(it) => special_hashes.push(sha256(it.code_resources)), // -3
+        // The hashes have no numbers, so one that is missing moves the ones before it.
+        None if !special_hashes.is_empty() => special_hashes.push([0; 32]),
+        None => {}
+    }
     special_hashes.push(sha256(&requirements));
     special_hashes.push(bundle.map_or([0; 32], |it| sha256(it.info_plist)));
     let n_special = special_hashes.len() as u32;
@@ -2731,8 +2736,10 @@ mod tests {
         let program = dir.join("greet");
         fs::write(&program, code(CPU_TYPE_ARM64)).unwrap();
         let own = b"<plist version=\"1.0\"><dict><key>get-task-allow</key><true/></dict></plist>";
-        sign_file(&program, Some(own), &SignOptions::default()).unwrap();
+        let result = sign_file(&program, Some(own), &SignOptions::default()).unwrap();
         assert_eq!(entitlements_of(&fs::read(&program).unwrap()).unwrap(), own);
+        // As the `codesign` of Apple has them. It does not take another number.
+        assert_eq!(result.special_slots, 7);
         fs::remove_dir_all(&dir).unwrap();
     }
 

@@ -520,13 +520,10 @@ fn a_package_needs_no_project() {
     };
     let output = run(&["-list"]);
     let list = String::from_utf8(output.stdout).unwrap();
-    // On a Mac, this can be the `xcodebuild` of Apple, which says more before it.
-    assert!(
-        list.ends_with(
-            "Information about workspace \"OnlyPackage\":\n    Schemes:\n        develop\n        \
-             greet\n        Kit\n        OnlyPackage-Package\n\n"
-        ),
-        "{list}"
+    assert_eq!(
+        list,
+        "Information about workspace \"OnlyPackage\":\n    Schemes:\n        develop\n        greet\n        \
+         Kit\n        OnlyPackage-Package\n\n"
     );
 
     let build = |scheme: &str| {

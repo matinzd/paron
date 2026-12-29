@@ -181,7 +181,7 @@ pub(super) fn write_project(folder: &Path, invocation: &Invocation) -> Result<Pa
 
 /// A project with one target, which needs the products.
 fn text(folder: &Path, scheme: &str, products: &[String]) -> String {
-    let quoted = |text: &str| format!("{text:?}");
+    let quoted = |text: &str| format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""));
     let ids: Vec<String> = (0..products.len()).map(|it| format!("NEED{it}")).collect();
     let mut objects = String::new();
     for (id, product) in ids.iter().zip(products) {
@@ -259,14 +259,13 @@ mod tests {
         let schemes = package.schemes();
         assert_eq!(schemes[1].1, ["tool"]);
         assert_eq!(schemes[2].1, ["Alpha", "tool"]);
-        let text = text(Path::new("/some folder"), &schemes[2].0, &schemes[2].1);
+        // An accent can be a character of its own.
+        let folder = "/some \"cafe\u{301}\"\\folder";
+        let text = text(Path::new(folder), &schemes[2].0, &schemes[2].1);
         let project = crate::pbxproj::PbxProject::parse(text.as_bytes()).unwrap();
         let target = project.target("Two-Package").unwrap();
         assert_eq!(target.ids("dependencies").len(), 2);
         let place = project.objects_of_type("XCLocalSwiftPackageReference")[0];
-        assert_eq!(
-            place.string("relativePath").as_deref(),
-            Some("/some folder")
-        );
+        assert_eq!(place.string("relativePath").as_deref(), Some(folder));
     }
 }
