@@ -684,9 +684,7 @@ fn link(args: &[String]) -> Result<i32> {
     let args = with_response_files(args)?;
     let platform = args.windows(2).find(|it| it[0] == "-platform_version");
     if cfg!(target_os = "macos") && platform.is_some_and(|it| it[1] == "macos") {
-        let mut linker = Command::new("/usr/bin/ld");
-        // In a build, the variable names Paron's tools, and this would find itself.
-        let status = linker.args(args).env_remove("TOOLCHAINS").status()?;
+        let status = Command::new("/usr/bin/ld").args(args).status()?;
         return Ok(status.code().unwrap_or(1));
     }
     if args.iter().any(|arg| arg == "-r") {
