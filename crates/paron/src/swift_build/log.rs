@@ -36,6 +36,8 @@ pub struct Log {
     /// Whether the service of Swift Build stopped in the middle, which says nothing about the
     /// project.
     pub crashed: bool,
+    /// Whether a compiler did not find the module with which Swift uses C++.
+    pub misses_cxx: bool,
 }
 
 impl Log {
@@ -167,6 +169,7 @@ impl Log {
         // A Swift compiler has two commands for a file. One has the messages, and the other the
         // output with their text.
         let lines = output.lines().filter(|it| is_problem(it));
+        self.misses_cxx |= lines.clone().any(|it| it.ends_with(": 'Cxx'"));
         let before = self.printed.len();
         self.printed.extend(lines.map(str::to_string));
         self.missing.extend(task.problems);
@@ -324,6 +327,26 @@ SwiftCompile Compiling (in target 'App' from project 'Hello')
         let output = format!(r#"{{"kind":"taskOutput","taskID":7,"data":"{message}"}}"#);
         assert!(!crashed(&output));
         assert!(crashed(&format!("error: failed: {message} Build again.")));
+    }
+
+    #[test]
+    fn a_missing_module_for_cxx_has_an_explanation() {
+        let misses = |text: &str| {
+            let mut log = Log::new(true);
+            for line in [
+                r#"{"kind":"taskStarted","id":7,"ruleInfo":"SwiftDriver App"}"#.to_string(),
+                format!(r#"{{"kind":"taskOutput","taskID":7,"data":"{text}\n"}}"#),
+                r#"{"kind":"taskComplete","id":7,"result":"failed"}"#.to_string(),
+            ] {
+                log.line(&line, &mut Vec::new()).unwrap();
+            }
+            log.misses_cxx
+        };
+        // As Swift 6.4.4 says it.
+        assert!(misses("error: unable to resolve module dependency: 'Cxx'"));
+        assert!(!misses(
+            "error: unable to resolve module dependency: 'CxxKit'"
+        ));
     }
 
     #[test]

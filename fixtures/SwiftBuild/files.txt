@@ -18,6 +18,12 @@ Journal.momd/VersionInfo.plist
 PkgInfo
 _CodeSignature/CodeResources
 
+HelloCxx:
+HelloCxx
+Info.plist
+PkgInfo
+_CodeSignature/CodeResources
+
 HelloExtension:
 HelloExtension
 Info.plist

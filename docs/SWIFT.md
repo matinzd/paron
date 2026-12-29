@@ -24,6 +24,7 @@ code is in [`crates/paron/src/swift`](../crates/paron/src/swift/mod.rs).
 | Modules that belong to two frameworks | `unknown attribute 'Query'` | Tells the compiler to load them, as Xcode's does. `@Query` is in the one of SwiftData and SwiftUI. `Map`, `VideoPlayer` and `PhotosPicker` are in others |
 | The function behind `#available` | `undefined symbol: ___isPlatformVersionAtLeast`, also from Objective-C | Links [a small one](../crates/paron/src/swift/availability.c) that asks the system |
 | `libswiftCompatibility56.a`, for iOS 15.0 to 15.3 | An undefined symbol | `paron sdk prepare` copies it from Xcode. Without it, the build stops and says so |
+| The modules `Cxx` and `CxxStdlib`, for Swift that uses C++ | `unable to resolve module dependency: 'Cxx'` | `paron sdk prepare` copies them from Xcode, and the headers for them come with the toolchain of Linux. After a build that failed without them, a note says so |
 
 The first build with a toolchain can take a few minutes, and the next ones are much faster. `paron`
 compiles its macros, and the compiler compiles the Swift modules of the SDK. The macros stay in

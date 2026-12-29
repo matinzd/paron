@@ -23,6 +23,7 @@ cd "$(dirname "$0")/.."
 apps="
 HelloAssets
 HelloCoreData
+HelloCxx
 HelloExtension
 HelloFrameworks
 HelloIOSObjC
