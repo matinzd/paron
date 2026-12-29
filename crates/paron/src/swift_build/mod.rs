@@ -728,15 +728,14 @@ const SCRIPT: &str = "com.apple.buildphase.shell-script";
 const BASH_FOR_PODS: &str = r#"exec bash -c 'shopt -s inherit_errexit 2>/dev/null; /usr/bin/codesign() { codesign "$@"; }; . "$0"'"#;
 
 /// The shell that a Mac has as `/bin/sh`. On Linux that name is often another one, without lists such
-/// as `FILES=(a b)`. The `bash` there is newer: `docs/SWIFT_BUILD.md` has the known differences.
-/// With `--posix` there are more of them, and no functions of [`mac_paths`].
-const BASH_AS_SH: &str = "/usr/bin/env -S bash -O inherit_errexit -O xpg_echo -O expand_aliases";
+/// as `FILES=(a b)`. This one starts the function of [`mac_paths`] with that name.
+const BASH_AS_SH: &str = r#"/usr/bin/env -S bash -c '/bin/sh "$0"'"#;
 
 /// What gives a script on Linux the programs of a Mac by their full path, such as
 /// `/usr/bin/codesign`.
 fn mac_paths() -> String {
     let functions = crate::standin::tools_for_scripts()
-        .map(|tool| format!("/usr/bin/{tool}() {{ {tool} \"$@\"; }}\n"));
+        .map(|tool| format!("/usr/bin/{tool}() {{ command {tool} \"$@\"; }}\n"));
     include_str!("mac-paths.sh").to_string() + &functions.collect::<String>()
 }
 
@@ -1528,16 +1527,24 @@ mod tests {
         let shell = phases[0]["shellPath"].as_str().unwrap();
         let text = format!(
             "#!{shell}\nFILES=(a 'b c')\necho \"${{#FILES[@]}}\\t${{FILES[1]}}\"\n\
+             OUT=\"$0 out\"\necho 1 > $OUT\ncat < $OUT\nrm \"$OUT\"\n\
              set -e\nx=$(false; echo no)\necho \"not reached\"\n"
         );
         let script = std::env::temp_dir().join(format!("paron_script_{}.sh", std::process::id()));
         fs::write(&script, text).unwrap();
         fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
-        let output = Command::new("/bin/sh").arg("-c").arg(&script).output();
-        let output = output.unwrap();
-        assert_eq!(String::from_utf8(output.stdout).unwrap(), "2\tb c\n");
+        let functions = script.with_extension("functions");
+        fs::write(&functions, mac_paths()).unwrap();
+        let output = Command::new("/bin/sh")
+            .arg("-c")
+            .arg(&script)
+            .env("BASH_ENV", &functions)
+            .output()
+            .unwrap();
+        assert_eq!(String::from_utf8(output.stdout).unwrap(), "2\tb c\n1\n");
         assert_eq!(output.status.code(), Some(1));
         fs::remove_file(&script).unwrap();
+        fs::remove_file(&functions).unwrap();
     }
 
     /// The scripts of Sentry and React Native do this.
@@ -1560,13 +1567,15 @@ mod tests {
         program("inner", "#!/bin/bash\n/bin/cp -RX -c from/. \"to 1\"\n");
         program(
             "other.sh",
-            "source lib.sh\necho \"${LIST[1]}\"\n/bin/cp -R from to2\n",
+            "source ./lib.sh\necho \"${LIST[1]}\"\n/bin/cp -RX from to2\n/bin/sh third.sh\n",
         );
+        program("third.sh", "[[ -d to2 ]] && echo 'a folder' > $OUT\n");
         let script = program(
             "script",
             &format!(
-                "#!{BASH_AS_SH}\n/usr/bin/codesign -s - 'My App'\nmkdir 'to 1'\n./inner\n\
-                 /bin/sh other.sh\n/bin/sh -c 'echo \"$1\"' name 'c d'\nls 'to 1' to2\n"
+                "#!{BASH_AS_SH}\ncodesign() {{ /usr/bin/codesign \"$@\"; }}\nset -eu\n\
+                 codesign -s - 'My App'\nmkdir 'to 1'\n./inner\n\
+                 export OUT='to 1/third'\n/bin/sh other.sh\n/bin/sh -c 'echo \"$1\"' name 'c d'\nls 'to 1' to2\n"
             ),
         );
         let path = std::env::var_os("PATH").unwrap();
@@ -1579,7 +1588,7 @@ mod tests {
         assert_eq!(String::from_utf8(output.stderr).unwrap(), "");
         assert_eq!(
             String::from_utf8(output.stdout).unwrap(),
-            "<-s><-><My App>\nb\nc d\nto 1:\nfile\n\nto2:\nfile\n"
+            "<-s><-><My App>\nb\nc d\nto 1:\nfile\nthird\n\nto2:\nfile\n"
         );
         fs::remove_dir_all(&folder).unwrap();
     }
