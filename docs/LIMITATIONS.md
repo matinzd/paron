@@ -336,6 +336,9 @@ its defaults too. On a Mac, it is Xcode that shows them.
   not look at them.
 * **An app for a device has an ad-hoc signature** when no identity is given, with a warning. Xcode
   stops such a build.
+* **An app for the App Store keeps the `aps-environment` of its entitlements file**, usually
+  `development`, with **no message**. Xcode takes `production` from the provisioning profile. For an app
+  with push notifications, write `production` in the file before you archive.
 * **On Linux, the case of the letters counts in code**: `#import "view.h"` does not find
   `View.h`, and neither does a search path. The files that a project names are found in any case.
 * **The SDK must be supplied**, from an Xcode installation. `paron` never ships it.

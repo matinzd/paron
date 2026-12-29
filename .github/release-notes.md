@@ -4,42 +4,34 @@ Paron is a cross-platform, Xcode-compatible build tool. Bring your Xcode project
 
 ## What is new
 
-An app that stopped or looked wrong with 0.1.0-alpha.4 may build now. These changes are for Linux. On a Mac, Xcode already does all of this.
+Most of these changes are for Linux. On a Mac, Xcode already does this. The one for tests is for a Mac.
 
-As a test, 74 app targets of 12 open source projects were built for the simulator. 72 of them build now. On 25 December 2026, it was 52 ([more about this count](https://github.com/matinzd/paron/blob/master/docs/SWIFT_BUILD.md#apps-of-other-people)).
+**Find your app in Shortcuts and Spotlight**
 
-**Start archived apps on iOS 27**
+- An app that is built on Linux now has a description of its App Intents, so Shortcuts finds and runs them ([#311](https://github.com/matinzd/paron/pull/311)). Siri reads the same description, but no release was tried with Siri yet. Enums and summaries ([#312](https://github.com/matinzd/paron/pull/312)), entities and their queries ([#315](https://github.com/matinzd/paron/pull/315)) work too.
+- Widgets and controls have their settings ([#318](https://github.com/matinzd/paron/pull/318)).
+- App Shortcuts are in Shortcuts and Spotlight without any setup, also with translated phrases ([#320](https://github.com/matinzd/paron/pull/320)). Siri only gets the exact phrases, and not the model that Xcode makes for ones that are nearly the same.
+- Intents in a framework or a Swift package are found ([#321](https://github.com/matinzd/paron/pull/321)).
+- The macros `@ComputedProperty`, `@DeferredProperty` and `@UnionValue` work ([#322](https://github.com/matinzd/paron/pull/322)), and so do Apple's schemas, such as `@AppIntent(schema: .system.open)` ([#330](https://github.com/matinzd/paron/pull/330)).
+- An intent can have a file, a person, a place, an amount of money or a duration as a value ([#332](https://github.com/matinzd/paron/pull/332)).
 
-- An app that was archived on Linux could stop at its start on iOS 27, with `mis-aligned LINKEDIT string pool`. This is fixed ([#300](https://github.com/matinzd/paron/pull/300)). If you made an archive with an older version, make it again.
+**Get an app ready for the App Store**
 
-**Use Core Data**
+These changes add what the App Store and TestFlight ask for. An upload was not tried yet.
 
-- Core Data models compile, with all their versions and the Swift or Objective-C classes that Xcode makes for them ([#292](https://github.com/matinzd/paron/pull/292)). Models with conditions, such as fetch request templates, still stop the build.
+- An app with one large icon also gets the small icon files for the home screen ([#334](https://github.com/matinzd/paron/pull/334)). A picture that does not have the size that its icon set says is left out with a warning, and the build stops when no other one is left. Xcode does the same.
+- The `Info.plist` names the Xcode that your iOS SDK comes from ([#335](https://github.com/matinzd/paron/pull/335)). If you prepared the SDK with an older version of Paron, prepare it again.
+- A signed app keeps the entitlement that TestFlight needs ([#338](https://github.com/matinzd/paron/pull/338)).
+- There is a warning when the certificate of Apple is missing next to yours ([#339](https://github.com/matinzd/paron/pull/339)).
 
-**Run the scripts of a scheme**
+**Trust the result of your tests**
 
-- The scripts that a scheme has before and after a build or an archive run now ([#294](https://github.com/matinzd/paron/pull/294), [#298](https://github.com/matinzd/paron/pull/298)). [NetNewsWire](https://github.com/Ranchero-Software/NetNewsWire) makes a source file this way, and it builds now.
+- `paron test` could say that the tests passed although the test program crashed, or although a test of Swift Testing failed. Now such a run fails ([#329](https://github.com/matinzd/paron/pull/329)).
 
-**Use more of asset catalogues**
+**Other corrections**
 
-- Custom symbols ([#268](https://github.com/matinzd/paron/pull/268)), data sets ([#269](https://github.com/matinzd/paron/pull/269)) and sprite atlases ([#272](https://github.com/matinzd/paron/pull/272)) compile.
-- The home screen shows the dark and the tinted icon of an app ([#275](https://github.com/matinzd/paron/pull/275)). For an Icon Composer file (`.icon`), it is still the light one.
-- An image, a colour or another asset with an accent in its name did not load. Now it does ([#271](https://github.com/matinzd/paron/pull/271)).
-
-**Build games with SpriteKit**
-
-- A folder `.atlas` compiles to a texture atlas ([#290](https://github.com/matinzd/paron/pull/290)).
-
-**Show texts by device and by width**
-
-- A text in a string catalogue can differ by device, such as "On My iPhone" and "On My iPad", and by the width of the screen ([#286](https://github.com/matinzd/paron/pull/286)).
-
-**Build more storyboards and xibs**
-
-- Controllers in a xib ([#262](https://github.com/matinzd/paron/pull/262)), the old web view `UIWebView` ([#261](https://github.com/matinzd/paron/pull/261)), and previews of segues, also called peek and pop ([#260](https://github.com/matinzd/paron/pull/260)), compile.
-- An outlet or an action that leads to another scene no longer stops the build. Paron leaves it out with a warning, and Xcode does so without a message ([#249](https://github.com/matinzd/paron/pull/249)).
-- Some storyboards compiled before, but not as with Xcode, and without a message. For example, an image with an empty symbol configuration was transparent, and the text of a table cell could cover a switch. These are fixed ([#263](https://github.com/matinzd/paron/pull/263), [#265](https://github.com/matinzd/paron/pull/265)). If your app has storyboards, build it again.
-- Paron gives a warning for a setting that it does not know ([#267](https://github.com/matinzd/paron/pull/267)).
+- An app did not find a file such as `Café.txt`. Now the names of the files are as with Xcode ([#331](https://github.com/matinzd/paron/pull/331)).
+- In a Core Data model, an entity that inherits a relationship could have another version hash than with Xcode ([#319](https://github.com/matinzd/paron/pull/319)).
 
 ## Install
 
@@ -57,7 +49,8 @@ On a Mac, Paron calls the `xcodebuild` of Xcode, so these limits are the ones of
 - Metal shaders and Core ML models.
 - Core Data models with fetch request templates or derived attributes, and mapping models.
 - The layers of an Icon Composer file: the app gets a flat icon.
-- App Intents: Siri, Shortcuts and Spotlight do not find them.
+- App Intents with a measurement as a value, such as a length, and a few rare kinds. A warning names each one that is left out. A type with one of Apple's schemas is not checked against it.
+- Push notifications in an app for the App Store: write `production` for `aps-environment` in your entitlements file, because Paron does not take it from the profile, and gives no message.
 - String catalogues with substitutions (`%#@files@`).
 - Apps for watchOS, tvOS and macOS.
 
