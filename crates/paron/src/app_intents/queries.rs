@@ -147,6 +147,11 @@ fn parameters(
         let Some(property) = entity.property(name, known) else {
             continue;
         };
+        let Some(title) = property.get("title") else {
+            return wrong(format!(
+                "Property at KeyPath '${name}' has no extractable localized title"
+            ));
+        };
         let comparators = comparators.into_iter().map(|it| {
             let made = it.made_type().unwrap_or_default();
             let name = made.split('<').next().unwrap_or_default();
@@ -163,7 +168,7 @@ fn parameters(
         });
         out.push(json!({
             "comparators": comparators.collect::<Result<Vec<_>, _>>()?,
-            "localizedTitle": property["title"],
+            "localizedTitle": title,
             "propertyIdentifier": name,
         }));
     }

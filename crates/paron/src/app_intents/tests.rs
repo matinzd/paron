@@ -3,13 +3,17 @@ use std::fs;
 
 use serde_json::{Value, json};
 
-use super::{Description, Modules, NameRule, Target, describe, version};
+use super::{Description, Modules, NameRule, Target, describe, read_old_schemas, version};
 use crate::test_fixtures::fixture;
 
 /// A record of `scripts/record-app-intents.sh`.
 fn record(name: &str) -> Value {
-    let path = fixture("AppIntents").join(name);
-    serde_json::from_slice(&fs::read(path).unwrap()).unwrap()
+    let folder = fixture("AppIntents");
+    let mut record = serde_json::from_slice(&fs::read(folder.join(name)).unwrap()).unwrap();
+    read_old_schemas(&mut record, |code| {
+        fs::read_to_string(folder.join(code)).ok()
+    });
+    record
 }
 
 fn target(minimum_os: &str) -> Target<'_> {
@@ -283,6 +287,8 @@ fn a_mistake_has_the_message_of_apples_tool() {
         ("OptionErrors", "18.0"),
         ("PhraseErrors", "18.0"),
         ("ProviderErrors", "18.0"),
+        ("SchemaErrors", "17.0"),
+        ("SchemaErrors", "18.0"),
         ("ShortcutErrors", "18.0"),
         ("SystemErrors", "18.0"),
         ("UnionErrors", "27.0"),

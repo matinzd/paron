@@ -6,6 +6,7 @@ use super::availability::availability;
 use super::constants::{Constant, Property, Type, Wrapper};
 use super::entities::query;
 use super::known::{Known, OPTIONS};
+use super::schemas::{self, Schema};
 use super::types::{Kind, ValueType, decimal, integer, is_nested, metadata};
 use super::{
     Problem, Target, display, names, not_generic, protocols, summary, unions, unsupported, wrong,
@@ -27,6 +28,7 @@ pub(super) fn describe<'a>(
 ) -> Result<(&'a str, Value), Problem> {
     not_generic(it)?;
     let identifier = it.identifier_of_intent()?;
+    let schema = Schema::of(it, schemas::Kind::Intent)?;
     let is_discoverable = match it.property("isDiscoverable") {
         Some(property) => property.read(Constant::boolean)?,
         None => !it.conforms_to("SnippetIntent"),
@@ -51,7 +53,7 @@ pub(super) fn describe<'a>(
                 let has_default = wrapper.arguments().any(|it| it.0 == "default");
                 parameters.push(property.read(|_| {
                     protocols::check_parameter(it, property, has_default, target)?;
-                    parameter(property, wrapper, known)
+                    parameter(property, wrapper, schema, known)
                 })?);
             }
             // The app gives itself the value.
@@ -64,12 +66,14 @@ pub(super) fn describe<'a>(
     let (availability, is_newer) = availability(it, target.minimum_os);
     // The system cannot look for a type by its name on a version that does not have the type.
     let old_mangled_name = if is_newer { "" } else { it.mangled_name() };
-    let Some(title) = it.property("title") else {
+    let title = it.property("title");
+    if title.is_none() && schema.is_none() {
         return unsupported("the compiler does not say what its title is");
-    };
+    }
+    let is_assistant_only = schemas::is_assistant_only(it)?;
     let mut out = json!({
         "assistantDefinedSchemaTraits": [],
-        "assistantDefinedSchemas": [],
+        "assistantDefinedSchemas": schema.map_or_else(|| json!([]), Schema::describe),
         "authenticationPolicy": match policy {
             Some(property) => property.read(authentication)?,
             None => 0,
@@ -79,7 +83,7 @@ pub(super) fn describe<'a>(
         "fullyQualifiedTypeName": it.name(),
         "identifier": identifier,
         "isAuthPolExplicit": policy.is_some(),
-        "isDiscoverable": is_discoverable,
+        "isDiscoverable": is_discoverable && !is_assistant_only,
         "mangledTypeName": old_mangled_name,
         "mangledTypeNameByBundleIdentifier": {},
         "mangledTypeNameByBundleIdentifierV2": {},
@@ -90,10 +94,21 @@ pub(super) fn describe<'a>(
         "presentationStyle": 0,
         "requiredCapabilities": [],
         "supportedModes": modes,
-        "title": title.read(Constant::localized)?,
         "typeSpecificMetadata": [],
-        "visibilityMetadata": { "assistantOnly": false, "isDiscoverable": is_discoverable },
+        "visibilityMetadata": {
+            "assistantOnly": is_assistant_only,
+            "isDiscoverable": is_discoverable,
+        },
     });
+    if let Some(title) = title {
+        out["title"] = title.read(Constant::localized)?;
+    }
+    if let Some(name) = schema.and_then(Schema::trait_of_target)
+        && let Some(target) = it.properties().find(|it| it.name() == "target")
+        && let Kind::Entity { identifier, .. } = ValueType::of(target.type_name(), known)?.kind
+    {
+        out["assistantDefinedSchemaTraits"] = json!([{ name: { "entityIdentifier": identifier } }]);
+    }
     let continues_in_app = modes & (FOREGROUND_LATER | FOREGROUND_IF_NEEDED) != 0;
     protocols::add(&mut out, it, continues_in_app, target)?;
     if let Some(name) = it.old_class()? {
@@ -225,6 +240,7 @@ const DEFAULT: &str = "LNValueTypeSpecificMetadataKeyDefaultValue";
 fn parameter(
     property: Property<'_>,
     wrapper: Wrapper<'_>,
+    schema: Option<Schema>,
     known: &Known<'_>,
 ) -> Result<Value, Problem> {
     let name = property.name();
@@ -239,8 +255,11 @@ fn parameter(
         "name": name,
         "resolvableInputTypes": of.sources(),
         "valueType": of.describe(),
-        "title": { "alternatives": [], "key": names::title(name) },
     });
+    // The system has titles for a schema.
+    if schema.is_none() {
+        out["title"] = json!({ "alternatives": [], "key": names::title(name) });
+    }
     if let Kind::Entity { query, .. } = of.kind {
         out["dynamicOptionsSupport"] = json!(known.options(query));
     }
@@ -250,6 +269,9 @@ fn parameter(
         );
     }
     let mut capabilities = 0;
+    if schema.is_some_and(|it| it.has_default(name)) {
+        capabilities |= HAS_DEFAULT;
+    }
     let mut details = Map::new();
     for (label, value) in wrapper.arguments() {
         match label {

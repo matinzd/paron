@@ -182,6 +182,7 @@ mod linux {
             "Query",
             "EntityProperty",
             "UnionValue",
+            "Schema",
         ] {
             let source = format!("{name}.swift");
             assert_same_expansions(&run(&mut dump(&modules, Path::new(&source))), name);
@@ -211,7 +212,11 @@ mod linux {
             .lines()
             .filter_map(|line| {
                 let message = line.strip_prefix(name)?.strip_prefix(':')?;
-                Some(message.rsplit_once(" (from macro '")?.0.to_string())
+                let of_macro = message.rsplit_once(" (from macro '").map(|it| it.0);
+                // The compiler has a message of its own for a macro that makes nothing.
+                let of_compiler = message.contains(" error: expansion of macro ");
+                let found = of_macro.or_else(|| of_compiler.then_some(message))?;
+                Some(found.to_string())
             })
             .collect()
     }
@@ -226,6 +231,7 @@ mod linux {
             "Predicate",
             "EntityProperty",
             "UnionValue",
+            "Schema",
         ] {
             let record = fixtures().join(format!("{name}Errors.messages"));
             let apple = fs::read_to_string(record).unwrap();

@@ -7,13 +7,16 @@ use serde_json::{Value, json};
 use super::availability::availability;
 use super::constants::{Constant, Type};
 use super::display::{add_type_name, representation};
+use super::schemas::{self, Schema};
 use super::{Problem, Target, names, unsupported, wrong};
 
 /// The protocols that each `AppEnum` has.
-const PLAIN_PROTOCOLS: [&str; 8] = [
+const PLAIN_PROTOCOLS: [&str; 10] = [
     "AppEnum",
     "AppUnionValueCasesProviding",
     "AppValue",
+    "AssistantEnum",
+    "AssistantSchemaEnum",
     "CaseDisplayRepresentable",
     "PersistentlyIdentifiable",
     "StaticDisplayRepresentable",
@@ -78,7 +81,8 @@ pub(super) fn describe<'a>(
     let shown = union.unwrap_or(it);
     let name = shown.property("typeDisplayRepresentation");
     let titles = shown.property("caseDisplayRepresentations");
-    if union.is_none() && (name.is_none() || titles.is_none()) {
+    let schema = Schema::of(it, schemas::Kind::Enum)?;
+    if union.is_none() && ((name.is_none() && schema.is_none()) || titles.is_none()) {
         return unsupported("the compiler does not say how it is displayed");
     }
     let cases: Vec<_> = it.cases().collect();
@@ -107,11 +111,12 @@ pub(super) fn describe<'a>(
         })?,
         None => describe_cases(BTreeMap::new())?,
     };
+    let has_name = schema.is_some() && schemas::have_names(target);
     let mut out = json!({
-        "assistantDefinedSchemas": [],
+        "assistantDefinedSchemas": schema.map_or_else(|| json!([]), Schema::describe),
         "availabilityAnnotations": availability(it, target.minimum_os).0,
         "cases": titles,
-        "displayTypeName": plain_text(identifier),
+        "displayTypeName": plain_text(if has_name { "" } else { identifier }),
         "effectiveBundleIdentifiers": [],
         "fullyQualifiedTypeName": it.name(),
         "identifier": identifier,
@@ -119,10 +124,15 @@ pub(super) fn describe<'a>(
         "mangledTypeName": it.mangled_name(),
         "mangledTypeNameByBundleIdentifier": {},
         "systemProtocolMetadata": [],
-        "visibilityMetadata": { "assistantOnly": false, "isDiscoverable": true },
+        "visibilityMetadata": {
+            "assistantOnly": schemas::is_assistant_only(it)?,
+            "isDiscoverable": true,
+        },
     });
     if let Some(name) = name {
-        name.read(|value| add_type_name(&mut out, value))?;
+        // The name of the schema counts then, but the code must still be right.
+        let shown = if has_name { &mut json!({}) } else { &mut out };
+        name.read(|value| add_type_name(shown, value))?;
     }
     Ok((
         Enum {

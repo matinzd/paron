@@ -182,6 +182,83 @@ struct AddLine: AppIntent {
     }
 }
 
+// MARK: - Types with one of Apple's schemas, so that Siri knows what they are
+
+@available(iOS 27.0, *)
+@AppIntent(schema: .system.searchInApp)
+struct SearchNotes {
+    static let searchScopes: [StringSearchScope] = [.general]
+    var criteria: StringSearchCriteria
+
+    func perform() async throws -> some IntentResult {
+        UserDefaults.standard.set("the search for \(criteria.term)", forKey: "opened")
+        return .result()
+    }
+}
+
+/// All notes that start with the same letter.
+@available(iOS 27.0, *)
+@AppEntity(schema: .notes.folder)
+struct Folder {
+    static let defaultQuery = Folders()
+
+    let id: String
+    var name: String
+    var account: Account?
+    var parentFolder: Folder? { nil }
+
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)") }
+
+    init(id: String) {
+        self.id = id
+        name = "Notes with \(id)"
+        account = Account()
+    }
+
+    static var all: [Folder] {
+        Set(Store.lines.compactMap { $0.first?.uppercased() }).sorted().map(Folder.init)
+    }
+}
+
+@available(iOS 27.0, *)
+struct Folders: EntityStringQuery {
+    func entities(for identifiers: [String]) async throws -> [Folder] { identifiers.map(Folder.init) }
+    func entities(matching string: String) async throws -> [Folder] {
+        Folder.all.filter { $0.name.localizedCaseInsensitiveContains(string) }
+    }
+    func suggestedEntities() async throws -> [Folder] { Folder.all }
+}
+
+@available(iOS 27.0, *)
+@AppEntity(schema: .notes.account)
+struct Account {
+    static let defaultQuery = Accounts()
+
+    var id: String { "local" }
+    var name: String { "On This Device" }
+
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)") }
+}
+
+@available(iOS 27.0, *)
+struct Accounts: EntityStringQuery {
+    func entities(for identifiers: [String]) async throws -> [Account] { identifiers.map { _ in Account() } }
+    func entities(matching string: String) async throws -> [Account] { [Account()] }
+    func suggestedEntities() async throws -> [Account] { [Account()] }
+}
+
+@available(iOS 27.0, *)
+@AppIntent(schema: .system.open)
+struct OpenFolder {
+    static let title: LocalizedStringResource = "Open a Folder"
+    var target: Folder
+
+    func perform() async throws -> some IntentResult {
+        UserDefaults.standard.set(target.name, forKey: "opened")
+        return .result()
+    }
+}
+
 /// It names the other modules with intents.
 struct NotesPackage: AppIntentsPackage {
     static var includedPackages: [any AppIntentsPackage.Type] { [MoodsPackage.self, QuotesPackage.self] }
