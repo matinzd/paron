@@ -2,6 +2,7 @@
 
 mod check;
 mod empty_pods;
+mod letter_case;
 mod log;
 mod mac_programs;
 mod names;
@@ -183,6 +184,10 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
         let file = write("mac-paths.sh", &mac_paths())?;
         settings.insert("BASH_ENV".to_string(), file.display().to_string());
     }
+    let scope = Scope {
+        products_dir: Some(folders.products_of(request)),
+        ..scope
+    };
     let mut targets = settings_of_targets(&description.objects, request.configuration, &scope);
     for (name, reason) in not_possible(&targets) {
         eprintln!("paron: warning: {}", left_out_setting(name, reason));
@@ -241,6 +246,21 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
         targets.retain(|(target, _)| used.iter().any(|it| it["guid"] == target["guid"]));
         mac_programs::scripts(&targets, request.archive.is_some())
     };
+    // The disk of a Mac has no case.
+    if cfg!(not(target_os = "macos")) {
+        let files = files_with(&description.objects, letter_case::is_framework);
+        let files = files.into_iter().map(|(_, path)| path);
+        let settings_of_used = targets.iter().map(|(_, it)| it);
+        let products = folders.products_of(request);
+        if let Some(list) = letter_case::list(files, settings_of_used, &products) {
+            let file = write("frameworks.json", &list)?.display().to_string();
+            for name in ["OTHER_CFLAGS", "OTHER_CPLUSPLUSFLAGS"] {
+                add_words(&mut settings, name, ["-ivfsoverlay", &file]);
+            }
+            let words = ["-Xcc", "-ivfsoverlay", "-Xcc", &file];
+            add_words(&mut settings, "OTHER_SWIFT_FLAGS", words);
+        }
+    }
     if let Some(message) = mac_programs::warning(&scripts) {
         eprintln!("paron: warning: {message}");
     }
@@ -379,11 +399,7 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     Ok(Outcome {
         succeeded,
         failed: log.failed,
-        products: folders.products.join(format!(
-            "{}-{}",
-            request.configuration,
-            name_of_sdk(request)
-        )),
+        products: folders.products_of(request),
         installed: folders.installed,
         identity: request.signing.identity.clone(),
     })
@@ -1048,6 +1064,13 @@ impl Folders {
                 }
             }
         }
+    }
+
+    /// Where the build puts the products of the targets.
+    fn products_of(&self, request: &Request) -> PathBuf {
+        let sdk = name_of_sdk(request);
+        self.products
+            .join(format!("{}-{sdk}", request.configuration))
     }
 }
 
