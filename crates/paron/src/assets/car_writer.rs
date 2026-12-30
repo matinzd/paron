@@ -164,7 +164,10 @@ pub fn identifiers<'a>(
 /// `variant`, in the order `actool` writes them, with a zero after them.
 pub fn reference(identifier: u16, variant: Variant) -> Vec<u16> {
     let always = [ELEMENT, PART, SCALE, IDENTIFIER];
-    let mut out: Vec<u16> = [ELEMENT, PART, PAGE, SCALE, IDENTIFIER, APPEARANCE, IDIOM]
+    let written = [
+        ELEMENT, PART, DIRECTION, PAGE, SCALE, IDENTIFIER, APPEARANCE, IDIOM,
+    ];
+    let mut out: Vec<u16> = written
         .into_iter()
         .map(|id| (id, attribute(id, variant, identifier)))
         .filter(|(id, value)| *value != 0 || always.contains(id))
@@ -730,6 +733,14 @@ mod tests {
         assert_eq!(
             reference(7, dark),
             [1, 9, 2, 181, 8, 1, 12, 1, 17, 7, 7, 1, 15, 2, 0, 0]
+        );
+        let left = Variant {
+            direction: Direction::LeftToRight,
+            ..ONCE
+        };
+        assert_eq!(
+            reference(7, left),
+            [1, 85, 2, 181, 4, 5, 12, 1, 17, 7, 0, 0]
         );
         let atlas = Asset {
             name: "Sprites".to_string(),

@@ -28,11 +28,16 @@ pub struct Origin {
     /// The system can draw a vector of the same image itself, `preserves-vector-representation`
     /// in a catalogue.
     pub keeps_vector: bool,
+    /// The image is for one direction of the language, and the system turns it around for the
+    /// other one.
+    pub is_mirrored: bool,
 }
 
 impl Origin {
     fn flags(self) -> u32 {
-        u32::from(self.is_drawn) << 2 | u32::from(self.keeps_vector) << 8
+        u32::from(self.is_drawn) << 2
+            | u32::from(self.is_mirrored) << 6
+            | u32::from(self.keeps_vector) << 8
     }
 }
 
@@ -268,13 +273,14 @@ pub enum VectorKind {
 }
 
 /// Wrap the file of a drawing, which belongs to the bitmaps that were made of it.
-pub fn vector_file(kind: VectorKind, bytes: &[u8], source: &str) -> Vec<u8> {
+pub fn vector_file(kind: VectorKind, bytes: &[u8], is_mirrored: bool, source: &str) -> Vec<u8> {
     let mut table = Vec::new();
     record(&mut table, OPACITY.0, &OPACITY.1);
     record(&mut table, 1006, &[1]);
     let origin = Origin {
         is_drawn: true,
         keeps_vector: false,
+        is_mirrored,
     };
     chunk(
         &Prologue {
@@ -348,10 +354,11 @@ pub fn glyph(
     let origin = Origin {
         is_drawn: true,
         keeps_vector: false,
+        is_mirrored,
     };
     chunk(
         &Prologue {
-            flags: origin.flags() | u32::from(is_mirrored) << 6,
+            flags: origin.flags(),
             width: 0,
             height: 0,
             scale: 100,
@@ -646,7 +653,7 @@ mod tests {
         let file = crate::test_fixtures::fixture("VectorImages/even-odd.svg");
         let file = std::fs::read(file).expect("the drawing");
         assert_eq!(
-            vector_file(VectorKind::Svg, &file, "dark1.svg"),
+            vector_file(VectorKind::Svg, &file, false, "dark1.svg"),
             compiled("vector.istc")
         );
     }
