@@ -615,8 +615,8 @@ pub(crate) fn on_disk(path: &Path) -> PathBuf {
     found
 }
 
-/// A path without `.`, `..` and doubled slashes.
-fn standardized(path: &str) -> String {
+/// A path without `.`, `..` and doubled slashes. This does not look at the disk.
+pub(crate) fn standardized(path: &str) -> String {
     let mut parts: Vec<&str> = Vec::new();
     for part in path.split('/') {
         match part {

@@ -333,6 +333,30 @@ fn only_a_build_or_an_archive_can_be_checked() {
     }
 }
 
+/// Measured with Xcode 27.2: the path is made short before the disk is asked.
+#[test]
+fn a_path_through_a_symbolic_link_goes_back_to_the_folder_of_the_link() {
+    let folder = temporary("through_link");
+    std::fs::create_dir_all(folder.join("Elsewhere/Package")).unwrap();
+    std::fs::write(folder.join("Elsewhere/Main.storyboard"), "").unwrap();
+    std::os::unix::fs::symlink("Elsewhere/Package", folder.join("Link")).unwrap();
+    let project = project(&folder, &[("Main.storyboard", STORYBOARD)], "");
+    let path = (
+        "path = \"Main.storyboard\"",
+        "path = \"Link/../Main.storyboard\"",
+    );
+    change(&project, &[path]);
+    let (_, report, _) = check(&["-project", project.to_str().unwrap(), "-target", "App"]);
+    // The file of this name in the other folder is empty.
+    let stops = items(&report, STOPS);
+    assert_eq!(stops.len(), 3, "{report}");
+    assert!(
+        stops.iter().all(|it| it.starts_with("Main.storyboard: ")),
+        "{report}"
+    );
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
 /// Change the project file.
 fn change(project: &Path, changes: &[(&str, &str)]) {
     let file = project.join("project.pbxproj");

@@ -14,7 +14,7 @@ use crate::core_data;
 use crate::filetype;
 use crate::ib::storyboard;
 use crate::package::{self, kind_of};
-use crate::settings::{ResolvedSettings, matches_pattern};
+use crate::settings::{ResolvedSettings, matches_pattern, standardized};
 use crate::standin;
 
 /// What a look at a project finds.
@@ -149,6 +149,7 @@ fn places(objects: &Value) -> Places<'_> {
                 // A file that a build makes.
                 _ => continue,
             };
+            let path = PathBuf::from(standardized(&path.to_string_lossy()));
             let guid = &node["guid"];
             let languages = match node["type"] == "variantGroup" {
                 true => Some(guid),
