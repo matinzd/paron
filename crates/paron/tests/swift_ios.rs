@@ -433,17 +433,4 @@ exports:
             assert_eq!(fs::read(program).unwrap()[..4], [0xcf, 0xfa, 0xed, 0xfe]);
         }
     }
-
-    #[test]
-    fn an_app_for_the_first_versions_of_ios_15_needs_a_library_of_xcode() {
-        let sdk = temp_dir("compatibility");
-        let check = |triple: &str| paron::swift::check_compatibility(&target(triple, &sdk));
-        let message = check("arm64-apple-ios15.0").unwrap_err();
-        assert!(message.contains("libswiftCompatibility56.a"), "{message}");
-        assert_eq!(check("arm64-apple-ios15.4"), Ok(()));
-
-        fs::create_dir_all(sdk.join("usr/lib/swift")).unwrap();
-        fs::write(sdk.join("usr/lib/swift/libswiftCompatibility56.a"), "").unwrap();
-        assert_eq!(check("arm64-apple-ios15.0"), Ok(()));
-    }
 }

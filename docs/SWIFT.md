@@ -24,8 +24,9 @@ code is in [`crates/paron/src/swift`](../crates/paron/src/swift/mod.rs).
 | Modules that belong to two frameworks | `unknown attribute 'Query'` | Tells the compiler to load them, as Xcode's does. `@Query` is in the one of SwiftData and SwiftUI. `Map`, `VideoPlayer` and `PhotosPicker` are in others |
 | The function behind `#available` | `undefined symbol: ___isPlatformVersionAtLeast`, also from Objective-C | Links [a small one](../crates/paron/src/swift/availability.c) that asks the system |
 | The functions that divide complex numbers in C and C++ | `undefined symbol: ___divsc3` or `___divdc3` | Links [its own](../crates/paron/src/swift/complex), from the open source of clang, with the same results as Xcode |
-| `libswiftCompatibility56.a`, for iOS 15.0 to 15.3 | An undefined symbol | `paron sdk prepare` copies it from Xcode. Without it, the build stops and says so |
-| `libswiftCompatibilitySpan.dylib`, for an app with `Span` on an iOS before 26 | The app does not start on such an iOS | A build puts it in `Frameworks` of the app, as Xcode does. Paron has [the one](../crates/paron/src/swift/span) that the Swift project makes from its open source |
+| `libswiftCompatibility56.a`, for iOS 15.0 to 15.3, and those for a static library that was built for an iOS before 15 | An undefined symbol | Links the ones that the Swift project makes from [its open source](../crates/paron/src/swift/compatibility) |
+| `libswiftCompatibilityPacks.a`, for types with any number of parameters on an iOS before 17 | The app asks such an iOS for functions that it does not have | Links the one of the Swift project too, before the libraries of the system |
+| `libswiftCompatibilitySpan.dylib`, for an app with `Span` on an iOS before 26 | The app does not start on such an iOS | A build puts it in `Frameworks` of the app, as Xcode does. Paron has [the one](../crates/paron/src/swift/compatibility) that the Swift project makes from its open source |
 | The modules `Cxx` and `CxxStdlib`, for Swift that uses C++ | `unable to resolve module dependency: 'Cxx'` | Compiles them from [the source of the Swift project](../crates/paron/src/swift/cxx), once for each toolchain. The headers for them come with the toolchain of Linux |
 
 The first build with a toolchain can take a few minutes, and the next ones are much faster. `paron`

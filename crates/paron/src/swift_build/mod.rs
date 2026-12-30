@@ -24,7 +24,7 @@ use crate::ios::IosSdk;
 use crate::settings::{ResolvedSettings, Scope};
 use crate::sign::{SignOptions, SigningIdentity};
 use crate::standin::signing;
-use crate::swift::{BuildTarget, Toolchain};
+use crate::swift::{BuildTarget, Toolchain, compatibility};
 
 pub use check::{Report, examine, other_system, sdk_name};
 use empty_pods::EmptyPods;
@@ -184,17 +184,10 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     let _modules = modules::open(&modules, modules::LIMIT)
         .map_err(|error| format!("{}: {error}", modules.display()))?;
     let mut settings = settings(request.settings, &caches);
-    // Where Swift Build looks for the libraries of Swift that an older iOS does not have.
-    let libraries = own.join("libraries");
-    crate::swift::span::write(&libraries)
-        .map_err(|error| format!("{}: {error}", libraries.display()))?;
-    let name = "SWIFT_STDLIB_TOOL_TOOLCHAINS";
-    let toolchains = settings.entry(name.into());
-    toolchains.or_insert_with(|| "$(EFFECTIVE_TOOLCHAINS_DIRS)".into());
-    add_words(&mut settings, name, [libraries.display()]);
     if cfg!(not(target_os = "macos")) {
         let file = write("mac-paths.sh", &mac_paths())?;
         settings.insert("BASH_ENV".to_string(), file.display().to_string());
+        add_libraries(&mut settings, &own.join("libraries"))?;
     }
     let scope = Scope {
         products_dir: Some(folders.products_of(request)),
@@ -300,7 +293,7 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
         let is_needed = used
             .iter()
             .any(|(it, _)| swift.iter().any(|(file, _)| file == it));
-        match add_swift(&mut settings, &toolchain, &sdk, request) {
+        match add_swift(&mut settings, &toolchain, &sdk) {
             // Another target of the project can have the Swift code.
             Err(error) if !is_needed => {
                 eprintln!("paron: warning: a target with Swift code does not build: {error}");
@@ -585,15 +578,29 @@ fn add_words<T: ToString>(settings: &mut Settings, name: &str, words: impl IntoI
     }
 }
 
-fn add_swift(
-    settings: &mut Settings,
-    toolchain: &Toolchain,
-    sdk: &IosSdk,
-    request: &Request,
-) -> Result<(), String> {
-    let target = target_for(sdk, request.deployment_target.unwrap_or(&sdk.version));
+/// Say where the libraries of Swift are that an older iOS does not have, for Swift Build and for the
+/// linker.
+fn add_libraries(settings: &mut Settings, folder: &Path) -> Result<(), String> {
+    compatibility::write(folder).map_err(|error| format!("{}: {error}", folder.display()))?;
+    let name = "SWIFT_STDLIB_TOOL_TOOLCHAINS";
+    let toolchains = settings.entry(name.into());
+    toolchains.or_insert_with(|| "$(EFFECTIVE_TOOLCHAINS_DIRS)".into());
+    add_words(settings, name, [folder.display()]);
+    let option = format!("-L{}", folder.join(compatibility::STATIC).display());
+    add_words(settings, "OTHER_LDFLAGS", [option]);
+    // `lld` takes a function from the first library that has it. The compiler names this one after
+    // `libswiftCore`, which has the same functions only since iOS 17.
+    for version in ["15", "16"] {
+        let name = format!("PARON_LIBRARY_FOR_{version}");
+        settings.insert(name, "-lswiftCompatibilityPacks".to_string());
+    }
+    let name = "$(PARON_LIBRARY_FOR_$(IPHONEOS_DEPLOYMENT_TARGET:base))";
+    add_words(settings, "OTHER_LDFLAGS", [name]);
+    Ok(())
+}
+
+fn add_swift(settings: &mut Settings, toolchain: &Toolchain, sdk: &IosSdk) -> Result<(), String> {
     crate::swift::check_version(toolchain, sdk)?;
-    crate::swift::check_compatibility(&target)?;
     if cfg!(target_os = "macos") {
         add_words(
             settings,
@@ -1257,6 +1264,27 @@ mod tests {
         assert_eq!(without.get(&name).map(String::as_str), value);
         let own = Settings::from([(name.clone(), "YES".to_string())]);
         assert_eq!(settings(&own, Path::new("/cache"))[&name], "YES");
+    }
+
+    #[test]
+    fn the_libraries_for_an_older_ios_are_found() {
+        let folder = std::env::temp_dir().join("paron_add libraries");
+        let name = "SWIFT_STDLIB_TOOL_TOOLCHAINS";
+        let mut settings = Settings::new();
+        add_libraries(&mut settings, &folder).unwrap();
+        let escaped = folder.display().to_string().replace(' ', r"\ ");
+        let expected = format!("$(EFFECTIVE_TOOLCHAINS_DIRS) {escaped}");
+        assert_eq!(settings[name], expected);
+        let for_old = "$(PARON_LIBRARY_FOR_$(IPHONEOS_DEPLOYMENT_TARGET:base))";
+        let expected = format!("$(inherited) -L{escaped}/usr/lib/swift/$(PLATFORM_NAME) {for_old}");
+        assert_eq!(settings["OTHER_LDFLAGS"], expected);
+        for (version, is_old) in [("15", true), ("16", true), ("17", false)] {
+            let name = format!("PARON_LIBRARY_FOR_{version}");
+            let expected = is_old.then_some("-lswiftCompatibilityPacks");
+            assert_eq!(settings.get(&name).map(String::as_str), expected, "{name}");
+        }
+        let library = "usr/lib/swift/iphoneos/libswiftCompatibility56.a";
+        assert!(folder.join(library).is_file());
     }
 
     #[test]

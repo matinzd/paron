@@ -10,12 +10,12 @@
 //! * the library of the compiler with the function behind `#available` is missing.
 //!   [`runtime_library`] makes it;
 //! * the modules with which Swift uses C++ are for Linux. [`cxx`] compiles them for iOS;
-//! * the library with `Span` for an iOS before 26 is missing. [`span`] has it.
+//! * the libraries for an older iOS are missing. [`compatibility`] has them.
 //!
 //! On a Mac all of this does nothing: Apple's toolchain has everything.
 
+pub mod compatibility;
 pub mod cxx;
-pub mod span;
 
 use std::fs;
 use std::io;
@@ -427,38 +427,6 @@ pub fn runtime_library(
     pack.extend(files.iter().map(|(_, object, _)| object.as_str()));
     run(&["ar".to_string()], &pack)?;
     Ok(Some(library.into()))
-}
-
-/// Refuse an app for an iOS that needs a library which only Xcode has.
-///
-/// iOS 15.0 to 15.3 have a Swift runtime with errors, and `libswiftCompatibility56.a` in the
-/// app corrects them. Without it the linker stops on a symbol that says nothing.
-pub fn check_compatibility(target: &BuildTarget) -> Result<(), String> {
-    let version = version_of(&target.triple);
-    let library = Path::new("usr/lib/swift/libswiftCompatibility56.a");
-    if !IS_NEEDED || !is_before(&version, (15, 4)) || target.sdk.join(library).exists() {
-        return Ok(());
-    }
-    let platform = if target.triple.ends_with("-simulator") {
-        "iphonesimulator"
-    } else {
-        "iphoneos"
-    };
-    Err(format!(
-        "an app for iOS {version} needs {}, which the SDK at {} does not have. Run `paron sdk \
-         prepare` on the Mac, on the SDK inside Xcode, or copy the file from {platform} in \
-         XcodeDefault.xctoolchain/usr/lib/swift. With IPHONEOS_DEPLOYMENT_TARGET = 15.4 it \
-         is not needed",
-        library.display(),
-        target.sdk.display(),
-    ))
-}
-
-/// The version in a triple: `17.0` for `arm64-apple-ios17.0-simulator`.
-fn version_of(triple: &str) -> String {
-    let (_, after) = triple.split_once("-ios").unwrap_or_default();
-    let is_version = |c: &char| c.is_ascii_digit() || *c == '.';
-    after.chars().take_while(is_version).collect()
 }
 
 pub(crate) fn is_before(version: &str, limit: (u32, u32)) -> bool {
