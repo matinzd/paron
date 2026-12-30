@@ -617,6 +617,36 @@ fn cxx_builds_when_each_warning_is_an_error() {
     std::fs::remove_dir_all(&out).unwrap();
 }
 
+/// Two files in C share a variable that has no value, unless the app does not want that.
+#[test]
+fn two_files_share_a_variable_as_with_xcode() {
+    if !is_ready() {
+        return;
+    }
+    let out = temporary("common");
+    let project = out.join("HelloCxx");
+    copy_example("HelloCxx", &project);
+    for name in ["one", "two"] {
+        let code = format!("int shared;\nint {name}(void) {{ return shared; }}\n");
+        std::fs::write(project.join(format!("HelloCxx/{name}.c")), code).unwrap();
+    }
+    // Without the setting, Swift Build has a default for it.
+    for (setting, builds) in [
+        (None, true),
+        (Some("GCC_NO_COMMON_BLOCKS=NO"), true),
+        (Some("GCC_NO_COMMON_BLOCKS=YES"), false),
+    ] {
+        let output = build_command(&project, "HelloCxx", &out.join("made"))
+            .args(setting)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.success(), builds, "{output:?}");
+        let text = String::from_utf8_lossy(&output.stdout);
+        assert_eq!(text.contains("duplicate symbol"), !builds, "{text}");
+    }
+    std::fs::remove_dir_all(&out).unwrap();
+}
+
 /// A view of Expo is like this. The comments are long, because clang only crashes when it reads
 /// outside of its memory. That depends on the computer: with this length it crashed on Linux.
 #[test]

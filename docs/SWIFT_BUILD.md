@@ -534,7 +534,10 @@ The next build goes on where that one stopped, so `paron` starts it once more, w
   arguments. Apple's clang still has the rules of clang 4, so a C++ library from Xcode would not link,
   or would crash the app. `paron` gives clang, and the clang inside the Swift compiler, the option
   `-fclang-abi-compat=4.0`, which makes both the same. `scripts/record-cxx-abi.sh` writes what Apple's
-  clang makes of `fixtures/CxxAbi`, and a test compares it.
+  clang makes of `fixtures/CxxAbi`, and a test compares it. Four smaller defaults are the ones of
+  Apple's clang too, with the reasons in [`clang.rs`](../crates/paron/src/clang.rs): two C files can
+  share a variable without a value, a C++ function can end without its `return`, a cast to a final
+  class works between libraries, and `delete` calls the function without a size.
 * Swift Build finds an SDK in a folder `iPhoneOS.platform`, as in Xcode. `paron` makes that folder
   in `~/.cache/paron/swift-build`, with a link to the SDK.
 

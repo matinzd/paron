@@ -18,12 +18,12 @@ use std::process::{Command, Stdio};
 
 use serde_json::{Value, json};
 
+use crate::clang::{COMMON, OPTIONS};
 use crate::filetype::{self, Rule};
 use crate::ios::IosSdk;
 use crate::settings::{ResolvedSettings, Scope};
 use crate::sign::{SignOptions, SigningIdentity};
 use crate::standin::signing;
-use crate::swift::cxx::ABI;
 use crate::swift::{BuildTarget, Toolchain};
 
 pub use check::{Report, examine, other_system, sdk_name};
@@ -514,10 +514,21 @@ fn settings(command_line: &Settings, caches: &Path) -> Settings {
             add_words(&mut settings, name, words);
         }
     }
-    for name in ["OTHER_CFLAGS", "OTHER_CPLUSPLUSFLAGS"] {
-        add_words(&mut settings, name, [ABI]);
+    // These come first, so that an option of the project is stronger.
+    settings.insert("PARON_COMMON_NO".into(), COMMON.into());
+    let common = "$(PARON_COMMON_$(GCC_NO_COMMON_BLOCKS))";
+    let options = OPTIONS.join(" ");
+    for (name, words) in [
+        ("OTHER_CFLAGS", format!("{common} {options}")),
+        (
+            "OTHER_SWIFT_FLAGS",
+            OPTIONS.map(|it| format!("-Xcc {it}")).join(" "),
+        ),
+        ("OTHER_CPLUSPLUSFLAGS", options),
+    ] {
+        let own = settings.get(name).map_or("$(inherited)", String::as_str);
+        settings.insert(name.into(), format!("{words} {own}"));
     }
-    add_words(&mut settings, "OTHER_SWIFT_FLAGS", ["-Xcc", ABI]);
     settings
 }
 
@@ -1208,20 +1219,22 @@ mod tests {
         assert_eq!(settings["OTHER_LDFLAGS"], r"-lz /a\ b/c.a");
         assert_eq!(
             settings["OTHER_SWIFT_FLAGS"],
-            "$(inherited) -module-cache-path /cache/modules/implicit \
-             -Xcc -fclang-abi-compat=4.0 -x"
+            "-Xcc -fclang-abi-compat=4.0 -Xcc -fno-strict-return -Xcc -fno-assume-unique-vtables \
+             -Xcc -fno-sized-deallocation $(inherited) -module-cache-path /cache/modules/implicit -x"
         );
         assert_eq!(settings["TOOLCHAINS"], "paron.tools mine $(inherited)");
         assert_eq!(settings["MODULE_CACHE_DIR"], "/cache/modules/implicit");
         assert_eq!(settings["CLANG_MODULE_CACHE_PATH"], "");
-        for name in ["OTHER_CFLAGS", "OTHER_CPLUSPLUSFLAGS"] {
-            assert_eq!(
-                settings[name],
-                "$(inherited) --start-no-unused-arguments \
-                 -fmodules-cache-path=/cache/modules/implicit --end-no-unused-arguments \
-                 -fclang-abi-compat=4.0"
-            );
+        for (name, common) in [
+            ("OTHER_CFLAGS", "$(PARON_COMMON_$(GCC_NO_COMMON_BLOCKS)) "),
+            ("OTHER_CPLUSPLUSFLAGS", ""),
+        ] {
+            let expected = "-fclang-abi-compat=4.0 -fno-strict-return -fno-assume-unique-vtables \
+                            -fno-sized-deallocation $(inherited) --start-no-unused-arguments \
+                            -fmodules-cache-path=/cache/modules/implicit --end-no-unused-arguments";
+            assert_eq!(settings[name], format!("{common}{expected}"));
         }
+        assert_eq!(settings["PARON_COMMON_NO"], "-fcommon");
     }
 
     #[test]
