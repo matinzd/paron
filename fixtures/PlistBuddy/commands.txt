@@ -204,3 +204,38 @@ Help
 [input] Print :Name | Set :Name x | Save | Set :Name y | Print :Nope | Exit | Print :Name
 [input] Set :Name x | Print :Name
 [input] Set :Name x | Exit
+Print :Name | Foo
+Set :Name q | Print :Name | Foo | Set :Count 8
+Set :Name q | Save | Foo
+Print :Name | Set :Name it's
+Print :Name | Add :S string it's
+Print :Name | Add :S foo
+Print :Name | Add :S integer x
+Print :Name | Clear foo
+Set :Name q | Revert | Set :Count 8
+Set :Name q | Quit | Bye
+[text.plist] Foo
+[text.plist] Print :Data | Foo
+[text.plist] Print :Data | Print :Yes | Print :Empty
+[text.plist] Set :Number 2
+[text.plist] Set :Number 2 | Revert
+Print:Name
+printer
+SET:Name q
+set":Name" q
+quitter
+add 'a
+add a 'b
+Add :L array 'x
+set 'a x
+copy 'a b
+copy a 'b
+delete 'a
+merge 'a
+import 'a b
+import a 'b
+[input]  | Print :Name |  | Print :Count
+[input] Foo | Print :Name
+[input] Set :Name it's | Print :Name
+[input]  Print :Name | quit now | Print :Name
+[input] bye | Print :Name

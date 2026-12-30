@@ -3540,3 +3540,278 @@ Command: Command: x
 Command: exit 0
 ### [input] Set :Name x | Exit
 Command: Command: exit 0
+### Print :Name | Foo
+Unrecognized Command
+exit 1
+### Set :Name q | Print :Name | Foo | Set :Count 8
+Unrecognized Command
+exit 1
+### Set :Name q | Save | Foo
+Unrecognized Command
+exit 1
+### Print :Name | Set :Name it's
+Parse Error: Unclosed Quotes
+Value Required for Set Command
+exit 1
+### Print :Name | Add :S string it's
+Parse Error: Unclosed Quotes
+My App
+exit 0
+### Print :Name | Add :S foo
+Unrecognized Type: foo
+exit 1
+### Print :Name | Add :S integer x
+My App
+Unrecognized Integer Format
+exit 0
+### Print :Name | Clear foo
+Unrecognized Type: foo
+My App
+Initializing Plist...
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict/>
+</plist>
+### Set :Name q | Revert | Set :Count 8
+Reverting to last saved state...
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>8</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### Set :Name q | Quit | Bye
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>q</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### [text.plist] Foo
+Unrecognized Command
+exit 1
+### [text.plist] Print :Data | Foo
+Unrecognized Command
+exit 1
+### [text.plist] Print :Data | Print :Yes | Print :Empty
+hello
+YES
+
+exit 0
+### [text.plist] Set :Number 2
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Data</key>
+	<data>
+	aGVsbG8=
+	</data>
+	<key>Empty</key>
+	<data>
+	</data>
+	<key>No</key>
+	<string>NO</string>
+	<key>Number</key>
+	<string>2</string>
+	<key>Yes</key>
+	<string>YES</string>
+</dict>
+</plist>
+### [text.plist] Set :Number 2 | Revert
+Reverting to last saved state...
+exit 0
+### Print:Name
+My App
+exit 0
+### printer
+Print: Entry, "er", Does Not Exist
+exit 1
+### SET:Name q
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>q</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### set":Name" q
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>q</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### quitter
+exit 0
+### add 'a
+Parse Error: Unclosed Quotes
+Entry Required for Add Command
+exit 1
+### add a 'b
+Parse Error: Unclosed Quotes
+Type Required for Add Command
+exit 1
+### Add :L array 'x
+Parse Error: Unclosed Quotes
+exit 0
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Count</key>
+	<integer>42</integer>
+	<key>Empty</key>
+	<dict/>
+	<key>L</key>
+	<array/>
+	<key>List</key>
+	<array>
+		<string>a</string>
+		<dict>
+			<key>Key</key>
+			<string>v &amp; w</string>
+		</dict>
+	</array>
+	<key>Name</key>
+	<string>My App</string>
+	<key>Yes</key>
+	<true/>
+	<key>a:b</key>
+	<string>colon</string>
+	<key>with space</key>
+	<string>x</string>
+</dict>
+</plist>
+### set 'a x
+Parse Error: Unclosed Quotes
+Entry Required for Set Command
+exit 1
+### copy 'a b
+Parse Error: Unclosed Quotes
+Entry Required for Copy Command
+exit 1
+### copy a 'b
+Parse Error: Unclosed Quotes
+Two Entries Required for Copy Command
+exit 1
+### delete 'a
+Parse Error: Unclosed Quotes
+Entry Required for Delete Command
+exit 1
+### merge 'a
+Parse Error: Unclosed Quotes
+File required for Merge Command
+exit 1
+### import 'a b
+Parse Error: Unclosed Quotes
+Entry Required for Import Command
+exit 1
+### import a 'b
+Parse Error: Unclosed Quotes
+File required for Import Command
+exit 1
+### [input]  | Print :Name |  | Print :Count
+Command: Command: My App
+Command: Command: 42
+Command: exit 0
+### [input] Foo | Print :Name
+Command: Unrecognized Command
+Command: My App
+Command: exit 0
+### [input] Set :Name it's | Print :Name
+Command: Parse Error: Unclosed Quotes
+Value Required for Set Command
+Command: My App
+Command: exit 0
+### [input]  Print :Name | quit now | Print :Name
+Command: Unrecognized Command
+Command: exit 0
+### [input] bye | Print :Name
+Command: exit 0

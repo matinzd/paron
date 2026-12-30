@@ -302,6 +302,7 @@ fn write_value(out: &mut String, plist: &Plist, depth: usize) {
             // A tab is as wide as eight letters, but only the first eight count.
             let width = 76 - 8 * depth.min(8);
             for line in bytes_of_data(text).chunks(width / 4 * 3) {
+                let pad = "\t".repeat(depth.min(8));
                 out.push_str(&format!("{pad}{}\n", crate::sign::base64(line)));
             }
             out.push_str(&format!("{pad}</data>\n"));

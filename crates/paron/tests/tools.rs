@@ -249,6 +249,8 @@ fn plist_buddy_answers_as_the_one_of_a_mac() {
         }
     }
     assert!(commands.lines().count() > 200);
+    let help = Command::new(tools.join("PlistBuddy")).arg("-h").output();
+    assert_eq!(help.unwrap().status.code(), Some(1));
     assert!(
         wrong.is_empty(),
         "{} are wrong:\n{}",

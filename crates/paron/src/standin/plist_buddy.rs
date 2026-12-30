@@ -1,8 +1,8 @@
 //! `PlistBuddy`, which a script calls to read and to change a property list.
 //!
-//! `fixtures/PlistBuddy` has what the program of a Mac answers. Two things are different here. A
+//! `fixtures/PlistBuddy` has what the program of a Mac answers. Some things are different here. A
 //! dictionary is printed in the order of its keys, where a Mac has an order of its own. A date is
-//! printed in UTC, and can't be set.
+//! printed in UTC, and can't be set. The commands `ls` and `cd` are missing.
 
 use std::fs;
 use std::io::{BufRead, Result, Write};
@@ -21,14 +21,11 @@ const USAGE: &str = r#"Usage: PlistBuddy [-cxlh] <file.plist>
 
 const HELP: &str = include_str!("plist_buddy_help.txt");
 
-/// What a command stops with.
+/// Why a command is not done.
 enum Failure {
-    /// For the errors.
     Error(String),
-    /// For the output, as on a Mac.
-    Said(String),
-    /// For the output too, but the exit status is the one of a success.
-    Ignored(String),
+    /// Said in the output, with the exit status of a success.
+    Ignored(&'static str),
 }
 
 type Done = std::result::Result<(), Failure>;
@@ -37,8 +34,109 @@ fn error<T>(text: impl Into<String>) -> std::result::Result<T, Failure> {
     Err(Failure::Error(text.into()))
 }
 
-fn ignored(text: &str) -> Done {
-    Err(Failure::Ignored(text.to_string()))
+const OPEN_QUOTES: &str = "Parse Error: Unclosed Quotes";
+
+/// The names of the commands. What follows one can come without a space, as in `Print:Name`.
+const NAMES: [&str; 15] = [
+    "add", "bye", "clear", "copy", "delete", "exit", "help", "import", "merge", "print", "quit",
+    "revert", "save", "set", "?",
+];
+
+enum Command {
+    /// The place, an empty value of the type, and the text of the value.
+    Add(Entry, Plist, String),
+    Clear(Plist),
+    Copy(Entry, Entry),
+    Delete(Entry),
+    Exit,
+    Help,
+    Import(Entry, String),
+    Merge(String, Entry),
+    /// Something that a Mac says and does not do, but saves the file.
+    Nothing,
+    Print(Entry),
+    Revert,
+    Save,
+    Set(Entry, String),
+}
+
+impl Command {
+    /// Read a command. The error is for the output.
+    fn new(command: &str) -> std::result::Result<Self, String> {
+        let start = |name: &&&str| {
+            let start = command.get(..name.len());
+            start.is_some_and(|it| it.eq_ignore_ascii_case(name))
+        };
+        let Some(name) = NAMES.iter().find(start) else {
+            return Err("Unrecognized Command".to_string());
+        };
+        let rest = command[name.len()..].trim_start();
+        let word = |text, needs: &str| {
+            let word = unquoted(text, false).map(|(word, rest)| (word, rest.trim_start()));
+            word.ok_or_else(|| format!("{OPEN_QUOTES}\n{needs}"))
+        };
+        Ok(match *name {
+            "add" => {
+                let (entry, rest) = word(rest, "Entry Required for Add Command")?;
+                let (kind, rest) = word(rest, "Type Required for Add Command")?;
+                let value = value_of_type(&kind);
+                let value = value.ok_or_else(|| format!("Unrecognized Type: {kind}"))?;
+                let Some((content, _)) = unquoted(rest, true) else {
+                    println!("{OPEN_QUOTES}");
+                    return Ok(match is_container(&value) {
+                        true => Self::Add(Entry::new(entry), value, String::new()),
+                        false => Self::Nothing,
+                    });
+                };
+                Self::Add(Entry::new(entry), value, without_backslashes(&content))
+            }
+            "clear" => {
+                let kind = unquoted(rest, false).map(|(kind, _)| without_backslashes(&kind));
+                let value = kind.as_deref().and_then(value_of_type);
+                Self::Clear(value.unwrap_or_else(|| {
+                    match kind {
+                        Some(kind) => println!("Unrecognized Type: {kind}"),
+                        None => println!("{OPEN_QUOTES}"),
+                    }
+                    Plist::from(Vec::<(String, Plist)>::new())
+                }))
+            }
+            "copy" => {
+                let (from, rest) = word(rest, "Entry Required for Copy Command")?;
+                let (to, _) = word(rest, "Two Entries Required for Copy Command")?;
+                Self::Copy(Entry::new(from), Entry::new(to))
+            }
+            "delete" => {
+                let (entry, _) = word(rest, "Entry Required for Delete Command")?;
+                Self::Delete(Entry::new(entry))
+            }
+            "import" => {
+                let (entry, rest) = word(rest, "Entry Required for Import Command")?;
+                let (file, _) = word(rest, "File required for Import Command")?;
+                Self::Import(Entry::new(entry), without_backslashes(&file))
+            }
+            "merge" => {
+                let (file, rest) = word(rest, "File required for Merge Command")?;
+                let (entry, _) = word(rest, "Entry Required for Merge Command")?;
+                Self::Merge(without_backslashes(&file), Entry::new(entry))
+            }
+            "print" => {
+                let (entry, _) = word(rest, "Entry Required for Print Command")?;
+                Self::Print(Entry::new(entry))
+            }
+            "set" => {
+                let (entry, rest) = word(rest, "Entry Required for Set Command")?;
+                let value = unquoted(rest, true);
+                let value = value
+                    .ok_or_else(|| format!("{OPEN_QUOTES}\nValue Required for Set Command"))?;
+                Self::Set(Entry::new(entry), without_backslashes(&value.0))
+            }
+            "revert" => Self::Revert,
+            "save" => Self::Save,
+            "help" | "?" => Self::Help,
+            _ => Self::Exit,
+        })
+    }
 }
 
 pub(super) fn run(args: &[String]) -> Result<i32> {
@@ -52,7 +150,7 @@ pub(super) fn run(args: &[String]) -> Result<i32> {
             "-l" => keeps_links = true,
             "-h" | "--help" => {
                 print!("{HELP}");
-                return Ok(0);
+                return Ok(1);
             }
             _ => files.push(arg),
         }
@@ -76,7 +174,12 @@ pub(super) fn run(args: &[String]) -> Result<i32> {
         eprintln!("Error Reading File: {}", file.display());
         return Ok(1);
     };
-    let mut buddy = Buddy { file, root, is_xml };
+    let mut buddy = Buddy {
+        file,
+        root,
+        is_xml,
+        is_changed: false,
+    };
     let mut status = 0;
     if commands.is_empty() {
         let mut input = std::io::stdin().lock();
@@ -89,19 +192,29 @@ pub(super) fn run(args: &[String]) -> Result<i32> {
             let Some(line) = line.strip_suffix('\n') else {
                 return Ok(status);
             };
-            if line.eq_ignore_ascii_case("exit") {
-                return Ok(status);
+            match Command::new(line) {
+                _ if line.is_empty() => {}
+                Ok(Command::Exit) => return Ok(status),
+                Ok(command) => status |= buddy.execute(command),
+                Err(text) => println!("{text}"),
             }
-            status |= buddy.execute(line);
         }
     }
-    let mut changes = false;
+    // With one that is wrong, a Mac does none of them.
+    let mut known = Vec::new();
     for command in commands {
-        let name = name_of(command).0;
-        changes |= !["print", "help", "?", "exit", "save", "revert"].contains(&&*name);
+        match Command::new(command) {
+            Ok(command) => known.push(command),
+            Err(text) => {
+                println!("{text}");
+                return Ok(1);
+            }
+        }
+    }
+    for command in known {
         status |= buddy.execute(command);
     }
-    if changes {
+    if buddy.is_changed {
         buddy.save();
     }
     Ok(status)
@@ -146,22 +259,10 @@ fn reason(error: &std::io::Error) -> String {
     text[..end].to_string()
 }
 
-/// The name of a command in lower case, and what comes after it.
-fn name_of(command: &str) -> (String, &str) {
-    let end = command.find(char::is_whitespace).unwrap_or(command.len());
-    let (name, rest) = command.split_at(end);
-    (name.to_ascii_lowercase(), rest.trim_start())
-}
-
-/// The first word, without its quotes and with its backslashes, and what comes after it.
-fn word(text: &str) -> std::result::Result<(String, &str), Failure> {
-    let (word, rest) = unquoted(text, false)?;
-    Ok((word, rest.trim_start()))
-}
-
-/// The text without quotes. Each quote opens or closes, also one of the other kind. This stops at
-/// a space outside of quotes, unless it takes the `whole` text.
-fn unquoted(text: &str, whole: bool) -> std::result::Result<(String, &str), Failure> {
+/// The text without quotes, and what comes after it. Each quote opens or closes, also one of the
+/// other kind. This stops at a space outside of quotes, unless it takes the `whole` text. There is
+/// none if a quote is still open at the end.
+fn unquoted(text: &str, whole: bool) -> Option<(String, &str)> {
     let (mut found, mut is_quoted) = (String::new(), false);
     let mut characters = text.char_indices();
     while let Some((at, character)) = characters.next() {
@@ -172,15 +273,12 @@ fn unquoted(text: &str, whole: bool) -> std::result::Result<(String, &str), Fail
                 found.extend(characters.next().map(|(_, next)| next));
             }
             _ if character.is_whitespace() && !is_quoted && !whole => {
-                return Ok((found, &text[at..]));
+                return Some((found, &text[at..]));
             }
             _ => found.push(character),
         }
     }
-    if is_quoted {
-        return Err(Failure::Said("Parse Error: Unclosed Quotes".to_string()));
-    }
-    Ok((found, ""))
+    (!is_quoted).then_some((found, ""))
 }
 
 fn without_backslashes(text: &str) -> String {
@@ -309,9 +407,9 @@ fn add<'a>(parent: &'a mut Plist, part: &str, value: Plist) -> Option<&'a mut Pl
 }
 
 /// An empty value of a type.
-fn value_of_type(name: &str) -> std::result::Result<Plist, Failure> {
+fn value_of_type(name: &str) -> Option<Plist> {
     let scalar = |kind, text: &str| Plist::Scalar(kind, text.to_string());
-    Ok(match name.to_ascii_lowercase().as_str() {
+    Some(match name.to_ascii_lowercase().as_str() {
         "string" => Plist::from(""),
         "array" => Plist::Array(Vec::new()),
         "dict" => Plist::from(Vec::<(String, Plist)>::new()),
@@ -319,8 +417,8 @@ fn value_of_type(name: &str) -> std::result::Result<Plist, Failure> {
         "real" => scalar(Scalar::Real, "0"),
         "integer" => scalar(Scalar::Integer, "0"),
         "data" => data_of_bytes(&[]),
-        "date" => return error("a date can't be set, because paron does not support it"),
-        _ => return Err(Failure::Said(format!("Unrecognized Type: {name}"))),
+        "date" => scalar(Scalar::Date, ""),
+        _ => return None,
     })
 }
 
@@ -346,11 +444,11 @@ fn change(value: &mut Plist, content: &[u8]) -> Done {
             *old = number(text).to_string();
         }
         Plist::Scalar(Scalar::Integer, _) => {
-            return ignored("Unrecognized Integer Format");
+            return Err(Failure::Ignored("Unrecognized Integer Format"));
         }
         Plist::Scalar(Scalar::Real, old) => match real(text) {
             Some(number) => *old = number.to_string(),
-            None => return ignored("Unrecognized Real Format"),
+            None => return Err(Failure::Ignored("Unrecognized Real Format")),
         },
         Plist::Scalar(Scalar::Data, _) => *value = data_of_bytes(content),
         Plist::Scalar(Scalar::Date, _) => {
@@ -397,50 +495,60 @@ struct Buddy<'a> {
     file: &'a Path,
     root: Plist,
     is_xml: bool,
+    /// Whether a command ran since the last `Revert` that can change the property list.
+    is_changed: bool,
 }
 
 impl Buddy<'_> {
     /// Do what a command says, and return its exit status.
-    fn execute(&mut self, command: &str) -> i32 {
-        let (name, rest) = name_of(command);
-        let done = match name.as_str() {
-            "print" => self.print(rest),
-            "set" => self.set(rest),
-            "add" => self.add(rest),
-            "copy" => self.copy(rest),
-            "delete" => self.delete(rest),
-            "merge" => self.merge(rest),
-            "import" => self.import(rest),
-            "clear" => self.clear(rest),
-            "save" => {
-                println!("Saving...");
-                self.save();
+    fn execute(&mut self, command: Command) -> i32 {
+        self.is_changed = match command {
+            Command::Exit | Command::Help | Command::Print(_) => self.is_changed,
+            Command::Revert => false,
+            _ => true,
+        };
+        let done = match command {
+            Command::Add(entry, value, text) => self.add(&entry, value, &text),
+            Command::Clear(value) => {
+                println!("Initializing Plist...");
+                self.root = value;
                 Ok(())
             }
-            "revert" => {
+            Command::Copy(from, to) => self.copy(&from, &to),
+            Command::Delete(entry) => self.delete(&entry),
+            Command::Exit | Command::Nothing => Ok(()),
+            Command::Help => {
+                print!("{HELP}");
+                Ok(())
+            }
+            Command::Import(entry, file) => self.import(&entry, &file),
+            Command::Merge(file, entry) => self.merge(&file, &entry),
+            Command::Print(entry) => self.print(&entry),
+            Command::Revert => {
                 println!("Reverting to last saved state...");
                 if let Some(root) = open(self.file) {
                     self.root = root;
                 }
                 Ok(())
             }
-            "exit" => Ok(()),
-            "help" | "?" => {
-                print!("{HELP}");
+            Command::Save => {
+                println!("Saving...");
+                self.save();
                 Ok(())
             }
-            _ => Err(Failure::Said("Unrecognized Command".to_string())),
+            Command::Set(entry, text) => self.set(&entry, &text),
         };
         match done {
-            Ok(()) => return 0,
-            Err(Failure::Error(text)) => eprintln!("{text}"),
-            Err(Failure::Said(text)) => println!("{text}"),
+            Ok(()) => 0,
             Err(Failure::Ignored(text)) => {
                 println!("{text}");
-                return 0;
+                0
+            }
+            Err(Failure::Error(text)) => {
+                eprintln!("{text}");
+                1
             }
         }
-        1
     }
 
     /// A file that can't be written is no failure on a Mac either, but it is said.
@@ -451,10 +559,9 @@ impl Buddy<'_> {
         }
     }
 
-    fn print(&mut self, rest: &str) -> Done {
-        let entry = Entry::new(word(rest)?.0);
+    fn print(&mut self, entry: &Entry) -> Done {
         let Some(value) = entry.find(&mut self.root) else {
-            let text = entry.text;
+            let text = &entry.text;
             return error(format!("Print: Entry, \"{text}\", Does Not Exist"));
         };
         let value = in_order(value);
@@ -469,12 +576,10 @@ impl Buddy<'_> {
         written.or_else(|it| error(reason(&it)))
     }
 
-    fn set(&mut self, rest: &str) -> Done {
-        let (entry, rest) = word(rest)?;
-        let entry = Entry::new(entry);
+    fn set(&mut self, entry: &Entry, content: &str) -> Done {
         let is_in_value = entry.parts.last().is_some_and(String::is_empty);
         let Some(value) = entry.find(&mut self.root) else {
-            let text = entry.text;
+            let text = &entry.text;
             return error(format!("Set: Entry, \"{text}\", Does Not Exist"));
         };
         if is_container(value) {
@@ -483,29 +588,17 @@ impl Buddy<'_> {
         if is_in_value {
             return error("Set: Internal Error Occurred");
         }
-        let (content, _) = unquoted(rest, true).map_err(|failure| match failure {
-            Failure::Said(text) => Failure::Said(format!("{text}\nValue Required for Set Command")),
-            error => error,
-        })?;
-        change(value, without_backslashes(&content).as_bytes())
+        change(value, content.as_bytes())
     }
 
-    fn add(&mut self, rest: &str) -> Done {
-        let (entry, rest) = word(rest)?;
-        let (kind, rest) = word(rest)?;
-        let entry = Entry::new(entry);
-        let mut value = value_of_type(&kind)?;
+    fn add(&mut self, entry: &Entry, mut value: Plist, content: &str) -> Done {
         let is_new = entry.parts.last().is_some_and(String::is_empty);
-        if !is_new && !self.is_in_list(&entry) && entry.find(&mut self.root).is_some() {
-            let text = entry.text;
+        if !is_new && !self.is_in_list(entry) && entry.find(&mut self.root).is_some() {
+            let text = &entry.text;
             return error(format!("Add: \"{text}\" Entry Already Exists"));
         }
         if !is_container(&value) {
-            let (content, _) = unquoted(rest, true).map_err(|failure| match failure {
-                Failure::Said(text) => Failure::Ignored(text),
-                other => other,
-            })?;
-            change(&mut value, without_backslashes(&content).as_bytes())?;
+            change(&mut value, content.as_bytes())?;
         }
         entry.insert(&mut self.root, value, "Add")
     }
@@ -518,28 +611,27 @@ impl Buddy<'_> {
         matches!(list, Some(Plist::Array(_)))
     }
 
-    fn copy(&mut self, rest: &str) -> Done {
-        let (from, rest) = word(rest)?;
-        let (from, to) = (Entry::new(from), Entry::new(word(rest)?.0));
+    fn copy(&mut self, from: &Entry, to: &Entry) -> Done {
         let Some(value) = from.find(&mut self.root).cloned() else {
-            let text = from.text;
+            let text = &from.text;
             return error(format!("Copy: Entry, \"{text}\", Does Not Exist"));
         };
         let is_new = to.parts.last().is_some_and(String::is_empty);
-        if !is_new && !self.is_in_list(&to) && to.find(&mut self.root).is_some() {
-            let text = to.text;
+        if !is_new && !self.is_in_list(to) && to.find(&mut self.root).is_some() {
+            let text = &to.text;
             return error(format!("Copy: \"{text}\" Entry Already Exists"));
         }
         to.insert(&mut self.root, value, "Copy")
     }
 
-    fn delete(&mut self, rest: &str) -> Done {
-        let entry = Entry::new(word(rest)?.0);
+    fn delete(&mut self, entry: &Entry) -> Done {
         if entry.parts == [""] {
-            return ignored("Working Container has become Invalid.  Setting to :");
+            return Err(Failure::Ignored(
+                "Working Container has become Invalid.  Setting to :",
+            ));
         }
         if entry.find(&mut self.root).is_none() {
-            let text = entry.text;
+            let text = &entry.text;
             return error(format!("Delete: Entry, \"{text}\", Does Not Exist"));
         }
         let (last, above) = entry.parts.split_last().expect("has one part");
@@ -556,15 +648,12 @@ impl Buddy<'_> {
         Ok(())
     }
 
-    fn merge(&mut self, rest: &str) -> Done {
-        let (file, rest) = word(rest)?;
-        let file = without_backslashes(&file);
-        let entry = Entry::new(word(rest)?.0);
-        let Some(new) = read(Path::new(&file)) else {
+    fn merge(&mut self, file: &str, entry: &Entry) -> Done {
+        let Some(new) = read(Path::new(file)) else {
             return error(format!("Merge: Error Reading File: {file}"));
         };
         let Some(old) = entry.find(&mut self.root) else {
-            let text = entry.text;
+            let text = &entry.text;
             return error(format!("Merge: \"{text}\" Entry Does Not Exist"));
         };
         let types = (type_name(&new), type_name(old));
@@ -590,15 +679,12 @@ impl Buddy<'_> {
         }
     }
 
-    fn import(&mut self, rest: &str) -> Done {
-        let (entry, rest) = word(rest)?;
-        let entry = Entry::new(entry);
-        let file = without_backslashes(&word(rest)?.0);
+    fn import(&mut self, entry: &Entry, file: &str) -> Done {
         let old = entry.find(&mut self.root);
         if old.as_ref().is_some_and(|it| is_container(it)) {
             return error("Import: Specified Entry Must Not Be a Container");
         }
-        let content = fs::read(&file).or_else(|it| {
+        let content = fs::read(file).or_else(|it| {
             let reason = reason(&it);
             error(format!(
                 "Error Opening File: {file} [{reason}]\nImport: Error Reading File: {file}"
@@ -608,19 +694,6 @@ impl Buddy<'_> {
             Some(old) => change(old, &content),
             None => entry.insert(&mut self.root, data_of_bytes(&content), "Import"),
         }
-    }
-
-    fn clear(&mut self, rest: &str) -> Done {
-        let kind = without_backslashes(&word(rest)?.0);
-        self.root = match value_of_type(&kind) {
-            Err(Failure::Said(text)) => {
-                println!("{text}");
-                value_of_type("dict")?
-            }
-            value => value?,
-        };
-        println!("Initializing Plist...");
-        Ok(())
     }
 }
 
