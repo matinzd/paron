@@ -1,0 +1,450 @@
+[
+  {
+    "allConformances" : [
+      {
+        "conformanceDefiningModule" : "App",
+        "protocolName" : "App.Plain"
+      },
+      {
+        "conformanceDefiningModule" : "App",
+        "protocolName" : "ExtensionFoundation.AppExtension"
+      },
+      {
+        "conformanceDefiningModule" : "App",
+        "protocolName" : "Swift.Sendable"
+      },
+      {
+        "conformanceDefiningModule" : "App",
+        "protocolName" : "Swift.BitwiseCopyable"
+      }
+    ],
+    "associatedTypeAliases" : [
+      {
+        "opaqueTypeProtocolRequirements" : [
+          "ExtensionFoundation.AppExtensionConfiguration"
+        ],
+        "opaqueTypeSameTypeRequirements" : [
+
+        ],
+        "substitutedMangledTypeName" : "3App5PlainPAAE13configurationQrvpQOyAA12NotInTheCodeV_Qo_",
+        "substitutedTypeName" : "some ExtensionFoundation.AppExtensionConfiguration",
+        "typeAliasName" : "Configuration"
+      }
+    ],
+    "conformances" : [
+      "App.Plain",
+      "ExtensionFoundation.AppExtension",
+      "Swift.Sendable",
+      "Swift.BitwiseCopyable"
+    ],
+    "file" : "BoundErrors.swift",
+    "kind" : "struct",
+    "line" : 16,
+    "mangledTypeName" : "3App12NotInTheCodeV",
+    "properties" : [
+      {
+        "file" : "BoundErrors.swift",
+        "isComputed" : "true",
+        "isStatic" : "false",
+        "label" : "extensionPoint",
+        "line" : 17,
+        "mangledTypeName" : "n\/a - deprecated",
+        "type" : "ExtensionFoundation.AppExtensionPoint",
+        "value" : {
+          "members" : [
+            {
+              "element" : {
+                "value" : {
+                  "arguments" : [
+                    {
+                      "label" : "host",
+                      "type" : "Swift.StaticString",
+                      "valueKind" : "Runtime"
+                    },
+                    {
+                      "label" : "name",
+                      "type" : "Swift.StaticString",
+                      "value" : "editor",
+                      "valueKind" : "RawLiteral"
+                    }
+                  ],
+                  "type" : "ExtensionFoundation.AppExtensionPoint.Identifier"
+                },
+                "valueKind" : "InitCall"
+              },
+              "kind" : "buildExpression"
+            }
+          ],
+          "type" : "ExtensionFoundation.AppExtensionPoint.Bind"
+        },
+        "valueKind" : "Builder"
+      }
+    ],
+    "typeName" : "App.NotInTheCode"
+  },
+  {
+    "allConformances" : [
+      {
+        "conformanceDefiningModule" : "App",
+        "protocolName" : "App.Plain"
+      },
+      {
+        "conformanceDefiningModule" : "App",
+        "protocolName" : "ExtensionFoundation.AppExtension"
+      },
+      {
+        "conformanceDefiningModule" : "App",
+        "protocolName" : "Swift.Sendable"
+      },
+      {
+        "conformanceDefiningModule" : "App",
+        "protocolName" : "Swift.BitwiseCopyable"
+      }
+    ],
+    "associatedTypeAliases" : [
+      {
+        "opaqueTypeProtocolRequirements" : [
+          "ExtensionFoundation.AppExtensionConfiguration"
+        ],
+        "opaqueTypeSameTypeRequirements" : [
+
+        ],
+        "substitutedMangledTypeName" : "3App5PlainPAAE13configurationQrvpQOyAA12NoCapabilityV_Qo_",
+        "substitutedTypeName" : "some ExtensionFoundation.AppExtensionConfiguration",
+        "typeAliasName" : "Configuration"
+      }
+    ],
+    "conformances" : [
+      "App.Plain",
+      "ExtensionFoundation.AppExtension",
+      "Swift.Sendable",
+      "Swift.BitwiseCopyable"
+    ],
+    "file" : "BoundErrors.swift",
+    "kind" : "struct",
+    "line" : 20,
+    "mangledTypeName" : "3App12NoCapabilityV",
+    "properties" : [
+      {
+        "file" : "BoundErrors.swift",
+        "isComputed" : "true",
+        "isStatic" : "false",
+        "label" : "extensionPoint",
+        "line" : 21,
+        "mangledTypeName" : "n\/a - deprecated",
+        "type" : "ExtensionFoundation.AppExtensionPoint",
+        "value" : {
+          "members" : [
+            {
+              "element" : {
+                "value" : {
+                  "arguments" : [
+                    {
+                      "label" : "",
+                      "type" : "Swift.StaticString",
+                      "value" : "com.example.host.editor",
+                      "valueKind" : "RawLiteral"
+                    }
+                  ],
+                  "type" : "ExtensionFoundation.AppExtensionPoint.Identifier"
+                },
+                "valueKind" : "InitCall"
+              },
+              "kind" : "buildExpression"
+            },
+            {
+              "element" : {
+                "value" : {
+                  "arguments" : [
+                    {
+                      "label" : "",
+                      "type" : "() -> ExtensionFoundation.AppExtensionPoint.Capabilities",
+                      "valueKind" : "Runtime"
+                    }
+                  ],
+                  "type" : "ExtensionFoundation.AppExtensionPoint.Capabilities"
+                },
+                "valueKind" : "InitCall"
+              },
+              "kind" : "buildExpression"
+            }
+          ],
+          "type" : "ExtensionFoundation.AppExtensionPoint.Bind"
+        },
+        "valueKind" : "Builder"
+      }
+    ],
+    "typeName" : "App.NoCapability"
+  },
+  {
+    "allConformances" : [
+      {
+        "conformanceDefiningModule" : "App",
+        "protocolName" : "App.Plain"
+      },
+      {
+        "conformanceDefiningModule" : "App",
+        "protocolName" : "ExtensionFoundation.AppExtension"
+      },
+      {
+        "conformanceDefiningModule" : "App",
+        "protocolName" : "Swift.Sendable"
+      },
+      {
+        "conformanceDefiningModule" : "App",
+        "protocolName" : "Swift.BitwiseCopyable"
+      }
+    ],
+    "associatedTypeAliases" : [
+      {
+        "opaqueTypeProtocolRequirements" : [
+          "ExtensionFoundation.AppExtensionConfiguration"
+        ],
+        "opaqueTypeSameTypeRequirements" : [
+
+        ],
+        "substitutedMangledTypeName" : "3App5PlainPAAE13configurationQrvpQOyAA9AConstantV_Qo_",
+        "substitutedTypeName" : "some ExtensionFoundation.AppExtensionConfiguration",
+        "typeAliasName" : "Configuration"
+      }
+    ],
+    "conformances" : [
+      "App.Plain",
+      "ExtensionFoundation.AppExtension",
+      "Swift.Sendable",
+      "Swift.BitwiseCopyable"
+    ],
+    "file" : "BoundErrors.swift",
+    "kind" : "struct",
+    "line" : 27,
+    "mangledTypeName" : "3App9AConstantV",
+    "properties" : [
+      {
+        "file" : "BoundErrors.swift",
+        "isComputed" : "true",
+        "isStatic" : "false",
+        "label" : "extensionPoint",
+        "line" : 28,
+        "mangledTypeName" : "n\/a - deprecated",
+        "type" : "ExtensionFoundation.AppExtensionPoint",
+        "value" : {
+          "members" : [
+            {
+              "element" : {
+                "value" : {
+                  "arguments" : [
+                    {
+                      "label" : "",
+                      "type" : "Swift.StaticString",
+                      "value" : "com.example.host.editor",
+                      "valueKind" : "RawLiteral"
+                    }
+                  ],
+                  "type" : "ExtensionFoundation.AppExtensionPoint.Identifier"
+                },
+                "valueKind" : "InitCall"
+              },
+              "kind" : "buildExpression"
+            },
+            {
+              "element" : {
+                "valueKind" : "Runtime"
+              },
+              "kind" : "buildExpression"
+            }
+          ],
+          "type" : "ExtensionFoundation.AppExtensionPoint.Bind"
+        },
+        "valueKind" : "Builder"
+      }
+    ],
+    "typeName" : "App.AConstant"
+  },
+  {
+    "allConformances" : [
+      {
+        "conformanceDefiningModule" : "App",
+        "protocolName" : "App.Plain"
+      },
+      {
+        "conformanceDefiningModule" : "App",
+        "protocolName" : "ExtensionFoundation.AppExtension"
+      },
+      {
+        "conformanceDefiningModule" : "App",
+        "protocolName" : "Swift.Sendable"
+      },
+      {
+        "conformanceDefiningModule" : "App",
+        "protocolName" : "Swift.BitwiseCopyable"
+      }
+    ],
+    "associatedTypeAliases" : [
+      {
+        "opaqueTypeProtocolRequirements" : [
+          "ExtensionFoundation.AppExtensionConfiguration"
+        ],
+        "opaqueTypeSameTypeRequirements" : [
+
+        ],
+        "substitutedMangledTypeName" : "3App5PlainPAAE13configurationQrvpQOyAA3OneV_Qo_",
+        "substitutedTypeName" : "some ExtensionFoundation.AppExtensionConfiguration",
+        "typeAliasName" : "Configuration"
+      }
+    ],
+    "conformances" : [
+      "App.Plain",
+      "ExtensionFoundation.AppExtension",
+      "Swift.Sendable",
+      "Swift.BitwiseCopyable"
+    ],
+    "file" : "BoundErrors.swift",
+    "kind" : "struct",
+    "line" : 34,
+    "mangledTypeName" : "3App3OneV",
+    "properties" : [
+      {
+        "file" : "BoundErrors.swift",
+        "isComputed" : "true",
+        "isStatic" : "false",
+        "label" : "extensionPoint",
+        "line" : 35,
+        "mangledTypeName" : "n\/a - deprecated",
+        "type" : "ExtensionFoundation.AppExtensionPoint",
+        "value" : {
+          "members" : [
+            {
+              "element" : {
+                "value" : {
+                  "arguments" : [
+                    {
+                      "label" : "",
+                      "type" : "Swift.StaticString",
+                      "value" : "com.example.host.one",
+                      "valueKind" : "RawLiteral"
+                    }
+                  ],
+                  "type" : "ExtensionFoundation.AppExtensionPoint.Identifier"
+                },
+                "valueKind" : "InitCall"
+              },
+              "kind" : "buildExpression"
+            }
+          ],
+          "type" : "ExtensionFoundation.AppExtensionPoint.Bind"
+        },
+        "valueKind" : "Builder"
+      },
+      {
+        "file" : "BoundErrors.swift",
+        "isComputed" : "true",
+        "isStatic" : "false",
+        "label" : "second",
+        "line" : 36,
+        "mangledTypeName" : "n\/a - deprecated",
+        "type" : "ExtensionFoundation.AppExtensionPoint",
+        "value" : {
+          "members" : [
+            {
+              "element" : {
+                "value" : {
+                  "arguments" : [
+                    {
+                      "label" : "",
+                      "type" : "Swift.StaticString",
+                      "value" : "com.example.host.two",
+                      "valueKind" : "RawLiteral"
+                    }
+                  ],
+                  "type" : "ExtensionFoundation.AppExtensionPoint.Identifier"
+                },
+                "valueKind" : "InitCall"
+              },
+              "kind" : "buildExpression"
+            }
+          ],
+          "type" : "ExtensionFoundation.AppExtensionPoint.Bind"
+        },
+        "valueKind" : "Builder"
+      }
+    ],
+    "typeName" : "App.One"
+  },
+  {
+    "allConformances" : [
+      {
+        "conformanceDefiningModule" : "App",
+        "protocolName" : "App.Plain"
+      },
+      {
+        "conformanceDefiningModule" : "App",
+        "protocolName" : "ExtensionFoundation.AppExtension"
+      },
+      {
+        "conformanceDefiningModule" : "App",
+        "protocolName" : "Swift.Sendable"
+      },
+      {
+        "conformanceDefiningModule" : "App",
+        "protocolName" : "Swift.BitwiseCopyable"
+      }
+    ],
+    "associatedTypeAliases" : [
+      {
+        "opaqueTypeProtocolRequirements" : [
+          "ExtensionFoundation.AppExtensionConfiguration"
+        ],
+        "opaqueTypeSameTypeRequirements" : [
+
+        ],
+        "substitutedMangledTypeName" : "3App5PlainPAAE13configurationQrvpQOyAA5WrongV_Qo_",
+        "substitutedTypeName" : "some ExtensionFoundation.AppExtensionConfiguration",
+        "typeAliasName" : "Configuration"
+      }
+    ],
+    "conformances" : [
+      "App.Plain",
+      "ExtensionFoundation.AppExtension",
+      "Swift.Sendable",
+      "Swift.BitwiseCopyable"
+    ],
+    "file" : "BoundErrors.swift",
+    "kind" : "struct",
+    "line" : 39,
+    "mangledTypeName" : "3App5WrongV",
+    "properties" : [
+      {
+        "file" : "BoundErrors.swift",
+        "isComputed" : "true",
+        "isStatic" : "false",
+        "label" : "extensionPoint",
+        "line" : 40,
+        "mangledTypeName" : "n\/a - deprecated",
+        "type" : "ExtensionFoundation.AppExtensionPoint",
+        "value" : {
+          "members" : [
+            {
+              "element" : {
+                "value" : {
+                  "arguments" : [
+                    {
+                      "label" : "",
+                      "type" : "Swift.StaticString",
+                      "valueKind" : "Runtime"
+                    }
+                  ],
+                  "type" : "ExtensionFoundation.AppExtensionPoint.Identifier"
+                },
+                "valueKind" : "InitCall"
+              },
+              "kind" : "buildExpression"
+            }
+          ],
+          "type" : "ExtensionFoundation.AppExtensionPoint.Bind"
+        },
+        "valueKind" : "Builder"
+      }
+    ],
+    "typeName" : "App.Wrong"
+  }
+]

@@ -1434,6 +1434,38 @@ fn a_test_bundle_is_built_on_linux_and_runs_on_a_mac() {
     std::fs::remove_dir_all(&project).unwrap();
 }
 
+/// The app says which extensions it takes, and the extension says that it is one.
+#[test]
+fn an_extension_names_its_extension_point() {
+    if !is_ready() {
+        return;
+    }
+    let out = temporary("extension_kit");
+    let project = fixtures().join("HelloExtensionKit");
+    let output = build(&project, "HelloExtensionKit", &out);
+    assert!(output.status.success(), "{output:?}");
+    let extensions = out
+        .join("Build/Products/Debug-iphonesimulator")
+        .join("HelloExtensionKit.app/Extensions");
+    let read = |file: &str| {
+        let data = std::fs::read(extensions.join(file)).unwrap();
+        let Plist::Dict(content) = parse_any(&data).unwrap() else {
+            panic!("no dictionary");
+        };
+        content
+    };
+    let name = "com.example.hello-extensionkit.editor";
+    let defined = read("HelloExtensionKit.appexpt");
+    assert!(defined.get(name).is_some(), "{defined:?}");
+    let info = read("Editor.appex/Info.plist");
+    let Some(Plist::Dict(attributes)) = info.get("EXAppExtensionAttributes") else {
+        panic!("no attributes: {info:?}");
+    };
+    let bound = attributes.get("EXExtensionPointIdentifier");
+    assert_eq!(bound.and_then(Plist::as_str_value), Some(name));
+    std::fs::remove_dir_all(&out).unwrap();
+}
+
 /// The simulator reads the entitlements from a section of the program, and not from the signature.
 #[test]
 fn the_simulator_gets_the_entitlements_in_the_program() {

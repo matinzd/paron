@@ -1,0 +1,700 @@
+[
+  {
+    "allConformances" : [
+      {
+        "conformanceDefiningModule" : "ExtensionFoundation",
+        "protocolName" : "Swift.Sendable"
+      },
+      {
+        "conformanceDefiningModule" : "ExtensionFoundation",
+        "protocolName" : "Swift.Identifiable"
+      },
+      {
+        "conformanceDefiningModule" : "ExtensionFoundation",
+        "protocolName" : "Swift.Hashable"
+      },
+      {
+        "conformanceDefiningModule" : "ExtensionFoundation",
+        "protocolName" : "Swift.Equatable"
+      },
+      {
+        "conformanceDefiningModule" : "ExtensionFoundation",
+        "protocolName" : "Swift.SendableMetatype"
+      },
+      {
+        "conformanceDefiningModule" : "ExtensionFoundation",
+        "protocolName" : "ExtensionFoundation.ExtensionPointDefining"
+      }
+    ],
+    "associatedTypeAliases" : [
+      {
+        "substitutedMangledTypeName" : "SS",
+        "substitutedTypeName" : "Swift.String",
+        "typeAliasName" : "ID"
+      }
+    ],
+    "availabilityAttributes" : [
+      {
+        "introducedVersion" : "26.0",
+        "isDeprecated" : false,
+        "isUnavailable" : false,
+        "platform" : "watchOS"
+      },
+      {
+        "introducedVersion" : "26.0",
+        "isDeprecated" : false,
+        "isUnavailable" : false,
+        "platform" : "tvOS"
+      },
+      {
+        "introducedVersion" : "26.0",
+        "isDeprecated" : false,
+        "isUnavailable" : false,
+        "platform" : "iOS"
+      },
+      {
+        "introducedVersion" : "26.0",
+        "isDeprecated" : false,
+        "isUnavailable" : false,
+        "platform" : "macOS"
+      }
+    ],
+    "conformances" : [
+      "Swift.Sendable",
+      "Swift.Identifiable",
+      "Swift.Hashable",
+      "Swift.Equatable",
+      "Swift.SendableMetatype",
+      "ExtensionFoundation.ExtensionPointDefining"
+    ],
+    "kind" : "struct",
+    "mangledTypeName" : "19ExtensionFoundation03AppA5PointV",
+    "properties" : [
+      {
+        "file" : "Defined.swift",
+        "isComputed" : "true",
+        "isStatic" : "true",
+        "label" : "plain",
+        "line" : 7,
+        "mangledTypeName" : "n\/a - deprecated",
+        "type" : "ExtensionFoundation.AppExtensionPoint",
+        "value" : {
+          "members" : [
+            {
+              "element" : {
+                "value" : {
+                  "arguments" : [
+                    {
+                      "label" : "",
+                      "type" : "Swift.StaticString",
+                      "value" : "plain",
+                      "valueKind" : "RawLiteral"
+                    }
+                  ],
+                  "type" : "ExtensionFoundation.AppExtensionPoint.Name"
+                },
+                "valueKind" : "InitCall"
+              },
+              "kind" : "buildExpression"
+            }
+          ],
+          "type" : "ExtensionFoundation.AppExtensionPoint.Definition"
+        },
+        "valueKind" : "Builder"
+      },
+      {
+        "file" : "Defined.swift",
+        "isComputed" : "true",
+        "isStatic" : "true",
+        "label" : "shown",
+        "line" : 8,
+        "mangledTypeName" : "n\/a - deprecated",
+        "type" : "ExtensionFoundation.AppExtensionPoint",
+        "value" : {
+          "members" : [
+            {
+              "element" : {
+                "value" : {
+                  "arguments" : [
+                    {
+                      "label" : "",
+                      "type" : "Swift.StaticString",
+                      "value" : "shown",
+                      "valueKind" : "RawLiteral"
+                    }
+                  ],
+                  "type" : "ExtensionFoundation.AppExtensionPoint.Name"
+                },
+                "valueKind" : "InitCall"
+              },
+              "kind" : "buildExpression"
+            },
+            {
+              "element" : {
+                "value" : {
+                  "arguments" : [
+                    {
+                      "label" : "",
+                      "type" : "Swift.Bool",
+                      "valueKind" : "Runtime"
+                    }
+                  ],
+                  "type" : "ExtensionFoundation.AppExtensionPoint.UserInterface"
+                },
+                "valueKind" : "InitCall"
+              },
+              "kind" : "buildExpression"
+            }
+          ],
+          "type" : "ExtensionFoundation.AppExtensionPoint.Definition"
+        },
+        "valueKind" : "Builder"
+      },
+      {
+        "file" : "Defined.swift",
+        "isComputed" : "true",
+        "isStatic" : "true",
+        "label" : "hidden",
+        "line" : 12,
+        "mangledTypeName" : "n\/a - deprecated",
+        "type" : "ExtensionFoundation.AppExtensionPoint",
+        "value" : {
+          "members" : [
+            {
+              "element" : {
+                "value" : {
+                  "arguments" : [
+                    {
+                      "label" : "",
+                      "type" : "Swift.StaticString",
+                      "value" : "hidden",
+                      "valueKind" : "RawLiteral"
+                    }
+                  ],
+                  "type" : "ExtensionFoundation.AppExtensionPoint.Name"
+                },
+                "valueKind" : "InitCall"
+              },
+              "kind" : "buildExpression"
+            },
+            {
+              "element" : {
+                "value" : {
+                  "arguments" : [
+                    {
+                      "label" : "",
+                      "type" : "Swift.Bool",
+                      "value" : "false",
+                      "valueKind" : "RawLiteral"
+                    }
+                  ],
+                  "type" : "ExtensionFoundation.AppExtensionPoint.UserInterface"
+                },
+                "valueKind" : "InitCall"
+              },
+              "kind" : "buildExpression"
+            }
+          ],
+          "type" : "ExtensionFoundation.AppExtensionPoint.Definition"
+        },
+        "valueKind" : "Builder"
+      },
+      {
+        "file" : "Defined.swift",
+        "isComputed" : "true",
+        "isStatic" : "true",
+        "label" : "constant",
+        "line" : 17,
+        "mangledTypeName" : "n\/a - deprecated",
+        "type" : "ExtensionFoundation.AppExtensionPoint",
+        "value" : {
+          "members" : [
+            {
+              "element" : {
+                "value" : {
+                  "arguments" : [
+                    {
+                      "label" : "",
+                      "type" : "Swift.StaticString",
+                      "value" : "constant",
+                      "valueKind" : "RawLiteral"
+                    }
+                  ],
+                  "type" : "ExtensionFoundation.AppExtensionPoint.Name"
+                },
+                "valueKind" : "InitCall"
+              },
+              "kind" : "buildExpression"
+            },
+            {
+              "element" : {
+                "value" : {
+                  "arguments" : [
+                    {
+                      "label" : "",
+                      "type" : "Swift.Bool",
+                      "valueKind" : "Runtime"
+                    }
+                  ],
+                  "type" : "ExtensionFoundation.AppExtensionPoint.UserInterface"
+                },
+                "valueKind" : "InitCall"
+              },
+              "kind" : "buildExpression"
+            }
+          ],
+          "type" : "ExtensionFoundation.AppExtensionPoint.Definition"
+        },
+        "valueKind" : "Builder"
+      },
+      {
+        "file" : "Defined.swift",
+        "isComputed" : "true",
+        "isStatic" : "true",
+        "label" : "secure",
+        "line" : 21,
+        "mangledTypeName" : "n\/a - deprecated",
+        "type" : "ExtensionFoundation.AppExtensionPoint",
+        "value" : {
+          "members" : [
+            {
+              "element" : {
+                "value" : {
+                  "arguments" : [
+                    {
+                      "label" : "",
+                      "type" : "Swift.StaticString",
+                      "value" : "secure",
+                      "valueKind" : "RawLiteral"
+                    }
+                  ],
+                  "type" : "ExtensionFoundation.AppExtensionPoint.Name"
+                },
+                "valueKind" : "InitCall"
+              },
+              "kind" : "buildExpression"
+            },
+            {
+              "element" : {
+                "value" : {
+                  "arguments" : [
+                    {
+                      "label" : "",
+                      "type" : "Swift.Bool",
+                      "value" : "false",
+                      "valueKind" : "RawLiteral"
+                    }
+                  ],
+                  "type" : "ExtensionFoundation.AppExtensionPoint.UserInterface"
+                },
+                "valueKind" : "InitCall"
+              },
+              "kind" : "buildExpression"
+            },
+            {
+              "element" : {
+                "value" : {
+                  "arguments" : [
+                    {
+                      "label" : "",
+                      "type" : "Swift.Bool",
+                      "value" : "true",
+                      "valueKind" : "RawLiteral"
+                    }
+                  ],
+                  "type" : "ExtensionFoundation.AppExtensionPoint.EnhancedSecurity"
+                },
+                "valueKind" : "InitCall"
+              },
+              "kind" : "buildExpression"
+            },
+            {
+              "element" : {
+                "value" : {
+                  "arguments" : [
+                    {
+                      "label" : "restriction",
+                      "type" : "ExtensionFoundation.AppExtensionPoint.Scope.Restriction",
+                      "value" : {
+                        "name" : "application"
+                      },
+                      "valueKind" : "Enum"
+                    }
+                  ],
+                  "type" : "ExtensionFoundation.AppExtensionPoint.Scope"
+                },
+                "valueKind" : "InitCall"
+              },
+              "kind" : "buildExpression"
+            }
+          ],
+          "type" : "ExtensionFoundation.AppExtensionPoint.Definition"
+        },
+        "valueKind" : "Builder"
+      },
+      {
+        "file" : "Defined.swift",
+        "isComputed" : "true",
+        "isStatic" : "true",
+        "label" : "open",
+        "line" : 27,
+        "mangledTypeName" : "n\/a - deprecated",
+        "type" : "ExtensionFoundation.AppExtensionPoint",
+        "value" : {
+          "members" : [
+            {
+              "element" : {
+                "value" : {
+                  "arguments" : [
+                    {
+                      "label" : "",
+                      "type" : "Swift.StaticString",
+                      "value" : "open",
+                      "valueKind" : "RawLiteral"
+                    }
+                  ],
+                  "type" : "ExtensionFoundation.AppExtensionPoint.Name"
+                },
+                "valueKind" : "InitCall"
+              },
+              "kind" : "buildExpression"
+            },
+            {
+              "element" : {
+                "value" : {
+                  "arguments" : [
+                    {
+                      "label" : "",
+                      "type" : "Swift.Bool",
+                      "value" : "false",
+                      "valueKind" : "RawLiteral"
+                    }
+                  ],
+                  "type" : "ExtensionFoundation.AppExtensionPoint.EnhancedSecurity"
+                },
+                "valueKind" : "InitCall"
+              },
+              "kind" : "buildExpression"
+            }
+          ],
+          "type" : "ExtensionFoundation.AppExtensionPoint.Definition"
+        },
+        "valueKind" : "Builder"
+      },
+      {
+        "file" : "Defined.swift",
+        "isComputed" : "true",
+        "isStatic" : "true",
+        "label" : "twice",
+        "line" : 31,
+        "mangledTypeName" : "n\/a - deprecated",
+        "type" : "ExtensionFoundation.AppExtensionPoint",
+        "value" : {
+          "members" : [
+            {
+              "element" : {
+                "value" : {
+                  "arguments" : [
+                    {
+                      "label" : "",
+                      "type" : "Swift.StaticString",
+                      "value" : "twice",
+                      "valueKind" : "RawLiteral"
+                    }
+                  ],
+                  "type" : "ExtensionFoundation.AppExtensionPoint.Name"
+                },
+                "valueKind" : "InitCall"
+              },
+              "kind" : "buildExpression"
+            },
+            {
+              "element" : {
+                "value" : {
+                  "arguments" : [
+                    {
+                      "label" : "",
+                      "type" : "Swift.Bool",
+                      "value" : "true",
+                      "valueKind" : "RawLiteral"
+                    }
+                  ],
+                  "type" : "ExtensionFoundation.AppExtensionPoint.UserInterface"
+                },
+                "valueKind" : "InitCall"
+              },
+              "kind" : "buildExpression"
+            },
+            {
+              "element" : {
+                "value" : {
+                  "arguments" : [
+                    {
+                      "label" : "",
+                      "type" : "Swift.Bool",
+                      "value" : "false",
+                      "valueKind" : "RawLiteral"
+                    }
+                  ],
+                  "type" : "ExtensionFoundation.AppExtensionPoint.UserInterface"
+                },
+                "valueKind" : "InitCall"
+              },
+              "kind" : "buildExpression"
+            }
+          ],
+          "type" : "ExtensionFoundation.AppExtensionPoint.Definition"
+        },
+        "valueKind" : "Builder"
+      },
+      {
+        "file" : "Defined.swift",
+        "isComputed" : "true",
+        "isStatic" : "true",
+        "label" : "both",
+        "line" : 36,
+        "mangledTypeName" : "n\/a - deprecated",
+        "type" : "ExtensionFoundation.AppExtensionPoint",
+        "value" : {
+          "members" : [
+            {
+              "element" : {
+                "value" : {
+                  "arguments" : [
+                    {
+                      "label" : "",
+                      "type" : "Swift.StaticString",
+                      "value" : "both",
+                      "valueKind" : "RawLiteral"
+                    }
+                  ],
+                  "type" : "ExtensionFoundation.AppExtensionPoint.Name"
+                },
+                "valueKind" : "InitCall"
+              },
+              "kind" : "buildExpression"
+            },
+            {
+              "element" : {
+                "value" : {
+                  "arguments" : [
+                    {
+                      "label" : "restriction",
+                      "type" : "ExtensionFoundation.AppExtensionPoint.Scope.Restriction",
+                      "value" : {
+                        "name" : "application"
+                      },
+                      "valueKind" : "Enum"
+                    }
+                  ],
+                  "type" : "ExtensionFoundation.AppExtensionPoint.Scope"
+                },
+                "valueKind" : "InitCall"
+              },
+              "kind" : "buildExpression"
+            },
+            {
+              "element" : {
+                "value" : {
+                  "arguments" : [
+                    {
+                      "label" : "restriction",
+                      "type" : "ExtensionFoundation.AppExtensionPoint.Scope.Restriction",
+                      "value" : {
+                        "name" : "application"
+                      },
+                      "valueKind" : "Enum"
+                    }
+                  ],
+                  "type" : "ExtensionFoundation.AppExtensionPoint.Scope"
+                },
+                "valueKind" : "InitCall"
+              },
+              "kind" : "buildExpression"
+            },
+            {
+              "element" : {
+                "value" : {
+                  "arguments" : [
+                    {
+                      "label" : "",
+                      "type" : "Swift.Bool",
+                      "value" : "true",
+                      "valueKind" : "RawLiteral"
+                    }
+                  ],
+                  "type" : "ExtensionFoundation.AppExtensionPoint.UserInterface"
+                },
+                "valueKind" : "InitCall"
+              },
+              "kind" : "buildExpression"
+            },
+            {
+              "element" : {
+                "value" : {
+                  "arguments" : [
+                    {
+                      "label" : "",
+                      "type" : "Swift.Bool",
+                      "value" : "false",
+                      "valueKind" : "RawLiteral"
+                    }
+                  ],
+                  "type" : "ExtensionFoundation.AppExtensionPoint.EnhancedSecurity"
+                },
+                "valueKind" : "InitCall"
+              },
+              "kind" : "buildExpression"
+            }
+          ],
+          "type" : "ExtensionFoundation.AppExtensionPoint.Definition"
+        },
+        "valueKind" : "Builder"
+      },
+      {
+        "file" : "Defined.swift",
+        "isComputed" : "true",
+        "isStatic" : "true",
+        "label" : "same",
+        "line" : 43,
+        "mangledTypeName" : "n\/a - deprecated",
+        "type" : "ExtensionFoundation.AppExtensionPoint",
+        "value" : {
+          "members" : [
+            {
+              "element" : {
+                "value" : {
+                  "arguments" : [
+                    {
+                      "label" : "",
+                      "type" : "Swift.StaticString",
+                      "value" : "plain",
+                      "valueKind" : "RawLiteral"
+                    }
+                  ],
+                  "type" : "ExtensionFoundation.AppExtensionPoint.Name"
+                },
+                "valueKind" : "InitCall"
+              },
+              "kind" : "buildExpression"
+            },
+            {
+              "element" : {
+                "value" : {
+                  "arguments" : [
+                    {
+                      "label" : "",
+                      "type" : "Swift.Bool",
+                      "valueKind" : "Runtime"
+                    }
+                  ],
+                  "type" : "ExtensionFoundation.AppExtensionPoint.UserInterface"
+                },
+                "valueKind" : "InitCall"
+              },
+              "kind" : "buildExpression"
+            }
+          ],
+          "type" : "ExtensionFoundation.AppExtensionPoint.Definition"
+        },
+        "valueKind" : "Builder"
+      },
+      {
+        "file" : "Defined.swift",
+        "isComputed" : "true",
+        "isStatic" : "true",
+        "label" : "spaces",
+        "line" : 47,
+        "mangledTypeName" : "n\/a - deprecated",
+        "type" : "ExtensionFoundation.AppExtensionPoint",
+        "value" : {
+          "members" : [
+            {
+              "element" : {
+                "value" : {
+                  "arguments" : [
+                    {
+                      "label" : "",
+                      "type" : "Swift.StaticString",
+                      "value" : "a name & é",
+                      "valueKind" : "RawLiteral"
+                    }
+                  ],
+                  "type" : "ExtensionFoundation.AppExtensionPoint.Name"
+                },
+                "valueKind" : "InitCall"
+              },
+              "kind" : "buildExpression"
+            }
+          ],
+          "type" : "ExtensionFoundation.AppExtensionPoint.Definition"
+        },
+        "valueKind" : "Builder"
+      }
+    ],
+    "typeName" : "ExtensionFoundation.AppExtensionPoint"
+  },
+  {
+    "allConformances" : [
+      {
+        "conformanceDefiningModule" : "App",
+        "protocolName" : "ExtensionFoundation.ExtensionPointDefining"
+      },
+      {
+        "conformanceDefiningModule" : "App",
+        "protocolName" : "Swift.Sendable"
+      },
+      {
+        "conformanceDefiningModule" : "App",
+        "protocolName" : "Swift.BitwiseCopyable"
+      }
+    ],
+    "associatedTypeAliases" : [
+
+    ],
+    "conformances" : [
+      "ExtensionFoundation.ExtensionPointDefining",
+      "Swift.Sendable",
+      "Swift.BitwiseCopyable"
+    ],
+    "file" : "Defined.swift",
+    "kind" : "struct",
+    "line" : 50,
+    "mangledTypeName" : "3App6OthersV",
+    "properties" : [
+      {
+        "file" : "Defined.swift",
+        "isComputed" : "true",
+        "isStatic" : "false",
+        "label" : "other",
+        "line" : 51,
+        "mangledTypeName" : "n\/a - deprecated",
+        "type" : "ExtensionFoundation.AppExtensionPoint",
+        "value" : {
+          "members" : [
+            {
+              "element" : {
+                "value" : {
+                  "arguments" : [
+                    {
+                      "label" : "",
+                      "type" : "Swift.StaticString",
+                      "value" : "other",
+                      "valueKind" : "RawLiteral"
+                    }
+                  ],
+                  "type" : "ExtensionFoundation.AppExtensionPoint.Name"
+                },
+                "valueKind" : "InitCall"
+              },
+              "kind" : "buildExpression"
+            }
+          ],
+          "type" : "ExtensionFoundation.AppExtensionPoint.Definition"
+        },
+        "valueKind" : "Builder"
+      }
+    ],
+    "typeName" : "App.Others"
+  }
+]
