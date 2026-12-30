@@ -2,7 +2,8 @@
 //! uses it.
 //!
 //! Xcode has it next to its compiler, and the Swift for Linux lacks it. These files are the ones that the
-//! Swift project makes from its open source. `scripts/update-span-library.sh` takes them.
+//! Swift project makes from its open source. `scripts/update-span-library.sh` takes them. The licence is
+//! the one of the modules for C++, `cxx/LICENSE.txt`.
 
 use std::fs;
 use std::io;
