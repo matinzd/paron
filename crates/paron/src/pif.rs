@@ -737,12 +737,13 @@ impl<'a> Writer<'a> {
         if file.isa != "PBXReferenceProxy" {
             return Some(self.guid(&self.project().target_making(file)?.id));
         }
-        self.other_target(self.object(&file.string("remoteRef")?).ok()?)
+        let proxy = self.object(&file.string("remoteRef")?).ok()?;
+        self.other_target(proxy).map(|(guid, _)| guid)
     }
 
-    /// The target that a proxy points to, or that makes what it points to. When the other project
-    /// has nothing with this identifier any more, Xcode takes the target with the name.
-    fn other_target(&self, proxy: &PbxObject) -> Option<String> {
+    /// The target that a proxy points to, or that makes what it points to, and its name. When the
+    /// other project has nothing with this identifier any more, Xcode takes the target with the name.
+    fn other_target(&self, proxy: &PbxObject) -> Option<(String, String)> {
         let other = self.other_project(proxy)?;
         let project = &self.members[other].project;
         let targets = || {
@@ -755,8 +756,9 @@ impl<'a> Writer<'a> {
             |it: &&PbxObject| it.id == id || it.string("productReference") == Some(id.clone());
         let name = proxy.string("remoteInfo");
         let has_name = |it: &&PbxObject| name.is_some() && it.string("name") == name;
-        let target = targets().find(has_id).or_else(|| targets().find(has_name));
-        Some(guid(other, &target?.id))
+        let target = targets().find(has_id);
+        let target = target.or_else(|| targets().find(has_name))?;
+        Some((guid(other, &target.id), text(target, "name")))
     }
 
     /// The path of the project that a proxy points into.
@@ -928,17 +930,18 @@ impl<'a> Writer<'a> {
                 (Some(own), _) => (self.guid(&own), text(self.object(&own)?, "name")),
                 (None, Some(proxy)) => {
                     let proxy = self.object(&proxy)?;
-                    let mut name = dependency
-                        .string("name")
-                        .unwrap_or_else(|| text(proxy, "remoteInfo"));
-                    if let Some(container) = self.container(proxy).and_then(Path::file_name) {
-                        name = format!("{name} (from {})", container.to_string_lossy());
-                    }
-                    let Some(guid) = self.other_target(proxy) else {
-                        all.push(json!({ "name": name }));
+                    let container = self.container(proxy).and_then(Path::file_name);
+                    let from = |name: String| match container {
+                        Some(container) => format!("{name} (from {})", container.to_string_lossy()),
+                        None => name,
+                    };
+                    let Some((guid, name)) = self.other_target(proxy) else {
+                        let name = dependency.string("name");
+                        let name = name.unwrap_or_else(|| text(proxy, "remoteInfo"));
+                        all.push(json!({ "name": from(name) }));
                         continue;
                     };
-                    (guid, name)
+                    (guid, from(name))
                 }
                 (None, None) => {
                     let id = text(dependency, "productRef");
@@ -2014,6 +2017,16 @@ mod tests {
             std::fs::create_dir_all(to).unwrap();
             std::fs::copy(from.join("project.pbxproj"), to.join("project.pbxproj")).unwrap();
         }
+        // The other project has a second target, which comes first.
+        let words = "BB0000000000000000000008 = {isa = PBXNativeTarget;";
+        let second = "BB0000000000000000000020 = {isa = PBXAggregateTarget; buildConfigurationList = \
+                      BB000000000000000000000B; buildPhases = (); dependencies = (); name = Second; };";
+        let file = other.join("project.pbxproj");
+        let text = std::fs::read_to_string(&file).unwrap();
+        let text = text.replace(words, &format!("{second}\n{words}"));
+        let targets = "targets = (BB0000000000000000000020, ";
+        std::fs::write(&file, text.replace("targets = (", targets)).unwrap();
+
         let file = project.join("project.pbxproj");
         let text = std::fs::read_to_string(&file).unwrap();
         // The proxy of the product, and the one of the target.
@@ -2063,10 +2076,19 @@ mod tests {
             );
             assert_eq!(needed, dependency, "{edits:?}");
         }
-        // The identifier counts first.
-        let (file, needed) = described(&[("remoteInfo = Words", "remoteInfo = Nope")]);
-        assert_eq!(file["targetReference"], found["targetReference"]);
-        assert_eq!(needed, dependency);
+        // The identifier counts first, and the name is the one of the target that it has.
+        let alias = ("name = Words; targetProxy", "name = Alias; targetProxy");
+        for edits in [
+            &[("remoteInfo = Words", "remoteInfo = Second")][..],
+            &[alias],
+        ] {
+            let (file, needed) = described(edits);
+            assert_eq!(
+                file["targetReference"], found["targetReference"],
+                "{edits:?}"
+            );
+            assert_eq!(needed, dependency, "{edits:?}");
+        }
 
         // Only the build of the target stops at what is not there.
         let lost = [product, target, ("remoteInfo = Words", "remoteInfo = Nope")];
