@@ -22,7 +22,6 @@ use crate::ios::IosSdk;
 use crate::settings::{ResolvedSettings, Scope};
 use crate::sign::{SignOptions, SigningIdentity};
 use crate::standin::signing;
-use crate::swift::cxx::ABI;
 use crate::swift::{BuildTarget, Toolchain};
 
 pub use check::{Report, examine, other_system, sdk_name};
