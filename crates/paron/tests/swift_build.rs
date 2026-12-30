@@ -617,6 +617,36 @@ fn cxx_builds_when_each_warning_is_an_error() {
     std::fs::remove_dir_all(&out).unwrap();
 }
 
+/// Two files in C share a variable that has no value, unless the app does not want that.
+#[test]
+fn two_files_share_a_variable_as_with_xcode() {
+    if !is_ready() {
+        return;
+    }
+    let out = temporary("common");
+    let project = out.join("HelloCxx");
+    copy_example("HelloCxx", &project);
+    for name in ["one", "two"] {
+        let code = format!("int shared;\nint {name}(void) {{ return shared; }}\n");
+        std::fs::write(project.join(format!("HelloCxx/{name}.c")), code).unwrap();
+    }
+    // Without the setting, Swift Build has a default for it.
+    for (setting, builds) in [
+        (None, true),
+        (Some("GCC_NO_COMMON_BLOCKS=NO"), true),
+        (Some("GCC_NO_COMMON_BLOCKS=YES"), false),
+    ] {
+        let output = build_command(&project, "HelloCxx", &out.join("made"))
+            .args(setting)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.success(), builds, "{output:?}");
+        let text = String::from_utf8_lossy(&output.stdout);
+        assert_eq!(text.contains("duplicate symbol"), !builds, "{text}");
+    }
+    std::fs::remove_dir_all(&out).unwrap();
+}
+
 /// A view of Expo is like this. The comments are long, because clang only crashes when it reads
 /// outside of its memory. That depends on the computer: with this length it crashed on Linux.
 #[test]
@@ -822,6 +852,54 @@ exit 1
     assert_eq!(status.code(), Some(65));
     let errors = std::fs::read_to_string(errors).unwrap();
     assert!(errors.contains("a pipe\n"), "{errors}");
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
+/// Each has its own folder, and its own build folder.
+#[test]
+fn two_projects_share_the_modules_of_the_sdk() {
+    if !is_ready() {
+        return;
+    }
+    let folder = temporary("shared_modules");
+    let cache = folder.join("cache");
+    let modules = cache.join("paron/swift-build/modules");
+    let build = |name: &str| {
+        let project = folder.join(name);
+        if !project.exists() {
+            copy_example("SwiftBuild/OnlyPackage", &project);
+        }
+        let mut command = Command::new(env!("CARGO_BIN_EXE_paron"));
+        command
+            .current_dir(&project)
+            .args(["xcodebuild", "build", "-quiet", "-scheme", "Kit"])
+            .args(["-destination", "generic/platform=iOS Simulator"])
+            .arg("-derivedDataPath")
+            .arg(project.join("made"))
+            .env("XDG_CACHE_HOME", &cache);
+        let output = command.output().unwrap();
+        assert!(output.status.success(), "{output:?}");
+        let mut names = BTreeSet::new();
+        for name in files_of(&modules.join("explicit")) {
+            let kind = name.extension().unwrap_or_default();
+            if kind == "pcm" || kind == "swiftmodule" {
+                names.insert(name);
+            }
+        }
+        names
+    };
+    let one = build("one");
+    assert!(!one.is_empty());
+    assert_eq!(build("two"), one);
+
+    // As when they are above the limit for the size.
+    for name in ["explicit", "implicit"] {
+        std::fs::remove_dir_all(modules.join(name)).unwrap();
+    }
+    let source = folder.join("one/Sources/Kit/Kit.swift");
+    let code = std::fs::read_to_string(&source).unwrap();
+    std::fs::write(&source, format!("{code}\nfunc another() {{}}\n")).unwrap();
+    assert_eq!(build("one"), one);
     std::fs::remove_dir_all(&folder).unwrap();
 }
 

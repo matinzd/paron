@@ -498,6 +498,13 @@ The next build goes on where that one stopped, so `paron` starts it once more, w
 * Swift Build is 8.5 MB to download, and 49 MB on the disk.
 * All apps share the compiled modules of the SDK, in `~/.cache/paron/swift-build`. They needed
   720 MB for our test apps, for the simulator and for devices.
+* Other options for the compiler, such as the macros of a project or the version of Swift, need
+  other modules, about 60 MB for each set. Swift Build removes the ones of C that nothing used
+  for four days. `paron` has a limit for all of them
+  ([`LIMIT`](../crates/paron/src/swift_build/modules.rs)): a build that finds more, and no other
+  build that uses them, removes them all, says so, and compiles the ones that it needs again.
+* On a Mac, the path of Swift Build's list of the files in the SDK is a part of the names of the
+  modules. `paron` has one list for all apps, so that they find the same modules.
 * The build needs `llvm-21` for `dsymutil`, `llvm-lipo`, `llvm-strip` and others.
 * `paron` passes on the messages of Swift Build, so that it does not see the terminal: clang adds the
   width of a terminal to its arguments, and then the shared modules do not match.
@@ -530,7 +537,10 @@ The next build goes on where that one stopped, so `paron` starts it once more, w
   arguments. Apple's clang still has the rules of clang 4, so a C++ library from Xcode would not link,
   or would crash the app. `paron` gives clang, and the clang inside the Swift compiler, the option
   `-fclang-abi-compat=4.0`, which makes both the same. `scripts/record-cxx-abi.sh` writes what Apple's
-  clang makes of `fixtures/CxxAbi`, and a test compares it.
+  clang makes of `fixtures/CxxAbi`, and a test compares it. Four smaller defaults are the ones of
+  Apple's clang too, with the reasons in [`clang.rs`](../crates/paron/src/clang.rs): two C files can
+  share a variable without a value, a C++ function can end without its `return`, a cast to a final
+  class works between libraries, and `delete` calls the function without a size.
 * Swift Build finds an SDK in a folder `iPhoneOS.platform`, as in Xcode. `paron` makes that folder
   in `~/.cache/paron/swift-build`, with a link to the SDK.
 

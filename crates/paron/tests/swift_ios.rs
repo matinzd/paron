@@ -55,6 +55,61 @@ fn an_availability_check_asks_the_system_for_the_right_version() {
     );
 }
 
+/// The expected numbers are the ones of a program that Xcode compiled.
+#[test]
+fn complex_numbers_are_divided_as_in_an_app_from_xcode() {
+    let dir = temp_dir("complex");
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/swift/complex/complex.c");
+    // Other names, or the library of the compiler could answer.
+    let source = fs::read_to_string(source).unwrap();
+    fs::write(
+        dir.join("complex.c"),
+        source.replace("(__div", "(paron_div"),
+    )
+    .unwrap();
+    fs::write(
+        dir.join("main.c"),
+        "#include <math.h>
+         #include <stdio.h>
+         float _Complex paron_divsc3(float, float, float, float);
+         double _Complex paron_divdc3(double, double, double, double);
+         int main(void) {
+             double values[][4] = {
+                 {1, 2, 3, -1}, {5, 0, 0, 1e-30}, {0x1p100, -0x1p100, 0x1p100, 0x1.8p101},
+                 {1, -2, 0, 0}, {INFINITY, 1, 2, -3}, {3, 4, INFINITY, NAN}, {NAN, 1, 2, NAN},
+                 {INFINITY, INFINITY, 1, 0}, {INFINITY, 1, INFINITY, 1}, {1, 2, -0.0, 0},
+             };
+             for (int i = 0; i < 10; i++) {
+                 double *it = values[i];
+                 float _Complex x = paron_divsc3(it[0], it[1], it[2], it[3]);
+                 double _Complex y = paron_divdc3(it[0], it[1], it[2], it[3]);
+                 printf(\"%a %a %a %a\\n\", __real__ x, __imag__ x, __real__ y, __imag__ y);
+             }
+         }",
+    )
+    .unwrap();
+    let program = dir.join("main");
+    run(Command::new("clang")
+        .args(["-Os", "-o"])
+        .arg(&program)
+        .args([dir.join("complex.c"), dir.join("main.c")])
+        .arg("-lm"));
+    assert_eq!(
+        run(&mut Command::new(program)).replace("-nan", "nan"),
+        "0x1.99999ap-4 0x1.666666p-1 0x1.999999999999ap-4 0x1.6666666666666p-1
+0x0p+0 -0x1.f8defap+101 0x0p+0 -0x1.f8def8808b024p+101
+-0x1.99999ap-3 -0x1.99999ap-2 -0x1.999999999999ap-3 -0x1.999999999999ap-2
+inf -inf inf -inf
+inf inf inf inf
+0x0p+0 0x0p+0 0x0p+0 0x0p+0
+nan nan nan nan
+inf inf inf inf
+nan nan nan nan
+-inf -inf -inf -inf
+"
+    );
+}
+
 #[cfg(target_os = "linux")]
 mod linux {
     use super::{run, temp_dir};
@@ -346,14 +401,16 @@ targets: [ arm64-ios, arm64-ios-simulator ]
 install-name: '/usr/lib/libSystem.B.dylib'
 exports:
   - targets: [ arm64-ios, arm64-ios-simulator ]
-    symbols: [ __availability_version_check, dyld_stub_binder ]
+    symbols: [ __availability_version_check, _logb, _logbf, _scalbn, _scalbnf, dyld_stub_binder ]
 ...
 ",
         )
         .unwrap();
         fs::write(
             dir.join("main.c"),
-            "int main(void) { if (__builtin_available(iOS 26, *)) return 0; return 1; }",
+            "float _Complex divide(float _Complex a, float _Complex b) { return a / b; }
+             double _Complex divide2(double _Complex a, double _Complex b) { return a / b; }
+             int main(void) { if (__builtin_available(iOS 26, *)) return 0; return 1; }",
         )
         .unwrap();
         for triple in ["arm64-apple-ios17.0", "arm64-apple-ios17.0-simulator"] {

@@ -370,12 +370,23 @@ its defaults too. On a Mac, it is Xcode that shows them.
   the SDK, but only a header that is directly in its `usr/include` and has a capital letter in its
   name is found in this way. If a public header of a framework starts with such an include, write the
   right case, or the build can stop with "include of non-modular header inside framework module".
+* **A `constexpr` in Objective-C++ cannot have a literal of Objective-C**, such as
+  `static constexpr auto View = @17;`. The build stops with "must be initialized by a constant
+  expression". Apple's clang can do this, and the open one of Swift 6.4 cannot yet. React Native
+  apps have it with `react-native-screens` 4.11 to 4.23, and 4.24 has other code. In your own code,
+  `static NSNumber *const View = @17;` works.
+* **A C++ method that is called without an object can crash**, where the same app from Xcode goes on.
+  Such a call is a mistake in C++, and the open clang leaves out the check of `this` that Apple's
+  clang keeps.
 * **The SDK must be supplied**, from an Xcode installation. `paron` never ships it.
 * **Swift must have the major and minor version of the SDK's compiler**. Another version is refused
   ([more](INSTALL.md#what-else-you-need)).
 * **Some macros of Apple's frameworks are missing**, and a file that uses one stops the
   build with the name of the macro: `@Generable` and the others of FoundationModels, and the macros
   of TipKit. These macros work: [the table](SWIFT.md#the-macros).
+* **On Linux, code that chooses a function by the processor does not link**: `target_version` and
+  `__builtin_cpu_supports` in C and C++. The linker names `___init_cpu_features_resolver` or
+  `___aarch64_cpu_features`, which are in a library of Apple's compiler.
 * **On Linux, an app extension cannot import CoreNFC.** The build stops with "'NFCNDEFPayload' is
   unavailable in application extensions". An open source compiler has to compile this module of the
   SDK first, with the rules for an extension, and Apple's compiler has it compiled already. It is the

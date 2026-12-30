@@ -24,11 +24,12 @@ if [ "$(uname -s)" = Linux ]; then
     tar -C "$work/paron/lib/paron" -xf "$swift_build"
 fi
 
-# The licence of Paron, of the fonts for text in an SVG, of the modules for C++, of the crates and of the standard library of Rust. Swift Build has its own.
+# The licence of Paron, of the fonts for text in an SVG, of the modules for C++, of the division of complex numbers, of the crates and of the standard library of Rust. Swift Build has its own.
 licenses=$work/paron/lib/paron/licenses
 cp LICENSE "$licenses/paron.txt"
 cp crates/vector/fonts/LICENSE_FOXIT "$licenses/foxit-fonts.txt"
 cp crates/paron/src/swift/cxx/LICENSE.txt "$licenses/swift.txt"
+cp crates/paron/src/swift/complex/LICENSE.txt "$licenses/compiler-rt.txt"
 cargo vendor -q --locked "$work/vendor" > /dev/null
 # For a crate without such a file, `cp` has only the folder, so it fails.
 shopt -s nullglob

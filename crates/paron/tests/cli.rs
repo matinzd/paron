@@ -67,8 +67,10 @@ fn the_document_has_each_environment_variable() {
             }
         }
     }
-    // Paron sets this one itself, for the programs that it starts.
-    assert!(named.remove("PARON_SIGNING"));
+    // Paron sets these itself: one for the programs that it starts, and a build setting.
+    for own in ["PARON_SIGNING", "PARON_COMMON_NO"] {
+        assert!(named.remove(own));
+    }
     let document = include_str!("../../../docs/COMMANDS.md");
     let (_, table) = document
         .split_once("## Environment variables")

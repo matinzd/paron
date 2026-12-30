@@ -5,6 +5,7 @@ mod empty_pods;
 mod letter_case;
 mod log;
 mod mac_programs;
+mod modules;
 mod names;
 mod platforms;
 
@@ -17,12 +18,12 @@ use std::process::{Command, Stdio};
 
 use serde_json::{Value, json};
 
+use crate::clang::{COMMON, OPTIONS};
 use crate::filetype::{self, Rule};
 use crate::ios::IosSdk;
 use crate::settings::{ResolvedSettings, Scope};
 use crate::sign::{SignOptions, SigningIdentity};
 use crate::standin::signing;
-use crate::swift::cxx::ABI;
 use crate::swift::{BuildTarget, Toolchain};
 
 pub use check::{Report, examine, other_system, sdk_name};
@@ -179,6 +180,9 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
 
     let caches = crate::swift::caches()?.join("swift-build");
     let toolchain = Toolchain::default();
+    let modules = caches.join("modules");
+    let _modules = modules::open(&modules, modules::LIMIT)
+        .map_err(|error| format!("{}: {error}", modules.display()))?;
     let mut settings = settings(request.settings, &caches);
     if cfg!(not(target_os = "macos")) {
         let file = write("mac-paths.sh", &mac_paths())?;
@@ -296,7 +300,7 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
             result => result?,
         }
     }
-    // The function behind `#available`, which clang needs too. For the first iOS that it can be.
+    // The functions that clang calls. For the first iOS that it can be.
     let oldest = target_for(&sdk, "12.2");
     if let Some(library) = crate::swift::runtime_library(&toolchain, &oldest, &own)? {
         add_words(&mut settings, "OTHER_LDFLAGS", [library.display()]);
@@ -475,8 +479,15 @@ fn settings(command_line: &Settings, caches: &Path) -> Settings {
         // the folder of the project, with an argument of the compiler as its name.
         ("COMPILER_INDEX_STORE_ENABLE", "NO"),
         // All apps share the compiled modules of the SDK.
-        ("SDK_EXPLICIT_MODULES_OUTPUT_PATH", &modules("explicit")),
-        ("MODULE_CACHE_DIR", &modules("implicit")),
+        (
+            "SDK_EXPLICIT_MODULES_OUTPUT_PATH",
+            &modules(modules::EXPLICIT),
+        ),
+        ("MODULE_CACHE_DIR", &modules(modules::IMPLICIT)),
+        // On a Mac, the compiler gets a file from here with the names of all files in the SDK. Its
+        // path is a part of the names of the modules, so with one for each build folder, no app
+        // finds the modules of another one.
+        ("SDK_STAT_CACHE_DIR", &caches.display().to_string()),
     ]
     .map(|(name, value)| (name.to_string(), value.to_string()))
     .into();
@@ -507,10 +518,21 @@ fn settings(command_line: &Settings, caches: &Path) -> Settings {
             add_words(&mut settings, name, words);
         }
     }
-    for name in ["OTHER_CFLAGS", "OTHER_CPLUSPLUSFLAGS"] {
-        add_words(&mut settings, name, [ABI]);
+    // These come first, so that an option of the project is stronger.
+    settings.insert("PARON_COMMON_NO".into(), COMMON.into());
+    let common = "$(PARON_COMMON_$(GCC_NO_COMMON_BLOCKS))";
+    let options = OPTIONS.join(" ");
+    for (name, words) in [
+        ("OTHER_CFLAGS", format!("{common} {options}")),
+        (
+            "OTHER_SWIFT_FLAGS",
+            OPTIONS.map(|it| format!("-Xcc {it}")).join(" "),
+        ),
+        ("OTHER_CPLUSPLUSFLAGS", options),
+    ] {
+        let own = settings.get(name).map_or("$(inherited)", String::as_str);
+        settings.insert(name.into(), format!("{words} {own}"));
     }
-    add_words(&mut settings, "OTHER_SWIFT_FLAGS", ["-Xcc", ABI]);
     settings
 }
 
@@ -1201,20 +1223,22 @@ mod tests {
         assert_eq!(settings["OTHER_LDFLAGS"], r"-lz /a\ b/c.a");
         assert_eq!(
             settings["OTHER_SWIFT_FLAGS"],
-            "$(inherited) -module-cache-path /cache/modules/implicit \
-             -Xcc -fclang-abi-compat=4.0 -x"
+            "-Xcc -fclang-abi-compat=4.0 -Xcc -fno-strict-return -Xcc -fno-assume-unique-vtables \
+             -Xcc -fno-sized-deallocation $(inherited) -module-cache-path /cache/modules/implicit -x"
         );
         assert_eq!(settings["TOOLCHAINS"], "paron.tools mine $(inherited)");
         assert_eq!(settings["MODULE_CACHE_DIR"], "/cache/modules/implicit");
         assert_eq!(settings["CLANG_MODULE_CACHE_PATH"], "");
-        for name in ["OTHER_CFLAGS", "OTHER_CPLUSPLUSFLAGS"] {
-            assert_eq!(
-                settings[name],
-                "$(inherited) --start-no-unused-arguments \
-                 -fmodules-cache-path=/cache/modules/implicit --end-no-unused-arguments \
-                 -fclang-abi-compat=4.0"
-            );
+        for (name, common) in [
+            ("OTHER_CFLAGS", "$(PARON_COMMON_$(GCC_NO_COMMON_BLOCKS)) "),
+            ("OTHER_CPLUSPLUSFLAGS", ""),
+        ] {
+            let expected = "-fclang-abi-compat=4.0 -fno-strict-return -fno-assume-unique-vtables \
+                            -fno-sized-deallocation $(inherited) --start-no-unused-arguments \
+                            -fmodules-cache-path=/cache/modules/implicit --end-no-unused-arguments";
+            assert_eq!(settings[name], format!("{common}{expected}"));
         }
+        assert_eq!(settings["PARON_COMMON_NO"], "-fcommon");
     }
 
     #[test]
