@@ -12,6 +12,7 @@ use std::fs;
 use std::io::{Error, ErrorKind, Result};
 use std::path::Path;
 
+use crate::formats::bplist;
 use crate::formats::plist::{Plist, PlistDict, Scalar, parse_any};
 use crate::formats::xmlplist::to_xml;
 
@@ -62,7 +63,7 @@ pub fn compile(source: &Path, folder: &Path, class_prefix: &str) -> Result<()> {
             }
         }
     }
-    add_hashes(&mut definition);
+    add_hashes(&mut definition)?;
     let name = source.file_name().unwrap_or_default();
     fs::create_dir_all(folder)?;
     fs::write(folder.join(name), to_xml(&Plist::Dict(definition)))
@@ -70,7 +71,12 @@ pub fn compile(source: &Path, folder: &Path, class_prefix: &str) -> Result<()> {
 
 /// Add the number of each intent. As with Apple's tool, it changes with the intent and with the types
 /// and enums that the intent names, and not with the build. It is not the number of that tool.
-fn add_hashes(definition: &mut PlistDict) {
+fn add_hashes(definition: &mut PlistDict) -> Result<()> {
+    // The binary form has only one way to write a value.
+    let bytes_of = |item: &Plist| {
+        let bytes = bplist::write(item);
+        bytes.map_err(|error| Error::new(ErrorKind::InvalidData, error.to_string()))
+    };
     let mut kinds = Vec::new();
     for (list, name) in [("INTypes", "INTypeName"), ("INEnums", "INEnumName")] {
         let Some(Plist::Array(items)) = definition.get(list) else {
@@ -80,7 +86,7 @@ fn add_hashes(definition: &mut PlistDict) {
             if let Plist::Dict(kind) = item
                 && let Some(name) = model::text(kind, name)
             {
-                kinds.push((name.to_string(), to_xml(item)));
+                kinds.push((name.to_string(), bytes_of(item)?));
             }
         }
     }
@@ -92,13 +98,13 @@ fn add_hashes(definition: &mut PlistDict) {
         for intent in intents {
             let mut names = Vec::new();
             add_names_of_kinds(intent, &mut names);
-            let mut text = to_xml(intent);
+            let mut bytes = bytes_of(intent)?;
             for (name, kind) in &kinds {
                 if names.contains(name) {
-                    text += kind;
+                    bytes.extend(kind);
                 }
             }
-            let digest = crate::sign::sha256(text.as_bytes());
+            let digest = crate::sign::sha256(&bytes);
             let hash = digest[..8]
                 .iter()
                 .fold(0, |hash, byte| hash << 8 | u64::from(*byte));
@@ -108,6 +114,7 @@ fn add_hashes(definition: &mut PlistDict) {
             }
         }
     }
+    Ok(())
 }
 
 /// Add the names of the types and enums that the parameters and the answer of an intent have.
