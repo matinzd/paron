@@ -283,18 +283,18 @@ def write_mapping(output, old, new, mappings):
             place, name = next(numbers), element.get("name")
             lists[element.tag].append(place)
             attributes = {"name": ("string", name)}
-            if element.tag == "relationship":
-                attributes["autogenerateexpression"] = ("bool", "1")
             value = special.get("values", {}).get(name)
-            if isinstance(value, dict):
-                attributes |= {key: ("string", text) for key, text in value.items()}
-            elif value:
+            if element.tag == "relationship":
+                # With a 1, Xcode does not use an expression in the document.
+                attributes["autogenerateexpression"] = ("bool", "0" if callable(value) else "1")
+            value = {"valueexpressiondata": value} if callable(value) else value or {}
+            for key, it in value.items():
                 archive = Archive()
-                attributes["valueexpressiondata"] = ("binary", archive.finish(value(archive)))
+                attributes[key] = ("binary", archive.finish(it(archive))) if callable(it) else ("string", it)
             owner = {"entitymapping": ("1/1", "ENTITYMAPPING", [number])}
             write(f"{element.tag.upper()}MAPPING", place, attributes, owner)
         attributes = {
-            "autogenerateexpression": ("bool", "1"),
+            "autogenerateexpression": ("bool", special.get("makes_request", "1")),
             "mappingtypename": ("string", "Undefined"),
             "mappingnumber": ("int16", str(order)),
         }
@@ -339,15 +339,23 @@ def shop():
     versions = folder / "Shop.xcdatamodeld"
     full_name = function(
         variable("entityPolicy"), "fullNameWithFirst:last:", path("firstName"), path("lastName"))
-    of_shelf = function(
-        variable("manager"), "destinationInstancesForEntityMappingNamed:sourceInstances:",
-        constant("ShelfToShelf"), path("shelf"))
+
+    def made_by(mapping, objects):
+        selector = "destinationInstancesForEntityMappingNamed:sourceInstances:"
+        return function(variable("manager"), selector, constant(mapping), objects)
+
     output = folder / "Shop.xcmappingmodel"
     write_mapping(
         output, versions / "Shop.xcdatamodel/contents", versions / "Shop 2.xcdatamodel/contents", [
             ("Customer", "Customer", {
                 "texts": {"migrationpolicyclassname": "Shop.CustomerPolicy", "name": "People"},
-                "values": {"fullName": full_name},
+                "values": {
+                    "fullName": full_name,
+                    # Expressions that Xcode has left in the document. It does not use the second one,
+                    # because it can make one for a relationship of the old entity.
+                    "coupons": {"valueexpressiondata": made_by("Coupon", variable("source"))},
+                    "orders": {"valueexpressiondata": made_by("DraftTo", path("orders"))},
+                },
             }),
             ("Customer", "Address", {
                 "values": {
@@ -366,10 +374,13 @@ def shop():
                     },
                 },
             }),
-            ("Product", "Product", {"values": {"shelf": of_shelf}}),
+            ("Product", "Product", {"values": {"shelf": made_by("ShelfToShelf", path("shelf"))}}),
             ("Setting", "Setting", {}),
             ("Shelf", "Shelf", {}),
-            ("Draft", None, {}),
+            # The new name alone makes this another kind than a copy.
+            ("Note", "Memo", {"values": {"labels": {"sourcekeypath": "$source.label"}}}),
+            ("Label", "Label", {"values": {"notes": {"sourcemappingname": "NoteToMemo"}}}),
+            ("Draft", None, {"makes_request": "0"}),
             (None, "Coupon", {}),
         ])
     subprocess.run(["xcrun", "mapc", output, folder / "Shop.cdm"], check=True)

@@ -5,9 +5,11 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use super::embedded::Embedded;
 use super::hash::has_no_order;
 use super::{Quiet, as_in_finder, check, compile, generate, mapping};
 use crate::formats::plist::{Plist, parse_any};
+use crate::formats::xmlplist::decode_base64;
 use crate::formats::{bplist, keyed_archive};
 use crate::test_fixtures::fixture;
 
@@ -819,4 +821,56 @@ fn a_relationship_needs_one_mapping_for_its_objects() {
         error(&[to_product]),
         "SettingToProduct: key: the new entity has no such property"
     );
+}
+
+/// The two versions of the data model in a mapping model.
+fn embedded(text: &str) -> [&str; 2] {
+    ["source", "destination"].map(|side| {
+        let start = format!(r#"<attribute name="{side}modeldata" type="binary">"#);
+        let (_, rest) = text.split_once(&start).unwrap();
+        rest.split_once('<').unwrap().0
+    })
+}
+
+/// Xcode reads its own path as text, in which `first` is not a name.
+#[test]
+fn a_relationship_with_the_name_of_a_word_is_refused() {
+    let shop = shop();
+    let mut text = shop.replace(">notes<", ">first<");
+    for model in embedded(&shop) {
+        let mut data = decode_base64(model).unwrap();
+        while let Some(at) = data.windows(5).position(|it| it == b"notes") {
+            data[at..at + 5].copy_from_slice(b"first");
+        }
+        text = text.replace(model, &crate::sign::base64(&data));
+    }
+    assert_eq!(
+        mapping::compile(&text).unwrap_err(),
+        "LabelToLabel: first: the path $source.first is not supported"
+    );
+}
+
+#[test]
+fn an_embedded_entity_is_not_its_own_ancestor() {
+    let shop = shop();
+    let data = decode_base64(embedded(&shop)[0]).unwrap();
+    let mut archive = parse_any(&data).unwrap();
+    let Plist::Dict(fields) = &mut archive else {
+        panic!("no archive");
+    };
+    let mut fields = fields.entries_mut().iter_mut();
+    let objects = fields.find(|(key, _)| key == "$objects");
+    let Some((_, Plist::Array(objects))) = objects else {
+        panic!("no objects");
+    };
+    for object in objects {
+        if let Plist::Dict(link) = object
+            && let Some(child) = link.get("_specific").cloned()
+        {
+            link.insert("_general", child);
+        }
+    }
+    let data = bplist::write(&archive).unwrap();
+    let error = Embedded::read(&data).unwrap().model().err().unwrap();
+    assert!(error.ends_with("is its own ancestor"), "{error}");
 }

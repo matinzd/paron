@@ -184,6 +184,7 @@ impl Embedded {
             warnings: Vec::new(),
         };
         model.connect();
+        model.check_parents()?;
         Ok(model)
     }
 

@@ -72,7 +72,7 @@ fn project(folder: &Path, files: &[(&str, &str)], more: &str) -> PathBuf {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, text).unwrap();
         // A catalogue is a folder, and so is a data model.
-        let folders = [".xcassets", ".xcdatamodeld"];
+        let folders = [".xcassets", ".xcdatamodeld", ".xcmappingmodel"];
         let end = folders
             .iter()
             .find_map(|it| Some(name.find(it)? + it.len()));
@@ -147,6 +147,27 @@ fn a_data_model_is_checked_as_the_build_compiles_it() {
     assert_eq!(errors.len(), 1, "{bad}");
     assert!(errors[0].starts_with(place), "{bad}");
     assert!(errors[0].contains("fetchedProperty"), "{bad}");
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
+#[test]
+fn a_mapping_model_is_checked_as_the_build_compiles_it() {
+    let folder = temporary("mapping_model");
+    let name = "Shop.xcmappingmodel/xcmapping.xml";
+    let shop = fixtures().join("CoreData/MappingModels").join(name);
+    let shop = std::fs::read_to_string(shop).unwrap();
+    let report = |text: &str| {
+        let project = project(&folder, &[(name, text)], "");
+        let project = project.to_str().unwrap();
+        check(&["-project", project, "-target", "App"]).1
+    };
+    let good = report(&shop);
+    assert_eq!(items(&good, STOPS), [""; 0], "{good}");
+    let bad = report(&shop.replace("$source.customer", "$source.customer + 1"));
+    let errors = items(&bad, STOPS);
+    assert_eq!(errors.len(), 1, "{bad}");
+    assert!(errors[0].starts_with("Shop.xcmappingmodel"), "{bad}");
+    assert!(errors[0].contains("$source.customer + 1"), "{bad}");
     std::fs::remove_dir_all(&folder).unwrap();
 }
 

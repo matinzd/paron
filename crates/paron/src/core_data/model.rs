@@ -537,7 +537,7 @@ impl Model {
         })
     }
 
-    fn check_parents(&self) -> Result<(), String> {
+    pub(super) fn check_parents(&self) -> Result<(), String> {
         for entity in &self.entities {
             let mut ancestor = entity.parent;
             // More steps than there are entities come only from a circle.

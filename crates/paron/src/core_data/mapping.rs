@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::archive::{Archive, Id, NOTHING, integer};
 use super::embedded::Embedded;
 use super::hash;
-use super::model::{Content, Entity, Model, Property, lineage};
+use super::model::{Content, Entity, Model, Property, Relationship, lineage};
 use crate::formats::plist::Plist;
 use crate::formats::xml::{self, Element};
 use crate::formats::xmlplist::{data_of_bytes, decode_base64};
@@ -23,9 +23,7 @@ const WORDS: &[&str] = &[
     "ANYKEY",
     "BEGINSWITH",
     "BETWEEN",
-    "CASEINSENSITIVE",
     "CAST",
-    "CI",
     "CONTAINS",
     "ENDSWITH",
     "FALSE",
@@ -133,6 +131,11 @@ impl<'a> Object<'a> {
 
     fn get(&self, name: &str) -> Option<&'a str> {
         self.attributes.get(name).copied()
+    }
+
+    /// Whether the tool writes the expression of a relationship or of an entity.
+    fn is_automatic(&self) -> bool {
+        self.get("autogenerateexpression") == Some("1")
     }
 
     fn name(&self) -> Result<&'a str, String> {
@@ -263,6 +266,17 @@ fn property<'a>(model: &'a Model, entity: Option<usize>, name: &str) -> Option<&
     properties.find(|(it, _)| it.name == name).map(|it| it.0)
 }
 
+fn relationship<'a>(
+    model: &'a Model,
+    entity: Option<usize>,
+    name: &str,
+) -> Option<&'a Relationship> {
+    match &property(model, entity, name)?.content {
+        Content::Relationship(relationship) => Some(relationship),
+        Content::Attribute(_) => None,
+    }
+}
+
 /// Whether the objects of an entity must be made again. Otherwise, they are copied, and that is also
 /// so for new properties and for changes that a store does not have.
 fn is_transformed(source: (&Model, usize), destination: (&Model, usize)) -> bool {
@@ -271,20 +285,15 @@ fn is_transformed(source: (&Model, usize), destination: (&Model, usize)) -> bool
         family.collect::<Vec<&Entity>>()
     });
     let [old, new] = &families;
-    let names = |family: &[&Entity]| {
-        family[1..]
-            .iter()
-            .map(|it| it.name.clone())
-            .collect::<Vec<_>>()
-    };
     // A new modifier alone changes nothing, but one that was there must stay.
     let loses = |old: &Option<String>, new: &Option<String>| old.is_some() && old != new;
-    old[0].is_abstract != new[0].is_abstract
-        || names(old) != names(new)
-        || old
-            .iter()
-            .zip(new)
-            .any(|(old, new)| loses(&old.hash_modifier, &new.hash_modifier))
+    // A new parent changes nothing either, but the ones that were there must stay.
+    old.len() > new.len()
+        || old.iter().zip(new).any(|(old, new)| {
+            old.name != new.name
+                || old.is_abstract != new.is_abstract
+                || loses(&old.hash_modifier, &new.hash_modifier)
+        })
         || hash::properties(source.0, source.1).iter().any(|(old, _)| {
             let new = property(destination.0, Some(destination.1), &old.name);
             !old.is_transient
@@ -408,7 +417,7 @@ impl Mapping<'_> {
         };
         let policy = object.get("migrationpolicyclassname");
         let policy = archive.text_or_nothing(policy.filter(|it| !it.is_empty()));
-        let expression = match mapping.source {
+        let expression = match mapping.source.filter(|_| object.is_automatic()) {
             Some(name) => fetch(archive, name, object.get("sourcefilterpredicatestring")),
             None => NOTHING,
         };
@@ -447,7 +456,13 @@ impl Mapping<'_> {
         let new = property(&self.destination, destination, name);
         let new = new.ok_or("the new entity has no such property")?;
         let old = property(&self.source, source, name).map(|it| &it.content);
-        let expression = object.archive("valueexpressiondata")?;
+        // Xcode leaves an old expression in the document when it makes a new one. Its tool still uses
+        // the old one when the old entity has no such relationship.
+        let is_made = object.is_automatic() && relationship(&self.source, source, name).is_some();
+        let expression = match is_made {
+            true => None,
+            false => object.archive("valueexpressiondata")?,
+        };
         let expression = expression.map(|it| it.copy_expression(archive));
         match (object.kind, &new.content) {
             ("XDDEVATTRIBUTEMAPPING", Content::Attribute(_)) => match (expression, old) {
@@ -457,7 +472,7 @@ impl Mapping<'_> {
             },
             ("XDDEVRELATIONSHIPMAPPING", Content::Relationship(new)) => match expression {
                 Some(expression) => expression,
-                None => self.objects(archive, object, (name, old), new.destination),
+                None => self.objects(archive, object, name, source, new.destination),
             },
             _ => Err("the property is of another kind in the new entity".to_string()),
         }
@@ -486,26 +501,30 @@ impl Mapping<'_> {
         &self,
         archive: &mut Archive,
         object: &Object,
-        (name, old): (&str, Option<&Content>),
+        name: &str,
+        source: Option<usize>,
         destination: usize,
     ) -> Result<Id, String> {
-        let old = match old {
-            Some(Content::Relationship(old)) => Some(old),
-            _ => None,
-        };
         let chosen = object.get("sourcemappingname");
-        let keys = match (object.get("sourcekeypath"), old) {
-            (Some(path), _) => {
-                keys(path).ok_or_else(|| format!("the path {path} is not supported"))?
-            }
-            (None, Some(_)) => vec![name],
-            (None, None) if chosen.is_none() => return Ok(NOTHING),
-            (None, None) => return Err("the old entity has no such relationship".to_string()),
+        let old = relationship(&self.source, source, name);
+        let path = match object.get("sourcekeypath") {
+            Some(path) => path.to_string(),
+            None if old.is_some() => format!("$source.{name}"),
+            None if chosen.is_none() => return Ok(NOTHING),
+            None => return Err("the old entity has no such relationship".to_string()),
         };
+        let keys = keys(&path).ok_or_else(|| format!("the path {path} is not supported"))?;
+        let last = keys.last().copied().unwrap_or_default();
         // The objects can be of several entities, so no mapping has all of them.
-        let mut entities = self.destination.entities.iter();
-        if entities.any(|it| it.parent == Some(destination)) {
-            let last = keys.last().copied().unwrap_or_default();
+        // In the old model, Xcode's tool looks up the last name of the path in the old entity itself.
+        let has_children = |model: &Model, entity| {
+            let mut entities = model.entities.iter();
+            entities.any(|it| it.parent == Some(entity))
+        };
+        if has_children(&self.destination, destination)
+            || relationship(&self.source, source, last)
+                .is_some_and(|it| has_children(&self.source, it.destination))
+        {
             let selector = "destinationInstancesForSourceRelationshipNamed:sourceInstances:";
             return Ok(new_objects(archive, selector, last, &keys));
         }

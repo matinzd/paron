@@ -22,6 +22,14 @@
         <attribute name="name" attributeType="String" defaultValueString="" versionHashModifier="1"/>
         <relationship name="shelf" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Shelf" inverseName="items" inverseEntity="Shelf"/>
     </entity>
+    <entity name="Label" representedClassName="Label" syncable="YES">
+        <attribute name="title" optional="YES" attributeType="String"/>
+        <relationship name="notes" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="Memo" inverseName="labels" inverseEntity="Memo"/>
+    </entity>
+    <entity name="Memo" representedClassName="Memo" elementID="Note" syncable="YES">
+        <attribute name="text" optional="YES" attributeType="String"/>
+        <relationship name="labels" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="Label" inverseName="notes" inverseEntity="Label"/>
+    </entity>
     <entity name="Order" representedClassName="Order" syncable="YES">
         <attribute name="date" attributeType="Date" defaultDateTimeInterval="0" usesScalarValueType="NO"/>
         <attribute name="number" attributeType="String" defaultValueString=""/>
@@ -35,7 +43,7 @@
         <attribute name="stock" optional="YES" attributeType="Integer 32" versionHashModifier="new" usesScalarValueType="YES"/>
         <relationship name="orders" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="Order" inverseName="products" inverseEntity="Order"/>
     </entity>
-    <entity name="Setting" representedClassName="Setting" syncable="YES" versionHashModifier="a">
+    <entity name="Setting" representedClassName="Setting" parentEntity="Thing" syncable="YES" versionHashModifier="a">
         <attribute name="key" attributeType="String" defaultValueString=""/>
         <attribute name="value" optional="YES" attributeType="String"/>
         <uniquenessConstraints>
@@ -50,4 +58,5 @@
         <attribute name="row_" optional="YES" transient="YES" attributeType="Integer 16" usesScalarValueType="YES"/>
         <relationship name="items" optional="YES" toMany="YES" deletionRule="Nullify" ordered="YES" destinationEntity="Item" inverseName="shelf" inverseEntity="Item"/>
     </entity>
+    <entity name="Thing" representedClassName="Thing" isAbstract="YES" syncable="YES"/>
 </model>

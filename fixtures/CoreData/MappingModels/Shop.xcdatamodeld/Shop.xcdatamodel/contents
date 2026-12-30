@@ -14,6 +14,14 @@
         <attribute name="name" attributeType="String" defaultValueString="" versionHashModifier="1"/>
         <relationship name="shelf" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Shelf" inverseName="items" inverseEntity="Shelf"/>
     </entity>
+    <entity name="Label" representedClassName="Label" syncable="YES">
+        <attribute name="title" optional="YES" attributeType="String"/>
+        <relationship name="notes" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="Note" inverseName="label" inverseEntity="Note"/>
+    </entity>
+    <entity name="Note" representedClassName="Note" syncable="YES">
+        <attribute name="text" optional="YES" attributeType="String"/>
+        <relationship name="label" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Label" inverseName="notes" inverseEntity="Label"/>
+    </entity>
     <entity name="Order" representedClassName="Order" syncable="YES">
         <attribute name="date" attributeType="Date" defaultDateTimeInterval="0" usesScalarValueType="NO"/>
         <attribute name="number" attributeType="Integer 64" defaultValueString="0" usesScalarValueType="YES"/>
@@ -38,5 +46,8 @@
         <attribute name="row10" optional="YES" attributeType="Integer 16" usesScalarValueType="YES"/>
         <attribute name="row9" optional="YES" attributeType="Integer 16" usesScalarValueType="YES"/>
         <relationship name="items" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="Item" inverseName="shelf" inverseEntity="Item"/>
+    </entity>
+    <entity name="Sticker" representedClassName="Sticker" parentEntity="Label" syncable="YES">
+        <attribute name="colour" optional="YES" attributeType="String"/>
     </entity>
 </model>

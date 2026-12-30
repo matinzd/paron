@@ -202,11 +202,20 @@ pub fn compile(source: &Path, output: &Path, module: &str, quiet: Quiet) -> Resu
 
 /// Compile a mapping model, a `.xcmappingmodel`, into the `.cdm` at `output`.
 pub fn compile_mapping(source: &Path, output: &Path) -> Result<()> {
-    let file = source.join("xcmapping.xml");
-    let text = fs::read_to_string(&file).map_err(|error| invalid(&file, error))?;
-    let mapping = mapping::compile(&text).map_err(|error| invalid(source, error))?;
+    let mapping = mapping_at(source)?;
     fs::create_dir_all(output.parent().unwrap_or(Path::new("")))?;
     fs::write(output, mapping)
+}
+
+/// The reason why a build stops at a mapping model.
+pub fn check_mapping(source: &Path) -> Result<()> {
+    mapping_at(source).map(drop)
+}
+
+fn mapping_at(source: &Path) -> Result<Vec<u8>> {
+    let file = source.join("xcmapping.xml");
+    let text = fs::read_to_string(&file).map_err(|error| invalid(&file, error))?;
+    mapping::compile(&text).map_err(|error| invalid(source, error))
 }
 
 /// The warnings of a build, or the reason why it stops.
