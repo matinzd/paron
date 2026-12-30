@@ -16,7 +16,9 @@ use crate::settings::ResolvedSettings;
 /// already. CocoaPods writes the whole path of a framework of the SDK.
 pub(super) fn is_framework(path: &str) -> bool {
     path.ends_with(".xcframework")
-        || path.ends_with(".framework") && !path.contains("System/Library/")
+        || path.ends_with(".framework")
+            && !path.contains("/System/Library/")
+            && !path.starts_with("System/Library/")
 }
 
 /// The list for clang, or nothing for a build without frameworks. Each of them can be in `products`,
@@ -64,18 +66,20 @@ mod tests {
             ]
             .into(),
         };
-        let files = ["Pods/OpenSSL.xcframework", "/a/OpenSSL.framework"];
+        let files = ["Pods/OpenSSL.xcframework", "/a/Kit.framework"];
         let files = files.into_iter().filter(|it| is_framework(it));
         let list = list(files, [&settings], Path::new("/dd/Products")).unwrap();
         let folders = list["roots"].as_array().unwrap().iter();
         let folders: Vec<_> = folders.map(|it| it["name"].as_str().unwrap()).collect();
         let expected = [
+            "/app/Frameworks/Kit.framework",
             "/app/Frameworks/OpenSSL.framework",
+            "/dd/Pods/Open SSL/Kit.framework",
             "/dd/Pods/Open SSL/OpenSSL.framework",
+            "/dd/Products/Kit.framework",
             "/dd/Products/OpenSSL.framework",
         ];
         assert_eq!(folders, expected);
-        assert!(is_framework("Pods/OpenSSL.xcframework"));
     }
 
     #[test]
