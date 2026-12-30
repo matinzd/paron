@@ -67,8 +67,13 @@ more than the rest.
   archive again for the App Store or for testers, as an options file says.
 * **CocoaPods.** `-workspace` builds, with the scripts of CocoaPods, and all pods of one app built in
   a trial ([`SWIFT_BUILD.md`](SWIFT_BUILD.md#an-app-with-cocoapods)). That app has to be started again.
-* **React Native.** A new app builds ([`SWIFT_BUILD.md`](SWIFT_BUILD.md#react-native)). Many real ones
-  have Swift that uses C++, or a package with a program for a Mac.
+* **Expo without steps by hand.** New apps of React Native and Expo build, and so do some real ones.
+  Three parts of Expo work only on a Mac, and have to be changed first
+  ([`SWIFT_BUILD.md`](SWIFT_BUILD.md#expo)). A better place for that is Expo itself.
+* **`xcodebuild` in a script of an app, on a Mac.** With the engine of `paron` on a Mac, such a build
+  does not work when it has Swift packages. On Linux it does.
+* **Binary data models of old apps.** A `.xcdatamodel` can have a file `elements` in place of
+  `contents`. The build stops, and only says that it does not find a file.
 * **An app icon that is not there.** When `ASSETCATALOG_COMPILER_APPICON_NAME` names an icon that
   no catalogue has, `actool` stops with an error. `paron` takes the first one, with a warning.
 * **PDF and SVG images like the ones of `actool` in every case.** Text in a PDF

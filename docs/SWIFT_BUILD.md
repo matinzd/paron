@@ -180,6 +180,26 @@ A new app of React Native 0.89 builds on Linux. Three things are different from 
   `configure` of glog is from before such computers and stops with "cannot guess build type". Set
   `build_alias=aarch64-unknown-linux-gnu` for `pod install`.
 
+### Expo
+
+A new app of Expo 58 builds on Linux too, with the steps for React Native. Three parts of Expo work
+only on a Mac, so change them after each `npm install`, and before `pod install`:
+
+```sh
+cd node_modules
+sed -i "s|xcrun --sdk macosx clang|clang -target arm64-apple-ios16.4 -nostdlib --ld-path=$HOME/.local/share/paron/tools/Paron.xctoolchain/usr/bin/ld|" \
+  expo-modules-jsi/apple/scripts/create-stub-xcframework.sh
+cp @expo/modules-macros-linux-*/ExpoModulesMacros expo-modules-macros/apple/ExpoModulesMacros
+sed -i "s/process.platform !== 'darwin'/false/" expo-modules-autolinking/build/platforms/apple/apple.js
+```
+
+* The first one compiles an empty library, which only `pod install` looks at. It is for a Mac,
+  and `paron` has no SDK for one.
+* The second one is the program of Expo's macros. Expo has it for Linux too, but its pods name the
+  one for a Mac.
+* The third one looks for the classes of the modules. Without it the build stops, with "Scanning for
+  @ExpoModule classes didn't complete".
+
 ### Programs for a Mac
 
 Some pods bring a program for a Mac, and a script of the app calls it. Linux cannot run it, and its
