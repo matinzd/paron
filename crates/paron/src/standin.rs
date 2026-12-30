@@ -4,6 +4,7 @@
 //! a folder of them. It knows the calls that Swift Build makes, and stops at any other option.
 
 mod binaries;
+mod extensions;
 mod intents;
 mod plist_buddy;
 pub mod signing;

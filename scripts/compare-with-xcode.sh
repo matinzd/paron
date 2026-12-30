@@ -25,6 +25,7 @@ HelloAssets
 HelloCoreData
 HelloCxx
 HelloExtension
+HelloExtensionKit
 HelloFrameworks
 HelloIOSObjC
 HelloIntentDefinition

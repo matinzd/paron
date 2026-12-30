@@ -1,0 +1,158 @@
+[
+  {
+    "allConformances" : [
+      {
+        "conformanceDefiningModule" : "App",
+        "protocolName" : "ExtensionFoundation.AppExtension"
+      },
+      {
+        "conformanceDefiningModule" : "App",
+        "protocolName" : "Swift.Sendable"
+      },
+      {
+        "conformanceDefiningModule" : "App",
+        "protocolName" : "Swift.BitwiseCopyable"
+      }
+    ],
+    "associatedTypeAliases" : [
+      {
+        "opaqueTypeProtocolRequirements" : [
+          "ExtensionFoundation.AppExtensionConfiguration"
+        ],
+        "opaqueTypeSameTypeRequirements" : [
+
+        ],
+        "substitutedMangledTypeName" : "3App6EditorV13configurationQrvpQOy_Qo_",
+        "substitutedTypeName" : "some ExtensionFoundation.AppExtensionConfiguration",
+        "typeAliasName" : "Configuration"
+      }
+    ],
+    "conformances" : [
+      "ExtensionFoundation.AppExtension",
+      "Swift.Sendable",
+      "Swift.BitwiseCopyable"
+    ],
+    "file" : "BoundByWholeName.swift",
+    "kind" : "struct",
+    "line" : 4,
+    "mangledTypeName" : "3App6EditorV",
+    "properties" : [
+      {
+        "file" : "BoundByWholeName.swift",
+        "isComputed" : "true",
+        "isStatic" : "false",
+        "label" : "configuration",
+        "line" : 5,
+        "mangledTypeName" : "n\/a - deprecated",
+        "type" : "some ExtensionFoundation.AppExtensionConfiguration",
+        "value" : {
+          "arguments" : [
+            {
+              "label" : "onConnection",
+              "type" : "@Sendable (Foundation.NSXPCConnection) -> Swift.Bool",
+              "valueKind" : "Runtime"
+            }
+          ],
+          "type" : "ExtensionFoundation.ConnectionHandler"
+        },
+        "valueKind" : "InitCall"
+      },
+      {
+        "file" : "BoundByWholeName.swift",
+        "isComputed" : "true",
+        "isStatic" : "true",
+        "label" : "it",
+        "line" : 10,
+        "mangledTypeName" : "n\/a - deprecated",
+        "type" : "ExtensionFoundation.AppExtensionPoint",
+        "value" : {
+          "members" : [
+            {
+              "element" : {
+                "value" : {
+                  "arguments" : [
+                    {
+                      "label" : "",
+                      "type" : "Swift.StaticString",
+                      "value" : "com.example.\"é\" & <editor>",
+                      "valueKind" : "RawLiteral"
+                    }
+                  ],
+                  "type" : "ExtensionFoundation.AppExtensionPoint.Identifier"
+                },
+                "valueKind" : "InitCall"
+              },
+              "kind" : "buildExpression"
+            }
+          ],
+          "type" : "ExtensionFoundation.AppExtensionPoint.Bind"
+        },
+        "valueKind" : "Builder"
+      }
+    ],
+    "typeName" : "App.Editor"
+  },
+  {
+    "allConformances" : [
+      {
+        "conformanceDefiningModule" : "App",
+        "protocolName" : "ExtensionFoundation.ExtensionPointDefining"
+      },
+      {
+        "conformanceDefiningModule" : "App",
+        "protocolName" : "Swift.Sendable"
+      },
+      {
+        "conformanceDefiningModule" : "App",
+        "protocolName" : "Swift.BitwiseCopyable"
+      }
+    ],
+    "associatedTypeAliases" : [
+
+    ],
+    "conformances" : [
+      "ExtensionFoundation.ExtensionPointDefining",
+      "Swift.Sendable",
+      "Swift.BitwiseCopyable"
+    ],
+    "file" : "BoundByWholeName.swift",
+    "kind" : "struct",
+    "line" : 16,
+    "mangledTypeName" : "3App5OtherV",
+    "properties" : [
+      {
+        "file" : "BoundByWholeName.swift",
+        "isComputed" : "true",
+        "isStatic" : "true",
+        "label" : "it",
+        "line" : 17,
+        "mangledTypeName" : "n\/a - deprecated",
+        "type" : "ExtensionFoundation.AppExtensionPoint",
+        "value" : {
+          "members" : [
+            {
+              "element" : {
+                "value" : {
+                  "arguments" : [
+                    {
+                      "label" : "",
+                      "type" : "Swift.StaticString",
+                      "value" : "com.example.other",
+                      "valueKind" : "RawLiteral"
+                    }
+                  ],
+                  "type" : "ExtensionFoundation.AppExtensionPoint.Identifier"
+                },
+                "valueKind" : "InitCall"
+              },
+              "kind" : "buildExpression"
+            }
+          ],
+          "type" : "ExtensionFoundation.AppExtensionPoint.Bind"
+        },
+        "valueKind" : "Builder"
+      }
+    ],
+    "typeName" : "App.Other"
+  }
+]
