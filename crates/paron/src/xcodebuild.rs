@@ -965,7 +965,9 @@ fn targets_of_scheme(
         let Some((read, _)) = read else {
             return Some((project, entry.target));
         };
-        let targets = read.targets();
+        // Also the ones of another build system, which `targets()` leaves out.
+        let listed = read.project().map(|it| it.ids("targets"))?;
+        let targets: Vec<_> = listed.iter().filter_map(|it| read.object(it)).collect();
         let has_identifier = |it: &&&PbxObject| Some(&it.id) == entry.identifier.as_ref();
         let has_name = |it: &&&PbxObject| it.string("name").as_ref() == Some(&entry.target);
         let target = targets
@@ -1757,7 +1759,8 @@ mod tests {
         let schemes = folder.join("App.xcodeproj/xcshareddata/xcschemes");
         std::fs::create_dir_all(&schemes).unwrap();
         let text = "{ objects = {
-            P = {isa = PBXProject; targets = (T1, T2); };
+            P = {isa = PBXProject; targets = (T0, T2, T1); };
+            T0 = {isa = PBXLegacyTarget; name = Make; };
             T1 = {isa = PBXNativeTarget; name = App; };
             T2 = {isa = PBXNativeTarget; name = Tool; };
         }; rootObject = P; }";
@@ -1770,10 +1773,11 @@ mod tests {
             )
         };
         let text = format!(
-            "<Scheme><BuildAction><BuildActionEntries>{}{}</BuildActionEntries></BuildAction></Scheme>",
+            "<Scheme><BuildAction><BuildActionEntries>{}{}{}</BuildActionEntries></BuildAction></Scheme>",
+            entry("BlueprintName=\"Make\"", "YES", "YES"),
             entry("BlueprintName=\"Tool\"", "YES", "NO"),
             entry(
-                "BlueprintIdentifier=\"T1\" BlueprintName=\"Old\"",
+                "BlueprintIdentifier=\"T1\" BlueprintName=\"Tool\"",
                 "NO",
                 "YES"
             )
@@ -1787,8 +1791,9 @@ mod tests {
             let all = targets_of_scheme(&invocation, |entry| is_for_action(&invocation, entry));
             all.into_iter().map(|(_, name)| name).collect::<Vec<_>>()
         };
-        assert_eq!(targets("build"), ["Tool"]);
-        assert_eq!(targets("archive"), ["App"]);
+        assert_eq!(targets("build"), ["Make", "Tool"]);
+        // The identifier is of App, and the name of Tool.
+        assert_eq!(targets("archive"), ["Make", "App"]);
 
         let gone = entry(
             "BlueprintIdentifier=\"T3\" BlueprintName=\"Gone\"",
