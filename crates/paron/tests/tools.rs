@@ -1,6 +1,7 @@
 //! The tools that `paron tools` writes, called as the scripts of a project call them.
 
 use std::fs;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -82,6 +83,29 @@ fn a_script_without_an_sdk_gets_the_compiler_of_the_computer() {
         let found = output(command.env("PATH", &folder));
         assert_eq!(Path::new(&found), folder.join("cc"));
     }
+
+    // Scripts find the `cc` that Swift Build calls for an `Info.plist`. Only that call has a target.
+    for name in ["cc", "clang"] {
+        fs::remove_file(folder.join(name)).unwrap_or_default();
+        let script = format!("#!/bin/sh\necho {name} \"$@\"\n");
+        fs::write(folder.join(name), script).unwrap();
+        fs::set_permissions(folder.join(name), fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let (other, _) = tools("no_sdk_other");
+    // The path of the toolchain can have a symbolic link in it.
+    let link = folder.join("link");
+    std::os::unix::fs::symlink(&bin, &link).unwrap();
+    let compilers = bin.with_file_name("compilers");
+    let path = std::env::join_paths([&bin, &link, &compilers, &other, &folder]).unwrap();
+    let cc = |args: &[&str]| output(Command::new(link.join("cc")).args(args).env("PATH", &path));
+    assert_eq!(cc(&["a.c", "-o", "a"]), "cc a.c -o a");
+    assert_eq!(cc(&["-E", "-target", "arm64"]), "clang -E -target arm64");
+    let compiled = output(
+        Command::new(compilers.join("cc"))
+            .arg("a.c")
+            .env("PATH", &path),
+    );
+    assert!(compiled.starts_with("clang --target="), "{compiled}");
 
     // In a build, the variable has the SDK of the app, for which no program runs here.
     let mut variables = Command::new(bin.join("xcrun"));
