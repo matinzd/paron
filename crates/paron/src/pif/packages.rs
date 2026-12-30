@@ -276,19 +276,26 @@ pub(super) fn read(
             .map_err(|error| format!("{}: {error}", place.display()))?;
         swift.env("SWIFT_EXEC_MANIFEST", compiler);
     }
-    let output = swift
+    swift
         .args(["package", "--package-path"])
         .arg(&root)
         .arg("--scratch-path")
         .arg(&place)
         // Xcode makes frameworks of them.
-        .args(["--experimental-build-dylibs-as-frameworks", "dump-pif"])
-        .output()
-        .map_err(|error| format!("cannot run swift: {error}"))?;
-    let messages = String::from_utf8_lossy(&output.stderr);
-    if !output.status.success() {
-        return Err(format!("the Swift packages:\n{}", messages.trim_end()));
-    }
+        .args(["--experimental-build-dylibs-as-frameworks", "dump-pif"]);
+    let (output, messages) = loop {
+        let output = swift.output();
+        let output = output.map_err(|error| format!("cannot run swift: {error}"))?;
+        let messages = String::from_utf8_lossy(&output.stderr).into_owned();
+        if output.status.success() {
+            break (output, messages);
+        }
+        // It stops at the first folder that is not there.
+        let is_new = link_folder(&messages, &place.join("checkouts"));
+        if !is_new.map_err(|error| format!("{}: {error}", place.display()))? {
+            return Err(format!("the Swift packages:\n{}", messages.trim_end()));
+        }
+    };
     let objects = serde_json::from_slice(&output.stdout)
         .map_err(|error| format!("cannot read the description of the packages: {error}"))?;
     let mut packages = Packages::of_workspace(objects, ROOT);
@@ -299,6 +306,31 @@ pub(super) fn read(
     let warnings = warnings.filter(|it| !it.starts_with(&format!("'{ROOT}'")));
     packages.warnings.extend(warnings.map(str::to_string));
     Ok(packages)
+}
+
+/// Give the folder of a target the name that the manifest has for it, when only the case of its
+/// letters is different: a Mac does not see that. This is only for a package that was downloaded
+/// into `checkouts`, and not for one of the user. The answer is whether there is a new link.
+fn link_folder(messages: &str, checkouts: &Path) -> std::io::Result<bool> {
+    let names = messages.lines().find_map(|line| {
+        let (package, rest) = line
+            .strip_prefix("error: '")?
+            .split_once("': invalid custom path '")?;
+        Some((package, rest.split_once("' for target '")?.0))
+    });
+    let Some((package, folder)) = names else {
+        return Ok(false);
+    };
+    let wanted = on_disk(&checkouts.join(package)).join(folder);
+    let found = on_disk(&wanted);
+    if found == wanted {
+        return Ok(false);
+    }
+    if let Some(parent) = wanted.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    std::os::unix::fs::symlink(&found, &wanted)?;
+    Ok(true)
 }
 
 /// Write the compiler that gives a manifest the answers of a Mac into `folder`.
