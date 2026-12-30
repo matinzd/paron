@@ -4,11 +4,13 @@
 //! `Info.plist` names. The rules are from the output of `actool` 27.2.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::assets::catalog::{contents, is_unassigned, list, pixels, text};
 use crate::formats::json::Json;
 use crate::formats::plist::{Plist, PlistDict};
+use crate::formats::{heif, jpeg};
 
 /// What a target asks of its launch images.
 #[derive(Debug, Clone, Copy)]
@@ -167,6 +169,15 @@ fn is_full_screen(image: &Json) -> bool {
     text(image, "extent") == Some("full-screen")
 }
 
+/// The size of a picture. A file with the name of a PNG can have another kind of picture, which goes
+/// into the app as it is.
+fn size_of(path: &Path) -> Option<(u32, u32)> {
+    let file = fs::read(path).ok()?;
+    let jpeg = || jpeg::inspect(&file).ok().map(|it| (it.width, it.height));
+    let heif = || heif::inspect(&file).ok().map(|it| (it.width, it.height));
+    pixels(path).or_else(jpeg).or_else(heif)
+}
+
 pub(super) fn compile(set: &Path, options: Options<'_>) -> Result<Compiled, String> {
     let mut out = Compiled::default();
     let contents = contents(set)?;
@@ -218,11 +229,20 @@ pub(super) fn compile(set: &Path, options: Options<'_>) -> Result<Compiled, Stri
             has_other = true;
             continue;
         }
-        let Some((width, height)) = pixels(&path) else {
+        let kind = path.extension().unwrap_or_default().to_ascii_lowercase();
+        let is_png = kind == "png";
+        let unsupported =
+            format!("{file} is not a PNG file, which is not supported here: left out");
+        if kind == "pdf" {
             has_unsupported = true;
-            let message =
-                format!("{file} is not a PNG file, which is not supported here: left out");
-            out.warnings.push(message);
+            out.warnings.push(unsupported);
+            continue;
+        }
+        let is_known = is_png || ["jpg", "jpeg", "heic"].iter().any(|it| kind == *it);
+        let Some((width, height)) = size_of(&path).filter(|_| is_known) else {
+            has_other = true;
+            out.warnings
+                .push(format!("{file} is not an image for this: left out"));
             continue;
         };
         let wanted = place.pixels(scale, is_full_screen(image));
@@ -232,6 +252,11 @@ pub(super) fn compile(set: &Path, options: Options<'_>) -> Result<Compiled, Stri
                 "{file} is {width}x{height} but should be {}x{}: left out",
                 wanted.0, wanted.1
             ));
+            continue;
+        }
+        if !is_png {
+            has_unsupported = true;
+            out.warnings.push(unsupported);
             continue;
         }
         used[index] = true;
@@ -293,12 +318,24 @@ pub(crate) mod tests {
     use super::*;
     use crate::assets::catalog;
     use crate::formats::png;
-    use std::fs;
 
     /// The start of a PNG file of this size.
     pub(crate) fn picture((width, height): (u32, u32)) -> Vec<u8> {
         let (width, height) = (width.to_be_bytes(), height.to_be_bytes());
         [png::SIGNATURE, b"\0\0\0\x0dIHDR", &width, &height].concat()
+    }
+
+    /// The start of a JPEG file of this size.
+    fn jpeg((width, height): (u32, u32)) -> Vec<u8> {
+        let (width, height) = ((width as u16).to_be_bytes(), (height as u16).to_be_bytes());
+        [
+            &jpeg::SIGNATURE[..2],
+            b"\xff\xc0\0\x09\x08",
+            &height,
+            &width,
+            b"\x03\0",
+        ]
+        .concat()
     }
 
     const BOTH: Options<'_> = Options {
@@ -336,7 +373,8 @@ pub(crate) mod tests {
         .unwrap();
         for (file, size) in files {
             let content = match *size {
-                (0, 0) => b"\xff\xd8\xff\xe0 the rest of a JPEG".to_vec(),
+                (0, 0) => b"not a picture".to_vec(),
+                size if file.contains("jp") => jpeg(size),
                 size => picture(size),
             };
             fs::write(set.join(file), content).unwrap();
@@ -454,6 +492,8 @@ pub(crate) mod tests {
             ("y/A", ""),
             ("x/B", "Alpha"),
             ("x/A", "Zed"),
+            ("w/A", "a/b"),
+            ("w/B", "a-c"),
         ];
         let catalogs = catalogs.map(|(name, folder)| {
             let catalog = root.join(format!("{name}.xcassets"));
@@ -467,14 +507,16 @@ pub(crate) mod tests {
             fs::write(set.join("x.png"), picture((1125, 2436))).unwrap();
             catalog
         });
-        let [last, second, third, first, alpha, zed] = &catalogs;
+        let [last, second, third, first, alpha, zed, slash, dash] = &catalogs;
         for (order, wanted) in [
             (vec![last, second, third, first], first),
             (vec![third, second, last], last),
             (vec![third, second], second),
-            // The folder in the catalogue counts more.
+            // The place in the catalogue counts more, as one text: `L` is after `Alpha`.
             (vec![zed, alpha], alpha),
             (vec![zed, third], third),
+            (vec![first, alpha], alpha),
+            (vec![slash, dash], dash),
         ] {
             let options = catalog::Options {
                 launch_image: Some(BOTH),
@@ -509,10 +551,38 @@ pub(crate) mod tests {
             r#"{IMAGES}, {{"idiom": "ipad", "scale": "1x", "orientation": "portrait",
                 "extent": "full-screen", "filename": "pad.jpg"}}"#
         );
-        let files = [("x.png", (1125, 2436)), ("pad.jpg", (0, 0))];
-        let compiled = compile_in("jpeg", "", &images, &files, options).unwrap();
-        let message = "pad.jpg is not a PNG file, which is not supported here: left out";
-        assert_eq!(outcome(&compiled), (vec![], vec![message]));
+        let compile_pad = |file: &str, size: (u32, u32)| {
+            let files = [("x.png", (1125, 2436)), (file, size)];
+            compile_in(
+                "jpeg",
+                "",
+                &images.replace("pad.jpg", file),
+                &files,
+                options,
+            )
+        };
+        for file in ["pad.jpg", "pad.pdf"] {
+            let compiled = compile_pad(file, (768, 1024)).unwrap();
+            let message =
+                format!("{file} is not a PNG file, which is not supported here: left out");
+            assert_eq!(outcome(&compiled), (vec![], vec![&*message]));
+        }
+        // With the name of a PNG, it takes the file as it is.
+        let compiled = compile_pad("jpeg.png", (768, 1024)).unwrap();
+        assert_eq!(
+            outcome(&compiled),
+            (vec!["Launch-Portrait~ipad.png"], vec![OLD])
+        );
+        // It refuses these.
+        for (file, size, reason) in [
+            ("pad.jpg", (100, 100), "is 100x100 but should be 768x1024"),
+            ("pad.jpg", (0, 0), "is not an image for this"),
+            ("pad.png", (0, 0), "is not an image for this"),
+            ("pad.tiff", (768, 1024), "is not an image for this"),
+        ] {
+            let error = compile_pad(file, size).unwrap_err();
+            assert!(error.contains(&format!("{file} {reason}")), "{error}");
+        }
         let compiled = compile_in("pad", "", IMAGES, &[], options).unwrap();
         assert_eq!(outcome(&compiled), (vec![], vec![]));
         assert_eq!(compiled.launch_info, []);

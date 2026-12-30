@@ -915,9 +915,10 @@ impl Compiler<'_> {
         sets.sort_by_cached_key(|(_, set)| {
             let mut folders = set.ancestors();
             let catalog = folders.find(|it| it.extension().is_some_and(|it| it == "xcassets"))?;
-            let folder = set.parent()?.strip_prefix(catalog).ok()?.to_path_buf();
+            // As one text, and not folder by folder.
+            let place = set.strip_prefix(catalog).ok()?.as_os_str().to_owned();
             let name = catalog.file_name()?.to_owned();
-            Some((folder, name, catalog.to_path_buf()))
+            Some((place, name, catalog.to_path_buf()))
         });
         let mut sets = sets.into_iter().filter(|(_, set)| name_of(set) == name);
         let Some((namespace, set)) = sets.next() else {

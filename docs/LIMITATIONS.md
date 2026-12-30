@@ -186,7 +186,8 @@ into an `Assets.car` or files beside it. The build prints a warning for each thi
   Ultralight-S, Regular-S and Black-S have margins, and another drawing in it has none. The symbol is
   left out, with a warning.
 * **A symbol for one language** (`locale`).
-* **A launch image that is not a PNG** is left out, with a warning. `actool` turns a JPEG into a PNG.
+* **A launch image that is a JPEG, a HEIC or a PDF file** is left out, with a warning. `actool` turns it
+  into a PNG.
 * **Slicing and alignment insets**, images for a size class, a
   display gamut or a language, and colours for a language.
 * **Images and colours for Mac Catalyst.**
