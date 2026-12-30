@@ -734,8 +734,14 @@ const BASH_AS_SH: &str = r#"/usr/bin/env -S bash -c '/bin/sh "$0"'"#;
 /// What gives a script on Linux the programs of a Mac by their full path, such as
 /// `/usr/bin/codesign`.
 fn mac_paths() -> String {
-    let functions = crate::standin::tools_for_scripts()
-        .map(|tool| format!("/usr/bin/{tool}() {{ command {tool} \"$@\"; }}\n"));
+    let functions = crate::standin::tools_for_scripts().map(|tool| {
+        let folder = if tool == "PlistBuddy" {
+            "/usr/libexec"
+        } else {
+            "/usr/bin"
+        };
+        format!("{folder}/{tool}() {{ command {tool} \"$@\"; }}\n")
+    });
     include_str!("mac-paths.sh").to_string() + &functions.collect::<String>()
 }
 
@@ -1563,7 +1569,9 @@ mod tests {
             fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
             path
         };
-        program("codesign", "#!/bin/sh\nprintf '<%s>' \"$@\"\necho\n");
+        for tool in ["codesign", "PlistBuddy"] {
+            program(tool, "#!/bin/sh\nprintf '<%s>' \"$@\"\necho\n");
+        }
         program("inner", "#!/bin/bash\n/bin/cp -RX -c from/. \"to 1\"\n");
         program(
             "other.sh",
@@ -1574,7 +1582,7 @@ mod tests {
             "script",
             &format!(
                 "#!{BASH_AS_SH}\ncodesign() {{ /usr/bin/codesign \"$@\"; }}\nset -eu\n\
-                 codesign -s - 'My App'\nmkdir 'to 1'\n./inner\n\
+                 codesign -s - 'My App'\n/usr/libexec/PlistBuddy -c 'Print :A' a.plist\nmkdir 'to 1'\n./inner\n\
                  export OUT='to 1/third' name=My text=App\n/bin/sh other.sh\n/bin/sh -c 'echo \"$1\"' name 'c d'\nls 'to 1' to2\n\
                  cat 'to 1/third'\n"
             ),
@@ -1589,7 +1597,7 @@ mod tests {
         assert_eq!(String::from_utf8(output.stderr).unwrap(), "");
         assert_eq!(
             String::from_utf8(output.stdout).unwrap(),
-            "<-s><-><My App>\nb\nc d\nto 1:\nfile\nthird\n\nto2:\nfile\nMy App\n"
+            "<-s><-><My App>\n<-c><Print :A><a.plist>\nb\nc d\nto 1:\nfile\nthird\n\nto2:\nfile\nMy App\n"
         );
         fs::remove_dir_all(&folder).unwrap();
     }

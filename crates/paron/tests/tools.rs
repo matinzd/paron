@@ -194,3 +194,65 @@ fn a_script_reads_the_version_of_xcode() {
     let version = output(Command::new(bin.join("xcrun")).args(["xcodebuild", "-version"]));
     assert_eq!(version, expected);
 }
+
+/// `scripts/record-plist-buddy.sh` makes the results with the program of a Mac.
+#[test]
+fn plist_buddy_answers_as_the_one_of_a_mac() {
+    let (tools, work) = tools("plist_buddy");
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/PlistBuddy");
+    let read = |name: &str| fs::read_to_string(fixtures.join(name)).unwrap();
+    let (commands, results) = (read("commands.txt"), read("results.txt"));
+    let mut wrong = Vec::new();
+    for line in commands.lines() {
+        for file in fs::read_dir(&fixtures).unwrap() {
+            let file = file.unwrap();
+            fs::copy(file.path(), work.join(file.file_name())).unwrap();
+        }
+        let _ = fs::remove_file(work.join("new.plist"));
+        let (way, commands) = line
+            .strip_prefix('[')
+            .and_then(|it| it.split_once("] "))
+            .unwrap_or(("app.plist", line));
+        let file = match way {
+            "xml" | "input" => "app.plist",
+            "new" => "new.plist",
+            file => file,
+        };
+        let commands = commands.split(" | ");
+        let mut buddy = Command::new(tools.join("PlistBuddy"));
+        buddy.current_dir(&work);
+        fs::write(work.join("input"), "").unwrap();
+        if way == "input" {
+            let lines: String = commands.map(|it| format!("{it}\n")).collect();
+            fs::write(work.join("input"), lines).unwrap();
+        } else {
+            buddy.args((way == "xml").then_some("-x"));
+            buddy.args(commands.flat_map(|it| ["-c", it]));
+        }
+        let input = fs::File::open(work.join("input")).unwrap();
+        let output = buddy.arg(file).stdin(input).output().unwrap();
+        let mut found = format!("### {line}\n");
+        found += &String::from_utf8_lossy(&output.stdout);
+        found += &String::from_utf8_lossy(&output.stderr);
+        found += &format!("exit {}\n", output.status.code().unwrap());
+        let written = fs::read_to_string(work.join(file)).unwrap_or_default();
+        if fs::read_to_string(fixtures.join(file)).unwrap_or_default() != written {
+            found += &written;
+        }
+        let expected = results.split("### ").find(|it| {
+            it.strip_prefix(line)
+                .is_some_and(|rest| rest.starts_with('\n'))
+        });
+        let expected = format!("### {}", expected.expect("has a result"));
+        if found != expected {
+            wrong.push(format!("{found}--- instead of\n{expected}"));
+        }
+    }
+    assert!(commands.lines().count() > 200);
+    assert!(
+        wrong.is_empty(),
+        "{} are wrong:\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+}
