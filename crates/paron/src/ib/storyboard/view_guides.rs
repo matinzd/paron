@@ -67,7 +67,7 @@ pub(super) fn declare(graph: &mut Graph, view: &Element, unnamed: usize) -> Resu
         });
         graph.ids.insert(id_of(guide.element)?.to_string(), object);
         let listed = listed(graph, guide.kind, unnamed);
-        graph.listed_guides.insert(object, listed);
+        graph.listed_instead.insert(object, listed);
     }
     Ok(())
 }
