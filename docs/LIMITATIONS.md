@@ -366,6 +366,14 @@ its defaults too. On a Mac, it is Xcode that shows them.
   with push notifications, write `production` in the file before you archive.
 * **On Linux, the case of the letters counts in code**: `#import "view.h"` does not find
   `View.h`, and neither does a search path. The files that a project names are found in any case.
+* **A `constexpr` in Objective-C++ cannot have a literal of Objective-C**, such as
+  `static constexpr auto View = @17;`. The build stops with "must be initialized by a constant
+  expression". Apple's clang can do this, and the open one of Swift 6.4 cannot yet. React Native
+  apps have it with `react-native-screens` 4.17 to 4.23, and 4.24 has other code. In your own code,
+  `static NSNumber *const View = @17;` works.
+* **A C++ method that is called without an object can crash**, where the same app from Xcode goes on.
+  Such a call is a mistake in C++, and the open clang leaves out the check of `this` that Apple's
+  clang keeps.
 * **The SDK must be supplied**, from an Xcode installation. `paron` never ships it.
 * **Swift must have the major and minor version of the SDK's compiler**. Another version is refused
   ([more](INSTALL.md#what-else-you-need)).
