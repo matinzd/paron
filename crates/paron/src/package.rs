@@ -96,6 +96,17 @@ fn read_interface(source: &Path, options: storyboard::Options) -> io::Result<Ele
     crate::formats::xml::parse(&text).map_err(invalid)
 }
 
+/// The files with the fonts that a document lists as its own. The app has to name them in its
+/// `Info.plist`, or the system does not find them.
+pub(crate) fn custom_fonts(source: &Path) -> io::Result<Vec<String>> {
+    let document = read_interface(source, storyboard::Options::default())?;
+    let fonts = document.child("customFonts").into_iter();
+    let fonts = fonts.flat_map(|fonts| fonts.children_named("array"));
+    Ok(fonts
+        .filter_map(|font| font.attribute("key").map(str::to_string))
+        .collect())
+}
+
 fn stem_of(source: &Path) -> &str {
     let stem = source.file_stem().and_then(|stem| stem.to_str());
     stem.unwrap_or("Main")

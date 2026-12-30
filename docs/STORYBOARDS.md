@@ -36,6 +36,13 @@ reads the second, which is absent when the storyboard has no entry point. The ma
 lists every scene that something leads to: the entry point, the ones with a
 `storyboardIdentifier`, and the ones a segue from such a scene leads to. `ibtool` leaves the others out of the build, and so does `paron`.
 
+A document can list the files with its own fonts, in `<customFonts>`. `ibtool` puts them into
+`UIAppFonts` of the partial `Info.plist` (`--output-partial-info-plist`), which becomes a part of the one
+of the app. Without that name, the system does not find the font. They keep the order of the
+document, each file is there once, and one that nothing uses is there too. This happens only with
+`--auto-activate-custom-fonts`, which is the setting `IBSC_COMPILER_AUTO_ACTIVATE_CUSTOM_FONTS`, or
+`IBC_COMPILER_AUTO_ACTIVATE_CUSTOM_FONTS` for a xib. Both are on by default.
+
 ## The nib: `NIBArchive`, version 1
 
 The `.nib` files are **not** keyed-archive plists. Each begins with `NIBArchive`,

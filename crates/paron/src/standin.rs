@@ -30,20 +30,23 @@ use crate::ib::storyboard;
 use crate::intent_definition;
 use crate::ios::IosSdk;
 use crate::package::{
-    EMPTY_LAUNCH_SCREEN, compile_storyboard, compiled_counterpart, copy_tree, is_launch_storyboard,
-    kind_of, write_empty_launch_screen,
+    EMPTY_LAUNCH_SCREEN, compile_storyboard, compiled_counterpart, copy_tree, custom_fonts,
+    is_launch_storyboard, kind_of, write_empty_launch_screen,
 };
 
 /// The version of the tools in Xcode 27.2, whose output paron is compared with. Swift Build
 /// chooses some options by it.
 const VERSION: (&str, &str) = ("25408", "27.2");
 
-/// Options that ask for nothing that changes the result here.
+/// The option of `ibtool` that names the fonts of a document in the `Info.plist` of the app.
+const AUTO_FONTS: &str = "--auto-activate-custom-fonts";
+
+/// Options without a value.
 const FLAGS: &[&str] = &[
     "--errors",
     "--warnings",
     "--notices",
-    "--auto-activate-custom-fonts",
+    AUTO_FONTS,
     "--compress-pngs",
     "--link",
     "--version",
@@ -376,7 +379,15 @@ fn interface(call: &Call<'_>) -> Result<()> {
         return Err(refused("there is nothing to compile".to_string()));
     }
     let texts = translations(call)?;
+    let mut fonts: Vec<String> = Vec::new();
     for input in &call.inputs {
+        if call.has(AUTO_FONTS) {
+            for font in custom_fonts(input)? {
+                if !fonts.contains(&font) {
+                    fonts.push(font);
+                }
+            }
+        }
         let output = match (
             call.value("--compile"),
             call.value("--compilation-directory"),
@@ -418,7 +429,12 @@ fn interface(call: &Call<'_>) -> Result<()> {
         write_translations(&texts, &output)?;
     }
     // The launch storyboard and the like are named by settings, not by the document.
-    call.write_info(PlistDict::from_entries(Vec::new()))
+    let mut info = PlistDict::from_entries(Vec::new());
+    if !fonts.is_empty() {
+        let fonts = fonts.into_iter().map(Plist::String).collect();
+        info.insert("UIAppFonts", Plist::Array(fonts));
+    }
+    call.write_info(info)
 }
 
 /// The `.strings` files with the texts of a document, by language. The last one counts.
@@ -1415,6 +1431,61 @@ mod tests {
             assert!(app.join(name).is_file(), "{name}");
         }
         assert!(out.join("info.plist").is_file());
+    }
+
+    /// Measured with `ibtool`: the fonts have the order of the document, also one that nothing uses,
+    /// and each one is there once.
+    #[test]
+    fn the_fonts_of_a_document_are_in_the_info_plist() {
+        let out = folder("fonts");
+        let path = |name: &str| out.join(name).to_str().unwrap().to_string();
+        let info = |option: &[&str], name: &str, fonts: &str, content: &str| {
+            let text = format!(
+                "<document><customFonts key=\"customFonts\">{fonts}</customFonts>{content}</document>"
+            );
+            fs::write(path(name), text).unwrap();
+            let (source, plist) = (path(name), path("info.plist"));
+            let made = path("made");
+            let call = [
+                &source,
+                "--compile",
+                &made,
+                "--output-partial-info-plist",
+                &plist,
+            ];
+            assert_eq!(run("ibtool", &[option, &call].concat()), 0);
+            match parse_any(&fs::read(plist).unwrap()) {
+                Ok(Plist::Dict(info)) => info,
+                other => panic!("{other:?}"),
+            }
+        };
+        let named = |files: &[&str]| {
+            let files = files.iter().map(|it| Plist::String(it.to_string()));
+            let fonts = Plist::Array(files.collect());
+            PlistDict::from_entries(vec![("UIAppFonts".to_string(), fonts)])
+        };
+        let none = PlistDict::from_entries(Vec::new());
+        let fonts = "<array key=\"Zeta.ttf\"><string>Zeta-Regular</string></array>\
+                     <array key=\"Fonts/Alpha.otf\"><string>Alpha-Regular</string></array>\
+                     <array key=\"Zeta.ttf\"><string>Zeta-Bold</string></array>";
+        let (storyboard, xib) = (
+            "<scenes/>",
+            "<objects><placeholder placeholderIdentifier=\"IBFilesOwner\" id=\"-1\"/></objects>",
+        );
+        for (name, content) in [("A.storyboard", storyboard), ("A.xib", xib)] {
+            let expected = named(&["Zeta.ttf", "Fonts/Alpha.otf"]);
+            assert_eq!(
+                info(&[AUTO_FONTS], name, fonts, content),
+                expected,
+                "{name}"
+            );
+            assert_eq!(info(&[AUTO_FONTS], name, "", content), none, "{name}");
+            // The setting `IBSC_COMPILER_AUTO_ACTIVATE_CUSTOM_FONTS` is `NO`.
+            assert_eq!(info(&[], name, fonts, content), none, "{name}");
+            fs::remove_dir_all(path("made"))
+                .or_else(|_| fs::remove_file(path("made")))
+                .unwrap();
+        }
     }
 
     /// What `ibtool` of Xcode 27.2 does: it copies the files as they are.

@@ -446,6 +446,40 @@ fn the_translations_of_a_screen_are_in_the_app() {
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
+/// The system finds a font only when the `Info.plist` names its file. Here only the storyboard does.
+#[test]
+fn a_font_that_only_a_storyboard_names_is_in_the_info_plist() {
+    if !is_ready() {
+        return;
+    }
+    let folder = temporary("fonts");
+    let project = folder.join("HelloStoryboard");
+    copy_example("HelloStoryboard", &project);
+    let font = "FoxitSerifBoldItalic.otf";
+    let fonts = fixtures().join("../crates/vector/fonts");
+    std::fs::copy(fonts.join(font), project.join("App").join(font)).unwrap();
+    let screen = project.join("App/Base.lproj/Main.storyboard");
+    let text = std::fs::read_to_string(&screen).unwrap();
+    let list = format!(
+        "<customFonts key=\"customFonts\"><array key=\"{font}\"><string>Foxit</string></array>\
+         </customFonts><scenes>"
+    );
+    std::fs::write(&screen, text.replace("<scenes>", &list)).unwrap();
+    let made = folder.join("made");
+    let output = build(&project, "HelloStoryboard", &made);
+    let errors = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{errors}");
+    let app = made.join("Build/Products/Debug-iphonesimulator/HelloStoryboard.app");
+    assert!(app.join(font).is_file());
+    let Plist::Dict(info) = parse_any(&std::fs::read(app.join("Info.plist")).unwrap()).unwrap()
+    else {
+        panic!("no dictionary");
+    };
+    let named = Plist::Array(vec![Plist::String(font.to_string())]);
+    assert_eq!(info.get("UIAppFonts"), Some(&named));
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
 /// The way to build an app with a screen that paron does not compile.
 #[test]
 fn a_storyboard_that_a_mac_compiled_is_in_the_app() {
