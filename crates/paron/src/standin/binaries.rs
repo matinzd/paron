@@ -152,7 +152,8 @@ fn lipo(args: &[String]) -> Result<i32> {
 /// `clang <arguments>`, which makes code for Apple's systems, as the one of Xcode does. clang takes
 /// the system and its version from the SDK, which is in `-isysroot` or `SDKROOT`.
 pub(super) fn compile(tool: &str, args: &[String]) -> Result<i32> {
-    let own = std::env::current_exe()?;
+    // On a Mac, the path can have a symbolic link in it.
+    let own = fs::canonicalize(std::env::current_exe()?)?;
     let toolchain = own.parent().and_then(Path::parent).unwrap_or(Path::new(""));
     if tool == "cc" && own.parent() == Some(&toolchain.join("bin")) {
         return cc_of_swift_build(args);
@@ -184,11 +185,14 @@ fn cc_of_swift_build(args: &[String]) -> Result<i32> {
     Ok(status.code().unwrap_or(1))
 }
 
-/// A program on the `PATH` that is not in the folder of this one, where it would start itself.
+/// A program on the `PATH` that is no tool of `paron`. A tool must not start itself, also not through
+/// the toolchain of another build: a script of a build can start a build, and has both on its `PATH`.
 fn program_of_the_computer(name: &str) -> Result<PathBuf> {
-    let own = fs::canonicalize(std::env::current_exe()?)?;
     let path = std::env::var_os("PATH").unwrap_or_default();
-    let is_other = |folder: &PathBuf| fs::canonicalize(folder).ok().as_deref() != own.parent();
+    let is_other = |folder: &PathBuf| {
+        let folder = fs::canonicalize(folder).unwrap_or_default();
+        !folder.iter().any(|it| it == "Paron.xctoolchain")
+    };
     let folders = std::env::split_paths(&path).filter(is_other);
     let path = std::env::join_paths(folders).map_err(Error::other)?;
     crate::doctor::find_program(name, &path)

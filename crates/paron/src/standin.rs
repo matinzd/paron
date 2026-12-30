@@ -151,7 +151,8 @@ pub fn install(folder: &Path) -> Result<()> {
     let program = std::env::current_exe()?;
     let toolchain = folder.join("Paron.xctoolchain");
     // Swift Build must not take these for the compilers of the build. It also looks in
-    // `usr/libexec`. It only calls `cc` for an `Info.plist`, so that one is in both folders.
+    // `usr/libexec`. It calls `cc` for an `Info.plist` and not to compile, so that one is in both
+    // folders.
     let compilers = binaries::COMPILERS.iter().map(|it| ("usr/compilers", *it));
     let others = tools_for_scripts().chain(["cc"]).map(|it| ("usr/bin", it));
     for (folder, tool) in compilers.chain(others) {
