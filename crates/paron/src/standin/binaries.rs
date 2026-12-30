@@ -163,7 +163,7 @@ pub(super) fn compile(tool: &str, args: &[String]) -> Result<i32> {
         .ok_or_else(|| Error::new(ErrorKind::NotFound, format!("there is no {name}")))?;
     let status = start(program)
         // It comes first, so that a target in the arguments is stronger.
-        .arg("--target=arm64-apple-darwin")
+        .args(["--target=arm64-apple-darwin", crate::swift::cxx::ABI])
         .args(args)
         // Where clang looks for the linker, `lipo` and `dsymutil`.
         .env("COMPILER_PATH", toolchain.join("bin"))

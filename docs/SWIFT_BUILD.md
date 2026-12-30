@@ -31,7 +31,7 @@ apps for the simulator, with `paron` in the place of the tools of Xcode:
 | `HelloSwiftUI` | SwiftUI and macros | Runs |
 | `HelloAssets` | Objective-C, a catalogue and translations | Runs |
 | `HelloCoreData` | A Core Data model with two versions, and a store that moves from one to the other | Runs |
-| `HelloCxx` | Swift that calls C++, with its text and a container, and C++ that calls Swift. A library for distribution can have types of C++ in its interface. On Linux, `paron` does not see a `-cxx-interoperability-mode` that is only in a configuration file (`.xcconfig`), and such a library stops the build | Runs |
+| `HelloCxx` | Swift that calls C++, with its text and a container, and C++ that calls Swift. Both also call a C++ library that Xcode compiled. A library for distribution can have types of C++ in its interface. On Linux, `paron` does not see a `-cxx-interoperability-mode` that is only in a configuration file (`.xcconfig`), and such a library stops the build | Runs |
 | `HelloResources` | The names of images, colours and texts in Swift, plurals, and an app icon of one large picture | Runs |
 | `HelloRealistic` | Configuration files, a static library | Runs |
 | `SwiftBuild/TwoProjects` | A workspace: an app, and a framework from another project | Runs |
@@ -518,6 +518,11 @@ The next build goes on where that one stopped, so `paron` starts it once more, w
   `Build/Intermediates.noindex/Paron.build`, adds the settings that Linux needs, starts Swift Build
   and prints its messages. The comments in
   [`swift_build/mod.rs`](../crates/paron/src/swift_build/mod.rs) say why each setting is needed.
+* The open clang follows its newest rules for the names of C++ functions and for where they get their
+  arguments. Apple's clang still has the rules of clang 4, so a C++ library from Xcode would not link,
+  or would crash the app. `paron` gives clang, and the clang inside the Swift compiler, the option
+  `-fclang-abi-compat=4.0`, which makes both the same. `scripts/record-cxx-abi.sh` writes what Apple's
+  clang makes of `fixtures/CxxAbi`, and a test compares it.
 * Swift Build finds an SDK in a folder `iPhoneOS.platform`, as in Xcode. `paron` makes that folder
   in `~/.cache/paron/swift-build`, with a link to the SDK.
 

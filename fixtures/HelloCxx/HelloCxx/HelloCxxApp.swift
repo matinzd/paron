@@ -1,4 +1,5 @@
 import CxxStdlib
+import Letters
 import SwiftUI
 import Words
 
@@ -15,7 +16,9 @@ func greeting() -> String {
     var sentence = Sentence()
     sentence.add("Hello")
     sentence.add(std.string("from C++"))
-    return sentence.text
+    // The library has the code of these functions. C++ calls the first one, and Swift the others.
+    let count = countLetters(sentence)
+    return "\(sentence.text)\n\(count) letters, twice \(twice(count))\n\(letters(title())) in the title"
 }
 
 @main
