@@ -588,6 +588,14 @@ fn add_libraries(settings: &mut Settings, folder: &Path) -> Result<(), String> {
     add_words(settings, name, [folder.display()]);
     let option = format!("-L{}", folder.join(compatibility::STATIC).display());
     add_words(settings, "OTHER_LDFLAGS", [option]);
+    // `lld` takes a function from the first library that has it. The compiler names this one after
+    // `libswiftCore`, which has the same functions only since iOS 17.
+    for version in ["15", "16"] {
+        let name = format!("PARON_LIBRARY_FOR_{version}");
+        settings.insert(name, "-lswiftCompatibilityPacks".to_string());
+    }
+    let name = "$(PARON_LIBRARY_FOR_$(IPHONEOS_DEPLOYMENT_TARGET:base))";
+    add_words(settings, "OTHER_LDFLAGS", [name]);
     Ok(())
 }
 
@@ -1267,8 +1275,13 @@ mod tests {
         let escaped = folder.display().to_string().replace(' ', r"\ ");
         let expected = format!("$(EFFECTIVE_TOOLCHAINS_DIRS) {escaped}");
         assert_eq!(settings[name], expected);
-        let expected = format!("$(inherited) -L{escaped}/usr/lib/swift/$(PLATFORM_NAME)");
+        let for_old = "$(PARON_LIBRARY_FOR_$(IPHONEOS_DEPLOYMENT_TARGET:base))";
+        let expected = format!("$(inherited) -L{escaped}/usr/lib/swift/$(PLATFORM_NAME) {for_old}");
         assert_eq!(settings["OTHER_LDFLAGS"], expected);
+        for (version, is_old) in [("15", true), ("16", true), ("17", false)] {
+            let name = format!("PARON_LIBRARY_FOR_{version}");
+            assert_eq!(settings.contains_key(&name), is_old, "{name}");
+        }
         let library = "usr/lib/swift/iphoneos/libswiftCompatibility56.a";
         assert!(folder.join(library).is_file());
     }
