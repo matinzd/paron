@@ -132,8 +132,7 @@ pub(super) fn run(args: &[String]) -> Result<i32> {
     }
     let mut tables: BTreeMap<String, BTreeMap<Sorted, Text>> = BTreeMap::new();
     for file in files {
-        let source = fs::read(file).ok();
-        let Some(source) = source.and_then(|it| String::from_utf8(it).ok()) else {
+        let Some(source) = fs::read(file).ok().and_then(decoded) else {
             eprintln!("genstrings: error: failed to read input file {file}");
             return Ok(NO_INPUT);
         };
@@ -190,6 +189,14 @@ pub(super) fn run(args: &[String]) -> Result<i32> {
         }
     }
     Ok(0)
+}
+
+/// The text of a source in UTF-8. An old header can have a `©` of another encoding in it, and a Mac
+/// goes on after that byte only.
+fn decoded(source: Vec<u8>) -> Option<String> {
+    let mut wrong = source.utf8_chunks().map(|it| it.invalid());
+    let is_read = wrong.all(|it| it.is_empty() || it == [0xa9]);
+    is_read.then(|| String::from_utf8_lossy(&source).into_owned())
 }
 
 fn joined(comments: &BTreeSet<Sorted>, between: &str) -> String {
@@ -325,10 +332,14 @@ fn entry(source: &str, expected: &[Argument]) -> std::result::Result<Entry, &'st
 }
 
 /// The arguments up to the end of the call. A comma always ends one, also in brackets.
+/// A Mac takes no call with an empty text in `"""`.
 fn arguments(source: &str) -> Option<Vec<Found>> {
     let mut found = vec![Found::default()];
     let (mut depth, mut is_start, mut rest) = (0, true, source);
     while let Some(character) = rest.chars().next() {
+        if rest.starts_with("\"\"\"\"\"\"") {
+            return None;
+        }
         let last = found.last_mut().expect("starts with one");
         if let Some((text, after)) = quoted(rest) {
             last.text.get_or_insert_default().push_str(&text);
@@ -395,7 +406,9 @@ fn quoted(source: &str) -> Option<(String, &str)> {
 /// The text of a Swift literal with more than one line, without the spaces before each line.
 fn lines(text: &str) -> String {
     let mut lines: Vec<&str> = text.split('\n').collect();
-    if let Some(indent) = lines.pop_if(|last| last.trim().is_empty()) {
+    if lines.len() > 1
+        && let Some(indent) = lines.pop_if(|last| last.trim().is_empty())
+    {
         for line in &mut lines {
             *line = line.strip_prefix(indent).unwrap_or(line);
         }

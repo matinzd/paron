@@ -1225,6 +1225,31 @@ exit 0
 ### latin.m
 genstrings: error: failed to read input file latin.m
 exit 66
+### sign.m
+exit 0
+== Localizable.strings fffe
+/* sign �� */
+"price in €" = "price in €";
+
+### broken.swift
+genstrings: error: bad entry in file broken.swift (line = 3): Argument is not a literal string.
+genstrings: error: bad entry in file broken.swift (line = 6): Argument is not a literal string.
+genstrings: error: bad entry in file broken.swift (line = 7): Argument is not a literal string.
+genstrings: error: bad entry in file broken.swift (line = 8): Argument is not a literal string.
+exit 0
+== Localizable.strings fffe
+/* a space */
+" " = " ";
+
+/* still here */
+"after" = "after";
+
+/* text */
+"one line" = "one line";
+
+/* a space */
+"value" = " ";
+
 ### gone.m calls.m
 genstrings: error: failed to read input file gone.m
 exit 66

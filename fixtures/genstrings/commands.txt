@@ -19,6 +19,8 @@ tables.m
 -littleEndian tables.m
 none.m
 latin.m
+sign.m
+broken.swift
 gone.m calls.m
 tables.m gone.m
 -o gone tables.m
