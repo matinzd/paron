@@ -2,13 +2,13 @@
 //!
 //! For the linker of LLVM, this is always an error. The one of Apple only prints a warning when it
 //! removes code that nothing uses (`-dead_strip`) and takes all but one of the files out of static
-//! libraries because something needs them. Everything then uses the definition that comes first,
-//! also the code beside the other ones. A weak symbol gives the same result, so this marks the
-//! symbol as weak in a copy of each later file, and links again.
+//! libraries because something needs them. Everything then uses the definition that comes first in
+//! the command, also the code beside the other ones. A weak symbol gives the same result, so this
+//! marks the symbol as weak in a copy of each other file, and links again.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::io::{Error, ErrorKind, Result, Write};
+use std::io::{Result, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Output, Stdio};
 use std::slice;
@@ -21,7 +21,7 @@ const MESSAGE: &str = "duplicate symbol: ";
 #[derive(Debug, PartialEq)]
 struct Duplicate {
     symbol: String,
-    /// The first one is what the program uses.
+    /// In the order in which the linker read them.
     files: Vec<Place>,
 }
 
@@ -52,11 +52,26 @@ impl Place {
 
     /// Whether the linker takes it in any case: an object file, or one in a library that is loaded
     /// whole, which is also what our `ld -r` makes.
-    fn is_always_there(&self, options: &[String]) -> bool {
+    fn is_always_there(&self, options: &[String]) -> Result<bool> {
+        let has = |option: &str| options.iter().any(|it| it == option);
         let mut pairs = options.windows(2);
-        self.member.is_none()
-            || options.iter().any(|it| it == "-all_load")
+        Ok(self.member.is_none()
+            || has("-all_load")
             || pairs.any(|it| it[0] == "-force_load" && it[1] == self.path)
+            || has("-ObjC") && self.has_objective_c()?)
+    }
+
+    /// Whether `-ObjC` loads this file of a library.
+    fn has_objective_c(&self) -> Result<bool> {
+        let data = fs::read(&self.path)?;
+        let is_reason = |(segment, section): (&[u8], &[u8])| {
+            section == b"__objc_classlist"
+                || section == b"__objc_catlist"
+                || segment == b"__TEXT" && section.starts_with(b"__swift")
+        };
+        let objects = objects(&data, self.member.as_deref())?;
+        let mut sections = objects.iter().filter_map(|it| sections(&data[*it..]));
+        Ok(sections.any(|it| it.into_iter().any(is_reason)))
     }
 
     /// The words of Apple's linker, which counts the files in a library.
@@ -114,16 +129,28 @@ fn link_again(options: &[String]) -> Result<Option<(i32, Vec<u8>)>> {
         .chain(["--error-limit=0".to_string()])
         .collect::<Vec<_>>())?;
     let duplicates = read(&String::from_utf8_lossy(&raw.stderr));
-    let is_error = |it: &Duplicate| {
-        let all = it.files.iter();
-        all.filter(|it| it.is_always_there(options)).count() > 1
-    };
-    if duplicates.iter().any(is_error) {
-        return Ok(None);
-    }
+    let command = files_in(options)?;
+    // One that only another file names is not in the command.
+    let place = |it: &Place| command.iter().position(|file| file == Path::new(&it.path));
+    let mut messages = Vec::new();
     let mut lost = BTreeMap::<&str, BTreeMap<Option<&str>, BTreeSet<&str>>>::new();
     for duplicate in &duplicates {
-        for file in &duplicate.files[1..] {
+        let (mut always, mut others) = (Vec::new(), Vec::new());
+        for file in &duplicate.files {
+            match file.is_always_there(options)? {
+                true => always.push(file),
+                false => others.push(file),
+            }
+        }
+        if always.len() > 1 {
+            return Ok(None);
+        }
+        always.append(&mut others);
+        messages.push((&duplicate.symbol, always));
+
+        let mut files: Vec<&Place> = duplicate.files.iter().collect();
+        files.sort_by_key(|it| place(it).unwrap_or(command.len()));
+        for file in &files[1..] {
             let members = lost.entry(&file.path).or_default();
             let symbols = members.entry(file.member.as_deref()).or_default();
             symbols.insert(&duplicate.symbol);
@@ -135,10 +162,10 @@ fn link_again(options: &[String]) -> Result<Option<(i32, Vec<u8>)>> {
     for (index, (path, members)) in lost.iter().enumerate() {
         let mut data = fs::read(path)?;
         for (member, symbols) in members {
-            weaken(&mut data, *member, symbols).ok_or_else(|| {
-                let message = format!("{path}: cannot read the symbols of this file");
-                Error::new(ErrorKind::InvalidData, message)
-            })?;
+            if weaken(&mut data, *member, symbols).is_none() {
+                // Such as code for the optimizer of LLVM (`-flto`).
+                return Ok(None);
+            }
         }
         let folder = folder.join(index.to_string());
         let copy = Copy::new(path, folder);
@@ -153,11 +180,9 @@ fn link_again(options: &[String]) -> Result<Option<(i32, Vec<u8>)>> {
     let mut said = Vec::new();
     let mut status = output.status.code().unwrap_or(1);
     if !options.iter().any(|it| it == "-w") {
-        for Duplicate { symbol, files } in &duplicates {
+        for (symbol, files) in messages {
             writeln!(said, "ld: warning: duplicate symbol '{symbol}' in:")?;
-            let (first, rest): (Vec<_>, Vec<_>) =
-                files.iter().partition(|it| it.is_always_there(options));
-            for file in first.into_iter().chain(rest) {
+            for file in files {
                 writeln!(said, "    {}", file.text(options)?)?;
             }
         }
@@ -236,10 +261,65 @@ impl<'a> Copy<'a> {
             path,
         }
     }
+
+    /// The option for the folder, when a search for the name of the file finds the file.
+    fn search(&self, options: &[String]) -> Option<&'static str> {
+        let original = Path::new(self.original);
+        let name = original.file_name()?.to_str()?;
+        let is_found = |it: Option<PathBuf>| it.is_some_and(|it| it == original);
+        let library_name = name
+            .strip_prefix("lib")
+            .and_then(|it| it.strip_suffix(".a"));
+        if is_found(library_name.and_then(|it| library(it, options))) {
+            return Some("-L");
+        }
+        is_found(framework(name, options)).then_some("-F")
+    }
 }
 
-/// The options with each copy in the place of its file. The folders of the copies come before all
-/// others, for a file that has only a name in an option, or in another file.
+/// The options for a library by its name.
+const LIBRARIES: [&str; 4] = ["-needed-l", "-weak-l", "-hidden-l", "-l"];
+const FRAMEWORKS: [&str; 3] = ["-framework", "-needed_framework", "-weak_framework"];
+
+/// The files of the command, in its order.
+fn files_in(options: &[String]) -> Result<Vec<PathBuf>> {
+    let mut files = Vec::new();
+    let mut all = options.iter();
+    while let Some(option) = all.next() {
+        let library = LIBRARIES.iter().find_map(|it| option.strip_prefix(it));
+        if option == "-filelist" {
+            files.extend(listed(value(option, &mut all)?)?.iter().map(PathBuf::from));
+        } else if FRAMEWORKS.contains(&option.as_str()) {
+            files.extend(framework(value(option, &mut all)?, options));
+        } else if let Some(name) = library {
+            files.extend(self::library(name, options));
+        } else {
+            files.push(PathBuf::from(option));
+        }
+    }
+    Ok(files)
+}
+
+/// The file that the linker finds for a name.
+fn library(name: &str, options: &[String]) -> Option<PathBuf> {
+    let mut folders = options.iter().filter_map(|it| it.strip_prefix("-L"));
+    folders.find_map(|folder| {
+        let mut kinds = [".tbd", ".dylib", ".a"].iter();
+        kinds.find_map(|kind| existing(Path::new(folder).join(format!("lib{name}{kind}"))))
+    })
+}
+
+fn framework(name: &str, options: &[String]) -> Option<PathBuf> {
+    let mut folders = options.iter().filter_map(|it| it.strip_prefix("-F"));
+    folders.find_map(|folder| existing(Path::new(folder).join(format!("{name}.framework/{name}"))))
+}
+
+fn existing(path: PathBuf) -> Option<PathBuf> {
+    path.exists().then_some(path)
+}
+
+/// The options with each copy in the place of its file. A file that the linker finds by its name, in
+/// an option or in another file, has the folder of its copy before all others.
 fn with_copies(options: &[String], copies: &[Copy], folder: &Path) -> Result<Vec<String>> {
     let replace = |file: &String| {
         let copy = copies.iter().find(|it| it.original == file);
@@ -247,7 +327,7 @@ fn with_copies(options: &[String], copies: &[Copy], folder: &Path) -> Result<Vec
     };
     let mut all: Vec<String> = copies
         .iter()
-        .flat_map(|it| ["-L", "-F"].map(|option| format!("{option}{}", it.folder.display())))
+        .filter_map(|it| Some(format!("{}{}", it.search(options)?, it.folder.display())))
         .collect();
     let mut options = options.iter();
     while let Some(option) = options.next() {
@@ -284,34 +364,41 @@ fn name_originals(options: &[String], copies: &[Copy]) -> Result<()> {
 /// Mark the symbols as weak in an object file, or in the files of a library with this name.
 fn weaken(data: &mut [u8], member: Option<&str>, symbols: &BTreeSet<&str>) -> Option<()> {
     let mut count = 0;
-    for place in places_of_slices(data).ok()? {
-        let image = &data[place.clone()];
-        let objects: Vec<usize> = match member {
-            Some(name) if is_archive(image) => members(image)
-                .filter(|it| it.name == name.as_bytes())
-                .map(|it| place.start + it.place.start)
-                .collect(),
-            _ => vec![place.start],
-        };
-        for start in objects {
-            count += weaken_object(&mut data[start..], symbols)?;
-        }
+    for start in objects(data, member).ok()? {
+        count += weaken_object(&mut data[start..], symbols)?;
     }
     (count >= symbols.len()).then_some(())
+}
+
+/// Where the object file starts, or the files of a library with this name. A file for several
+/// processors has more than one.
+fn objects(data: &[u8], member: Option<&str>) -> Result<Vec<usize>> {
+    let mut objects = Vec::new();
+    for slice in places_of_slices(data)? {
+        let (start, image) = (slice.start, &data[slice]);
+        match member {
+            Some(name) if is_archive(image) => {
+                let members = members(image).filter(|it| it.name == name.as_bytes());
+                objects.extend(members.map(|it| start + it.place.start));
+            }
+            _ => objects.push(start),
+        }
+    }
+    Ok(objects)
 }
 
 /// The number of symbols that are weak now.
 fn weaken_object(data: &mut [u8], symbols: &BTreeSet<&str>) -> Option<usize> {
     const DEFINED_FOR_ALL: u8 = 0x0f;
     const WEAK: u8 = 0x80;
+    const LC_SYMTAB: usize = 0x2;
     if number(data, 0)? != 0xfeed_facf {
         // For an older processor, in a file for several.
         return Some(0);
     }
-    let mut command = 32;
     let mut count = 0;
-    for _ in 0..number(data, 16)? {
-        if number(data, command)? == 0x2 {
+    for command in load_commands(data)? {
+        if number(data, command)? == LC_SYMTAB {
             let (first, names) = (number(data, command + 8)?, number(data, command + 16)?);
             for index in 0..number(data, command + 12)? {
                 let symbol = first + index * 16;
@@ -325,9 +412,41 @@ fn weaken_object(data: &mut [u8], symbols: &BTreeSet<&str>) -> Option<usize> {
                 }
             }
         }
-        command += number(data, command + 4).filter(|size| *size >= 8)?;
     }
     Some(count)
+}
+
+/// Where the load commands of an object file start.
+fn load_commands(data: &[u8]) -> Option<Vec<usize>> {
+    let mut command = 32;
+    let count = number(data, 16)?;
+    let mut all = Vec::new();
+    for _ in 0..count {
+        all.push(command);
+        command += number(data, command + 4).filter(|size| *size >= 8)?;
+    }
+    Some(all)
+}
+
+/// The names of the segments and sections of an object file.
+fn sections(data: &[u8]) -> Option<Vec<(&[u8], &[u8])>> {
+    const LC_SEGMENT_64: usize = 0x19;
+    const SIZE: usize = 80;
+    if number(data, 0)? != 0xfeed_facf {
+        return None;
+    }
+    let mut all = Vec::new();
+    for command in load_commands(data)? {
+        if number(data, command)? != LC_SEGMENT_64 {
+            continue;
+        }
+        for index in 0..number(data, command + 64)? {
+            let section = data.get(command + 72 + index * SIZE..)?.get(..SIZE)?;
+            let name = |at: usize| section[at..at + 16].split(|it| *it == 0).next();
+            all.push((name(16)?, name(0)?));
+        }
+    }
+    Some(all)
 }
 
 #[cfg(test)]
@@ -465,10 +584,25 @@ ld64.lld: error: undefined symbol: _g
             in_library(&format!("{two_library}[arm64]"), "two.o"),
         );
         let kit = in_library(&path("Kit.framework/Kit"), "two.o");
+        // In every order of the command, the first definition wins. The linker of LLVM reads the
+        // objects before the libraries, and `needs` before the library that it needs.
+        let only_h = compile(
+            "only_h",
+            "arm64",
+            "int h(void); int main(void) { return h(); }",
+        );
+        let needs = "int d = 2; int g(void);
+                     __attribute__((noinline, optnone)) int f(void) { return 22; }
+                     int h(void) { return f() + g() + d; }";
+        let needs = library("libneeds.a", &[&compile("needs", "arm64", needs)]);
+        let needed = in_library(&needs, "needs.o");
         let library_first: &[&str] = &[main, two_library, one];
         for (files, one_wins, first, second) in [
             (&[main, one, two_library][..], true, one, &second),
             (library_first, false, one, &second),
+            (&[two_library, one, main], false, one, &second),
+            (&[&only_h, one_library, &needs], true, &needed, &first),
+            (&[&only_h, &needs, one_library], false, &needed, &first),
             (&["-filelist", &list], true, one, &second),
             (&[main, one, &search, "-ltwo"], true, one, &second),
             (
@@ -492,8 +626,23 @@ ld64.lld: error: undefined symbol: _g
             assert_eq!(functions(), [one_wins, !one_wins], "{files:?}");
             // A change of the library links again.
             let read = String::from_utf8(fs::read(&info).unwrap()).unwrap();
-            let loser = if one_wins { second } else { first };
+            let mut both = [first, second].into_iter();
+            let loser = both.find(|it| it.contains("one.o") != one_wins).unwrap();
             let loser = loser.split('[').next().unwrap();
+            // The one that wins stays as it is.
+            let copies = fs::read_dir(format!("{info}.duplicates")).unwrap();
+            let copies = copies.filter(|it| it.as_ref().unwrap().path().is_dir());
+            assert_eq!(copies.count(), 1, "{files:?}");
+            let name = Path::new(loser).file_name().unwrap();
+            let parent = if loser.ends_with("/Kit") {
+                "Kit.framework"
+            } else {
+                ""
+            };
+            let copy = Path::new(&format!("{info}.duplicates/0"))
+                .join(parent)
+                .join(name);
+            assert!(copy.is_file(), "{copy:?}");
             assert!(read.contains(&format!("\0\x10{loser}\0")), "{read:?}");
             assert!(
                 !read.contains(&format!("\0\x10{info}.duplicates")),
@@ -515,5 +664,68 @@ ld64.lld: error: undefined symbol: _g
         ] {
             assert_eq!(call(files), None, "{files:?}");
         }
+
+        // `-ObjC` loads a file with one of these in any case.
+        let reasons = [
+            "__DATA,__objc_classlist",
+            "__DATA,__objc_catlist",
+            "__TEXT,__swift5_types",
+        ];
+        for (index, reason) in reasons.into_iter().enumerate() {
+            let make = |number: u8, name: &str| {
+                let text = format!(
+                    "__attribute__((section(\"{reason}\"), used)) const long list_{name} = 0; {}",
+                    source(number, name)
+                );
+                let object = compile(&format!("{name}{index}"), "arm64", &text);
+                library(&format!("lib{name}{index}.a"), &[&object])
+            };
+            let (first, second) = (make(1, "g"), make(2, "h"));
+            assert!(call(&[main, &first, &second]).is_some(), "{reason}");
+            assert_eq!(call(&[main, &first, &second, "-ObjC"]), None, "{reason}");
+            assert_eq!(call(&[main, one, &second, "-ObjC"]), None, "{reason}");
+            let one_of_them = call(&[main, &first, two_library, "-ObjC"]);
+            assert!(one_of_them.is_some(), "{reason}");
+        }
+
+        // Another library has the name of the one that loses.
+        fs::create_dir_all(folder.join("other")).unwrap();
+        let other = compile("other", "arm64", "int other(void) { return 5; }");
+        library("other/libtwo.a", &[&other]);
+        let main = "int other(void); int f(void); int g(void); int h(void); extern int d;
+                    int main(void) { return f() + g() + h() + d + other(); }";
+        let main = compile("main_other", "arm64", main);
+        let search = path("other");
+        let (status, _) =
+            call(&[&main, one, two_library, &format!("-L{search}"), "-ltwo"]).unwrap();
+        assert_eq!(status, 0);
+
+        // Code for the optimizer has no symbols that can be weak here.
+        let bitcode = path("bitcode.o");
+        let target = "arm64-apple-ios17.0-simulator";
+        let options = [
+            "-target",
+            target,
+            "-flto",
+            "-c",
+            &path("two.c"),
+            "-o",
+            &bitcode,
+        ];
+        assert!(
+            Command::new("clang")
+                .args(options)
+                .status()
+                .unwrap()
+                .success()
+        );
+        let bitcode = library("libbitcode.a", &[&bitcode]);
+        assert_eq!(call(&[&path("main.o"), one, &bitcode]), None);
+
+        // A file that only uses the symbol does not count.
+        let mut user = fs::read(path("main.o")).unwrap();
+        let before = user.clone();
+        assert_eq!(weaken(&mut user, None, &BTreeSet::from(["_f"])), None);
+        assert_eq!(user, before);
     }
 }
