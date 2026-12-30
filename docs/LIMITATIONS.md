@@ -367,7 +367,8 @@ its defaults too. On a Mac, it is Xcode that shows them.
   `View.h`, and neither does a search path. The files that a project names are found in any case, and
   so are frameworks: `#import <openssl/ssl.h>` finds `OpenSSL.framework`. In an XCFramework, the
   framework must have the name of the XCFramework for that. `#include <endian.h>` finds `Endian.h` of
-  the SDK, and this is only for the headers that are directly in its `usr/include`.
+  the SDK, but only a header that is directly in its `usr/include` and has a capital letter in its
+  name is found in this way.
 * **The SDK must be supplied**, from an Xcode installation. `paron` never ships it.
 * **Swift must have the major and minor version of the SDK's compiler**. Another version is refused
   ([more](INSTALL.md#what-else-you-need)).

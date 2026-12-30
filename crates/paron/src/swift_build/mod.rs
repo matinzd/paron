@@ -253,15 +253,17 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
         let files = files.into_iter().map(|(_, path)| path);
         let settings_of_used = targets.iter().map(|(_, it)| it);
         let products = folders.products_of(request);
-        let root = platforms::sdk_in(&platforms::make(&sdk, &cache)?, &sdk);
+        let platform = platforms::make(&sdk, &cache)?;
+        let root = platforms::sdk_in(&platform, &sdk);
         let headers = letter_case::headers_of(&root)
             .map_err(|error| format!("{}: {error}", root.display()))?;
-        let list = letter_case::list(files, settings_of_used, &products, &headers);
-        let file = write("letter-case.json", &list)?.display().to_string();
+        let folder = platform.join("headers");
+        let list = letter_case::list(files, settings_of_used, &products, &headers, &folder);
+        let options = letter_case::options(&write("letter-case.json", &list)?, &folder);
         for name in ["OTHER_CFLAGS", "OTHER_CPLUSPLUSFLAGS"] {
-            add_words(&mut settings, name, ["-ivfsoverlay", &file]);
+            add_words(&mut settings, name, options.iter().map(String::as_str));
         }
-        let words = ["-Xcc", "-ivfsoverlay", "-Xcc", &file];
+        let words = options.iter().flat_map(|it| ["-Xcc", it.as_str()]);
         add_words(&mut settings, "OTHER_SWIFT_FLAGS", words);
     }
     if let Some(message) = mac_programs::warning(&scripts) {
