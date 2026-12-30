@@ -174,6 +174,18 @@ fn what_a_symbol_here_cannot_have_is_named() {
         ),
         (
             "variable.svg",
+            ".monochrome-0 {",
+            "text.a path {",
+            "a style for `text.a path`",
+        ),
+        (
+            "variable.svg",
+            ".monochrome-0 {",
+            "textPath {",
+            "a style for `textPath`",
+        ),
+        (
+            "variable.svg",
             "opacity:0.5}",
             "opacity:0.5 !important}",
             "the style `fill:#000000;opacity:0.5 !important`",
