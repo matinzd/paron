@@ -6,7 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::hash::has_no_order;
-use super::{Quiet, as_in_finder, check, compile, generate};
+use super::{Quiet, as_in_finder, check, compile, generate, mapping};
 use crate::formats::plist::{Plist, parse_any};
 use crate::formats::{bplist, keyed_archive};
 use crate::test_fixtures::fixture;
@@ -707,4 +707,116 @@ fn an_older_result_goes_away() {
     let names: Vec<String> = files(&output).into_keys().collect();
     assert_eq!(names, ["Model.mom", "VersionInfo.plist"]);
     fs::remove_dir_all(source.parent().unwrap()).unwrap();
+}
+
+fn shop() -> String {
+    let file = fixture("CoreData/MappingModels/Shop.xcmappingmodel/xcmapping.xml");
+    fs::read_to_string(file).unwrap()
+}
+
+/// `scripts/make-mapping-models.py` makes the mapping model and records what Xcode makes of it.
+#[test]
+fn a_mapping_model_has_the_objects_that_xcode_writes() {
+    let ours = objects(&mapping::compile(&shop()).unwrap());
+    let theirs = fixture("CoreData/MappingModels/Shop.cdm");
+    let theirs = objects(&fs::read(theirs).unwrap());
+    for way in ours.keys().chain(theirs.keys()) {
+        assert_eq!(ours.get(way), theirs.get(way), "{way}");
+    }
+}
+
+#[test]
+fn what_a_mapping_model_cannot_say_is_refused_by_name() {
+    let text = shop();
+    let name = |name: &str| format!(r#"name="name" type="string">{name}<"#);
+    let path = "$source.customer";
+    for (from, to, message) in [
+        (
+            name("fullName"),
+            name("nothing"),
+            "People: nothing: the new entity has no such property",
+        ),
+        (
+            name("coupons"),
+            name("birthday"),
+            "People: birthday: the property is of another kind in the new entity",
+        ),
+        (
+            ">CustomerToAddress<".to_string(),
+            ">Nowhere<".to_string(),
+            "OrderToOrder: address: there is no mapping with the name Nowhere",
+        ),
+        (
+            path.to_string(),
+            format!("{path}.@count + 1"),
+            "OrderToOrder: address: the path $source.customer.@count + 1 is not supported",
+        ),
+        (
+            path.to_string(),
+            "$source.first".to_string(),
+            "OrderToOrder: address: the path $source.first is not supported",
+        ),
+        (
+            r#""destinationname" type="string">Customer<"#.to_string(),
+            r#""destinationname" type="string">Coupon<"#.to_string(),
+            "People: birthday: the new entity has no such property",
+        ),
+        (
+            r#""sourcename" type="string">Draft<"#.to_string(),
+            r#""name" type="string">People<"#.to_string(),
+            "two mappings have the name People",
+        ),
+        (
+            "mappingtypename".to_string(),
+            "new".to_string(),
+            "the setting new of a XDDEVENTITYMAPPING is not supported",
+        ),
+        (
+            "XDDEVATTRIBUTEMAPPING".to_string(),
+            "NEW".to_string(),
+            "an object of the type NEW is not supported",
+        ),
+        (
+            "sourcemodeldata".to_string(),
+            "sourcemodelpath".to_string(),
+            "the document has no sourcemodeldata",
+        ),
+    ] {
+        let changed = text.replace(&from, &to);
+        assert_ne!(changed, text, "{from}");
+        assert_eq!(mapping::compile(&changed).unwrap_err(), message);
+    }
+}
+
+/// The mapping of the orders is the first one that looks for the products.
+#[test]
+fn a_relationship_needs_one_mapping_for_its_objects() {
+    let text = shop();
+    let field = |side: &str, name: &str| format!(r#""{side}name" type="string">{name}<"#);
+    let error = |changes: &[(String, String)]| {
+        let change = |text: String, (from, to): &(String, String)| text.replace(from, to);
+        mapping::compile(&changes.iter().fold(text.clone(), change)).unwrap_err()
+    };
+    let to_product = (
+        field("destination", "Setting"),
+        field("destination", "Product"),
+    );
+    let from_shelf = (field("source", "Product"), field("source", "Shelf"));
+    let to_setting = (
+        field("destination", "Product"),
+        field("destination", "Setting"),
+    );
+    assert_eq!(
+        error(&[to_setting]),
+        "OrderToOrder: products: no mapping makes a Product"
+    );
+    assert_eq!(
+        error(&[to_product.clone(), from_shelf]),
+        "OrderToOrder: products: several mappings make a Product, so choose one of them in Xcode"
+    );
+    // The one from the products is the right one.
+    assert_eq!(
+        error(&[to_product]),
+        "SettingToProduct: key: the new entity has no such property"
+    );
 }

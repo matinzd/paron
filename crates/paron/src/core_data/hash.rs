@@ -41,7 +41,7 @@ pub(super) fn checksum(model: &Model) -> [u8; 32] {
 }
 
 /// The properties of the entity at `index` with the inherited ones, each with its place.
-fn properties(model: &Model, index: usize) -> Vec<(&Property, (usize, usize))> {
+pub(super) fn properties(model: &Model, index: usize) -> Vec<(&Property, (usize, usize))> {
     let owners = std::iter::successors(Some(index), |it| model.entities[*it].parent);
     let all = owners.flat_map(|owner| {
         let own = model.entities[owner].properties.iter().enumerate();

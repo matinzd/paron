@@ -1,4 +1,4 @@
-//! Core Data models: what Xcode's `momc` makes of a `.xcdatamodeld`.
+//! Core Data models: what Xcode's `momc` makes of a `.xcdatamodeld`, and `mapc` of a `.xcmappingmodel`.
 //!
 //! The app gets a `.momd`, which has each version of the model as a keyed archive, and a list
 //! of the hashes by which Core Data finds the version of a store. The build also gets the code
@@ -6,7 +6,9 @@
 
 mod archive;
 mod code;
+mod embedded;
 mod hash;
+mod mapping;
 mod model;
 
 use std::fs;
@@ -196,6 +198,15 @@ pub fn compile(source: &Path, output: &Path, module: &str, quiet: Quiet) -> Resu
     let info = bplist::write(&version_info(&versions)).map_err(|error| invalid(source, error))?;
     fs::write(output.join("VersionInfo.plist"), info)?;
     Ok(warnings)
+}
+
+/// Compile a mapping model, a `.xcmappingmodel`, into the `.cdm` at `output`.
+pub fn compile_mapping(source: &Path, output: &Path) -> Result<()> {
+    let file = source.join("xcmapping.xml");
+    let text = fs::read_to_string(&file).map_err(|error| invalid(&file, error))?;
+    let mapping = mapping::compile(&text).map_err(|error| invalid(source, error))?;
+    fs::create_dir_all(output.parent().unwrap_or(Path::new("")))?;
+    fs::write(output, mapping)
 }
 
 /// The warnings of a build, or the reason why it stops.

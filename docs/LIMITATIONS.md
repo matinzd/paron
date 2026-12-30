@@ -247,8 +247,7 @@ An `Assets.car` compiled on a Mac has none of these limits ([more](ASSETS.md)).
 
 ## Other files that need a compiler of Apple
 
-* **Metal shaders and Core ML models** stop the build, which names the compiler they need. So do the
-  mapping models of Core Data, and
+* **Metal shaders and Core ML models** stop the build, which names the compiler they need. So do
   `lex`, `yacc`, `mig`, `iig`, DTrace and OpenCL sources. An app without its `default.metallib`
   would fail when it runs.
 * **An intent definition, `.intentdefinition`,** has its classes in Swift only. A target in
@@ -259,6 +258,11 @@ An `Assets.car` compiled on a Mac has none of these limits ([more](ASSETS.md)).
 * **A Core Data model with a condition or an expression** stops the build, which names the part:
   a fetch request template, a fetched property, a derived attribute, the condition of an index, and
   the text that Spotlight shows. A composite attribute does too.
+* **A mapping model of Core Data with a path that is more than names**, such as
+  `$source.items.@count + 1` for the old objects of a relationship, stops the build. The expression for
+  the new value of a property has no such limit. When several mappings make objects of the entity that a
+  relationship leads to, Xcode takes any of them, and Paron takes the one from the entity with the same
+  name, or stops when there is none.
 * **The warnings about a Core Data model** are the ones about inverse relationships, delete rules and
   value transformers. Xcode has more, for example about a name that `NSObject` has too. Paron also has
   two of its own: about the text of a default value that nothing uses, and about the version hash in
