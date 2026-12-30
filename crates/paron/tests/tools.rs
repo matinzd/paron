@@ -258,3 +258,47 @@ fn plist_buddy_answers_as_the_one_of_a_mac() {
         wrong.join("\n")
     );
 }
+
+/// `scripts/record-genstrings.sh` makes the results with the program of a Mac.
+#[test]
+fn genstrings_finds_the_texts_that_the_one_of_a_mac_finds() {
+    let (tools, work) = tools("genstrings");
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/genstrings");
+    let read = |name: &str| fs::read_to_string(fixtures.join(name)).unwrap();
+    let mut found = String::new();
+    for line in read("commands.txt").lines() {
+        fs::remove_dir_all(&work).unwrap();
+        fs::create_dir(&work).unwrap();
+        for file in fs::read_dir(&fixtures).unwrap() {
+            let file = file.unwrap();
+            fs::copy(file.path(), work.join(file.file_name())).unwrap();
+        }
+        let mut genstrings = Command::new(tools.join("genstrings"));
+        genstrings.current_dir(&work).args(line.split(' '));
+        let output = genstrings.output().unwrap();
+        found += &format!("### {line}\n");
+        found += &String::from_utf8_lossy(&output.stderr);
+        found += &format!("exit {}\n", output.status.code().unwrap());
+        let files = fs::read_dir(&work).unwrap().map(|it| it.unwrap().path());
+        let mut files: Vec<_> = files
+            .filter(|it| it.extension().is_some_and(|it| it == "strings"))
+            .collect();
+        files.sort();
+        for file in files {
+            let bytes = fs::read(&file).unwrap();
+            let is_big_endian = bytes.starts_with(&[0xfe, 0xff]);
+            let units = bytes[2..].chunks(2).map(|it| match is_big_endian {
+                true => u16::from_be_bytes(it.try_into().unwrap()),
+                false => u16::from_le_bytes(it.try_into().unwrap()),
+            });
+            let text = String::from_utf16(&units.collect::<Vec<_>>()).unwrap();
+            let name = file.file_name().unwrap().to_str().unwrap();
+            found += &format!("== {name} {:02x}{:02x}\n{text}", bytes[0], bytes[1]);
+        }
+    }
+    let expected = read("results.txt");
+    for (found, expected) in found.split("### ").zip(expected.split("### ")) {
+        assert_eq!(found, expected);
+    }
+    assert_eq!(found.len(), expected.len());
+}

@@ -1,0 +1,13 @@
+define void @_Z4passv() #0 {
+declare void @_Z4take7Changed(ptr) #1
+declare void @_Z7changedv(ptr dead_on_unwind writable sret(%struct.Changed) align 8) #1
+declare void @_Z4take5Moved(i64) #1
+declare i32 @_Z5movedv() #1
+define weak_odr void @_Z5largeIiEvT_(i32 %0) #2 {
+define weak_odr void @_Z8requiredIiEvT_(i32 %0) #2 {
+define weak_odr void @_Z11constrainedIiEvT_(i32 %0) #2 {
+define weak_odr void @_Z6nestedI5OuterEvNT_6Middle5InnerENS1_6Middle5OtherENS1_6Middle5Inner4LastE() #2 {
+define weak_odr void @_Z2atIXadL_Z7numbersEEEvv() #2 {
+define weak_odr void @_Z5valueIlLl3EEvv() #2 {
+define weak_odr void @_Z7alignedIiEvPAatT__c(ptr %0) #2 {
+define weak_odr void @_Z7deducedIiEDaT_S1_(i32 %0, i32 %1) #2 {

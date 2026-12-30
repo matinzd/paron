@@ -22,6 +22,7 @@ use crate::ios::IosSdk;
 use crate::settings::{ResolvedSettings, Scope};
 use crate::sign::{SignOptions, SigningIdentity};
 use crate::standin::signing;
+use crate::swift::cxx::ABI;
 use crate::swift::{BuildTarget, Toolchain};
 
 pub use check::{Report, examine, other_system, sdk_name};
@@ -504,6 +505,10 @@ fn settings(command_line: &Settings, caches: &Path) -> Settings {
             add_words(&mut settings, name, words);
         }
     }
+    for name in ["OTHER_CFLAGS", "OTHER_CPLUSPLUSFLAGS"] {
+        add_words(&mut settings, name, [ABI]);
+    }
+    add_words(&mut settings, "OTHER_SWIFT_FLAGS", ["-Xcc", ABI]);
     settings
 }
 
@@ -1194,7 +1199,8 @@ mod tests {
         assert_eq!(settings["OTHER_LDFLAGS"], r"-lz /a\ b/c.a");
         assert_eq!(
             settings["OTHER_SWIFT_FLAGS"],
-            "$(inherited) -module-cache-path /cache/modules/implicit -x"
+            "$(inherited) -module-cache-path /cache/modules/implicit \
+             -Xcc -fclang-abi-compat=4.0 -x"
         );
         assert_eq!(settings["TOOLCHAINS"], "paron.tools mine $(inherited)");
         assert_eq!(settings["MODULE_CACHE_DIR"], "/cache/modules/implicit");
@@ -1203,7 +1209,8 @@ mod tests {
             assert_eq!(
                 settings[name],
                 "$(inherited) --start-no-unused-arguments \
-                 -fmodules-cache-path=/cache/modules/implicit --end-no-unused-arguments"
+                 -fmodules-cache-path=/cache/modules/implicit --end-no-unused-arguments \
+                 -fclang-abi-compat=4.0"
             );
         }
     }

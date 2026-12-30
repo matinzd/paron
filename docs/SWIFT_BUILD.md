@@ -31,7 +31,7 @@ apps for the simulator, with `paron` in the place of the tools of Xcode:
 | `HelloSwiftUI` | SwiftUI and macros | Runs |
 | `HelloAssets` | Objective-C, a catalogue and translations | Runs |
 | `HelloCoreData` | A Core Data model with two versions, and a store that moves from one to the other | Runs |
-| `HelloCxx` | Swift that calls C++, with its text and a container, and C++ that calls Swift. A library for distribution can have types of C++ in its interface. On Linux, `paron` does not see a `-cxx-interoperability-mode` that is only in a configuration file (`.xcconfig`), and such a library stops the build | Runs |
+| `HelloCxx` | Swift that calls C++, with its text and a container, and C++ that calls Swift. Both also call a C++ library that Xcode compiled. A library for distribution can have types of C++ in its interface. On Linux, `paron` does not see a `-cxx-interoperability-mode` that is only in a configuration file (`.xcconfig`), and such a library stops the build | Runs |
 | `HelloResources` | The names of images, colours and texts in Swift, plurals, and an app icon of one large picture | Runs |
 | `HelloRealistic` | Configuration files, a static library | Runs |
 | `SwiftBuild/TwoProjects` | A workspace: an app, and a framework from another project | Runs |
@@ -344,7 +344,7 @@ simulator, and also build for a device, where Apple's `codesign --verify --deep 
 | One with [GoogleAppMeasurement](https://github.com/google/GoogleAppMeasurement) 13.2.0, a part of Firebase | Three static frameworks in Objective-C, from the network |
 
 * **Signatures.** In many XCFrameworks, the code for a device has no signature. `paron` adds one,
-  as `codesign` does. Code with a part for a 32-bit iPhone and no signature stops the build.
+  as `codesign` does, also to the part for a 32-bit iPhone in an older one.
 * **`unzip`.** The package manager needs it for a zip. On Ubuntu, `apt install unzip` has it. Without
   it, the build stops and names it.
 * **Letter case.** Code can write `<openssl/ssl.h>` for a header of `OpenSSL.framework`, because a Mac
@@ -524,6 +524,11 @@ The next build goes on where that one stopped, so `paron` starts it once more, w
   `Build/Intermediates.noindex/Paron.build`, adds the settings that Linux needs, starts Swift Build
   and prints its messages. The comments in
   [`swift_build/mod.rs`](../crates/paron/src/swift_build/mod.rs) say why each setting is needed.
+* The open clang follows its newest rules for the names of C++ functions and for where they get their
+  arguments. Apple's clang still has the rules of clang 4, so a C++ library from Xcode would not link,
+  or would crash the app. `paron` gives clang, and the clang inside the Swift compiler, the option
+  `-fclang-abi-compat=4.0`, which makes both the same. `scripts/record-cxx-abi.sh` writes what Apple's
+  clang makes of `fixtures/CxxAbi`, and a test compares it.
 * Swift Build finds an SDK in a folder `iPhoneOS.platform`, as in Xcode. `paron` makes that folder
   in `~/.cache/paron/swift-build`, with a link to the SDK.
 
@@ -540,6 +545,7 @@ The next build goes on where that one stopped, so `paron` starts it once more, w
 | `xcodebuild` | Does what `paron xcodebuild` does, for scripts that make an XCFramework or build a package. `-version` prints the Xcode that the SDK comes from, which the scripts of React Native read |
 | `command` | Starts or finds a program as the shell does. On a Mac it is also a program, and `pod install` of React Native calls it |
 | `PlistBuddy` | Reads and changes a property list, for the scripts of a project. `scripts/record-plist-buddy.sh` writes what Apple's program answers to the commands in `fixtures/PlistBuddy`, and a test compares it. `Print` has the keys of a dictionary in alphabetical order, and a date in UTC. `Set` and `Add` stop at a date. `ls` and `cd`, which the help of Apple's program does not name, are not there |
+| `genstrings` | Writes the `.strings` files for the texts that a program looks up. `scripts/record-genstrings.sh` writes what Apple's program makes of the sources in `fixtures/genstrings`, and a test compares it. Two keys that differ only in capital letters have a fixed order here, and a quote in a `value:` with several lines gets its backslash, which Apple's program forgets. It does not take `-SwiftUI`, `-a`, `-d`, `-encoding` and `-macRoman`, and stops there |
 | `ditto` | Copies a file or a folder, and makes the folders for it, for the scripts of a project. It takes no option |
 | `exutil` | Writes the extension point that an extension of ExtensionKit is for, and the ones that an app has for others, from what the Swift compiler knows of the code. A mistake has the message of Apple's tool. `scripts/record-extension-points.sh` writes what Apple's tool makes of the code in `fixtures/ExtensionPoints`, and a test compares it. Two things are different on purpose. `generate-appextension-plist` stops at a file that it cannot read, where Apple's writes an empty list. With a mistake in each of two files, only the first one is shown |
 | `copypng` | Copies the picture. iOS also reads one that is not made smaller |
