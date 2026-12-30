@@ -54,19 +54,18 @@ pub fn document(path: &Path) -> PathBuf {
     })
 }
 
-/// The directory that holds the `.xcodeproj` a document is in. The project's own paths are relative
-/// to it.
+/// The directory that holds the `.xcodeproj` or the `.xcworkspace` a document is in. The paths in
+/// the document are relative to it.
 pub fn base_dir(document: &Path) -> PathBuf {
-    let folder = document.parent().unwrap_or(Path::new(""));
-    let folder = match folder.extension().is_some_and(|it| it == "xcodeproj") {
-        true => folder.parent().unwrap_or(folder),
-        false => folder,
+    let is_folder = |it: &&Path| {
+        let extension = it.extension().and_then(|it| it.to_str());
+        !matches!(extension, Some("xcodeproj" | "xcworkspace"))
     };
+    let mut folders = document.ancestors().skip(1);
     // The parent of `App.xcodeproj` has no name.
-    let folder = match folder.as_os_str().is_empty() {
-        true => Path::new("."),
-        false => folder,
-    };
+    let folder = folders.find(is_folder);
+    let folder = folder.filter(|it| !it.as_os_str().is_empty());
+    let folder = folder.unwrap_or(Path::new("."));
     real(folder).unwrap_or_else(|_| folder.to_path_buf())
 }
 

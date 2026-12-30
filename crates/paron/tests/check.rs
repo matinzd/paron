@@ -271,6 +271,25 @@ fn a_workspace_is_checked_by_its_scheme() {
     let (code, report, errors) = check(&["-workspace", workspace, "-scheme", "HelloPods"]);
     assert_eq!((code, errors.as_str()), (Some(0), ""), "{report}");
     assert!(report.starts_with("HelloPods ("), "{report}");
+
+    // The names in the report start at the folder of the workspace.
+    let folder = temporary("workspace");
+    std::fs::create_dir(folder.join("Inside")).unwrap();
+    project(
+        &folder.join("Inside"),
+        &[("Main.storyboard", STORYBOARD)],
+        "",
+    );
+    let workspace = folder.join("W.xcworkspace");
+    std::fs::create_dir(&workspace).unwrap();
+    let contents = "<Workspace><FileRef location = \"group:Inside/App.xcodeproj\"/></Workspace>";
+    std::fs::write(workspace.join("contents.xcworkspacedata"), contents).unwrap();
+    let (_, report, errors) = check(&["-workspace", workspace.to_str().unwrap(), "-scheme", "App"]);
+    let stops = items(&report, STOPS);
+    let is_short = |it: &&str| it.starts_with("Inside/Main.storyboard: ");
+    assert_eq!(stops.len(), 3, "{report}{errors}");
+    assert!(stops.iter().all(is_short), "{report}");
+    std::fs::remove_dir_all(&folder).unwrap();
 }
 
 /// It is enough that one target of the scheme is signed.
@@ -389,6 +408,7 @@ fn a_project_behind_a_symbolic_link_starts_from_its_real_folder() {
         project.clone(),
         folder.join("Link").join(name),
         folder.join("Links").join(name),
+        folder.join("Links").join(name).join(""),
     ] {
         let (_, report, _) = check(&["-project", path.to_str().unwrap(), "-target", "App"]);
         let stops = items(&report, STOPS);
