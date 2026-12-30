@@ -13,6 +13,8 @@ let package = Package(
         .binaryTarget(name: "Cells", path: "Cells.xcframework"),
         .binaryTarget(name: "Gears", path: "Gears.xcframework"),
         .binaryTarget(name: "Spring", path: "Spring.xcframework.zip"),
-        .target(name: "Wrap", dependencies: ["Cells", "Gears", "Spring"]),
+        // The code of this target has the name of the framework in other letters.
+        .target(name: "Turns", dependencies: ["Motor"]),
+        .target(name: "Wrap", dependencies: ["Cells", "Gears", "Spring", "Turns"]),
     ]
 )

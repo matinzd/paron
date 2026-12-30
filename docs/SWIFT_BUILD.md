@@ -347,6 +347,10 @@ simulator, and also build for a device, where Apple's `codesign --verify --deep 
   as `codesign` does, also to the part for a 32-bit iPhone in an older one.
 * **`unzip`.** The package manager needs it for a zip. On Ubuntu, `apt install unzip` has it. Without
   it, the build stops and names it.
+* **Letter case.** Code can write `<openssl/ssl.h>` for a header of `OpenSSL.framework`, because a Mac
+  finds the folder in any case. On Linux, clang gets a list of the frameworks of the project and its
+  packages that it reads without the case (`-ivfsoverlay`). It also has the search paths of the
+  targets, where CocoaPods puts the frameworks of the pods.
 * **Errors.** A wrong checksum stops the build, and so does an XCFramework without a part for the
   platform, with the message of Xcode.
 
