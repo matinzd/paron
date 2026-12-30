@@ -674,8 +674,7 @@ impl Compiler<'_> {
         let mut entries = Vec::new();
         for json in list(contents, key) {
             // An empty well, or a file Xcode found no place for.
-            let Some(file) = text(json, "filename").filter(|_| json.get("unassigned").is_none())
-            else {
+            let Some(file) = text(json, "filename").filter(|_| !is_unassigned(json)) else {
                 continue;
             };
             let Some(idiom) = idiom(json) else {
@@ -984,7 +983,9 @@ impl Compiler<'_> {
         entries.retain_mut(|entry| {
             let file = entry.file;
             let looks = icon_appearance(entry.json);
-            let special = looks.err().or_else(|| special_key(entry.json));
+            let has_direction = direction(entry.json) != Direction::Any;
+            let special = (looks.err().or_else(|| special_key(entry.json)))
+                .or_else(|| has_direction.then_some("language-direction"));
             if let Some(case) = special {
                 self.warn(
                     set,
@@ -1671,6 +1672,11 @@ fn without_appearance<'a, 'b>(entries: &'a [Entry<'b>]) -> impl Iterator<Item = 
         .filter(|entry| entry.variant.appearance == Appearance::Any)
 }
 
+/// Whether Xcode found no place for the file of an entry.
+pub(super) fn is_unassigned(json: &Json) -> bool {
+    json.get("unassigned") == Some(&Json::Bool(true))
+}
+
 /// The direction of the language that an entry is for.
 fn direction(json: &Json) -> Direction {
     match text(json, "language-direction") {
@@ -1683,10 +1689,15 @@ fn direction(json: &Json) -> Direction {
 /// Give the entries of a set, by `key`, their directions. Returns whether all are for the same
 /// one, and then the system turns them around for the other one.
 ///
-/// As with `actool`, an entry without a file counts too, and beside an entry without a direction
-/// all the others are for any direction.
+/// As with `actool`, an entry without a file or for a Mac or a watch counts too, and beside an entry
+/// without a direction all the others are for any direction.
 fn set_directions(entries: &mut [Entry<'_>], contents: &Json, key: &str) -> bool {
-    let directions: BTreeSet<Direction> = list(contents, key).map(direction).collect();
+    const DEVICES: [&str; 6] = ["universal", "iphone", "ipad", "car", "mac", "watch"];
+    let directions: BTreeSet<Direction> = list(contents, key)
+        .filter(|json| text(json, "idiom").is_some_and(|it| DEVICES.contains(&it)))
+        .filter(|json| !is_unassigned(json) && special_key(json) != Some("language-direction"))
+        .map(direction)
+        .collect();
     if directions.contains(&Direction::Any) {
         return false;
     }
@@ -2394,7 +2405,9 @@ mod tests {
         // `actool` too, which takes one of the two images by chance when both are for one case.
         type Case<'a> = (Vec<String>, &'a [(&'a str, [u16; 2], u32)], &'a [&'a str]);
         let same_case = "Arrow.imageset: b.png is for the same case as another image: left out";
-        let cases: [Case; 9] = [
+        let unassigned = r#","unassigned":true"#;
+        let other = |device: &str| format!(r#"{{"idiom":"{device}","scale":"2x"}}"#);
+        let cases: [Case; 13] = [
             (
                 vec![entry("a.png", left), entry("b.png", right)],
                 &[("a.png", [0, 5], 16), ("b.png", [0, 4], 16)],
@@ -2420,6 +2433,31 @@ mod tests {
                     entry("b.png", &format!("{right}{dark}")),
                 ],
                 &[("a.png", [0, 5], 16), ("b.png", [1, 4], 16)],
+                &[],
+            ),
+            // So does one for a Mac, but not one that Xcode found no place for, or for a television.
+            (
+                vec![entry("a.png", left), other("mac")],
+                &[("a.png", [0, 0], 16)],
+                &[],
+            ),
+            (
+                vec![entry("a.png", left), other("tv")],
+                &[("a.png", [0, 5], 80)],
+                &[],
+            ),
+            (
+                vec![entry("a.png", left), entry("b.png", unassigned)],
+                &[("a.png", [0, 5], 80)],
+                &[],
+            ),
+            (
+                vec![
+                    entry("a.png", left),
+                    entry("b.png", right),
+                    entry("c.png", unassigned),
+                ],
+                &[("a.png", [0, 5], 16), ("b.png", [0, 4], 16)],
                 &[],
             ),
             // Beside one for any direction, the direction does not count.
@@ -2474,6 +2512,13 @@ mod tests {
             contents,
             &files,
         );
+        let plain = r#"{"images":[{"filename":"c.png","idiom":"universal","scale":"2x"}]}"#;
+        add(
+            &catalog,
+            "Sprites.spriteatlas/Plain.imageset",
+            plain,
+            &["c.png"],
+        );
         let compiled = compile_one(&catalog, Options::default());
         assert_eq!(compiled.warnings, Vec::<String>::new());
         let mut found: Vec<_> = keyed_renditions(&compiled)
@@ -2486,11 +2531,26 @@ mod tests {
             ("ZZZZExplicitlyPackedAsset-2.0.0-gamut0", 0),
             ("a.png", 5),
             ("b.png", 4),
+            ("c.png", 0),
         ];
         assert_eq!(
             found,
             expected.map(|(name, direction)| (name.to_string(), direction))
         );
+        // The picture lists its images as `actool` does, by direction and then by name.
+        let keys: [&[u16]; 3] = [
+            &[1, 85, 2, 181, 12, 2, 17, 2, 0, 0],
+            &[1, 85, 2, 181, 4, 4, 12, 2, 17, 1, 0, 0],
+            &[1, 85, 2, 181, 4, 5, 12, 2, 17, 1, 0, 0],
+        ];
+        let mut list = [3, 0].map(u32::to_le_bytes).concat();
+        for key in keys {
+            let numbers = [0, 0, 0, 0, 0, 0, 1.0f32.to_bits(), key.len() as u32 * 2];
+            list.extend(numbers.iter().flat_map(|it| it.to_le_bytes()));
+            list.extend(key.iter().flat_map(|it| it.to_le_bytes()));
+        }
+        let car = compiled.car.as_deref().unwrap();
+        assert!(car.windows(list.len()).any(|it| it == list));
     }
 
     #[test]
@@ -2514,10 +2574,12 @@ mod tests {
 
     #[test]
     fn symbol_sets_compile_by_device_appearance_and_direction() {
-        let entry = |file: &str, more: &str| format!(r#"{{"filename":"{file}"{more}}}"#);
+        let entry_for = |device: &str, file: &str, more: &str| {
+            format!(r#"{{"filename":"{file}","idiom":"{device}"{more}}}"#)
+        };
+        let entry = |file: &str, more: &str| entry_for("universal", file, more);
         let left = r#","language-direction":"left-to-right""#;
         let right = r#","language-direction":"right-to-left""#;
-        let pad = r#","idiom":"ipad""#;
         let dark = r#","appearances":[{"appearance":"luminosity","value":"dark"}]"#;
         let compile = |entries: &[String]| {
             let catalog = catalog("symbols");
@@ -2545,7 +2607,7 @@ mod tests {
             ),
             // Beside one for any direction, the direction does not count.
             (
-                [entry("a.svg", ""), entry("b.svg", &format!("{left}{pad}"))],
+                [entry("a.svg", ""), entry_for("ipad", "b.svg", left)],
                 [([0, 0, 0], 4), ([2, 0, 0], 4)],
             ),
         ] {

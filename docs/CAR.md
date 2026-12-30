@@ -298,12 +298,14 @@ the form that `paron` always writes. The system then draws each size itself.
 An image or a symbol with `language-direction` has the direction in its key. When all the entries of a set
 have the same one, the system turns the drawing around for the other direction, which is the flag `64` in
 each rendition, also in the one with the file of a vector. When one entry has no direction, the directions of
-the whole set do not count. An entry without a file counts here too, and so does one for another device or
-appearance. Two images can then be for the same case, and `actool` takes one of them by chance.
-`paron` takes the one without a direction. Two symbols for one case stop the build in both. For a colour,
-the direction never counts.
+the whole set do not count. This can be an entry without a file, or one for a watch or a Mac. An entry for a
+television or the Vision Pro, and one with `unassigned`, decide nothing. Two images can then be for the same
+case, and `actool` takes one of them by chance. `paron` takes the one without a direction, if it has a file.
+Two symbols with different directions stop the build then, in both. For a colour, the direction never counts.
 
-In a sprite atlas, the images for both directions are in the same picture, whose key has no direction.
+In a sprite atlas, the images for both directions are in the same picture, whose key has no direction. Its
+list of images has the keys with their directions, after the part, and it is in the order of the direction
+and then of the identifier.
 
 ## Rewriting an archive
 

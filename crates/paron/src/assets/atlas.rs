@@ -44,7 +44,7 @@ pub fn compile(
     }
     for (variant, mut sprites) in groups {
         // `actool` lists them in this order too.
-        sprites.sort_by_key(|sprite| (identifiers[sprite.name.as_str()], sprite.variant));
+        sprites.sort_by_key(|sprite| (sprite.variant.direction, identifiers[sprite.name.as_str()]));
         for (page, (bitmap, places)) in (0..).zip(draw(&sprites)) {
             let atlas = Variant {
                 part: Part::Atlas,

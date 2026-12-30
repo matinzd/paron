@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::assets::catalog::{Set, contents, list, set_of, text};
+use crate::assets::catalog::{Set, contents, is_unassigned, list, set_of, text};
 use crate::formats::json::Json;
 use crate::formats::plist::{Plist, PlistDict};
 use crate::formats::swift_text;
@@ -176,7 +176,7 @@ fn idioms<'a>(set: &Path, kind: Kind, contents: &'a Json) -> BTreeSet<&'a str> {
 }
 
 fn has_file(set: &Path, entry: &Json) -> bool {
-    let file = text(entry, "filename").filter(|_| entry.get("unassigned").is_none());
+    let file = text(entry, "filename").filter(|_| !is_unassigned(entry));
     file.is_some_and(|file| !file.contains('/') && set.join(file).is_file())
 }
 
