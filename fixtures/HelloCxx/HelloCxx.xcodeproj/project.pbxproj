@@ -6,8 +6,13 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		5C00000000000000000000B1 /* Letters.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5C00000000000000000000F2 /* Letters.xcframework */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		5C00000000000000000000F1 /* HelloCxx.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HelloCxx.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5C00000000000000000000F2 /* Letters.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = Letters.xcframework; path = Letters/Letters.xcframework; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -18,11 +23,23 @@
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
+/* Begin PBXFrameworksBuildPhase section */
+		5C0000000000000000000082 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5C00000000000000000000B1 /* Letters.xcframework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
 /* Begin PBXGroup section */
 		5C0000000000000000000061 = {
 			isa = PBXGroup;
 			children = (
 				5C00000000000000000000D1 /* HelloCxx */,
+				5C00000000000000000000F2 /* Letters.xcframework */,
 				5C0000000000000000000062 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -43,6 +60,7 @@
 			buildConfigurationList = 5C0000000000000000000092 /* Build configuration list for PBXNativeTarget "HelloCxx" */;
 			buildPhases = (
 				5C0000000000000000000081 /* Sources */,
+				5C0000000000000000000082 /* Frameworks */,
 			);
 			buildRules = (
 			);

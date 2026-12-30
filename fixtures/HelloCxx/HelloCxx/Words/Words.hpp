@@ -11,3 +11,4 @@ public:
 };
 
 std::string joined(const Sentence &sentence);
+int countLetters(const Sentence &sentence);

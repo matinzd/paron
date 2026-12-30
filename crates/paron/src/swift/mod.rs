@@ -188,6 +188,7 @@ impl Identity {
             text += source;
         }
         text += BRIDGING;
+        text += cxx::ABI;
         let hash = crate::sign::sha256(text.as_bytes());
         hash[..8].iter().map(|byte| format!("{byte:02x}")).collect()
     }
