@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use crate::accents::decomposed;
 use crate::filetype;
 use crate::formats::plist::{Plist, PlistDict, PlistError};
-use crate::settings::{Assignments, ResolvedSettings, Scope, on_disk};
+use crate::settings::{Assignments, ResolvedSettings, Scope, on_disk, standardized};
 
 /// A parsed pbxproj document.
 #[derive(Debug, Clone)]
@@ -91,12 +91,15 @@ struct GroupPaths<'a> {
 
 impl GroupPaths<'_> {
     /// Where `object` is, given the directory of the group that holds it.
+    ///
+    /// `Link/../a.m` is `a.m`, as in Xcode, also when `Link` is a symbolic link to a folder in another place.
     fn locate(&self, object: &PbxObject, group_dir: &Path, path: &str) -> PathBuf {
-        match object.string("sourceTree").as_deref() {
+        let path = match object.string("sourceTree").as_deref() {
             Some("<absolute>") => PathBuf::from(path),
             Some("SOURCE_ROOT") => self.base_dir.join(path),
             _ => group_dir.join(path),
-        }
+        };
+        PathBuf::from(standardized(&path.to_string_lossy()))
     }
 }
 
@@ -235,7 +238,7 @@ impl PbxProject {
     /// Resolve every file reference in the project's group tree to an absolute
     /// path, starting from the project's `mainGroup`.
     ///
-    /// The paths are as the project writes them, because Xcode compares those with the
+    /// The names are as the project writes them, because Xcode compares those with the
     /// settings that leave files out. Use [`on_disk`] before you read a file.
     pub(crate) fn resolve_all_file_paths(&self, base_dir: &Path) -> BTreeMap<String, PathBuf> {
         let mut paths = GroupPaths {
@@ -733,6 +736,33 @@ mod resolver_coverage {
         };
         let settings = project.resolve_settings_in("App", "Debug", &scope);
         assert_eq!(settings.expect("resolves").text("FROM_FILE"), "1");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_path_through_a_symbolic_link_goes_back_to_the_folder_of_the_link() {
+        // Measured with Xcode 27.2. CocoaPods writes such groups for a package in a workspace of yarn.
+        let dir = temp_dir("through-link");
+        std::fs::create_dir_all(dir.join("Elsewhere/Package")).unwrap();
+        std::os::unix::fs::symlink("Elsewhere/Package", dir.join("Link")).unwrap();
+        std::fs::write(dir.join("App.xcconfig"), "FROM = project\n").unwrap();
+        std::fs::write(dir.join("Elsewhere/App.xcconfig"), "FROM = elsewhere\n").unwrap();
+        let project = app(
+            "buildConfigurationList = L1;",
+            "G1 = {isa = PBXGroup; children = (G2); sourceTree = \"<group>\"; };
+             G2 = {isa = PBXGroup; children = (F1); path = Link; sourceTree = \"<group>\"; };
+             F1 = {isa = PBXFileReference; path = \"../App.xcconfig\"; sourceTree = \"<group>\"; };
+             A1 = {isa = PBXProject; mainGroup = G1; targets = (T1); buildConfigurationList = L1; };
+             L1 = {isa = XCConfigurationList; buildConfigurations = (C1); };
+             C1 = {isa = XCBuildConfiguration; name = Debug; buildSettings = { };
+                baseConfigurationReference = F1; };",
+        );
+        let scope = Scope {
+            project_dir: dir.clone(),
+            ..Scope::default()
+        };
+        let settings = project.resolve_settings_in("App", "Debug", &scope);
+        assert_eq!(settings.expect("resolves").text("FROM"), "project");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
