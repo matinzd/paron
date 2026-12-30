@@ -106,4 +106,21 @@ mod tests {
         write(&folder).unwrap();
         assert_eq!(fs::read(folder.join(place)).unwrap(), bytes);
     }
+
+    /// `scripts/update-swift-libraries.sh` copies each library that a toolchain has.
+    #[test]
+    fn each_library_in_the_folder_is_in_the_list() {
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/swift/compatibility");
+        for platform in ["iphoneos", "iphonesimulator"] {
+            let files = fs::read_dir(folder.join(platform)).unwrap();
+            let names: Vec<String> = files
+                .map(|file| file.unwrap().file_name().into_string().unwrap())
+                .collect();
+            assert_eq!(names.len() * 2, LIBRARIES.len());
+            for name in names {
+                let end = format!("/{platform}/{name}");
+                assert!(LIBRARIES.iter().any(|(it, _)| it.ends_with(&end)), "{end}");
+            }
+        }
+    }
 }
