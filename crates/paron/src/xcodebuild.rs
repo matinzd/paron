@@ -516,27 +516,14 @@ fn is_for_action(invocation: &Invocation, entry: &crate::scheme::BuildEntry) -> 
     }
 }
 
-/// Pick the target: `-target`, else the target a scheme builds, else the
-/// project's single target. A scheme's name need not match its target's.
+/// The target when no file of a scheme says it: `-target`, else the one with the name of the scheme,
+/// else the project's single target.
 fn resolve_target(project: &PbxProject, invocation: &Invocation) -> Result<String, String> {
-    let from_scheme = invocation.scheme().and_then(|scheme| {
-        scheme
-            .build_entries
-            .iter()
-            .find(|entry| is_for_action(invocation, entry))
-            .or_else(|| scheme.build_entries.first())
-            .and_then(|entry| {
-                let found = entry.target.find(project);
-                let name = found.and_then(|it| it.string("name"));
-                name.or_else(|| entry.target.name.clone())
-            })
-    });
-    let requested = invocation
+    match invocation
         .target
         .as_deref()
-        .or(from_scheme.as_deref())
-        .or(invocation.scheme.as_deref());
-    match requested {
+        .or(invocation.scheme.as_deref())
+    {
         Some(name) => {
             let known = project
                 .targets()
@@ -771,13 +758,19 @@ pub fn run(args: &[String]) -> i32 {
     }
 }
 
-/// The target of the invocation, and the settings of its build.
+/// The first target of the invocation that is in its project, and the settings of its build.
 fn settings_to_show(
     project: &PbxProject,
     invocation: &Invocation,
 ) -> Result<(String, ResolvedSettings), Failure> {
-    let target = resolve_target(project, invocation);
-    let target = target.map_err(|message| Failure(message, EXIT_FAILED))?;
+    let targets = targets_of(project, invocation)?;
+    let folder = invocation.project_folder().canonicalize().ok();
+    let own = targets.iter().find(|it| it.0.canonicalize().ok() == folder);
+    let Some((_, target)) = own else {
+        let message = "the targets of the scheme are in other projects";
+        return Err(Failure(message.to_string(), EXIT_FAILED));
+    };
+    let target = target.clone();
     let (settings, _) = settings_of_target(project, invocation, &target, false)?;
     Ok((target, settings))
 }
@@ -1811,9 +1804,6 @@ mod tests {
         )
         .unwrap();
         assert_eq!(targets("build"), ["App", "Tool"]);
-        let invocation = parse(&args(&["-project", project, "-scheme", "All"])).unwrap();
-        let (read, _) = crate::xcproj::open(&folder.join("App.xcodeproj")).unwrap();
-        assert_eq!(resolve_target(&read, &invocation).unwrap(), "App");
 
         let gone = entry(
             "BlueprintIdentifier=\"T3\" BlueprintName=\"Gone\"",

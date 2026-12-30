@@ -418,6 +418,39 @@ fn the_settings_are_only_those_of_a_build_for_ios() {
     assert!(error.contains("only for iOS"), "{error}");
 }
 
+/// The target and the message are the ones of Xcode 27.2.
+#[test]
+fn the_settings_are_of_the_first_target_of_the_scheme_that_is_there() {
+    let folder = std::env::temp_dir().join(format!("paron_first_{}", std::process::id()));
+    let project = folder.join("HelloiOS.xcodeproj");
+    let schemes = project.join("xcshareddata/xcschemes");
+    std::fs::create_dir_all(&schemes).expect("a folder");
+    let from = fixtures().join("HelloiOS/HelloiOS.xcodeproj/project.pbxproj");
+    std::fs::copy(from, project.join("project.pbxproj")).expect("a project");
+    let entry = |identifier: &str| {
+        format!(
+            "<BuildActionEntry><BuildableReference BlueprintIdentifier = \"{identifier}\" \
+             ReferencedContainer = \"container:HelloiOS.xcodeproj\"/></BuildActionEntry>"
+        )
+    };
+    let gone = entry("000000000000000000000000");
+    let app = entry("6BFD88639D005F6C34CDE519");
+    // The second scheme has the name of the target.
+    for (name, entries) in [("Shared", format!("{gone}{app}")), ("HelloiOS", gone)] {
+        let text = format!("<Scheme>{entries}</Scheme>");
+        std::fs::write(schemes.join(format!("{name}.xcscheme")), text).expect("a scheme");
+    }
+    let (code, text, error) = own_settings(&project, &["-scheme", "Shared"]);
+    assert_eq!(code, Some(0), "{error}");
+    let first = "Build settings for action build and target HelloiOS:";
+    assert!(text.starts_with(first), "{text}");
+    let (code, text, error) = own_settings(&project, &["-scheme", "HelloiOS"]);
+    assert_eq!((code, text.as_str()), (Some(66), ""));
+    let expected = "Scheme HelloiOS is not currently configured for the build action.";
+    assert!(error.contains(expected), "{error}");
+    std::fs::remove_dir_all(folder).unwrap();
+}
+
 #[cfg(target_os = "macos")]
 #[test]
 fn the_settings_from_xcode_come_without_a_word_on_signing() {
