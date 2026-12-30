@@ -12,7 +12,7 @@ An iPhone only installs an app that is signed with a certificate, and with a pro
 | `chain.pem` | The certificates of Apple that issued yours |
 | `app.mobileprovision` | The provisioning profile |
 
-Signing uses `openssl`.
+Signing uses `openssl`. `paron doctor` says if it is missing. Paron gives it the password in a way that other users of the computer cannot see. Before a build, Paron opens the certificate, so a wrong password stops the build at its start.
 
 Make `chain.pem` from the [certificates that Apple publishes](https://www.apple.com/certificateauthority/). `G3` issues the ones for development and for the App Store:
 

@@ -1215,7 +1215,8 @@ fn openssl(folder: &Path, args: &[&str]) {
     assert!(output.status.success(), "{args:?}: {output:?}");
 }
 
-/// Make a certificate and a profile that only this test trusts, and return their options, for a
+/// Make a certificate and a profile that only this test trusts. No text in Paron has the words of the
+/// password, because a test looks for them in all files of a build. Return their options, for a
 /// command that starts in `folder`.
 fn identity(folder: &Path) -> [&'static str; 4] {
     std::fs::create_dir_all(folder).unwrap();
@@ -1235,7 +1236,7 @@ fn identity(folder: &Path) -> [&'static str; 4] {
         folder,
         &[
             &["pkcs12", "-export", "-in", "cert.pem", "-out", "me.p12"][..],
-            &["-passout", "pass:the password"],
+            &["-passout", "pass:open sesame"],
             &pair,
         ]
         .concat(),
@@ -1262,7 +1263,7 @@ fn identity(folder: &Path) -> [&'static str; 4] {
     );
     [
         "--identity",
-        "me.p12:the password",
+        "me.p12:open sesame",
         "--profile",
         "me.mobileprovision",
     ]
@@ -1423,12 +1424,12 @@ fn an_archive_has_an_extension_with_its_own_entitlements() {
     assert!(out.join("App.ipa").is_file());
 
     // No file of the build has the password, and it is not in the messages.
-    assert!(!text.contains("the password") && !errors.contains("the password"));
+    assert!(!text.contains("open sesame") && !errors.contains("open sesame"));
     let mut made = BTreeSet::new();
     files(&out.join("made"), &out.join("made"), &mut made);
     for file in made {
         let data = std::fs::read(out.join("made").join(&file)).unwrap_or_default();
-        let found = data.windows(12).any(|it| it == b"the password");
+        let found = data.windows(11).any(|it| it == b"open sesame");
         assert!(!found, "{}", file.display());
     }
     std::fs::remove_dir_all(&out).unwrap();
