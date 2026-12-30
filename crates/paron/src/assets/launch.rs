@@ -3,7 +3,7 @@
 //! Each picture has one of a few fixed places, and becomes a file beside `Assets.car` that the
 //! `Info.plist` names. The rules are from the output of `actool` 27.2.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use crate::assets::catalog::{contents, is_unassigned, list, pixels, text};
@@ -172,10 +172,13 @@ pub(super) fn compile(set: &Path, options: Options<'_>) -> Result<Compiled, Stri
     let contents = contents(set)?;
     let name = options.name;
     let mut used = [false; PLACES.len()];
-    let mut has_wrong_size = false;
+    let mut taken = BTreeSet::new();
+    // A picture that is there, but not for this app.
+    let mut has_other = false;
     let mut images: Vec<&Json> = list(&contents, "images").collect();
-    // The last one of a place counts, and one for the full screen before one without the bar.
-    images.sort_by_key(|it| is_full_screen(it));
+    // One for the full screen replaces one without the bar. Of two for the same place, the name of
+    // the file decides, also when the first one cannot be used.
+    images.sort_by_key(|it| (is_full_screen(it), text(it, "filename")));
     for image in images {
         let Some(file) = text(image, "filename") else {
             continue;
@@ -192,18 +195,26 @@ pub(super) fn compile(set: &Path, options: Options<'_>) -> Result<Compiled, Stri
             out.warnings.push(message);
             continue;
         };
+        if !taken.insert((index, scale, is_full_screen(image))) {
+            let message = format!("{file} is for the place of another picture: left out");
+            out.warnings.push(message);
+            continue;
+        }
         let place = &PLACES[index];
         let is_wanted = if place.is_pad {
             options.is_for_pad
         } else {
             options.is_for_phone
         };
-        if !is_wanted {
-            continue;
-        }
         let path = set.join(file);
         if file.contains('/') || !path.is_file() {
-            out.warnings.push(format!("{file} is missing"));
+            if is_wanted {
+                out.warnings.push(format!("{file} is missing"));
+            }
+            continue;
+        }
+        if !is_wanted {
+            has_other = true;
             continue;
         }
         let Some((width, height)) = pixels(&path) else {
@@ -214,7 +225,7 @@ pub(super) fn compile(set: &Path, options: Options<'_>) -> Result<Compiled, Stri
         };
         let wanted = place.pixels(scale, is_full_screen(image));
         if (width, height) != wanted {
-            has_wrong_size = true;
+            has_other = true;
             out.warnings.push(format!(
                 "{file} is {width}x{height} but should be {}x{}: left out",
                 wanted.0, wanted.1
@@ -233,11 +244,12 @@ pub(super) fn compile(set: &Path, options: Options<'_>) -> Result<Compiled, Stri
     let four_inches = PLACES.iter().position(|it| it.suffix == FOUR_INCHES.suffix);
     let four_inches = four_inches.unwrap_or_default();
     if out.files.is_empty() {
-        if has_wrong_size {
+        if has_other {
+            let reasons = out.warnings.iter().map(|it| format!("\n    {it}"));
             return Err(format!(
-                "{}: no launch image has the right size: {}",
+                "{}: no launch image is for this app{}",
                 set.display(),
-                out.warnings.join(", ")
+                reasons.collect::<String>()
             ));
         }
         if options.is_for_phone {
@@ -343,6 +355,7 @@ pub(crate) mod tests {
     }
 
     const OLD: &str = "launch images are deprecated since iOS 13: use a launch storyboard";
+    const FOUR_NEEDED: &str = "an iPhone of 4 inches needs a launch image for iOS 7 and later";
     const X: &str = "Launch-1100-Portrait-2436h@3x.png";
     const FOUR: &str = "Launch-700-568h@2x.png";
 
@@ -356,14 +369,12 @@ pub(crate) mod tests {
         let message = "x.png is 100x100 but should be 1125x2436: left out";
         assert_eq!(outcome(&wrong), (vec![FOUR], vec![message, OLD]));
         let missing = compiled("missing", &[("x.png", (1125, 2436))]).unwrap();
-        let needed = "an iPhone of 4 inches needs a launch image for iOS 7 and later";
-        let messages = vec!["four.png is missing", OLD, needed];
+        let messages = vec!["four.png is missing", OLD, FOUR_NEEDED];
         assert_eq!(outcome(&missing), (vec![X], messages));
         let error = compiled("no_size", &[("x.png", (100, 100))]).unwrap_err();
-        assert!(
-            error.contains("no launch image has the right size"),
-            "{error}"
-        );
+        let reasons =
+            "no launch image is for this app\n    four.png is missing\n    x.png is 100x100";
+        assert!(error.contains(reasons), "{error}");
 
         // No device has this size.
         let images = IMAGES.replace("2436h", "2796h");
@@ -371,6 +382,92 @@ pub(crate) mod tests {
         let unknown = compile_in("unknown", "", &images, &files, BOTH).unwrap();
         let message = "x.png has no place in a set of launch images: left out";
         assert_eq!(outcome(&unknown), (vec![FOUR], vec![message, OLD]));
+        let images = IMAGES
+            .replacen('{', r#"{"unassigned": true, "#, 2)
+            .replacen(r#""unassigned": true"#, r#""unassigned": false"#, 1);
+        let files = [("x.png", (1125, 2436)), four];
+        let unassigned = compile_in("unassigned", "", &images, &files, BOTH).unwrap();
+        let message = "four.png has no place in a set of launch images: left out";
+        assert_eq!(
+            outcome(&unassigned),
+            (vec![X], vec![message, OLD, FOUR_NEEDED])
+        );
+    }
+
+    #[test]
+    fn one_picture_is_in_a_place() {
+        let image = |file: &str, extent: &str| {
+            format!(
+                r#"{{"idiom": "ipad", "scale": "1x", "orientation": "portrait", "extent": "{extent}",
+                     "filename": "{file}"}}"#
+            )
+        };
+        let whole = |file: &str| image(file, "full-screen");
+        let pad = Options {
+            is_for_phone: false,
+            ..BOTH
+        };
+        let screen = (768, 1024);
+        let compiled = |images: &[String], files: &[_]| {
+            compile_in("place", "", &images.join(","), files, pad).unwrap()
+        };
+        let source = |it: &catalog::Compiled| {
+            let path = &it.loose["Launch-Portrait~ipad.png"];
+            path.file_name().unwrap().to_str().unwrap().to_string()
+        };
+        // The one for the full screen, in both orders.
+        let mut images = [whole("z.png"), image("a.png", "to-status-bar")];
+        for _ in 0..2 {
+            let both = compiled(&images, &[("z.png", screen), ("a.png", (768, 1004))]);
+            assert_eq!(source(&both), "z.png");
+            assert_eq!(outcome(&both).1, [OLD]);
+            images.reverse();
+        }
+        // The one with the first name, in both orders.
+        let mut images = [whole("b.png"), whole("a.png")];
+        let left_out = "b.png is for the place of another picture: left out";
+        for _ in 0..2 {
+            let both = compiled(&images, &[("a.png", screen), ("b.png", screen)]);
+            assert_eq!(source(&both), "a.png");
+            assert_eq!(outcome(&both).1, [left_out, OLD]);
+            let second = compiled(&images, &[("b.png", screen)]);
+            let messages = vec!["a.png is missing", left_out];
+            assert_eq!(outcome(&second), (vec![], messages));
+            images.reverse();
+        }
+    }
+
+    #[test]
+    fn the_name_of_the_catalogue_decides_between_two_sets() {
+        let root = std::env::temp_dir().join("paron_launch_two");
+        let _ = fs::remove_dir_all(&root);
+        let catalogs = ["z/A", "a/B", "a/a", "y/A"].map(|name| {
+            let catalog = root.join(format!("{name}.xcassets"));
+            let set = catalog.join("Launch.launchimage");
+            fs::create_dir_all(&set).unwrap();
+            fs::write(
+                set.join("Contents.json"),
+                format!(r#"{{"images": [{IMAGES}]}}"#),
+            )
+            .unwrap();
+            fs::write(set.join("x.png"), picture((1125, 2436))).unwrap();
+            catalog
+        });
+        let [last, second, third, first] = &catalogs;
+        for (order, wanted) in [
+            (vec![last, second, third, first], first),
+            (vec![third, second, last], last),
+            (vec![third, second], second),
+        ] {
+            let options = catalog::Options {
+                launch_image: Some(BOTH),
+                ..catalog::Options::default()
+            };
+            let order: Vec<PathBuf> = order.into_iter().cloned().collect();
+            let compiled = catalog::compile(&order, options).unwrap();
+            assert!(compiled.loose[X].starts_with(wanted), "{order:?}");
+        }
+        fs::remove_dir_all(&root).unwrap();
     }
 
     #[test]
@@ -385,7 +482,12 @@ pub(crate) mod tests {
             ..BOTH
         };
         let files = [("x.png", (1125, 2436))];
-        let compiled = compile_in("pad", "", IMAGES, &files, options).unwrap();
+        let error = compile_in("pad", "", IMAGES, &files, options).unwrap_err();
+        assert!(
+            error.ends_with("no launch image is for this app"),
+            "{error}"
+        );
+        let compiled = compile_in("pad", "", IMAGES, &[], options).unwrap();
         assert_eq!(outcome(&compiled), (vec![], vec![]));
         assert_eq!(compiled.launch_info, []);
     }

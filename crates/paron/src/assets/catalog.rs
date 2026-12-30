@@ -910,8 +910,14 @@ impl Compiler<'_> {
             return Ok(());
         };
         let name = options.name;
-        let mut sets = std::mem::take(&mut self.launch_sets).into_iter();
-        let mut sets = sets.by_ref().filter(|(_, set)| name_of(set) == name);
+        let mut sets = std::mem::take(&mut self.launch_sets);
+        // The order of the options does not count.
+        sets.sort_by_cached_key(|(_, set)| {
+            let mut folders = set.ancestors();
+            let catalog = folders.find(|it| it.extension().is_some_and(|it| it == "xcassets"));
+            catalog.map(|it| (it.file_name().map(ToOwned::to_owned), it.to_path_buf()))
+        });
+        let mut sets = sets.into_iter().filter(|(_, set)| name_of(set) == name);
         let Some((namespace, set)) = sets.next() else {
             return Err(format!("no set of launch images is called `{name}`"));
         };

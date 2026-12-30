@@ -870,12 +870,11 @@ fn assets(call: &Call<'_>) -> Result<()> {
     let alternates = call.values.get("--alternate-app-icon");
     let devices = call.values.get("--target-device");
     let devices = devices.map_or(&[][..], Vec::as_slice);
-    let launch_image = call.value("--launch-image").filter(|it| !it.is_empty());
     let options = catalog::Options {
         app_icon: call.value("--app-icon"),
         alternate_icons: alternates.map_or(&[][..], Vec::as_slice),
         has_all_icons: call.has("--include-all-app-icons"),
-        launch_image: launch_image.map(|name| launch::Options {
+        launch_image: call.value("--launch-image").map(|name| launch::Options {
             name,
             is_for_phone: devices.contains(&"iphone"),
             is_for_pad: devices.contains(&"ipad"),
@@ -1789,11 +1788,9 @@ mod tests {
             assert_eq!(bytes, launch::tests::picture(size), "{name}");
         }
         // A set that the target does not name is not in the app.
-        for unnamed in [&[][..], &["--launch-image", ""]] {
-            let (names, info) = compile(&[unnamed, &devices].concat());
-            assert_eq!(names, BTreeSet::new());
-            assert_eq!(info, Plist::Dict(PlistDict::from_entries(Vec::new())));
-        }
+        let (names, info) = compile(&devices);
+        assert_eq!(names, BTreeSet::new());
+        assert_eq!(info, Plist::Dict(PlistDict::from_entries(Vec::new())));
     }
 
     #[test]
