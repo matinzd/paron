@@ -235,6 +235,53 @@ impl PbxProject {
             .find(|t| t.string("name").as_deref() == Some(name))
     }
 
+    /// Refuse a file or a group that is in two groups, as Xcode does. A tool that changes the project
+    /// can make this. Two times in one group is no error. Groups that are not below the main one are
+    /// not checked.
+    pub(crate) fn check_groups(&self) -> Result<(), String> {
+        let main = self.project().and_then(|it| it.string("mainGroup"));
+        let main = main.and_then(|id| self.object(&id));
+        main.map_or(Ok(()), |main| {
+            let mut parents = BTreeMap::from([(main.id.as_str(), "")]);
+            self.check_group(main, &mut BTreeSet::from([main.id.as_str()]), &mut parents)
+        })
+    }
+
+    /// All in the group comes before the group itself, as in Xcode. This decides which group the
+    /// message names. `parents` has the group of each object.
+    fn check_group<'a>(
+        &'a self,
+        group: &'a PbxObject,
+        seen: &mut BTreeSet<&'a str>,
+        parents: &mut BTreeMap<&'a str, &'a str>,
+    ) -> Result<(), String> {
+        let children = || {
+            group
+                .ids("children")
+                .into_iter()
+                .filter_map(|id| self.object(id))
+        };
+        for child in children() {
+            if seen.insert(&child.id) {
+                self.check_group(child, seen, parents)?;
+            }
+        }
+        for child in children() {
+            let parent = parents.insert(&child.id, &group.id);
+            if parent.is_some_and(|it| it != group.id) {
+                let name = child.string("name").or_else(|| child.string("path"));
+                return Err(format!(
+                    "The “{}” with ID “{}” has an invalid value for “children”. The reference \
+                     \"{}\" is a member of more than one group, which is not allowed.",
+                    group.isa,
+                    group.id,
+                    name.unwrap_or_default()
+                ));
+            }
+        }
+        Ok(())
+    }
+
     /// Resolve every file reference in the project's group tree to an absolute
     /// path, starting from the project's `mainGroup`.
     ///
@@ -680,6 +727,57 @@ mod resolver_coverage {
         let paths = project("").resolve_all_file_paths(Path::new("/repo"));
         assert_eq!(paths["F1"], Path::new("/repo/Sources/main.m"));
         assert_eq!(paths["F3"], Path::new("/repo/Top.swift"));
+    }
+
+    /// The groups, the order and the words are the ones of Xcode 27.2.
+    #[test]
+    fn a_file_in_two_groups_is_an_error() {
+        let check = |groups: &str| {
+            app(
+                "",
+                &format!("{groups} F = {{isa = PBXFileReference; path = a.swift; }};"),
+            )
+            .check_groups()
+        };
+        let group = |id: &str, children: &str| {
+            format!("{id} = {{isa = PBXGroup; path = {id}; children = ({children}); }};")
+        };
+        for (groups, expected) in [
+            (
+                vec![("G1", "A, B"), ("A", "F"), ("B", "F")],
+                Some(("B", "a.swift")),
+            ),
+            (
+                vec![("G1", "B, A"), ("A", "F"), ("B", "F")],
+                Some(("A", "a.swift")),
+            ),
+            (
+                vec![("G1", "B, A"), ("A", "C"), ("B", "F"), ("C", "F")],
+                Some(("C", "a.swift")),
+            ),
+            (vec![("G1", "F, A"), ("A", "F")], Some(("G1", "a.swift"))),
+            (vec![("G1", "A, F"), ("A", "F")], Some(("G1", "a.swift"))),
+            (
+                vec![("G1", "A, B"), ("A", "C"), ("B", "C"), ("C", "F")],
+                Some(("B", "C")),
+            ),
+            (vec![("G1", "A"), ("A", "F, A")], Some(("G1", "A"))),
+            (vec![("G1", "A, A"), ("A", "F, F")], None),
+            // Xcode crashes.
+            (vec![("G1", "A"), ("A", "F, G1")], Some(("A", "G1"))),
+            // The project does not use the group B.
+            (vec![("G1", "A"), ("A", "F"), ("B", "F")], None),
+        ] {
+            let text: String = groups.iter().map(|(id, all)| group(id, all)).collect();
+            let expected = expected.map_or(Ok(()), |(group, child)| {
+                Err(format!(
+                    "The “PBXGroup” with ID “{group}” has an invalid value for “children”. The \
+                     reference \"{child}\" is a member of more than one group, which is not \
+                     allowed."
+                ))
+            });
+            assert_eq!(check(&text), expected, "{groups:?}");
+        }
     }
 
     /// A project whose target `App` has these phases and objects.

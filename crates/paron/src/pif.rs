@@ -433,7 +433,7 @@ impl<'a> Writer<'a> {
         let root = self.object(&self.project().root_object_id)?;
         let (configurations, default) = self.configurations(root)?;
         let main = self.object(&text(root, "mainGroup"))?;
-        let mut tree = self.group(main, &mut Vec::new())?;
+        let mut tree = self.group(main)?;
         tree["name"] = json!(member.project.name);
         let recovered = self.recovered(main);
         if !recovered.is_empty() {
@@ -549,12 +549,8 @@ impl<'a> Writer<'a> {
         Ok((all, default))
     }
 
-    /// A group with everything in it. `above` has the groups that it is in.
-    fn group(&self, group: &PbxObject, above: &mut Vec<String>) -> Result<Value, String> {
-        if above.contains(&group.id) {
-            return Err(format!("the group {} is in itself", group.id));
-        }
-        above.push(group.id.clone());
+    /// A group with everything in it.
+    fn group(&self, group: &PbxObject) -> Result<Value, String> {
         let kind = match group.isa.as_str() {
             "PBXVariantGroup" => "variantGroup",
             "XCVersionGroup" => "versionGroup",
@@ -578,18 +574,21 @@ impl<'a> Writer<'a> {
             self.synchronized_children(group)?
         } else {
             let mut children = Vec::new();
-            for child in self.objects(group, "children")? {
+            let mut seen = BTreeSet::new();
+            let mut all = self.objects(group, "children")?;
+            // Xcode accepts it when a group names something two times, and Swift Build does not.
+            all.retain(|it| seen.insert(&it.id));
+            for child in all {
                 match child.isa.as_str() {
                     // The products are named by the target that makes them.
                     "PBXReferenceProxy" => {}
                     "PBXFileReference" if self.maker(child).is_some() => {}
                     "PBXFileReference" => children.push(self.file(child, kind)),
-                    _ => children.push(self.group(child, above)?),
+                    _ => children.push(self.group(child)?),
                 }
             }
             children
         };
-        above.pop();
         if !children.is_empty() {
             value["children"] = json!(children);
         }
@@ -1952,17 +1951,13 @@ mod tests {
         assert!(error.contains("Conf/x.xcconfig"), "{error}");
     }
 
+    /// Xcode builds such a project, and Swift Build refuses an object that comes twice.
     #[test]
-    fn a_group_in_itself_is_an_error() {
-        let child = r#""children" = ("000000000000000000000015", "#;
-        let itself = r#""children" = ("00000000000000000000000B", "#;
-        let error = read(
-            &changed("paron_pif_cycle", child, itself),
-            None,
-            &Scope::default(),
-        )
-        .unwrap_err();
-        assert!(error.contains("is in itself"), "{error}");
+    fn a_file_that_is_twice_in_one_group_is_there_once() {
+        let once = r#""children" = ("000000000000000000000015", "#;
+        let twice = format!(r#"{once}"000000000000000000000015", "#);
+        let text = |to: &str| objects(&changed("paron_pif_twice", once, to)).to_string();
+        assert_eq!(text(&twice), text(once));
     }
 
     #[test]

@@ -28,6 +28,9 @@ pub struct Log {
     printed: Vec<String>,
     /// The warnings and errors that were not in the output of their command.
     missing: Vec<String>,
+    /// What came before the first message, and nothing after it. When there is no message, it says
+    /// why the build did not start.
+    before: Option<Vec<String>>,
     /// The titles of the commands that failed.
     pub failed: Vec<String>,
     /// The title and the output of each script of a project that failed.
@@ -42,6 +45,7 @@ impl Log {
     pub fn new(quiet: bool) -> Self {
         Self {
             quiet,
+            before: Some(Vec::new()),
             ..Self::default()
         }
     }
@@ -50,7 +54,10 @@ impl Log {
     pub fn line(&mut self, line: &str, out: &mut impl Write) -> io::Result<()> {
         match serde_json::from_str::<Value>(line) {
             // The output of a script can have any text in it.
-            Ok(event) if event.is_object() => self.event(&event, out),
+            Ok(event) if event.is_object() => {
+                self.before = None;
+                self.event(&event, out)
+            }
             _ if line.contains("The Xcode build system has crashed.") => {
                 self.crashed = true;
                 Ok(())
@@ -58,7 +65,14 @@ impl Log {
             _ if line.starts_with("error: ") && line.trim_end() != "error: build failed" => {
                 writeln!(out, "{}", line.trim_end())
             }
-            _ => Ok(()),
+            _ => {
+                if let Some(before) = &mut self.before
+                    && line.trim_end() != "error: build failed"
+                {
+                    before.push(line.trim_end().to_string());
+                }
+                Ok(())
+            }
         }
     }
 
@@ -105,6 +119,10 @@ impl Log {
 
     /// Print the warnings and errors that were not in any output.
     pub fn finish(&mut self, out: &mut impl Write) -> io::Result<()> {
+        let before = self.before.take().unwrap_or_default();
+        for line in before.iter().filter(|it| !it.is_empty()) {
+            writeln!(out, "error: {line}")?;
+        }
         for problem in std::mem::take(&mut self.missing) {
             let line = problem.lines().next().unwrap_or_default().to_string();
             if !self.printed.iter().any(|it| it.starts_with(&line)) {
@@ -348,5 +366,19 @@ Ld App (in target 'App' from project 'Hello')
             log.line(line, &mut out).unwrap();
         }
         assert_eq!(String::from_utf8(out).unwrap(), "error: no such file\n");
+
+        // Some of its errors have no word before them.
+        let said = |lines: &[&str]| {
+            let (mut out, mut log) = (Vec::new(), Log::new(true));
+            for line in lines {
+                log.line(line, &mut out).unwrap();
+            }
+            log.finish(&mut out).unwrap();
+            String::from_utf8(out).unwrap()
+        };
+        let reason = "PIFLoader: GUID '0:F' has already been registered";
+        let lines = [reason, "error: build failed"];
+        assert_eq!(said(&lines), format!("error: {reason}\n"));
+        assert_eq!(said(&["12", "{\"kind\":\"buildStarted\"}"]), "");
     }
 }
