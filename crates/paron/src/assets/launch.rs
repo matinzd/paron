@@ -7,8 +7,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use vector::Drawing;
-
 use crate::assets::catalog::{contents, is_unassigned, list, png_size, text};
 use crate::formats::json::Json;
 use crate::formats::plist::{Plist, PlistDict};
@@ -187,14 +185,14 @@ const OTHER_PICTURES: [&[u8]; 6] = [
 ];
 
 /// The size of a picture, for which its content counts, and not its name.
-fn size_of(file: &[u8]) -> Option<(u32, u32)> {
+fn size_of(file: &[u8]) -> Option<(f64, f64)> {
     if file.starts_with(PDF_SIGNATURE) {
-        let page = Drawing::pdf(file.to_vec()).ok()?.draw(1).ok()?;
-        return Some((page.width, page.height));
+        return vector::pdf_page_size(file.to_vec()).ok();
     }
     let jpeg = || jpeg::inspect(file).ok().map(|it| (it.width, it.height));
     let heif = || heif::inspect(file).ok().map(|it| (it.width, it.height));
-    png_size(file).or_else(jpeg).or_else(heif)
+    let (width, height) = png_size(file).or_else(jpeg).or_else(heif)?;
+    Some((f64::from(width), f64::from(height)))
 }
 
 pub(super) fn compile(set: &Path, options: Options<'_>) -> Result<Compiled, String> {
@@ -266,7 +264,7 @@ pub(super) fn compile(set: &Path, options: Options<'_>) -> Result<Compiled, Stri
             continue;
         };
         let wanted = place.pixels(scale, is_full_screen(image));
-        if (width, height) != wanted {
+        if (width, height) != (f64::from(wanted.0), f64::from(wanted.1)) {
             has_other = true;
             out.warnings.push(format!(
                 "{file} is {width}x{height} but should be {}x{}: left out",
@@ -360,9 +358,9 @@ pub(crate) mod tests {
         .concat()
     }
 
-    fn pdf((width, height): (u32, u32)) -> Vec<u8> {
+    fn pdf(boxes: &str) -> Vec<u8> {
         let mut file = b"%PDF-1.4\n".to_vec();
-        let page = format!("/Type /Page /Parent 2 0 R /MediaBox [0 0 {width} {height}]");
+        let page = format!("/Type /Page /Parent 2 0 R {boxes}");
         let objects = [
             "/Type /Catalog /Pages 2 0 R",
             "/Type /Pages /Kids [3 0 R] /Count 1",
@@ -420,7 +418,9 @@ pub(crate) mod tests {
                 (0, 0) => b"not a picture".to_vec(),
                 (0, _) => b"GIF89a".to_vec(),
                 size if file.starts_with("jpeg") || file.ends_with(".jpg") => jpeg(size),
-                size if file.ends_with(".pdf") => pdf(size),
+                (width, height) if file.ends_with(".pdf") => {
+                    pdf(&format!("/MediaBox [0 0 {width} {height}]"))
+                }
                 size => picture(size),
             };
             fs::write(set.join(file), content).unwrap();
@@ -614,11 +614,14 @@ pub(crate) mod tests {
             assert_eq!(outcome(&compiled), (vec![], vec![&*message]));
         }
         // With the name of a PNG, it takes the file as it is, and it knows a PNG by its content.
-        for file in ["jpeg.png", "picture.heic"] {
+        for file in ["jpeg.png", "picture.heic", "picture.jpe", "picture.heif"] {
             let compiled = compile_pad(file, (768, 1024)).unwrap();
             let expected = (vec!["Launch-Portrait~ipad.png"], vec![OLD]);
             assert_eq!(outcome(&compiled), expected, "{file}");
         }
+        // The part that is cut off counts too, and nothing is rounded.
+        let cropped = pdf("/MediaBox [0 0 768.5 1024] /CropBox [0 0 100 100]");
+        assert_eq!(size_of(&cropped), Some((768.5, 1024.0)));
         let gif = compile_pad("gif.png", (0, 1)).unwrap();
         let message = "gif.png is not a PNG file, which is not supported here: left out";
         assert_eq!(outcome(&gif), (vec![], vec![message]));
