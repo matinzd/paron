@@ -2406,8 +2406,7 @@ mod tests {
         type Case<'a> = (Vec<String>, &'a [(&'a str, [u16; 2], u32)], &'a [&'a str]);
         let same_case = "Arrow.imageset: b.png is for the same case as another image: left out";
         let unassigned = r#","unassigned":true"#;
-        let other = |device: &str| format!(r#"{{"idiom":"{device}","scale":"2x"}}"#);
-        let cases: [Case; 13] = [
+        let cases: [Case; 10] = [
             (
                 vec![entry("a.png", left), entry("b.png", right)],
                 &[("a.png", [0, 5], 16), ("b.png", [0, 4], 16)],
@@ -2435,22 +2434,7 @@ mod tests {
                 &[("a.png", [0, 5], 16), ("b.png", [1, 4], 16)],
                 &[],
             ),
-            // So does one for a Mac, but not one that Xcode found no place for, or for a television.
-            (
-                vec![entry("a.png", left), other("mac")],
-                &[("a.png", [0, 0], 16)],
-                &[],
-            ),
-            (
-                vec![entry("a.png", left), other("tv")],
-                &[("a.png", [0, 5], 80)],
-                &[],
-            ),
-            (
-                vec![entry("a.png", left), entry("b.png", unassigned)],
-                &[("a.png", [0, 5], 80)],
-                &[],
-            ),
+            // But not one that Xcode found no place for.
             (
                 vec![
                     entry("a.png", left),
@@ -2537,7 +2521,7 @@ mod tests {
             found,
             expected.map(|(name, direction)| (name.to_string(), direction))
         );
-        // The picture lists its images as `actool` does, by direction and then by name.
+        // The picture lists its images as `actool` does, by direction and then by identifier.
         let keys: [&[u16]; 3] = [
             &[1, 85, 2, 181, 12, 2, 17, 2, 0, 0],
             &[1, 85, 2, 181, 4, 4, 12, 2, 17, 1, 0, 0],
@@ -2636,6 +2620,47 @@ mod tests {
             warnings(&compiled),
             ["Star.symbolset: a.svg is for the same case as another symbol: left out"]
         );
+    }
+
+    #[test]
+    fn only_some_entries_take_the_direction_of_a_set_away() {
+        // Whether the entry counts, as for `actool`, for images and for symbols.
+        let cases = [
+            (r#""idiom":"universal""#, true),
+            (r#""idiom":"iphone""#, true),
+            (r#""idiom":"ipad""#, true),
+            (r#""idiom":"car""#, true),
+            (r#""idiom":"mac""#, true),
+            (r#""idiom":"watch""#, true),
+            (r#""idiom":"universal","unassigned":false"#, true),
+            (r#""idiom":"universal","unassigned":true"#, false),
+            (r#""idiom":"tv""#, false),
+            (r#""idiom":"vision""#, false),
+            (r#""idiom":"ios-marketing""#, false),
+            (r#""scale":"1x""#, false),
+            (r#""idiom":"universal","language-direction":"up""#, false),
+        ];
+        for (other, counts) in cases {
+            let left = r#""idiom":"universal","language-direction":"left-to-right""#;
+            let list = |file: &str| format!(r#"[{{"filename":"{file}",{left}}},{{{other}}}]"#);
+            let catalog = catalog("direction_entries");
+            let images = format!(r#"{{"images":{}}}"#, list("a.png"));
+            add(&catalog, "Arrow.imageset", &images, &["a.png"]);
+            let symbols = format!(r#"{{"symbols":{}}}"#, list("b.svg"));
+            add_symbol(&catalog, "Star.symbolset", &symbols, &["b.svg"]);
+            let compiled = compile_one(&catalog, Options::default());
+            let found: BTreeSet<_> = keyed_renditions(&compiled)
+                .into_iter()
+                .filter(|(name, ..)| ["a.png", "b.svg"].contains(&name.as_str()))
+                .map(|(name, flags, key)| (name, key.get(&4).copied().unwrap_or(0), flags))
+                .collect();
+            let expected = match counts {
+                true => [("a.png", 0, 16), ("b.svg", 0, 4)],
+                false => [("a.png", 5, 80), ("b.svg", 5, 68)],
+            };
+            let expected = expected.map(|(name, key, flags)| (name.to_string(), key, flags));
+            assert_eq!(found, expected.into(), "{other}");
+        }
     }
 
     #[test]
@@ -3735,6 +3760,18 @@ mod tests {
         let empty = r#"{"images":[{"idiom":"universal","platform":"ios","size":"1024x1024"}]}"#;
         add(&catalog, "AppIcon.appiconset", empty, &[]);
         assert_eq!(compile_one(&catalog, ICON), Compiled::default());
+    }
+
+    #[test]
+    fn an_icon_for_a_direction_is_left_out() {
+        let catalog = catalog("icon_direction");
+        let contents = r#"{"images":[{"filename":"i.png","idiom":"universal","platform":"ios",
+            "size":"1024x1024","language-direction":"left-to-right"}]}"#;
+        add(&catalog, "AppIcon.appiconset", contents, &["i.png"]);
+        let compiled = compile_one(&catalog, ICON);
+        assert_eq!(compiled.car, None);
+        let warning = "a `language-direction` icon is not supported: i.png is left out";
+        assert!(warnings(&compiled)[0].contains(warning));
     }
 
     #[test]
