@@ -825,6 +825,54 @@ exit 1
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
+/// Each has its own folder, and its own build folder.
+#[test]
+fn two_projects_share_the_modules_of_the_sdk() {
+    if !is_ready() {
+        return;
+    }
+    let folder = temporary("shared_modules");
+    let cache = folder.join("cache");
+    let modules = cache.join("paron/swift-build/modules");
+    let build = |name: &str| {
+        let project = folder.join(name);
+        if !project.exists() {
+            copy_example("SwiftBuild/OnlyPackage", &project);
+        }
+        let mut command = Command::new(env!("CARGO_BIN_EXE_paron"));
+        command
+            .current_dir(&project)
+            .args(["xcodebuild", "build", "-quiet", "-scheme", "Kit"])
+            .args(["-destination", "generic/platform=iOS Simulator"])
+            .arg("-derivedDataPath")
+            .arg(project.join("made"))
+            .env("XDG_CACHE_HOME", &cache);
+        let output = command.output().unwrap();
+        assert!(output.status.success(), "{output:?}");
+        let mut names = BTreeSet::new();
+        for name in files_of(&modules.join("explicit")) {
+            let kind = name.extension().unwrap_or_default();
+            if kind == "pcm" || kind == "swiftmodule" {
+                names.insert(name);
+            }
+        }
+        names
+    };
+    let one = build("one");
+    assert!(!one.is_empty());
+    assert_eq!(build("two"), one);
+
+    // As when they are above the limit for the size.
+    for name in ["explicit", "implicit"] {
+        std::fs::remove_dir_all(modules.join(name)).unwrap();
+    }
+    let source = folder.join("one/Sources/Kit/Kit.swift");
+    let code = std::fs::read_to_string(&source).unwrap();
+    std::fs::write(&source, format!("{code}\nfunc another() {{}}\n")).unwrap();
+    assert_eq!(build("one"), one);
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
 /// On Linux, Swift Build sometimes crashes while it waits for a tool.
 #[cfg(unix)]
 #[test]
