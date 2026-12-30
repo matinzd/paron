@@ -960,7 +960,9 @@ const SYMBOL_FILES: [&str; 3] = [
 ];
 
 /// Write the names that code uses for the assets, such as `.photo`. As with the `actool` of
-/// Apple, this is all that such a call does, also when it names a folder for the rest.
+/// Apple, this is all that such a call does, also when it names a folder for the rest. It writes no
+/// list of files either: Swift Build names the one of the compiled catalogue, and copies that file at
+/// the same time.
 fn asset_symbols(call: &Call<'_>) -> Result<()> {
     let catalogs: Vec<PathBuf> = call
         .inputs
@@ -994,17 +996,15 @@ fn asset_symbols(call: &Call<'_>) -> Result<()> {
         symbols.swift.clear();
     }
     let files = [symbols.swift, symbols.header, to_xml(&symbols.index)];
-    let mut outputs = Vec::new();
     for (name, text) in SYMBOL_FILES.into_iter().zip(files) {
         if let Some(path) = call.value(name) {
             if let Some(folder) = Path::new(path).parent() {
                 fs::create_dir_all(folder)?;
             }
             fs::write(path, text)?;
-            outputs.push(PathBuf::from(path));
         }
     }
-    call.write_dependencies(&call.inputs, &outputs)
+    Ok(())
 }
 
 /// The list of files that Swift Build reads to know when to call the tool again: the
@@ -1363,6 +1363,10 @@ mod tests {
                 &file("Symbols.h"),
                 "--generate-asset-symbol-index",
                 &file("new/Index.plist"),
+                "--export-dependency-info",
+                &file("dependencies"),
+                "--output-partial-info-plist",
+                &file("info.plist"),
             ];
             assert_eq!(run("actool", &arguments), 0);
             fs::read_to_string(out.join("Symbols.swift")).unwrap()
