@@ -8,13 +8,8 @@ use std::fs;
 use std::path::Path;
 
 use super::run;
+use crate::clang::OPTIONS;
 use crate::ios::IosSdk;
-
-/// Give functions their names and arguments as Apple's clang does, by the rules of clang 4.
-///
-/// The open clang follows its newest rules without this option. Then a call of a library from Xcode
-/// does not find a function, or gives it the wrong arguments.
-pub const ABI: &str = "-fclang-abi-compat=4.0";
 
 /// A module of the Swift project.
 #[derive(Debug)]
@@ -212,7 +207,9 @@ pub fn compile(
     pair("-emit-module-path", &named("swiftmodule"));
     pair("-emit-module-interface-path", &named("swiftinterface"));
     pair("-o", &named("o"));
-    pair("-Xcc", ABI);
+    for option in OPTIONS {
+        pair("-Xcc", option);
+    }
     arguments.push("-emit-object".to_string());
     arguments.extend(module.arguments.iter().map(|it| it.to_string()));
     arguments.extend_from_slice(target);
@@ -232,30 +229,4 @@ pub fn compile(
         module.name,
         String::from_utf8_lossy(&output.stderr).trim()
     ))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use std::process::Command;
-
-    /// `scripts/record-cxx-abi.sh` makes the same list with the clang of Xcode.
-    #[test]
-    fn functions_have_the_names_and_arguments_of_apples_clang() {
-        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/CxxAbi");
-        let output = Command::new("clang++")
-            .args([ABI, "-std=c++20", "-target", "arm64-apple-ios15.0", "-S"])
-            .args(["-emit-llvm", "-Xclang", "-no-enable-noundef-analysis"])
-            .args(["-isysroot", "/", "-o", "-"])
-            .arg(folder.join("Functions.cpp"))
-            .output()
-            .unwrap();
-        let text = String::from_utf8(output.stdout).unwrap();
-        let functions: Vec<_> = text
-            .lines()
-            .filter(|it| it.starts_with("declare ") || it.starts_with("define "))
-            .collect();
-        let recorded = fs::read_to_string(folder.join("Functions.txt")).unwrap();
-        assert_eq!(functions, recorded.lines().collect::<Vec<_>>());
-    }
 }

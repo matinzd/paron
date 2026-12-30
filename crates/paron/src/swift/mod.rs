@@ -22,6 +22,7 @@ use std::process::{Command, Output};
 use std::sync::Mutex;
 
 use crate::app_intents::SCHEMAS;
+use crate::clang::OPTIONS;
 use crate::ios::{IosSdk, SwiftToolchain};
 
 /// How to start the compilers. The first word is the program, and the others are arguments, as in
@@ -188,7 +189,7 @@ impl Identity {
             text += source;
         }
         text += BRIDGING;
-        text += cxx::ABI;
+        text += &OPTIONS.concat();
         let hash = crate::sign::sha256(text.as_bytes());
         hash[..8].iter().map(|byte| format!("{byte:02x}")).collect()
     }

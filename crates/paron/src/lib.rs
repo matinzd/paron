@@ -9,6 +9,7 @@ mod accents;
 mod app_intents;
 pub mod archive;
 pub mod assets;
+mod clang;
 pub mod cms;
 pub mod core_data;
 pub mod doctor;
