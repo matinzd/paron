@@ -47,6 +47,7 @@ Frameworks/Numbers.framework/numbers.txt
 Frameworks/Shapes.framework/Info.plist
 Frameworks/Shapes.framework/Shapes
 Frameworks/Shapes.framework/_CodeSignature/CodeResources
+Frameworks/libswiftCompatibilitySpan.dylib
 HelloFrameworks
 Info.plist
 PkgInfo

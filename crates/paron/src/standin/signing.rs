@@ -93,11 +93,37 @@ pub(super) fn derq(args: &[String]) -> Result<i32> {
 
 /// `codesign --force --sign - <options> <product>`.
 pub(super) fn codesign(args: &[String]) -> Result<i32> {
+    if let [requirements, display, file] = args
+        && requirements == "-r-"
+        && display == "--display"
+    {
+        return display_requirement(Path::new(file));
+    }
     let options = match std::env::var_os(VARIABLE) {
         Some(file) => from_text(&fs::read_to_string(file)?)?,
         None => SignOptions::default(),
     };
     sign_product(args, options)
+}
+
+/// `codesign -r- --display <file>`. Swift Build asks this before and after it signs a library of
+/// Swift, and keeps the old file when the answer is the same.
+fn display_requirement(file: &Path) -> Result<i32> {
+    let Some(requirement) = requirement(&fs::read(file)?) else {
+        eprintln!("{}: code object is not signed at all", file.display());
+        return Ok(1);
+    };
+    println!("{requirement}");
+    Ok(0)
+}
+
+/// The answer of Apple's `codesign` for a signature without a requirement of its own. For one that has
+/// a requirement, Apple prints that. Here it is the hash on purpose: it changes with the program, and
+/// Swift Build only asks whether the program is another one.
+fn requirement(program: &[u8]) -> Option<String> {
+    let hashes = sign::code_hashes(program)?.into_iter();
+    let hashes: Vec<_> = hashes.map(|it| format!("cdhash H\"{it}\"")).collect();
+    Some(format!("# designated => {}", hashes.join(" or ")))
 }
 
 fn sign_product(args: &[String], mut options: SignOptions) -> Result<i32> {
@@ -126,6 +152,8 @@ fn sign_product(args: &[String], mut options: SignOptions) -> Result<i32> {
             "--strip-disallowed-xattrs" => {}
             // Apple's server signs the time. An app for a device does not need it.
             "--timestamp" => {}
+            // There is nothing more to say.
+            "--verbose" => {}
             _ if arg.starts_with('-') || product.is_some() => {
                 return Err(refused(format!("the option {arg} is not supported")));
             }
@@ -252,6 +280,21 @@ mod tests {
         assert!(!first.contains("secret"));
         fs::write(&p12, "two").unwrap();
         assert_ne!(first, identity_option(&options));
+    }
+
+    #[test]
+    fn codesign_names_a_program_by_its_hash() {
+        let library = std::env::temp_dir().join("paron_codesign_display.dylib");
+        let ask = || codesign(&["-r-", "--display", library.to_str().unwrap()].map(String::from));
+        fs::write(&library, "no program").unwrap();
+        assert_eq!(ask().unwrap(), 1);
+        fs::write(&library, sign::tests::code(0x0100_000c)).unwrap();
+        sign::sign_library(&library, &SignOptions::default()).unwrap();
+        // What Apple's `codesign -d -vvv` prints for this file after `CDHash=`.
+        let expected = "# designated => cdhash H\"ed1b5c643dc8fe61407a9b4d3a525a688d0d2428\"";
+        let signed = fs::read(&library).unwrap();
+        assert_eq!(requirement(&signed).as_deref(), Some(expected));
+        assert_eq!(ask().unwrap(), 0);
     }
 
     #[test]

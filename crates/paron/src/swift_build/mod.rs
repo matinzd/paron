@@ -184,6 +184,14 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     let _modules = modules::open(&modules, modules::LIMIT)
         .map_err(|error| format!("{}: {error}", modules.display()))?;
     let mut settings = settings(request.settings, &caches);
+    // Where Swift Build looks for the libraries of Swift that an older iOS does not have.
+    let libraries = own.join("libraries");
+    crate::swift::span::write(&libraries)
+        .map_err(|error| format!("{}: {error}", libraries.display()))?;
+    let name = "SWIFT_STDLIB_TOOL_TOOLCHAINS";
+    let toolchains = settings.entry(name.into());
+    toolchains.or_insert_with(|| "$(EFFECTIVE_TOOLCHAINS_DIRS)".into());
+    add_words(&mut settings, name, [libraries.display()]);
     if cfg!(not(target_os = "macos")) {
         let file = write("mac-paths.sh", &mac_paths())?;
         settings.insert("BASH_ENV".to_string(), file.display().to_string());

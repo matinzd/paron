@@ -1,6 +1,6 @@
 //! Swift for iOS with a toolchain that was made for Linux.
 //!
-//! The compiler itself can make code for iOS, but three things around it are for Linux:
+//! The compiler itself can make code for iOS, but some things around it are for Linux:
 //!
 //! * its folder of resources has headers of Linux, which hide those of the SDK, and a
 //!   `SwiftShims` that the compiler then does not look for in the SDK.
@@ -9,11 +9,13 @@
 //!   function compiles the ones in `macros/`, once for each toolchain;
 //! * the library of the compiler with the function behind `#available` is missing.
 //!   [`runtime_library`] makes it;
-//! * the modules with which Swift uses C++ are for Linux. [`cxx`] compiles them for iOS.
+//! * the modules with which Swift uses C++ are for Linux. [`cxx`] compiles them for iOS;
+//! * the library with `Span` for an iOS before 26 is missing. [`span`] has it.
 //!
 //! On a Mac all of this does nothing: Apple's toolchain has everything.
 
 pub mod cxx;
+pub mod span;
 
 use std::fs;
 use std::io;
