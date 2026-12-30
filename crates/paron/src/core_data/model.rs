@@ -95,7 +95,7 @@ pub(super) struct Attribute {
     pub(super) transformer: Option<String>,
     pub(super) default: Option<Value>,
     /// The default value in the document, also when nothing uses it.
-    written: Option<String>,
+    pub(super) written: Option<String>,
     pub(super) limits: Vec<Limit>,
     /// Whether the code has a number for it and not an object. Without a choice, a number has.
     pub(super) is_scalar: Option<bool>,
@@ -152,8 +152,8 @@ pub(super) enum Limit {
 pub(super) struct Relationship {
     pub(super) destination: usize,
     /// The entity that has the inverse: the destination, or one above or below it.
-    inverse_entity: Option<usize>,
-    inverse_name: Option<String>,
+    pub(super) inverse_entity: Option<usize>,
+    pub(super) inverse_name: Option<String>,
     /// The relationship that leads back.
     pub(super) inverse: Option<(usize, usize)>,
     pub(super) least: i32,
@@ -537,7 +537,7 @@ impl Model {
         })
     }
 
-    fn check_parents(&self) -> Result<(), String> {
+    pub(super) fn check_parents(&self) -> Result<(), String> {
         for entity in &self.entities {
             let mut ancestor = entity.parent;
             // More steps than there are entities come only from a circle.
@@ -570,7 +570,7 @@ impl Model {
     }
 
     /// Find the inverse of each relationship.
-    fn connect(&mut self) {
+    pub(super) fn connect(&mut self) {
         let model = &*self;
         let relationships = model.entities.iter().enumerate().flat_map(|(entity, it)| {
             let properties = it.properties.iter().enumerate();
@@ -1187,6 +1187,26 @@ impl AttributeKind {
             "Transformable" => Self::Transformable,
             _ => return None,
         })
+    }
+
+    pub(super) fn from_number(number: i32) -> Option<Self> {
+        let all = [
+            Self::Undefined,
+            Self::Integer16,
+            Self::Integer32,
+            Self::Integer64,
+            Self::Decimal,
+            Self::Double,
+            Self::Float,
+            Self::String,
+            Self::Boolean,
+            Self::Date,
+            Self::Binary,
+            Self::Uuid,
+            Self::Uri,
+            Self::Transformable,
+        ];
+        all.into_iter().find(|it| it.number() == number)
     }
 
     /// The number of `NSAttributeType`.

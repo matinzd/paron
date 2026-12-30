@@ -1,4 +1,4 @@
-//! The keyed archive that Core Data reads a model from.
+//! The keyed archives that Core Data reads a model and a mapping model from.
 
 use std::collections::BTreeMap;
 
@@ -15,10 +15,10 @@ const XCODE_VERSION: i64 = 270_200;
 
 /// The place of an object in the archive.
 #[derive(Clone, Copy)]
-struct Id(usize);
+pub(super) struct Id(usize);
 
 /// No object. The archive has it at the first place.
-const NOTHING: Id = Id(0);
+pub(super) const NOTHING: Id = Id(0);
 
 /// The classes with others than `NSObject` above them.
 const CLASSES: &[(&str, &[&str])] = &[
@@ -30,6 +30,8 @@ const CLASSES: &[(&str, &[&str])] = &[
         "NSDecimalNumberPlaceholder",
         &["NSDecimalNumber", "NSNumber", "NSValue"],
     ),
+    ("NSFetchRequestExpression", &["NSExpression"]),
+    ("NSFunctionExpression", &["NSExpression"]),
     (
         "NSKeyPathExpression",
         &["NSFunctionExpression", "NSExpression"],
@@ -43,13 +45,14 @@ const CLASSES: &[(&str, &[&str])] = &[
     ("NSMutableDictionary", &["NSDictionary"]),
     ("NSRelationshipDescription", &["NSPropertyDescription"]),
     ("NSSelfExpression", &["NSExpression"]),
+    ("NSVariableExpression", &["NSExpression"]),
 ];
 
 fn text(text: &str) -> Plist {
     Plist::String(text.to_string())
 }
 
-fn integer(value: impl Into<i64>) -> Plist {
+pub(super) fn integer(value: impl Into<i64>) -> Plist {
     Plist::Scalar(Scalar::Integer, value.into().to_string())
 }
 
@@ -69,24 +72,42 @@ impl From<Id> for Plist {
     }
 }
 
-struct Archive {
+#[derive(Default)]
+pub(super) struct Archive {
     objects: Vec<Plist>,
     texts: BTreeMap<String, Id>,
     classes: BTreeMap<&'static str, Id>,
 }
 
 impl Archive {
+    pub(super) fn new() -> Self {
+        Self {
+            objects: vec![text("$null")],
+            ..Self::default()
+        }
+    }
+
+    /// The property list, with the object at `root` as the one that leads to all others.
+    pub(super) fn finish(self, root: Id) -> Result<Vec<u8>, BPlistError> {
+        bplist::write(&dictionary(vec![
+            ("$version", integer(100_000)),
+            ("$archiver", text("NSKeyedArchiver")),
+            ("$top", dictionary(vec![("root", root.into())])),
+            ("$objects", Plist::Array(self.objects)),
+        ]))
+    }
+
     /// A place for an object that others name before it is written.
-    fn reserve(&mut self) -> Id {
+    pub(super) fn reserve(&mut self) -> Id {
         self.add(Plist::Bool(false))
     }
 
-    fn add(&mut self, object: Plist) -> Id {
+    pub(super) fn add(&mut self, object: Plist) -> Id {
         self.objects.push(object);
         Id(self.objects.len() - 1)
     }
 
-    fn text(&mut self, value: &str) -> Id {
+    pub(super) fn text(&mut self, value: &str) -> Id {
         if let Some(id) = self.texts.get(value) {
             return *id;
         }
@@ -100,7 +121,7 @@ impl Archive {
         id
     }
 
-    fn text_or_nothing(&mut self, value: Option<&str>) -> Id {
+    pub(super) fn text_or_nothing(&mut self, value: Option<&str>) -> Id {
         value.map_or(NOTHING, |it| self.text(it))
     }
 
@@ -122,19 +143,19 @@ impl Archive {
         id
     }
 
-    fn write(&mut self, id: Id, class: &'static str, mut fields: Vec<(&str, Plist)>) {
+    pub(super) fn write(&mut self, id: Id, class: &'static str, mut fields: Vec<(&str, Plist)>) {
         fields.push(("$class", self.class(class).into()));
         self.objects[id.0] = dictionary(fields);
     }
 
-    fn object(&mut self, class: &'static str, fields: Vec<(&str, Plist)>) -> Id {
+    pub(super) fn object(&mut self, class: &'static str, fields: Vec<(&str, Plist)>) -> Id {
         let id = self.reserve();
         self.write(id, class, fields);
         id
     }
 
     /// An `NSArray`, an `NSSet`, or a kind of them.
-    fn list(&mut self, class: &'static str, items: Vec<Id>) -> Id {
+    pub(super) fn list(&mut self, class: &'static str, items: Vec<Id>) -> Id {
         let items = items.into_iter().map(Plist::from).collect();
         self.object(class, vec![("NS.objects", Plist::Array(items))])
     }
@@ -144,7 +165,7 @@ impl Archive {
         self.list("NSMutableArray", items)
     }
 
-    fn map(&mut self, class: &'static str, entries: Vec<(&str, Id)>) -> Id {
+    pub(super) fn map(&mut self, class: &'static str, entries: Vec<(&str, Id)>) -> Id {
         let (keys, values): (Vec<_>, Vec<_>) = entries
             .into_iter()
             .map(|(key, value)| (Plist::from(self.text(key)), Plist::from(value)))
@@ -156,7 +177,7 @@ impl Archive {
         self.object(class, fields)
     }
 
-    fn user_info(&mut self, entries: &[(String, String)]) -> Id {
+    pub(super) fn user_info(&mut self, entries: &[(String, String)]) -> Id {
         let entries = entries
             .iter()
             .map(|(key, value)| (&**key, self.text(value)));
@@ -374,11 +395,7 @@ struct Places {
 
 /// The archive of a model, as a property list.
 pub(super) fn write(model: &Model) -> Result<Vec<u8>, BPlistError> {
-    let mut archive = Archive {
-        objects: vec![text("$null")],
-        texts: BTreeMap::new(),
-        classes: BTreeMap::new(),
-    };
+    let mut archive = Archive::new();
     let root = archive.reserve();
     let entities = model.entities.iter();
     let properties = entities.clone().map(|entity| {
@@ -419,12 +436,7 @@ pub(super) fn write(model: &Model) -> Result<Vec<u8>, BPlistError> {
         fields.push(("NSConfigurations", configurations.into()));
     }
     archive.write(root, "NSManagedObjectModel", fields);
-    bplist::write(&dictionary(vec![
-        ("$version", integer(100_000)),
-        ("$archiver", text("NSKeyedArchiver")),
-        ("$top", dictionary(vec![("root", root.into())])),
-        ("$objects", Plist::Array(archive.objects)),
-    ]))
+    archive.finish(root)
 }
 
 fn write_entity(archive: &mut Archive, model: &Model, places: &Places, index: usize) {

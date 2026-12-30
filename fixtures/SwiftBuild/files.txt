@@ -15,6 +15,7 @@ Info.plist
 Journal.momd/Journal 2.mom
 Journal.momd/Journal.mom
 Journal.momd/VersionInfo.plist
+JournalOneToTwo.cdm
 PkgInfo
 _CodeSignature/CodeResources
 

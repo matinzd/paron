@@ -172,7 +172,7 @@ fn contents(theirs: &Path, ours: &Path) -> Result<Vec<String>, String> {
             values(&property_list(&two)?, ""),
         ],
         (_, "actionsdata" | "packagedata" | "json") => [json(&one)?, json(&two)?],
-        (_, "mom") => [archive(&one)?, archive(&two)?],
+        (_, "mom" | "cdm") => [archive(&one)?, archive(&two)?],
         (_, "nib") => [objects(&one)?, objects(&two)?],
         (_, "car") => [
             catalogue(&tool("assetutil", &["--info"], theirs)?)?,
@@ -308,7 +308,7 @@ fn json(data: &[u8]) -> Result<Facts, String> {
     Ok(facts)
 }
 
-/// The objects of a Core Data model with their values.
+/// The objects of a Core Data model or a mapping model with their values.
 fn archive(data: &[u8]) -> Result<Facts, String> {
     let archive = parse_any(data).map_err(|error| error.to_string())?;
     let values = keyed_archive::values(&archive)?.into_iter();

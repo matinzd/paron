@@ -5,7 +5,7 @@ enum JournalError: Error {
 }
 
 /// Writes a store with the first version of the model, opens it with the current one, and says what
-/// is in it.
+/// is in it. The mapping model says where the new values come from.
 func readJournal() throws -> [String] {
     let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -84,10 +84,7 @@ private func open(_ store: URL, with name: String) throws -> NSManagedObjectCont
         throw JournalError.noModel(name)
     }
     let coordinator = NSPersistentStoreCoordinator(managedObjectModel: model)
-    let options = [
-        NSMigratePersistentStoresAutomaticallyOption: true,
-        NSInferMappingModelAutomaticallyOption: true,
-    ]
+    let options = [NSMigratePersistentStoresAutomaticallyOption: true]
     try coordinator.addPersistentStore(
         ofType: NSSQLiteStoreType, configurationName: nil, at: store, options: options)
     let context = NSManagedObjectContext(concurrencyType: .mainQueueConcurrencyType)

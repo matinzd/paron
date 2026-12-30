@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<model type="com.apple.IDECoreDataModeler.DataModel" documentVersion="1.0" lastSavedToolsVersion="25436" systemVersion="27A100" minimumToolsVersion="Automatic" sourceLanguage="Swift" userDefinedModelVersionIdentifier="">
+    <entity name="Address" representedClassName="Address" syncable="YES">
+        <attribute name="city" optional="YES" attributeType="String"/>
+        <attribute name="country" optional="YES" attributeType="String"/>
+        <attribute name="isChecked" attributeType="Boolean" defaultValueString="NO" usesScalarValueType="YES"/>
+        <attribute name="score" attributeType="Double" defaultValueString="0.0" usesScalarValueType="YES"/>
+        <attribute name="weight" attributeType="Double" defaultValueString="0.0" usesScalarValueType="YES"/>
+        <relationship name="orders" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="Order" inverseName="address" inverseEntity="Order"/>
+    </entity>
+    <entity name="Badge" representedClassName="Badge" syncable="YES">
+        <attribute name="name" optional="YES" attributeType="String"/>
+    </entity>
+    <entity name="Box" representedClassName="Box" syncable="YES"/>
+    <entity name="Coupon" representedClassName="Coupon" syncable="YES">
+        <attribute name="code" optional="YES" attributeType="String"/>
+        <relationship name="customer" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Customer" inverseName="coupons" inverseEntity="Customer"/>
+    </entity>
+    <entity name="Crate" representedClassName="Crate" syncable="YES">
+        <attribute name="size" optional="YES" attributeType="String"/>
+    </entity>
+    <entity name="Customer" representedClassName="Customer" syncable="YES">
+        <attribute name="birthday" optional="YES" attributeType="Date" usesScalarValueType="NO"/>
+        <attribute name="fullName" attributeType="String" defaultValueString=""/>
+        <relationship name="coupons" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="Coupon" inverseName="customer" inverseEntity="Coupon"/>
+        <relationship name="orders" optional="YES" toMany="YES" deletionRule="Cascade" destinationEntity="Order" inverseName="customer" inverseEntity="Order"/>
+    </entity>
+    <entity name="Item" representedClassName="Item" isAbstract="YES" syncable="YES">
+        <attribute name="name" attributeType="String" defaultValueString="" versionHashModifier="1"/>
+        <relationship name="shelf" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Shelf" inverseName="items" inverseEntity="Shelf"/>
+    </entity>
+    <entity name="Label" representedClassName="Label" syncable="YES">
+        <attribute name="title" optional="YES" attributeType="String"/>
+        <relationship name="notes" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="Memo" inverseName="labels" inverseEntity="Memo"/>
+    </entity>
+    <entity name="Memo" representedClassName="Memo" elementID="Note" syncable="YES">
+        <attribute name="text" optional="YES" attributeType="String"/>
+        <relationship name="labels" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="Label" inverseName="notes" inverseEntity="Label"/>
+    </entity>
+    <entity name="Order" representedClassName="Order" syncable="YES">
+        <attribute name="date" attributeType="Date" defaultDateTimeInterval="0" usesScalarValueType="NO"/>
+        <attribute name="number" attributeType="String" defaultValueString=""/>
+        <relationship name="address" optional="YES" maxCount="1" deletionRule="Nullify" destinationEntity="Address" inverseName="orders" inverseEntity="Address"/>
+        <relationship name="customer" maxCount="1" deletionRule="Nullify" destinationEntity="Customer" inverseName="orders" inverseEntity="Customer"/>
+        <relationship name="products" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="Product" inverseName="orders" inverseEntity="Product"/>
+    </entity>
+    <entity name="Product" representedClassName="Product" parentEntity="Item" syncable="YES">
+        <attribute name="photo" optional="YES" attributeType="Binary" allowsExternalBinaryDataStorage="YES"/>
+        <attribute name="price" attributeType="Decimal" defaultValueString="0"/>
+        <attribute name="stock" optional="YES" attributeType="Integer 32" versionHashModifier="new" usesScalarValueType="YES"/>
+        <relationship name="orders" optional="YES" toMany="YES" deletionRule="Nullify" destinationEntity="Order" inverseName="products" inverseEntity="Order"/>
+    </entity>
+    <entity name="Setting" representedClassName="Setting" parentEntity="Thing" syncable="YES" versionHashModifier="a">
+        <attribute name="key" attributeType="String" defaultValueString=""/>
+        <attribute name="value" optional="YES" attributeType="String"/>
+        <uniquenessConstraints>
+            <uniquenessConstraint>
+                <constraint value="key"/>
+            </uniquenessConstraint>
+        </uniquenessConstraints>
+    </entity>
+    <entity name="Shelf" representedClassName="Shelf" syncable="YES" versionHashModifier="b">
+        <attribute name="row10" optional="YES" attributeType="Integer 16" usesScalarValueType="YES"/>
+        <attribute name="row9" optional="YES" attributeType="Integer 16" usesScalarValueType="YES"/>
+        <attribute name="row_" optional="YES" transient="YES" attributeType="Integer 16" usesScalarValueType="YES"/>
+        <relationship name="items" optional="YES" toMany="YES" deletionRule="Nullify" ordered="YES" destinationEntity="Item" inverseName="shelf" inverseEntity="Item"/>
+    </entity>
+    <entity name="Theme" representedClassName="Theme" syncable="YES">
+        <attribute name="name" optional="YES" attributeType="String"/>
+    </entity>
+    <entity name="Thing" representedClassName="Thing" isAbstract="YES" syncable="YES"/>
+    <entity name="Unit" representedClassName="Unit" syncable="YES" versionHashModifier="b">
+        <attribute name="name" optional="YES" attributeType="String"/>
+    </entity>
+</model>

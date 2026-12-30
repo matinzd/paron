@@ -28,7 +28,6 @@ pub enum Rule {
 }
 
 const METAL: Rule = Rule::Missing("the Metal compiler, which produces default.metallib");
-const MAPPING_MODEL: Rule = Rule::Missing("`mapc`, which produces a .cdm");
 const ML_MODEL: Rule = Rule::Missing("`coremlc`, which produces a .mlmodelc");
 const YACC: Rule = Rule::Missing("`yacc`, which produces a source file");
 const LEX: Rule = Rule::Missing("`lex`, which produces a source file");
@@ -69,7 +68,7 @@ const TYPES: &[(&str, &str, Rule)] = &[
     ("air", "compiled.air", METAL),
     ("xcdatamodel", "wrapper.xcdatamodel", Rule::Compile),
     ("xcdatamodeld", "wrapper.xcdatamodeld", Rule::Compile),
-    ("xcmappingmodel", "wrapper.xcmappingmodel", MAPPING_MODEL),
+    ("xcmappingmodel", "wrapper.xcmappingmodel", Rule::Compile),
     ("mlmodel mlkitmodel", "file.mlmodel", ML_MODEL),
     ("mlpackage", "folder.mlpackage", ML_MODEL),
     ("intentdefinition", "file.intentdefinition", Rule::Compile),

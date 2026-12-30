@@ -133,8 +133,7 @@ more than the rest.
   needs the same ones as a header and an implementation.
 * **Conditions and expressions in Core Data models.** They are texts such as `name BEGINSWITH "A"`,
   and Core Data wants them as objects. Fetch request templates, fetched properties, derived attributes
-  and the conditions of indexes need a parser for them. Composite attributes and mapping models
-  (`mapc`) are missing too.
+  and the conditions of indexes need a parser for them. Composite attributes are missing too.
 * **Windows.** Parked for later. First test `paron` in WSL and write a guide, then look at Windows
   itself. Nothing of this is tested yet.
 * **Device families, watchOS and tvOS** — the platform abstraction is written to

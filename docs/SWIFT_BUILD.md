@@ -30,7 +30,7 @@ apps for the simulator, with `paron` in the place of the tools of Xcode:
 | `HelloStoryboard` | A storyboard with an outlet, an image and an icon. Also built for a device | Runs |
 | `HelloSwiftUI` | SwiftUI and macros | Runs |
 | `HelloAssets` | Objective-C, a catalogue and translations | Runs |
-| `HelloCoreData` | A Core Data model with two versions, and a store that moves from one to the other | Runs |
+| `HelloCoreData` | A Core Data model with two versions, and a store that moves from one to the other by a mapping model | Runs |
 | `HelloCxx` | Swift that calls C++, with its text and a container, and C++ that calls Swift. Both also call a C++ library that Xcode compiled. A library for distribution can have types of C++ in its interface. On Linux, `paron` does not see a `-cxx-interoperability-mode` that is only in a configuration file (`.xcconfig`), and such a library stops the build | Runs |
 | `HelloResources` | The names of images, colours and texts in Swift, plurals, and an app icon of one large picture | Runs |
 | `HelloRealistic` | Configuration files, a static library | Runs |
@@ -550,7 +550,7 @@ The next build goes on where that one stopped, so `paron` starts it once more, w
 | Tool | What `paron` does |
 | --- | --- |
 | `ibtool`, `actool`, `xcstringstool` | The work itself |
-| `momc`, `intentbuilderc` | The work itself. `scripts/record-intent-definitions.sh` writes what Apple's `intentbuilderc` makes of the definitions in `fixtures/IntentDefinitions`, and a test compares it |
+| `momc`, `mapc`, `intentbuilderc` | The work itself. `scripts/make-mapping-models.py` makes the mapping models of the fixtures and writes what Apple's `mapc` makes of one. `scripts/record-intent-definitions.sh` writes what Apple's `intentbuilderc` makes of the definitions in `fixtures/IntentDefinitions`. Tests compare both |
 | `ld` | Calls `ld64.lld`. That one can't join object files into one (`-r`), so `paron` writes an archive with the name of the object file, and the last link takes all of it. On a Mac, a program for macOS goes to the linker of the system |
 | `libtool`, `lipo`, `dsymutil`, `strip`, `bitcode_strip` | Calls the tool of LLVM, with the options that it knows. `lipo -remove`, which the scripts of CocoaPods call, is the work of `paron` |
 | `codesign`, `derq` | Signs, and writes entitlements in the binary form |

@@ -209,6 +209,10 @@ impl Target<'_> {
                 "xcassets" | "icon" | "xcstickers" => catalogs.push(file.as_path()),
                 "xcstrings" => self.strings(file, report),
                 "xcdatamodeld" | "xcdatamodel" => self.data_model(file, report),
+                "xcmappingmodel" => {
+                    let result = core_data::check_mapping(file);
+                    report.errors.extend(result.err().map(|it| it.to_string()));
+                }
                 _ => {}
             }
             if let Some(compiler) = super::missing_compiler(&file.to_string_lossy())

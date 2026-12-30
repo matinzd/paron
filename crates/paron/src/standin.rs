@@ -124,6 +124,7 @@ fn all_tools() -> impl Iterator<Item = &'static str> {
         "ibtool",
         "actool",
         "momc",
+        "mapc",
         "intentbuilderc",
         "xcstringstool",
         "TextureAtlas",
@@ -201,6 +202,8 @@ pub fn run_cli(tool: &str, args: &[String]) -> i32 {
         genstrings::run(args)
     } else if tool == "momc" {
         data_model(args).map(|()| 0)
+    } else if tool == "mapc" {
+        mapping_model(args).map(|()| 0)
     } else if tool == "intentbuilderc" {
         intent_definition(args).map(|()| 0)
     } else if tool == "TextureAtlas" {
@@ -644,6 +647,36 @@ fn data_model(args: &[String]) -> Result<()> {
         }
         _ => Err(refused(format!("the action {action} is not supported"))),
     }
+}
+
+/// `mapc <options> <mapping model> <output>`: compile a mapping model of Core Data.
+fn mapping_model(args: &[String]) -> Result<()> {
+    let mut paths = Vec::new();
+    let mut args = args.iter().map(String::as_str);
+    while let Some(arg) = args.next() {
+        match arg {
+            // There are no warnings.
+            "--mapc-no-warnings" => {}
+            // The result does not depend on these.
+            _ if arg == "--sdkroot"
+                || arg == "--module"
+                || (arg.starts_with("--") && arg.ends_with("-deployment-target")) =>
+            {
+                let missing = || refused(format!("{arg} has no value"));
+                args.next().ok_or_else(missing)?;
+            }
+            _ if arg.starts_with('-') => {
+                return Err(refused(format!("the option {arg} is not supported")));
+            }
+            _ => paths.push(Path::new(arg)),
+        }
+    }
+    let [source, output] = paths[..] else {
+        return Err(refused(
+            "it needs a mapping model and a place for the output".to_string(),
+        ));
+    };
+    core_data::compile_mapping(source, output)
 }
 
 /// Whether the first system of an option such as `--iphoneos-deployment-target` has the protocol
@@ -1176,6 +1209,30 @@ mod tests {
             run("xcstringstool", &["generate-symbols", "a.xcstrings"]),
             1
         );
+    }
+
+    #[test]
+    fn a_mapping_model_becomes_a_cdm() {
+        let out = folder("mapping_model").join("App.app/Shop.cdm");
+        let model = fixture("CoreData/MappingModels/Shop.xcmappingmodel");
+        let (model, to) = (model.to_str().unwrap(), out.to_str().unwrap());
+        // As Swift Build calls it.
+        let options = [
+            "--mapc-no-warnings",
+            "--sdkroot",
+            "/sdk",
+            "--iphonesimulator-deployment-target",
+            "17.0",
+            "--module",
+            "App",
+        ];
+        assert_eq!(run("mapc", &[&options, &[model, to][..]].concat()), 0);
+        assert!(fs::read(&out).unwrap().starts_with(b"bplist00"));
+        fs::remove_file(&out).unwrap();
+        assert_eq!(run("mapc", &["--print-result", model, to]), 1);
+        assert_eq!(run("mapc", &[model]), 1);
+        assert_eq!(run("mapc", &[to, to]), 1);
+        assert!(!out.exists());
     }
 
     #[test]
