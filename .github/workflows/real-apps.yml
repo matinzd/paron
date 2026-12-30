@@ -17,7 +17,7 @@ concurrency:
 
 env:
   DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-  # Expo, React Native and CocoaPods send no statistics.
+  # CocoaPods sends no statistics.
   COCOAPODS_DISABLE_STATS: 1
   LANG: en_US.UTF-8
 
@@ -42,13 +42,17 @@ jobs:
       - uses: ./.github/actions/rust-libraries
         with:
           profile: release
+          # The scripts of the apps run before the end of the job, and can change what it would save.
+          save: false
       - name: Build the app with both and compare it
         run: . scripts/tools-of-linux.sh && scripts/compare-with-xcode.sh target/compare real-apps/${{ matrix.app }}
       - if: always() && hashFiles('target/compare/summary.md') != ''
         run: cat target/compare/summary.md >> "$GITHUB_STEP_SUMMARY"
+      # Without an archive, the name of the file is the one of the artifact.
       - if: always() && hashFiles('target/compare/report.html') != ''
+        run: mv target/compare/report.html target/compare/${{ matrix.app }}.html
+      - if: always() && hashFiles(format('target/compare/{0}.html', matrix.app)) != ''
         uses: actions/upload-artifact@v7
         with:
-          path: target/compare/report.html
-          name: ${{ matrix.app }}.html
+          path: target/compare/${{ matrix.app }}.html
           archive: false

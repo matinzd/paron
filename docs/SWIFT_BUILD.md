@@ -670,7 +670,8 @@ where the case of the letters counts.
 
 Three apps of others are compared in the same way ([workflow](../.github/workflows/real-apps.yml)): Bark,
 Thunderbird, and a new app of React Native. The folder [`real-apps`](../real-apps) says for each where its
-sources are, at which commit, and what to do before a build. This downloads the sources and runs the scripts
+sources are and what to do before a build. The first two have a fixed commit. The new app is made each
+time, so its libraries can change. This downloads the sources and runs the scripts
 of the project, so on your own Mac do it only for an app that you trust:
 
 ```sh

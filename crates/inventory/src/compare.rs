@@ -43,7 +43,9 @@ pub fn run(folder: &Path, names: &[&str], has_all_examples: bool) -> Result<(), 
         .iter()
         .map(|name| compare(&folder.join(name), name))
         .collect::<Result<_, _>>()?;
-    let checked = known.check(&apps, has_all_examples);
+    // The apps of others, which are compared by themselves.
+    let others = files_of_apps()?;
+    let checked = known.check(&apps, has_all_examples.then_some(&others));
     let summary = report::markdown(&apps, &checked);
     print!("{summary}");
     let page = report::html(&apps, &checked);
@@ -56,6 +58,22 @@ pub fn run(folder: &Path, names: &[&str], has_all_examples: bool) -> Result<(), 
     } else {
         Err("the apps are not as expected".to_string())
     }
+}
+
+/// The names of the files in the folder `real-apps`.
+fn files_of_apps() -> Result<Vec<String>, String> {
+    let folder = Path::new("real-apps");
+    let failed = |error| format!("{}: {error}", folder.display());
+    let files = std::fs::read_dir(folder).map_err(failed)?;
+    let names = files.map(|file| {
+        let path = file.map_err(failed)?.path();
+        Ok(path
+            .file_stem()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned())
+    });
+    names.collect()
 }
 
 fn compare(folder: &Path, name: &str) -> Result<App, String> {
@@ -229,15 +247,30 @@ fn compare_facts(theirs: &Facts, ours: &Facts) -> Vec<String> {
         all.extend(match (theirs.get(name), ours.get(name)) {
             (Some(one), None) => Some(format!("only Xcode: {name}{one}")),
             (None, Some(two)) => Some(format!("only Paron: {name}{two}")),
-            (one, two) if one == two => None,
-            (one, two) => Some(format!(
-                "{name}: Xcode{}, Paron{}",
-                one.map_or("", String::as_str),
-                two.map_or("", String::as_str)
-            )),
+            (Some(one), Some(two)) if one != two => {
+                let (one, two) = without_common(one, two);
+                Some(format!("{name}: Xcode{one}, Paron{two}"))
+            }
+            _ => None,
         });
     }
     all
+}
+
+/// Two values without the parts that both have. An entry of a catalogue has many, in brackets.
+fn without_common(one: &str, two: &str) -> (String, String) {
+    let parts = |text: &str| -> Option<Vec<String>> {
+        let list = text.strip_prefix(" (")?.strip_suffix(')')?;
+        Some(list.split(", ").map(str::to_string).collect())
+    };
+    let (Some(ones), Some(twos)) = (parts(one), parts(two)) else {
+        return (one.to_string(), two.to_string());
+    };
+    let rest = |all: &[String], others: &[String]| {
+        let rest = all.iter().filter(|it| !others.contains(it));
+        format!(" ({})", rest.cloned().collect::<Vec<_>>().join(", "))
+    };
+    (rest(&ones, &twos), rest(&twos, &ones))
 }
 
 /// The values of a property list, each with the keys that lead to it. The order of the keys has no
@@ -508,7 +541,7 @@ fn property_lists(data: &[u8]) -> Vec<Plist> {
 }
 
 /// `None` when two screens look the same, without the bar with the clock. The system draws that, and
-/// the simulator sometimes leaves out the black area around the camera.
+/// the simulator sometimes draws a black area around the camera too.
 fn compare_screens(theirs: &Png, ours: &Png) -> Option<String> {
     /// Nobody sees such a step. The panels of glass in Bark have some.
     const NOISE: u8 = 2;

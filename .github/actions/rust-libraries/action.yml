@@ -9,6 +9,9 @@ inputs:
   lookup-only:
     description: Whether to only look if the cache has them
     default: 'false'
+  save:
+    description: Whether to save them after the job when the cache lacks these versions
+    default: 'true'
 outputs:
   hit:
     description: Whether the cache has exactly these versions
@@ -28,14 +31,15 @@ runs:
         LIBRARIES: ${{ hashFiles('Cargo.lock') }}
     # Not the action below, which would also try to save them after the job.
     - id: look
-      if: inputs.lookup-only == 'true'
+      if: inputs.lookup-only == 'true' || inputs.save == 'false'
       uses: actions/cache/restore@v6
       with:
         path: target/${{ inputs.profile }}
         key: ${{ steps.key.outputs.key }}
-        lookup-only: true
+        restore-keys: ${{ inputs.lookup-only == 'false' && steps.key.outputs.prefix || '' }}
+        lookup-only: ${{ inputs.lookup-only }}
     - id: cache
-      if: inputs.lookup-only != 'true'
+      if: inputs.lookup-only != 'true' && inputs.save != 'false'
       uses: actions/cache@v6
       with:
         path: target/${{ inputs.profile }}

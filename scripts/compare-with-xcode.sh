@@ -17,7 +17,7 @@
 set -eu
 
 : "${PARON_SWIFT_BUILD:?the folder with the Swift Build of Paron}"
-mkdir -p "${1:?usage: scripts/compare-with-xcode.sh <folder for the results>}"
+mkdir -p "${1:?usage: scripts/compare-with-xcode.sh <folder for the results> [real-apps/<name>...]}"
 out=$(cd "$1" && pwd)
 shift
 cd "$(dirname "$0")/.."

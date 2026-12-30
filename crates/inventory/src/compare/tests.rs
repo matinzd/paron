@@ -43,7 +43,7 @@ fn a_star_stands_for_any_text() {
 fn only_a_new_difference_and_a_gone_one_are_errors() {
     let known = Known::read("One\t*.plist\tonly Xcode: *\tLinux has none.\n").unwrap();
     let expected = app("One", &[("Info.plist", "only Xcode: DTXcode = 1")]);
-    assert!(known.check(&[expected], true).is_as_expected());
+    assert!(known.check(&[expected], Some(&[])).is_as_expected());
 
     let apps = [
         app(
@@ -53,7 +53,7 @@ fn only_a_new_difference_and_a_gone_one_are_errors() {
         // The rule is for another app.
         app("Two", &[("Info.plist", "only Xcode: DTXcode = 1")]),
     ];
-    let checked = known.check(&apps, true);
+    let checked = known.check(&apps, Some(&[]));
     assert!(!checked.is_as_expected() && checked.gone.is_empty());
     let new: Vec<_> = checked.apps.iter().map(|app| app.new.len()).collect();
     assert_eq!(new, [1, 1]);
@@ -65,7 +65,7 @@ fn only_a_new_difference_and_a_gone_one_are_errors() {
     assert!(report::html(&apps, &checked).contains("Linux has none."));
 
     let apps = [app("One", &[])];
-    let checked = known.check(&apps, true);
+    let checked = known.check(&apps, Some(&[]));
     assert!(!checked.is_as_expected());
     let text = report::markdown(&apps, &checked);
     assert!(text.contains("One *.plist: only Xcode: *"), "{text}");
@@ -74,15 +74,18 @@ fn only_a_new_difference_and_a_gone_one_are_errors() {
 #[test]
 fn a_rule_is_not_gone_when_its_app_was_not_compared() {
     let known = Known::read("One\ta\tb\tA reason.\n*\tc\td\tA reason.\n").unwrap();
-    let gone = |name, has_all| {
+    let gone = |name, others: Option<&[String]>| {
         let apps = [app(name, &[])];
-        let lines = known.check(&apps, has_all).gone.into_iter();
+        let lines = known.check(&apps, others).gone.into_iter();
         lines.map(known::Rule::line).collect::<Vec<_>>()
     };
-    assert_eq!(gone("One", true), ["One a: b", "* c: d"]);
-    assert_eq!(gone("One", false), ["One a: b"]);
-    assert_eq!(gone("Two", true), ["* c: d"]);
-    assert!(gone("Two", false).is_empty());
+    let others = ["One".to_string()];
+    assert_eq!(gone("One", Some(&[])), ["One a: b", "* c: d"]);
+    assert_eq!(gone("One", None), ["One a: b"]);
+    assert_eq!(gone("Two", Some(&others)), ["* c: d"]);
+    assert!(gone("Two", None).is_empty());
+    // An app that nobody compares any more, or a wrong name.
+    assert_eq!(gone("Two", Some(&[])), ["One a: b", "* c: d"]);
 }
 
 #[test]
@@ -215,6 +218,12 @@ fn an_image_that_is_not_there_is_a_difference() {
             "Image b 2x: Xcode (PixelWidth 3), Paron (PixelWidth 4)"
         ]
     );
+    // Only what differs.
+    let facts = |text: &str| Facts::from([("Image a".to_string(), text.to_string())]);
+    assert_eq!(
+        compare_facts(&facts(" (A 1, B 2, C 3)"), &facts(" (A 1, B 4)")),
+        ["Image a: Xcode (B 2, C 3), Paron (B 4)"]
+    );
 }
 
 #[test]
@@ -259,6 +268,12 @@ fn one_other_pixel_is_a_difference() {
         srgb: true,
     };
     let compare = |ours: &[u8]| compare_screens(&screen(&[1, 2]), &screen(ours));
+    for part in 0..3 {
+        let mut ours = screen(&[1, 2]);
+        ours.pixels[1][part] += 3;
+        let text = compare_screens(&screen(&[1, 2]), &ours).unwrap();
+        assert!(text.starts_with("1 of 2 pixels"), "{text}");
+    }
     assert_eq!(compare(&[1, 2]), None);
     assert_eq!(compare(&[3, 0]), None);
     let text = compare(&[1, 5]).unwrap();

@@ -22,7 +22,6 @@ real-apps/*)
     # It says where the sources are, what to do before the build and how to build.
     folder=.
     repository=
-    export REAL_APPS="$PWD/real-apps"
     . real-apps/steps.sh
     # shellcheck source=real-apps/Bark.sh
     . "./$example.sh"

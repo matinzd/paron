@@ -71,9 +71,10 @@ impl Known {
         rules.collect::<Result<_, _>>().map(Self)
     }
 
-    /// Look for the rule of each difference. A rule for one app is gone only when that app is here, and
-    /// one for all apps only when all the examples are.
-    pub fn check<'a>(&'a self, apps: &'a [App], has_all_examples: bool) -> Checked<'a> {
+    /// Look for the rule of each difference. With only some of the apps, a rule is gone when it is for
+    /// one of them. With all the examples, it is gone too when it is for all apps, or for one that is
+    /// not in `others`, the apps that are compared by themselves.
+    pub fn check<'a>(&'a self, apps: &'a [App], others: Option<&[String]>) -> Checked<'a> {
         let mut used = vec![false; self.0.len()];
         let apps_checked = apps.iter().map(|app| {
             let mut checked = CheckedApp::default();
@@ -102,9 +103,9 @@ impl Known {
         let checked = apps_checked.collect();
         let rules = self.0.iter().zip(used);
         let gone = rules.filter(|(_, used)| !used).map(|(rule, _)| rule);
-        let gone = gone.filter(|rule| match rule.app.as_str() {
-            "*" => has_all_examples,
-            name => apps.iter().any(|app| app.name == name),
+        let gone = gone.filter(|rule| {
+            apps.iter().any(|app| app.name == rule.app)
+                || others.is_some_and(|others| !others.contains(&rule.app))
         });
         Checked {
             apps: checked,
