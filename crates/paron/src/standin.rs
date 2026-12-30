@@ -4,6 +4,7 @@
 //! a folder of them. It knows the calls that Swift Build makes, and stops at any other option.
 
 mod binaries;
+mod genstrings;
 mod intents;
 mod plist_buddy;
 pub mod signing;
@@ -127,6 +128,7 @@ fn all_tools() -> impl Iterator<Item = &'static str> {
         "TextureAtlas",
         "xcodebuild",
         "PlistBuddy",
+        "genstrings",
     ];
     let binaries = binaries::TOOLS.iter().chain(binaries::COMPILERS);
     resources.into_iter().chain(binaries.copied())
@@ -194,6 +196,8 @@ pub fn run_cli(tool: &str, args: &[String]) -> i32 {
         Ok(xcodebuild(args))
     } else if tool == "PlistBuddy" {
         plist_buddy::run(args)
+    } else if tool == "genstrings" {
+        genstrings::run(args)
     } else if tool == "momc" {
         data_model(args).map(|()| 0)
     } else if tool == "intentbuilderc" {
