@@ -28,6 +28,7 @@ pub(super) const TOOLS: &[&str] = &[
     "ditto",
     "dsymutil",
     "embeddedBinaryValidationUtility",
+    "exutil",
     "ld",
     "libtool",
     "lipo",
@@ -66,6 +67,7 @@ pub(super) fn run(tool: &str, args: &[String]) -> Result<i32> {
         "derq" => super::signing::derq(args),
         "ditto" => copy_with_folders(args),
         "embeddedBinaryValidationUtility" => check_embedded(args),
+        "exutil" => super::extensions::run(args),
         "ld" => link(args),
         // Swift Build wants a version in this form, and chooses some options by it.
         "libtool" if args == ["-V"] => {
@@ -163,7 +165,7 @@ pub(super) fn compile(tool: &str, args: &[String]) -> Result<i32> {
         .ok_or_else(|| Error::new(ErrorKind::NotFound, format!("there is no {name}")))?;
     let status = start(program)
         // It comes first, so that a target in the arguments is stronger.
-        .arg("--target=arm64-apple-darwin")
+        .args(["--target=arm64-apple-darwin", crate::swift::cxx::ABI])
         .args(args)
         // Where clang looks for the linker, `lipo` and `dsymutil`.
         .env("COMPILER_PATH", toolchain.join("bin"))

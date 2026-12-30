@@ -1,0 +1,187 @@
+[
+  {
+    "allConformances" : [
+      {
+        "conformanceDefiningModule" : "App",
+        "protocolName" : "ExtensionFoundation.AppExtension"
+      },
+      {
+        "conformanceDefiningModule" : "App",
+        "protocolName" : "Swift.Sendable"
+      },
+      {
+        "conformanceDefiningModule" : "App",
+        "protocolName" : "Swift.BitwiseCopyable"
+      }
+    ],
+    "associatedTypeAliases" : [
+      {
+        "opaqueTypeProtocolRequirements" : [
+          "ExtensionFoundation.AppExtensionConfiguration"
+        ],
+        "opaqueTypeSameTypeRequirements" : [
+
+        ],
+        "substitutedMangledTypeName" : "3App6EditorV13configurationQrvpQOy_Qo_",
+        "substitutedTypeName" : "some ExtensionFoundation.AppExtensionConfiguration",
+        "typeAliasName" : "Configuration"
+      }
+    ],
+    "conformances" : [
+      "ExtensionFoundation.AppExtension",
+      "Swift.Sendable",
+      "Swift.BitwiseCopyable"
+    ],
+    "file" : "Bound.swift",
+    "kind" : "struct",
+    "line" : 23,
+    "mangledTypeName" : "3App6EditorV",
+    "properties" : [
+      {
+        "file" : "Bound.swift",
+        "isComputed" : "true",
+        "isStatic" : "false",
+        "label" : "configuration",
+        "line" : 24,
+        "mangledTypeName" : "n\/a - deprecated",
+        "type" : "some ExtensionFoundation.AppExtensionConfiguration",
+        "value" : {
+          "arguments" : [
+            {
+              "label" : "onConnection",
+              "type" : "@Sendable (Foundation.NSXPCConnection) -> Swift.Bool",
+              "valueKind" : "Runtime"
+            }
+          ],
+          "type" : "ExtensionFoundation.ConnectionHandler"
+        },
+        "valueKind" : "InitCall"
+      },
+      {
+        "file" : "Bound.swift",
+        "isComputed" : "true",
+        "isStatic" : "false",
+        "label" : "extensionPoint",
+        "line" : 26,
+        "mangledTypeName" : "n\/a - deprecated",
+        "type" : "ExtensionFoundation.AppExtensionPoint",
+        "value" : {
+          "members" : [
+            {
+              "element" : {
+                "value" : {
+                  "arguments" : [
+                    {
+                      "label" : "host",
+                      "type" : "Swift.StaticString",
+                      "value" : "com.example.host",
+                      "valueKind" : "RawLiteral"
+                    },
+                    {
+                      "label" : "name",
+                      "type" : "Swift.StaticString",
+                      "value" : "editor",
+                      "valueKind" : "RawLiteral"
+                    }
+                  ],
+                  "type" : "ExtensionFoundation.AppExtensionPoint.Identifier"
+                },
+                "valueKind" : "InitCall"
+              },
+              "kind" : "buildExpression"
+            },
+            {
+              "element" : {
+                "value" : {
+                  "arguments" : [
+                    {
+                      "label" : "",
+                      "type" : "() -> ExtensionFoundation.AppExtensionPoint.Capabilities",
+                      "value" : {
+                        "members" : [
+                          {
+                            "element" : {
+                              "value" : {
+                                "arguments" : [
+
+                                ],
+                                "type" : "App.Reads"
+                              },
+                              "valueKind" : "InitCall"
+                            },
+                            "kind" : "buildExpression"
+                          },
+                          {
+                            "element" : {
+                              "value" : {
+                                "arguments" : [
+                                  {
+                                    "label" : "",
+                                    "type" : "Swift.String",
+                                    "value" : "all",
+                                    "valueKind" : "RawLiteral"
+                                  }
+                                ],
+                                "type" : "App.Wide.Writes"
+                              },
+                              "valueKind" : "InitCall"
+                            },
+                            "kind" : "buildExpression"
+                          },
+                          {
+                            "element" : {
+                              "value" : {
+                                "arguments" : [
+
+                                ],
+                                "type" : "App.Reads"
+                              },
+                              "valueKind" : "InitCall"
+                            },
+                            "kind" : "buildExpression"
+                          },
+                          {
+                            "element" : {
+                              "value" : {
+                                "arguments" : [
+
+                                ],
+                                "type" : "App.Sends<Swift.Int>"
+                              },
+                              "valueKind" : "InitCall"
+                            },
+                            "kind" : "buildExpression"
+                          },
+                          {
+                            "element" : {
+                              "value" : {
+                                "arguments" : [
+
+                                ],
+                                "type" : "App.Sends<Swift.Array<Swift.Int>>.Later"
+                              },
+                              "valueKind" : "InitCall"
+                            },
+                            "kind" : "buildExpression"
+                          }
+                        ],
+                        "type" : ""
+                      },
+                      "valueKind" : "Builder"
+                    }
+                  ],
+                  "type" : "ExtensionFoundation.AppExtensionPoint.Capabilities"
+                },
+                "valueKind" : "InitCall"
+              },
+              "kind" : "buildExpression"
+            }
+          ],
+          "type" : "ExtensionFoundation.AppExtensionPoint.Bind"
+        },
+        "valueKind" : "Builder"
+      }
+    ],
+    "typeName" : "App.Editor"
+  }
+]

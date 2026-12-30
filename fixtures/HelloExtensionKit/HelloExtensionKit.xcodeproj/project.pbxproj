@@ -1,0 +1,253 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		EC0000000000000000000001 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC0000000000000000000002 /* App.swift */; };
+		EC0000000000000000000003 /* Editor.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC0000000000000000000004 /* Editor.swift */; };
+		EC0000000000000000000005 /* Editor.appex in Embed ExtensionKit Extensions */ = {isa = PBXBuildFile; fileRef = EC0000000000000000000006 /* Editor.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		EC0000000000000000000007 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = EC0000000000000000000008 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = EC0000000000000000000009;
+			remoteInfo = Editor;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		EC000000000000000000000A /* Embed ExtensionKit Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(EXTENSIONS_FOLDER_PATH)";
+			dstSubfolderSpec = 16;
+			files = (
+				EC0000000000000000000005 /* Editor.appex in Embed ExtensionKit Extensions */,
+			);
+			name = "Embed ExtensionKit Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		EC0000000000000000000002 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/App.swift; sourceTree = "<group>"; };
+		EC0000000000000000000004 /* Editor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Editor/Editor.swift; sourceTree = "<group>"; };
+		EC0000000000000000000006 /* Editor.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.extensionkit-extension"; includeInIndex = 0; path = Editor.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		EC000000000000000000000B /* HelloExtensionKit.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = HelloExtensionKit.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		EC000000000000000000000C = {
+			isa = PBXGroup;
+			children = (
+				EC0000000000000000000002 /* App.swift */,
+				EC0000000000000000000004 /* Editor.swift */,
+				EC000000000000000000000D /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		EC000000000000000000000D /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				EC000000000000000000000B /* HelloExtensionKit.app */,
+				EC0000000000000000000006 /* Editor.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		EC000000000000000000000E /* HelloExtensionKit */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EC000000000000000000000F /* Build configuration list for PBXNativeTarget "HelloExtensionKit" */;
+			buildPhases = (
+				EC0000000000000000000010 /* Sources */,
+				EC000000000000000000000A /* Embed ExtensionKit Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				EC0000000000000000000011 /* PBXTargetDependency */,
+			);
+			name = HelloExtensionKit;
+			productName = HelloExtensionKit;
+			productReference = EC000000000000000000000B /* HelloExtensionKit.app */;
+			productType = "com.apple.product-type.application";
+		};
+		EC0000000000000000000009 /* Editor */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EC0000000000000000000012 /* Build configuration list for PBXNativeTarget "Editor" */;
+			buildPhases = (
+				EC0000000000000000000013 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Editor;
+			productName = Editor;
+			productReference = EC0000000000000000000006 /* Editor.appex */;
+			productType = "com.apple.product-type.extensionkit-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		EC0000000000000000000008 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 2720;
+			};
+			buildConfigurationList = EC0000000000000000000014 /* Build configuration list for PBXProject "HelloExtensionKit" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = EC000000000000000000000C;
+			productRefGroup = EC000000000000000000000D /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				EC000000000000000000000E /* HelloExtensionKit */,
+				EC0000000000000000000009 /* Editor */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		EC0000000000000000000010 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EC0000000000000000000001 /* App.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EC0000000000000000000013 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EC0000000000000000000003 /* Editor.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		EC0000000000000000000011 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = EC0000000000000000000009 /* Editor */;
+			targetProxy = EC0000000000000000000007 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		EC0000000000000000000015 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		EC0000000000000000000016 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		EC0000000000000000000017 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				EX_ENABLE_EXTENSION_POINT_GENERATION = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.example.hello-extensionkit";
+			};
+			name = Debug;
+		};
+		EC0000000000000000000018 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				EX_ENABLE_EXTENSION_POINT_GENERATION = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "com.example.hello-extensionkit";
+			};
+			name = Release;
+		};
+		EC0000000000000000000019 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = "com.example.hello-extensionkit.editor";
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		EC000000000000000000001A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = "com.example.hello-extensionkit.editor";
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		EC0000000000000000000014 /* Build configuration list for PBXProject "HelloExtensionKit" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EC0000000000000000000015 /* Debug */,
+				EC0000000000000000000016 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		EC000000000000000000000F /* Build configuration list for PBXNativeTarget "HelloExtensionKit" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EC0000000000000000000017 /* Debug */,
+				EC0000000000000000000018 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		EC0000000000000000000012 /* Build configuration list for PBXNativeTarget "Editor" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EC0000000000000000000019 /* Debug */,
+				EC000000000000000000001A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = EC0000000000000000000008 /* Project object */;
+}
