@@ -269,8 +269,9 @@ of the view that holds it:
      the identifier decides.
      A view that [the size class](#size-classes) leaves out is in no view. To compare it with a view
      outside it, `ibtool` measures from the origin and the bottom of the outermost view of each;
-  3. a centre, the view itself or a size, two views inside, and two views with the same width or
-     height;
+  3. two views that are inside different views, where neither is around the other: the one whose
+     second view is deeper comes first. Then a centre, the view itself or a size, two views in the
+     same view, and two views with the same width or height;
   4. the first attribute and then the second, from `centerX` to `leading`, `width`, from `centerY`
      to `baseline`, `height`;
   5. the lowest priority, and then "at most", "at least" and "equal".
@@ -603,7 +604,10 @@ A collection view can be the view of a controller too. `Collections.storyboard` 
 * **The content view** has two forms. In the newer one, `<collectionViewCellContentView>`, it is
   a view like others. In the older one it is a `<view>` without an identifier, and the
   constraints and the safe area are in the cell. `ibtool` moves these to the content view, and
-  takes only the frame, the resizing mask and the views from the `<view>`.
+  takes only the frame, the resizing mask and the views from the `<view>`. What the cell says of
+  the views and the constraints for a [size class](#size-classes) is about the content view too. In
+  the nib it is a change of the cell, and what the views inside change comes before it.
+  `VariedCells.storyboard` in the tests has such cells.
 * A content view with constraints gets four more, with the identifier `UIIBSystemGenerated`,
   which give it the size of the cell. In a xib for iOS 17 and later it always gets them.
 

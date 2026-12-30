@@ -1183,8 +1183,9 @@ struct Graph<'a> {
     changes: BTreeMap<usize, Vec<variation::Change>>,
     /// What each view holds, which decides the order of the changes.
     held: BTreeMap<usize, variation::Held>,
-    /// The empty guide that the nib lists for each guide of a view.
-    listed_guides: BTreeMap<usize, usize>,
+    /// What the nib lists for some objects: an empty guide for each guide of a view, and the cell for
+    /// an old content view.
+    listed_instead: BTreeMap<usize, usize>,
     /// The empty list that the tab bars of controllers without tabs share.
     no_tabs: Option<usize>,
     /// Whether the nib is the one of controllers, so that its bars are theirs.
@@ -1213,7 +1214,7 @@ impl<'a> Graph<'a> {
             short_texts: BTreeMap::new(),
             changes: BTreeMap::new(),
             held: BTreeMap::new(),
-            listed_guides: BTreeMap::new(),
+            listed_instead: BTreeMap::new(),
             no_tabs: None,
             is_of_controllers: false,
             passed_to_cells: Vec::new(),
@@ -3357,6 +3358,9 @@ fn build_view(
     let kind = match element.name.as_str() {
         "visualEffectView" => variation::Kind::Effect,
         "tableViewCellContentView" => variation::Kind::CellContent,
+        "view" if scope.collection_content.contains(id_of(element)?) => {
+            variation::Kind::OldCellContent
+        }
         _ if scope.effect_content.contains_key(id_of(element)?) => variation::Kind::EffectContent,
         _ => variation::Kind::Plain,
     };
@@ -3379,7 +3383,7 @@ fn build_view(
     let mut contents = Vec::new();
     for guide in view_guides::of(element) {
         let own = graph.ids.get(id_of(guide.element)?);
-        let listed = own.map(|own| graph.listed_guides[own]);
+        let listed = own.map(|own| graph.listed_instead[own]);
         contents.push(match listed {
             Some(listed) => listed,
             None => view_guides::listed(graph, guide.kind, scope.unnamed),
@@ -3919,7 +3923,7 @@ fn constraint(graph: &mut Graph, element: &Element, owner: usize) -> Result<usiz
     let object = graph.ids[id];
     // The nib lists what a constraint further out relates before its siblings.
     for item in &mut related {
-        *item = graph.listed_guides.get(item).copied().unwrap_or(*item);
+        *item = graph.listed_instead.get(item).copied().unwrap_or(*item);
     }
     graph.contents.insert(object, related);
     graph.fill(object, attributes);
@@ -6281,7 +6285,7 @@ mod tests {
             short_texts: BTreeMap::new(),
             changes: BTreeMap::new(),
             held: BTreeMap::new(),
-            listed_guides: BTreeMap::new(),
+            listed_instead: BTreeMap::new(),
             no_tabs: None,
             is_of_controllers: false,
             passed_to_cells: Vec::new(),
@@ -6556,6 +6560,21 @@ mod tests {
             let xib = compile_for(&source("SizeClasses.xib"), "SizeClasses", options);
             let nib = "SizeClasses.nib";
             assert_same_as_ibtool(&xib.expect("compiles"), nib, &format!("{folder}{nib}"));
+        }
+    }
+
+    #[test]
+    fn what_changes_in_an_old_cell_of_a_collection_is_what_ibtool_writes() {
+        // The cells have a <view> as the content view, and say what changes in it: constraints,
+        // views, both, and settings, also with views in other views.
+        for (folder, target) in [("iOS16/", "16.4"), ("", "17.0")] {
+            let options = Options {
+                minimum_os: Some(target),
+                ..Options::default()
+            };
+            let document = source("VariedCells.storyboard");
+            let compiled = compile_for(&document, "VariedCells", options).expect("compiles");
+            assert_same_catalogue(&compiled, &format!("{folder}VariedCells.storyboardc"));
         }
     }
 
@@ -8433,15 +8452,6 @@ mod tests {
             ),
             // `ibtool` itself ends without a message for this one.
             (inside("collectionView", "<cells/>"), "no layout"),
-            (
-                collection(
-                    "<cells><collectionViewCell id=\"E-1\" reuseIdentifier=\"cell\">\
-                     <view key=\"contentView\"><subviews><view id=\"I-1\"/></subviews></view>\
-                     <variation key=\"widthClass=regular\"><mask key=\"subviews\">\
-                     <exclude reference=\"I-1\"/></mask></variation></collectionViewCell></cells>",
-                ),
-                "for a size class",
-            ),
             (
                 collection(
                     "<cells><collectionViewCell id=\"E-1\" reuseIdentifier=\"twice\"/>\

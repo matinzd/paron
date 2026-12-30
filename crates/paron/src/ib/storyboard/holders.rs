@@ -2,12 +2,13 @@
 //! not always leave a constraint where the document has it, and sorts the ones of each view.
 
 use super::layout::Frames;
-use super::{id_of, variation};
+use super::{class_for_element, collection, id_of, variation};
 use crate::formats::xml::Element;
-use std::cmp::Ordering;
+use std::cmp::{Ordering, Reverse};
 use std::collections::BTreeMap;
 
 /// Where an object is: what holds it, and the place of its corner in that.
+#[derive(Clone)]
 struct Object {
     holder: Option<String>,
     is_guide: bool,
@@ -19,6 +20,12 @@ struct Object {
 
 /// The objects of a document, by their identifiers.
 type Holders = BTreeMap<String, Object>;
+
+const CELLS: [&str; 3] = [
+    "tableViewCell",
+    "collectionViewCell",
+    "collectionReusableView",
+];
 
 /// Give each constraint to the view that holds it in the nib. It stays where it is if it names its
 /// holder. When one of the two views it relates is the other one or is around it, that is the
@@ -44,6 +51,9 @@ pub(super) fn with_sorted_constraints(document: &Element, frames: &Frames) -> El
 
 fn read(element: &Element, holder: Option<&str>, frames: &Frames, holders: &mut Holders) {
     let id = element.attribute("id");
+    // A cell has a nib of its own, and a controller or an item of a bar is no view.
+    let is_cell = CELLS.contains(&element.name.as_str());
+    let holder = holder.filter(|_| !is_cell);
     if let Some(id) = id {
         let (x, y, _, height) = frames.document_frame_of(element);
         let object = Object {
@@ -57,8 +67,22 @@ fn read(element: &Element, holder: Option<&str>, frames: &Frames, holders: &mut 
         // holders always ends.
         holders.entry(id.to_string()).or_insert(object);
     }
+    let is_view = is_cell || class_for_element(&element.name).is_ok();
+    let around = match id {
+        Some(_) => id.filter(|_| is_view),
+        None => holder,
+    };
     for child in &element.children {
-        read(child, id.or(holder), frames, holders);
+        read(child, around, frames, holders);
+    }
+    // An old cell has the constraints of its content view in the document.
+    let old_content = collection::content_view(element).filter(|content| content.name == "view");
+    if let Some([own, content]) = id
+        .zip(old_content.and_then(|it| it.attribute("id")))
+        .map(<[_; 2]>::from)
+    {
+        let cell = holders[own].clone();
+        holders.insert(content.to_string(), cell);
     }
     for id in variation::left_out(element) {
         if let Some(view) = holders.get_mut(id) {
@@ -158,6 +182,15 @@ fn sort(element: &mut Element, holders: &Holders) {
 /// What a constraint is about, in the order of `ibtool`.
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 enum Kind {
+    /// It relates a view that is left out and one that is in no view either.
+    Apart,
+    /// It relates a view that is left out and one inside the holder.
+    ApartFromView,
+    /// It relates a view that is left out and the holder, which is in a view itself.
+    ApartFromHolder,
+    /// It relates two views that are inside different views, neither around the other. The one
+    /// whose second view is deeper comes first.
+    Across(Reverse<usize>),
     /// It relates the centre of the holder, or the holder and the centre of a view.
     Centre,
     /// It relates a view and the holder, or is the size of one view.
@@ -199,7 +232,7 @@ fn compare(one: &Element, other: &Element, own: &str, holders: &Holders) -> Orde
         [Some(one), Some(other)] => compare_views(one, other, holders),
         [one, other] => one.is_some().cmp(&other.is_some()),
     };
-    by_view.then_with(|| about(one, own).cmp(&about(other, own)))
+    by_view.then_with(|| about(one, own, holders).cmp(&about(other, own, holders)))
 }
 
 /// The items of a constraint.
@@ -213,18 +246,19 @@ fn other_view<'a>(constraint: &'a Element, own: &'a str) -> Option<&'a str> {
     items.find(|item| *item != own)
 }
 
+/// A view, and the views that it is in for any size class. A view that is left out is in none.
+fn shown_chain<'a>(view: &'a str, holders: &'a Holders) -> impl Iterator<Item = &'a str> {
+    std::iter::successors(Some(view), |id| {
+        let object = holders.get(*id).filter(|object| !object.is_left_out);
+        object?.holder.as_deref()
+    })
+}
+
 /// Compare two views by how far their corners are from the corner of the nearest view around both.
 /// A view that is left out is in no view. Then nothing is around both, and `ibtool` measures from
 /// the bottom of the outermost view of each.
 fn compare_views(one: &str, other: &str, holders: &Holders) -> Ordering {
-    let chains = [one, other].map(|view| {
-        let around = |id: &&str| {
-            let object = holders.get(*id).filter(|object| !object.is_left_out);
-            object?.holder.as_deref()
-        };
-        let chain = std::iter::successors(Some(view), around);
-        chain.collect::<Vec<_>>()
-    });
+    let chains = [one, other].map(|view| shown_chain(view, holders).collect::<Vec<_>>());
     let around = chains[0].iter().find(|id| chains[1].contains(id));
     let [distance, other_distance] = chains.each_ref().map(|chain| {
         let inside = chain.iter().take_while(|id| Some(*id) != around);
@@ -242,12 +276,25 @@ fn compare_views(one: &str, other: &str, holders: &Holders) -> Ordering {
 }
 
 /// What a constraint says, to compare it with another one about the same view.
-fn about(constraint: &Element, own: &str) -> (Kind, [Option<usize>; 2], u32, u8) {
+fn about(
+    constraint: &Element,
+    own: &str,
+    holders: &Holders,
+) -> (Kind, [Option<usize>; 2], u32, u8) {
     let attributes = ["firstAttribute", "secondAttribute"].map(|key| constraint.attribute(key));
     let is_centre = |name: Option<&str>| name.is_some_and(|name| name.starts_with("center"));
     let [first, second] = items(constraint, own);
     let is_between_views = first != own && second != own;
+    let chains = [first, second].map(|id| shown_chain(id, holders).collect::<Vec<_>>());
+    let is_apart = chains[0].iter().all(|id| !chains[1].contains(id));
+    let is_around_other = chains[0].contains(&second) || chains[1].contains(&first);
+    let is_across = !is_around_other && chains[0].get(1) != chains[1].get(1);
+    let is_inside = |chain: &Vec<&str>| chain.len() > 1;
     let kind = match attributes {
+        _ if is_apart && !chains.iter().any(is_inside) => Kind::Apart,
+        _ if is_apart && is_between_views => Kind::ApartFromView,
+        _ if is_apart => Kind::ApartFromHolder,
+        _ if is_across => Kind::Across(Reverse(chains[1].len())),
         [Some("width"), Some("width")] | [Some("height"), Some("height")] if is_between_views => {
             Kind::SameSize
         }
@@ -312,6 +359,26 @@ mod tests {
               secondAttribute=\"top\" id=\"moved\"/></constraints>";
         let inside = view("near", 0, 0, "") + &view("inner", 0, 50, constraints);
         assert_eq!(settled(&view("box", 0, 0, &inside)), ["moved"]);
+    }
+
+    #[test]
+    fn a_constraint_to_a_view_in_another_view_is_before_the_ones_to_the_holder() {
+        // Measured with ibtool, for each order in the document.
+        let relates = |second: &&str| {
+            format!(
+                "<constraint firstItem=\"one\" firstAttribute=\"leading\" secondItem=\"{second}\" \
+                 secondAttribute=\"leading\" id=\"{second}\"/>"
+            )
+        };
+        let inside = view("near", 0, 0, "") + &view("inner", 0, 0, &view("deep", 0, 0, ""));
+        let views = view("one", 0, 0, "") + &view("box", 8, 30, &inside);
+        let mut names = ["box", "top", "near", "deep"];
+        for _ in 0..2 {
+            let constraints: String = names.iter().map(relates).collect();
+            let all = format!("{views}<constraints>{constraints}</constraints>");
+            assert_eq!(settled(&all), ["deep", "near", "top", "box"]);
+            names.reverse();
+        }
     }
 
     #[test]
