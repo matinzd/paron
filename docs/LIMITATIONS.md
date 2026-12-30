@@ -304,7 +304,6 @@ An `Assets.car` compiled on a Mac has none of these limits ([more](ASSETS.md)).
 | The app that a test bundle runs in | the app is built, and the tests run without it |
 | A plug-in of a Swift package | a warning: it does not run |
 | The traits of a Swift package | stop the build |
-| A framework without a signature that has a part for a 32-bit iPhone (`armv7`) | stops the build for a device |
 | An XCFramework whose files are in a group that you are not in, on Linux | the build stops: Swift Build cannot copy it (`You don’t have permission`). `chgrp -R` helps |
 | The scripts that a scheme has around its build for `clean`, and for a build or an archive those of a target that is not built | a warning: they do not run ([more](SWIFT_BUILD.md#the-scripts-of-a-scheme)) |
 | A script that calls a program of a Mac that `paron` does not have, such as `/usr/bin/sips` | the script fails, and the build stops. The tools of `paron` work, also by their full path in a script for `sh` or `bash`. A `bash` script that such a script starts finds them too. Another program, a script with `#!/bin/sh` that is started by its path, and a script in Ruby or Python find them only by their names ([more](SWIFT_BUILD.md#workspaces-and-cocoapods)) |

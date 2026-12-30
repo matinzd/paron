@@ -488,6 +488,7 @@ pub fn base64(data: &[u8]) -> String {
 
 const LC_CODE_SIGNATURE: u32 = 0x1d;
 const LC_UUID: u32 = 0x1b;
+const LC_SEGMENT: u32 = 0x1;
 const LC_SEGMENT_64: u32 = 0x19;
 const CSMAGIC_EMBEDDED_SIGNATURE: u32 = 0xfade_0cc0;
 const CSMAGIC_CODEDIRECTORY: u32 = 0xfade_0c02;
@@ -966,13 +967,9 @@ fn requirements_blob(identifier: &str, signer: Option<(&str, &str)>) -> Vec<u8> 
     set
 }
 
-/// The offsets of the load commands in a little-endian 64-bit Mach-O binary, each with
-/// its number.
+/// The offsets of the load commands in a little-endian Mach-O binary, each with its number.
 fn load_commands(data: &[u8]) -> Vec<(u32, usize)> {
-    match data.len() >= 32 && le32(data, 0) == MACH_O {
-        true => load_commands_at(data, 32),
-        false => Vec::new(),
-    }
+    start_of_commands(data).map_or_else(Vec::new, |it| load_commands_at(data, it))
 }
 
 /// The load commands of code whose header ends at `offset`.
@@ -992,7 +989,7 @@ fn load_commands_at(data: &[u8], mut offset: usize) -> Vec<(u32, usize)> {
     all
 }
 
-/// Locate the code signature in a little-endian 64-bit Mach-O binary.
+/// Locate the code signature in a little-endian Mach-O binary.
 pub fn find_signature(data: &[u8]) -> Option<SignatureLocation> {
     let mut commands = load_commands(data).into_iter();
     let (_, offset) = commands.find(|(command, _)| *command == LC_CODE_SIGNATURE)?;
@@ -1011,6 +1008,8 @@ pub fn find_signature(data: &[u8]) -> Option<SignatureLocation> {
 
 const CPU_TYPE_ARM64: u32 = 0x0100_000c;
 const CPU_TYPE_X86_64: u32 = 0x0100_0007;
+/// The 64-bit processor of an Apple Watch, with addresses of 32 bits.
+const CPU_TYPE_ARM64_32: u32 = 0x0200_000c;
 
 /// The number that the linker gives to each binary that it makes. All the parts of a
 /// universal one are known by the number of the part for Apple's own processors.
@@ -1312,7 +1311,7 @@ pub(crate) fn built_for(data: &[u8]) -> io::Result<Built> {
     Ok(built)
 }
 
-/// The start of code for a 64-bit processor, and for a 32-bit one such as in an Apple Watch.
+/// The start of code for a 64-bit processor, and for a 32-bit one as in an iPhone 5.
 const MACH_O: u32 = 0xfeed_facf;
 const MACH_O_32: u32 = 0xfeed_face;
 
@@ -1409,15 +1408,17 @@ fn add_signature_place(
         io::Error::new(io::ErrorKind::InvalidData, message)
     };
     const COMMAND_SIZE: usize = 16;
-    if data.starts_with(&MACH_O_32.to_le_bytes()) {
-        return Err(refused("it has a part for a 32-bit processor"));
-    }
     let commands = load_commands(data);
-    let Some((_, last)) = commands.last() else {
+    let (Some(start), Some((_, last))) = (start_of_commands(data), commands.last()) else {
         return Err(refused("it is not a program or a library"));
     };
+    if le32(data, 4) == CPU_TYPE_ARM64_32 {
+        return Err(refused("it has a part for an Apple Watch"));
+    }
     let command_offset = last + le32(data, last + 4) as usize;
-    if commands.len() != le32(data, 16) as usize || command_offset != 32 + le32(data, 20) as usize {
+    if commands.len() != le32(data, 16) as usize
+        || command_offset != start + le32(data, 20) as usize
+    {
         return Err(refused("its load commands are damaged"));
     }
     if commands.iter().any(|(it, _)| *it == LC_CODE_SIGNATURE) {
@@ -1425,7 +1426,6 @@ fn add_signature_place(
     }
     let segments: Vec<Segment> = commands
         .iter()
-        .filter(|(command, _)| *command == LC_SEGMENT_64)
         .filter_map(|(_, offset)| Segment::read(data, *offset))
         .collect();
     let segment = |name: &[u8]| segments.iter().find(|it| it.name == name);
@@ -1458,7 +1458,7 @@ fn add_signature_place(
     for (index, value) in command.into_iter().enumerate() {
         write_le32(&mut image, command_offset + 4 * index, value);
     }
-    grow_linkedit(&mut image, (location.data_offset - data.len()) as i64)?;
+    grow_linkedit(&mut image, (location.data_offset - data.len()) as i64);
 
     const PROGRAM: u32 = 2;
     let header = CodeDirectoryHeader {
@@ -1498,7 +1498,7 @@ fn has_large_pages(data: &[u8], commands: &[(u32, usize)]) -> bool {
     le32(data, 4) == CPU_TYPE_ARM64 && oldest_iphone.is_none_or(|it| it >= 16 << 16)
 }
 
-/// What a `LC_SEGMENT_64` says.
+/// What a `LC_SEGMENT_64` says, or a `LC_SEGMENT`, whose numbers have 4 bytes and not 8.
 #[derive(Debug)]
 struct Segment<'a> {
     name: &'a [u8],
@@ -1511,16 +1511,21 @@ struct Segment<'a> {
 impl<'a> Segment<'a> {
     fn read(data: &'a [u8], offset: usize) -> Option<Segment<'a>> {
         let command = data.get(offset..offset + le32(data, offset + 4) as usize)?;
-        let (fields, sections) = command.split_at_checked(72)?;
-        let number = |at: usize| Some(u64::from_le_bytes(*fields[at..].first_chunk()?));
-        let sections = sections.as_chunks::<80>().0;
+        let short = |at: usize| Some(u32::from_le_bytes(*command.get(at..)?.first_chunk()?));
+        let long = |at: usize| Some(u64::from_le_bytes(*command.get(at..)?.first_chunk()?));
+        // Then the places of the sections, their size, and what each has the place of its content at.
+        let (file_offset, file_size, start, size, place) = match short(0)? {
+            LC_SEGMENT_64 => (long(40)?, long(48)?, 72, 80, 48),
+            LC_SEGMENT => (short(32)?.into(), short(36)?.into(), 56, 68, 40),
+            _ => return None,
+        };
+        let sections = command.get(start..)?.chunks_exact(size);
         Some(Segment {
-            name: fields[8..24].split(|it| *it == 0).next()?,
-            file_offset: number(40)?,
-            file_size: number(48)?,
+            name: command[8..24].split(|it| *it == 0).next()?,
+            file_offset,
+            file_size,
             first_section: sections
-                .iter()
-                .map(|it| le32(it, 48))
+                .map(|it| le32(it, place))
                 .filter(|it| *it != 0)
                 .min(),
         })
@@ -1663,7 +1668,7 @@ fn sign_image(
     for _ in 0..4 {
         output = data[..code_limit].to_vec();
         write_le32(&mut output, location.command_offset + 12, size_guess as u32);
-        grow_linkedit(&mut output, size_guess as i64 - location.data_size as i64)?;
+        grow_linkedit(&mut output, size_guess as i64 - location.data_size as i64);
 
         cd = Vec::with_capacity(cd_length);
         cd.extend_from_slice(&CSMAGIC_CODEDIRECTORY.to_be_bytes());
@@ -1777,35 +1782,24 @@ fn write_le32(data: &mut [u8], offset: usize, value: u32) {
 
 /// Update the `__LINKEDIT` segment's `filesize`/`vmsize` by `delta` bytes, so the
 /// loader and any verifier agree on where the image ends.
-fn grow_linkedit(data: &mut [u8], delta: i64) -> io::Result<()> {
-    if delta == 0 {
-        return Ok(());
+fn grow_linkedit(data: &mut [u8], delta: i64) {
+    let linked = load_commands(data).into_iter().find_map(|(command, at)| {
+        let segment = Segment::read(data, at)?;
+        (segment.name == b"__LINKEDIT").then_some((command, at, segment.file_size))
+    });
+    let Some((command, at, file_size)) = linked.filter(|_| delta != 0) else {
+        return;
+    };
+    let file_size = file_size.saturating_add_signed(delta);
+    // Whole pages of the largest size, as `codesign` does.
+    let memory_size = file_size.next_multiple_of(0x4000);
+    if command == LC_SEGMENT_64 {
+        data[at + 32..at + 40].copy_from_slice(&memory_size.to_le_bytes());
+        data[at + 48..at + 56].copy_from_slice(&file_size.to_le_bytes());
+    } else {
+        write_le32(data, at + 28, memory_size as u32);
+        write_le32(data, at + 36, file_size as u32);
     }
-    let ncmds = le32(data, 16) as usize;
-    let mut offset = 32usize;
-    for _ in 0..ncmds {
-        let cmd = le32(data, offset);
-        let size = le32(data, offset + 4) as usize;
-        if cmd == LC_SEGMENT_64 && size >= 72 {
-            let name_bytes = &data[offset + 8..offset + 24];
-            let name = name_bytes.split(|b| *b == 0).next().unwrap_or(&[]);
-            if name == b"__LINKEDIT" {
-                let read64 = |field: usize| -> i64 {
-                    let mut bytes = [0u8; 8];
-                    bytes.copy_from_slice(&data[offset + field..offset + field + 8]);
-                    u64::from_le_bytes(bytes) as i64
-                };
-                let new_filesize = (read64(48) + delta).max(0) as u64;
-                // Whole pages of the largest size, as `codesign` does.
-                let new_vmsize = new_filesize.next_multiple_of(0x4000);
-                data[offset + 32..offset + 40].copy_from_slice(&new_vmsize.to_le_bytes());
-                data[offset + 48..offset + 56].copy_from_slice(&new_filesize.to_le_bytes());
-                return Ok(());
-            }
-        }
-        offset += size;
-    }
-    Ok(())
 }
 
 /// Run `openssl`, which does what the Rust here does not: PKCS#12, X.509
@@ -2856,28 +2850,57 @@ mod tests {
         assert!(team.starts_with(b"ABCDE12345\0"));
     }
 
-    /// Code without a signature: `__TEXT` with a section at `start`, `__LINKEDIT`, and the oldest
-    /// system.
+    /// The processor of a 32-bit iPhone.
+    const ARM: u32 = 12;
+
+    /// Code without a signature: `__TEXT` with two sections, of which the second one is first in the
+    /// file, at `start`; `__LINKEDIT`; and the oldest system.
     fn unsigned(processor: u32, platform: u32, major: u32, start: u32) -> Vec<u8> {
         const LINKED: u32 = 0x1000;
-        let name = |name: &[u8; 16]| -> Vec<u32> {
-            name.as_chunks::<4>()
-                .0
+        /// The address of the first byte of the file.
+        const ADDRESS: u32 = 0x4000;
+        let is_long = processor & 0x0100_0000 != 0;
+        // A number of an address or of a size.
+        let number = |value: u32| [value, 0].into_iter().take(if is_long { 2 } else { 1 });
+        let name = |name: &str| {
+            let mut name = name.as_bytes().to_vec();
+            name.resize(16, 0);
+            let (words, _) = name.as_chunks::<4>();
+            words
                 .iter()
                 .map(|it| u32::from_le_bytes(*it))
-                .collect()
+                .collect::<Vec<_>>()
         };
-        let mut words = vec![0xfeed_facf, processor, 0, 6, 3, 152 + 72 + 24, 0, 0];
-        words.extend([LC_SEGMENT_64, 152]);
-        words.extend(name(b"__TEXT\0\0\0\0\0\0\0\0\0\0"));
-        words.extend([0, 0, LINKED, 0, 0, 0, LINKED, 0, 5, 5, 1, 0]);
-        words.extend(name(b"__text\0\0\0\0\0\0\0\0\0\0"));
-        words.extend(name(b"__TEXT\0\0\0\0\0\0\0\0\0\0"));
-        words.extend([start, 0, 4, 0, start, 2, 0, 0, 0, 0, 0, 0]);
-        words.extend([LC_SEGMENT_64, 72]);
-        words.extend(name(b"__LINKEDIT\0\0\0\0\0\0"));
-        words.extend([LINKED, 0, 0x1000, 0, LINKED, 0, 20, 0, 1, 1, 0, 0]);
-        words.extend([0x32, 24, platform, major << 16, 27 << 16, 0]);
+        let segment = |title: &str, at: u32, size: u32, more: [u32; 4]| {
+            let mut words = name(title);
+            words.extend(number(ADDRESS + at));
+            words.extend(number(0x1000));
+            words.extend(number(at));
+            words.extend(number(size));
+            words.extend(more);
+            words
+        };
+        let mut text = segment("__TEXT", 0, LINKED, [5, 5, 2, 0]);
+        for (title, at) in [("__text", start + 8), ("__const", start)] {
+            text.extend([name(title), name("__TEXT")].concat());
+            text.extend(number(ADDRESS + at).chain(number(4)));
+            text.extend([at, 2, 0, 0, 0, 0, 0]);
+            text.extend(is_long.then_some(0));
+        }
+        let linked = segment("__LINKEDIT", LINKED, 20, [1, 1, 0, 0]);
+        let system = vec![platform, major << 16, 27 << 16, 0];
+        let kind = if is_long { LC_SEGMENT_64 } else { LC_SEGMENT };
+        let commands: Vec<u32> = [(kind, text), (kind, linked), (0x32, system)]
+            .into_iter()
+            .flat_map(|(kind, words)| {
+                let size = 8 + 4 * words.len() as u32;
+                [vec![kind, size], words].concat()
+            })
+            .collect();
+        let magic = if is_long { MACH_O } else { MACH_O_32 };
+        let mut words = vec![magic, processor, 0, 6, 3, 4 * commands.len() as u32, 0];
+        words.extend(is_long.then_some(0));
+        words.extend(commands);
         let mut data: Vec<u8> = words.iter().flat_map(|it| it.to_le_bytes()).collect();
         data.resize(LINKED as usize + 20, 0x90);
         data
@@ -2889,12 +2912,15 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
         const IPHONE: u32 = 2;
         const SIMULATOR: u32 = 7;
+        const INTEL: u32 = 7;
         let library = temp_bundle("unsigned").join("Kit.dylib");
         for (processor, platform, major, page_shift) in [
             (CPU_TYPE_ARM64, IPHONE, 15, 12),
             (CPU_TYPE_ARM64, IPHONE, 16, 14),
             (CPU_TYPE_ARM64, SIMULATOR, 15, 14),
             (CPU_TYPE_X86_64, SIMULATOR, 17, 12),
+            (ARM, IPHONE, 9, 12),
+            (INTEL, SIMULATOR, 9, 12),
         ] {
             let code = unsigned(processor, platform, major, 0x800);
             let _ = fs::remove_file(&library);
@@ -2907,14 +2933,18 @@ mod tests {
             let signed = fs::read(&library).unwrap();
             let place = find_signature(&signed).expect("a signature");
             // The command is after the other ones, and the signature starts at a multiple of 16.
-            assert_eq!((place.command_offset, place.data_offset), (280, 0x1020));
+            let is_long = processor & 0x0100_0000 != 0;
+            let (start, end) = if is_long { (32, 360) } else { (28, 300) };
+            assert_eq!((place.command_offset, place.data_offset), (end, 0x1020));
             assert_eq!(place.data_offset + place.data_size, signed.len());
-            assert_eq!((le32(&signed, 16), le32(&signed, 20)), (4, 264));
-            assert_eq!(signed[296..code.len()], code[296..]);
+            let size = (end + 16 - start) as u32;
+            assert_eq!((le32(&signed, 16), le32(&signed, 20)), (4, size));
+            assert_eq!(signed[end + 16..code.len()], code[end + 16..]);
             let commands = load_commands(&signed);
             let linked = Segment::read(&signed, commands[1].1).unwrap();
             assert_eq!(linked.file_offset + linked.file_size, signed.len() as u64);
-            assert_eq!(le32(&signed, commands[1].1 + 32), 0x4000);
+            let memory_size = commands[1].1 + if is_long { 32 } else { 28 };
+            assert_eq!(le32(&signed, memory_size), 0x4000);
 
             let header = read_code_directory(&signed[place.data_offset..]).unwrap();
             assert_eq!((header.version, header.flags), (0x20400, CS_ADHOC));
@@ -2953,16 +2983,18 @@ mod tests {
         };
         let text = error(&[0; 64]);
         assert!(text.contains("not a program or a library"), "{text}");
-        let text = error(&0xfeed_face_u32.to_le_bytes());
-        assert!(text.contains("a 32-bit processor"), "{text}");
-        for size in [240, 256] {
+        let text = error(&unsigned(CPU_TYPE_ARM64_32, 4, 9, 0x800));
+        assert!(text.contains("an Apple Watch"), "{text}");
+        for size in [320, 336] {
             let mut code = unsigned(CPU_TYPE_ARM64, 2, 16, 0x800);
             write_le32(&mut code, 20, size);
             let text = error(&code);
             assert!(text.contains("load commands are damaged"), "{text}");
         }
-        let text = error(&unsigned(CPU_TYPE_ARM64, 2, 16, 290));
-        assert!(text.contains("no room for one more load command"), "{text}");
+        for (processor, start) in [(CPU_TYPE_ARM64, 370), (ARM, 310)] {
+            let text = error(&unsigned(processor, 2, 9, start));
+            assert!(text.contains("no room for one more load command"), "{text}");
+        }
         let mut code = unsigned(CPU_TYPE_ARM64, 2, 16, 0x800);
         code.push(0);
         let text = error(&code);

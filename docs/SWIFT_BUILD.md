@@ -344,7 +344,7 @@ simulator, and also build for a device, where Apple's `codesign --verify --deep 
 | One with [GoogleAppMeasurement](https://github.com/google/GoogleAppMeasurement) 13.2.0, a part of Firebase | Three static frameworks in Objective-C, from the network |
 
 * **Signatures.** In many XCFrameworks, the code for a device has no signature. `paron` adds one,
-  as `codesign` does. Code with a part for a 32-bit iPhone and no signature stops the build.
+  as `codesign` does, also to the part for a 32-bit iPhone in an older one.
 * **`unzip`.** The package manager needs it for a zip. On Ubuntu, `apt install unzip` has it. Without
   it, the build stops and names it.
 * **Errors.** A wrong checksum stops the build, and so does an XCFramework without a part for the
