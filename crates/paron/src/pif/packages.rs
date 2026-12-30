@@ -388,6 +388,10 @@ mod tests {
         assert!(link("two", "Sources/KIT"));
         assert!(voice.join("Sources/KIT").is_dir());
 
+        // A dead link of the package gets no link, or this would never end.
+        std::os::unix::fs::symlink("Gone", voice.join("Sources/HUM")).unwrap();
+        assert!(!link("two", "Sources/hum"));
+
         assert!(!link_folder("error: other", &out).unwrap());
         fs::remove_dir_all(&out).unwrap();
     }
