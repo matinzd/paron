@@ -38,8 +38,9 @@ lists every scene that something leads to: the entry point, the ones with a
 
 A document can list the files with its own fonts, in `<customFonts>`. `ibtool` puts them into
 `UIAppFonts` of the partial `Info.plist` (`--output-partial-info-plist`), which becomes a part of the one
-of the app. Without that name, the system does not find the font. They keep the order of the
-document, each file is there once, and one that nothing uses is there too. This happens only with
+of the app. Without that name, the system does not find the font. Each file is
+there once, and one that nothing uses is there too. They have the order of the document. `ibtool` has
+another order, which changes nothing for the app. This happens only with
 `--auto-activate-custom-fonts`, which is the setting `IBSC_COMPILER_AUTO_ACTIVATE_CUSTOM_FONTS`, or
 `IBC_COMPILER_AUTO_ACTIVATE_CUSTOM_FONTS` for a xib. Both are on by default.
 
