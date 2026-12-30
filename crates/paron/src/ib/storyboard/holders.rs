@@ -44,6 +44,7 @@ pub(super) fn settle(document: &mut Element) -> Result<(), String> {
 pub(super) fn with_sorted_constraints(document: &Element, frames: &Frames) -> Element {
     let mut holders = Holders::new();
     read(document, None, frames, &mut holders);
+    place_guides(document, &mut holders);
     let mut document = document.clone();
     sort(&mut document, &holders);
     document
@@ -88,6 +89,29 @@ fn read(element: &Element, holder: Option<&str>, frames: &Frames, holders: &mut 
         if let Some(view) = holders.get_mut(id) {
             view.is_left_out = true;
         }
+    }
+}
+
+/// Put the guides of each controller at the top and at the bottom of its view. That is where
+/// `ibtool` measures them for the order, but it gives no constraint to the view because of it.
+fn place_guides(element: &Element, holders: &mut Holders) {
+    let mut children = element.children.iter();
+    let view = children.find(|child| child.attribute("key") == Some("view"));
+    let view = view.and_then(|view| view.attribute("id"));
+    if let Some((guides, view)) = element.child("layoutGuides").zip(view) {
+        let height = holders[view].height;
+        for guide in &guides.children {
+            let id = guide.attribute("id");
+            if let Some(object) = id.and_then(|id| holders.get_mut(id)) {
+                object.holder = Some(view.to_string());
+                if guide.attribute("type") == Some("bottom") {
+                    object.corner = [0.0, height];
+                }
+            }
+        }
+    }
+    for child in &element.children {
+        place_guides(child, holders);
     }
 }
 
@@ -184,8 +208,9 @@ fn sort(element: &mut Element, holders: &Holders) {
 enum Kind {
     /// It relates a view that is left out and one that is in no view either.
     Apart,
-    /// It relates a view that is left out and one inside the holder.
-    ApartFromView,
+    /// It relates a view that is left out and one inside the holder. The one whose second view is
+    /// deeper comes first.
+    ApartFromView(Reverse<usize>),
     /// It relates a view that is left out and the holder, which is in a view itself.
     ApartFromHolder,
     /// It relates two views that are inside different views, neither around the other. The one
@@ -292,7 +317,7 @@ fn about(
     let is_inside = |chain: &Vec<&str>| chain.len() > 1;
     let kind = match attributes {
         _ if is_apart && !chains.iter().any(is_inside) => Kind::Apart,
-        _ if is_apart && is_between_views => Kind::ApartFromView,
+        _ if is_apart && is_between_views => Kind::ApartFromView(Reverse(chains[1].len())),
         _ if is_apart => Kind::ApartFromHolder,
         _ if is_across => Kind::Across(Reverse(chains[1].len())),
         [Some("width"), Some("width")] | [Some("height"), Some("height")] if is_between_views => {
@@ -378,6 +403,102 @@ mod tests {
             let all = format!("{views}<constraints>{constraints}</constraints>");
             assert_eq!(settled(&all), ["deep", "near", "top", "box"]);
             names.reverse();
+        }
+    }
+
+    /// The order of constraints between `one` and each of some objects, for both orders in the
+    /// document, which has a view with `inside` and a controller with two guides.
+    fn sorted(inside: &str, objects: &[&str]) -> [Vec<String>; 2] {
+        let relates = |(index, second): (usize, &&str)| {
+            format!(
+                "<constraint firstItem=\"one\" firstAttribute=\"top\" secondItem=\"{second}\" \
+                 secondAttribute=\"bottom\" id=\"{index}\"/>"
+            )
+        };
+        let constraints: Vec<_> = objects.iter().enumerate().map(relates).collect();
+        let reversed = constraints.iter().rev().cloned().collect();
+        [constraints, reversed].map(|constraints: Vec<String>| {
+            let controller = format!(
+                "<viewController id=\"C\"><layoutGuides>\
+                 <viewControllerLayoutGuide type=\"top\" id=\"start\"/>\
+                 <viewControllerLayoutGuide type=\"bottom\" id=\"end\"/></layoutGuides>\
+                 <view key=\"view\" id=\"top\"><rect key=\"frame\" width=\"393\" height=\"852\"/>\
+                 <constraints>{}</constraints>{inside}</view></viewController>",
+                constraints.concat()
+            );
+            let document = parse(&controller).expect("a document");
+            let sorted = with_sorted_constraints(&document, &Frames::default());
+            let list = sorted
+                .child("view")
+                .and_then(|view| view.child("constraints"));
+            let second = |it: &Element| it.attribute("secondItem").expect("an item").to_string();
+            list.expect("constraints")
+                .children
+                .iter()
+                .map(second)
+                .collect()
+        })
+    }
+
+    #[test]
+    fn a_constraint_to_a_deeper_view_is_first_for_a_view_that_is_left_out() {
+        // Measured with ibtool, for each order of two of them in the document.
+        let deep = view("near", 10, 10, &view("deep", 5, 5, ""));
+        let variation = "<variation key=\"default\"><mask key=\"subviews\">\
+                         <exclude reference=\"one\"/></mask></variation>";
+        let inside = view("box", 20, 100, &deep) + &view("one", 30, 400, "") + variation;
+        let expected = ["top", "deep", "near", "box"];
+        assert_eq!(
+            sorted(&inside, &["box", "deep", "top", "near"]),
+            [expected; 2]
+        );
+    }
+
+    #[test]
+    fn the_attributes_sort_the_constraints_of_the_holder_and_a_view_that_is_left_out() {
+        // Measured with ibtool. The holder is in a view itself.
+        let relates = |first: &str, attribute: &str, second: &str| {
+            format!(
+                "<constraint firstItem=\"{first}\" firstAttribute=\"{attribute}\" secondItem=\"{second}\" \
+                 secondAttribute=\"{attribute}\" id=\"{first}\"/>"
+            )
+        };
+        let mut constraints = [
+            relates("box", "top", "one"),
+            relates("one", "height", "box"),
+            relates("near", "top", "one"),
+        ];
+        for _ in 0..2 {
+            let inside = format!(
+                "{}{}<constraints>{}</constraints><variation key=\"default\"><mask key=\"subviews\">\
+                 <exclude reference=\"one\"/></mask></variation>",
+                view("near", 10, 10, ""),
+                view("one", 30, 400, ""),
+                constraints.concat()
+            );
+            let document = parse(&format!(
+                "<view id=\"top\">{}</view>",
+                view("box", 20, 100, &inside)
+            ));
+            let document = document.expect("a document");
+            let sorted = with_sorted_constraints(&document, &Frames::default());
+            let list = sorted
+                .child("view")
+                .and_then(|view| view.child("constraints"));
+            let id = |it: &Element| it.attribute("id").expect("an id").to_string();
+            let names: Vec<_> = list.expect("constraints").children.iter().map(id).collect();
+            assert_eq!(names, ["near", "box", "one"]);
+            constraints.reverse();
+        }
+    }
+
+    #[test]
+    fn the_guides_of_a_controller_are_in_its_view() {
+        // Measured with ibtool, for each order of two of them in the document.
+        let inside = view("box", 20, 100, &view("near", 10, 10, "")) + &view("one", 30, 400, "");
+        for guide in ["start", "end"] {
+            let expected = ["near", "top", guide];
+            assert_eq!(sorted(&inside, &[guide, "near", "top"]), [expected; 2]);
         }
     }
 

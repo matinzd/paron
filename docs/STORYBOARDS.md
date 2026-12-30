@@ -265,13 +265,16 @@ of the view that holds it:
   1. the ones that relate only the view itself;
   2. the others by the first item that is not the view itself. Of two such views the one comes
      first that is nearer to the corner of the nearest view around both, in the frames
-     [of the nib](#where-the-views-are). A layout guide has the distance 0, and for equal distances
-     the identifier decides.
+     [of the nib](#where-the-views-are). A layout guide has the distance 0, except the bottom guide
+     of a controller, which is at the bottom of its view. For equal distances the identifier decides.
      A view that [the size class](#size-classes) leaves out is in no view. To compare it with a view
      outside it, `ibtool` measures from the origin and the bottom of the outermost view of each;
-  3. two views that are inside different views, where neither is around the other: the one whose
-     second view is deeper comes first. Then a centre, the view itself or a size, two views in the
-     same view, and two views with the same width or height;
+  3. a constraint between a view that the size class leaves out and a view that is in no other
+     view, then one between it and a view inside the holder (the one whose second view is deeper
+     comes first), and then one between it and a holder that is in a view itself. After these come
+     two views that are inside different views, where neither is around the other: again the one
+     whose second view is deeper comes first. Then a centre, the view itself or a size, two views in
+     the same view, and two views with the same width or height;
   4. the first attribute and then the second, from `centerX` to `leading`, `width`, from `centerY`
      to `baseline`, `height`;
   5. the lowest priority, and then "at most", "at least" and "equal".
