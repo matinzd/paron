@@ -6,6 +6,8 @@
 
 use std::fs;
 use std::io;
+#[cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
 /// The files, by their place in a toolchain, where Swift Build looks for them.
@@ -29,7 +31,10 @@ pub fn write(toolchain: &Path) -> io::Result<()> {
             continue;
         }
         fs::create_dir_all(file.parent().unwrap_or(toolchain))?;
-        fs::write(file, bytes)?;
+        fs::write(&file, bytes)?;
+        // Swift Build passes over a file that is not a program.
+        #[cfg(unix)]
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o755))?;
     }
     Ok(())
 }
@@ -43,6 +48,11 @@ mod tests {
         let folder = std::env::temp_dir().join("paron_span_library");
         let _ = fs::remove_dir_all(&folder);
         write(&folder).unwrap();
+        #[cfg(unix)]
+        for (place, _) in LIBRARIES {
+            let mode = fs::metadata(folder.join(place)).unwrap().permissions();
+            assert_eq!(mode.mode() & 0o777, 0o755, "{place}");
+        }
         let times = || {
             LIBRARIES.map(|(place, _)| {
                 let file = fs::metadata(folder.join(place)).unwrap();
