@@ -54,14 +54,33 @@ pub fn document(path: &Path) -> PathBuf {
     })
 }
 
-/// The directory that holds the `.xcodeproj` a document is in, as an absolute
-/// path. The project's own paths are relative to it.
+/// The directory that holds the `.xcodeproj` or the `.xcworkspace` a document is in. The paths in
+/// the document are relative to it.
 pub fn base_dir(document: &Path) -> PathBuf {
-    let document = std::path::absolute(document).unwrap_or_else(|_| document.to_path_buf());
-    document
-        .ancestors()
-        .nth(2)
-        .map_or_else(|| PathBuf::from("/"), Path::to_path_buf)
+    let is_folder = |it: &&Path| {
+        let extension = it.extension().and_then(|it| it.to_str());
+        !matches!(extension, Some("xcodeproj" | "xcworkspace"))
+    };
+    let mut folders = document.ancestors().skip(1);
+    // The parent of `App.xcodeproj` has no name.
+    let folder = folders.find(is_folder);
+    let folder = folder.filter(|it| !it.as_os_str().is_empty());
+    let folder = folder.unwrap_or(Path::new("."));
+    real(folder).unwrap_or_else(|_| folder.to_path_buf())
+}
+
+/// The path without symbolic links, as Xcode 27.2 has it. On a Mac, `/tmp` is a link to
+/// `/private/tmp`, but Xcode calls it `/tmp`.
+pub(crate) fn real(path: &Path) -> std::io::Result<PathBuf> {
+    let real = std::fs::canonicalize(path)?;
+    let short = ["tmp", "var", "etc"]
+        .into_iter()
+        .filter(|_| cfg!(target_os = "macos"))
+        .find_map(|it| {
+            let inside = real.strip_prefix(Path::new("/private").join(it)).ok()?;
+            Some(Path::new("/").join(it).join(inside))
+        });
+    Ok(short.unwrap_or(real))
 }
 
 /// The name of the `.xcodeproj` that a document is in.
@@ -438,6 +457,24 @@ mod tests {
             };
             assert_eq!(attributes.unwrap_or_default().join(" "), expected);
         }
+    }
+
+    #[test]
+    fn the_folder_of_a_project_is_the_real_one() {
+        // Measured with Xcode 27.2, which stays beside a link that a workspace names.
+        let dir = std::env::temp_dir().join("paron_xcproj_real");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("Elsewhere/App.xcodeproj")).unwrap();
+        std::fs::create_dir_all(dir.join("Links")).unwrap();
+        let link = |to: &str, at: &str| std::os::unix::fs::symlink(to, dir.join(at)).unwrap();
+        link("Elsewhere", "Link");
+        link("../Elsewhere/App.xcodeproj", "Links/App.xcodeproj");
+        let of = |project: &str| base_dir(&dir.join(project).join("project.pbxproj"));
+        assert_eq!(of("Link/App.xcodeproj"), dir.join("Elsewhere"));
+        assert_eq!(of("Links/App.xcodeproj"), dir.join("Links"));
+        let real = real(&dir.join("Links/App.xcodeproj")).unwrap();
+        assert_eq!(real, dir.join("Elsewhere/App.xcodeproj"));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

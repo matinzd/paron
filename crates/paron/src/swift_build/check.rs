@@ -14,8 +14,9 @@ use crate::core_data;
 use crate::filetype;
 use crate::ib::storyboard;
 use crate::package::{self, kind_of};
-use crate::settings::{ResolvedSettings, matches_pattern};
+use crate::settings::{ResolvedSettings, matches_pattern, standardized};
 use crate::standin;
+use crate::xcproj;
 
 /// What a look at a project finds.
 #[derive(Debug, Default)]
@@ -62,9 +63,7 @@ pub fn examine(request: &Request) -> Report {
             .not_checked
             .push("the rest of the project, because of the error".to_string());
     }
-    let project = std::path::absolute(request.project);
-    let project = project.unwrap_or_else(|_| request.project.to_path_buf());
-    report.tidy(project.parent().unwrap_or(&project));
+    report.tidy(&xcproj::base_dir(&request.project.join("document")));
     report
 }
 
@@ -149,6 +148,7 @@ fn places(objects: &Value) -> Places<'_> {
                 // A file that a build makes.
                 _ => continue,
             };
+            let path = PathBuf::from(standardized(&path.to_string_lossy()));
             let guid = &node["guid"];
             let languages = match node["type"] == "variantGroup" {
                 true => Some(guid),

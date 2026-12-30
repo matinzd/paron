@@ -9,11 +9,10 @@ use std::path::{Path, PathBuf};
 
 /// The repository root, the directory that holds `fixtures/`.
 pub(crate) fn repo_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(2)
-        .expect("the crate sits two directories below the repository root")
-        .to_path_buf()
+    let mut folders = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors();
+    let root = folders.nth(2);
+    let root = root.expect("the crate sits two directories below the repository root");
+    crate::xcproj::real(root).expect("the repository is there")
 }
 
 /// The fixture at `relative_path`, resolved from the repository root.
