@@ -377,7 +377,8 @@ Ld App (in target 'App' from project 'Hello')
             String::from_utf8(out).unwrap()
         };
         let reason = "PIFLoader: GUID '0:F' has already been registered";
-        assert_eq!(said(&[reason]), format!("error: {reason}\n"));
+        let lines = [reason, "error: build failed"];
+        assert_eq!(said(&lines), format!("error: {reason}\n"));
         assert_eq!(said(&["12", "{\"kind\":\"buildStarted\"}"]), "");
     }
 }

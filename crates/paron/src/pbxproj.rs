@@ -236,7 +236,8 @@ impl PbxProject {
     }
 
     /// Refuse a file or a group that is in two groups, as Xcode does. A tool that changes the project
-    /// can make this. Two times in one group is no error.
+    /// can make this. Two times in one group is no error. Groups that are not below the main one are
+    /// not checked.
     pub(crate) fn check_groups(&self) -> Result<(), String> {
         let main = self.project().and_then(|it| it.string("mainGroup"));
         let main = main.and_then(|id| self.object(&id));

@@ -211,6 +211,27 @@ fn failures_exit_with_xcodebuild_s_codes() {
 }
 
 #[test]
+fn a_project_with_a_file_in_two_groups_is_refused() {
+    let project = std::env::temp_dir().join("paron_cli_two_groups/HelloiOS.xcodeproj");
+    std::fs::create_dir_all(&project).unwrap();
+    let file = "B7EF0AAFB398A01533F68D7A /* AppDelegate.swift */,\n";
+    let products = "73039E3D67447457BBBB35E9 /* HelloiOS.app */,\n";
+    let text =
+        std::fs::read_to_string(fixtures().join("HelloiOS/HelloiOS.xcodeproj/project.pbxproj"));
+    let text = text
+        .unwrap()
+        .replacen(products, &format!("{products}{file}"), 1);
+    std::fs::write(project.join("project.pbxproj"), text).unwrap();
+    let (code, _, error) = paron(&["xcodebuild", "-project", project.to_str().unwrap(), "-list"]);
+    // The words of Xcode 27.2, which has a few more lines around them.
+    let message = "The “PBXGroup” with ID “9976EBE07751BC9428CD3591” has an invalid value for \
+                   “children”. The reference \"AppDelegate.swift\" is a member of more than one \
+                   group, which is not allowed.";
+    assert!(error.contains(message), "{error}");
+    assert_eq!(code, Some(74), "{error}");
+}
+
+#[test]
 fn a_workspace_has_the_schemes_of_its_projects() {
     // Measured with Xcode 27.2's `xcodebuild` and the same arguments.
     let folder = fixtures().join("SwiftBuild/TwoProjects/TwoProjects.xcworkspace");
