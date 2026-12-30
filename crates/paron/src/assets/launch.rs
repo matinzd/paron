@@ -175,6 +175,7 @@ pub(super) fn compile(set: &Path, options: Options<'_>) -> Result<Compiled, Stri
     let mut taken = BTreeSet::new();
     // A picture that is there, but not for this app.
     let mut has_other = false;
+    let mut has_unsupported = false;
     let mut images: Vec<&Json> = list(&contents, "images").collect();
     // One for the full screen replaces one without the bar. Of two for the same place, the name of
     // the file decides, also when the first one cannot be used.
@@ -218,6 +219,7 @@ pub(super) fn compile(set: &Path, options: Options<'_>) -> Result<Compiled, Stri
             continue;
         }
         let Some((width, height)) = pixels(&path) else {
+            has_unsupported = true;
             let message =
                 format!("{file} is not a PNG file, which is not supported here: left out");
             out.warnings.push(message);
@@ -244,7 +246,7 @@ pub(super) fn compile(set: &Path, options: Options<'_>) -> Result<Compiled, Stri
     let four_inches = PLACES.iter().position(|it| it.suffix == FOUR_INCHES.suffix);
     let four_inches = four_inches.unwrap_or_default();
     if out.files.is_empty() {
-        if has_other {
+        if has_other && !has_unsupported {
             let reasons = out.warnings.iter().map(|it| format!("\n    {it}"));
             return Err(format!(
                 "{}: no launch image is for this app{}",
@@ -333,7 +335,11 @@ pub(crate) mod tests {
         )
         .unwrap();
         for (file, size) in files {
-            fs::write(set.join(file), picture(*size)).unwrap();
+            let content = match *size {
+                (0, 0) => b"\xff\xd8\xff\xe0 the rest of a JPEG".to_vec(),
+                size => picture(size),
+            };
+            fs::write(set.join(file), content).unwrap();
         }
         let options = catalog::Options {
             launch_image: Some(options),
@@ -441,9 +447,17 @@ pub(crate) mod tests {
     fn the_name_of_the_catalogue_decides_between_two_sets() {
         let root = std::env::temp_dir().join("paron_launch_two");
         let _ = fs::remove_dir_all(&root);
-        let catalogs = ["z/A", "a/B", "a/a", "y/A"].map(|name| {
+        let catalogs = [
+            ("z/A", ""),
+            ("a/B", ""),
+            ("a/a", ""),
+            ("y/A", ""),
+            ("x/B", "Alpha"),
+            ("x/A", "Zed"),
+        ];
+        let catalogs = catalogs.map(|(name, folder)| {
             let catalog = root.join(format!("{name}.xcassets"));
-            let set = catalog.join("Launch.launchimage");
+            let set = catalog.join(folder).join("Launch.launchimage");
             fs::create_dir_all(&set).unwrap();
             fs::write(
                 set.join("Contents.json"),
@@ -453,11 +467,14 @@ pub(crate) mod tests {
             fs::write(set.join("x.png"), picture((1125, 2436))).unwrap();
             catalog
         });
-        let [last, second, third, first] = &catalogs;
+        let [last, second, third, first, alpha, zed] = &catalogs;
         for (order, wanted) in [
             (vec![last, second, third, first], first),
             (vec![third, second, last], last),
             (vec![third, second], second),
+            // The folder in the catalogue counts more.
+            (vec![zed, alpha], alpha),
+            (vec![zed, third], third),
         ] {
             let options = catalog::Options {
                 launch_image: Some(BOTH),
@@ -487,6 +504,15 @@ pub(crate) mod tests {
             error.ends_with("no launch image is for this app"),
             "{error}"
         );
+        // `actool` makes a PNG of the JPEG, so this set is not an error.
+        let images = format!(
+            r#"{IMAGES}, {{"idiom": "ipad", "scale": "1x", "orientation": "portrait",
+                "extent": "full-screen", "filename": "pad.jpg"}}"#
+        );
+        let files = [("x.png", (1125, 2436)), ("pad.jpg", (0, 0))];
+        let compiled = compile_in("jpeg", "", &images, &files, options).unwrap();
+        let message = "pad.jpg is not a PNG file, which is not supported here: left out";
+        assert_eq!(outcome(&compiled), (vec![], vec![message]));
         let compiled = compile_in("pad", "", IMAGES, &[], options).unwrap();
         assert_eq!(outcome(&compiled), (vec![], vec![]));
         assert_eq!(compiled.launch_info, []);

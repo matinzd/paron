@@ -1791,6 +1791,9 @@ mod tests {
         let (names, info) = compile(&devices);
         assert_eq!(names, BTreeSet::new());
         assert_eq!(info, Plist::Dict(PlistDict::from_entries(Vec::new())));
+        let (catalog, made) = (path("A.xcassets"), path("made"));
+        let unnamed = [&catalog, "--compile", &made, "--launch-image", ""];
+        assert_eq!(run("actool", &unnamed), 1);
     }
 
     #[test]
