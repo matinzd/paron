@@ -11,6 +11,14 @@ enum Wide {
     }
 }
 
+struct Sends<Value>: AppExtensionPoint.Capability {
+    var id: String { "sends" }
+
+    struct Later: AppExtensionPoint.Capability {
+        var id: String { "later" }
+    }
+}
+
 @main
 struct Editor: AppExtension {
     var configuration: some AppExtensionConfiguration { ConnectionHandler { _ in true } }
@@ -21,6 +29,8 @@ struct Editor: AppExtension {
             Reads()
             Wide.Writes("all")
             Reads()
+            Sends<Int>()
+            Sends<[Int]>.Later()
         }
     }
 }

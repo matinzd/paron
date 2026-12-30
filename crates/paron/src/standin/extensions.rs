@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use std::fmt::{Display, Formatter};
 use std::fs;
 use std::io::{Error, Result};
+use std::path::Path;
 
 use serde_json::Value;
 
@@ -60,6 +61,10 @@ pub(super) fn run(args: &[String]) -> Result<i32> {
     match result {
         Ok(content) => {
             if let Some(content) = content {
+                // An app without an extension of its own has no folder for them yet.
+                if let Some(folder) = Path::new(output).parent() {
+                    fs::create_dir_all(folder)?;
+                }
                 fs::write(output, to_xml(&dict(content)))?;
             }
             Ok(0)
@@ -113,14 +118,21 @@ fn built<'a>(types: &'a [Value], protocol: &str, builder: &str) -> impl Iterator
         })
 }
 
+const NOT_A_CALL: &str = "Build expression must be `AppExtensionPoint.Attribute` initializer \
+                          expression";
+
 /// What is in the braces of a result builder: the type that each line makes, and its arguments.
-/// The type is empty when a line is something else than a call of an initializer.
+/// The type is empty when a line is something else than a call of an initializer. As in Apple's
+/// tool, its name ends where the types in `<` start.
 fn lines(builder: &Value) -> impl Iterator<Item = (&str, &[Value])> {
     list(&builder["value"], "members").iter().map(|it| {
         let call = &it["element"];
         match text(call, "valueKind") {
             "InitCall" => (
-                text(&call["value"], "type"),
+                text(&call["value"], "type")
+                    .split('<')
+                    .next()
+                    .unwrap_or_default(),
                 list(&call["value"], "arguments"),
             ),
             _ => ("", &[][..]),
@@ -188,13 +200,7 @@ fn binding(property: &Value) -> std::result::Result<Content, String> {
                 }
                 ("EXCapabilities", names.into())
             }
-            _ => {
-                return Err(
-                    "Build expression must be `AppExtensionPoint.Attribute` initializer \
-                     expression"
-                        .to_string(),
-                );
-            }
+            _ => return Err(NOT_A_CALL.to_string()),
         };
         attributes.insert(key.to_string(), value);
     }
@@ -257,6 +263,7 @@ fn definition(property: &Value) -> std::result::Result<(&str, Content), String> 
                     attributes.insert(key.to_string(), Plist::Bool(new == kind));
                 }
             }
+            _ if made.is_empty() => return Err(NOT_A_CALL.to_string()),
             _ => return Err(format!("Invalid Attribute type: `{made}`")),
         }
     }
@@ -293,8 +300,7 @@ mod tests {
     #[test]
     fn an_extension_point_is_what_exutil_writes() {
         let folder = std::env::temp_dir().join(format!("paron_exutil_{}", std::process::id()));
-        fs::create_dir_all(&folder).unwrap();
-        let output = folder.join("out");
+        let output = folder.join("Extensions/out");
         for name in ["Apples", "Bound", "BoundByWholeName", "Defined"] {
             let values = recorded(&format!("{name}.swiftconstvalues"));
             for (command, kind) in [
@@ -308,11 +314,11 @@ mod tests {
                 if expected.exists() {
                     let read = |file| parse_any(&fs::read(file).unwrap()).unwrap();
                     assert_eq!(read(&output), read(&expected), "{name}.{kind}");
-                    fs::remove_file(&output).unwrap();
+                    // The next one makes the folder again.
+                    fs::remove_dir_all(&folder).unwrap();
                 }
             }
         }
-        fs::remove_dir_all(&folder).unwrap();
     }
 
     #[test]

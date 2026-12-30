@@ -40,3 +40,12 @@ struct Unknown: ExtensionPointDefining {
         Mine()
     }
 }
+
+let shown = Point.UserInterface()
+
+struct Constant: ExtensionPointDefining {
+    @Point.Definition var it: Point {
+        Point.Name("constant")
+        shown
+    }
+}

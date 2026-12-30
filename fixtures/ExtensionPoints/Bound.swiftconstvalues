@@ -34,7 +34,7 @@
     ],
     "file" : "Bound.swift",
     "kind" : "struct",
-    "line" : 15,
+    "line" : 23,
     "mangledTypeName" : "3App6EditorV",
     "properties" : [
       {
@@ -42,7 +42,7 @@
         "isComputed" : "true",
         "isStatic" : "false",
         "label" : "configuration",
-        "line" : 16,
+        "line" : 24,
         "mangledTypeName" : "n\/a - deprecated",
         "type" : "some ExtensionFoundation.AppExtensionConfiguration",
         "value" : {
@@ -62,7 +62,7 @@
         "isComputed" : "true",
         "isStatic" : "false",
         "label" : "extensionPoint",
-        "line" : 18,
+        "line" : 26,
         "mangledTypeName" : "n\/a - deprecated",
         "type" : "ExtensionFoundation.AppExtensionPoint",
         "value" : {
@@ -135,6 +135,30 @@
 
                                 ],
                                 "type" : "App.Reads"
+                              },
+                              "valueKind" : "InitCall"
+                            },
+                            "kind" : "buildExpression"
+                          },
+                          {
+                            "element" : {
+                              "value" : {
+                                "arguments" : [
+
+                                ],
+                                "type" : "App.Sends<Swift.Int>"
+                              },
+                              "valueKind" : "InitCall"
+                            },
+                            "kind" : "buildExpression"
+                          },
+                          {
+                            "element" : {
+                              "value" : {
+                                "arguments" : [
+
+                                ],
+                                "type" : "App.Sends<Swift.Array<Swift.Int>>.Later"
                               },
                               "valueKind" : "InitCall"
                             },
