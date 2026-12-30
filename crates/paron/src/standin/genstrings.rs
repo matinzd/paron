@@ -332,7 +332,7 @@ fn entry(source: &str, expected: &[Argument]) -> std::result::Result<Entry, &'st
 }
 
 /// The arguments up to the end of the call. A comma always ends one, also in brackets.
-/// A Mac takes no call with an empty text in `"""`.
+/// A Mac takes no Swift call with `""""""` as its key, value, comment or table.
 fn arguments(source: &str) -> Option<Vec<Found>> {
     let mut found = vec![Found::default()];
     let (mut depth, mut is_start, mut rest) = (0, true, source);
