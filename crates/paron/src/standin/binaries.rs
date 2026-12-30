@@ -706,7 +706,45 @@ fn link(args: &[String]) -> Result<i32> {
     if args.iter().any(|arg| arg == "-r") {
         return join(&args);
     }
-    run_llvm("ld64.lld", &link_options(&args)?)
+    let options = link_options(&args)?;
+    let status = run_llvm("ld64.lld", &options)?;
+    // On a Mac it is in the toolchain of Xcode.
+    if status == 0 && cfg!(not(target_os = "macos")) {
+        check_span_library(&options)?;
+    }
+    Ok(status)
+}
+
+/// Refuse a program for an older iOS that needs the library with `Span`, when the SDK does not have
+/// it: an older `paron` prepared it without. The app would not start there, and Swift Build says
+/// nothing.
+fn check_span_library(options: &[String]) -> Result<()> {
+    let after = |option| {
+        let mut pairs = options.windows(2);
+        pairs.find(|it| it[0] == option).map(|it| &it[1])
+    };
+    let (Some(program), Some(sdk)) = (after("-o"), after("-syslibroot")) else {
+        return Ok(());
+    };
+    let simulator = after("-platform_version").is_some_and(|it| it.ends_with("-simulator"));
+    let library = ios::folder_of_span_library(simulator).join(ios::SPAN_LIBRARY);
+    if Path::new(sdk).join(&library).is_file() || !needs_span_library(&fs::read(program)?) {
+        return Ok(());
+    }
+    // Swift Build takes a file that is there for a finished one.
+    fs::remove_file(program)?;
+    Err(refused(format!(
+        "{program} uses Span, and on an iOS before 26 it needs {}, which the SDK does not have. \
+         Make the SDK again on the Mac with `paron sdk pack`. With IPHONEOS_DEPLOYMENT_TARGET = \
+         26.0 the file is not needed",
+        library.display()
+    )))
+}
+
+/// Whether a program looks for the library in its app, and not in iOS.
+fn needs_span_library(program: &[u8]) -> bool {
+    let name = format!("@rpath/{}\0", ios::SPAN_LIBRARY);
+    program.windows(name.len()).any(|it| it == name.as_bytes())
 }
 
 /// Take the arguments out of the `@files` that clang writes when there are many.
@@ -1247,6 +1285,28 @@ mod tests {
         );
         let table = numbers(&[0xc000_0000, 1, 0xc000_0000, 3]);
         assert_eq!(program[linked as usize..][..16], table);
+    }
+
+    #[test]
+    fn a_program_with_span_needs_an_sdk_that_has_the_library() {
+        let folder = folder("span");
+        let (program, sdk) = (folder.join("App"), folder.join("SDK"));
+        let library = sdk.join("usr/lib/swift-6.2/iphonesimulator/libswiftCompatibilitySpan.dylib");
+        fs::create_dir_all(library.parent().unwrap()).unwrap();
+        let check = |text: &str| {
+            fs::write(&program, text).unwrap();
+            let [program, sdk] = [&program, &sdk].map(|it| it.to_str().unwrap());
+            let options = ["-syslibroot", sdk, "-o", program, "-platform_version"];
+            let version = ["ios-simulator", "17.0", "27.2"];
+            check_span_library(&strings(&[&options[..], &version].concat()))
+        };
+        // For iOS 26, the linker writes the place in iOS.
+        check("/usr/lib/swift/libswiftCompatibilitySpan.dylib\0").unwrap();
+        let error = check("@rpath/libswiftCompatibilitySpan.dylib\0").unwrap_err();
+        assert!(error.to_string().contains("paron sdk pack"), "{error}");
+        assert!(!program.exists());
+        fs::write(&library, "").unwrap();
+        check("@rpath/libswiftCompatibilitySpan.dylib\0").unwrap();
     }
 
     #[test]

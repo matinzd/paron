@@ -2055,6 +2055,30 @@ pub fn entitlements_of(program: &[u8]) -> Option<Vec<u8>> {
     part.get(8..length).map(<[u8]>::to_vec)
 }
 
+/// The hash that names the signature of each architecture of a program. Nothing for a program
+/// without a signature.
+pub(crate) fn code_hashes(program: &[u8]) -> Option<Vec<String>> {
+    let hash = |image: &[u8]| {
+        let location = find_signature(image)?;
+        let blob = image.get(location.data_offset..location.data_offset + location.data_size)?;
+        let (entries, _) = blob.get(12..)?.as_chunks::<8>();
+        let entry = entries.first()?;
+        let directory = blob.get(be32(entry, 4) as usize..)?;
+        let directory = directory.get(..be32(directory.get(..8)?, 4) as usize)?;
+        // The system keeps 20 bytes of each hash.
+        let hash = &sha256(directory)[..20];
+        Some(hash.iter().map(|it| format!("{it:02x}")).collect())
+    };
+    match slices(program).ok()? {
+        Some(mut slices) => {
+            // `codesign` begins with the processor of the Mac.
+            slices.sort_by_key(|it| be32(it.processor, 0) != CPU_TYPE_ARM64);
+            slices.iter().map(|it| hash(it.image)).collect()
+        }
+        None => Some(vec![hash(program)?]),
+    }
+}
+
 /// The processors that a program is for, as `ARCHS` names them. Nothing for a file that is not
 /// for an Apple system.
 pub fn architectures_of(program: &[u8]) -> Vec<&'static str> {
@@ -2716,6 +2740,13 @@ mod tests {
         let signed = fs::read(&library).unwrap();
         let after = super::slices(&signed).unwrap().expect("two parts");
         assert_eq!(after.len(), 2);
+        // The same in each run, with Apple's processor first.
+        let hashes = code_hashes(&signed).unwrap();
+        assert_eq!(hashes.len(), 2);
+        assert_eq!(hashes[..1], code_hashes(after[1].image).unwrap());
+        sign_library(&library, &SignOptions::default()).unwrap();
+        assert_eq!(code_hashes(&fs::read(&library).unwrap()).unwrap(), hashes);
+        assert_eq!(code_hashes(b"no program"), None);
         for slice in after {
             let start = slice.image.as_ptr() as usize - signed.as_ptr() as usize;
             assert_eq!(start % (1 << 14), 0);

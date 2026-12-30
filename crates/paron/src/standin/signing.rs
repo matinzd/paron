@@ -93,11 +93,33 @@ pub(super) fn derq(args: &[String]) -> Result<i32> {
 
 /// `codesign --force --sign - <options> <product>`.
 pub(super) fn codesign(args: &[String]) -> Result<i32> {
+    if let [requirements, display, file] = args
+        && requirements == "-r-"
+        && display == "--display"
+    {
+        return display_requirement(Path::new(file));
+    }
     let options = match std::env::var_os(VARIABLE) {
         Some(file) => from_text(&fs::read_to_string(file)?)?,
         None => SignOptions::default(),
     };
     sign_product(args, options)
+}
+
+/// `codesign -r- --display <file>`. Swift Build asks this before and after it signs a library of
+/// Swift, and keeps the old file when the answer is the same. This is the answer of Apple's `codesign`
+/// for a signature without a requirement of its own.
+fn display_requirement(file: &Path) -> Result<i32> {
+    let Some(hashes) = sign::code_hashes(&fs::read(file)?) else {
+        eprintln!("{}: code object is not signed at all", file.display());
+        return Ok(1);
+    };
+    let hashes: Vec<_> = hashes
+        .iter()
+        .map(|it| format!("cdhash H\"{it}\""))
+        .collect();
+    println!("# designated => {}", hashes.join(" or "));
+    Ok(0)
 }
 
 fn sign_product(args: &[String], mut options: SignOptions) -> Result<i32> {
@@ -126,6 +148,8 @@ fn sign_product(args: &[String], mut options: SignOptions) -> Result<i32> {
             "--strip-disallowed-xattrs" => {}
             // Apple's server signs the time. An app for a device does not need it.
             "--timestamp" => {}
+            // There is nothing more to say.
+            "--verbose" => {}
             _ if arg.starts_with('-') || product.is_some() => {
                 return Err(refused(format!("the option {arg} is not supported")));
             }

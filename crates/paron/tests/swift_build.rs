@@ -96,6 +96,11 @@ fn an_app_has_the_files_that_xcode_gives_it() {
         let _ = std::fs::remove_dir_all(&out);
         let output = build(&fixtures().join(name), name, &out);
         assert!(output.status.success(), "{name}: {output:?}");
+        if name == "HelloFrameworks" {
+            // The library for `Span` is there, and is signed once more.
+            let output = build(&fixtures().join(name), name, &out);
+            assert!(output.status.success(), "{name}, again: {output:?}");
+        }
         let products = out.join("Build/Products/Debug-iphonesimulator");
         let files = files_of(&products.join(format!("{name}.app")));
         let files = files.iter().filter_map(|it| it.to_str());

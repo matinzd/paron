@@ -488,6 +488,12 @@ fn settings(command_line: &Settings, caches: &Path) -> Settings {
         // path is a part of the names of the modules, so with one for each build folder, no app
         // finds the modules of another one.
         ("SDK_STAT_CACHE_DIR", &caches.display().to_string()),
+        // Where Swift Build looks for the libraries that an older iOS does not have. Only the
+        // toolchain of Xcode has them, and `paron sdk prepare` puts them in the SDK.
+        (
+            "SWIFT_STDLIB_TOOL_TOOLCHAINS",
+            "$(EFFECTIVE_TOOLCHAINS_DIRS) $(SDKROOT)",
+        ),
     ]
     .map(|(name, value)| (name.to_string(), value.to_string()))
     .into();
