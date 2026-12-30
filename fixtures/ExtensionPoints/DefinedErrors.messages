@@ -1,0 +1,5 @@
+DefinedErrors.swift:9: error: Name - Invalid arguments
+DefinedErrors.swift:13: error: Scope - unexpected argument value: nil
+DefinedErrors.swift:20: error: Attribute: EnhancedSecurity(name: "EnhancedSecurity", value: true) conflicts with UserInterface(name: "UserInterface", value: true)
+DefinedErrors.swift:28: error: Attribute: UserInterface(name: "UserInterface", value: true) conflicts with EnhancedSecurity(name: "EnhancedSecurity", value: true)
+DefinedErrors.swift:38: error: Invalid Attribute type: `App.Mine`

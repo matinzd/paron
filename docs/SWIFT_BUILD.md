@@ -44,6 +44,7 @@ apps for the simulator, with `paron` in the place of the tools of Xcode:
 | `HelloIntentDefinition` | An intent definition with a type, an enum, reasons, and German texts. The app calls the classes that are made of it | Runs |
 | `HelloStickers` | A sticker pack for Messages: two pictures and one that moves, with the icon of the pack. Also built for a device | Runs, and reads the pack in its extension |
 | `HelloExtension` | A share extension, and entitlements that name the team | Runs, with its keychain group |
+| `HelloExtensionKit` | An app with its own extension point, and an extension for it (ExtensionKit) | Runs, and finds its extension |
 | `HelloTests` | A test bundle | Its tests run |
 
 The apps have the same files as the ones of Xcode, and the same `Info.plist` except
@@ -534,6 +535,7 @@ The next build goes on where that one stopped, so `paron` starts it once more, w
 | `xcodebuild` | Does what `paron xcodebuild` does, for scripts that make an XCFramework or build a package. `-version` prints the Xcode that the SDK comes from, which the scripts of React Native read |
 | `command` | Starts or finds a program as the shell does. On a Mac it is also a program, and `pod install` of React Native calls it |
 | `ditto` | Copies a file or a folder, and makes the folders for it, for the scripts of a project. It takes no option |
+| `exutil` | Writes the extension point that an extension of ExtensionKit is for, and the ones that an app has for others, from what the Swift compiler knows of the code. A mistake has the message of Apple's tool. `scripts/record-extension-points.sh` writes what Apple's tool makes of the code in `fixtures/ExtensionPoints`, and a test compares it |
 | `copypng` | Copies the picture. iOS also reads one that is not made smaller |
 | `embeddedBinaryValidationUtility` | Compares the identifiers and versions of an extension and its app, as Apple's tool does, but not the signatures |
 
