@@ -194,7 +194,7 @@ impl<'a> Parser<'a> {
                 };
                 let kind = match name {
                     "string" => return Ok(Plist::String(text)),
-                    "data" => return Ok(Plist::Scalar(Scalar::Data, data_as_hex(&text)?)),
+                    "data" => return data(&text),
                     "integer" => Scalar::Integer,
                     "real" => Scalar::Real,
                     _ => Scalar::Date,
@@ -208,25 +208,29 @@ impl<'a> Parser<'a> {
 
 /// XML carries data as base64; the other two formats carry it as hex between
 /// angle brackets, and all three should read alike.
-fn data_as_hex(text: &str) -> Result<String, XmlPlistError> {
-    let bytes = decode_base64(text)
-        .ok_or_else(|| XmlPlistError::Malformed("<data> is not base64".into()))?;
-    let hex: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
-    Ok(format!("<{hex}>"))
+fn data(text: &str) -> Result<Plist, XmlPlistError> {
+    let bytes = decode_base64(text);
+    let bytes = bytes.ok_or_else(|| XmlPlistError::Malformed("<data> is not base64".into()))?;
+    Ok(data_of_bytes(&bytes))
 }
 
-/// The opposite of [`data_as_hex`].
-fn hex_as_base64(text: &str) -> String {
+/// The bytes of data in the form of [`Scalar::Data`].
+pub(crate) fn bytes_of_data(text: &str) -> Vec<u8> {
     let digits: Vec<u8> = text
         .chars()
         .filter_map(|c| c.to_digit(16))
         .map(|it| it as u8)
         .collect();
-    let bytes: Vec<u8> = digits
+    digits
         .chunks(2)
         .map(|pair| pair.iter().fold(0, |byte, digit| byte << 4 | digit))
-        .collect();
-    crate::sign::base64(&bytes)
+        .collect()
+}
+
+/// The opposite of [`bytes_of_data`].
+pub(crate) fn data_of_bytes(bytes: &[u8]) -> Plist {
+    let hex: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
+    Plist::Scalar(Scalar::Data, format!("<{hex}>"))
 }
 
 /// Decode base64, ignoring whitespace. `None` when it holds anything else.
@@ -267,17 +271,20 @@ pub fn to_xml(plist: &Plist) -> String {
     out
 }
 
+/// The form of Apple: with tabs, and lines of data that end before column 76.
 fn write_value(out: &mut String, plist: &Plist, depth: usize) {
-    let pad = "  ".repeat(depth);
+    let pad = "\t".repeat(depth);
     match plist {
+        Plist::Dict(dict) if dict.is_empty() => out.push_str(&format!("{pad}<dict/>\n")),
         Plist::Dict(dict) => {
             out.push_str(&format!("{pad}<dict>\n"));
             for (key, value) in dict.entries() {
-                out.push_str(&format!("{pad}  <key>{}</key>\n", escape(key)));
+                out.push_str(&format!("{pad}\t<key>{}</key>\n", escape(key)));
                 write_value(out, value, depth + 1);
             }
             out.push_str(&format!("{pad}</dict>\n"));
         }
+        Plist::Array(items) if items.is_empty() => out.push_str(&format!("{pad}<array/>\n")),
         Plist::Array(items) => {
             out.push_str(&format!("{pad}<array>\n"));
             for item in items {
@@ -290,14 +297,24 @@ fn write_value(out: &mut String, plist: &Plist, depth: usize) {
             "{pad}<{}/>\n",
             if *value { "true" } else { "false" }
         )),
+        Plist::Scalar(Scalar::Data, text) => {
+            out.push_str(&format!("{pad}<data>\n"));
+            // A tab is as wide as eight letters, but only the first eight count.
+            let width = 76 - 8 * depth.min(8);
+            for line in bytes_of_data(text).chunks(width / 4 * 3) {
+                let pad = "\t".repeat(depth.min(8));
+                out.push_str(&format!("{pad}{}\n", crate::sign::base64(line)));
+            }
+            out.push_str(&format!("{pad}</data>\n"));
+        }
         Plist::Scalar(kind, text) => {
-            let (name, text) = match kind {
-                Scalar::Integer => ("integer", escape(text)),
-                Scalar::Real => ("real", escape(text)),
-                Scalar::Date => ("date", escape(text)),
-                Scalar::Data => ("data", hex_as_base64(text)),
+            let name = match kind {
+                Scalar::Integer => "integer",
+                Scalar::Real => "real",
+                Scalar::Date => "date",
+                Scalar::Data => unreachable!("written above"),
             };
-            out.push_str(&format!("{pad}<{name}>{text}</{name}>\n"));
+            out.push_str(&format!("{pad}<{name}>{}</{name}>\n", escape(text)));
         }
     }
 }
@@ -419,7 +436,7 @@ mod coverage {
             "<integer>42</integer>",
             "<real>1.5</real>",
             "<date>2026-01-02T03:04:05Z</date>",
-            "<data>AQIDBA==</data>",
+            "\t<data>\n\tAQIDBA==\n\t</data>",
         ] {
             assert!(written.contains(element), "no {element} in {written}");
         }

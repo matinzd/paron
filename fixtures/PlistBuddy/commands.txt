@@ -1,0 +1,241 @@
+Print :Name
+Print Name
+print Name
+PRINT :Name
+Print  :Name
+Print :Name extra
+Print :Name:
+Print :Name:x
+Print ::Name
+Print :Count
+Print :Yes
+Print :Empty
+Print :List
+Print :List:
+Print :List:0
+Print :List:a
+Print :List:01
+Print :List:1x
+Print :List::0
+Print :List:1
+Print :List:1:Key
+Print :List:9
+Print :List:-1
+Print :Nope
+Print ":Nope x"
+Print :No\:pe
+Print :with space
+Print ':with space'
+Print ":with space"
+Print :with\ space
+Print :a\:b
+Print :a:b
+Print :Name | Print :Count
+Print :Nope | Print :Count
+[xml] Print
+[xml] Print :List
+[xml] Print :Name
+[xml] Print :Count
+[types.plist] Print :real
+[types.plist] Print :date
+[types.plist] Print :leap
+[types.plist] Print :integer
+[types.plist] Print :data
+[types.plist] Print :none
+[types.plist] Print :nothing
+[types.plist] Print :text
+[types.plist] Add :new string x
+[other.plist] Print :New
+[other.plist] Set :Name x
+[table.strings] Set :Name x
+Set :Name New Name
+Set :Name New  Name
+Set :Name   x  
+Set :Name 'New  Name'
+Set :Name "New Name"
+Set :Name "a b" c
+Set :Name a'b c'd
+Set :Name "a\"b"
+Set :Name a\ b
+Set :Name a\\b
+Set :Name a\nb\tc\qd
+Set :Name it\'s <é> $x
+Set :Name ""
+Set :Name
+Set :Name it's
+Set :Name "it's"
+Set Name x
+Set :List:0 x
+Set :List:a x
+Set :List:9 x
+Set :List:1:Key x
+Set :Name:x y
+Set :Name: y
+Set :Nope x
+Set :List x
+Set :Empty x
+Set : x
+Set
+Set :Count 7
+Set :Count -5
+Set :Count +8
+Set :Count 7x
+Set :Count 0x10
+Set :Count 2.7
+Set :Count 99999999999999999999
+Set :Count x
+Set :Count
+Set :Yes no
+Set :Yes YES
+Set :Yes True
+Set :Yes 1
+Set :Yes 2
+Set :Yes y
+Set :Yes true x
+Set :Yes
+[types.plist] Set :real:0 2.25
+[types.plist] Set :real:0 0.1
+[types.plist] Set :real:0 1e3
+[types.plist] Set :real:0 123456789.123
+[types.plist] Set :real:0 1.5x
+[types.plist] Set :real:0 x
+[types.plist] Set :real:0
+[types.plist] Set :data hello you
+Set :Name q | Print :Name
+Set :Nope q | Set :Name r
+Set :Name q | Exit | Set :Count 8
+Set :Name q | Revert | Print :Name
+Set :Name q | Save | Set :Name r
+Add :S string hello there
+Add :S string
+Add :S STRING x
+Add :S string it's
+Add S string x
+Add ':sp ace' string x
+Add :a\:c string x
+Add :I integer 5
+Add :I integer x
+Add :I integer
+Add :R real 0.5
+Add :R real
+Add :B bool true
+Add :B bool
+Add :T data abc
+Add :T data
+Add :D dict
+Add :A array
+Add :A array x
+Add :X nothing
+Add :X
+Add
+Add : string x
+Add :Name string x
+Add :List string x
+Add :Name:x string y
+Add :Empty: string x
+Add :Deep:er:key string x
+Add :New:0 string x
+Add :List: string x
+Add :List:0 string x
+Add :List:1 string x
+Add :List:9 string x
+Add :List:x string y
+Add :List:1:Other string x
+Add :List:0:Other string x
+Add :List:9:Other string x
+Add :List: dict | Add :List:2:Key string x
+Delete :Name
+Delete :Nope
+Delete :List:0
+Delete :List:x
+Delete :List:
+Delete :List:9
+Delete :List:1:Key
+Delete :Empty:
+Delete :Name:x
+Delete :Name:
+Delete :
+Delete
+Copy :Name :Other
+Copy :Name :Count
+Copy :Name :List:
+Copy :Name :List:0
+Copy :Name :Name:x
+Copy :Name :Deep:er
+Copy :List:1 :Empty:in
+Copy :List :List:0
+Copy :Nope :X
+Copy :Name
+Merge other.plist
+Merge other.plist :Empty
+Merge other.plist :List:1
+Merge other.plist :List
+Merge other.plist :Name
+Merge other.plist :Nope
+Merge list.plist
+Merge list.plist :List
+Merge nope.plist
+Merge
+Import :Name text.txt
+Import :Count text.txt
+Import :Yes yes.txt
+Import :List:0 text.txt
+Import :List:9 text.txt
+Import :List text.txt
+Import :New text.txt
+Import :New:er text.txt
+Import :New nope.txt
+Clear
+Clear dict
+Clear ARRAY
+Clear string
+Clear integer
+Clear nothing
+Save
+Exit
+Revert
+Nothing
+Help
+[new] Print
+[new] Print :X
+[new] Add :X string y
+[new] Set :X y
+[new] Save
+[input] Print :Name | Set :Name x | Save | Set :Name y | Print :Nope | Exit | Print :Name
+[input] Set :Name x | Print :Name
+[input] Set :Name x | Exit
+Print :Name | Foo
+Set :Name q | Print :Name | Foo | Set :Count 8
+Set :Name q | Save | Foo
+Print :Name | Set :Name it's
+Print :Name | Add :S string it's
+Print :Name | Add :S foo
+Print :Name | Add :S integer x
+Print :Name | Clear foo
+Set :Name q | Revert | Set :Count 8
+Set :Name q | Quit | Bye
+[text.plist] Foo
+[text.plist] Print :Data | Foo
+[text.plist] Print :Data | Print :Yes | Print :Empty
+[text.plist] Set :Number 2
+[text.plist] Set :Number 2 | Revert
+Print:Name
+printer
+SET:Name q
+set":Name" q
+quitter
+add 'a
+add a 'b
+Add :L array 'x
+set 'a x
+copy 'a b
+copy a 'b
+delete 'a
+merge 'a
+import 'a b
+import a 'b
+[input]  | Print :Name |  | Print :Count
+[input] Foo | Print :Name
+[input] Set :Name it's | Print :Name
+[input]  Print :Name | quit now | Print :Name
+[input] bye | Print :Name
