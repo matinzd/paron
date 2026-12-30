@@ -154,6 +154,36 @@ fn both_formats_of_a_project_make_the_same_app() {
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
+/// The compiler writes the names of a build into the Info.plist first. Linux often has another `cc`.
+#[test]
+fn an_info_plist_can_have_names_for_the_preprocessor() {
+    if !is_ready() {
+        return;
+    }
+    let (project, out) = (temporary("preprocess"), temporary("preprocess_out"));
+    copy_example("HelloRealistic", &project);
+    let info = project.join("Info.plist");
+    let text = std::fs::read_to_string(&info).unwrap();
+    let name = "$(PRODUCT_NAME)";
+    assert!(text.contains(name));
+    let text = text.replace(name, "\n#if IS_TEST\nSHOWN_NAME\n#endif\n");
+    std::fs::write(&info, text).unwrap();
+    let mut command = build_command(&project, "HelloRealistic", &out);
+    command.arg("INFOPLIST_PREPROCESS=YES");
+    command.arg("INFOPLIST_PREPROCESSOR_DEFINITIONS=IS_TEST=1 SHOWN_NAME=Hammer");
+    let output = command.output().unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let app = out.join("Build/Products/Debug-iphonesimulator/HelloRealistic.app");
+    let info = parse_any(&std::fs::read(app.join("Info.plist")).unwrap()).unwrap();
+    let info = in_order(&info);
+    assert!(
+        info.contains("Hammer") && !info.contains("SHOWN_NAME"),
+        "{info}"
+    );
+    std::fs::remove_dir_all(&project).unwrap();
+    std::fs::remove_dir_all(&out).unwrap();
+}
+
 /// A property list as text, with its keys in the order of their names.
 fn in_order(value: &Plist) -> String {
     match value {

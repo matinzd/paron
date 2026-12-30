@@ -150,15 +150,12 @@ pub(crate) fn tools_for_scripts() -> impl Iterator<Item = &'static str> {
 pub fn install(folder: &Path) -> Result<()> {
     let program = std::env::current_exe()?;
     let toolchain = folder.join("Paron.xctoolchain");
-    for tool in all_tools() {
-        // Swift Build must not take these for the compilers of the build. It also looks in
-        // `usr/libexec`.
-        let is_compiler = binaries::COMPILERS.contains(&tool);
-        let folder = toolchain.join(if is_compiler {
-            "usr/compilers"
-        } else {
-            "usr/bin"
-        });
+    // Swift Build must not take these for the compilers of the build. It also looks in
+    // `usr/libexec`. It only calls `cc` for an `Info.plist`, so that one is in both folders.
+    let compilers = binaries::COMPILERS.iter().map(|it| ("usr/compilers", *it));
+    let others = tools_for_scripts().chain(["cc"]).map(|it| ("usr/bin", it));
+    for (folder, tool) in compilers.chain(others) {
+        let folder = toolchain.join(folder);
         fs::create_dir_all(&folder)?;
         let target = folder.join(tool);
         match fs::remove_file(&target) {
