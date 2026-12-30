@@ -364,7 +364,9 @@ its defaults too. On a Mac, it is Xcode that shows them.
   `development`, with **no message**. Xcode takes `production` from the provisioning profile. For an app
   with push notifications, write `production` in the file before you archive.
 * **On Linux, the case of the letters counts in code**: `#import "view.h"` does not find
-  `View.h`, and neither does a search path. The files that a project names are found in any case.
+  `View.h`, and neither does a search path. The files that a project names are found in any case, and
+  so are frameworks: `#import <openssl/ssl.h>` finds `OpenSSL.framework`. In an XCFramework, the
+  framework must have the name of the XCFramework for that.
 * **The SDK must be supplied**, from an Xcode installation. `paron` never ships it.
 * **Swift must have the major and minor version of the SDK's compiler**. Another version is refused
   ([more](INSTALL.md#what-else-you-need)).
