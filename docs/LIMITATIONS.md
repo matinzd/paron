@@ -373,6 +373,10 @@ its defaults too. On a Mac, it is Xcode that shows them.
 * **Some macros of Apple's frameworks are missing**, and a file that uses one stops the
   build with the name of the macro: `@Generable` and the others of FoundationModels, and the macros
   of TipKit. These macros work: [the table](SWIFT.md#the-macros).
+* **On Linux, an app extension cannot import CoreNFC.** The build stops with "'NFCNDEFPayload' is
+  unavailable in application extensions". An open source compiler has to compile this module of the
+  SDK first, with the rules for an extension, and Apple's compiler has it compiled already. It is the
+  only one of the iOS 27.2 SDK with this problem.
 * **A deployment target before iOS 15** stops the build, also the one of a pod.
 * **A Swift app for iOS 15.0 to 15.3** needs a library that `paron sdk prepare` copies
   from Xcode. Without it, the build stops and says so.

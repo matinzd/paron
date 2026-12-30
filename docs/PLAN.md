@@ -72,6 +72,9 @@ more than the rest.
   ([`SWIFT_BUILD.md`](SWIFT_BUILD.md#expo)). A better place for that is Expo itself.
 * **`xcodebuild` in a script of an app, on a Mac.** With the engine of `paron` on a Mac, such a build
   does not work when it has Swift packages. On Linux it does.
+* **`import CoreNFC` in an app extension.** The build stops
+  ([why](LIMITATIONS.md#projects-and-toolchain)). It can work when Swift Build compiles the modules of the SDK without
+  `-application-extension`, which is one more change to it.
 * **Binary data models of old apps.** A `.xcdatamodel` can have a file `elements` in place of
   `contents`. The build stops, and only says that it does not find a file.
 * **An app icon that is not there.** When `ASSETCATALOG_COMPILER_APPICON_NAME` names an icon that
