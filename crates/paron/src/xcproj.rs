@@ -119,6 +119,9 @@ pub fn read(document: &Path, contents: &[u8]) -> Result<PbxProject, String> {
         PbxProject::parse(contents).map_err(|e| e.to_string())
     };
     let mut project = project.map_err(|e| format!("cannot parse {}: {e}", document.display()))?;
+    project
+        .check_groups()
+        .map_err(|e| format!("{}: {e}", document.display()))?;
     project.name = project_name(document);
     Ok(project)
 }
