@@ -106,6 +106,8 @@ pub(super) struct Held {
 pub(super) enum Kind {
     Plain,
     CellContent,
+    /// The `<view>` that is the content view of a collection cell. The cell has its constraints.
+    OldCellContent,
     EffectContent,
     /// An effect view. What its content view has where the list is not read belongs to both.
     Effect,
@@ -417,13 +419,21 @@ pub(super) fn left_out(element: &Element) -> Vec<&str> {
         .collect()
 }
 
-/// Whether the size class changes which views or constraints an element has.
-pub(super) fn has_masks(element: &Element) -> bool {
-    let mut variations = element.children_named("variation");
-    variations.any(|variation| {
-        let mut kinds = ["subviews", "constraints"].into_iter();
-        kinds.any(|kind| mask(variation, kind).is_some())
-    })
+/// Take what a variation says of the views and the constraints that an element has, as a variation
+/// of its own.
+pub(super) fn take_masks(variation: &mut Element) -> Option<Element> {
+    let key = ("key".to_string(), variation.attribute("key")?.to_string());
+    let (masks, others) = std::mem::take(&mut variation.children)
+        .into_iter()
+        .partition(|it: &Element| it.name == "mask");
+    variation.children = others;
+    let taken = Element {
+        name: variation.name.clone(),
+        attributes: [key].into(),
+        children: masks,
+        ..Element::default()
+    };
+    Some(taken).filter(|it| !it.children.is_empty())
 }
 
 /// The constraints that an element holds.
@@ -890,7 +900,7 @@ pub(super) fn lists(graph: &mut Graph, top_level: &[usize]) -> Vec<usize> {
             for change in &changes[&object] {
                 if let Change::Contents("traitStorageConstraints", all, _) = change {
                     let items = all.iter().flat_map(|constraint| items(graph, *constraint));
-                    let listed = |item| graph.listed_guides.get(&item).copied().unwrap_or(item);
+                    let listed = |item| graph.listed_instead.get(&item).copied().unwrap_or(item);
                     inside.extend(items.map(listed));
                 }
                 inside.push(object);
@@ -957,7 +967,14 @@ fn visit(
         let inside = inside.filter_map(|view| graph.held.get(view));
         near.extend(inside.flat_map(|held| &held.views));
     }
-    if held.kind == Kind::Effect {
+    // A view belongs to the first constraint that relates it, which can be one further in.
+    for constraint in &held.constraints {
+        for item in items(graph, *constraint) {
+            belongs.entry(item).or_insert(*constraint);
+        }
+    }
+    let views_first = [Kind::Effect, Kind::OldCellContent].contains(&held.kind);
+    if views_first {
         for view in &held.views {
             visit(graph, *view, attached, belongs, order);
         }
@@ -967,12 +984,6 @@ fn visit(
         let mut views = items(graph, **constraint).filter(|item| graph.held.contains_key(item));
         views.all(|view| attached.contains(&view))
     };
-    // A view belongs to the first constraint that relates it, which can be one further in.
-    for constraint in &held.constraints {
-        for item in items(graph, *constraint) {
-            belongs.entry(item).or_insert(*constraint);
-        }
-    }
     let on_screen = held.installed.iter().filter(is_attached);
     for constraint in held.constraints.iter().chain(on_screen) {
         order.push(*constraint);
@@ -983,7 +994,7 @@ fn visit(
             }
         }
     }
-    if held.kind != Kind::Effect {
+    if !views_first {
         for view in held.views.iter().chain(twice) {
             visit(graph, *view, attached, belongs, order);
         }
