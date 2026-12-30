@@ -28,6 +28,7 @@ pub(super) const TOOLS: &[&str] = &[
     "ditto",
     "dsymutil",
     "embeddedBinaryValidationUtility",
+    "exutil",
     "ld",
     "libtool",
     "lipo",
@@ -66,6 +67,7 @@ pub(super) fn run(tool: &str, args: &[String]) -> Result<i32> {
         "derq" => super::signing::derq(args),
         "ditto" => copy_with_folders(args),
         "embeddedBinaryValidationUtility" => check_embedded(args),
+        "exutil" => super::extensions::run(args),
         "ld" => link(args),
         // Swift Build wants a version in this form, and chooses some options by it.
         "libtool" if args == ["-V"] => {

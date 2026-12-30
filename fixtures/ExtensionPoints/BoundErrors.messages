@@ -1,0 +1,5 @@
+BoundErrors.swift:17: error: Identifier - Invalid arguments
+BoundErrors.swift:21: error: ExtensionFoundation.AppExtensionPoint.Capabilities - Invalid arguments
+BoundErrors.swift:28: error: Build expression must be `AppExtensionPoint.Attribute` initializer expression
+BoundErrors.swift:36: error: Ambigous extension point binding. An app extension must only bind to a single extension point.
+BoundErrors.swift:40: error: Identifier - Invalid arguments

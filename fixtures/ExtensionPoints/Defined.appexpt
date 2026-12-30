@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>EXVersion</key>
+	<integer>2</integer>
+	<key>com.example.app.a name &amp; é</key>
+	<dict>
+		<key>EXExtensionPointName</key>
+		<string>a name &amp; é</string>
+	</dict>
+	<key>com.example.app.both</key>
+	<dict>
+		<key>EXExtensionPointName</key>
+		<string>both</string>
+		<key>EXPresentsUserInterface</key>
+		<true/>
+		<key>EXRequiresEnhancedSecurity</key>
+		<false/>
+		<key>_EXScopeRestriction</key>
+		<string>application</string>
+	</dict>
+	<key>com.example.app.constant</key>
+	<dict>
+		<key>EXExtensionPointName</key>
+		<string>constant</string>
+		<key>EXPresentsUserInterface</key>
+		<true/>
+		<key>EXRequiresEnhancedSecurity</key>
+		<false/>
+	</dict>
+	<key>com.example.app.hidden</key>
+	<dict>
+		<key>EXExtensionPointName</key>
+		<string>hidden</string>
+	</dict>
+	<key>com.example.app.open</key>
+	<dict>
+		<key>EXExtensionPointName</key>
+		<string>open</string>
+	</dict>
+	<key>com.example.app.other</key>
+	<dict>
+		<key>EXExtensionPointName</key>
+		<string>other</string>
+	</dict>
+	<key>com.example.app.plain</key>
+	<dict>
+		<key>EXExtensionPointName</key>
+		<string>plain</string>
+	</dict>
+	<key>com.example.app.secure</key>
+	<dict>
+		<key>EXExtensionPointName</key>
+		<string>secure</string>
+		<key>EXPresentsUserInterface</key>
+		<false/>
+		<key>EXRequiresEnhancedSecurity</key>
+		<true/>
+		<key>_EXScopeRestriction</key>
+		<string>application</string>
+	</dict>
+	<key>com.example.app.shown</key>
+	<dict>
+		<key>EXExtensionPointName</key>
+		<string>shown</string>
+		<key>EXPresentsUserInterface</key>
+		<true/>
+		<key>EXRequiresEnhancedSecurity</key>
+		<false/>
+	</dict>
+	<key>com.example.app.twice</key>
+	<dict>
+		<key>EXExtensionPointName</key>
+		<string>twice</string>
+		<key>EXPresentsUserInterface</key>
+		<true/>
+		<key>EXRequiresEnhancedSecurity</key>
+		<false/>
+	</dict>
+</dict>
+</plist>
