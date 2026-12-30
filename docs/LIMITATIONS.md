@@ -366,6 +366,9 @@ its defaults too. On a Mac, it is Xcode that shows them.
   with push notifications, write `production` in the file before you archive.
 * **On Linux, the case of the letters counts in code**: `#import "view.h"` does not find
   `View.h`, and neither does a search path. The files that a project names are found in any case.
+* **Code that chooses a function by the processor does not link**: `target_version` and
+  `__builtin_cpu_supports` in C and C++. The linker names `___init_cpu_features_resolver` or
+  `___aarch64_cpu_features`, which are in a library of Apple's compiler.
 * **The SDK must be supplied**, from an Xcode installation. `paron` never ships it.
 * **Swift must have the major and minor version of the SDK's compiler**. Another version is refused
   ([more](INSTALL.md#what-else-you-need)).

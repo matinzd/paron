@@ -59,7 +59,7 @@ fn an_availability_check_asks_the_system_for_the_right_version() {
 #[test]
 fn complex_numbers_are_divided_as_in_an_app_from_xcode() {
     let dir = temp_dir("complex");
-    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/swift/complex.c");
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/swift/complex/complex.c");
     // Other names, or the library of the compiler could answer.
     let source = fs::read_to_string(source).unwrap();
     fs::write(
@@ -77,8 +77,9 @@ fn complex_numbers_are_divided_as_in_an_app_from_xcode() {
              double values[][4] = {
                  {1, 2, 3, -1}, {5, 0, 0, 1e-30}, {0x1p100, -0x1p100, 0x1p100, 0x1.8p101},
                  {1, -2, 0, 0}, {INFINITY, 1, 2, -3}, {3, 4, INFINITY, NAN}, {NAN, 1, 2, NAN},
+                 {INFINITY, INFINITY, 1, 0}, {INFINITY, 1, INFINITY, 1}, {1, 2, -0.0, 0},
              };
-             for (int i = 0; i < 7; i++) {
+             for (int i = 0; i < 10; i++) {
                  double *it = values[i];
                  float _Complex x = paron_divsc3(it[0], it[1], it[2], it[3]);
                  double _Complex y = paron_divdc3(it[0], it[1], it[2], it[3]);
@@ -102,6 +103,9 @@ inf -inf inf -inf
 inf inf inf inf
 0x0p+0 0x0p+0 0x0p+0 0x0p+0
 nan nan nan nan
+inf inf inf inf
+nan nan nan nan
+-inf -inf -inf -inf
 "
     );
 }
@@ -397,7 +401,7 @@ targets: [ arm64-ios, arm64-ios-simulator ]
 install-name: '/usr/lib/libSystem.B.dylib'
 exports:
   - targets: [ arm64-ios, arm64-ios-simulator ]
-    symbols: [ __availability_version_check, _logbf, _scalbnf, dyld_stub_binder ]
+    symbols: [ __availability_version_check, _logb, _logbf, _scalbn, _scalbnf, dyld_stub_binder ]
 ...
 ",
         )
@@ -405,6 +409,7 @@ exports:
         fs::write(
             dir.join("main.c"),
             "float _Complex divide(float _Complex a, float _Complex b) { return a / b; }
+             double _Complex divide2(double _Complex a, double _Complex b) { return a / b; }
              int main(void) { if (__builtin_available(iOS 26, *)) return 0; return 1; }",
         )
         .unwrap();

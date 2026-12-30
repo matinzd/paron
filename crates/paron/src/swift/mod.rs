@@ -73,7 +73,7 @@ const PLUGINS: [(&str, &str); 5] = [
 /// The functions that clang calls, and that Apple's compiler has in a library.
 const RUNTIME: [(&str, &str); 2] = [
     ("availability", include_str!("availability.c")),
-    ("complex", include_str!("complex.c")),
+    ("complex", include_str!("complex/complex.c")),
 ];
 
 /// Whether the build needs what this module makes.
@@ -376,7 +376,7 @@ fn make_plugins(folder: &Path, swiftc: &[String], toolchain: &Path) -> Result<()
 }
 
 /// Compile the functions that clang calls for `target` into `folder`, as a library so that an app
-/// gets only the ones that it uses. `None` where the compiler has its own.
+/// gets only the files that it uses. `None` where the compiler has its own.
 pub fn runtime_library(
     toolchain: &Toolchain,
     target: &BuildTarget,

@@ -1,12 +1,17 @@
-/* What clang calls to divide complex numbers.
+/* What clang calls to divide complex numbers: __divsc3 and __divdc3 of compiler-rt.
+ *
+ * Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
+ * See https://llvm.org/LICENSE.txt for license information.
+ * SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
  *
  * On a Mac the functions are in a library of Apple's compiler, and the system does not have them
- * for arm64, so paron compiles this file for each app that it links on Linux. The steps and the
- * special cases are the ones of annex G of the C standard: scale the divisor, divide, and
- * correct a result that is not a number when a part is infinite or the divisor is zero. */
+ * for arm64, so paron compiles this file for each app that it links on Linux.
+ *
+ * Changed by paron: divsc3.c and divdc3.c are one macro, which needs no other file of compiler-rt
+ * and calls the functions of the system instead. */
 
 /* From math.h. */
-float logbf(float), scalbnf(float, int), fmaxf(float, float), fabsf(float), copysignf(float, float);
+float logbf(float), scalbnf(float, int), fabsf(float), copysignf(float, float);
 double logb(double), scalbn(double, int), fmax(double, double), fabs(double);
 double copysign(double, double);
 #define INFINITY __builtin_inff()
@@ -14,11 +19,14 @@ double copysign(double, double);
 #define isinf(x) __builtin_isinf(x)
 #define isnan(x) __builtin_isnan(x)
 
+/* Not the same as fmaxf for a signalling NaN. */
+static float larger(float x, float y) { return isnan(x) || x < y ? y : x; }
+
 /* (a + b * i) / (c + d * i) */
-#define DIVIDE(name, real, logb, scalbn, fmax, fabs, copysign)                                     \
+#define DIVIDE(name, real, logb, scalbn, larger, fabs, copysign)                                   \
     __attribute__((visibility("hidden"))) real _Complex name(real a, real b, real c, real d) {     \
         int scale = 0;                                                                             \
-        real power = logb(fmax(fabs(c), fabs(d)));                                                 \
+        real power = logb(larger(fabs(c), fabs(d)));                                               \
         if (isfinite(power)) {                                                                     \
             scale = (int)power;                                                                    \
             c = scalbn(c, -scale);                                                                 \
@@ -49,5 +57,5 @@ double copysign(double, double);
         return result;                                                                             \
     }
 
-DIVIDE(__divsc3, float, logbf, scalbnf, fmaxf, fabsf, copysignf)
+DIVIDE(__divsc3, float, logbf, scalbnf, larger, fabsf, copysignf)
 DIVIDE(__divdc3, double, logb, scalbn, fmax, fabs, copysign)
