@@ -373,6 +373,9 @@ its defaults too. On a Mac, it is Xcode that shows them.
 * **Some macros of Apple's frameworks are missing**, and a file that uses one stops the
   build with the name of the macro: `@Generable` and the others of FoundationModels, and the macros
   of TipKit. These macros work: [the table](SWIFT.md#the-macros).
+* **On Linux, code that chooses a function by the processor does not link**: `target_version` and
+  `__builtin_cpu_supports` in C and C++. The linker names `___init_cpu_features_resolver` or
+  `___aarch64_cpu_features`, which are in a library of Apple's compiler.
 * **On Linux, an app extension cannot import CoreNFC.** The build stops with "'NFCNDEFPayload' is
   unavailable in application extensions". An open source compiler has to compile this module of the
   SDK first, with the rules for an extension, and Apple's compiler has it compiled already. It is the

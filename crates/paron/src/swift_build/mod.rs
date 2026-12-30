@@ -295,7 +295,7 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
             result => result?,
         }
     }
-    // The function behind `#available`, which clang needs too. For the first iOS that it can be.
+    // The functions that clang calls. For the first iOS that it can be.
     let oldest = target_for(&sdk, "12.2");
     if let Some(library) = crate::swift::runtime_library(&toolchain, &oldest, &own)? {
         add_words(&mut settings, "OTHER_LDFLAGS", [library.display()]);

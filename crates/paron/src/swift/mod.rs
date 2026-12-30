@@ -70,7 +70,11 @@ const PLUGINS: [(&str, &str); 5] = [
     ),
 ];
 
-const AVAILABILITY: &str = include_str!("availability.c");
+/// The functions that clang calls, and that Apple's compiler has in a library.
+const RUNTIME: [(&str, &str); 2] = [
+    ("availability", include_str!("availability.c")),
+    ("complex", include_str!("complex/complex.c")),
+];
 
 /// Whether the build needs what this module makes.
 const IS_NEEDED: bool = !cfg!(target_os = "macos");
@@ -372,8 +376,8 @@ fn make_plugins(folder: &Path, swiftc: &[String], toolchain: &Path) -> Result<()
     })
 }
 
-/// Compile the function behind `#available` for `target` into `folder`, as a library so that
-/// only an app that uses it gets it. `None` where the compiler has its own.
+/// Compile the functions that clang calls for `target` into `folder`, as a library so that an app
+/// gets only the files that it uses. `None` where the compiler has its own.
 pub fn runtime_library(
     toolchain: &Toolchain,
     target: &BuildTarget,
@@ -383,14 +387,17 @@ pub fn runtime_library(
         return Ok(None);
     }
     let named = |name: &str| folder.join(name).to_string_lossy().into_owned();
-    let (source, object, library) = (
-        named("paron-runtime.c"),
-        named("paron-runtime.o"),
-        named("libparon-runtime.a"),
-    );
+    let library = named("libparon-runtime.a");
+    let files = RUNTIME.map(|(name, code)| {
+        let named = |kind: &str| named(&format!("paron-{name}.{kind}"));
+        let code = format!("// For {}.\n{code}", target.triple);
+        (named("c"), named("o"), code)
+    });
     // A new library makes every program that has it link again.
-    let code = format!("// For {}.\n{AVAILABILITY}", target.triple);
-    if fs::read_to_string(&source).is_ok_and(|it| it == code) && Path::new(&library).exists() {
+    let is_new = |(source, _, code): &(String, String, String)| {
+        fs::read_to_string(source).is_ok_and(|it| it == *code)
+    };
+    if files.iter().all(is_new) && Path::new(&library).exists() {
         return Ok(Some(library.into()));
     }
     // When clang fails, an old library beside the new source would look right.
@@ -400,26 +407,22 @@ pub fn runtime_library(
         }
         _ => {}
     }
-    fs::write(&source, code).map_err(|error| format!("{source}: {error}"))?;
-    let compile = [
-        "-target",
-        &target.triple,
-        "-Os",
-        "-c",
-        &source,
-        "-o",
-        &object,
-    ];
-    for (program, arguments) in [
-        (toolchain.clang.clone(), compile.to_vec()),
-        (vec!["ar".to_string()], vec!["rcs", &library, &object]),
-    ] {
-        let output = run(&program, &arguments)?;
-        if !output.status.success() {
-            let messages = String::from_utf8_lossy(&output.stderr);
-            return Err(format!("{}: {}", program.join(" "), messages.trim()));
+    let run = |program: &[String], arguments: &[&str]| {
+        let output = run(program, arguments)?;
+        if output.status.success() {
+            return Ok(());
         }
+        let messages = String::from_utf8_lossy(&output.stderr);
+        Err(format!("{}: {}", program.join(" "), messages.trim()))
+    };
+    for (source, object, code) in &files {
+        fs::write(source, code).map_err(|error| format!("{source}: {error}"))?;
+        let compile = ["-target", &target.triple, "-Os", "-c", source, "-o", object];
+        run(&toolchain.clang, &compile)?;
     }
+    let mut pack = vec!["rcs", library.as_str()];
+    pack.extend(files.iter().map(|(_, object, _)| object.as_str()));
+    run(&["ar".to_string()], &pack)?;
     Ok(Some(library.into()))
 }
 

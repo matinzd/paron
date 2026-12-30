@@ -23,6 +23,7 @@ code is in [`crates/paron/src/swift`](../crates/paron/src/swift/mod.rs).
 | The macros of SwiftUI, previews, SwiftData, App Intents and Foundation | `plugin for module 'SwiftUIMacros' not found` | Compiles its own, from [`macros/`](../crates/paron/src/swift/macros). In the iOS 27 SDK `@State` is a macro too, so each SwiftUI app needs them |
 | Modules that belong to two frameworks | `unknown attribute 'Query'` | Tells the compiler to load them, as Xcode's does. `@Query` is in the one of SwiftData and SwiftUI. `Map`, `VideoPlayer` and `PhotosPicker` are in others |
 | The function behind `#available` | `undefined symbol: ___isPlatformVersionAtLeast`, also from Objective-C | Links [a small one](../crates/paron/src/swift/availability.c) that asks the system |
+| The functions that divide complex numbers in C and C++ | `undefined symbol: ___divsc3` or `___divdc3` | Links [its own](../crates/paron/src/swift/complex), from the open source of clang, with the same results as Xcode |
 | `libswiftCompatibility56.a`, for iOS 15.0 to 15.3 | An undefined symbol | `paron sdk prepare` copies it from Xcode. Without it, the build stops and says so |
 | The modules `Cxx` and `CxxStdlib`, for Swift that uses C++ | `unable to resolve module dependency: 'Cxx'` | Compiles them from [the source of the Swift project](../crates/paron/src/swift/cxx), once for each toolchain. The headers for them come with the toolchain of Linux |
 
