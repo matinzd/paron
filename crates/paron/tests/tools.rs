@@ -87,11 +87,15 @@ fn a_script_without_an_sdk_gets_the_compiler_of_the_computer() {
     let mut variables = Command::new(bin.join("xcrun"));
     variables.args(["--sdk", "macosx", "env"]);
     let variables = output(as_in_a_build(&mut variables));
-    assert!(!variables.contains("SDKROOT=/iPhoneOS.sdk"), "{variables}");
+    let sdk = variables.lines().find(|it| it.starts_with("SDKROOT="));
+    assert!(
+        !sdk.is_some_and(|it| it.contains("iPhoneOS")),
+        "{variables}"
+    );
     assert!(!variables.contains("PLATFORM_FOLDERS"), "{variables}");
     // A Mac has the SDK of macOS, and the open compiler needs it.
     let on_a_mac = cfg!(target_os = "macos");
-    assert_eq!(variables.contains("SDKROOT="), on_a_mac, "{variables}");
+    assert_eq!(sdk.is_some(), on_a_mac, "{variables}");
 }
 
 /// The open compiler takes the first `ld` on the `PATH`, which is Paron's in a build.
