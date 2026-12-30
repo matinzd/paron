@@ -13,8 +13,7 @@ fn temporary(name: &str) -> PathBuf {
     let folder = std::env::temp_dir().join(format!("paron_check_{name}"));
     let _ = std::fs::remove_dir_all(&folder);
     std::fs::create_dir_all(&folder).unwrap();
-    // The names in a report are those of the real folder.
-    std::fs::canonicalize(folder).unwrap()
+    folder
 }
 
 /// Run `paron check`, without an SDK and without Swift Build. Returns its exit code, its report and
@@ -272,6 +271,25 @@ fn a_workspace_is_checked_by_its_scheme() {
     let (code, report, errors) = check(&["-workspace", workspace, "-scheme", "HelloPods"]);
     assert_eq!((code, errors.as_str()), (Some(0), ""), "{report}");
     assert!(report.starts_with("HelloPods ("), "{report}");
+
+    // The names in the report start at the folder of the workspace.
+    let folder = temporary("workspace");
+    std::fs::create_dir(folder.join("Inside")).unwrap();
+    project(
+        &folder.join("Inside"),
+        &[("Main.storyboard", STORYBOARD)],
+        "",
+    );
+    let workspace = folder.join("W.xcworkspace");
+    std::fs::create_dir(&workspace).unwrap();
+    let contents = "<Workspace><FileRef location = \"group:Inside/App.xcodeproj\"/></Workspace>";
+    std::fs::write(workspace.join("contents.xcworkspacedata"), contents).unwrap();
+    let (_, report, errors) = check(&["-workspace", workspace.to_str().unwrap(), "-scheme", "App"]);
+    let stops = items(&report, STOPS);
+    let is_short = |it: &&str| it.starts_with("Inside/Main.storyboard: ");
+    assert_eq!(stops.len(), 3, "{report}{errors}");
+    assert!(stops.iter().all(is_short), "{report}");
+    std::fs::remove_dir_all(&folder).unwrap();
 }
 
 /// It is enough that one target of the scheme is signed.
@@ -331,6 +349,74 @@ fn only_a_build_or_an_archive_can_be_checked() {
         assert_eq!(report, "", "{word}");
         assert!(errors.starts_with("paron check: "), "{word}: {errors}");
     }
+}
+
+/// Measured with Xcode 27.2: the path is made short before the disk is asked.
+#[test]
+fn a_path_through_a_symbolic_link_goes_back_to_the_folder_of_the_link() {
+    let folder = temporary("through_link");
+    std::fs::create_dir_all(folder.join("Elsewhere/Package")).unwrap();
+    std::fs::write(folder.join("Elsewhere/Main.storyboard"), "").unwrap();
+    std::os::unix::fs::symlink("Elsewhere/Package", folder.join("Link")).unwrap();
+    let project = project(&folder, &[("Main.storyboard", STORYBOARD)], "");
+    let path = (
+        "path = \"Main.storyboard\"",
+        "path = \"Link/../Main.storyboard\"",
+    );
+    change(&project, &[path]);
+    let (_, report, _) = check(&["-project", project.to_str().unwrap(), "-target", "App"]);
+    // The file of this name in the other folder is empty.
+    let stops = items(&report, STOPS);
+    assert_eq!(stops.len(), 3, "{report}");
+    assert!(
+        stops.iter().all(|it| it.starts_with("Main.storyboard: ")),
+        "{report}"
+    );
+    std::fs::remove_dir_all(&folder).unwrap();
+}
+
+/// Measured with Xcode 27.2: the folder of a project is the real one, also when the link is the project.
+#[test]
+fn a_project_behind_a_symbolic_link_starts_from_its_real_folder() {
+    let folder = temporary("behind_link");
+    std::fs::create_dir_all(folder.join("Elsewhere/Package")).unwrap();
+    std::fs::create_dir_all(folder.join("Links")).unwrap();
+    let project = project(
+        &folder.join("Elsewhere/Package"),
+        &[("Main.storyboard", STORYBOARD)],
+        "",
+    );
+    change(
+        &project,
+        &[(
+            "path = \"Main.storyboard\"",
+            "path = \"../Main.storyboard\"",
+        )],
+    );
+    let name = project.file_name().unwrap();
+    std::fs::rename(
+        folder.join("Elsewhere/Package/Main.storyboard"),
+        folder.join("Elsewhere/Main.storyboard"),
+    )
+    .unwrap();
+    let link = |to: &Path, at: PathBuf| std::os::unix::fs::symlink(to, at).unwrap();
+    link(&folder.join("Elsewhere/Package"), folder.join("Link"));
+    link(&project, folder.join("Links").join(name));
+    // The files of this name beside the links are empty.
+    std::fs::write(folder.join("Main.storyboard"), "").unwrap();
+    for path in [
+        project.clone(),
+        folder.join("Link").join(name),
+        folder.join("Links").join(name),
+        folder.join("Links").join(name).join(""),
+    ] {
+        let (_, report, _) = check(&["-project", path.to_str().unwrap(), "-target", "App"]);
+        let stops = items(&report, STOPS);
+        assert_eq!(stops.len(), 3, "{}: {report}", path.display());
+        let is_short = |it: &&str| it.starts_with("../Main.storyboard: ");
+        assert!(stops.iter().all(is_short), "{}: {report}", path.display());
+    }
+    std::fs::remove_dir_all(&folder).unwrap();
 }
 
 /// Change the project file.

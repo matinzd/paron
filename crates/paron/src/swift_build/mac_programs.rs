@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 
 use crate::settings::{ResolvedSettings, expand, split_words};
+use crate::xcproj;
 
 const HEADER: &str = "these programs are for a Mac, and Linux cannot run them";
 
@@ -145,7 +146,7 @@ impl Script<'_> {
         });
         let path = Path::new(self.settings.text("PROJECT_DIR")).join(word);
         // One name for each file, however the script writes it.
-        is_known.then(|| fs::canonicalize(path).ok()).flatten()
+        is_known.then(|| xcproj::real(&path).ok()).flatten()
     }
 
     /// The output of this script, if it failed.
@@ -164,7 +165,7 @@ impl Script<'_> {
         folders.extend(self.names().folders);
         let find = |name: &str| {
             let mut paths = folders.iter().map(|it| it.join(name));
-            fs::canonicalize(paths.find(|it| is_for_mac(it))?).ok()
+            xcproj::real(&paths.find(|it| is_for_mac(it))?).ok()
         };
         output
             .lines()
@@ -303,7 +304,7 @@ mod tests {
             fs::create_dir_all(file.parent().unwrap()).unwrap();
             fs::write(file, content).unwrap();
         }
-        fs::canonicalize(folder).unwrap()
+        xcproj::real(&folder).unwrap()
     }
 
     fn settings(folder: &Path) -> ResolvedSettings {
