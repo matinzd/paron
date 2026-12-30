@@ -1,0 +1,49 @@
+[
+  {
+    "allConformances" : [
+      {
+        "conformanceDefiningModule" : "App",
+        "protocolName" : "Photos.PHBackgroundResourceUploadExtension"
+      },
+      {
+        "conformanceDefiningModule" : "App",
+        "protocolName" : "ExtensionFoundation.AppExtension"
+      },
+      {
+        "conformanceDefiningModule" : "App",
+        "protocolName" : "Swift.Sendable"
+      },
+      {
+        "conformanceDefiningModule" : "App",
+        "protocolName" : "Swift.BitwiseCopyable"
+      }
+    ],
+    "associatedTypeAliases" : [
+      {
+        "opaqueTypeProtocolRequirements" : [
+          "ExtensionFoundation.AppExtensionConfiguration"
+        ],
+        "opaqueTypeSameTypeRequirements" : [
+
+        ],
+        "substitutedMangledTypeName" : "6Photos35PHBackgroundResourceUploadExtensionPAAE13configurationQrvpQOy3App0D0V_Qo_",
+        "substitutedTypeName" : "some ExtensionFoundation.AppExtensionConfiguration",
+        "typeAliasName" : "Configuration"
+      }
+    ],
+    "conformances" : [
+      "Photos.PHBackgroundResourceUploadExtension",
+      "ExtensionFoundation.AppExtension",
+      "Swift.Sendable",
+      "Swift.BitwiseCopyable"
+    ],
+    "file" : "Apples.swift",
+    "kind" : "struct",
+    "line" : 6,
+    "mangledTypeName" : "3App6UploadV",
+    "properties" : [
+
+    ],
+    "typeName" : "App.Upload"
+  }
+]

@@ -14,7 +14,7 @@ On Linux, [Swift Build](SWIFT_BUILD.md) plans and runs the build, as in Xcode. O
 | Build settings, build rules and scripts | the ones of Xcode, by Swift Build. A few settings need a library or a linker of Xcode: they give a warning ([more](LIMITATIONS.md#build-settings)) |
 | Languages | Swift, C, Objective-C, C++, Objective-C++ and assembly |
 | `xcodebuild`-compatible front end | builds, cleans, archives and shows a project, with the common options and build settings ([more](COMMANDS.md#xcodebuild)) |
-| Targets | apps, frameworks, static and dynamic libraries, app extensions, resource bundles, unit tests and aggregate targets. Watch apps are left out with a warning |
+| Targets | apps, frameworks, static and dynamic libraries, app extensions, also the ones of ExtensionKit, resource bundles, unit tests and aggregate targets. Watch apps are left out with a warning |
 | Swift packages | local and remote ones, with dependencies, resources, C code and XCFrameworks (`binaryTarget`). A zipped one needs `unzip` ([more](SWIFT_BUILD.md#binary-targets)) |
 | CocoaPods | pods as frameworks and as static libraries, with the scripts that `pod install` writes. They need `rsync`, `file` and `rev` ([more](SWIFT_BUILD.md#the-scripts-of-cocoapods)) |
 | Asset catalogues | **Experimental**: image sets (PNG, JPEG, HEIC, PDF and SVG), colour sets, sticker packs and the app icon, also a flat one from an Icon Composer file, compile into an `Assets.car`, with a warning for what is left out; an `Assets.car` compiled on a Mac is shipped when one sits beside the catalogue |
