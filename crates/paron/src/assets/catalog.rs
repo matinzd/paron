@@ -1877,10 +1877,8 @@ fn encode_image(
         let heic = heif::inspect(&bytes)?;
         (ImageKind::Heic, heic.width, heic.height, heic.orientation)
     } else {
-        let (image, is_wide) = decode_as_srgb(&bytes)?;
-        if is_wide {
-            warnings.push(format!("{}: {WIDE_COLOURS}", entry.file));
-        }
+        let (image, warning) = decode_as_srgb(&bytes)?;
+        warnings.extend(warning.map(|it| format!("{}: {it}", entry.file)));
         return Ok(picture(bitmap(&image)));
     };
     let file = ImageFile {
@@ -1895,11 +1893,8 @@ fn encode_image(
     )))
 }
 
-/// What to say about an image with colours that only a wide screen shows.
-const WIDE_COLOURS: &str = "some colours are outside sRGB, and look less bright than with Xcode";
-
-/// The image in sRGB, and whether it had colours outside it.
-fn decode_as_srgb(bytes: &[u8]) -> Result<(png::Png, bool), String> {
+/// The image in sRGB, and what to warn about.
+fn decode_as_srgb(bytes: &[u8]) -> Result<(png::Png, Option<String>), String> {
     if !bytes.starts_with(png::SIGNATURE) {
         return Err("only PNG, JPEG, HEIC, PDF and SVG images are supported".to_string());
     }
@@ -1949,11 +1944,9 @@ fn encode_icon(name: &str, entries: &[Entry<'_>]) -> Result<(Renditions, Vec<Str
             .filter(|points| (1.0..=4096.0).contains(points))
             .ok_or_else(|| format!("{} has no size", entry.file))?;
         let bytes = fs::read(&entry.path).map_err(|error| format!("{}: {error}", entry.file))?;
-        let (image, is_wide) =
+        let (image, warning) =
             decode_as_srgb(&bytes).map_err(|error| format!("{}: {error}", entry.file))?;
-        if is_wide {
-            warnings.push(format!("{}: {WIDE_COLOURS}", entry.file));
-        }
+        warnings.extend(warning.map(|it| format!("{}: {it}", entry.file)));
         images.push(IconImage {
             half_points: (points * 2.0) as u32,
             variant: entry.variant,
