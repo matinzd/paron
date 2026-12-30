@@ -718,6 +718,10 @@ impl SigningIdentity {
     /// The password goes through the standard input, because every user of the computer can read
     /// the arguments of a program.
     fn read(&self, parts: &[&str]) -> io::Result<String> {
+        if self.password.len() > 1023 || self.password.contains('\n') {
+            let limit = "the password must be one line of at most 1023 bytes, for openssl";
+            return Err(self.problem(limit));
+        }
         let file = self.p12.to_string_lossy();
         let read = |more: &[&str]| {
             let args = [&["pkcs12", "-in", &file, "-passin", "stdin"], parts, more].concat();
@@ -741,36 +745,13 @@ impl SigningIdentity {
         )
     }
 
-    /// Pick the newest certificate that is still valid, together with the key that belongs to it.
+    /// Pick the newest certificate, together with the key that belongs to it.
     /// The files are in `folder`.
     fn choose(&self, folder: &PrivateFolder) -> io::Result<IdentityMaterial> {
         let workdir = &folder.0;
         let certificates = split_pem(&self.read(&["-clcerts", "-nokeys"])?, "CERTIFICATE");
         let keys = split_pem(&self.read(&["-nocerts", "-nodes"])?, "PRIVATE KEY");
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs() as i64)
-            .unwrap_or(0);
-
-        let mut best: Option<((bool, i64), PathBuf)> = None;
-        for (index, pem) in certificates.iter().enumerate() {
-            let path = workdir.join(format!("cert{index}.pem"));
-            fs::write(&path, pem)?;
-            let out = openssl(
-                &["x509", "-in", &path.to_string_lossy(), "-noout", "-enddate"],
-                None,
-            )?;
-            // "notAfter=Nov  9 13:41:29 2026 GMT"
-            let text = String::from_utf8_lossy(&out);
-            let expires = text.trim().strip_prefix("notAfter=");
-            let expires = expires.and_then(parse_asn1_time).unwrap_or(0);
-            // A valid certificate beats an expired one; then the latest wins.
-            let score = (expires > now, expires);
-            if best.as_ref().is_none_or(|(other, _)| score > *other) {
-                best = Some((score, path));
-            }
-        }
-        let Some(((_, expires), certificate)) = best else {
+        let Some((expires, certificate)) = newest(&certificates, workdir)? else {
             return Err(self.problem("the file has no certificate with a key"));
         };
 
@@ -798,6 +779,24 @@ impl SigningIdentity {
         }
         Err(self.problem("the file does not have the key of its certificate"))
     }
+}
+
+/// The certificate that is valid for the longest time, as a file in `folder`, and when it expires.
+fn newest(certificates: &[String], folder: &Path) -> io::Result<Option<(i64, PathBuf)>> {
+    let mut found = Vec::new();
+    for (index, pem) in certificates.iter().enumerate() {
+        let path = folder.join(format!("cert{index}.pem"));
+        fs::write(&path, pem)?;
+        let out = openssl(
+            &["x509", "-in", &path.to_string_lossy(), "-noout", "-enddate"],
+            None,
+        )?;
+        // "notAfter=Nov  9 13:41:29 2026 GMT"
+        let text = String::from_utf8_lossy(&out);
+        let expires = text.trim().strip_prefix("notAfter=");
+        found.push((expires.and_then(parse_asn1_time).unwrap_or(0), path));
+    }
+    Ok(found.into_iter().max_by_key(|(expires, _)| *expires))
 }
 
 /// Split a PEM file into its blocks of `kind` (`CERTIFICATE`, `PRIVATE KEY`). `openssl` reads no
@@ -1829,15 +1828,23 @@ pub fn profile_entitlements(profile: &Path) -> io::Result<Vec<u8>> {
 /// that has not expired and grants the app identifier, searching Xcode's
 /// per-user profiles and the older system location.
 pub fn find_profile(identifier: &str, team: Option<&str>) -> Option<PathBuf> {
-    let mut candidates: Vec<(i64, PathBuf)> = Vec::new();
     let mut directories: Vec<PathBuf> = Vec::new();
     if let Some(home) = std::env::var_os("HOME") {
         let home = PathBuf::from(home);
         directories.push(home.join("Library/Developer/Xcode/UserData/Provisioning Profiles"));
         directories.push(home.join("Library/MobileDevice/Provisioning Profiles"));
     }
+    find_profile_in(&directories, identifier, team)
+}
+
+fn find_profile_in(
+    directories: &[PathBuf],
+    identifier: &str,
+    team: Option<&str>,
+) -> Option<PathBuf> {
+    let mut candidates: Vec<(i64, PathBuf)> = Vec::new();
     for directory in directories {
-        let Ok(entries) = fs::read_dir(&directory) else {
+        let Ok(entries) = fs::read_dir(directory) else {
             continue;
         };
         for entry in entries.flatten() {
@@ -2751,6 +2758,68 @@ pub(crate) mod tests {
         }
     }
 
+    /// Make `key.pem` and a certificate that is valid for some days, and return the certificate.
+    fn certificate(dir: &Path, name: &str, days: &str) -> String {
+        let path = |name: &str| dir.join(name).to_string_lossy().into_owned();
+        let (key, out, subject) = (path("key.pem"), path("cert.pem"), format!("/CN={name}"));
+        let kind = ["req", "-x509", "-newkey", "rsa:2048", "-nodes"];
+        let options = ["-days", days, "-subj", &subject];
+        let files = ["-keyout", &key, "-out", &out];
+        openssl(&[&kind[..], &options, &files].concat(), None).unwrap();
+        fs::read_to_string(out).unwrap()
+    }
+
+    #[test]
+    fn the_certificate_that_lasts_longest_signs() {
+        let dir = temp_bundle("newest");
+        let mut all = ["2", "9", "4"].map(|days| certificate(&dir, days, days));
+        let longest = all[1].clone();
+        for _ in 0..all.len() {
+            all.rotate_left(1);
+            let (_, path) = newest(&all, &dir).unwrap().unwrap();
+            assert_eq!(fs::read_to_string(path).unwrap(), longest);
+        }
+        assert_eq!(newest(&[], &dir).unwrap(), None);
+    }
+
+    /// Another team can be in a profile too, such as in the groups for a keychain.
+    #[test]
+    fn a_profile_is_for_exactly_the_team() {
+        let dir = temp_bundle("profiles");
+        certificate(&dir, "Test", "2");
+        let path = |name: &str| dir.join(name).to_string_lossy().into_owned();
+        let text = "<plist version=\"1.0\"><dict><key>Entitlements</key><dict>\
+             <key>application-identifier</key><string>VWXYZ67890.*</string>\
+             <key>com.apple.developer.team-identifier</key><string>VWXYZ67890</string>\
+             <key>keychain-access-groups</key><array><string>ABCDE12345.*</string></array>\
+             </dict></dict></plist>";
+        fs::write(dir.join("profile.plist"), text).unwrap();
+        let (source, profile) = (path("profile.plist"), path("me.mobileprovision"));
+        let (signer, key) = (path("cert.pem"), path("key.pem"));
+        let kind = ["cms", "-sign", "-binary", "-nodetach", "-outform", "DER"];
+        let files = ["-in", &source, "-out", &profile];
+        let signer = ["-signer", &signer, "-inkey", &key];
+        openssl(&[&kind[..], &files, &signer].concat(), None).unwrap();
+
+        let folders = [dir];
+        let find = |team| find_profile_in(&folders, "com.example.app", team);
+        let found = Some(PathBuf::from(profile));
+        assert_eq!(find(Some("VWXYZ67890")), found);
+        assert_eq!(find(None), found);
+        assert_eq!(find(Some("ABCDE12345")), None);
+        assert_eq!(find(Some("VWXYZ")), None);
+    }
+
+    /// `openssl` reads only the first line of its input, and at most 1023 bytes of it.
+    #[test]
+    fn a_password_that_openssl_cannot_read_has_its_own_message() {
+        for password in ["a\nb".to_string(), "x".repeat(1024)] {
+            let identity = SigningIdentity::parse(&format!("me.p12:{password}"));
+            let error = identity_subjects(&identity).unwrap_err().to_string();
+            assert!(error.contains("one line of at most 1023 bytes"), "{error}");
+        }
+    }
+
     /// The code directory of `code` is of a version that has no place for a team.
     #[test]
     fn an_old_signature_gets_a_place_for_the_team() {
@@ -3151,21 +3220,6 @@ mod coverage {
             );
             assert_eq!(value("keychain-access-groups"), None);
         }
-    }
-
-    /// A profile can name another team, such as in the groups for a keychain.
-    #[test]
-    fn the_team_of_a_profile_is_a_whole_value() {
-        let profile = |team: &str| {
-            let text = format!(
-                "<plist version=\"1.0\"><dict>{team}<key>keychain-access-groups</key>\
-                 <array><string>ABCDE12345.*</string></array></dict></plist>"
-            );
-            team_of(text.as_bytes())
-        };
-        let team = "<key>com.apple.developer.team-identifier</key><string>VWXYZ67890</string>";
-        assert_eq!(profile(team).as_deref(), Some("VWXYZ67890"));
-        assert_eq!(profile(""), None);
     }
 
     #[test]

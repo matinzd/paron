@@ -935,7 +935,8 @@ fn unreadable_signing_files(
         Some(format!("cannot read the file of {option}, {file}: {error}"))
     };
     let mut problems: Vec<_> = files.into_iter().filter_map(problem).collect();
-    let identity = signing.identity.as_ref().filter(|it| it.p12.is_file());
+    let identity = signing.identity.as_ref();
+    let identity = identity.filter(|it| std::fs::read(&it.p12).is_ok());
     let error = identity.and_then(|it| crate::sign::identity_subjects(it).err());
     problems.extend(error.map(|it| it.to_string()));
     if problems.is_empty() || !is_signed(project, invocation, request) {

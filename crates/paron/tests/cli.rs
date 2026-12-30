@@ -275,7 +275,8 @@ fn a_signing_file_that_is_not_there_stops_a_build_before_it_starts() {
         errors
     };
 
-    let there = format!("{}:open-me", certificate("signing_files").display());
+    let file = certificate("signing_files");
+    let there = format!("{}:open-me", file.display());
     let first = "xcodebuild: error: cannot read the file of --certificate-chain, no/chain.pem: No \
                  such file or directory (os error 2)\n** BUILD FAILED **\n";
     let chain = "-sdk iphoneos --certificate-chain no/chain.pem";
@@ -311,6 +312,7 @@ fn a_signing_file_that_is_not_there_stops_a_build_before_it_starts() {
         let next = "/nowhere has no Swift Build";
         assert!(errors.contains(next), "{arguments}: {errors}");
     }
+    std::fs::remove_dir_all(file.parent().unwrap()).unwrap();
 }
 
 /// A new folder with a certificate and its key, `me.p12`, whose password is `open-me`.
@@ -373,6 +375,13 @@ fn a_certificate_that_cannot_be_opened_stops_a_build_before_it_starts() {
     let errors = build(&file, "open-me", Path::new("/nowhere"));
     let expected = format!("cannot sign with {name}: there is no openssl on the PATH; ");
     assert!(errors.contains(&expected), "{errors}");
+    // One fault has one message. Root can read this file, and then there is no fault.
+    let locked = folder.join("locked.p12");
+    std::fs::copy(&file, &locked).unwrap();
+    let mode = std::os::unix::fs::PermissionsExt::from_mode(0o000);
+    std::fs::set_permissions(&locked, mode).unwrap();
+    let errors = build(&locked, "open-me", &tools);
+    assert!(!errors.contains("cannot sign"), "{errors}");
     let other = folder.join("cert.pem");
     let errors = build(&other, "open-me", &tools);
     let expected = format!("cannot sign with {}: ", other.display());
