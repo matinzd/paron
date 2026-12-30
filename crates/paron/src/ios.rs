@@ -160,20 +160,7 @@ pub fn prepare_stubs(source: &Path, destination: &Path) -> io::Result<usize> {
     Ok(rewritten)
 }
 
-/// The library with `Span`, which an iOS before 26 does not have. A build copies it into an app that
-/// uses it.
-pub(crate) const SPAN_LIBRARY: &str = "libswiftCompatibilitySpan.dylib";
-
-/// Where that library is, in the toolchain of Xcode and in a prepared SDK.
-pub(crate) fn folder_of_span_library(simulator: bool) -> &'static Path {
-    Path::new(if simulator {
-        "usr/lib/swift-6.2/iphonesimulator"
-    } else {
-        "usr/lib/swift-6.2/iphoneos"
-    })
-}
-
-/// Put the libraries that an app with Swift needs on an older iOS in the prepared SDK.
+/// Put the libraries that Swift links into an app for an older iOS in the prepared SDK.
 ///
 /// Xcode has them next to its compiler and not in the SDK, so a Linux machine that gets only
 /// the SDK would not have them. An SDK outside Xcode is prepared without them.
@@ -183,21 +170,12 @@ fn copy_compatibility_libraries(source: &Path, destination: &Path) -> io::Result
     let mut parents = source.ancestors().skip(3);
     let (platform, developer) = (parents.next(), parents.nth(1));
     let platform = platform.and_then(Path::file_stem).unwrap_or_default();
-    let toolchain = developer
+    let libraries = developer
         .unwrap_or(&source)
-        .join("Toolchains/XcodeDefault.xctoolchain");
-    let libraries = toolchain
-        .join("usr/lib/swift")
+        .join("Toolchains/XcodeDefault.xctoolchain/usr/lib/swift")
         .join(platform.to_ascii_lowercase());
     if platform.is_empty() || !libraries.is_dir() {
         return Ok(());
-    }
-    let span = folder_of_span_library(platform == "iPhoneSimulator").join(SPAN_LIBRARY);
-    if toolchain.join(&span).is_file() {
-        let copy = destination.join(&span);
-        fs::create_dir_all(copy.parent().unwrap_or(destination))?;
-        let _ = fs::remove_file(&copy);
-        fs::copy(toolchain.join(&span), copy)?;
     }
     let destination = destination.join("usr/lib/swift");
     fs::create_dir_all(&destination)?;
@@ -662,12 +640,6 @@ mod tests {
             fs::write(swift.join(platform).join("libswiftCompatibility56.a"), text).unwrap();
         }
         fs::write(swift.join("iphoneos/libswiftCore.a"), "other").unwrap();
-        let toolchain = developer.join("Toolchains/XcodeDefault.xctoolchain");
-        for simulator in [false, true] {
-            let folder = toolchain.join(folder_of_span_library(simulator));
-            fs::create_dir_all(&folder).unwrap();
-            fs::write(folder.join(SPAN_LIBRARY), simulator.to_string()).unwrap();
-        }
         let platform = developer.join("Platforms/iPhoneOS.platform");
         let program = platform.join(STICKER_PROGRAM);
         fs::create_dir_all(program.parent().unwrap()).unwrap();
@@ -678,9 +650,6 @@ mod tests {
         let copied = out.join("usr/lib/swift/libswiftCompatibility56.a");
         assert_eq!(fs::read_to_string(copied).unwrap(), "device");
         assert!(!out.join("usr/lib/swift/libswiftCore.a").exists());
-        let span = out.join("usr/lib/swift-6.2/iphoneos/libswiftCompatibilitySpan.dylib");
-        assert_eq!(fs::read_to_string(span).unwrap(), "false");
-        assert!(!out.join("usr/lib/swift-6.2/iphonesimulator").exists());
         let program = fs::read_to_string(out.join(STICKER_PROGRAM));
         assert_eq!(program.unwrap(), "program");
     }

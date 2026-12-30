@@ -107,19 +107,23 @@ pub(super) fn codesign(args: &[String]) -> Result<i32> {
 }
 
 /// `codesign -r- --display <file>`. Swift Build asks this before and after it signs a library of
-/// Swift, and keeps the old file when the answer is the same. This is the answer of Apple's `codesign`
-/// for a signature without a requirement of its own.
+/// Swift, and keeps the old file when the answer is the same.
 fn display_requirement(file: &Path) -> Result<i32> {
-    let Some(hashes) = sign::code_hashes(&fs::read(file)?) else {
+    let Some(requirement) = requirement(&fs::read(file)?) else {
         eprintln!("{}: code object is not signed at all", file.display());
         return Ok(1);
     };
-    let hashes: Vec<_> = hashes
-        .iter()
-        .map(|it| format!("cdhash H\"{it}\""))
-        .collect();
-    println!("# designated => {}", hashes.join(" or "));
+    println!("{requirement}");
     Ok(0)
+}
+
+/// The answer of Apple's `codesign` for a signature without a requirement of its own. For one that has
+/// a requirement, Apple prints that. Here it is the hash on purpose: it changes with the program, and
+/// Swift Build only asks whether the program is another one.
+fn requirement(program: &[u8]) -> Option<String> {
+    let hashes = sign::code_hashes(program)?.into_iter();
+    let hashes: Vec<_> = hashes.map(|it| format!("cdhash H\"{it}\"")).collect();
+    Some(format!("# designated => {}", hashes.join(" or ")))
 }
 
 fn sign_product(args: &[String], mut options: SignOptions) -> Result<i32> {
@@ -276,6 +280,21 @@ mod tests {
         assert!(!first.contains("secret"));
         fs::write(&p12, "two").unwrap();
         assert_ne!(first, identity_option(&options));
+    }
+
+    #[test]
+    fn codesign_names_a_program_by_its_hash() {
+        let library = std::env::temp_dir().join("paron_codesign_display.dylib");
+        let ask = || codesign(&["-r-", "--display", library.to_str().unwrap()].map(String::from));
+        fs::write(&library, "no program").unwrap();
+        assert_eq!(ask().unwrap(), 1);
+        fs::write(&library, sign::tests::code(0x0100_000c)).unwrap();
+        sign::sign_library(&library, &SignOptions::default()).unwrap();
+        // What Apple's `codesign -d -vvv` prints for this file after `CDHash=`.
+        let expected = "# designated => cdhash H\"ed1b5c643dc8fe61407a9b4d3a525a688d0d2428\"";
+        let signed = fs::read(&library).unwrap();
+        assert_eq!(requirement(&signed).as_deref(), Some(expected));
+        assert_eq!(ask().unwrap(), 0);
     }
 
     #[test]

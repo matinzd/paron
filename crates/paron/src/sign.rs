@@ -2478,7 +2478,7 @@ pub fn bundle_identifier(info_plist: &Path) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     fn hex(bytes: &[u8]) -> String {
@@ -2629,7 +2629,7 @@ mod tests {
 
     /// Code for a processor with this number: a header, a `LC_UUID`, and a
     /// `LC_CODE_SIGNATURE` whose data is at the end.
-    fn code(processor: u32) -> Vec<u8> {
+    pub(crate) fn code(processor: u32) -> Vec<u8> {
         code_with_directory(processor, 0x20100, &[])
     }
 
@@ -2744,6 +2744,14 @@ mod tests {
         let hashes = code_hashes(&signed).unwrap();
         assert_eq!(hashes.len(), 2);
         assert_eq!(hashes[..1], code_hashes(after[1].image).unwrap());
+        // `CDHash` of `codesign -d -vvv --architecture arm64`, and of the same for `x86_64`.
+        assert_eq!(
+            hashes,
+            [
+                "0d7eecfda3a3e9f178c193719880145e4c964274",
+                "ed78d9ae911427e4c07e6d4e54e37dce7bee1b46",
+            ]
+        );
         sign_library(&library, &SignOptions::default()).unwrap();
         assert_eq!(code_hashes(&fs::read(&library).unwrap()).unwrap(), hashes);
         assert_eq!(code_hashes(b"no program"), None);

@@ -184,6 +184,14 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
     let _modules = modules::open(&modules, modules::LIMIT)
         .map_err(|error| format!("{}: {error}", modules.display()))?;
     let mut settings = settings(request.settings, &caches);
+    // Where Swift Build looks for the libraries of Swift that an older iOS does not have.
+    let libraries = own.join("libraries");
+    crate::swift::span::write(&libraries)
+        .map_err(|error| format!("{}: {error}", libraries.display()))?;
+    let name = "SWIFT_STDLIB_TOOL_TOOLCHAINS";
+    let toolchains = settings.entry(name.into());
+    toolchains.or_insert_with(|| "$(EFFECTIVE_TOOLCHAINS_DIRS)".into());
+    add_words(&mut settings, name, [libraries.display()]);
     if cfg!(not(target_os = "macos")) {
         let file = write("mac-paths.sh", &mac_paths())?;
         settings.insert("BASH_ENV".to_string(), file.display().to_string());
@@ -488,12 +496,6 @@ fn settings(command_line: &Settings, caches: &Path) -> Settings {
         // path is a part of the names of the modules, so with one for each build folder, no app
         // finds the modules of another one.
         ("SDK_STAT_CACHE_DIR", &caches.display().to_string()),
-        // Where Swift Build looks for the libraries that an older iOS does not have. Only the
-        // toolchain of Xcode has them, and `paron sdk prepare` puts them in the SDK.
-        (
-            "SWIFT_STDLIB_TOOL_TOOLCHAINS",
-            "$(EFFECTIVE_TOOLCHAINS_DIRS) $(SDKROOT)",
-        ),
     ]
     .map(|(name, value)| (name.to_string(), value.to_string()))
     .into();
