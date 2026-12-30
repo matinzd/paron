@@ -2850,10 +2850,15 @@ mod tests {
         assert!(team.starts_with(b"ABCDE12345\0"));
     }
 
-    /// Code without a signature: `__TEXT` with a section at `start`, `__LINKEDIT`, and the oldest
-    /// system.
+    /// The processor of a 32-bit iPhone.
+    const ARM: u32 = 12;
+
+    /// Code without a signature: `__TEXT` with two sections, of which the second one is first in the
+    /// file, at `start`; `__LINKEDIT`; and the oldest system.
     fn unsigned(processor: u32, platform: u32, major: u32, start: u32) -> Vec<u8> {
         const LINKED: u32 = 0x1000;
+        /// The address of the first byte of the file.
+        const ADDRESS: u32 = 0x4000;
         let is_long = processor & 0x0100_0000 != 0;
         // A number of an address or of a size.
         let number = |value: u32| [value, 0].into_iter().take(if is_long { 2 } else { 1 });
@@ -2868,18 +2873,20 @@ mod tests {
         };
         let segment = |title: &str, at: u32, size: u32, more: [u32; 4]| {
             let mut words = name(title);
-            words.extend(number(at));
+            words.extend(number(ADDRESS + at));
             words.extend(number(0x1000));
             words.extend(number(at));
             words.extend(number(size));
             words.extend(more);
             words
         };
-        let mut text = segment("__TEXT", 0, LINKED, [5, 5, 1, 0]);
-        text.extend([name("__text"), name("__TEXT")].concat());
-        text.extend(number(start).chain(number(4)));
-        text.extend([start, 2, 0, 0, 0, 0, 0]);
-        text.extend(is_long.then_some(0));
+        let mut text = segment("__TEXT", 0, LINKED, [5, 5, 2, 0]);
+        for (title, at) in [("__text", start + 8), ("__const", start)] {
+            text.extend([name(title), name("__TEXT")].concat());
+            text.extend(number(ADDRESS + at).chain(number(4)));
+            text.extend([at, 2, 0, 0, 0, 0, 0]);
+            text.extend(is_long.then_some(0));
+        }
         let linked = segment("__LINKEDIT", LINKED, 20, [1, 1, 0, 0]);
         let system = vec![platform, major << 16, 27 << 16, 0];
         let kind = if is_long { LC_SEGMENT_64 } else { LC_SEGMENT };
@@ -2905,7 +2912,6 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
         const IPHONE: u32 = 2;
         const SIMULATOR: u32 = 7;
-        const ARM: u32 = 12;
         const INTEL: u32 = 7;
         let library = temp_bundle("unsigned").join("Kit.dylib");
         for (processor, platform, major, page_shift) in [
@@ -2928,7 +2934,7 @@ mod tests {
             let place = find_signature(&signed).expect("a signature");
             // The command is after the other ones, and the signature starts at a multiple of 16.
             let is_long = processor & 0x0100_0000 != 0;
-            let (start, end) = if is_long { (32, 280) } else { (28, 232) };
+            let (start, end) = if is_long { (32, 360) } else { (28, 300) };
             assert_eq!((place.command_offset, place.data_offset), (end, 0x1020));
             assert_eq!(place.data_offset + place.data_size, signed.len());
             let size = (end + 16 - start) as u32;
@@ -2979,14 +2985,16 @@ mod tests {
         assert!(text.contains("not a program or a library"), "{text}");
         let text = error(&unsigned(CPU_TYPE_ARM64_32, 4, 9, 0x800));
         assert!(text.contains("an Apple Watch"), "{text}");
-        for size in [240, 256] {
+        for size in [320, 336] {
             let mut code = unsigned(CPU_TYPE_ARM64, 2, 16, 0x800);
             write_le32(&mut code, 20, size);
             let text = error(&code);
             assert!(text.contains("load commands are damaged"), "{text}");
         }
-        let text = error(&unsigned(CPU_TYPE_ARM64, 2, 16, 290));
-        assert!(text.contains("no room for one more load command"), "{text}");
+        for (processor, start) in [(CPU_TYPE_ARM64, 370), (ARM, 310)] {
+            let text = error(&unsigned(processor, 2, 9, start));
+            assert!(text.contains("no room for one more load command"), "{text}");
+        }
         let mut code = unsigned(CPU_TYPE_ARM64, 2, 16, 0x800);
         code.push(0);
         let text = error(&code);
