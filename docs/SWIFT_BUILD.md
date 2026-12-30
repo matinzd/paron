@@ -44,6 +44,7 @@ apps for the simulator, with `paron` in the place of the tools of Xcode:
 | `HelloIntentDefinition` | An intent definition with a type, an enum, reasons, and German texts. The app calls the classes that are made of it | Runs |
 | `HelloStickers` | A sticker pack for Messages: two pictures and one that moves, with the icon of the pack. Also built for a device | Runs, and reads the pack in its extension |
 | `HelloExtension` | A share extension, and entitlements that name the team | Runs, with its keychain group |
+| `HelloExtensionKit` | An app with its own extension point, and an extension for it (ExtensionKit) | Runs, and finds its extension |
 | `HelloTests` | A test bundle | Its tests run |
 
 The apps have the same files as the ones of Xcode, and the same `Info.plist` except
@@ -536,6 +537,7 @@ The next build goes on where that one stopped, so `paron` starts it once more, w
 | `PlistBuddy` | Reads and changes a property list, for the scripts of a project. `scripts/record-plist-buddy.sh` writes what Apple's program answers to the commands in `fixtures/PlistBuddy`, and a test compares it. `Print` has the keys of a dictionary in alphabetical order, and a date in UTC. `Set` and `Add` stop at a date. `ls` and `cd`, which the help of Apple's program does not name, are not there |
 | `genstrings` | Writes the `.strings` files for the texts that a program looks up. `scripts/record-genstrings.sh` writes what Apple's program makes of the sources in `fixtures/genstrings`, and a test compares it. Two keys that differ only in capital letters have a fixed order here, and a quote in a `value:` with several lines gets its backslash, which Apple's program forgets. It does not take `-SwiftUI`, `-a`, `-d`, `-encoding` and `-macRoman`, and stops there |
 | `ditto` | Copies a file or a folder, and makes the folders for it, for the scripts of a project. It takes no option |
+| `exutil` | Writes the extension point that an extension of ExtensionKit is for, and the ones that an app has for others, from what the Swift compiler knows of the code. A mistake has the message of Apple's tool. `scripts/record-extension-points.sh` writes what Apple's tool makes of the code in `fixtures/ExtensionPoints`, and a test compares it. Two things are different on purpose. `generate-appextension-plist` stops at a file that it cannot read, where Apple's writes an empty list. With a mistake in each of two files, only the first one is shown |
 | `copypng` | Copies the picture. iOS also reads one that is not made smaller |
 | `embeddedBinaryValidationUtility` | Compares the identifiers and versions of an extension and its app, as Apple's tool does, but not the signatures |
 
