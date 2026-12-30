@@ -121,7 +121,7 @@ fn has_duplicates(output: &Output) -> bool {
 }
 
 /// Link with copies of the files that lose, and return the status and the messages. `None` when the
-/// duplicates are errors.
+/// duplicates are errors. One that is not in the program, because nothing uses it, is never one.
 fn link_again(options: &[String]) -> Result<Option<(i32, Vec<u8>)>> {
     // All of them, with the names that the files have.
     let raw = options.iter().filter(|it| *it != "-demangle").cloned();
@@ -142,11 +142,9 @@ fn link_again(options: &[String]) -> Result<Option<(i32, Vec<u8>)>> {
                 false => others.push(file),
             }
         }
-        if always.len() > 1 {
-            return Ok(None);
-        }
+        let is_error = always.len() > 1;
         always.append(&mut others);
-        messages.push((&duplicate.symbol, always));
+        messages.push((&duplicate.symbol, always, is_error));
 
         let mut files: Vec<&Place> = duplicate.files.iter().collect();
         files.sort_by_key(|it| place(it).unwrap_or(command.len()));
@@ -177,10 +175,23 @@ fn link_again(options: &[String]) -> Result<Option<(i32, Vec<u8>)>> {
     if has_duplicates(&output) {
         return Ok(None);
     }
+    let program = after("-o", options).unwrap_or("a.out");
+    // These take the names out, so then all of them count.
+    let has_names = !options.iter().any(|it| it == "-x" || it == "-s");
+    if output.status.success()
+        && has_names
+        && let Some(names) = symbols(&fs::read(program)?)
+    {
+        messages.retain(|(symbol, ..)| names.contains(symbol.as_bytes()));
+    }
+    if messages.iter().any(|(.., is_error)| *is_error) {
+        let _ = fs::remove_file(program);
+        return Ok(None);
+    }
     let mut said = Vec::new();
     let mut status = output.status.code().unwrap_or(1);
-    if !options.iter().any(|it| it == "-w") {
-        for (symbol, files) in messages {
+    if !messages.is_empty() && !options.iter().any(|it| it == "-w") {
+        for (symbol, files, _) in messages {
             writeln!(said, "ld: warning: duplicate symbol '{symbol}' in:")?;
             for file in files {
                 writeln!(said, "    {}", file.text(options)?)?;
@@ -302,16 +313,27 @@ fn files_in(options: &[String]) -> Result<Vec<PathBuf>> {
 
 /// The file that the linker finds for a name.
 fn library(name: &str, options: &[String]) -> Option<PathBuf> {
-    let mut folders = options.iter().filter_map(|it| it.strip_prefix("-L"));
-    folders.find_map(|folder| {
+    folders("-L", options).find_map(|folder| {
         let mut kinds = [".tbd", ".dylib", ".a"].iter();
         kinds.find_map(|kind| existing(Path::new(folder).join(format!("lib{name}{kind}"))))
     })
 }
 
 fn framework(name: &str, options: &[String]) -> Option<PathBuf> {
-    let mut folders = options.iter().filter_map(|it| it.strip_prefix("-F"));
-    folders.find_map(|folder| existing(Path::new(folder).join(format!("{name}.framework/{name}"))))
+    folders("-F", options)
+        .find_map(|folder| existing(Path::new(folder).join(format!("{name}.framework/{name}"))))
+}
+
+/// The folders of an option, which are in the same argument or in the next one.
+fn folders<'a>(name: &str, options: &'a [String]) -> impl Iterator<Item = &'a str> {
+    let mut options = options.iter();
+    std::iter::from_fn(move || {
+        let folder = options.find_map(|it| it.strip_prefix(name))?;
+        match folder {
+            "" => options.next().map(String::as_str),
+            folder => Some(folder),
+        }
+    })
 }
 
 fn existing(path: PathBuf) -> Option<PathBuf> {
@@ -387,33 +409,62 @@ fn objects(data: &[u8], member: Option<&str>) -> Result<Vec<usize>> {
     Ok(objects)
 }
 
+/// The names in a program.
+fn symbols(data: &[u8]) -> Option<BTreeSet<&[u8]>> {
+    let mut all = BTreeSet::new();
+    for symbol in places_of_symbols(data)? {
+        all.insert(name_of(data, symbol)?);
+    }
+    Some(all)
+}
+
 /// The number of symbols that are weak now.
 fn weaken_object(data: &mut [u8], symbols: &BTreeSet<&str>) -> Option<usize> {
     const DEFINED_FOR_ALL: u8 = 0x0f;
     const WEAK: u8 = 0x80;
-    const LC_SYMTAB: usize = 0x2;
     if number(data, 0)? != 0xfeed_facf {
         // For an older processor, in a file for several.
         return Some(0);
     }
     let mut count = 0;
-    for command in load_commands(data)? {
-        if number(data, command)? == LC_SYMTAB {
-            let (first, names) = (number(data, command + 8)?, number(data, command + 16)?);
-            for index in 0..number(data, command + 12)? {
-                let symbol = first + index * 16;
-                let name = data.get(names + number(data, symbol)?..)?;
-                let name = name.split(|it| *it == 0).next()?;
-                let is_wanted = str::from_utf8(name).is_ok_and(|it| symbols.contains(it));
-                // Without the bit for a symbol that only this program sees.
-                if is_wanted && data[symbol + 4] & !0x10 == DEFINED_FOR_ALL {
-                    data[symbol + 6] |= WEAK;
-                    count += 1;
-                }
-            }
+    for symbol in places_of_symbols(data)? {
+        let name = str::from_utf8(name_of(data, symbol)?);
+        let is_wanted = name.is_ok_and(|it| symbols.contains(it));
+        // Without the bit for a symbol that only this program sees.
+        if is_wanted && data[symbol.entry + 4] & !0x10 == DEFINED_FOR_ALL {
+            data[symbol.entry + 6] |= WEAK;
+            count += 1;
         }
     }
     Some(count)
+}
+
+/// Where a symbol is, and where the names of all start.
+#[derive(Clone, Copy)]
+struct SymbolPlace {
+    entry: usize,
+    names: usize,
+}
+
+fn name_of(data: &[u8], symbol: SymbolPlace) -> Option<&[u8]> {
+    let name = data.get(symbol.names + number(data, symbol.entry)?..)?;
+    name.split(|it| *it == 0).next()
+}
+
+fn places_of_symbols(data: &[u8]) -> Option<Vec<SymbolPlace>> {
+    const LC_SYMTAB: usize = 0x2;
+    let mut all = Vec::new();
+    for command in load_commands(data)? {
+        if number(data, command)? == LC_SYMTAB {
+            let (first, names) = (number(data, command + 8)?, number(data, command + 16)?);
+            let count = number(data, command + 12)?;
+            all.extend((0..count).map(|index| SymbolPlace {
+                entry: first + index * 16,
+                names,
+            }));
+        }
+    }
+    Some(all)
 }
 
 /// Where the load commands of an object file start.
@@ -686,6 +737,34 @@ ld64.lld: error: undefined symbol: _g
             assert_eq!(call(&[main, one, &second, "-ObjC"]), None, "{reason}");
             let one_of_them = call(&[main, &first, two_library, "-ObjC"]);
             assert!(one_of_them.is_some(), "{reason}");
+        }
+
+        // Nothing uses the symbol, so it is not in the program.
+        let unused = |number: u8, name: &str| {
+            let text = format!(
+                "int unused(void) {{ return {number}; }} int {name}(void) {{ return {number}; }}"
+            );
+            compile(&format!("unused_{name}"), "arm64", &text)
+        };
+        let (first, second) = (unused(1, "g"), unused(2, "h"));
+        let only = "int g(void); int h(void); int main(void) { return g() + h(); }";
+        let only = compile("only_g_h", "arm64", only);
+        for more in [&["-fatal_warnings"][..], &["-ObjC"], &["-all_load"]] {
+            let options = [&[only.as_str(), &first, &second], more].concat();
+            assert_eq!(call(&options), Some((0, Vec::new())), "{more:?}");
+        }
+        // Without the names, they are errors.
+        assert_eq!(call(&[&only, &first, &second, "-x"]), None);
+        assert!(!Path::new(&program).exists());
+
+        // The folder is in the next argument.
+        let folder_name = folder.to_str().unwrap();
+        for files in [
+            &["-L", folder_name, "-ltwo"][..],
+            &["-F", folder_name, "-framework", "Kit"],
+        ] {
+            let (status, _) = call(&[&[main, one], files].concat()).expect("no error");
+            assert_eq!(status, 0, "{files:?}");
         }
 
         // Another library has the name of the one that loses.
