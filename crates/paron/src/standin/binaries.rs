@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::slice;
 
-use super::{dependencies, refused};
+use super::{dependencies, duplicates, refused};
 use crate::formats::plist::{Plist, parse_any};
 use crate::ios::{self, IosSdk};
 use crate::sign::{places_of_slices, without_architectures};
@@ -105,6 +105,11 @@ pub(crate) fn llvm_folders() -> Vec<PathBuf> {
 
 /// Run a tool of LLVM.
 fn run_llvm(name: &str, args: &[String]) -> Result<i32> {
+    let status = llvm(name)?.args(args).status()?;
+    Ok(status.code().unwrap_or(1))
+}
+
+pub(super) fn llvm(name: &str) -> Result<Command> {
     debug_assert!(name == "ld64.lld" || LLVM_TOOLS.contains(&name), "{name}");
     let program = llvm_folders()
         .into_iter()
@@ -114,8 +119,7 @@ fn run_llvm(name: &str, args: &[String]) -> Result<i32> {
             let message = format!("there is no {name}: install LLVM, for example llvm-21");
             Error::new(ErrorKind::NotFound, message)
         })?;
-    let status = start(program).args(args).status()?;
-    Ok(status.code().unwrap_or(1))
+    Ok(start(program))
 }
 
 /// `lipo <options>`. LLVM's has no `-remove`, which the scripts of CocoaPods call.
@@ -521,7 +525,7 @@ fn remove_with_llvm(
 const NO_SYMBOL: u32 = 0xc000_0000;
 
 /// The number of 4 bytes at a place in a file.
-fn number(data: &[u8], at: usize) -> Option<usize> {
+pub(super) fn number(data: &[u8], at: usize) -> Option<usize> {
     let bytes = data.get(at..at + 4)?;
     Some(u32::from_le_bytes(bytes.try_into().ok()?) as usize)
 }
@@ -729,7 +733,11 @@ fn link(args: &[String]) -> Result<i32> {
     if args.iter().any(|arg| arg == "-r") {
         return join(&args);
     }
-    run_llvm("ld64.lld", &link_options(&args)?)
+    let options = link_options(&args)?;
+    match options.iter().any(|it| it == "-dead_strip") {
+        true => duplicates::link(&options),
+        false => run_llvm("ld64.lld", &options),
+    }
 }
 
 /// Take the arguments out of the `@files` that clang writes when there are many.
@@ -770,7 +778,7 @@ pub(super) fn value<'a>(
 }
 
 /// The files that a `-filelist <file>` or `-filelist <file>,<folder>` names.
-fn listed(list: &str) -> Result<Vec<String>> {
+pub(super) fn listed(list: &str) -> Result<Vec<String>> {
     let (file, folder) = match list.rsplit_once(',') {
         Some((file, folder)) if !Path::new(list).exists() => (file, Path::new(folder)),
         _ => (list, Path::new("")),

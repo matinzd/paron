@@ -1265,29 +1265,53 @@ fn start_of_commands(code: &[u8]) -> Option<usize> {
     (code.len() >= size).then_some(size)
 }
 
+/// A file in a static library.
+pub(crate) struct Member<'a> {
+    /// The first one is 1, and a list of symbols counts too.
+    pub index: usize,
+    pub name: &'a [u8],
+    /// Where its content is in the library.
+    pub place: Range<usize>,
+}
+
 /// The files in a static library, without its lists of symbols and names.
 fn objects(archive: &[u8]) -> impl Iterator<Item = &[u8]> {
+    members(archive).map(|it| &archive[it.place])
+}
+
+pub(crate) fn members(archive: &[u8]) -> impl Iterator<Item = Member<'_>> {
     const HEADER: usize = 60;
-    let mut rest = archive.get(8..).unwrap_or_default();
+    let mut start = 8;
     let files = std::iter::from_fn(move || {
-        let (header, files) = rest.split_at_checked(HEADER)?;
+        let (header, files) = archive.get(start..)?.split_at_checked(HEADER)?;
         let number = |bytes: &[u8]| str::from_utf8(bytes).ok()?.trim().parse::<usize>().ok();
         let size = number(&header[48..58])?;
         let file = files.get(..size)?;
+        let end = start + HEADER + size;
         // The next one starts at an even place.
-        rest = files.get(size.next_multiple_of(2)..).unwrap_or_default();
+        start = end.next_multiple_of(2);
         // A long name is in front of the content.
         let long = header.strip_prefix(b"#1/").and_then(|it| number(&it[..13]));
-        Some(match long {
+        let (name, content) = match long {
             Some(size) => file.split_at_checked(size)?,
             None => (&header[..16], file),
-        })
+        };
+        Some((name, end - content.len()..end))
     });
     // The names of the lists in the libraries of Apple and in those of GNU.
     let lists: [&[u8]; 3] = [b"__.SYMDEF", b"/ ", b"//"];
-    files
-        .filter(move |(name, _)| !lists.iter().any(|it| name.starts_with(it)))
-        .map(|(_, content)| content)
+    let files = files.enumerate();
+    let files = files.filter(move |(_, (name, _))| !lists.iter().any(|it| name.starts_with(it)));
+    files.map(|(index, (name, place))| {
+        // A name has empty bytes or spaces after it, and in a library of GNU a `/`.
+        let name = name.split(|it| *it == 0).next().unwrap_or_default();
+        let name = name.trim_ascii_end();
+        Member {
+            index: index + 1,
+            name: name.strip_suffix(b"/").unwrap_or(name),
+            place,
+        }
+    })
 }
 
 /// The system and its variant that code says it is for.
@@ -1333,7 +1357,7 @@ pub fn is_static_library(binary: &Path) -> io::Result<bool> {
     })
 }
 
-fn is_archive(data: &[u8]) -> bool {
+pub(crate) fn is_archive(data: &[u8]) -> bool {
     data.starts_with(b"!<arch>\n")
 }
 

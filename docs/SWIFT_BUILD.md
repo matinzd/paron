@@ -555,7 +555,7 @@ The next build goes on where that one stopped, so `paron` starts it once more, w
 | --- | --- |
 | `ibtool`, `actool`, `xcstringstool` | The work itself |
 | `momc`, `mapc`, `intentbuilderc` | The work itself. `scripts/make-mapping-models.py` makes the mapping models of the fixtures and writes what Apple's `mapc` makes of one. `scripts/record-intent-definitions.sh` writes what Apple's `intentbuilderc` makes of the definitions in `fixtures/IntentDefinitions`. Tests compare both |
-| `ld` | Calls `ld64.lld`. That one can't join object files into one (`-r`), so `paron` writes an archive with the name of the object file, and the last link takes all of it. On a Mac, a program for macOS goes to the linker of the system |
+| `ld` | Calls `ld64.lld`. That one can't join object files into one (`-r`), so `paron` writes an archive with the name of the object file, and the last link takes all of it. A symbol that an object and a static library both have is a warning with `-dead_strip`, as for Apple's linker: `paron` marks it as weak in a copy of the file that loses, and links again. On a Mac, a program for macOS goes to the linker of the system |
 | `libtool`, `lipo`, `dsymutil`, `strip`, `bitcode_strip` | Calls the tool of LLVM, with the options that it knows. `lipo -remove`, which the scripts of CocoaPods call, is the work of `paron` |
 | `cc` | Calls `clang` when there is a `-target`, as in the step of Swift Build that preprocesses an `Info.plist` (`INFOPLIST_PREPROCESS`). Without one it is the `cc` of the computer, for the scripts of a project |
 | `codesign`, `derq` | Signs, and writes entitlements in the binary form |
