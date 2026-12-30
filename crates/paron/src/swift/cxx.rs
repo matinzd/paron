@@ -237,13 +237,16 @@ pub fn compile(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::swift::programs_and_libraries;
     use std::process::Command;
 
     /// `scripts/record-cxx-abi.sh` makes the same list with the clang of Xcode.
     #[test]
     fn functions_have_the_names_and_arguments_of_apples_clang() {
         let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/CxxAbi");
-        let output = Command::new("clang++")
+        // The one of the Swift toolchain, with which Paron builds.
+        let (programs, _) = programs_and_libraries(&["swiftc".to_string()]).unwrap();
+        let output = Command::new(programs.join("clang++"))
             .args([ABI, "-std=c++20", "-target", "arm64-apple-ios15.0", "-S"])
             .args(["-emit-llvm", "-Xclang", "-no-enable-noundef-analysis"])
             .args(["-isysroot", "/", "-o", "-"])

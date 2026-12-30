@@ -1,7 +1,7 @@
 #pragma once
 
 /// A part of a text. A clang with the newest rules gives it to a function in another way than Apple's,
-/// because of the first constructor.
+/// because its copy constructor has no `const`.
 struct Part {
   const char *start;
   long length;
