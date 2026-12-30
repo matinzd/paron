@@ -744,6 +744,44 @@ fn a_package_for_distribution_can_have_types_of_cxx() {
     std::fs::remove_dir_all(&out).unwrap();
 }
 
+/// A plugin of a package runs on this computer, and here it writes a file for the package.
+#[test]
+fn a_package_can_have_a_plugin_for_the_build() {
+    if !is_ready() {
+        return;
+    }
+    let (project, out) = (temporary("plugin"), temporary("plugin_out"));
+    copy_example("SwiftBuild/Packages", &project);
+    let tools = project.join("Tools");
+    let manifest = tools.join("Package.swift");
+    let text = std::fs::read_to_string(&manifest).unwrap();
+    let target = ".target(name: \"Tools\")";
+    assert!(text.contains(target));
+    let targets = ".target(name: \"Tools\", plugins: [\"Names\"]), \
+                   .plugin(name: \"Names\", capability: .buildTool())";
+    std::fs::write(&manifest, text.replace(target, targets)).unwrap();
+    std::fs::create_dir_all(tools.join("Plugins/Names")).unwrap();
+    let plugin = r#"
+import PackagePlugin
+@main struct Names: BuildToolPlugin {
+    func createBuildCommands(context: PluginContext, target: Target) -> [Command] {
+        let file = context.pluginWorkDirectory.appending("Name.swift")
+        let script = "echo 'let written = \"hammer\"' > \"$0\""
+        return [.buildCommand(displayName: "Name", executable: Path("/bin/sh"),
+                              arguments: ["-c", script, file], outputFiles: [file])]
+    }
+}
+"#;
+    std::fs::write(tools.join("Plugins/Names/Names.swift"), plugin).unwrap();
+    let swift = "public let toolName = written\n";
+    std::fs::write(tools.join("Sources/Tools/Tools.swift"), swift).unwrap();
+
+    let output = build(&project, "Packages", &out);
+    assert!(output.status.success(), "{output:?}");
+    std::fs::remove_dir_all(&project).unwrap();
+    std::fs::remove_dir_all(&out).unwrap();
+}
+
 /// A build of the target of the fixture, with a script in the place of Swift Build.
 #[cfg(unix)]
 fn build_with(script: &str, folder: &Path) -> Command {

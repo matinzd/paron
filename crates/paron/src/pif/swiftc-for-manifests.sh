@@ -4,6 +4,10 @@
 # library of Linux, which no app for iOS can use. So here the system is the one of Xcode.
 set -e
 
+# The package manager compiles the plugins of packages with it too. They look for the programs of
+# this computer, so they get the real answers.
+case " $* " in *" -lPackagePlugin "*) exec swiftc "$@" ;; esac
+
 # The package manager writes the text of the manifest, with more lines, into a file of its own, and
 # names that file in an overlay, which is JSON.
 if [ "$1" != -vfsoverlay ]; then

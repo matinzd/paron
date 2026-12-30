@@ -311,7 +311,7 @@ An `Assets.car` compiled on a Mac has none of these limits ([more](ASSETS.md)).
 | A watch app | a warning, and the app for the phone does not have it |
 | A target for macOS, watchOS or tvOS, and a command line tool | stops the build |
 | The app that a test bundle runs in | the app is built, and the tests run without it |
-| A plug-in of a Swift package | a warning: it does not run |
+| A plug-in of a Swift package, used by a target of the project | a warning: it does not run |
 | The traits of a Swift package | stop the build |
 | An XCFramework whose files are in a group that you are not in, on Linux | the build stops: Swift Build cannot copy it (`You don’t have permission`). `chgrp -R` helps |
 | The scripts that a scheme has around its build for `clean`, and for a build or an archive those of a target that is not built | a warning: they do not run ([more](SWIFT_BUILD.md#the-scripts-of-a-scheme)) |
