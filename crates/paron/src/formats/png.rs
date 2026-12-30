@@ -70,14 +70,14 @@ impl Declared {
         let mut profile = ColorProfile::new_srgb();
         if let Some(values) = self.chromaticities {
             let [white, red, green, blue] = [0, 2, 4, 6].map(|at| {
-                let part = |at: usize| values[at] as f32 / 100_000.0;
+                let part = |at: usize| (f64::from(values[at]) / 100_000.0) as f32;
                 Chromaticity::new(part(at), part(at + 1))
             });
             let primaries = ColorPrimaries { red, green, blue };
             profile.update_rgb_colorimetry(white.to_xyyb(), primaries);
         }
         if let Some(gamma) = self.gamma.filter(|it| *it > 0) {
-            let curve = ToneReprCurve::Parametric(vec![100_000.0 / gamma as f32]);
+            let curve = ToneReprCurve::Parametric(vec![(100_000.0 / f64::from(gamma)) as f32]);
             profile.cicp = None;
             profile.red_trc = Some(curve.clone());
             profile.green_trc = Some(curve.clone());
@@ -573,7 +573,7 @@ mod tests {
         let p3 = profile(&ColorProfile::new_display_p3().encode().unwrap());
         let adobe = profile(&ColorProfile::new_adobe_rgb().encode().unwrap());
         let gray = profile(&ColorProfile::new_gray_with_gamma(1.0).encode().unwrap());
-        let linear = 100_000u32.to_be_bytes();
+        let linear = 100_000u32.to_be_bytes().to_vec();
         let bright = [
             [255, 0, 0, 255],
             [0, 255, 0, 255],
@@ -582,7 +582,7 @@ mod tests {
         ];
         // Each with its chunk, a color, what `actool` makes of it, and whether that color is
         // also there for a wide screen.
-        let mut cases: Vec<(&[u8], &[u8], [u8; 4], [u8; 4], bool)> = vec![
+        let mut cases = vec![
             (
                 b"iCCP",
                 &p3,
@@ -626,10 +626,7 @@ mod tests {
         // The profile of a grey picture is for grey levels.
         let png = file(header(1, 1, 8, 0, 0), &[(b"iCCP", &gray)], &[0, 128]);
         let (image, is_wide) = decode_as_srgb(&png).expect("decodes");
-        assert_eq!(
-            (&image.pixels[..], is_wide),
-            (&[[188, 188, 188, 255]][..], false)
-        );
+        assert_eq!((image.pixels, is_wide), (vec![[188, 188, 188, 255]], false));
         let damaged = file(header(1, 1, 8, 0, 0), &[(b"iCCP", b"x")], &[0, 0]);
         let error = decode_as_srgb(&damaged).unwrap_err();
         assert!(error.starts_with("the colour profile: "), "{error}");
