@@ -321,16 +321,26 @@ fn link_folder(messages: &str, checkouts: &Path) -> std::io::Result<bool> {
     let Some((package, folder)) = names else {
         return Ok(false);
     };
-    let wanted = on_disk(&checkouts.join(package)).join(folder);
-    let found = on_disk(&wanted);
-    if found == wanted {
-        return Ok(false);
+    let mut at = on_disk(&checkouts.join(package));
+    let mut is_new = false;
+    for part in Path::new(folder).components() {
+        at.push(part);
+        if at.exists() {
+            continue;
+        }
+        if at.is_symlink() {
+            fs::remove_file(&at)?;
+        }
+        let found = on_disk(&at);
+        if found == at || !found.exists() {
+            break;
+        }
+        // A relative link still works when the folder of the project moves.
+        let name = found.file_name().unwrap_or_default();
+        std::os::unix::fs::symlink(name, &at)?;
+        is_new = true;
     }
-    if let Some(parent) = wanted.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    std::os::unix::fs::symlink(&found, &wanted)?;
-    Ok(true)
+    Ok(is_new)
 }
 
 /// Write the compiler that gives a manifest the answers of a Mac into `folder`.
@@ -347,6 +357,40 @@ fn compiler_for_manifests(folder: &Path) -> std::io::Result<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The disk of a Mac finds these folders without a link.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_folder_gets_a_link_with_the_name_of_the_manifest() {
+        let out = std::env::temp_dir().join("paron_packages_letter_case");
+        let _ = fs::remove_dir_all(&out);
+        let link = |project: &str, folder: &str| {
+            let error = "error: 'voice': invalid custom path";
+            let messages = format!("a\n{error} '{folder}' for target 'A'\n");
+            link_folder(&messages, &out.join(project)).unwrap()
+        };
+        let sources = |project: &str| out.join(project).join("Voice/Sources");
+        fs::create_dir_all(sources("one").join("Kit")).unwrap();
+        fs::create_dir_all(sources("one").join("Sounds")).unwrap();
+
+        assert!(link("one", "sources/KIT"));
+        assert!(!link("one", "sources/KIT"));
+        assert!(link("one", "sources/SOUNDS"));
+        assert!(!link("one", "Sources/Nowhere"));
+        // The links work in another place too.
+        fs::rename(out.join("one"), out.join("two")).unwrap();
+        let voice = out.join("two/Voice");
+        assert!(voice.join("sources/KIT").is_dir() && voice.join("sources/SOUNDS").is_dir());
+
+        // One that points to nothing is made again.
+        fs::remove_file(voice.join("Sources/KIT")).unwrap();
+        std::os::unix::fs::symlink("Gone", voice.join("Sources/KIT")).unwrap();
+        assert!(link("two", "Sources/KIT"));
+        assert!(voice.join("Sources/KIT").is_dir());
+
+        assert!(!link_folder("error: other", &out).unwrap());
+        fs::remove_dir_all(&out).unwrap();
+    }
 
     #[test]
     fn a_manifest_gets_the_answers_of_a_mac() {
