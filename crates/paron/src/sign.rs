@@ -680,11 +680,11 @@ const DEVELOPMENT_OID: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x63, 0x64, 0x06,
 /// usually the oldest. Signing with an expired one produces a bundle a device
 /// refuses with "the identity used to sign the executable is no longer valid".
 #[derive(Debug)]
-pub struct IdentityMaterial {
-    pub certificate: PathBuf,
-    pub key: PathBuf,
+struct IdentityMaterial {
+    certificate: PathBuf,
+    key: PathBuf,
     /// When the certificate expires (seconds since the epoch), if known.
-    pub expires: Option<i64>,
+    expires: Option<i64>,
 }
 
 /// A folder for keys and certificates that only this user can open, and that is there as
@@ -712,118 +712,91 @@ impl Drop for PrivateFolder {
     }
 }
 
-impl IdentityMaterial {
-    /// Pick the newest certificate in `identity` that is still valid, together
-    /// with the key that belongs to it. The files are in `folder`.
-    fn choose(identity: &SigningIdentity, folder: &PrivateFolder) -> Option<IdentityMaterial> {
+impl SigningIdentity {
+    /// The part of the file that `parts` asks `openssl pkcs12` for, in PEM.
+    ///
+    /// The password goes through the standard input, because every user of the computer can read
+    /// the arguments of a program.
+    fn read(&self, parts: &[&str]) -> io::Result<String> {
+        let file = self.p12.to_string_lossy();
+        let read = |more: &[&str]| {
+            let args = [&["pkcs12", "-in", &file, "-passin", "stdin"], parts, more].concat();
+            openssl(&args, Some(format!("{}\n", self.password).as_bytes()))
+        };
+        // Apple's exports have an old encryption. The `openssl` of macOS reads it without the
+        // option, which it does not know.
+        let pem = read(&["-legacy"]).or_else(|_| read(&[]));
+        pem.map(|pem| String::from_utf8_lossy(&pem).into_owned())
+            .map_err(|error| match error.to_string() {
+                text if text.contains("invalid password") => self.problem("the password is wrong"),
+                _ => self.problem(error),
+            })
+    }
+
+    fn problem(&self, what: impl std::fmt::Display) -> io::Error {
+        let file = self.p12.display();
+        io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("cannot sign with {file}: {what}"),
+        )
+    }
+
+    /// Pick the newest certificate that is still valid, together with the key that belongs to it.
+    /// The files are in `folder`.
+    fn choose(&self, folder: &PrivateFolder) -> io::Result<IdentityMaterial> {
         let workdir = &folder.0;
-        let p12 = identity.p12.to_string_lossy().into_owned();
-        let password = format!("pass:{}", identity.password);
-
-        let leaves = workdir.join("leaves.pem");
-        let mut extracted = false;
-        for legacy in [true, false] {
-            let mut args: Vec<&str> = vec!["pkcs12", "-in", &p12, "-passin", &password];
-            if legacy {
-                args.push("-legacy");
-            }
-            let leaves_text = leaves.to_string_lossy().into_owned();
-            args.extend_from_slice(&["-clcerts", "-nokeys", "-out", &leaves_text]);
-            if openssl(&args, None).is_ok() {
-                extracted = true;
-                break;
-            }
-        }
-        if !extracted {
-            return None;
-        }
-
-        let keys = workdir.join("keys.pem");
-        let keys_text = keys.to_string_lossy().into_owned();
-        let mut key_args: Vec<&str> = vec!["pkcs12", "-in", &p12, "-passin", &password];
-        if openssl(&["pkcs12", "-help"], None).is_ok() {
-            // Try the modern decoder first; it is what most bundles use.
-        }
-        key_args.extend_from_slice(&["-nocerts", "-nodes", "-out", &keys_text]);
-        if openssl(&key_args, None).is_err() {
-            let mut legacy_args: Vec<&str> =
-                vec!["pkcs12", "-legacy", "-in", &p12, "-passin", &password];
-            legacy_args.extend_from_slice(&["-nocerts", "-nodes", "-out", &keys_text]);
-            openssl(&legacy_args, None).ok()?;
-        }
-
-        let cert_pems = split_pem(&fs::read_to_string(&leaves).ok()?, "CERTIFICATE");
-        let key_pems = split_pem(&fs::read_to_string(&keys).ok()?, "PRIVATE KEY");
+        let certificates = split_pem(&self.read(&["-clcerts", "-nokeys"])?, "CERTIFICATE");
+        let keys = split_pem(&self.read(&["-nocerts", "-nodes"])?, "PRIVATE KEY");
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|d| d.as_secs() as i64)
             .unwrap_or(0);
 
-        let mut best: Option<(i64, bool, PathBuf, String)> = None;
-        for (index, pem) in cert_pems.iter().enumerate() {
-            let cert_path = workdir.join(format!("cert{index}.pem"));
-            fs::write(&cert_path, pem).ok()?;
+        let mut best: Option<((bool, i64), PathBuf)> = None;
+        for (index, pem) in certificates.iter().enumerate() {
+            let path = workdir.join(format!("cert{index}.pem"));
+            fs::write(&path, pem)?;
             let out = openssl(
-                &[
-                    "x509",
-                    "-in",
-                    &cert_path.to_string_lossy(),
-                    "-noout",
-                    "-enddate",
-                ],
+                &["x509", "-in", &path.to_string_lossy(), "-noout", "-enddate"],
                 None,
-            )
-            .ok()?;
+            )?;
+            // "notAfter=Nov  9 13:41:29 2026 GMT"
             let text = String::from_utf8_lossy(&out);
-            let expires = text
-                .trim()
-                .strip_prefix("notAfter=")
-                .and_then(parse_asn1_time)
-                .unwrap_or(0);
-            let public = openssl(
-                &[
-                    "x509",
-                    "-in",
-                    &cert_path.to_string_lossy(),
-                    "-noout",
-                    "-pubkey",
-                ],
-                None,
-            )
-            .ok()?;
-            let public = String::from_utf8_lossy(&public).into_owned();
-            let valid = expires > now;
-            let score = (expires, valid);
-            let better = match &best {
-                None => true,
-                Some((best_expiry, best_valid, _, _)) => {
-                    // A valid certificate beats an expired one; then the latest wins.
-                    (valid && !*best_valid) || (valid == *best_valid && expires > *best_expiry)
-                }
-            };
-            if better {
-                best = Some((score.0, score.1, cert_path, public));
+            let expires = text.trim().strip_prefix("notAfter=");
+            let expires = expires.and_then(parse_asn1_time).unwrap_or(0);
+            // A valid certificate beats an expired one; then the latest wins.
+            let score = (expires > now, expires);
+            if best.as_ref().is_none_or(|(other, _)| score > *other) {
+                best = Some((score, path));
             }
         }
+        let Some(((_, expires), certificate)) = best else {
+            return Err(self.problem("the file has no certificate with a key"));
+        };
 
-        let (expires, _, certificate, public) = best?;
-        for (index, pem) in key_pems.iter().enumerate() {
-            let key_path = workdir.join(format!("key{index}.pem"));
-            fs::write(&key_path, pem).ok()?;
-            let out = openssl(
-                &["pkey", "-in", &key_path.to_string_lossy(), "-pubout"],
-                None,
-            )
-            .ok()?;
-            if String::from_utf8_lossy(&out).trim() == public.trim() {
-                return Some(IdentityMaterial {
+        let public = openssl(
+            &[
+                "x509",
+                "-in",
+                &certificate.to_string_lossy(),
+                "-noout",
+                "-pubkey",
+            ],
+            None,
+        )?;
+        for (index, pem) in keys.iter().enumerate() {
+            let key = workdir.join(format!("key{index}.pem"));
+            fs::write(&key, pem)?;
+            let out = openssl(&["pkey", "-in", &key.to_string_lossy(), "-pubout"], None)?;
+            if out.trim_ascii() == public.trim_ascii() {
+                return Ok(IdentityMaterial {
                     certificate,
-                    key: key_path,
+                    key,
                     expires: Some(expires),
                 });
             }
         }
-        None
+        Err(self.problem("the file does not have the key of its certificate"))
     }
 }
 
@@ -840,39 +813,6 @@ fn split_pem(text: &str, kind: &str) -> Vec<String> {
             (!lines.is_empty()).then(|| format!("{begin}\n{}\n{end}\n", lines.join("\n")))
         })
         .collect()
-}
-
-/// When the signing certificate stops being valid, as seconds since the epoch.
-///
-/// A device refuses a bundle signed with an expired certificate with "the
-/// identity used to sign the executable is no longer valid", which says nothing
-/// about the certificate — so `paron` says it instead.
-pub fn identity_expiry(identity: &SigningIdentity) -> Option<i64> {
-    let folder = PrivateFolder::new("expiry").ok()?;
-    let p12 = identity.p12.to_string_lossy().into_owned();
-    let password = format!("pass:{}", identity.password);
-    let leaf = folder.0.join("leaf.pem");
-    let leaf_text = leaf.to_string_lossy().into_owned();
-    let mut extracted = false;
-    for legacy in [true, false] {
-        let mut args: Vec<&str> = vec!["pkcs12", "-in", &p12, "-passin", &password];
-        if legacy {
-            args.push("-legacy");
-        }
-        args.extend_from_slice(&["-clcerts", "-nokeys", "-out", &leaf_text]);
-        if openssl(&args, None).is_ok() {
-            extracted = true;
-            break;
-        }
-    }
-    if !extracted {
-        return None;
-    }
-    let out = openssl(&["x509", "-in", &leaf_text, "-noout", "-enddate"], None).ok()?;
-    // "notAfter=Nov  9 13:41:29 2026 GMT"
-    let text = String::from_utf8_lossy(&out);
-    let value = text.trim().strip_prefix("notAfter=")?;
-    parse_asn1_time(value)
 }
 
 /// `Nov  9 13:41:29 2026 GMT` → seconds since the epoch.
@@ -1569,7 +1509,7 @@ fn sign_image(
     let hash_size = header.hash_size as usize;
     // A real signature names the certificate that made it, and records the team
     // it belongs to; an ad-hoc one has neither.
-    let signer_subjects = identity.and_then(identity_subjects);
+    let signer_subjects = identity.map(identity_subjects).transpose()?;
     let signer_names = signer_subjects
         .as_ref()
         .map(|(common_name, team)| (common_name.as_str(), team.as_str()));
@@ -1802,6 +1742,10 @@ fn grow_linkedit(data: &mut [u8], delta: i64) {
     }
 }
 
+/// What to say when it is missing.
+pub(crate) const NO_OPENSSL: &str =
+    "there is no openssl on the PATH; install it (Ubuntu: `apt install openssl`)";
+
 /// Run `openssl`, which does what the Rust here does not: PKCS#12, X.509
 /// conversion, RSA, and reading a profile's CMS envelope.
 fn openssl(args: &[&str], stdin: Option<&[u8]>) -> io::Result<Vec<u8>> {
@@ -1818,15 +1762,17 @@ fn openssl(args: &[&str], stdin: Option<&[u8]>) -> io::Result<Vec<u8>> {
         })
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    let mut child = command
-        .spawn()
-        .map_err(|e| io::Error::other(format!("openssl: {e}")))?;
+    let mut child = command.spawn().map_err(|error| match error.kind() {
+        io::ErrorKind::NotFound => io::Error::new(error.kind(), NO_OPENSSL),
+        _ => io::Error::other(format!("openssl: {error}")),
+    })?;
     if let Some(bytes) = stdin {
-        child
-            .stdin
-            .as_mut()
-            .expect("stdin is piped")
-            .write_all(bytes)?;
+        let mut stdin = child.stdin.take().expect("stdin is piped");
+        match stdin.write_all(bytes) {
+            // It stopped before it read them, and says why.
+            Err(error) if error.kind() != io::ErrorKind::BrokenPipe => return Err(error),
+            _ => {}
+        }
     }
     let output = child.wait_with_output()?;
     if !output.status.success() {
@@ -1905,11 +1851,8 @@ pub fn find_profile(identifier: &str, team: Option<&str>) -> Option<PathBuf> {
             if !profile_covers(&granted, identifier) {
                 continue;
             }
-            if let Some(team) = team {
-                let text = String::from_utf8_lossy(&granted);
-                if !text.contains(team) {
-                    continue;
-                }
+            if team.is_some_and(|team| team_of(&granted).as_deref() != Some(team)) {
+                continue;
             }
             // Prefer the one that lasts longest: a profile that expires soon is
             // the wrong choice for a build that will be installed later.
@@ -1919,6 +1862,13 @@ pub fn find_profile(identifier: &str, team: Option<&str>) -> Option<PathBuf> {
     }
     candidates.sort_by_key(|(expiry, _)| *expiry);
     candidates.pop().map(|(_, path)| path)
+}
+
+/// The team that a profile with these entitlements is for.
+fn team_of(entitlements: &[u8]) -> Option<String> {
+    let entitlements = entitlements_dict(entitlements)?;
+    let team = entitlements.get("com.apple.developer.team-identifier")?;
+    team.as_str_value().map(str::to_string)
 }
 
 /// A profile's expiry, from its `ExpirationDate`.
@@ -2119,37 +2069,14 @@ pub fn profile_covers(entitlements_plist: &[u8], identifier: &str) -> bool {
 /// The subject fields of the identity's certificate that a signature records:
 /// the leaf's common name (named in the designated requirement) and its
 /// organisational unit, which is the team identifier.
-pub fn identity_subjects(identity: &SigningIdentity) -> Option<(String, String)> {
-    let p12 = identity.p12.to_string_lossy().into_owned();
-    let password = format!("pass:{}", identity.password);
-    let mut leaf = None;
-    for legacy in ["-legacy", "-nolegacy"] {
-        let mut args = vec![
-            "pkcs12",
-            "-in",
-            p12.as_str(),
-            "-passin",
-            password.as_str(),
-            "-nokeys",
-            "-clcerts",
-        ];
-        if legacy == "-legacy" {
-            args.push("-legacy");
-        }
-        if let Ok(pem) = openssl(&args, None) {
-            leaf = Some(pem);
-            break;
-        }
-    }
-    let leaf = leaf?;
-    let folder = PrivateFolder::new("cert").ok()?;
-    let path = folder.0.join("leaf.pem");
-    fs::write(&path, &leaf).ok()?;
+pub fn identity_subjects(identity: &SigningIdentity) -> io::Result<(String, String)> {
+    let folder = PrivateFolder::new("cert")?;
+    let material = identity.choose(&folder)?;
     let out = openssl(
         &[
             "x509",
             "-in",
-            &path.to_string_lossy(),
+            &material.certificate.to_string_lossy(),
             "-noout",
             "-subject",
             // One field on each line, because a name can have a comma.
@@ -2157,14 +2084,14 @@ pub fn identity_subjects(identity: &SigningIdentity) -> Option<(String, String)>
             "sep_multiline,sname,utf8",
         ],
         None,
-    )
-    .ok()?;
+    )?;
     let text = String::from_utf8_lossy(&out).into_owned();
     let field = |name: &str| -> Option<String> {
         let mut lines = text.lines().map(str::trim);
         lines.find_map(|line| line.strip_prefix(&format!("{name}=")).map(str::to_string))
     };
-    Some((field("CN")?, field("OU").unwrap_or_default()))
+    let name = field("CN").ok_or_else(|| identity.problem("its certificate has no name"))?;
+    Ok((name, field("OU").unwrap_or_default()))
 }
 
 /// Sign `code_directory` with `identity`, producing the detached CMS blob a
@@ -2188,12 +2115,7 @@ pub fn cms_sign(
 
     // The bundle may hold years of certificates; take the one that is still
     // valid, with its own key.
-    let material = IdentityMaterial::choose(identity, &folder).ok_or_else(|| {
-        io::Error::new(
-            io::ErrorKind::InvalidData,
-            format!("no usable certificate in {}", identity.p12.display()),
-        )
-    })?;
+    let material = identity.choose(&folder)?;
 
     let leaf_pem_text = material.certificate.to_string_lossy().into_owned();
     let leaf_der_text = leaf_der.to_string_lossy().into_owned();
@@ -2355,22 +2277,19 @@ pub(crate) fn sign_app(
 
     if let Some(identity) = &options.identity {
         let folder = PrivateFolder::new("expiry")?;
-        let material = IdentityMaterial::choose(identity, &folder);
-        if let Some(material) = &material {
-            let leaf = certificates(&fs::read_to_string(&material.certificate)?)?;
-            let chain = match &options.certificate_chain {
-                Some(chain) => certificates(&fs::read_to_string(chain)?)?,
-                None => Vec::new(),
-            };
-            if leaf.iter().any(|leaf| lacks_its_issuer(leaf, &chain)) {
-                eprintln!(
-                    "paron: warning: the certificate of Apple that issued yours is not in \
-                     --certificate-chain; a device or the App Store can refuse the app"
-                );
-            }
+        let material = identity.choose(&folder)?;
+        let leaf = certificates(&fs::read_to_string(&material.certificate)?)?;
+        let chain = match &options.certificate_chain {
+            Some(chain) => certificates(&fs::read_to_string(chain)?)?,
+            None => Vec::new(),
+        };
+        if leaf.iter().any(|leaf| lacks_its_issuer(leaf, &chain)) {
+            eprintln!(
+                "paron: warning: the certificate of Apple that issued yours is not in \
+                 --certificate-chain; a device or the App Store can refuse the app"
+            );
         }
-        let expiry = material.and_then(|material| material.expires);
-        if let Some(expiry) = expiry {
+        if let Some(expiry) = material.expires {
             let now = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .map(|d| d.as_secs() as i64)
@@ -2875,8 +2794,8 @@ pub(crate) mod tests {
         };
         // Also with the `openssl` of macOS, which writes its answer in another way.
         assert_eq!(
-            identity_subjects(options.identity.as_ref().unwrap()),
-            Some(("Test, Signer".to_string(), "ABCDE12345".to_string()))
+            identity_subjects(options.identity.as_ref().unwrap()).unwrap(),
+            ("Test, Signer".to_string(), "ABCDE12345".to_string())
         );
         sign_library(&library, &options).unwrap();
 
@@ -3232,6 +3151,21 @@ mod coverage {
             );
             assert_eq!(value("keychain-access-groups"), None);
         }
+    }
+
+    /// A profile can name another team, such as in the groups for a keychain.
+    #[test]
+    fn the_team_of_a_profile_is_a_whole_value() {
+        let profile = |team: &str| {
+            let text = format!(
+                "<plist version=\"1.0\"><dict>{team}<key>keychain-access-groups</key>\
+                 <array><string>ABCDE12345.*</string></array></dict></plist>"
+            );
+            team_of(text.as_bytes())
+        };
+        let team = "<key>com.apple.developer.team-identifier</key><string>VWXYZ67890</string>";
+        assert_eq!(profile(team).as_deref(), Some("VWXYZ67890"));
+        assert_eq!(profile(""), None);
     }
 
     #[test]

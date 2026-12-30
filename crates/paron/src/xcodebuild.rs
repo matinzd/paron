@@ -904,8 +904,8 @@ fn is_signed(
         && request.targets.iter().any(is_allowed)
 }
 
-/// The files that the signature needs and that cannot be read, each one line. The signature is the
-/// last step of a build, which is late to find out.
+/// The files that the signature needs and that cannot be read, also the certificate with its
+/// password, each one line. The signature is the last step of a build, which is late to find out.
 fn unreadable_signing_files(
     project: &PbxProject,
     invocation: &Invocation,
@@ -934,7 +934,10 @@ fn unreadable_signing_files(
         let file = file.display();
         Some(format!("cannot read the file of {option}, {file}: {error}"))
     };
-    let problems: Vec<_> = files.into_iter().filter_map(problem).collect();
+    let mut problems: Vec<_> = files.into_iter().filter_map(problem).collect();
+    let identity = signing.identity.as_ref().filter(|it| it.p12.is_file());
+    let error = identity.and_then(|it| crate::sign::identity_subjects(it).err());
+    problems.extend(error.map(|it| it.to_string()));
     if problems.is_empty() || !is_signed(project, invocation, request) {
         return Vec::new();
     }
@@ -1245,7 +1248,9 @@ fn with_request<T>(
     let simulator = sdk == "iphonesimulator";
     let mut signing = sign_options(invocation, simulator, setting("DEVELOPMENT_TEAM"));
     if let (None, Some(identity)) = (&signing.team, &signing.identity) {
-        signing.team = crate::sign::identity_subjects(identity).map(|(_, team)| team);
+        // `unreadable_signing_files` says what is wrong with an identity that cannot be read.
+        let subjects = crate::sign::identity_subjects(identity).ok();
+        signing.team = subjects.map(|(_, team)| team);
     }
     let request = crate::swift_build::Request {
         project: match &invocation.workspace {
@@ -1322,7 +1327,8 @@ fn perform_archive(project: &PbxProject, invocation: &Invocation) -> Result<(), 
     let identity = archived.identity;
     let identity = identity.filter(|_| app.join("_CodeSignature").exists());
     // The certificate's name: the option itself carries the password.
-    let signer = identity.and_then(|it| crate::sign::identity_subjects(&it));
+    let signer = identity.map(|it| crate::sign::identity_subjects(&it));
+    let signer = signer.transpose().map_err(|it| failed(it.to_string()))?;
     let (signing_identity, team) = signer.unzip();
     let info_plist = app.join("Info.plist");
     let for_a_device = plist_value(&info_plist, "DTPlatformName").as_deref() == Some("iphoneos");

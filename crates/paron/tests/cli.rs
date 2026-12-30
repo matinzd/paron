@@ -271,19 +271,18 @@ fn a_signing_file_that_is_not_there_stops_a_build_before_it_starts() {
             .expect("runs");
         let errors = String::from_utf8(output.stderr).unwrap();
         assert_eq!(output.status.code(), Some(65), "{arguments}: {errors}");
-        assert!(!errors.contains("secret"), "{errors}");
+        assert!(!errors.contains("open-me"), "{errors}");
         errors
     };
 
-    let there = project.join("project.pbxproj");
-    let there = format!("{}:secret", there.display());
+    let there = format!("{}:open-me", certificate("signing_files").display());
     let first = "xcodebuild: error: cannot read the file of --certificate-chain, no/chain.pem: No \
                  such file or directory (os error 2)\n** BUILD FAILED **\n";
     let chain = "-sdk iphoneos --certificate-chain no/chain.pem";
     assert_eq!(build(&there, chain), first);
 
     // All of them at once.
-    let missing = "no/me.p12:secret";
+    let missing = "no/me.p12:open-me";
     let errors = build(missing, &format!("{chain} --profile no/me.mobileprovision"));
     let starts = [
         "xcodebuild: error: cannot read the file of PARON_IDENTITY, no/me.p12: ",
@@ -312,6 +311,78 @@ fn a_signing_file_that_is_not_there_stops_a_build_before_it_starts() {
         let next = "/nowhere has no Swift Build";
         assert!(errors.contains(next), "{arguments}: {errors}");
     }
+}
+
+/// A new folder with a certificate and its key, `me.p12`, whose password is `open-me`.
+fn certificate(name: &str) -> PathBuf {
+    let folder = std::env::temp_dir().join(format!("paron_cli_{name}_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    for arguments in [
+        "req -x509 -newkey rsa:2048 -nodes -days 9 -subj /CN=Test -keyout key.pem -out cert.pem",
+        "pkcs12 -export -inkey key.pem -in cert.pem -out me.p12 -passout pass:open-me",
+    ] {
+        let mut openssl = Command::new("openssl");
+        let openssl = openssl.args(arguments.split(' ')).current_dir(&folder);
+        let output = openssl.output().unwrap();
+        assert!(output.status.success(), "{output:?}");
+    }
+    folder.join("me.p12")
+}
+
+/// The password must be right, and nobody else may see it: the arguments of a program are visible to
+/// each user of the computer.
+#[test]
+fn a_certificate_that_cannot_be_opened_stops_a_build_before_it_starts() {
+    let file = certificate("certificate");
+    let folder = file.parent().unwrap();
+    // An `openssl` that writes down how it is called.
+    let path = std::env::var_os("PATH").unwrap();
+    let real = std::env::split_paths(&path).map(|it| it.join("openssl"));
+    let real = real.into_iter().find(|it| it.is_file()).unwrap();
+    let (tools, calls) = (folder.join("tools"), folder.join("calls.txt"));
+    std::fs::create_dir(&tools).unwrap();
+    let script = format!(
+        "#!/bin/sh\n{{ echo \"$@\"; /usr/bin/env; }} >>'{}'\nexec '{}' \"$@\"\n",
+        calls.display(),
+        real.display()
+    );
+    std::fs::write(tools.join("openssl"), script).unwrap();
+    let mode = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+    std::fs::set_permissions(tools.join("openssl"), mode).unwrap();
+
+    let build = |identity: &Path, password: &str, path: &Path| {
+        let output = Command::new(binary())
+            .args(["xcodebuild", "-sdk", "iphoneos", "-project"])
+            .arg(fixtures().join("HelloResources/HelloResources.xcodeproj"))
+            .args(["--identity", &format!("{}:{password}", identity.display())])
+            .env("PATH", path)
+            .env("PARON_SWIFT_BUILD", "/nowhere")
+            .output()
+            .expect("runs");
+        assert_eq!(output.status.code(), Some(65), "{output:?}");
+        String::from_utf8(output.stderr).unwrap()
+    };
+    let name = file.display();
+    let errors = build(&file, "open-me", &tools);
+    assert!(errors.contains("/nowhere has no Swift Build"), "{errors}");
+    assert!(!errors.contains("cannot sign"), "{errors}");
+    let errors = build(&file, "wrong", &tools);
+    let expected = format!("cannot sign with {name}: the password is wrong\n");
+    assert!(errors.contains(&expected), "{errors}");
+    let errors = build(&file, "open-me", Path::new("/nowhere"));
+    let expected = format!("cannot sign with {name}: there is no openssl on the PATH; ");
+    assert!(errors.contains(&expected), "{errors}");
+    let other = folder.join("cert.pem");
+    let errors = build(&other, "open-me", &tools);
+    let expected = format!("cannot sign with {}: ", other.display());
+    assert!(errors.contains(&expected), "{errors}");
+    assert!(!errors.contains("password is wrong"), "{errors}");
+
+    let calls = std::fs::read_to_string(&calls).unwrap();
+    assert!(calls.contains("pkcs12"), "{calls}");
+    assert!(!calls.contains("open-me"), "{calls}");
+    std::fs::remove_dir_all(folder).unwrap();
 }
 
 /// The settings as `paron` itself reads them, also on a Mac.

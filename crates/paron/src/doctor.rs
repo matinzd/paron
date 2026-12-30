@@ -132,9 +132,21 @@ pub fn run() -> Vec<Check> {
         }
     }
 
-    // Signing: an identity, and a profile that covers a device.
+    // Signing: `openssl`, an identity, and a profile that covers a device.
     let identity = std::env::var("PARON_IDENTITY").ok();
-    match identity.filter(|identity| !identity.is_empty()) {
+    let identity = identity.filter(|identity| !identity.is_empty());
+    checks.push(match find_program("openssl", &path) {
+        Some(openssl) => Check::pass("openssl", openssl.display().to_string()),
+        None if identity.is_some() => Check::fail("openssl", crate::sign::NO_OPENSSL),
+        None => Check::limited(
+            "openssl",
+            format!(
+                "{}. Only signing for a device needs it",
+                crate::sign::NO_OPENSSL
+            ),
+        ),
+    });
+    match identity {
         Some(identity) => {
             // `path[:password]`, as `--identity` takes it; only the path is shown.
             let path = crate::sign::SigningIdentity::parse(&identity).p12;
@@ -363,7 +375,7 @@ mod coverage {
         // that disappears from here disappears from the output too, which is how
         // a machine looks ready when it is not.
         let names: Vec<&str> = run().iter().map(|check| check.name).collect();
-        for expected in ["clang", "swiftc", "iOS SDK", "signing"] {
+        for expected in ["clang", "swiftc", "iOS SDK", "openssl", "signing"] {
             assert!(
                 names.iter().any(|name| name.contains(expected)),
                 "{expected} is not checked: {names:?}"
