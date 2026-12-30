@@ -1,12 +1,12 @@
-//! Frameworks that code names in other upper and lower case letters: `<openssl/ssl.h>` is in
-//! `OpenSSL.framework`.
+//! Frameworks and headers that code names in other upper and lower case letters: `<openssl/ssl.h>` is
+//! in `OpenSSL.framework`, and `<endian.h>` is `Endian.h` in the SDK.
 //!
-//! A Mac finds the folder in any case. On Linux, clang gets a list of these folders that it reads
-//! without the case. The frameworks of the targets themselves need none of this: Swift Build tells
+//! A Mac finds them in any case. On Linux, clang gets a list of them that it reads without the case.
+//! The frameworks of the targets themselves need none of this: Swift Build tells
 //! clang about their headers, and that list has no case.
 
 use std::collections::BTreeSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
@@ -21,14 +21,30 @@ pub(super) fn is_framework(path: &str) -> bool {
             && !path.starts_with("System/Library/")
 }
 
-/// The list for clang, or nothing for a build without frameworks. Each of them can be in `products`,
-/// where Swift Build puts the ones of a link phase and of packages, or in a search path of a
-/// target, as the ones of CocoaPods. The list can also name folders that are not there.
+/// The headers of an SDK whose names have a capital letter. The ones in its folders and frameworks
+/// are not here, because no app needed them yet.
+pub(super) fn headers_of(sdk: &Path) -> std::io::Result<Vec<PathBuf>> {
+    let mut headers = Vec::new();
+    for entry in std::fs::read_dir(sdk.join("usr/include"))? {
+        let path = entry?.path();
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        if name.ends_with(".h") && name.contains(|it: char| it.is_ascii_uppercase()) {
+            headers.push(path);
+        }
+    }
+    headers.sort();
+    Ok(headers)
+}
+
+/// The list for clang. Each framework can be in `products`, where Swift Build puts the ones of a
+/// link phase and of packages, or in a search path of a target, as the ones of CocoaPods. The list
+/// can also name folders that are not there.
 pub(super) fn list<'a>(
     frameworks: impl IntoIterator<Item = &'a str>,
     targets: impl IntoIterator<Item = &'a ResolvedSettings>,
     products: &Path,
-) -> Option<Value> {
+    headers: &[PathBuf],
+) -> Value {
     let names: BTreeSet<_> = frameworks
         .into_iter()
         .filter_map(|it| Path::new(it).file_stem()?.to_str())
@@ -39,15 +55,17 @@ pub(super) fn list<'a>(
         let paths = settings.list("FRAMEWORK_SEARCH_PATHS");
         folders.extend(paths.iter().map(|it| project.join(it)));
     }
-    let roots = folders.iter().flat_map(|folder| {
+    let headers = headers
+        .iter()
+        .map(|it| json!({"type": "file", "name": it, "external-contents": it}));
+    let frameworks = folders.iter().flat_map(|folder| {
         names.iter().map(move |name| {
             let folder = folder.join(format!("{name}.framework"));
             json!({"type": "directory-remap", "name": folder, "external-contents": folder})
         })
     });
-    (!names.is_empty()).then(
-        || json!({"version": 0, "case-sensitive": "false", "roots": roots.collect::<Value>()}),
-    )
+    let roots: Value = frameworks.chain(headers).collect();
+    json!({"version": 0, "case-sensitive": "false", "roots": roots})
 }
 
 #[cfg(test)]
@@ -68,7 +86,7 @@ mod tests {
         };
         let files = ["Pods/OpenSSL.xcframework", "/a/Kit.framework"];
         let files = files.into_iter().filter(|it| is_framework(it));
-        let list = list(files, [&settings], Path::new("/dd/Products")).unwrap();
+        let list = list(files, [&settings], Path::new("/dd/Products"), &[]);
         let folders = list["roots"].as_array().unwrap().iter();
         let folders: Vec<_> = folders.map(|it| it["name"].as_str().unwrap()).collect();
         let expected = [
@@ -83,13 +101,33 @@ mod tests {
     }
 
     #[test]
-    fn a_build_without_frameworks_has_no_list() {
+    fn a_framework_of_the_sdk_is_not_in_the_list() {
         let files = [
             "App.swift",
             "System/Library/Frameworks/UIKit.framework",
             "Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/UIKit.framework",
         ];
         let files = files.into_iter().filter(|it| is_framework(it));
-        assert_eq!(list(files, [], Path::new("/dd/Products")), None);
+        let list = list(files, [], Path::new("/dd/Products"), &[]);
+        assert_eq!(list["roots"], json!([]));
+    }
+
+    #[test]
+    fn a_header_of_the_sdk_with_a_capital_is_in_the_list() {
+        let sdk = std::env::temp_dir().join(format!("paron_headers_{}", std::process::id()));
+        let include = sdk.join("usr/include");
+        std::fs::create_dir_all(include.join("CommonCrypto")).unwrap();
+        for name in ["Endian.h", "stdio.h", "XPC.apinotes", "AssertMacros.h"] {
+            std::fs::write(include.join(name), "").unwrap();
+        }
+        let headers = headers_of(&sdk).unwrap();
+        let expected = ["AssertMacros.h", "Endian.h"].map(|name| include.join(name));
+        assert_eq!(headers, expected);
+        let list = list([], [], Path::new("/dd/Products"), &headers[1..]);
+        let header = json!({
+            "type": "file", "name": expected[1], "external-contents": expected[1],
+        });
+        assert_eq!(list["roots"], json!([header]));
+        std::fs::remove_dir_all(&sdk).unwrap();
     }
 }

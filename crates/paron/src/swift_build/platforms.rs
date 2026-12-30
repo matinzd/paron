@@ -48,6 +48,12 @@ pub fn make(sdk: &IosSdk, cache: &Path) -> Result<PathBuf, String> {
     }
 }
 
+/// Where the SDK is in the folder from [`make`]. The compilers get this path.
+pub fn sdk_in(folder: &Path, sdk: &IosSdk) -> PathBuf {
+    let name = name_of(sdk);
+    folder.join(format!("{name}.platform/Developer/SDKs/{name}.sdk"))
+}
+
 /// Make a folder in `cache` with the platform for programs of this computer, such as a macro of a
 /// Swift package. It is there for an SDK in Xcode. Swift Build has the one of Linux in itself.
 pub fn of_a_mac(sdk: &IosSdk, cache: &Path) -> Result<Option<PathBuf>, String> {

@@ -245,20 +245,23 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
         targets.retain(|(target, _)| used.iter().any(|it| it["guid"] == target["guid"]));
         mac_programs::scripts(&targets, request.archive.is_some())
     };
+    let cache = caches.join("platforms");
     // The disk of a Mac has no case.
     if cfg!(not(target_os = "macos")) {
         let files = files_with(&description.objects, letter_case::is_framework);
         let files = files.into_iter().map(|(_, path)| path);
         let settings_of_used = targets.iter().map(|(_, it)| it);
         let products = folders.products_of(request);
-        if let Some(list) = letter_case::list(files, settings_of_used, &products) {
-            let file = write("frameworks.json", &list)?.display().to_string();
-            for name in ["OTHER_CFLAGS", "OTHER_CPLUSPLUSFLAGS"] {
-                add_words(&mut settings, name, ["-ivfsoverlay", &file]);
-            }
-            let words = ["-Xcc", "-ivfsoverlay", "-Xcc", &file];
-            add_words(&mut settings, "OTHER_SWIFT_FLAGS", words);
+        let root = platforms::sdk_in(&platforms::make(&sdk, &cache)?, &sdk);
+        let headers = letter_case::headers_of(&root)
+            .map_err(|error| format!("{}: {error}", root.display()))?;
+        let list = letter_case::list(files, settings_of_used, &products, &headers);
+        let file = write("letter-case.json", &list)?.display().to_string();
+        for name in ["OTHER_CFLAGS", "OTHER_CPLUSPLUSFLAGS"] {
+            add_words(&mut settings, name, ["-ivfsoverlay", &file]);
         }
+        let words = ["-Xcc", "-ivfsoverlay", "-Xcc", &file];
+        add_words(&mut settings, "OTHER_SWIFT_FLAGS", words);
     }
     if let Some(message) = mac_programs::warning(&scripts) {
         eprintln!("paron: warning: {message}");
@@ -311,7 +314,6 @@ pub fn build(request: &Request) -> Result<Outcome, String> {
         }
         settings.insert("SDKROOT".to_string(), name_of_sdk(request).to_string());
     }
-    let cache = caches.join("platforms");
     let computer = platforms::of_a_mac(&sdk, &cache)?;
     let platforms: Result<Vec<_>, _> = std::iter::once(sdk)
         .chain(other)
