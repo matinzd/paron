@@ -196,6 +196,9 @@ fn an_error_looks_like_the_one_of_xcodebuild() {
     let expected = format!("{source}:{line}:27: error: use of undeclared identifier 'missing'\n");
     assert!(text.contains(&expected), "{text}");
     let errors = String::from_utf8(output.stderr).unwrap();
+    // Swift Build sometimes crashes, and the build then starts once more (docs/SWIFT_BUILD.md).
+    let again = "so paron starts it once more\n";
+    let errors = errors.split_once(again).map_or(&*errors, |it| it.1);
     assert_eq!(errors, "** BUILD FAILED **\n\n");
     std::fs::remove_dir_all(&out).unwrap();
 }
@@ -962,6 +965,78 @@ fn a_setting_that_is_not_possible_on_linux_is_named_and_left_out() {
         let line = format!("{name} is not used: ");
         assert_eq!(errors.matches(&line).count(), 1, "{name}: {errors}");
     }
+    std::fs::remove_dir_all(&out).unwrap();
+}
+
+/// A Mac finds the folder of a target in any case of its letters. The package of Element for iOS
+/// that reads voice messages has such a folder.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_folder_of_a_downloaded_package_is_found_in_any_letter_case() {
+    if !is_ready() {
+        return;
+    }
+    let out = temporary("package_case");
+    let (project, package) = (out.join("project"), out.join("Voice"));
+    copy_example("HelloIOSObjC", &project);
+    std::fs::create_dir_all(package.join("Sources/VoiceKit")).unwrap();
+    std::fs::create_dir_all(package.join("Sources/Sounds")).unwrap();
+    let manifest = r#"// swift-tools-version: 5.9
+        import PackageDescription
+        let package = Package(name: "Voice", products: [.library(name: "Voice", targets: ["Voice"])],
+            targets: [.target(name: "Sounds", path: "Sources/SOUNDS"),
+                      .target(name: "Voice", dependencies: ["Sounds"], path: "sources/VoiceKIT")])"#;
+    for (path, text) in [
+        ("Package.swift", manifest),
+        ("Sources/Sounds/Sounds.swift", "public let volume = 1\n"),
+        (
+            "Sources/VoiceKit/Voice.swift",
+            "import Sounds\npublic let voice = volume\n",
+        ),
+    ] {
+        std::fs::write(package.join(path), text).unwrap();
+    }
+    for arguments in [
+        &["init", "-q"][..],
+        &["add", "."],
+        &[
+            "-c",
+            "user.name=a",
+            "-c",
+            "user.email=a@example.com",
+            "commit",
+            "-qm",
+            "a",
+        ],
+        &["tag", "1.0.0"],
+    ] {
+        let git = Command::new("git")
+            .arg("-C")
+            .arg(&package)
+            .args(arguments)
+            .status();
+        assert!(git.unwrap().success());
+    }
+    let file = project.join("HelloIOSObjC.xcodeproj/project.pbxproj");
+    let text = std::fs::read_to_string(&file).unwrap();
+    let objects = format!(
+        "objects = {{ KA = {{isa = XCRemoteSwiftPackageReference; repositoryURL = {package:?}; \
+         requirement = {{kind = exactVersion; version = 1.0.0; }}; }}; \
+         KB = {{isa = XCSwiftPackageProductDependency; package = KA; productName = Voice; }};"
+    );
+    let text = text
+        .replacen("objects = {", &objects, 1)
+        .replace(
+            "isa = PBXProject;",
+            "isa = PBXProject; packageReferences = (KA);",
+        )
+        .replace(
+            "isa = PBXNativeTarget;",
+            "isa = PBXNativeTarget; packageProductDependencies = (KB);",
+        );
+    std::fs::write(&file, text).unwrap();
+    let output = build(&project, "HelloIOSObjC", &out.join("made"));
+    assert!(output.status.success(), "{output:?}");
     std::fs::remove_dir_all(&out).unwrap();
 }
 
